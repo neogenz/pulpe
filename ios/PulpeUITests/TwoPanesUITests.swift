@@ -19,8 +19,8 @@ final class TwoPanesUITests: XCTestCase {
         attachScreenshot("two-panes-budgets")
 
         assertOneEyeAndOneAvatar()
-        // The list has no bar of its own: its title starts beside the page's buttons.
-        XCTAssertLessThan(listTitle.frame.minY, app.buttons["homeAccountButton"].frame.maxY)
+        // The list has no bar of its own: its title is level with the page's buttons.
+        XCTAssertEqual(listTitle.frame.midY, app.buttons["homeAccountButton"].frame.midY, accuracy: 3)
 
         // A pushed page shows neither, as on an iPhone; coming back brings them again.
         let report = app.buttons["budgetRolloverRow"].firstMatch
@@ -162,23 +162,26 @@ final class TwoPanesUITests: XCTestCase {
     // One method per tab: `continueAfterFailure = false` would hide the tabs after a failing one.
 
     func testBudgetsWithoutAMonthShowNeither() {
-        assertEmptyTabShowsNeither(tab: "budgets", emptyPage: "Choisis un mois")
+        assertEmptyTabShowsNeither(tab: "budgets")
     }
 
     func testGoalsWithoutAGoalShowNeither() {
-        assertEmptyTabShowsNeither(tab: "savings-goals", emptyPage: "Choisis un objectif")
+        assertEmptyTabShowsNeither(tab: "savings-goals")
     }
 
     func testTemplatesWithoutAModelShowNeither() {
-        assertEmptyTabShowsNeither(tab: "templates", emptyPage: "Choisis un modèle")
+        assertEmptyTabShowsNeither(tab: "templates")
     }
 
-    private func assertEmptyTabShowsNeither(tab: String, emptyPage: String) {
+    /// The list could not load: nothing stands beside it, not even a word.
+    private func assertEmptyTabShowsNeither(tab: String) {
         launch("UITEST_CONTEXTUAL_CREATION_HOME", tab: tab)
-        XCTAssertTrue(app.staticTexts[emptyPage].waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(app.buttons["Réessayer"].waitForExistence(timeout: 15), app.debugDescription)
         attachScreenshot("two-panes-empty-\(tab)")
         XCTAssertFalse(app.buttons["homeAccountButton"].exists, app.debugDescription)
         XCTAssertFalse(app.buttons["homeAmountsToggle"].exists, app.debugDescription)
+        let words = app.staticTexts.allElementsBoundByIndex.filter { $0.frame.minX > app.windows.firstMatch.frame.midX }
+        XCTAssertTrue(words.isEmpty, app.debugDescription)
     }
 
     private func assertOneEyeAndOneAvatar() {

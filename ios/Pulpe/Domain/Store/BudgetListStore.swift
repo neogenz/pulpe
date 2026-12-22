@@ -14,6 +14,11 @@ final class BudgetListStore: StoreProtocol {
         error != nil && budgets.isEmpty
     }
 
+    /// Nothing to list yet, and not because there is nothing.
+    var isAwaitingFirstLoad: Bool {
+        !hasLoadedOnce && budgets.isEmpty && error == nil
+    }
+
     // MARK: - Cache Metadata
 
     private(set) var hasLoadedOnce = false

@@ -105,7 +105,6 @@ struct AppLocaleTests {
             Dès qu'un mouvement est passé sur ton compte, touche le rond devant sa ligne. \
             Pulpe garde le fil de ce qui est réel.
             """,
-            "Choisis un mois",
             "Préparation de tes objectifs",
             "Préparation de ton objectif",
             "Appuie pour l'afficher à côté",

@@ -20,8 +20,8 @@ struct BudgetListView: View {
 
     var body: some View {
         Group {
-            if showsSkeleton {
-                BudgetListSkeletonView()
+            if store.isAwaitingFirstLoad {
+                BudgetListSkeletonView(isBesideDetail: selectsInPlace)
                     .transition(.opacity)
             } else if let error = store.error, store.budgets.isEmpty {
                 ErrorView(error: error) {
@@ -48,7 +48,10 @@ struct BudgetListView: View {
         .animation(DesignTokens.Animation.smoothEaseOut, value: store.isLoading)
         // The page carries its own large title; the bar keeps it for the back label.
         .pageTitleInHeader("Budgets")
-        .tabAccountItems(isShown: !selectsInPlace && !store.budgets.isEmpty)
+        .tabAccountItems(
+            isShown: !selectsInPlace && (store.isAwaitingFirstLoad || !store.budgets.isEmpty),
+            showsAmountsToggle: !store.budgets.isEmpty
+        )
         .sheet(isPresented: Binding(
             get: { createBudgetTarget != nil },
             set: { if !$0 { createBudgetTarget = nil } }
@@ -169,10 +172,6 @@ struct BudgetListView: View {
         withAnimation(DesignTokens.Animation.smoothEaseInOut) {
             proxy.scrollTo(hasRow ? selectedBudgetId : Self.yearGridId)
         }
-    }
-
-    private var showsSkeleton: Bool {
-        !store.hasLoadedOnce && store.budgets.isEmpty && store.error == nil
     }
 
     // MARK: - Budget List

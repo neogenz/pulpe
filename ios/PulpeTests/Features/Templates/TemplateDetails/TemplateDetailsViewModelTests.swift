@@ -27,6 +27,8 @@ struct TemplateDetailsViewModelTests {
             Self.line(id: "l2", kind: .expense, amount: 1200)
         ]
 
+        func getAllTemplates() async throws -> [BudgetTemplate] { [] }
+
         func getTemplate(id: String) async throws -> BudgetTemplate {
             if let failure { throw failure }
             return template
@@ -125,6 +127,8 @@ struct TemplateDetailsViewModelTests {
             self.budgetLine = budgetLine
             self.separatedLine = separatedLine
         }
+
+        func getAllTemplates() async throws -> [BudgetTemplate] { [] }
 
         func getTemplate(id: String) async throws -> BudgetTemplate {
             if let failure { throw failure }

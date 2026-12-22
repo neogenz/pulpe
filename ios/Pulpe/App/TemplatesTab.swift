@@ -4,6 +4,11 @@ struct TemplatesTab: View {
     @Environment(AppState.self) private var appState
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var selectedTemplateId: String?
+    @State private var list: TemplateListViewModel
+
+    init(templateService: any TemplateServicing = TemplateService.shared) {
+        _list = State(initialValue: TemplateListViewModel(templateService: templateService))
+    }
 
     var body: some View {
         @Bindable var state = appState
@@ -11,30 +16,30 @@ struct TemplatesTab: View {
         Group {
             // The open iPhone Duo keeps the models beside the lines of the one opened.
             if horizontalSizeClass == .regular {
-                ListBesideDetail {
-                    TemplateListView(selectedTemplateId: $selectedTemplateId)
+                ListBesideDetail(path: $state.templatePath) {
+                    TemplateListView(selectedTemplateId: $selectedTemplateId, viewModel: list)
                         .ignoresForeignKeyboardInset()
                 } detail: {
-                    NavigationStack(path: $state.templatePath) {
-                        Group {
-                            if let selectedTemplateId {
-                                TemplateDetailsView(templateId: selectedTemplateId)
-                                    .id(selectedTemplateId)
-                                    .accessibilityIdentifier("templateDetailsRoot")
-                                    .ignoresForeignKeyboardInset()
-                            } else {
-                                ContentUnavailableView("Choisis un modèle", systemImage: "doc.on.doc")
-                                    .pulpeBackground()
-                                    .ignoresForeignKeyboardInset()
-                            }
+                    Group {
+                        if let selectedTemplateId {
+                            TemplateDetailsView(templateId: selectedTemplateId)
+                                .id(selectedTemplateId)
+                                .accessibilityIdentifier("templateDetailsRoot")
+                                .ignoresForeignKeyboardInset()
+                        } else {
+                            DetailPlaceholder(isLoading: list.isAwaitingFirstLoad) { TemplateDetailsSkeletonView() }
+                                .ignoresForeignKeyboardInset()
                         }
-                        .tabAccountItems(isShown: selectedTemplateId != nil)
-                        .accountDestination()
                     }
+                    .tabAccountItems(
+                        isShown: selectedTemplateId != nil || list.isAwaitingFirstLoad,
+                        showsAmountsToggle: selectedTemplateId != nil
+                    )
+                    .accountDestination()
                 }
             } else {
                 NavigationStack(path: $state.templatePath) {
-                    TemplateListView()
+                    TemplateListView(viewModel: list)
                         .pulpeRootBottomInset()
                         .pulpeStatusBarBlur()
                         .ignoresForeignKeyboardInset()

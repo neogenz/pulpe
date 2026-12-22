@@ -24,7 +24,7 @@ struct SavingsGoalsListView: View {
 
     var body: some View {
         Group {
-            if store.isLoading && store.goals.isEmpty {
+            if store.isAwaitingFirstLoad {
                 SavingsGoalsListSkeletonView()
             } else if store.hasError, let error = store.error {
                 ErrorView(error: error) { await store.forceRefresh() }
@@ -36,7 +36,10 @@ struct SavingsGoalsListView: View {
             }
         }
         .pageTitleInHeader("Objectifs")
-        .tabAccountItems(isShown: onSelect == nil && !store.goals.isEmpty)
+        .tabAccountItems(
+            isShown: onSelect == nil && (store.isAwaitingFirstLoad || !store.goals.isEmpty),
+            showsAmountsToggle: !store.goals.isEmpty
+        )
         .pulpeBackground()
         .sheet(isPresented: $isCreatingGoal, onDismiss: clearPreset) {
             SavingsGoalFormSheet(
@@ -95,6 +98,7 @@ struct SavingsGoalsListView: View {
 
                 presets
             }
+            .padding(.vertical, DesignTokens.Spacing.sm)
         }
         .pulpeRootBottomInset()
     }

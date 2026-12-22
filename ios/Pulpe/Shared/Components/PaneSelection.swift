@@ -9,6 +9,15 @@ extension View {
     }
 }
 
+/// Bleeds past the text column so the row reads as a lifted tile.
+struct PaneSelectionTile: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.button, style: .continuous)
+            .fill(Color.surfaceContainerLowest)
+            .padding(.horizontal, -DesignTokens.Spacing.sm)
+    }
+}
+
 private struct PaneSelectionModifier: ViewModifier {
     let isSelected: Bool
     let lifts: Bool
@@ -17,12 +26,7 @@ private struct PaneSelectionModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background {
-                if isSelected, lifts {
-                    // Bleeds past the text column so the row reads as a lifted tile.
-                    RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.button, style: .continuous)
-                        .fill(Color.surfaceContainerLowest)
-                        .padding(.horizontal, -DesignTokens.Spacing.sm)
-                }
+                if isSelected, lifts { PaneSelectionTile() }
             }
             .contentShape(Rectangle())
             // A tap, not a Button: a swipe that starts on the list means « back » on the page

@@ -36,7 +36,7 @@ struct SkeletonWidthTests {
     /// refused to the list, and what does not fit in the rest slides past the leading edge.
     @Test(arguments: [Screen.budgets, .goals, .models])
     func skeleton_staysInsideTheListPane_underTheTabBarInset(screen: Screen) throws {
-        let panes = ListBesideDetail { screen.skeleton } detail: { Color.clear }
+        let panes = ListBesideDetail(path: .constant(NavigationPath())) { screen.skeleton } detail: { Color.clear }
         let scroll = try #require(Self.scrollView(showing: panes, width: 951, tabBarInset: 84))
         let frame = scroll.convert(scroll.bounds, to: nil)
         #expect(frame.minX == 0)

@@ -3,18 +3,19 @@ import SwiftUI
 struct TemplateListView: View {
     /// Set when a model opens beside the list (the open iPhone Duo) rather than on top of it.
     var selectedTemplateId: Binding<String?>?
+    /// Owned by the tab: the page beside the list has to know whether the models are still loading.
+    let viewModel: TemplateListViewModel
 
     @Environment(AppState.self) private var appState
     @Environment(UserSettingsStore.self) private var userSettingsStore
-    @State private var viewModel = TemplateListViewModel()
     @State private var showCreateTemplate = false
 
     private var isBesideDetail: Bool { selectedTemplateId != nil }
 
     var body: some View {
         Group {
-            if viewModel.isLoading && viewModel.templates.isEmpty {
-                TemplateListSkeletonView()
+            if viewModel.isAwaitingFirstLoad {
+                TemplateListSkeletonView(isBesideDetail: isBesideDetail)
                     .transition(.opacity)
             } else if let error = viewModel.error, viewModel.templates.isEmpty {
                 ErrorView(error: error) {
@@ -33,7 +34,10 @@ struct TemplateListView: View {
         .trackScreen("TemplateList")
         .animation(DesignTokens.Animation.smoothEaseOut, value: viewModel.isLoading)
         .pageTitleInHeader("Modèles")
-        .tabAccountItems(isShown: !isBesideDetail && !viewModel.templates.isEmpty)
+        .tabAccountItems(
+            isShown: !isBesideDetail && (viewModel.isAwaitingFirstLoad || !viewModel.templates.isEmpty),
+            showsAmountsToggle: !viewModel.templates.isEmpty
+        )
         .pulpeBackground()
         .sheet(isPresented: $showCreateTemplate) {
             CreateTemplateView { template in
@@ -93,6 +97,7 @@ struct TemplateListView: View {
                     .foregroundStyle(Color.textSecondary)
                     .padding(.horizontal, DesignTokens.Spacing.xl)
             }
+            .padding(.vertical, DesignTokens.Spacing.sm)
         }
         .pulpeRootBottomInset()
     }
@@ -155,63 +160,53 @@ struct TemplateListView: View {
 
 // MARK: - Skeleton
 
-/// Same regions as `templateList`: the header, a card of three rows, so nothing shifts when
-/// the models land.
+/// Same regions as `templateList`: the title, then three rows, so nothing shifts when the
+/// models land. The first model is the one opened beside the list, so its row is already lifted.
 struct TemplateListSkeletonView: View {
+    var isBesideDetail = false
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-                SkeletonShape(
-                    width: DesignTokens.Skeleton.mediumTextWidth,
-                    height: DesignTokens.Spacing.sectionGap
-                )
-                .padding(.horizontal, DesignTokens.Spacing.xl)
-
-                VStack(spacing: DesignTokens.Spacing.none) {
-                    ForEach(0..<3, id: \.self) { index in
-                        if index > 0 { Divider().overlay(Color.outlineVariant) }
-                        row
+                PageHeader(title: AppLocale.string("Modèles"))
+                Group {
+                    if isBesideDetail {
+                        rows
+                    } else {
+                        rows.pulpeSurfaceCard().padding(.horizontal, DesignTokens.Spacing.lg)
                     }
                 }
-                .padding(.horizontal, DesignTokens.Spacing.lg)
-                .pulpeSurfaceCard()
-                .padding(.horizontal, DesignTokens.Spacing.lg)
+                .shimmering()
             }
+            .padding(.vertical, DesignTokens.Spacing.sm)
         }
-        .shimmering()
         .pulpeBackground()
         .accessibilityLabel("Chargement des modèles")
+    }
+
+    private var rows: some View {
+        VStack(spacing: DesignTokens.Spacing.none) {
+            ForEach(0..<3, id: \.self) { index in
+                if index > 0 { Divider().overlay(Color.outlineVariant) }
+                row.background { if isBesideDetail, index == 0 { PaneSelectionTile() } }
+            }
+        }
+        .padding(.horizontal, DesignTokens.Spacing.lg)
     }
 
     /// Same slots as `TemplateRow`: name over subtitle, the balance over its caption, the chevron.
     private var row: some View {
         HStack(spacing: DesignTokens.Spacing.md) {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                SkeletonShape(
-                    width: DesignTokens.Skeleton.mediumTextWidth,
-                    height: DesignTokens.Skeleton.lineHeight
-                )
-                SkeletonShape(
-                    width: DesignTokens.Skeleton.longTextWidth,
-                    height: DesignTokens.Skeleton.captionHeight
-                )
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
+                SkeletonLine(font: PulpeTypography.rowTitle, width: DesignTokens.Skeleton.mediumTextWidth)
+                SkeletonLine(font: PulpeTypography.captionRegular, width: DesignTokens.Skeleton.longTextWidth)
             }
-            Spacer(minLength: DesignTokens.Spacing.sm)
-            VStack(alignment: .trailing, spacing: DesignTokens.Spacing.xxs) {
-                SkeletonShape(
-                    width: DesignTokens.Skeleton.shortTextWidth,
-                    height: DesignTokens.Skeleton.lineHeight
-                )
-                SkeletonShape(
-                    width: DesignTokens.Skeleton.numericWidth,
-                    height: DesignTokens.Skeleton.captionHeight
-                )
+            .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .trailing, spacing: DesignTokens.Spacing.dividerGap) {
+                SkeletonLine(font: PulpeTypography.rowAmount, width: DesignTokens.Skeleton.compactTextWidth)
+                SkeletonLine(font: PulpeTypography.captionRegular, width: DesignTokens.Skeleton.numericWidth)
             }
-            SkeletonShape(
-                width: DesignTokens.Spacing.xs,
-                height: DesignTokens.Spacing.md,
-                cornerRadius: DesignTokens.CornerRadius.xs
-            )
+            if !isBesideDetail { RowChevron().hidden() }
         }
         .padding(.vertical, DesignTokens.ListRow.verticalPadding + DesignTokens.Spacing.xxs)
         .frame(minHeight: DesignTokens.ListRow.minHeight)
@@ -325,8 +320,17 @@ final class TemplateListViewModel {
     private(set) var isLoading = false
     private(set) var error: Error?
 
-    private let templateService = TemplateService.shared
+    private let templateService: any TemplateServicing
     private var lastLoadTime: Date?
+
+    init(templateService: any TemplateServicing = TemplateService.shared) {
+        self.templateService = templateService
+    }
+
+    /// Nothing to list yet, and not because there is nothing.
+    var isAwaitingFirstLoad: Bool {
+        lastLoadTime == nil && templates.isEmpty && error == nil
+    }
 
     var isLimitReached: Bool {
         templates.count >= AppConfiguration.maxTemplates
@@ -361,7 +365,7 @@ final class TemplateListViewModel {
             templates = fetched.filter(\.isDefaultTemplate) + fetched.filter { !$0.isDefaultTemplate }
             summaries = fetchedSummaries
             lastLoadTime = Date()
-        } catch is CancellationError {
+        } catch where error.isCancellationOrURLCancellation {
             // Task was cancelled, don't update error state
         } catch {
             self.error = error
@@ -395,7 +399,7 @@ final class TemplateListViewModel {
 
 #Preview {
     NavigationStack {
-        TemplateListView()
+        TemplateListView(viewModel: TemplateListViewModel())
     }
     .environment(AppState())
     .environment(UserSettingsStore())

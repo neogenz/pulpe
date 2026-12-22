@@ -44,7 +44,7 @@ struct MainTabView: View {
                 value: Tab.currentMonth
             ) {
                 CurrentMonthTab()
-                    .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom) { tabContentBottomInset = $0 }
+                    .onContainerBottomInset { tabContentBottomInset = $0 }
             }
 
             SwiftUI.Tab(
@@ -53,7 +53,7 @@ struct MainTabView: View {
                 value: Tab.budgets
             ) {
                 BudgetsTab()
-                    .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom) { tabContentBottomInset = $0 }
+                    .onContainerBottomInset { tabContentBottomInset = $0 }
             }
 
             SwiftUI.Tab(
@@ -62,7 +62,7 @@ struct MainTabView: View {
                 value: Tab.savingsGoals
             ) {
                 SavingsGoalsTab()
-                    .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom) { tabContentBottomInset = $0 }
+                    .onContainerBottomInset { tabContentBottomInset = $0 }
             }
 
             // « Patrimoine » ships behind its rollout flag, beside Objectifs as on the web.
@@ -73,7 +73,7 @@ struct MainTabView: View {
                     value: Tab.netWorth
                 ) {
                     NetWorthTab()
-                        .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom) { tabContentBottomInset = $0 }
+                        .onContainerBottomInset { tabContentBottomInset = $0 }
                 }
             }
 
@@ -83,11 +83,11 @@ struct MainTabView: View {
                 value: Tab.templates
             ) {
                 TemplatesTab()
-                    .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom) { tabContentBottomInset = $0 }
+                    .onContainerBottomInset { tabContentBottomInset = $0 }
             }
         }
         .pulpeBackground()
-        .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom) { tabViewBottomInset = $0 }
+        .onContainerBottomInset { tabViewBottomInset = $0 }
         .floatingAddFlow(isVisible: showsFloatingAddButton, tabBarHeight: tabBarHeight)
         // The toast lives in its own window, above sheets: it is told where the tab bar ends.
         .onChange(of: toastBottomClearance, initial: true) { _, clearance in
@@ -275,27 +275,27 @@ struct SavingsGoalsTab: View {
         Group {
             // The open iPhone Duo compares goals: the list stays beside the one projected.
             if horizontalSizeClass == .regular {
-                ListBesideDetail {
+                ListBesideDetail(path: $state.savingsGoalsPath) {
                     SavingsGoalsListView(selectedGoalId: shownGoal?.id) { id in
                         appState.savingsGoalsPath = NavigationPath()
                         selectedGoalId = id
                     }
                     .ignoresForeignKeyboardInset()
                 } detail: {
-                    NavigationStack(path: $state.savingsGoalsPath) {
-                        Group {
-                            if let shownGoal {
-                                SavingsGoalDetailView(goal: shownGoal)
-                                    .id(shownGoal.id)
-                                    .ignoresForeignKeyboardInset()
-                            } else {
-                                ContentUnavailableView("Choisis un objectif", systemImage: "target")
-                                    .pulpeBackground().ignoresForeignKeyboardInset()
-                            }
+                    Group {
+                        if let shownGoal {
+                            SavingsGoalDetailView(goal: shownGoal)
+                                .id(shownGoal.id)
+                                .ignoresForeignKeyboardInset()
+                        } else {
+                            DetailPlaceholder(isLoading: store.isAwaitingFirstLoad) { SavingsGoalDetailSkeletonView() }
+                                .ignoresForeignKeyboardInset()
                         }
-                        .tabAccountItems(isShown: shownGoal != nil)
-                        .modifier(SectionStackDestinations())
                     }
+                    .tabAccountItems(
+                        isShown: shownGoal != nil || store.isAwaitingFirstLoad, showsAmountsToggle: shownGoal != nil
+                    )
+                    .modifier(SectionStackDestinations())
                 }
             } else {
                 NavigationStack(path: $state.savingsGoalsPath) {
@@ -409,26 +409,26 @@ struct BudgetsTab: View {
         @Bindable var state = appState
         let shownBudgetId = shownBudgetId
 
-        return ListBesideDetail {
+        return ListBesideDetail(path: $state.budgetPath) {
             BudgetListView(selectsInPlace: true, selectedBudgetId: shownBudgetId)
                 .ignoresForeignKeyboardInset()
         } detail: {
-            NavigationStack(path: $state.budgetPath) {
-                Group {
-                    if let shownBudgetId {
-                        budgetDestination(
-                            .details(budgetId: shownBudgetId),
-                            budgetService: budgetService, budgetLineService: budgetLineService
-                        )
-                    } else {
-                        ContentUnavailableView("Choisis un mois", systemImage: "calendar")
-                            .pulpeBackground()
-                            .ignoresForeignKeyboardInset()
-                    }
+            Group {
+                if let shownBudgetId {
+                    budgetDestination(
+                        .details(budgetId: shownBudgetId),
+                        budgetService: budgetService, budgetLineService: budgetLineService
+                    )
+                } else {
+                    DetailPlaceholder(isLoading: budgetListStore.isAwaitingFirstLoad) { BudgetDetailsSkeletonView() }
+                        .ignoresForeignKeyboardInset()
                 }
-                .tabAccountItems(isShown: shownBudgetId != nil)
-                .modifier(budgetStackDestinations)
             }
+            .tabAccountItems(
+                isShown: shownBudgetId != nil || budgetListStore.isAwaitingFirstLoad,
+                showsAmountsToggle: shownBudgetId != nil
+            )
+            .modifier(budgetStackDestinations)
         }
         .environment(\.budgetMonthsInSidebar, true)
     }

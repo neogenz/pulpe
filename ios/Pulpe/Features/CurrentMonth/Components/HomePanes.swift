@@ -6,11 +6,15 @@ struct HomePanes<Hero: View, Details: View>: View {
     @ViewBuilder let hero: (HomeHeroPane) -> Hero
     @ViewBuilder let details: Details
 
+    /// Measured apart from the insets: with a sheet's keyboard open they count the keyboard,
+    /// which the page itself ignores.
+    @State private var windowHeight: CGFloat?
+
     var body: some View {
         // Shares of the space offered, read before anything inside is laid out: a chart or a
         // card asking for more room can never widen a pane (#704), and they follow a resize.
         GeometryReader { geometry in
-            let insets = geometry.safeAreaInsets
+            let insets = Self.insets(of: geometry, windowHeight: windowHeight)
             let heroWidth = max(
                 geometry.size.width * DesignTokens.Layout.heroPaneWidthRatio,
                 DesignTokens.Layout.heroPaneMinWidth
@@ -21,7 +25,9 @@ struct HomePanes<Hero: View, Details: View>: View {
                 ))
                     .frame(width: heroWidth)
                     .frame(maxHeight: .infinity)
-                    .ignoresSafeArea(.container, edges: .vertical)
+                    // Every inset, not the container's alone: with a sheet's keyboard open, the home
+                    // indicator's room counts as the keyboard's.
+                    .ignoresSafeArea(edges: .vertical)
 
                 Divider()
                     .ignoresSafeArea()
@@ -30,6 +36,19 @@ struct HomePanes<Hero: View, Details: View>: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .background {
+            Color.clear
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { windowHeight = $0 }
+                .ignoresSafeArea()
+        }
+    }
+
+    private static func insets(of geometry: GeometryProxy, windowHeight: CGFloat?) -> EdgeInsets {
+        var insets = geometry.safeAreaInsets
+        if let windowHeight {
+            insets.bottom = max(windowHeight - geometry.size.height - insets.top, 0)
+        }
+        return insets
     }
 }
 

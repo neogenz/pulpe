@@ -18,6 +18,24 @@ struct SkeletonShape: View {
     }
 }
 
+/// A line of text on its way, in the text's own font: the row keeps its height when the words land.
+struct SkeletonLine: View {
+    let font: Font
+    var width: CGFloat?
+
+    var body: some View {
+        Text(verbatim: " ")
+            .font(font)
+            .frame(idealWidth: width, maxWidth: width ?? .infinity)
+            .overlay {
+                RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.sm)
+                    .fill(Color.skeletonPlaceholder)
+                    .padding(.vertical, DesignTokens.Spacing.xxs)
+            }
+            .accessibilityHidden(true)
+    }
+}
+
 /// A falling line for a curve on its way: a filled block would weigh more than the curve does.
 struct SkeletonCurve: View {
     var body: some View {

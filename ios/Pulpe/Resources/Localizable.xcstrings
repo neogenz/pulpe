@@ -42904,35 +42904,6 @@
         }
       }
     },
-    "Choisis un modèle" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisis un modèle"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pick a template"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wähle eine Vorlage"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scegli un modello"
-          }
-        }
-      }
-    },
     "reste" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -51026,29 +50997,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Da %@ a %@. Ogni mese riceve la sua parte."
-          }
-        }
-      }
-    },
-    "Choisis un mois" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wähl einen Monat"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pick a month"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scegli un mese"
           }
         }
       }

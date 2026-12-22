@@ -6,41 +6,38 @@ struct SavingsGoalsListSkeletonView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
-                headerSkeleton
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                    SkeletonShape(
-                        width: DesignTokens.Skeleton.shortTextWidth,
-                        height: DesignTokens.Skeleton.lineHeight
-                    )
-                    Grid(horizontalSpacing: DesignTokens.GoalTile.gap, verticalSpacing: DesignTokens.GoalTile.gap) {
-                        ForEach(0..<2, id: \.self) { _ in
-                            GridRow {
-                                ForEach(0..<2, id: \.self) { _ in
-                                    SkeletonShape(
-                                        height: DesignTokens.GoalTile.minHeight,
-                                        cornerRadius: DesignTokens.CornerRadius.surface
-                                    )
-                                }
-                            }
-                        }
-                    }
+                PageHeader(title: AppLocale.string("Objectifs"))
+                Group {
+                    SkeletonLine(font: PulpeTypography.subtitleFigure, width: DesignTokens.Skeleton.longTextWidth)
+                        .padding(.horizontal, DesignTokens.Spacing.xl)
+                        .padding(.top, -DesignTokens.Spacing.md)
+                    tiles.padding(.horizontal, DesignTokens.Spacing.lg)
                 }
-                .padding(.horizontal, DesignTokens.Spacing.lg)
+                .shimmering()
             }
             .padding(.vertical, DesignTokens.Spacing.sm)
         }
-        .shimmering()
         .accessibilityLabel("Préparation de tes objectifs")
         .accessibilityIdentifier("savingsGoalsListSkeletonRoot")
     }
 
-    /// `PageHeader` then the total line under it, `xl` margin.
-    private var headerSkeleton: some View {
+    private var tiles: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            SkeletonShape(width: DesignTokens.Skeleton.mediumTextWidth, height: DesignTokens.Spacing.sectionGap)
-            SkeletonShape(width: DesignTokens.Skeleton.longTextWidth, height: DesignTokens.Skeleton.lineHeight)
+            SkeletonLine(font: PulpeTypography.sectionTitle, width: DesignTokens.Skeleton.shortTextWidth)
+                .padding(.horizontal, DesignTokens.Spacing.xs)
+            Grid(horizontalSpacing: DesignTokens.GoalTile.gap, verticalSpacing: DesignTokens.GoalTile.gap) {
+                ForEach(0..<2, id: \.self) { _ in
+                    GridRow {
+                        ForEach(0..<2, id: \.self) { _ in
+                            SkeletonShape(
+                                height: DesignTokens.GoalTile.minHeight,
+                                cornerRadius: DesignTokens.CornerRadius.surface
+                            )
+                        }
+                    }
+                }
+            }
         }
-        .padding(.horizontal, DesignTokens.Spacing.xl)
     }
 }
 

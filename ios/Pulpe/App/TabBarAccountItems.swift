@@ -41,14 +41,19 @@ extension View {
     /// them, never the list: they act on the whole app, and « Mon compte » opens on that side.
     func tabAccountItems(isShown: Bool, showsAmountsToggle: Bool = true) -> some View {
         toolbar {
-            if isShown {
-                // Shared glass would wrap the pair in one wider capsule and push a title in the
-                // middle off centre.
-                ToolbarItem(placement: .primaryAction) {
+            // Shared glass would wrap the pair in one wider capsule and push a title in the
+            // middle off centre.
+            ToolbarItem(placement: .primaryAction) {
+                if isShown {
                     TabBarAccountItems(showsAmountsToggle: showsAmountsToggle)
+                } else {
+                    // On the iPhone Duo a bar with no item collapses: the title would rise by its height.
+                    Color.clear
+                        .frame(width: DesignTokens.TapTarget.minimum, height: DesignTokens.TapTarget.minimum)
+                        .accessibilityHidden(true)
                 }
-                .sharedBackgroundHiddenWhereAvailable()
             }
+            .sharedBackgroundHiddenWhereAvailable()
         }
     }
 }
