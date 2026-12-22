@@ -249,6 +249,15 @@ it("labels each coming month's bar with its amount", async () => {
   expect(view.getByText(/^Ça se resserre en/)).toBeTruthy();
 });
 
+it("lets the month's caption go under its figure instead of out of the card", async () => {
+  const view = await show();
+  const caption = view.getByText(/^fin /);
+
+  expect(StyleSheet.flatten(caption.parent?.props.style)).toMatchObject({
+    flexWrap: "wrap",
+  });
+});
+
 it("reads the tapped month above the bars, in ink unless it is short", async () => {
   const view = await show();
   const colorOf = (text: string) =>

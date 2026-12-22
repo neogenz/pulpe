@@ -294,6 +294,7 @@ const styles = StyleSheet.create({
   card: { borderRadius: RADIUS.formCard, padding: SPACING.md, gap: SPACING.xs },
   readout: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "baseline",
     gap: SPACING.sm,
     marginTop: SPACING.sm,
