@@ -1,14 +1,10 @@
 import { fireEvent, render } from "@testing-library/react-native";
-import { StyleSheet, useWindowDimensions } from "react-native";
+import { StyleSheet } from "react-native";
 import { PaperProvider } from "react-native-paper";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { WelcomeStep } from "./welcome-step";
 
-jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
-  __esModule: true,
-  default: jest.fn(),
-}));
 jest.mock("react-native-reanimated", () => {
   const { View } = jest.requireActual("react-native");
   return {
@@ -50,19 +46,12 @@ const INSETS = { top: 24, left: 0, right: 0, bottom: 48 };
 const BRAND = 44;
 const FULL_STAGE = 316;
 
-/** The height left to the illustration once each part reported its own. */
-async function stageHeight(sizes: {
-  fontScale: number;
+/** The page once each part reported its height, and what is left to the illustration. */
+async function welcome(sizes: {
   viewport: number;
   words: number;
   buttons: number;
 }) {
-  jest.mocked(useWindowDimensions).mockReturnValue({
-    width: 411,
-    height: sizes.viewport,
-    scale: 2.625,
-    fontScale: sizes.fontScale,
-  });
   const view = await render(
     <SafeAreaProvider
       initialMetrics={{
@@ -83,50 +72,63 @@ async function stageHeight(sizes: {
     await fireEvent(view.getByTestId(testID), "layout", {
       nativeEvent: { layout: { x: 0, y: 0, width: 411, height } },
     });
-  const stage = view.getByTestId("welcome-stage", {
+  const stage = view.queryByTestId("welcome-stage", {
     includeHiddenElements: true,
   });
-  return StyleSheet.flatten(stage.props.style).height as number;
+  const stageHeight: number =
+    stage === null ? 0 : StyleSheet.flatten(stage.props.style).height;
+  return {
+    view,
+    stageHeight,
+    linkBottom: INSETS.top + BRAND + stageHeight + sizes.words + sizes.buttons,
+  };
 }
 
-it("gives larger text its room, so the sign-in link stays above the system bar", async () => {
-  const sizes = { fontScale: 1.3, viewport: 731, words: 193, buttons: 245 };
-
-  const stage = await stageHeight(sizes);
-
-  const linkBottom = INSETS.top + BRAND + stage + sizes.words + sizes.buttons;
-  expect(linkBottom).toBeLessThanOrEqual(sizes.viewport - INSETS.bottom);
-});
-
-it("keeps the illustration whole where the larger text fits beside it", async () => {
-  expect(
-    await stageHeight({
-      fontScale: 1.3,
-      viewport: 1000,
-      words: 193,
-      buttons: 245,
-    }),
-  ).toBe(FULL_STAGE);
-});
-
-it("moves nothing at the normal text size", async () => {
-  expect(
-    await stageHeight({
-      fontScale: 1,
+// 411×731 dp with Google, the size of the CI's phone.
+it.each([
+  { fontScale: 1, words: 150, buttons: 240 },
+  { fontScale: 1.3, words: 193, buttons: 245 },
+])(
+  "keeps the sign-in link above the system bar of a small phone at $fontScale",
+  async ({ words, buttons }) => {
+    const { stageHeight, linkBottom } = await welcome({
       viewport: 731,
-      words: 150,
-      buttons: 240,
-    }),
-  ).toBe(FULL_STAGE);
+      words,
+      buttons,
+    });
+
+    expect(stageHeight).toBeGreaterThan(0);
+    expect(linkBottom).toBeLessThanOrEqual(731 - INSETS.bottom);
+  },
+);
+
+it("shows the illustration whole on a taller phone", async () => {
+  const { stageHeight } = await welcome({
+    viewport: 914,
+    words: 150,
+    buttons: 240,
+  });
+
+  expect(stageHeight).toBe(FULL_STAGE);
 });
 
-it("lets the page scroll rather than shrink the illustration to nothing", async () => {
-  expect(
-    await stageHeight({
-      fontScale: 2,
-      viewport: 731,
-      words: 420,
-      buttons: 420,
-    }),
-  ).toBeCloseTo(FULL_STAGE * 0.4);
+it("leaves the illustration out rather than under half its size", async () => {
+  const { stageHeight } = await welcome({
+    viewport: 731,
+    words: 420,
+    buttons: 420,
+  });
+
+  expect(stageHeight).toBe(0);
+});
+
+it("keeps the illustration's words at its own size, and lets the page's grow", async () => {
+  const { view } = await welcome({ viewport: 914, words: 150, buttons: 240 });
+  const isFixed = (key: string) =>
+    view.getByText(`onboarding.welcome.${key}`, { includeHiddenElements: true })
+      .props.allowFontScaling === false;
+
+  for (const key of ["rent", "merchant", "pointed", "encrypted"])
+    expect(isFixed(`stickers.${key}`)).toBe(true);
+  expect(isFixed("title")).toBe(false);
 });

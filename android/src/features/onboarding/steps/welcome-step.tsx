@@ -5,10 +5,10 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
   type LayoutChangeEvent,
   type StyleProp,
+  type TextProps,
   type ViewStyle,
 } from "react-native";
 import Animated, {
@@ -50,8 +50,8 @@ import { beginOnboarding, configureSocialUser } from "../onboarding-store";
 const SAMPLE = { income: 6200, charges: 3021.5, savings: 588 } as const;
 const STAGE_HEIGHT = 316;
 const BRAND_HEIGHT = 44;
-/** Smaller than this the illustration says nothing any more: the page scrolls instead. */
-const MIN_STAGE_SCALE = 0.4;
+/** Smaller than this the illustration says nothing any more: its room goes to the words. */
+const MIN_STAGE_SCALE = 0.5;
 
 /**
  * The pitch, and the fork between the two signup paths. Google is offered
@@ -66,24 +66,20 @@ export function WelcomeStep() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSigningIn, setIsSigningIn] = useState(false);
 
-  const { fontScale } = useWindowDimensions();
   const [viewportHeight, setViewportHeight] = useState(0);
   const [wordsHeight, setWordsHeight] = useState(0);
   const [buttonsHeight, setButtonsHeight] = useState(0);
   const isMeasured = viewportHeight > 0 && wordsHeight > 0 && buttonsHeight > 0;
-  // Larger text takes its room from the illustration, so the way in to an
-  // existing account stays on the first screen.
-  const stageScale =
-    fontScale > 1 && isMeasured
-      ? stageScaleFor(
-          viewportHeight -
-            insets.top -
-            BRAND_HEIGHT -
-            wordsHeight -
-            buttonsHeight -
-            insets.bottom,
-        )
-      : 1;
+  // The illustration takes the room that is left, so the way in to an existing
+  // account stays on the first screen.
+  const room =
+    viewportHeight -
+    insets.top -
+    BRAND_HEIGHT -
+    wordsHeight -
+    buttonsHeight -
+    insets.bottom;
+  const stageScale = isMeasured ? Math.min(1, room / STAGE_HEIGHT) : 1;
 
   const now = new Date();
 
@@ -122,26 +118,30 @@ export function WelcomeStep() {
           <Text style={styles.brandName}>pulpe</Text>
         </View>
 
-        <Animated.View
-          entering={shouldReduceMotion ? undefined : FadeInDown.delay(100)}
-          testID="welcome-stage"
-          style={{ height: STAGE_HEIGHT * stageScale }}
-          accessible={false}
-          importantForAccessibility="no-hide-descendants"
-        >
-          <View style={[styles.stage, { transform: [{ scale: stageScale }] }]}>
-            <View style={styles.ring}>
-              <OnboardingBudgetRing
-                {...SAMPLE}
-                currency="CHF"
-                subtitle={`CHF · ${formatMonthName(now.getMonth() + 1, now.getFullYear(), locale)}`}
-              />
+        {stageScale >= MIN_STAGE_SCALE && (
+          <Animated.View
+            entering={shouldReduceMotion ? undefined : FadeInDown.delay(100)}
+            testID="welcome-stage"
+            style={{ height: STAGE_HEIGHT * stageScale }}
+            accessible={false}
+            importantForAccessibility="no-hide-descendants"
+          >
+            <View
+              style={[styles.stage, { transform: [{ scale: stageScale }] }]}
+            >
+              <View style={styles.ring}>
+                <OnboardingBudgetRing
+                  {...SAMPLE}
+                  currency="CHF"
+                  subtitle={`CHF · ${formatMonthName(now.getMonth() + 1, now.getFullYear(), locale)}`}
+                />
+              </View>
+              <RentSticker style={[styles.rent, tilt(-6)]} />
+              <PointedSticker style={[styles.pointed, tilt(5)]} />
+              <EncryptedSticker style={[styles.encrypted, tilt(-3)]} />
             </View>
-            <RentSticker style={[styles.rent, tilt(-6)]} />
-            <PointedSticker style={[styles.pointed, tilt(5)]} />
-            <EncryptedSticker style={[styles.encrypted, tilt(-3)]} />
-          </View>
-        </Animated.View>
+          </Animated.View>
+        )}
 
         <Animated.View
           entering={shouldReduceMotion ? undefined : FadeInDown.delay(250)}
@@ -220,10 +220,6 @@ export function WelcomeStep() {
   );
 }
 
-function stageScaleFor(room: number) {
-  return Math.min(1, Math.max(MIN_STAGE_SCALE, room / STAGE_HEIGHT));
-}
-
 function heightTo(setHeight: (height: number) => void) {
   return (event: LayoutChangeEvent) =>
     setHeight(event.nativeEvent.layout.height);
@@ -231,6 +227,11 @@ function heightTo(setHeight: (height: number) => void) {
 
 function tilt(degrees: number) {
   return { transform: [{ rotate: `${degrees}deg` }] };
+}
+
+/** The words of the illustration are drawn with it: they keep its size, not the user's text size. */
+function StickerText(props: TextProps) {
+  return <Text {...props} allowFontScaling={false} />;
 }
 
 /** A card pinned on the ring, tilted like a sticker, opaque so the ring does not show through. */
@@ -270,10 +271,12 @@ function RentSticker({ style }: { style: StyleProp<ViewStyle> }) {
         />
       </StickerDisc>
       <View style={styles.stack}>
-        <Text style={styles.stickerCaption}>
+        <StickerText style={styles.stickerCaption}>
           {t("onboarding.welcome.stickers.rent")}
-        </Text>
-        <Text style={styles.stickerFigure}>{formatAmount(1850, "CHF")}</Text>
+        </StickerText>
+        <StickerText style={styles.stickerFigure}>
+          {formatAmount(1850, "CHF")}
+        </StickerText>
       </View>
     </Sticker>
   );
@@ -291,14 +294,16 @@ function PointedSticker({ style }: { style: StyleProp<ViewStyle> }) {
         />
       </StickerDisc>
       <View style={styles.stack}>
-        <Text style={styles.stickerLabel}>
+        <StickerText style={styles.stickerLabel}>
           {t("onboarding.welcome.stickers.merchant")}
-        </Text>
-        <Text style={styles.stickerCaption}>
+        </StickerText>
+        <StickerText style={styles.stickerCaption}>
           {t("onboarding.welcome.stickers.pointed")}
-        </Text>
+        </StickerText>
       </View>
-      <Text style={styles.stickerFigure}>{formatAmount(84.3, "CHF")}</Text>
+      <StickerText style={styles.stickerFigure}>
+        {formatAmount(84.3, "CHF")}
+      </StickerText>
     </Sticker>
   );
 }
@@ -314,9 +319,9 @@ function EncryptedSticker({ style }: { style: StyleProp<ViewStyle> }) {
           color={ENTRY_COLORS.lockInk}
         />
       </StickerDisc>
-      <Text style={styles.stickerLabel}>
+      <StickerText style={styles.stickerLabel}>
         {t("onboarding.welcome.stickers.encrypted")}
-      </Text>
+      </StickerText>
     </Sticker>
   );
 }

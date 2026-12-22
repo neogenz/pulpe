@@ -104,11 +104,16 @@ export function OnboardingBudgetRing({
         style={[StyleSheet.absoluteFill, styles.centre]}
         pointerEvents="none"
       >
-        <Text style={styles.label}>{label}</Text>
-        <Text style={styles.figure} numberOfLines={1}>
+        {/* Drawn inside a ring of a fixed size, which larger text would overflow. */}
+        <Text style={styles.label} allowFontScaling={false}>
+          {label}
+        </Text>
+        <Text style={styles.figure} numberOfLines={1} allowFontScaling={false}>
           {formatAmount(available, currency)}
         </Text>
-        <Text style={styles.subtitle}>{subtitle}</Text>
+        <Text style={styles.subtitle} allowFontScaling={false}>
+          {subtitle}
+        </Text>
       </View>
     </View>
   );

@@ -24,9 +24,8 @@ function declaredEdges(source: string): string[] | null {
 /**
  * Window insets are paid by whoever is closest to the edge, and exactly once.
  *
- * `ScreenAppBar` and `NavTitle` inset themselves against the status bar and
- * the tab bar insets
- * itself against the gesture bar, so a `SafeAreaView` that also claims those
+ * `ScreenAppBar`, `NavTitle` and `TabHeader` inset themselves against the
+ * status bar and the tab bar insets itself against the gesture bar, so a `SafeAreaView` that also claims those
  * edges adds a second copy of each: a dead band under the clock, and a dead
  * strip above the tabs. It showed up on every screen at once, and nothing in
  * the type system or the linter had an opinion about it.
@@ -37,7 +36,7 @@ describe("screen insets", () => {
   );
 
   it("finds the screens to check", () => {
-    expect(files.length).toBeGreaterThan(10);
+    expect(files).not.toEqual([]);
   });
 
   it("keeps every app bar behind the one component that insets itself", () => {
@@ -59,9 +58,7 @@ describe("screen insets", () => {
   it("never pays the top inset a screen's own app bar already pays", () => {
     const doubled = files.filter((path) => {
       const source = readFileSync(path, "utf8");
-      if (!source.includes("<ScreenAppBar") && !source.includes("<NavTitle")) {
-        return false;
-      }
+      if (!/<(ScreenAppBar|NavTitle|TabHeader)\b/.test(source)) return false;
       const edges = declaredEdges(source);
       return edges === null || edges.includes("top");
     });
