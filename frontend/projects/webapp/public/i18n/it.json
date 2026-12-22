@@ -354,7 +354,7 @@
     "organizationDescription": "Ritrova gli elementi che usi per organizzare le tue finanze.",
     "tags": {
       "title": "I miei tag",
-      "description": "Guarda i tag personali disponibili su tutti i tuoi dispositivi.",
+      "description": "Crea, rinomina o elimina i tuoi tag.",
       "loading": "Carico i tuoi tag...",
       "countOne": "{{ count }} tag personale",
       "countMany": "{{ count }} tag personali",
@@ -362,7 +362,14 @@
       "emptyTitle": "Nessun tag personale",
       "emptyMessage": "I tag che crei segnando una spesa o aggiungendo una previsione compariranno qui.",
       "errorTitle": "Non riesco a caricare i tuoi tag",
-      "errorMessage": "Il caricamento si è bloccato. Riprova per ritrovare il tuo catalogo."
+      "errorMessage": "Il caricamento si è bloccato. Riprova per ritrovare il tuo catalogo.",
+      "create": "Crea un tag",
+      "rename": "Rinomina il tag",
+      "nameLabel": "Nome del tag",
+      "menu": "Azioni per il tag {{ name }}",
+      "deleteTitle": "Eliminare questo tag?",
+      "deleteMessage": "«{{ name }}» verrà tolto dalle previsioni e dai movimenti che lo portano. Questi restano, con il loro importo e gli altri tag.",
+      "deleteSuccess": "Tag eliminato"
     },
     "howItWorks": "Come funziona?",
     "howItWorksDetail": "Se sei pagato il 27, il tuo budget di gennaio copre dal 27 dicembre al 26 gennaio. Così pianifichi le tue spese sul tuo vero ritmo finanziario.",

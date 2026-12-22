@@ -354,7 +354,7 @@
     "organizationDescription": "Find the items you use to organise your finances.",
     "tags": {
       "title": "My tags",
-      "description": "See the personal tags available on all your devices.",
+      "description": "Create, rename or delete your tags.",
       "loading": "Loading your tags...",
       "countOne": "{{ count }} personal tag",
       "countMany": "{{ count }} personal tags",
@@ -362,7 +362,14 @@
       "emptyTitle": "No personal tag",
       "emptyMessage": "The tags you create while noting an expense or adding a planned item will show up here.",
       "errorTitle": "Couldn't load your tags",
-      "errorMessage": "Loading stalled. Try again to get your catalogue back."
+      "errorMessage": "Loading stalled. Try again to get your catalogue back.",
+      "create": "Create a tag",
+      "rename": "Rename tag",
+      "nameLabel": "Tag name",
+      "menu": "Actions for the tag {{ name }}",
+      "deleteTitle": "Delete this tag?",
+      "deleteMessage": "“{{ name }}” will be removed from the planned items and activity that carry it. They stay, with their amount and other tags.",
+      "deleteSuccess": "Tag deleted"
     },
     "howItWorks": "How does it work?",
     "howItWorksDetail": "If you're paid on the 27th, your January budget covers 27 December to 26 January. That way you plan your spending on your real financial rhythm.",
