@@ -45,6 +45,9 @@ export function useRevealScroll(keyboardHeight: number, isVisible = true) {
   function reveal() {
     const scroll = scrollRef.current;
     const content = contentRef.current;
+    // The block is held while the keyboard is down: tapped again, a field that
+    // kept the focus announces nothing, and still has to come back into sight.
+    if (keyboardHeight === 0) return;
     if (revealed.current === null || scroll == null || content == null) return;
     revealed.current.measureLayout(content, (_x, top, _width, height) => {
       const y = revealOffset({ top, height, ...viewport.current });
@@ -57,15 +60,11 @@ export function useRevealScroll(keyboardHeight: number, isVisible = true) {
     reveal();
   }
 
-  // A refused form gives the focus up while it is sent, keyboard still open:
-  // its block is held until the keyboard leaves, or its error would be hidden.
-  useEffect(() => {
-    if (keyboardHeight === 0) revealed.current = null;
-  }, [keyboardHeight]);
-
   // A sheet that closed opens again at its top, and no scroll event says so.
   useEffect(() => {
-    if (!isVisible) viewport.current.offset = 0;
+    if (isVisible) return;
+    viewport.current.offset = 0;
+    revealed.current = null;
   }, [isVisible]);
 
   return {
@@ -78,6 +77,8 @@ export function useRevealScroll(keyboardHeight: number, isVisible = true) {
       innerViewRef: contentRef as RefObject<View>,
       keyboardShouldPersistTaps: "handled" as const,
       scrollEventThrottle: 16,
+      // Reached only by a field outside any `FieldBlock`: nothing is held for it.
+      onFocus: () => setRevealed(null),
       onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
         viewport.current.offset = event.nativeEvent.contentOffset.y;
       },

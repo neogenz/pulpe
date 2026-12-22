@@ -26,7 +26,7 @@ import {
   useHeroColors,
   useV2Colors,
 } from "@/core/ui/scheme-colors";
-import { EMPHASIS, FAB_CLEARANCE, RADIUS, SPACING } from "@/core/ui/theme";
+import { FAB_CLEARANCE, RADIUS, SPACING } from "@/core/ui/theme";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import {
@@ -339,19 +339,17 @@ export default function BudgetLineDetailScreen() {
               user's to lift: it stays on screen and says how. */}
           {isPostponeEligible(line, transactions.length) &&
             (isPostponeTargetMissing ? (
-              <View style={styles.unavailable}>
-                <LedgerRow
-                  title={t("budgets.actions.line.postpone")}
-                  subtitle={t(
-                    elidedKey(
-                      "budgets.actions.line.createTargetBudget",
-                      targetMonthName,
-                    ),
-                    { month: targetMonthName },
-                  )}
-                  accessibilityState={{ disabled: true }}
-                />
-              </View>
+              <LedgerRow
+                title={t("budgets.actions.line.postpone")}
+                subtitle={t(
+                  elidedKey(
+                    "budgets.actions.line.createTargetBudget",
+                    targetMonthName,
+                  ),
+                  { month: targetMonthName },
+                )}
+                isUnavailable
+              />
             ) : (
               <LedgerRow
                 title={t("budgets.actions.line.postpone")}
@@ -425,7 +423,6 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   fill: { height: "100%", borderRadius: RADIUS.full },
-  unavailable: { opacity: EMPHASIS.disabled },
   oneOffNote: { paddingHorizontal: SPACING.xs, marginTop: -SPACING.xs },
   fab: { position: "absolute", right: SPACING.md, bottom: SPACING.md },
 });

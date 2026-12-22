@@ -2,6 +2,7 @@ import type { SupportedCurrency } from "pulpe-shared";
 import { StyleSheet, View } from "react-native";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { useTipsStore } from "@/core/tips/tips-store";
 import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
 import { areAmountsHidden } from "@/core/ui/amount-visibility";
 import { capitalizeFirst, formatRelativeDay } from "@/core/ui/date-format";
@@ -65,6 +66,10 @@ export function HomeTodoCard({
 }: HomeTodoCardProps) {
   const { locale, t } = useTranslation();
   const hero = useHeroColors();
+  // The « Pointage » tip says the same thing, and pushes the note under the « + ».
+  const isTipOpen =
+    useTipsStore((state) => !state.dismissedIds.includes("checking")) &&
+    uncheckedCount > 0;
 
   if (uncheckedCount === 0 && drifts.length === 0 && recap === undefined)
     return null;
@@ -166,7 +171,7 @@ export function HomeTodoCard({
         {rows}
       </LedgerCard>
       {/* After the card, so the arrow is drawn over its top edge. */}
-      <HandNoteSlot>{t("home.todo.hint")}</HandNoteSlot>
+      {!isTipOpen && <HandNoteSlot>{t("home.todo.hint")}</HandNoteSlot>}
     </View>
   );
 }

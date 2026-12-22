@@ -14,6 +14,7 @@ describe("the legal sentence of the onboarding", () => {
     const { welcome, registration } = catalog.onboarding;
     const commitment = (sentence: string) => sentence.split(verb)[1];
 
+    expect(commitment(welcome.legal)).toBeTruthy();
     expect(commitment(registration.legal)).toBe(commitment(welcome.legal));
   });
 });

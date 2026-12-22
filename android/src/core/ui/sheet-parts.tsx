@@ -186,7 +186,11 @@ export function FormCard({
   return (
     <View
       testID={testID}
-      style={[styles.card, { borderColor: v2.line }, cardSurface]}
+      style={[
+        cardSurface,
+        styles.card,
+        { borderColor: cardSurface.borderColor ?? v2.line },
+      ]}
     >
       {rows.map((row, index) => (
         <Fragment key={row.key ?? index}>

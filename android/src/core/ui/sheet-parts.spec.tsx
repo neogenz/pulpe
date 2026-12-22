@@ -10,6 +10,7 @@ import {
   SheetLabel,
   SheetTextField,
 } from "./sheet-parts";
+import { V2_COLORS } from "./theme";
 
 const inProvider = (node: React.ReactNode) => (
   <PaperProvider>{node}</PaperProvider>
@@ -73,6 +74,24 @@ describe("FormRow", () => {
 });
 
 describe("FormCard", () => {
+  // White on the sheet's own near-white: without its ring the card has no edge.
+  it("keeps a visible ring on a light sheet", async () => {
+    const view = await render(
+      inProvider(
+        <FormCard testID="card">
+          <FormRow label="Un" />
+        </FormCard>,
+      ),
+    );
+
+    expect(
+      StyleSheet.flatten(view.getByTestId("card").props.style),
+    ).toMatchObject({
+      borderColor: V2_COLORS.light.line,
+      borderWidth: StyleSheet.hairlineWidth,
+    });
+  });
+
   it("skips what a row left out and splits the others by hairlines", async () => {
     const view = await render(
       inProvider(

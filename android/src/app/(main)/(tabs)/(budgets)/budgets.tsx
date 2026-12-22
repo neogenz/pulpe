@@ -412,7 +412,6 @@ function MonthCell({
   t: typeof translate;
   onOpen: () => void;
 }) {
-  const theme = useTheme();
   const hero = useHeroColors();
   const v2 = useV2Colors();
   const financial = useFinancialColors();

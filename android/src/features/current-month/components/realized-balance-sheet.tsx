@@ -364,7 +364,6 @@ function KindTile({
   tint: string;
   children: ReactNode;
 }) {
-  const theme = useTheme();
   const cardSurface = useCardSurface();
 
   return (

@@ -1,4 +1,5 @@
 import { Redirect } from "expo-router";
+import { useEffect } from "react";
 import { Linking, StyleSheet, View } from "react-native";
 import { ActivityIndicator, useTheme } from "react-native-paper";
 
@@ -6,6 +7,7 @@ import { useSessionStore } from "@/core/auth/session-store";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { useLandingPreference } from "@/core/navigation/landing-preference";
 import { landingRoute } from "@/core/navigation/route-gates";
+import { useSystemStore } from "@/core/system/system-store";
 import { APP_URLS } from "@/core/ui/app-urls";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
 import {
@@ -66,6 +68,18 @@ function VaultBootstrapScreen({
   const theme = useTheme();
   const { t } = useTranslation();
   const signOut = useSessionStore((state) => state.signOut);
+
+  // Opened during a maintenance, the vault request failed behind that screen:
+  // asked again once it lifts, or the user lands on an error the server no longer has.
+  useEffect(
+    () =>
+      useSystemStore.subscribe((current, previous) => {
+        if (previous.gate === "maintenance" && current.gate === "ok") {
+          void bootstrapVault();
+        }
+      }),
+    [],
+  );
 
   if (failure === null) {
     return (

@@ -66,6 +66,9 @@ jest.mock("@/core/system/privacy-shield", () => ({
 jest.mock("@/core/system/system-gate-screen", () => ({
   SystemGateScreen: () => null,
 }));
+jest.mock("@/core/system/system-store", () => ({
+  useSystemStore: jest.requireActual("zustand").create(() => ({ gate: "ok" })),
+}));
 jest.mock("@/core/system/whats-new-sheet", () => ({
   WhatsNewSheet: () => null,
 }));

@@ -86,6 +86,8 @@ interface LedgerRowProps {
   onLongPress?: () => void;
   /** Mid-request: the row steps back until the server answers. */
   isPending?: boolean;
+  /** Not possible yet: only the title fades, the subtitle says what would lift it. */
+  isUnavailable?: boolean;
   accessibilityLabel?: string;
   accessibilityHint?: string;
   /** For a row that is a choice: selected, or disabled when locked. */
@@ -108,9 +110,10 @@ export function LedgerRow({
   onPress,
   onLongPress,
   isPending = false,
+  isUnavailable = false,
   accessibilityLabel,
   accessibilityHint,
-  accessibilityState,
+  accessibilityState = isUnavailable ? { disabled: true } : undefined,
   testID,
 }: LedgerRowProps) {
   const theme = useTheme();
@@ -129,6 +132,7 @@ export function LedgerRow({
             color: isDestructive
               ? financial.destructive
               : theme.colors.onSurface,
+            opacity: isUnavailable ? EMPHASIS.disabled : 1,
           }}
         >
           {title}
@@ -222,8 +226,6 @@ const styles = StyleSheet.create({
     marginHorizontal: SPACING.md,
     overflow: "hidden",
   },
-  openTop: { borderTopWidth: 0 },
-  openBottom: { borderBottomWidth: 0 },
   segmentFirst: {
     borderTopLeftRadius: RADIUS.card,
     borderTopRightRadius: RADIUS.card,
@@ -259,9 +261,12 @@ export function LedgerSegment({
       style={[
         styles.segment,
         cardSurface,
-        // The dark edge runs around the whole card, never between two rows.
-        !isFirst && styles.openTop,
-        !isLast && styles.openBottom,
+        // The dark edge runs around the whole card, never between two rows. Both
+        // widths are always given, for the reason `useCardSurface` states.
+        {
+          borderTopWidth: isFirst ? cardSurface.borderWidth : 0,
+          borderBottomWidth: isLast ? cardSurface.borderWidth : 0,
+        },
         isFirst && styles.segmentFirst,
         isLast && styles.segmentLast,
       ]}

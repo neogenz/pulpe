@@ -53,12 +53,28 @@ describe("useRevealScroll", () => {
     expect(scrollTo).toHaveBeenLastCalledWith({ y: 300 });
   });
 
-  it("lets go of the block once the keyboard leaves", async () => {
+  it("leaves the scroll alone while the keyboard is down, then finds the block again", async () => {
     const { result, rerender, scrollTo, resize } = await drawScroll();
     await resize(700);
     await act(() => result.current.setRevealed(block));
 
     await rerender({ keyboard: 0 });
+    await resize(200);
+
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    await rerender({ keyboard: 300 });
+    await resize(200);
+
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 300 });
+  });
+
+  it("lets go of the block when a field outside any block takes the focus", async () => {
+    const { result, scrollTo, resize } = await drawScroll();
+    await resize(700);
+    await act(() => result.current.setRevealed(block));
+
+    await act(() => result.current.scrollProps.onFocus());
     await resize(200);
 
     expect(scrollTo).not.toHaveBeenCalled();

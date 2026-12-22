@@ -37,8 +37,6 @@ const MINIMUM_SCALE = 0.5;
 /** A highlighted figure stops growing here: past it the shrunk text would no longer fill its band. */
 const HIGHLIGHT_MAX_FONT_SCALE = 1.3;
 
-/** The board prints a deficit with a true minus sign, not a hyphen. */
-
 interface HeroAmountProps {
   value: number;
   currency: SupportedCurrency;

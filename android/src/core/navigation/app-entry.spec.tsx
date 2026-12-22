@@ -1,8 +1,9 @@
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import * as SplashScreen from "expo-splash-screen";
 
 import RootLayout from "@/app/_layout";
 import IndexRoute from "@/app/index";
+import { useSystemStore } from "@/core/system/system-store";
 import { bootstrapVault } from "@/core/vault/vault-store";
 
 const mockRetrySession = jest.fn();
@@ -121,6 +122,9 @@ jest.mock("@/core/system/privacy-shield", () => ({
 }));
 jest.mock("@/core/system/system-gate-screen", () => ({
   SystemGateScreen: () => null,
+}));
+jest.mock("@/core/system/system-store", () => ({
+  useSystemStore: jest.requireActual("zustand").create(() => ({ gate: "ok" })),
 }));
 jest.mock("@/core/system/whats-new-sheet", () => ({
   WhatsNewSheet: () => null,
@@ -249,6 +253,18 @@ it("holds loading and makes a failed vault bootstrap retryable", async () => {
   // A vault that keeps refusing must not hold the user on a retry forever.
   await fireEvent.press(failed.getByText("common.signOut"));
   expect(mockSignOut).toHaveBeenCalledTimes(1);
+});
+
+it("asks for the vault again by itself once a maintenance lifts", async () => {
+  Object.assign(mockSession, { status: "authenticated" });
+  Object.assign(mockVault, { bootstrapFailure: "unavailable" });
+  await render(<IndexRoute />);
+
+  await act(async () => useSystemStore.setState({ gate: "maintenance" }));
+  expect(mockedBootstrapVault).not.toHaveBeenCalled();
+
+  await act(async () => useSystemStore.setState({ gate: "ok" }));
+  expect(mockedBootstrapVault).toHaveBeenCalledTimes(1);
 });
 
 it("tells an account scheduled for deletion why retrying will not help", async () => {
