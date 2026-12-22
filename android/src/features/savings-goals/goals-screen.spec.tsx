@@ -15,6 +15,7 @@ const mockGoals = {
   refetch: jest.fn(async () => undefined),
 };
 const mockProgress: Record<string, unknown> = {};
+let mockHasSeenIntro = true;
 
 jest.mock("expo-router", () => ({
   router: { push: jest.fn(), setParams: jest.fn() },
@@ -43,7 +44,7 @@ jest.mock("@/features/savings-goals/goals-queries", () => ({
   useSavingsGoalsProgress: () => mockProgress,
 }));
 jest.mock("@/features/savings-goals/goals-intro-gate", () => ({
-  hasSeenGoalsIntro: () => true,
+  hasSeenGoalsIntro: () => mockHasSeenIntro,
   markGoalsIntroSeen: jest.fn(),
 }));
 jest.mock("@/features/savings-goals/components/goal-form-sheet", () => ({
@@ -79,7 +80,25 @@ beforeEach(() => {
   jest.clearAllMocks();
   useAmountVisibility.setState({ areAmountsHidden: false });
   mockGoals.data = [];
+  mockGoals.isPending = false;
+  mockHasSeenIntro = true;
   for (const key of Object.keys(mockProgress)) delete mockProgress[key];
+});
+
+it("keeps its title in place while the goals are on their way", async () => {
+  mockGoals.isPending = true;
+  const view = await renderScreen();
+
+  expect(view.getByText("goals.list.title")).toBeTruthy();
+  expect(view.getByLabelText("common.loading")).toBeTruthy();
+});
+
+it("shows no title before the intro, which has none", async () => {
+  mockGoals.isPending = true;
+  mockHasSeenIntro = false;
+  const view = await renderScreen();
+
+  expect(view.queryByText("goals.list.title")).toBeNull();
 });
 
 it("offers the first goal and three starting points when there is none", async () => {

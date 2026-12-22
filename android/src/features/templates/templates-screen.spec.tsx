@@ -65,7 +65,16 @@ beforeEach(() => {
   jest.clearAllMocks();
   useAmountVisibility.setState({ areAmountsHidden: false });
   mockTemplates.data = [];
+  mockTemplates.isPending = false;
   mockSummaries = new Map();
+});
+
+it("keeps its title in place while the models are on their way", async () => {
+  mockTemplates.isPending = true;
+  const view = await renderScreen();
+
+  expect(view.getByText("templates.list.title")).toBeTruthy();
+  expect(view.getByLabelText("common.loading")).toBeTruthy();
 });
 
 it("offers the first model from a card when there is none", async () => {

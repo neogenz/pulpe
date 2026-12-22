@@ -7,7 +7,6 @@ import type {
 import { useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { ActivityIndicator, FAB, useTheme } from "react-native-paper";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import { usePushOnce } from "@/core/navigation/push-once";
 import { useTranslation } from "@/core/i18n/locale-store";
@@ -68,18 +67,22 @@ export default function GoalsScreen() {
   const currency = settings.data?.currency ?? FALLBACK_CURRENCY;
   const payDayOfMonth = settings.data?.payDayOfMonth ?? null;
 
+  const header = <TabHeader title={t("goals.list.title")} />;
+
   if (goals.isPending || settings.isPending) {
     return (
-      <SafeAreaView
-        edges={["top"]}
-        style={[styles.centered, { backgroundColor: theme.colors.background }]}
+      <View
+        style={[styles.screen, { backgroundColor: theme.colors.background }]}
       >
-        <ActivityIndicator accessibilityLabel={t("common.loading")} />
-      </SafeAreaView>
+        {/* The intro, still to be seen, has no title of its own. */}
+        {!isIntroVisible && header}
+        <View style={styles.centered}>
+          <ActivityIndicator accessibilityLabel={t("common.loading")} />
+        </View>
+      </View>
     );
   }
 
-  const header = <TabHeader title={t("goals.list.title")} />;
   const create = (name?: string) => {
     setPresetName(name);
     setCreating(true);

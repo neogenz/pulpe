@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
 import type { BudgetTemplate, TemplateLine } from "pulpe-shared";
 import { PaperProvider } from "react-native-paper";
@@ -206,6 +206,24 @@ async function loaded() {
 
 const askToRemoveRent = (view: View) =>
   fireEvent(view.getByLabelText(RENT), "longPress");
+
+it("leaves a way back while the model loads and when it cannot", async () => {
+  let fail = (_error: Error) => {};
+  jest.mocked(api.fetchTemplate).mockReturnValueOnce(
+    new Promise((_resolve, reject) => {
+      fail = reject;
+    }),
+  );
+  const view = await renderScreen();
+  expect(view.getByLabelText("common.loading")).toBeTruthy();
+  await fireEvent.press(view.getByLabelText("common.back"));
+  expect(router.back).toHaveBeenCalledTimes(1);
+
+  await act(() => fail(new Error("offline")));
+  await view.findByText("templates.detail.loadErrorTitle");
+  await fireEvent.press(view.getByLabelText("common.back"));
+  expect(router.back).toHaveBeenCalledTimes(2);
+});
 
 it("offers to retry when the model cannot be loaded", async () => {
   jest.mocked(api.fetchTemplate).mockRejectedValueOnce(new Error("offline"));

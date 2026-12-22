@@ -3,7 +3,6 @@ import type { BudgetTemplate, SupportedCurrency } from "pulpe-shared";
 import { useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { ActivityIndicator, FAB, Text, useTheme } from "react-native-paper";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useFabOnScroll } from "@/core/ui/fab-on-scroll";
 import { usePushOnce } from "@/core/navigation/push-once";
@@ -54,14 +53,18 @@ export default function TemplatesScreen() {
   );
   const currency = settings.data?.currency ?? "CHF";
 
+  const header = <TabHeader title={t("templates.list.title")} />;
+
   if (templates.isPending) {
     return (
-      <SafeAreaView
-        edges={["top"]}
-        style={[styles.centered, { backgroundColor: theme.colors.background }]}
+      <View
+        style={[styles.screen, { backgroundColor: theme.colors.background }]}
       >
-        <ActivityIndicator accessibilityLabel={t("common.loading")} />
-      </SafeAreaView>
+        {header}
+        <View style={styles.centered}>
+          <ActivityIndicator accessibilityLabel={t("common.loading")} />
+        </View>
+      </View>
     );
   }
 
@@ -70,7 +73,6 @@ export default function TemplatesScreen() {
     (a, b) => Number(b.isDefault === true) - Number(a.isDefault === true),
   );
   const canAdd = canCreateTemplate(list.length);
-  const header = <TabHeader title={t("templates.list.title")} />;
 
   if (templates.isError && templates.data === undefined) {
     return (

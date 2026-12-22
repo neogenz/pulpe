@@ -1,16 +1,22 @@
 import { StyleSheet, View } from "react-native";
 
 import { useHeroColors } from "@/core/ui/scheme-colors";
-import { RADIUS, SCREEN_PADDING, SPACING } from "@/core/ui/theme";
+import { RADIUS, SCREEN_PADDING, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
 import { useTranslation } from "@/core/i18n/locale-store";
 
 const CAPTION_WIDTH = 200;
 const AMOUNT_WIDTH = 240;
-const BAR_HEIGHT = { caption: 16, amount: 78, chart: 150 } as const;
+const VERDICT_WIDTH = 260;
+const BAR_HEIGHT = {
+  caption: 16,
+  amount: 78,
+  verdict: 20,
+  chart: 150,
+} as const;
 
 /**
  * The hero's shape before its numbers, on the paper it will land on: quiet
- * tiles where the figure, its caption and the curve will be.
+ * tiles where the figure, its caption, its verdict and the curve will be.
  * No shimmer — the details arrive within a second, and a page that paints its
  * layout once is calmer than one that animates a wait.
  */
@@ -29,6 +35,7 @@ export function HomeHeroSkeleton() {
     >
       <View style={[styles.bar, styles.amount, tone]} />
       <View style={[styles.bar, styles.caption, tone]} />
+      <View style={[styles.bar, styles.verdict, tone]} />
       <View style={[styles.bar, styles.chart, tone]} />
     </View>
   );
@@ -37,12 +44,31 @@ export function HomeHeroSkeleton() {
 const styles = StyleSheet.create({
   hero: {
     alignItems: "center",
-    gap: SPACING.md,
-    paddingTop: SPACING.lg,
+    gap: SPACING.sm,
+    paddingTop: SPACING.md,
     paddingHorizontal: SCREEN_PADDING,
   },
   bar: { borderRadius: RADIUS.sm },
-  caption: { width: CAPTION_WIDTH, height: BAR_HEIGHT.caption },
-  amount: { width: AMOUNT_WIDTH, height: BAR_HEIGHT.amount },
-  chart: { alignSelf: "stretch", height: BAR_HEIGHT.chart },
+  // Margins make up the rest of each text's line, so nothing moves when it lands.
+  caption: {
+    width: CAPTION_WIDTH,
+    height: BAR_HEIGHT.caption,
+    marginVertical: SPACING.xs,
+  },
+  amount: {
+    width: AMOUNT_WIDTH,
+    height: BAR_HEIGHT.amount,
+    marginVertical: SPACING.sm,
+  },
+  verdict: {
+    width: VERDICT_WIDTH,
+    height: BAR_HEIGHT.verdict,
+    marginVertical: SPACING.xs,
+  },
+  // Under the room of the « Le calcul » link.
+  chart: {
+    alignSelf: "stretch",
+    height: BAR_HEIGHT.chart,
+    marginTop: TOUCH_TARGET + SPACING.xs,
+  },
 });

@@ -116,12 +116,17 @@ export default function TemplateDetailScreen() {
 
   const currency = settings.data?.currency ?? FALLBACK_CURRENCY;
 
+  const pendingBar = <NavTitle title="" onBack={() => router.back()} />;
+
   if (template.isPending || lines.isPending || settings.isPending) {
     return (
       <View
-        style={[styles.centered, { backgroundColor: theme.colors.background }]}
+        style={[styles.screen, { backgroundColor: theme.colors.background }]}
       >
-        <ActivityIndicator accessibilityLabel={t("common.loading")} />
+        {pendingBar}
+        <View style={styles.centered}>
+          <ActivityIndicator accessibilityLabel={t("common.loading")} />
+        </View>
       </View>
     );
   }
@@ -132,20 +137,25 @@ export default function TemplateDetailScreen() {
     (settings.isError && settings.data === undefined)
   ) {
     return (
-      <PlaceholderScreen
-        icon="cloud-off-outline"
-        title={t("templates.detail.loadErrorTitle")}
-        hint={t("common.loadErrorHint")}
-        action={{
-          label: t("common.retry"),
-          onPress: () =>
-            void Promise.all([
-              template.refetch(),
-              lines.refetch(),
-              settings.refetch(),
-            ]),
-        }}
-      />
+      <View
+        style={[styles.screen, { backgroundColor: theme.colors.background }]}
+      >
+        {pendingBar}
+        <PlaceholderScreen
+          icon="cloud-off-outline"
+          title={t("templates.detail.loadErrorTitle")}
+          hint={t("common.loadErrorHint")}
+          action={{
+            label: t("common.retry"),
+            onPress: () =>
+              void Promise.all([
+                template.refetch(),
+                lines.refetch(),
+                settings.refetch(),
+              ]),
+          }}
+        />
+      </View>
     );
   }
 

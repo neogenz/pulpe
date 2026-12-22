@@ -174,7 +174,8 @@ const styles = StyleSheet.create({
   coverContent: { minHeight: TOUCH_TARGET },
   coverLabel: { fontSize: 15, lineHeight: 20 },
   bone: { borderRadius: RADIUS.sm },
-  boneFigure: { width: 200, height: 48 },
-  boneCaption: { width: 140, height: 14 },
-  boneBar: { alignSelf: "stretch", height: 10, marginTop: SPACING.sm },
+  // Margins make up the rest of each text's line, so nothing moves when it lands.
+  boneFigure: { width: 200, height: 60, marginVertical: 6 },
+  boneCaption: { width: 140, height: 14, marginTop: 13, marginBottom: 17 },
+  boneBar: { alignSelf: "stretch", height: 10 },
 });
