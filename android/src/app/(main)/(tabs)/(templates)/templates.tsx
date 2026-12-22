@@ -10,6 +10,7 @@ import { usePushOnce } from "@/core/navigation/push-once";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { EmptyCard } from "@/core/ui/empty-card";
 import { useV2Colors } from "@/core/ui/scheme-colors";
+import { SheetCaption } from "@/core/ui/sheet-parts";
 import { StateChip } from "@/core/ui/state-chip";
 import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
 import { Amount } from "@/core/ui/amount";
@@ -105,12 +106,9 @@ export default function TemplatesScreen() {
               onPress: () => setCreating(true),
             }}
           />
-          <Text
-            variant="bodySmall"
-            style={{ color: theme.colors.onSurfaceVariant }}
-          >
+          <SheetCaption style={styles.explainer}>
             {t("templates.list.emptyExplainer")}
-          </Text>
+          </SheetCaption>
         </ScrollView>
       ) : (
         <ScrollView
@@ -131,17 +129,14 @@ export default function TemplatesScreen() {
           {/* The count is shown rather than the cap being discovered at the
               moment of adding a sixth; at the cap it says why there is no
               button. */}
-          <Text
-            variant="bodySmall"
-            style={[styles.footer, { color: theme.colors.onSurfaceVariant }]}
-          >
+          <SheetCaption style={styles.footer}>
             {canAdd
               ? t("templates.list.count", {
                   count: list.length,
                   max: MAX_TEMPLATES,
                 })
               : t("templates.list.limit", { count: MAX_TEMPLATES })}
-          </Text>
+          </SheetCaption>
           {canAdd && (
             <ActionButton
               variant="secondary"
@@ -267,6 +262,7 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   fact: { flexShrink: 1 },
-  footer: { paddingHorizontal: SPACING.md },
+  footer: { paddingHorizontal: SPACING.xs },
+  explainer: { paddingHorizontal: SPACING.md },
   fab: { position: "absolute", right: SPACING.md, bottom: SPACING.md },
 });

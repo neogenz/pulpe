@@ -74,7 +74,11 @@ export function HomeTodoCard({
 
   function suggestionFact(item: CheckableItem): LineFact {
     if (item.subtitle.kind === "recurrence" && item.consumption !== null) {
-      const line = { kind: item.kind, recurrence: item.subtitle.value };
+      const line = {
+        kind: item.kind,
+        recurrence: item.subtitle.value,
+        spreadGroupId: item.subtitle.spreadGroupId,
+      };
       return lineFact(t, line, item.consumption, currency);
     }
     const place = movementPlace(t, item.kind, item.envelopeName ?? undefined);

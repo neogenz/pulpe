@@ -86,7 +86,9 @@ export function TemplateLines({
             total={formatAmount(section.total, currency)}
           />
 
-          <LedgerCard>{section.lines.map(row)}</LedgerCard>
+          <LedgerCard dividerInset={SPACING.md}>
+            {section.lines.map(row)}
+          </LedgerCard>
         </View>
       ))}
       {separatedAccounts.map((account) => {
@@ -99,7 +101,9 @@ export function TemplateLines({
               expenses={totals.totalExpenses}
               currency={currency}
             />
-            <LedgerCard>{account.lines.map(row)}</LedgerCard>
+            <LedgerCard dividerInset={SPACING.md}>
+              {account.lines.map(row)}
+            </LedgerCard>
           </View>
         );
       })}

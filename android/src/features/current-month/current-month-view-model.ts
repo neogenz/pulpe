@@ -52,7 +52,11 @@ export interface CheckableItem extends CheckTarget {
   /** Stable data rendered as a localized date or recurrence by the card. */
   subtitle:
     | { kind: "date"; value: string }
-    | { kind: "recurrence"; value: BudgetLine["recurrence"] };
+    | {
+        kind: "recurrence";
+        value: BudgetLine["recurrence"];
+        spreadGroupId: BudgetLine["spreadGroupId"];
+      };
 }
 
 export interface SeparatedToPoint {
@@ -365,7 +369,11 @@ function selectUncheckedItems(
     amount: line.amount,
     consumption: BudgetFormulas.calculateConsumption(line, transactions),
     envelopeName: null,
-    subtitle: { kind: "recurrence" as const, value: line.recurrence },
+    subtitle: {
+      kind: "recurrence" as const,
+      value: line.recurrence,
+      spreadGroupId: line.spreadGroupId,
+    },
   }));
 
   return [

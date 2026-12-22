@@ -90,7 +90,9 @@ function lineWithin(line: Spot[], left: number, right: number): number[] {
 /** From the dot to the label, over it (board `Main`) or under it (board `Accueil-debut`). */
 const LABEL_OVER = { x: 16, y: 6 } as const;
 const LABEL_UNDER = { x: 10, y: 35 } as const;
-/** How far each further try moves the label when both boards' places are taken. */
+/** What the label keeps between itself and the dot, the line and the screen's edges when neither board place is free. */
+const LABEL_CLEARANCE = { dot: 8, line: 3, side: 16 } as const;
+/** The grid the nearest free place is looked for on. */
 const LABEL_STEP = 4;
 
 interface TodayLabelInput {
@@ -103,8 +105,9 @@ interface TodayLabelInput {
 }
 
 /**
- * Where « aujourd'hui » sits: up and to the right of the dot, else under it, else
- * the nearest place over or under it that covers neither the line nor a date.
+ * Where « aujourd'hui » sits: up and to the right of the dot, or under a dot too
+ * high to have room above it, else the place nearest the dot that covers
+ * neither the line nor a date.
  */
 export function todayLabelPosition({
   dot,
@@ -115,32 +118,71 @@ export function todayLabelPosition({
 }: TodayLabelInput): { left: number; top: number } {
   // In the last days the label stops at the edge of the plot.
   const right = Math.min(dot.x + LABEL_OVER.x, plot.width - label.width);
-  const underRight = dot.x + LABEL_UNDER.x;
-  const underLeft = underRight - 2 * LABEL_UNDER.x - label.width;
   const over = dot.y - label.height - LABEL_OVER.y;
-  const steps = Array.from(
-    { length: Math.ceil(plot.height / LABEL_STEP) },
-    (_, index) => index * LABEL_STEP,
+  const underLeft = dot.x - LABEL_UNDER.x - label.width;
+  const under = [underLeft, dot.x + LABEL_UNDER.x].map((left) => ({
+    left,
+    top: dot.y + LABEL_UNDER.y,
+  }));
+  const fits = (
+    { left, top }: { left: number; top: number },
+    { line: gap, side } = { line: 0, side: 0 },
+  ) => {
+    const box = { ...label, left, top };
+    return (
+      left >= side &&
+      top >= 0 &&
+      left + label.width <= plot.width - side &&
+      top + label.height <= plot.height &&
+      !dates.some((date) => overlaps(date, box)) &&
+      !crosses(line, {
+        left: left - gap,
+        top: top - gap,
+        width: label.width + 2 * gap,
+        height: label.height + 2 * gap,
+      })
+    );
+  };
+  const board = [{ left: right, top: over }, ...(over < 0 ? under : [])];
+  const onBoard = board.find((place) => fits(place));
+  if (onBoard !== undefined) return onBoard;
+
+  const nearest = labelPlaces(dot, label, plot);
+  return (
+    nearest.find((place) => fits(place, LABEL_CLEARANCE)) ??
+    nearest.find((place) => fits(place)) ?? {
+      left: Math.max(0, underLeft),
+      top: 0,
+    }
   );
-  const places = [
-    { left: right, top: over },
-    { left: underLeft, top: dot.y + LABEL_UNDER.y },
-    { left: underRight, top: dot.y + LABEL_UNDER.y },
-    ...steps.flatMap((step) =>
-      [right, underLeft, underRight].flatMap((left) => [
-        { left, top: over - step },
-        { left, top: dot.y + LABEL_OVER.y + step },
-      ]),
-    ),
+}
+
+/** Every place of the plot the label can take without touching the dot, the nearest first. */
+function labelPlaces(dot: Spot, label: Size, plot: Size) {
+  const offsets = (from: number, room: number) =>
+    Array.from(
+      { length: 2 * Math.ceil(room / LABEL_STEP) + 1 },
+      (_, index) => from + (index - Math.ceil(room / LABEL_STEP)) * LABEL_STEP,
+    );
+  const beside = [
+    dot.x + LABEL_CLEARANCE.dot,
+    dot.x - LABEL_CLEARANCE.dot - label.width,
   ];
-  const isFree = ({ left, top }: { left: number; top: number }) =>
-    left >= 0 &&
-    top >= 0 &&
-    left + label.width <= plot.width &&
-    top + label.height <= plot.height &&
-    !dates.some((date) => overlaps(date, { ...label, left, top })) &&
-    !crosses(line, { ...label, left, top });
-  return places.find(isFree) ?? { left: Math.max(0, underLeft), top: 0 };
+  const lefts = [...beside, ...offsets(dot.x - label.width / 2, label.width)];
+  const tops = offsets(dot.y - label.height / 2, plot.height);
+  return lefts
+    .flatMap((left) =>
+      tops.map((top) => ({
+        left,
+        top,
+        distance: Math.hypot(
+          Math.max(left - dot.x, 0, dot.x - left - label.width),
+          Math.max(top - dot.y, 0, dot.y - top - label.height),
+        ),
+      })),
+    )
+    .filter(({ distance }) => distance >= LABEL_CLEARANCE.dot)
+    .sort((a, b) => a.distance - b.distance);
 }
 
 function overlaps(a: Box, b: Box): boolean {

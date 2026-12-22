@@ -362,15 +362,22 @@ jest.mock("@/features/current-month/components/home-todo-card", () => {
     HomeTodoCard: ({
       items,
       onPointItem,
+      onCatchUp,
     }: {
       items: { id: string }[];
       onPointItem: (item: { id: string; name: string }) => void;
+      onCatchUp: () => void;
     }) => (
-      <Pressable
-        onPress={() => onPointItem(items[0] as { id: string; name: string })}
-      >
-        <Text>{`point:${items[0].id}`}</Text>
-      </Pressable>
+      <>
+        <Pressable
+          onPress={() => onPointItem(items[0] as { id: string; name: string })}
+        >
+          <Text>{`point:${items[0].id}`}</Text>
+        </Pressable>
+        <Pressable onPress={onCatchUp}>
+          <Text>catch-up-drifts</Text>
+        </Pressable>
+      </>
     ),
   };
 });
@@ -512,6 +519,15 @@ it.each(["loading", "failed", "empty"])(
     expect(router.push).toHaveBeenCalledWith("/settings");
   },
 );
+
+it("opens the month on what is over from « prévisions dépassées »", async () => {
+  Object.assign(mockCurrentMonth, readyMonth());
+  const view = await render(<HomeScreen />);
+
+  await fireEvent.press(view.getByText("catch-up-drifts"));
+
+  expect(router.push).toHaveBeenCalledWith("/budget/budget-1?checked=over");
+});
 
 it("offers no cover button while the month holds", async () => {
   Object.assign(mockCurrentMonth, readyMonth());

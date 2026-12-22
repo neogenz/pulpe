@@ -1,4 +1,5 @@
 import {
+  skipToken,
   useMutation,
   useQueries,
   useQuery,
@@ -56,12 +57,15 @@ export function useTemplate(templateId: string) {
   });
 }
 
-export function useTemplateLines(templateId: string) {
+export function useTemplateLines(templateId: string | undefined) {
   const isUnlocked = useUnlocked();
 
   return useQuery({
-    queryKey: templateKeys.lines(templateId),
-    queryFn: () => fetchTemplateLines(templateId),
+    queryKey: templateKeys.lines(templateId ?? ""),
+    queryFn:
+      templateId === undefined
+        ? skipToken
+        : () => fetchTemplateLines(templateId),
     enabled: isUnlocked,
   });
 }

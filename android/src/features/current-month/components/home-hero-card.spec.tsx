@@ -145,7 +145,8 @@ it("keeps the captions while the amounts are masked", async () => {
   expect(view.queryByText(/1.?240/)).toBeNull();
   // The mask alone, like every other masked amount: no currency read out.
   expect(view.getByLabelText("•••")).toBeTruthy();
-  expect(view.getByText(/^home\.hero\.rhythm\.moreHidden:/)).toBeTruthy();
+  expect(view.getByText(/^home\.hero\.verdict/)).toBeTruthy();
+  expect(view.queryByText(/^home\.hero\.rhythm/)).toBeNull();
   expect(view.getByText("25 juil.")).toBeTruthy();
   expect(view.getByText("home.hero.chart.today")).toBeTruthy();
 });

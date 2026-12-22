@@ -7,9 +7,10 @@ import { ActivityIndicator, Text, useTheme } from "react-native-paper";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
+import { elidedKey } from "@/core/ui/date-format";
 import { FieldError } from "@/core/ui/field-error";
 import { InlineQueryError } from "@/core/ui/inline-query-error";
-import { useV2Colors } from "@/core/ui/scheme-colors";
+import { useCardSurface, useV2Colors } from "@/core/ui/scheme-colors";
 import { StateChip } from "@/core/ui/state-chip";
 import {
   BRAND_TYPE,
@@ -46,6 +47,7 @@ export function HomeNoBudgetView({
   currency,
 }: HomeNoBudgetViewProps) {
   const theme = useTheme();
+  const cardSurface = useCardSurface();
   const v2 = useV2Colors();
   const { t } = useTranslation();
   const templates = useTemplates();
@@ -53,7 +55,7 @@ export function HomeNoBudgetView({
   const template =
     templates.data?.find((candidate) => candidate.isDefault === true) ??
     templates.data?.[0];
-  const lines = useTemplateLines(template?.id ?? "");
+  const lines = useTemplateLines(template?.id);
   const items = template === undefined ? undefined : lines.data?.lines;
   const summary = noBudgetSummary(items ?? []);
   const hasFailed = templates.isError || lines.isError;
@@ -61,7 +63,7 @@ export function HomeNoBudgetView({
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
+      <View style={[styles.card, cardSurface]}>
         <View style={[styles.disc, { backgroundColor: v2.accentWash }]}>
           <MaterialCommunityIcons
             name="calendar-blank-outline"
@@ -95,9 +97,12 @@ export function HomeNoBudgetView({
             <View style={styles.row}>
               <Text variant="titleMedium">{template.name}</Text>
               {template.isDefault === true && (
-                <StateChip tint={theme.colors.onSurfaceVariant}>
-                  {t("home.noBudget.default")}
-                </StateChip>
+                // The chip holds to the top of its parent: this one is its own height.
+                <View>
+                  <StateChip tint={theme.colors.onSurfaceVariant}>
+                    {t("home.noBudget.default")}
+                  </StateChip>
+                </View>
               )}
             </View>
             {(
@@ -155,7 +160,9 @@ export function HomeNoBudgetView({
               });
             }}
           >
-            {t("home.states.createBudget", { month: monthName })}
+            {t(elidedKey("home.states.createBudget", monthName), {
+              month: monthName,
+            })}
           </ActionButton>
         )}
         <ActionButton

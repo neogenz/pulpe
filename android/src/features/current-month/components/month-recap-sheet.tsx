@@ -6,7 +6,11 @@ import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { formatAmount } from "@/core/ui/amount-format";
 import { useAmountVisibility } from "@/core/ui/amount-visibility";
-import { capitalizeFirst, formatMonthName } from "@/core/ui/date-format";
+import {
+  capitalizeFirst,
+  elidedKey,
+  formatMonthName,
+} from "@/core/ui/date-format";
 import { HeroAmount } from "@/core/ui/hero-amount";
 import { useFinancialColors } from "@/core/ui/scheme-colors";
 import { FormModal } from "@/core/ui/sheet";
@@ -20,7 +24,6 @@ import { BRAND_TYPE, SPACING, TABULAR_DIGITS } from "@/core/ui/theme";
 import { useBudgetDetails } from "@/features/budgets/budget-queries";
 
 import {
-  elidedKey,
   reportTitle,
   recapFindings,
   recapSpending,

@@ -110,30 +110,22 @@ export interface RhythmSentenceInput {
 /**
  * Where the month lands if it keeps its pace, against what the plan kept: the
  * sentence that follows the verdict. `null` on the period's last day (nothing
- * left to project) or when the pace lands exactly on the plan. Under the
- * privacy mode it keeps the direction and drops both figures. Port of
- * `HomeHeroCard.rhythmSentence` in Swift.
+ * left to project), when the pace lands exactly on the plan, and under the
+ * privacy mode. Port of `HomeHeroCard.rhythmSentence` in Swift.
  */
 export function rhythmSentence(
   t: Translate,
   locale: string,
   { trajectory, periodEnd, currency, amountsHidden }: RhythmSentenceInput,
 ): string | null {
-  if (chartProjection(trajectory).length === 0) return null;
+  // Without its figures the sentence only repeats the verdict above it.
+  if (amountsHidden || chartProjection(trajectory).length === 0) return null;
   // Compared in whole cents: two floats a rounding apart are the same landing.
   const landing = toCents(trajectory.trend);
   const planned = toCents(trajectory.plannedBalance);
   if (landing === planned) return null;
 
   const date = formatDayMonth(periodEnd, locale);
-  if (amountsHidden) {
-    return t(
-      landing < planned
-        ? "home.hero.rhythm.lessHidden"
-        : "home.hero.rhythm.moreHidden",
-      { date },
-    );
-  }
   return t("home.hero.rhythm.pace", {
     amount: formatCurrency(landing / 100, currency),
     date,

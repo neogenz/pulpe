@@ -216,10 +216,32 @@ describe("the words around the line", () => {
     expect(faults).toEqual([]);
   });
 
+  it("stays beside a low dot when the end date takes the place over it", () => {
+    // The month seen on the phone: a steep fall on day 22, the dot low on the plot.
+    const line = [
+      { x: 0, y: 11 },
+      { x: 278, y: 25 },
+      { x: 291, y: 108 },
+      { x: 411, y: 134 },
+    ];
+    const size = { width: 411, height: 150 };
+    const word = todayLabelPosition({
+      dot: line[2],
+      label,
+      plot: size,
+      line,
+      dates: [startDateBox(date, size), endDateBox(date, size, line)],
+    });
+
+    expect(word.left + label.width).toBeGreaterThan(line[2].x - 16);
+    expect(word.top).toBeLessThan(line[2].y);
+    expect(word.top + label.height).toBeGreaterThan(line[2].y);
+  });
+
   it("clears the start date in a month that opens at zero", () => {
     const { word, start } = place({ today: 1, left: 0, trend: 0, opening: 0 });
 
-    expect(word.left).toBe(29);
+    expect(word.left).toBeGreaterThanOrEqual(16);
     expect(word.top + word.height).toBeLessThanOrEqual(start.top);
   });
 });

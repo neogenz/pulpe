@@ -8,7 +8,7 @@ import {
   type Transaction,
 } from "pulpe-shared";
 
-import { formatMonthName, ofMonth } from "@/core/ui/date-format";
+import { elidedKey, formatMonthName } from "@/core/ui/date-format";
 
 type Translate = (key: string, options?: TranslateOptions) => string;
 
@@ -81,11 +81,6 @@ export function recapOutcome(recap: MonthRecap): RecapOutcome {
   if (recap.endingBalance >= BALANCED_MARGIN) return "saved";
   if (recap.endingBalance <= -BALANCED_MARGIN) return "overspent";
   return "balanced";
-}
-
-/** French elides « de » before a vowel; the other catalogs share both keys. */
-export function elidedKey(key: string, monthName: string): string {
-  return ofMonth(monthName).startsWith("d'") ? `${key}Elided` : key;
 }
 
 /**

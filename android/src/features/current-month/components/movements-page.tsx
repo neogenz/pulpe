@@ -88,6 +88,7 @@ function Movements({ month }: { month: LoadedMonth }) {
           value={query}
           onChangeText={setQuery}
           placeholder={t("home.movements.search")}
+          placeholderTextColor={v2.ink3}
           searchAccessibilityLabel={t("home.movements.search")}
           clearAccessibilityLabel={t("common.clearText")}
           style={[

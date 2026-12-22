@@ -152,13 +152,8 @@ describe("rhythmSentence", () => {
     );
   });
 
-  it("keeps the direction and drops both figures when amounts are hidden", () => {
-    expect(sentence({}, true)).toBe(
-      "Le 24 août, il te restera moins que prévu.",
-    );
-    expect(
-      sentence({ estimatedBalance: 3200, drift: 700, trend: 3300 }, true),
-    ).toBe("Le 24 août, il te restera plus que prévu.");
+  it("says nothing while amounts are hidden: the state pill already does", () => {
+    expect(sentence({}, true)).toBeNull();
   });
 
   it("says nothing on the last day or when the pace lands on the plan", () => {

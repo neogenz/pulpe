@@ -487,7 +487,9 @@ export default function HomeScreen() {
                   onPoint={() => push("/to-point")}
                   onPointItem={(item) => pointItem(item)}
                   onOpenItem={openItem}
-                  onCatchUp={() => openBudget?.()}
+                  onCatchUp={() =>
+                    push(`/budget/${currentMonth.budgetId}?checked=over`)
+                  }
                   recap={
                     recap === null
                       ? undefined
