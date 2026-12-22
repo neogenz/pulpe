@@ -39,6 +39,7 @@ import {
   TOUCH_BOX,
 } from "@/core/ui/theme";
 import { FieldError } from "@/core/ui/field-error";
+import { FieldBlock } from "@/core/ui/keyboard-scroll";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { SettingsSectionTitle } from "@/features/account/components/settings-section";
 import { TAG_NAME_MAX_LENGTH } from "@/features/tags/tag-selection";
@@ -224,7 +225,7 @@ export default function TagsSettingsScreen() {
             </ActionButton>
           }
         >
-          <View style={styles.field}>
+          <FieldBlock>
             <SheetLabel>{t("settings.tags.name")}</SheetLabel>
             <SheetTextField
               label={t("settings.tags.name")}
@@ -237,7 +238,7 @@ export default function TagsSettingsScreen() {
             {rename.isError && (
               <EntryError>{t("settings.tags.renameError")}</EntryError>
             )}
-          </View>
+          </FieldBlock>
         </FormModal>
       )}
 
@@ -282,6 +283,5 @@ const styles = StyleSheet.create({
   divider: { height: StyleSheet.hairlineWidth },
   action: { margin: 0 },
   empty: { fontSize: 15, lineHeight: 21 },
-  field: { gap: SPACING.xs + SPACING.xxs },
   loadError: { alignItems: "flex-start" },
 });

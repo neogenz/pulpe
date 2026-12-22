@@ -1,5 +1,5 @@
 import { CURRENCY_METADATA, type SupportedCurrency } from "pulpe-shared";
-import { type Ref, useState } from "react";
+import { useState } from "react";
 import {
   type LayoutChangeEvent,
   StyleSheet,
@@ -21,11 +21,9 @@ import {
   parseAmount,
   seedAmountText,
 } from "./money";
+import { FieldBlock, useFieldAutoFocus } from "./keyboard-scroll";
 import { useV2Colors } from "./scheme-colors";
 import { BRAND_TYPE, LEGEND_LABEL, RADIUS, SHEET, SPACING } from "./theme";
-
-/** What a sheet holds to focus the field itself (`FormModal`'s `onShow`). */
-export type AmountFieldHandle = NativeTextInput;
 
 export function amountFieldAccessibilityLabel(
   t: typeof translate,
@@ -112,7 +110,6 @@ interface AmountFieldProps {
   caption?: string;
   /** Why the amount is refused, shown once the field has been left or typed in. */
   error?: string;
-  ref?: Ref<AmountFieldHandle>;
 }
 
 /**
@@ -133,11 +130,11 @@ export function AmountField({
   variant = "row",
   caption,
   error,
-  ref,
 }: AmountFieldProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const v2 = useV2Colors();
+  const focus = useFieldAutoFocus<NativeTextInput>(autoFocus);
   const fontScale = useWindowDimensions().fontScale;
   const [text, setText] = useState(() => seedAmountText(amount));
   const [room, setRoom] = useState(0);
@@ -173,7 +170,7 @@ export function AmountField({
 
   const input = (
     <NativeTextInput
-      ref={ref}
+      {...focus}
       // A hero figure is drawn in two sizes, which only text children can do;
       // a native field cannot take both a value and children.
       value={isHero ? undefined : isInline ? shownText : text}
@@ -191,7 +188,6 @@ export function AmountField({
       }}
       onBlur={() => setTouched(true)}
       keyboardType="decimal-pad"
-      autoFocus={autoFocus}
       // The grey zero says what the field wants; a hint word would be read as an amount.
       // A hero draws its own zero: Android sets a hint on another baseline than
       // the figure, so the currency sat lower than an empty amount.
@@ -227,7 +223,7 @@ export function AmountField({
 
   if (!isHero) {
     return (
-      <View>
+      <FieldBlock style={styles.rowBlock}>
         <View
           style={[
             styles.row,
@@ -260,12 +256,12 @@ export function AmountField({
         {shownError !== undefined && (
           <FieldError visible>{shownError}</FieldError>
         )}
-      </View>
+      </FieldBlock>
     );
   }
 
   return (
-    <View
+    <FieldBlock
       style={[styles.hero, isDisplay && styles.display]}
       onLayout={(event: LayoutChangeEvent) =>
         setRoom(event.nativeEvent.layout.width)
@@ -315,11 +311,12 @@ export function AmountField({
       {shownError !== undefined && (
         <FieldError visible>{shownError}</FieldError>
       )}
-    </View>
+    </FieldBlock>
   );
 }
 
 const styles = StyleSheet.create({
+  rowBlock: { gap: 0 },
   hero: { alignItems: "center", gap: SPACING.xxs },
   display: { alignItems: "flex-start" },
   figureLine: { flexDirection: "row", alignItems: "baseline" },

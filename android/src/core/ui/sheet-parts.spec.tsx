@@ -3,7 +3,13 @@ import { StyleSheet } from "react-native";
 import { PaperProvider } from "react-native-paper";
 
 import { ChoiceChip } from "./choice-chip";
-import { FormCard, FormRow, SheetTextField } from "./sheet-parts";
+import {
+  FormCard,
+  FormRow,
+  SheetCaption,
+  SheetLabel,
+  SheetTextField,
+} from "./sheet-parts";
 
 const inProvider = (node: React.ReactNode) => (
   <PaperProvider>{node}</PaperProvider>
@@ -133,4 +139,21 @@ describe("ChoiceChip", () => {
     await fireEvent.press(view.getByRole("button"));
     expect(onPress).not.toHaveBeenCalled();
   });
+});
+
+it("starts a caption where the label above its field starts", async () => {
+  const view = await render(
+    inProvider(
+      <>
+        <SheetLabel>Nom</SheetLabel>
+        <SheetCaption>Trente lettres au plus</SheetCaption>
+      </>,
+    ),
+  );
+  const left = (text: string) => {
+    const style = StyleSheet.flatten(view.getByText(text).props.style);
+    return style.paddingLeft ?? style.paddingHorizontal;
+  };
+
+  expect(left("Trente lettres au plus")).toBe(left("Nom"));
 });

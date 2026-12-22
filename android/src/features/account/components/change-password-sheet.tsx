@@ -14,6 +14,7 @@ import { hapticSuccess } from "@/core/ui/haptics";
 import { updatePassword, verifyPassword } from "@/core/auth/supabase";
 import { ActionButton } from "@/core/ui/action-button";
 import { EntryError } from "@/core/ui/entry-error";
+import { FieldBlock } from "@/core/ui/keyboard-scroll";
 import { FormModal } from "@/core/ui/sheet";
 import { SheetLabel, SheetTextField } from "@/core/ui/sheet-parts";
 import { ICON_SIZE, LEGEND_LABEL, SPACING } from "@/core/ui/theme";
@@ -95,7 +96,7 @@ export function ChangePasswordSheet({
         {t("settings.security.changePasswordSubtitle")}
       </Text>
 
-      <View style={styles.field}>
+      <FieldBlock>
         <SheetLabel>{t("settings.security.changePasswordCurrent")}</SheetLabel>
         <SheetTextField
           label={t("settings.security.changePasswordCurrent")}
@@ -109,9 +110,9 @@ export function ChangePasswordSheet({
         {isCredentialError && errorMessage !== null && (
           <EntryError>{errorMessage}</EntryError>
         )}
-      </View>
+      </FieldBlock>
 
-      <View style={styles.field}>
+      <FieldBlock>
         <SheetLabel>{t("settings.security.changePasswordNew")}</SheetLabel>
         <SheetTextField
           label={t("settings.security.changePasswordNew")}
@@ -145,9 +146,9 @@ export function ChangePasswordSheet({
             );
           })}
         </View>
-      </View>
+      </FieldBlock>
 
-      <View style={styles.field}>
+      <FieldBlock>
         <SheetLabel>{t("settings.security.changePasswordConfirm")}</SheetLabel>
         <SheetTextField
           label={t("settings.security.changePasswordConfirm")}
@@ -166,14 +167,13 @@ export function ChangePasswordSheet({
         {!isCredentialError && errorMessage !== null && (
           <EntryError>{errorMessage}</EntryError>
         )}
-      </View>
+      </FieldBlock>
     </FormModal>
   );
 }
 
 const styles = StyleSheet.create({
   intro: { fontSize: 16, lineHeight: 23 },
-  field: { gap: SPACING.xs + SPACING.xxs },
   criteria: { gap: SPACING.xxs, paddingHorizontal: SPACING.xs },
   criterion: {
     flexDirection: "row",

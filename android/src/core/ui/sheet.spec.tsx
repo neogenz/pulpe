@@ -1,4 +1,5 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
+import { useContext, useEffect } from "react";
 import {
   DeviceEventEmitter,
   Dimensions,
@@ -11,6 +12,7 @@ import { PaperProvider } from "react-native-paper";
 import { readFileSync, sourceFiles } from "@/core/testing/source-files";
 
 import { SHEET_HEIGHT_RATIO } from "./keyboard-inset";
+import { SheetShownContext } from "./keyboard-scroll";
 import { FormModal } from "./sheet";
 import { BRAND_TYPE, TOUCH_TARGET } from "./theme";
 
@@ -185,6 +187,56 @@ describe("sheets", () => {
     expect(view.queryByRole("header")).toBeNull();
     expect(view.queryByLabelText("common.close")).toBeNull();
     expect(view.getByText("Passer")).toBeTruthy();
+  });
+
+  it("leaves no empty bar over a sheet that opens on its own disc and title", async () => {
+    const sheet = (title?: string) => (
+      <PaperProvider>
+        <FormModal
+          isVisible
+          title={title}
+          showsCloseButton={false}
+          onDismiss={jest.fn()}
+        >
+          <Text>Disc</Text>
+        </FormModal>
+      </PaperProvider>
+    );
+    const view = await render(sheet());
+    expect(view.getByTestId("form-modal-bare-top")).toHaveStyle({
+      height: 16,
+    });
+
+    await view.rerender(sheet("Clé"));
+    expect(view.queryByTestId("form-modal-bare-top")).toBeNull();
+  });
+
+  it("tells its fields once it is on screen, at each opening", async () => {
+    const seen: (boolean | null)[] = [];
+    function Probe() {
+      const isShown = useContext(SheetShownContext);
+      useEffect(() => {
+        seen.push(isShown);
+      }, [isShown]);
+      return null;
+    }
+    const sheet = (isVisible: boolean) => (
+      <PaperProvider>
+        <FormModal isVisible={isVisible} title="Clé" onDismiss={jest.fn()}>
+          <Probe />
+        </FormModal>
+      </PaperProvider>
+    );
+    const view = await render(sheet(true));
+    expect(seen).toEqual([false]);
+
+    await act(() => fireEvent(view.getByTestId("form-modal"), "show"));
+    expect(seen).toEqual([false, true]);
+
+    await view.rerender(sheet(false));
+    seen.length = 0;
+    await view.rerender(sheet(true));
+    expect(seen).toEqual([false]);
   });
 
   it("sets the title in the bar face, centered, between the close at the left and an empty slot", async () => {

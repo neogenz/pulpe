@@ -9,6 +9,7 @@ import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { EntryError } from "@/core/ui/entry-error";
 import { hapticSuccess } from "@/core/ui/haptics";
+import { FieldBlock } from "@/core/ui/keyboard-scroll";
 import { useV2Colors } from "@/core/ui/scheme-colors";
 import { FormModal } from "@/core/ui/sheet";
 import {
@@ -23,6 +24,7 @@ import {
   isCompleteRecoveryKey,
   RECOVERY_KEY_LENGTH,
   stripRecoveryKey,
+  wrapAtDashes,
 } from "@/core/vault/recovery-key";
 import { checkRecoveryKey } from "@/core/vault/vault-store";
 
@@ -104,11 +106,11 @@ export function VerifyRecoveryKeySheet({
         {t("settings.security.verifyRecoverySubtitle")}
       </Text>
 
-      <View style={styles.field}>
+      <FieldBlock>
         <SheetLabel>{t("vault.recovery.field")}</SheetLabel>
         <SheetTextField
           label={t("vault.recovery.field")}
-          value={value}
+          value={wrapAtDashes(value)}
           onChangeText={update}
           autoCapitalize="characters"
           autoCorrect={false}
@@ -124,9 +126,9 @@ export function VerifyRecoveryKeySheet({
             {t("settings.security.verifyRecoveryHint")}
           </SheetCaption>
         )}
-      </View>
+      </FieldBlock>
 
-      {isComplete && (
+      {isComplete && message === null && (
         <View
           accessibilityLiveRegion="polite"
           style={[styles.ready, { backgroundColor: v2.accentWash }]}
@@ -151,7 +153,6 @@ export function VerifyRecoveryKeySheet({
 
 const styles = StyleSheet.create({
   intro: { fontSize: 16, lineHeight: 23 },
-  field: { gap: SPACING.xs + SPACING.xxs },
   ready: {
     flexDirection: "row",
     alignItems: "center",

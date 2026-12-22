@@ -72,7 +72,7 @@ describe("sheetBox", () => {
  */
 describe("screens that scroll around a field", () => {
   const scrollsAroundAField = (source: string) =>
-    /<(ScrollView|FlatList|SectionList)/.test(source) &&
+    /<(ScrollView|KeyboardScrollView|FlatList|SectionList)/.test(source) &&
     source.includes("TextInput") &&
     !source.includes("<FormModal");
 

@@ -1,11 +1,11 @@
 import type { BudgetTemplate } from "pulpe-shared";
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
 import { Switch } from "react-native-paper";
 
 import { ActionButton } from "@/core/ui/action-button";
 import { hapticSuccess } from "@/core/ui/haptics";
 import { useTranslation } from "@/core/i18n/locale-store";
+import { FieldBlock } from "@/core/ui/keyboard-scroll";
 import { FormModal } from "@/core/ui/sheet";
 import {
   FormCard,
@@ -14,7 +14,6 @@ import {
   SheetLabel,
   SheetTextField,
 } from "@/core/ui/sheet-parts";
-import { SPACING } from "@/core/ui/theme";
 import { FieldError } from "@/core/ui/field-error";
 
 import { useCreateTemplate, useUpdateTemplate } from "../template-queries";
@@ -117,7 +116,7 @@ export function TemplateFormSheet({
         </>
       }
     >
-      <View style={styles.field}>
+      <FieldBlock>
         <SheetLabel>{t("templates.form.name")}</SheetLabel>
         <SheetTextField
           label={t("templates.form.name")}
@@ -127,9 +126,9 @@ export function TemplateFormSheet({
           maxLength={NAME_MAX_LENGTH}
           autoFocus={!isEditing}
         />
-      </View>
+      </FieldBlock>
 
-      <View style={styles.field}>
+      <FieldBlock>
         <SheetLabel>{t("templates.form.description")}</SheetLabel>
         <SheetTextField
           label={t("templates.form.description")}
@@ -139,9 +138,9 @@ export function TemplateFormSheet({
           maxLength={DESCRIPTION_MAX_LENGTH}
           multiline
         />
-      </View>
+      </FieldBlock>
 
-      <View style={styles.field}>
+      <FieldBlock>
         <FormCard>
           <FormRow
             label={t("templates.form.default")}
@@ -155,11 +154,7 @@ export function TemplateFormSheet({
           />
         </FormCard>
         <SheetCaption>{t("templates.form.defaultHint")}</SheetCaption>
-      </View>
+      </FieldBlock>
     </FormModal>
   );
 }
-
-const styles = StyleSheet.create({
-  field: { gap: SPACING.xs },
-});

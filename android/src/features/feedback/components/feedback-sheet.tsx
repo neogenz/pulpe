@@ -18,6 +18,7 @@ import { ActionButton } from "@/core/ui/action-button";
 import { EntryDisc } from "@/core/ui/entry-disc";
 import { FieldError } from "@/core/ui/field-error";
 import { hapticSuccess } from "@/core/ui/haptics";
+import { FieldBlock } from "@/core/ui/keyboard-scroll";
 import { useRipple } from "@/core/ui/ripple";
 import { useCardSurface, useV2Colors } from "@/core/ui/scheme-colors";
 import { FormModal } from "@/core/ui/sheet";
@@ -277,20 +278,22 @@ export function FeedbackSheet({
                   />
                 </View>
               ))}
-              <SheetLabel>{t("settings.feedback.commentLabel")}</SheetLabel>
-              <SheetTextField
-                label={t("settings.feedback.commentLabel")}
-                placeholder={t("settings.feedback.commentPlaceholder")}
-                value={comment}
-                onChangeText={(value) =>
-                  setComment(
-                    Array.from(value)
-                      .slice(0, COMMENT_MAX_CODE_POINTS)
-                      .join(""),
-                  )
-                }
-                multiline
-              />
+              <FieldBlock>
+                <SheetLabel>{t("settings.feedback.commentLabel")}</SheetLabel>
+                <SheetTextField
+                  label={t("settings.feedback.commentLabel")}
+                  placeholder={t("settings.feedback.commentPlaceholder")}
+                  value={comment}
+                  onChangeText={(value) =>
+                    setComment(
+                      Array.from(value)
+                        .slice(0, COMMENT_MAX_CODE_POINTS)
+                        .join(""),
+                    )
+                  }
+                  multiline
+                />
+              </FieldBlock>
             </View>
           )}
         </>

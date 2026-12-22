@@ -1,18 +1,17 @@
 import type { UserProfile } from "pulpe-shared";
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
 
 import { hapticSuccess } from "@/core/ui/haptics";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { EntryError } from "@/core/ui/entry-error";
+import { FieldBlock } from "@/core/ui/keyboard-scroll";
 import { FormModal } from "@/core/ui/sheet";
 import {
   SheetCaption,
   SheetLabel,
   SheetTextField,
 } from "@/core/ui/sheet-parts";
-import { SPACING } from "@/core/ui/theme";
 
 import { useUpdateUserProfile } from "../account-queries";
 
@@ -74,7 +73,7 @@ export function ProfileSheet({
         </ActionButton>
       }
     >
-      <View style={styles.field}>
+      <FieldBlock>
         <SheetLabel>{t("settings.account.profile.firstName")}</SheetLabel>
         <SheetTextField
           label={t("settings.account.profile.firstName")}
@@ -84,8 +83,8 @@ export function ProfileSheet({
           autoCapitalize="words"
           autoFocus
         />
-      </View>
-      <View style={styles.field}>
+      </FieldBlock>
+      <FieldBlock>
         <SheetLabel>{t("settings.account.profile.lastName")}</SheetLabel>
         <SheetTextField
           label={t("settings.account.profile.lastName")}
@@ -94,8 +93,8 @@ export function ProfileSheet({
           maxLength={NAME_MAX_LENGTH}
           autoCapitalize="words"
         />
-      </View>
-      <View style={styles.field}>
+      </FieldBlock>
+      <FieldBlock>
         <SheetLabel>{t("common.email")}</SheetLabel>
         <SheetTextField
           label={t("common.email")}
@@ -103,14 +102,10 @@ export function ProfileSheet({
           editable={false}
         />
         <SheetCaption>{t("settings.account.profile.emailHint")}</SheetCaption>
-      </View>
+      </FieldBlock>
       {update.isError && (
         <EntryError>{t("settings.account.profile.saveError")}</EntryError>
       )}
     </FormModal>
   );
 }
-
-const styles = StyleSheet.create({
-  field: { gap: SPACING.xs + SPACING.xxs },
-});

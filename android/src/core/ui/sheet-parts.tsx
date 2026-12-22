@@ -6,6 +6,7 @@ import {
   isValidElement,
   type ReactNode,
   type Ref,
+  useImperativeHandle,
 } from "react";
 import {
   type AccessibilityActionEvent,
@@ -22,6 +23,7 @@ import {
 } from "react-native";
 import { useTheme } from "react-native-paper";
 
+import { useFieldAutoFocus } from "./keyboard-scroll";
 import { useRipple } from "./ripple";
 import {
   useCardSurface,
@@ -64,7 +66,12 @@ export function SheetCaption({
   const theme = useTheme();
   return (
     <Text
-      style={[LEGEND_LABEL, { color: theme.colors.onSurfaceVariant }, style]}
+      style={[
+        LEGEND_LABEL,
+        styles.caption,
+        { color: theme.colors.onSurfaceVariant },
+        style,
+      ]}
     >
       {children}
     </Text>
@@ -112,12 +119,15 @@ export function SheetTextField({
   trailing,
   isInvalid = false,
   isMonospace = false,
+  autoFocus = false,
   ref,
   ...rest
 }: SheetTextFieldProps) {
   const theme = useTheme();
   const v2 = useV2Colors();
   const financial = useFinancialColors();
+  const focus = useFieldAutoFocus<NativeTextInput>(autoFocus);
+  useImperativeHandle(ref, () => focus.ref.current as NativeTextInput);
   return (
     <View
       style={[
@@ -142,7 +152,7 @@ export function SheetTextField({
       )}
       <NativeTextInput
         {...rest}
-        ref={ref}
+        {...focus}
         testID={testID}
         accessibilityLabel={label}
         placeholderTextColor={v2.ink3}
@@ -325,6 +335,8 @@ export function FormRow({
 
 const styles = StyleSheet.create({
   label: { fontWeight: "600", paddingLeft: SPACING.xs },
+  // Starts where the label above the block does.
+  caption: { paddingHorizontal: SPACING.xs },
   field: {
     minHeight: SHEET.fieldHeight,
     borderRadius: RADIUS.field,

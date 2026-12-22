@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text } from "react-native";
 import { useTheme } from "react-native-paper";
 
 import { isInvalidCredentials } from "@/core/auth/auth-error";
@@ -7,9 +7,9 @@ import { verifyPassword } from "@/core/auth/supabase";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { EntryError } from "@/core/ui/entry-error";
+import { FieldBlock } from "@/core/ui/keyboard-scroll";
 import { FormModal } from "@/core/ui/sheet";
 import { SheetLabel, SheetTextField } from "@/core/ui/sheet-parts";
-import { SPACING } from "@/core/ui/theme";
 
 /**
  * Stands between an unlocked session and an act only the account holder should
@@ -82,7 +82,7 @@ export function ConfirmPasswordSheet({
         {message}
       </Text>
 
-      <View style={styles.field}>
+      <FieldBlock>
         <SheetLabel>{t("common.password")}</SheetLabel>
         <SheetTextField
           label={t("common.password")}
@@ -95,12 +95,11 @@ export function ConfirmPasswordSheet({
           isInvalid={isCredentialError}
         />
         {errorMessage !== null && <EntryError>{errorMessage}</EntryError>}
-      </View>
+      </FieldBlock>
     </FormModal>
   );
 }
 
 const styles = StyleSheet.create({
   intro: { fontSize: 16, lineHeight: 23 },
-  field: { gap: SPACING.xs + SPACING.xxs },
 });

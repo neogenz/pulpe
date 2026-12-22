@@ -7,6 +7,7 @@ import { useTranslation } from "@/core/i18n/locale-store";
 import { FieldError } from "@/core/ui/field-error";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { SegmentedPicker } from "@/core/ui/segmented-picker";
+import { useFieldAutoFocus } from "@/core/ui/keyboard-scroll";
 import { useRevealInSheet } from "@/core/ui/sheet";
 import { SheetTextField } from "@/core/ui/sheet-parts";
 import {
@@ -68,6 +69,7 @@ export function ReconcileAccountRow({
   const muted = { color: theme.colors.onSurfaceVariant };
   const isLinked = row.account.kind === "asset";
   const isOwed = row.side === "owe";
+  const amountFocus = useFieldAutoFocus<TextInput>(autoFocus && isLinked);
   // A focused field brings its whole row above the footer and the keyboard.
   const card = useRef<View>(null);
   const reveal = useRevealInSheet();
@@ -100,7 +102,7 @@ export function ReconcileAccountRow({
         placeholder="0"
         placeholderTextColor={v2.ink3}
         cursorColor={theme.colors.primary}
-        autoFocus={autoFocus && isLinked}
+        {...amountFocus}
         style={[
           BRAND_TYPE.rowEntry,
           TABULAR_DIGITS,

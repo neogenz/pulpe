@@ -182,7 +182,7 @@ jest.mock("@/core/ui/theme", () => ({
     rowHeight: 52,
   },
   TOUCH_TARGET: 48,
-  EMPHASIS: { pending: 0.5, disabled: 0.38, faded: 0.45 },
+  EMPHASIS: { pending: 0.5, disabled: 0.38 },
   TABULAR_DIGITS: {},
   DISPLAY_FAMILY: {},
   BRAND_TYPE: new Proxy({}, { get: () => ({}) }),
