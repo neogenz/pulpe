@@ -109,7 +109,9 @@ import { CounterpartLine } from '../counterpart-line';
                 <mat-icon class="text-sm! h-auto! w-auto!" aria-hidden="true"
                   >search</mat-icon
                 >
-                <span class="truncate">{{ matchAnnotation() }}</span>
+                <span class="ph-no-capture amounts-visible truncate">{{
+                  matchAnnotation()
+                }}</span>
               </span>
             } @else if (
               item().metadata.savingsWithdrawalOriginLabel;

@@ -109,8 +109,15 @@ import { Amount } from '@ui/amount/amount';
               multiple
               data-testid="tag-filter"
             >
+              <mat-select-trigger class="ph-no-capture amounts-visible">{{
+                selectedTagNames()
+              }}</mat-select-trigger>
               @for (tag of availableTags(); track tag.id) {
-                <mat-option [value]="tag.id">{{ tag.name }}</mat-option>
+                <mat-option [value]="tag.id">
+                  <span class="ph-no-capture amounts-visible">{{
+                    tag.name
+                  }}</span>
+                </mat-option>
               }
             </mat-select>
             @if (tagCatalogFailed()) {
@@ -320,6 +327,12 @@ export default class SearchTransactionsDialogComponent {
   );
   protected readonly availableTags = computed(() =>
     this.tagCatalogFailed() ? [] : (this.#tagStore.tags.value() ?? []),
+  );
+  protected readonly selectedTagNames = computed(() =>
+    this.availableTags()
+      .filter((tag) => this.selectedTagIds().includes(tag.id))
+      .map((tag) => tag.name)
+      .join(', '),
   );
 
   protected readonly searchResults = computed(() =>

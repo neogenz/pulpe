@@ -238,8 +238,8 @@ const MAX_DIFF_ROWS = 5;
             >flag</mat-icon
           >
           <p
-            class="text-body-medium font-medium text-financial-savings"
-            [class.ph-no-capture]="isCreation()"
+            class="ph-no-capture text-body-medium font-medium text-financial-savings"
+            [class.amounts-visible]="!isCreation()"
           >
             {{ data.verdict }}
           </p>

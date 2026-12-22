@@ -134,7 +134,9 @@ import type {
               <mat-icon class="text-xs! shrink-0 h-auto! w-auto!">
                 search
               </mat-icon>
-              {{ matchAnnotation() }}
+              <span class="ph-no-capture amounts-visible">{{
+                matchAnnotation()
+              }}</span>
             </span>
           }
           <span class="mt-0.5">

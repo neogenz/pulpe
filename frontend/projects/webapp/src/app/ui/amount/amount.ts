@@ -43,6 +43,9 @@ export function formatAmountNumber(value: number, locale: string): string {
   return formatNumber(value, locale, hasCents(value) ? '1.2-2' : '1.0-0');
 }
 
+/** Stands in for the amount in a translation, which is then split around it to mask the amount alone. */
+export const AMOUNT_SLOT = '\u0000';
+
 /** `pulpe-amount` as plain text, for `ui/` code that builds a sentence or a label. */
 export function formatAmount(
   value: number,

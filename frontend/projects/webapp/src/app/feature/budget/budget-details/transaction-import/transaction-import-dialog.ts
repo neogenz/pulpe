@@ -114,7 +114,7 @@ const ACCEPTED_FILE_TYPES = '.xml,application/xml,text/xml';
       <input
         #fileInput
         type="file"
-        class="hidden"
+        class="ph-no-capture hidden"
         [accept]="acceptedFileTypes"
         (change)="onFileSelected($event)"
         data-testid="statement-file-input"

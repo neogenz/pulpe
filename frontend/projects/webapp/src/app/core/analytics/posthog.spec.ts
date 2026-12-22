@@ -11,6 +11,7 @@ import { Subject } from 'rxjs';
 import type { CaptureResult } from 'posthog-js';
 import { ANALYTICS_EVENTS } from 'pulpe-shared';
 import { PostHogService } from './posthog';
+import { POSTHOG_PRIVACY_CONFIG } from './posthog-privacy-config';
 import { ApplicationConfiguration } from '../config/application-configuration';
 import { Logger } from '../logging/logger';
 import { StorageService } from '../storage/storage.service';
@@ -214,9 +215,21 @@ describe('PostHogService', () => {
       'session_recording'
     ] as Record<string, unknown>;
 
+    expect(initializationOptions).toEqual(
+      expect.objectContaining({
+        enable_recording_console_log: false,
+        logs: POSTHOG_PRIVACY_CONFIG.logs,
+        session_recording: expect.objectContaining(
+          POSTHOG_PRIVACY_CONFIG.session_recording,
+        ),
+      }),
+    );
     expect(sessionRecording['maskAllInputs']).toBe(true);
     expect(sessionRecording).not.toHaveProperty('maskTextSelector');
-    expect(sessionRecording).not.toHaveProperty('blockSelector');
+    // Only the copies of text that Angular makes: product copy stays visible.
+    expect(sessionRecording['blockSelector']).toBe(
+      'title,.cdk-describedby-message-container,.cdk-live-announcer-element,mat-tooltip-component',
+    );
     expect(sessionRecording['inlineStylesheet']).toBe(true);
     expect(sessionRecording['collectFonts']).toBe(false);
     expect(sessionRecording).not.toHaveProperty('compress_events');
