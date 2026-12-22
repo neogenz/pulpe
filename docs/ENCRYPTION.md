@@ -219,7 +219,7 @@ La colonne `key_check` de `user_encryption_key` stocke un ciphertext canary : `A
 
 Après un changement de PIN sur un autre appareil, le serveur refuse les lectures comme les écritures faites avec l'ancienne clé, et les trois clients redemandent le code PIN. Seul un compte sans `key_check` (coffre en cours de création) reste lisible sans contrôle, et sa DEK n'est jamais mise en cache.
 
-Côté web, `client-key.interceptor.ts` efface la clé stockée puis affiche l'écran de saisie si la page active dépend du coffre. Les appels `/encryption/*` et les requêtes portant leur propre clé gardent leur erreur en place.
+Côté web, `client-key.interceptor.ts` efface la clé stockée puis affiche l'écran de saisie si la page active dépend du coffre. Les appels `/encryption/*` et les requêtes portant leur propre clé gardent leur erreur en place. Une fois le nouveau PIN saisi, `preload.service.ts` invalide le cache des budgets, que suivent les objectifs d'épargne et le patrimoine : les lectures refusées repartent au lieu de rester en erreur.
 
 ### Cycle de vie du key_check
 
