@@ -274,7 +274,7 @@ struct AccountReconciliationSeparatedTests {
         #expect(breakdown(1_500_000, [Self.chantier]).forBudget == -5_000)
     }
 
-    @Test("an unchecked movement of October on a chosen account is offered, and listed in « autres à cocher »")
+    @Test("an unchecked movement of October on a chosen account is offered, and listed in « autres à pointer »")
     func rankedPointingCandidates_offersAnEarlierMonth() {
         let october = Self.date("2026-10-14T09:00:00Z")
         let carreleur = Self.real("carreleur", amount: 3_000, accountId: "chantier-dupont", on: october)

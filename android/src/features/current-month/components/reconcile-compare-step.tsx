@@ -65,9 +65,12 @@ interface ReconcileCompareStepProps {
   hasSeveralBalances: boolean;
   /** « Oui, le retirer »: the separated account is one of the chosen ones now. */
   onTakeGapMatch: (accountId: string) => void;
-  onCheck: (row: SuggestionRow) => void;
+  /** A tap on a row, with the place it holds: a checked row is unchecked by the same tap. */
+  onCheck: (row: SuggestionRow, index: number) => void;
   onRemoveOwe: () => void;
   onViewOthers: () => void;
+  /** « Voir les autres » listed every other row, of every kind. */
+  isShowingOthers: boolean;
   /** [Ajouter ce que je dois]: back to step 1 with a new « Je dois » row. */
   onAddOwe: () => void;
 }
@@ -91,6 +94,7 @@ export function ReconcileCompareStep({
   onCheck,
   onRemoveOwe,
   onViewOthers,
+  isShowingOthers,
   onAddOwe,
 }: ReconcileCompareStepProps) {
   const theme = useTheme();
@@ -100,8 +104,8 @@ export function ReconcileCompareStep({
   const stacks = useStacksAmounts();
   const heading = useRef<View>(null);
   const rows = useRef<(View | null)[]>([]);
-  // Where the checked row stood (-1: the title). It leaves, taking TalkBack's focus with it.
-  const refocusAt = useRef<number | null>(null);
+  // Where TalkBack goes once the button that was pressed has left: the title, or the first row it added.
+  const refocusOn = useRef<"title" | { rowId: string } | null>(null);
   const muted = { color: theme.colors.onSurfaceVariant };
   const link = isBusy ? theme.colors.onSurfaceDisabled : theme.colors.primary;
   const card = [styles.card, { backgroundColor: theme.colors.surfaceVariant }];
@@ -113,13 +117,15 @@ export function ReconcileCompareStep({
       AccessibilityInfo.sendAccessibilityEvent(heading.current, "focus");
     }
   }, [screen]);
-  // Once a check has settled: the row now at its place, else the title.
   useEffect(() => {
-    if (checkingId !== null || refocusAt.current === null) return;
-    const count = comparison.suggestions.length;
-    const target =
-      rows.current[Math.min(refocusAt.current, count - 1)] ?? heading.current;
-    refocusAt.current = null;
+    const wanted = refocusOn.current;
+    if (checkingId !== null || wanted === null) return;
+    const index =
+      wanted === "title"
+        ? -1
+        : comparison.suggestions.findIndex(({ id }) => id === wanted.rowId);
+    const target = rows.current[index] ?? heading.current;
+    refocusOn.current = null;
     if (target) AccessibilityInfo.sendAccessibilityEvent(target, "focus");
   });
 
@@ -309,27 +315,31 @@ export function ReconcileCompareStep({
 
       {screen === "suggestions" && (
         <>
-          <Text variant="bodyMedium" textBreakStrategy="balanced">
-            {t(
-              gap > 0
-                ? "home.reconcile.compare.leadIncome"
-                : hasOwe
-                  ? "home.reconcile.compare.leadCard"
-                  : offersSaving(comparison)
-                    ? "home.reconcile.compare.leadExpenseSaving"
-                    : "home.reconcile.compare.leadExpense",
-            )}
-          </Text>
+          {/* At gap 0 the list only stays for unchecking, and once the others are listed every kind shows: no lead then. */}
+          {gap !== 0 && !isShowingOthers && (
+            <Text variant="bodyMedium" textBreakStrategy="balanced">
+              {t(
+                gap > 0
+                  ? "home.reconcile.compare.leadIncome"
+                  : hasOwe
+                    ? "home.reconcile.compare.leadCard"
+                    : comparison.hasSaving
+                      ? "home.reconcile.compare.leadExpenseSaving"
+                      : "home.reconcile.compare.leadExpense",
+              )}
+            </Text>
+          )}
           <View style={[card, styles.list]}>
             {comparison.suggestions.map((row, index) => {
-              const isChecking = checkingId === row.id;
+              const isChecked = row.isChecked;
               const amount = (
                 <View
                   style={[
-                    row.settles && [
-                      styles.settles,
-                      { backgroundColor: v2.accentWash },
-                    ],
+                    row.settles &&
+                      !isChecked && [
+                        styles.settles,
+                        { backgroundColor: v2.accentWash },
+                      ],
                     stacks && styles.start,
                   ]}
                 >
@@ -344,21 +354,18 @@ export function ReconcileCompareStep({
                   ref={(node) => {
                     rows.current[index] = node;
                   }}
-                  onPress={() => {
-                    refocusAt.current = index;
-                    onCheck(row);
-                  }}
+                  onPress={() => onCheck(row, index)}
                   disabled={isBusy}
                   accessibilityRole="checkbox"
-                  accessibilityState={{ checked: isChecking, disabled: isBusy }}
+                  accessibilityState={{ checked: isChecked, disabled: isBusy }}
                   android_ripple={ripple}
                   style={styles.suggestion}
                   testID="reconcile-suggestion"
                 >
                   <Icon
-                    source={isChecking ? "check-circle" : "circle-outline"}
+                    source={isChecked ? "check-circle" : "circle-outline"}
                     size={ICON_SIZE.lg}
-                    color={isChecking ? theme.colors.primary : v2.pointRing}
+                    color={isChecked ? theme.colors.primary : v2.pointRing}
                   />
                   <View style={styles.grow}>
                     <Text
@@ -400,7 +407,12 @@ export function ReconcileCompareStep({
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ disabled: isBusy }}
-              onPress={onViewOthers}
+              onPress={() => {
+                refocusOn.current = {
+                  rowId: comparison.others[0]?.id ?? "",
+                };
+                onViewOthers();
+              }}
               disabled={isBusy}
               android_ripple={ripple}
               style={[styles.tappable, styles.start, styles.link]}
@@ -427,7 +439,7 @@ export function ReconcileCompareStep({
               <Button
                 mode="outlined"
                 onPress={() => {
-                  refocusAt.current = -1;
+                  refocusOn.current = "title";
                   onRemoveOwe();
                 }}
                 disabled={isBusy}
@@ -499,11 +511,6 @@ export function ReconcileCompareStep({
       )}
     </>
   );
-}
-
-/** A saving among the rows: « dépenses » alone would leave it out (spec.md §4.2). */
-function offersSaving(comparison: Comparison): boolean {
-  return comparison.suggestions.some((row) => row.kind === "saving");
 }
 
 /** A large font puts an amount under its label, as iOS does at accessibility sizes. */
@@ -583,8 +590,10 @@ interface ReconcileCompareActionsProps {
   isRecording: boolean;
   /** [Terminer], « Laisser comme ça » and « Non, laisser comme ça »: completed, nothing written. */
   onLeave: () => void;
-  /** « Aucune … ne correspond », or « Rien ne correspond » with a saving among the rows. */
+  /** « Continuer », « C'est bon, pareil des deux côtés », or « Aucune … ne correspond »: leaves the list. */
   onDismiss: () => void;
+  /** A row was checked or unchecked in this comparison. */
+  hasTouched: boolean;
   onRecord: () => void;
   /** « Voir les autres raisons ». */
   onShowReasons: () => void;
@@ -599,6 +608,7 @@ export function ReconcileCompareActions({
   isRecording,
   onLeave,
   onDismiss,
+  hasTouched,
   onRecord,
   onShowReasons,
 }: ReconcileCompareActionsProps) {
@@ -646,17 +656,38 @@ export function ReconcileCompareActions({
     );
   }
   if (screen === "suggestions") {
+    const dismiss = t(
+      gap > 0
+        ? "home.reconcile.compare.noIncomeMatches"
+        : comparison.hasSaving
+          ? "home.reconcile.compare.nothingMatches"
+          : "home.reconcile.compare.noExpenseMatches",
+    );
+    // Once a row was tapped, the one filled button leaves the list: « Continuer » while a gap remains.
+    if (!hasTouched) {
+      return (
+        <View style={styles.actions}>
+          <Button mode="outlined" onPress={onDismiss} disabled={isBusy}>
+            {dismiss}
+          </Button>
+          {leave}
+        </View>
+      );
+    }
     return (
       <View style={styles.actions}>
-        <Button mode="outlined" onPress={onDismiss} disabled={isBusy}>
+        <Button mode="contained" onPress={onDismiss} disabled={isBusy}>
           {t(
-            gap > 0
-              ? "home.reconcile.compare.noIncomeMatches"
-              : offersSaving(comparison)
-                ? "home.reconcile.compare.nothingMatches"
-                : "home.reconcile.compare.noExpenseMatches",
+            gap === 0
+              ? "home.reconcile.compare.matchedContinue"
+              : "home.reconcile.compare.continue",
           )}
         </Button>
+        {gap !== 0 && (
+          <Button mode="text" onPress={onDismiss} disabled={isBusy}>
+            {dismiss}
+          </Button>
+        )}
         {leave}
       </View>
     );

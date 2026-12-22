@@ -75,12 +75,17 @@ struct AccountChoiceSections: View {
     @Binding var selection: String?
 
     var body: some View {
-        section(AppLocale.string("Ce que j'ai"), assets: choices.own)
+        section(AppLocale.string("Ce que j'ai"), assets: choices.own, subtitle: Self.inBudgetTag(choices))
         section(AppLocale.string("Ce que je dois"), assets: choices.owe)
         section(
             AppLocale.string("Séparés du budget"), assets: choices.separated,
             subtitle: AppLocale.string("Séparé du budget")
         )
+    }
+
+    /// Tells the budget's own accounts apart from the separated ones, so only when the list shows both.
+    static func inBudgetTag(_ choices: AccountChoices) -> String? {
+        choices.separated.isEmpty ? nil : AppLocale.string("Dans le budget")
     }
 
     @ViewBuilder

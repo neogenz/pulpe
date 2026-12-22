@@ -6,11 +6,13 @@ struct SeparatedGuideTests {
     // MARK: Sample
 
     @Test func sampleDerivesTheTicketFigures() {
-        #expect(SeparatedGuideSample.available == 3000)
-        #expect(SeparatedGuideSample.account == 4000)
-        #expect(SeparatedGuideSample.accountAfterRent == 1600)
-        #expect(SeparatedGuideSample.availableAfterShare == 1500)
-        #expect(SeparatedGuideSample.accountAfterShare == 3100)
+        #expect(SeparatedGuideSample.available == 4000)
+        #expect(SeparatedGuideSample.account == 3000)
+        #expect(SeparatedGuideSample.rent == 2000)
+        #expect(SeparatedGuideSample.share == 1000)
+        #expect(SeparatedGuideSample.accountAfterRent == 1000)
+        #expect(SeparatedGuideSample.availableAfterShare == 3000)
+        #expect(SeparatedGuideSample.accountAfterShare == 2000)
     }
 
     @Test func threeScenes() {
@@ -62,6 +64,11 @@ struct SeparatedGuideTests {
     }
 
     // MARK: Reduce Motion
+
+    @Test func sceneDurationCoversTheLastBeat() {
+        #expect(SeparatedGuideTimeline.sceneDuration(step: 2) == StepGuideNavigation.sceneDuration(lastBeat: 5))
+        #expect(SeparatedGuideTimeline.sceneDuration(step: 1) == StepGuideNavigation.sceneDuration(lastBeat: 6))
+    }
 
     @Test func timelineIsSettledAtOnceUnderReduceMotion() {
         #expect(SeparatedGuideTimeline(isPlaying: false, reduceMotion: true).isSettled)

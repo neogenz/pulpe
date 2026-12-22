@@ -14,42 +14,45 @@ export const INTRO_SAMPLE = {
     {
       labelKey: "netWorth.intro.sample.checking",
       icon: "bank-outline",
-      value: 3200,
+      value: 4000,
     },
     {
-      labelKey: "netWorth.intro.sample.savings",
+      labelKey: "netWorth.intro.sample.savingsAccount",
       icon: "piggy-bank-outline",
-      value: 12000,
+      value: 1000,
     },
-    {
-      labelKey: "netWorth.intro.sample.investments",
-      icon: "trending-up",
-      value: 8000,
-    },
-    { labelKey: "netWorth.intro.sample.car", icon: "car-outline", value: 9000 },
+    { labelKey: "netWorth.intro.sample.car", icon: "car-outline", value: 5000 },
   ],
-  debt: 6000,
-  savingsBefore: 12000,
-  savingsAfter: 12500,
-  budgetSuggestion: 500,
+  debt: 3000,
+  /** The budget's savings line, pointed on the last step: the money leaves the checking account for the savings account. */
+  savingsLine: 1000,
 } as const;
 
 export interface IntroTotals {
   gross: number;
-  netBefore: number;
-  netAfter: number;
+  net: number;
+  checking: number;
+  checkingAfter: number;
+  savings: number;
+  savingsAfter: number;
 }
 
 /** Derived from the sample lines, so the scene can never contradict itself. */
 export function introTotals(sample: typeof INTRO_SAMPLE): IntroTotals {
   const gross = sample.assets.reduce((sum, line) => sum + line.value, 0);
-  const netBefore = gross - sample.debt;
+  const [{ value: checking }, { value: savings }] = sample.assets;
   return {
     gross,
-    netBefore,
-    netAfter: netBefore - sample.savingsBefore + sample.savingsAfter,
+    net: gross - sample.debt,
+    checking,
+    checkingAfter: checking - sample.savingsLine,
+    savings,
+    savingsAfter: savings + sample.savingsLine,
   };
 }
+
+/** The beat the last element of each step enters on, so « Rejouer » waits for the end of its own scene. */
+export const INTRO_LAST_BEATS = [6, 8, 11] as const;
 
 /** « Suivant » until the last step; there, an empty net worth gets « Ajouter mon premier compte ». */
 export function primaryAction(

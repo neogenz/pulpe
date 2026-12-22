@@ -3,6 +3,7 @@ import { accountChoices } from "pulpe-shared";
 import { PaperProvider } from "react-native-paper";
 
 import {
+  counterpartAccounts,
   separatedAccounts,
   transferAccounts,
 } from "@/core/testing/net-worth-accounts";
@@ -34,6 +35,22 @@ describe("AccountChoiceList (CA7)", () => {
     expect(view.getByText("Séparés du budget")).toBeTruthy();
     expect(view.getByText("Chantier Dupont")).toBeTruthy();
     expect(view.getAllByText("Séparé du budget")).toHaveLength(1);
+  });
+
+  it("tags « Dans le budget » under what I have only, never under a debt", async () => {
+    const view = await render(
+      <PaperProvider>
+        <AccountChoiceList
+          choices={accountChoices(counterpartAccounts(), { list: "account" })}
+          value={null}
+          onChange={jest.fn()}
+        />
+      </PaperProvider>,
+    );
+
+    expect(view.getByText("Crédit auto")).toBeTruthy();
+    // Compte courant and Livret; Crédit auto, under « Ce que je dois », stays untagged.
+    expect(view.getAllByText("Dans le budget")).toHaveLength(2);
   });
 });
 

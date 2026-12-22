@@ -12,7 +12,7 @@ import {
 import {
   accountChange,
   assetChange,
-  defaultAfterToggle,
+  defaultAfterConfirm,
   isAccountFieldShown,
   isDefaultAccount,
   startAccount,
@@ -169,11 +169,15 @@ describe("default account in « Mon patrimoine » (CA47, CA34)", () => {
   it("badges the default and takes it from the menu", () => {
     expect(isDefaultAccount(compteCourant, COMPTE_COURANT)).toBe(true);
     expect(isDefaultAccount(revolut, COMPTE_COURANT)).toBe(false);
-    expect(defaultAfterToggle(revolut, COMPTE_COURANT)).toBe(REVOLUT);
+    expect(defaultAfterConfirm(revolut, "set")).toBe(REVOLUT);
   });
 
   it("offers « Ne plus utiliser » on the default one, which resets to « Aucun »", () => {
-    expect(defaultAfterToggle(compteCourant, COMPTE_COURANT)).toBeNull();
+    expect(defaultAfterConfirm(compteCourant, "unset")).toBeNull();
+  });
+
+  it("writes the mode the dialog opened in, even once the setting already says it", () => {
+    expect(defaultAfterConfirm(compteCourant, "set")).toBe(COMPTE_COURANT);
   });
 
   it("never badges an archived element (CA35)", () => {

@@ -57,16 +57,12 @@ import {
   buildAdjustmentPayload,
   buildComparison,
   type SuggestionRow,
+  type TouchedRow,
 } from "../reconciliation";
 import {
   markReconcileGuideSeen,
   useHasSeenReconcileGuide,
 } from "../reconcile-guide-gate";
-import {
-  hasSeenReconcileValuesNotice,
-  markReconcileValuesNoticeSeen,
-  valuesNoticeOutcome,
-} from "../reconcile-values-notice-gate";
 import {
   type AddAccountChoice,
   ReconcileAddAccountSheet,
@@ -78,10 +74,6 @@ import {
   ReconcileCompareStep,
 } from "./reconcile-compare-step";
 import { useReconcileGuidePage } from "./reconcile-guide-page";
-import {
-  type ValuesNotice,
-  useReconcileValuesNoticePage,
-} from "./reconcile-values-notice";
 import {
   type ReasonChoice,
   type ReasonsSnapshot,
@@ -119,7 +111,6 @@ interface ReconcileAccountsSheetProps {
    * its own notice with it, so the screen says so instead.
    */
   onRecordFailed: () => void;
-  onViewItemsToCheck: () => void;
   /** The month this opening was made on: the only one it ever writes to. */
   budgetId: string;
   /** `null` once the screen no longer holds that month, or holds none. */
@@ -142,7 +133,6 @@ export function ReconcileAccountsSheet({
   onDismiss,
   onRecorded,
   onRecordFailed,
-  onViewItemsToCheck,
   budgetId,
   month,
   currency,
@@ -154,7 +144,6 @@ export function ReconcileAccountsSheet({
   const checksSettled = useChecksSettled();
   const settings = useUserSettings().data;
   const payDayOfMonth = settings?.payDayOfMonth ?? null;
-  const defaultAccountId = settings?.defaultAccountId ?? null;
   // What the reasons sheet shows, as step 2 was when it opened it, and from which screen.
   const [reasons, setReasons] = useState<
     (ReasonsSnapshot & { screen: ComparisonScreen }) | null
@@ -256,8 +245,11 @@ export function ReconcileAccountsSheet({
       setGuideRequested(false);
     },
   });
-  // The last page, after the end of the first comparison that had a followed account.
-  const [valuesNotice, setValuesNotice] = useState<ValuesNotice | null>(null);
+  // The rows tapped in this comparison keep their place, checked or not; only a button leaves the list.
+  const [touched, setTouched] = useState<TouchedRow[]>([]);
+  const [isOnList, setOnList] = useState(false);
+  // « Voir les autres à pointer »: the rest of the month's items join the suggestions.
+  const [isShowingOthers, setShowingOthers] = useState(false);
   // Ids only go up: a row added after another was removed never inherits its
   // « field left » state.
   const [nextId, setNextId] = useState(0);
@@ -324,6 +316,9 @@ export function ReconcileAccountsSheet({
           comparedBefore: before?.compared ?? null,
           realizedBefore: before?.realized ?? null,
           isDismissed,
+          touched,
+          onList: isOnList,
+          showOthers: isShowingOthers,
           payDayOfMonth,
           today: new Date(),
         });
@@ -352,7 +347,9 @@ export function ReconcileAccountsSheet({
     keepReconcileDraft(null);
     setReasons(null);
     setGuideRequested(false);
-    setValuesNotice(null);
+    setTouched([]);
+    setOnList(false);
+    setShowingOthers(false);
     setStep(1);
     setOverrides({});
     setSeenHolders([]);
@@ -398,8 +395,6 @@ export function ReconcileAccountsSheet({
 
   // The lock closes every screen, this one with it: keep what was typed.
   const keepUnderLock = useEffectEvent(() => {
-    // The comparison is over: only the message is left, nothing to resume.
-    if (valuesNotice !== null) return;
     const isLocked = useVaultStore.getState().status === "locked";
     if (!isLocked || !isVisible || accounts === undefined) return;
     // A choice restored before the list was read again is in the overrides only.
@@ -424,6 +419,7 @@ export function ReconcileAccountsSheet({
       dismiss();
       return;
     }
+    setOnList(false);
     setStep(1);
   }
 
@@ -434,6 +430,9 @@ export function ReconcileAccountsSheet({
     saveFreeAccounts(freeAccountsToRemember(rows));
     setBefore(null);
     setDismissed(false);
+    setTouched([]);
+    setOnList(false);
+    setShowingOthers(false);
     setReasons(null);
     isCompleted.current = false;
     setStep(2);
@@ -486,29 +485,7 @@ export function ReconcileAccountsSheet({
     return true;
   }
 
-  // The end of the comparison, once it is counted: the first one on this device
-  // tells who followed an account that the values no longer move, before the
-  // sheet closes. Read from the accounts as they were at opening, before the
-  // follow plan wrote.
-  function endComparison(after: ValuesNotice["after"]) {
-    const outcome = valuesNoticeOutcome({
-      hasSeen: hasSeenReconcileValuesNotice(),
-      followedBefore:
-        accounts == null ? null : accounts.assets.some((a) => a.inPulpe),
-    });
-    if (outcome !== "none") markReconcileValuesNoticeSeen();
-    if (outcome === "show") {
-      keepReconcileDraft(null);
-      setValuesNotice({
-        text: defaultAccountId === null ? "withoutDefault" : "withDefault",
-        after,
-      });
-      return;
-    }
-    close(after);
-  }
-
-  function close(after: ValuesNotice["after"]) {
+  function close(after: "recorded" | "dismissed") {
     reset();
     if (after === "recorded") onRecorded();
     else onDismiss();
@@ -555,32 +532,66 @@ export function ReconcileAccountsSheet({
   // [Ajouter ce que je dois]: back to the balances with a new « Je dois » row, focused.
   function addOwe() {
     if (isBusy || isSubmitting.current) return;
+    setOnList(false);
     setStep(1);
     addRow(freeRow(0, "owe"));
   }
 
-  // The stored item, by id: the server flips it, and it was unchecked when ranked.
-  async function check(row: SuggestionRow) {
+  // The stored item, by id: the server flips it, so a checked row is unchecked by the same call.
+  async function check(row: SuggestionRow, index: number) {
     if (comparison === null || isBusy || isSubmitting.current) return;
+    const wasChecked = row.isChecked;
+    const isFirstTouch = !touched.some((entry) => entry.row.id === row.id);
     setPointFailed(false);
+    setOnList(true);
     setCheckingId(row.id);
+    // An earlier month's row shows only this entry's state: it flips at the tap, as a loaded month's row does.
+    const shown = row.earlier === null ? wasChecked : !wasChecked;
+    setTouched((current) =>
+      isFirstTouch
+        ? [...current, { row, index, isChecked: shown }]
+        : current.map((entry) =>
+            entry.row.id === row.id ? { ...entry, isChecked: shown } : entry,
+          ),
+    );
     setBefore((current) => ({
       realized: current?.realized ?? comparison.realized,
       compared: current?.compared ?? comparison.compared,
     }));
     try {
-      // A refused check re-reads too: the rows come back as the server holds them.
+      // A refused toggle re-reads too: the rows come back as the server holds them.
       await toggle.mutateAsync({
         source: row.source,
         sourceId: row.id,
       });
+      setTouched((current) =>
+        current.map((entry) =>
+          entry.row.id === row.id
+            ? { ...entry, isChecked: !wasChecked }
+            : entry,
+        ),
+      );
       if (row.earlier !== null) {
-        setPointedEarlierIds((current) => [...current, row.id]);
+        setPointedEarlierIds((current) =>
+          wasChecked
+            ? current.filter((id) => id !== row.id)
+            : [...current, row.id],
+        );
       }
       hapticSuccess();
     } catch {
       hapticFailure();
       setPointFailed(true);
+      // A refused first tap touched nothing: the footer must not read as « a line was checked ».
+      setTouched((current) =>
+        isFirstTouch
+          ? current.filter((entry) => entry.row.id !== row.id)
+          : current.map((entry) =>
+              entry.row.id === row.id
+                ? { ...entry, isChecked: wasChecked }
+                : entry,
+            ),
+      );
     } finally {
       // The rows stay put until the month's re-read lands, which may wait behind another check.
       await checksSettled();
@@ -605,6 +616,7 @@ export function ReconcileAccountsSheet({
   // « Oui, le retirer »: the value comes off the bank figure, read as it stands now.
   function takeGapMatch(accountId: string) {
     if (isBusy) return;
+    setOnList(false);
     setChosen(accountId, true);
     void retryReread();
   }
@@ -640,7 +652,7 @@ export function ReconcileAccountsSheet({
       onSuccess: () => {
         complete(adjustment.kind);
         hapticSuccess();
-        endComparison("recorded");
+        close("recorded");
       },
       // A refusal keeps the screen: retrying is one press.
       onSettled: () => {
@@ -653,11 +665,12 @@ export function ReconcileAccountsSheet({
   function leave() {
     if (comparison === null || isBusy || isSubmitting.current) return;
     if (!complete("none")) return;
-    endComparison("dismissed");
+    close("dismissed");
   }
 
   function removeOwe() {
     if (isBusy) return;
+    setOnList(false);
     const kept = rows.filter((row) => row.side !== "owe");
     setRows(kept);
     // Another total: what the checks found belonged to the old one.
@@ -666,16 +679,12 @@ export function ReconcileAccountsSheet({
     if (summarizeRows(kept).totalCents === null) setStep(1);
   }
 
-  function viewItemsToCheck() {
-    if (isBusy || isSubmitting.current) return;
-    reset();
-    onViewItemsToCheck();
+  // « Continuer », « C'est bon, pareil des deux côtés » and « Aucune … ne correspond »: leave the list for the screen the figures call for.
+  function leaveList() {
+    setDismissed(true);
+    setOnList(false);
   }
 
-  const noticePage = useReconcileValuesNoticePage({
-    notice: valuesNotice,
-    onDone: () => valuesNotice !== null && close(valuesNotice.after),
-  });
   const footer = (
     <>
       <Notice
@@ -711,7 +720,8 @@ export function ReconcileAccountsSheet({
             isRecordBlocked={isRereadStale}
             isRecording={create.isPending}
             onLeave={leave}
-            onDismiss={() => setDismissed(true)}
+            onDismiss={leaveList}
+            hasTouched={touched.length > 0}
             onRecord={record}
             onShowReasons={showReasons}
           />
@@ -726,37 +736,20 @@ export function ReconcileAccountsSheet({
         // Never two modals at once: the form steps aside for « Choisir ».
         isVisible={isVisible && !isSeparatedOpen}
         // Out of a replay, the scrim and ✕ go back to the step, typed values kept.
-        onDismiss={
-          noticePage !== null
-            ? noticePage.done
-            : isGuideRequested && guide !== null
-              ? guide.skip
-              : dismiss
-        }
-        onBack={
-          noticePage !== null
-            ? noticePage.done
-            : guide === null
-              ? back
-              : guide.skip
-        }
+        onDismiss={isGuideRequested && guide !== null ? guide.skip : dismiss}
+        onBack={guide === null ? back : guide.skip}
         isBusy={isBusy}
         // The guide has its own title; each step its own question below this name.
         title={guide === null ? t("home.reconcile.title") : undefined}
-        hasBodyHeading={noticePage === null}
-        footer={
-          noticePage !== null
-            ? noticePage.footer
-            : guide === null
-              ? footer
-              : guide.footer
-        }
+        hasBodyHeading
+        footer={guide === null ? footer : guide.footer}
         fillsHeight
         // Step 2 goes back to step 1 by its arrow; the scrim still leaves.
-        showsBackButton={guide === null && noticePage === null && step === 2}
+        showsBackButton={guide === null && step === 2}
         showsCloseButton={guide === null && step === 1}
+        page={guide?.step}
         headerAction={
-          noticePage !== null ? undefined : guide !== null ? (
+          guide !== null ? (
             guide.skipAction
           ) : (
             <IconButton
@@ -772,9 +765,8 @@ export function ReconcileAccountsSheet({
           )
         }
       >
-        {noticePage !== null && noticePage.body}
-        {noticePage === null && guide !== null && guide.body}
-        {noticePage === null && guide === null && step === 1 && (
+        {guide !== null && guide.body}
+        {guide === null && step === 1 && (
           <ReconcileAccountsStep
             rows={accounts === undefined ? null : rows}
             summary={summary}
@@ -790,11 +782,12 @@ export function ReconcileAccountsSheet({
             chosenNames={
               separated.length === 0 ? null : chosen.map(({ name }) => name)
             }
+            offeredNames={separated.map(({ name }) => name)}
             onChooseSeparated={() => setSeparatedOpen(true)}
           />
         )}
 
-        {noticePage === null && guide === null && comparison !== null && (
+        {guide === null && comparison !== null && (
           <ReconcileCompareStep
             comparison={comparison}
             currency={currency}
@@ -806,9 +799,10 @@ export function ReconcileAccountsSheet({
             onRetryReread={() => void retryReread()}
             hasSeveralBalances={comparedBalances(rows).length > 1}
             onTakeGapMatch={takeGapMatch}
-            onCheck={(row) => void check(row)}
+            onCheck={(row, index) => void check(row, index)}
             onRemoveOwe={removeOwe}
-            onViewOthers={viewItemsToCheck}
+            onViewOthers={() => setShowingOthers(true)}
+            isShowingOthers={isShowingOthers}
             onAddOwe={addOwe}
           />
         )}

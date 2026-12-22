@@ -494,6 +494,7 @@
       "onceCheckedMasculine": "Sobald abgehakt:",
       "owedOn": "Noch geschuldet bei %{name}",
       "accountReading": "%{name}, vorher %{before}, nachher %{after}.",
+      "figuresReading": "vorher %{before}, nachher %{after}",
       "included": "%{name}: bereits in deiner Eingabe vom %{date} enthalten",
       "monthContext": "Budget · %{month}",
       "separatedNoteOther": "%{name} ist vom Budget getrennt — diese Bewegung bleibt ausserhalb des Budgets.",
@@ -552,7 +553,9 @@
     "screenError": {
       "title": "Dieser Bildschirm hatte ein Problem",
       "hint": "Deine Daten sind unverändert. Versuch es erneut; passiert es wieder, schliesse Pulpe und öffne es neu."
-    }
+    },
+    "replayAnimation": "Animation wiederholen",
+    "stepGuideBack": "Zurück"
   },
   "goals": {
     "status": {
@@ -1014,8 +1017,9 @@
           "oweHint": "PayPal, Klarna, geplante Rechnung",
           "fromNetWorth": "Aus Mein Vermögen"
         },
-        "separatedQuestion": "Gehört ein Teil dieses Geldes zu einem getrennten Konto?",
-        "separatedChoose": "Auswählen"
+        "separatedQuestion": "Liegt %{accounts} auf einem dieser Konten?",
+        "separatedChoose": "Auswählen",
+        "timingTip": "Am einfachsten: Vergleiche am Zahltag, direkt nach der Abbuchung deiner Karte."
       },
       "compare": {
         "stepLabel": "Schritt 2 von 2",
@@ -1065,42 +1069,40 @@
         "gapMatchesOne": "%{name} ist %{amount} wert: liegt sein Geld auf diesem Konto?",
         "gapMatchesMany": "%{name} ist %{amount} wert: liegt sein Geld auf einem dieser Konten?",
         "gapMatchesTake": "Ja, abziehen",
-        "earlierRow": "%{name}, %{month}"
+        "earlierRow": "%{name}, %{month}",
+        "continue": "Weiter",
+        "matchedContinue": "Passt, auf beiden Seiten gleich"
       },
       "followFailed": "Vergleich erledigt, aber ich konnte deine Konten nicht merken.",
-      "valuesNotice": {
-        "withDefault": "Beim Vergleichen übernehme ich deine Kontostände nicht mehr in Mein Vermögen. Deine Konten ändern sich, wenn du eine Bewegung abhakst oder ihren Wert bearbeitest. Eine Überweisung zwischen zwei deiner Konten erfasst du in Mein Vermögen.",
-        "withoutDefault": "Beim Vergleichen übernehme ich deine Kontostände nicht mehr in Mein Vermögen. Deine Konten ändern sich, wenn du eine Bewegung abhakst, bei der du ein Konto gewählt hast, oder ihren Wert bearbeitest. Eine Überweisung zwischen zwei deiner Konten erfasst du in Mein Vermögen.",
-        "done": "Verstanden"
-      },
       "guide": {
         "help": "Anleitung nochmals ansehen",
         "next": "Weiter",
         "sample": {
           "bank": "Meine Bank",
-          "checking": "Girokonto",
-          "pulpe": "Pulpe",
           "checked": "Schon abgehakt",
           "onAccounts": "Auf deinen Konten",
-          "compare": "Vergleichen",
-          "difference": "%{amount} Unterschied",
-          "question": "Siehst du diese Ausgabe in der App deiner Bank?",
-          "expense": "Benzin · gestern",
           "matched": "Auf beiden Seiten gleich",
-          "pulpeChecked": "In Pulpe, schon abgehakt"
+          "essence": "Benzin",
+          "restaurant": "Restaurant",
+          "card": "Kreditkarte",
+          "owe": "Ich schulde %{amount}",
+          "notYetOut": "Restaurant, noch nicht vom Konto abgegangen"
         },
         "scenes": {
-          "compare": {
-            "title": "Prüfe, ob Pulpe und deine Bank dasselbe sagen",
-            "body": "So vermeidest du unangenehme Überraschungen: Fehlt ein Betrag, zeigt Pulpe ihn dir."
+          "same": {
+            "title": "Pulpe und deine Bank müssen dasselbe sagen",
+            "body": "Alles, was du in Pulpe abhakst, ist schon über dein Konto gelaufen. Die beiden Summen sind also gleich.",
+            "example": "Beispiel: Deine Bank zeigt %{start}, in Pulpe sind %{start} abgehakt. Auf beiden Seiten gleich."
           },
-          "type": {
-            "title": "Gib ein, was deine Bank anzeigt",
-            "body": "Öffne die App deiner Bank und tippe den Betrag deines Kontos ab."
+          "gap": {
+            "title": "Ein Unterschied? Pulpe zeigt dir, woher er kommt",
+            "body": "Oft ist es eine Ausgabe, die noch nicht abgehakt ist. Du hakst sie hier ab, und alles stimmt.",
+            "example": "Beispiel: Deine Bank zeigt %{afterEssence}, Pulpe %{start}. Du hakst das Benzin von %{essence} ab: %{afterEssence} auf beiden Seiten."
           },
-          "check": {
-            "title": "Pulpe zeigt dir, was fehlt",
-            "body": "Hake das Benzin über 60 ab: Pulpe ist wieder auf dem Stand deiner Bank."
+          "card": {
+            "title": "Kreditkarte: Die Abbuchung kommt später",
+            "body": "Du hast einen Kauf mit Karte abgehakt, aber deine Bank hat ihn noch nicht von deinem Konto abgezogen. Füge deine Karte unter «Ich schulde» mit diesem Betrag hinzu.",
+            "example": "Beispiel: Du hast das Restaurant von %{restaurant} abgehakt, mit Karte bezahlt. Bei der Bank ist es noch nicht vom Konto abgegangen: Pulpe zeigt %{afterRestaurant}, deine Bank %{afterEssence}. Du fügst deine Kreditkarte unter «Ich schulde» hinzu, %{restaurant}: %{afterRestaurant} auf beiden Seiten."
           }
         },
         "skip": "Überspringen",
@@ -1413,8 +1415,8 @@
       "steps": {
         "overview": {
           "title": "Dein ganzes Geld an einem Ort",
-          "body": "Konten, Ersparnisse, Anlagen, aber auch dein Auto oder deine Wohnung: Füge alles hinzu, was du besitzt.",
-          "scene": "Beispiel: Bankkonto, Ersparnisse, Anlagen und Auto zusammen, insgesamt %{gross}."
+          "body": "Konten, Ersparnisse, Anlagen, aber auch dein Auto oder deine Wohnung: Füge alles hinzu, was du besitzt. Deine Bank zeigt einen anderen Betrag? Gib den neuen ein.",
+          "scene": "Beispiel: Bankkonto %{checking}, Sparkonto %{savings} und Auto %{car}, insgesamt %{gross}."
         },
         "netWorth": {
           "title": "Deine Lage auf einen Blick",
@@ -1422,22 +1424,22 @@
           "scene": "Beispiel: %{gross} minus ein Kredit von %{debt}, Nettovermögen %{net}."
         },
         "update": {
-          "title": "Mit einem Tipp aktuell halten",
-          "body": "Ein Wert ändert sich? Du aktualisierst ihn. Und wenn du in deinem Budget zur Seite gelegtes Geld abhakst, füge ich es hier hinzu.",
-          "scene": "Beispiel: Die Ersparnisse steigen von %{before} auf %{after}, das Nettovermögen auf %{netAfter}."
+          "title": "Abhaken bewegt das Geld",
+          "body": "Deine Ersparnis von %{line} wird von deinem Bankkonto genommen und auf dein Sparkonto eingezahlt. Wenn du sie abhakst, führt Pulpe diese Bewegung aus.",
+          "scene": "Beispiel: In deinem Budget für Dezember wird deine Ersparnis von %{line} von deinem Bankkonto genommen und auf dein Sparkonto eingezahlt. Du hakst sie ab: In Mein Vermögen verliert das Bankkonto %{line} und sinkt von %{checking} auf %{checkingAfter}, das Sparkonto gewinnt %{line} und steigt von %{savings} auf %{savingsAfter}."
         }
       },
       "sample": {
         "everything": "Alles, was ich habe",
         "checking": "Bankkonto",
         "savings": "Ersparnisse",
-        "investments": "Anlagen",
         "car": "Auto",
-        "loan": "Kredit"
-      },
-      "updatedLongAgo": "Vor 2 Monaten aktualisiert",
-      "updatedToday": "Heute aktualisiert",
-      "budgetHint": "%{amount} in deinem Budget zur Seite gelegt und abgehakt → hier +%{amount}."
+        "loan": "Kredit",
+        "savingsAccount": "Sparkonto",
+        "budgetMonth": "Mein Budget · Dezember",
+        "balancesBefore": "Salden vor dem Abhaken",
+        "balancesAfter": "Salden nach dem Abhaken"
+      }
     },
     "link": {
       "ownLabel": "Eingezahlt auf",
@@ -1454,13 +1456,18 @@
       "defaultBadge": "Standard",
       "defaultSection": "Mein Budget",
       "defaultHint": "Jede neue Bewegung startet auf diesem Konto. Du kannst es jedes Mal ändern.",
-      "setDefault": "Im Budget als Standard verwenden",
+      "setDefault": "Als Standard verwenden…",
       "unsetDefault": "Nicht mehr als Standard verwenden",
       "separatedGroup": "Vom Budget getrennt",
       "separatedBadge": "Vom Budget getrennt",
       "labelExpense": "Bezahlt von",
       "labelSaving": "Genommen von",
-      "labelIncome": "Erhalten auf"
+      "labelIncome": "Erhalten auf",
+      "archiveHint": "Zählt nicht mehr zu deinem Vermögen. Du findest es im Archiv.",
+      "deleteHint": "Verschwindet mit seinem ganzen Verlauf.",
+      "defaultBadgeAction": "Standardkonto, ändern",
+      "inBudgetBadge": "Im Budget",
+      "archivedNotice": "%{name} ist im Archiv."
     },
     "separatedGuide": {
       "help": "Wie funktioniert das?",
@@ -1480,7 +1487,7 @@
           "example": "Beispiel: verfügbar zum Ausgeben %{available}, Gemeinschaftskonto %{account}, vom Budget getrennt."
         },
         "spend": {
-          "title": "Seine Ausgaben betreffen nur dieses Konto",
+          "title": "Die Miete berührt dein Verfügbares nicht",
           "body": "Wähle das Gemeinschaftskonto für deine Miete von %{rent}: Es sinkt, dein Verfügbares bleibt gleich.",
           "example": "Beispiel: Die Miete von %{rent} senkt das Gemeinschaftskonto von %{from} auf %{to}, dein Verfügbares bleibt gleich."
         },
@@ -1536,9 +1543,18 @@
         "creationDeleted": "Eröffnung eines gelöschten Kontos"
       },
       "countedAs": "Gezählt als",
+      "swap": "Von und An tauschen",
+      "countedInSaving": "Zählt zu dem, was du beiseitelegst",
+      "countedInExpense": "Zählt zu deinen Ausgaben des Monats",
       "description": "Beschreibung",
       "missingBudget": "Kein Budget für %{month}. Erstelle zuerst dieses Budget, um diese Überweisung zu notieren.",
       "fxUnavailable": "Kurs %{from} → %{to} derzeit nicht verfügbar."
+    },
+    "defaultDialog": {
+      "sampleTitle": "Ausgabe hinzufügen",
+      "sampleDescription": "Einkauf",
+      "explanation": "Pulpe wählt immer standardmässig dieses Konto, wenn du eine Ausgabe oder Sparen hinzufügst. Du kannst es jedes Mal ändern.",
+      "confirm": "Als Standard verwenden"
     }
   },
   "onboarding": {

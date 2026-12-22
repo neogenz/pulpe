@@ -4,6 +4,8 @@
     "cancel": "Annuler",
     "close": "Fermer",
     "back": "Retour",
+    "replayAnimation": "Rejouer l'animation",
+    "stepOf": "Étape {{ step }} sur {{ total }}",
     "delete": "Supprimer",
     "edit": "Modifier",
     "more": "Plus d'options",
@@ -1148,33 +1150,34 @@
         "skip": "Passer",
         "next": "Suivant",
         "start": "Comparer maintenant",
-        "stepOf": "Étape {{ step }} sur 3",
         "scenes": {
-          "compare": {
-            "title": "Vérifie que Pulpe et ta banque disent la même chose",
-            "body": "Tu évites les mauvaises surprises : si un montant manque, Pulpe te le montre."
+          "same": {
+            "title": "Pulpe et ta banque doivent dire pareil",
+            "body": "Tout ce que tu pointes dans Pulpe est déjà passé sur ton compte. Les deux totaux sont donc égaux.",
+            "example": "Exemple : ta banque affiche {{ start }}, Pulpe a {{ start }} de pointé. Pareil des deux côtés."
           },
-          "type": {
-            "title": "Tape ce que ta banque affiche",
-            "body": "Ouvre l'app de ta banque et recopie le montant de ton compte."
+          "gap": {
+            "title": "Un écart ? Pulpe te montre d'où il vient",
+            "body": "Souvent, c'est une dépense pas encore pointée. Tu la pointes ici, c'est réglé.",
+            "example": "Exemple : ta banque affiche {{ afterEssence }}, Pulpe {{ start }}. Tu pointes l'essence de {{ essence }} : {{ afterEssence }} des deux côtés."
           },
-          "check": {
-            "title": "Pulpe te montre ce qui manque",
-            "body": "Coche l'essence de 60 : Pulpe est à jour avec ta banque."
+          "card": {
+            "title": "Carte de crédit : le débit arrive plus tard",
+            "body": "Tu as pointé un achat payé par carte, mais il n'est pas encore sorti de ton compte en banque. Ajoute ta carte en Je dois avec ce montant.",
+            "example": "Exemple : tu as pointé le restaurant de {{ restaurant }} payé par carte. Côté banque, il n'est pas encore sorti du compte : Pulpe affiche {{ afterRestaurant }}, ta banque {{ afterEssence }}. Tu ajoutes ta carte de crédit en Je dois, {{ restaurant }} : {{ afterRestaurant }} des deux côtés."
           }
         },
         "sample": {
           "bank": "Ma banque",
-          "checking": "Compte courant",
           "pulpe": "Pulpe",
-          "checked": "Déjà coché",
-          "gap": "{{ amount }} de différence",
+          "checked": "Déjà pointé",
           "onAccounts": "Sur tes comptes",
-          "compareButton": "Comparer",
-          "question": "Tu vois cette dépense dans l'app de ta banque ?",
-          "expense": "Essence · hier",
-          "pulpeChecked": "Dans Pulpe, déjà coché",
-          "matched": "Pareil des deux côtés"
+          "matched": "Pareil des deux côtés",
+          "essence": "Essence",
+          "restaurant": "Restaurant",
+          "card": "Carte de crédit",
+          "owe": "Je dois {{ amount }}",
+          "notYetOut": "Restaurant, pas encore sorti du compte"
         }
       },
       "close": "Fermer la comparaison",
@@ -1211,12 +1214,13 @@
           "fromNetWorth": "Depuis Mon patrimoine"
         },
         "separated": {
-          "question": "Une partie de cet argent est à un compte séparé ?",
+          "question": "Tu gardes {{ accounts }} sur un de ces comptes ?",
           "choose": "Choisir",
           "title": "Comptes séparés",
-          "hint": "Coche ceux dont l'argent est sur un compte que tu compares.",
+          "hint": "Choisis ceux dont l'argent est sur un compte que tu compares.",
           "ok": "OK"
-        }
+        },
+        "timingTip": "Le plus simple : compare le jour de ta paie, juste après le débit de ta carte."
       },
       "balancesNotSaved": "Comparaison faite, mais je n'ai pas pu retenir tes comptes.",
       "compare": {
@@ -1225,17 +1229,17 @@
         "more": "Tes comptes ont {{ amount }} de plus que Pulpe",
         "matched": "Pareil des deux côtés",
         "onAccounts": "Sur tes comptes",
-        "inPulpe": "Dans Pulpe, déjà coché",
+        "inPulpe": "Dans Pulpe, déjà pointé",
         "instead": "au lieu de {{ amount }}",
         "found": "{{ amount }} trouvés",
-        "leadExpense": "Coche les dépenses que tu vois dans l'app de ta banque.",
-        "leadExpenseSaving": "Coche les dépenses et l'épargne que tu vois dans l'app de ta banque.",
-        "leadCard": "Coche les achats faits avec ta carte.",
-        "leadIncome": "Coche les revenus que tu vois dans l'app de ta banque.",
+        "leadExpense": "Pointe les dépenses que tu vois dans l'app de ta banque.",
+        "leadExpenseSaving": "Pointe les dépenses et l'épargne que tu vois dans l'app de ta banque.",
+        "leadCard": "Pointe les achats faits avec ta carte.",
+        "leadIncome": "Pointe les revenus que tu vois dans l'app de ta banque.",
         "plannedThisMonth": "Prévue ce mois",
-        "othersOne": "Voir {{ count }} autre à cocher",
-        "othersMany": "Voir les {{ count }} autres à cocher",
-        "oweQuestion": "Tu coches tes achats de carte à la facture ?",
+        "othersOne": "Voir {{ count }} autre à pointer",
+        "othersMany": "Voir les {{ count }} autres à pointer",
+        "oweQuestion": "Tu pointes tes achats de carte à la facture ?",
         "removeOwe": "Retirer « Je dois {{ amount }} »",
         "noExpenseMatches": "Aucune dépense ne correspond",
         "noIncomeMatches": "Aucun revenu ne correspond",
@@ -1258,6 +1262,7 @@
         "cardQuestion": "Tu as payé par carte de crédit, PayPal ou Klarna ?",
         "toSpend": "À dépenser ce mois",
         "finish": "Terminer",
+        "sameBothSides": "C'est bon, pareil des deux côtés",
         "entryName": "Écart avec mes comptes",
         "seeOtherReasons": "Voir les autres raisons",
         "atBank": "À la banque",
@@ -1276,7 +1281,7 @@
         "cardSample": "Habits",
         "bank": "Ta banque",
         "notYetThere": "Pas encore là",
-        "partlySpentQuestion": "Une prévision cochée n'est pas toute dépensée ?",
+        "partlySpentQuestion": "Une prévision pointée n'est pas toute dépensée ?",
         "spent": "{{ amount }} dépensés",
         "left": "{{ amount }} encore là",
         "nothingToDo": "Normal, rien à faire",
@@ -1287,11 +1292,6 @@
         "savingsSample": "Compte épargne",
         "toRemove": "À retirer",
         "reviewAccounts": "Revoir mes comptes"
-      },
-      "valuesNotice": {
-        "withDefault": "Je ne recopie plus tes soldes dans Mon patrimoine quand tu compares. Ils bougent quand tu pointes un mouvement, ou quand tu modifies leur valeur. Un virement entre deux de tes comptes se note depuis Mon patrimoine.",
-        "withoutDefault": "Je ne recopie plus tes soldes dans Mon patrimoine quand tu compares. Ils bougent quand tu pointes un mouvement où tu as choisi un compte, ou quand tu modifies leur valeur. Un virement entre deux de tes comptes se note depuis Mon patrimoine.",
-        "done": "Compris"
       }
     }
   },
@@ -1589,8 +1589,10 @@
       "archive": "Archiver",
       "unarchive": "Désarchiver",
       "delete": "Supprimer",
-      "setDefault": "Utiliser par défaut dans le budget",
-      "unsetDefault": "Ne plus utiliser par défaut"
+      "setDefault": "Utiliser par défaut…",
+      "unsetDefault": "Ne plus utiliser par défaut",
+      "archiveHint": "Ne compte plus dans ta fortune. Tu le retrouves dans Archives.",
+      "deleteHint": "Disparaît avec tout son historique."
     },
     "type": {
       "menu": "Actions pour le type {{name}}",
@@ -1666,8 +1668,8 @@
       "steps": {
         "overview": {
           "title": "Tout ton argent, au même endroit",
-          "body": "Comptes, épargne, placements, mais aussi ta voiture ou ton appart : ajoute tout ce que tu possèdes.",
-          "scene": "Exemple : compte courant, épargne, placements et voiture réunis, {{gross}} en tout."
+          "body": "Comptes, épargne, placements, mais aussi ta voiture ou ton appart : ajoute tout ce que tu possèdes. Ta banque affiche un autre montant ? Tape le nouveau.",
+          "scene": "Exemple : compte courant {{checking}}, compte épargne {{savings}} et voiture {{car}}, {{gross}} en tout."
         },
         "netWorth": {
           "title": "Ta situation en un coup d'œil",
@@ -1675,22 +1677,22 @@
           "scene": "Exemple : {{gross}} moins un crédit de {{debt}}, fortune nette {{net}}."
         },
         "update": {
-          "title": "Garde-la à jour en un geste",
-          "body": "Une valeur change ? Tu la mets à jour. Et quand tu pointes de l'argent mis de côté dans ton budget, je l'ajoute ici.",
-          "scene": "Exemple : l'épargne passe de {{before}} à {{after}}, la fortune nette monte à {{netAfter}}."
+          "title": "Pointer déplace l'argent",
+          "body": "Ton épargne de {{line}} est prise sur ton compte courant et versée sur ton compte épargne. Quand tu la pointes, Pulpe fait ce mouvement.",
+          "scene": "Exemple : dans ton budget de décembre, ton épargne de {{line}} est prise sur ton compte courant et versée sur ton compte épargne. Tu la pointes : dans Mon patrimoine, le compte courant perd {{line}} et passe de {{checking}} à {{checkingAfter}}, le compte épargne gagne {{line}} et passe de {{savings}} à {{savingsAfter}}."
         }
       },
       "sample": {
         "everything": "Tout ce que j'ai",
         "checking": "Compte courant",
         "savings": "Épargne",
-        "investments": "Placements",
         "car": "Voiture",
-        "loan": "Crédit"
-      },
-      "updatedLongAgo": "Mis à jour il y a 2 mois",
-      "updatedToday": "Mis à jour aujourd'hui",
-      "budgetHint": "{{amount}} mis de côté et pointé dans ton budget → +{{amount}} ici."
+        "loan": "Crédit",
+        "savingsAccount": "Compte épargne",
+        "budgetMonth": "Mon budget · décembre",
+        "balancesBefore": "Soldes avant pointage",
+        "balancesAfter": "Soldes après pointage"
+      }
     },
     "account": {
       "label": "Compte",
@@ -1699,7 +1701,9 @@
       "defaultLabel": "Compte par défaut",
       "defaultHint": "Chaque nouveau mouvement démarre sur ce compte. Tu peux le changer à chaque fois.",
       "defaultBadge": "Par défaut",
+      "defaultBadgeAction": "Compte par défaut, changer",
       "groupSeparated": "Séparés du budget",
+      "inBudgetBadge": "Dans le budget",
       "labelExpense": "Payé depuis",
       "labelSaving": "Pris sur",
       "labelIncome": "Reçu sur"
@@ -1734,6 +1738,13 @@
     "separateTitle": "Séparer {{name}} du budget ?",
     "returnTitle": "Remettre {{name}} dans le budget ?",
     "archiveInstead": "Archiver plutôt",
+    "archivedNotice": "{{name}} est dans les archives.",
+    "defaultDialog": {
+      "sampleTitle": "Ajouter une dépense",
+      "sampleDescription": "Courses",
+      "explanation": "Pulpe choisira toujours ce compte par défaut quand tu ajoutes une dépense ou une épargne. Tu peux le changer à chaque fois.",
+      "confirm": "Utiliser par défaut"
+    },
     "transfer": {
       "action": "Noter un virement",
       "title": "Noter un virement",
@@ -1742,6 +1753,7 @@
       "date": "Date",
       "from": "De",
       "to": "Vers",
+      "swap": "Inverser De et Vers",
       "submit": "Noter le virement",
       "empty": "Aucun compte possible",
       "hint": {
@@ -1776,7 +1788,6 @@
       "next": "Suivant",
       "skip": "Passer",
       "done": "Compris",
-      "stepOf": "Étape {{ step }} sur 3",
       "help": "Comment ça marche ?",
       "sample": {
         "account": "Compte commun",
@@ -1786,11 +1797,11 @@
       "scenes": {
         "separate": {
           "title": "De l'argent à suivre, pas à dépenser",
-          "body": "Un compte commun, l'argent d'un chantier : je le suis ici, mais il ne compte pas dans ton disponible.",
+          "body": "Un compte commun, l'argent d'un chantier\u00a0: je le suis ici, mais il ne compte pas dans ton disponible.",
           "example": "Exemple : disponible à dépenser {{ available }}, compte commun {{ account }}, séparé du budget."
         },
         "spend": {
-          "title": "Ses dépenses ne touchent que lui",
+          "title": "Le loyer ne touche pas ton disponible",
           "body": "Choisis le compte commun pour ton loyer de {{ rent }} : il baisse, ton disponible ne bouge pas.",
           "example": "Exemple : le loyer de {{ rent }} fait passer le compte commun de {{ from }} à {{ to }}, ton disponible ne bouge pas."
         },
@@ -2616,9 +2627,11 @@
     },
     "oncePointed": "Une fois pointée :",
     "onceIncome": "Une fois pointé :",
-    "account": "{{name}} : {{before}} → {{after}}",
-    "debt": "Reste dû sur {{name}} : {{before}} → {{after}}",
-    "figures": "{{before}} → {{after}}",
+    "debtName": "Reste dû sur {{name}}",
+    "countedAs": {
+      "saving": "Compté dans ce que tu mets de côté",
+      "expense": "Compté dans tes dépenses du mois"
+    },
     "aria": {
       "verdict": "{{verdict}}.",
       "verdictFigures": "{{verdict}}, de {{before}} à {{after}}.",

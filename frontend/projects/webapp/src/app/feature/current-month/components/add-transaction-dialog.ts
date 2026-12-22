@@ -15,6 +15,7 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { filter, merge } from 'rxjs';
+import { DialogScrollEdges } from '@ui/dialogs/dialog-scroll-edges';
 
 import { MOVEMENT_EFFECT_BLOCK_ID } from '@app/pattern/movement-effect/movement-effect-block';
 import { LoadingButton } from '@ui/loading-button/loading-button';
@@ -27,6 +28,7 @@ import type { AddTransactionShellData } from './add-transaction-shell-data';
 @Component({
   selector: 'pulpe-add-transaction-dialog',
   imports: [
+    DialogScrollEdges,
     MatButtonModule,
     MatDialogModule,
     MatIconModule,
@@ -55,7 +57,7 @@ import type { AddTransactionShellData } from './add-transaction-shell-data';
       }}
     </h2>
 
-    <mat-dialog-content>
+    <mat-dialog-content pulpeScrollEdges>
       <pulpe-add-transaction-form
         #form
         class="add-transaction-form-wide block"

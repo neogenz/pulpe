@@ -494,6 +494,7 @@
       "onceCheckedMasculine": "Una volta spuntato:",
       "owedOn": "Resta da pagare su %{name}",
       "accountReading": "%{name}, prima %{before}, dopo %{after}.",
+      "figuresReading": "prima %{before}, dopo %{after}",
       "included": "%{name}: già compreso nel tuo inserimento del %{date}",
       "monthContext": "Budget · %{month}",
       "separatedNoteOther": "%{name} è separato dal tuo budget — questo movimento resta fuori dal budget.",
@@ -552,7 +553,9 @@
     "screenError": {
       "title": "Questa schermata ha avuto un problema",
       "hint": "I tuoi dati non sono stati toccati. Riprova; se succede di nuovo, chiudi e riapri Pulpe."
-    }
+    },
+    "replayAnimation": "Riproduci di nuovo l'animazione",
+    "stepGuideBack": "Indietro"
   },
   "goals": {
     "status": {
@@ -1014,8 +1017,9 @@
           "oweHint": "PayPal, Klarna, fattura programmata",
           "fromNetWorth": "Da Il mio patrimonio"
         },
-        "separatedQuestion": "Una parte di questi soldi è su un conto separato?",
-        "separatedChoose": "Scegli"
+        "separatedQuestion": "Tieni %{accounts} su uno di questi conti?",
+        "separatedChoose": "Scegli",
+        "timingTip": "Il più semplice: confronta il giorno dello stipendio, subito dopo l'addebito della tua carta."
       },
       "compare": {
         "stepLabel": "Passo 2 di 2",
@@ -1065,42 +1069,40 @@
         "gapMatchesOne": "%{name} vale %{amount}: i suoi soldi sono su questo conto?",
         "gapMatchesMany": "%{name} vale %{amount}: i suoi soldi sono su uno di questi conti?",
         "gapMatchesTake": "Sì, toglilo",
-        "earlierRow": "%{name}, %{month}"
+        "earlierRow": "%{name}, %{month}",
+        "continue": "Continua",
+        "matchedContinue": "Va bene, uguale da entrambi i lati"
       },
       "followFailed": "Confronto fatto, ma non ho potuto ricordare i tuoi conti.",
-      "valuesNotice": {
-        "withDefault": "Quando confronti non copio più i tuoi saldi in Il mio patrimonio. Si muovono quando spunti un movimento o quando modifichi il loro valore. Un bonifico tra due dei tuoi conti si registra da Il mio patrimonio.",
-        "withoutDefault": "Quando confronti non copio più i tuoi saldi in Il mio patrimonio. Si muovono quando spunti un movimento in cui hai scelto un conto, o quando modifichi il loro valore. Un bonifico tra due dei tuoi conti si registra da Il mio patrimonio.",
-        "done": "Capito"
-      },
       "guide": {
         "help": "Rivedi la guida",
         "next": "Avanti",
         "sample": {
           "bank": "La mia banca",
-          "checking": "Conto corrente",
-          "pulpe": "Pulpe",
-          "checked": "Già spuntato",
+          "checked": "Già spuntata",
           "onAccounts": "Sui tuoi conti",
-          "compare": "Confronta",
-          "difference": "%{amount} di differenza",
-          "question": "Vedi questa spesa nell'app della tua banca?",
-          "expense": "Benzina · ieri",
           "matched": "Uguale da entrambe le parti",
-          "pulpeChecked": "In Pulpe, già spuntato"
+          "essence": "Benzina",
+          "restaurant": "Ristorante",
+          "card": "Carta di credito",
+          "owe": "Devo %{amount}",
+          "notYetOut": "Ristorante, non ancora uscito dal conto"
         },
         "scenes": {
-          "compare": {
-            "title": "Verifica che Pulpe e la tua banca dicano la stessa cosa",
-            "body": "Eviti brutte sorprese: se manca un importo, Pulpe te lo mostra."
+          "same": {
+            "title": "Pulpe e la tua banca devono dire la stessa cosa",
+            "body": "Tutto ciò che spunti in Pulpe è già passato sul tuo conto. I due totali sono quindi uguali.",
+            "example": "Esempio: la tua banca mostra %{start}, Pulpe ha %{start} spuntati. Uguale da entrambe le parti."
           },
-          "type": {
-            "title": "Digita ciò che mostra la tua banca",
-            "body": "Apri l'app della tua banca e copia l'importo del tuo conto."
+          "gap": {
+            "title": "Una differenza? Pulpe ti mostra da dove viene",
+            "body": "Spesso è una spesa non ancora spuntata. La spunti qui e il conto torna.",
+            "example": "Esempio: la tua banca mostra %{afterEssence}, Pulpe %{start}. Spunti la benzina da %{essence}: %{afterEssence} da entrambe le parti."
           },
-          "check": {
-            "title": "Pulpe ti mostra cosa manca",
-            "body": "Spunta la benzina da 60: Pulpe è allineata alla tua banca."
+          "card": {
+            "title": "Carta di credito: l'addebito arriva dopo",
+            "body": "Hai spuntato un acquisto pagato con la carta, ma la tua banca non l'ha ancora prelevato dal tuo conto. Aggiungi la tua carta in Devo con questo importo.",
+            "example": "Esempio: hai spuntato il ristorante da %{restaurant} pagato con la carta. In banca non è ancora uscito dal conto: Pulpe mostra %{afterRestaurant}, la tua banca %{afterEssence}. Aggiungi la tua carta di credito in Devo, %{restaurant}: %{afterRestaurant} da entrambe le parti."
           }
         },
         "skip": "Salta",
@@ -1129,7 +1131,7 @@
       },
       "separated": {
         "title": "Conti separati",
-        "hint": "Spunta quelli i cui soldi sono su un conto che stai confrontando.",
+        "hint": "Scegli quelli i cui soldi sono su un conto che stai confrontando.",
         "done": "OK"
       }
     },
@@ -1413,8 +1415,8 @@
       "steps": {
         "overview": {
           "title": "Tutti i tuoi soldi, in un unico posto",
-          "body": "Conti, risparmi, investimenti, ma anche la tua auto o il tuo appartamento: aggiungi tutto ciò che possiedi.",
-          "scene": "Esempio: conto corrente, risparmi, investimenti e auto insieme, %{gross} in tutto."
+          "body": "Conti, risparmi, investimenti, ma anche la tua auto o il tuo appartamento: aggiungi tutto ciò che possiedi. La tua banca mostra un altro importo? Digita quello nuovo.",
+          "scene": "Esempio: conto corrente %{checking}, conto risparmio %{savings} e auto %{car}, %{gross} in tutto."
         },
         "netWorth": {
           "title": "La tua situazione a colpo d'occhio",
@@ -1422,22 +1424,22 @@
           "scene": "Esempio: %{gross} meno un prestito di %{debt}, patrimonio netto %{net}."
         },
         "update": {
-          "title": "Tienilo aggiornato con un tocco",
-          "body": "Un valore cambia? Lo aggiorni. E quando spunti dei soldi messi da parte nel tuo budget, li aggiungo qui.",
-          "scene": "Esempio: i risparmi passano da %{before} a %{after}, il patrimonio netto sale a %{netAfter}."
+          "title": "Spuntare sposta i soldi",
+          "body": "Il tuo risparmio di %{line} è prelevato dal tuo conto corrente e versato sul tuo conto risparmio. Quando lo spunti, Pulpe fa questo movimento.",
+          "scene": "Esempio: nel tuo budget di dicembre, il tuo risparmio di %{line} è prelevato dal tuo conto corrente e versato sul tuo conto risparmio. Lo spunti: in Il mio patrimonio, il conto corrente perde %{line} e passa da %{checking} a %{checkingAfter}, il conto risparmio guadagna %{line} e passa da %{savings} a %{savingsAfter}."
         }
       },
       "sample": {
         "everything": "Tutto ciò che ho",
         "checking": "Conto corrente",
         "savings": "Risparmi",
-        "investments": "Investimenti",
         "car": "Auto",
-        "loan": "Prestito"
-      },
-      "updatedLongAgo": "Aggiornato 2 mesi fa",
-      "updatedToday": "Aggiornato oggi",
-      "budgetHint": "%{amount} messi da parte e spuntati nel tuo budget → +%{amount} qui."
+        "loan": "Prestito",
+        "savingsAccount": "Conto risparmio",
+        "budgetMonth": "Il mio budget · dicembre",
+        "balancesBefore": "Saldi prima della spunta",
+        "balancesAfter": "Saldi dopo la spunta"
+      }
     },
     "link": {
       "ownLabel": "Versato su",
@@ -1454,13 +1456,18 @@
       "defaultBadge": "Predefinito",
       "defaultSection": "Il mio budget",
       "defaultHint": "Ogni nuovo movimento parte da questo conto. Puoi cambiarlo ogni volta.",
-      "setDefault": "Usa come predefinito nel budget",
+      "setDefault": "Usa come predefinito…",
       "unsetDefault": "Non usare più come predefinito",
       "separatedGroup": "Separati dal budget",
       "separatedBadge": "Separato dal budget",
       "labelExpense": "Pagato da",
-      "labelSaving": "Preso da",
-      "labelIncome": "Ricevuto su"
+      "labelSaving": "Prelevato da",
+      "labelIncome": "Ricevuto su",
+      "archiveHint": "Non conta più nel tuo patrimonio. Lo ritrovi negli archiviati.",
+      "deleteHint": "Sparisce con tutta la sua cronologia.",
+      "defaultBadgeAction": "Conto predefinito, cambia",
+      "inBudgetBadge": "Nel budget",
+      "archivedNotice": "%{name} è negli archiviati."
     },
     "separatedGuide": {
       "help": "Come funziona?",
@@ -1480,7 +1487,7 @@
           "example": "Esempio: disponibile da spendere %{available}, conto cointestato %{account}, separato dal budget."
         },
         "spend": {
-          "title": "Le sue spese toccano solo questo conto",
+          "title": "L'affitto non tocca il tuo disponibile",
           "body": "Scegli il conto cointestato per il tuo affitto di %{rent}: scende, il tuo disponibile non si muove.",
           "example": "Esempio: l'affitto di %{rent} porta il conto cointestato da %{from} a %{to}, il tuo disponibile non si muove."
         },
@@ -1536,9 +1543,18 @@
         "creationDeleted": "Apertura di un conto eliminato"
       },
       "countedAs": "Conteggiato come",
+      "swap": "Inverti Da e A",
+      "countedInSaving": "Conta in ciò che metti da parte",
+      "countedInExpense": "Conta nelle tue spese del mese",
       "description": "Descrizione",
       "missingBudget": "Nessun budget per %{month}. Crea prima questo budget per annotare questo bonifico.",
       "fxUnavailable": "Tasso %{from} → %{to} non disponibile al momento."
+    },
+    "defaultDialog": {
+      "sampleTitle": "Aggiungi una spesa",
+      "sampleDescription": "Spesa",
+      "explanation": "Pulpe sceglierà sempre questo conto come predefinito quando aggiungi una spesa o un risparmio. Puoi cambiarlo ogni volta.",
+      "confirm": "Usa come predefinito"
     }
   },
   "onboarding": {

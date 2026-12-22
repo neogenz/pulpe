@@ -1,6 +1,6 @@
 import { computed, inject, linkedSignal, Service, signal } from '@angular/core';
 import { cachedResource } from 'ngx-ziflux';
-import { firstValueFrom, map } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import * as z from 'zod';
 import {
   API_ERROR_CODES,
@@ -9,6 +9,7 @@ import {
 } from 'pulpe-shared';
 import { isApiError } from '@core/api/api-error';
 import { AssetApi } from '@core/asset/asset-api';
+import { assetHistoryKey, loadAssetHistory$ } from '@core/asset/asset-history';
 
 interface LaterPages {
   entries: AssetHistoryEntry[];
@@ -33,13 +34,12 @@ export class AssetHistoryStore {
 
   readonly firstPage = cachedResource<AssetHistory, { id: string }>({
     cache: this.#api.cache,
-    cacheKey: ({ id }) => ['assets', 'history', id],
+    cacheKey: ({ id }) => assetHistoryKey(id),
     params: () => {
       const id = this.#assetId();
       return id && !this.#isMalformedId() ? { id } : undefined;
     },
-    loader: ({ params }) =>
-      this.#api.getHistory$(params.id).pipe(map((response) => response.data)),
+    loader: ({ params }) => loadAssetHistory$(this.#api, params.id),
   });
 
   readonly #laterPages = linkedSignal<

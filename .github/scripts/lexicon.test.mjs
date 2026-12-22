@@ -535,7 +535,8 @@ const everyTranslation = () => [
 // l'app ne constate pas — c'est la divergence n°2 de docs/I18N.md, et elle se
 // perd à la première traduction faite au fil du texte.
 const BANKING_VERB_BY_LANG = {
-  fr: /\b(débit[ée]e?s?|rapproch[ée]e?s?)\b/i,
+  // Without the u flag \b treats « é » as a non-letter, so « débité » and « rapproché » slipped through.
+  fr: /(?<!\p{L})(débit[ée]e?s?|rapproch[ée]e?s?)(?!\p{L})/iu,
   en: /\b(cleared|reconciled|debited)\b/i,
   de: /\b(gebucht|abgebucht)\b/i,
   it: /\b(addebitat[oaie]|riconciliat[oaie])\b/i,
@@ -555,6 +556,31 @@ test("aucune traduction ne pointe avec un verbe bancaire", () => {
     "Pulpe n'a aucun lien bancaire : « Pointé » ne se traduit ni par cleared,\n" +
       "reconciled, gebucht ni addebitato (docs/I18N.md, divergence n°2).\n" +
       `${offenders.join("\n")}`,
+  );
+});
+
+// Le budget dit « À pointer » et « Pointé » : la comparaison et les guides qui
+// l'expliquent disent donc « pointer » aussi, sinon on apprend deux mots pour un
+// seul geste. L'écran de connexion garde « Si tu coches cette case » : c'est une
+// vraie case, pas un pointage.
+const POINTING_SCREENS = [
+  "currentMonth.reconcile.",
+  "netWorth.intro.",
+  "netWorth.separatedGuide.",
+];
+
+test("la comparaison et les guides disent « pointer », jamais « cocher »", () => {
+  const offenders = flatten(JSON.parse(read(`${I18N_ROOT}/fr.json`)))
+    .filter(([key]) =>
+      POINTING_SCREENS.some((prefix) => key.startsWith(prefix)),
+    )
+    .filter(([, value]) => /coch/i.test(value))
+    .map(([key, value]) => `  fr.json → ${key} = ${value}`);
+
+  assert.equal(
+    offenders.length,
+    0,
+    "Le budget dit « pointer » : ces écrans aussi.\n" + offenders.join("\n"),
   );
 });
 

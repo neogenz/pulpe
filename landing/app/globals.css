@@ -264,11 +264,13 @@ h3,
   animation: marker-draw 0.7s 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce), (scripting: none) {
   .marker-highlight {
     background-size: 100% 0.92em;
   }
+}
 
+@media (prefers-reduced-motion: reduce) {
   .marker-highlight-drawn {
     animation: none;
   }
@@ -937,7 +939,6 @@ h3,
 /* Glow effect for CTA buttons */
 .glow-primary {
   box-shadow: 0 0 0 rgba(0, 110, 37, 0);
-  transition: box-shadow 0.3s ease;
 }
 
 .glow-primary:hover {
@@ -961,10 +962,6 @@ h3,
     opacity: 1;
     transform: none;
     filter: none;
-  }
-
-  .glow-primary {
-    transition: none;
   }
 }
 

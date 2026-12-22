@@ -10,6 +10,7 @@
 @forward "./warn-components"; // .warn-theme on menu items, icon buttons and icons
 @forward "./base"; // get it using `@ngm-dev/cli add styles/_base`
 @forward "./dialogs"; // get it using `@ngm-dev/cli add styles/_dialogs`
+@forward "./dialog-scroll-edges"; // DialogScrollEdges lines, after dialogs to keep the same order
 @forward "./sizes"; // get it using `@ngm-dev/cli add styles/_sizes`
 @forward "./tabs"; // get it using `@ngm-dev/cli add styles/_tabs`
 @forward "./stepper"; // complete-profile stepper customization

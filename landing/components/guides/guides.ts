@@ -37,7 +37,7 @@ export const GUIDES: readonly Guide[] = [
     translationKey: "how-to",
     title: "Comment faire son budget en Suisse",
     description:
-      "La méthode en quatre étapes pour poser ton budget suisse : revenus, prévisions, épargne, et le disponible à dépenser qui reste chaque mois.",
+      "La méthode en quatre étapes pour poser ton budget suisse : revenus, prévisions, épargne, et le disponible à dépenser qui reste chaque mois.",
     publishedAt: "2026-08-13",
     updatedAt: "2026-08-14",
     readingMinutes: 6,
@@ -45,9 +45,9 @@ export const GUIDES: readonly Guide[] = [
   {
     slug: "budgeter-primes-maladie",
     title:
-      "Primes maladie 2027 : comment provisionner la hausse dans ton budget",
+      "Primes maladie 2027 : comment provisionner la hausse dans ton budget",
     description:
-      "La prime moyenne passe à 412 CHF en 2027, soit +5,0 %. Voici comment répartir la hausse sur les mois qui restent, sans attendre la facture de janvier.",
+      "La prime moyenne passe à 412 CHF en 2027, soit +5,0 %. Voici comment répartir la hausse sur les mois qui restent, sans attendre la facture de janvier.",
     publishedAt: "2026-08-18",
     updatedAt: "2026-10-09",
     readingMinutes: 8,
@@ -55,7 +55,7 @@ export const GUIDES: readonly Guide[] = [
   {
     slug: "meilleure-app-budget-suisse",
     translationKey: "best-app",
-    title: "Meilleure app de budget en Suisse : comparatif 2027",
+    title: "Meilleure app de budget en Suisse : comparatif 2027",
     description:
       "Dix apps de budget utilisables en Suisse comparées sur le prix, les langues, le franc suisse et la connexion bancaire, avec la limite de chacune. Sans classement payant.",
     publishedAt: "2026-08-18",
@@ -75,7 +75,7 @@ export const GUIDES: readonly Guide[] = [
   {
     slug: "app-budget-sans-connexion-bancaire",
     translationKey: "no-bank",
-    title: "App de budget sans connexion bancaire en Suisse : 6 options 2027",
+    title: "App de budget sans connexion bancaire en Suisse : 6 options 2027",
     description:
       "Six apps de budget qui fonctionnent en Suisse sans accès à ta banque, avec leurs prix vérifiés, et la routine pour tenir ton budget à la main en dix minutes par semaine.",
     publishedAt: "2026-12-06",
@@ -84,7 +84,7 @@ export const GUIDES: readonly Guide[] = [
   },
   {
     slug: "alternative-ynab-suisse",
-    title: "Alternative à YNAB en Suisse : options gratuites en français",
+    title: "Alternative à YNAB en Suisse : options gratuites en français",
     description:
       "YNAB est en dollars et en anglais. Voici les alternatives suisses, gratuites ou en francs, pour planifier son budget sans compte bancaire branché.",
     publishedAt: "2026-08-18",
@@ -93,7 +93,7 @@ export const GUIDES: readonly Guide[] = [
   },
   {
     slug: "pulpe-vs-budgetch",
-    title: "Pulpe ou BudgetCH : quelle app de budget choisir ?",
+    title: "Pulpe ou BudgetCH : quelle app de budget choisir ?",
     description:
       "Deux apps gratuites, deux métiers. BudgetCH suit le mois. Pulpe projette l’année. Voici pour qui chacune convient.",
     publishedAt: "2026-08-18",
@@ -102,7 +102,7 @@ export const GUIDES: readonly Guide[] = [
   },
   {
     slug: "pulpe-vs-budgethub",
-    title: "Pulpe ou BudgetHub : quelle app de budget choisir ?",
+    title: "Pulpe ou BudgetHub : quelle app de budget choisir ?",
     description:
       "Deux apps suisses sans connexion bancaire obligatoire. L’une importe tes CSV et propose une IA. L’autre projette tes mois à venir, gratuitement et sans plafond.",
     publishedAt: "2026-08-18",
@@ -120,9 +120,9 @@ export const GUIDES: readonly Guide[] = [
   },
   {
     slug: "epargner-avec-salaire-suisse",
-    title: "Combien épargner avec un salaire suisse ?",
+    title: "Combien épargner avec un salaire suisse ?",
     description:
-      "Repères autour du salaire médian de 7’024 CHF, méthode « payer son épargne d’abord », fonds de secours et pilier 3a, sans viser un pourcentage magique.",
+      "Repères autour du salaire médian de 7’024 CHF, méthode « payer son épargne d’abord », fonds de secours et pilier 3a, sans viser un pourcentage magique.",
     publishedAt: "2026-08-18",
     updatedAt: "2026-08-18",
     readingMinutes: 8,

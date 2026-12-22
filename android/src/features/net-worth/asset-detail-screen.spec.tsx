@@ -61,6 +61,7 @@ jest.mock("react-native-safe-area-context", () => ({
 }));
 jest.mock("@/core/user-settings/user-settings-queries", () => ({
   invalidateUserSettings: jest.fn(),
+  useUserSettings: () => ({ data: undefined }),
 }));
 // The sheet and the dialog are tested on their own; here they only say they
 // opened, on what, and hand back archive or delete.

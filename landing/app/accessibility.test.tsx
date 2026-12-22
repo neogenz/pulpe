@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, it, mock } from "node:test";
 import { LOCALES } from "../lib/i18n";
@@ -502,18 +503,28 @@ describe("landing accessibility contracts", () => {
       source,
       /lg:not-ios:grid-cols-\[minmax\(0,26rem\)_minmax\(0,1fr\)\]/,
     );
-    for (const file of [
-      "ios-accueil",
-      "ios-accueil-sombre",
-      "web-accueil",
-      "web-accueil-sombre",
-      "web-accueil-mobile",
-      "web-accueil-mobile-sombre",
-    ]) {
-      assert.ok(existsSync(`public/screenshots/${file}.webp`));
+    // The descriptions quote the amounts of the picture. A retaken picture fails
+    // here: reread `screenAlt` or `webScreenAlt` in the four languages, then
+    // update its hash and the expected amounts.
+    for (const [file, md5] of Object.entries({
+      "ios-accueil": "59efe0647d135531908c5209fd2b6101",
+      "ios-accueil-sombre": "7a5dc849ba20fbbd5d13a6888abb5951",
+      "web-accueil": "888a6e36f540aa4e48477f989fbf0478",
+      "web-accueil-sombre": "826fc24fd60ed340957d86023382b2e2",
+      "web-accueil-mobile": "62e237dcf78e511141da0ad7bfb34bbc",
+      "web-accueil-mobile-sombre": "962ba01809a469e408f30eb512f1a093",
+    })) {
+      const picture = readFileSync(`public/screenshots/${file}.webp`);
+      assert.equal(
+        createHash("md5").update(picture).digest("hex"),
+        md5,
+        `${file}.webp changed: is its description still true?`,
+      );
     }
     for (const locale of LOCALES) {
       const dict = CATALOGS[locale];
+      assert.match(dict.home.howItWorks.screenAlt, /4[’,]870 CHF/);
+      assert.match(dict.home.howItWorks.webScreenAlt, /8[’,]760\.49 CHF/);
       const html = renderToStaticMarkup(<Home dict={dict} locale={locale} />);
       const setup = html
         .split('<section id="how-it-works"')[1]
@@ -1156,7 +1167,52 @@ describe("landing accessibility contracts", () => {
     assert.match(script, /e\.key!=='Escape'/);
     assert.match(script, /window\.innerWidth>=\$\{DESKTOP_BREAKPOINT_PX\}/);
     assert.match(script, /MOBILE_NAV_PANEL_ID\} a'\)\)close\(\)/);
+    // The panel is opaque: without this, Tab goes on to links hidden behind it.
+    assert.match(
+      script,
+      /'focusin'[\s\S]{0,120}!e\.target\.closest\('#\$\{MOBILE_NAV_ID\},#\$\{MOBILE_NAV_PANEL_ID\}'\)\)close\(\)/,
+    );
     assert.doesNotMatch(componentSources.header, /addEventListener/);
+  });
+
+  it("leaves the transitions of glowing buttons to the button", () => {
+    // This rule sits outside any `@layer`, so it would beat the `Button` classes.
+    assert.doesNotMatch(getDeclarations(".glow-primary"), /transition/);
+  });
+
+  it("draws the marker strokes when JavaScript is off", () => {
+    assert.match(
+      globalsCss,
+      /\(scripting: none\) \{\s*\.marker-highlight \{\s*background-size: 100%/,
+    );
+  });
+
+  it("keeps the changelog platform badges readable in both themes", () => {
+    const channels = (hex: string) =>
+      [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16) / 255);
+    const luminance = (rgb: number[]) =>
+      rgb
+        .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+        .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const contrast = (text: string, tint: string, page: string) => {
+      const back = channels(page).map(
+        (v, i) => v * 0.9 + channels(tint)[i] * 0.1,
+      );
+      const [low, high] = [luminance(channels(text)), luminance(back)].sort(
+        (a, b) => a - b,
+      );
+      return (high + 0.05) / (low + 0.05);
+    };
+    const badges = [
+      ...readFileSync("components/pages/Changelog.tsx", "utf8").matchAll(
+        /bg-\[(#\w{6})\]\/10 text-\[(#\w{6})\] dark:text-\[(#\w{6})\]/g,
+      ),
+    ];
+    assert.equal(badges.length, 2);
+    for (const [, tint, light, dark] of badges) {
+      assert.ok(contrast(light, tint, "#f7f6f3") >= 4.5, light);
+      assert.ok(contrast(dark, tint, "#0d131a") >= 4.5, dark);
+    }
   });
 
   it("keeps marketing content and product proof visible by default", () => {

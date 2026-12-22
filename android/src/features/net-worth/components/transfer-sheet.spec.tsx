@@ -11,6 +11,7 @@ import {
   REVOLUT,
   transferAccounts,
 } from "@/core/testing/net-worth-accounts";
+import { expectAccountLine } from "@/core/testing/account-line";
 
 import { TransferSheet } from "./transfer-sheet";
 
@@ -213,8 +214,8 @@ describe("noting a transfer (CA2)", () => {
     await fireEvent.changeText(amountField(view), "600");
 
     expect(view.getByText("Ton disponible ne bouge pas")).toBeTruthy();
-    expect(view.getByText("Compte courant : 5’000 → 4’400")).toBeTruthy();
-    expect(view.getByText("Revolut : 200 → 800")).toBeTruthy();
+    expectAccountLine(view, COMPTE_COURANT, "5’000", "4’400");
+    expectAccountLine(view, REVOLUT, "200", "800");
 
     await fireEvent.press(view.getByText("Noter le virement"));
 
@@ -286,6 +287,95 @@ describe("the lists and their sentences (CA4 to CA7)", () => {
   });
 });
 
+describe("swapping De and Vers (PUL-409)", () => {
+  const swap = (view: Awaited<ReturnType<typeof open>>["view"]) =>
+    view.getByRole("button", { name: "Inverser De et Vers" });
+
+  it("exchanges the two accounts and the summary follows", async () => {
+    const { view } = await open({ netWorth: twoBudgetChf() });
+    await fireEvent.changeText(amountField(view), "600");
+
+    await fireEvent.press(swap(view));
+
+    expect(view.getByRole("button", { name: "De, Revolut" })).toBeTruthy();
+    expect(
+      view.getByRole("button", { name: "Vers, Compte courant" }),
+    ).toBeTruthy();
+    expectAccountLine(view, REVOLUT, "200", "-400");
+    expectAccountLine(view, COMPTE_COURANT, "5’000", "5’600");
+  });
+
+  it("is disabled while Vers is empty", async () => {
+    const { view } = await open({
+      netWorth: netWorth(
+        transferAccounts().filter((a) => a.id === COMPTE_COURANT),
+      ),
+    });
+
+    expect(swap(view).props.accessibilityState?.disabled).toBe(true);
+  });
+
+  it("is disabled when the stored Vers is archived, since De cannot offer it", async () => {
+    const { view } = await open({
+      fromId: undefined,
+      transfer: storedTransfer({ toAssetId: ANCIEN }),
+    });
+
+    expect(view.getByRole("button", { name: "Vers, Ancien" })).toBeTruthy();
+    expect(swap(view).props.accessibilityState?.disabled).toBe(true);
+  });
+
+  it("is absent when the accounts are locked", async () => {
+    const { view } = await open({
+      netWorth: twoBudgetChf(),
+      transfer: storedTransfer({ isCreation: true }),
+    });
+
+    expect(view.queryByLabelText("Inverser De et Vers")).toBeNull();
+  });
+
+  it("turns Budget to Separated into Separated to Budget: no kind choice, no counted-as line, typed description kept", async () => {
+    const { view } = await open();
+    await fireEvent.press(view.getByTestId("transfer-to"));
+    await fireEvent.press(view.getByTestId(`account-${DUPONT}`));
+    await fireEvent.changeText(amountField(view), "4500");
+
+    expect(view.getByText("Compté dans ce que tu mets de côté")).toBeTruthy();
+    await fireEvent.press(view.getByText("Dépense"));
+    expect(view.getByText("Compté dans tes dépenses du mois")).toBeTruthy();
+    expect(view.queryByText("Compté dans ce que tu mets de côté")).toBeNull();
+    await fireEvent.changeText(
+      view.getByTestId("transfer-description"),
+      "Mon texte",
+    );
+
+    await fireEvent.press(swap(view));
+
+    expect(
+      view.getByRole("button", { name: "De, Chantier Dupont" }),
+    ).toBeTruthy();
+    expect(view.queryByText("Compté comme")).toBeNull();
+    expect(view.queryByText(/^Compté dans/)).toBeNull();
+    expect(view.getByDisplayValue("Mon texte")).toBeTruthy();
+  });
+
+  it("gives the prefilled description of the new direction when none was typed", async () => {
+    const { view } = await open();
+    await fireEvent.press(view.getByTestId("transfer-to"));
+    await fireEvent.press(view.getByTestId(`account-${DUPONT}`));
+    expect(
+      view.getByDisplayValue("Virement vers Chantier Dupont"),
+    ).toBeTruthy();
+
+    await fireEvent.press(swap(view));
+
+    expect(
+      view.getByRole("button", { name: "Vers, Compte courant" }),
+    ).toBeTruthy();
+    expect(view.getByDisplayValue("Virement de Chantier Dupont")).toBeTruthy();
+  });
+});
+
 describe("noting a cross-side transfer (Budget ↔ Separated, PUL-396)", () => {
   it("Budget → Separated: defaults to saving, switches to expense, previews month impact and creates a checked transaction", async () => {
     const { view, onDismiss } = await open();
@@ -299,8 +389,8 @@ describe("noting a cross-side transfer (Budget ↔ Separated, PUL-396)", () => {
     ).toBeTruthy();
     expect(view.getByText("Budget · novembre 2026")).toBeTruthy();
     expect(view.getByText("Ton disponible baisse de 4’500")).toBeTruthy();
-    expect(view.getByText("Compte courant : 5’000 → 500")).toBeTruthy();
-    expect(view.getByText("Chantier Dupont : 20’000 → 24’500")).toBeTruthy();
+    expectAccountLine(view, COMPTE_COURANT, "5’000", "500");
+    expectAccountLine(view, DUPONT, "20’000", "24’500");
 
     await fireEvent.press(view.getByText("Dépense"));
     await fireEvent.changeText(
@@ -610,7 +700,7 @@ describe("the day (CA10)", () => {
     expect(
       view.getByText("Revolut : déjà compris dans ta saisie du 11 novembre"),
     ).toBeTruthy();
-    expect(view.getByText("Compte courant : 5’000 → 4’400")).toBeTruthy();
+    expectAccountLine(view, COMPTE_COURANT, "5’000", "4’400");
 
     await fireEvent.press(view.getByText("Noter le virement"));
 
@@ -661,8 +751,8 @@ describe("editing and deleting a transfer (CA8, CA9)", () => {
     expect(view.getByDisplayValue("600")).toBeTruthy();
     await fireEvent.changeText(amountField(view), "700");
 
-    expect(view.getByText("Compte courant : 4’400 → 4’300")).toBeTruthy();
-    expect(view.getByText("Revolut : 800 → 900")).toBeTruthy();
+    expectAccountLine(view, COMPTE_COURANT, "4’400", "4’300");
+    expectAccountLine(view, REVOLUT, "800", "900");
     await fireEvent.press(view.getByText("Enregistrer"));
 
     await waitFor(() => expect(onDismiss).toHaveBeenCalled());
@@ -685,8 +775,8 @@ describe("editing and deleting a transfer (CA8, CA9)", () => {
 
     expect(await view.findByText("Supprimer ce virement ?")).toBeTruthy();
     expect(view.getByText("Ton disponible ne bouge pas")).toBeTruthy();
-    expect(view.getByText("Compte courant : 4’300 → 5’000")).toBeTruthy();
-    expect(view.getByText("Revolut : 900 → 200")).toBeTruthy();
+    expectAccountLine(view, COMPTE_COURANT, "4’300", "5’000");
+    expectAccountLine(view, REVOLUT, "900", "200");
     expect(mockDelete.mutateAsync).not.toHaveBeenCalled();
 
     await fireEvent.press(view.getByText("Supprimer le virement"));
@@ -731,8 +821,8 @@ describe("a « Création de … » line (CA14, CA15)", () => {
       disabled: true,
     });
     await fireEvent.changeText(amountField(view), "3500");
-    expect(view.getByText("Compte courant : 2’000 → 1’500")).toBeTruthy();
-    expect(view.getByText("Chantier Martin : 3’000 → 3’500")).toBeTruthy();
+    expectAccountLine(view, COMPTE_COURANT, "2’000", "1’500");
+    expectAccountLine(view, MARTIN, "3’000", "3’500");
     await fireEvent.press(view.getByText("Enregistrer"));
 
     await waitFor(() => expect(onDismiss).toHaveBeenCalled());
@@ -752,8 +842,8 @@ describe("a « Création de … » line (CA14, CA15)", () => {
     await fireEvent.press(view.getByText("Supprimer la ligne"));
 
     expect(await view.findByText("Supprimer cette ligne ?")).toBeTruthy();
-    expect(view.getByText("Compte courant : 2’000 → 5’000")).toBeTruthy();
-    expect(view.getByText("Chantier Martin : 3’000 → 0")).toBeTruthy();
+    expectAccountLine(view, COMPTE_COURANT, "2’000", "5’000");
+    expectAccountLine(view, MARTIN, "3’000", "0");
   });
 });
 

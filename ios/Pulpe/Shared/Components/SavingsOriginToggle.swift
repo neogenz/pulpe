@@ -23,9 +23,14 @@ enum SavingsOrigin: CaseIterable, Hashable {
         }
     }
 
-    /// What a segment can hold on a three-segment row at phone width; VoiceOver keeps `label`.
+    /// The shorter label a segment shows, so the three fit side by side in French in the
+    /// budget sheet's card on a 375pt phone; VoiceOver keeps `label`.
     var segmentLabel: String {
-        self == .asset ? AppLocale.string("Mon patrimoine") : label
+        switch self {
+        case .goal: AppLocale.string("Objectif")
+        case .repay: label
+        case .asset: AppLocale.string("Patrimoine")
+        }
     }
 }
 

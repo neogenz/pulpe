@@ -9,7 +9,7 @@ import { CALCULATOR_ROUTE } from "@/lib/routes";
 const copy: GuideIndexCopy = {
   title: "Conseils budget",
   description:
-    "Des conseils concrets pour gérer ton budget en Suisse : méthode, chiffres et exemples pour savoir combien il te restera chaque mois.",
+    "Des conseils concrets pour gérer ton budget en Suisse : méthode, chiffres et exemples pour savoir combien il te restera chaque mois.",
   intro:
     "Des méthodes concrètes pour gérer ton budget en Suisse et savoir combien il te restera chaque mois.",
   tool: {

@@ -49,6 +49,13 @@ struct NetWorthAssetRowTests {
         #expect(Self.active.rowMenuEntries(offersDefault: false) == [.edit, .archive, .delete])
     }
 
+    @Test("CA28: the sheet's texts and button follow the mode")
+    func ca28_defaultSheetContent() {
+        #expect(DefaultAccountMode.set.confirmTitle == "Utiliser par défaut")
+        #expect(DefaultAccountMode.unset.confirmTitle == "Ne plus utiliser par défaut")
+        #expect(DefaultAccountMode.explanation.hasPrefix("Pulpe choisira toujours ce compte par défaut"))
+    }
+
     @Test("PUL-393 CA1: an archived row never offers a transfer")
     func ca1_archivedRowHasNoTransferEntry() {
         #expect(Self.archived.rowMenuEntries(offersDefault: false, offersTransfer: true) == [.unarchive, .delete])

@@ -128,7 +128,7 @@ export function AndroidBeta({
                 <div className="mt-5 flex flex-col gap-3 sm:flex-row">
                   <Button
                     href={chromeIntent}
-                    className="hidden android:inline-flex"
+                    className="not-android:hidden"
                     data-cta-name="android_beta_open_chrome"
                     data-cta-location="android_in_app"
                     data-cta-destination="chrome"

@@ -605,6 +605,7 @@ describe('comparisonScreen', () => {
       candidateCount?: number;
       dismissed?: boolean;
       salaryMaybeEarly?: boolean;
+      onList?: boolean;
     } = {},
   ) =>
     comparisonScreen({
@@ -638,6 +639,28 @@ describe('comparisonScreen', () => {
     expect(screen(-100, { candidateCount: 1, dismissed: true })).toBe(
       'largeGap',
     );
+  });
+
+  it.each([
+    ['a gap of 0', 0, 0],
+    ['no candidate left', -100, 0],
+    ['a dismissed list', -100, 2],
+  ])(
+    'stays on the suggestions while on the list: %s',
+    (_, gap, candidateCount) => {
+      expect(
+        screen(gap, {
+          onList: true,
+          candidateCount,
+          dismissed: candidateCount > 1,
+        }),
+      ).toBe('suggestions');
+    },
+  );
+
+  it('keeps the table unchanged when off the list', () => {
+    expect(screen(0, { onList: false })).toBe('matched');
+    expect(screen(-100, { onList: false })).toBe('largeGap');
   });
 
   it('puts the early salary before a small gap', () => {
