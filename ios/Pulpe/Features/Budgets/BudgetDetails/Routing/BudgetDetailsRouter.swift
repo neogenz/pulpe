@@ -27,6 +27,9 @@ final class BudgetDetailsRouter {
         self.appState = appState
     }
 
+    /// The month page last shown under this tab, and whether the months list sat beside it.
+    @ObservationIgnored private var lastPage: (month: BudgetMonthContext, isBesideList: Bool)?
+
     // MARK: - Push
 
     func push(_ route: BudgetLinePushRoute) {
@@ -65,6 +68,16 @@ final class BudgetDetailsRouter {
         if case .savingsWithdrawal(let prefill) = asked, prefill.budgetId != budgetId { return }
         tabRouter.sheet = nil
         sheet = asked
+    }
+
+    /// Folding or unfolding the Duo rebuilds the page of the month shown, and its router with it:
+    /// the new page opens the sheet the old one had.
+    func keepSheet(on month: BudgetMonthContext, isBesideList: Bool) {
+        if let lastPage, lastPage.isBesideList != isBesideList,
+           lastPage.month.coordinator.dataStore.budgetId == month.coordinator.dataStore.budgetId {
+            month.router.sheet = lastPage.month.router.sheet
+        }
+        lastPage = (month, isBesideList)
     }
 
     func dismissSheet() {

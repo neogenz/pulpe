@@ -402,7 +402,7 @@ struct SavingsGoalIntervalUITestHarness: View {
             }
         case .budgetLineWithMovement,
              .budgetLineWithoutMovement,
-             .budgetPreviousMonth,
+             .budgetPreviousMonth, .budgetCurrentMonth,
              .budgetGoalSpreadMetadata,
              .budgetLinkedForecastDelete,
              .contextualCreationHome,

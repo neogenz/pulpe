@@ -236,7 +236,8 @@ extension SavingsGoalDetailView {
         budgetListStore.invalidateCache()
         dashboardStore.invalidateCache()
         BudgetDetailCache.shared.invalidateAll()
-        store.invalidateCache()
+        // The open Duo keeps the goals beside this page: their tiles count the months left to plan.
+        store.invalidateFromBudgetMutation()
         await viewModel.load()
         toastManager.show(AppLocale.string("Ton plan est à jour"))
     }

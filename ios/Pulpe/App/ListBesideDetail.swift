@@ -13,6 +13,10 @@ struct ListBesideDetail<List: View, Detail: View>: View {
         HStack(spacing: 0) {
             NavigationStack {
                 list
+                    // Nothing sits in the list's bar: without it the large title starts level
+                    // with the page's.
+                    .toolbar(.hidden, for: .navigationBar)
+                    .pulpeStatusBarBlur()
                     // The list never reaches the window's trailing edge, yet its stack inherits
                     // the landscape tab bar's inset there and squeezed every row by that much.
                     .ignoresSafeArea(.container, edges: .trailing)

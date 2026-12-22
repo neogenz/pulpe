@@ -27,6 +27,8 @@ struct BudgetLineCounterpart: Equatable {
 /// being consumed. Pure, so the rules read without standing a view up.
 struct BudgetLineRowPresentation: Equatable {
     let subtitle: String
+    /// « Reste 58 » hides with the amounts, « Chaque mois » stays readable.
+    let subtitleHasAmount: Bool
     /// The subtitle states an overrun: it reads in the ocre, and so does the bar.
     let isOver: Bool
     /// Share of the prévision already consumed, `nil` when nothing was spent on it yet.
@@ -54,6 +56,7 @@ struct BudgetLineRowPresentation: Equatable {
         // before that, so a fixed line with nothing spent reads as its rhythm.
         if line.kind == .expense, consumption.isOverBudget {
             isOver = true
+            subtitleHasAmount = true
             progress = 1
             subtitle = AppLocale.string("\((allocated - line.amount).asAmount(for: currency)) au-delà du prévu")
             return
@@ -61,10 +64,12 @@ struct BudgetLineRowPresentation: Equatable {
         isOver = false
         if line.kind == .expense, allocated > 0, line.amount > 0 {
             progress = min(Double(truncating: (allocated / line.amount) as NSDecimalNumber), 1)
+            subtitleHasAmount = true
             subtitle = AppLocale.string("Reste \(consumption.available.asAmount(for: currency))")
             return
         }
         progress = nil
+        subtitleHasAmount = false
         // The tick says it is pointed (V2 `Budget-mois`); VoiceOver says it in the row's label.
         subtitle = Self.fact(for: line, savingsGoalName: savingsGoalName)
     }

@@ -7,7 +7,8 @@ enum BudgetListRefreshPolicy {
         selectedTab == .budgets && oldCount > 0 && newCount == 0
     }
 
-    static func shouldLoadAfterInvalidation(selectedTab: Tab, pathCount: Int) -> Bool {
-        selectedTab == .budgets && pathCount == 0
+    /// A page pushed on the list hides it, one pushed beside it (`isBesideMonth`) does not.
+    static func shouldLoadAfterInvalidation(selectedTab: Tab, pathCount: Int, isBesideMonth: Bool) -> Bool {
+        selectedTab == .budgets && (isBesideMonth || pathCount == 0)
     }
 }

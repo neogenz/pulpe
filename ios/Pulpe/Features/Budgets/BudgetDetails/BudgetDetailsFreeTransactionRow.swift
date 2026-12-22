@@ -14,6 +14,7 @@ struct BudgetDetailsFreeTransactionRow: View {
     let onTap: () -> Void
     let onTogglePointed: () -> Void
 
+    @Environment(\.amountsHidden) private var amountsHidden
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var pointCompletionGate = PointCompletionGate()
@@ -22,7 +23,7 @@ struct BudgetDetailsFreeTransactionRow: View {
     private var isPointed: Bool { transaction.isChecked }
 
     private var accessibilityLabel: String {
-        let amount = transaction.amount.asCurrency(currency)
+        let amount = amountsHidden ? AppLocale.string("montant masqué") : transaction.amount.asCurrency(currency)
         let pointed = isPointed ? AppLocale.string("Pointé") : AppLocale.string("À pointer")
         let date = transaction.transactionDate.dayMonthFormatted
         let tags = tagNames.isEmpty

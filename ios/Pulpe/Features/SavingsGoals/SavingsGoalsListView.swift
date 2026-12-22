@@ -36,13 +36,7 @@ struct SavingsGoalsListView: View {
             }
         }
         .pageTitleInHeader("Objectifs")
-        .toolbar {
-            // An empty tab has nothing to hide nor to come back to (V2 `Objectifs-vide`, `Modele-vide`).
-            if !store.goals.isEmpty {
-                ToolbarItem(placement: .primaryAction) { TabBarAccountItems() }
-                    .sharedBackgroundHiddenWhereAvailable()
-            }
-        }
+        .tabAccountItems(isShown: onSelect == nil && !store.goals.isEmpty)
         .pulpeBackground()
         .sheet(isPresented: $isCreatingGoal, onDismiss: clearPreset) {
             SavingsGoalFormSheet(

@@ -40,9 +40,12 @@ extension BudgetDetailsView {
         }
     }
 
+    var monthContext: BudgetMonthContext {
+        BudgetMonthContext(coordinator: coordinator, projector: projector, router: router)
+    }
+
     func openLine(_ lineId: String) {
-        let page = BudgetMonthContext(coordinator: coordinator, projector: projector, router: router)
-        router.push(.lineDetail(lineId: lineId, page: page))
+        router.push(.lineDetail(lineId: lineId, page: monthContext))
     }
 
     /// Reads the route's own page, never this view's: it also resolves the lines of a month above.

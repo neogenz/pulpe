@@ -25,6 +25,7 @@ struct BudgetLineMixedRow: View {
     let onTap: () -> Void
     let onTogglePointed: () -> Void
 
+    @Environment(\.amountsHidden) private var amountsHidden
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -114,7 +115,7 @@ struct BudgetLineMixedRow: View {
                         .foregroundStyle(presentation.isOver ? Color.financialOverBudget : Color.textSecondary)
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                         .truncationMode(.tail)
-                        .sensitiveAmount()
+                        .sensitiveAmount(presentation.subtitleHasAmount)
                         .accessibilityIdentifier("budgetLineMixedRowMetadata-\(line.id)")
                     if let counterpart { counterpartLine(counterpart) }
                 }
@@ -193,11 +194,12 @@ struct BudgetLineMixedRow: View {
         let status = isPointed ? AppLocale.string("Pointé") : AppLocale.string("À pointer")
         let presentation = presentation
         // The ochre subtitle is the only place the overrun is written: it is spoken with the row.
-        let context = [metadata, presentation.isOver ? presentation.subtitle : nil].compactMap(\.self)
+        let overrun = presentation.isOver && !amountsHidden ? presentation.subtitle : nil
+        let context = [metadata, overrun].compactMap(\.self)
         return Self.accessibilityLabel(
             line: line,
             status: status,
-            amount: presentation.spokenAmount,
+            amount: amountsHidden ? AppLocale.string("montant masqué") : presentation.spokenAmount,
             metadata: context.isEmpty ? nil : context.joined(separator: " · "),
             tagNames: tagNames
         )

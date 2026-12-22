@@ -1,9 +1,8 @@
 import SwiftUI
 
 /// The eye and the avatar at the trailing end of a tab's bar (V2 `.grp`): two 44pt rounds 8pt
-/// apart. The avatar opens « Mon compte » on the stack of the tab on screen. Put it in its own
-/// `ToolbarItem` with `sharedBackgroundHiddenWhereAvailable()`: shared glass would wrap the pair
-/// in one wider capsule and push a title in the middle off centre.
+/// apart. The avatar opens « Mon compte » on the stack of the tab on screen. Add it with
+/// `tabAccountItems()`.
 struct TabBarAccountItems: View {
     /// The eye has nothing to hide until the tab shows amounts.
     var showsAmountsToggle = true
@@ -32,6 +31,24 @@ struct TabBarAccountItems: View {
             .contentShape(Circle())
             .accessibilityLabel("Mon compte")
             .accessibilityIdentifier("homeAccountButton")
+        }
+    }
+}
+
+extension View {
+    /// The eye and the avatar in the bar of a tab's root; an empty tab has nothing to hide nor to
+    /// come back to (V2 `Objectifs-vide`, `Modele-vide`). In two panes the page's side carries
+    /// them, never the list: they act on the whole app, and « Mon compte » opens on that side.
+    func tabAccountItems(isShown: Bool, showsAmountsToggle: Bool = true) -> some View {
+        toolbar {
+            if isShown {
+                // Shared glass would wrap the pair in one wider capsule and push a title in the
+                // middle off centre.
+                ToolbarItem(placement: .primaryAction) {
+                    TabBarAccountItems(showsAmountsToggle: showsAmountsToggle)
+                }
+                .sharedBackgroundHiddenWhereAvailable()
+            }
         }
     }
 }

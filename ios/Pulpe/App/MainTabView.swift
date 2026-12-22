@@ -290,10 +290,10 @@ struct SavingsGoalsTab: View {
                                     .ignoresForeignKeyboardInset()
                             } else {
                                 ContentUnavailableView("Choisis un objectif", systemImage: "target")
-                                    .pulpeBackground()
-                                    .ignoresForeignKeyboardInset()
+                                    .pulpeBackground().ignoresForeignKeyboardInset()
                             }
                         }
+                        .tabAccountItems(isShown: shownGoal != nil)
                         .modifier(SectionStackDestinations())
                     }
                 }
@@ -418,8 +418,7 @@ struct BudgetsTab: View {
                     if let shownBudgetId {
                         budgetDestination(
                             .details(budgetId: shownBudgetId),
-                            budgetService: budgetService,
-                            budgetLineService: budgetLineService
+                            budgetService: budgetService, budgetLineService: budgetLineService
                         )
                     } else {
                         ContentUnavailableView("Choisis un mois", systemImage: "calendar")
@@ -427,6 +426,7 @@ struct BudgetsTab: View {
                             .ignoresForeignKeyboardInset()
                     }
                 }
+                .tabAccountItems(isShown: shownBudgetId != nil)
                 .modifier(budgetStackDestinations)
             }
         }

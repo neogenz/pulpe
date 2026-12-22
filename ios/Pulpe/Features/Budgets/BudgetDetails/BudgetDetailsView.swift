@@ -7,6 +7,7 @@ struct BudgetDetailsView: View {
     @Environment(BudgetDetailsRouter.self) private var tabRouter
     @State var router = BudgetDetailsRouter()
     @State private var isOnScreen = false
+    @Environment(\.budgetMonthsInSidebar) private var isBesideList
     @Environment(UserSettingsStore.self) var userSettingsStore
     @Environment(BudgetListStore.self) private var budgetListStore
     @Environment(DashboardStore.self) private var dashboardStore
@@ -160,6 +161,7 @@ struct BudgetDetailsView: View {
         .environment(router)
         .onAppear {
             router.bind(to: appState)
+            tabRouter.keepSheet(on: monthContext, isBesideList: isBesideList)
             router.takeSheet(from: tabRouter, for: coordinator.dataStore.budgetId)
             isOnScreen = true
         }

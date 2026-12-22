@@ -46,6 +46,21 @@ final class ContextualCreationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["addBudgetLineSubmit"].firstMatch.waitForExistence(timeout: 5))
     }
 
+    /// Eye closed, a caption without an amount stays readable, and VoiceOver reads no amount.
+    func testHiddenAmountsLeaveTheRhythmReadableAndSpeakNoFigure() {
+        launch("UITEST_CONTEXTUAL_CREATION_BUDGET", dynamicType: "large", amountsHidden: true)
+
+        let caption = app.staticTexts["budgetLineMixedRowMetadata-ui-test-expense"]
+        XCTAssertTrue(caption.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertEqual(caption.label, "Chaque mois")
+
+        let rows = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH %@", "budgetLineMixedRow"))
+        XCTAssertGreaterThan(rows.count, 0)
+        for row in rows.allElementsBoundByIndex { XCTAssertFalse(row.label.contains("500"), row.label) }
+        attachScreenshot("budget-hidden-amounts")
+    }
+
     /// One plot has to carry every shape a month can take. Each state gets a screenshot so
     /// the set can be read side by side — a chart that is clear alone can still be
     /// unreadable next to its neighbours. Both schemes, because the two labels and the line

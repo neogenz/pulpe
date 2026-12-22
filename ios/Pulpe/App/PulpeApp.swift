@@ -90,7 +90,7 @@ struct PulpeApp: App {
     var body: some Scene {
         WindowGroup {
             if let uiTestScenario = UITestLaunchScenario.current {
-                uiTestHarness(for: uiTestScenario).tint(Color.pulpePrimary)
+                uiTestHarness(for: uiTestScenario).uiTestTwoPanes().tint(Color.pulpePrimary)
             } else {
                 RootView(
                     runtimeCoordinator: runtimeCoordinator,
@@ -209,7 +209,7 @@ struct PulpeApp: App {
     @ViewBuilder
     private func uiTestHarness(for scenario: UITestLaunchScenario) -> some View {
         switch scenario {
-        case .budgetLineWithMovement, .budgetLineWithoutMovement, .budgetPreviousMonth,
+        case .budgetLineWithMovement, .budgetLineWithoutMovement, .budgetPreviousMonth, .budgetCurrentMonth,
              .budgetGoalSpreadMetadata, .budgetLinkedForecastDelete:
             BudgetGoalSpreadUITestHarness(scenario: scenario)
         case .contextualCreationHome, .contextualCreationBudget:

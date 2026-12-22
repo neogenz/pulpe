@@ -93,12 +93,7 @@ struct CurrentMonthView: View {
             caption: navTitle?.caption,
             backTitle: navTitle == nil ? "" : Tab.currentMonth.title
         )
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                TabBarAccountItems(showsAmountsToggle: showsAmountsToggle)
-            }
-            .sharedBackgroundHiddenWhereAvailable()
-        }
+        .tabAccountItems(isShown: true, showsAmountsToggle: showsAmountsToggle)
         .sheet(item: $activeSheet, onDismiss: handOverPendingWithdrawal) { sheet in
             Group {
                 switch sheet {

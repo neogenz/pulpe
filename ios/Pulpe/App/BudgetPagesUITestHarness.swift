@@ -4,6 +4,7 @@ enum UITestLaunchScenario {
     case budgetLineWithMovement
     case budgetLineWithoutMovement
     case budgetPreviousMonth
+    case budgetCurrentMonth
     case budgetGoalSpreadMetadata
     case budgetLinkedForecastDelete
     case savingsGoalForm
@@ -24,6 +25,7 @@ enum UITestLaunchScenario {
     private static let budgetLineWithMovementKey = "UITEST_BUDGET_LINE_WITH_MOVEMENT"
     private static let budgetLineWithoutMovementKey = "UITEST_BUDGET_LINE_WITHOUT_MOVEMENT"
     private static let budgetPreviousMonthKey = "UITEST_BUDGET_PREVIOUS_MONTH"
+    private static let budgetCurrentMonthKey = "UITEST_BUDGET_CURRENT_MONTH"
     private static let budgetGoalSpreadMetadataKey = "UITEST_BUDGET_GOAL_SPREAD_METADATA"
     private static let budgetLinkedForecastDeleteKey = "UITEST_BUDGET_LINKED_FORECAST_DELETE"
     private static let savingsGoalFormKey = "UITEST_SAVINGS_GOAL_FORM"
@@ -67,6 +69,7 @@ enum UITestLaunchScenario {
             budgetLineWithMovementKey: .budgetLineWithMovement,
             budgetLineWithoutMovementKey: .budgetLineWithoutMovement,
             budgetPreviousMonthKey: .budgetPreviousMonth,
+            budgetCurrentMonthKey: .budgetCurrentMonth,
             budgetGoalSpreadMetadataKey: .budgetGoalSpreadMetadata,
             budgetLinkedForecastDeleteKey: .budgetLinkedForecastDelete,
             savingsGoalFormKey: .savingsGoalForm,
@@ -92,6 +95,7 @@ enum UITestLaunchScenario {
         case .budgetLineWithMovement: "budget-line-with-movement"
         case .budgetLineWithoutMovement: "budget-line-without-movement"
         case .budgetPreviousMonth: "budget-previous-month"
+        case .budgetCurrentMonth: "budget-current-month"
         case .budgetGoalSpreadMetadata: "budget-goal-spread-metadata"
         case .budgetLinkedForecastDelete: "budget-linked-forecast-delete"
         case .savingsGoalForm: "savings-goal-form"
@@ -220,6 +224,9 @@ struct BudgetGoalSpreadUITestHarness: View {
             months = [Self.month(8, now: now)]
         case .budgetPreviousMonth:
             months = [Self.month(7, now: now), Self.month(8, reportFrom: 7, now: now)]
+        case .budgetCurrentMonth:
+            let period = BudgetPeriodCalculator.periodForDate(Date(), payDayOfMonth: nil)
+            months = [Self.month(period.month, year: period.year, now: now)]
         default:
             let seed = Self.goalSpreadSeed(now: now)
             months = [BudgetDetails(budget: seed.budget, transactions: [], budgetLines: [seed.line])]
@@ -262,7 +269,7 @@ struct BudgetGoalSpreadUITestHarness: View {
 
     /// One month of 2026 with one dépense; `reportFrom` is the month its report comes from.
     private static func month(
-        _ month: Int, transactions: [Transaction] = [], reportFrom previous: Int? = nil, now: Date
+        _ month: Int, year: Int = 2026, transactions: [Transaction] = [], reportFrom previous: Int? = nil, now: Date
     ) -> BudgetDetails {
         let budgetId = "month-\(month)"
         let line = BudgetLine(
@@ -271,7 +278,7 @@ struct BudgetGoalSpreadUITestHarness: View {
             isManuallyAdjusted: false, checkedAt: nil, createdAt: now, updatedAt: now
         )
         let budget = Budget(
-            id: budgetId, month: month, year: 2026, description: "", userId: "ui-test",
+            id: budgetId, month: month, year: year, description: "", userId: "ui-test",
             templateId: "ui-test-template", endingBalance: nil, rollover: previous.map { _ in 120 },
             remaining: -250, previousBudgetId: previous.map { "month-\($0)" }, createdAt: now, updatedAt: now
         )
@@ -386,5 +393,38 @@ struct BudgetGoalSpreadUITestHarness: View {
         ProcessInfo.processInfo.environment["UITEST_COLOR_SCHEME"] == "dark"
             ? .dark
             : .light
+    }
+}
+
+extension View {
+    func uiTestTwoPanes() -> some View { modifier(UITestTwoPanes()) }
+}
+
+/// Lays a harness out as the open iPhone Duo does, on any simulator: its width class and its
+/// width, shrunk to fit the window, at the height the test gives. Sending the app to the
+/// background folds it, then unfolds it: a sheet covers every control a test could tap. Off
+/// unless the test asks for it.
+private struct UITestTwoPanes: ViewModifier {
+    private static let duoWidth: CGFloat = 950
+    private let openHeight = ProcessInfo.processInfo.environment["UITEST_TWO_PANES"].flatMap(Double.init)
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var isOpen = true
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let openHeight {
+            GeometryReader { window in
+                let scale = isOpen ? window.size.width / Self.duoWidth : 1
+                content
+                    .environment(\.horizontalSizeClass, isOpen ? .regular : .compact)
+                    .frame(width: window.size.width / scale, height: isOpen ? openHeight : window.size.height)
+                    .scaleEffect(scale, anchor: .topLeading)
+                    // Shrunk, the bar would sit under the Dynamic Island, which takes its taps.
+                    .offset(y: isOpen ? window.safeAreaInsets.top : 0)
+            }
+            .onChange(of: scenePhase) { _, phase in if phase == .background { isOpen.toggle() } }
+        } else {
+            content
+        }
     }
 }

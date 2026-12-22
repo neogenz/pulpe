@@ -28,6 +28,7 @@ struct TemplatesTab: View {
                                     .ignoresForeignKeyboardInset()
                             }
                         }
+                        .tabAccountItems(isShown: selectedTemplateId != nil)
                         .accountDestination()
                     }
                 }

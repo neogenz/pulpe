@@ -33,13 +33,7 @@ struct TemplateListView: View {
         .trackScreen("TemplateList")
         .animation(DesignTokens.Animation.smoothEaseOut, value: viewModel.isLoading)
         .pageTitleInHeader("Modèles")
-        .toolbar {
-            // An empty tab has nothing to hide nor to come back to (V2 `Objectifs-vide`, `Modele-vide`).
-            if !viewModel.templates.isEmpty {
-                ToolbarItem(placement: .primaryAction) { TabBarAccountItems() }
-                    .sharedBackgroundHiddenWhereAvailable()
-            }
-        }
+        .tabAccountItems(isShown: !isBesideDetail && !viewModel.templates.isEmpty)
         .pulpeBackground()
         .sheet(isPresented: $showCreateTemplate) {
             CreateTemplateView { template in

@@ -13,6 +13,8 @@ struct BudgetListView: View {
 
     @State private var showsBudgetPlanner = false
     @State private var hasAppeared = false
+    /// Every month of the year has its cell there, the selected one included.
+    @State private var showsWholeYearGrid = true
     @State private var selectedYear: Int = Calendar.current.component(.year, from: Date())
 
     var body: some View {
@@ -45,13 +47,7 @@ struct BudgetListView: View {
         .animation(DesignTokens.Animation.smoothEaseOut, value: store.isLoading)
         // The page carries its own large title; the bar keeps it for the back label.
         .pageTitleInHeader("Budgets")
-        .toolbar {
-            // An empty tab has nothing to hide nor to come back to (V2 `Objectifs-vide`, `Modele-vide`).
-            if !store.budgets.isEmpty {
-                ToolbarItem(placement: .primaryAction) { TabBarAccountItems() }
-                    .sharedBackgroundHiddenWhereAvailable()
-            }
-        }
+        .tabAccountItems(isShown: !selectsInPlace && !store.budgets.isEmpty)
         .sheet(isPresented: Binding(
             get: { createBudgetTarget != nil },
             set: { if !$0 { createBudgetTarget = nil } }
@@ -122,7 +118,9 @@ struct BudgetListView: View {
         }
         .onChange(of: store.invalidationGeneration) {
             guard BudgetListRefreshPolicy.shouldLoadAfterInvalidation(
-                selectedTab: appState.selectedTab, pathCount: appState.budgetPath.count
+                selectedTab: appState.selectedTab,
+                pathCount: appState.budgetPath.count,
+                isBesideMonth: selectsInPlace
             ) else { return }
             Task { await store.loadIfNeeded() }
         }
@@ -154,9 +152,10 @@ struct BudgetListView: View {
         scrollToSelectedMonth(proxy: proxy)
     }
 
-    /// Never changes the year, so picking another year's chip is not undone.
+    /// Never changes the year, so picking another year's chip is not undone, and never moves a
+    /// list that already shows the month.
     private func scrollToSelectedMonth(proxy: ScrollViewProxy) {
-        guard selectsInPlace, let selectedBudgetId,
+        guard selectsInPlace, !showsWholeYearGrid, let selectedBudgetId,
               let budget = store.budgets.first(where: { $0.id == selectedBudgetId }),
               budget.year == selectedYear else { return }
         let currentPeriod = BudgetPeriodCalculator.periodForDate(
@@ -252,6 +251,7 @@ struct BudgetListView: View {
         }
         .padding(.horizontal, DesignTokens.Spacing.lg)
         .id(Self.yearGridId)
+        .onScrollVisibilityChange(threshold: 1) { showsWholeYearGrid = $0 }
     }
 
     static let yearGridId = "budgetYearGrid"

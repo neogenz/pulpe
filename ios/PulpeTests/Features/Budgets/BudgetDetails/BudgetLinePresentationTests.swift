@@ -169,4 +169,12 @@ struct BudgetLinePresentationTests {
         #expect(row(amount: 600, allocated: cents).isOver)
         #expect(row(amount: 600, allocated: cents).subtitle == "0.05 au-delà du prévu")
     }
+
+    @Test("hidden amounts mask the captions that state one, and only those")
+    func row_masksOnlyACaptionWithAnAmount() {
+        #expect(row(amount: 600, allocated: 664.20).subtitleHasAmount)
+        #expect(row(amount: 120, allocated: 32).subtitleHasAmount)
+        #expect(!row(amount: 6200, allocated: 0, kind: .income).subtitleHasAmount)
+        #expect(!row(amount: 500, allocated: 588, kind: .saving).subtitleHasAmount)
+    }
 }
