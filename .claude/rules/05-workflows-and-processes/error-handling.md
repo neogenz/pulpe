@@ -35,7 +35,8 @@ Interceptor (`http-error-interceptor.ts`):
     CORS preflight failure. Not actionable from our side.
   - **429** — rate limit, an expected server answer.
   - **400** carrying `RECOVERY_KEY_INVALID`, `RECOVERY_KEY_NOT_CONFIGURED` or
-    `ENCRYPTION_KEY_CHECK_FAILED` — a user typing a wrong recovery key is a normal flow.
+    `ENCRYPTION_KEY_CHECK_FAILED` — a user typing a wrong recovery key is a normal flow, and so
+    is a stored key gone stale after a PIN change on another device.
 
 `GlobalErrorHandler` (`global-error-handler.ts`):
 

@@ -11,6 +11,7 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
+import { Dialog } from '@angular/cdk/dialog';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -193,6 +194,9 @@ export default class EnterVaultCode {
   });
 
   constructor() {
+    // Navigating by code leaves open dialogs and sheets on top of this page.
+    inject(Dialog).closeAll();
+
     this.form.controls.vaultCode.valueChanges
       .pipe(
         filter((value) => value.length === VAULT_CODE_LENGTH),
