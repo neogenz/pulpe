@@ -1994,7 +1994,8 @@
       "send": "Envoyer",
       "sent": "Merci ! Ton message est bien arrivé. Je te réponds par e-mail.",
       "error": "Ton message n'est pas parti. Réessaie.",
-      "limitReached": "Tu as déjà envoyé 5 messages aujourd'hui. Réessaie demain."
+      "limitReached": "Tu as déjà envoyé 5 messages aujourd'hui. Réessaie demain.",
+      "rateLimited": "Trop de tentatives, patiente un moment"
     },
     "connections": {
       "title": "Connexions",

@@ -1994,7 +1994,8 @@
       "send": "Invia",
       "sent": "Grazie! Il tuo messaggio è arrivato. Ti rispondo via email.",
       "error": "Il tuo messaggio non è partito. Riprova.",
-      "limitReached": "Hai già inviato 5 messaggi oggi. Riprova domani."
+      "limitReached": "Hai già inviato 5 messaggi oggi. Riprova domani.",
+      "rateLimited": "Troppi tentativi, aspetta un momento"
     },
     "connections": {
       "title": "Connessioni",

@@ -1,6 +1,6 @@
 import Constants from "expo-constants";
 import { useMutation } from "@tanstack/react-query";
-import type { SuggestionCategory } from "pulpe-shared";
+import { API_ERROR_CODES, type SuggestionCategory } from "pulpe-shared";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Button, TextInput } from "react-native-paper";
@@ -20,6 +20,17 @@ import { sendSuggestion } from "../suggestion-api";
 const MESSAGE_MAX_CODE_POINTS = 2_000;
 const TOO_MANY_REQUESTS = 429;
 const CATEGORIES = ["idea", "problem", "question"] as const;
+
+/** The hourly throttle answers 429 too: only the daily limit has its own code. */
+function errorKey(error: unknown) {
+  if (!isApiError(error)) return "settings.suggestion.error";
+  if (error.code === API_ERROR_CODES.SUGGESTION_DAILY_LIMIT) {
+    return "settings.suggestion.limitReached";
+  }
+  return error.status === TOO_MANY_REQUESTS
+    ? "settings.suggestion.rateLimited"
+    : "settings.suggestion.error";
+}
 
 /**
  * The "Une idée ? Un souci ?" form. Mount it only while open: its fields start
@@ -70,11 +81,7 @@ export function SuggestionSheet({
       footer={
         <>
           {send.isError && (
-            <FieldError visible>
-              {isApiError(send.error) && send.error.status === TOO_MANY_REQUESTS
-                ? t("settings.suggestion.limitReached")
-                : t("settings.suggestion.error")}
-            </FieldError>
+            <FieldError visible>{t(errorKey(send.error))}</FieldError>
           )}
           <Button
             mode="contained"

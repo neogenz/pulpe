@@ -1994,7 +1994,8 @@
       "send": "Send",
       "sent": "Thanks! Your message got through. I'll reply by email.",
       "error": "Your message wasn't sent. Try again.",
-      "limitReached": "You've already sent 5 messages today. Try again tomorrow."
+      "limitReached": "You've already sent 5 messages today. Try again tomorrow.",
+      "rateLimited": "Too many attempts, wait a moment"
     },
     "connections": {
       "title": "Connections",

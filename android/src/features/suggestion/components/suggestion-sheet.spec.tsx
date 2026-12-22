@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { API_ERROR_CODES } from "pulpe-shared";
 import { PaperProvider } from "react-native-paper";
 
 import { ApiError } from "@/core/api/api-error";
@@ -199,20 +200,21 @@ it("stays open with the text and the chip kept when the send fails", async () =>
   expect(selected(view, problem)).toBe(true);
 });
 
-it("tells the daily limit apart on a 429", async () => {
+it.each([
+  [
+    "the daily limit",
+    API_ERROR_CODES.SUGGESTION_DAILY_LIMIT,
+    "Tu as déjà envoyé 5 messages aujourd'hui. Réessaie demain.",
+  ],
+  ["the hourly throttle", "HTTP_429", "Trop de tentatives, patiente un moment"],
+])("tells %s apart on a 429", async (_limit, code, text) => {
   jest
     .mocked(sendSuggestion)
-    .mockRejectedValue(new ApiError("limit", undefined, 429, undefined));
+    .mockRejectedValue(new ApiError("limit", code, 429, undefined));
   const { view } = await open();
 
   await fireEvent.changeText(view.getByLabelText(messageLabel), "again");
   await fireEvent.press(view.getByText(sendButton));
 
-  await waitFor(() =>
-    expect(
-      view.getByText(
-        "Tu as déjà envoyé 5 messages aujourd'hui. Réessaie demain.",
-      ),
-    ).toBeTruthy(),
-  );
+  await waitFor(() => expect(view.getByText(text)).toBeTruthy());
 });
