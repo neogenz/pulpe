@@ -261,6 +261,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundlePackageType: BNDL
         CFBundleExecutable: $(EXECUTABLE_NAME)
+        NSPrincipalClass: TestBundleSetup
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.pulpe.ios.tests
