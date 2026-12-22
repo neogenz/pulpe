@@ -174,7 +174,16 @@ export function useCreateSavingsGoal() {
 }
 
 export function useUpdateSavingsGoal() {
-  return useGoalMutation(updateSavingsGoal);
+  const queryClient = useQueryClient();
+
+  return useGoalMutation(
+    async (input: Parameters<typeof updateSavingsGoal>[0]) => {
+      const goal = await updateSavingsGoal(input);
+      // What opens right after a pause reads the status before the refetch lands.
+      queryClient.setQueryData(goalKeys.detail(goal.id), goal);
+      return goal;
+    },
+  );
 }
 
 export function useDeleteSavingsGoal() {

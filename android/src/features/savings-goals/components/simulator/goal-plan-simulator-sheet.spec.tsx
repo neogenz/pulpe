@@ -1,4 +1,4 @@
-import { fireEvent, render } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 import type { SavingsGoalPlanMonth, SavingsGoalProgress } from "pulpe-shared";
 import { PaperProvider } from "react-native-paper";
 
@@ -15,21 +15,38 @@ jest.mock("@/core/ui/haptics", () => ({
   hapticSelection: jest.fn(),
   hapticSuccess: jest.fn(),
 }));
-jest.mock("@/core/ui/amount-field", () => ({ AmountField: () => null }));
+jest.mock("@/core/ui/amount-field", () => {
+  const { Text } = jest.requireActual("react-native");
+  return {
+    // Pressing a month's field types 100 into it.
+    AmountField: ({
+      label,
+      amount,
+      onChange,
+    }: {
+      label: string;
+      amount: number;
+      onChange: (amount: number) => void;
+    }) => <Text onPress={() => onChange(100)}>{`${label}=${amount}`}</Text>,
+  };
+});
 jest.mock("@/core/ui/sheet", () => {
-  const { View } = jest.requireActual("react-native");
+  const { Text, View } = jest.requireActual("react-native");
   return {
     FormModal: ({
       isVisible,
       children,
       footer,
+      onDismiss,
     }: {
+      onDismiss: () => void;
       isVisible: boolean;
       children: React.ReactNode;
       footer: React.ReactNode;
     }) =>
       isVisible ? (
         <View>
+          <Text onPress={onDismiss}>sheet:dismiss</Text>
           {children}
           {footer}
         </View>
@@ -40,16 +57,14 @@ jest.mock("./plan-chart", () => ({ PlanChart: () => null }));
 jest.mock("../../goal-impact", () => ({
   useAvailableAfterSaving: () => null,
 }));
+const mockApply = {
+  mutate: jest.fn(),
+  reset: jest.fn(),
+  isPending: false,
+  isError: false,
+};
 jest.mock("../../goals-queries", () => ({
-  useApplySavingsGoalPlan: () => ({
-    mutate: jest.fn(),
-    reset: jest.fn(),
-    isPending: false,
-    isError: false,
-  }),
-}));
-jest.mock("./goal-plan-apply-recap", () => ({
-  GoalPlanApplyRecap: () => null,
+  useApplySavingsGoalPlan: () => mockApply,
 }));
 
 function planMonth(month: number, year: number): SavingsGoalPlanMonth {
@@ -79,7 +94,17 @@ const progress = {
   months,
 } as unknown as SavingsGoalProgress;
 
-async function setup(targetDate: string | null = null) {
+const onApplied = jest.fn();
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockApply.isError = false;
+});
+
+async function setup(
+  targetDate: string | null = null,
+  planMonths: SavingsGoalPlanMonth[] = months,
+) {
   return render(
     <PaperProvider>
       <GoalPlanSimulatorSheet
@@ -87,10 +112,10 @@ async function setup(targetDate: string | null = null) {
         onDismiss={jest.fn()}
         goalId={progress.goalId}
         goalName="Voyage"
-        progress={{ ...progress, targetDate }}
+        progress={{ ...progress, targetDate, months: planMonths }}
         currency="CHF"
         payDayOfMonth={null}
-        onApplied={jest.fn()}
+        onApplied={onApplied}
       />
     </PaperProvider>,
   );
@@ -138,5 +163,78 @@ describe("GoalPlanSimulatorSheet", () => {
     const onTime = await setup("2027-02-20");
     await fireEvent.press(onTime.getByText(/^400/));
     expect(onTime.getByText(/verdict\.attained:/)).toBeTruthy();
+  });
+
+  it("writes the plan only once the recap is confirmed", async () => {
+    const view = await setup();
+    await fireEvent.press(view.getByText(/^400/));
+    await fireEvent.press(view.getByText(/simulator\.apply:/));
+    expect(mockApply.mutate).not.toHaveBeenCalled();
+
+    await fireEvent.press(view.getByText("goals.recap.confirm"));
+
+    const [variables, { onSuccess }] = mockApply.mutate.mock.calls[0];
+    expect(variables).toEqual({
+      goalId: progress.goalId,
+      plan: {
+        monthAdjustments: [],
+        missingMonthAdjustments: months.map(({ month, year }) => ({
+          month,
+          year,
+          amount: 400,
+        })),
+      },
+    });
+    expect(onApplied).not.toHaveBeenCalled();
+    await act(() => onSuccess());
+    expect(onApplied).toHaveBeenCalled();
+  });
+
+  it("says the plan was not written when the request fails", async () => {
+    mockApply.isError = true;
+    const view = await setup();
+    await fireEvent.press(view.getByText(/^400/));
+
+    await fireEvent.press(view.getByText(/simulator\.apply:/));
+
+    expect(view.getByText("goals.recap.error")).toBeTruthy();
+  });
+
+  it("changes one month alone and leaves a closed month out of reach", async () => {
+    const closed = {
+      ...planMonth(11, 2026),
+      state: "past" as const,
+      isLocked: true,
+      isProvisionable: false,
+    };
+    const view = await setup(null, [closed, ...months]);
+    expect(view.getByText("goals.simulator.alreadyClosed")).toBeTruthy();
+
+    await fireEvent.press(view.getByText(/^Janvier 2027.*=0$/));
+
+    expect(view.getByText(/simulator\.apply:\{"count":1\}/)).toBeTruthy();
+    expect(view.getByText(/^Janvier 2027.*=100$/)).toBeTruthy();
+  });
+
+  it.each(["goals.simulator.reset", "sheet:dismiss"])(
+    "forgets the tried amounts on « %s »",
+    async (control) => {
+      const view = await setup();
+      await fireEvent.press(view.getByText(/^400/));
+
+      await fireEvent.press(view.getByText(control));
+
+      expect(view.getByText(/simulator\.apply:\{"count":0\}/)).toBeTruthy();
+      expect(mockApply.mutate).not.toHaveBeenCalled();
+    },
+  );
+
+  it("spreads what is left to save over the open months", async () => {
+    const view = await setup();
+
+    await fireEvent.press(view.getByText("goals.simulator.redistribute"));
+
+    expect(view.getByText(/^Décembre 2026.*=400$/)).toBeTruthy();
+    expect(view.getByText(/simulator\.apply:\{"count":3\}/)).toBeTruthy();
   });
 });
