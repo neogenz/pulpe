@@ -112,4 +112,33 @@ struct TemplatePresentationTests {
         #expect(detached.available == nil)
         #expect(detached.monthName == nil)
     }
+
+    @Test func listAndRhythmCopyNameTheCountAndTheTemplate() {
+        #expect(TemplatePresentation.listFooter(count: 3, limit: 5) == "3 modèles sur 5 possibles")
+        #expect(TemplatePresentation.whenLabel(.oneOff) == "Une fois")
+        let everyMonth = TemplatePresentation.whenCaption(recurrence: .fixed, templateName: "Mois standard")
+        #expect(everyMonth == "Chaque mois créé avec Mois standard reçoit cette prévision.")
+        let once = TemplatePresentation.whenCaption(recurrence: .oneOff, templateName: "Mois standard")
+        #expect(once == "Cette prévision est notée ponctuelle dans les mois créés avec Mois standard.")
+    }
+
+    @Test func propagationStepNamesTheMonthOnlyWhenItFollowsTheTemplate() {
+        func step(monthLine: BudgetLine?) -> TemplateLinePropagation {
+            TemplateLinePropagation.make(
+                monthLine: monthLine, monthName: "novembre", ledger: nil, budgetCount: 1,
+                edit: .init(name: "food", amount: 700, kind: .expense, accountId: nil, assetId: nil)
+            )
+        }
+        let following = step(monthLine: TestDataFactory.createBudgetLine(amount: 600))
+        #expect(following.title == "Et novembre ?")
+        #expect(following.bothTitle() == "Le modèle et novembre")
+        #expect(following.intro(templateName: "Mois standard", currency: .chf)
+            .hasPrefix("Novembre a été créé avec Mois standard."))
+
+        let detached = step(monthLine: nil)
+        #expect(detached.bothTitle() == "Le modèle et tes mois déjà créés")
+        #expect(detached.intro(templateName: "Mois standard", currency: .chf)
+            .hasPrefix("Les mois que tu créeras ensuite"))
+        #expect(following != detached)
+    }
 }

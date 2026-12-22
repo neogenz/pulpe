@@ -112,4 +112,75 @@ struct TemplateDetailsViewModelTests {
 
         #expect(!viewModel.canDelete)
     }
+
+    /// One line per side of the budget; `failure` cuts the server after the first load.
+    @MainActor
+    private final class TwoSidedTemplateService: TemplateServicing {
+        var failure: Error?
+        private(set) var deletedIds: [String] = []
+        let budgetLine: TemplateLine
+        let separatedLine: TemplateLine
+
+        init(budgetLine: TemplateLine, separatedLine: TemplateLine) {
+            self.budgetLine = budgetLine
+            self.separatedLine = separatedLine
+        }
+
+        func getTemplate(id: String) async throws -> BudgetTemplate {
+            if let failure { throw failure }
+            return StubTemplateService().template
+        }
+
+        func getTemplateLines(templateId: String) async throws -> [TemplateLine] { [budgetLine] }
+
+        func getTemplateLinesBySide(templateId: String) async throws -> TemplateLinesResponse {
+            TemplateLinesResponse(data: [budgetLine], separatedAccounts: [
+                SeparatedTemplateLines(accountId: "chantier", accountName: "Chantier", lines: [separatedLine])
+            ])
+        }
+
+        func checkTemplateUsage(id: String) async throws -> TemplateUsageData {
+            TemplateUsageData(isUsed: false, budgetCount: 0, budgets: [])
+        }
+
+        func deleteTemplate(id: String) async throws { deletedIds.append(id) }
+    }
+
+    private func line(_ id: String, _ kind: TransactionKind, _ amount: Decimal) -> TemplateLine {
+        TemplateLine(
+            id: id, templateId: "tpl-1", name: id, amount: amount, kind: kind, recurrence: .fixed,
+            description: "", createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
+        )
+    }
+
+    @Test func updatedLine_showsBeforeTheServerAnswers_onEitherSideOfTheBudget() async {
+        let service = TwoSidedTemplateService(
+            budgetLine: line("food", .expense, 600), separatedLine: line("tiles", .expense, 3000)
+        )
+        let viewModel = TemplateDetailsViewModel(templateId: "tpl-1", templateService: service)
+        await viewModel.loadIfNeeded()
+        #expect(viewModel.allLines.map(\.amount) == [600, 3000])
+        service.failure = APIError.invalidResponse
+
+        await viewModel.updateTemplateLine(line("food", .expense, 700))
+        await viewModel.updateTemplateLine(line("tiles", .expense, 3500))
+
+        #expect(viewModel.allLines.map(\.amount) == [700, 3500])
+        #expect(viewModel.totals.totalExpenses == 700, "a separated line stays out of the totals")
+        #expect(viewModel.error != nil)
+    }
+
+    @Test func linesSplitByKind_andDeleteTargetsTheTemplate() async throws {
+        let stubbed = TemplateDetailsViewModel(templateId: "tpl-1", templateService: StubTemplateService())
+        await stubbed.loadDetails()
+        #expect(stubbed.incomeLines.map(\.id) == ["l1"])
+        #expect(stubbed.expenseLines.map(\.id) == ["l2"])
+        #expect(stubbed.savingLines.isEmpty)
+
+        let service = TwoSidedTemplateService(
+            budgetLine: line("food", .expense, 600), separatedLine: line("tiles", .expense, 3000)
+        )
+        try await TemplateDetailsViewModel(templateId: "tpl-1", templateService: service).deleteTemplate()
+        #expect(service.deletedIds == ["tpl-1"])
+    }
 }

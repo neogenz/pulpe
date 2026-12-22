@@ -213,4 +213,22 @@ struct BudgetDetailsCheckedProjectionTests {
             searchText: searchText
         )
     }
+
+    @Test func searchText_filtersTheRowsAtOnce_andClearsBack() {
+        let stack = ProjectionTestStack.makeStores()
+        stack.data.appendBudgetLine(TestDataFactory.createBudgetLine(id: "rent", name: "Loyer"))
+        stack.data.appendBudgetLine(TestDataFactory.createBudgetLine(id: "food", name: "Courses"))
+        let projector = BudgetDetailsProjector(
+            dataStore: stack.data, filtersStore: stack.filters, syncStore: stack.sync
+        )
+        func shownIds() -> Set<String> { Set(projector.screenState.sections.flatMap(\.items).map(\.id)) }
+        #expect(shownIds() == ["rent", "food"])
+
+        projector.setSearchText("loy")
+        #expect(shownIds() == ["rent"])
+
+        projector.setSearchText("")
+        #expect(shownIds() == ["rent", "food"])
+        #expect(projector.terminalError == nil)
+    }
 }

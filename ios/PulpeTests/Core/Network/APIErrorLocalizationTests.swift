@@ -109,4 +109,20 @@ struct APIErrorLocalizationTests {
 
         #expect(error.message(in: german) == "Server says")
     }
+
+    @Test(arguments: [
+        (URLError.Code.notConnectedToInternet, "Connexion impossible, vérifie ta connexion internet"),
+        (.timedOut, "Connexion impossible, vérifie ta connexion internet"),
+        (.cannotFindHost, "Cette ressource n'existe plus — rafraîchis la page"),
+        (.cancelled, "Quelque chose n'a pas fonctionné, réessaie"),
+    ])
+    func aNetworkErrorSaysWhatToDo(code: URLError.Code, expected: String) {
+        #expect(DomainErrorLocalizer.localize(URLError(code), in: Locale(identifier: "fr")) == expected)
+    }
+
+    @Test func anUnreadableAnswerSaysSo() {
+        let unreadable = DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: ""))
+        let message = DomainErrorLocalizer.localize(unreadable, in: Locale(identifier: "fr"))
+        #expect(message == "Les données reçues sont illisibles — réessaie")
+    }
 }

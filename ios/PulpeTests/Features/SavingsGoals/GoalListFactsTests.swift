@@ -1,0 +1,72 @@
+import Foundation
+@testable import Pulpe
+import Testing
+
+@Suite("Goal facts beside the budget")
+struct GoalListFactsTests {
+    private func goal(_ status: SavingsGoalStatus = .active, targetDate: String? = "2027-06-15") -> SavingsGoal {
+        SavingsGoal(
+            id: "g1", userId: nil, name: "Japon", targetAmount: 3000, targetDate: targetDate, status: status,
+            createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
+        )
+    }
+
+    private func month(_ month: Int, _ state: SavingsPlanMonthState, linked: Bool) -> SavingsGoalPlanMonth {
+        SavingsGoalPlanMonth(
+            month: month, year: 2027, state: state, isLocked: false, plannedAmount: 0, confirmedAmount: 0,
+            plannedCumulative: 0, confirmedCumulative: 0,
+            lines: linked
+                ? [.init(budgetLineId: "l\(month)", amount: 300, checkedAt: nil, isManuallyAdjusted: false)] : []
+        )
+    }
+
+    private func progress(
+        isOverdue: Bool = false, suggestCompletion: Bool = false, months: [SavingsGoalPlanMonth] = []
+    ) -> SavingsGoalProgress {
+        SavingsGoalProgress(
+            goalId: "g1", status: .active, startDate: nil, targetAmount: 3000, targetDate: nil,
+            plannedCumulative: 0, plannedProjection: 0, confirmed: 0, initialAmount: 0, achievementPercent: 0,
+            monthsElapsed: 0, monthsRemaining: 0, isOverdue: isOverdue, pace: 0, confirmedPace: 0, required: nil,
+            projected: nil, paceStatus: nil, suggestCompletion: suggestCompletion, linkedLineCount: 0,
+            originalTargetAmount: nil, originalCurrency: nil, targetCurrency: nil, exchangeRate: nil, months: months
+        )
+    }
+
+    @Test func aGoalNotInProgressWearsItsStateOnly() {
+        let paused = SavingsGoalRowFact(goal: goal(.paused), progress: progress(isOverdue: true))
+        #expect(paused.chip == "En pause")
+        #expect(paused.deadline == nil)
+        #expect(SavingsGoalRowFact(goal: goal(.completed), progress: nil).chip == "Atteint")
+    }
+
+    @Test func aReachedTargetComesBeforeAPassedDeadline() {
+        let reached = SavingsGoalRowFact(goal: goal(), progress: progress(isOverdue: true, suggestCompletion: true))
+        #expect(reached.chip == "Cible atteinte")
+        #expect(reached.text == "à confirmer")
+        let late = SavingsGoalRowFact(goal: goal(), progress: progress(isOverdue: true))
+        #expect(late.chip == "Échéance passée")
+        #expect(late.text == "juin")
+    }
+
+    @Test func aGoalInProgressCountsOnlyTheMonthsAheadLeftToPlan() {
+        let months = [
+            month(1, .past, linked: false), month(2, .current, linked: false),
+            month(3, .future, linked: true), month(4, .future, linked: false),
+        ]
+        let fact = SavingsGoalRowFact(goal: goal(), progress: progress(months: months))
+        #expect(fact.chip == nil)
+        #expect(fact.deadline == "Juin 2027")
+        #expect(fact.toPlan == "2 mois à planifier")
+        #expect(SavingsGoalRowFact(goal: goal(targetDate: nil), progress: progress()).toPlan == nil)
+    }
+
+    @Test func aMonthWithoutBudgetTakesTheTemplateBalance() {
+        let availability = GoalMonthAvailability(
+            budgets: [TestDataFactory.createBudgetSparse(month: 3, year: 2027, remaining: 420)], templateBalance: 900
+        )
+        #expect(availability.available(month: 3, year: 2027) == 420)
+        #expect(availability.hasBudget(month: 3, year: 2027))
+        #expect(availability.available(month: 3, year: 2028) == 900)
+        #expect(!availability.hasBudget(month: 3, year: 2028))
+    }
+}

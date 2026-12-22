@@ -134,4 +134,29 @@ struct PayDaySettingViewModelTests {
     @Test func updatePayDay_validationLogic_rejectsNegative() {
         #expect(!isValidPayDay(-1))
     }
+
+    // MARK: - Sync with the store
+
+    @Test func syncInitialDay_followsTheStoreUntilTheUserPicksADay() {
+        let vm = PayDaySettingViewModel(currentPayDay: nil)
+
+        vm.syncInitialDay(25)
+        #expect(vm.selectedDay == 25)
+        #expect(!vm.hasChanges)
+
+        vm.selectDay(27)
+        vm.syncInitialDay(10)
+        #expect(vm.selectedDay == 27, "a choice in progress is not overwritten")
+    }
+
+    @Test func save_sendsTheSelectedDay() async {
+        let service = MockUserSettingsService()
+        let vm = PayDaySettingViewModel(currentPayDay: nil)
+        vm.selectDay(27)
+
+        await vm.save(using: UserSettingsStore(service: service))
+
+        #expect(await service.lastUpdatePayload?.payDayOfMonth == 27)
+        #expect(!vm.isSaving)
+    }
 }
