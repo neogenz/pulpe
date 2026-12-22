@@ -27,7 +27,6 @@ import { useV2Colors } from "@/core/ui/scheme-colors";
 import {
   ACCESSIBLE_FONT_SCALE,
   BRAND_TYPE,
-  EMPHASIS,
   ICON_SIZE,
   RADIUS,
   SPACING,
@@ -783,7 +782,12 @@ export function AmountButton({
   const v2 = useV2Colors();
   const ripple = useRipple();
   // The same pill as `ActionButton`, which cannot hold an amount on two lines.
-  const ink = isOutlined ? v2.accentInk : theme.colors.onPrimary;
+  const ink = isDisabled
+    ? theme.colors.onSurfaceVariant
+    : isOutlined
+      ? v2.accentInk
+      : theme.colors.onPrimary;
+  const fill = isOutlined ? v2.accentWash : theme.colors.primary;
   return (
     <Pressable
       accessibilityRole="button"
@@ -793,10 +797,7 @@ export function AmountButton({
       android_ripple={ripple}
       style={[
         styles.record,
-        {
-          backgroundColor: isOutlined ? v2.accentWash : theme.colors.primary,
-          opacity: isDisabled ? EMPHASIS.faded : 1,
-        },
+        { backgroundColor: isDisabled ? v2.accentIdle : fill },
       ]}
     >
       {isLoading && <ActivityIndicator size={ICON_SIZE.sm} color={ink} />}

@@ -1,4 +1,4 @@
-import type { TextStyle } from "react-native";
+import { PixelRatio, type TextStyle } from "react-native";
 import {
   configureFonts,
   MD3DarkTheme,
@@ -178,6 +178,11 @@ export const ENTRY_COLORS = {
   cardSoft: "#4A4540",
   /** The green disc of a pointed sticker. */
   pointed: "#006E25",
+  /** The other two discs: like their white card, the same in both schemes. */
+  rentWash: "#F6EBDB",
+  rentInk: "#B35800",
+  lockWash: "#E2F0E5",
+  lockInk: "#157038",
   /** The leaf of the logo, and its vein. */
   leaf: "#7EDB83",
   vein: "#0E3A1C",
@@ -195,6 +200,8 @@ export const V2_COLORS = {
   light: {
     accentWash: "#E2F0E5",
     accentInk: "#0B4F1E",
+    /** A pill that cannot be pressed yet; its label reads in the secondary ink. */
+    accentIdle: "#D6E8DC",
     sunk: "#ECEAE4",
     overWash: "#F6EBDB",
     coral: "#C45028",
@@ -224,6 +231,7 @@ export const V2_COLORS = {
   dark: {
     accentWash: "#1F3B27",
     accentInk: "#A6E6AA",
+    accentIdle: "#2D3D31",
     sunk: "#2A2826",
     overWash: "#3A2A10",
     coral: "#E8825A",
@@ -353,13 +361,12 @@ export const HAND_MARKS = {
 } as const;
 
 /**
- * The only three opacities allowed to dim anything, and none dims text that
+ * The only two opacities allowed to dim anything, and none dims text that
  * still has to be read: 0.72 laid over a whole card took its metadata to
  * 3.64:1. `pending` is worn for the length of a request, `disabled` by a
- * control with no contrast contract left to keep, M3's own value. `faded` is a
- * pill that cannot be pressed yet, as the entry boards draw it.
+ * control with no contrast contract left to keep, M3's own value.
  */
-export const EMPHASIS = { pending: 0.5, disabled: 0.38, faded: 0.45 } as const;
+export const EMPHASIS = { pending: 0.5, disabled: 0.38 } as const;
 
 /**
  * The one spring anything that moves rides: `DESIGN.md` asks for soft springs
@@ -492,6 +499,24 @@ export const DISPLAY_FAMILY = {
 } as const;
 
 /**
+ * The shortest line, over its size, that holds a Poppins « g » and « É »: under
+ * it Android cuts the foot of the last line. Figures have neither and go lower.
+ */
+export const DISPLAY_LINE_FLOOR = 1.26;
+
+/**
+ * The line of a role that writes words. With a larger system text, Android
+ * enlarges a 28 line less than the 21 title it holds and cuts the title's foot:
+ * the font's own line, left unset, grows with the letters.
+ *
+ * shortcut: read at launch, so a text size changed while Pulpe runs shows at
+ * the next one; read it on render if that is ever noticed.
+ */
+export function wordLine(lineHeight: number): number | undefined {
+  return PixelRatio.getFontScale() > 1 ? undefined : lineHeight;
+}
+
+/**
  * The brand roles MD3's scale has no slot for, each measured on the validated
  * boards (computed style, not by eye). Poppins carries titles and figures;
  * everything else stays on the system face. Line heights run about 1.2 times
@@ -508,56 +533,56 @@ export const BRAND_TYPE = {
   stepQuestion: {
     fontFamily: DISPLAY_FAMILY.extraBold,
     fontSize: 26,
-    lineHeight: 30,
+    lineHeight: wordLine(33),
     letterSpacing: -0.5,
   },
   /** « Une dernière chose »: the title of the screen that closes the onboarding. */
   handoffTitle: {
     fontFamily: DISPLAY_FAMILY.bold,
     fontSize: 34,
-    lineHeight: 37,
+    lineHeight: wordLine(43),
     letterSpacing: -0.9,
   },
   /** A tab's or a settings screen's large title. */
   pageTitle: {
     fontFamily: DISPLAY_FAMILY.extraBold,
     fontSize: 34,
-    lineHeight: 41,
+    lineHeight: wordLine(43),
     letterSpacing: -1.4,
   },
   /** « À faire », « Revenus »: the name of a section above its card. */
   sectionTitle: {
     fontFamily: DISPLAY_FAMILY.bold,
     fontSize: 21,
-    lineHeight: 28,
+    lineHeight: wordLine(28),
     letterSpacing: -0.5,
   },
   /** The title a sheet opens on: « Ton avis sur Pulpe ». */
   sheetHeading: {
     fontFamily: DISPLAY_FAMILY.bold,
     fontSize: 24,
-    lineHeight: 30,
+    lineHeight: wordLine(31),
     letterSpacing: -0.3,
   },
   /** The title of a full-screen state: « Mise à jour requise », « Connexion impossible ». */
   statusTitle: {
     fontFamily: DISPLAY_FAMILY.extraBold,
     fontSize: 28,
-    lineHeight: 31,
+    lineHeight: wordLine(36),
     letterSpacing: -0.6,
   },
   /** The title of an empty-state card. */
   emptyTitle: {
     fontFamily: DISPLAY_FAMILY.bold,
     fontSize: 20,
-    lineHeight: 27,
+    lineHeight: wordLine(27),
     letterSpacing: -0.3,
   },
   /** The title of a top bar or a sheet. */
   barTitle: {
     fontFamily: DISPLAY_FAMILY.semiBold,
     fontSize: 17,
-    lineHeight: 22,
+    lineHeight: wordLine(22),
     letterSpacing: -0.2,
   },
   /** A month's figure, its cents and its currency. */
@@ -683,21 +708,21 @@ export const BRAND_TYPE = {
   verdict: {
     fontFamily: DISPLAY_FAMILY.semiBold,
     fontSize: 20,
-    lineHeight: 28,
+    lineHeight: wordLine(28),
     letterSpacing: -0.4,
   },
   /** A figure inside a recessed block: « 400 », « juil. 2027 ». */
   midFigure: {
     fontFamily: DISPLAY_FAMILY.extraBold,
     fontSize: 22,
-    lineHeight: 24,
+    lineHeight: wordLine(28),
     letterSpacing: -0.5,
   },
   /** The title of the goals introduction. */
   introTitle: {
     fontFamily: DISPLAY_FAMILY.bold,
     fontSize: 30,
-    lineHeight: 35,
+    lineHeight: wordLine(38),
     letterSpacing: -0.3,
   },
   /** The amount set aside in the sentence that opens the goals tab. */
@@ -736,27 +761,27 @@ export const BRAND_TYPE = {
   handNote: {
     fontFamily: DISPLAY_FAMILY.medium,
     fontSize: 15,
-    lineHeight: 18,
+    lineHeight: wordLine(19),
   },
   /** « Ton mois, prévu d'avance. » on the forest of the welcome. */
   welcomeTitle: {
     fontFamily: DISPLAY_FAMILY.extraBold,
     fontSize: 36,
-    lineHeight: 38,
+    lineHeight: wordLine(46),
     letterSpacing: -0.6,
   },
   /** The name of the app beside its leaf. */
   brandName: {
     fontFamily: DISPLAY_FAMILY.extraBold,
     fontSize: 20,
-    lineHeight: 27,
+    lineHeight: wordLine(27),
     letterSpacing: -0.4,
   },
   /** « Content de te revoir » on the header of the sign-in. */
   signInTitle: {
     fontFamily: DISPLAY_FAMILY.extraBold,
     fontSize: 30,
-    lineHeight: 34,
+    lineHeight: wordLine(38),
     letterSpacing: -0.6,
   },
   /** The figure at the centre of the welcome ring. */
@@ -776,21 +801,21 @@ export const BRAND_TYPE = {
   pinTitle: {
     fontFamily: DISPLAY_FAMILY.bold,
     fontSize: 28,
-    lineHeight: 32,
+    lineHeight: wordLine(36),
     letterSpacing: -0.3,
   },
   /** The title of a screen that says one thing: « Ce lien n'est plus valable ». */
   noticeTitle: {
     fontFamily: DISPLAY_FAMILY.bold,
     fontSize: 24,
-    lineHeight: 28,
+    lineHeight: wordLine(31),
     letterSpacing: -0.3,
   },
   /** « Ta clé de récupération ». */
   keyTitle: {
     fontFamily: DISPLAY_FAMILY.bold,
     fontSize: 26,
-    lineHeight: 30,
+    lineHeight: wordLine(33),
     letterSpacing: -0.3,
   },
   /** A digit of the code pad. */

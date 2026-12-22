@@ -2,6 +2,8 @@ import { fireEvent, render } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 import { PaperProvider } from "react-native-paper";
 
+import { contrast } from "@/core/testing/contrast";
+
 import { ActionButton } from "./action-button";
 import {
   FINANCIAL_COLORS,
@@ -141,26 +143,51 @@ it("draws the small pill's label at 15 points on a 20 line", async () => {
 });
 
 it.each([
-  ["primary", colors.primary],
-  ["secondary", V2_COLORS.light.accentWash],
+  ["primary", "light"],
+  ["secondary", "light"],
+  ["primary", "dark"],
+  ["secondary", "dark"],
 ] as const)(
-  "fades a disabled %s pill to 45% of its own colour, not to Paper's grey",
-  async (variant, fill) => {
-    const view = await render(
-      <PaperProvider theme={pulpeLightTheme}>
-        <ActionButton variant={variant} disabled>
-          Continuer
-        </ActionButton>
-      </PaperProvider>,
-    );
+  "draws a disabled %s pill pale green in the %s theme, its label still readable",
+  async (variant, scheme) => {
+    mockScheme = scheme;
+    const theme = scheme === "dark" ? pulpeDarkTheme : pulpeLightTheme;
+    try {
+      const view = await render(
+        <PaperProvider theme={theme}>
+          <ActionButton variant={variant} disabled>
+            Continuer
+          </ActionButton>
+        </PaperProvider>,
+      );
 
-    expect(
-      StyleSheet.flatten(view.getByTestId("button-container").props.style),
-    ).toEqual(
-      expect.objectContaining({ backgroundColor: fill, opacity: 0.45 }),
-    );
+      const { backgroundColor, opacity } = fill(view);
+      expect(backgroundColor).toBe(V2_COLORS[scheme].accentIdle);
+      expect(opacity ?? 1).toBe(1);
+      const { color } = StyleSheet.flatten(
+        view.getByText("Continuer").props.style,
+      );
+      expect(
+        contrast(String(color), String(backgroundColor)),
+      ).toBeGreaterThanOrEqual(4.5);
+    } finally {
+      mockScheme = "light";
+    }
   },
 );
+
+it("always carries its own label for TalkBack, the caller's first", async () => {
+  const pill = (label?: string) => (
+    <PaperProvider theme={pulpeLightTheme}>
+      <ActionButton accessibilityLabel={label}>Envoyer</ActionButton>
+    </PaperProvider>
+  );
+  const view = await render(pill("Envoi en cours"));
+  expect(view.getByLabelText("Envoi en cours")).toBeOnTheScreen();
+
+  await view.rerender(pill());
+  expect(view.getByRole("button").props.accessibilityLabel).toBe("Envoyer");
+});
 
 it("keeps the caller's label colour on a disabled pill", async () => {
   const view = await render(

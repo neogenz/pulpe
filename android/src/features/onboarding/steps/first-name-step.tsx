@@ -89,9 +89,8 @@ export function FirstNameStep({ onExit }: { onExit: () => void }) {
             figure,
             {
               fontSize: size,
-              lineHeight: Math.round(
-                (size * figure.lineHeight) / figure.fontSize,
-              ),
+              // Any line shorter than the font's own cuts an accent in a field.
+              lineHeight: undefined,
               color: theme.colors.onSurface,
             },
             styles.input,

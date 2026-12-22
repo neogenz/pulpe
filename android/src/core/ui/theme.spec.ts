@@ -1,6 +1,9 @@
+import { contrast } from "@/core/testing/contrast";
+
 import {
   BRAND_TYPE,
   DISPLAY_FAMILY,
+  DISPLAY_LINE_FLOOR,
   elevationLadder,
   ENTRY_COLORS,
   FINANCIAL_COLORS,
@@ -9,6 +12,19 @@ import {
   pulpeLightTheme,
   V2_COLORS,
 } from "./theme";
+
+function brandTypeAt(fontScale: number): typeof BRAND_TYPE {
+  let roles = BRAND_TYPE;
+  jest.isolateModules(() => {
+    const { PixelRatio } =
+      jest.requireActual<typeof import("react-native")>("react-native");
+    jest.spyOn(PixelRatio, "getFontScale").mockReturnValue(fontScale);
+    roles = jest.requireActual<typeof import("./theme")>("./theme").BRAND_TYPE;
+  });
+  return roles;
+}
+
+afterEach(() => jest.restoreAllMocks());
 
 describe("elevationLadder", () => {
   it("leaves the unelevated level uncoloured", () => {
@@ -85,6 +101,65 @@ describe("Poppins", () => {
   });
 });
 
+/** Drawn with digits only: no foot, no accent to hold. */
+const FIGURE_ROLES = new Set([
+  "monthFigure",
+  "monthCents",
+  "homeFigure",
+  "homeCents",
+  "balanceFigure",
+  "tileFigure",
+  "entryAmount",
+  "entryCents",
+  "paceFigure",
+  "ringFigure",
+]);
+
+describe("the line of a Poppins role", () => {
+  it("holds the foot of a « g » in every role that writes words", () => {
+    const tooShort = Object.entries(brandTypeAt(1))
+      .filter(([role]) => !FIGURE_ROLES.has(role))
+      .filter(
+        ([, { fontSize, lineHeight }]) =>
+          (lineHeight ?? 0) / fontSize < DISPLAY_LINE_FLOOR,
+      )
+      .map(([role]) => role);
+
+    expect(tooShort).toEqual([]);
+  });
+
+  // The dp Android 14 gives a sp size at its largest text setting.
+  const enlarged = (sp: number) => {
+    const sizes = [8, 10, 12, 14, 18, 20, 24, 30, 100];
+    const drawn = [16, 20, 24, 26, 30, 34, 36, 38, 100];
+    const next = sizes.findIndex((size) => size >= sp);
+    const [from = 0, to = 0] = sizes.slice(next - 1, next + 1);
+    const [low = 0, high = 0] = drawn.slice(next - 1, next + 1);
+    return low + ((high - low) * (sp - from)) / (to - from);
+  };
+
+  it("still holds it at the largest system text, in every title", () => {
+    const cut = Object.entries(brandTypeAt(2))
+      .filter(([role]) => /Title$|Heading$|Question$|verdict/.test(role))
+      .filter(
+        ([, { fontSize, lineHeight }]) =>
+          lineHeight !== undefined &&
+          enlarged(lineHeight) / enlarged(fontSize) < DISPLAY_LINE_FLOOR,
+      )
+      .map(([role]) => role);
+
+    expect(cut).toEqual([]);
+  });
+
+  it("holds the comma and the apostrophe of a figure", () => {
+    for (const role of FIGURE_ROLES) {
+      const { fontSize, lineHeight } =
+        BRAND_TYPE[role as keyof typeof BRAND_TYPE];
+      expect((lineHeight ?? 0) / fontSize).toBeGreaterThanOrEqual(1);
+    }
+  });
+});
+
 describe("the entry screens' tokens", () => {
   it("read white on the forest, whose two greens are deep enough", () => {
     expect(contrast(ENTRY_COLORS.ink, ENTRY_COLORS.top)).toBeGreaterThan(7);
@@ -94,23 +169,6 @@ describe("the entry screens' tokens", () => {
     );
   });
 });
-
-/** WCAG relative luminance, enough to hold the band to the contrast floor. */
-function contrast(foreground: string, background: string): number {
-  const luminance = (hex: string) => {
-    const [r, g, b] = [1, 3, 5].map((start) => {
-      const channel = parseInt(hex.slice(start, start + 2), 16) / 255;
-      return channel <= 0.03928
-        ? channel / 12.92
-        : ((channel + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  };
-  const [lighter, darker] = [luminance(foreground), luminance(background)].sort(
-    (a, b) => b - a,
-  );
-  return (lighter + 0.05) / (darker + 0.05);
-}
 
 describe("the highlight band", () => {
   it.each(["light", "dark"] as const)(

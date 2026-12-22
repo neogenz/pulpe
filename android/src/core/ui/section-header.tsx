@@ -134,7 +134,10 @@ const styles = StyleSheet.create({
     minWidth: TOUCH_TARGET,
     marginRight: -SPACING.sm,
     // Hangs the target's lower padding under the title, so the label sits on its line.
-    marginBottom: -(TOUCH_TARGET - BRAND_TYPE.sectionTitle.lineHeight) / 2,
+    // An enlarged title is as tall as the target: nothing left to hang.
+    marginBottom:
+      -(TOUCH_TARGET - (BRAND_TYPE.sectionTitle.lineHeight ?? TOUCH_TARGET)) /
+      2,
   },
   linkContent: { flexDirection: "row-reverse", minHeight: TOUCH_TARGET },
 });

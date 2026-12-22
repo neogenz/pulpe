@@ -227,6 +227,8 @@ Two families, per the Two-Family Rule:
   `assets/fonts/`, each its own family (`DISPLAY_FAMILY`), loaded by `useFonts`; the roles and
   their sizes are `BRAND_TYPE`, measured on the boards. Expo SDK 57 does not read variable fonts,
   and Poppins has no tabular figures: digits are not promised to keep their width.
+  Its line is at least 1.26 times its size wherever it writes words (`DISPLAY_LINE_FLOOR`), or Android cuts
+  the foot of a « g »; a role drawn with digits only may go lower.
 - **The Android system font (Roboto)** on everything else: body, subtitles, labels, buttons. It
   is what SF Pro is to iOS — the platform speaking, not a font choice — and it brings the
   user's own font-scale setting with it for free.
@@ -270,6 +272,10 @@ leaves. The body scrolls, the footer stays pinned: above the keyboard while it
 is up, above the navigation bar inset (padded inside the surface, so its colour
 runs edge to edge) while it is down. A write that is pending makes the close,
 the scrim and the Android back action refuse dismissal, so partially applied changes cannot disappear.
+
+A field typed in stays on screen with its label and its error or caption (`FieldBlock`), on a page
+(`KeyboardScrollView`) as in a sheet, and the page's main button is pinned above the keys. In a sheet,
+`autoFocus` waits for the sheet to be shown (`useFieldAutoFocus`): before that the keyboard does not open.
 
 The header is the boards': the close sits at the left in a 48 dp disc with a hairline ring (a back arrow
 replaces it on a second page), the title is centred in the bar face, and the right slot is empty or holds
@@ -365,7 +371,9 @@ The recovery key shows once, in a sheet that cannot be dismissed: groups of four
 (Android's monospace has no semibold, so 600 would fall back to regular) on a
 white card, « Copier la clé » as a small secondary pill, an ochre banner, one button. The same
 monospace field (`SheetTextField isMonospace`) takes the key back, with its count of characters
-under it. A disabled primary pill is the same green at 45 % (`EMPHASIS.faded`), not Paper's grey.
+under it, and breaks a line only after a dash (`wrapAtDashes`). A disabled pill, primary or secondary,
+is a very pale green (`accentIdle`) under a label in the secondary ink, at 4.5:1 or more in both
+themes: never Paper's grey, never an opacity over the whole pill.
 
 ## Full-screen states
 

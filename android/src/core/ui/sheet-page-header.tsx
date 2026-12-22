@@ -29,7 +29,7 @@ export function SheetPageHeader({
       <DiscControl icon="close" label={closeLabel} onPress={onClose} />
       <Text
         accessibilityRole="header"
-        numberOfLines={1}
+        numberOfLines={2}
         style={[
           BRAND_TYPE.barTitle,
           styles.title,

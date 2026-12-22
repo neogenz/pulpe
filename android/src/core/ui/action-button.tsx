@@ -3,7 +3,7 @@ import { StyleSheet } from "react-native";
 import { Button, useTheme } from "react-native-paper";
 
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
-import { ACTION_HEIGHT, EMPHASIS, RADIUS } from "@/core/ui/theme";
+import { ACTION_HEIGHT, RADIUS } from "@/core/ui/theme";
 
 type PaperButtonProps = ComponentProps<typeof Button>;
 
@@ -39,9 +39,9 @@ export function ActionButton({
   const financial = useFinancialColors();
   const wash = useV2Colors();
 
-  // The boards fade a pill that cannot be pressed yet instead of greying it:
-  // the same green at 45%, its label still white.
-  const fades =
+  // A pill that cannot be pressed yet stays green, very pale, with a label dark
+  // enough to read: fading the whole pill took its label under 4.5:1.
+  const isIdle =
     rest.disabled === true &&
     (variant === "primary" || variant === "secondary");
 
@@ -57,16 +57,24 @@ export function ActionButton({
       textColor: financial.destructive,
     },
   }[variant];
+  const textColor =
+    rest.textColor ?? (isIdle ? theme.colors.onSurfaceVariant : look.textColor);
 
   return (
     <Button
       {...rest}
+      // TalkBack may keep reading the label a button had before it changed
+      // (« Envoi en cours »), unless the button always carries one.
+      accessibilityLabel={
+        rest.accessibilityLabel ??
+        (typeof rest.children === "string" ? rest.children : undefined)
+      }
       mode={variant === "text" ? "text" : "contained"}
       buttonColor={look.buttonColor}
-      textColor={rest.textColor ?? look.textColor}
+      textColor={textColor}
       style={[
         styles.pill,
-        fades && { backgroundColor: look.buttonColor, opacity: EMPHASIS.faded },
+        isIdle && { backgroundColor: wash.accentIdle },
         style,
       ]}
       contentStyle={[
@@ -79,7 +87,7 @@ export function ActionButton({
       labelStyle={[
         styles.label,
         size === "small" && styles.smallLabel,
-        fades && { color: rest.textColor ?? look.textColor },
+        isIdle && { color: textColor },
         labelStyle,
       ]}
     />
