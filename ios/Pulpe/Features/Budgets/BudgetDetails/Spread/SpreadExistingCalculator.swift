@@ -103,7 +103,7 @@ final class SpreadExistingCalculator {
         guard let base = parts.last else { return nil }
         let remainderCount = parts.filter { $0 != base }.count
         guard remainderCount > 0 else { return nil }
-        return selectedMonths.prefix(remainderCount).last?.name
+        return selectedMonths.prefix(remainderCount).last.map { Formatters.monthNameInText(for: $0.month) }
     }
 
     /// What `month`'s tile carries: its tranche when selected, `nil` when skipped.

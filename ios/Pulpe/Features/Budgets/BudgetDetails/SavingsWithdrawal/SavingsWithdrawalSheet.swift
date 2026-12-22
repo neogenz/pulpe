@@ -105,7 +105,7 @@ struct SavingsWithdrawalSheet: View {
                     planCard
                     if let impact {
                         ImpactBlock(
-                            title: AppLocale.string("Ton disponible de \(monthInText)"),
+                            title: ReportWording.availableTitle(of: monthM.month),
                             impact: impact,
                             currency: userSettingsStore.currency,
                             tone: .neutral

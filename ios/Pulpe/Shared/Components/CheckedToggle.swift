@@ -17,7 +17,7 @@ struct CheckedToggle: View {
             // edge, where the one-line rows around it only need their minimum height.
             toggle
                 .padding(.vertical, DesignTokens.Spacing.md)
-                .frame(minHeight: DesignTokens.ListRow.minHeight)
+                .frame(minHeight: DesignTokens.ListRow.formRowHeight)
         }
     }
 

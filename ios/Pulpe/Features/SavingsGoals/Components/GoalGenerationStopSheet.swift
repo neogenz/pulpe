@@ -170,9 +170,8 @@ struct GoalGenerationStopSheet: View {
         if case .status = context, let first = lines.first,
            let before = budgetListStore?.budgets
                .first(where: { $0.month == first.month && $0.year == first.year })?.remaining {
-            let month = Formatters.monthNameInText(for: first.month)
             ImpactBlock(
-                title: AppLocale.string("Si tu retires : ton disponible de \(month)"),
+                title: ReportWording.availableIfRemovedTitle(of: first.month),
                 impact: MovementImpact(before: before, after: before + first.amount, lineBefore: nil, lineAfter: nil),
                 currency: currency,
                 tone: .neutral,

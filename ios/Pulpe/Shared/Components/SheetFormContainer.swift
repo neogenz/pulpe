@@ -23,11 +23,11 @@ struct SheetFormContainer<Field: Hashable, Content: View>: View {
         NavigationStack {
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(spacing: DesignTokens.Spacing.xxl) {
+                    VStack(spacing: DesignTokens.SheetForm.blockSpacing) {
                         content
                     }
                     .padding(.horizontal, DesignTokens.Spacing.xl)
-                    .padding(.top, DesignTokens.Spacing.lg)
+                    .padding(.top, DesignTokens.SheetForm.topInset)
                     .padding(.bottom, DesignTokens.Spacing.xl)
                 }
                 // A field tagged `.id(field)` is brought back into view when the bottom inset grows:

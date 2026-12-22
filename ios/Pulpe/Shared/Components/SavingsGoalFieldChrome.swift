@@ -25,7 +25,7 @@ func savingsGoalFieldSurface(
         HStack(spacing: DesignTokens.Spacing.sm) {
             content()
         }
-        .frame(maxWidth: .infinity, minHeight: DesignTokens.ListRow.minHeight, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: DesignTokens.ListRow.formRowHeight, alignment: .leading)
     }
 }
 

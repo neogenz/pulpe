@@ -88,7 +88,8 @@ struct SpreadExistingSheet: View {
                 ) { calculator.setEnd(SpreadMonth(year: $0.year, month: $0.month)) }
             }
         }
-        .standardSheetPresentation(detents: [.medium, .large])
+        // The months and what they do to the disponible are the point: a half sheet hid both.
+        .standardSheetPresentation(detents: [.large])
         // Block swipe-to-dismiss while the spread runs — same guard as the
         // disabled cancel button, closing the other path that could dismiss the
         // sheet mid-fan-out (parity with ConfirmPasswordSheet).
@@ -130,7 +131,7 @@ struct SpreadExistingSheet: View {
                     .foregroundStyle(Color.textTertiary)
                     .accessibilityHidden(true)
             }
-            .frame(minHeight: DesignTokens.ListRow.minHeight)
+            .frame(minHeight: DesignTokens.ListRow.formRowHeight)
             .accessibilityElement(children: .combine)
             .accessibilityLabel("De : \(calculator.start.longName)")
             FormRowDivider()
@@ -143,7 +144,7 @@ struct SpreadExistingSheet: View {
                     RowChevron()
                 }
                 .foregroundStyle(Color.textPrimary)
-                .frame(minHeight: DesignTokens.ListRow.minHeight)
+                .frame(minHeight: DesignTokens.ListRow.formRowHeight)
                 .contentShape(.rect)
             }
             .plainPressedButtonStyle()
@@ -236,7 +237,7 @@ struct SpreadExistingSheet: View {
                         .foregroundStyle(Color.textSecondary)
                 }
                 if let remainder = calculator.remainderMonthName(total: source.total) {
-                    Text("Le mois de \(remainder) porte quelques centimes de plus.")
+                    Text(ReportWording.spreadRemainderNote(of: remainder))
                         .font(PulpeTypography.captionRegular)
                         .foregroundStyle(Color.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)

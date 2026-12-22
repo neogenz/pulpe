@@ -53,7 +53,7 @@ struct TagPickerField: View {
                     .font(.caption)
                     .foregroundStyle(Color.onSurfaceVariant)
             }
-            .frame(minHeight: DesignTokens.ListRow.minHeight)
+            .frame(minHeight: DesignTokens.ListRow.formRowHeight)
         }
         .contentShape(Rectangle())
         .plainPressedButtonStyle()

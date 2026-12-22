@@ -52,6 +52,7 @@ extension AddBudgetLineSheet {
             Text("Quand ?")
                 .font(PulpeTypography.metricLabel)
                 .foregroundStyle(Color.onSurfaceVariant)
+                .padding(.horizontal, DesignTokens.Spacing.xs)
             SpreadModeToggle(selection: $mode, kind: kind, isEveryMonthDisabled: !offersEveryMonth)
             if isSpreadMode {
                 spreadStepper

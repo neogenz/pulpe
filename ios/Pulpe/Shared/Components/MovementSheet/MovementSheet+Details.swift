@@ -22,6 +22,7 @@ extension MovementSheet {
                         withdrawalAmount: convertedAmount,
                         withdrawalRefreshToken: withdrawalRefreshToken,
                         onWithdrawalReadinessChange: { isWithdrawalReady = $0 },
+                        onWithdrawalRemainingChange: { goalRemaining = $0 },
                         style: .row
                     )
                 }

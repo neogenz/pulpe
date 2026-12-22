@@ -193,7 +193,9 @@ extension MovementSheet {
         if impact.tone == .over { return AppLocale.string("Aucune prévision ne la couvre.") }
         if savingsOriginRule.isActive, let goalId = savingsGoalId,
            let goal = savingsGoalStore.goals.first(where: { $0.id == goalId }) {
-            return AppLocale.string("Retiré de \(goal.name).")
+            return ReportWording.goalWithdrawalNote(
+                goal: goal.name, left: goalRemaining.flatMap { $0 < 0 ? nil : $0.asAmount(for: currency) }
+            )
         }
         return nil
     }

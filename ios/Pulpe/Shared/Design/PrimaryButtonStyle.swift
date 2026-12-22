@@ -70,8 +70,9 @@ struct CapsuleButtonBody: View {
             // A spinner standing in for the label ignores the foreground style and reads the tint.
             .tint(foreground)
             .background(fill, in: shape)
-            // The visual stays 40pt for the small variant; the hit area never drops below 44.
-            .frame(minHeight: DesignTokens.TapTarget.minimum)
+            // The visual stays 40pt for the small variant; the hit area never drops below 44. The regular one
+            // keeps its own height: in a sheet measuring itself, a 44pt floor let two buttons touch.
+            .frame(minHeight: max(DesignTokens.TapTarget.minimum, size.height))
             .contentShape(shape)
             .modifier(PulpePressFeedback(isPressed: configuration.isPressed))
     }

@@ -296,7 +296,6 @@ struct AddTemplateLineSheet: View {
                 amountText: $amountText,
                 focus: $focusedField,
                 amountField: .amount,
-                color: kind.color,
                 currency: userSettingsStore.currency
             )
             .animation(.snappy(duration: DesignTokens.Animation.fast), value: kind)

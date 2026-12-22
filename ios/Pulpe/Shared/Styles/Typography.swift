@@ -18,7 +18,9 @@ enum PulpeTypography {
     // MARK: - V2 roles
 
     /// Hero figure (Poppins 800, 52pt, tracking `DesignTokens.Tracking.heroV2`).
-    static let heroAmount = Font.custom("Poppins-ExtraBold", size: 52, relativeTo: .largeTitle).monospacedDigit()
+    static let heroAmount = Font.custom(
+        "Poppins-ExtraBold", size: DesignTokens.HeroAmount.sheetUnitsSize, relativeTo: .largeTitle
+    ).monospacedDigit()
     /// Cents of the hero figure: 0.56em, as the board writes « 18.60 ».
     static let heroAmountCents = Font.custom("Poppins-ExtraBold", size: 29, relativeTo: .largeTitle)
     /// Currency suffix beside the hero figure: 0.42em, ink2, bold.

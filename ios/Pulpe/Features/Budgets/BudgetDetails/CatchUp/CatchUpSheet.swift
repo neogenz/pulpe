@@ -53,7 +53,7 @@ struct CatchUpSheet: View {
                     .ok, systemImage: "checkmark.circle", text: AppLocale.string("Plus rien ne dépasse ce mois-ci.")
                 )
             } else {
-                InfoBanner(.over, systemImage: "chart.line.uptrend.xyaxis", text: bannerText)
+                InfoBanner(style: .over, systemImage: "chart.line.uptrend.xyaxis") { Text(banner) }
                     .sensitiveAmount()
                 totalCard
                 choicesCard
@@ -93,13 +93,13 @@ struct CatchUpSheet: View {
                     .font(PulpeTypography.rowAmount)
             }
             .foregroundStyle(Color.textPrimary)
-            .frame(minHeight: DesignTokens.ListRow.minHeight)
+            .frame(minHeight: DesignTokens.ListRow.formRowHeight)
             if plan.overruns.count > 1 {
                 FormRowDivider()
                 Text(breakdown)
                     .font(PulpeTypography.captionRegular)
                     .foregroundStyle(Color.textSecondary)
-                    .frame(maxWidth: .infinity, minHeight: DesignTokens.ListRow.minHeight, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: DesignTokens.ListRow.formRowHeight, alignment: .leading)
             }
         }
         .monospacedDigit()
@@ -150,6 +150,15 @@ struct CatchUpSheet: View {
             ? AppLocale.string("Reprends-le sur une prévision où il reste de la marge ce mois-ci.")
             : AppLocale.string("Reprends-les sur une prévision où il reste de la marge ce mois-ci.")
         return head + " " + invite
+    }
+
+    /// The amount stands out of the sentence (V2 `Rattraper`).
+    private var banner: AttributedString {
+        var text = AttributedString(bannerText)
+        if let amount = text.range(of: plan.total.asAmount(for: currency), options: .backwards) {
+            text[amount].inlinePresentationIntent = .stronglyEmphasized
+        }
+        return text
     }
 
     /// « Courses 64.20 · Sorties 38 »

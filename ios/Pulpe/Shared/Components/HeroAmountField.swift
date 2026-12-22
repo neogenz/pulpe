@@ -34,6 +34,7 @@ struct HeroAmountField<Field: Hashable>: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .largeTitle) private var pageUnitsSize = DesignTokens.HeroAmount.unitsSize
+    @ScaledMetric(relativeTo: .largeTitle) private var sheetUnitsSize = DesignTokens.HeroAmount.sheetUnitsSize
 
     private var hasAmount: Bool { (amount ?? 0) > 0 }
 
@@ -77,8 +78,8 @@ struct HeroAmountField<Field: Hashable>: View {
                 .fixedSize()
                 .padding(.leading, currencyGap)
         }
-        // The page figure sits as close to its neighbours as the month's figure does.
-        .padding(.vertical, isPage ? -pageUnitsSize * DesignTokens.HeroAmount.lineBoxTrim : DesignTokens.Spacing.none)
+        // The figure sits as close to its neighbours as the month's does, not a Poppins line box away.
+        .padding(.vertical, -(isPage ? pageUnitsSize : sheetUnitsSize) * DesignTokens.HeroAmount.lineBoxTrim)
     }
 
     var body: some View {
@@ -111,7 +112,6 @@ struct HeroAmountField<Field: Hashable>: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: isPage ? .leading : .center)
-        .padding(.vertical, isPage ? DesignTokens.Spacing.none : DesignTokens.Spacing.sm)
         .contentShape(Rectangle())
         // Same pattern as `FormTextField`: tap anywhere to focus the amount field.
         .onTapGesture { focus.wrappedValue = field }

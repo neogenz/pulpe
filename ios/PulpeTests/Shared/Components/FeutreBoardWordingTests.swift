@@ -146,4 +146,52 @@ struct FeutreBoardWordingTests {
         #expect(Decimal(string: "-150.70")?.asMinusSignedAmount(for: .chf) == "\u{2212}150.70")
         #expect(Decimal(string: "2760.80")?.asMinusSignedAmount(for: .chf) == "2\u{2019}760.80")
     }
+
+    @Test("« de » elides before a month or a goal that starts with a vowel")
+    func elisionBeforeMonthsAndGoals() {
+        #expect(ReportWording.createBudgetTitle(of: "août") == "Créer le budget d'août")
+        #expect(ReportWording.createBudgetTitle(of: "mars") == "Créer le budget de mars")
+        #expect(ReportWording.missingBudgetNote(of: "avril") == "Crée d'abord le budget d'avril")
+        #expect(ReportWording.missingBudgetNote(of: "mai") == "Crée d'abord le budget de mai")
+        #expect(ReportWording.spreadRemainderNote(of: "août") == "Le mois d'août porte quelques centimes de plus.")
+        #expect(ReportWording.spreadRemainderNote(of: "juin") == "Le mois de juin porte quelques centimes de plus.")
+        #expect(ReportWording.availableIfRemovedTitle(of: 8) == "Si tu retires : ton disponible d'août")
+        #expect(ReportWording.availableIfRemovedTitle(of: 1) == "Si tu retires : ton disponible de janvier")
+        #expect(ReportWording.goalWithdrawalNote(goal: "Voyage au Japon", left: "2950")
+            == "Retiré de Voyage au Japon : il y reste 2950.")
+        #expect(ReportWording.goalWithdrawalNote(goal: "Appart", left: "10") == "Retiré d'Appart : il y reste 10.")
+        #expect(ReportWording.goalWithdrawalNote(goal: "Voyage", left: nil) == "Retiré de Voyage.")
+    }
+
+    @Test("A deletion says what it did to the disponible, never the amount removed")
+    @MainActor
+    func deletionToastDetail() throws {
+        func detail(_ before: String, _ after: String, several: Bool = false) throws -> String {
+            MutationQueue.deletionToastDetail(
+                name: "Courses", isLastOfSeveral: several,
+                before: try #require(Decimal(string: before)), after: try #require(Decimal(string: after)),
+                currency: .chf
+            )
+        }
+        #expect(try detail("1248.50", "1248.50") == "Courses · disponible inchangé")
+        #expect(try detail("1248.50", "1388.50") == "Courses · disponible 1\u{2019}388.50")
+        #expect(try detail("100", "-40") == "Courses · disponible \u{2212}40")
+        #expect(try detail("100", "100", several: true) == "Dernière : Courses · disponible inchangé")
+        #expect(try detail("100", "140", several: true) == "Dernière : Courses · disponible 140")
+    }
+
+    @Test("The Enveloppe gauge is ink, ochre only once the prévision is exceeded")
+    @MainActor
+    func envelopeGauge() {
+        #expect(BudgetLineHero.gaugeFill(isOverrun: false) == .textPrimary)
+        #expect(BudgetLineHero.gaugeFill(isOverrun: true) == .financialOverBudget)
+    }
+
+    @Test("A typed balance reads grouped once its field is left; what cannot be read stays as typed")
+    @MainActor
+    func typedBalanceIsGrouped() {
+        #expect(ReconcileAccountRow.groupedText("2911.50", currency: .chf) == "2\u{2019}911.50")
+        #expect(ReconcileAccountRow.groupedText("", currency: .chf).isEmpty)
+        #expect(ReconcileAccountRow.groupedText("12.345", currency: .chf) == "12.345")
+    }
 }

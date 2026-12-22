@@ -54,7 +54,7 @@ struct SavingsOriginToggle: View {
                     .font(PulpeTypography.bodyLarge)
             }
             .tint(tintColor)
-            .frame(minHeight: DesignTokens.ListRow.minHeight)
+            .frame(minHeight: DesignTokens.ListRow.formRowHeight)
 
             if isOn && offersRepay {
                 SegmentedPicker(

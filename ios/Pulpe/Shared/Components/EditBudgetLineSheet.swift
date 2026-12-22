@@ -159,7 +159,7 @@ struct EditBudgetLineSheet: View {
             if let source = budgetLine.savingsGoalSource {
                 FormCard {
                     SavingsGoalSourceLabel(source: source)
-                        .frame(maxWidth: .infinity, minHeight: DesignTokens.ListRow.minHeight, alignment: .leading)
+                        .frame(maxWidth: .infinity, minHeight: DesignTokens.ListRow.formRowHeight, alignment: .leading)
                 }
             }
 
@@ -377,7 +377,7 @@ extension EditBudgetLineSheet {
                 .foregroundStyle(Color.textSecondary)
                 .accessibilityHidden(true)
         }
-        .frame(minHeight: DesignTokens.ListRow.minHeight)
+        .frame(minHeight: DesignTokens.ListRow.formRowHeight)
         .accessibilityElement(children: .combine)
     }
 }
@@ -430,7 +430,9 @@ private struct DrawnFromAssetCard: View {
                     FormCard {
                         Text(AppLocale.string("Pris sur \(name)"))
                             .font(PulpeTypography.bodyLarge)
-                            .frame(maxWidth: .infinity, minHeight: DesignTokens.ListRow.minHeight, alignment: .leading)
+                            .frame(
+                                maxWidth: .infinity, minHeight: DesignTokens.ListRow.formRowHeight, alignment: .leading
+                            )
                     }
                 }
             }

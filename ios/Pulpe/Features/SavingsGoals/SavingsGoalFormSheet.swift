@@ -198,7 +198,7 @@ struct SavingsGoalFormSheet: View {
                 .accessibilityLabel("\(title), \(emptyLabel)")
             }
         }
-        .frame(minHeight: DesignTokens.ListRow.minHeight)
+        .frame(minHeight: DesignTokens.ListRow.formRowHeight)
     }
 
     /// Suggestion « reste à épargner ÷ mois restants » (payDay-aware, ceil au
@@ -231,7 +231,7 @@ struct SavingsGoalFormSheet: View {
                         .foregroundStyle(Color.textPrimary)
                 }
                 .tint(accentColor)
-                .frame(minHeight: DesignTokens.ListRow.minHeight)
+                .frame(minHeight: DesignTokens.ListRow.formRowHeight)
 
                 if decomposeEnabled {
                     FormRowDivider()
@@ -447,6 +447,6 @@ extension SavingsGoalFormSheet {
                     .foregroundStyle(Color.textSecondary)
             }
         }
-        .frame(minHeight: DesignTokens.ListRow.minHeight)
+        .frame(minHeight: DesignTokens.ListRow.formRowHeight)
     }
 }
