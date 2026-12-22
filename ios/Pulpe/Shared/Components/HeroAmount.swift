@@ -127,6 +127,8 @@ struct HeroAmount: View {
             Text(verbatim: currency.symbol)
                 .font(currencyFont)
                 .foregroundStyle(Color.textSecondary)
+                // Where a note's arrow points, whatever the number of digits.
+                .alignmentGuide(.figureEnd) { $0[.trailing] }
         }
         .padding(.vertical, -unitsSize * DesignTokens.HeroAmount.lineBoxTrim)
         .lineLimit(1)

@@ -12,9 +12,16 @@ extension DesignTokens {
         static let noteTilt: Angle = .degrees(-3)
         /// Arrow drawn from a note down to its figure.
         static let noteArrowSize = CGSize(width: 40, height: 44)
-        /// The note sits this far above the top of its figure, over the page's top margin.
-        static let noteLift: CGFloat = 31
-        /// The note's text ends this far before the trailing edge of the figure's row.
+        /// Its tip, from the leading edge of that box.
+        static let noteArrowTipInset: CGFloat = 8
+        /// The arrow starts this far above the top of its figure; the words sit over it.
+        static let noteArrowLift: CGFloat = 6
+        /// Air between the currency and the tip.
+        static let noteTipGap: CGFloat = 10
+        /// How far right of the tip the arrow's tail goes, then the end of the words.
+        static let noteTailReach: CGFloat = 24
+        static let noteTextReach: CGFloat = 68
+        /// Beside a long figure, the words end this far before the trailing edge of its row.
         static let noteTrailingInset: CGFloat = 18
         /// Beside « À faire » the note rises this far above the title, so its arrow ends in the
         /// card over the first row's words, never on them.
@@ -68,6 +75,8 @@ extension DesignTokens {
         static let homeUnitsTracking: CGFloat = -3.6
         static let homeCentsTracking: CGFloat = -1.6
         static let homeCurrencyGap: CGFloat = 8
+        /// The figure typed in a sheet (V2 `hero-num`).
+        static let sheetUnitsSize: CGFloat = 52
         /// A settled figure (V2 `.big-num`): a goal reached, paused or late.
         static let compactUnitsSize: CGFloat = 36
         static let compactTracking: CGFloat = -1.7

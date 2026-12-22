@@ -20,24 +20,28 @@ struct HandNote: View {
                     arrowLeads && showsArrow ? DesignTokens.HandMarks.noteLeadingTextInset : DesignTokens.Spacing.none
                 )
             if showsArrow {
-                HandNoteArrow()
-                    .stroke(
-                        Color.textPrimary,
-                        style: StrokeStyle(
-                            lineWidth: DesignTokens.HandMarks.lineWidth, lineCap: .round, lineJoin: .round
-                        )
-                    )
-                    .frame(
-                        width: DesignTokens.HandMarks.noteArrowSize.width,
-                        height: DesignTokens.HandMarks.noteArrowSize.height
-                    )
+                DrawnNoteArrow()
                     .padding(
                         .trailing,
                         arrowLeads ? DesignTokens.Spacing.none : DesignTokens.HandMarks.noteArrowTrailingInset
                     )
-                    .accessibilityHidden(true)
             }
         }
+    }
+}
+
+private struct DrawnNoteArrow: View {
+    var body: some View {
+        HandNoteArrow()
+            .stroke(
+                Color.textPrimary,
+                style: StrokeStyle(lineWidth: DesignTokens.HandMarks.lineWidth, lineCap: .round, lineJoin: .round)
+            )
+            .frame(
+                width: DesignTokens.HandMarks.noteArrowSize.width,
+                height: DesignTokens.HandMarks.noteArrowSize.height
+            )
+            .accessibilityHidden(true)
     }
 }
 
@@ -84,14 +88,63 @@ private struct HandNoteOverFigure: ViewModifier {
                     content
                 }
             } else {
-                content.overlay(alignment: .topTrailing) {
-                    HandNote(text: text, showsArrow: true)
-                        .padding(.trailing, DesignTokens.HandMarks.noteTrailingInset)
-                        .offset(y: -DesignTokens.HandMarks.noteLift)
-                }
+                content
+                    .alignmentGuide(.noteArrowTip) { row in
+                        HandNotePlacement(figureEnd: row[.figureEnd], rowWidth: row.width).arrowTip
+                    }
+                    .alignmentGuide(.noteTextEnd) { row in
+                        HandNotePlacement(figureEnd: row[.figureEnd], rowWidth: row.width).textEnd
+                    }
+                    .overlay(alignment: Alignment(horizontal: .noteArrowTip, vertical: .top)) {
+                        DrawnNoteArrow()
+                            .alignmentGuide(.noteArrowTip) { _ in DesignTokens.HandMarks.noteArrowTipInset }
+                            .offset(y: -DesignTokens.HandMarks.noteArrowLift)
+                    }
+                    .overlay(alignment: Alignment(horizontal: .noteTextEnd, vertical: .top)) {
+                        HandNote(text: text)
+                            .fixedSize()
+                            .alignmentGuide(.noteTextEnd) { $0[.trailing] }
+                            .alignmentGuide(.top) { $0[.bottom] }
+                            .offset(y: -DesignTokens.HandMarks.noteArrowLift - DesignTokens.HandMarks.noteArrowGap)
+                    }
             }
         } else {
             content
         }
     }
+}
+
+/// Where the note goes on the row of its figure: the arrow ends just past the currency, and the words
+/// follow it, held inside the row when the figure is long.
+struct HandNotePlacement {
+    let figureEnd: CGFloat
+    let rowWidth: CGFloat
+
+    private typealias Tokens = DesignTokens.HandMarks
+
+    var arrowTip: CGFloat {
+        min(figureEnd + Tokens.noteTipGap, rowWidth - Tokens.noteTailReach)
+    }
+
+    /// Never short of the arrow's tail, which leaves from under the words.
+    var textEnd: CGFloat {
+        min(arrowTip + Tokens.noteTextReach, max(rowWidth - Tokens.noteTrailingInset, arrowTip + Tokens.noteTailReach))
+    }
+}
+
+extension HorizontalAlignment {
+    private enum FigureEnd: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { context[.trailing] }
+    }
+    private enum NoteArrowTip: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { context[.trailing] }
+    }
+    private enum NoteTextEnd: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { context[.trailing] }
+    }
+
+    /// The end of a large figure, currency included.
+    static let figureEnd = HorizontalAlignment(FigureEnd.self)
+    fileprivate static let noteArrowTip = HorizontalAlignment(NoteArrowTip.self)
+    fileprivate static let noteTextEnd = HorizontalAlignment(NoteTextEnd.self)
 }
