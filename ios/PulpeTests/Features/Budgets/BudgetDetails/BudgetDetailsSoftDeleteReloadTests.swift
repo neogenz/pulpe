@@ -35,7 +35,7 @@ struct BudgetDetailsSoftDeleteReloadTests {
         let kept = TestDataFactory.createBudgetLine(id: "line-2")
         await coord.dispatch(.addBudgetLine(deleted))
 
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteBudgetLine(deleted, ctx))
         #expect(coord.dataStore.budgetLines.isEmpty)
 
@@ -77,7 +77,7 @@ struct BudgetDetailsSoftDeleteReloadTests {
         let tx = TestDataFactory.createTransaction(id: "tx-1")
         await coord.dispatch(.addTransaction(tx))
 
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteTransaction(tx, ctx))
         #expect(coord.dataStore.transactions.isEmpty)
 
@@ -113,7 +113,7 @@ struct BudgetDetailsSoftDeleteReloadTests {
         let line = TestDataFactory.createBudgetLine(id: "line-1")
         await coord.dispatch(.addBudgetLine(line))
 
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteBudgetLine(line, ctx))
 
         budgetService.stubbedDetails = BudgetDetails(
@@ -149,7 +149,7 @@ struct BudgetDetailsSoftDeleteReloadTests {
         let line = TestDataFactory.createBudgetLine(id: "line-1")
         await coord.dispatch(.addBudgetLine(line))
 
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteBudgetLine(line, ctx))
 
         budgetService.stubbedDetails = BudgetDetails(

@@ -43,7 +43,7 @@ struct BudgetDetailsSeparatedSoftDeleteTests {
         let (coord, _) = await loadedCoordinator("pul389-delete")
         #expect(coord.dataStore.metrics.remaining == 6000)
 
-        let ctx = ToastContext(toastManager: ToastManager(), presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: ToastManager(), presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteBudgetLine(Self.tiler, ctx))
 
         #expect(coord.dataStore.metrics.remaining == 6000)
@@ -55,7 +55,7 @@ struct BudgetDetailsSeparatedSoftDeleteTests {
     func reloadDuringUndoWindow_keepsSeparatedSections() async {
         let (coord, budgetService) = await loadedCoordinator("pul389-reload")
         let other = TestDataFactory.createBudgetLine(id: "other", amount: 50)
-        let ctx = ToastContext(toastManager: ToastManager(), presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: ToastManager(), presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteBudgetLine(other, ctx))
 
         var served = details()
@@ -79,7 +79,7 @@ struct BudgetDetailsSeparatedSoftDeleteTests {
     @Test("a reload inside the undo window keeps the freed real on its separated account")
     func reloadAfterSoftDeletingSeparatedLine_keepsTheDisponible() async {
         let (coord, budgetService) = await loadedCoordinator("pul389-freed")
-        let ctx = ToastContext(toastManager: ToastManager(), presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: ToastManager(), presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteBudgetLine(Self.tiler, ctx))
 
         budgetService.stubbedDetails = details()

@@ -270,7 +270,7 @@ extension ReconcileComparisonTests {
         )
         await coordinator.dispatch(.addBudgetLine(courses))
         await coordinator.dispatch(.addTransaction(essence))
-        let toasts = ToastContext(toastManager: ToastManager(), presentationCurrency: .chf)
+        let toasts = ToastContext(toastManager: ToastManager(), presentationCurrency: .chf, amountsHidden: false)
         await coordinator.dispatch(.softDeleteBudgetLine(courses, toasts))
         let checking = coordinator.reconciliationChecking(toasts, amountsHidden: false)
 

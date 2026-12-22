@@ -156,6 +156,6 @@ struct SavingsWithdrawalCoordinatorTests {
 
     private func toast() -> (ToastManager, ToastContext) {
         let manager = ToastManager()
-        return (manager, ToastContext(toastManager: manager, presentationCurrency: .chf))
+        return (manager, ToastContext(toastManager: manager, presentationCurrency: .chf, amountsHidden: false))
     }
 }

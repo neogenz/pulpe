@@ -403,7 +403,7 @@ struct BudgetDetailsAdjacentCacheTests {
         cache.store(budgetId: "budget-next", budget: nextBudget, budgetLines: [], transactions: [])
 
         let toastManager = ToastManager()
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteTransaction(tx, ctx))
 
         #expect(cache.get(budgetId: "budget-prev") == nil)

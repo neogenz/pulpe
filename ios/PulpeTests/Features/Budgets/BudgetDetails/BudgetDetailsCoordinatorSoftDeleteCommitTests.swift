@@ -31,7 +31,7 @@ struct BudgetDetailsCoordinatorSoftDeleteTests {
         let line = TestDataFactory.createBudgetLine(id: "line-1")
         await coord?.dispatch(.addBudgetLine(line))
 
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord?.dispatch(.softDeleteBudgetLine(line, ctx))
         #expect(coord?.dataStore.budgetLines.isEmpty == true)
 
@@ -55,7 +55,7 @@ struct BudgetDetailsCoordinatorSoftDeleteTests {
         let tx = TestDataFactory.createTransaction(id: "tx-1")
         await coord?.dispatch(.addTransaction(tx))
 
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord?.dispatch(.softDeleteTransaction(tx, ctx))
         #expect(coord?.dataStore.transactions.isEmpty == true)
 
@@ -79,7 +79,7 @@ struct BudgetDetailsCoordinatorSoftDeleteTests {
         let line = TestDataFactory.createBudgetLine(id: "line-1")
         await coord.dispatch(.addBudgetLine(line))
 
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteBudgetLine(line, ctx))
         #expect(coord.dataStore.budgetLines.isEmpty)
 
@@ -106,7 +106,7 @@ struct BudgetDetailsCoordinatorSoftDeleteTests {
         let line = TestDataFactory.createBudgetLine(id: "line-1")
         await coord.dispatch(.addBudgetLine(line))
 
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteBudgetLine(line, ctx))
 
         // A reload races the undo window and re-injects the not-yet-deleted line.
@@ -134,7 +134,7 @@ struct BudgetDetailsCoordinatorSoftDeleteTests {
         let tx = TestDataFactory.createTransaction(id: "tx-1")
         await coord.dispatch(.addTransaction(tx))
 
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteTransaction(tx, ctx))
 
         // A reload races the undo window and re-injects the not-yet-deleted row.
@@ -161,7 +161,7 @@ struct BudgetDetailsCoordinatorSoftDeleteTests {
         let line = TestDataFactory.createBudgetLine(id: "line-1")
         await coord.dispatch(.addBudgetLine(line))
 
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteBudgetLine(line, ctx))
 
         toastManager.executeUndo()
@@ -198,7 +198,7 @@ struct BudgetDetailsCoordinatorNavFlushTests {
         let tx = TestDataFactory.createTransaction(id: "tx-1")
         await coord.dispatch(.addTransaction(tx))
 
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteTransaction(tx, ctx))
 
         await coord.dispatch(.prepareNavigation(to: "month-b"))
@@ -218,7 +218,7 @@ struct BudgetDetailsCoordinatorNavFlushTests {
         let tx = TestDataFactory.createTransaction(id: "tx-1")
         await coord.dispatch(.addTransaction(tx))
 
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteTransaction(tx, ctx))
 
         await coord.dispatch(.prepareNavigation(to: "month-b"))

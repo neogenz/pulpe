@@ -52,14 +52,14 @@ final class MutationQueue {
     /// Builds the (title, detail) pair shown on the deletion toast based on
     /// the current queue contents. Returns ("", "") when the queue is empty.
     func deletionToastCopy(
-        remaining: Decimal, presentationCurrency: SupportedCurrency
+        remaining: Decimal, presentationCurrency: SupportedCurrency, amountsHidden: Bool
     ) -> (title: String, detail: String) {
         let count = pendingSoftDeletions.count
         guard let last = pendingSoftDeletions.last else { return ("", "") }
         let title = count == 1
             ? Self.deletionToastSingleTitle(for: last)
             : Self.deletionToastPluralTitle(count: count, pendingSoftDeletions: pendingSoftDeletions)
-        let detail = Self.deletionToastDetail(
+        let detail = amountsHidden ? last.name : Self.deletionToastDetail(
             name: last.name, isLastOfSeveral: count > 1,
             before: remainingBefore ?? remaining, after: remaining, currency: presentationCurrency
         )

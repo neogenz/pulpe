@@ -23,4 +23,10 @@ struct SegmentedBarTests {
         #expect(SegmentedBar.flushWidths(fractions: [1], total: 300) == [300])
         #expect(SegmentedBar.flushWidths(fractions: [0, 0.5], total: 300) == [0, 150])
     }
+
+    @Test("A full month whose rounded shares fall just short of 1 keeps no green end")
+    func roundingLeavesNoRest() {
+        let widths = SegmentedBar.flushWidths(fractions: [0.9735, 0.0264999999999997], total: 300)
+        #expect(abs(widths.reduce(0, +) - 300) < 0.01)
+    }
 }

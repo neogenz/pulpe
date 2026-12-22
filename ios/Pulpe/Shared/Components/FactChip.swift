@@ -13,12 +13,13 @@ struct FactChip: View {
 
     let label: String
     var tone: Tone = .neutral
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Text(label)
             .font(PulpeTypography.captionSemibold)
             .foregroundStyle(foreground)
-            .lineLimit(1)
+            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
             .padding(.horizontal, DesignTokens.Spacing.sm)
             .padding(.vertical, DesignTokens.Spacing.xxs)
             .background(surface, in: Capsule())

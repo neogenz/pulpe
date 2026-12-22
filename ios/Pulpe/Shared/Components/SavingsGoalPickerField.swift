@@ -348,9 +348,9 @@ private struct SavingsGoalWithdrawalPicker: View {
                 value: state.selectedOption.map {
                     AppLocale.string("\($0.availableAmount.asAmount(for: $0.currency)) épargnés")
                 } ?? AppLocale.string("Choisis un objectif"),
-                isPlaceholder: state.selectedOption == nil
+                isPlaceholder: state.selectedOption == nil,
+                isValueSensitive: state.selectedOption != nil
             )
-            .sensitiveAmount(state.selectedOption != nil)
         }
         .accessibilityLabel("Objectif utilisé")
         .accessibilityValue(state.selectedOption?.name ?? AppLocale.string("Aucun objectif choisi"))

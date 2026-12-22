@@ -14,7 +14,8 @@ extension BudgetDetailsView {
     var toastContext: ToastContext {
         ToastContext(
             toastManager: appState.toastManager,
-            presentationCurrency: userSettingsStore.currency
+            presentationCurrency: userSettingsStore.currency,
+            amountsHidden: amountsHidden
         )
     }
 

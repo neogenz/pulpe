@@ -332,8 +332,8 @@ enum DesignTokens {
     // MARK: - Blur
 
     enum Blur {
-        /// A masked amount (V2 `Accueil-masque`): below 11pt the large figures still read.
-        static let sensitiveAmount: CGFloat = 11
+        /// A masked amount: at the board's 11pt, the hero figure still read.
+        static let sensitiveAmount: CGFloat = 18
         /// Height of the gradient fade at the top of scrollable content
         static let topFadeHeight: CGFloat = 60
         /// Height of the gradient fade at the bottom of scrollable content

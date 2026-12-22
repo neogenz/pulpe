@@ -121,7 +121,7 @@ extension TemplateDetailsView {
             Text("Ajouter ou retirer une ligne se fait sur l'app web.")
                 .foregroundStyle(Color.textSecondary)
                 .minimumScaleFactor(DesignTokens.TextScale.compact)
-                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                .lineLimit(dynamicTypeSize >= .xxxLarge ? nil : 1)
             Button("Ouvrir") { openURL(AppURLs.webappBudgetTemplates) }
                 .textLinkButtonStyle()
                 .fontWeight(.semibold)

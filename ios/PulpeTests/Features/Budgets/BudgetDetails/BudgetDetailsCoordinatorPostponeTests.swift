@@ -10,7 +10,7 @@ import Testing
 @MainActor
 struct BudgetDetailsCoordinatorPostponeTests {
     private func makeContext() -> ToastContext {
-        ToastContext(toastManager: ToastManager(), presentationCurrency: .chf)
+        ToastContext(toastManager: ToastManager(), presentationCurrency: .chf, amountsHidden: false)
     }
 
     // MARK: - Budget line postpone
@@ -102,7 +102,7 @@ struct BudgetDetailsCoordinatorPostponeTests {
         // Keep a reference to the manager so the rollback toast is assertable —
         // `makeContext()` discards it.
         let toastManager = ToastManager()
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.postponeBudgetLine(line, context: ctx)
 
         // A rejected move must surface, not fail silently — mirror the spread path.
@@ -191,7 +191,7 @@ struct BudgetDetailsCoordinatorPostponeTests {
         // Keep a reference to the manager so the rollback toast is assertable —
         // `makeContext()` discards it.
         let toastManager = ToastManager()
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.postponeTransaction(tx, context: ctx)
 
         // A rejected move must surface, not fail silently — mirror the spread path.

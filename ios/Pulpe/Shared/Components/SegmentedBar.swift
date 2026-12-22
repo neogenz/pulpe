@@ -78,7 +78,8 @@ struct SegmentedBar: View {
     /// than its gap.
     static func flushWidths(fractions: [Double], total: CGFloat) -> [CGFloat] {
         let tip = DesignTokens.ProgressBar.minVisibleTip
-        let hasRest = fractions.reduce(0, +) < 1
+        // Shares are rounded one by one: a full month can add up to 0.9999999999999997.
+        let hasRest = fractions.reduce(0, +) < 1 - 1e-9
         var remaining = max(total - (hasRest ? DesignTokens.Spacing.xxs + tip : 0), 0)
         return fractions.enumerated().map { index, fraction in
             let positive = max(CGFloat(fraction), 0) * total

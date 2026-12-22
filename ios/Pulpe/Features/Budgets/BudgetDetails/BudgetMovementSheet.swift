@@ -16,6 +16,7 @@ struct BudgetMovementSheet: View {
     @Environment(BudgetDetailsRouter.self) private var router
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @Environment(AppState.self) private var appState
+    @Environment(\.amountsHidden) private var amountsHidden
     @Environment(\.dismiss) private var dismiss
 
     private var editedTransaction: Transaction? {
@@ -23,7 +24,11 @@ struct BudgetMovementSheet: View {
     }
 
     private var toastContext: ToastContext {
-        ToastContext(toastManager: appState.toastManager, presentationCurrency: userSettingsStore.currency)
+        ToastContext(
+            toastManager: appState.toastManager,
+            presentationCurrency: userSettingsStore.currency,
+            amountsHidden: amountsHidden
+        )
     }
 
     var body: some View {

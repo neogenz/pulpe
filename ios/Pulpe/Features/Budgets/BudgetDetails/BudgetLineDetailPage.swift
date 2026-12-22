@@ -320,7 +320,8 @@ private extension BudgetLineDetailPage {
         // line is diverted by the coordinator to the choice alert (CA9).
         let ctx = ToastContext(
             toastManager: appState.toastManager,
-            presentationCurrency: userSettingsStore.currency
+            presentationCurrency: userSettingsStore.currency,
+            amountsHidden: amountsHidden
         )
         Task { await coordinator.dispatch(.softDeleteBudgetLine(line, ctx)) }
     }
@@ -330,7 +331,8 @@ private extension BudgetLineDetailPage {
     func postpone(_ line: BudgetLine) {
         let ctx = ToastContext(
             toastManager: appState.toastManager,
-            presentationCurrency: userSettingsStore.currency
+            presentationCurrency: userSettingsStore.currency,
+            amountsHidden: amountsHidden
         )
         Task { await coordinator.postponeBudgetLine(line, context: ctx) }
     }

@@ -38,7 +38,7 @@ import Testing
     func form_hasNoStandaloneDetailAtom(_ path: String) throws {
         let source = try Self.source(path)
         let standalone = ["CheckedToggle(", "TransactionDateSelector(", "SavingsGoalPickerField("]
-            .flatMap { atom in source.components(separatedBy: atom).dropFirst().map { atom + $0.prefix(400) } }
+            .flatMap { atom in source.components(separatedBy: atom).dropFirst().map { atom + $0.prefix(600) } }
             .filter { !$0.contains("style: .row") && !$0.contains("style: style") }
         #expect(standalone.isEmpty, "\(path): \(standalone.map { String($0.prefix(60)) })")
     }
@@ -48,7 +48,7 @@ import Testing
         #expect(source.contains("var style: FormRowStyle = .standalone"))
         #expect(source.contains("if style == .standalone {"))
         let chrome = try Self.source("Shared/Components/SavingsGoalFieldChrome.swift")
-        #expect(chrome.contains("minHeight: DesignTokens.ListRow.minHeight"))
+        #expect(chrome.contains("minHeight: DesignTokens.ListRow.formRowHeight"))
         #expect(chrome.contains("chevron.right"))
     }
 }

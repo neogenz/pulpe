@@ -85,7 +85,9 @@ extension BudgetDetailsCoordinator {
 
     private func presentOrRefreshDeletionToast(context: ToastContext) {
         let copy = mutationQueue.deletionToastCopy(
-            remaining: dataStore.metrics.remaining, presentationCurrency: context.presentationCurrency
+            remaining: dataStore.metrics.remaining,
+            presentationCurrency: context.presentationCurrency,
+            amountsHidden: context.amountsHidden
         )
         // Capture `self` strongly: the undo/commit work must outlive the view.
         // `ToastContext.toastManager` is app-scoped, so when the user leaves the
@@ -135,7 +137,9 @@ extension BudgetDetailsCoordinator {
         guard !mutationQueue.isEmpty else { return }
 
         let copy = mutationQueue.deletionToastCopy(
-            remaining: dataStore.metrics.remaining, presentationCurrency: context.presentationCurrency
+            remaining: dataStore.metrics.remaining,
+            presentationCurrency: context.presentationCurrency,
+            amountsHidden: context.amountsHidden
         )
         // Strong `self` — same app-scoped lifetime rationale as the initial
         // toast presentation above (PUL-264).

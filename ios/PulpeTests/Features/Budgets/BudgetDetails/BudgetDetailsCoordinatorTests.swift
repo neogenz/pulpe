@@ -297,7 +297,7 @@ struct BudgetDetailsCoordinatorMutationTests {
         await coord.dispatch(.addTransaction(tx))
 
         let toastManager = ToastManager()
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteTransaction(tx, ctx))
 
         #expect(coord.dataStore.transactions.isEmpty)
@@ -312,7 +312,7 @@ struct BudgetDetailsCoordinatorMutationTests {
         await coord.dispatch(.addTransaction(tx2))
 
         let toastManager = ToastManager()
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteTransaction(tx1, ctx))
         await coord.dispatch(.softDeleteTransaction(tx2, ctx))
 
@@ -331,6 +331,26 @@ struct BudgetDetailsCoordinatorMutationTests {
         #expect(ids == ["tx-1", "tx-2"])
     }
 
+    @Test("With the eye off, the deletion toast names what left and shows no amount, after an undo too")
+    func softDelete_withAmountsHidden_showsNoAmount() async {
+        let coord = BudgetDetailsCoordinator(budgetId: "test-budget")
+        let tx1 = TestDataFactory.createTransaction(id: "tx-1", name: "First")
+        let tx2 = TestDataFactory.createTransaction(id: "tx-2", name: "Second")
+        await coord.dispatch(.addTransaction(tx1))
+        await coord.dispatch(.addTransaction(tx2))
+
+        let toastManager = ToastManager()
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: true)
+        await coord.dispatch(.softDeleteTransaction(tx1, ctx))
+        #expect(toastManager.currentToast?.detail == "First")
+        await coord.dispatch(.softDeleteTransaction(tx2, ctx))
+        #expect(toastManager.currentToast?.detail == "Second")
+
+        toastManager.executeUndo()
+        try? await Task.sleep(for: .milliseconds(150))
+        #expect(toastManager.currentToast?.detail == "First")
+    }
+
     @Test
     func softDeleteBudgetLine_removesFromListImmediately() async {
         let coord = BudgetDetailsCoordinator(budgetId: "test-budget")
@@ -338,7 +358,7 @@ struct BudgetDetailsCoordinatorMutationTests {
         await coord.dispatch(.addBudgetLine(line))
 
         let toastManager = ToastManager()
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteBudgetLine(line, ctx))
 
         #expect(coord.dataStore.budgetLines.isEmpty)
@@ -353,7 +373,7 @@ struct BudgetDetailsCoordinatorMutationTests {
         await coord.dispatch(.addBudgetLine(line2))
 
         let toastManager = ToastManager()
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteBudgetLine(line1, ctx))
         await coord.dispatch(.softDeleteBudgetLine(line2, ctx))
 
@@ -379,7 +399,7 @@ struct BudgetDetailsCoordinatorMutationTests {
         await coord.dispatch(.addBudgetLine(line))
 
         let toastManager = ToastManager()
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteTransaction(tx, ctx))
         await coord.dispatch(.softDeleteBudgetLine(line, ctx))
 
@@ -411,7 +431,7 @@ struct BudgetDetailsCoordinatorMutationTests {
         await coord.dispatch(.addBudgetLine(rolloverLine))
 
         let toastManager = ToastManager()
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteBudgetLine(rolloverLine, ctx))
 
         #expect(coord.dataStore.budgetLines.count == 1)
@@ -447,7 +467,7 @@ struct BudgetDetailsCoordinatorToastTests {
         let line = TestDataFactory.createBudgetLine(id: "line-1", amount: 1234.56, kind: .expense)
         await coord.dispatch(.addBudgetLine(line))
         let toastManager = ToastManager()
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .eur)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .eur, amountsHidden: false)
 
         await coord.dispatch(.showCheckToastIfNeeded(line, ctx, amountsHidden: false))
 
@@ -464,7 +484,7 @@ struct BudgetDetailsCoordinatorToastTests {
         let line = TestDataFactory.createBudgetLine(id: "line-1", amount: 1234.56, kind: .expense)
         await coord.dispatch(.addBudgetLine(line))
         let toastManager = ToastManager()
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
 
         await coord.dispatch(.showCheckToastIfNeeded(line, ctx, amountsHidden: false))
 
@@ -482,7 +502,7 @@ struct BudgetDetailsCoordinatorToastTests {
         let line = TestDataFactory.createBudgetLine(id: "line-1", amount: 1234.56, kind: .expense)
         await coord.dispatch(.addBudgetLine(line))
         let toastManager = ToastManager()
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
 
         await coord.dispatch(.showCheckToastIfNeeded(line, ctx, amountsHidden: true))
 
@@ -513,7 +533,7 @@ struct BudgetDetailsCoordinatorToastTests {
         await coord.dispatch(.addBudgetLine(line))
         await coord.dispatch(.addTransaction(consumedTx))
         let toastManager = ToastManager()
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: currency)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: currency, amountsHidden: false)
 
         await coord.dispatch(.showCheckToastIfNeeded(line, ctx, amountsHidden: false))
 
@@ -532,7 +552,7 @@ struct BudgetDetailsCoordinatorToastTests {
         let line = TestDataFactory.createBudgetLine(id: "line-1", kind: .expense, isChecked: true)
         await coord.dispatch(.addBudgetLine(line))
         let toastManager = ToastManager()
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
 
         await coord.dispatch(.showCheckToastIfNeeded(line, ctx, amountsHidden: false))
 
@@ -545,7 +565,7 @@ struct BudgetDetailsCoordinatorToastTests {
         let line = TestDataFactory.createBudgetLine(id: "line-1", kind: .income)
         await coord.dispatch(.addBudgetLine(line))
         let toastManager = ToastManager()
-        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf)
+        let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
 
         await coord.dispatch(.showCheckToastIfNeeded(line, ctx, amountsHidden: false))
 
