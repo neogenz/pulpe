@@ -78,7 +78,7 @@ import { ANALYTICS_EVENTS, API_ERROR_CODES } from 'pulpe-shared';
       >
         @if (userEmail(); as email) {
           <p
-            class="mt-4 inline-flex max-w-full items-center justify-center gap-2 text-label-medium text-on-surface-variant"
+            class="ph-no-capture amounts-visible mt-4 inline-flex max-w-full items-center justify-center gap-2 text-label-medium text-on-surface-variant"
             data-testid="authenticated-email"
             [title]="email"
           >

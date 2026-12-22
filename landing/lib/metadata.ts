@@ -122,6 +122,7 @@ export function socialMetadata({
   description,
   imageAlt,
   type,
+  alternateLocale = openGraphAlternates(locale),
 }: {
   locale: Locale;
   path: string;
@@ -129,6 +130,8 @@ export function socialMetadata({
   description: string;
   imageAlt: string;
   type: "article" | "website";
+  /** Set it when the page is not translated into every language. */
+  alternateLocale?: string[];
 }): Pick<Metadata, "openGraph" | "twitter"> {
   const images = socialImages(locale, imageAlt);
 
@@ -140,7 +143,7 @@ export function socialMetadata({
       type,
       url: path,
       locale: OPEN_GRAPH_LOCALE[locale],
-      alternateLocale: openGraphAlternates(locale),
+      alternateLocale,
       images,
     },
     twitter: {

@@ -34,7 +34,9 @@ import { type CreateAllocatedTransactionDialogData } from './dialog';
       ></div>
 
       <div class="flex justify-between items-center">
-        <h2 class="text-title-large text-on-surface m-0">
+        <h2
+          class="ph-no-capture amounts-visible text-title-large text-on-surface m-0"
+        >
           {{
             'budget.newTransactionTitle'
               | transloco: { name: data.budgetLine.name }

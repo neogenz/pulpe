@@ -51,10 +51,8 @@ interface PillConfig {
                 >{{ pill.labelKey | transloco }}</span
               >
               <span
-                [class]="
-                  'text-label-large font-semibold ph-no-capture ' +
-                  (pill.amountClass ?? pill.colorClass)
-                "
+                class="ph-no-capture text-label-large font-semibold"
+                [class]="pill.amountClass ?? pill.colorClass"
               >
                 <pulpe-amount
                   [value]="totals()[pill.key]"

@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react-native";
 import type { Asset } from "pulpe-shared";
 
+import { ArchivedAccountProvider } from "./archived-account-context";
 import { useAccountArchiving } from "./use-account-archiving";
 
 const mockUpdateAsset = { mutate: jest.fn(), mutateAsync: jest.fn() };
@@ -17,6 +18,11 @@ jest.mock("@/core/user-settings/user-settings-queries", () => ({
 
 const asset = { id: "a1", name: "Compte courant" } as Asset;
 const onError = jest.fn();
+
+const renderArchiving = (defaultAccountId: string | null) =>
+  renderHook(() => useAccountArchiving(defaultAccountId, onError), {
+    wrapper: ArchivedAccountProvider,
+  });
 
 /** Holds the next asset write until the returned function lands it. */
 function holdNextWrite() {
@@ -37,7 +43,7 @@ beforeEach(() => {
 });
 
 it("archives, then names the archived account in the notice", async () => {
-  const { result } = await renderHook(() => useAccountArchiving(null, onError));
+  const { result } = await renderArchiving(null);
 
   const land = holdNextWrite();
 
@@ -45,15 +51,15 @@ it("archives, then names the archived account in the notice", async () => {
   expect(result.current.notice).toBeNull();
   await act(async () => land());
 
-  expect(mockUpdateAsset.mutateAsync).toHaveBeenCalledWith({
-    assetId: "a1",
-    changes: { archived: true },
-  });
+  expect(mockUpdateAsset.mutateAsync).toHaveBeenCalledWith(
+    { assetId: "a1", changes: { archived: true } },
+    expect.anything(),
+  );
   expect(result.current.notice).toBe(asset);
 });
 
 it("reports a failed archiving once, and shows no notice", async () => {
-  const { result } = await renderHook(() => useAccountArchiving(null, onError));
+  const { result } = await renderArchiving(null);
   mockUpdateAsset.mutateAsync.mockRejectedValueOnce(new Error("offline"));
 
   await act(async () => result.current.archive(asset));
@@ -63,7 +69,7 @@ it("reports a failed archiving once, and shows no notice", async () => {
 });
 
 it("gives the default role back when the archived default account is restored", async () => {
-  const { result } = await renderHook(() => useAccountArchiving("a1", onError));
+  const { result } = await renderArchiving("a1");
   await act(async () => result.current.archive(asset));
 
   await act(async () => result.current.undo());
@@ -79,7 +85,7 @@ it("gives the default role back when the archived default account is restored", 
 });
 
 it("keeps the account's name on the notice while it fades out", async () => {
-  const { result } = await renderHook(() => useAccountArchiving(null, onError));
+  const { result } = await renderArchiving(null);
   await act(async () => result.current.archive(asset));
 
   await act(async () => result.current.dismissNotice());
@@ -89,7 +95,7 @@ it("keeps the account's name on the notice while it fades out", async () => {
 });
 
 it("still gives the role back when another archiving starts before the restore lands", async () => {
-  const { result } = await renderHook(() => useAccountArchiving("a1", onError));
+  const { result } = await renderArchiving("a1");
   await act(async () => result.current.archive(asset));
   let land = () => {};
   mockUpdateAsset.mutateAsync.mockReturnValue(
@@ -109,7 +115,7 @@ it("still gives the role back when another archiving starts before the restore l
 });
 
 it("reports a failed restore once, and leaves the default role alone", async () => {
-  const { result } = await renderHook(() => useAccountArchiving("a1", onError));
+  const { result } = await renderArchiving("a1");
   await act(async () => result.current.archive(asset));
   mockUpdateAsset.mutateAsync.mockRejectedValue(new Error("offline"));
 
@@ -120,9 +126,7 @@ it("reports a failed restore once, and leaves the default role alone", async () 
 });
 
 it("leaves the default role alone when the account was not the default", async () => {
-  const { result } = await renderHook(() =>
-    useAccountArchiving("other", onError),
-  );
+  const { result } = await renderArchiving("other");
   await act(async () => result.current.archive(asset));
 
   await act(async () => result.current.undo());

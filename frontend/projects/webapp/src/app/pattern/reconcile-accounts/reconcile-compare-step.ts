@@ -51,10 +51,7 @@ import {
   isLineEffectivelyChecked,
 } from '@core/budget';
 import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
-import { formatAmountNumber } from '@ui/amount/amount';
-
-/** Stands in for the amount in a translation, which is then split around it to mask the amount alone. */
-export const AMOUNT_SLOT = '\u0000';
+import { AMOUNT_SLOT, formatAmountNumber } from '@ui/amount/amount';
 
 /** An amount and its currency never part across two lines, and a negative one takes the true minus of `signed`. */
 export function money(value: number, currency: SupportedCurrency): string {

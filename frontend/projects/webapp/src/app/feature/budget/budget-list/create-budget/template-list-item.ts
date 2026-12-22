@@ -56,7 +56,9 @@ import { Amount } from '@ui/amount/amount';
             ></mat-radio-button>
             <div>
               <div class="flex items-center gap-2">
-                <h3 class="text-title-medium text-on-surface">
+                <h3
+                  class="ph-no-capture amounts-visible text-title-medium text-on-surface"
+                >
                   {{ templateViewModel().template.name }}
                 </h3>
                 @if (templateViewModel().template.isDefault) {
@@ -66,7 +68,9 @@ import { Amount } from '@ui/amount/amount';
                 }
               </div>
               @if (templateViewModel().template.description) {
-                <p class="text-body-small text-on-surface-variant mt-1">
+                <p
+                  class="ph-no-capture amounts-visible text-body-small text-on-surface-variant mt-1"
+                >
                   {{ templateViewModel().template.description }}
                 </p>
               }

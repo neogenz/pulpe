@@ -120,7 +120,7 @@ const premiumsFaq = [
   {
     question: "Wie hoch ist die mittlere Krankenkassenprämie 2027?",
     answer:
-      "412 CHF im Monat über alle Altersgruppen und 338.80 CHF für 19- bis 25-Jährige, laut Bundesamt für Gesundheit. Die Erhöhung gegenüber 2026 beträgt 5,0 %.",
+      "412 CHF im Monat über alle Altersgruppen und 338.80 CHF für 19- bis 25-Jährige, laut Bundesamt für Gesundheit. Die Erhöhung gegenüber 2026 beträgt 5,0 %.",
   },
   {
     question:

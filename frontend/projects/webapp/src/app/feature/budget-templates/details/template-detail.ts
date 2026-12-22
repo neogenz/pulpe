@@ -158,7 +158,7 @@ import { TemplateLineStore } from './services/template-line-store';
                 />
               </div>
               <p
-                class="text-body-medium mt-3"
+                class="ph-no-capture text-body-medium mt-3"
                 [class.text-on-primary-container]="isPositiveBalance()"
                 [class.text-on-error-container]="!isPositiveBalance()"
                 data-testid="template-hero-subtitle"

@@ -16,8 +16,8 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { type SupportedCurrency } from 'pulpe-shared';
 
 import { CURRENCY_CONFIG } from '@core/currency';
-import { AMOUNT_SLOT, money } from './reconcile-compare-step';
-import { formatAmountNumber } from '@ui/amount/amount';
+import { money } from './reconcile-compare-step';
+import { AMOUNT_SLOT, formatAmountNumber } from '@ui/amount/amount';
 
 export interface ReasonsSheetData {
   /** Above 0: the accounts hold more than Pulpe. */
