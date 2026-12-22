@@ -186,17 +186,21 @@ export function isOverrun(
 }
 
 /**
- * What the overrun envelopes went past, summed from the amounts each row
- * already prints as « … au-delà du prévu »: the tip of the month's gauge.
+ * What the month spends beyond its plan, the tip of its gauge: what each
+ * envelope prints as « … au-delà du prévu », plus the expenses filed on none.
  */
 export function overrunTotal(
   budgetLines: BudgetLine[],
   transactions: Transaction[],
 ): number {
-  return budgetLines.reduce((sum, line) => {
+  const pastEnvelopes = budgetLines.reduce((sum, line) => {
     const { consumed } = toLineItem(line, transactions);
     return consumed?.kind === "overrun" ? sum + consumed.amount : sum;
   }, 0);
+
+  return transactions
+    .filter(({ kind, budgetLineId }) => kind === "expense" && !budgetLineId)
+    .reduce((sum, { amount }) => sum + amount, pastEnvelopes);
 }
 
 type Metrics = ReturnType<typeof BudgetFormulas.calculateAllMetrics>;

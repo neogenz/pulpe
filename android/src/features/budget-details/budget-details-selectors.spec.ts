@@ -255,7 +255,7 @@ describe("freeTransactions", () => {
 });
 
 describe("overrunTotal", () => {
-  it("sums what each overrun envelope went past, and nothing else", () => {
+  it("sums what each overrun envelope went past", () => {
     const lines = [
       line("courses", "expense", 600),
       line("sorties", "expense", 200),
@@ -268,6 +268,23 @@ describe("overrunTotal", () => {
     ];
 
     expect(overrunTotal(lines, transactions)).toBeCloseTo(102.2);
+  });
+
+  it("adds the unplanned expenses, as the month's board does, and no other nature", () => {
+    const lines = [
+      line("courses", "expense", 600),
+      line("sorties", "expense", 200),
+    ];
+    const transactions = [
+      transaction("a", 664.2, { budgetLineId: "courses" }),
+      transaction("b", 238, { budgetLineId: "sorties" }),
+      transaction("cafe-lomi", 6.5),
+      transaction("gift", 40, { kind: "income" }),
+      transaction("jar", 25, { kind: "saving" }),
+    ];
+
+    expect(overrunTotal(lines, transactions)).toBeCloseTo(108.7);
+    expect(checkedCounts(lines, transactions, "all").over).toBe(2);
   });
 
   it("is zero when no envelope overran", () => {

@@ -24,7 +24,7 @@ interface MonthSplitProps {
   currency: SupportedCurrency;
   /** Names the expenses part where the screen says something else, as a model does. */
   expensesLabel?: string;
-  /** What the overrun envelopes went past: the tip of the ink turns ochre. */
+  /** What the month spent beyond its plan: the tip of the ink turns ochre. */
   overrun?: number;
 }
 
