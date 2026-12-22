@@ -306,6 +306,8 @@ describe('full budget list', () => {
       -POSTGREST_PAGE_SIZE * 100,
       -2550,
     ]);
+    // Page 1, then pages 2 to 5 at the same time.
+    expect(reads.filter((table) => table === 'transaction')).toHaveLength(5);
   });
 
   it('answers every month with its stored balance when the movements cannot be read', async () => {

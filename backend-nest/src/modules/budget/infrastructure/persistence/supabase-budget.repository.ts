@@ -67,6 +67,10 @@ type TransactionRowWithTags = TransactionRow & {
   transaction_tag?: { tag_id: string }[];
 };
 
+// Read one after another, the 5 pages of an account of 4 800 movements took
+// longer than one read per month.
+const RECALC_PAGES_AT_ONCE = 4;
+
 interface RecalcRows {
   budgetLines: Pick<
     BudgetLineRow,
@@ -561,6 +565,7 @@ export class SupabaseBudgetRepository
           operation: 'fetchBudgetDataForRecalc',
           entityType: 'budgetLines',
         },
+        RECALC_PAGES_AT_ONCE,
       ),
       this.readPagedRows(
         budgetIds,
@@ -576,6 +581,7 @@ export class SupabaseBudgetRepository
           operation: 'fetchBudgetDataForRecalc',
           entityType: 'transactions',
         },
+        RECALC_PAGES_AT_ONCE,
       ),
       sideAccounts ?? this.fetchSideAccounts('fetchBudgetDataForRecalc'),
     ]);
@@ -1453,8 +1459,9 @@ export class SupabaseBudgetRepository
       operation: string;
       entityType: string;
     },
+    nextPagesAtOnce?: number,
   ): Promise<T[]> {
-    return fetchRowsByParentIds(parentIds, fetchPage).catch(
+    return fetchRowsByParentIds(parentIds, fetchPage, nextPagesAtOnce).catch(
       (error: unknown) => {
         throw new BusinessException(
           context.errorDef,
