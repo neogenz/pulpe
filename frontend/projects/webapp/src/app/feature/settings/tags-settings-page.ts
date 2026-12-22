@@ -84,7 +84,9 @@ import { StateCard } from '@ui/state-card/state-card';
                   <mat-icon class="text-on-surface-variant!" aria-hidden="true"
                     >sell</mat-icon
                   >
-                  <span class="text-body-large break-words min-w-0">
+                  <span
+                    class="ph-no-capture amounts-visible text-body-large break-words min-w-0"
+                  >
                     {{ tag.name }}
                   </span>
                 </li>

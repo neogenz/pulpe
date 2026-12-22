@@ -133,10 +133,10 @@ import {
                     class="text-headline-medium md:text-display-small font-bold mb-3 tracking-tight text-on-surface text-balance"
                   >
                     @if (store.firstName()) {
-                      {{
+                      <span class="ph-no-capture amounts-visible">{{
                         'completeProfile.greetingWithName'
                           | transloco: { name: ' ' + store.firstName() }
-                      }}
+                      }}</span>
                     } @else {
                       {{ 'completeProfile.greetingNoName' | transloco }}
                     }

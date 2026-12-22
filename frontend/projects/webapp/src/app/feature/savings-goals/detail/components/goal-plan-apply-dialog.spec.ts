@@ -68,7 +68,7 @@ describe('GoalPlanApplyDialog', () => {
       By.css('p'),
     );
 
-    expect(verdict.nativeElement.classList).not.toContain('ph-no-capture');
+    expect(verdict.nativeElement.classList).toContain('amounts-visible');
   });
 
   it('keeps the confirm action clickable alongside a blurred verdict', () => {

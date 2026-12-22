@@ -109,10 +109,10 @@ interface SavingsWithdrawalModel {
               data-testid="withdrawal-deficit-chip"
             >
               <mat-icon>savings</mat-icon>
-              {{
+              <span class="ph-no-capture">{{
                 'budget.savingsWithdrawal.deficitChip'
                   | transloco: { amount: deficitChipDisplay() }
-              }}
+              }}</span>
             </button>
           }
 

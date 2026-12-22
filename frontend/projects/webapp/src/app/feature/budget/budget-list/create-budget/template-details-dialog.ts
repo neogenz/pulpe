@@ -26,13 +26,16 @@ export interface TemplateDetailsDialogData {
     MatDividerModule,
   ],
   template: `
-    <h2 mat-dialog-title class="text-headline-small">
+    <h2
+      mat-dialog-title
+      class="ph-no-capture amounts-visible text-headline-small"
+    >
       {{ data.template.name }}
     </h2>
 
     <mat-dialog-content>
       @if (data.template.description) {
-        <p class="mb-4">
+        <p class="ph-no-capture amounts-visible mb-4">
           {{ data.template.description }}
         </p>
       }
@@ -70,7 +73,7 @@ export interface TemplateDetailsDialogData {
                   </div>
                   @if (line.description) {
                     <div
-                      class="text-body-small text-on-surface-variant truncate"
+                      class="ph-no-capture amounts-visible text-body-small text-on-surface-variant truncate"
                     >
                       {{ line.description }}
                     </div>

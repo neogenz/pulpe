@@ -66,7 +66,9 @@ import { SearchBar } from '@ui/search-bar';
         <div class="py-12 px-4 text-center text-on-surface-variant">
           <p class="text-body-medium">
             @if (searchTerm()) {
-              {{ 'template.noResultsFor' | transloco: { term: searchTerm() } }}
+              <span class="ph-no-capture amounts-visible">{{
+                'template.noResultsFor' | transloco: { term: searchTerm() }
+              }}</span>
             } @else {
               {{ 'template.emptyTitle' | transloco }}
             }

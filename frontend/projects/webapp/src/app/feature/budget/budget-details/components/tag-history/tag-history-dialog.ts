@@ -81,8 +81,15 @@ export interface TagHistoryDialogData {
               (selectionChange)="selectedTagId.set($event.value)"
               data-testid="tag-history-tag-select"
             >
+              <mat-select-trigger class="ph-no-capture amounts-visible">{{
+                selectedTag()?.name
+              }}</mat-select-trigger>
               @for (tag of data.tags; track tag.id) {
-                <mat-option [value]="tag.id">{{ tag.name }}</mat-option>
+                <mat-option [value]="tag.id">
+                  <span class="ph-no-capture amounts-visible">{{
+                    tag.name
+                  }}</span>
+                </mat-option>
               }
             </mat-select>
           </mat-form-field>
@@ -141,6 +148,7 @@ export interface TagHistoryDialogData {
         } @else if (history(); as history) {
           @if (isEmpty()) {
             <pulpe-state-card
+              class="ph-no-capture amounts-visible"
               variant="empty"
               [compact]="true"
               [title]="'tagHistory.emptyTitle' | transloco"
