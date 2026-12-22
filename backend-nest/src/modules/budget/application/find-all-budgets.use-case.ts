@@ -111,12 +111,12 @@ export class FindAllBudgetsUseCase {
         budget.id,
         payDayOfMonth,
       );
-      const balance = this.currentBalance(budget, dataByBudget.get(budget.id));
+      const balance = this.#currentBalance(budget, dataByBudget.get(budget.id));
       return { ...budget, remaining: balance + rollover };
     });
   }
 
-  private currentBalance(budget: Budget, data?: BudgetDataForRecalc): number {
+  #currentBalance(budget: Budget, data?: BudgetDataForRecalc): number {
     if (data) {
       return calculateEndingBalanceFromMetrics(
         data.budgetLines,
