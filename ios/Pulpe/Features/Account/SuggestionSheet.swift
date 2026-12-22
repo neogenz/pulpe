@@ -8,6 +8,7 @@ struct SuggestionSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppState.self) private var appState
     @Environment(\.suggestionDependencies) private var dependencies
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @FocusState private var focusedField: Field?
     @State private var viewModel = SuggestionViewModel()
     @State private var submitSuccessTrigger = false
@@ -49,7 +50,6 @@ struct SuggestionSheet: View {
 
     private var messageField: some View {
         let hint = AppLocale.string("Écris-moi, je lis tout")
-        let isFocused = focusedField == .message
         return TextField(
             hint,
             text: Binding(
@@ -59,20 +59,14 @@ struct SuggestionSheet: View {
             prompt: Text(hint).foregroundStyle(Color.textTertiary),
             axis: .vertical
         )
-        .lineLimit(5...10)
+        // Taller than the room over the keyboard, it would hide the line being written.
+        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3...4 : 5...10)
         .font(PulpeTypography.bodyLarge)
         .textFieldStyle(.plain)
         .padding(DesignTokens.Spacing.lg)
-        .background(Color.surface, in: .rect(cornerRadius: DesignTokens.CornerRadius.input))
+        .pulpeInputFrame(isFocused: focusedField == .message)
         .contentShape(.interaction, Rectangle())
         .onTapGesture { focusedField = .message }
-        .overlay {
-            RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.input)
-                .strokeBorder(
-                    isFocused ? Color.pulpePrimary : Color.outline,
-                    lineWidth: isFocused ? DesignTokens.Control.inputFocusBorder : DesignTokens.BorderWidth.thin
-                )
-        }
         .focused($focusedField, equals: .message)
         .accessibilityLabel(AppLocale.string("Ton message"))
         .accessibilityIdentifier("suggestionMessage")

@@ -45,6 +45,47 @@ struct ListPagesLoadingTests {
         #expect(empty.title == loaded.title)
     }
 
+    /// Two half-width tiles cut the names, and their words in the middle.
+    @Test(arguments: [Content.loading, .loaded])
+    func atTheLargestTexts_theGoalsTakeTheWholeWidth(content: Content) async throws {
+        for (size, isWhole) in [(DynamicTypeSize.large, false), (.accessibility3, true)] {
+            let shot = try await Self.shot(
+                of: NavigationStack { SavingsGoalsListView() }.dynamicTypeSize(size), content, on: .iPhone
+            )
+            let title = try #require(shot.firstInk(columns: 26..<130)).upperBound
+            let tile = try #require(shot.firstBlock(below: title + 1, x: 44, rows: 60))
+            // Over the name: the middle of the page is the tile itself, or the gap between two.
+            let isSame = zip(shot.color(x: 44, y: tile + 8), shot.color(x: shot.width / 2, y: tile + 8))
+                .allSatisfy { abs($0 - $1) <= 3 }
+            #expect(isSame == isWhole, "\(size)")
+        }
+    }
+
+    @Test func pullingTheGoalsDown_readsTheirProgressionsAgain() async throws {
+        let goals = MockSavingsGoalService()
+        goals.stubbedGoals = [Self.goal]
+        goals.stubbedProgress = TestDataFactory.createGoalProgress(confirmed: 300)
+        let store = SavingsGoalStore(service: goals)
+        await store.forceRefresh()
+        let defaults = try #require(UserDefaults(suiteName: "ListPagesLoadingTests"))
+        defaults.set(true, forKey: SavingsGoalsIntroGate.storageKey)
+        let window = try HostedScreen(
+            showing: NavigationStack { SavingsGoalsListView() }
+                .environment(AppState())
+                .environment(store)
+                .environment(UserSettingsStore())
+                .environment(UIPreferencesState())
+                .defaultAppStorage(defaults),
+            size: Screen.iPhone.size, insets: Screen.iPhone.insets
+        )
+        defer { window.close() }
+        await waitForCondition(timeout: .seconds(5), "the page reads them as it opens") {
+            goals.getProgressCallCount == 1
+        }
+        try window.pullToRefresh()
+        await waitForCondition(timeout: .seconds(5), "pulling reads them again") { goals.getProgressCallCount == 2 }
+    }
+
     /// Nothing to pick yet: the page that is coming, or bare paper, never « Choisis un mois ».
     @Test(arguments: Page.allCases)
     func besideTheList_theComingPageThenBarePaper(page: Page) async throws {
@@ -109,7 +150,8 @@ struct ListPagesLoadingTests {
         months.stubbedSparse = content == .empty ? [] : Self.months
         let goals = MockSavingsGoalService()
         goals.stubbedGoals = content == .empty ? [] : [Self.goal]
-        goals.stubbedProgress = Self.progress
+        // Read, the page writes « 300 mis de côté » where its placeholder stood.
+        goals.stubbedProgress = TestDataFactory.createGoalProgress(confirmed: 300)
         let budgetStore = BudgetListStore(budgetService: months)
         let goalStore = SavingsGoalStore(service: goals)
         if content == .loading {
@@ -155,14 +197,6 @@ struct ListPagesLoadingTests {
     private static let goal = SavingsGoal(
         id: "goal", userId: "user", name: "Vacances", targetAmount: 1_200, targetDate: nil, status: .active,
         createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
-    )
-
-    /// Read, the page writes « 300 mis de côté » where its placeholder stood.
-    private static let progress = SavingsGoalProgress(
-        goalId: "goal", status: .active, targetAmount: 1_200, targetDate: nil, plannedCumulative: 0, confirmed: 300,
-        initialAmount: 0, achievementPercent: 25, monthsElapsed: 0, monthsRemaining: 0, isOverdue: false, pace: 0,
-        confirmedPace: 0, required: nil, projected: nil, paceStatus: nil, suggestCompletion: false, linkedLineCount: 0,
-        originalTargetAmount: nil, originalCurrency: nil, targetCurrency: nil, exchangeRate: nil, months: []
     )
 
     private struct Templates: TemplateServicing {

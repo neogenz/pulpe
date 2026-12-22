@@ -35,24 +35,19 @@ final class SuggestionUITests: XCTestCase {
         XCTAssertFalse(field.exists)
     }
 
-    func testFormStaysUsableAtAccessibilityTextSizeAndKeepsAMessageThatDidNotLeave() throws {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        // The sheet takes the phone's own text size, not the one the harness forces on the page.
-        app.launchArguments = [
-            "-UITEST_LANGUAGE_SETTINGS", "-AppleLanguages", "(fr)",
-            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL",
-        ]
-        app.launchEnvironment["UITEST_SCENARIO"] = "UITEST_LANGUAGE_SETTINGS"
-        app.launchEnvironment["UITEST_FEEDBACK"] = "1"
-        app.launchEnvironment["UITEST_DYNAMIC_TYPE"] = "accessibility3"
-        // Nobody listens there: the message cannot leave.
-        app.launchEnvironment["API_BASE_URL"] = "http://127.0.0.1:9/api/v1"
-        app.launch()
+    /// Taller than the room over the keyboard, the field hid the very line being written.
+    func testALongMessageKeepsItsLastLineAboveTheKeyboardAtAccessibilityTextSize() {
+        let app = openAtAccessibilityTextSize()
+        let field = app.textFields["suggestionMessage"]
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+        field.typeText(String(repeating: "Un message assez long pour plusieurs lignes. ", count: 6))
+        // Whole under the bar means whole above the keyboard: the form centres it in between.
+        XCTAssertGreaterThanOrEqual(field.frame.minY, app.navigationBars.firstMatch.frame.maxY)
+        XCTAssertLessThan(field.frame.maxY, app.keyboards.firstMatch.frame.minY - 44)
+    }
 
-        let open = app.buttons["openSuggestion"]
-        for _ in 0..<8 where !open.isHittable { app.swipeUp() }
-        open.tap()
+    func testFormStaysUsableAtAccessibilityTextSizeAndKeepsAMessageThatDidNotLeave() throws {
+        let app = openAtAccessibilityTextSize()
 
         // The sheet opens on its field: what is typed shows above the keyboard.
         let field = app.textFields["suggestionMessage"]
@@ -73,5 +68,26 @@ final class SuggestionUITests: XCTestCase {
         try app.performAccessibilityAudit(for: [
             .dynamicType, .hitRegion, .sufficientElementDescription, .textClipped, .trait,
         ])
+    }
+
+    private func openAtAccessibilityTextSize() -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        // The sheet takes the phone's own text size, not the one the harness forces on the page.
+        app.launchArguments = [
+            "-UITEST_LANGUAGE_SETTINGS", "-AppleLanguages", "(fr)",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL",
+        ]
+        app.launchEnvironment["UITEST_SCENARIO"] = "UITEST_LANGUAGE_SETTINGS"
+        app.launchEnvironment["UITEST_FEEDBACK"] = "1"
+        app.launchEnvironment["UITEST_DYNAMIC_TYPE"] = "accessibility3"
+        // Nobody listens there: the message cannot leave.
+        app.launchEnvironment["API_BASE_URL"] = "http://127.0.0.1:9/api/v1"
+        app.launch()
+
+        let open = app.buttons["openSuggestion"]
+        for _ in 0..<8 where !open.isHittable { app.swipeUp() }
+        open.tap()
+        return app
     }
 }

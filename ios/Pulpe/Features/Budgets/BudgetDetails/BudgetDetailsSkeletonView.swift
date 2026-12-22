@@ -8,11 +8,11 @@ struct BudgetDetailsSkeletonView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: DesignTokens.Spacing.none) {
-                hero
+                PageHeroSkeleton()
                     .padding(.horizontal, DesignTokens.Spacing.lg)
                     .padding(.top, DesignTokens.HeroAmount.pageTopInset)
                 filterRailSkeleton
-                    .padding(.top, DesignTokens.Spacing.xl)
+                    .padding(.top, DesignTokens.Spacing.xxl)
                 ForEach(0..<3, id: \.self) { _ in sectionSkeleton }
                 Color.clear.frame(height: DesignTokens.Spacing.lg)
             }
@@ -21,34 +21,6 @@ struct BudgetDetailsSkeletonView: View {
         .shimmering()
         .pulpeBackground()
         .accessibilityLabel("Chargement du budget")
-    }
-
-    // MARK: - Hero
-
-    /// Same slots and order as `BudgetDetailHero`, flat on the paper: the figure, its label, the
-    /// split bar, then the one-line legend. No hand note: it is conditional once loaded.
-    private var hero: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-            SkeletonShape(
-                width: DesignTokens.Skeleton.extraLongTextWidth,
-                height: DesignTokens.Skeleton.displayHeight,
-                cornerRadius: DesignTokens.CornerRadius.sm
-            )
-            SkeletonShape(
-                width: DesignTokens.Skeleton.mediumTextWidth,
-                height: DesignTokens.Skeleton.captionHeight
-            )
-            SkeletonShape(
-                height: DesignTokens.ProgressBar.thickHeight,
-                cornerRadius: DesignTokens.ProgressBar.thickHeight / 2
-            )
-            SkeletonShape(
-                width: DesignTokens.Skeleton.longTextWidth,
-                height: DesignTokens.Skeleton.captionHeight
-            )
-        }
-        .padding(.horizontal, DesignTokens.Spacing.xs)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - Filter rail
@@ -77,16 +49,8 @@ struct BudgetDetailsSkeletonView: View {
     /// One `BudgetMixedSection`: header over a single grouped card of divider-separated rows.
     private var sectionSkeleton: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-            HStack(spacing: DesignTokens.Spacing.xxs) {
-                SkeletonShape(
-                    width: DesignTokens.Skeleton.shortTextWidth,
-                    height: DesignTokens.Skeleton.sectionHeight
-                )
-                SkeletonShape(
-                    width: DesignTokens.Skeleton.numericWidth,
-                    height: DesignTokens.Skeleton.captionHeight
-                )
-            }
+            SkeletonLine(font: PulpeTypography.sectionTitle, width: DesignTokens.Skeleton.shortTextWidth)
+                .padding(.horizontal, DesignTokens.Spacing.xs)
 
             VStack(spacing: DesignTokens.Spacing.none) {
                 ForEach(0..<3, id: \.self) { index in
@@ -100,7 +64,7 @@ struct BudgetDetailsSkeletonView: View {
             .pulpeRowCard()
         }
         .padding(.horizontal, DesignTokens.Spacing.lg)
-        .padding(.top, DesignTokens.Spacing.xxl)
+        .padding(.top, DesignTokens.Spacing.xxl + DesignTokens.Spacing.xs)
     }
 
     /// Mirrors `BudgetLineMixedRow`: pointing ring, name over metadata, amount opposite.

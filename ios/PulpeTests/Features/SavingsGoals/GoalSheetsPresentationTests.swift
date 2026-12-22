@@ -55,11 +55,11 @@ struct GoalSheetsPresentationTests {
         #expect(GoalGenerationStopSheet.freedAmount(removing: lines, from: month) == expected)
     }
 
-    /// 200 spent since the list of budgets was read, which still says 1'000.
-    @Test("the sheet starts from the month just read, not from an older list")
+    /// 200 spent since the budget's own figure was written, which still says 1'000.
+    @Test("the sheet starts from the month just read, not from an older figure")
     func availableIfRemoved() {
         let month = BudgetDetails(
-            budget: TestDataFactory.createBudget(rollover: 300),
+            budget: TestDataFactory.createBudget(rollover: 300, remaining: 1_000),
             transactions: [TestDataFactory.createTransaction(id: "lunch", amount: 200)],
             budgetLines: [
                 TestDataFactory.createBudgetLine(id: "salary", amount: 2_700, kind: .income),

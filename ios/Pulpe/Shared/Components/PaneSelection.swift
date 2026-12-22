@@ -14,6 +14,7 @@ struct PaneSelectionTile: View {
     var body: some View {
         RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.button, style: .continuous)
             .fill(Color.surfaceContainerLowest)
+            .pulpeCardBorder(cornerRadius: DesignTokens.CornerRadius.button)
             .padding(.horizontal, -DesignTokens.Spacing.sm)
     }
 }

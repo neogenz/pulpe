@@ -1,8 +1,10 @@
 import SwiftUI
 
 /// Loading state for the goals list. Same regions and paddings as `goalList`: the title and its
-/// total line, then the tiles two by two, so nothing shifts when the goals land.
+/// total line, then the tiles in as many columns, so nothing shifts when the goals land.
 struct SavingsGoalsListSkeletonView: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
@@ -28,7 +30,7 @@ struct SavingsGoalsListSkeletonView: View {
             Grid(horizontalSpacing: DesignTokens.GoalTile.gap, verticalSpacing: DesignTokens.GoalTile.gap) {
                 ForEach(0..<2, id: \.self) { _ in
                     GridRow {
-                        ForEach(0..<2, id: \.self) { _ in
+                        ForEach(0..<(dynamicTypeSize.isAccessibilitySize ? 1 : 2), id: \.self) { _ in
                             SkeletonShape(
                                 height: DesignTokens.GoalTile.minHeight,
                                 cornerRadius: DesignTokens.CornerRadius.surface

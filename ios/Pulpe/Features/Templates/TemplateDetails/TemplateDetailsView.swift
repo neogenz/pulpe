@@ -34,9 +34,11 @@ struct TemplateDetailsView: View {
     @State var selectedLineForEdit: TemplateLine?
     @State var showDeleteConfirmation = false
 
-    init(templateId: String) {
+    init(templateId: String, templateService: any TemplateServicing = TemplateService.shared) {
         self.templateId = templateId
-        self._viewModel = State(initialValue: TemplateDetailsViewModel(templateId: templateId))
+        self._viewModel = State(initialValue: TemplateDetailsViewModel(
+            templateId: templateId, templateService: templateService
+        ))
     }
 
     var body: some View {
@@ -249,47 +251,18 @@ final class TemplateDetailsViewModel {
 
 // MARK: - Skeleton
 
-/// Same regions as the loaded page: the header, the hero card, a section and its card.
+/// Same regions as the loaded page: the figure and its bar, a section and its card.
 struct TemplateDetailsSkeletonView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                    SkeletonShape(
-                        width: DesignTokens.Skeleton.longTextWidth,
-                        height: DesignTokens.Skeleton.lineHeight
-                    )
-                    SkeletonShape(
-                        width: DesignTokens.Skeleton.extraLongTextWidth,
-                        height: DesignTokens.Skeleton.captionHeight
-                    )
-                }
-                .padding(.horizontal, DesignTokens.Spacing.xl)
+                PageHeroSkeleton()
+                    .padding(.top, DesignTokens.Spacing.sm)
+                    .padding(.horizontal, DesignTokens.Spacing.lg)
 
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                    SkeletonShape(
-                        width: DesignTokens.Skeleton.shortTextWidth,
-                        height: DesignTokens.Skeleton.captionHeight
-                    )
-                    SkeletonShape(
-                        width: DesignTokens.Skeleton.longTextWidth,
-                        height: DesignTokens.Skeleton.bodyHeight
-                    )
-                    SkeletonShape(
-                        width: DesignTokens.Skeleton.extraLongTextWidth,
-                        height: DesignTokens.Skeleton.captionHeight
-                    )
-                }
-                .padding(DesignTokens.Spacing.xl)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .pulpeSurfaceCard()
-                .padding(.horizontal, DesignTokens.Spacing.lg)
-
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                    SkeletonShape(
-                        width: DesignTokens.Skeleton.shortTextWidth,
-                        height: DesignTokens.Skeleton.lineHeight
-                    )
+                    SkeletonLine(font: PulpeTypography.sectionTitle, width: DesignTokens.Skeleton.shortTextWidth)
+                        .padding(.horizontal, DesignTokens.Spacing.xs)
                     VStack(spacing: DesignTokens.Spacing.none) {
                         ForEach(0..<3, id: \.self) { index in
                             if index > 0 { Divider().overlay(Color.outlineVariant) }

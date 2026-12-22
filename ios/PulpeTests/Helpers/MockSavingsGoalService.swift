@@ -18,6 +18,8 @@ final class MockSavingsGoalService: SavingsGoalServicing {
     /// When set, every call throws this instead of returning.
     var error: Error?
     var getProgressError: Error?
+    /// The progressions never come: a page caught while it loads.
+    var holdsProgress = false
     var updateError: Error?
     var createError: Error?
     var deletionError: Error?
@@ -79,6 +81,7 @@ final class MockSavingsGoalService: SavingsGoalServicing {
 
     func getProgress(id: String) async throws -> SavingsGoalProgress {
         getProgressCallCount += 1
+        if holdsProgress { try await Task.sleep(for: .seconds(60)) }
         if let getProgressError { throw getProgressError }
         if let error { throw error }
         if let stubbedProgress { return stubbedProgress }

@@ -12,6 +12,7 @@ struct SavingsGoalsListView: View {
     @Environment(SavingsGoalStore.self) private var store
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @Environment(\.amountsHidden) private var amountsHidden
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var isCreatingGoal = false
     /// The « Pour commencer » preset the form opens with.
@@ -204,7 +205,8 @@ struct SavingsGoalsListView: View {
         .accessibilityIdentifier("savingsGoalsListRoot")
     }
 
-    /// The goals in progress, two by two, then the tile that adds one.
+    /// The goals in progress, two by two or one under the other at the largest texts, then the
+    /// tile that adds one.
     private var activeTiles: some View {
         let goals = store.goals.filter { $0.status == .active }
         let gap = DesignTokens.GoalTile.gap
@@ -213,7 +215,7 @@ struct SavingsGoalsListView: View {
                 SectionHeader(title: SavingsGoalStatus.active.sectionTitle)
             }
             let column = GridItem(.flexible(), spacing: gap, alignment: .top)
-            LazyVGrid(columns: [column, column], spacing: gap) {
+            LazyVGrid(columns: dynamicTypeSize.isAccessibilitySize ? [column] : [column, column], spacing: gap) {
                 ForEach(goals) { goal in
                     tile(goal).accessibilityIdentifier("savingsGoalRow-\(goal.id)")
                 }

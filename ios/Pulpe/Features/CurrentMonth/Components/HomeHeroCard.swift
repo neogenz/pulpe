@@ -28,6 +28,8 @@ struct HomeHeroCard: View {
     @Environment(\.amountsHidden) var amountsHidden
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.scenePhase) var scenePhase
+    /// Read by the next skeleton, which leaves no room for a sentence that will not come.
+    @AppStorage(CurrentMonthSkeletonView.sentenceKey) private var hadSentence = true
     @State private var tapTrigger = false
     @State var settlePulse = false
     /// The day under the finger while the plot is being scrubbed, `nil` at rest.
@@ -57,6 +59,8 @@ struct HomeHeroCard: View {
     /// The whole month is short: the figure turns ochre and the curve's area grey.
     var isShort: Bool { metrics.remaining.isNegativeAtCent }
 
+    private var hasSentence: Bool { !hasOverrunForecasts && !isShort }
+
     // MARK: - Body
 
     var body: some View {
@@ -84,6 +88,7 @@ struct HomeHeroCard: View {
         // change happens inside an animation, so the two ship together or neither works.
         .animation(DesignTokens.Animation.smoothEaseInOut, value: metrics)
         .animation(reduceMotion ? nil : DesignTokens.Animation.quickEaseInOut, value: scrubDay)
+        .onChange(of: hasSentence, initial: true) { hadSentence = hasSentence }
     }
 
     /// The figure and what is said of it, « Le calcul » included.
@@ -98,7 +103,7 @@ struct HomeHeroCard: View {
             )
             caption
                 .padding(.top, DesignTokens.HomeHero.noteGap)
-            if !hasOverrunForecasts, !isShort {
+            if hasSentence {
                 verdictSentence
                     .padding(.top, pane == nil ? DesignTokens.HomeHero.sentenceGap : DesignTokens.HomePane.sentenceGap)
             }

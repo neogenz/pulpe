@@ -54,7 +54,9 @@ struct SavingsGoalDetailView: View {
     var body: some View {
         Group {
             if viewModel.isLoading, viewModel.progress == nil {
-                SavingsGoalDetailSkeletonView()
+                SavingsGoalDetailSkeletonView(
+                    hasNote: currentGoal.status == .active && currentGoal.targetDate != nil
+                )
             } else if let progress = viewModel.progress {
                 content(progress: progress)
             } else if let error = viewModel.error {

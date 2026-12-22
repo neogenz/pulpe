@@ -249,7 +249,8 @@ extension HomeHeroCard {
         guard let highest = crossings.min(), let lowest = crossings.max() else { return 0 }
         let restingBottom = plot.height - bottomInset
         guard lowest + DesignTokens.HomeChart.dateGap > restingBottom - size.height else { return 0 }
-        return restingBottom - (highest - DesignTokens.HomeChart.dateGap)
+        // Never down: strokes that all pass under the date leave it where it rests.
+        return max(0, restingBottom - (highest - DesignTokens.HomeChart.dateGap))
     }
 
     /// The plan's straight fall, opening amount to planned remaining, over the whole period.

@@ -47,6 +47,15 @@ final class HostedScreen {
         field.becomeFirstResponder()
     }
 
+    /// Runs what the first list on screen does when it is pulled down.
+    func pullToRefresh() throws {
+        func control(in view: UIView) -> UIRefreshControl? {
+            (view as? UIScrollView)?.refreshControl ?? view.subviews.lazy.compactMap(control).first
+        }
+        guard let control = control(in: window) else { throw URLError(.resourceUnavailable) }
+        control.sendActions(for: .valueChanged)
+    }
+
     /// `paperRow`: a row whose left margin is bare, halfway down unless told otherwise.
     func pixels(paperRow: Int? = nil) throws -> ScreenPixels {
         let format = UIGraphicsImageRendererFormat()
@@ -82,7 +91,7 @@ struct ScreenPixels {
         paper = pixels[margin..<margin + 3].map(Int.init)
     }
 
-    private func color(x: Int, y: Int) -> [Int] { (0..<3).map { Int(bytes[(y * width + x) * 4 + $0]) } }
+    func color(x: Int, y: Int) -> [Int] { (0..<3).map { Int(bytes[(y * width + x) * 4 + $0]) } }
 
     func isPaper(x: Int, y: Int) -> Bool {
         zip(color(x: x, y: y), paper).allSatisfy { abs($0 - $1) <= 3 }

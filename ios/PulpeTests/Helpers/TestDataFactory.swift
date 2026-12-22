@@ -143,6 +143,7 @@ enum TestDataFactory {
         month: Int = 1,
         year: Int = 2025,
         rollover: Decimal = 0,
+        remaining: Decimal? = nil,
         previousBudgetId: String? = nil
     ) -> Budget {
         Budget(
@@ -154,10 +155,25 @@ enum TestDataFactory {
             templateId: "test-template",
             endingBalance: nil,
             rollover: rollover,
-            remaining: nil,
+            remaining: remaining,
             previousBudgetId: previousBudgetId,
             createdAt: fixedDate,
             updatedAt: fixedDate
+        )
+    }
+
+    // MARK: - Savings Goal Progress Factory
+
+    static func createGoalProgress(
+        goalId: String = "goal", confirmed: Decimal, targetDate: String? = nil,
+        months: [SavingsGoalPlanMonth] = []
+    ) -> SavingsGoalProgress {
+        SavingsGoalProgress(
+            goalId: goalId, status: .active, targetAmount: 1_200, targetDate: targetDate, plannedCumulative: 0,
+            confirmed: confirmed, initialAmount: 0, achievementPercent: 25, monthsElapsed: 0, monthsRemaining: 8,
+            isOverdue: false, pace: 0, confirmedPace: 0, required: nil, projected: nil, paceStatus: nil,
+            suggestCompletion: false, linkedLineCount: months.count, originalTargetAmount: nil, originalCurrency: nil,
+            targetCurrency: nil, exchangeRate: nil, months: months
         )
     }
 

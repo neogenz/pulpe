@@ -35734,7 +35734,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Da %@ a %@"
+            "value" : "%@ – %@"
           }
         }
       }
@@ -37511,7 +37511,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Da %1$@ a %2$@ %3$@"
+            "value" : "%1$@ – %2$@ %3$@"
           }
         }
       }

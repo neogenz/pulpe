@@ -14,8 +14,8 @@ final class SavingsGoalStore: StoreProtocol {
     // MARK: - State
 
     private(set) var goals: [SavingsGoal] = []
-    /// Each goal's progression, for the list's figures and facts. A goal whose read
-    /// failed is simply absent: its row falls back to the target alone.
+    /// Each goal's progression, for the list's figures and facts. A goal never read is
+    /// simply absent: its row falls back to the target alone.
     private(set) var progressById: [String: SavingsGoalProgress] = [:]
     private(set) var isLoading = false
     private(set) var error: APIError?
@@ -107,7 +107,10 @@ final class SavingsGoalStore: StoreProtocol {
         let loaded = await loadProgress(of: goals)
         // A cancelled `.task(id:)` turns in-flight reads into nil: assigning would drop cards.
         guard !Task.isCancelled else { return }
-        progressById = loaded
+        // Offline, a goal keeps the progression last read; a deleted one takes its own away.
+        progressById = Dictionary(uniqueKeysWithValues: goals.compactMap { goal in
+            (loaded[goal.id] ?? progressById[goal.id]).map { (goal.id, $0) }
+        })
     }
 
     private func loadProgress(of goals: [SavingsGoal]) async -> [String: SavingsGoalProgress] {

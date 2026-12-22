@@ -392,10 +392,8 @@ enum DesignTokens {
         static let greetingWidth = longTextWidth
         /// A single line of placeholder text.
         static let lineHeight: CGFloat = 18
-        static let sectionHeight: CGFloat = 20
         static let controlHeight: CGFloat = 36
         static let amountHeight: CGFloat = 44
-        static let displayHeight: CGFloat = 56
         /// Stroke standing for a curve, a little wider than the curve's own.
         static let curveWidth: CGFloat = 8
         /// Projected month-end home summary.

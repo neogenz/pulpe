@@ -4,7 +4,12 @@ import SwiftUI
 /// centred figure and its lines, the curve, « À faire », a few movement rows —
 /// so the transition keeps the same visual anchors.
 struct CurrentMonthSkeletonView: View {
+    static let sentenceKey = "homeHeroHadSentence"
+
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.amountsHidden) private var amountsHidden
+    /// Whether the hero last wrote its sentence: a short or overrun month has none.
+    @AppStorage(Self.sentenceKey) private var hadSentence = true
 
     var body: some View {
         Group {
@@ -62,12 +67,15 @@ struct CurrentMonthSkeletonView: View {
                 }
             SkeletonLine(font: PulpeTypography.callout, width: DesignTokens.Skeleton.longTextWidth)
                 .padding(.top, DesignTokens.HomeHero.noteGap)
-            VStack(spacing: DesignTokens.Spacing.xs) {
-                twoLines(PulpeTypography.verdictSentence)
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility3)
-                if !isPane { twoLines(PulpeTypography.callout) }
+            if hadSentence {
+                VStack(spacing: DesignTokens.Spacing.xs) {
+                    twoLines(PulpeTypography.verdictSentence)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+                    // With amounts hidden, the pace is not written.
+                    if !isPane, !amountsHidden { twoLines(PulpeTypography.callout) }
+                }
+                .padding(.top, isPane ? DesignTokens.HomePane.sentenceGap : DesignTokens.HomeHero.sentenceGap)
             }
-            .padding(.top, isPane ? DesignTokens.HomePane.sentenceGap : DesignTokens.HomeHero.sentenceGap)
             SkeletonLine(font: PulpeTypography.labelLarge, width: DesignTokens.Skeleton.compactTextWidth)
                 .frame(minHeight: DesignTokens.TapTarget.minimum)
                 .padding(.top, isPane ? DesignTokens.HomePane.linkGap : DesignTokens.Spacing.none)

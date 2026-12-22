@@ -11,11 +11,18 @@ struct HomeHeroCardTodayNoteTests {
         let width: CGFloat
         let height: CGFloat
         let dateBottom: CGFloat
+        /// A sideways notch pushes the start date in.
+        var notch: CGFloat = 0
     }
 
     nonisolated private static let plots = [
         Plot(width: 393, height: 150, dateBottom: 8), Plot(width: 418, height: 150, dateBottom: 30),
         Plot(width: 418, height: 214, dateBottom: 30), Plot(width: 418, height: 240, dateBottom: 83),
+    ]
+    /// The open Duo turned the other way, its notch over the start date.
+    nonisolated private static let notched = [
+        Plot(width: 418, height: 150, dateBottom: 30, notch: 62),
+        Plot(width: 418, height: 214, dateBottom: 30, notch: 62),
     ]
     /// « 31 déc. » and « 1er déc. » at the default text size.
     private static let end = CGSize(width: 45, height: 16)
@@ -47,14 +54,24 @@ struct HomeHeroCardTodayNoteTests {
         }
     }
 
-    @Test(arguments: plots)
+    /// The stroke lands under the date's own line, behind the tab bar: the date stays over it.
+    @Test func endDate_neverSinksBelowItsRestingPlace() {
+        let lift = HomeHeroCard.endDateLift(
+            size: Self.end, plot: CGSize(width: 418, height: 240),
+            strokes: [CGPoint(x: 300, y: 200), CGPoint(x: 418, y: 238)], bottomInset: 83
+        )
+        #expect(lift == 0)
+    }
+
+    @Test(arguments: plots + notched)
     func earlyNote_neverTouchesTheStartDate(plot: Plot) throws {
-        for day in 1 ... 5 {
+        for day in 1 ... 9 {
             for balance in stride(from: -800, through: 5_000, by: 100) {
-                let drawing = try Self.drawing([(day, balance)], in: plot)
+                // The plan's own big payment, made early: the pace stays flat and the dot low.
+                let drawing = try Self.drawing([(day, balance)], opening: balance - 500, in: plot)
                 guard drawing.note == .above else { continue }
                 let isBeside = drawing.points[1].x + drawing.note.offset.width
-                    >= DesignTokens.HomeChart.dateInset + Self.start.width
+                    >= plot.notch + DesignTokens.HomeChart.dateInset + Self.start.width
                 let bottom = drawing.dot + Self.standoff - drawing.note.offset.height + drawing.lift
                 #expect(
                     isBeside || bottom >= plot.dateBottom + Self.start.height || bottom + Self.line <= plot.dateBottom,
@@ -63,7 +80,7 @@ struct HomeHeroCardTodayNoteTests {
             }
         }
         // Past the date's own width, the words stay where the board has them.
-        #expect(try Self.drawing([(8, 1_600)], in: plot).lift == 0)
+        #expect(try Self.drawing([(12, 1_600)], in: plot).lift == 0)
     }
 
     // MARK: - The plot, measured up from its bottom
@@ -93,13 +110,15 @@ struct HomeHeroCardTodayNoteTests {
         )
     }
 
-    /// 5'000 on pay day, then each step's balance.
-    private static func drawing(_ steps: [(Int, Int)], in plot: Plot) throws -> Drawing {
+    /// 5'000 on pay day, then each step's balance; `opening`, where the plan lands the month.
+    private static func drawing(_ steps: [(Int, Int)], opening: Int = 1_500, in plot: Plot) throws -> Drawing {
         let current = try #require(steps.last)
         let real = [BudgetFormulas.BalanceTrajectory.Point(day: 0, balance: 5_000)]
             + steps.map { .init(day: $0.0, balance: Decimal($0.1)) }
         let trajectory = BudgetFormulas.BalanceTrajectory(
-            landing: [.init(day: 0, balance: 1_500), .init(day: current.0, balance: Decimal(current.1 - 500))],
+            landing: [
+                .init(day: 0, balance: Decimal(opening)), .init(day: current.0, balance: Decimal(current.1 - 500)),
+            ],
             plannedAvailable: 5_000, real: real, driftDate: nil, plannedOutflows: 3_500,
             today: current.0, totalDays: 31
         )
@@ -114,8 +133,8 @@ struct HomeHeroCardTodayNoteTests {
             return CGPoint(x: plot.width * CGFloat(point.day) / 31, y: plot.height * CGFloat(share))
         }
         let lift = HomeHeroCard.todayNoteLift(note, for: trajectory, over: HomeHeroCard.PeriodDates(
-            plot: CGSize(width: plot.width, height: plot.height), bottomInset: plot.dateBottom,
-            start: start, end: end
+            plot: CGSize(width: plot.width, height: plot.height), leadingInset: plot.notch,
+            bottomInset: plot.dateBottom, start: start, end: end
         ))
         return Drawing(note: note, lift: lift, points: points, dot: plot.height - points[real.count - 1].y)
     }

@@ -13,13 +13,13 @@ struct FactChip: View {
 
     let label: String
     var tone: Tone = .neutral
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Text(label)
             .font(PulpeTypography.captionSemibold)
             .foregroundStyle(foreground)
-            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+            // Wraps in a narrow tile rather than losing the word that says what happened.
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, DesignTokens.Spacing.sm)
             .padding(.vertical, DesignTokens.Spacing.xxs)
             .background(surface, in: Capsule())

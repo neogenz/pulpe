@@ -65,23 +65,14 @@ struct FormTextField<Field: Hashable>: View {
         }
     }
 
-    /// V2 input: white, 14pt radius, 1pt `outline` border, 2pt accent border while focused.
     private var textField: some View {
-        let isFocused = focusBinding.wrappedValue == field
         // The V2 placeholder ink, darker than the system's, so an empty field still reads.
         return TextField(hint, text: $text, prompt: Text(hint).foregroundStyle(Color.textTertiary))
             .font(PulpeTypography.bodyLarge)
             .submitLabel(.done)
             .padding(.horizontal, DesignTokens.CornerRadius.input)
             .frame(minHeight: DesignTokens.FrameHeight.input)
-            .background(Color.surface, in: .rect(cornerRadius: DesignTokens.CornerRadius.input))
-            .overlay {
-                RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.input)
-                    .strokeBorder(
-                        isFocused ? Color.pulpePrimary : Color.outline,
-                        lineWidth: isFocused ? DesignTokens.Control.inputFocusBorder : DesignTokens.BorderWidth.thin
-                    )
-            }
+            .pulpeInputFrame(isFocused: focusBinding.wrappedValue == field)
             .contentShape(.interaction, Rectangle())
             // See type documentation — `Button` would not focus the inner `TextField` with this layout.
             .onTapGesture { focusBinding.wrappedValue = field }
@@ -90,6 +81,20 @@ struct FormTextField<Field: Hashable>: View {
             .onSubmit {
                 focusBinding.wrappedValue = nil
                 onSubmit?()
+            }
+    }
+}
+
+extension View {
+    /// V2 input: white, 14pt radius, 1pt `outline` border, 2pt accent border while focused.
+    func pulpeInputFrame(isFocused: Bool) -> some View {
+        background(Color.surface, in: .rect(cornerRadius: DesignTokens.CornerRadius.input))
+            .overlay {
+                RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.input)
+                    .strokeBorder(
+                        isFocused ? Color.pulpePrimary : Color.outline,
+                        lineWidth: isFocused ? DesignTokens.Control.inputFocusBorder : DesignTokens.BorderWidth.thin
+                    )
             }
     }
 }

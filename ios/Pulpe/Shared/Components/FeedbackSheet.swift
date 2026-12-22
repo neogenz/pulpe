@@ -20,6 +20,7 @@ struct FeedbackSheet: View {
     }
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @FocusState private var focusedField: Field?
     @State private var viewModel: FeedbackViewModel
     @State private var showsDetails = false
@@ -212,22 +213,14 @@ struct FeedbackSheet: View {
                     prompt: Text("Un commentaire à ajouter ?").foregroundStyle(Color.textTertiary),
                     axis: .vertical
                 )
-                .lineLimit(3...6)
+                // Taller than the room over the keyboard, it would hide the line being written.
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3...3 : 3...6)
                 .font(PulpeTypography.bodyLarge)
                 .textFieldStyle(.plain)
                 .padding(DesignTokens.Spacing.lg)
-                .background(Color.surface, in: .rect(cornerRadius: DesignTokens.CornerRadius.input))
+                .pulpeInputFrame(isFocused: focusedField == .comment)
                 .contentShape(.interaction, Rectangle())
                 .onTapGesture { focusedField = .comment }
-                .overlay {
-                    RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.input)
-                        .strokeBorder(
-                            focusedField == .comment ? Color.pulpePrimary : Color.outline,
-                            lineWidth: focusedField == .comment
-                                ? DesignTokens.Control.inputFocusBorder
-                                : DesignTokens.BorderWidth.thin
-                        )
-                }
                 .focused($focusedField, equals: .comment)
                 .accessibilityLabel("Commentaire facultatif")
                 .accessibilityIdentifier("feedbackComment")
