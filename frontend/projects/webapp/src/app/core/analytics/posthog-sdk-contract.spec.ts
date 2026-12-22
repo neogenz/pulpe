@@ -198,7 +198,7 @@ describe('PostHog SDK replay contract', () => {
     expect(JSON.stringify(exception)).not.toContain(PRIVATE_SENTINEL);
   });
 
-  it('should keep private attributes and copied text out of a real recording', () => {
+  it('should keep private attributes and copied text out of a real recording', async () => {
     const snapshots: string[] = [];
     const describedBy = document.createElement('div');
     describedBy.className = 'cdk-describedby-message-container';
@@ -240,11 +240,19 @@ describe('PostHog SDK replay contract', () => {
       },
     });
     posthog.startSessionRecording(true);
+    for (const name of REPLAY_MASKED_ATTRIBUTES) {
+      label.setAttribute(name, `${PRIVATE_SENTINEL} updated`);
+    }
+    for (const copy of copies) copy.textContent = `${PRIVATE_SENTINEL} updated`;
+    label.className = 'text-body-large';
+    // The recorder reads DOM changes in a MutationObserver callback.
+    await new Promise((done) => setTimeout(done));
     posthog.stopSessionRecording();
     document.title = initialTitle;
 
     expect(snapshots.join()).toContain(SAFE_PRODUCT_TEXT);
     expect(snapshots.join()).toContain('text-body-small');
+    expect(snapshots.join()).toContain('text-body-large');
     expect(snapshots.join()).not.toContain(PRIVATE_SENTINEL);
   });
 
