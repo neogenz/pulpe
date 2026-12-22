@@ -171,13 +171,12 @@ describe('SupabaseAccountDeletionRepository', () => {
     });
   });
 
-  describe('listLinearIssueIds', () => {
+  describe('listLinearIssues', () => {
     const clientAnswering = (...pages: { data: unknown; error: unknown }[]) => {
       let call = 0;
       const query = {
         select: mock(() => query),
         eq: mock(() => query),
-        not: mock(() => query),
         order: mock(() => query),
         range: mock(() => Promise.resolve(pages[call++])),
       };
@@ -188,41 +187,47 @@ describe('SupabaseAccountDeletionRepository', () => {
       return { client, query };
     };
 
-    it("returns the user's Linear issue identifiers", async () => {
+    it("returns the user's Linear issues, by message id when no number was saved", async () => {
       const { client, query } = clientAnswering({
-        data: [{ linear_issue_id: 'PUL-500' }, { linear_issue_id: 'PUL-501' }],
+        data: [
+          { id: 'message-1', linear_issue_id: 'PUL-500' },
+          { id: 'message-2', linear_issue_id: null },
+        ],
         error: null,
       });
 
-      expect(await repo.listLinearIssueIds('user-1')).toEqual([
-        'PUL-500',
-        'PUL-501',
+      expect(await repo.listLinearIssues('user-1')).toEqual([
+        { id: 'PUL-500', isConfirmed: true },
+        { id: 'message-2', isConfirmed: false },
       ]);
       expect(client.from).toHaveBeenCalledWith('user_suggestion');
       expect(query.eq).toHaveBeenCalledWith('user_id', 'user-1');
-      expect(query.not).toHaveBeenCalledWith('linear_issue_id', 'is', null);
     });
 
     it('reads past the 1000-row page limit', async () => {
       const fullPage = Array.from({ length: 1000 }, (_, i) => ({
+        id: `message-${i}`,
         linear_issue_id: `PUL-${i}`,
       }));
       const { query } = clientAnswering(
         { data: fullPage, error: null },
-        { data: [{ linear_issue_id: 'PUL-1000' }], error: null },
+        {
+          data: [{ id: 'message-1000', linear_issue_id: 'PUL-1000' }],
+          error: null,
+        },
       );
 
-      const ids = await repo.listLinearIssueIds('user-1');
+      const issues = await repo.listLinearIssues('user-1');
 
-      expect(ids).toHaveLength(1001);
-      expect(ids.at(-1)).toBe('PUL-1000');
+      expect(issues).toHaveLength(1001);
+      expect(issues.at(-1)?.id).toBe('PUL-1000');
       expect(query.range).toHaveBeenCalledWith(1000, 1999);
     });
 
     it('throws when the read fails', async () => {
       clientAnswering({ data: null, error: new Error('read failed') });
 
-      await expect(repo.listLinearIssueIds('user-1')).rejects.toThrow(
+      await expect(repo.listLinearIssues('user-1')).rejects.toThrow(
         'read failed',
       );
     });

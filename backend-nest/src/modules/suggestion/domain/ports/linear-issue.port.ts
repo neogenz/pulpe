@@ -1,6 +1,7 @@
 export const LINEAR_ISSUE_PORT = Symbol('LINEAR_ISSUE_PORT');
 
 export interface LinearIssueInput {
+  id: string;
   teamId: string;
   stateId: string;
   labelIds: string[];

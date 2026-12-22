@@ -11,6 +11,7 @@ import {
 import {
   LINEAR_ISSUE_DELETION_PORT,
   type LinearIssueDeletionPort,
+  type LinearIssueReference,
 } from '../domain/ports/linear-issue-deletion.port';
 import type { ScheduledDeletionUser } from '../domain/account-deletion.entity';
 
@@ -91,10 +92,10 @@ export class CleanupExpiredDeletionsUseCase {
   ): Promise<PromiseSettledResult<void>[]> {
     return Promise.allSettled(
       users.map(async (user) => {
-        let linearIssueIds: string[];
+        let linearIssues: LinearIssueReference[];
         try {
           // Read before the delete: the cascade removes the rows holding them.
-          linearIssueIds = await this.repo.listLinearIssueIds(user.id);
+          linearIssues = await this.repo.listLinearIssues(user.id);
           await this.repo.deleteUser(user.id);
         } catch (error) {
           this.logger.warn(
@@ -111,7 +112,7 @@ export class CleanupExpiredDeletionsUseCase {
 
         try {
           await this.#deletePostHogPerson(user.id);
-          await this.#deleteLinearIssues(user.id, linearIssueIds);
+          await this.#deleteLinearIssues(user.id, linearIssues);
         } catch (error) {
           this.logger.warn(
             { userId: user.id, err: error },
@@ -141,15 +142,23 @@ export class CleanupExpiredDeletionsUseCase {
     );
   }
 
-  async #deleteLinearIssues(userId: string, issueIds: string[]): Promise<void> {
-    if (issueIds.length === 0) return;
-    const result = await this.linear.deleteIssues(issueIds);
+  async #deleteLinearIssues(
+    userId: string,
+    issues: LinearIssueReference[],
+  ): Promise<void> {
+    if (issues.length === 0) return;
+    const result = await this.linear.deleteIssues(issues);
     if (result.ok) return;
 
-    // Tickets exist only if a key once created them: no key now means it was
-    // removed, and these tickets still hold the user's email.
+    // A confirmed ticket was created with a key: no key now means it was
+    // removed, and the ticket still holds the user's email. The others most
+    // likely never existed, so they raise no alert without a key.
     const linearIssueIds =
-      result.reason === 'disabled' ? issueIds : result.failedIssueIds;
+      result.reason === 'disabled'
+        ? issues.filter((issue) => issue.isConfirmed).map((issue) => issue.id)
+        : result.failedIssueIds;
+    if (linearIssueIds.length === 0) return;
+
     this.logger.warn(
       {
         op: LINEAR_FAILED_OP,

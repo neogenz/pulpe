@@ -70,6 +70,7 @@ describe('SubmitSuggestionUseCase', () => {
     });
     expect(linear.inputs).toEqual([
       {
+        id: row.id,
         teamId: '0555f61b-9e68-4d5b-bc75-11b5b8a7c3d0',
         stateId: 'b13e9a95-abec-421d-967d-30bb5d7bc04b',
         labelIds: ['b34fc073-37c2-4602-b2f3-671816831b60'],

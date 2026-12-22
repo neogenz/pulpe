@@ -4,6 +4,7 @@ import type { LinearIssueInput } from '../../domain/ports/linear-issue.port';
 import { HttpLinearIssueAdapter } from './http-linear-issue.adapter';
 
 const input: LinearIssueInput = {
+  id: 'b9c1f6c2-6e1a-4f55-9d0c-2f9a3e7b1c11',
   teamId: 'team',
   stateId: 'triage',
   labelIds: ['label'],

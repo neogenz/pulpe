@@ -3,6 +3,7 @@ import { type InfoLogger, InjectInfoLogger } from '@common/logger';
 import { SupabaseService } from '@modules/supabase/supabase.service';
 import { fetchAllPages } from '@common/utils/postgrest-pagination';
 import type { AccountDeletionRepositoryPort } from '../../domain/ports/account-deletion-repository.port';
+import type { LinearIssueReference } from '../../domain/ports/linear-issue-deletion.port';
 import { AccountDeletionInvariants } from '../../domain/account-deletion.invariants';
 import type { ScheduledDeletionUser } from '../../domain/account-deletion.entity';
 
@@ -52,20 +53,20 @@ export class SupabaseAccountDeletionRepository implements AccountDeletionReposit
     if (error) throw error;
   }
 
-  async listLinearIssueIds(userId: string): Promise<string[]> {
+  async listLinearIssues(userId: string): Promise<LinearIssueReference[]> {
     const client = this.supabaseService.getServiceRoleClient();
     const rows = await fetchAllPages((from, to) =>
       client
         .from('user_suggestion')
-        .select('linear_issue_id')
+        .select('id, linear_issue_id')
         .eq('user_id', userId)
-        .not('linear_issue_id', 'is', null)
         .order('id', { ascending: true })
         .range(from, to),
     );
-    return rows.flatMap((row) =>
-      row.linear_issue_id ? [row.linear_issue_id] : [],
-    );
+    return rows.map((row) => ({
+      id: row.linear_issue_id ?? row.id,
+      isConfirmed: row.linear_issue_id !== null,
+    }));
   }
 
   #filterExpired(

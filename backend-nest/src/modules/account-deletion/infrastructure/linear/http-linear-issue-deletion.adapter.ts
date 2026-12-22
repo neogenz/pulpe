@@ -4,6 +4,7 @@ import { type InfoLogger, InjectInfoLogger } from '@common/logger';
 import type {
   LinearIssueDeletionPort,
   LinearIssueDeletionResult,
+  LinearIssueReference,
 } from '../../domain/ports/linear-issue-deletion.port';
 
 const LINEAR_GRAPHQL_URL = 'https://api.linear.app/graphql';
@@ -14,6 +15,15 @@ const LINEAR_TIMEOUT_MS = 5000;
 const ISSUE_DELETE_MUTATION = `mutation IssueDelete($id: String!) {
   issueDelete(id: $id) { success }
 }`;
+
+interface IssueDeleteResponse {
+  errors?: { message?: string }[];
+  data?: { issueDelete?: { success?: boolean } };
+}
+
+// Linear has no dedicated error code for it: `INPUT_ERROR` covers any bad input.
+const isUnknownIssue = (body: IssueDeleteResponse | null): boolean =>
+  body?.errors?.[0]?.message?.startsWith('Entity not found') ?? false;
 
 /**
  * Deletes the Linear issues opened from a user's « Une idée ? Un souci ? »
@@ -33,13 +43,15 @@ export class HttpLinearIssueDeletionAdapter implements LinearIssueDeletionPort {
     this.#apiKey = configService.get<string>('LINEAR_API_KEY') || undefined;
   }
 
-  async deleteIssues(issueIds: string[]): Promise<LinearIssueDeletionResult> {
+  async deleteIssues(
+    issues: LinearIssueReference[],
+  ): Promise<LinearIssueDeletionResult> {
     if (!this.#apiKey) return { ok: false, reason: 'disabled' };
 
     const failedIssueIds: string[] = [];
-    for (const issueId of issueIds) {
-      if (!(await this.#deleteIssue(issueId, this.#apiKey))) {
-        failedIssueIds.push(issueId);
+    for (const issue of issues) {
+      if (!(await this.#deleteIssue(issue, this.#apiKey))) {
+        failedIssueIds.push(issue.id);
       }
     }
     return failedIssueIds.length === 0
@@ -47,7 +59,10 @@ export class HttpLinearIssueDeletionAdapter implements LinearIssueDeletionPort {
       : { ok: false, reason: 'failed', failedIssueIds };
   }
 
-  async #deleteIssue(issueId: string, apiKey: string): Promise<boolean> {
+  async #deleteIssue(
+    { id: issueId, isConfirmed }: LinearIssueReference,
+    apiKey: string,
+  ): Promise<boolean> {
     try {
       const response = await fetch(LINEAR_GRAPHQL_URL, {
         method: 'POST',
@@ -59,13 +74,13 @@ export class HttpLinearIssueDeletionAdapter implements LinearIssueDeletionPort {
         }),
         signal: AbortSignal.timeout(LINEAR_TIMEOUT_MS),
       });
-      const body = (await response.json().catch(() => null)) as {
-        errors?: unknown;
-        data?: { issueDelete?: { success?: boolean } };
-      } | null;
+      const body = (await response
+        .json()
+        .catch(() => null)) as IssueDeleteResponse | null;
       if (response.ok && !body?.errors && body?.data?.issueDelete?.success) {
         return true;
       }
+      if (!isConfirmed && isUnknownIssue(body)) return true;
       this.logger.warn(
         { issueId, statusCode: response.status, errors: body?.errors },
         'Linear issueDelete did not delete the issue',

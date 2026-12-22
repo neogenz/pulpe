@@ -2,7 +2,10 @@ import { describe, it, expect, beforeEach, mock } from 'bun:test';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { ACCOUNT_DELETION_REPOSITORY } from '../domain/ports/account-deletion-repository.port';
 import { POSTHOG_PERSON_DELETION_PORT } from '../domain/ports/posthog-person-deletion.port';
-import { LINEAR_ISSUE_DELETION_PORT } from '../domain/ports/linear-issue-deletion.port';
+import {
+  LINEAR_ISSUE_DELETION_PORT,
+  type LinearIssueReference,
+} from '../domain/ports/linear-issue-deletion.port';
 import { CleanupExpiredDeletionsUseCase } from './cleanup-expired-deletions.use-case';
 
 const findLogCall = (calls: unknown[][], op: string): unknown[] | undefined =>
@@ -14,12 +17,21 @@ const findLogCall = (calls: unknown[][], op: string): unknown[] | undefined =>
       (payload as { op: unknown }).op === op,
   );
 
+const confirmed = (id: string): LinearIssueReference => ({
+  id,
+  isConfirmed: true,
+});
+const unconfirmed = (id: string): LinearIssueReference => ({
+  id,
+  isConfirmed: false,
+});
+
 describe('CleanupExpiredDeletionsUseCase', () => {
   let useCase: CleanupExpiredDeletionsUseCase;
   let mockRepo: {
     listExpiredScheduledUsers: ReturnType<typeof mock>;
     deleteUser: ReturnType<typeof mock>;
-    listLinearIssueIds: ReturnType<typeof mock>;
+    listLinearIssues: ReturnType<typeof mock>;
   };
   let mockLinear: {
     deleteIssues: ReturnType<typeof mock>;
@@ -36,7 +48,7 @@ describe('CleanupExpiredDeletionsUseCase', () => {
     mockRepo = {
       listExpiredScheduledUsers: mock(async () => []),
       deleteUser: mock(async () => {}),
-      listLinearIssueIds: mock(async (): Promise<string[]> => []),
+      listLinearIssues: mock(async (): Promise<LinearIssueReference[]> => []),
     };
     mockLinear = { deleteIssues: mock(async () => ({ ok: true })) };
     mockPosthog = {
@@ -289,9 +301,9 @@ describe('CleanupExpiredDeletionsUseCase', () => {
       mockRepo.listExpiredScheduledUsers = mock(async () => [
         { id: 'user-1', email: 'a@example.com' },
       ]);
-      mockRepo.listLinearIssueIds = mock(async () => {
+      mockRepo.listLinearIssues = mock(async () => {
         steps.push('read');
-        return ['PUL-500', 'PUL-501'];
+        return [confirmed('PUL-500'), unconfirmed('message-2')];
       });
       mockRepo.deleteUser = mock(async () => {
         steps.push('delete user');
@@ -304,10 +316,10 @@ describe('CleanupExpiredDeletionsUseCase', () => {
       await useCase.execute();
 
       expect(steps).toEqual(['read', 'delete user', 'delete issues']);
-      expect(mockRepo.listLinearIssueIds).toHaveBeenCalledWith('user-1');
+      expect(mockRepo.listLinearIssues).toHaveBeenCalledWith('user-1');
       expect(mockLinear.deleteIssues).toHaveBeenCalledWith([
-        'PUL-500',
-        'PUL-501',
+        confirmed('PUL-500'),
+        unconfirmed('message-2'),
       ]);
     });
 
@@ -325,7 +337,7 @@ describe('CleanupExpiredDeletionsUseCase', () => {
       mockRepo.listExpiredScheduledUsers = mock(async () => [
         { id: 'user-1', email: 'a@example.com' },
       ]);
-      mockRepo.listLinearIssueIds = mock(async () => {
+      mockRepo.listLinearIssues = mock(async () => {
         throw new Error('read failed');
       });
 
@@ -345,11 +357,14 @@ describe('CleanupExpiredDeletionsUseCase', () => {
       mockRepo.listExpiredScheduledUsers = mock(async () => [
         { id: 'user-1', email: 'a@example.com' },
       ]);
-      mockRepo.listLinearIssueIds = mock(async () => ['PUL-500', 'PUL-501']);
+      mockRepo.listLinearIssues = mock(async () => [
+        confirmed('PUL-500'),
+        unconfirmed('message-2'),
+      ]);
       mockLinear.deleteIssues = mock(async () => ({
         ok: false,
         reason: 'failed' as const,
-        failedIssueIds: ['PUL-501'],
+        failedIssueIds: ['message-2'],
       }));
 
       await useCase.execute();
@@ -362,15 +377,18 @@ describe('CleanupExpiredDeletionsUseCase', () => {
         op: 'accountDeletion.linear.failed',
         severity: 'critical',
         userId: 'user-1',
-        linearIssueIds: ['PUL-501'],
+        linearIssueIds: ['message-2'],
       });
     });
 
-    it('names every issue left in Linear when the key is gone', async () => {
+    it('names only the confirmed issues when the key is gone', async () => {
       mockRepo.listExpiredScheduledUsers = mock(async () => [
         { id: 'user-1', email: 'a@example.com' },
       ]);
-      mockRepo.listLinearIssueIds = mock(async () => ['PUL-500']);
+      mockRepo.listLinearIssues = mock(async () => [
+        confirmed('PUL-500'),
+        unconfirmed('message-2'),
+      ]);
       mockLinear.deleteIssues = mock(async () => ({
         ok: false,
         reason: 'disabled' as const,
@@ -386,6 +404,22 @@ describe('CleanupExpiredDeletionsUseCase', () => {
       expect(
         (linearFailedWarn![0] as { linearIssueIds: string[] }).linearIssueIds,
       ).toEqual(['PUL-500']);
+    });
+
+    it('raises no alert without a key when no issue was ever confirmed', async () => {
+      mockRepo.listExpiredScheduledUsers = mock(async () => [
+        { id: 'user-1', email: 'a@example.com' },
+      ]);
+      mockRepo.listLinearIssues = mock(async () => [unconfirmed('message-1')]);
+      mockLinear.deleteIssues = mock(async () => ({
+        ok: false,
+        reason: 'disabled' as const,
+      }));
+
+      await useCase.execute();
+
+      expect(mockRepo.deleteUser).toHaveBeenCalledWith('user-1');
+      expect(mockLogger.warn).not.toHaveBeenCalled();
     });
   });
 });

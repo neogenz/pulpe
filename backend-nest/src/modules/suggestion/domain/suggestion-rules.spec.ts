@@ -121,6 +121,7 @@ describe('suggestionIssueInput', () => {
         'a@b.c',
       );
 
+      expect(input.id).toBe('id-1');
       expect(input.teamId).toBe('0555f61b-9e68-4d5b-bc75-11b5b8a7c3d0');
       expect(input.stateId).toBe('b13e9a95-abec-421d-967d-30bb5d7bc04b');
       expect(input.labelIds).toEqual([labelId]);

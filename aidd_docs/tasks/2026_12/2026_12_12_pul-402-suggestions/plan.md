@@ -7,7 +7,7 @@ status: pending
 
 Source: Linear PUL-402 (spec, section 7 rules, AC1-AC35), plus AC36 below
 
-**AC36** Deleting an account also deletes in Linear every issue opened from that account's messages (`issueDelete` without `permanentlyDelete`, which needs an Admin key): the issue goes to Linear's trash, emptied after 30 days, and the privacy policy states this 30-day delay for the Linear copy. The identifiers are read before the account is deleted (the cascade removes `user_suggestion`). A Linear failure leaves the account deleted and logs a critical warning naming the issues to delete by hand; without `LINEAR_API_KEY` an account with tickets gets the same warning. _Unit tests with Linear mocked, integration test on local Supabase._
+**AC36** Deleting an account also deletes in Linear every issue opened from that account's messages (`issueDelete` without `permanentlyDelete`, which needs an Admin key): the issue goes to Linear's trash, emptied after 30 days, and the privacy policy states this 30-day delay for the Linear copy. The identifiers are read before the account is deleted (the cascade removes `user_suggestion`). Each issue is created with the message id as its Linear id, so a message without a saved number (Linear answered after the timeout, or the number could not be written) is deleted by that id; « Entity not found » then means no issue was ever created and raises no warning. A Linear failure leaves the account deleted and logs a critical warning naming the issues to delete by hand; without `LINEAR_API_KEY` an account with saved ticket numbers gets the same warning, and one without any gets none. _Unit tests with Linear mocked, integration test on local Supabase._
 
 ## Phases
 

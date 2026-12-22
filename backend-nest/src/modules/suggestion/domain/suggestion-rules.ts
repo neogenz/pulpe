@@ -74,6 +74,9 @@ export function suggestionIssueInput(
   email: string,
 ): LinearIssueInput {
   return {
+    // Account deletion finds the ticket by this id when its number was never
+    // saved, for example when Linear created it after our timeout.
+    id: suggestionId,
     teamId: LINEAR_TARGET.TEAM_ID,
     stateId: LINEAR_TARGET.TRIAGE_STATE_ID,
     labelIds: [categoryLabel(suggestion.category).id],

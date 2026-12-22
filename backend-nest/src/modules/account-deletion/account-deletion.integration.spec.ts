@@ -12,6 +12,7 @@ import {
 import {
   LINEAR_ISSUE_DELETION_PORT,
   type LinearIssueDeletionPort,
+  type LinearIssueReference,
 } from './domain/ports/linear-issue-deletion.port';
 import type { Database } from '../../types/database.types';
 import {
@@ -23,10 +24,10 @@ const stubPostHogPort: PostHogPersonDeletionPort = {
   deletePerson: async () => ({ ok: true, statusCode: 202 }),
 };
 
-const deletedLinearIssueIds: string[][] = [];
+const deletedLinearIssues: LinearIssueReference[] = [];
 const stubLinearPort: LinearIssueDeletionPort = {
-  deleteIssues: async (issueIds) => {
-    deletedLinearIssueIds.push(issueIds);
+  deleteIssues: async (issues) => {
+    deletedLinearIssues.push(...issues);
     return { ok: true };
   },
 };
@@ -41,6 +42,7 @@ describe('AccountDeletionService Integration', () => {
   let testTemplateId: string;
   let testBudgetId: string;
   let testTransactionId: string;
+  let unconfirmedSuggestionId: string;
 
   beforeAll(async () => {
     const env = await ensureSupabaseAvailable().catch((error) => {
@@ -80,6 +82,7 @@ describe('AccountDeletionService Integration', () => {
     testTemplateId = crypto.randomUUID();
     testBudgetId = crypto.randomUUID();
     testTransactionId = crypto.randomUUID();
+    unconfirmedSuggestionId = crypto.randomUUID();
 
     const scheduledDeletionAt = new Date(
       Date.now() - FOUR_DAYS_MS,
@@ -154,17 +157,23 @@ describe('AccountDeletionService Integration', () => {
       );
     }
 
+    const suggestion = {
+      user_id: testUserId,
+      message: 'Integration test suggestion',
+      platform: 'web',
+      app_version: '1.0.0',
+      screen: '/dashboard',
+    };
     const { error: suggestionError } = await adminClient
       .from('user_suggestion')
-      .insert({
-        id: crypto.randomUUID(),
-        user_id: testUserId,
-        message: 'Integration test suggestion',
-        platform: 'web',
-        app_version: '1.0.0',
-        screen: '/dashboard',
-        linear_issue_id: 'PUL-9999',
-      });
+      .insert([
+        {
+          ...suggestion,
+          id: crypto.randomUUID(),
+          linear_issue_id: 'PUL-9999',
+        },
+        { ...suggestion, id: unconfirmedSuggestionId, linear_issue_id: null },
+      ]);
 
     if (suggestionError) {
       throw new Error(
@@ -214,7 +223,14 @@ describe('AccountDeletionService Integration', () => {
     await useCase.execute();
 
     // The local database is shared: other expired users may be deleted too.
-    expect(deletedLinearIssueIds).toContainEqual(['PUL-9999']);
+    expect(deletedLinearIssues).toContainEqual({
+      id: 'PUL-9999',
+      isConfirmed: true,
+    });
+    expect(deletedLinearIssues).toContainEqual({
+      id: unconfirmedSuggestionId,
+      isConfirmed: false,
+    });
     const { data: suggestionsAfter } = await adminClient
       .from('user_suggestion')
       .select('id')
