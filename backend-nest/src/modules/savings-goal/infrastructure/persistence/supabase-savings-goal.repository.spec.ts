@@ -1932,6 +1932,36 @@ describe('SupabaseSavingsGoalRepository', () => {
       );
     });
 
+    it('lets a refused vault key reach the client under its own code', async () => {
+      const rpc = jest.fn().mockResolvedValue({
+        data: {
+          goalId,
+          templateLines: [],
+          budgets: [],
+          withdrawals: [],
+          revision,
+        },
+        error: null,
+      });
+      const provider = {
+        get client() {
+          return { rpc } as unknown as AuthenticatedSupabaseClient;
+        },
+        get user() {
+          return mockUser;
+        },
+      } as AuthenticatedSupabaseProvider;
+      const encryption = createMockEncryption();
+      (encryption.getDekFor as jest.Mock).mockRejectedValue(
+        new BusinessException(ERROR_DEFINITIONS.ENCRYPTION_KEY_CHECK_FAILED),
+      );
+      const repo = new SupabaseSavingsGoalRepository(provider, encryption);
+
+      await expect(repo.getDeletionImpact(goalId)).rejects.toMatchObject({
+        code: ERROR_DEFINITIONS.ENCRYPTION_KEY_CHECK_FAILED.code,
+      });
+    });
+
     it('sends the exact mode and revision and deduplicates touched budgets', async () => {
       const rpc = jest.fn().mockResolvedValue({
         data: [{ budget_id: budgetId }, { budget_id: budgetId }],
