@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { BackHandler } from "react-native";
 
 import ResetPasswordScreen from "@/app/reset-password";
@@ -11,6 +11,7 @@ import { endRecoverySession } from "@/core/auth/session-store";
 const mockBackHandlers: Parameters<typeof BackHandler.addEventListener>[1][] =
   [];
 const mockRouterReplace = jest.fn();
+let mockStatus = "unauthenticated";
 
 jest.mock("expo-router", () => ({
   Redirect: () => null,
@@ -28,7 +29,7 @@ jest.mock("@/core/auth/password-recovery", () => ({
 jest.mock("@/core/auth/session-store", () => ({
   endRecoverySession: jest.fn(),
   useSessionStore: (selector: (state: { status: string }) => unknown) =>
-    selector({ status: "unauthenticated" }),
+    selector({ status: mockStatus }),
 }));
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -69,6 +70,7 @@ async function submitPassword(
 describe("password reset route", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockStatus = "unauthenticated";
     mockBackHandlers.length = 0;
     mockedBeginRecovery.mockResolvedValue(undefined);
     mockedUpdatePassword.mockResolvedValue(undefined);
@@ -96,6 +98,39 @@ describe("password reset route", () => {
     );
     await fireEvent.press(view.getByText("common.backToSignIn"));
     await waitFor(() => expect(mockRouterReplace).toHaveBeenCalledWith("/"));
+  });
+
+  // Opening the recovery session signs the person in before the call answers.
+  it("shows the form when the session opens before the recovery has answered", async () => {
+    let answer: () => void = () => undefined;
+    mockedBeginRecovery.mockReturnValue(
+      new Promise((resolve) => {
+        answer = () => resolve(undefined);
+      }),
+    );
+    const view = await render(<ResetPasswordScreen />);
+
+    mockStatus = "authenticated";
+    await view.rerender(<ResetPasswordScreen />);
+    await act(async () => answer());
+
+    expect(view.getByTestId("reset-password")).toBeOnTheScreen();
+    expect(mockedEndRecovery).not.toHaveBeenCalled();
+  });
+
+  it("closes the recovery session of a page left before it answered", async () => {
+    let answer: () => void = () => undefined;
+    mockedBeginRecovery.mockReturnValue(
+      new Promise((resolve) => {
+        answer = () => resolve(undefined);
+      }),
+    );
+    const view = await render(<ResetPasswordScreen />);
+
+    await view.unmount();
+    await act(async () => answer());
+
+    expect(mockedEndRecovery).toHaveBeenCalledTimes(1);
   });
 
   it("asks for a new link over sign-in when this one is no good", async () => {

@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { useRef, useState } from "react";
-import { Linking, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, StyleSheet, Text, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { API_ERROR_CODES } from "pulpe-shared";
@@ -15,6 +15,7 @@ import { DiscControl } from "@/core/ui/disc-control";
 import { EntryDisc } from "@/core/ui/entry-disc";
 import { EntryError } from "@/core/ui/entry-error";
 import { useKeyboardHeight } from "@/core/ui/keyboard-inset";
+import { FieldBlock, KeyboardScrollView } from "@/core/ui/keyboard-scroll";
 import { useV2Colors } from "@/core/ui/scheme-colors";
 import {
   FormCard,
@@ -35,6 +36,7 @@ import {
   isCompleteRecoveryKey,
   RECOVERY_KEY_LENGTH,
   stripRecoveryKey,
+  wrapAtDashes,
 } from "@/core/vault/recovery-key";
 import { recoverVaultWithKey } from "@/core/vault/vault-store";
 import { PIN_LENGTH, PinPad } from "@/ui/pin-pad";
@@ -117,16 +119,7 @@ function RecoveryKeyStep({
         />
       </View>
 
-      {/* The recovery key is typed with the system keyboard, and the window
-          does not shrink for it: padding by its inset keeps the field and
-          "Continuer" above the keys. */}
-      <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          { paddingBottom: SPACING.md + keyboardHeight },
-        ]}
-        keyboardShouldPersistTaps="handled"
-      >
+      <KeyboardScrollView contentContainerStyle={styles.content}>
         <View style={styles.intro}>
           <EntryDisc icon="key-outline" />
           <Text
@@ -142,13 +135,13 @@ function RecoveryKeyStep({
           </Text>
         </View>
 
-        <View style={styles.field}>
+        <FieldBlock>
           <SheetLabel>{t("vault.recovery.field")}</SheetLabel>
           <SheetTextField
             testID="recovery-key"
             label={t("vault.recovery.field")}
             placeholder={t("vault.recovery.placeholder")}
-            value={value}
+            value={wrapAtDashes(value)}
             onChangeText={update}
             autoCapitalize="characters"
             autoComplete="off"
@@ -167,7 +160,7 @@ function RecoveryKeyStep({
               })}
             </SheetCaption>
           )}
-        </View>
+        </FieldBlock>
 
         <View style={styles.field}>
           <SheetLabel>{t("vault.recovery.stepsTitle")}</SheetLabel>
@@ -182,34 +175,38 @@ function RecoveryKeyStep({
             ))}
           </FormCard>
         </View>
+      </KeyboardScrollView>
 
-        <View style={styles.actions}>
-          <ActionButton
-            testID="recovery-continue"
-            disabled={!isCompleteRecoveryKey(value)}
-            onPress={onSubmit}
+      {/* Pinned, and lifted by the keyboard the window does not shrink for:
+          "Continuer" stays above the keys while the key is typed. */}
+      <View
+        style={[styles.actions, { paddingBottom: SPACING.md + keyboardHeight }]}
+      >
+        <ActionButton
+          testID="recovery-continue"
+          disabled={!isCompleteRecoveryKey(value)}
+          onPress={onSubmit}
+        >
+          {t("common.continue")}
+        </ActionButton>
+        <View style={styles.support}>
+          <Text
+            style={[
+              styles.supportText,
+              { color: theme.colors.onSurfaceVariant },
+            ]}
           >
-            {t("common.continue")}
+            {t("vault.recovery.lostKey")}
+          </Text>
+          <ActionButton
+            variant="text"
+            size="small"
+            onPress={() => void Linking.openURL(APP_URLS.support)}
+          >
+            {t("common.contactSupport")}
           </ActionButton>
-          <View style={styles.support}>
-            <Text
-              style={[
-                styles.supportText,
-                { color: theme.colors.onSurfaceVariant },
-              ]}
-            >
-              {t("vault.recovery.lostKey")}
-            </Text>
-            <ActionButton
-              variant="text"
-              size="small"
-              onPress={() => void Linking.openURL(APP_URLS.support)}
-            >
-              {t("common.contactSupport")}
-            </ActionButton>
-          </View>
         </View>
-      </ScrollView>
+      </View>
     </SafeAreaView>
   );
 }
@@ -339,6 +336,7 @@ const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
     paddingHorizontal: SHEET.gutter,
+    paddingBottom: SPACING.md,
     gap: SHEET.gap,
   },
   intro: {
@@ -348,7 +346,11 @@ const styles = StyleSheet.create({
   },
   subtitle: { fontSize: 15, lineHeight: 21, textAlign: "center" },
   field: { gap: SPACING.xs + SPACING.xxs },
-  actions: { marginTop: "auto", gap: SPACING.xs, paddingTop: SPACING.md },
+  actions: {
+    gap: SPACING.xs,
+    paddingTop: SPACING.sm,
+    paddingHorizontal: SHEET.gutter,
+  },
   support: {
     flexDirection: "row",
     alignItems: "center",

@@ -10,6 +10,7 @@ import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { EntryDisc } from "@/core/ui/entry-disc";
 import { EntryError } from "@/core/ui/entry-error";
+import { FieldBlock } from "@/core/ui/keyboard-scroll";
 import { FormModal } from "@/core/ui/sheet";
 import {
   SheetCaption,
@@ -89,7 +90,7 @@ export default function ForgotPasswordScreen() {
           >
             {t("auth.forgot.intro")}
           </Text>
-          <View style={styles.field}>
+          <FieldBlock>
             <SheetLabel>{t("common.email")}</SheetLabel>
             <SheetTextField
               testID="forgot-email"
@@ -103,7 +104,7 @@ export default function ForgotPasswordScreen() {
               editable={!isSending}
             />
             <SheetCaption>{t("auth.forgot.reassurance")}</SheetCaption>
-          </View>
+          </FieldBlock>
           {errorMessage !== null && <EntryError>{errorMessage}</EntryError>}
         </>
       )}
@@ -155,7 +156,6 @@ function SentConfirmation({ address }: { address: string }) {
 
 const styles = StyleSheet.create({
   intro: { fontSize: 16, lineHeight: 23 },
-  field: { gap: SPACING.xs + SPACING.xxs },
   confirmation: {
     alignItems: "center",
     gap: SPACING.sm + SPACING.xs,
