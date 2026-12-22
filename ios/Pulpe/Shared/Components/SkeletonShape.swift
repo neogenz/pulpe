@@ -2,7 +2,8 @@ import SwiftUI
 
 // MARK: - Skeleton Building Blocks
 
-/// Configurable rounded rectangle placeholder for skeleton loading states
+/// Configurable rounded rectangle placeholder for skeleton loading states. `width` is the most it
+/// takes: a bar that insisted on it pushed the whole page past the edge of a narrow pane.
 struct SkeletonShape: View {
     var width: CGFloat?
     var height: CGFloat = 16
@@ -11,8 +12,36 @@ struct SkeletonShape: View {
     var body: some View {
         RoundedRectangle(cornerRadius: cornerRadius)
             .fill(Color.skeletonPlaceholder)
-            .frame(width: width, height: height)
+            .frame(idealWidth: width, maxWidth: width)
+            .frame(height: height)
             .accessibilityHidden(true)
+    }
+}
+
+/// A falling line for a curve on its way: a filled block would weigh more than the curve does.
+struct SkeletonCurve: View {
+    var body: some View {
+        CurveShape()
+            .stroke(
+                Color.skeletonPlaceholder,
+                style: StrokeStyle(lineWidth: DesignTokens.Skeleton.curveWidth, lineCap: .round, lineJoin: .round)
+            )
+            // The round caps stay inside the width given.
+            .padding(.horizontal, DesignTokens.Skeleton.curveWidth / 2)
+            .accessibilityHidden(true)
+    }
+
+    private struct CurveShape: Shape {
+        func path(in rect: CGRect) -> Path {
+            Path { path in
+                path.move(to: CGPoint(x: rect.minX, y: rect.minY + rect.height * 0.2))
+                path.addCurve(
+                    to: CGPoint(x: rect.maxX, y: rect.minY + rect.height * 0.75),
+                    control1: CGPoint(x: rect.midX, y: rect.minY + rect.height * 0.2),
+                    control2: CGPoint(x: rect.midX, y: rect.minY + rect.height * 0.75)
+                )
+            }
+        }
     }
 }
 

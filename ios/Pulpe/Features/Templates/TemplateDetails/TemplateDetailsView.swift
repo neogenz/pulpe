@@ -250,7 +250,7 @@ final class TemplateDetailsViewModel {
 // MARK: - Skeleton
 
 /// Same regions as the loaded page: the header, the hero card, a section and its card.
-private struct TemplateDetailsSkeletonView: View {
+struct TemplateDetailsSkeletonView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {

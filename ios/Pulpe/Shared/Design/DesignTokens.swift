@@ -394,6 +394,8 @@ enum DesignTokens {
         static let controlHeight: CGFloat = 36
         static let amountHeight: CGFloat = 44
         static let displayHeight: CGFloat = 56
+        /// Stroke standing for a curve, a little wider than the curve's own.
+        static let curveWidth: CGFloat = 8
         /// Projected month-end home summary.
         static let heroHeight: CGFloat = 240
     }

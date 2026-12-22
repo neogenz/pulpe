@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Loading state for the dashboard. Its regions deliberately follow the loaded screen — the
-/// centred figure and its lines, the curve from edge to edge, « À faire », a few movement rows —
+/// centred figure and its lines, the curve, « À faire », a few movement rows —
 /// so the transition keeps the same visual anchors.
 struct CurrentMonthSkeletonView: View {
     var body: some View {
@@ -22,14 +22,16 @@ struct CurrentMonthSkeletonView: View {
         .accessibilityIdentifier("homeSkeletonRoot")
     }
 
-    /// Figure, its caption and sentence centred, then the curve's band across the whole width.
+    /// Figure, its caption and sentence centred, then a line where the curve will be.
     private var heroSkeleton: some View {
         VStack(spacing: DesignTokens.Spacing.md) {
             SkeletonShape(width: DesignTokens.Skeleton.greetingWidth, height: DesignTokens.Spacing.sectionGap)
             SkeletonShape(width: DesignTokens.Skeleton.greetingWidth, height: DesignTokens.Spacing.md)
             SkeletonShape(width: DesignTokens.Skeleton.greetingWidth, height: DesignTokens.Skeleton.lineHeight)
-            SkeletonShape(height: DesignTokens.HomeChart.height, cornerRadius: DesignTokens.CornerRadius.none)
+            SkeletonCurve()
+                .frame(height: DesignTokens.HomeChart.height)
         }
+        .padding(.horizontal, DesignTokens.Spacing.lg)
         .frame(maxWidth: .infinity)
     }
 

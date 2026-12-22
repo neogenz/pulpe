@@ -157,7 +157,7 @@ struct TemplateListView: View {
 
 /// Same regions as `templateList`: the header, a card of three rows, so nothing shifts when
 /// the models land.
-private struct TemplateListSkeletonView: View {
+struct TemplateListSkeletonView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
