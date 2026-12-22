@@ -4,7 +4,9 @@ import {
   formatDayHeading,
   formatDayMonth,
   formatDayMonthShort,
+  formatDayNumber,
   formatInstantDay,
+  formatInstantDayShort,
   formatIsoDate,
   formatMonthLabel,
   formatMonthName,
@@ -194,6 +196,28 @@ describe("formatNamedDayShort", () => {
   it("gives any other day as the short date alone", () => {
     expect(formatNamedDayShort(new Date(2026, 9, 20), now, "fr")).toBe(
       "20 oct.",
+    );
+  });
+});
+
+describe("formatDayNumber", () => {
+  it("writes the first as an ordinal where the language does", () => {
+    expect(formatDayNumber(1, "fr")).toBe("1er");
+    expect(formatDayNumber(1, "it-CH")).toBe("1º");
+    expect(formatDayNumber(1, "de")).toBe("1");
+    expect(formatDayNumber(25, "fr")).toBe("25");
+  });
+});
+
+describe("formatInstantDayShort", () => {
+  const now = new Date(2026, 11, 22);
+
+  it("drops the year while it is the current one, and keeps another", () => {
+    expect(formatInstantDayShort("2026-10-12T10:00:00.000Z", now, "fr")).toBe(
+      "12 oct.",
+    );
+    expect(formatInstantDayShort("2025-10-12T10:00:00.000Z", now, "fr")).toBe(
+      "12 oct. 2025",
     );
   });
 });

@@ -136,6 +136,12 @@ export function formatDayMonthShort(
     : short;
 }
 
+/** The day as a sentence writes it: `25`, but `1er` and `1º`. */
+export function formatDayNumber(day: number, locale: string): string {
+  const ordinal = FIRST_DAY_ORDINALS[locale.slice(0, 2).toLowerCase()];
+  return day === 1 && ordinal !== undefined ? ordinal : `${day}`;
+}
+
 const FIRST_DAY_ORDINALS: Partial<Record<string, string>> = {
   fr: "1er",
   it: "1º",
@@ -236,6 +242,18 @@ export function formatInstantDay(
   locale: string = DATE_LOCALE,
 ): string {
   return formatIsoDate(toIsoDate(new Date(instant)), locale);
+}
+
+/** The same day without its year while that year is the current one. */
+export function formatInstantDayShort(
+  instant: string,
+  now: Date,
+  locale: string = DATE_LOCALE,
+): string {
+  const date = new Date(instant);
+  return date.getFullYear() === now.getFullYear()
+    ? formatDayMonthShort(date, locale)
+    : formatInstantDay(instant, locale);
 }
 
 export function parseIsoDate(iso: string): Date {

@@ -3,7 +3,7 @@ import { payDayPeriodBounds } from "./pay-day-period";
 describe("payDayPeriodBounds", () => {
   it("spans the calendar month when the pay day is the 1st", () => {
     expect(payDayPeriodBounds(11, 2026, null, "fr-CH")).toEqual({
-      start: "1 nov.",
+      start: "1er nov.",
       end: "30 nov.",
     });
   });

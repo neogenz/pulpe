@@ -3,7 +3,7 @@ import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { ActivityIndicator, Appbar, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { formatInstantDay } from "@/core/ui/date-format";
+import { formatInstantDayShort } from "@/core/ui/date-format";
 import { InfoBanner } from "@/core/ui/info-banner";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
@@ -79,7 +79,11 @@ export default function ConnectionsScreen() {
                 title={connection.clientName}
                 description={t("settings.connections.since", {
                   mode: t(`settings.connections.modes.${connection.mode}`),
-                  date: formatInstantDay(connection.authorizedAt, locale),
+                  date: formatInstantDayShort(
+                    connection.authorizedAt,
+                    new Date(),
+                    locale,
+                  ),
                 })}
                 onPress={() =>
                   router.push({

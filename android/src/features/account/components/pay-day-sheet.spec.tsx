@@ -5,6 +5,7 @@ import { PayDaySheet } from "./pay-day-sheet";
 
 const mockSchedule = jest.fn();
 const mockUpdate = jest.fn();
+const mockT = jest.fn((key: string, _options?: object) => key);
 let mockRemindersEnabled = false;
 
 jest.mock("react-native-safe-area-context", () => ({
@@ -12,7 +13,7 @@ jest.mock("react-native-safe-area-context", () => ({
   SafeAreaView: jest.requireActual("react-native").View,
 }));
 jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
+  useTranslation: () => ({ locale: "fr", t: mockT }),
 }));
 jest.mock("@/core/ui/screen-app-bar", () => ({
   ScreenAppBar: ({ children }: { children: React.ReactNode }) => children,
@@ -76,4 +77,18 @@ it("moves a switched-on reminder to the new pay day", async () => {
   await savePayDay(25);
 
   expect(mockSchedule).toHaveBeenCalledWith(25);
+});
+
+it("names the first of the month « 1er », on its button and to TalkBack", async () => {
+  await render(
+    <PaperProvider>
+      <PayDaySheet onDismiss={jest.fn()} />
+    </PaperProvider>,
+  );
+
+  expect(mockT).toHaveBeenCalledWith("settings.payDay.save", { day: "1er" });
+  expect(mockT).toHaveBeenCalledWith("settings.payDay.dayLabel", {
+    day: "1er",
+  });
+  expect(mockT).toHaveBeenCalledWith("settings.payDay.dayLabel", { day: "2" });
 });

@@ -226,16 +226,6 @@ export default function PreferencesScreen() {
           />
         </SettingsSection>
 
-        <SettingsSection title={t("settings.preferences.privacySection")}>
-          <SettingsSwitchRow
-            isFirst
-            title={t("settings.preferences.hideAmountsTitle")}
-            description={t("settings.preferences.hideAmountsDescription")}
-            value={areAmountsHidden}
-            onValueChange={toggleAmountVisibility}
-          />
-        </SettingsSection>
-
         {/* Last, and worded exactly as on iOS and the webapp: the same promise
             has to read the same on all three. */}
         <SettingsSection
@@ -244,6 +234,12 @@ export default function PreferencesScreen() {
         >
           <SettingsSwitchRow
             isFirst
+            title={t("settings.preferences.hideAmountsTitle")}
+            description={t("settings.preferences.hideAmountsDescription")}
+            value={areAmountsHidden}
+            onValueChange={toggleAmountVisibility}
+          />
+          <SettingsSwitchRow
             title={t("settings.preferences.diagnosticsTitle")}
             value={isDiagnosticSharingEnabled}
             onValueChange={setDiagnosticSharing}

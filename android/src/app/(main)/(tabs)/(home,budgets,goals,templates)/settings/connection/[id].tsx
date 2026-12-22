@@ -6,7 +6,10 @@ import { ActivityIndicator, Appbar, useTheme } from "react-native-paper";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { Card } from "@/core/ui/card";
 import { ConfirmAlert } from "@/core/ui/confirm-alert";
-import { formatDayMonthShort, formatInstantDay } from "@/core/ui/date-format";
+import {
+  formatDayMonthShort,
+  formatInstantDayShort,
+} from "@/core/ui/date-format";
 import { FieldError } from "@/core/ui/field-error";
 import { useRipple } from "@/core/ui/ripple";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
@@ -120,7 +123,11 @@ export default function ConnectionDetailScreen() {
             ? undefined
             : t("settings.connections.grantedOn", {
                 mode: t(`settings.connections.modes.${connection.mode}`),
-                date: formatInstantDay(connection.authorizedAt, locale),
+                date: formatInstantDayShort(
+                  connection.authorizedAt,
+                  new Date(),
+                  locale,
+                ),
               })
         }
       >

@@ -4,6 +4,7 @@ import {
   isCompleteRecoveryKey,
   RECOVERY_KEY_LENGTH,
   stripRecoveryKey,
+  wrapAtDashes,
 } from "./recovery-key";
 
 const COMPLETE_KEY = "A".repeat(RECOVERY_KEY_LENGTH);
@@ -49,5 +50,18 @@ describe("hasInvalidRecoveryKeyCharacters", () => {
 
   it("should flag digits the alphabet excludes", () => {
     expect(hasInvalidRecoveryKeyCharacters("ABC0")).toBe(true);
+  });
+});
+
+describe("wrapAtDashes", () => {
+  const shown = wrapAtDashes(formatRecoveryKey(COMPLETE_KEY));
+
+  it("should let a line break after every dash and nowhere else", () => {
+    expect(wrapAtDashes("ABCD-EFGH-IJ")).toBe("ABCD-\u200BEFGH-\u200BIJ");
+  });
+
+  it("should give back the same key when the field returns what it shows", () => {
+    expect(hasInvalidRecoveryKeyCharacters(shown)).toBe(false);
+    expect(formatRecoveryKey(shown)).toBe(formatRecoveryKey(COMPLETE_KEY));
   });
 });

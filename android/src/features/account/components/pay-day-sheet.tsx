@@ -7,7 +7,11 @@ import { useTranslation } from "@/core/i18n/locale-store";
 import { readRemindersEnabled } from "@/core/notifications/reminder-flags";
 import { scheduleMonthlyReminder } from "@/core/notifications/scheduler";
 import { ActionButton } from "@/core/ui/action-button";
-import { capitalizeFirst, formatMonthName } from "@/core/ui/date-format";
+import {
+  capitalizeFirst,
+  formatDayNumber,
+  formatMonthName,
+} from "@/core/ui/date-format";
 import { EntryError } from "@/core/ui/entry-error";
 import { useRipple } from "@/core/ui/ripple";
 import { useV2Colors } from "@/core/ui/scheme-colors";
@@ -96,7 +100,9 @@ export function PayDaySheet({ onDismiss }: { onDismiss: () => void }) {
           disabled={update.isPending}
           loading={update.isPending}
         >
-          {t("settings.payDay.save", { day: selectedDay })}
+          {t("settings.payDay.save", {
+            day: formatDayNumber(selectedDay, locale),
+          })}
         </ActionButton>
       }
     >
@@ -126,7 +132,9 @@ export function PayDaySheet({ onDismiss }: { onDismiss: () => void }) {
                 hitSlop={CELL_SLOP}
                 accessibilityRole="button"
                 accessibilityState={{ selected: isSelected }}
-                accessibilityLabel={t("settings.payDay.dayLabel", { day })}
+                accessibilityLabel={t("settings.payDay.dayLabel", {
+                  day: formatDayNumber(day, locale),
+                })}
                 style={[
                   styles.cell,
                   {
