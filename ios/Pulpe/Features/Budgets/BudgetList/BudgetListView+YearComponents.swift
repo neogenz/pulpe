@@ -26,10 +26,10 @@ struct YearMonthGrid: View {
     /// on its own made « 2'568.52 » look smaller than « 809.02 » in the narrow column of the open
     /// iPhone Duo.
     static func amountScale(gridWidth: CGFloat, columns: Int, widestAmount: CGFloat) -> CGFloat {
-        guard gridWidth > 0, widestAmount > 0 else { return 1 }
         let cell = (gridWidth - Tokens.gap * CGFloat(columns - 1)) / CGFloat(columns)
         let room = cell - Tokens.cellPadding.leading - Tokens.cellPadding.trailing
-        return min(1, max(DesignTokens.TextScale.floor, (room / widestAmount * 100).rounded(.down) / 100))
+        guard room > 0, widestAmount > 0 else { return 1 }
+        return min(1, (room / widestAmount * 100).rounded(.down) / 100)
     }
 
     var body: some View {

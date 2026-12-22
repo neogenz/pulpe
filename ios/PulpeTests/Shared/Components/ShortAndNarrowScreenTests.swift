@@ -50,7 +50,7 @@ struct ShortAndNarrowScreenTests {
     @Test("The PIN screen fits the open Duo, the folded one and every iPhone", arguments: [
         (PinDensity.snug, CGFloat(850), CGFloat(630)),
         (.snug, 380, 630),
-        (.regular, 393, 759),
+        (.regular, 361, DesignTokens.Numpad.regularHeight),
     ])
     func pinEntryFits(density: PinDensity, width: CGFloat, height: CGFloat) {
         let needed = size(pinEntry.content(density).environment(\.pinDensity, density), width: width).height
@@ -60,7 +60,7 @@ struct ShortAndNarrowScreenTests {
     @Test("Choosing a PIN fits the open Duo and the folded one", arguments: [
         (PinDensity.snug, CGFloat(850), CGFloat(630)),
         (.snug, 380, 630),
-        (.regular, 393, 759),
+        (.regular, 361, DesignTokens.Numpad.regularHeight),
     ])
     func pinSetupFits(density: PinDensity, width: CGFloat, height: CGFloat) {
         let view = PinSetupView(onComplete: {}, onLogout: {})
@@ -68,12 +68,47 @@ struct ShortAndNarrowScreenTests {
         #expect(needed <= height)
     }
 
-    @Test("Every PIN screen picks its density by height, and its keys stay easy to touch", arguments: [
-        "PinEntryView", "PinSetupView", "PinRecoveryView", "ChangePinView",
+    @Test("Changing the PIN fits the height it asks for, and both screens of the Duo", arguments: [
+        (PinDensity.regular, CGFloat(361), DesignTokens.Numpad.regularHeightWithoutLogout),
+        (.snug, 380, 590),
+        (.snug, 850, 590),
     ])
-    func pinScreensShareTheLayout(name: String) throws {
-        #expect(try FeutreShellRulesTests.source("Features/Auth/Pin/\(name).swift").contains("PinFittingLayout {"))
-        #expect(PinDensity.snug.keySize >= DesignTokens.TapTarget.minimum)
+    func changePinFits(density: PinDensity, width: CGFloat, height: CGFloat) {
+        let view = ChangePinView(onSuccess: {})
+        #expect(size(view.content(density).environment(\.pinDensity, density), width: width).height <= height)
+    }
+
+    @Test("A new PIN after a recovery fits the height it asks for")
+    func recoveryPinFits() {
+        let view = PinRecoveryView(onComplete: {}, onCancel: {}, onSessionExpired: {})
+        let step = view.pinStep(title: "Nouveau code PIN", subtitle: "4 chiffres", density: .regular)
+        let margins = DesignTokens.Spacing.sm + DesignTokens.Spacing.lg
+        #expect(size(step, width: 361).height + margins <= DesignTokens.Numpad.regularHeightWithoutLogout)
+    }
+
+    /// A 852pt iPhone leaves it about 640pt between the bar and the tabs.
+    @Test("Changing the PIN keeps its regular keys on a usual iPhone")
+    func changePinStaysRegularOnAUsualIPhone() {
+        #expect(PinDensity(height: 640, regularHeight: DesignTokens.Numpad.regularHeightWithoutLogout) == .regular)
+    }
+
+    @Test("The height alone sizes the keys", arguments: [
+        (CGFloat(630), PinDensity.snug), // iPhone Duo, open or folded
+        (647, .snug), // 667pt iPhone
+        (759, .regular), // 852pt iPhone
+        (778, .regular), // 874pt iPhone
+    ])
+    func pinDensityFollowsTheHeight(height: CGFloat, density: PinDensity) {
+        #expect(PinDensity(height: height, regularHeight: DesignTokens.Numpad.regularHeight) == density)
+        #expect(density.keySize >= DesignTokens.TapTarget.minimum)
+    }
+
+    /// The error resized the keys while the next digit was typed.
+    @Test("An error on two lines leaves the keys where they are")
+    func errorKeepsTheDensity() throws {
+        let source = try FeutreShellRulesTests.source("Features/Auth/Pin/Components/PinFittingLayout.swift")
+        #expect(!source.contains("ViewThatFits"))
+        #expect(source.contains("PinDensity(height: proxy.size.height"))
     }
 
     // MARK: - Login
@@ -94,7 +129,8 @@ struct ShortAndNarrowScreenTests {
     func yearGridSharesOneScale() {
         let narrow = YearMonthGrid.amountScale(gridWidth: 280, columns: 4, widestAmount: 58)
         #expect(narrow < 1)
-        #expect(narrow >= DesignTokens.TextScale.floor)
+        // Large text: the shared size goes on shrinking, or the widest amount would shrink alone.
+        #expect(YearMonthGrid.amountScale(gridWidth: 280, columns: 4, widestAmount: 88) < DesignTokens.TextScale.floor)
         #expect(YearMonthGrid.amountScale(gridWidth: 370, columns: 4, widestAmount: 58) == 1)
         #expect(YearMonthGrid.amountScale(gridWidth: 0, columns: 4, widestAmount: 0) == 1)
     }

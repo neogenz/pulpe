@@ -246,6 +246,9 @@ enum DesignTokens {
         static let buttonSize: CGFloat = 78
         /// Keys of a short screen (`PinDensity`).
         static let snugButtonSize: CGFloat = 60
+        /// Height under which a PIN page goes snug: with the « Se déconnecter » row, then without it.
+        static let regularHeight: CGFloat = 755
+        static let regularHeightWithoutLogout: CGFloat = 630
         static let dotSize: CGFloat = 14
     }
 

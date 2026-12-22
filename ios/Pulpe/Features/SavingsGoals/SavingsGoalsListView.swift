@@ -193,7 +193,8 @@ struct SavingsGoalsListView: View {
             if !goals.isEmpty {
                 SectionHeader(title: SavingsGoalStatus.active.sectionTitle)
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: gap), count: 2), spacing: gap) {
+            let column = GridItem(.flexible(), spacing: gap, alignment: .top)
+            LazyVGrid(columns: [column, column], spacing: gap) {
                 ForEach(goals) { goal in
                     tile(goal).accessibilityIdentifier("savingsGoalRow-\(goal.id)")
                 }

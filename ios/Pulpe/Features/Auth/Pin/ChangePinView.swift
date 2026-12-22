@@ -18,7 +18,7 @@ struct ChangePinView: View {
     @Environment(AppState.self) private var appState
 
     var body: some View {
-        PinFittingLayout { content($0) }
+        PinFittingLayout(regularHeight: DesignTokens.Numpad.regularHeightWithoutLogout) { content($0) }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .pulpeBackground()
             .barTitle("Code PIN")
@@ -38,7 +38,7 @@ struct ChangePinView: View {
 
     // MARK: - Content
 
-    private func content(_ density: PinDensity) -> some View {
+    func content(_ density: PinDensity) -> some View {
         VStack(spacing: 0) {
             Spacer(minLength: density.gap(DesignTokens.Spacing.sm))
 

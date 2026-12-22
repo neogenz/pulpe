@@ -56,7 +56,7 @@ struct PinRecoveryView: View {
         if viewModel.step == .enterRecoveryKey {
             recoveryKeyStep
         } else {
-            PinFittingLayout { pinContent($0) }
+            PinFittingLayout(regularHeight: DesignTokens.Numpad.regularHeightWithoutLogout) { pinContent($0) }
         }
     }
 
@@ -259,7 +259,7 @@ struct PinRecoveryView: View {
 
     // MARK: - PIN Steps
 
-    private func pinStep(title: String, subtitle: String?, density: PinDensity) -> some View {
+    func pinStep(title: String, subtitle: String?, density: PinDensity) -> some View {
         VStack(spacing: 0) {
             VStack(spacing: DesignTokens.Spacing.sm) {
                 Text(title)
