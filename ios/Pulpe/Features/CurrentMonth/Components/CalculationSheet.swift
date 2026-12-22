@@ -42,8 +42,7 @@ struct CalculationSheet: View {
             .scrollBounceBehavior(.basedOnSize)
             .background(Color.sheetBackground)
             .safeAreaInset(edge: .bottom, spacing: DesignTokens.Spacing.none) { footer }
-            .navigationTitle(AppLocale.string("Le calcul"))
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle("Le calcul")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton()

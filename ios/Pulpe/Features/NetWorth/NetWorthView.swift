@@ -61,9 +61,7 @@ struct NetWorthView: View {
                 loaded(sections)
             }
         }
-        .navigationTitle(AppLocale.string("Mon patrimoine"))
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(removing: .title)
+        .pageTitleInHeader("Mon patrimoine")
         .toolbar {
             if store.netWorth != nil {
                 ToolbarItem(placement: .topBarTrailing) {

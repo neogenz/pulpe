@@ -50,8 +50,7 @@ struct MonthRecapSheet: View {
             .scrollBounceBehavior(.basedOnSize)
             .background(Color.sheetBackground)
             .safeAreaInset(edge: .bottom, spacing: DesignTokens.Spacing.none) { actions }
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle(verbatim: title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton()

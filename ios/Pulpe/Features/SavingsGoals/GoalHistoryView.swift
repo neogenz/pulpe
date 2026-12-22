@@ -32,9 +32,7 @@ struct GoalHistoryView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .navigationTitle(AppLocale.string("Historique"))
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(removing: .title)
+        .pageTitleInHeader("Historique")
         .background { Color.appBackground.ignoresSafeArea() }
         .task { await viewModel.load() }
         .onChange(of: store.budgetMutationVersion) {

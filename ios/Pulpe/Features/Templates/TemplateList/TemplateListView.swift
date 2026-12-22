@@ -32,10 +32,7 @@ struct TemplateListView: View {
         }
         .trackScreen("TemplateList")
         .animation(DesignTokens.Animation.smoothEaseOut, value: viewModel.isLoading)
-        .localizedNavigationTitle("Modèles")
-        .navigationBarTitleDisplayMode(.inline)
-        // The page states its name in its own header.
-        .toolbar(removing: .title)
+        .pageTitleInHeader("Modèles")
         .toolbar {
             // An empty tab has nothing to hide nor to come back to (V2 `Objectifs-vide`, `Modele-vide`).
             if !viewModel.templates.isEmpty {

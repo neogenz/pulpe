@@ -103,6 +103,16 @@ custom_rules:
     message: "Use PulpeChip from Shared/Components instead of raw Capsule().fill(...). Capsule chip rendering is centralised."
     severity: warning
 
+  no_system_navigation_title:
+    name: "Title in the system face"
+    regex: '\.navigationTitle\('
+    excluded:
+      # The shared title is the only legitimate caller.
+      - ".*/Shared/Components/NavTitle\\.swift"
+      - ".*/App/.*UITestHarness\\.swift"
+    message: "Use .barTitle(...), or .pageTitleInHeader(...) under a PageHeader: the system title is not in Poppins."
+    severity: error
+
   # ──────────────────────────────────────────────────────────────────────
   # BudgetDetails feature anti-drift rules (PUL-209+).
   # The matching architecture rule lives in

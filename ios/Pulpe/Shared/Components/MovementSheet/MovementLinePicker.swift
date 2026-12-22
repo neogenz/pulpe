@@ -55,8 +55,7 @@ struct MovementLinePicker: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Color.sheetBackground)
-        .navigationTitle("Dans quelle prévision ?")
-        .navigationBarTitleDisplayMode(.inline)
+        .barTitle("Dans quelle prévision ?")
     }
 
     /// A search that hides every prévision says so, instead of leaving only the "imprévu" card.

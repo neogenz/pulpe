@@ -99,11 +99,9 @@ struct GoalGenerationStopSheet: View {
             .safeAreaInset(edge: .bottom) { decisionButtons }
             .scrollContentBackground(.hidden)
             .pulpeBackground()
-            .navigationTitle(context.title)
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle(verbatim: context.title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { SheetCloseButton() }
-                ToolbarItem(placement: .principal) { NavTitle(title: context.title) }
             }
         }
     }

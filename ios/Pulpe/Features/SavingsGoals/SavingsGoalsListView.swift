@@ -35,10 +35,7 @@ struct SavingsGoalsListView: View {
                 goalList
             }
         }
-        .localizedNavigationTitle("Objectifs")
-        .navigationBarTitleDisplayMode(.inline)
-        // The page states its name in its own header.
-        .toolbar(removing: .title)
+        .pageTitleInHeader("Objectifs")
         .toolbar {
             // An empty tab has nothing to hide nor to come back to (V2 `Objectifs-vide`, `Modele-vide`).
             if !store.goals.isEmpty {

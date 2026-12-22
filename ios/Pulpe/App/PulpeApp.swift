@@ -149,7 +149,7 @@ struct PulpeApp: App {
                     // The whole interface language, in one line. Body text, plural variants,
                     // toolbar items and alerts re-resolve against it with no restart;
                     // `.navigationTitle` is the one exception and goes through
-                    // `.localizedNavigationTitle`. Kept outermost: presentation content
+                    // `.barTitle`. Kept outermost: presentation content
                     // inherits the environment of its attachment point, so a cover attached
                     // outside this line — as the force-update cover once was — renders in
                     // the device language instead of the selector's.

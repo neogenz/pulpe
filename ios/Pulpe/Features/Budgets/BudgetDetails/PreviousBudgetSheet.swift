@@ -110,8 +110,7 @@ struct PreviousBudgetSheet: View {
                     content
                 }
             }
-            .navigationTitle(viewModel.budget?.monthYear ?? "Budget")
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle(verbatim: viewModel.budget?.monthYear ?? "Budget")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton()

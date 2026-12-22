@@ -97,13 +97,11 @@ struct BudgetDetailsView: View {
         .trackScreen("BudgetDetails")
         .animation(DesignTokens.Animation.smoothEaseOut, value: screenState.content)
         // Kept for the back button of pushed pages; the bar shows the month and its period.
-        .navigationTitle(screenState.monthYear.isEmpty ? "Budget" : screenState.monthYear)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                NavTitle(title: pageTitle, caption: periodRange)
-            }
-        }
+        .barTitle(
+            verbatim: pageTitle,
+            caption: periodRange,
+            backTitle: screenState.monthYear.isEmpty ? "Budget" : screenState.monthYear
+        )
         .task(id: screenState.budgetId) {
             coordinator.bind(
                 budgetListStore: budgetListStore,

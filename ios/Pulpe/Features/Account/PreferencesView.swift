@@ -101,9 +101,7 @@ struct PreferencesView: View {
         .scrollContentBackground(.hidden)
         .pulpeBackground()
         .listStyle(.insetGrouped)
-        .localizedNavigationTitle("Préférences")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(removing: .title)
+        .pageTitleInHeader("Préférences")
         .keyboardFieldNavigation(focus: $currencyConverterFocus, order: [.input])
         .task { if featureFlags.isNetWorthEnabled { await assetStore.loadIfNeeded() } }
         .task(id: scenePhase) {

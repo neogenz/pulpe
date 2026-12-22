@@ -66,15 +66,7 @@ struct BudgetLineDetailPage: View {
             }
         }
         .background { Color.appBackground.ignoresSafeArea() }
-        .navigationBarTitleDisplayMode(.inline)
-        .navigationTitle(budgetLine?.name ?? "")
-        .toolbar {
-            if let line = budgetLine {
-                ToolbarItem(placement: .principal) {
-                    NavTitle(title: line.name, caption: headerSubtitle(for: line))
-                }
-            }
-        }
+        .barTitle(verbatim: budgetLine?.name ?? "", caption: budgetLine.map(headerSubtitle))
         .alert(
             "Quelles prévisions supprimer ?",
             isPresented: $syncStore.showSavingsWithdrawalDeleteChoice,

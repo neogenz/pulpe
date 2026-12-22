@@ -24,8 +24,7 @@ struct ReconcileSeparatedSheet: View {
             }
             .scrollContentBackground(.hidden)
             .pulpeBackground()
-            .localizedNavigationTitle("Comptes séparés")
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle("Comptes séparés")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("OK") { dismiss() }

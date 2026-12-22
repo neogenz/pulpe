@@ -42,12 +42,8 @@ struct ConfirmPasswordSheet: View {
                     .padding(.vertical, DesignTokens.Spacing.md)
                     .background(Color.sheetBackground)
             }
-            .localizedNavigationTitle("Vérification")
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle("Vérification")
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    NavTitle(title: AppLocale.string("Vérification"))
-                }
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton()
                 }

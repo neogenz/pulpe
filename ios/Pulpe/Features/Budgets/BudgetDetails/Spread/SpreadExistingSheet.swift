@@ -66,8 +66,7 @@ struct SpreadExistingSheet: View {
             .pulpeBackground()
             .task { if featureFlags.isNetWorthEnabled { await assetStore.loadIfNeeded() } }
             .pulpeStickyBottomCTA { submitButton }
-            .navigationTitle(spreadTitle)
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle(verbatim: spreadTitle)
             .toolbar {
                 // Disabled during submit: the loading overlay covers SwiftUI
                 // content but not the UIKit nav bar, so without this the user

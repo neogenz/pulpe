@@ -55,16 +55,12 @@ struct TemplateDetailsView: View {
             }
         }
         .animation(DesignTokens.Animation.smoothEaseOut, value: viewModel.content)
-        .navigationTitle(viewModel.template?.name ?? AppLocale.string("Modèle"))
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            // « Mois standard » over « Par défaut · 11 lignes », as a month's page names itself.
-            ToolbarItem(placement: .principal) {
-                if let template = viewModel.template {
-                    NavTitle(title: template.name, caption: template.subtitle(lineCount: viewModel.allLines.count))
-                }
-            }
-        }
+        // « Mois standard » over « Par défaut · 11 lignes », as a month's page names itself.
+        .barTitle(
+            verbatim: viewModel.template?.name ?? "",
+            caption: viewModel.template?.subtitle(lineCount: viewModel.allLines.count),
+            backTitle: viewModel.template?.name ?? AppLocale.string("Modèle")
+        )
         .pulpeBackground()
         // Both counters only grow, so their sum changes whenever either does: a deleted goal or an
         // account that changed side moves lines in or out of the template.

@@ -31,8 +31,11 @@ struct ConnectionsView: View {
                 connectionsList
             }
         }
-        .localizedNavigationTitle("Connexions")
-        .navigationBarTitleDisplayMode(.inline)
+        // Only the list draws its own large title; loading, error and empty keep the bar's.
+        .barTitle(
+            verbatim: store.connections.isEmpty ? AppLocale.string("Connexions") : "",
+            backTitle: AppLocale.string("Connexions")
+        )
         .task {
             await store.load()
         }

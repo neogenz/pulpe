@@ -44,9 +44,7 @@ struct BudgetListView: View {
         .trackScreen("BudgetList")
         .animation(DesignTokens.Animation.smoothEaseOut, value: store.isLoading)
         // The page carries its own large title; the bar keeps it for the back label.
-        .localizedNavigationTitle("Budgets")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(removing: .title)
+        .pageTitleInHeader("Budgets")
         .toolbar {
             // An empty tab has nothing to hide nor to come back to (V2 `Objectifs-vide`, `Modele-vide`).
             if !store.budgets.isEmpty {

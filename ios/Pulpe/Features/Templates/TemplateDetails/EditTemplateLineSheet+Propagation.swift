@@ -231,8 +231,7 @@ extension EditTemplateLineSheet {
             }
             .scrollBounceBehavior(.basedOnSize)
             .background(Color.sheetBackground)
-            .navigationTitle(propagation.title)
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle(verbatim: propagation.title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Retour", systemImage: "chevron.left") {
@@ -242,7 +241,6 @@ extension EditTemplateLineSheet {
                     }
                     .tint(Color.textPrimary)
                 }
-                ToolbarItem(placement: .principal) { NavTitle(title: propagation.title) }
             }
             .loadingOverlay(isLoading)
         }

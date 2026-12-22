@@ -61,8 +61,7 @@ struct CreateBudgetView: View {
                     Task { await createBudget() }
                 }
             }
-            .localizedNavigationTitle("Nouveau mois")
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle("Nouveau mois")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton()

@@ -35,8 +35,7 @@ struct PayDayPickerSheet: View {
                     .padding(.vertical, DesignTokens.Spacing.md)
                     .background(Color.sheetBackground)
             }
-            .localizedNavigationTitle("Jour de paie")
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle("Jour de paie")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton()

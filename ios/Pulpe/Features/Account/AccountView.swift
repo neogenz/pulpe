@@ -35,9 +35,7 @@ struct AccountView: View {
         }
         .pulpeRootBottomInset()
         .background { Color.appBackground.ignoresSafeArea() }
-        .navigationTitle(AppLocale.string("Compte"))
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(removing: .title)
+        .pageTitleInHeader("Compte")
         .alert("Déconnexion", isPresented: $showLogoutConfirmation) {
             Button("Annuler", role: .cancel) { }
             Button("Se déconnecter") {

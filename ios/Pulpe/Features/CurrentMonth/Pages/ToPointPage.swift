@@ -49,11 +49,7 @@ struct ToPointPage: View {
         }
         .pulpeRootBottomInset()
         .background { Color.appBackground.ignoresSafeArea() }
-        .navigationTitle(AppLocale.string("À pointer"))
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .principal) { NavTitle(title: AppLocale.string("À pointer")) }
-        }
+        .barTitle("À pointer")
         .trackScreen("ToPoint")
         .onAppear {
             if openingBalance == nil { openingBalance = balance }

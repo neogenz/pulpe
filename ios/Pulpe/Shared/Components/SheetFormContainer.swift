@@ -43,13 +43,11 @@ struct SheetFormContainer<Field: Hashable, Content: View>: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
             .background(Color.sheetBackground)
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle(verbatim: title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton()
                 }
-                ToolbarItem(placement: .principal) { NavTitle(title: title) }
             }
             .loadingOverlay(isLoading)
             .dismissKeyboardOnTap()

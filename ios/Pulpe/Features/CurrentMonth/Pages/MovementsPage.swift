@@ -45,9 +45,7 @@ struct MovementsPage: View {
         .scrollDismissesKeyboard(.interactively)
         .pulpeRootBottomInset()
         .background { Color.appBackground.ignoresSafeArea() }
-        .navigationTitle(Tab.currentMonth.title)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(removing: .title)
+        .pageTitleInHeader(verbatim: Tab.currentMonth.title)
         .trackScreen("Movements")
     }
 

@@ -61,12 +61,10 @@ struct SavingsGoalDetailView: View {
                 ErrorView(error: error) { await viewModel.load() }
             }
         }
-        .navigationTitle(currentGoal.name)
-        .navigationBarTitleDisplayMode(.inline)
+        // The name and its dates in the middle of the bar, as on a month's page.
+        .barTitle(verbatim: currentGoal.name, caption: dateLine?.text, identifier: dateLine?.identifier)
         .background { Color.appBackground.ignoresSafeArea() }
         .toolbar {
-            // The name and its dates in the middle of the bar, as on a month's page.
-            ToolbarItem(placement: .principal) { navTitle }
             ToolbarItem(placement: .primaryAction) { goalMenu }
         }
         .sheet(isPresented: $showDeletion) {
@@ -134,13 +132,10 @@ struct SavingsGoalDetailView: View {
     // MARK: - Content
 
     /// Keeps the identifier the detail UI tests read to tell which date variant a goal renders.
-    @ViewBuilder
-    private var navTitle: some View {
-        let dateLine = viewModel.progress.flatMap {
+    private var dateLine: GoalHeroPresentation.DateLine? {
+        viewModel.progress.flatMap {
             GoalHeroPresentation(progress: $0, status: currentGoal.status, currency: currency).dateLine
         }
-        NavTitle(title: currentGoal.name, caption: dateLine?.text)
-            .ifLet(dateLine?.identifier) { view, id in view.accessibilityIdentifier(id) }
     }
 
     @ViewBuilder

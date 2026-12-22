@@ -94,8 +94,7 @@ struct PlanBudgetsView: View {
                     Task { await generate() }
                 }
             }
-            .localizedNavigationTitle("Planifier plusieurs mois")
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle("Planifier plusieurs mois")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton()

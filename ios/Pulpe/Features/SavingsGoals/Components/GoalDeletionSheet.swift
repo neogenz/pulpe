@@ -85,11 +85,9 @@ struct GoalDeletionSheet: View {
                 }
             }
             .background(Color.sheetBackground)
-            .localizedNavigationTitle("Supprimer l'objectif")
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle("Supprimer l'objectif")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { SheetCloseButton() }
-                ToolbarItem(placement: .principal) { NavTitle(title: AppLocale.string("Supprimer l'objectif")) }
             }
         }
         .task { await loadImpact() }

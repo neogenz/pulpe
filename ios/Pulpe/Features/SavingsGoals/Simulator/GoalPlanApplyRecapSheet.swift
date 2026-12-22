@@ -185,10 +185,7 @@ struct GoalPlanApplyRecapSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(Color.sheetBackground)
-            .localizedNavigationTitle(
-                mode == .creation ? "Ajouter les épargnes manquantes ?" : "On met ton plan à jour ?"
-            )
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle(mode == .creation ? "Ajouter les épargnes manquantes ?" : "On met ton plan à jour ?")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     // From « Ajuster mon plan » the recap is a step back to it, not a close.
@@ -199,11 +196,6 @@ struct GoalPlanApplyRecapSheet: View {
                     } else {
                         SheetCloseButton().disabled(isConfirming)
                     }
-                }
-                ToolbarItem(placement: .principal) {
-                    NavTitle(title: mode == .creation
-                        ? AppLocale.string("Ajouter les épargnes manquantes ?")
-                        : AppLocale.string("On met ton plan à jour ?"))
                 }
             }
             .safeAreaInset(edge: .bottom) { confirmFooter }

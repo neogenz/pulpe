@@ -91,15 +91,11 @@ struct GoalPlanSimulatorSheet: View {
             .keyboardFieldNavigation(focus: $focusedAmount, order: [.global])
             .accessibilityIdentifier("goalPlanSimulatorRoot")
             .background(Color.sheetBackground)
-            .localizedNavigationTitle("Ajuster mon plan")
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle("Ajuster mon plan")
             .safeAreaInset(edge: .bottom) { applyFooter }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton { requestDismiss() }
-                }
-                ToolbarItem(placement: .principal) {
-                    NavTitle(title: AppLocale.string("Ajuster mon plan"))
                 }
             }
         }

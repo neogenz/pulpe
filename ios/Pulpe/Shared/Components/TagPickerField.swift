@@ -209,8 +209,7 @@ private struct TagPickerSheet: View {
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .background(Color.sheetBackground)
-            .localizedNavigationTitle("Tags")
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle("Tags")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Terminé") { dismiss() }

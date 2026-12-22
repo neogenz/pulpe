@@ -32,12 +32,8 @@ struct ResetPasswordFlowView: View {
             .padding(.horizontal, DesignTokens.Spacing.xl)
             .background(Color.sheetBackground)
             .dismissKeyboardOnTap()
-            .localizedNavigationTitle("Nouveau mot de passe")
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle("Nouveau mot de passe")
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    NavTitle(title: AppLocale.string("Nouveau mot de passe"))
-                }
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton { handleCloseAction() }
                 }

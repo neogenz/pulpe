@@ -41,8 +41,7 @@ struct RealizedBalanceSheet: View {
                 .padding(.bottom, DesignTokens.Spacing.xxxl)
             }
             .background(Color.sheetBackground)
-            .localizedNavigationTitle("Suivi du budget")
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle("Suivi du budget")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton()

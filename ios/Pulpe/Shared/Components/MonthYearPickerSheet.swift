@@ -48,8 +48,7 @@ struct MonthYearPickerSheet: View {
             .padding(.horizontal, DesignTokens.Spacing.xl)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.sheetBackground)
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle(verbatim: title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Annuler") { dismiss() }

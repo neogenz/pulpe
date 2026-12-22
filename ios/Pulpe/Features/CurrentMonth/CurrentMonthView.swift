@@ -88,14 +88,12 @@ struct CurrentMonthView: View {
         .animation(DesignTokens.Animation.smoothEaseOut, value: animationPhase)
         // Only the « back » label of pushed pages reads it; the bar shows the month and the day
         // in the middle, and nothing while the month loads.
-        .navigationTitle(navTitle == nil ? "" : Tab.currentMonth.title)
-        .navigationBarTitleDisplayMode(.inline)
+        .barTitle(
+            verbatim: navTitle?.title ?? "",
+            caption: navTitle?.caption,
+            backTitle: navTitle == nil ? "" : Tab.currentMonth.title
+        )
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                if let title = navTitle {
-                    NavTitle(title: title.title, caption: title.caption)
-                }
-            }
             ToolbarItem(placement: .primaryAction) {
                 TabBarAccountItems(showsAmountsToggle: showsAmountsToggle)
             }

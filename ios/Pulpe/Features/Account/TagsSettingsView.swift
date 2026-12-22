@@ -25,8 +25,11 @@ struct TagsSettingsView: View {
                 tagsList
             }
         }
-        .localizedNavigationTitle("Mes tags")
-        .navigationBarTitleDisplayMode(.inline)
+        // Only the list draws its own large title; loading, error and empty keep the bar's.
+        .barTitle(
+            verbatim: viewModel.tags.isEmpty ? AppLocale.string("Mes tags") : "",
+            backTitle: AppLocale.string("Mes tags")
+        )
         .task {
             await viewModel.load()
         }
@@ -57,7 +60,6 @@ struct TagsSettingsView: View {
         .scrollContentBackground(.hidden)
         .pulpeBackground()
         .listStyle(.insetGrouped)
-        // Only the list draws its own large title; loading, error and empty keep the bar's.
         .toolbar(removing: .title)
     }
 }

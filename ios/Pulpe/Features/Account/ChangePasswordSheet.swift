@@ -49,12 +49,8 @@ struct ChangePasswordSheet: View {
                     .padding(.vertical, DesignTokens.Spacing.md)
                     .background(Color.sheetBackground)
             }
-            .localizedNavigationTitle("Mot de passe")
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle("Mot de passe")
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    NavTitle(title: AppLocale.string("Mot de passe"))
-                }
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton()
                 }

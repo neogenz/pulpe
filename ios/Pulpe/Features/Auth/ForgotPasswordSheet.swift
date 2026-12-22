@@ -27,12 +27,8 @@ struct ForgotPasswordSheet: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(Color.sheetBackground)
             .dismissKeyboardOnTap()
-            .localizedNavigationTitle("Mot de passe oublié")
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle("Mot de passe oublié")
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    NavTitle(title: AppLocale.string("Mot de passe oublié"))
-                }
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton {
                         dismiss()

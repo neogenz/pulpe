@@ -101,8 +101,7 @@ struct SpreadOccurrencesSheet: View {
                     content
                 }
             }
-            .navigationTitle(SpreadAffordanceButton.title(for: kind))
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle(verbatim: SpreadAffordanceButton.title(for: kind))
             .accessibilityIdentifier("spreadOccurrencesRoot")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

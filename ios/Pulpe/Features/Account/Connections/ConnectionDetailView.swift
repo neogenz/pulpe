@@ -33,9 +33,7 @@ struct ConnectionDetailView: View {
             .padding(.bottom, DesignTokens.Spacing.xxl)
         }
         .background { Color.appBackground.ignoresSafeArea() }
-        .localizedNavigationTitle("Connexion")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(removing: .title)
+        .pageTitleInHeader("Connexion")
         .alert(Text("Couper l'accès ?"), isPresented: $showRevokeConfirmation) {
             Button("Annuler", role: .cancel) { }
             Button("Couper l'accès", role: .destructive) {

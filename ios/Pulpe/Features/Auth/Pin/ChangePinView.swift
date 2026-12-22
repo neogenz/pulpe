@@ -21,8 +21,7 @@ struct ChangePinView: View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .pulpeBackground()
-            .localizedNavigationTitle("Code PIN")
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle("Code PIN")
             .sensoryFeedback(.error, trigger: viewModel.hapticError)
             .sensoryFeedback(.success, trigger: viewModel.hapticSuccess)
             .onAppear { viewModel.biometricEnabled = appState.biometricEnabled }

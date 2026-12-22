@@ -74,8 +74,7 @@ struct ReconcileReasonsSheet: View {
             .scrollBounceBehavior(.basedOnSize)
             .background(Color.sheetBackground)
             // The sheet's name carries no amount; the title under it says how much.
-            .navigationTitle(AppLocale.string("Autres raisons"))
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle("Autres raisons")
             .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton() } }
         }
         .standardSheetPresentation(detents: [.medium, .large])

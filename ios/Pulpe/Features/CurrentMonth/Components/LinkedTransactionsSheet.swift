@@ -82,8 +82,7 @@ struct LinkedTransactionsSheet: View {
             .safeAreaInset(edge: .bottom) {
                 addTransactionButton
             }
-            .navigationTitle(budgetLine.name)
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle(verbatim: budgetLine.name)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton()

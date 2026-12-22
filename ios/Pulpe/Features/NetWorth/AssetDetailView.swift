@@ -29,9 +29,7 @@ struct AssetDetailView: View {
                 loaded(asset)
             }
         }
-        .navigationTitle(model.asset?.name ?? "")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(removing: .title)
+        .pageTitleInHeader(verbatim: model.asset?.name ?? "")
         .pulpeBackground()
         // Runs on every appearance: a movement unchecked in the budget is gone on return (CA8).
         .task { await model.load() }

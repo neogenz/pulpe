@@ -119,8 +119,7 @@ struct SavingsWithdrawalSheet: View {
             .scrollDismissesKeyboard(.interactively)
             .pulpeBackground()
             .pulpeStickyBottomCTA { ctaStack }
-            .localizedNavigationTitle("Couvrir avec mon épargne")
-            .navigationBarTitleDisplayMode(.inline)
+            .barTitle("Couvrir avec mon épargne")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCloseButton().disabled(isSubmitting)
