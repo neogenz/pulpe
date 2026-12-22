@@ -16,7 +16,7 @@ extension CurrentMonthView {
         GeometryReader { geometry in
             ScrollView {
                 VStack(alignment: .leading, spacing: DesignTokens.HomeHero.todoGap) {
-                    heroCard
+                    heroCard()
                     dashboardDetails
                 }
                 .animation(DesignTokens.Animation.smoothEaseOut, value: conditionalBlocksState)
@@ -27,36 +27,25 @@ extension CurrentMonthView {
         }
     }
 
-    /// The open iPhone Duo: the hero holds still on the left while the lists are worked
-    /// through on the right, so where the month ends stays in view and moves with each pointing.
+    /// The open iPhone Duo: where the month ends stays in view on the left and moves with each
+    /// pointing on the right.
     var dashboardPanes: some View {
-        // Shares of the space offered, read before anything inside is laid out: a chart or a
-        // card asking for more room can never widen a pane (#704), and they follow a resize.
-        GeometryReader { geometry in
-            let heroWidth = max(
-                geometry.size.width * DesignTokens.Layout.heroPaneWidthRatio,
-                DesignTokens.Layout.heroPaneMinWidth
-            )
-            HStack(alignment: .top, spacing: DesignTokens.Spacing.none) {
-                ScrollView {
-                    heroCard
-                        .frame(width: heroWidth)
-                }
-                .frame(width: heroWidth)
-
+        HomePanes { pane in
+            heroCard(pane: pane)
+        } details: {
+            GeometryReader { geometry in
                 ScrollView {
                     dashboardDetails
                         .padding(.top, DesignTokens.HomeHero.topInset)
                         .animation(DesignTokens.Animation.smoothEaseOut, value: conditionalBlocksState)
-                        .frame(width: geometry.size.width - heroWidth)
+                        .frame(width: geometry.size.width)
                 }
-                .frame(width: geometry.size.width - heroWidth)
                 .refreshable { await store.forceRefresh() }
             }
         }
     }
 
-    private var heroCard: some View {
+    private func heroCard(pane: HomeHeroPane? = nil) -> some View {
         HomeHeroCard(
             metrics: store.metrics,
             fallbackPlannedBalance: store.plannedRemaining,
@@ -64,7 +53,8 @@ extension CurrentMonthView {
             isSettling: store.isSettling,
             hasOverrunForecasts: !store.driftLines.isEmpty,
             onCover: requestSavingsWithdrawal == nil ? nil : { coverWithSavings() },
-            onTapCalculation: { activeSheet = .calculation }
+            onTapCalculation: { activeSheet = .calculation },
+            pane: pane.map { ($0, NavTitle(title: navTitle?.title ?? "", caption: navTitle?.caption)) }
         )
         .staggeredEntrance(isVisible: hasAppeared, index: 0)
     }

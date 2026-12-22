@@ -425,10 +425,9 @@ enum DesignTokens {
         static let listPaneWidthRatio: CGFloat = 0.36
         static let listPaneMinWidth: CGFloat = 280
         static let listPaneMaxWidth: CGFloat = 320
-        /// The accueil's forest pane beside its queue on the open iPhone Duo: under half, so the
-        /// operations keep the wider side, with a floor where the hero's two tiles still sit
-        /// side by side.
-        static let heroPaneWidthRatio: CGFloat = 0.42
+        /// The month beside its queue on the open iPhone Duo's accueil: just under half, so the
+        /// rows keep the wider side, with a floor where a four-digit figure still fits.
+        static let heroPaneWidthRatio: CGFloat = 0.48
         static let heroPaneMinWidth: CGFloat = 280
     }
 

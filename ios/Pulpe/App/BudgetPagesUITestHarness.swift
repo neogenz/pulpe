@@ -405,7 +405,8 @@ extension View {
 /// background folds it, then unfolds it: a sheet covers every control a test could tap. Off
 /// unless the test asks for it.
 private struct UITestTwoPanes: ViewModifier {
-    private static let duoWidth: CGFloat = 950
+    /// The open Duo held sideways, unless the test says otherwise.
+    private let openWidth = ProcessInfo.processInfo.environment["UITEST_TWO_PANES_WIDTH"].flatMap(Double.init) ?? 950
     private let openHeight = ProcessInfo.processInfo.environment["UITEST_TWO_PANES"].flatMap(Double.init)
     @Environment(\.scenePhase) private var scenePhase
     @State private var isOpen = true
@@ -414,10 +415,15 @@ private struct UITestTwoPanes: ViewModifier {
     func body(content: Content) -> some View {
         if let openHeight {
             GeometryReader { window in
-                let scale = isOpen ? window.size.width / Self.duoWidth : 1
+                let scale = isOpen ? window.size.width / openWidth : 1
                 content
                     .environment(\.horizontalSizeClass, isOpen ? .regular : .compact)
+                    // The home indicator's room, which the shrunk screen loses.
+                    .safeAreaPadding(.bottom, isOpen ? 21 : 0)
                     .frame(width: window.size.width / scale, height: isOpen ? openHeight : window.size.height)
+                    .overlay(alignment: .bottom) {
+                        Color.clear.frame(height: 1).accessibilityElement().accessibilityIdentifier("twoPanesBottom")
+                    }
                     .scaleEffect(scale, anchor: .topLeading)
                     // Shrunk, the bar would sit under the Dynamic Island, which takes its taps.
                     .offset(y: isOpen ? window.safeAreaInsets.top : 0)

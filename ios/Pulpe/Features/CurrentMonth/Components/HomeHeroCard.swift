@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Month-end estimate hero, flat on the paper (V2 `Main`): the figure centred, when it lasts
 /// until, the state sentence with its one highlighted run, « Le calcul », then the month's curve
-/// from one edge of the screen to the other. Formulas stay in `BudgetFormulas`.
+/// from one edge of the screen to the other. On the open iPhone Duo it fills the left pane, title
+/// included. Formulas stay in `BudgetFormulas`.
 /// The curve and its spoken description live in `HomeHeroCard+Chart.swift`.
 struct HomeHeroCard: View {
     let metrics: BudgetFormulas.Metrics
@@ -20,6 +21,8 @@ struct HomeHeroCard: View {
     /// Offers to cover a short month from savings; nil hides the button.
     var onCover: (() -> Void)?
     var onTapCalculation: () -> Void
+    /// The open Duo's left pane and the title it carries; nil on a page that scrolls.
+    var pane: (frame: HomeHeroPane, title: NavTitle)?
 
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @Environment(\.amountsHidden) var amountsHidden
@@ -53,40 +56,59 @@ struct HomeHeroCard: View {
     // MARK: - Body
 
     var body: some View {
-        VStack(spacing: DesignTokens.Spacing.none) {
-            VStack(spacing: DesignTokens.Spacing.none) {
-                HeroAmount(
-                    amount: scrubReading.map(Self.scrubFigure) ?? metrics.remaining,
-                    currency: currency,
-                    alignment: .center,
-                    size: .home,
-                    accessibilityIdentifier: "homeProjectedBalanceAmount"
-                )
-                caption
-                    .padding(.top, DesignTokens.HomeHero.noteGap)
-                if !hasOverrunForecasts, !isShort {
-                    verdictSentence
-                        .padding(.top, DesignTokens.HomeHero.sentenceGap)
+        Group {
+            if let pane {
+                HomeHeroPaneColumn(pane: pane.frame) {
+                    pane.title
+                } figures: {
+                    figures
+                } chart: { height in
+                    balanceChart(height: height, dateBottomInset: pane.frame.dateBottomInset)
+                        // The curve starts at the screen's edge, under a sideways notch too.
+                        .padding(.leading, -pane.frame.insets.leading)
                 }
-                if let onCover, isShort {
-                    Button(AppLocale.string("Couvrir avec mon épargne"), action: onCover)
-                        .secondaryButtonStyle(size: .small)
-                        .fixedSize()
-                        .padding(.top, DesignTokens.HomeHero.coverGap)
-                        .accessibilityIdentifier("homeCoverWithSavingsButton")
+            } else {
+                VStack(spacing: DesignTokens.Spacing.none) {
+                    figures
+                    balanceChart()
                 }
-                calculationLink
+                .padding(.top, DesignTokens.HomeHero.topInset)
+                .frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, DesignTokens.Spacing.xl)
-
-            balanceChart
         }
-        .padding(.top, DesignTokens.HomeHero.topInset)
-        .frame(maxWidth: .infinity)
         // Drives the digit morph of the figure: `contentTransition` is inert unless the value
         // change happens inside an animation, so the two ship together or neither works.
         .animation(DesignTokens.Animation.smoothEaseInOut, value: metrics)
         .animation(reduceMotion ? nil : DesignTokens.Animation.quickEaseInOut, value: scrubDay)
+    }
+
+    /// The figure and what is said of it, « Le calcul » included.
+    private var figures: some View {
+        VStack(spacing: DesignTokens.Spacing.none) {
+            HeroAmount(
+                amount: scrubReading.map(Self.scrubFigure) ?? metrics.remaining,
+                currency: currency,
+                alignment: .center,
+                size: .home,
+                accessibilityIdentifier: "homeProjectedBalanceAmount"
+            )
+            caption
+                .padding(.top, DesignTokens.HomeHero.noteGap)
+            if !hasOverrunForecasts, !isShort {
+                verdictSentence
+                    .padding(.top, pane == nil ? DesignTokens.HomeHero.sentenceGap : DesignTokens.HomePane.sentenceGap)
+            }
+            if let onCover, isShort {
+                Button(AppLocale.string("Couvrir avec mon épargne"), action: onCover)
+                    .secondaryButtonStyle(size: .small)
+                    .fixedSize()
+                    .padding(.top, pane == nil ? DesignTokens.HomeHero.coverGap : DesignTokens.HomePane.sentenceGap)
+                    .accessibilityIdentifier("homeCoverWithSavingsButton")
+            }
+            calculationLink
+                .padding(.top, pane == nil ? DesignTokens.Spacing.none : DesignTokens.HomePane.linkGap)
+        }
+        .padding(.horizontal, DesignTokens.Spacing.xl)
     }
 
     // MARK: - Caption
@@ -136,27 +158,32 @@ struct HomeHeroCard: View {
 
     /// The one sentence the hero spends on the month. On plan, its run is highlighted; off plan,
     /// where the month lands if it keeps its pace follows, quieter. Figures drop out under the
-    /// privacy mode.
+    /// privacy mode. The open Duo's pane leaves the pace to « Le calcul ».
     private var verdictSentence: some View {
-        let rhythm = trajectory.flatMap {
+        let rhythm = pane == nil ? trajectory.flatMap {
             Self.rhythmSentence(for: $0, currency: currency, amountsHidden: amountsHidden)
-        }
+        } : nil
         return VStack(spacing: DesignTokens.Spacing.xs) {
-            Text(highlighting: presentation.verdictSentence)
-                .font(PulpeTypography.verdictSentence)
-                .foregroundStyle(Color.textPrimary)
-                .textRenderer(TextHighlightRenderer(fontName: "Poppins-SemiBold"))
-                // Past this size the Italian « perfettamente » is wider than the screen and breaks mid-word.
-                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
-                .accessibilityIdentifier("homeHeroVerdict")
+            if pane == nil { verdict } else { BalancedLines { verdict } }
             if let rhythm {
                 Text(rhythm)
                     .font(PulpeTypography.callout)
                     .foregroundStyle(Color.textSecondary)
+                    .accessibilityIdentifier("homeHeroRhythm")
             }
         }
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var verdict: some View {
+        Text(highlighting: presentation.verdictSentence)
+            .font(PulpeTypography.verdictSentence)
+            .foregroundStyle(Color.textPrimary)
+            .textRenderer(TextHighlightRenderer(fontName: "Poppins-SemiBold"))
+            // Past this size the Italian « perfettamente » is wider than the screen and breaks mid-word.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+            .accessibilityIdentifier("homeHeroVerdict")
     }
 }
 

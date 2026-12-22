@@ -86,10 +86,10 @@ struct CurrentMonthView: View {
         .background { Color.appBackground.ignoresSafeArea() }
         .trackScreen("Dashboard")
         .animation(DesignTokens.Animation.smoothEaseOut, value: animationPhase)
-        // Only the « back » label of pushed pages reads it; the bar shows the month and the day
-        // in the middle, and nothing while the month loads.
+        // Only the « back » label of pushed pages reads `backTitle`; the bar shows the month and the
+        // day in the middle, and nothing while the month loads or once the left pane carries them.
         .barTitle(
-            verbatim: navTitle?.title ?? "",
+            verbatim: showsPanes && store.contentState == .loaded ? "" : navTitle?.title ?? "",
             caption: navTitle?.caption,
             backTitle: navTitle == nil ? "" : Tab.currentMonth.title
         )

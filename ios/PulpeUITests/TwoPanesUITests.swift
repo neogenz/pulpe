@@ -81,6 +81,84 @@ final class TwoPanesUITests: XCTestCase {
         }
     }
 
+    /// The open Duo's accueil: the month titles its own pane, not the bar, and the curve goes
+    /// down to the bottom of the screen.
+    func testTheHomeTitleAndCurveFillTheLeftPane() {
+        launch("UITEST_CONTEXTUAL_CREATION_HOME")
+        let curve = app.descendants(matching: .any)["home-balance-chart"].firstMatch
+        XCTAssertTrue(curve.waitForExistence(timeout: 15), app.debugDescription)
+        Thread.sleep(forTimeInterval: 1)
+        attachScreenshot("two-panes-home")
+
+        let titles = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", ".+, Jour \\d+ sur \\d+"))
+        XCTAssertEqual(titles.count, 1, app.debugDescription)
+        let title = titles.firstMatch.frame
+        XCTAssertFalse(app.navigationBars.staticTexts[titles.firstMatch.label].exists, app.debugDescription)
+        // Centred over the pane the curve spans, level with the avatar.
+        XCTAssertEqual(title.midX, curve.frame.midX, accuracy: 2)
+        XCTAssertEqual(title.midY, app.buttons["homeAccountButton"].frame.midY, accuracy: 3)
+
+        let bottom = app.descendants(matching: .any)["twoPanesBottom"].firstMatch.frame.maxY
+        XCTAssertEqual(curve.frame.maxY, bottom, accuracy: 1)
+        XCTAssertEqual(curve.frame.minX, 0, accuracy: 1)
+
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(app.navigationBars.staticTexts[titles.firstMatch.label].waitForExistence(timeout: 10),
+                      app.debugDescription)
+    }
+
+    /// « À ce rythme… » is already in « Le calcul »: the pane leaves it out, the folded Duo keeps it.
+    func testThePaceSentenceStaysOffTheLeftPane() {
+        launch("UITEST_CONTEXTUAL_CREATION_HOME", environment: ["UITEST_CHART_STATE": "gain"])
+        XCTAssertTrue(app.staticTexts["homeHeroVerdict"].waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertFalse(app.staticTexts["homeHeroRhythm"].exists, app.debugDescription)
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(app.staticTexts["homeHeroRhythm"].waitForExistence(timeout: 10), app.debugDescription)
+    }
+
+    /// The loading page keeps the two panes, so nothing jumps when the month lands.
+    func testTheHomeLoadsInItsTwoPanes() {
+        launch("UITEST_CONTEXTUAL_CREATION_HOME", tab: "home")
+        let skeleton = app.descendants(matching: .any)["homeSkeletonRoot"].firstMatch
+        XCTAssertTrue(skeleton.waitForExistence(timeout: 15), app.debugDescription)
+        attachScreenshot("two-panes-home-skeleton")
+        XCTAssertFalse(app.navigationBars.staticTexts["Accueil"].exists, app.debugDescription)
+    }
+
+    func testTheLeftPaneNeverOverlapsAcrossStatesAndPostures() {
+        let cases = [
+            PaneCase(name: "plan", chart: "onPlan"),
+            PaneCase(name: "gain", chart: "gain"),
+            PaneCase(name: "short", chart: "deficit"),
+            PaneCase(name: "short-late", chart: "lateDeficit"),
+            PaneCase(name: "hidden", chart: "gain", environment: ["UITEST_AMOUNTS_HIDDEN": "1"]),
+            PaneCase(name: "first-day", chart: "firstDay"),
+            PaneCase(name: "no-curve", chart: "noCurve"),
+            PaneCase(name: "dark", chart: "deficit", environment: ["UITEST_COLOR_SCHEME": "dark"]),
+            PaneCase(name: "upright", chart: "gain", width: 665, height: 950),
+            PaneCase(name: "large-text", chart: "gain", environment: ["UITEST_DYNAMIC_TYPE": "accessibility3"]),
+            PaneCase(name: "low-window", chart: "deficit", height: 440),
+        ]
+        for item in cases {
+            launch(
+                "UITEST_CONTEXTUAL_CREATION_HOME", height: item.height, width: item.width,
+                environment: item.environment.merging(["UITEST_CHART_STATE": item.chart]) { own, _ in own }
+            )
+            let link = app.buttons["homeHeroMetrics"]
+            XCTAssertTrue(link.waitForExistence(timeout: 15), app.debugDescription)
+            Thread.sleep(forTimeInterval: 0.5)
+            attachScreenshot("two-panes-home-\(item.name)")
+            let curve = app.descendants(matching: .any)["home-balance-chart"].firstMatch
+            guard item.name != "no-curve" else {
+                XCTAssertFalse(curve.exists, app.debugDescription)
+                continue
+            }
+            XCTAssertLessThanOrEqual(link.frame.maxY, curve.frame.minY + 1, item.name)
+        }
+    }
+
     // One method per tab: `continueAfterFailure = false` would hide the tabs after a failing one.
 
     func testBudgetsWithoutAMonthShowNeither() {
@@ -113,13 +191,18 @@ final class TwoPanesUITests: XCTestCase {
     }
 
     /// The open Duo held sideways is 665pt high.
-    private func launch(_ scenario: String, tab: String? = nil, height: Int = 665) {
+    private func launch(
+        _ scenario: String, tab: String? = nil, height: Int = 665, width: Int = 950, environment: [String: String] = [:]
+    ) {
         app = XCUIApplication()
         app.launchArguments = [
             "-\(scenario)", "-pulpe.feature_flags.net_worth", "NO", "-hasSeenSavingsGoalsIntro", "YES",
         ]
         app.launchEnvironment["UITEST_SCENARIO"] = scenario
         app.launchEnvironment["UITEST_TWO_PANES"] = String(height)
+        app.launchEnvironment["UITEST_TWO_PANES_WIDTH"] = String(width)
+        app.launchEnvironment.merge(environment) { _, new in new }
+        if environment["UITEST_CHART_STATE"] != nil { app.launchEnvironment["UITEST_HOME_CHART_MATRIX"] = "1" }
         if let tab {
             // The production tab container, opened on this tab with no data behind it.
             app.launchEnvironment["UITEST_HOME_SKELETON"] = "1"
@@ -134,4 +217,12 @@ final class TwoPanesUITests: XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
     }
+}
+
+private struct PaneCase {
+    let name: String
+    let chart: String
+    var environment: [String: String] = [:]
+    var width = 950
+    var height = 665
 }

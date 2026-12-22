@@ -4,35 +4,78 @@ import SwiftUI
 /// centred figure and its lines, the curve, « À faire », a few movement rows —
 /// so the transition keeps the same visual anchors.
 struct CurrentMonthSkeletonView: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
-                heroSkeleton
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
-                    cardSkeleton(rows: 2)
-                    cardSkeleton(rows: 3)
-                }
-                .padding(.horizontal, DesignTokens.Spacing.lg)
-            }
-            .padding(.top, DesignTokens.HomeHero.topInset)
-            .padding(.bottom, DesignTokens.Spacing.lg)
+        Group {
+            // The open iPhone Duo loads in the two panes it will show.
+            if horizontalSizeClass == .regular { panes } else { page }
         }
         .shimmering()
         .accessibilityLabel("Préparation de ton tableau de bord")
         .accessibilityIdentifier("homeSkeletonRoot")
     }
 
-    /// Figure, its caption and sentence centred, then a line where the curve will be.
-    private var heroSkeleton: some View {
-        VStack(spacing: DesignTokens.Spacing.md) {
-            SkeletonShape(width: DesignTokens.Skeleton.greetingWidth, height: DesignTokens.Spacing.sectionGap)
-            SkeletonShape(width: DesignTokens.Skeleton.greetingWidth, height: DesignTokens.Spacing.md)
-            SkeletonShape(width: DesignTokens.Skeleton.greetingWidth, height: DesignTokens.Skeleton.lineHeight)
-            SkeletonCurve()
-                .frame(height: DesignTokens.HomeChart.height)
+    private var page: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
+                VStack(spacing: DesignTokens.Spacing.md) {
+                    figure
+                    caption
+                    sentence
+                    SkeletonCurve()
+                        .frame(height: DesignTokens.HomeChart.height)
+                }
+                .padding(.horizontal, DesignTokens.Spacing.lg)
+                .frame(maxWidth: .infinity)
+                cards
+            }
+            .padding(.top, DesignTokens.HomeHero.topInset)
+            .padding(.bottom, DesignTokens.Spacing.lg)
+        }
+    }
+
+    private var panes: some View {
+        HomePanes { pane in
+            HomeHeroPaneColumn(pane: pane) {
+                SkeletonShape(width: DesignTokens.Skeleton.shortTextWidth, height: DesignTokens.Skeleton.lineHeight)
+            } figures: {
+                VStack(spacing: DesignTokens.Spacing.none) {
+                    figure
+                    caption.padding(.top, DesignTokens.HomeHero.noteGap)
+                    sentence.padding(.top, DesignTokens.HomePane.sentenceGap)
+                }
+                .padding(.horizontal, DesignTokens.Spacing.xl)
+            } chart: { height in
+                SkeletonCurve()
+                    .frame(height: height)
+                    .padding(.horizontal, DesignTokens.Spacing.lg)
+            }
+        } details: {
+            ScrollView {
+                cards.padding(.vertical, DesignTokens.HomeHero.topInset)
+            }
+        }
+    }
+
+    private var figure: some View {
+        SkeletonShape(width: DesignTokens.Skeleton.greetingWidth, height: DesignTokens.Spacing.sectionGap)
+    }
+
+    private var caption: some View {
+        SkeletonShape(width: DesignTokens.Skeleton.greetingWidth, height: DesignTokens.Spacing.md)
+    }
+
+    private var sentence: some View {
+        SkeletonShape(width: DesignTokens.Skeleton.greetingWidth, height: DesignTokens.Skeleton.lineHeight)
+    }
+
+    private var cards: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
+            cardSkeleton(rows: 2)
+            cardSkeleton(rows: 3)
         }
         .padding(.horizontal, DesignTokens.Spacing.lg)
-        .frame(maxWidth: .infinity)
     }
 
     private func cardSkeleton(rows: Int) -> some View {

@@ -19,6 +19,21 @@ extension DesignTokens {
         static let barGlyph: CGFloat = 15
     }
 
+    /// The accueil's left pane on the open iPhone Duo.
+    enum HomePane {
+        /// The bar over the pane, and the row of 44pt buttons at its top the title is level with.
+        static let barHeight: CGFloat = 54
+        static let titleHeight: CGFloat = 44
+        /// Like the bar it is level with, the title stops growing here.
+        static let largestTitle: DynamicTypeSize = .xxxLarge
+        static let sentenceGap: CGFloat = 26
+        /// « Le calcul » reads 16pt under the sentence: its 44pt row brings the other twelve.
+        static let linkGap: CGFloat = 4
+        static let chartHeightRatio: CGFloat = 0.32
+        static let chartMaxHeight: CGFloat = 240
+        static let dateBottomInset: CGFloat = 30
+    }
+
     /// The Home curve, edge to edge under the figure (V2 `svg.edge`, 390 × 150).
     enum HomeChart {
         static let height: CGFloat = 150
@@ -55,6 +70,9 @@ extension DesignTokens {
         /// Late in the period, how far down the dot can be and still leave the note room between
         /// it and the end date.
         static let todayNoteLateRoomRatio = 0.45
+        /// Tallest line the end date takes under `largestText`.
+        static let dateLine: CGFloat = 24
+        static let dateMaxWidth: CGFloat = 80
     }
 }
 

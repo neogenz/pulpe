@@ -3,6 +3,7 @@ import SwiftUI
 struct ContextualCreationUITestHarness: View {
     let scenario: UITestLaunchScenario
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var appState = AppState()
     @State private var uiPreferences = UIPreferencesState()
     @State private var currentMonthStore: CurrentMonthStore
@@ -166,21 +167,6 @@ struct ContextualCreationUITestHarness: View {
         }
     }
 
-    private var chartMatrixContent: some View {
-        let fixture = chartFixture
-
-        return ScrollView {
-            HomeHeroCard(
-                metrics: fixture.metrics,
-                fallbackPlannedBalance: fixture.plannedBalance,
-                trajectory: fixture.trajectory,
-                onTapCalculation: {}
-            )
-            .padding(.top, DesignTokens.Spacing.xxxl)
-        }
-        .background(Color.appBackground.ignoresSafeArea())
-    }
-
     private var chartFixture: ChartFixture {
         let state = chartState
         let referenceDate = chartReferenceDate(for: state)
@@ -226,6 +212,7 @@ struct ContextualCreationUITestHarness: View {
         return switch state {
         case "lastDay": Self.date(year: 2026, month: 7, day: 31)
         case "firstDay": Self.date(year: 2026, month: 7, day: 1)
+        case "lateDeficit": Self.date(year: 2026, month: 7, day: 27)
         default: Self.date(year: 2026, month: 7, day: 15)
         }
     }
@@ -254,7 +241,7 @@ struct ContextualCreationUITestHarness: View {
                 Self.date(year: 2026, month: 7, day: 14),
             ]
         switch state {
-        case "untouched", "firstDay":
+        case "untouched", "firstDay", "noCurve":
             return []
         case "quiet":
             // 60 over the food envelope: a real gap, and far under the plot's own scale
@@ -271,7 +258,7 @@ struct ContextualCreationUITestHarness: View {
             ]
         case "gain":
             return [transaction(id: "bonus", amount: 400, kind: .income, date: days[1])]
-        case "deficit", "history":
+        case "deficit", "history", "lateDeficit":
             return [transaction(id: "repair", amount: 2_600, date: days[1])]
         default:
             return [
@@ -419,4 +406,43 @@ private struct MarketingGainEntry {
     let amount: Decimal
     let kind: TransactionKind
     let progress: Double
+}
+
+// MARK: - Chart matrix
+
+extension ContextualCreationUITestHarness {
+    @ViewBuilder
+    fileprivate var chartMatrixContent: some View {
+        let fixture = chartFixture
+
+        if horizontalSizeClass == .regular {
+            NavigationStack {
+                HomePanes { pane in
+                    HomeHeroCard(
+                        metrics: fixture.metrics,
+                        fallbackPlannedBalance: fixture.plannedBalance,
+                        trajectory: chartState == "noCurve" ? nil : fixture.trajectory,
+                        onCover: {},
+                        onTapCalculation: {},
+                        pane: (pane, NavTitle(title: "Juillet", caption: "Jour 15 sur 31"))
+                    )
+                } details: {
+                    Color.clear
+                }
+                .background(Color.appBackground.ignoresSafeArea())
+                .tabAccountItems(isShown: true)
+            }
+        } else {
+            ScrollView {
+                HomeHeroCard(
+                    metrics: fixture.metrics,
+                    fallbackPlannedBalance: fixture.plannedBalance,
+                    trajectory: fixture.trajectory,
+                    onTapCalculation: {}
+                )
+                .padding(.top, DesignTokens.Spacing.xxxl)
+            }
+            .background(Color.appBackground.ignoresSafeArea())
+        }
+    }
 }
