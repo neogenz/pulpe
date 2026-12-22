@@ -5,7 +5,9 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
+  type LayoutChangeEvent,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
@@ -47,6 +49,9 @@ import { beginOnboarding, configureSocialUser } from "../onboarding-store";
 /** A sample month whose figures add up to the ring's centre: a budget app's first figures must check out. */
 const SAMPLE = { income: 6200, charges: 3021.5, savings: 588 } as const;
 const STAGE_HEIGHT = 316;
+const BRAND_HEIGHT = 44;
+/** Smaller than this the illustration says nothing any more: the page scrolls instead. */
+const MIN_STAGE_SCALE = 0.4;
 
 /**
  * The pitch, and the fork between the two signup paths. Google is offered
@@ -60,6 +65,25 @@ export function WelcomeStep() {
   const shouldReduceMotion = useReducedMotion();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSigningIn, setIsSigningIn] = useState(false);
+
+  const { fontScale } = useWindowDimensions();
+  const [viewportHeight, setViewportHeight] = useState(0);
+  const [wordsHeight, setWordsHeight] = useState(0);
+  const [buttonsHeight, setButtonsHeight] = useState(0);
+  const isMeasured = viewportHeight > 0 && wordsHeight > 0 && buttonsHeight > 0;
+  // Larger text takes its room from the illustration, so the way in to an
+  // existing account stays on the first screen.
+  const stageScale =
+    fontScale > 1 && isMeasured
+      ? stageScaleFor(
+          viewportHeight -
+            insets.top -
+            BRAND_HEIGHT -
+            wordsHeight -
+            buttonsHeight -
+            insets.bottom,
+        )
+      : 1;
 
   const now = new Date();
 
@@ -86,6 +110,8 @@ export function WelcomeStep() {
   return (
     <EntryForest style={styles.screen}>
       <ScrollView
+        testID="welcome-scroll"
+        onLayout={heightTo(setViewportHeight)}
         contentContainerStyle={[
           styles.content,
           { paddingTop: insets.top, paddingBottom: insets.bottom + SPACING.md },
@@ -98,24 +124,29 @@ export function WelcomeStep() {
 
         <Animated.View
           entering={shouldReduceMotion ? undefined : FadeInDown.delay(100)}
-          style={styles.stage}
+          testID="welcome-stage"
+          style={{ height: STAGE_HEIGHT * stageScale }}
           accessible={false}
           importantForAccessibility="no-hide-descendants"
         >
-          <View style={styles.ring}>
-            <OnboardingBudgetRing
-              {...SAMPLE}
-              currency="CHF"
-              subtitle={`CHF · ${formatMonthName(now.getMonth() + 1, now.getFullYear(), locale)}`}
-            />
+          <View style={[styles.stage, { transform: [{ scale: stageScale }] }]}>
+            <View style={styles.ring}>
+              <OnboardingBudgetRing
+                {...SAMPLE}
+                currency="CHF"
+                subtitle={`CHF · ${formatMonthName(now.getMonth() + 1, now.getFullYear(), locale)}`}
+              />
+            </View>
+            <RentSticker style={[styles.rent, tilt(-6)]} />
+            <PointedSticker style={[styles.pointed, tilt(5)]} />
+            <EncryptedSticker style={[styles.encrypted, tilt(-3)]} />
           </View>
-          <RentSticker style={[styles.rent, tilt(-6)]} />
-          <PointedSticker style={[styles.pointed, tilt(5)]} />
-          <EncryptedSticker style={[styles.encrypted, tilt(-3)]} />
         </Animated.View>
 
         <Animated.View
           entering={shouldReduceMotion ? undefined : FadeInDown.delay(250)}
+          testID="welcome-words"
+          onLayout={heightTo(setWordsHeight)}
         >
           <Text style={styles.title} accessibilityRole="header">
             {t("onboarding.welcome.title")}
@@ -127,7 +158,11 @@ export function WelcomeStep() {
 
         <View style={styles.grow} />
 
-        <View style={styles.actions}>
+        <View
+          testID="welcome-buttons"
+          style={styles.actions}
+          onLayout={heightTo(setButtonsHeight)}
+        >
           {errorMessage !== null && <EntryError>{errorMessage}</EntryError>}
 
           {isGoogleSignInAvailable && (
@@ -176,12 +211,22 @@ export function WelcomeStep() {
           >
             {t("onboarding.welcome.signIn")}
           </ActionButton>
-
+        </View>
+        <View style={styles.legal}>
           <LegalConsent text={t("onboarding.welcome.legal")} tone="forest" />
         </View>
       </ScrollView>
     </EntryForest>
   );
+}
+
+function stageScaleFor(room: number) {
+  return Math.min(1, Math.max(MIN_STAGE_SCALE, room / STAGE_HEIGHT));
+}
+
+function heightTo(setHeight: (height: number) => void) {
+  return (event: LayoutChangeEvent) =>
+    setHeight(event.nativeEvent.layout.height);
 }
 
 function tilt(degrees: number) {
@@ -283,11 +328,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: SPACING.sm + 2,
-    height: 44,
+    height: BRAND_HEIGHT,
     paddingHorizontal: SPACING.lg,
   },
   brandName: { ...BRAND_TYPE.brandName, color: ENTRY_COLORS.ink },
-  stage: { height: STAGE_HEIGHT },
+  stage: { height: STAGE_HEIGHT, transformOrigin: "top" },
   ring: {
     position: "absolute",
     left: 0,
@@ -316,6 +361,10 @@ const styles = StyleSheet.create({
     gap: SPACING.sm + 2,
     paddingHorizontal: SPACING.md + SPACING.xs,
     paddingTop: SPACING.lg,
+  },
+  legal: {
+    paddingTop: SPACING.sm + 2,
+    paddingHorizontal: SPACING.md + SPACING.xs,
   },
   white: { backgroundColor: ENTRY_COLORS.card },
   tint: { backgroundColor: ENTRY_COLORS.wash },
