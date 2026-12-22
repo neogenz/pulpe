@@ -93,8 +93,8 @@ struct SuggestionViewModelTests {
     }
 
     @Test
-    func rateLimitedSend_showsLimitText_andKeepsTextAndCategory() async {
-        let recorder = SuggestionRecorder(failure: APIError.rateLimited)
+    func dailyLimitSend_showsLimitText_andKeepsTextAndCategory() async {
+        let recorder = SuggestionRecorder(failure: APIError.suggestionDailyLimit)
         let viewModel = makeViewModel(recorder: recorder)
         viewModel.toggle(.idea)
         viewModel.updateMessage("Une idée")
@@ -104,6 +104,17 @@ struct SuggestionViewModelTests {
         #expect(viewModel.errorMessage == "Tu as déjà envoyé 5 messages aujourd'hui. Réessaie demain.")
         #expect(viewModel.message == "Une idée")
         #expect(viewModel.category == .idea)
+    }
+
+    @Test
+    func throttledSend_asksToWait_withoutClaimingFiveMessages() async {
+        let recorder = SuggestionRecorder(failure: APIError.rateLimited)
+        let viewModel = makeViewModel(recorder: recorder)
+        viewModel.updateMessage("Une idée")
+
+        #expect(!(await viewModel.send()))
+
+        #expect(viewModel.errorMessage == "Trop de tentatives — patiente un moment")
     }
 
     @Test

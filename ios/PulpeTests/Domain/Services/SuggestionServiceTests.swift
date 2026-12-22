@@ -63,9 +63,26 @@ struct SuggestionServiceTests {
     }
 
     @Test
-    func submit_onDailyLimitBody_throwsRateLimited() async {
+    func submit_onDailyLimitBody_throwsSuggestionDailyLimit() async {
+        let error = await submitError(answering: "ERR_SUGGESTION_DAILY_LIMIT")
+        guard case .suggestionDailyLimit = error else {
+            Issue.record("Expected suggestionDailyLimit, got \(String(describing: error))")
+            return
+        }
+    }
+
+    @Test
+    func submit_onThrottlerBody_throwsRateLimited() async {
+        let error = await submitError(answering: "HTTP_429")
+        guard case .rateLimited = error else {
+            Issue.record("Expected rateLimited, got \(String(describing: error))")
+            return
+        }
+    }
+
+    private func submitError(answering code: String) async -> APIError? {
         InterceptingURLProtocol.requestHandler = { request in
-            let body = #"{"success":false,"code":"ERR_SUGGESTION_DAILY_LIMIT","message":"limit"}"#
+            let body = #"{"success":false,"code":"\#(code)","message":"limit"}"#
             return (makeHTTPResponse(for: request, statusCode: 429), Data(body.utf8))
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
@@ -80,14 +97,9 @@ struct SuggestionServiceTests {
                     screen: "account"
                 )
             )
-            Issue.record("Expected a rate limit error")
-        } catch let error as APIError {
-            guard case .rateLimited = error else {
-                Issue.record("Expected rateLimited, got \(error)")
-                return
-            }
+            return nil
         } catch {
-            Issue.record("Unexpected error \(error)")
+            return error as? APIError
         }
     }
 

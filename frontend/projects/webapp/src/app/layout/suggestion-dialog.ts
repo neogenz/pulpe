@@ -15,7 +15,11 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { ANALYTICS_EVENTS, type SuggestionCategory } from 'pulpe-shared';
+import {
+  ANALYTICS_EVENTS,
+  API_ERROR_CODES,
+  type SuggestionCategory,
+} from 'pulpe-shared';
 
 import { AnalyticsService } from '@core/analytics';
 import { ApiError } from '@core/api/api-error';
@@ -181,11 +185,7 @@ export class SuggestionDialog {
         screen: this.#screen,
       });
     } catch (error) {
-      const key =
-        error instanceof ApiError && error.status === 429
-          ? 'suggestion.limit'
-          : 'suggestion.error';
-      this.errorMessage.set(this.#transloco.translate(key));
+      this.errorMessage.set(this.#transloco.translate(this.#errorKey(error)));
       this.isSubmitting.set(false);
       this.#dialogRef.disableClose = false;
       return;
@@ -201,5 +201,13 @@ export class SuggestionDialog {
       this.#transloco.translate('common.close'),
       { duration: 6000 },
     );
+  }
+
+  #errorKey(error: unknown): string {
+    if (!(error instanceof ApiError)) return 'suggestion.error';
+    if (error.code === API_ERROR_CODES.SUGGESTION_DAILY_LIMIT) {
+      return 'suggestion.limit';
+    }
+    return error.status === 429 ? 'suggestion.rateLimited' : 'suggestion.error';
   }
 }

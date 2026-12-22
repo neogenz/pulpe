@@ -170,11 +170,13 @@ final class SuggestionViewModel {
             try await dependencies.submit(submission)
             dependencies.track(.suggestionSent, category.map { ["category": $0.rawValue] } ?? [:])
             return true
-        } catch APIError.rateLimited {
-            errorMessage = AppLocale.string("Tu as déjà envoyé 5 messages aujourd'hui. Réessaie demain.")
-            return false
         } catch {
-            errorMessage = AppLocale.string("Ton message n'est pas parti. Réessaie.")
+            errorMessage = switch error {
+            case APIError.suggestionDailyLimit: error.localizedDescription
+            // The hourly throttle can block for an hour: no « quelques minutes » here.
+            case APIError.rateLimited: AppLocale.string("Trop de tentatives — patiente un moment")
+            default: AppLocale.string("Ton message n'est pas parti. Réessaie.")
+            }
             return false
         }
     }

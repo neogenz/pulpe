@@ -23,6 +23,7 @@ enum APIError: LocalizedError {
     case userAlreadyExists
     case weakPassword
     case rateLimited
+    case suggestionDailyLimit
     case maintenance
     case clientKeyInvalid
     case recoveryKeyInvalid
@@ -117,6 +118,8 @@ enum APIError: LocalizedError {
             return "8 caractères minimum pour sécuriser ton compte"
         case .rateLimited:
             return "Trop de tentatives — patiente quelques minutes"
+        case .suggestionDailyLimit:
+            return "Tu as déjà envoyé 5 messages aujourd'hui. Réessaie demain."
         case .maintenance:
             return "Application en maintenance — réessaie dans quelques instants"
         case .clientKeyInvalid:
@@ -239,7 +242,9 @@ enum APIError: LocalizedError {
         "User already registered": .userAlreadyExists,
         "weak_password": .weakPassword,
         "over_request_rate_limit": .rateLimited,
-        "ERR_SUGGESTION_DAILY_LIMIT": .rateLimited,
+        // The per-route throttler has no code of its own.
+        "HTTP_429": .rateLimited,
+        "ERR_SUGGESTION_DAILY_LIMIT": .suggestionDailyLimit,
         "MAINTENANCE": .maintenance,
         // Nest's route-not-found 404: its "Cannot GET …" message is plumbing, not copy.
         "HTTP_404": .notFound,

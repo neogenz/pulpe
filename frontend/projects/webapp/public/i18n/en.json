@@ -2626,7 +2626,8 @@
     "cancel": "Cancel",
     "sent": "Thanks! Your message got through. I'll reply by email.",
     "error": "Your message wasn't sent. Try again.",
-    "limit": "You've already sent 5 messages today. Try again tomorrow."
+    "limit": "You've already sent 5 messages today. Try again tomorrow.",
+    "rateLimited": "Too many attempts — try again later"
   },
   "androidBetaInvite": {
     "title": "Pulpe is coming to Android",

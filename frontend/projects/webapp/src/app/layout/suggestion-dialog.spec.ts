@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
-import { ANALYTICS_EVENTS } from 'pulpe-shared';
+import { ANALYTICS_EVENTS, API_ERROR_CODES } from 'pulpe-shared';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AnalyticsService } from '@core/analytics';
@@ -218,9 +218,16 @@ describe('SuggestionDialog', () => {
     );
   });
 
-  it('should show the daily limit text on a 429', async () => {
+  it('should show the daily limit text once the daily limit is reached', async () => {
     const { el, dialogRef, type, send } = await setup(() =>
-      Promise.reject(new ApiError('Too many', undefined, 429, undefined)),
+      Promise.reject(
+        new ApiError(
+          'Too many',
+          API_ERROR_CODES.SUGGESTION_DAILY_LIMIT,
+          429,
+          undefined,
+        ),
+      ),
     );
 
     await type('Encore un');
@@ -229,6 +236,19 @@ describe('SuggestionDialog', () => {
     expect(dialogRef.close).not.toHaveBeenCalled();
     expect(el.querySelector('[role="alert"]')?.textContent).toContain(
       "Tu as déjà envoyé 5 messages aujourd'hui. Réessaie demain.",
+    );
+  });
+
+  it('should not claim 5 messages were sent on the hourly throttle', async () => {
+    const { el, type, send } = await setup(() =>
+      Promise.reject(new ApiError('Too many', 'HTTP_429', 429, undefined)),
+    );
+
+    await type('Encore un');
+    await send();
+
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+      'Trop de tentatives — réessaie plus tard',
     );
   });
 });
