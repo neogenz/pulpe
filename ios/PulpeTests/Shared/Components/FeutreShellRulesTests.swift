@@ -13,6 +13,7 @@ struct FeutreShellRulesTests {
         "Features/Onboarding/Steps/AddCustomExpenseSheet.swift",
         "Shared/Components/FeedbackSheet.swift",
         "Features/Account/ChangePasswordSheet.swift",
+        "Features/Account/SuggestionSheet.swift",
         "Features/Account/VerifyRecoveryKeySheet.swift",
         "Features/Auth/ResetPasswordFlowView.swift",
         "Features/Auth/LoginView.swift",

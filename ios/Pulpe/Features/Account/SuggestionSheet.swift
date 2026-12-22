@@ -66,32 +66,40 @@ struct SuggestionSheet: View {
     }
 
     private var messageField: some View {
-        TextField(
-            AppLocale.string("Écris-moi, je lis tout"),
+        let hint = AppLocale.string("Écris-moi, je lis tout")
+        let isFocused = focusedField == .message
+        return TextField(
+            hint,
             text: Binding(
                 get: { viewModel.message },
                 set: { viewModel.updateMessage($0) }
             ),
+            prompt: Text(hint).foregroundStyle(Color.textTertiary),
             axis: .vertical
         )
         .lineLimit(5...10)
         .font(PulpeTypography.bodyLarge)
         .textFieldStyle(.plain)
         .padding(DesignTokens.Spacing.lg)
-        .background(Color.inputBackgroundSoft)
-        .clipShape(.rect(cornerRadius: DesignTokens.CornerRadius.md))
+        .background(Color.surface, in: .rect(cornerRadius: DesignTokens.CornerRadius.input))
         .contentShape(.interaction, Rectangle())
         .onTapGesture { focusedField = .message }
         .overlay {
-            RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.md)
-                .strokeBorder(Color.outlineVariant, lineWidth: DesignTokens.BorderWidth.thin)
+            RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.input)
+                .strokeBorder(
+                    isFocused ? Color.pulpePrimary : Color.outline,
+                    lineWidth: isFocused ? DesignTokens.Control.inputFocusBorder : DesignTokens.BorderWidth.thin
+                )
         }
         .focused($focusedField, equals: .message)
         .accessibilityLabel(AppLocale.string("Ton message"))
         .accessibilityIdentifier("suggestionMessage")
+        .id(Field.message)
     }
 
     private func send() async {
+        // The keyboard covers the error banner at the larger text sizes.
+        focusedField = nil
         guard await viewModel.send() else { return }
         submitSuccessTrigger.toggle()
         appState.toastManager.show(AppLocale.string("Merci ! Ton message est bien arrivé. Je te réponds par e-mail."))

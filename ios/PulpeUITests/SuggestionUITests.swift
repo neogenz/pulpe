@@ -34,4 +34,44 @@ final class SuggestionUITests: XCTestCase {
             .waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertFalse(field.exists)
     }
+
+    func testFormStaysUsableAtAccessibilityTextSizeAndKeepsAMessageThatDidNotLeave() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        // The sheet takes the phone's own text size, not the one the harness forces on the page.
+        app.launchArguments = [
+            "-UITEST_LANGUAGE_SETTINGS", "-AppleLanguages", "(fr)",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL",
+        ]
+        app.launchEnvironment["UITEST_SCENARIO"] = "UITEST_LANGUAGE_SETTINGS"
+        app.launchEnvironment["UITEST_FEEDBACK"] = "1"
+        app.launchEnvironment["UITEST_DYNAMIC_TYPE"] = "accessibility3"
+        // Nobody listens there: the message cannot leave.
+        app.launchEnvironment["API_BASE_URL"] = "http://127.0.0.1:9/api/v1"
+        app.launch()
+
+        let open = app.buttons["openSuggestion"]
+        for _ in 0..<8 where !open.isHittable { app.swipeUp() }
+        open.tap()
+
+        // The sheet opens on its field: what is typed shows above the keyboard.
+        let field = app.textFields["suggestionMessage"]
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10), app.debugDescription)
+        field.typeText("Clair 😀 et utile")
+        XCTAssertTrue(field.isHittable, app.debugDescription)
+        XCTAssertLessThan(field.frame.minY, keyboard.frame.minY - 44)
+
+        let send = app.buttons["suggestionSend"]
+        for _ in 0..<8 where !send.isHittable { app.swipeUp() }
+        send.tap()
+        let error = app.descendants(matching: .any)["suggestionError"].firstMatch
+        XCTAssertTrue(error.waitForExistence(timeout: 30), app.debugDescription)
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5), "the keyboard hides why the message did not leave")
+        XCTAssertEqual(field.value as? String, "Clair 😀 et utile")
+
+        try app.performAccessibilityAudit(for: [
+            .dynamicType, .hitRegion, .sufficientElementDescription, .textClipped, .trait,
+        ])
+    }
 }
