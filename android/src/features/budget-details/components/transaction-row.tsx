@@ -5,7 +5,6 @@ import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { hapticCommit } from "@/core/ui/haptics";
-import { useFinancialColors } from "@/core/ui/scheme-colors";
 import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
 import { formatRelativeDay } from "@/core/ui/date-format";
 import { useRipple } from "@/core/ui/ripple";
@@ -20,12 +19,6 @@ import {
 
 import { PointCircle } from "./point-circle";
 import { SwipeToPoint } from "./swipe-to-point";
-
-const KIND_ACCENTS = {
-  income: "income",
-  expense: "expense",
-  saving: "savings",
-} as const;
 
 interface TransactionRowProps {
   transaction: Transaction;
@@ -65,9 +58,7 @@ export function TransactionRow({
   const theme = useTheme();
   const { locale, t } = useTranslation();
   const ripple = useRipple();
-  const financial = useFinancialColors();
   const isChecked = transaction.checkedAt !== null;
-  const accent = financial[KIND_ACCENTS[transaction.kind]];
   const muted = theme.colors.onSurfaceVariant;
   const day = formatRelativeDay(
     new Date(transaction.transactionDate),
@@ -81,12 +72,7 @@ export function TransactionRow({
     : day;
 
   return (
-    <SwipeToPoint
-      isChecked={isChecked}
-      tint={accent}
-      isEnabled
-      onPoint={onToggle}
-    >
+    <SwipeToPoint isChecked={isChecked} isEnabled onPoint={onToggle}>
       {(guard) => (
         <Pressable
           style={styles.row}

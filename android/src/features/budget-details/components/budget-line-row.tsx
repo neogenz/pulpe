@@ -61,16 +61,6 @@ export function BudgetLineRow({
   const financial = useFinancialColors();
   const stacksAmount = useWindowDimensions().fontScale >= ACCESSIBLE_FONT_SCALE;
   const muted = theme.colors.onSurfaceVariant;
-  // The disc wears the nature, whatever the amount beside it says: an income
-  // is blue, a saving green, an expense amber — burnt once it has overrun.
-  const discColor =
-    item.line.kind === "income"
-      ? financial.income
-      : item.line.kind === "saving"
-        ? financial.savings
-        : item.isOverBudget
-          ? financial.overBudget
-          : financial.expense;
   const { line, consumed } = item;
   // Consumption speaks first (« Reste 188.50 »); an untouched line names where
   // it comes from instead.
@@ -139,7 +129,6 @@ export function BudgetLineRow({
   return (
     <SwipeToPoint
       isChecked={item.isChecked}
-      tint={discColor}
       isEnabled={isPointable}
       onPoint={onToggle}
     >
@@ -174,7 +163,10 @@ export function BudgetLineRow({
             {/* Planned withdrawals are pointed from their goal. */}
             {!isPointable && (
               <View style={styles.plainDisc}>
-                <IconDisc name={KIND_ICONS[line.kind]} tint={discColor} />
+                <IconDisc
+                  name={KIND_ICONS[line.kind]}
+                  tint={theme.colors.onSurface}
+                />
               </View>
             )}
             <View style={styles.labels}>

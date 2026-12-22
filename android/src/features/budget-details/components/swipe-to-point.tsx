@@ -17,8 +17,6 @@ const ACTION_WIDTH = 168;
 
 interface SwipeToPointProps {
   isChecked: boolean;
-  /** The row's own nature colour, which the strip is painted in. */
-  tint: string;
   /** Off where the row cannot be pointed here — a goal's announced withdrawal. */
   isEnabled: boolean;
   onPoint: () => void;
@@ -43,7 +41,6 @@ export type TapGuard = <T extends unknown[]>(
  */
 export function SwipeToPoint({
   isChecked,
-  tint,
   isEnabled,
   onPoint,
   children,
@@ -60,7 +57,9 @@ export function SwipeToPoint({
       : (...args) => {
           if (!isDragging.current) handler(...args);
         };
-  const background = isChecked ? theme.colors.surfaceVariant : tint;
+  const background = isChecked
+    ? theme.colors.surfaceVariant
+    : theme.colors.primary;
   const ink = isChecked
     ? theme.colors.onSurfaceVariant
     : theme.colors.onPrimary;

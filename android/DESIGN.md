@@ -186,13 +186,14 @@ circle is 28, the target Material's 48.
 
 Dragging a row to the right is the second path to the same toggle (`SwipeToPoint`): past its
 threshold, letting go points the row — or takes the pointing back — and it springs home, nothing
-left uncovered to tap. The circle is never disabled while a pointing is in flight, since the server
+left uncovered to tap. The strip is the action green, whatever the row's nature. The circle is never disabled while a pointing is in flight, since the server
 flips whatever it holds; only a bounce under 300 ms is dropped.
 
 The month's gauge (`MonthSplit`, under the budget's figure) is two tones, not three parts: a
 10dp bar with straight joints, ink for what is committed (expenses plus savings, over the income),
 `gaugeRemaining` green (`#AAEC96`, dark `#3E8E52`) for what remains, a 2dp joint in the colour
-of the paper between them (the gauge lies on the canvas). A month that is short turns the whole track ochre and the ink is the
+of the paper between them (the gauge lies on the canvas). The tip of the ink turns ochre for what
+the month spent beyond its plan: the overrun envelopes and the unplanned expenses. A month that is short turns the whole track ochre and the ink is the
 income's share of what is committed. One legend line sits under it — « 79 % engagé », then
 « Dépenses 4’094.80 · Épargne 1’088 », a part at zero not cited — and it wraps under the
 percentage when it does not fit (large text, long German words). The bar reads as one image,
@@ -392,11 +393,13 @@ Some screens have no board, and take the grammar of the ones that do rather than
 Mon patrimoine and the detail of an asset use the flat `HeroAmount`, the paper, white cards with a
 hairline and the tinted-pill buttons; its sheets (Ajouter, Modifier, Noter un virement, the intro)
 are `FormModal`s and its deletion is a `ConfirmAlert`. The allocation chart is drawn in the
-brand's greens, the ink and coral, never in the income blue. « Suivi du budget » (`RealizedBalanceSheet`)
-is a flat figure on the sheet with a dots rail, a bridge line and white kind tiles. The step 2 of the
+brand's greens, the ink and coral. « Suivi du budget » (`RealizedBalanceSheet`) takes the parts of
+« Le calcul »: a flat figure, a card of rows down to the disponible, a card of natures with the
+forecasts' thin bar, and the same pinned button. The step 2 of the
 comparison draws its matched rows with the hand tick. Tooltips are a `accentWash` card with a text
-action, and a route that fails to load is the neutral `PlaceholderScreen`. The income blue stays the
-colour of the income nature (`FINANCIAL_COLORS.income`) where an income is shown; no board draws one.
+action, and a route that fails to load is the neutral `PlaceholderScreen`. The income
+blue and the expense orange (`FINANCIAL_COLORS.income`, `.expense`) tint the discs of the
+onboarding's preview, the one board that draws them; everywhere else a nature reads in the ink.
 
 ## Accessibility
 

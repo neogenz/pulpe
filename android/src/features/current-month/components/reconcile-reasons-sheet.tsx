@@ -7,7 +7,7 @@ import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { formatCurrency } from "@/core/ui/amount-format";
 import { areAmountsHidden } from "@/core/ui/amount-visibility";
-import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
+import { useV2Colors } from "@/core/ui/scheme-colors";
 import { HandTick } from "@/core/ui/hand-marks";
 import { FormModal } from "@/core/ui/sheet";
 import {
@@ -87,7 +87,6 @@ export function ReconcileReasonsSheet({
 }) {
   const theme = useTheme();
   const v2 = useV2Colors();
-  const financial = useFinancialColors();
   const { locale, t } = useTranslation();
   const fontScale = useWindowDimensions().fontScale;
   // A large font puts an amount under its name, as iOS does at accessibility sizes.
@@ -127,7 +126,7 @@ export function ReconcileReasonsSheet({
     </View>
   );
   // A line as a bank shows it: its name, where it stands, its amount.
-  const sample = (name: string, chip: string, amount: string, ink: string) => (
+  const sample = (name: string, chip: string, amount: string) => (
     <View
       style={[picture, !stacks && styles.row]}
       testID="reconcile-reason-sample"
@@ -141,7 +140,10 @@ export function ReconcileReasonsSheet({
           {chip}
         </Text>
       </View>
-      <Text variant="titleSmall" style={[TABULAR_DIGITS, { color: ink }]}>
+      <Text
+        variant="titleSmall"
+        style={[TABULAR_DIGITS, { color: theme.colors.onSurface }]}
+      >
         {amount}
       </Text>
     </View>
@@ -239,7 +241,6 @@ export function ReconcileReasonsSheet({
           }),
           t("home.reconcile.reasons.notInPulpe"),
           signed(gap, currency),
-          financial.income,
         )}
         <AmountButton
           label={t("home.reconcile.compare.noteIncome", {
@@ -264,7 +265,6 @@ export function ReconcileReasonsSheet({
           t("home.reconcile.reasons.savingsSample"),
           t("home.reconcile.reasons.toRemove"),
           money(gap, currency),
-          theme.colors.onSurface,
         )}
         {outlined(t("home.reconcile.reasons.reviewAccounts"), "reviewAccounts")}
       </>

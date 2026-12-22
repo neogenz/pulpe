@@ -30,11 +30,11 @@ export function NetWorthAllocation({
   const financial = useFinancialColors();
   const v2 = useV2Colors();
   // One ink per Type, cycled: opacity steps would break the contrast contract.
-  // None is blue: the direction keeps blue for an income's own figure.
+  // Neither the income blue nor the expense orange: the boards keep them for the onboarding preview.
   const inks = [
     theme.colors.primary,
     financial.savings,
-    financial.expense,
+    theme.colors.onSurface,
     v2.coral,
     v2.ink3,
   ];
