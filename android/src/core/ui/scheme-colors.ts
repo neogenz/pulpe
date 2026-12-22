@@ -47,11 +47,11 @@ const CARD_RIM_WIDTH = 0.5;
 export function useCardSurface() {
   const { colors } = useTheme();
   const { cardRim } = useV2Colors();
-  return cardRim === null
-    ? { backgroundColor: colors.surface }
-    : {
-        backgroundColor: colors.surface,
-        borderColor: cardRim,
-        borderWidth: CARD_RIM_WIDTH,
-      };
+  return {
+    backgroundColor: colors.surface,
+    borderColor: cardRim ?? undefined,
+    // Zero, never absent: when a mounted view loses its border width, Android
+    // clips away everything inside a rounded card until it mounts again.
+    borderWidth: cardRim === null ? 0 : CARD_RIM_WIDTH,
+  };
 }

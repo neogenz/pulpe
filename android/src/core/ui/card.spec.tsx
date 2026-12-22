@@ -39,7 +39,8 @@ it("keeps the radius under a layout style", async () => {
   );
 });
 
-it("rims a card on the dark page only, and never thickens a light one", async () => {
+// A width that goes missing on a mounted card makes Android clip all its rows.
+it("rims a card on the dark page only, and keeps a zero width on a light one", async () => {
   const scheme = jest.spyOn(ReactNative, "useColorScheme");
   const surfaceIn = async (mode: "light" | "dark") => {
     scheme.mockReturnValue(mode);
@@ -47,7 +48,7 @@ it("rims a card on the dark page only, and never thickens a light one", async ()
     return StyleSheet.flatten(result.current);
   };
 
-  expect((await surfaceIn("light")).borderWidth).toBeUndefined();
+  expect((await surfaceIn("light")).borderWidth).toBe(0);
   expect(await surfaceIn("dark")).toMatchObject({
     borderWidth: 0.5,
     borderColor: V2_COLORS.dark.cardRim,
