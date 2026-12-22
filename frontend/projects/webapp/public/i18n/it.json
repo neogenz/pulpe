@@ -2410,6 +2410,7 @@
     "assetCategoryNotFound": "Questo tipo non è stato trovato — forse è già stato eliminato",
     "assetCategoryNotEmpty": "Questo tipo contiene ancora degli elementi — spostali prima in un altro tipo",
     "assetCategoryDuplicate": "Esiste già un tipo con questo nome",
+    "tagAlreadyExists": "Esiste già un tag con questo nome",
     "assetValueInvalid": "Questo valore non è valido — un debito non può essere negativo",
     "assetFetchFailed": "Impossibile caricare il tuo patrimonio — riprova",
     "assetCreateFailed": "Aggiunta non riuscita — riprova",

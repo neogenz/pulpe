@@ -36,6 +36,7 @@ Interceptor (`http-error-interceptor.ts`):
   - **429** — rate limit, an expected server answer.
   - **400** carrying `RECOVERY_KEY_INVALID`, `RECOVERY_KEY_NOT_CONFIGURED` or
     `ENCRYPTION_KEY_CHECK_FAILED` — a user typing a wrong recovery key is a normal flow.
+  - **409** carrying `TAG_ALREADY_EXISTS` — a duplicate tag name, shown to the user in the app.
 
 `GlobalErrorHandler` (`global-error-handler.ts`):
 

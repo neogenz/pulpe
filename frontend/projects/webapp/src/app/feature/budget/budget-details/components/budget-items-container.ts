@@ -479,7 +479,10 @@ export class BudgetItemsContainer {
     ]);
     const nameById = this.#tagStore.tagNameById();
     return [...presentIds]
-      .map((id) => ({ id, name: nameById.get(id) ?? id }))
+      .flatMap((id) => {
+        const name = nameById.get(id);
+        return name ? [{ id, name }] : [];
+      })
       .sort((a, b) => a.name.localeCompare(b.name));
   });
   protected readonly locale = computed(

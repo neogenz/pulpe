@@ -2,14 +2,18 @@ import { inject, Service } from '@angular/core';
 import { type Observable } from 'rxjs';
 import {
   type TagCreate,
+  type TagDeleteResponse,
   type TagHistoryQuery,
   type TagHistoryResponse,
   type TagListResponse,
   type TagResponse,
+  type TagUpdate,
   tagCreateSchema,
+  tagDeleteResponseSchema,
   tagHistoryResponseSchema,
   tagListResponseSchema,
   tagResponseSchema,
+  tagUpdateSchema,
 } from 'pulpe-shared';
 import { ApiClient } from '@core/api/api-client';
 import { DataCache } from 'ngx-ziflux';
@@ -48,5 +52,21 @@ export class TagApi {
 
   create$(tag: TagCreate): Observable<TagResponse> {
     return this.#api.post$('/tags', tag, tagResponseSchema, tagCreateSchema);
+  }
+
+  update$(id: string, tag: TagUpdate): Observable<TagResponse> {
+    return this.#api.patch$(
+      `/tags/${encodeURIComponent(id)}`,
+      tag,
+      tagResponseSchema,
+      tagUpdateSchema,
+    );
+  }
+
+  delete$(id: string): Observable<TagDeleteResponse> {
+    return this.#api.delete$(
+      `/tags/${encodeURIComponent(id)}`,
+      tagDeleteResponseSchema,
+    );
   }
 }

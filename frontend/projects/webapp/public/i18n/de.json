@@ -2410,6 +2410,7 @@
     "assetCategoryNotFound": "Dieser Typ wurde nicht gefunden — vielleicht ist er schon gelöscht",
     "assetCategoryNotEmpty": "Dieser Typ enthält noch Einträge — verschiebe sie zuerst in einen anderen Typ",
     "assetCategoryDuplicate": "Ein Typ trägt schon diesen Namen",
+    "tagAlreadyExists": "Ein Tag trägt schon diesen Namen",
     "assetValueInvalid": "Dieser Wert ist ungültig — eine Schuld kann nicht negativ sein",
     "assetFetchFailed": "Dein Vermögen konnte nicht geladen werden — versuche es nochmal",
     "assetCreateFailed": "Hinzufügen fehlgeschlagen — versuche es nochmal",

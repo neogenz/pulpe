@@ -195,6 +195,7 @@ describe('ApiErrorLocalizer', () => {
       "Cette valeur n'est pas valide — une dette ne peut pas être négative",
     ],
     ['ERR_ASSET_UPDATE_FAILED', 500, 'La modification a échoué — réessaie'],
+    ['ERR_TAG_ALREADY_EXISTS', 409, 'Un tag porte déjà ce nom'],
   ])('should localize the net worth error %s', (code, status, text) => {
     const error = new ApiError('Refused', code, status, null);
     expect(service.localizeApiError(error)).toBe(text);

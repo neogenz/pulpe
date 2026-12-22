@@ -12,6 +12,8 @@ export interface MockTagStore {
   tagNameById: WritableSignal<Map<string, string>>;
   resolveNames: (tagIds: readonly string[] | undefined) => string[];
   addTag: ReturnType<typeof vi.fn>;
+  renameTag: ReturnType<typeof vi.fn>;
+  deleteTag: ReturnType<typeof vi.fn>;
   ensureLoaded: ReturnType<typeof vi.fn>;
   setTags: (tags: Tag[]) => void;
 }
@@ -28,7 +30,9 @@ export function createMockTagStore(initialTags: Tag[] = []): MockTagStore {
     tagNameById,
     resolveNames: (tagIds) =>
       (tagIds ?? []).flatMap((id) => tagNameById().get(id) ?? []),
-    addTag: vi.fn().mockResolvedValue(undefined),
+    addTag: vi.fn().mockResolvedValue({}),
+    renameTag: vi.fn().mockResolvedValue(null),
+    deleteTag: vi.fn().mockResolvedValue(null),
     ensureLoaded: vi.fn().mockResolvedValue(undefined),
     setTags(tags: Tag[]): void {
       tagsValue.set(tags);

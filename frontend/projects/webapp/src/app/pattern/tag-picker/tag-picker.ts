@@ -172,7 +172,7 @@ export class TagPicker {
       return;
     }
 
-    const created = await this.#tagStore.addTag(suggestion.name);
+    const { tag: created } = await this.#tagStore.addTag(suggestion.name);
     if (created) {
       this.#attach(created.id);
     } else {

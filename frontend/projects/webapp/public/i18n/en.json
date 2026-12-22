@@ -2410,6 +2410,7 @@
     "assetCategoryNotFound": "This type was not found — it may already be deleted",
     "assetCategoryNotEmpty": "This type still holds items — move them to another type first",
     "assetCategoryDuplicate": "A type already has this name",
+    "tagAlreadyExists": "A tag already has this name",
     "assetValueInvalid": "This value isn't valid — a debt can't be negative",
     "assetFetchFailed": "Couldn't load your net worth — try again",
     "assetCreateFailed": "Couldn't add it — try again",
