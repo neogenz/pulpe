@@ -7,7 +7,6 @@ import { Text, useTheme } from "react-native-paper";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { formatAmount } from "@/core/ui/amount-format";
-import { HandNote } from "@/core/ui/hand-marks";
 import { HeroAmount } from "@/core/ui/hero-amount";
 import { useHeroColors } from "@/core/ui/scheme-colors";
 import {
@@ -67,16 +66,11 @@ export function BudgetDetailHero({
 
   return (
     <View style={styles.hero}>
-      {note !== null && !isShort && (
-        <View style={styles.note}>
-          <HandNote hasArrow>{note}</HandNote>
-        </View>
-      )}
-
       <HeroAmount
         value={metrics.remaining}
         currency={currency}
         isHighlighted={!isShort}
+        note={isShort ? undefined : (note ?? undefined)}
         accessibilityLabel={`${caption} ${formatAmount(metrics.remaining, currency)} ${CURRENCY_METADATA[currency].symbol}`}
       />
 
@@ -159,7 +153,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: SCREEN_PADDING,
     paddingTop: SPACING.xl + SPACING.md,
   },
-  note: { position: "absolute", top: SPACING.sm, right: SCREEN_PADDING + 18 },
   // At large text sizes the link drops under the caption instead of running off the edge.
   caption: {
     flexDirection: "row",

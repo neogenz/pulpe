@@ -14,6 +14,7 @@ import { Amount } from "@/core/ui/amount";
 import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
 import { HeroAmount } from "@/core/ui/hero-amount";
 import {
+  useCardSurface,
   useFinancialColors,
   useHeroColors,
   useV2Colors,
@@ -364,12 +365,10 @@ function KindTile({
   children: ReactNode;
 }) {
   const theme = useTheme();
+  const cardSurface = useCardSurface();
 
   return (
-    <View
-      accessible
-      style={[styles.tile, { backgroundColor: theme.colors.surface }]}
-    >
+    <View accessible style={[styles.tile, cardSurface]}>
       <View style={styles.label}>
         <View
           style={[

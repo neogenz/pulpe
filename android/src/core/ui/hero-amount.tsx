@@ -1,8 +1,10 @@
 import { CURRENCY_METADATA, type SupportedCurrency } from "pulpe-shared";
-import { StyleSheet, Text, View } from "react-native";
+import { type ReactNode, useState } from "react";
+import { type LayoutChangeEvent, StyleSheet, Text, View } from "react-native";
 
 import { formatAmount } from "@/core/ui/amount-format";
 import { useAmountMasking } from "@/core/ui/amount-visibility";
+import { ARROW_TIP_INSET, HandArrow, HandNote } from "@/core/ui/hand-marks";
 import { useFinancialColors, useHeroColors } from "@/core/ui/scheme-colors";
 import { TextHighlight } from "@/core/ui/text-highlight";
 import { BRAND_TYPE, TABULAR_DIGITS } from "@/core/ui/theme";
@@ -36,7 +38,6 @@ const MINIMUM_SCALE = 0.5;
 const HIGHLIGHT_MAX_FONT_SCALE = 1.3;
 
 /** The board prints a deficit with a true minus sign, not a hyphen. */
-const MINUS = "−";
 
 interface HeroAmountProps {
   value: number;
@@ -44,6 +45,8 @@ interface HeroAmountProps {
   size?: keyof typeof SIZES;
   /** The band behind the figure; never drawn on a negative one. */
   isHighlighted?: boolean;
+  /** « pour 9 jours »: written over the figure's right end, its arrow pointing at the currency. */
+  note?: string;
   /** Spoken in place of the figure, which TalkBack would otherwise read in pieces. */
   accessibilityLabel?: string;
 }
@@ -59,6 +62,7 @@ export function HeroAmount({
   currency,
   size = "month",
   isHighlighted = false,
+  note,
   accessibilityLabel,
 }: HeroAmountProps) {
   useAmountMasking();
@@ -66,7 +70,7 @@ export function HeroAmount({
   const financial = useFinancialColors();
   const role = SIZES[size];
   const isNegative = value < 0;
-  const shown = formatAmount(value, currency).replace(/^-/, MINUS);
+  const shown = formatAmount(value, currency);
   // Francs print their cents after a point, euros after a comma.
   const centsAt = shown.search(/[.,]\d{2}$/);
   const whole = centsAt === -1 ? shown : shown.slice(0, centsAt);
@@ -92,7 +96,7 @@ export function HeroAmount({
     </Text>
   );
 
-  return (
+  const amount = (
     <View
       accessible
       accessibilityLabel={accessibilityLabel ?? `${shown} ${symbol}`}
@@ -121,6 +125,86 @@ export function HeroAmount({
       </Text>
     </View>
   );
+  return note === undefined ? (
+    amount
+  ) : (
+    <NotedFigure note={note}>{amount}</NotedFigure>
+  );
+}
+
+/** Air between the currency and the tip of the arrow. */
+const TIP_GAP = 10;
+/** How far right of the tip the arrow's tail goes, then the end of the words. */
+const TAIL_REACH = 24;
+const TEXT_REACH = 68;
+/** Beside a long figure, the words end this far before the edge of the page's text. */
+const TEXT_INSET = 18;
+/** The arrow starts this far below the top of the figure's line, the words just over it. */
+const ARROW_DROP = 4;
+const ARROW_GAP = 3;
+/** Until the figure is measured, the note would show in the wrong place. */
+const OFF_SCREEN = -9999;
+
+/**
+ * Where the note goes on the row of its figure: the arrow ends just past the
+ * currency however many digits there are, and the words follow it, held inside
+ * the row when the figure is long. Mirror of `HandNotePlacement` on iOS.
+ */
+export function notePlacement(figureEnd: number, rowWidth: number) {
+  const arrowTip = Math.min(figureEnd + TIP_GAP, rowWidth - TAIL_REACH);
+  return {
+    arrowTip,
+    // Never short of the arrow's tail, which leaves from under the words.
+    textEnd: Math.min(
+      arrowTip + TEXT_REACH,
+      Math.max(rowWidth - TEXT_INSET, arrowTip + TAIL_REACH),
+    ),
+  };
+}
+
+function NotedFigure({
+  note,
+  children,
+}: {
+  note: string;
+  children: ReactNode;
+}) {
+  const [rowWidth, setRowWidth] = useState(0);
+  const [figureEnd, setFigureEnd] = useState(0);
+  const { arrowTip, textEnd } = notePlacement(figureEnd, rowWidth);
+  const isMeasured = rowWidth > 0 && figureEnd > 0;
+  const widthOf = (event: LayoutChangeEvent) => event.nativeEvent.layout.width;
+
+  return (
+    <View onLayout={(event) => setRowWidth(widthOf(event))}>
+      <View
+        testID="noted-figure"
+        style={styles.noted}
+        onLayout={(event) => setFigureEnd(widthOf(event))}
+      >
+        {children}
+      </View>
+      <View
+        testID="figure-note-words"
+        style={[
+          styles.noteWords,
+          { right: isMeasured ? rowWidth - textEnd : OFF_SCREEN },
+        ]}
+      >
+        <HandNote>{note}</HandNote>
+      </View>
+      <View
+        testID="figure-note-arrow"
+        pointerEvents="none"
+        style={[
+          styles.noteArrow,
+          { left: isMeasured ? arrowTip - ARROW_TIP_INSET : OFF_SCREEN },
+        ]}
+      >
+        <HandArrow />
+      </View>
+    </View>
+  );
 }
 
 /** How far the figure's baseline stands above the bottom of its line box, in em. */
@@ -132,4 +216,12 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "flex-end", flexShrink: 1 },
   figure: { includeFontPadding: false },
   currency: { marginLeft: 10 },
+  noted: { alignSelf: "flex-start", maxWidth: "100%" },
+  // From the figure's top upwards: a larger text size grows away from the figure.
+  noteWords: {
+    position: "absolute",
+    bottom: "100%",
+    marginBottom: ARROW_GAP - ARROW_DROP,
+  },
+  noteArrow: { position: "absolute", top: ARROW_DROP },
 });

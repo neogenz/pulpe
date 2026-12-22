@@ -27,6 +27,17 @@ function flattenCatalog(value: unknown, prefix = ""): Record<string, string> {
 }
 
 describe("Android locale catalogs", () => {
+  it.each(["fr", "en", "it"] as const)(
+    "writes one form of apostrophe between two letters (%s)",
+    (locale) => {
+      const curly = Object.entries(flattenCatalog(catalogs[locale]))
+        .filter(([, text]) => /\p{L}’\p{L}/u.test(text))
+        .map(([key]) => key);
+
+      expect(curly).toEqual([]);
+    },
+  );
+
   afterAll(() => {
     i18n.locale = "fr";
   });

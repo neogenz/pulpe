@@ -1,8 +1,8 @@
-import { render } from "@testing-library/react-native";
+import { fireEvent, render } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 
 import { toggleAmountVisibility } from "./amount-visibility";
-import { HeroAmount } from "./hero-amount";
+import { HeroAmount, notePlacement } from "./hero-amount";
 import { FINANCIAL_COLORS, HERO_COLORS } from "./theme";
 
 const colorOf = (
@@ -94,4 +94,47 @@ it("shows the mask, and no cents, while amounts are hidden", async () => {
   } finally {
     toggleAmountVisibility();
   }
+});
+
+describe("the note beside the figure", () => {
+  const ROW = 379;
+
+  /** Where « CHF » ends for 45, 500, 1’271.60 and 12’345.60, about. */
+  it.each([116, 152, 214, 290])(
+    "ends its arrow just past the currency (%d dp)",
+    (figureEnd) => {
+      const { arrowTip, textEnd } = notePlacement(figureEnd, ROW);
+
+      expect(arrowTip).toBe(figureEnd + 10);
+      expect(textEnd).toBeGreaterThan(arrowTip);
+      expect(textEnd).toBeLessThanOrEqual(ROW);
+    },
+  );
+
+  it("keeps the arrow and the words inside the row of a figure as wide as it", () => {
+    const { arrowTip, textEnd } = notePlacement(ROW, ROW);
+
+    expect(arrowTip + 24).toBeLessThanOrEqual(ROW);
+    expect(textEnd).toBeLessThanOrEqual(ROW);
+  });
+
+  it("follows the measured figure, and stays hidden until it is measured", async () => {
+    const view = await render(
+      <HeroAmount value={45} currency="CHF" note="pour 9 jours" />,
+    );
+    const styleOf = (testID: string) =>
+      StyleSheet.flatten(
+        view.getByTestId(testID, { includeHiddenElements: true }).props.style,
+      );
+    const measure = (target: Parameters<typeof fireEvent>[0], width: number) =>
+      fireEvent(target, "layout", { nativeEvent: { layout: { width } } });
+    expect(styleOf("figure-note-arrow").left).toBeLessThan(-1000);
+
+    const figure = view.getByTestId("noted-figure");
+    await measure(figure, 116);
+    await measure(figure.parent as never, ROW);
+
+    expect(styleOf("figure-note-arrow")).toMatchObject({ left: 118 });
+    expect(styleOf("figure-note-words")).toMatchObject({ right: ROW - 194 });
+  });
 });

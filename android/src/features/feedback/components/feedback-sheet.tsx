@@ -19,7 +19,7 @@ import { EntryDisc } from "@/core/ui/entry-disc";
 import { FieldError } from "@/core/ui/field-error";
 import { hapticSuccess } from "@/core/ui/haptics";
 import { useRipple } from "@/core/ui/ripple";
-import { useV2Colors } from "@/core/ui/scheme-colors";
+import { useCardSurface, useV2Colors } from "@/core/ui/scheme-colors";
 import { FormModal } from "@/core/ui/sheet";
 import { SheetLabel, SheetTextField } from "@/core/ui/sheet-parts";
 import {
@@ -105,6 +105,7 @@ export function FeedbackSheet({
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const cardSurface = useCardSurface();
   const ripple = useRipple();
   const userId = useSessionStore((state) => state.user?.id);
   const [overall, setOverall] = useState<Rating | null>(null);
@@ -215,9 +216,7 @@ export function FeedbackSheet({
         </Text>
       ) : (
         <>
-          <View
-            style={[styles.card, { backgroundColor: theme.colors.surface }]}
-          >
+          <View style={[styles.card, cardSurface]}>
             <Text style={[styles.question, { color: theme.colors.onSurface }]}>
               {t("settings.feedback.overallQuestion")}
             </Text>

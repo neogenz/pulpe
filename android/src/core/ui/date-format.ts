@@ -75,6 +75,11 @@ export function ofMonth(monthName: string): string {
     : `de ${monthName}`;
 }
 
+/** French elides « de » before a vowel; the other catalogs share both keys. */
+export function elidedKey(key: string, monthName: string): string {
+  return ofMonth(monthName).startsWith("d'") ? `${key}Elided` : key;
+}
+
 /**
  * A localized short month and year for chart axes, where the full name would
  * not fit.

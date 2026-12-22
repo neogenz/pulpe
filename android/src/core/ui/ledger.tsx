@@ -11,7 +11,11 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Text, useTheme } from "react-native-paper";
 
 import { useRipple } from "@/core/ui/ripple";
-import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
+import {
+  useCardSurface,
+  useFinancialColors,
+  useV2Colors,
+} from "@/core/ui/scheme-colors";
 import { EMPHASIS, ICON_SIZE, RADIUS, ROW, SPACING } from "@/core/ui/theme";
 
 /** Between the disc, the text and the amount. */
@@ -41,13 +45,11 @@ export function LedgerCard({
   dividerInset,
 }: LedgerCardProps) {
   const theme = useTheme();
+  const cardSurface = useCardSurface();
   const rows = Children.toArray(children).filter(isValidElement);
 
   return (
-    <View
-      testID={testID}
-      style={[styles.card, { backgroundColor: theme.colors.surface }, style]}
-    >
+    <View testID={testID} style={[styles.card, cardSurface, style]}>
       {rows.map((row, index) => (
         <Fragment key={row.key ?? index}>
           {index > 0 && (
@@ -220,6 +222,8 @@ const styles = StyleSheet.create({
     marginHorizontal: SPACING.md,
     overflow: "hidden",
   },
+  openTop: { borderTopWidth: 0 },
+  openBottom: { borderBottomWidth: 0 },
   segmentFirst: {
     borderTopLeftRadius: RADIUS.card,
     borderTopRightRadius: RADIUS.card,
@@ -248,12 +252,16 @@ export function LedgerSegment({
   isLast,
 }: LedgerSegmentProps) {
   const theme = useTheme();
+  const cardSurface = useCardSurface();
 
   return (
     <View
       style={[
         styles.segment,
-        { backgroundColor: theme.colors.surface },
+        cardSurface,
+        // The dark edge runs around the whole card, never between two rows.
+        !isFirst && styles.openTop,
+        !isLast && styles.openBottom,
         isFirst && styles.segmentFirst,
         isLast && styles.segmentLast,
       ]}

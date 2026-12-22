@@ -23,7 +23,11 @@ import {
 import { useTheme } from "react-native-paper";
 
 import { useRipple } from "./ripple";
-import { useFinancialColors, useV2Colors } from "./scheme-colors";
+import {
+  useCardSurface,
+  useFinancialColors,
+  useV2Colors,
+} from "./scheme-colors";
 import { ICON_SIZE, LEGEND_LABEL, RADIUS, SHEET, SPACING } from "./theme";
 
 /**
@@ -166,16 +170,13 @@ export function FormCard({
   children: ReactNode;
   testID?: string;
 }) {
-  const theme = useTheme();
+  const cardSurface = useCardSurface();
   const v2 = useV2Colors();
   const rows = Children.toArray(children).filter(isValidElement);
   return (
     <View
       testID={testID}
-      style={[
-        styles.card,
-        { backgroundColor: theme.colors.surface, borderColor: v2.line },
-      ]}
+      style={[styles.card, { borderColor: v2.line }, cardSurface]}
     >
       {rows.map((row, index) => (
         <Fragment key={row.key ?? index}>

@@ -10,7 +10,6 @@ import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { formatAmount } from "@/core/ui/amount-format";
-import { HandNote } from "@/core/ui/hand-marks";
 import { HeroAmount } from "@/core/ui/hero-amount";
 import { useHeroColors } from "@/core/ui/scheme-colors";
 import {
@@ -56,19 +55,16 @@ export function GoalProgressCard({
 
   return (
     <View style={[styles.hero, hasNote && styles.heroWithNote]}>
-      {presentation.monthsLeft !== null && (
-        <View style={styles.note}>
-          <HandNote hasArrow>
-            {t("goals.hero.monthsLeft", { count: presentation.monthsLeft })}
-          </HandNote>
-        </View>
-      )}
-
       <HeroAmount
         value={progress.confirmed}
         currency={currency}
         size={hasNote ? "month" : "balance"}
         isHighlighted
+        note={
+          presentation.monthsLeft === null
+            ? undefined
+            : t("goals.hero.monthsLeft", { count: presentation.monthsLeft })
+        }
         accessibilityLabel={`${t("goals.progress.saved")} ${formatAmount(progress.confirmed, currency)} ${symbol}`}
       />
 
@@ -165,7 +161,6 @@ const styles = StyleSheet.create({
   },
   // Room above the figure for the note, which leans out of the hero.
   heroWithNote: { paddingTop: SPACING.xl + SPACING.md },
-  note: { position: "absolute", top: SPACING.sm, right: SCREEN_PADDING + 18 },
   captionRow: {
     flexDirection: "row",
     alignItems: "center",

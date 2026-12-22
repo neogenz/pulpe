@@ -77,7 +77,10 @@ describe("Poppins", () => {
     for (const theme of [pulpeLightTheme, pulpeDarkTheme]) {
       expect(theme.fonts.displaySmall.fontFamily).toBe("Poppins-ExtraBold");
       expect(theme.fonts.headlineMedium.fontFamily).toBe("Poppins-ExtraBold");
-      expect(theme.fonts.bodyLarge.fontFamily).not.toMatch(/Poppins/);
+      // Unnamed, or React Native draws a weight of 600 as regular.
+      expect(theme.fonts.bodyLarge.fontFamily).toBeUndefined();
+      expect(theme.fonts.labelLarge.fontFamily).toBeUndefined();
+      expect(theme.fonts.default.fontFamily).toBeUndefined();
     }
   });
 });

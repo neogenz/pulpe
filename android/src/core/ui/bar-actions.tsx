@@ -9,7 +9,7 @@ import {
   useAmountVisibility,
 } from "@/core/ui/amount-visibility";
 import { useRipple } from "@/core/ui/ripple";
-import { useV2Colors } from "@/core/ui/scheme-colors";
+import { useCardSurface, useV2Colors } from "@/core/ui/scheme-colors";
 import { BRAND_TYPE, TOUCH_TARGET, TOUCH_BOX } from "@/core/ui/theme";
 
 /** The round buttons the boards put at the right of a bar: 44 drawn, 48 to touch. */
@@ -21,10 +21,11 @@ export function AmountsToggleAction() {
   const v2 = useV2Colors();
   const { t } = useTranslation();
   const areHidden = useAmountVisibility((state) => state.areAmountsHidden);
+  const cardSurface = useCardSurface();
 
   return (
     <Appbar.Action
-      style={TOUCH_BOX}
+      style={[!areHidden && cardSurface, TOUCH_BOX]}
       testID="home-amounts-toggle"
       icon={areHidden ? "eye-off-outline" : "eye-outline"}
       iconColor={areHidden ? v2.accentInk : theme.colors.onSurface}

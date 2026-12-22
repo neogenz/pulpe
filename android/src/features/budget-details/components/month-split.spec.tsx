@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react-native";
+import { fireEvent, render } from "@testing-library/react-native";
 import { PaperProvider } from "react-native-paper";
 
 import { V2_COLORS, FINANCIAL_COLORS, HERO_COLORS } from "@/core/ui/theme";
@@ -62,30 +62,38 @@ describe("MonthSplit", () => {
     const view = await renderSplit(NORMAL);
 
     expect(view.getByText("79 % engagé")).toBeTruthy();
-    expect(view.getByText("Dépenses 4’094.80")).toBeTruthy();
-    expect(view.getByText("Épargne 1’088")).toBeTruthy();
-    expect(view.getByText("·", { includeHiddenElements: true })).toBeTruthy();
+    expect(view.getByText("Dépenses 4’094.80 · Épargne 1’088")).toBeTruthy();
+  });
+
+  it("stacks the two parts when the line is too short for both, with no dot left over", async () => {
+    const view = await renderSplit(NORMAL);
+    await fireEvent(
+      view.getByText("Dépenses 4’094.80 · Épargne 1’088"),
+      "textLayout",
+      { nativeEvent: { lines: [{}, {}] } },
+    );
+
+    expect(view.getByText("Dépenses 4’094.80\nÉpargne 1’088")).toBeTruthy();
   });
 
   it("says a month that is short as 101 % committed", async () => {
     const view = await renderSplit(SHORT);
 
     expect(view.getByText("101 % engagé")).toBeTruthy();
-    expect(view.getByText("Dépenses 5’523.50")).toBeTruthy();
+    expect(view.getByText(/^Dépenses 5’523\.50/)).toBeTruthy();
   });
 
   it("does not cite a part at zero, nor the dot between two", async () => {
     const view = await renderSplit({ ...NORMAL, savings: 0 });
 
     expect(view.getByText(/^Dépenses/)).toBeTruthy();
-    expect(view.queryByText(/^Épargne/)).toBeNull();
-    expect(view.queryByText("·", { includeHiddenElements: true })).toBeNull();
+    expect(view.queryByText(/Épargne|·/)).toBeNull();
   });
 
   it("names the expenses part as the screen asks", async () => {
     const view = await renderSplit(NORMAL, "Charges");
 
-    expect(view.getByText("Charges 4’094.80")).toBeTruthy();
+    expect(view.getByText(/^Charges 4’094\.80/)).toBeTruthy();
     expect(view.queryByText(/^Dépenses/)).toBeNull();
   });
 

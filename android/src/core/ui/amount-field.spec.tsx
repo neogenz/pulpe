@@ -10,7 +10,7 @@ import {
   amountFieldAccessibilityLabel,
   heroFigureSize,
 } from "./amount-field";
-import { BRAND_TYPE } from "./theme";
+import { BRAND_TYPE, V2_COLORS } from "./theme";
 
 it.each([
   ["fr", "Montant, en Franc suisse", "Montant, en Euro"],
@@ -79,8 +79,15 @@ describe("the amount without a frame", () => {
     const field = view.getByTestId("amount-field-hero");
 
     expect(StyleSheet.flatten(field.props.style).borderWidth).toBeUndefined();
-    expect(field.props.placeholder).toBe("0");
-    expect(field.props.placeholderTextColor).toBeTruthy();
+    // The zero is a text on the currency's line: a native hint sits lower.
+    expect(field.props.placeholder).toBeUndefined();
+    const zero = view.getByTestId("amount-field-probe", {
+      includeHiddenElements: true,
+    });
+    expect(zero).toHaveTextContent("0");
+    expect(StyleSheet.flatten(zero.props.style).color).toBe(
+      V2_COLORS.light.ink3,
+    );
     expect(field.props.keyboardType).toBe("decimal-pad");
     expect(view.queryByText("CHF")).toBeTruthy();
   });
@@ -99,6 +106,7 @@ describe("the amount without a frame", () => {
 
   it("keeps its measuring copy off screen, not in a transparent colour", async () => {
     const { view } = await renderField({ variant: "hero" });
+    await fireEvent.changeText(view.getByTestId("amount-field-hero"), "45");
     const probe = StyleSheet.flatten(
       view.getByTestId("amount-field-probe", { includeHiddenElements: true })
         .props.style,

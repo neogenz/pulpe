@@ -190,6 +190,7 @@ jest.mock("@/core/ui/theme", () => ({
   ACTION_HEIGHT: 52,
 }));
 jest.mock("@/core/ui/scheme-colors", () => ({
+  useCardSurface: () => ({ backgroundColor: "white" }),
   useV2Colors: () => ({
     accentWash: "mint",
     accentInk: "green",

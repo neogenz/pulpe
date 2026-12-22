@@ -5,7 +5,11 @@ import { Text, useTheme } from "react-native-paper";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { Amount } from "@/core/ui/amount";
 import { formatCurrency } from "@/core/ui/amount-format";
-import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
+import {
+  useCardSurface,
+  useFinancialColors,
+  useV2Colors,
+} from "@/core/ui/scheme-colors";
 import { RADIUS, SPACING } from "@/core/ui/theme";
 
 import type { AllocationShare } from "../net-worth-sections";
@@ -22,6 +26,7 @@ export function NetWorthAllocation({
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const cardSurface = useCardSurface();
   const financial = useFinancialColors();
   const v2 = useV2Colors();
   // One ink per Type, cycled: opacity steps would break the contrast contract.
@@ -37,7 +42,7 @@ export function NetWorthAllocation({
   if (shares.length === 0) return null;
 
   return (
-    <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
+    <View style={[styles.card, cardSurface]}>
       <View style={styles.titles}>
         <Text variant="titleSmall">{t("netWorth.allocation.title")}</Text>
         <Text

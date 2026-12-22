@@ -1,5 +1,6 @@
 import type { SupportedCurrency } from "pulpe-shared";
-import { StyleSheet, View } from "react-native";
+import { Fragment, useState } from "react";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
@@ -95,6 +96,17 @@ export function MonthSplit({
   const gauge = monthGauge(expenses, savings, available, overrun);
   const income = expenses + savings + available;
   const amount = (value: number) => formatAmount(value, currency);
+  const parts = [
+    {
+      name: expensesLabel ?? t("budgets.detail.hero.split.expenses"),
+      value: expenses,
+    },
+    { name: t("budgets.detail.hero.split.savings"), value: savings },
+  ].filter(({ value }) => value > 0);
+  // Too long for one line, each part takes its own and the dot between them goes.
+  const signature = `${parts.map(({ name, value }) => `${name} ${amount(value)}`).join()} ${useWindowDimensions().fontScale}`;
+  const [stacked, setStacked] = useState<string | null>(null);
+  const isStacked = stacked === signature;
   const label = { color: theme.colors.onSurfaceVariant };
   const figure = [BRAND_TYPE.legendFigure, { color: hero.ink }];
   // The paper the gauge lies on: the month no longer sits in a white card.
@@ -175,29 +187,23 @@ export function MonthSplit({
             )}
           </Text>
         )}
-        <View style={styles.figures}>
-          {expenses > 0 && (
-            <Text style={[LEGEND_LABEL, label]}>
-              {expensesLabel ?? t("budgets.detail.hero.split.expenses")}{" "}
-              <Text style={figure}>{amount(expenses)}</Text>
-            </Text>
-          )}
-          {expenses > 0 && savings > 0 && (
-            <Text
-              importantForAccessibility="no"
-              accessibilityElementsHidden
-              style={[LEGEND_LABEL, label]}
-            >
-              ·
-            </Text>
-          )}
-          {savings > 0 && (
-            <Text style={[LEGEND_LABEL, label]}>
-              {t("budgets.detail.hero.split.savings")}{" "}
-              <Text style={figure}>{amount(savings)}</Text>
-            </Text>
-          )}
-        </View>
+        {parts.length > 0 && (
+          <Text
+            // Fresh for each month: the figures decide whether they fit on one line.
+            key={signature}
+            onTextLayout={({ nativeEvent }) => {
+              if (nativeEvent.lines.length > 1) setStacked(signature);
+            }}
+            style={[LEGEND_LABEL, styles.figures, label]}
+          >
+            {parts.map(({ name, value }, index) => (
+              <Fragment key={name}>
+                {index > 0 && (isStacked ? "\n" : " · ")}
+                {name} <Text style={figure}>{amount(value)}</Text>
+              </Fragment>
+            ))}
+          </Text>
+        )}
       </View>
     </View>
   );
@@ -219,10 +225,5 @@ const styles = StyleSheet.create({
     columnGap: SPACING.md,
     rowGap: SPACING.xs,
   },
-  figures: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "baseline",
-    columnGap: SPACING.xs,
-  },
+  figures: { maxWidth: "100%" },
 });

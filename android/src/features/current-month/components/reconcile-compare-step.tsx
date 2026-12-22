@@ -44,15 +44,13 @@ const POINT_RING = 28;
 /** The round mark over « Pareil des deux côtés », twice its check. */
 const MARK_SIZE = 2 * ICON_SIZE.xl;
 
-/** An amount and its currency never part across two lines; a true minus, as on web and iOS. */
+/** An amount and its currency never part across two lines. */
 export function money(value: number, currency: SupportedCurrency): string {
-  return formatCurrency(value, currency).replace(/ /g, " ").replace("-", "−");
+  return formatCurrency(value, currency).replace(/ /g, " ");
 }
 
 export function signed(value: number, currency: SupportedCurrency): string {
-  return formatSignedCurrency(value, currency)
-    .replace(/ /g, " ")
-    .replace("-", "−");
+  return formatSignedCurrency(value, currency).replace(/ /g, " ");
 }
 
 interface ReconcileCompareStepProps {

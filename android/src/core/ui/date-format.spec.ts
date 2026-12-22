@@ -1,5 +1,6 @@
 import {
   capitalizeFirst,
+  elidedKey,
   formatDayHeading,
   formatDayMonth,
   formatDayMonthShort,
@@ -103,6 +104,11 @@ describe("ofMonth", () => {
   it("keeps the article everywhere else", () => {
     expect(ofMonth(formatMonthName(1, 2026))).toBe("de janvier");
     expect(ofMonth(formatMonthName(11, 2026))).toBe("de novembre");
+  });
+
+  it("picks the elided text of a whole sentence the same way", () => {
+    expect(elidedKey("create", "août")).toBe("createElided");
+    expect(elidedKey("create", "mai")).toBe("create");
   });
 
   // Labels that lead a sentence are capitalised, and the accent survives it.

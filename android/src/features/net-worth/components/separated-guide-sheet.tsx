@@ -11,7 +11,7 @@ import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { captureEvent } from "@/core/observability/analytics";
 import { Amount } from "@/core/ui/amount";
-import { useV2Colors } from "@/core/ui/scheme-colors";
+import { useCardSurface, useV2Colors } from "@/core/ui/scheme-colors";
 import { FormModal } from "@/core/ui/sheet";
 import { StateChip } from "@/core/ui/state-chip";
 import {
@@ -181,11 +181,10 @@ function FigureCard({
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const cardSurface = useCardSurface();
   const value = useReached(beat) ? to : from;
   return (
-    <View
-      style={[styles.figureCard, { backgroundColor: theme.colors.surface }]}
-    >
+    <View style={[styles.figureCard, cardSurface]}>
       <View style={styles.labels}>
         <SampleText
           variant="bodySmall"

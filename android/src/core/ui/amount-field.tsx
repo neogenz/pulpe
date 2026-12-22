@@ -157,6 +157,8 @@ export function AmountField({
     : CENTS_SCALE;
   const isInline = variant === "inline";
   const shownText = groupThousands(text);
+  const zero = placeholder ?? "0";
+  const isEmpty = shownText === "";
   const figureSize = heroFigureSize(
     shownText.length,
     room,
@@ -191,7 +193,9 @@ export function AmountField({
       keyboardType="decimal-pad"
       autoFocus={autoFocus}
       // The grey zero says what the field wants; a hint word would be read as an amount.
-      placeholder={placeholder ?? "0"}
+      // A hero draws its own zero: Android sets a hint on another baseline than
+      // the figure, so the currency sat lower than an empty amount.
+      placeholder={isHero ? undefined : zero}
       placeholderTextColor={v2.ink3}
       cursorColor={theme.colors.primary}
       selectionColor={theme.colors.primary}
@@ -210,6 +214,7 @@ export function AmountField({
                 ),
               },
               styles.heroInput,
+              isEmpty ? styles.overZero : styles.inLine,
               figureWidth !== null && { width: Math.ceil(figureWidth) + 2 },
             ]
           : [BRAND_TYPE.rowEntry, styles.rowInput],
@@ -269,7 +274,8 @@ export function AmountField({
       <View style={styles.figureLine}>
         {/* Android sizes the field from the text it held before a thousands
             separator was added, which cuts the first digit: the width comes
-            from this invisible copy of the figure instead. */}
+            from this copy of the figure instead. Out of sight while there is an
+            amount, it is the grey zero of an empty field. */}
         <NativeText
           testID="amount-field-probe"
           importantForAccessibility="no-hide-descendants"
@@ -284,15 +290,10 @@ export function AmountField({
                 (figureSize * figureRole.lineHeight) / figureRole.fontSize,
               ),
             },
-            styles.figureProbe,
+            isEmpty ? [styles.inLine, { color: v2.ink3 }] : styles.figureProbe,
           ]}
         >
-          {heroFigure(
-            shownText === "" ? "0" : shownText,
-            figureSize,
-            0,
-            centsScale,
-          )}
+          {heroFigure(isEmpty ? zero : shownText, figureSize, 0, centsScale)}
         </NativeText>
         {input}
         <Text
@@ -325,9 +326,11 @@ const styles = StyleSheet.create({
   // No frame, no padding: the caret and the figure are the whole field.
   heroInput: { padding: 0, margin: 0, includeFontPadding: false, minWidth: 40 },
   currency: { marginLeft: 5 },
+  overZero: { position: "absolute", left: 0, top: 0 },
+  inLine: { position: "relative", left: 0, top: 0 },
   // Off screen, not a transparent colour: Android reads a fully transparent text
-  // colour as unset and draws the probe's zero in black under the grey one of an
-  // empty field. It still lays out, which is all the probe is for.
+  // colour as unset and draws it in black. It still lays out, which is all the
+  // probe is for.
   figureProbe: { position: "absolute", left: -10000 },
   row: {
     flexDirection: "row",

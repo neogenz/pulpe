@@ -42,6 +42,7 @@ import { useRipple } from "@/core/ui/ripple";
 import { SectionHeader } from "@/core/ui/section-header";
 import { SegmentedPicker } from "@/core/ui/segmented-picker";
 import {
+  useCardSurface,
   useFinancialColors,
   useHeroColors,
   useV2Colors,
@@ -421,13 +422,9 @@ function MonthCell({
   const amount = formatAmount(remaining, currency);
   const isEmpty = cell.state === "none";
   const isCurrent = cell.state === "current";
-  const ink = isEmpty ? v2.ink3 : isCurrent ? hero.ink : hero.support;
-  const surface =
-    cell.state === "closed"
-      ? v2.sunk
-      : isEmpty
-        ? "transparent"
-        : theme.colors.surface;
+  const isClosed = cell.state === "closed";
+  const ink = isEmpty ? v2.ink3 : isClosed ? hero.support : hero.ink;
+  const surface = isClosed ? v2.sunk : isEmpty ? "transparent" : v2.liveCell;
   const label = isEmpty
     ? t(
         cell.canCreate ? "budgets.list.cell.create" : "budgets.list.cell.none",
@@ -459,12 +456,7 @@ function MonthCell({
         style={[
           BRAND_TYPE.gridFigure,
           {
-            color:
-              remaining < 0 && !isEmpty
-                ? financial.overBudget
-                : isCurrent
-                  ? hero.ink
-                  : ink,
+            color: remaining < 0 && !isEmpty ? financial.overBudget : ink,
           },
         ]}
       >
@@ -521,9 +513,10 @@ function NextFreeCard({
   onPlan: () => void;
 }) {
   const theme = useTheme();
+  const cardSurface = useCardSurface();
 
   return (
-    <View style={[styles.free, { backgroundColor: theme.colors.surface }]}>
+    <View style={[styles.free, cardSurface]}>
       <Text variant="titleMedium" style={{ color: theme.colors.onSurface }}>
         {t("budgets.list.nextFree", { month: label })}
       </Text>

@@ -85,9 +85,9 @@ const PALETTE = {
     onTertiaryContainer: "#D2E4FF",
 
     background: "#121611",
-    onBackground: "#E5E2DD",
+    onBackground: "#F5F3EF",
     surface: "#1A1816",
-    onSurface: "#E5E2DD",
+    onSurface: "#F5F3EF",
     surfaceVariant: "#2A2826",
     onSurfaceVariant: "#C4BCB3",
 
@@ -216,6 +216,10 @@ export const V2_COLORS = {
     line2: "#CFC8BC",
     /** The surface of a centred alert, a shade lighter than a sheet's. */
     alert: "#FAF9F6",
+    /** A month under way or to come in the year's grid. */
+    liveCell: "#FFFFFF",
+    /** The light edge of a card: only the dark page is too close to its cards to do without. */
+    cardRim: null,
   },
   dark: {
     accentWash: "#1F3B27",
@@ -234,6 +238,8 @@ export const V2_COLORS = {
     line: "#3A3733",
     line2: "#4A4640",
     alert: "#262321",
+    liveCell: "#3A3733",
+    cardRim: "#FFFFFF1A",
   },
 } as const;
 
@@ -799,6 +805,10 @@ export const BRAND_TYPE = {
  * Two families, per the Two-Family Rule. Poppins carries the brand on display
  * and headline sizes; everything that is chrome — body, labels, buttons — stays
  * on the Android system font, which is what SF Pro is to iOS.
+ *
+ * The system font is left unnamed: Paper calls it « sans-serif », and React
+ * Native draws a named system font in regular or bold only, so a text asking
+ * for 600 came out regular.
  */
 function pulpeFonts(base: MD3Theme["fonts"]): MD3Theme["fonts"] {
   const brandVariants = [
@@ -810,7 +820,12 @@ function pulpeFonts(base: MD3Theme["fonts"]): MD3Theme["fonts"] {
     "headlineSmall",
   ] as const;
 
-  const fonts = { ...base };
+  const fonts = Object.fromEntries(
+    Object.entries(base).map(([variant, font]) => [
+      variant,
+      { ...font, fontFamily: undefined },
+    ]),
+  ) as unknown as MD3Theme["fonts"];
   for (const variant of brandVariants) {
     fonts[variant] = {
       ...base[variant],

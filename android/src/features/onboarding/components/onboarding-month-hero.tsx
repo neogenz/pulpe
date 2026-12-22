@@ -6,7 +6,6 @@ import { Text, useTheme } from "react-native-paper";
 import { MonthSplit } from "@/features/budget-details/components/month-split";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { formatAmount } from "@/core/ui/amount-format";
-import { HandNote } from "@/core/ui/hand-marks";
 import { HeroAmount } from "@/core/ui/hero-amount";
 import { SPACING } from "@/core/ui/theme";
 
@@ -45,15 +44,11 @@ export function OnboardingMonthHero({
 
   return (
     <View style={styles.hero}>
-      {note !== undefined && !isShort && (
-        <View style={styles.note}>
-          <HandNote hasArrow>{note}</HandNote>
-        </View>
-      )}
       <HeroAmount
         value={available}
         currency={currency}
         isHighlighted={!isShort}
+        note={isShort ? undefined : note}
         accessibilityLabel={`${caption} ${formatAmount(available, currency)} ${CURRENCY_METADATA[currency].symbol}`}
       />
       <Text style={[styles.caption, { color: theme.colors.onSurfaceVariant }]}>
@@ -76,6 +71,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: HERO_GUTTER,
     paddingTop: SPACING.xl + SPACING.xs,
   },
-  note: { position: "absolute", top: SPACING.xs, right: HERO_GUTTER + 18 },
   caption: { fontSize: 15, lineHeight: 20, marginTop: -SPACING.xs },
 });

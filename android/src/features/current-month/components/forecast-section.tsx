@@ -12,7 +12,7 @@ import { Amount } from "@/core/ui/amount";
 import { formatCurrency, formatAmount } from "@/core/ui/amount-format";
 import { hapticSelection } from "@/core/ui/haptics";
 import { useRipple } from "@/core/ui/ripple";
-import { useFinancialColors } from "@/core/ui/scheme-colors";
+import { useCardSurface, useFinancialColors } from "@/core/ui/scheme-colors";
 import { BRAND_TYPE, RADIUS, SPACING, TABULAR_DIGITS } from "@/core/ui/theme";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { useBudgetList } from "@/features/budgets/budget-queries";
@@ -46,6 +46,7 @@ export function ForecastSection({
 }) {
   const { t, locale } = useTranslation();
   const theme = useTheme();
+  const cardSurface = useCardSurface();
   const financial = useFinancialColors();
   const settings = useUserSettings();
   const budgets = useBudgetList();
@@ -97,13 +98,13 @@ export function ForecastSection({
       outlook === null ||
       selected === undefined ||
       lowest === undefined ? (
-        <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
+        <View style={[styles.card, cardSurface]}>
           <Text variant="bodyMedium" style={muted}>
             {t("home.realized.forecast.empty")}
           </Text>
         </View>
       ) : (
-        <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
+        <View style={[styles.card, cardSurface]}>
           <Text variant="titleMedium">
             {t(`home.realized.forecast.outlook.${outlook.kind}`, {
               month: monthName(outlook.forecast),

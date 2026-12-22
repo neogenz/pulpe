@@ -16,7 +16,11 @@ import { Divider, Text, useTheme } from "react-native-paper";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { formatAmount } from "@/core/ui/amount-format";
 import { useRipple } from "@/core/ui/ripple";
-import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
+import {
+  useCardSurface,
+  useFinancialColors,
+  useV2Colors,
+} from "@/core/ui/scheme-colors";
 import { SheetLabel } from "@/core/ui/sheet-parts";
 import {
   BRAND_TYPE,
@@ -59,6 +63,7 @@ export function MovementLinePicker({
 }: MovementLinePickerProps) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const cardSurface = useCardSurface();
   const v2 = useV2Colors();
   const ripple = useRipple();
   const financial = useFinancialColors();
@@ -182,7 +187,7 @@ export function MovementLinePicker({
     return (
       <View key={key} style={styles.section}>
         <SheetLabel>{title}</SheetLabel>
-        <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
+        <View style={[styles.card, cardSurface]}>
           {lines.map((line, index) => (
             <Fragment key={line.id}>
               {index > 0 && <Divider style={styles.divider} />}
@@ -241,11 +246,7 @@ export function MovementLinePicker({
         accessibilityState={{ checked: selectedLineId === null }}
         android_ripple={ripple}
         onPress={() => onPick(null)}
-        style={[
-          styles.card,
-          styles.row,
-          { backgroundColor: theme.colors.surface },
-        ]}
+        style={[styles.card, styles.row, cardSurface]}
       >
         <View style={styles.grow}>
           <Text

@@ -1,9 +1,11 @@
-import { render } from "@testing-library/react-native";
+import { render, renderHook } from "@testing-library/react-native";
+import * as ReactNative from "react-native";
 import { StyleSheet } from "react-native";
 import { Text } from "react-native-paper";
 
 import { Card } from "./card";
-import { RADIUS } from "./theme";
+import { useCardSurface } from "./scheme-colors";
+import { RADIUS, V2_COLORS } from "./theme";
 
 it("draws every card at the app radius, not Paper's 3 × roundness", async () => {
   const view = await render(
@@ -35,4 +37,20 @@ it("keeps the radius under a layout style", async () => {
   ).toEqual(
     expect.objectContaining({ borderRadius: RADIUS.card, marginTop: 8 }),
   );
+});
+
+it("rims a card on the dark page only, and never thickens a light one", async () => {
+  const scheme = jest.spyOn(ReactNative, "useColorScheme");
+  const surfaceIn = async (mode: "light" | "dark") => {
+    scheme.mockReturnValue(mode);
+    const { result } = await renderHook(() => useCardSurface());
+    return StyleSheet.flatten(result.current);
+  };
+
+  expect((await surfaceIn("light")).borderWidth).toBeUndefined();
+  expect(await surfaceIn("dark")).toMatchObject({
+    borderWidth: 0.5,
+    borderColor: V2_COLORS.dark.cardRim,
+  });
+  scheme.mockRestore();
 });

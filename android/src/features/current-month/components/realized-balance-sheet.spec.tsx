@@ -11,6 +11,7 @@ jest.mock("@/core/ui/amount-visibility", () => ({
 }));
 jest.mock("@/core/ui/haptics", () => ({ hapticSelection: jest.fn() }));
 jest.mock("@/core/ui/scheme-colors", () => ({
+  useCardSurface: () => ({ backgroundColor: "white" }),
   useFinancialColors: () => ({
     income: "#0000FF",
     expense: "#FFBF00",
@@ -237,7 +238,7 @@ it("leaves the coming months out of a past month", async () => {
 it("labels each coming month's bar with its amount", async () => {
   const view = await render(<RealizedBalanceSheet {...props} />);
 
-  for (const label of ["1’180", "-640", "1’420"]) {
+  for (const label of ["1’180", "−640", "1’420"]) {
     expect(view.getByText(label)).toBeTruthy();
   }
   expect(
@@ -252,6 +253,6 @@ it("reads the tapped month above the bars", async () => {
   await fireEvent.press(tapped);
 
   expect(tapped.props.accessibilityState).toEqual({ selected: true });
-  expect(view.getByText("-640 CHF")).toBeTruthy();
+  expect(view.getByText("−640 CHF")).toBeTruthy();
   expect(view.queryByText("1’180 CHF")).toBeNull();
 });

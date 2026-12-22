@@ -194,11 +194,9 @@
     },
     "actions": {
       "line": {
-        "actions": "Aktionen für die Planung",
         "cancelPair": "Beide stornieren",
         "createTargetBudget": "Erstelle zuerst das Budget für %{month}",
         "deleteTitle": "%{name} löschen?",
-        "empty": "Mit dieser Planung ist noch nichts verknüpft.",
         "failure": {
           "deleteLine": "Die Planung konnte nicht gelöscht werden. Versuche es erneut.",
           "deletePair": "Das Löschen ist fehlgeschlagen. Versuche es erneut.",
@@ -208,13 +206,12 @@
         "loadError": "Diese Planung konnte nicht geladen werden.",
         "missingHint": "Möglicherweise wurde sie auf einem anderen Gerät gelöscht.",
         "missingTitle": "Diese Planung existiert nicht mehr",
-        "pairDescription": "+%{amount} in %{incomeMonth} ist mit -%{amount} in %{repaymentMonth} verknüpft.",
+        "pairDescription": "+%{amount} in %{incomeMonth} ist mit −%{amount} in %{repaymentMonth} verknüpft.",
         "pairTitle": "Diese beiden Zeilen sind verknüpft",
         "postpone": "Auf nächsten Monat verschieben",
         "viewSpread": "Verteilte Monate anzeigen",
         "notedOf": "%{noted} erfasst von %{planned} geplant",
         "movements": "Bewegungen",
-        "emptyTitle": "Noch nichts erfasst",
         "note": "Betrag erfassen",
         "deleteConfirm": "Planung löschen",
         "deleteMovements": {
@@ -228,12 +225,22 @@
         "overrunBody": "<b>%{amount} über dem Geplanten.</b> Das geht von deinem Verfügbaren ab.",
         "add": "Hinzufügen",
         "forecast": "Planung",
-        "editHint": "Betrag, Name, Tags",
+        "editHint": "Betrag, Name, Art",
         "deleteForecast": "Planung löschen",
         "deleteHint": "Die Bewegungen werden zu Ungeplantem",
         "removed": "Planung gelöscht",
         "removedCaption": "%{name} · verfügbar %{amount}",
-        "removedCaptionNeutral": "%{name} · verfügbar unverändert"
+        "removedCaptionNeutral": "%{name} · verfügbar unverändert",
+        "untouched": {
+          "expense": "geplant · nichts ausgegeben",
+          "income": "geplant · nichts erhalten",
+          "saving": "geplant · nichts gespart"
+        },
+        "createTargetBudgetElided": "Erstelle zuerst das Budget für %{month}",
+        "spreadHint": "Den Betrag aufteilen",
+        "postponeHint": "Die Prognose wechselt von %{from} zu %{to}",
+        "oneOffOnly": "Verteilen und verschieben geht nur bei einer einmaligen Planung.",
+        "keepIncomeElided": "Einnahme aus %{month} behalten"
       },
       "spread": {
         "complete": "Ziel erreicht",
@@ -642,6 +649,10 @@
       "impactNote": {
         "one": "%{from} hat noch kein Budget: du planst es über das Ziel.",
         "other": "%{from} bis %{to} haben noch kein Budget: du planst sie über das Ziel."
+      },
+      "suggestionElided": {
+        "one": "%{target} ÷ %{count} Monat, im %{from}. Du kannst den Betrag ändern.",
+        "other": "%{target} ÷ %{count} Monate, von %{from} bis %{to}. Du kannst den Betrag ändern."
       }
     },
     "detail": {
@@ -729,16 +740,24 @@
       "completedTitle": "Ziel erreicht",
       "error": "Die Entscheidung konnte nicht angewendet werden. Lade neu und versuche es erneut.",
       "freeze": "Ohne Ziel behalten",
-      "freezeHint": "Die Planungen bleiben in deinen Budgets und werden nur vom Ziel getrennt.",
-      "intro": {
-        "one": "%{count} Sparprognose bleibt in einem zukünftigen Monat mit diesem Ziel verknüpft. Was möchtest du damit tun?",
-        "other": "%{count} Sparprognosen bleiben in zukünftigen Monaten mit diesem Ziel verknüpft. Was möchtest du damit tun?"
-      },
       "pausedTitle": "Ziel pausiert",
       "remove": "Aus zukünftigen Monaten entfernen",
       "removeAccessibility": "Löscht die angezeigten Planungen und gibt ihre Beträge frei",
-      "removeHint": "Die Planungen werden gelöscht und der Betrag wird jeden Monat wieder verfügbar.",
-      "total": "Gesamt"
+      "total": "Gesamt",
+      "pausedIntro": {
+        "one": "%{name} ist pausiert. %{count} Sparprognose bleibt in einem zukünftigen Monat damit verknüpft. Was möchtest du damit tun?",
+        "other": "%{name} ist pausiert. %{count} Sparprognosen bleiben in zukünftigen Monaten damit verknüpft. Was möchtest du damit tun?"
+      },
+      "completedIntro": {
+        "one": "%{name} ist erreicht. %{count} Sparprognose bleibt in einem zukünftigen Monat damit verknüpft. Was möchtest du damit tun?",
+        "other": "%{name} ist erreicht. %{count} Sparprognosen bleiben in zukünftigen Monaten damit verknüpft. Was möchtest du damit tun?"
+      },
+      "run": "%{count} Monate zu %{amount}",
+      "impactTitle": "Wenn du sie entfernst: dein Verfügbares im %{month}",
+      "impactTitleElided": "Wenn du sie entfernst: dein Verfügbares im %{month}",
+      "keepNote": "Wenn du sie ohne Ziel behältst, ändert es sich nicht.",
+      "savedNote": "Die bereits gesparten %{amount} bleiben in beiden Fällen beiseitegelegt.",
+      "runMixed": "%{count} Monate"
     },
     "simulator": {
       "alreadyClosed": "Bereits abgeschlossen",
@@ -756,14 +775,16 @@
       "verdict": {
         "attained": "Mit diesem Plan erreichst du dein Ziel im %{period}.",
         "missing": "Mit diesem Plan fehlen dir %{amount} bis zum Ziel.",
-        "total": "Mit diesem Plan hast du %{amount} eingeplant."
+        "total": "Mit diesem Plan hast du %{amount} eingeplant.",
+        "attainedEarly": "Mit diesem Plan erreichst du dein Ziel schon im %{period}, früher als geplant."
       },
       "notice": "Nichts ändert sich, bis du es anwendest.",
       "eachMonth": "Jeden Monat, von %{from} bis %{to}, lege ich",
       "required": "nötig",
       "thenEach": "Danach jeden Monat %{amount} weniger bis %{last}.",
       "byMonth": "Monat für Monat",
-      "amountAccessibility": "Betrag jeden Monat"
+      "amountAccessibility": "Betrag jeden Monat",
+      "eachMonthElided": "Jeden Monat, von %{from} bis %{to}, lege ich"
     },
     "recap": {
       "applying": "Wird angewendet…",
@@ -917,9 +938,7 @@
         "estimatedWithPlan": "Geschätzt am %{date} · Geplant %{amount}"
       },
       "rhythm": {
-        "pace": "In diesem Tempo bleiben dir am %{date} nur %{amount} statt der geplanten %{planned}.",
-        "lessHidden": "Am %{date} bleibt dir weniger als geplant.",
-        "moreHidden": "Am %{date} bleibt dir mehr als geplant."
+        "pace": "In diesem Tempo bleiben dir am %{date} nur %{amount} statt der geplanten %{planned}."
       },
       "hideAmounts": "Beträge ausblenden",
       "showAmounts": "Beträge anzeigen",
@@ -1169,7 +1188,8 @@
       "createBudget": "Budget für %{month} erstellen",
       "emptyTitle": "Noch kein Budget für diesen Monat",
       "loadErrorHint": "Versuche es erneut. Falls es weiter nicht klappt, prüfe deine Verbindung.",
-      "loadErrorTitle": "Dein Monat konnte nicht geladen werden"
+      "loadErrorTitle": "Dein Monat konnte nicht geladen werden",
+      "createBudgetElided": "Budget für %{month} erstellen"
     },
     "periodCaption": "Tag %{day} von %{total}",
     "todo": {

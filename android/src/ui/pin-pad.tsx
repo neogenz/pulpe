@@ -13,7 +13,11 @@ import { useTheme } from "react-native-paper";
 import { hapticSelection } from "@/core/ui/haptics";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { useRipple } from "@/core/ui/ripple";
-import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
+import {
+  useCardSurface,
+  useFinancialColors,
+  useV2Colors,
+} from "@/core/ui/scheme-colors";
 import {
   BRAND_TYPE,
   EMPHASIS,
@@ -135,6 +139,7 @@ export function PinPad({
   accessory,
 }: PinPadProps) {
   const theme = useTheme();
+  const cardSurface = useCardSurface();
   const financial = useFinancialColors();
   const { t } = useTranslation();
   const { height } = useWindowDimensions();
@@ -204,10 +209,7 @@ export function PinPad({
                 keyBox,
                 // The delete key is a glyph on the paper, the digits are
                 // white discs that lift off it.
-                !isBackspace && {
-                  backgroundColor: theme.colors.surface,
-                  elevation: 3,
-                },
+                !isBackspace && [cardSurface, { elevation: 3 }],
                 { opacity: isDisabled ? EMPHASIS.disabled : 1 },
               ]}
             >

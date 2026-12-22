@@ -1,6 +1,7 @@
 import type { ComponentProps } from "react";
-import { Card as PaperCard, useTheme } from "react-native-paper";
+import { Card as PaperCard } from "react-native-paper";
 
+import { useCardSurface } from "@/core/ui/scheme-colors";
 import { RADIUS } from "@/core/ui/theme";
 
 type PaperCardProps = ComponentProps<typeof PaperCard>;
@@ -22,9 +23,8 @@ type PaperCardProps = ComponentProps<typeof PaperCard>;
  * the content and the outline overlay too, so one value settles all three.
  */
 export function Card({ style, ...rest }: PaperCardProps) {
-  const theme = useTheme();
-  const fill =
-    rest.mode === "contained" ? { backgroundColor: theme.colors.surface } : {};
+  const cardSurface = useCardSurface();
+  const fill = rest.mode === "contained" && cardSurface;
 
   return (
     <PaperCard {...rest} style={[{ borderRadius: RADIUS.card }, fill, style]} />

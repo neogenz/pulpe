@@ -111,6 +111,8 @@ export function HandTick({
 const ARROW_SHAFT = "M30 2 C33 14 26 28 8 36";
 const ARROW_HEAD = "M13.5 28.9 L8 36 L17 36.6";
 const ARROW_BOX = { width: 40, height: 44 } as const;
+/** Where the arrow ends, from the left of its box. */
+export const ARROW_TIP_INSET = 8;
 const ARROW_STROKE = 2;
 /** The note leans like a pen note, not a label. */
 const NOTE_LEAN = "-3deg";
@@ -128,8 +130,6 @@ interface HandNoteProps {
  */
 export function HandNote({ children, hasArrow = false }: HandNoteProps) {
   const hero = useHeroColors();
-  const shaft = useMemo(() => Skia.Path.MakeFromSVGString(ARROW_SHAFT), []);
-  const head = useMemo(() => Skia.Path.MakeFromSVGString(ARROW_HEAD), []);
 
   return (
     <View style={styles.note}>
@@ -141,29 +141,43 @@ export function HandNote({ children, hasArrow = false }: HandNoteProps) {
       >
         {children}
       </Text>
-      {hasArrow && shaft !== null && head !== null && (
-        <View
-          testID="hand-note-arrow"
-          pointerEvents="none"
-          importantForAccessibility="no-hide-descendants"
-          accessibilityElementsHidden
-          style={styles.arrow}
-        >
-          <Canvas style={StyleSheet.absoluteFill}>
-            {[shaft, head].map((path, index) => (
-              <Path
-                key={index}
-                path={path}
-                style="stroke"
-                strokeWidth={ARROW_STROKE}
-                strokeCap="round"
-                strokeJoin="round"
-                color={hero.ink}
-              />
-            ))}
-          </Canvas>
+      {hasArrow && (
+        <View style={styles.arrow}>
+          <HandArrow />
         </View>
       )}
+    </View>
+  );
+}
+
+/** The drawn arrow alone, for a figure that places it itself. */
+export function HandArrow() {
+  const hero = useHeroColors();
+  const shaft = useMemo(() => Skia.Path.MakeFromSVGString(ARROW_SHAFT), []);
+  const head = useMemo(() => Skia.Path.MakeFromSVGString(ARROW_HEAD), []);
+  if (shaft === null || head === null) return null;
+
+  return (
+    <View
+      testID="hand-note-arrow"
+      pointerEvents="none"
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+      style={ARROW_BOX}
+    >
+      <Canvas style={StyleSheet.absoluteFill}>
+        {[shaft, head].map((path, index) => (
+          <Path
+            key={index}
+            path={path}
+            style="stroke"
+            strokeWidth={ARROW_STROKE}
+            strokeCap="round"
+            strokeJoin="round"
+            color={hero.ink}
+          />
+        ))}
+      </Canvas>
     </View>
   );
 }
@@ -249,5 +263,5 @@ const styles = StyleSheet.create({
   },
   note: { alignItems: "flex-end" },
   // Air above the arrow, or its tail reads as the leg of a « p » in the note.
-  arrow: { ...ARROW_BOX, marginRight: 36, marginTop: 3 },
+  arrow: { marginRight: 36, marginTop: 3 },
 });

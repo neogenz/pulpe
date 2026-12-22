@@ -194,11 +194,9 @@
     },
     "actions": {
       "line": {
-        "actions": "Forecast actions",
         "cancelPair": "Cancel both",
         "createTargetBudget": "Create the %{month} budget first",
         "deleteTitle": "Delete %{name}?",
-        "empty": "Nothing has been linked to this forecast yet.",
         "failure": {
           "deleteLine": "The forecast could not be deleted. Try again.",
           "deletePair": "Deletion failed. Try again.",
@@ -208,13 +206,12 @@
         "loadError": "Unable to load this forecast.",
         "missingHint": "It may have been deleted from another device.",
         "missingTitle": "This forecast no longer exists",
-        "pairDescription": "+%{amount} in %{incomeMonth} is linked to -%{amount} in %{repaymentMonth}.",
+        "pairDescription": "+%{amount} in %{incomeMonth} is linked to −%{amount} in %{repaymentMonth}.",
         "pairTitle": "These two lines are linked",
         "postpone": "Postpone to next month",
         "viewSpread": "View spread months",
         "notedOf": "%{noted} noted of %{planned} planned",
         "movements": "Movements",
-        "emptyTitle": "Nothing noted here",
         "note": "Note an amount",
         "deleteConfirm": "Delete the forecast",
         "deleteMovements": {
@@ -228,12 +225,22 @@
         "overrunBody": "<b>%{amount} over what was planned.</b> It comes out of your available.",
         "add": "Add",
         "forecast": "Forecast",
-        "editHint": "Amount, name, tags",
+        "editHint": "Amount, name, type",
         "deleteForecast": "Delete the forecast",
         "deleteHint": "Its movements become unplanned",
         "removed": "Forecast deleted",
         "removedCaption": "%{name} · available %{amount}",
-        "removedCaptionNeutral": "%{name} · available unchanged"
+        "removedCaptionNeutral": "%{name} · available unchanged",
+        "untouched": {
+          "expense": "planned · nothing spent",
+          "income": "planned · nothing received",
+          "saving": "planned · nothing saved"
+        },
+        "createTargetBudgetElided": "Create the %{month} budget first",
+        "spreadHint": "Split the amount",
+        "postponeHint": "It moves from %{from} to %{to}",
+        "oneOffOnly": "Only a one-off forecast can be spread or postponed.",
+        "keepIncomeElided": "Keep the %{month} income"
       },
       "spread": {
         "complete": "Target reached",
@@ -642,6 +649,10 @@
       "impactNote": {
         "one": "%{from} has no budget yet: you plan it from the goal.",
         "other": "%{from} to %{to} have no budget yet: you plan them from the goal."
+      },
+      "suggestionElided": {
+        "one": "%{target} ÷ %{count} month, in %{from}. You can change the amount.",
+        "other": "%{target} ÷ %{count} months, from %{from} to %{to}. You can change the amount."
       }
     },
     "detail": {
@@ -729,16 +740,24 @@
       "completedTitle": "Goal reached",
       "error": "The decision couldn't be applied. Reload and try again.",
       "freeze": "Keep without goal",
-      "freezeHint": "The forecasts stay in your budgets, simply unlinked from the goal.",
-      "intro": {
-        "one": "%{count} savings forecast remains linked to this goal in a future month. What do you want to do with it?",
-        "other": "%{count} savings forecasts remain linked to this goal in future months. What do you want to do with them?"
-      },
       "pausedTitle": "Goal paused",
       "remove": "Remove from future months",
       "removeAccessibility": "Deletes the displayed forecasts and frees their amounts",
-      "removeHint": "The forecasts are deleted, making the amount available again each month.",
-      "total": "Total"
+      "total": "Total",
+      "pausedIntro": {
+        "one": "%{name} is paused. %{count} savings forecast is still linked to it in a future month. What do you want to do with it?",
+        "other": "%{name} is paused. %{count} savings forecasts are still linked to it in future months. What do you want to do with them?"
+      },
+      "completedIntro": {
+        "one": "%{name} is reached. %{count} savings forecast is still linked to it in a future month. What do you want to do with it?",
+        "other": "%{name} is reached. %{count} savings forecasts are still linked to it in future months. What do you want to do with them?"
+      },
+      "run": "%{count} months at %{amount}",
+      "impactTitle": "If you remove them: your available amount for %{month}",
+      "impactTitleElided": "If you remove them: your available amount for %{month}",
+      "keepNote": "If you keep them without a goal, it does not change.",
+      "savedNote": "The %{amount} already saved stay aside either way.",
+      "runMixed": "%{count} months"
     },
     "simulator": {
       "alreadyClosed": "Already closed",
@@ -756,14 +775,16 @@
       "verdict": {
         "attained": "With this plan, you reach your target in %{period}.",
         "missing": "With this plan, you are %{amount} short of your target.",
-        "total": "With this plan, you will have planned %{amount}."
+        "total": "With this plan, you will have planned %{amount}.",
+        "attainedEarly": "With this plan, you reach your target as early as %{period}, ahead of time."
       },
       "notice": "Nothing changes until you apply.",
       "eachMonth": "Each month, from %{from} to %{to}, I put",
       "required": "needed",
       "thenEach": "Then %{amount} less each month until %{last}.",
       "byMonth": "Month by month",
-      "amountAccessibility": "Amount each month"
+      "amountAccessibility": "Amount each month",
+      "eachMonthElided": "Each month, from %{from} to %{to}, I put"
     },
     "recap": {
       "applying": "Applying…",
@@ -917,9 +938,7 @@
         "estimatedWithPlan": "Estimated on %{date} · Planned %{amount}"
       },
       "rhythm": {
-        "pace": "At this pace, you'll have %{amount} left on %{date} instead of the %{planned} planned.",
-        "lessHidden": "On %{date}, you'll have less left than planned.",
-        "moreHidden": "On %{date}, you'll have more left than planned."
+        "pace": "At this pace, you'll have %{amount} left on %{date} instead of the %{planned} planned."
       },
       "hideAmounts": "Hide amounts",
       "showAmounts": "Show amounts",
@@ -1169,7 +1188,8 @@
       "createBudget": "Create the %{month} budget",
       "emptyTitle": "No budget for this month yet",
       "loadErrorHint": "Try again. If it continues, check your connection.",
-      "loadErrorTitle": "We couldn't load your month"
+      "loadErrorTitle": "We couldn't load your month",
+      "createBudgetElided": "Create the %{month} budget"
     },
     "periodCaption": "Day %{day} of %{total}",
     "todo": {
@@ -1962,7 +1982,7 @@
         "title": "Converter",
         "hint": "“From” uses your account currency; “To” shows the calculated equivalent.",
         "auto": "Calculated automatically",
-        "loading": "Fetching today’s rate…",
+        "loading": "Fetching today's rate…",
         "failed": "Couldn't fetch today's rate. The amounts you already saved stay untouched.",
         "retry": "Try again",
         "rate": "1 %{base} = %{rate} %{target} (%{date})",

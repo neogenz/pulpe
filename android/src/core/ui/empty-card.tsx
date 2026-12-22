@@ -4,7 +4,11 @@ import { StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 
 import { ActionButton } from "@/core/ui/action-button";
-import { useHeroColors, useV2Colors } from "@/core/ui/scheme-colors";
+import {
+  useCardSurface,
+  useHeroColors,
+  useV2Colors,
+} from "@/core/ui/scheme-colors";
 import { BRAND_TYPE, ICON_SIZE, RADIUS, SPACING } from "@/core/ui/theme";
 
 interface EmptyCardProps {
@@ -30,11 +34,12 @@ export function EmptyCard({
   footnote,
 }: EmptyCardProps) {
   const theme = useTheme();
+  const cardSurface = useCardSurface();
   const hero = useHeroColors();
   const v2 = useV2Colors();
 
   return (
-    <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
+    <View style={[styles.card, cardSurface]}>
       <View
         importantForAccessibility="no-hide-descendants"
         accessibilityElementsHidden

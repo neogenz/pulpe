@@ -6,12 +6,13 @@ import {
 } from "@testing-library/react-native";
 import { router } from "expo-router";
 import type { BudgetSparse } from "pulpe-shared";
+import { StyleSheet } from "react-native";
 import { PaperProvider } from "react-native-paper";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import BudgetsScreen from "@/app/(main)/(tabs)/(budgets)/budgets";
 import { useAmountVisibility } from "@/core/ui/amount-visibility";
-import { pulpeLightTheme } from "@/core/ui/theme";
+import { HERO_COLORS, pulpeLightTheme } from "@/core/ui/theme";
 
 import { uniqueBudgets } from "./budget-list-selectors";
 
@@ -282,6 +283,26 @@ it("draws the twelve months and opens a closed one from its cell", async () => {
 
   await fireEvent.press(view.getByTestId("budget-cell-budget-2026-2"));
   expect(router.push).toHaveBeenCalledWith("/budget/budget-2026-2");
+});
+
+it("inks the month in progress and the ones ahead, and quiets only a closed one", async () => {
+  mockBudgets.data = [
+    budget(2026, 2, 180),
+    budget(2026, 10, 250),
+    budget(2026, 11, 320),
+  ];
+  const view = await renderScreen();
+  const inkOf = (id: string, amount: RegExp) =>
+    StyleSheet.flatten(
+      within(view.getByTestId(`budget-cell-budget-2026-${id}`)).getByText(
+        amount,
+        { includeHiddenElements: true },
+      ).props.style,
+    ).color;
+
+  expect(inkOf("2", /180/)).toBe(HERO_COLORS.light.support);
+  expect(inkOf("10", /250/)).toBe(HERO_COLORS.light.ink);
+  expect(inkOf("11", /320/)).toBe(HERO_COLORS.light.ink);
 });
 
 it("keeps a month's amount on one line, shrinking it instead of breaking it at large text sizes", async () => {

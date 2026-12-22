@@ -194,11 +194,9 @@
     },
     "actions": {
       "line": {
-        "actions": "Azioni sulla previsione",
         "cancelPair": "Annulla entrambi",
         "createTargetBudget": "Crea prima il budget di %{month}",
         "deleteTitle": "Eliminare %{name}?",
-        "empty": "Non è ancora stato collegato nulla a questa previsione.",
         "failure": {
           "deleteLine": "Non è stato possibile eliminare la previsione. Riprova.",
           "deletePair": "Eliminazione non riuscita. Riprova.",
@@ -208,13 +206,12 @@
         "loadError": "Impossibile caricare questa previsione.",
         "missingHint": "Potrebbe essere stata eliminata da un altro dispositivo.",
         "missingTitle": "Questa previsione non esiste più",
-        "pairDescription": "+%{amount} a %{incomeMonth} è collegato a -%{amount} a %{repaymentMonth}.",
+        "pairDescription": "+%{amount} a %{incomeMonth} è collegato a −%{amount} a %{repaymentMonth}.",
         "pairTitle": "Queste due righe sono collegate",
         "postpone": "Rimanda al mese successivo",
         "viewSpread": "Vedi i mesi distribuiti",
         "notedOf": "%{noted} registrato su %{planned} previsto",
         "movements": "Movimenti",
-        "emptyTitle": "Niente registrato qui",
         "note": "Registra un importo",
         "deleteConfirm": "Elimina la previsione",
         "deleteMovements": {
@@ -228,12 +225,22 @@
         "overrunBody": "<b>%{amount} oltre il previsto.</b> Escono dal tuo disponibile.",
         "add": "Aggiungi",
         "forecast": "Previsione",
-        "editHint": "Importo, nome, tag",
+        "editHint": "Importo, nome, tipo",
         "deleteForecast": "Elimina la previsione",
         "deleteHint": "I suoi movimenti diventano imprevisti",
         "removed": "Previsione eliminata",
         "removedCaption": "%{name} · disponibile %{amount}",
-        "removedCaptionNeutral": "%{name} · disponibile invariato"
+        "removedCaptionNeutral": "%{name} · disponibile invariato",
+        "untouched": {
+          "expense": "previsti · niente speso",
+          "income": "previsti · niente ricevuto",
+          "saving": "previsti · niente risparmiato"
+        },
+        "createTargetBudgetElided": "Crea prima il budget di %{month}",
+        "spreadHint": "Dividere l'importo",
+        "postponeHint": "Passa da %{from} a %{to}",
+        "oneOffOnly": "Distribuire e rimandare si fanno su una previsione una tantum.",
+        "keepIncomeElided": "Mantieni l'entrata di %{month}"
       },
       "spread": {
         "complete": "Obiettivo raggiunto",
@@ -642,6 +649,10 @@
       "impactNote": {
         "one": "%{from} non ha ancora un budget: lo pianifichi dall'obiettivo.",
         "other": "Da %{from} a %{to} non hanno ancora un budget: li pianifichi dall'obiettivo."
+      },
+      "suggestionElided": {
+        "one": "%{target} ÷ %{count} mese, a %{from}. Puoi cambiare l'importo.",
+        "other": "%{target} ÷ %{count} mesi, da %{from} a %{to}. Puoi cambiare l'importo."
       }
     },
     "detail": {
@@ -729,16 +740,24 @@
       "completedTitle": "Obiettivo raggiunto",
       "error": "Non è stato possibile applicare la decisione. Ricarica e riprova.",
       "freeze": "Mantieni senza obiettivo",
-      "freezeHint": "Le previsioni restano nei tuoi budget, semplicemente scollegate dall'obiettivo.",
-      "intro": {
-        "one": "%{count} previsione di risparmio resta collegata a questo obiettivo in un mese futuro. Cosa vuoi farne?",
-        "other": "%{count} previsioni di risparmio restano collegate a questo obiettivo nei mesi futuri. Cosa vuoi farne?"
-      },
       "pausedTitle": "Obiettivo in pausa",
       "remove": "Rimuovi dai mesi futuri",
       "removeAccessibility": "Elimina le previsioni mostrate e libera i loro importi",
-      "removeHint": "Le previsioni vengono eliminate e l'importo torna disponibile ogni mese.",
-      "total": "Totale"
+      "total": "Totale",
+      "pausedIntro": {
+        "one": "%{name} è in pausa. %{count} previsione di risparmio gli resta collegata in un mese futuro. Cosa vuoi farne?",
+        "other": "%{name} è in pausa. %{count} previsioni di risparmio gli restano collegate nei mesi futuri. Cosa vuoi farne?"
+      },
+      "completedIntro": {
+        "one": "%{name} è raggiunto. %{count} previsione di risparmio gli resta collegata in un mese futuro. Cosa vuoi farne?",
+        "other": "%{name} è raggiunto. %{count} previsioni di risparmio gli restano collegate nei mesi futuri. Cosa vuoi farne?"
+      },
+      "run": "%{count} mesi a %{amount}",
+      "impactTitle": "Se le rimuovi: il tuo disponibile di %{month}",
+      "impactTitleElided": "Se le rimuovi: il tuo disponibile di %{month}",
+      "keepNote": "Se le mantieni senza obiettivo, non cambia.",
+      "savedNote": "I %{amount} già risparmiati restano da parte in entrambi i casi.",
+      "runMixed": "%{count} mesi"
     },
     "simulator": {
       "alreadyClosed": "Già concluso",
@@ -756,14 +775,16 @@
       "verdict": {
         "attained": "Con questo piano raggiungi l'obiettivo a %{period}.",
         "missing": "Con questo piano ti mancano %{amount} per l'obiettivo.",
-        "total": "Con questo piano avrai previsto %{amount}."
+        "total": "Con questo piano avrai previsto %{amount}.",
+        "attainedEarly": "Con questo piano raggiungi l'obiettivo già a %{period}, in anticipo."
       },
       "notice": "Niente cambia finché non applichi.",
       "eachMonth": "Ogni mese, da %{from} a %{to}, metto",
       "required": "richiesto",
       "thenEach": "Poi %{amount} in meno ogni mese fino a %{last}.",
       "byMonth": "Mese per mese",
-      "amountAccessibility": "Importo ogni mese"
+      "amountAccessibility": "Importo ogni mese",
+      "eachMonthElided": "Ogni mese, da %{from} a %{to}, metto"
     },
     "recap": {
       "applying": "Applicazione…",
@@ -917,9 +938,7 @@
         "estimatedWithPlan": "Stimato il %{date} · Previsto %{amount}"
       },
       "rhythm": {
-        "pace": "Di questo passo ti resteranno %{amount} il %{date} invece dei %{planned} previsti.",
-        "lessHidden": "Il %{date} ti resterà meno del previsto.",
-        "moreHidden": "Il %{date} ti resterà più del previsto."
+        "pace": "Di questo passo ti resteranno %{amount} il %{date} invece dei %{planned} previsti."
       },
       "hideAmounts": "Nascondi gli importi",
       "showAmounts": "Mostra gli importi",
@@ -1067,9 +1086,9 @@
         "smallGapSample": "Caffè · pagato %{paid} · annotato %{noted}",
         "largeGapQuestion": "Vedi %{amount} nell'app della tua banca, ma non in Pulpe?",
         "noteExpense": "Annota una spesa di %{amount}",
-        "noteIncome": "Annota un’entrata di %{amount}",
+        "noteIncome": "Annota un'entrata di %{amount}",
         "yesNoteExpense": "Sì, annota una spesa di %{amount}",
-        "yesNoteIncome": "Sì, annota un’entrata di %{amount}",
+        "yesNoteIncome": "Sì, annota un'entrata di %{amount}",
         "availableNote": "Disponibile: %{before} → %{after}",
         "stillPlanned": "Ancora previsto",
         "stillToReceive": "Ancora da ricevere",
@@ -1169,7 +1188,8 @@
       "createBudget": "Crea il budget di %{month}",
       "emptyTitle": "Nessun budget per questo mese",
       "loadErrorHint": "Riprova. Se il problema continua, controlla la connessione.",
-      "loadErrorTitle": "Non è stato possibile caricare il tuo mese"
+      "loadErrorTitle": "Non è stato possibile caricare il tuo mese",
+      "createBudgetElided": "Crea il budget di %{month}"
     },
     "periodCaption": "Giorno %{day} di %{total}",
     "todo": {
@@ -1960,7 +1980,7 @@
       "saveError": "La valuta non ha potuto essere salvata.",
       "converter": {
         "title": "Convertitore",
-        "hint": "«Da» riprende la valuta del conto; «A» mostra l’equivalente calcolato.",
+        "hint": "«Da» riprende la valuta del conto; «A» mostra l'equivalente calcolato.",
         "auto": "Calcolo automatico",
         "loading": "Recupero del cambio del giorno…",
         "failed": "Impossibile recuperare il tasso del giorno. I tuoi importi già salvati restano intatti.",
