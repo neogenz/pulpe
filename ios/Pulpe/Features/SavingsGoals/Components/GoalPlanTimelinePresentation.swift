@@ -145,7 +145,7 @@ struct GoalMonthByMonthPresentation: Equatable {
         return AppLocale.string("Planifier \(rangeTitle(repairable, capitalized: false))")
     }
 
-    /// « Mars à octobre », « Août et septembre », « Mars 2025 à septembre », « Novembre »;
+    /// « Mars à octobre », « Août et septembre », « Mars 2025 à juin 2026 », « Novembre »;
     /// « Janvier à juin 2027 » when the whole run sits in a year other than `currentYear`.
     static func rangeTitle(
         _ months: [SavingsGoalPlanMonth],
@@ -157,8 +157,8 @@ struct GoalMonthByMonthPresentation: Equatable {
             ? Formatters.monthName(for: first.month)
             : Formatters.monthNameInText(for: first.month)
         if first.year != last.year {
-            let lastName = Formatters.monthNameInText(for: last.month)
-            return AppLocale.string("\("\(firstName) \(first.year)") à \(lastName)")
+            let end = "\(Formatters.monthNameInText(for: last.month)) \(last.year)"
+            return AppLocale.string("\("\(firstName) \(first.year)") à \(end)")
         }
         let range: String
         if months.count == 1 {

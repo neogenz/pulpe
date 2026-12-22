@@ -150,4 +150,38 @@ struct GoalHeroPresentationTests {
         #expect(!SavingsGoalDetailView.showsWithdrawals(makeProgress(), status: .active))
         #expect(!SavingsGoalDetailView.showsWithdrawals(makeProgress(suggestCompletion: true), status: .paused))
     }
+
+    @Test func dateLineSaysTheOnlyDateTheGoalHas() {
+        func line(start: String?, end: String?) -> GoalHeroPresentation.DateLine? {
+            GoalHeroPresentation(
+                progress: makeProgress(targetDate: end, startDate: start), status: .active, currency: currency
+            ).dateLine
+        }
+        #expect(line(start: nil, end: "2099-12-14")?.text == "Échéance décembre 2099")
+        #expect(line(start: "2099-01-05", end: nil)?.text == "Depuis janvier 2099")
+        #expect(line(start: nil, end: nil) == nil)
+    }
+
+    @Test func pointingDateReadsWithAndWithoutFractionalSeconds() {
+        let plain = GoalHeroPresentation.parseTimestamp("2026-08-24T10:00:00Z")
+        #expect(plain != nil)
+        #expect(GoalHeroPresentation.parseTimestamp("2026-08-24T10:00:00.000Z") == plain)
+        #expect(GoalHeroPresentation.parseTimestamp("hier") == nil)
+    }
+
+    @Test func sentenceNamesTheYearOfAMonthOutsideThisOne() throws {
+        func sentence(readIn year: Int) throws -> String {
+            let now = try #require(Calendar.current.date(from: DateComponents(year: year, month: 7, day: 1)))
+            let progress = makeProgress(targetDate: "2028-06-15", startDate: "2026-08-05")
+            return try #require(
+                GoalHeroPresentation(progress: progress, status: .active, currency: currency, now: now).sentence
+            )
+        }
+        let started = try sentence(readIn: 2026)
+        #expect(started.contains("pour finir en juin 2028."))
+        #expect(started.contains("Depuis août, tu mets"))
+        let ending = try sentence(readIn: 2028)
+        #expect(ending.contains("pour finir en juin."))
+        #expect(ending.contains("Depuis août 2026, tu mets"))
+    }
 }

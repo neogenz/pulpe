@@ -2,20 +2,22 @@ import SwiftUI
 
 extension View {
     /// A list row that picks what the pane beside the list shows (the open iPhone Duo) instead
-    /// of pushing a page. The row picked reads as a lifted tile on the bare canvas.
-    func selectsBesidePane(isSelected: Bool, action: @escaping () -> Void) -> some View {
-        modifier(PaneSelectionModifier(isSelected: isSelected, action: action))
+    /// of pushing a page. The row picked reads as a lifted tile on the bare canvas;
+    /// content that marks its own selection opts out with `lifts: false`.
+    func selectsBesidePane(isSelected: Bool, lifts: Bool = true, action: @escaping () -> Void) -> some View {
+        modifier(PaneSelectionModifier(isSelected: isSelected, lifts: lifts, action: action))
     }
 }
 
 private struct PaneSelectionModifier: ViewModifier {
     let isSelected: Bool
+    let lifts: Bool
     let action: () -> Void
 
     func body(content: Content) -> some View {
         content
             .background {
-                if isSelected {
+                if isSelected, lifts {
                     // Bleeds past the text column so the row reads as a lifted tile.
                     RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.button, style: .continuous)
                         .fill(Color.surfaceContainerLowest)

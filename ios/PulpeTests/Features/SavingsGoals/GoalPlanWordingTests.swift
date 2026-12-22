@@ -109,4 +109,12 @@ struct GoalPlanWordingTests {
         let range = GoalMonthByMonthPresentation.rangeTitle(months, capitalized: false)
         #expect(GoalMonthByMonthPresentation.repairTitle(months) == AppLocale.string("Planifier \(range)"))
     }
+
+    @Test("a range over two years names both, so June is not read as this one's")
+    func rangeTitle_acrossYears_namesBothYears() {
+        let months = [month(1, year: 2027), month(6, year: 2028)]
+
+        #expect(GoalMonthByMonthPresentation.rangeTitle(months) == "Janvier 2027 à juin 2028")
+        #expect(GoalMonthByMonthPresentation.rangeTitle(months, capitalized: false) == "janvier 2027 à juin 2028")
+    }
 }

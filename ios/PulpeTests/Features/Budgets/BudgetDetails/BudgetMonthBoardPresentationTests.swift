@@ -31,12 +31,14 @@ struct BudgetMonthBoardPresentationTests {
         #expect(parts.cents == ",30")
     }
 
-    @Test("the note says how long the month still runs, or when it starts, and nothing once over")
+    @Test("the note says how long the month still runs, or when it starts, and nothing from its last day on")
     func heroNote_followsThePeriod() throws {
-        #expect(BudgetDetailsView.heroNote(month: 12, year: 2026, payDayOfMonth: nil, now: try date(2026, 12, 11))
+        #expect(BudgetDetailsView.heroNote(month: 12, year: 2026, payDayOfMonth: nil, now: try date(2026, 12, 10))
             == "pour 21 jours")
-        #expect(BudgetDetailsView.heroNote(month: 12, year: 2026, payDayOfMonth: nil, now: try date(2026, 12, 31))
+        #expect(BudgetDetailsView.heroNote(month: 12, year: 2026, payDayOfMonth: nil, now: try date(2026, 12, 30))
             == "pour 1 jour")
+        #expect(BudgetDetailsView.heroNote(month: 12, year: 2026, payDayOfMonth: nil, now: try date(2026, 12, 31))
+            == nil)
         #expect(BudgetDetailsView.heroNote(month: 12, year: 2026, payDayOfMonth: nil, now: try date(2026, 11, 9))
             == "dans 22 jours")
         #expect(BudgetDetailsView.heroNote(month: 12, year: 2026, payDayOfMonth: nil, now: try date(2027, 1, 5))

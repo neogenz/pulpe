@@ -60,8 +60,8 @@ extension BudgetDetailsView {
         return "\(range) \(Formatters.dateFormatter("y").string(from: end))"
     }
 
-    /// The note beside the figure: « pour 21 jours » while the month runs, today included;
-    /// « dans 22 jours » before it starts; nothing once it is over.
+    /// The note beside the figure: « pour 21 jours » while the month runs, today not counted;
+    /// « dans 22 jours » before it starts; nothing on its last day nor once it is over.
     static func heroNote(month: Int, year: Int, payDayOfMonth: Int?, now: Date = .now) -> String? {
         if let days = daysUntilStart(month: month, year: year, payDayOfMonth: payDayOfMonth, now: now) {
             return AppLocale.string("dans \(days) jours")
@@ -70,8 +70,8 @@ extension BudgetDetailsView {
         let calendar = Calendar.current
         guard let left = calendar.dateComponents(
             [.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: end)
-        ).day, left >= 0 else { return nil }
-        return AppLocale.string("pour \(left + 1) jours")
+        ).day, left > 0 else { return nil }
+        return AppLocale.string("pour \(left) jours")
     }
 
     /// "25 oct. au 24 nov. · jour 10 sur 31". The day count only while the period is running.

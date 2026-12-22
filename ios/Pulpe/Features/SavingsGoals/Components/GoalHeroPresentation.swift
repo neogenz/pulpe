@@ -46,7 +46,8 @@ struct GoalHeroPresentation: Equatable {
     init(
         progress: SavingsGoalProgress,
         status: SavingsGoalStatus,
-        currency: SupportedCurrency
+        currency: SupportedCurrency,
+        now: Date = .now
     ) {
         confirmedAmount = progress.confirmed
         caption = Self.makeCaption(progress, currency: currency)
@@ -56,7 +57,7 @@ struct GoalHeroPresentation: Equatable {
         // The pace sentence belongs to the ordinary state only: a derived-state card
         // already says what to do when the goal is reached, late or paused.
         let isOrdinary = status == .active && !progress.isOverdue && progress.suggestCompletion != true
-        sentence = isOrdinary ? Self.makeSentence(progress, currency: currency) : nil
+        sentence = isOrdinary ? Self.makeSentence(progress, currency: currency, now: now) : nil
         isSettled = !isOrdinary
         note = isOrdinary ? Self.makeNote(progress) : nil
         paceLegend = isOrdinary ? Self.makePaceLegend(progress, currency: currency) : nil
@@ -169,20 +170,28 @@ struct GoalHeroPresentation: Equatable {
         return withFraction.date(from: value) ?? ISO8601DateFormatter().date(from: value)
     }
 
-    /// « Vise X par mois pour finir en juin. Depuis août, tu mets Y par mois. »
+    /// « Vise X par mois pour finir en juin 2028. Depuis août, tu mets Y par mois. »
     /// The second half needs a closed month to have a rhythm to quote.
     private static func makeSentence(
         _ progress: SavingsGoalProgress,
-        currency: SupportedCurrency
+        currency: SupportedCurrency,
+        now: Date
     ) -> String? {
+        /// A month of this year goes by its name alone.
+        func name(_ date: Date) -> String {
+            let (month, year) = components(date)
+            return year == components(now).year
+                ? Formatters.monthNameInText(for: month)
+                : monthYear(month: month, year: year, capitalized: false)
+        }
         var parts: [String] = []
         if let required = progress.required, required > 0, let deadline = progress.targetDateValue {
-            let month = Formatters.monthNameInText(for: components(deadline).month)
+            let month = name(deadline)
             let amount = required.rounded(2, .up).asAmount(for: currency)
             parts.append(AppLocale.string("Vise \(amount) par mois pour finir en \(month)."))
         }
         if progress.hasClosedPlanMonth, progress.confirmedPace > 0, let start = progress.startDateValue {
-            let month = Formatters.monthNameInText(for: components(start).month)
+            let month = name(start)
             let pace = progress.confirmedPace.asAmount(for: currency)
             parts.append(AppLocale.string("Depuis \(month), tu mets \(pace) par mois."))
         }

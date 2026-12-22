@@ -215,7 +215,7 @@ struct SavingsGoalsListView: View {
             isSelected: isSelected
         )
         if let onSelect {
-            content.selectsBesidePane(isSelected: isSelected) { onSelect(goal.id) }
+            content.selectsBesidePane(isSelected: isSelected, lifts: false) { onSelect(goal.id) }
         } else {
             NavigationLink(value: SavingsGoalDestination.detail(goal)) { content }
                 .buttonStyle(.plain)
