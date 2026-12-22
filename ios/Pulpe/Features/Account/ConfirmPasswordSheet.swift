@@ -36,12 +36,7 @@ struct ConfirmPasswordSheet: View {
                 .padding(DesignTokens.Spacing.xl)
             }
             .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom) {
-                submitButton
-                    .padding(.horizontal, DesignTokens.Spacing.xl)
-                    .padding(.vertical, DesignTokens.Spacing.md)
-                    .background(Color.sheetBackground)
-            }
+            .pulpeStickyBottomCTA { submitButton }
             .barTitle("Vérification")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

@@ -9,7 +9,12 @@ struct RecoveryKeyInputField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-            TextField("XXXX-XXXX-XXXX-XXXX-...", text: $text, axis: .vertical)
+            TextField(
+                "XXXX-XXXX-XXXX-XXXX-...",
+                text: $text,
+                prompt: Text("XXXX-XXXX-XXXX-XXXX-...").foregroundStyle(Color.textTertiary),
+                axis: .vertical
+            )
                 .font(.system(.body, design: .monospaced))
                 .kerning(1)
                 .lineLimit(3...5)
@@ -23,7 +28,12 @@ struct RecoveryKeyInputField: View {
                 .background(Color.surface, in: .rect(cornerRadius: DesignTokens.CornerRadius.md))
                 .overlay {
                     RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.md)
-                        .strokeBorder(Color.outline, lineWidth: DesignTokens.BorderWidth.thin)
+                        .strokeBorder(
+                            isFocused.wrappedValue ? Color.pulpePrimary : Color.outline,
+                            lineWidth: isFocused.wrappedValue
+                                ? DesignTokens.Control.inputFocusBorder
+                                : DesignTokens.BorderWidth.thin
+                        )
                 }
             if showsCounter {
                 Text("\(count) caractères sur \(RecoveryKeyFormatter.strippedKeyCharacterCount). Tirets facultatifs.")

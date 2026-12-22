@@ -71,6 +71,8 @@ private struct BarTitle: ViewModifier {
         content
             .navigationTitle(Text(verbatim: backTitle ?? title))
             .navigationBarTitleDisplayMode(.inline)
+            // Without its own item, the bar would draw `backTitle` in the system font.
+            .toolbar(removing: title.isEmpty ? .title : nil)
             .toolbar {
                 if !title.isEmpty {
                     ToolbarItem(placement: .principal) {

@@ -90,7 +90,7 @@ struct PulpeApp: App {
     var body: some Scene {
         WindowGroup {
             if let uiTestScenario = UITestLaunchScenario.current {
-                uiTestHarness(for: uiTestScenario)
+                uiTestHarness(for: uiTestScenario).tint(Color.pulpePrimary)
             } else {
                 RootView(
                     runtimeCoordinator: runtimeCoordinator,
@@ -146,13 +146,14 @@ struct PulpeApp: App {
                         .standardSheetPresentation(detents: [.medium, .large])
                         .onAppear { appVersionStore.markUpdatePresented() }
                     }
+                    // Here, not on the tabs: login, onboarding and code screens drew the system's blue cursor.
+                    .tint(Color.pulpePrimary)
                     // The whole interface language, in one line. Body text, plural variants,
                     // toolbar items and alerts re-resolve against it with no restart;
                     // `.navigationTitle` is the one exception and goes through
                     // `.barTitle`. Kept outermost: presentation content
                     // inherits the environment of its attachment point, so a cover attached
-                    // outside this line — as the force-update cover once was — renders in
-                    // the device language instead of the selector's.
+                    // outside this line renders in the device language instead of the selector's.
                     .environment(\.locale, AppLocale.uiLocale(for: userSettingsStore.locale))
             }
         }

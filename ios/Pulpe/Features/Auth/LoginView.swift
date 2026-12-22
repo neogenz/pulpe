@@ -22,8 +22,9 @@ struct LoginView: View {
         NavigationStack {
             VStack(spacing: DesignTokens.Spacing.none) {
                 zone
-                    .background { EntryZoneBackground() }
                     .environment(\.colorScheme, .dark)
+                    // After the forced dark mode, which is for the inks only: the forest follows the phone's.
+                    .background { EntryZoneBackground() }
 
                 ScrollViewReader { scrollProxy in
                     ScrollView {
@@ -35,6 +36,7 @@ struct LoginView: View {
                         .padding(.horizontal, DesignTokens.Spacing.xl)
                         .padding(.vertical, DesignTokens.Spacing.xl)
                     }
+                    .keepsFocusedFieldVisible($focusedField)
                     .scrollBounceBehavior(.basedOnSize)
                     .scrollDismissesKeyboard(.interactively)
                     // The card's fill runs under the home indicator and the side insets (the open
@@ -61,7 +63,6 @@ struct LoginView: View {
             .toolbar(.hidden, for: .navigationBar)
             .trackScreen("Login")
             .sensoryFeedback(.success, trigger: submitSuccessTrigger)
-            .keyboardFieldNavigation(focus: $focusedField, order: [.email, .password])
             .dismissKeyboardOnTap()
             .sheet(item: $forgotPasswordPresentation) { _ in
                 ForgotPasswordSheet(initialEmail: viewModel.email) {
@@ -101,8 +102,12 @@ extension LoginView {
                 .plainPressedButtonStyle()
                 .accessibilityLabel("Retour")
             }
-            PulpeIcon(size: DesignTokens.IconSize.heroBadge)
-                .accessibilityHidden(true)
+            // The keyboard takes half the screen: the leaf and the subtitle leave « Se connecter » the room.
+            if focusedField == nil {
+                PulpeIcon(size: DesignTokens.IconSize.heroBadge)
+                    .accessibilityHidden(true)
+                    .transition(.opacity)
+            }
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
                 Text("Content de te revoir")
                     .font(PulpeTypography.authTitle)
@@ -111,24 +116,30 @@ extension LoginView {
                     .tracking(DesignTokens.Tracking.statusPage)
                     .foregroundStyle(Color.heroInk)
                     .accessibilityAddTraits(.isHeader)
-                Text("Connecte-toi pour retrouver ton budget.")
-                    .font(PulpeTypography.callout)
-                    .foregroundStyle(Color.heroInkSecondary)
+                if focusedField == nil {
+                    Text("Connecte-toi pour retrouver ton budget.")
+                        .font(PulpeTypography.callout)
+                        .foregroundStyle(Color.heroInkSecondary)
+                        .transition(.opacity)
+                }
             }
             // At accessibility sizes the zone ran short and cut the title to « Content de t… ».
             .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, DesignTokens.Spacing.xl)
+        // Over the welcome it is a sheet: no status bar above, the back disc would touch its rounded top.
+        .padding(.top, isPresented == nil ? DesignTokens.Spacing.none : DesignTokens.Spacing.lg)
         .padding(.bottom, DesignTokens.Entry.cardRadius + DesignTokens.Spacing.lg)
+        .animation(reduceMotion ? nil : DesignTokens.Animation.smoothEaseInOut, value: focusedField == nil)
         .opacity(isAppeared ? 1 : 0)
         .animation(reduceMotion ? nil : DesignTokens.Animation.entranceSpring, value: isAppeared)
     }
 
     private var formSection: some View {
         VStack(spacing: DesignTokens.Spacing.xl) {
-            emailField
-            passwordField
+            emailField.id(Field.email)
+            passwordField.id(Field.password)
             forgotPasswordButton
             loginButton
             SocialLoginDivider()

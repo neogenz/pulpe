@@ -37,6 +37,7 @@ struct BudgetPreviewStep: View {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
                     Text(title)
                         .font(PulpeTypography.entryTitle)
+                        .titleLineHeight(DesignTokens.TitleLineHeight.question)
                         .foregroundStyle(Color.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, DesignTokens.Spacing.xs)

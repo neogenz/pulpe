@@ -20,64 +20,70 @@ struct PostOnboardingHandoffView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.none) {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                Text("Une dernière chose")
-                    .font(PulpeTypography.brandTitle)
-                    .foregroundStyle(Color.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                Text(highlighting: AppLocale.attributed("Ton budget reste juste avec **deux gestes**."))
-                    .font(PulpeTypography.callout)
-                    .foregroundStyle(Color.textSecondary)
-                    .textRenderer(
-                        TextHighlightRenderer(fontName: UIFont.preferredFont(forTextStyle: .callout).fontName)
-                    )
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.bottom, DesignTokens.Spacing.xxl)
+            ScrollView {
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.none) {
+                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+                        Text("Une dernière chose")
+                            .font(PulpeTypography.brandTitle)
+                            .foregroundStyle(Color.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
+                        Text(highlighting: AppLocale.attributed("Ton budget reste juste avec **deux gestes**."))
+                            .font(PulpeTypography.callout)
+                            .foregroundStyle(Color.textSecondary)
+                            .textRenderer(
+                                TextHighlightRenderer(fontName: UIFont.preferredFont(forTextStyle: .callout).fontName)
+                            )
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.bottom, DesignTokens.Spacing.xxl)
 
-            tip(
-                title: AppLocale.string("Ajoute ce que tu dépenses"),
-                message: AppLocale.string("Le + vert, sur chaque écran.")
-            ) {
-                Image(systemName: "plus")
-                    .font(PulpeTypography.title3)
-                    .foregroundStyle(Color.textOnPrimary)
-                    .frame(width: DesignTokens.TapTarget.minimum, height: DesignTokens.TapTarget.minimum)
-                    .background(Color.pulpePrimary, in: Circle())
-            }
-            Divider().overlay(Color.outlineVariant)
-            tip(
-                title: AppLocale.string("Pointe ce qui est passé"),
-                message: AppLocale.string("Touche le rond quand c'est sur ton compte.")
-            ) {
-                HandTick()
-                    .handMarkStroke()
-                    .frame(width: DesignTokens.HandMarks.tickSize, height: DesignTokens.HandMarks.tickSize)
-                    .frame(width: DesignTokens.TapTarget.minimum, height: DesignTokens.TapTarget.minimum)
-            }
-            Divider().overlay(Color.outlineVariant)
-            tip(
-                title: AppLocale.string("Garde-le sous les yeux"),
-                message: AppLocale.string("Ton disponible sur l'écran verrouillé.")
-            ) {
-                Image(systemName: "rectangle.portrait.topthird.inset.filled")
-                    .font(PulpeTypography.labelLarge)
-                    .foregroundStyle(Color.textSecondary)
-                    .frame(width: DesignTokens.TapTarget.minimum, height: DesignTokens.TapTarget.minimum)
-                    .background(Color.sunk, in: Circle())
-            } link: {
-                Button("Voir les widgets") {
-                    showWidgetHelp = true
-                    hasOpenedWidgetHelp = true
+                    tip(
+                        title: AppLocale.string("Ajoute ce que tu dépenses"),
+                        message: AppLocale.string("Le + vert, sur chaque écran.")
+                    ) {
+                        Image(systemName: "plus")
+                            .font(PulpeTypography.title3)
+                            .foregroundStyle(Color.textOnPrimary)
+                            .frame(width: DesignTokens.TapTarget.minimum, height: DesignTokens.TapTarget.minimum)
+                            .background(Color.pulpePrimary, in: Circle())
+                    }
+                    Divider().overlay(Color.outlineVariant)
+                    tip(
+                        title: AppLocale.string("Pointe ce qui est passé"),
+                        message: AppLocale.string("Touche le rond quand c'est sur ton compte.")
+                    ) {
+                        HandTick()
+                            .handMarkStroke()
+                            .frame(
+                                width: DesignTokens.HandMarks.tickLessonSize,
+                                height: DesignTokens.HandMarks.tickLessonSize
+                            )
+                            .frame(width: DesignTokens.TapTarget.minimum, height: DesignTokens.TapTarget.minimum)
+                    }
+                    Divider().overlay(Color.outlineVariant)
+                    tip(
+                        title: AppLocale.string("Garde-le sous les yeux"),
+                        message: AppLocale.string("Ton disponible sur l'écran verrouillé.")
+                    ) {
+                        Image(systemName: "rectangle.portrait.topthird.inset.filled")
+                            .font(PulpeTypography.labelLarge)
+                            .foregroundStyle(Color.textSecondary)
+                            .frame(width: DesignTokens.TapTarget.minimum, height: DesignTokens.TapTarget.minimum)
+                            .background(Color.sunk, in: Circle())
+                    } link: {
+                        Button("Voir les widgets") {
+                            showWidgetHelp = true
+                            hasOpenedWidgetHelp = true
+                        }
+                        .font(PulpeTypography.labelLarge)
+                        .foregroundStyle(Color.pulpePrimary)
+                        .textLinkButtonStyle()
+                        .frame(minHeight: DesignTokens.TapTarget.minimum)
+                    }
                 }
-                .font(PulpeTypography.labelLarge)
-                .foregroundStyle(Color.pulpePrimary)
-                .textLinkButtonStyle()
-                .frame(minHeight: DesignTokens.TapTarget.minimum)
             }
-
-            Spacer(minLength: DesignTokens.Spacing.xxl)
+            .scrollBounceBehavior(.basedOnSize)
 
             Button {
                 AnalyticsService.captureOnboardingHandoffCompleted(widgetHelpOpened: hasOpenedWidgetHelp)
@@ -86,6 +92,7 @@ struct PostOnboardingHandoffView: View {
                 Text("C'est parti")
             }
             .primaryButtonStyle(isEnabled: true)
+            .padding(.top, DesignTokens.Spacing.md)
             .accessibilityHint("Ferme cet écran et ouvre ton mois en cours")
         }
         .padding(.horizontal, DesignTokens.Spacing.xxl)
@@ -111,6 +118,7 @@ struct PostOnboardingHandoffView: View {
                     Text(title)
                         .font(PulpeTypography.cardTitle)
                         .foregroundStyle(Color.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(message)
                         .font(PulpeTypography.subheadline)
                         .foregroundStyle(Color.textSecondary)

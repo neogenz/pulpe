@@ -19,6 +19,7 @@ struct AddCustomExpenseSheet: View {
     private let originalAmount: Decimal
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var name: String
     @State private var amount: Decimal?
     @State private var amountText: String
@@ -70,10 +71,13 @@ struct AddCustomExpenseSheet: View {
 
     var body: some View {
         SheetFormContainer(
-            title: isEditing ? AppLocale.string("Modifier") : kind.newBudgetLineTitle,
+            title: isEditing ? AppLocale.string("Modifier") : AppLocale.string("Nouvelle prévision"),
             isLoading: false,
             focus: $focusedField,
-            focusOrder: [.amount, .description]
+            focusOrder: [.amount, .description],
+            detents: dynamicTypeSize.isAccessibilitySize
+                ? [.large]
+                : [.height(DesignTokens.SheetForm.shortHeight)]
         ) {
             HeroAmountField(
                 amount: $amount,
@@ -85,29 +89,25 @@ struct AddCustomExpenseSheet: View {
                 caption: AppLocale.string("chaque mois")
             )
 
-            FormTextField(
-                // Fixed charges here, so subscriptions rather than the day-to-day examples.
-                hint: kind == .expense
-                    ? AppLocale.string("Ex : Spotify, Salle de sport...")
-                    : kind.descriptionPlaceholder,
-                text: $name,
-                label: AppLocale.string("Description"),
-                accessibilityLabel: AppLocale.string("Description de la prévision"),
-                focusBinding: $focusedField,
-                field: .description
-            )
-            .id(AmountDescriptionField.description)
+            VStack(spacing: DesignTokens.SheetForm.blockSpacing) {
+                FormTextField(
+                    // Fixed charges here, so subscriptions rather than the day-to-day examples.
+                    hint: kind == .expense
+                        ? AppLocale.string("Ex : Spotify, Salle de sport...")
+                        : kind.descriptionPlaceholder,
+                    text: $name,
+                    label: AppLocale.string("Description"),
+                    accessibilityLabel: AppLocale.string("Description de la prévision"),
+                    focusBinding: $focusedField,
+                    field: .description
+                )
 
-            if let amount, amount > 0 { impact(for: amount) }
+                if let amount, amount > 0 { impact(for: amount) }
+            }
+            // Together: with the keyboard up, the block stays whole above the button.
+            .id(AmountDescriptionField.description)
         }
-        .safeAreaInset(edge: .bottom) {
-            saveButton
-                .padding(.horizontal, DesignTokens.Spacing.xl)
-                .padding(.vertical, DesignTokens.Spacing.md)
-                // Down under the keyboard: its floating toolbar is see-through, and the form
-                // scrolled under the button would show between the button and the keys.
-                .background(Color.sheetBackground.ignoresSafeArea(edges: .bottom))
-        }
+        .pulpeStickyBottomCTA { saveButton }
         .sensoryFeedback(.success, trigger: submitSuccessTrigger)
     }
 

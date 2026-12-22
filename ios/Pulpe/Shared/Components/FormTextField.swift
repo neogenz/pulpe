@@ -35,7 +35,7 @@ struct FormTextField<Field: Hashable>: View {
                 Text(label)
                     .font(PulpeTypography.bodyLarge)
                     .foregroundStyle(Color.textPrimary)
-                TextField(hint, text: $text)
+                TextField(hint, text: $text, prompt: Text(hint).foregroundStyle(Color.textTertiary))
                     .font(PulpeTypography.bodyLarge)
                     .multilineTextAlignment(isStacked ? .leading : .trailing)
                     .submitLabel(.done)

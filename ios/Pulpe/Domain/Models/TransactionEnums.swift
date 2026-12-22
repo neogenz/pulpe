@@ -56,14 +56,6 @@ enum TransactionKind: String, Codable, CaseIterable, Sendable {
         }
     }
 
-    var newBudgetLineTitle: String {
-        switch self {
-        case .expense: AppLocale.string("Prévoir une dépense")
-        case .income: AppLocale.string("Prévoir un revenu")
-        case .saving: AppLocale.string("Prévoir une épargne")
-        }
-    }
-
     /// For calculations, savings are treated as expenses
     var isOutflow: Bool {
         self == .expense || self == .saving

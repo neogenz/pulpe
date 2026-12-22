@@ -17,6 +17,7 @@ struct PinRecoveryView: View {
     let onCancel: () -> Void
     let onSessionExpired: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var viewModel = PinRecoveryViewModel()
     @FocusState private var recoveryKeyFocus: Bool
 
@@ -90,12 +91,16 @@ struct PinRecoveryView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
                         VStack(spacing: DesignTokens.Spacing.md) {
-                            Image(systemName: "key.horizontal")
-                                .font(PulpeTypography.title2)
-                                .foregroundStyle(Color.accentInk)
-                                .frame(width: DesignTokens.Entry.iconDisc, height: DesignTokens.Entry.iconDisc)
-                                .background(Color.accentWash, in: .circle)
-                                .accessibilityHidden(true)
+                            // The lifted field cut it in half under the back button.
+                            if !recoveryKeyFocus {
+                                Image(systemName: "key.horizontal")
+                                    .font(PulpeTypography.title2)
+                                    .foregroundStyle(Color.accentInk)
+                                    .frame(width: DesignTokens.Entry.iconDisc, height: DesignTokens.Entry.iconDisc)
+                                    .background(Color.accentWash, in: .circle)
+                                    .accessibilityHidden(true)
+                                    .transition(.opacity)
+                            }
                             Text("Code oublié ?")
                                 .font(PulpeTypography.onboardingTitle)
                                 .tracking(DesignTokens.Tracking.pinTitle)
@@ -159,13 +164,15 @@ struct PinRecoveryView: View {
                 .safeAreaInset(edge: .bottom, spacing: DesignTokens.Spacing.lg) {
                     VStack(spacing: DesignTokens.Spacing.xs) {
                         continueButton
-                        contactSupportLink
+                        // At the largest text sizes, the link took the room of the field being typed into.
+                        if !(recoveryKeyFocus && dynamicTypeSize.isAccessibilitySize) { contactSupportLink }
                     }
                     .padding(.horizontal, DesignTokens.Spacing.xl)
                     .padding(.bottom, DesignTokens.Spacing.xs)
                     .background(Color.appBackground)
                 }
                 .animation(DesignTokens.Animation.smoothEaseOut, value: viewModel.errorMessage)
+                .animation(DesignTokens.Animation.smoothEaseOut, value: recoveryKeyFocus)
                 // iOS only keeps the cursor line in view, so « Continuer » would cover the rest of
                 // the field: lift the field and its error above the bar once the keyboard is up.
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in

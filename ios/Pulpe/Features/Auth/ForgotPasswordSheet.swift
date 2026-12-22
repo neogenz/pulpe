@@ -6,6 +6,7 @@ struct ForgotPasswordSheet: View {
     }
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var viewModel = ForgotPasswordViewModel()
     @FocusState private var focusedField: FormField?
 
@@ -38,7 +39,7 @@ struct ForgotPasswordSheet: View {
             }
             .keyboardFieldNavigation(focus: $focusedField, order: [.email])
         }
-        .standardSheetPresentation(detents: [.medium, .large])
+        .standardSheetPresentation(detents: dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
         .task {
             if viewModel.email.isEmpty { viewModel.email = initialEmail }
             // A prefilled e-mail leaves the keyboard closed so it does not cover the button.
@@ -49,43 +50,50 @@ struct ForgotPasswordSheet: View {
 
     private var formState: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-            Text("Entre ton e-mail. Je t'envoie un lien pour choisir un nouveau mot de passe.")
-                .font(PulpeTypography.callout)
-                .foregroundStyle(Color.textSecondary)
+            ScrollView {
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
+                    Text("Entre ton e-mail. Je t'envoie un lien pour choisir un nouveau mot de passe.")
+                        .font(PulpeTypography.callout)
+                        .foregroundStyle(Color.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
 
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                Text("Adresse e-mail")
-                    .font(PulpeTypography.inputLabel)
-                    .foregroundStyle(Color.textSecondary)
+                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+                        Text("Adresse e-mail")
+                            .font(PulpeTypography.inputLabel)
+                            .foregroundStyle(Color.textSecondary)
 
-                AuthTextField(
-                    prompt: AppLocale.string("ton@email.com"),
-                    text: $viewModel.email,
-                    hasError: viewModel.errorMessage != nil,
-                    focusBinding: $focusedField,
-                    focusField: .email
-                )
-                .textContentType(.emailAddress)
-                .keyboardType(.emailAddress)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .accessibilityIdentifier("forgotPasswordEmail")
-                .accessibilityLabel("Adresse e-mail")
-                .accessibilityHint("Saisis ton adresse e-mail")
+                        AuthTextField(
+                            prompt: AppLocale.string("ton@email.com"),
+                            text: $viewModel.email,
+                            hasError: viewModel.errorMessage != nil,
+                            focusBinding: $focusedField,
+                            focusField: .email
+                        )
+                        .textContentType(.emailAddress)
+                        .keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .accessibilityIdentifier("forgotPasswordEmail")
+                        .accessibilityLabel("Adresse e-mail")
+                        .accessibilityHint("Saisis ton adresse e-mail")
 
-                if let error = viewModel.errorMessage {
-                    Text(error)
-                        .font(PulpeTypography.labelMedium)
-                        .foregroundStyle(Color.errorPrimary)
-                        .padding(.leading, DesignTokens.Spacing.xs)
+                        if let error = viewModel.errorMessage {
+                            Text(error)
+                                .font(PulpeTypography.labelMedium)
+                                .foregroundStyle(Color.errorPrimary)
+                                .padding(.leading, DesignTokens.Spacing.xs)
+                        }
+                    }
+
+                    Text("Ton code PIN et tes montants ne changent pas.")
+                        .font(PulpeTypography.footnote)
+                        .foregroundStyle(Color.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-
-            Text("Ton code PIN et tes montants ne changent pas.")
-                .font(PulpeTypography.footnote)
-                .foregroundStyle(Color.textSecondary)
-
-            Spacer(minLength: DesignTokens.Spacing.none)
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollClipDisabled()
 
             Button {
                 Task { await viewModel.submit() }
@@ -120,6 +128,7 @@ struct ForgotPasswordSheet: View {
                 Text("E-mail envoyé")
                     .font(PulpeTypography.sheetHeadline)
                     .tracking(DesignTokens.Tracking.statusSheet)
+                    .foregroundStyle(Color.textPrimary)
                 Text("""
                     Si un compte existe avec **\(viewModel.email)**, tu vas recevoir un \
                     lien pour choisir un nouveau mot de passe.

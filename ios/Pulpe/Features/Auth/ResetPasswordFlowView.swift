@@ -29,7 +29,6 @@ struct ResetPasswordFlowView: View {
                     formState
                 }
             }
-            .padding(.horizontal, DesignTokens.Spacing.xl)
             .background(Color.sheetBackground)
             .dismissKeyboardOnTap()
             .barTitle("Nouveau mot de passe")
@@ -40,6 +39,7 @@ struct ResetPasswordFlowView: View {
             }
             .keyboardFieldNavigation(focus: $focusedField, order: [.newPassword, .confirmPassword])
         }
+        .standardSheetPresentation()
         .sheet(isPresented: $showForgotPassword) {
             ForgotPasswordSheet(initialEmail: viewModel.recoveryEmail ?? "") { showForgotPassword = false }
         }
@@ -87,8 +87,8 @@ struct ResetPasswordFlowView: View {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
                 lead
 
-                newPasswordField
-                confirmPasswordField
+                newPasswordField.id(Field.newPassword)
+                confirmPasswordField.id(Field.confirmPassword)
 
                 if let error = viewModel.errorMessage {
                     Text(error)
@@ -97,10 +97,13 @@ struct ResetPasswordFlowView: View {
                         .padding(.horizontal, DesignTokens.Spacing.xs)
                 }
             }
+            .padding(.horizontal, DesignTokens.Spacing.xl)
             .padding(.top, DesignTokens.Spacing.md)
+            .padding(.bottom, DesignTokens.Spacing.xl)
         }
+        .keepsFocusedFieldVisible($focusedField)
         .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom, spacing: DesignTokens.Spacing.none) {
+        .pulpeStickyBottomCTA {
             Button {
                 Task {
                     await viewModel.submit()
@@ -118,8 +121,6 @@ struct ResetPasswordFlowView: View {
             }
             .primaryButtonStyle(isEnabled: viewModel.canSubmit)
             .disabled(!viewModel.canSubmit)
-            .padding(.vertical, DesignTokens.Spacing.md)
-            .background(Color.sheetBackground)
         }
     }
 

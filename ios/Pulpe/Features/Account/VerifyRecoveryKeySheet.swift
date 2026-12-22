@@ -45,12 +45,7 @@ struct VerifyRecoveryKeySheet: View {
                 ErrorBanner(message: errorMessage)
             }
         }
-        .safeAreaInset(edge: .bottom) {
-            verifyButton
-                .padding(.horizontal, DesignTokens.Spacing.xl)
-                .padding(.vertical, DesignTokens.Spacing.md)
-                .background(Color.sheetBackground)
-        }
+        .pulpeStickyBottomCTA { verifyButton }
         .sensoryFeedback(.success, trigger: submitSuccessTrigger)
     }
 

@@ -25,6 +25,7 @@ struct WelcomeStep: View {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
                     Text("Ton mois, prévu d'avance.")
                         .font(PulpeTypography.welcomeTitle)
+                        .titleLineHeight(DesignTokens.TitleLineHeight.display)
                         .tracking(DesignTokens.Tracking.statusPage)
                         .foregroundStyle(Color.heroInk)
                         .accessibilityAddTraits(.isHeader)
@@ -47,8 +48,9 @@ struct WelcomeStep: View {
             .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .background { EntryZoneBackground() }
         .environment(\.colorScheme, .dark)
+        // After the forced dark mode, which is for the inks only: the forest follows the phone's.
+        .background { EntryZoneBackground() }
         .trackScreen("Onboarding_Welcome")
         .task {
             // Idempotency guard lives on `OnboardingState`, not on this view: the

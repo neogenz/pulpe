@@ -106,7 +106,11 @@ struct ReconcileAccountRow: View {
     }
 
     private var nameField: some View {
-        TextField(AppLocale.string("Nom du compte"), text: row.label)
+        TextField(
+            AppLocale.string("Nom du compte"),
+            text: row.label,
+            prompt: Text("Nom du compte").foregroundStyle(Color.textTertiary)
+        )
             .font(PulpeTypography.rowTitle)
             .foregroundStyle(Color.textPrimary)
             .focused(focus, equals: .label(account.id))
@@ -171,6 +175,7 @@ struct ReconcileAccountRow: View {
                 "",
                 text: displayedAmount,
                 prompt: Text(verbatim: Formatters.amountFormatter(for: currency).string(from: 0) ?? "0.00")
+                    .foregroundStyle(Color.textTertiary)
             )
             .keyboardType(.decimalPad)
             .multilineTextAlignment(.trailing)

@@ -32,9 +32,9 @@ struct ChangePasswordSheet: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.bottom, DesignTokens.Spacing.sm)
 
-                    currentPasswordField
-                    newPasswordField
-                    confirmPasswordField
+                    currentPasswordField.id(Field.currentPassword)
+                    newPasswordField.id(Field.newPassword)
+                    confirmPasswordField.id(Field.confirmPassword)
 
                     if let error = viewModel.errorMessage {
                         ErrorBanner(message: error)
@@ -42,13 +42,9 @@ struct ChangePasswordSheet: View {
                 }
                 .padding(DesignTokens.Spacing.xl)
             }
+            .keepsFocusedFieldVisible($focusedField)
             .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom) {
-                submitButton
-                    .padding(.horizontal, DesignTokens.Spacing.xl)
-                    .padding(.vertical, DesignTokens.Spacing.md)
-                    .background(Color.sheetBackground)
-            }
+            .pulpeStickyBottomCTA { submitButton }
             .barTitle("Mot de passe")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

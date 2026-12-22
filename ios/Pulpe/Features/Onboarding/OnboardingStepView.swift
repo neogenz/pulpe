@@ -40,6 +40,7 @@ struct OnboardingStepView<Zone: View, Content: View>: View {
                         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
                             Text(step.title)
                                 .font(PulpeTypography.entryTitle)
+                                .titleLineHeight(DesignTokens.TitleLineHeight.question)
                                 .foregroundStyle(Color.textPrimary)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityAddTraits(.isHeader)

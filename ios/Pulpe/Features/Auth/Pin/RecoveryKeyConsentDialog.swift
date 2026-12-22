@@ -65,8 +65,12 @@ struct RecoveryKeyConsentDialog: View {
         .padding(.top, DesignTokens.Spacing.xl)
         .padding(.bottom, DesignTokens.Spacing.md)
         .frame(maxWidth: DesignTokens.Entry.dialogMaxWidth)
-        .background(Color.dialogSurface, in: .rect(cornerRadius: DesignTokens.CornerRadius.md))
-        .shadow(DesignTokens.Shadow.elevated)
+        .background {
+            // On the card's shape alone: on the whole card, the texts and the button cast it too.
+            RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.md)
+                .fill(Color.dialogSurface)
+                .shadow(DesignTokens.Shadow.elevated)
+        }
         .padding(.horizontal, DesignTokens.Spacing.xxl)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)

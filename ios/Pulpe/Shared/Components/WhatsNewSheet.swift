@@ -88,6 +88,7 @@ private struct WhatsNewHeader: View {
 
             Text(AppLocale.string("Nouveau\ndans Pulpe"))
                 .font(PulpeTypography.pageTitle)
+                .titleLineHeight(DesignTokens.TitleLineHeight.display)
                 .tracking(DesignTokens.Tracking.sheetDisplay)
                 .foregroundStyle(Color.textPrimary)
         }

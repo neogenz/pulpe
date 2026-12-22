@@ -8,6 +8,8 @@ extension DesignTokens {
         static let lineWidth: CGFloat = 2
         /// The tick is drawn a little smaller than the 28pt pointing circle it replaces.
         static let tickSize: CGFloat = 26
+        /// The tick alone, where it teaches the gesture (V2 « Une dernière chose »).
+        static let tickLessonSize: CGFloat = 32
         /// A note written beside a figure leans back, as a pen does.
         static let noteTilt: Angle = .degrees(-3)
         /// Arrow drawn from a note down to its figure.

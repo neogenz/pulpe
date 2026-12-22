@@ -324,6 +324,7 @@ Poppins ships as four static files, one weight each: Medium (500), SemiBold (600
 - **Row title** (SF 16 semibold): `rowTitle`. **Row amount** (Poppins 700, 16pt): `rowAmount`.
 - **Caption** (SF 13, ink2): `captionRegular`. 13pt is the floor for any text.
 - **Impact "after"** (Poppins 700, 17pt): `impactAmount`, the figure of an `ImpactBlock` whose title only names it. Its "before" is `impactAmountRegular` (Poppins 500, 17pt, the lightest Poppins shipped).
+- **Title over two lines** (`titleLineHeight(_:)`): Poppins spaces its lines wide, so a wrapping title names its line height: `TitleLineHeight.display` (1.06) for Bienvenue and « Nouveau dans Pulpe », `.question` (1.15) for an onboarding question. Before iOS 26 the font keeps its own.
 - All roles scale with Dynamic Type (`relativeTo:`).
 - Poppins has no fixed-width digits: `.monospacedDigit()` on a Poppins role changes nothing, so a figure that changes under the finger can shift its width.
 
@@ -347,7 +348,7 @@ Pulpe iOS is **flat by default with restrained tonal layering**. Shadows are dif
 
 ### Shadow Vocabulary
 
-- **Card** (V2, two layers `0 1px 2px rgba(40,32,20,.06)` + `0 6px 20px -10px rgba(40,32,20,.16)`): `pulpeSurfaceShadow()`, white cards.
+- **Card** (V2, two layers `0 1px 2px rgba(40,32,20,.06)` + `0 6px 20px -10px rgba(40,32,20,.16)`): `pulpeSurfaceShadow()`, white cards. In dark mode the shadow shows nothing: a 0.5pt light hairline (`pulpeCardBorder`, `Color.rowCardBorder`, clear by day) takes over. The shared card styles carry it; a surface that calls the shadow alone adds it itself, as the goal tile and the keypad keys do.
 - **Floating action** (`0 8px 20px -8px rgba(0,80,30,.55)`): `Shadow.floatingAction`, the FAB only.
 - **Subtle** (`0 1px 2px rgba(0,0,0,0.05)`): Legacy per-row card lift.
 - **Elevated** (`0 4px 8px rgba(0,0,0,0.08)`): Modals, dialog surfaces. A dialog over the dimmed screen sits on `dialogSurface`: paper by day, the card colour `#1A1816` by night, where paper would melt into the dimmed backdrop.
@@ -424,7 +425,7 @@ families around them.
 ### Inputs
 
 - **An amount never has a frame.** One amount to type is a large figure (`HeroAmountField`); several are bare rows, the label on the left and the figure on the right (`OnboardingAmountRow`, the account rows of « Comparer avec mes comptes », the simulator's month row). The green caret, a grey zero as placeholder and the VoiceOver label carry the field, the reconciliation rows add the error colour, and a tap on the figure, or on a named account's label, focuses the amount.
-- **A text field keeps its frame (`FormTextField`, `AuthTextField`):** `surface` fill, 14pt radius, 1pt `outline` border, 50pt minimum height, 17pt text; focused = 2pt `pulpePrimary` border. Optional label above (13pt semibold ink2). Tapping anywhere on the field focuses it via `.contentShape(.interaction, Rectangle())` + `onTapGesture`. One exception, drawn by the board: the onboarding first name is typed large with no frame (`FirstNameStep`).
+- **A text field keeps its frame (`FormTextField`, `AuthTextField`):** `surface` fill, 14pt radius, 1pt `outline` border, 50pt minimum height, 17pt text; focused = 2pt `pulpePrimary` border; placeholder in `textTertiary`, set through `prompt:` since the system's grey is too pale. The caret is green everywhere, from the `.tint` at the app's root (`PulpeApp`). Optional label above (13pt semibold ink2). Tapping anywhere on the field focuses it via `.contentShape(.interaction, Rectangle())` + `onTapGesture`. One exception, drawn by the board: the onboarding first name is typed large with no frame (`FirstNameStep`).
 - **Form Card (`FormCard`):** white, 18pt radius, 1pt `outlineVariant` border, 52pt rows (`ListRow.formRowHeight`) separated by `FormRowDivider`.
 - **Hero Amount Field (`HeroAmountField`):** the typed figure in ink, the currency as a suffix, a caption under it. `.sheet` centres it at the sheet's size; `.page` sets it at the month's size (Poppins 800 60) on the page's leading edge, as on the income step.
 
@@ -435,7 +436,7 @@ families around them.
 - **`InfoBanner`:** radius 16, 15pt; `.neutral` (sunk), `.over` (over-wash, ocre glyph), `.ok` (accent wash), `.err` (red wash, red glyph). Never a button.
 - **`PulpeEmptyState`:** 56pt `accentWash` disc, 20pt bold title, one 15pt ink2 sentence, one small primary action. **`StatusScreen`:** the full-screen version for maintenance, error and update.
 - **`NetWorthBreakdownCard`:** « Répartition aujourd'hui », a drawn flow diagram (assets, categories, gross, then debts and net worth) in a `surface` card; sideways scroll below `sankeyMinWidth`, bands at `sankeyBandOpacity`, debts and net worth below zero in the ocre ink, never red; one VoiceOver summary for the whole drawing: the totals, then each Type and each debt Type with its amount, once (the legend stays hidden from VoiceOver). At accessibility sizes the drawing keeps only its bands and the labels move to a legend under it, since points-sized bands cannot hold large text.
-- **`SettingsRow`:** 32pt `sunk` tile (radius 9, ink2 glyph), title, ink2 value, chevron. **`PageHeader`:** 34pt bold large title and 15pt ink2 subtitle.
+- **`SettingsRow`:** 32pt `sunk` tile (radius 9, ink2 glyph), title, ink2 value, chevron. The settings pages (Compte, Préférences, Mes tags, Connexions) are a `ScrollView` of `SettingsGroup` cards under a `PageHeader`, not a `List`. **`PageHeader`:** 34pt bold large title and 15pt ink2 subtitle.
 - **Toast:** `surface` card radius 20, soft shadow, the type's icon (the hand tick for an undoable deletion), bold green action.
 
 ### Widgets (home screen)
@@ -450,7 +451,8 @@ families around them.
 ### Sheets
 
 - **Sheet Form Container (`SheetFormContainer`):** `NavigationStack > ScrollView > VStack`. Inline navigation title, leading close button (`SheetCloseButton`), `sheetBackground` background, `padding.xl` horizontal, `SheetForm.topInset` (10pt) top and `SheetForm.blockSpacing` (18pt) between blocks, `padding.xl` bottom; form rows are 52pt (`ListRow.formRowHeight`). Auto-focuses the first field after 200ms. Always declared with `.standardSheetPresentation()`.
-- **Detents:** Default `[.large]`; explicit `[.medium, .large]` only when partial-detent Liquid Glass is desired.
+- **Detents:** Default `[.large]`; explicit `[.medium, .large]` only when partial-detent Liquid Glass is desired. A short form over its page (adding a line during onboarding) takes `SheetForm.shortHeight`, and `[.large]` at accessibility sizes.
+- **Keyboard:** the field being typed into and its message stay whole above the pinned button: `keepsFocusedFieldVisible`, already in `SheetFormContainer`; a form with its own `ScrollView` adds it and tags each field `.id(field)`.
 
 ### Navigation
 

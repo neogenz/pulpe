@@ -84,3 +84,26 @@ extension DesignTokens.Numpad {
     /// Clear space between two PIN dots (V2 `.dots`).
     static let dotGap: CGFloat = 18
 }
+
+extension DesignTokens {
+    /// Line height of a Poppins title that wraps, as a multiple of its size. The font's own is 1.5.
+    enum TitleLineHeight {
+        /// Welcome (36pt, 38 between lines) and « Nouveau dans Pulpe » (34pt, 36).
+        static let display: CGFloat = 1.06
+        /// Question of an onboarding step (26pt, 30 between lines).
+        static let question: CGFloat = 1.15
+    }
+}
+
+extension View {
+    /// Tightens the lines of a title that wraps. Before iOS 26 there is no public way to go under
+    /// the font's own height: the title keeps it.
+    @ViewBuilder
+    func titleLineHeight(_ factor: CGFloat) -> some View {
+        if #available(iOS 26.0, *) {
+            lineHeight(.multiple(factor: factor))
+        } else {
+            self
+        }
+    }
+}

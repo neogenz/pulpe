@@ -228,7 +228,11 @@ private struct TagPickerSheet: View {
                     .foregroundStyle(Color.onSurfaceVariant)
                     .accessibilityHidden(true)
 
-                TextField("Rechercher ou créer un tag", text: $query)
+                TextField(
+                    "Rechercher ou créer un tag",
+                    text: $query,
+                    prompt: Text("Rechercher ou créer un tag").foregroundStyle(Color.textTertiary)
+                )
                     .textInputAutocapitalization(.sentences)
                     .autocorrectionDisabled()
                     .submitLabel(.done)

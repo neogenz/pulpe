@@ -86,7 +86,6 @@ struct MainTabView: View {
                     .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom) { tabContentBottomInset = $0 }
             }
         }
-        .tint(Color.pulpePrimary)
         .pulpeBackground()
         .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom) { tabViewBottomInset = $0 }
         .floatingAddFlow(isVisible: showsFloatingAddButton, tabBarHeight: tabBarHeight)

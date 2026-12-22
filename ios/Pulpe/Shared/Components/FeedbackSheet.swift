@@ -52,6 +52,7 @@ struct FeedbackSheet: View {
                 .padding(.top, DesignTokens.Spacing.xxxl)
                 .padding(.bottom, DesignTokens.Spacing.xxl)
             }
+            .keepsFocusedFieldVisible($focusedField)
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
 
@@ -208,27 +209,30 @@ struct FeedbackSheet: View {
                         get: { viewModel.comment },
                         set: { viewModel.updateComment($0) }
                     ),
+                    prompt: Text("Un commentaire à ajouter ?").foregroundStyle(Color.textTertiary),
                     axis: .vertical
                 )
                 .lineLimit(3...6)
                 .font(PulpeTypography.bodyLarge)
                 .textFieldStyle(.plain)
                 .padding(DesignTokens.Spacing.lg)
-                .background(Color.inputBackgroundSoft)
-                .clipShape(.rect(cornerRadius: DesignTokens.CornerRadius.md))
+                .background(Color.surface, in: .rect(cornerRadius: DesignTokens.CornerRadius.input))
                 .contentShape(.interaction, Rectangle())
                 .onTapGesture { focusedField = .comment }
                 .overlay {
-                    RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.md)
+                    RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.input)
                         .strokeBorder(
-                            Color.outlineVariant,
-                            lineWidth: DesignTokens.BorderWidth.thin
+                            focusedField == .comment ? Color.pulpePrimary : Color.outline,
+                            lineWidth: focusedField == .comment
+                                ? DesignTokens.Control.inputFocusBorder
+                                : DesignTokens.BorderWidth.thin
                         )
                 }
                 .focused($focusedField, equals: .comment)
                 .accessibilityLabel("Commentaire facultatif")
                 .accessibilityIdentifier("feedbackComment")
             }
+            .id(Field.comment)
             .padding(.vertical, DesignTokens.Spacing.lg)
         }
     }

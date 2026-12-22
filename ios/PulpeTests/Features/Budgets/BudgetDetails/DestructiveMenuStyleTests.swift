@@ -53,7 +53,7 @@ struct DestructiveMenuStyleTests {
     func actionMenusApplyMenuContentStyling(path: String) throws {
         let source = try Self.source(at: path)
 
-        // `MainTabView` tints the app green; SwiftUI paints menu icons with it
+        // `PulpeApp` tints the app green; SwiftUI paints menu icons with it
         // while leaving titles at the label colour.
         #expect(source.contains(".pulpeMenuContent()"))
     }

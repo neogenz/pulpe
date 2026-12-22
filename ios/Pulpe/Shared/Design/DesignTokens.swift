@@ -275,6 +275,9 @@ enum DesignTokens {
     enum SheetForm {
         static let topInset: CGFloat = 10
         static let blockSpacing: CGFloat = 18
+        /// Height of a short form (amount, one field, impact block). `.medium` left the end of the
+        /// impact block under the button once the amount pad was up, and on a small screen always.
+        static let shortHeight: CGFloat = 490
     }
 
     // MARK: - Controls (V2)
