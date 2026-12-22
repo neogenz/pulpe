@@ -13,7 +13,7 @@ const faq = [
   {
     question: "Combien épargner avec un salaire suisse ?",
     answer:
-      "Un repère large se situe autour de 10 à 20 % du revenu net. Le taux d’épargne des ménages tourne autour de 17,5 à 20 %, et le quintile le plus bas reste sous 5 % (OFS). Le montant que tu tiens chaque mois compte plus que le pourcentage affiché.",
+      "Un repère large se situe autour de 10 à 20 % du revenu net. Le taux d’épargne des ménages tourne autour de 17,5 à 20 %, et le quintile le plus bas reste sous 5 % (OFS). Le montant que tu tiens chaque mois compte plus que le pourcentage affiché.",
   },
 ];
 
@@ -42,17 +42,18 @@ export default async function EpargnerSalairePage() {
         </a>
         ), 10&nbsp;% du net, c’est déjà une ligne qui se voit. 20&nbsp;% est un
         plafond confortable. Le taux d’épargne des ménages se situe autour de
-        17,5 à 20&nbsp;% ; le quintile le plus bas reste sous 5&nbsp;% (OFS).
+        17,5 à 20&nbsp;%&nbsp;; le quintile le plus bas reste sous 5&nbsp;%
+        (OFS).
       </p>
 
       <h2>Payer son épargne d’abord</h2>
       <p>
         Le jour où le salaire arrive, tu vires le montant choisi. Ce qui reste
-        paie le quotidien. Inverser l’ordre (« j’épargne s’il reste quelque
-        chose ») revient à n’épargner que les mois trop calmes.
+        paie le quotidien. Inverser l’ordre («&nbsp;j’épargne s’il reste quelque
+        chose&nbsp;») revient à n’épargner que les mois trop calmes.
       </p>
       <p>
-        Un ordre simple : fonds de secours (trois mois de dépenses), puis
+        Un ordre simple&nbsp;: fonds de secours (trois mois de dépenses), puis
         objectifs datés (vacances, déménagement), puis{" "}
         <a
           href="https://www.ch.ch/fr/travail/prevoyance-vieillesse/prevoyance-privee-3eme-pilier/"
@@ -61,24 +62,25 @@ export default async function EpargnerSalairePage() {
         >
           pilier 3a
         </a>{" "}
-        si tu y es éligible. Le 3a se déduit, mais il n’est pas un bas de laine
-        : tu ne le retires pas librement.
+        si tu y es éligible. Le 3a se déduit, mais il n’est pas un bas de
+        laine&nbsp;: tu ne le retires pas librement.
       </p>
 
       <h2>Les primes sont une dépense fixe</h2>
       <p>
         Avant de viser 20&nbsp;%, pose la prime maladie. En 2026, la prime
         moyenne, tous âges confondus, est à 393.30 CHF (OFSP). La prime se pose
-        comme une prévision, au même titre que le loyer. Un budget qui « épargne
-        20&nbsp;% » en oubliant les primes ment sur le disponible.
+        comme une prévision, au même titre que le loyer. Un budget qui
+        «&nbsp;épargne 20&nbsp;%&nbsp;» en oubliant les primes ment sur le
+        disponible.
       </p>
 
-      <h2>Si 10 % ne passe pas</h2>
+      <h2>Si 10&nbsp;% ne passe pas</h2>
       <p>
         Tu baisses le montant, tu ne supprimes pas la ligne. 50 CHF virés chaque
         mois construisent plus qu’un objectif de 20&nbsp;% abandonné en mars.
-        Recalcule après une hausse de loyer ou de prime : le bon pourcentage est
-        celui qui laisse un disponible tenable.
+        Recalcule après une hausse de loyer ou de prime&nbsp;: le bon
+        pourcentage est celui qui laisse un disponible tenable.
       </p>
       <p>
         Dans Pulpe, l’épargne est une prévision. Tu vois ce qu’il reste pour les

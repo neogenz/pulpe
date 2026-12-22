@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui";
 import { angularUrl } from "@/lib/config";
 import { formatMoney } from "@/lib/amount";
@@ -9,6 +9,7 @@ import {
   EMPTY_BUDGET,
   availableToSpend,
   chipLabel,
+  parseAmount,
   removeLine,
   toggleChip,
   updateLineAmount,
@@ -30,11 +31,6 @@ const FIELDS: { key: FixedField; label: string }[] = [
 
 const fieldClassName =
   "mt-1 w-full min-h-11 rounded-[var(--radius-card)] border border-text/10 bg-surface px-4 py-3 tabular-nums text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-primary";
-
-function parseAmount(value: string): number {
-  const parsed = Number(value.replace(",", "."));
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
-}
 
 function RecapHighlightLine({
   label,
@@ -59,9 +55,19 @@ export function BudgetCalculator() {
   const available = useMemo(() => availableToSpend(inputs), [inputs]);
   const isDeficit = available < 0;
 
-  const setField = (key: FixedField, value: string) => {
-    setInputs((current) => ({ ...current, [key]: parseAmount(value) }));
+  // The fields keep what the visitor typed and the sum reads it back, even an
+  // amount typed before React was ready.
+  const formRef = useRef<HTMLFormElement>(null);
+  const readFields = () => {
+    const fields =
+      formRef.current?.querySelectorAll<HTMLInputElement>("[data-field]") ?? [];
+    const amounts = Array.from(fields, (input) => [
+      input.dataset.field,
+      parseAmount(input.value),
+    ]);
+    setInputs((current) => ({ ...current, ...Object.fromEntries(amounts) }));
   };
+  useEffect(readFields, []);
 
   const recapLines = [
     ...FIELDS.filter(
@@ -75,20 +81,21 @@ export function BudgetCalculator() {
   ];
 
   return (
-    <div className="grid gap-8 lg:grid-cols-2 lg:items-start">
-      <form className="space-y-4" onSubmit={(event) => event.preventDefault()}>
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:items-start">
+      <form
+        ref={formRef}
+        className="space-y-4"
+        onInput={readFields}
+        onSubmit={(event) => event.preventDefault()}
+      >
         {FIELDS.map((field) => (
           <label key={field.key} className="block">
             <span className="text-sm font-semibold text-text">
               {field.label}
             </span>
             <input
-              type="number"
               inputMode="decimal"
-              min={0}
-              step="1"
-              value={inputs[field.key] || ""}
-              onChange={(event) => setField(field.key, event.target.value)}
+              data-field={field.key}
               className={fieldClassName}
             />
           </label>
@@ -123,17 +130,14 @@ export function BudgetCalculator() {
             {inputs.addedLines.map((line) => (
               <li
                 key={line.id}
-                className="flex items-center gap-2 rounded-[var(--radius-card)] border border-text/10 bg-surface px-3 py-2"
+                className="flex flex-wrap items-center gap-2 rounded-[var(--radius-card)] border border-text/10 bg-surface px-3 py-2"
               >
-                <span className="min-w-0 flex-1 text-sm font-semibold text-text">
+                <span className="flex-1 basis-24 text-sm font-semibold text-text">
                   {line.label}
                 </span>
                 <input
-                  type="number"
                   inputMode="decimal"
-                  min={0}
-                  step="1"
-                  value={line.amount || ""}
+                  defaultValue={line.amount}
                   aria-label={`Montant de ${line.label}`}
                   onChange={(event) =>
                     setInputs((current) =>
@@ -163,12 +167,16 @@ export function BudgetCalculator() {
       </form>
 
       <div className="rounded-[var(--radius-large)] border border-text/10 bg-surface p-6 sm:p-8 lg:sticky lg:top-32">
-        <p className="text-sm font-semibold text-text-secondary">Disponible</p>
-        <p
-          className={`mt-2 text-4xl font-bold tabular-nums tracking-[-0.035em] ${isDeficit ? "text-accent" : "text-primary"}`}
-        >
-          {formatMoney(available, currency)}
-        </p>
+        <div role="status">
+          <p className="text-sm font-semibold text-text-secondary">
+            Disponible
+          </p>
+          <p
+            className={`mt-2 text-4xl font-bold tabular-nums tracking-[-0.035em] ${isDeficit ? "text-accent" : "text-primary"}`}
+          >
+            {formatMoney(available, currency)}
+          </p>
+        </div>
         {inputs.income > 0 || recapLines.length > 0 ? (
           <div className="mt-8">
             {inputs.income > 0 ? (

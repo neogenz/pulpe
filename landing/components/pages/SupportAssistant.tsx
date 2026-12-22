@@ -24,7 +24,12 @@ function Snippet({ label, value }: { label: string; value: string }) {
       <p className="text-sm font-semibold uppercase tracking-[0.14em] text-primary">
         {label}
       </p>
-      <pre className="mt-3 overflow-x-auto rounded-[var(--radius-large)] border border-text/10 bg-surface p-4 font-mono text-sm leading-relaxed text-text sm:p-5">
+      <pre
+        role="region"
+        aria-label={label}
+        tabIndex={0}
+        className="mt-3 overflow-x-auto rounded-[var(--radius-large)] border border-text/10 bg-surface p-4 font-mono text-sm leading-relaxed text-text sm:p-5"
+      >
         <code>{value}</code>
       </pre>
     </div>

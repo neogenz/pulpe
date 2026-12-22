@@ -45,10 +45,10 @@ const appStoreCta = "Télécharger sur l’App Store";
 
 const fr = {
   site: {
-    titleDefault: "Pulpe : app de budget gratuite | Vois combien il te restera",
+    titleDefault: "Pulpe : app de budget gratuite | Vois combien il te restera",
     titleTemplate: "%s | Pulpe",
     description:
-      "App de budget gratuite, sans abonnement ni pub. Planifie revenus, dépenses et épargne : Pulpe te montre combien il te restera chaque mois, sans connexion bancaire.",
+      "App de budget gratuite, sans abonnement ni pub. Planifie revenus, dépenses et épargne : Pulpe te montre combien il te restera chaque mois, sans connexion bancaire.",
     socialImageAlt:
       "Pulpe projette ton budget sur l’année et montre combien il te restera",
     // Repris dans les deux nœuds du graphe JSON-LD.
@@ -69,7 +69,7 @@ const fr = {
       headlineLead: "Tu sais des mois à l’avance ",
       headlineHighlight: "combien il te restera.",
       subhead:
-        "Impôts, vacances, gros achats : chaque dépense est déjà prévue dans son mois.",
+        "Impôts, vacances, gros achats : chaque dépense est déjà prévue dans son mois.",
       badge: "Gratuit · Sans connexion bancaire",
     },
   },
@@ -148,7 +148,7 @@ const fr = {
     howItWorks: {
       heading: "Ton budget en trois étapes.",
       screenAlt:
-        "En décembre, il reste 1’289.50 CHF à dépenser et cinq opérations à pointer.",
+        "En décembre, il reste 4’870 CHF à dépenser et quinze opérations à pointer.",
       screenCaption: "Un autre budget sur iPhone",
       webScreenCaption: "Un autre budget, sur ordinateur et sur iPhone",
       webPhoneCaption: "Un autre budget dans l’app web",
@@ -226,7 +226,7 @@ const fr = {
   support: {
     metaTitle: "Aide et questions fréquentes",
     metaDescription:
-      "Tutoriels et réponses pour utiliser Pulpe : comprendre les modèles et budgets, protéger ses montants et gérer son compte.",
+      "Tutoriels et réponses pour utiliser Pulpe : comprendre les modèles et budgets, protéger ses montants et gérer son compte.",
     heading: "Comment puis-je t’aider ?",
     intro:
       "Des tutoriels courts pour utiliser Pulpe, puis les réponses aux questions fréquentes. Si la tienne manque, écris-moi.",
@@ -300,14 +300,14 @@ const fr = {
           ". Le compte et tes données sont alors programmés pour être supprimés dans trois jours, ce qui te laisse ce délai pour changer d’avis. Passé ce délai, ils sont supprimés des systèmes actifs. Des copies peuvent subsister temporairement dans les sauvegardes techniques, puis expirent selon la politique de rétention du fournisseur d’hébergement.",
       },
     },
-    contactHeading: "Ta question n’est pas là ?",
+    contactHeading: "Ta question n’est pas là ?",
     contactText:
       "Écris-moi directement. Je développe Pulpe seul et je réponds moi-même.",
     contactGithub: "Bug ou suggestion sur GitHub",
   },
 
   guide: {
-    metaTitle: "Modèle ou budget : que faut-il modifier ?",
+    metaTitle: "Modèle ou budget : que faut-il modifier ?",
     metaDescription:
       "Comprendre la différence entre un modèle et un budget mensuel dans Pulpe, puis savoir lequel modifier sur iPhone.",
     backToSupport: "Aide",
@@ -345,7 +345,7 @@ const fr = {
       eyebrow: "Un seul mois",
       title: "Modifier un budget mensuel",
       steps: [
-        "Ouvre l’onglet « Budgets ».",
+        "Ouvre l’onglet « Budgets ».",
         "Touche + pour créer le budget du prochain mois, ou ouvre un mois existant.",
         "Dans le budget, touche + pour ajouter une prévision.",
         "Touche une prévision existante pour la modifier ou la supprimer.",
@@ -355,15 +355,15 @@ const fr = {
       eyebrow: "Tes mois habituels",
       title: "Modifier le modèle",
       steps: [
-        "Ouvre l’onglet « Modèles ».",
+        "Ouvre l’onglet « Modèles ».",
         "Touche + pour créer une nouvelle base, ou ouvre un modèle existant.",
         "Touche une prévision existante pour la modifier.",
-        "Choisis « Appliquer » pour reporter la modification sur les budgets en cours et futurs.",
+        "Choisis « Appliquer » pour reporter la modification sur les budgets en cours et futurs.",
       ],
     },
     protectedTitle: "Tes ajustements restent protégés",
     protectedParagraphs: [
-      "Quand tu choisis « Appliquer », Pulpe met à jour les budgets en cours et futurs. Une prévision déjà modifiée manuellement dans un budget n’est pas remplacée.",
+      "Quand tu choisis « Appliquer », Pulpe met à jour les budgets en cours et futurs. Une prévision déjà modifiée manuellement dans un budget n’est pas remplacée.",
       "Sur iPhone, tu peux créer un modèle et modifier ses prévisions. Pour ajouter ou supprimer une prévision dans un modèle déjà créé, utilise actuellement la version web.",
     ],
     contactHeading: "Toujours bloqué ?",
@@ -383,7 +383,7 @@ const fr = {
       "Tu choisis ce que l’assistant peut consulter ou modifier. Les données utilisées lui sont envoyées et sont traitées par son fournisseur. Tu peux couper l’accès à tout moment.",
     metaTitle: "Connecter Pulpe à un assistant IA",
     metaDescription:
-      "Brancher Pulpe sur ChatGPT, Claude ou Claude Code : ce que l’assistant sait faire, comment l’autoriser, et où couper l’accès.",
+      "Brancher Pulpe sur ChatGPT, Claude ou Claude Code : ce que l’assistant sait faire, comment l’autoriser, et où couper l’accès.",
     backToSupport: "Aide",
     eyebrow: "Assistants IA",
     heading: "Parler de ton budget à ton assistant",
@@ -399,10 +399,10 @@ const fr = {
     ],
     sourceTitle: "Les chiffres restent ceux de Pulpe",
     sourceText:
-      "Pulpe fournit les chiffres de ton budget à l’assistant. Ses explications peuvent contenir des erreurs : vérifie dans Pulpe en cas de doute.",
+      "Pulpe fournit les chiffres de ton budget à l’assistant. Ses explications peuvent contenir des erreurs : vérifie dans Pulpe en cas de doute.",
     modeHeading: "Décide ce qu’il a le droit de faire.",
     modeIntro:
-      "Tu choisis au moment d’autoriser la connexion. Tu peux changer d’avis ensuite : coupe-la, puis rebranche-la dans l’autre mode.",
+      "Tu choisis au moment d’autoriser la connexion. Tu peux changer d’avis ensuite : coupe-la, puis rebranche-la dans l’autre mode.",
     readMode: {
       eyebrow: "Lecture seule",
       title: "Il regarde, il ne touche à rien",
@@ -411,7 +411,7 @@ const fr = {
     writeMode: {
       eyebrow: "Lecture et écriture",
       title: "Il note à ta place",
-      text: "Il peut ajouter une dépense, la pointer ou créer le budget du mois prochain. Vérifie les actions demandées ; les confirmations dépendent aussi des réglages de ton assistant.",
+      text: "Il peut ajouter une dépense, la pointer ou créer le budget du mois prochain. Vérifie les actions demandées ; les confirmations dépendent aussi des réglages de ton assistant.",
     },
     connectEyebrow: "Le branchement",
     connectHeading: "Brancher Pulpe, une seule fois.",
@@ -460,8 +460,8 @@ const fr = {
       "Coupe celle dont tu ne veux plus.",
     ],
     revokeNote:
-      "Changer ton code ou récupérer ton coffre coupe aussi toutes les connexions d’un coup. C’est volontaire : tes assistants n’ont alors plus de quoi ouvrir tes montants, et tu les rebranches quand tu veux.",
-    contactHeading: "Ça coince au branchement ?",
+      "Changer ton code ou récupérer ton coffre coupe aussi toutes les connexions d’un coup. C’est volontaire : tes assistants n’ont alors plus de quoi ouvrir tes montants, et tu les rebranches quand tu veux.",
+    contactHeading: "Ça coince au branchement ?",
     contactText:
       "Écris-moi en précisant l’assistant et l’écran où tu bloques. Je développe Pulpe seul et je réponds moi-même.",
   },
@@ -469,7 +469,7 @@ const fr = {
   changelog: {
     metaTitle: "Nouveautés",
     metaDescription:
-      "Toutes les nouveautés et corrections de Pulpe. Suivez les mises à jour de l’app web, iOS et Android.",
+      "Toutes les nouveautés et corrections de Pulpe. Suis les mises à jour de l’app web, iOS et Android.",
     heading: "Nouveautés",
     intro: "Les dernières mises à jour de Pulpe.",
     // Le corps des notes de version reste en français dans les quatre langues :

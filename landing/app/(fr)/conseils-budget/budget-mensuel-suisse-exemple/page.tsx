@@ -66,7 +66,7 @@ export default async function BudgetMensuelExemplePage() {
       />
       <p>
         Ces lignes sont arrondies. Un loyer lausannois, une franchise haute ou
-        un 13e salaire changent le tableau. Retiens surtout l’ordre : le
+        un 13e salaire changent le tableau. Retiens surtout l’ordre&nbsp;: le
         disponible n’existe qu’après l’épargne.
       </p>
 
@@ -74,12 +74,12 @@ export default async function BudgetMensuelExemplePage() {
       <p>
         Le jeune actif ci-dessus a 1’900 CHF de disponible. En juillet, si les
         impôts partent et qu’il n’a rien provisionné, ce mois-là bascule. Sur
-        douze mois, la même somme d’impôts est déjà dans la ligne « provision ».
-        Janvier et juillet se ressemblent.
+        douze mois, la même somme d’impôts est déjà dans la ligne
+        «&nbsp;provision&nbsp;». Janvier et juillet se ressemblent.
       </p>
       <p>
-        C’est l’écart avec les PDF institutionnels : ils photographient un mois.
-        Un budget suisse se tient quand tu vois aussi août et décembre.
+        C’est l’écart avec les PDF institutionnels&nbsp;: ils photographient un
+        mois. Un budget suisse se tient quand tu vois aussi août et décembre.
       </p>
 
       <RelatedGuides

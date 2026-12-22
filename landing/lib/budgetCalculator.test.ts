@@ -7,6 +7,7 @@ import {
   availableToSpend,
   chipLabel,
   committedExpenses,
+  parseAmount,
   toggleChip,
   updateLineAmount,
   type BudgetInputs,
@@ -17,6 +18,37 @@ const saving = CALCULATOR_CHIPS[3];
 const pillar = CALCULATOR_CHIPS[4];
 
 describe("budget calculator", () => {
+  it("reads an amount the way people type or paste it", () => {
+    for (const [typed, amount] of [
+      ["1200,50", 1200.5],
+      ["1'200.50", 1200.5],
+      ["1’200", 1200],
+      ["1‘200.–", 1200],
+      ["1´200", 1200],
+      ["1`200", 1200],
+      ["1 200,50", 1200.5],
+      ["1\u202f200", 1200],
+      ["1500.-", 1500],
+      ["0", 0],
+      ["", 0],
+      ["abc", 0],
+      ["-50", 50],
+      ["Fr. 1200", 1200],
+      ["Fr.1200", 1200],
+      [".50", 0.5],
+      [",50", 0.5],
+      ["CHF 1'200.-", 1200],
+      ["1200 €", 1200],
+      ["1,200", 1200],
+      ["1,200.50", 1200.5],
+      ["1.200,50", 1200.5],
+      ["1,200,000", 1200000],
+      ["5416.667", 5416.667],
+    ] as const) {
+      assert.equal(parseAmount(typed), amount, typed);
+    }
+  });
+
   it("matches the onboarding formula for the documented example", () => {
     const input: BudgetInputs = {
       ...EMPTY_BUDGET,
