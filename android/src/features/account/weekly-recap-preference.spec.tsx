@@ -8,6 +8,9 @@ const mockRequestPermission = jest.fn();
 const mockSchedule = jest.fn(async (_input: unknown) => undefined);
 const mockCancel = jest.fn(async () => undefined);
 const mockWriteEnabled = jest.fn();
+const mockScheduleMonthly = jest.fn(async (_day: number) => undefined);
+const mockCancelMonthly = jest.fn(async () => undefined);
+const mockWriteMonthly = jest.fn();
 const details = { budget: { month: 11, year: 2026 } };
 
 jest.mock("@/features/account/components/currency-choice", () => ({
@@ -45,8 +48,8 @@ jest.mock("@/features/current-month/current-month-queries", () => ({
   useCurrentMonth: () => ({ details }),
 }));
 jest.mock("@/core/notifications/scheduler", () => ({
-  cancelMonthlyReminder: jest.fn(),
-  scheduleMonthlyReminder: jest.fn(),
+  cancelMonthlyReminder: () => mockCancelMonthly(),
+  scheduleMonthlyReminder: (day: number) => mockScheduleMonthly(day),
   requestReminderPermission: () => mockRequestPermission(),
   scheduleWeeklyRecaps: (input: unknown) => mockSchedule(input),
   cancelWeeklyRecaps: () => mockCancel(),
@@ -54,7 +57,7 @@ jest.mock("@/core/notifications/scheduler", () => ({
 jest.mock("@/core/notifications/reminder-flags", () => ({
   readRemindersEnabled: () => false,
   readWeeklyRecapEnabled: () => false,
-  writeRemindersEnabled: jest.fn(),
+  writeRemindersEnabled: (isEnabled: boolean) => mockWriteMonthly(isEnabled),
   writeWeeklyRecapEnabled: (isEnabled: boolean) => mockWriteEnabled(isEnabled),
 }));
 
@@ -111,5 +114,50 @@ it("flips back and schedules nothing when the permission is refused", async () =
     ).toBeTruthy(),
   );
   expect(mockSchedule).not.toHaveBeenCalled();
+  expect(mockWriteEnabled).toHaveBeenLastCalledWith(false);
+});
+
+async function toggle(label: string, ...values: boolean[]) {
+  const view = await render(
+    <PaperProvider>
+      <PreferencesScreen />
+    </PaperProvider>,
+  );
+  for (const value of values) {
+    await fireEvent(view.getByLabelText(label), "valueChange", value);
+  }
+  return view;
+}
+
+const MONTHLY = "settings.preferences.reminderTitle";
+
+it("schedules the monthly reminder on pay day, and cancels it when switched off", async () => {
+  mockRequestPermission.mockResolvedValue(true);
+
+  await toggle(MONTHLY, true, false);
+
+  expect(mockScheduleMonthly).toHaveBeenCalledWith(25);
+  expect(mockCancelMonthly).toHaveBeenCalledTimes(1);
+  expect(mockWriteMonthly.mock.calls).toEqual([[true], [false]]);
+});
+
+it("does not claim a monthly reminder the system refused", async () => {
+  mockRequestPermission.mockResolvedValue(false);
+
+  const view = await toggle(MONTHLY, true);
+
+  expect(
+    view.getByText("settings.preferences.reminderPermissionBlocked"),
+  ).toBeTruthy();
+  expect(mockWriteMonthly).toHaveBeenLastCalledWith(false);
+  expect(mockScheduleMonthly).not.toHaveBeenCalled();
+});
+
+it("cancels the Monday recaps when switched off", async () => {
+  mockRequestPermission.mockResolvedValue(true);
+
+  await toggle("settings.preferences.weeklyRecap.title", true, false);
+
+  expect(mockCancel).toHaveBeenCalledTimes(1);
   expect(mockWriteEnabled).toHaveBeenLastCalledWith(false);
 });

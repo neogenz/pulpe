@@ -248,3 +248,56 @@ it("keeps both scopes of a linked savings deletion explicit", async () => {
     scope: "pair",
   });
 });
+
+it.each([
+  ["delete", "budgets.mutations.removal.deleteError"],
+  ["undo", "budgets.mutations.removal.undoError"],
+] as const)(
+  "says a movement's %s failed instead of offering to undo",
+  async (failure, message) => {
+    mockRemoval.failure = failure;
+    mockRemoval.last = transaction;
+    mockRemoval.undoable = [transaction];
+
+    const { view } = await renderOverlays();
+
+    expect(view.getByText(message)).toBeTruthy();
+    expect(view.queryByText("budgets.mutations.undo")).toBeNull();
+  },
+);
+
+it("says a pointing was not saved", async () => {
+  const { ref, view } = await renderOverlays();
+
+  await act(() => ref.current?.showToggleFailure());
+
+  expect(view.getByText("budgets.mutations.toggleError")).toBeTruthy();
+});
+
+it.each([
+  ["confirmDelete", "budgets.actions.line.deleteConfirm", mockDeleteLine],
+  ["postpone", "budgets.postpone.confirm", mockPostpone],
+] as const)(
+  "changes nothing when %s is called off",
+  async (open, confirm, mutation) => {
+    const { ref, view, onLeave } = await renderOverlays();
+    await act(() => ref.current?.[open]());
+
+    await fireEvent.press(view.getByText("common.cancel"));
+
+    expect(mutation).not.toHaveBeenCalled();
+    expect(onLeave).not.toHaveBeenCalled();
+    expect(mockMutationState.reset).toHaveBeenCalled();
+  },
+);
+
+it("warns that deleting keeps the movements and leaves the template alone", async () => {
+  const { ref, view } = await renderOverlays({ templateLineId: "template-1" });
+
+  await act(() => ref.current?.confirmDelete());
+
+  expect(
+    view.getByText("budgets.actions.line.deleteMovements", { exact: false }),
+  ).toBeTruthy();
+  expect(view.getByText("budgets.actions.line.deleteTemplate")).toBeTruthy();
+});

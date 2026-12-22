@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react-native";
 import * as Notifications from "expo-notifications";
 
+import { writeRemindersEnabled } from "./reminder-flags";
 import { requestReminderPermission } from "./scheduler";
 import { useReminderPriming } from "./use-reminder-priming";
 
@@ -71,4 +72,35 @@ it("never asks again someone who refused once from the preferences", async () =>
   await requestReminderPermission();
 
   expect((await offer()).current.isVisible).toBe(false);
+});
+
+const grant = (granted: boolean) =>
+  jest
+    .mocked(Notifications.requestPermissionsAsync)
+    .mockResolvedValue({ granted } as never);
+
+it("switches the monthly reminder on once the system grants it", async () => {
+  answer(NEVER_ASKED);
+  grant(true);
+  const result = await offer();
+  // The scheduler reads the permission again before arming anything.
+  answer({ granted: true, status: "granted", canAskAgain: true });
+
+  await act(async () => result.current.enable());
+
+  expect(result.current.isVisible).toBe(false);
+  expect(writeRemindersEnabled).toHaveBeenCalledWith(true);
+  expect(Notifications.scheduleNotificationAsync).toHaveBeenCalled();
+});
+
+it("leaves the reminder off when the system prompt is refused", async () => {
+  answer(NEVER_ASKED);
+  grant(false);
+  const result = await offer();
+
+  await act(async () => result.current.enable());
+
+  expect(result.current.isVisible).toBe(false);
+  expect(writeRemindersEnabled).not.toHaveBeenCalled();
+  expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
 });

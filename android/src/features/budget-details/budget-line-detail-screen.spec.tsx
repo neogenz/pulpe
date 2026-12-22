@@ -1,9 +1,20 @@
-import { fireEvent, render } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 
 import BudgetLineDetailScreen from "@/app/(main)/(tabs)/(home,budgets,goals,templates)/budget/[id]/line/[lineId]";
 
 let mockLineId = "missing-line";
 const mockDetails = jest.fn();
+const mockToggle = jest.fn();
+const mockOverlays = {
+  addTransaction: jest.fn(),
+  editLine: jest.fn(),
+  editTransaction: jest.fn(),
+  confirmDelete: jest.fn(),
+  showSpread: jest.fn(),
+  postpone: jest.fn(),
+  catchUp: jest.fn(),
+  showToggleFailure: jest.fn(),
+};
 const mockSettings = jest.fn();
 const mockDetailsRefetch = jest.fn(async () => undefined);
 const mockSettingsRefetch = jest.fn(async () => undefined);
@@ -41,12 +52,22 @@ jest.mock("@/features/tags/tag-queries", () => ({
   useTags: () => ({ data: [] }),
 }));
 jest.mock("@/features/budgets/toggle-check-mutation", () => ({
-  useToggleCheck: () => ({ mutate: jest.fn(), isPending: false }),
+  useToggleCheck: () => ({
+    mutate: jest.fn(),
+    mutateAsync: mockToggle,
+    isPending: false,
+  }),
   usePendingCheck: () => () => false,
 }));
-jest.mock("./components/budget-line-detail-overlays", () => ({
-  BudgetLineDetailOverlays: () => null,
-}));
+jest.mock("./components/budget-line-detail-overlays", () => {
+  const { forwardRef, useImperativeHandle } = jest.requireActual("react");
+  return {
+    BudgetLineDetailOverlays: forwardRef((_props: object, ref: unknown) => {
+      useImperativeHandle(ref, () => mockOverlays);
+      return null;
+    }),
+  };
+});
 
 const settings = () => ({
   isPending: false,
@@ -210,5 +231,110 @@ describe("a one-off expense with no movement yet", () => {
         exact: false,
       }),
     ).toBeTruthy();
+  });
+});
+
+describe("what the actions of a forecast lead to", () => {
+  const line = {
+    id: "line-1",
+    name: "Pneus",
+    kind: "expense",
+    recurrence: "one_off",
+    amount: 100,
+    checkedAt: null,
+    savingsGoalId: null,
+    spreadGroupId: null,
+  };
+  const spent = {
+    id: "tx-1",
+    budgetLineId: "line-1",
+    name: "Garage",
+    kind: "expense",
+    amount: 130,
+    transactionDate: "2026-11-03T10:00:00.000Z",
+    checkedAt: null,
+    tagIds: [],
+  };
+
+  function show(data: object) {
+    mockDetails.mockReturnValue({
+      isPending: false,
+      isError: false,
+      data: {
+        budget: { id: "budget-1", year: 2026, month: 11 },
+        budgetLines: [line],
+        transactions: [],
+        separatedAccounts: [],
+        ...data,
+      },
+      refetch: mockDetailsRefetch,
+    });
+    return render(<BudgetLineDetailScreen />);
+  }
+
+  beforeEach(() => {
+    mockLineId = "line-1";
+  });
+  afterEach(() => {
+    mockLineId = "missing-line";
+  });
+
+  it.each([
+    ["budgets.mutations.edit", "editLine"],
+    ["budgets.mutations.forecast.spreadTitle", "showSpread"],
+    ["budgets.actions.line.postpone", "postpone"],
+    ["budgets.actions.line.deleteForecast", "confirmDelete"],
+  ] as const)("opens the matching form from %s", async (label, action) => {
+    const view = await show({});
+
+    await fireEvent.press(view.getByText(label));
+
+    expect(mockOverlays[action]).toHaveBeenCalledTimes(1);
+  });
+
+  it("says a pointing failed", async () => {
+    mockToggle.mockRejectedValueOnce(new Error("offline"));
+    const view = await show({ transactions: [spent] });
+
+    await act(async () => {
+      await fireEvent.press(view.getByRole("checkbox", { name: /Garage/ }));
+    });
+
+    expect(mockToggle).toHaveBeenCalledWith({
+      source: "transaction",
+      sourceId: "tx-1",
+    });
+    expect(mockOverlays.showToggleFailure).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps « Reporter » out of reach while next month has no budget", async () => {
+    mockUseBudgetPeriods.mockReturnValueOnce({ data: [], isSuccess: true });
+    const view = await show({});
+
+    await fireEvent.press(view.getByText("budgets.actions.line.postpone"));
+
+    expect(mockOverlays.postpone).not.toHaveBeenCalled();
+    expect(
+      view.getByText(/budgets\.actions\.line\.createTargetBudget/),
+    ).toBeTruthy();
+  });
+
+  it("charges the overrun of a separated account to it, with no catch-up", async () => {
+    const view = await show({
+      budgetLines: [],
+      separatedAccounts: [
+        {
+          accountId: "account-1",
+          accountName: "Compte test",
+          budgetLines: [line],
+          transactions: [spent],
+        },
+      ],
+    });
+
+    expect(
+      view.getByText("budgets.actions.line.overrunSeparated"),
+    ).toBeTruthy();
+    expect(view.queryByTestId("line-catch-up")).toBeNull();
   });
 });

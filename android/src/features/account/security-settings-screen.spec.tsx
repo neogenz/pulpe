@@ -328,3 +328,59 @@ it("says when the two new passwords differ and keeps the old one", async () => {
   );
   expect(mockUpdatePassword).not.toHaveBeenCalled();
 });
+
+it("says biometrics stayed off when the enrolment is declined", async () => {
+  mockEnableBiometrics.mockResolvedValueOnce(false);
+  const view = await render(<Screen />);
+
+  await toggle(view.getByLabelText("settings.security.biometric"), true);
+
+  expect(
+    await view.findByText("settings.security.biometricEnableError"),
+  ).toBeTruthy();
+});
+
+it("says biometrics could not be turned off", async () => {
+  mockVault.isBiometricAvailable = true;
+  mockDisableBiometrics.mockRejectedValueOnce(new Error("keystore"));
+  const view = await render(<Screen />);
+
+  await toggle(view.getByLabelText("settings.security.biometric"), false);
+  await fireEvent.press(
+    view.getByText("settings.security.biometricDisableAction"),
+  );
+
+  expect(
+    await view.findByText("settings.security.biometricDisableError"),
+  ).toBeTruthy();
+});
+
+it("replaces the recovery key only once the password is confirmed", async () => {
+  const view = await render(<Screen />);
+
+  await fireEvent.press(
+    view.getByText("settings.security.regenerateRecoveryRow"),
+  );
+  expect(mockRenewRecoveryKey).not.toHaveBeenCalled();
+  await fireEvent.changeText(
+    view.getByLabelText("common.password"),
+    "test-password",
+  );
+  await fireEvent.press(
+    view.getByText("settings.security.confirmPasswordAction"),
+  );
+
+  await waitFor(() => expect(mockRenewRecoveryKey).toHaveBeenCalledTimes(1));
+  expect(
+    view.queryByText("settings.security.regenerateRecoveryTitle"),
+  ).toBeNull();
+});
+
+it("confirms a recovery key that was checked", async () => {
+  const view = await render(<Screen />);
+
+  await fireEvent.press(view.getByText("settings.security.verifyRecoveryRow"));
+  await fireEvent.press(view.getByText("verify-recovery"));
+
+  expect(view.getByText("settings.security.verifyRecoveryValid")).toBeTruthy();
+});

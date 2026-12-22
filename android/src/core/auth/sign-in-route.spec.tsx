@@ -1,10 +1,12 @@
-import { render } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 import { PaperProvider } from "react-native-paper";
 
 import SignInScreen from "@/app/(auth)/sign-in";
+import { captureLoginCompleted } from "@/core/observability/product-events";
 
 let mockKeyboardHeight = 0;
+const mockGoogle = jest.fn();
 jest.mock("@/core/ui/keyboard-inset", () => ({
   ...jest.requireActual("@/core/ui/keyboard-inset"),
   useKeyboardHeight: () => mockKeyboardHeight,
@@ -18,10 +20,15 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 24, right: 0, bottom: 0, left: 0 }),
 }));
 jest.mock("@/core/config/env", () => ({ ENV: {}, isProduction: false }));
-jest.mock("@/core/auth/supabase", () => ({ supabase: { auth: {} } }));
+const mockSignIn = jest.fn();
+jest.mock("@/core/auth/supabase", () => ({
+  supabase: {
+    auth: { signInWithPassword: (input: unknown) => mockSignIn(input) },
+  },
+}));
 jest.mock("@/core/auth/google-sign-in", () => ({
-  isGoogleSignInAvailable: false,
-  signInWithGoogle: jest.fn(),
+  isGoogleSignInAvailable: true,
+  signInWithGoogle: () => mockGoogle(),
 }));
 jest.mock("@/core/system/system-store", () => ({
   useSystemStore: () => "ok",
@@ -41,6 +48,7 @@ const page = () => (
 );
 
 beforeEach(() => {
+  jest.clearAllMocks();
   mockKeyboardHeight = 0;
 });
 
@@ -63,4 +71,78 @@ it("underlines the two legal links, not the « et » between them", async () => 
   expect(underline("auth.signIn.terms")).toBe("underline");
   expect(underline("auth.signIn.privacy")).toBe("underline");
   expect(underline("common.and")).toBeUndefined();
+});
+
+async function submit(email: string, password: string) {
+  const view = await render(page());
+  await fireEvent.changeText(view.getByTestId("sign-in-email"), email);
+  await fireEvent.changeText(view.getByTestId("sign-in-password"), password);
+  await act(async () => {
+    await fireEvent.press(view.getByTestId("sign-in-submit"));
+  });
+  return view;
+}
+
+it("signs in with the address stripped of its stray spaces", async () => {
+  mockSignIn.mockResolvedValue({ error: null });
+
+  await submit(" test@example.com ", "test-password-1");
+
+  expect(mockSignIn).toHaveBeenCalledWith({
+    email: "test@example.com",
+    password: "test-password-1",
+  });
+  expect(captureLoginCompleted).toHaveBeenCalledWith("email");
+});
+
+it("sends nothing while the form is incomplete", async () => {
+  await submit("test@example.com", "");
+
+  expect(mockSignIn).not.toHaveBeenCalled();
+});
+
+it.each([
+  [{ code: "invalid_credentials" }, "auth.signIn.invalidCredentials"],
+  [new Error("offline"), "auth.signIn.error"],
+])("says why the sign-in was refused (%#)", async (error, message) => {
+  mockSignIn.mockResolvedValue({ error });
+
+  const view = await submit("test@example.com", "test-password-1");
+
+  expect(view.getByText(message)).toBeTruthy();
+  expect(captureLoginCompleted).not.toHaveBeenCalled();
+});
+
+it("shows the password only on request", async () => {
+  const view = await render(page());
+
+  await fireEvent.press(view.getByLabelText("auth.signIn.showPassword"));
+
+  expect(view.getByTestId("sign-in-password").props.secureTextEntry).toBe(
+    false,
+  );
+});
+
+async function continueWithGoogle() {
+  const view = await render(page());
+  await act(async () => {
+    await fireEvent.press(view.getByText("auth.signIn.google"));
+  });
+  return view;
+}
+
+it("counts no login when the Google chooser is dismissed", async () => {
+  mockGoogle.mockResolvedValue(null);
+
+  await continueWithGoogle();
+
+  expect(captureLoginCompleted).not.toHaveBeenCalled();
+});
+
+it("says when Google sign-in fails", async () => {
+  mockGoogle.mockRejectedValue(new Error("play services"));
+
+  const view = await continueWithGoogle();
+
+  expect(view.getByText("auth.signIn.googleError")).toBeTruthy();
 });
