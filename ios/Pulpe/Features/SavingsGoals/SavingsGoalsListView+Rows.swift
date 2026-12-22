@@ -119,24 +119,37 @@ struct SavingsGoalTile: View {
                         Text(text)
                             .font(PulpeTypography.captionRegular)
                             .foregroundStyle(Color.textSecondary)
+                            .lineLimit(1)
                     }
                 }
             } else if let toPlan = fact.toPlan {
-                HStack(spacing: DesignTokens.Spacing.xxs) {
-                    Text(toPlan)
-                    Image(systemName: "chevron.right")
-                        .font(PulpeTypography.metricMini)
-                        .accessibilityHidden(true)
-                }
-                .font(PulpeTypography.captionSemibold)
-                .foregroundStyle(Color.pulpePrimary)
+                GoalToPlanLine(text: toPlan)
             } else if let deadline = fact.deadline {
                 Text(deadline)
                     .font(PulpeTypography.captionRegular)
                     .foregroundStyle(Color.textSecondary)
+                    .lineLimit(1)
             }
         }
-        .lineLimit(1)
+    }
+}
+
+/// « 18 mois à planifier ». Two lines when needed: the narrow column beside a goal (the open
+/// iPhone Duo) cut it to « 18 mois à pla… ».
+struct GoalToPlanLine: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: DesignTokens.Spacing.xxs) {
+            Text(text)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+            Image(systemName: "chevron.right")
+                .font(PulpeTypography.metricMini)
+                .accessibilityHidden(true)
+        }
+        .font(PulpeTypography.captionSemibold)
+        .foregroundStyle(Color.pulpePrimary)
     }
 }
 

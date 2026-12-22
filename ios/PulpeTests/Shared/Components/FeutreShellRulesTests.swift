@@ -3,7 +3,7 @@ import Testing
 
 /// Rules that live in a modifier's place or order, which no value can show.
 struct FeutreShellRulesTests {
-    private static func source(_ path: String) throws -> String {
+    static func source(_ path: String) throws -> String {
         var ios = URL(fileURLWithPath: #filePath)
         for _ in 0..<4 { ios.deleteLastPathComponent() }
         return try String(contentsOf: ios.appendingPathComponent("Pulpe/\(path)"), encoding: .utf8)

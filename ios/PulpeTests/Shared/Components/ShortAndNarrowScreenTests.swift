@@ -1,0 +1,128 @@
+@testable import Pulpe
+import SwiftUI
+import Testing
+
+/// What the iPhone Duo's two screens and the 375pt iPhones ask of the layout.
+@Suite("Short and narrow screens")
+@MainActor
+struct ShortAndNarrowScreenTests {
+    private func size(_ view: some View, width: CGFloat) -> CGSize {
+        UIHostingController(rootView: view.fixedSize(horizontal: false, vertical: true))
+            .sizeThatFits(in: CGSize(width: width, height: 0))
+    }
+
+    // MARK: - « Suivi du budget »
+
+    /// Folded iPhone Duo, 375, 393 and 402pt iPhones, minus the sheet's margins.
+    @Test("The pointed balance card never asks for more width than the screen gives", arguments: [350, 375, 393, 402])
+    func checkedBalanceCardFitsTheScreen(screen: CGFloat) {
+        let room = screen - 2 * DesignTokens.Spacing.lg
+        let card = CheckedBalanceCard(
+            metrics: .init(
+                totalIncome: 9869.02, totalExpenses: 6234.98, totalSavings: 2220, available: 9869.02,
+                endingBalance: 4434.04, remaining: 4434.04, rollover: 759.02
+            ),
+            realizedMetrics: .init(
+                realizedIncome: 759.02, realizedExpenses: 0, realizedBalance: 1559.02,
+                checkedItemsCount: 2, totalItemsCount: 23, checkedSavingsAmount: 0
+            ),
+            currency: .chf
+        )
+        // The grid rounds its columns to the pixel.
+        #expect(size(card, width: room).width < room + 1)
+    }
+
+    @Test("The coming months fit the screen with amounts over 10'000", arguments: [350, 375, 393, 402])
+    func forecastFitsTheScreen(screen: CGFloat) {
+        let room = screen - 2 * DesignTokens.Spacing.lg
+        let forecasts = [4434.04, 5743.06, 7052.08, 8361.10, 9670.12, 10979.14].enumerated().map { index, balance in
+            MonthlyForecast(month: index + 1, year: 2027, availableBalance: balance)
+        }
+        #expect(size(ForecastSection(forecasts: forecasts, currency: .chf), width: room).width <= room)
+    }
+
+    // MARK: - PIN
+
+    private var pinEntry: PinEntryView {
+        PinEntryView(firstName: "Camille", onSuccess: {}, onBiometric: {}, onForgotPin: {}, onLogout: {})
+    }
+
+    @Test("The PIN screen fits the open Duo, the folded one and every iPhone", arguments: [
+        (PinDensity.snug, CGFloat(850), CGFloat(630)),
+        (.snug, 380, 630),
+        (.regular, 393, 759),
+    ])
+    func pinEntryFits(density: PinDensity, width: CGFloat, height: CGFloat) {
+        let needed = size(pinEntry.content(density).environment(\.pinDensity, density), width: width).height
+        #expect(needed <= height)
+    }
+
+    @Test("Choosing a PIN fits the open Duo and the folded one", arguments: [
+        (PinDensity.snug, CGFloat(850), CGFloat(630)),
+        (.snug, 380, 630),
+        (.regular, 393, 759),
+    ])
+    func pinSetupFits(density: PinDensity, width: CGFloat, height: CGFloat) {
+        let view = PinSetupView(onComplete: {}, onLogout: {})
+        let needed = size(view.content(density).environment(\.pinDensity, density), width: width).height
+        #expect(needed <= height)
+    }
+
+    @Test("Every PIN screen picks its density by height, and its keys stay easy to touch", arguments: [
+        "PinEntryView", "PinSetupView", "PinRecoveryView", "ChangePinView",
+    ])
+    func pinScreensShareTheLayout(name: String) throws {
+        #expect(try FeutreShellRulesTests.source("Features/Auth/Pin/\(name).swift").contains("PinFittingLayout {"))
+        #expect(PinDensity.snug.keySize >= DesignTokens.TapTarget.minimum)
+    }
+
+    // MARK: - Login
+
+    @Test("The login button joins the keyboard only when it would hide under it", arguments: [
+        (CGFloat(430), CGFloat(218), false), // 402pt iPhone
+        (235, 218, true), // folded Duo
+        (268, 235, true), // open Duo, with an error
+        (190, 420, false), // largest text: the field keeps the room
+    ])
+    func loginButtonStaysVisible(cardHeight: CGFloat, fieldsHeight: CGFloat, pins: Bool) {
+        #expect(LoginView.pinsButton(cardHeight: cardHeight, fieldsHeight: fieldsHeight) == pins)
+    }
+
+    // MARK: - Two columns
+
+    @Test("Every month of the grid shares the text size of the widest amount")
+    func yearGridSharesOneScale() {
+        let narrow = YearMonthGrid.amountScale(gridWidth: 280, columns: 4, widestAmount: 58)
+        #expect(narrow < 1)
+        #expect(narrow >= DesignTokens.TextScale.floor)
+        #expect(YearMonthGrid.amountScale(gridWidth: 370, columns: 4, widestAmount: 58) == 1)
+        #expect(YearMonthGrid.amountScale(gridWidth: 0, columns: 4, widestAmount: 0) == 1)
+    }
+
+    @Test("The month in progress keeps its ring alone when it is also the one picked")
+    func currentMonthWearsNoFrame() {
+        #expect(!YearMonthCell.showsSelectionFrame(isSelected: true, isCurrent: true))
+        #expect(YearMonthCell.showsSelectionFrame(isSelected: true, isCurrent: false))
+        #expect(!YearMonthCell.showsSelectionFrame(isSelected: false, isCurrent: false))
+    }
+
+    @Test("A goal tile in the narrow column tells all the months left to plan")
+    func narrowGoalTileWrapsWhatIsLeftToPlan() {
+        let line = GoalToPlanLine(text: "18 mois à planifier")
+        #expect(size(line, width: 100).height > size(line, width: 300).height * 1.5)
+    }
+
+    @Test("Goals and models keep their title beside the page they open", arguments: [
+        "Features/SavingsGoals/SavingsGoalsListView.swift", "Features/Templates/TemplateList/TemplateListView.swift",
+    ])
+    func sideListsKeepTheirTitle(path: String) throws {
+        let source = try FeutreShellRulesTests.source(path)
+        #expect(source.firstMatch(of: /if (onSelect == nil|!isBesideDetail) \{\s+header/) == nil)
+    }
+
+    @Test("The pointing tip wears the app's green, not the system blue")
+    func pointingTipIsGreen() throws {
+        let source = try FeutreShellRulesTests.source("Features/Budgets/BudgetDetails/BudgetLineMixedRow.swift")
+        #expect(source.contains(".tipImageStyle(Color.pulpePrimary)"))
+    }
+}

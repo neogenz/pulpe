@@ -108,9 +108,7 @@ struct TemplateListView: View {
     private var templateList: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-                if !isBesideDetail {
-                    header
-                }
+                header
                 rows
                 Text(TemplatePresentation.listFooter(
                     count: viewModel.templates.count,

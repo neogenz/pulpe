@@ -211,7 +211,7 @@ struct ImpactBlock: View {
                     .foregroundStyle(Color.textSecondary)
             } else if before == nil, showsCurrency {
                 Text(verbatim: currency.symbol)
-                    .font(PulpeTypography.cellAmount)
+                    .font(PulpeTypography.cellAmount())
                     .foregroundStyle(Color.textSecondary)
             }
         }

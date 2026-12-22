@@ -12,6 +12,9 @@ struct YearMonthGrid: View {
     let onCreate: (BudgetListPresentation.MonthCell) -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(UserSettingsStore.self) private var userSettingsStore
+    @State private var gridWidth: CGFloat = 0
+    @State private var widestAmount: CGFloat = 0
 
     private typealias Tokens = DesignTokens.YearGrid
 
@@ -19,8 +22,19 @@ struct YearMonthGrid: View {
         size.isAccessibilitySize ? Tokens.accessibilityColumns : Tokens.columns
     }
 
+    /// The one text size of every amount: what the widest needs to fit its cell. Each cell shrinking
+    /// on its own made « 2'568.52 » look smaller than « 809.02 » in the narrow column of the open
+    /// iPhone Duo.
+    static func amountScale(gridWidth: CGFloat, columns: Int, widestAmount: CGFloat) -> CGFloat {
+        guard gridWidth > 0, widestAmount > 0 else { return 1 }
+        let cell = (gridWidth - Tokens.gap * CGFloat(columns - 1)) / CGFloat(columns)
+        let room = cell - Tokens.cellPadding.leading - Tokens.cellPadding.trailing
+        return min(1, max(DesignTokens.TextScale.floor, (room / widestAmount * 100).rounded(.down) / 100))
+    }
+
     var body: some View {
         let columns = Self.columns(for: dynamicTypeSize)
+        let amountScale = Self.amountScale(gridWidth: gridWidth, columns: columns, widestAmount: widestAmount)
         Grid(horizontalSpacing: Tokens.gap, verticalSpacing: Tokens.gap) {
             ForEach(Array(stride(from: 0, to: cells.count, by: columns)), id: \.self) { start in
                 let row = cells[start..<min(start + columns, cells.count)]
@@ -29,6 +43,7 @@ struct YearMonthGrid: View {
                         YearMonthCell(
                             cell: cell,
                             isSelected: selectedBudgetId != nil && cell.budget?.id == selectedBudgetId,
+                            amountScale: amountScale,
                             action: action(for: cell)
                         )
                         // The ring overhangs its neighbours: it is drawn above them.
@@ -38,6 +53,21 @@ struct YearMonthGrid: View {
                 .zIndex(row.contains { $0.timing == .current } ? 1 : 0)
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gridWidth = $0 }
+        .background { fullSizeAmounts }
+    }
+
+    /// Every amount at its full size, unseen, to know the widest.
+    private var fullSizeAmounts: some View {
+        ZStack {
+            ForEach(cells) { cell in
+                if let amount = cell.amountText(in: userSettingsStore.currency) {
+                    Text(verbatim: amount).font(PulpeTypography.cellAmount()).lineLimit(1).fixedSize()
+                }
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { widestAmount = $0 }
+        .hidden()
     }
 
     private func action(for cell: BudgetListPresentation.MonthCell) -> (() -> Void)? {
@@ -46,9 +76,16 @@ struct YearMonthGrid: View {
     }
 }
 
-private struct YearMonthCell: View {
+private extension BudgetListPresentation.MonthCell {
+    func amountText(in currency: SupportedCurrency) -> String? {
+        budget?.remaining?.rounded(2).asAmount(for: currency)
+    }
+}
+
+struct YearMonthCell: View {
     let cell: BudgetListPresentation.MonthCell
     let isSelected: Bool
+    var amountScale: CGFloat = 1
     let action: (() -> Void)?
 
     @Environment(\.amountsHidden) private var amountsHidden
@@ -100,19 +137,23 @@ private struct YearMonthCell: View {
 
     @ViewBuilder
     private var amount: some View {
-        if let remaining = cell.budget?.remaining?.rounded(2) {
-            Text(verbatim: remaining.asAmount(for: userSettingsStore.currency))
-                .font(PulpeTypography.cellAmount)
+        if let remaining = cell.budget?.remaining?.rounded(2),
+           let text = cell.amountText(in: userSettingsStore.currency) {
+            Text(verbatim: text)
+                .font(PulpeTypography.cellAmount(scale: amountScale))
                 .foregroundStyle(remaining < 0 ? Color.financialOverBudget : inkColor)
                 .lineLimit(1)
                 .minimumScaleFactor(DesignTokens.TextScale.floor)
                 .sensitiveAmount()
         } else {
             Text(verbatim: "–")
-                .font(PulpeTypography.cellAmount)
+                .font(PulpeTypography.cellAmount(scale: amountScale))
                 .foregroundStyle(inkColor)
         }
     }
+
+    /// The month in progress already wears the ring: a frame inside it would circle it twice.
+    static func showsSelectionFrame(isSelected: Bool, isCurrent: Bool) -> Bool { isSelected && !isCurrent }
 
     /// A month gone by reads quieter than the ones still lived; a missing month quieter still.
     private var inkColor: Color {
@@ -133,7 +174,7 @@ private struct YearMonthCell: View {
         } else {
             shape.fill(Color.sunk)
         }
-        if isSelected {
+        if Self.showsSelectionFrame(isSelected: isSelected, isCurrent: isCurrent) {
             shape.strokeBorder(Color.accentInk, lineWidth: DesignTokens.HandMarks.lineWidth)
         }
     }

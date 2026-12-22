@@ -118,8 +118,9 @@ struct SavingsGoalsListView: View {
         }
         .font(PulpeTypography.bodyLarge)
         .foregroundStyle(Color.textSecondary)
-        // Hidden amounts: the band's width would tell the number of digits.
-        .textRenderer(TextHighlightRenderer(fontName: "Poppins-SemiBold", isActive: !amountsHidden))
+        // Hidden amounts: the band's width would tell the number of digits. Beside a goal, that
+        // goal's amount already wears the screen's one highlight.
+        .textRenderer(TextHighlightRenderer(fontName: "Poppins-SemiBold", isActive: !amountsHidden && onSelect == nil))
         .sensitiveAmount()
         .padding(.horizontal, DesignTokens.Spacing.xl)
         .padding(.top, -DesignTokens.Spacing.md)
@@ -163,10 +164,8 @@ struct SavingsGoalsListView: View {
     private var goalList: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
-                if onSelect == nil {
-                    header
-                    totalLine
-                }
+                header
+                totalLine
                 activeTiles
                 ForEach(SavingsGoalStatus.listOrder.filter { $0 != .active }, id: \.self) { status in
                     let goals = store.goals.filter { $0.status == status }

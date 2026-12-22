@@ -96,6 +96,8 @@ struct BudgetLineMixedRow: View {
                 )
                 .padding(.horizontal, -DesignTokens.Checkbox.touchOverhang)
                 .popoverTip(showsCheckingTip ? ProductTips.checking : nil)
+                // The popover does not inherit the app's tint: its symbol came out in the system blue.
+                .tipImageStyle(Color.pulpePrimary)
 
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
                     Text(line.name)

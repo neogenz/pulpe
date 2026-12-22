@@ -76,7 +76,9 @@ enum PulpeTypography {
     /// The amount saved on a goal tile (V2 `.pot .val b`).
     static let tileAmount = Font.custom("Poppins-ExtraBold", size: 30, relativeTo: .title).monospacedDigit()
     /// A month's remainder in the Budgets year grid (V2 `.p-cell b`).
-    static let cellAmount = Font.custom("Poppins-Bold", size: 13, relativeTo: .footnote).monospacedDigit()
+    static func cellAmount(scale: CGFloat = 1) -> Font {
+        .custom("Poppins-Bold", size: 13 * scale, relativeTo: .footnote).monospacedDigit()
+    }
     /// Figures in the gauge legend (Poppins 700, 14pt).
     static let legendAmount = Font.custom("Poppins-Bold", size: 14, relativeTo: .footnote).monospacedDigit()
     /// Total line of a formula card (Poppins 800, 18pt).
