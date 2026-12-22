@@ -52,7 +52,7 @@ struct APIErrorLocalizationTests {
             in: german
         )
 
-        #expect(message == "Verbindung nicht möglich — prüf deine Internetverbindung")
+        #expect(message == "Verbindung nicht möglich, prüf deine Internetverbindung")
     }
 
     /// The tag summary used to pick its form with a `count == 1` ternary, which is the

@@ -38,7 +38,8 @@ final class NetWorthAccountsAccessibilityUITests: XCTestCase {
         let menu = app.buttons.matching(identifier: "netWorthRowMenu").firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 10), app.debugDescription)
         menu.tap()
-        app.buttons["Supprimer"].tap()
+        // The menu button reads its subtitle after its title.
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Supprimer'")).firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Supprimer Compte courant ?"].waitForExistence(timeout: 5), app.debugDescription)
     }
 
