@@ -13,7 +13,8 @@ import { formatCurrency, formatAmount } from "@/core/ui/amount-format";
 import { hapticSelection } from "@/core/ui/haptics";
 import { useRipple } from "@/core/ui/ripple";
 import { useCardSurface, useFinancialColors } from "@/core/ui/scheme-colors";
-import { BRAND_TYPE, RADIUS, SPACING, TABULAR_DIGITS } from "@/core/ui/theme";
+import { SheetLabel } from "@/core/ui/sheet-parts";
+import { RADIUS, SPACING, TABULAR_DIGITS } from "@/core/ui/theme";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { useBudgetList } from "@/features/budgets/budget-queries";
 
@@ -89,11 +90,7 @@ export function ForecastSection({
 
   return (
     <View style={styles.section}>
-      <Text
-        style={[BRAND_TYPE.sectionTitle, { color: theme.colors.onSurface }]}
-      >
-        {t("home.realized.forecast.title")}
-      </Text>
+      <SheetLabel>{t("home.realized.forecast.title")}</SheetLabel>
       {forecasts.length < 2 ||
       outlook === null ||
       selected === undefined ||
@@ -120,7 +117,7 @@ export function ForecastSection({
           <View style={styles.readout}>
             <Amount
               size="hero"
-              tone={selected.balance < 0 ? "overBudget" : "savings"}
+              tone={selected.balance < 0 ? "overBudget" : "neutral"}
             >
               {formatCurrency(selected.balance, currency)}
             </Amount>
@@ -293,8 +290,8 @@ function Bars({
 }
 
 const styles = StyleSheet.create({
-  section: { gap: SPACING.sm, marginTop: SPACING.sm },
-  card: { borderRadius: RADIUS.card, padding: SPACING.md, gap: SPACING.xs },
+  section: { gap: SPACING.sm },
+  card: { borderRadius: RADIUS.formCard, padding: SPACING.md, gap: SPACING.xs },
   readout: {
     flexDirection: "row",
     alignItems: "baseline",

@@ -991,11 +991,10 @@
       "bankPromise": "Once everything is checked, your bank should show the same amount.",
       "belowZero": "Below zero for now.",
       "bridge": {
-        "available": "available to spend",
-        "checked": "checked",
-        "deficit": "shortfall",
-        "incoming": "to receive",
-        "outgoing": "to go out"
+        "checked": "Checked",
+        "incoming": "To receive",
+        "outgoing": "To go out",
+        "outgoingCaption": "Expenses and savings"
       },
       "checkedBalance": "Checked balance",
       "checkedCount": {
@@ -1023,7 +1022,7 @@
       "margin": "%{amount} of room left",
       "ofPlanned": "of %{amount} planned",
       "overPlan": "+%{amount} over plan",
-      "plannedVsActual": "Planned and actual",
+      "checkedKinds": "What you checked",
       "savings": "Savings",
       "title": "Budget tracking",
       "toCheck": "to check"

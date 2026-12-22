@@ -27,7 +27,7 @@ it("keeps a hero on one line that shrinks instead of wrapping", async () => {
 
 it("lets a row wrap as told and colours a tone from the financial palette", async () => {
   const view = await render(
-    <Amount size="row" tone="expense" numberOfLines={2}>
+    <Amount size="row" tone="overBudget" numberOfLines={2}>
       -40.00
     </Amount>,
   );

@@ -991,11 +991,10 @@
       "bankPromise": "Una volta spuntato tutto, la tua banca dovrebbe mostrare lo stesso importo.",
       "belowZero": "Sotto zero per ora.",
       "bridge": {
-        "available": "disponibile da spendere",
-        "checked": "spuntato",
-        "deficit": "di ammanco",
-        "incoming": "da ricevere",
-        "outgoing": "in uscita"
+        "checked": "Spuntato",
+        "incoming": "Da ricevere",
+        "outgoing": "In uscita",
+        "outgoingCaption": "Spese e risparmio"
       },
       "checkedBalance": "Saldo spuntato",
       "checkedCount": {
@@ -1023,7 +1022,7 @@
       "margin": "Ancora %{amount} di margine",
       "ofPlanned": "su %{amount} previsti",
       "overPlan": "+%{amount} oltre il previsto",
-      "plannedVsActual": "Previsto ed effettivo",
+      "checkedKinds": "Quello che hai spuntato",
       "savings": "Risparmio",
       "title": "Andamento del budget",
       "toCheck": "da spuntare"

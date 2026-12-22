@@ -1,96 +1,31 @@
-import { fireEvent, render } from "@testing-library/react-native";
+import { fireEvent, render, within } from "@testing-library/react-native";
 import { getBudgetPeriodForDate } from "pulpe-shared";
+import { StyleSheet } from "react-native";
+import { PaperProvider } from "react-native-paper";
+
+import { useAmountVisibility } from "@/core/ui/amount-visibility";
+import { FINANCIAL_COLORS, pulpeLightTheme } from "@/core/ui/theme";
 
 import { RealizedBalanceSheet } from "./realized-balance-sheet";
 
-jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ t: (key: string) => key, locale: "fr" }),
-}));
-jest.mock("@/core/ui/amount-visibility", () => ({
-  areAmountsHidden: () => false,
-}));
-jest.mock("@/core/ui/haptics", () => ({ hapticSelection: jest.fn() }));
-jest.mock("@/core/ui/scheme-colors", () => ({
-  useCardSurface: () => ({ backgroundColor: "white" }),
-  useFinancialColors: () => ({
-    income: "#0000FF",
-    expense: "#FFBF00",
-    savings: "#008000",
-    overBudget: "#FFA500",
-  }),
-  useHeroColors: () => ({
-    surfaceTop: "darkgreen",
-    surface: "green",
-    support: "mint",
-    muted: "gray",
-    positive: "lime",
-    caution: "amber",
-    ink: "white",
-  }),
-  useV2Colors: () => ({ sunk: "silver", line: "gray", pointRing: "gray" }),
-}));
-jest.mock("@/core/ui/theme", () => ({
-  BRAND_TYPE: { sectionTitle: {} },
-  ICON_SIZE: { sm: 16, md: 20 },
-  RADIUS: { card: 18, md: 24, full: 999 },
-  SPACING: { xxs: 2, xs: 4, sm: 8, md: 16, lg: 24 },
-  TABULAR_DIGITS: {},
-  TINT_ALPHA: { surface: "1F", icon: "26" },
-}));
-jest.mock("@/core/ui/amount", () => {
-  const { Text } = jest.requireActual("react-native");
-  return { Amount: Text };
+jest.mock("@/core/i18n/locale-store", () => {
+  const { translateForLocale } = jest.requireActual("@/core/i18n/i18n");
+  return {
+    useTranslation: () => ({
+      t: (key: string, options?: object) =>
+        translateForLocale("fr", key, options),
+      locale: "fr",
+    }),
+  };
 });
+jest.mock("@/core/ui/haptics", () => ({ hapticSelection: jest.fn() }));
 jest.mock("@/core/ui/hero-amount", () => {
   const { Text } = jest.requireActual("react-native");
+  const { formatCurrency } = jest.requireActual("@/core/ui/amount-format");
   return {
-    HeroAmount: ({ value }: { value: number }) => <Text>{String(value)}</Text>,
-  };
-});
-jest.mock("@/core/ui/sheet-parts", () => {
-  const { Text } = jest.requireActual("react-native");
-  return { SheetLabel: Text, SheetCaption: Text };
-});
-jest.mock("@/core/ui/action-button", () => {
-  const { Pressable, Text } = jest.requireActual("react-native");
-  return {
-    ActionButton: ({
-      children,
-      onPress,
-    }: {
-      children: React.ReactNode;
-      onPress: () => void;
-    }) => (
-      <Pressable onPress={onPress}>
-        <Text>{children}</Text>
-      </Pressable>
+    HeroAmount: ({ value, currency }: { value: number; currency: "CHF" }) => (
+      <Text>{formatCurrency(value, currency)}</Text>
     ),
-  };
-});
-jest.mock("@expo/vector-icons/MaterialCommunityIcons", () => () => null);
-jest.mock("react-native-paper", () => {
-  const { Pressable, Text } = jest.requireActual("react-native");
-  return {
-    Button: ({
-      children,
-      onPress,
-    }: {
-      children: React.ReactNode;
-      onPress: () => void;
-    }) => (
-      <Pressable onPress={onPress}>
-        <Text>{children}</Text>
-      </Pressable>
-    ),
-    Text,
-    useTheme: () => ({
-      colors: {
-        onSurface: "black",
-        onSurfaceVariant: "gray",
-        outlineVariant: "silver",
-        surface: "white",
-      },
-    }),
   };
 });
 jest.mock("@/core/ui/sheet", () => {
@@ -149,110 +84,181 @@ const props = {
   currency: "CHF" as const,
 } as unknown as React.ComponentProps<typeof RealizedBalanceSheet>;
 
-it("offers to reconcile the accounts from the realized balance", async () => {
-  const onReconcile = jest.fn();
-  const view = await render(
-    <RealizedBalanceSheet {...props} onReconcile={onReconcile} />,
+type Props = Partial<React.ComponentProps<typeof RealizedBalanceSheet>>;
+const show = (overrides: Props = {}) =>
+  render(
+    <PaperProvider theme={pulpeLightTheme}>
+      <RealizedBalanceSheet {...props} {...overrides} />
+    </PaperProvider>,
   );
+type View = Awaited<ReturnType<typeof show>>;
 
-  await fireEvent.press(view.getByText("home.reconcile.title"));
+beforeEach(() => useAmountVisibility.setState({ areAmountsHidden: false }));
+
+/** What each row prints, top to bottom. */
+const bridge = (view: View) =>
+  within(view.getByTestId("realized-bridge"))
+    .getAllByText(/./)
+    .map((node) => [node.props.children].flat().join(""));
+
+it("compares with the accounts under the same words as « Le calcul »", async () => {
+  const onReconcile = jest.fn();
+  const view = await show({ onReconcile });
+
+  await fireEvent.press(view.getByText("Comparer avec mes comptes"));
 
   expect(onReconcile).toHaveBeenCalledTimes(1);
 });
 
-it("offers nothing where no active budget can be reconciled", async () => {
-  const view = await render(<RealizedBalanceSheet {...props} />);
+it("offers no comparison where there is no active budget", async () => {
+  const view = await show();
 
-  expect(view.queryByText("home.reconcile.title")).toBeNull();
+  expect(view.queryByText("Comparer avec mes comptes")).toBeNull();
 });
 
-it("adds the pointed balance up to what is left to spend", async () => {
-  const view = await render(<RealizedBalanceSheet {...props} />);
+it("leads from the pointed balance down to what is left to spend", async () => {
+  const view = await show();
 
-  expect(
-    view.getByText(
-      "1’499.99 home.realized.bridge.checked − 499.99 home.realized.bridge.outgoing = 1’000 home.realized.bridge.available",
-    ),
-  ).toBeTruthy();
+  expect(bridge(view)).toEqual([
+    "Pointé",
+    "4 pointées, 2 à pointer",
+    "+1’499.99",
+    "À venir",
+    "Dépenses et épargne",
+    "−499.99",
+    "Disponible à dépenser",
+    "1’000",
+  ]);
 });
 
 it("adds what is still to come in before what is still to go out", async () => {
-  const view = await render(
-    <RealizedBalanceSheet
-      {...props}
-      realized={{
-        ...props.realized,
-        realizedIncome: 4000,
-        realizedBalance: 499.99,
-      }}
-    />,
-  );
+  const view = await show({
+    realized: {
+      ...props.realized,
+      realizedIncome: 4000,
+      realizedBalance: 499.99,
+    },
+  });
 
-  expect(
-    view.getByText(
-      "499.99 home.realized.bridge.checked + 1’000 home.realized.bridge.incoming − 499.99 home.realized.bridge.outgoing = 1’000 home.realized.bridge.available",
-    ),
-  ).toBeTruthy();
+  expect(bridge(view).filter((text) => /\d$/.test(text))).toEqual([
+    "+499.99",
+    "+1’000",
+    "−499.99",
+    "1’000",
+  ]);
+  expect(view.getByText("À recevoir")).toBeTruthy();
+  expect(view.getByText("1’000 encore attendus")).toBeTruthy();
 });
 
-it("lands on the deficit when the plan is overspent", async () => {
-  const view = await render(
-    <RealizedBalanceSheet
-      {...props}
-      metrics={{ ...props.metrics, remaining: -200 }}
-    />,
-  );
+it("lands on a negative disponible when the plan is overspent", async () => {
+  const view = await show({ metrics: { ...props.metrics, remaining: -200 } });
 
-  expect(
-    view.getByText(
-      "1’499.99 home.realized.bridge.checked − 1’699.99 home.realized.bridge.outgoing = 200 home.realized.bridge.deficit",
-    ),
-  ).toBeTruthy();
+  expect(bridge(view).slice(-2)).toEqual(["Disponible à dépenser", "−200"]);
 });
 
 it("reads a float residue of the sums as nothing still expected", async () => {
-  const view = await render(
-    <RealizedBalanceSheet
-      {...props}
-      metrics={{ ...props.metrics, totalIncome: 0.1 + 0.2 }}
-      realized={{ ...props.realized, realizedIncome: 0.3 }}
-    />,
-  );
+  const view = await show({
+    metrics: { ...props.metrics, totalIncome: 0.1 + 0.2 },
+    realized: { ...props.realized, realizedIncome: 0.3 },
+  });
 
-  expect(view.getByText("home.realized.incomeArrived")).toBeTruthy();
-  expect(view.queryByText("home.realized.incomePending")).toBeNull();
+  expect(view.getByText("Tout est arrivé")).toBeTruthy();
+  expect(view.queryByText("À recevoir")).toBeNull();
+});
+
+const meters = (view: View) =>
+  view.getAllByTestId("realized-meter").map(({ props: { style } }) => style);
+
+it("measures each nature against its plan, with no ochre within it", async () => {
+  const view = await show();
+
+  expect(
+    view.getByText("Encore 619.99 de marge · sur 3’700 prévus"),
+  ).toBeTruthy();
+  expect(view.getByText("sur 300 prévus")).toBeTruthy();
+  // Income has no bar: there is nothing there not to go past.
+  expect(meters(view)).toHaveLength(2);
+  const [spending, savings] = meters(view);
+  expect(parseFloat(spending.width)).toBeCloseTo(83.24, 1);
+  expect(savings.width).toBe("100%");
+  for (const { backgroundColor } of [spending, savings]) {
+    expect(backgroundColor).toBe(pulpeLightTheme.colors.onSurfaceVariant);
+  }
+});
+
+it("turns only the spending ochre once it is past its plan", async () => {
+  const view = await show({
+    realized: {
+      ...props.realized,
+      realizedSpending: 3802.2,
+      realizedSavings: 400,
+    },
+  });
+
+  expect(view.getByText(/^\+102\.20 au-delà du prévu/)).toBeTruthy();
+  expect(
+    meters(view).map(
+      ({ backgroundColor }) =>
+        backgroundColor === FINANCIAL_COLORS.light.overBudget,
+    ),
+  ).toEqual([true, false]);
+  expect(meters(view)[0].width).toBe("100%");
+});
+
+it("speaks each row whole, with its currency", async () => {
+  const view = await show();
+
+  expect(
+    view.getByLabelText("À venir, 499.99 CHF, Dépenses et épargne"),
+  ).toBeTruthy();
+  expect(
+    view.getByLabelText(
+      "Dépenses, 3’080.01 CHF, Encore 619.99 de marge · sur 3’700 prévus",
+    ),
+  ).toBeTruthy();
+});
+
+it("prints and speaks no amount, nor any sign, while they are hidden", async () => {
+  useAmountVisibility.setState({ areAmountsHidden: true });
+  const view = await show();
+
+  expect(bridge(view).filter((text) => text.includes("•"))).toEqual([
+    "•••",
+    "•••",
+    "•••",
+  ]);
+  expect(view.getByLabelText("À venir, •••, Dépenses et épargne")).toBeTruthy();
+  expect(view.queryByText(/\d{3}/)).toBeNull();
 });
 
 it("leaves the coming months out of a past month", async () => {
   const past = new Date(period.year, period.month - 2, 1);
-  const view = await render(
-    <RealizedBalanceSheet
-      {...props}
-      period={{ month: past.getMonth() + 1, year: past.getFullYear() }}
-    />,
-  );
+  const view = await show({
+    period: { month: past.getMonth() + 1, year: past.getFullYear() },
+  });
 
-  expect(view.queryByText("home.realized.forecast.title")).toBeNull();
+  expect(view.queryByText("Les prochains mois")).toBeNull();
 });
 
 it("labels each coming month's bar with its amount", async () => {
-  const view = await render(<RealizedBalanceSheet {...props} />);
+  const view = await show();
 
   for (const label of ["1’180", "−640", "1’420"]) {
     expect(view.getByText(label)).toBeTruthy();
   }
-  expect(
-    view.getByText("home.realized.forecast.outlook.tightens"),
-  ).toBeTruthy();
+  expect(view.getByText(/^Ça se resserre en/)).toBeTruthy();
 });
 
-it("reads the tapped month above the bars", async () => {
-  const view = await render(<RealizedBalanceSheet {...props} />);
+it("reads the tapped month above the bars, in ink unless it is short", async () => {
+  const view = await show();
+  const colorOf = (text: string) =>
+    StyleSheet.flatten(view.getByText(text).props.style).color;
+  expect(colorOf("1’180 CHF")).toBe(pulpeLightTheme.colors.onSurface);
   const [, tapped] = view.getAllByRole("button");
 
   await fireEvent.press(tapped);
 
   expect(tapped.props.accessibilityState).toEqual({ selected: true });
-  expect(view.getByText("−640 CHF")).toBeTruthy();
+  expect(colorOf("−640 CHF")).toBe(FINANCIAL_COLORS.light.overBudget);
   expect(view.queryByText("1’180 CHF")).toBeNull();
 });

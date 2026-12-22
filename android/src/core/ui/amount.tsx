@@ -36,13 +36,7 @@ const HERO_MINIMUM_SCALE = 0.6;
  * amount whose sign is the whole story; `muted` steps back without dimming,
  * for a figure that qualifies the one beside it.
  */
-type Tone =
-  | "neutral"
-  | "muted"
-  | "income"
-  | "expense"
-  | "savings"
-  | "overBudget";
+type Tone = "neutral" | "muted" | "overBudget";
 
 interface AmountProps {
   /** The formatted amount. Formatting stays with the formatters, and so does masking. */

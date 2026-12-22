@@ -991,11 +991,10 @@
       "bankPromise": "Une fois tout pointé, ta banque devrait afficher la même chose.",
       "belowZero": "Sous zéro pour l'instant.",
       "bridge": {
-        "available": "disponible à dépenser",
-        "checked": "pointé",
-        "deficit": "de déficit",
-        "incoming": "à recevoir",
-        "outgoing": "à venir"
+        "checked": "Pointé",
+        "incoming": "À recevoir",
+        "outgoing": "À venir",
+        "outgoingCaption": "Dépenses et épargne"
       },
       "checkedBalance": "Solde pointé",
       "checkedCount": {
@@ -1023,7 +1022,7 @@
       "margin": "Encore %{amount} de marge",
       "ofPlanned": "sur %{amount} prévus",
       "overPlan": "+%{amount} au-delà du prévu",
-      "plannedVsActual": "Prévu et réel",
+      "checkedKinds": "Ce que tu as pointé",
       "savings": "Épargne",
       "title": "Suivi du budget",
       "toCheck": "à pointer"
