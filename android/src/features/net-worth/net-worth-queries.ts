@@ -140,6 +140,13 @@ export function useUpdateAsset() {
       if (input.changes.separatedFromBudget === true) {
         await invalidateUserSettings();
       }
+      // While it was archived its history answered 404, and TanStack keeps that error until the next read lands.
+      if (input.changes.archived === false) {
+        queryClient.removeQueries({
+          queryKey: netWorthKeys.history(input.assetId),
+          predicate: (query) => query.state.status === "error",
+        });
+      }
       return record;
     },
   );
