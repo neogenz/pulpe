@@ -208,6 +208,9 @@ function Bars({
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.8}
+            // Six labels share the width: grown further, each shrinks by its own
+            // length and neighbours touch. The figure above reads any of them large.
+            maxFontSizeMultiplier={1.1}
             style={[TABULAR_DIGITS, { color: ink }, isSelected && styles.bold]}
           >
             {isShown ? label(forecast) : " "}

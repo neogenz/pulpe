@@ -300,3 +300,11 @@ it("reads the tapped month above the bars, in ink unless it is short", async () 
   expect(colorOf("−640 CHF")).toBe(FINANCIAL_COLORS.light.overBudget);
   expect(view.queryByText("1’180 CHF")).toBeNull();
 });
+
+it("holds the amounts over the bars near their size in very large text, so none runs into the next", async () => {
+  const view = await show();
+
+  for (const amount of ["−640", "1’420"]) {
+    expect(view.getByText(amount).props.maxFontSizeMultiplier).toBe(1.1);
+  }
+});
