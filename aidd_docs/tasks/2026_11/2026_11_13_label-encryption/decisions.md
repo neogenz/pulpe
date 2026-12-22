@@ -1,11 +1,12 @@
 # Décisions et réexamens : chiffrer les noms
 
-Journal vivant du chantier « chiffrer les noms comme les montants » (epic PUL-382, en pause). Il prime sur `plan.md` et les fichiers `phase-N.md` tant qu'ils n'ont pas été réécrits : le plan a été écrit le 2026-11-13 sur le commit `e823faf5b`.
+Journal vivant du chantier « chiffrer les noms comme les montants » (epic PUL-382, en pause). Le plan (`plan.md`, `phase-1.md` à `phase-8.md`) a été réécrit le 2026-12-22 sur la clé de noms par compte, à partir de `main` au commit `d8707afdf`. Ce journal dit ce qui a été décidé et pourquoi, le plan dit quoi faire.
 
 ## État
 
 - 2026-11-13 : chantier mis en pause. Plan écrit, trois tickets créés : PUL-381 (bug de la clé périmée), PUL-382 (epic), PUL-383 (filet de tests).
-- 2026-12-22 : réexamen après fusion de `main` (`d8707afdf`). Rien n'est codé. Une variante nouvelle est proposée, la décision reste à prendre (voir « Question ouverte »).
+- 2026-12-22 : réexamen après fusion de `main` (`d8707afdf`). Rien n'est codé. Une variante nouvelle est proposée.
+- 2026-12-22 : Maxime valide la réécriture du plan sur cette variante. Plan réécrit en huit phases, toujours en pause (voir « Décision du 2026-12-22 »).
 
 ## Décisions validées en novembre
 
@@ -43,7 +44,7 @@ Même réponse qu'en novembre : utile, pas urgent. Aucun fait nouveau ne le rend
 
 - Changement de code PIN : la fonction SQL qui rechiffre les données d'un compte a 5 points d'entrée, plus 3. Le backend appelle `rekey_user_encrypted_data_with_asset_transfers`. Le plan parle de « v1 à v3 » et d'un « v4 » : celui des noms serait le sixième (`phase-5.md`, une ligne de `plan.md`).
 - Quatre fonctions SQL citées par le plan ont été redéfinies depuis : `create_budget_from_template`, `create_template_with_lines` (`phase-4.md`), `create_savings_goal_withdrawal`, `update_savings_goal_withdrawal` (`phase-3.md`, `phase-6.md`). À relire avant d'exécuter ces phases.
-- Inchangé : les 5 recherches par nom (`imatch`) et les 3 tris par nom du backend, aucune migration ajoutée ne lit, trie, compare ou compose un nom en SQL, PUL-381 n'est pas corrigé, l'ADR 0020 est libre, le backend n'a toujours pas d'outil d'alerte, le validateur de plan répond `VALID`.
+- Inchangé : les 5 recherches par nom (`imatch`) et les 3 tris par nom du backend, aucune migration ajoutée ne trie, ne compare ni ne compose un nom en SQL (deux fonctions ajoutées renvoient ou copient un nom tel quel, voir « Décision du 2026-12-22 »), PUL-381 n'est pas corrigé, l'ADR 0020 est libre, le backend n'a toujours pas d'outil d'alerte, le validateur de plan répond `VALID`.
 
 ### Défaut trouvé dans le plan actuel
 
@@ -89,7 +90,7 @@ Le gain est d'abord en risque et en couverture, pas en volume : le volume total 
 Limites à accepter :
 
 - Tant qu'un compte n'est pas revenu, ses noms sont au niveau « clé serveur seule ». Dans le plan actuel ils seraient en clair.
-- La clé de noms ne change pas quand le code PIN change. Quelqu'un qui l'aurait obtenue avant pourrait lire les noms écrits après. Il lui faut déjà la clé serveur, et avec elle un code PIN à 4 chiffres se devine : un essai mesuré à 1,1 s sur cette machine, soit environ 3 h pour les 10 000 codes sur un seul cœur.
+- La clé de noms ne change pas quand le code PIN change. Quelqu'un qui l'aurait obtenue avant pourrait lire les noms écrits après. Il lui faut déjà la clé serveur, et avec elle un code PIN à 4 chiffres se devine en essayant les 10 000 codes. Le temps par essai n'est pas mesuré : le « 1,1 s » noté ici le 2026-12-22 venait d'une machine saturée et ne vaut rien.
 - Une sauvegarde prise avant la reprotection contient la clé de noms protégée par le serveur seul. Même raisonnement. Attendre l'expiration de ces sauvegardes avant d'écrire « protégés par ton code ».
 - Les textes ne peuvent pas dire « protégés par ton code » pour tous les comptes. Ils peuvent dire, et c'est vérifiable, que tous les noms sont chiffrés en base.
 
@@ -111,6 +112,49 @@ Non vérifié par le relecteur ni par moi : les données de production, la duré
 2. S'il sort un jour : la clé de noms par compte plutôt que le plan actuel. Elle respecte Q1 pour tout compte qui revient, elle couvre les comptes absents que Q6 abandonnait, et son étape 1 est utile seule et réversible.
 3. PUL-381 se corrige seul, quand Maxime veut : c'est un bug visible aujourd'hui, avec ou sans ce chantier.
 
-### Question ouverte
+### Décision du 2026-12-22 : réécrire le plan sur la clé de noms
 
-Réécrire le plan en pause sur la clé de noms par compte, ou le garder tel quel et corriger seulement les points périmés et le défaut du tampon de clé ? En attente de Maxime.
+Maxime : « Oui, et donc ce serait envisageable sans créer trop de friction et perdre des features ? »
+
+Décision : le plan est réécrit sur la clé de noms par compte. Le chantier reste en pause.
+
+Réponse à sa question, vérifiée dans le code et en production (lecture seule, nombres uniquement) :
+
+- Pour l'utilisateur, aucune app n'est à mettre à jour : tout se passe dans le serveur, seule la phase 1 (PUL-381) touche l'app web. Deux effets visibles, le jour de la passe seulement : sur le web, la « Dernière modification » de chaque budget prend la date de la passe (un changement de code PIN le fait déjà) ; une opération sur un objectif préparée avant la passe et confirmée après est refusée une fois, il suffit de recommencer.
+- Aucune fonctionnalité n'est retirée. La recherche, les tris, le refus des doublons, les noms générés, les copies de noms d'objectif, l'import bancaire, l'assistant et l'export continuent, parce que le serveur déchiffre un nom avant de s'en servir.
+- La recherche reste légère à la taille actuelle : le plus gros compte a 807 mouvements et 1 216 prévisions, soit environ 2 000 noms à déchiffrer, 14 ms au mieux sur une machine pourtant saturée. Le temps de réponse réel reste à mesurer (phase 3).
+- Ce qui se perd, déjà accepté en novembre :
+  - deux créations simultanées du même nom de tag peuvent passer toutes les deux (Q10) ;
+  - lire un nom en base, pour le support ou pour comprendre l'usage : après l'étape 1 il faut un script et la clé serveur, après l'étape 2 c'est impossible pour un compte reprotégé ;
+  - un compte qui perd son code PIN et sa clé de récupération garde ses noms aujourd'hui, puisque seuls les montants dépendent du code. Après l'étape 2 il les perd aussi (Q9).
+- Friction pour Maxime : deux interrupteurs, une commande à lancer une fois, un compteur quotidien à lire, et une règle durable : le SQL ne trie, ne compare et ne compose plus jamais un nom.
+
+Chiffres de production lus le 2026-12-22 : 201 comptes, tous avec un coffre ; 19 912 lignes dans les neuf tables de noms, dont 13 637 prévisions et 2 931 mouvements ; plus gros compte 1 216 prévisions et 807 mouvements ; PostgreSQL 17.6 avec ICU `en-US`, comme en local ; sauvegardes quotidiennes gardées environ une semaine, sans restauration à un instant précis.
+
+Ce que la réécriture change :
+
+- Huit phases au lieu de sept, dans l'ordre d'exécution. 1 à 3 gardées. 4 : clé de noms et lecture des deux formats. 5 : écritures chiffrées et passe sur tous les comptes. 6 : étape 1 en production. 7 : la clé de noms suit le code PIN. 8 : étape 2 en production et textes publics.
+- Le plan peut s'arrêter après la phase 6 : tous les noms sont chiffrés, et un script peut encore tout annuler.
+- Q6 et Q7 sont remplacées : plus de conversion dans les requêtes des utilisateurs, plus de comptes absents laissés en clair. Q15 devient « le changement de code PIN transporte la clé de noms avant la première reprotection ».
+- Les six points du relecteur sont traités : tampon remis à zéro (phase 4, tâche 2 et phase 7, tâche 4), verrou avant contrôle (phase 7, tâche 2), deux clés créées en même temps (phase 4, tâche 2), coffre refusé à tort (phase 5, cas de test), interrupteur propre à la reprotection (phase 7, tâche 4), clé qui ne tourne pas (limite écrite dans l'ADR, phase 4).
+- Trouvé pendant la réécriture : un objectif enregistré sans changer son nom serait rechiffré, paraîtrait renommé au déclencheur SQL qui compare l'ancien et le nouveau nom stocké, et réécrirait toutes ses copies. Le dépôt garde la valeur stockée quand le nom n'a pas changé (phase 5, tâche 3).
+- Chemins de noms absents du plan de novembre, ajoutés : la lecture des comptes hors de leur dépôt (`side-accounts.ts`, six appelants), `list_asset_movements_for`, `create_asset_with_first_snapshot`, les fonctions d'écriture avec tags.
+
+### Relecture indépendante du plan réécrit (2026-12-22)
+
+Un relecteur qui n'a pas écrit le plan l'a confronté au code. Exigences couvertes, prérequis couverts, deux manques. Chaque point a été vérifié dans le code avant d'être corrigé dans le plan.
+
+- Lecture incomplète en phase 7 : la saisie du code PIN remplit le cache, donc la requête suivante ne relit pas la ligne de clé et n'aurait rien reprotégé ; les requêtes lisent la ligne de clé par un second lecteur, qui doit lui aussi rendre les deux colonnes ; la démo web envoie sa clé publique sur ses requêtes ordinaires. Corrigé : phase 7, tâches 3 et 4.
+- Affirmation fausse : « le compteur de version d'un objectif bouge une fois par compte ». Il bouge une fois par ligne liée. Corrigé : `plan.md`, phase 5.
+- Trouvés en cherchant à casser le montage :
+  - la passe et un changement de code PIN pouvaient se bloquer l'un l'autre : la passe prend maintenant le même verrou en premier ;
+  - une passe retour pouvait écrire en clair un compte reprotégé entre-temps : la fonction SQL le refuse sous son verrou ;
+  - un tampon de clé pouvait être remis à zéro pendant une lecture : la clé de noms est sortie au moment où la clé est validée ;
+  - le script de la passe aurait démarré les tâches planifiées du serveur dans un second processus : il ne charge que le module de chiffrement.
+- Aucun enchaînement trouvé qui perde un nom ou le chiffre avec une clé à zéro.
+
+Règle ajoutée : une fois un compte reprotégé, aucune version du serveur antérieure à la phase 7 ne doit tourner.
+
+Non vérifié par le relecteur ni par moi : rien n'a été exécuté (ni SQL, ni tests), la durée de la passe, le temps de réponse de la recherche en production, les builds iOS plus vieux que la gestion de la clé périmée.
+
+Reste à trancher le jour où le chantier sort de pause : la durée d'observation entre les deux étapes (deux semaines par défaut dans le plan), et si les phrases « montants » des apps changent aussi (Q12).

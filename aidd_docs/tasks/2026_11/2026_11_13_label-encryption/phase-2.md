@@ -41,19 +41,19 @@ status: pending
 > Read-only figures, no content, pasted in the pull request.
 
 1. Collation of the production database: `datcollate`, `datlocprovider`, `datlocale` from `pg_database`. Locally it is ICU `en-US`.
-2. Row counts of the nine label tables for the largest account: they size the in-memory search, the rekey payload and the conversion.
+2. Row counts of the nine label tables for the largest account: they size the in-memory search and the pass of phase 5. `plan.md` holds the figures read on 2026-12-22; read them again when this phase runs.
 
 ### `2)` Write the label journey
 
 > One helper that drives every way a label gets written.
 
 1. `label-journey.ts` boots `AppModule` with supertest on the local database, as `encryption.e2e.spec.ts` does, and creates a user with a vault.
-2. It calls each write entry point with a unique name: movements (create, update, goal withdrawal, import, spread), budget lines (create, update, reset from template, both spread routes, savings withdrawal), budgets (create, generate, update), templates (create, from onboarding, update, line create and update, bulk operations with propagation), goals (create, update, plan), tags, asset categories and assets (create, update), the demo session, and the assistant write tools including `duplicate_template`.
+2. It calls each write entry point with a unique name: movements (create, update, goal withdrawal, import, spread), budget lines (create, update, reset from template, both spread routes, savings withdrawal), budgets (create, generate, update), templates (create, from onboarding, update, line create and update, bulk operations with propagation), goals (create, update, plan), tags, asset categories and assets (create, create with a funding line, update), the demo session, and the assistant write tools including `duplicate_template`.
 3. It returns every written value as table, column, row id and expected text, and fails if one of the 13 columns was not reached.
 
 ### `3)` Pin today's behaviour
 
-> `label-parity.integration.spec.ts` is green on the untouched code and stays green through phase 6.
+> `label-parity.integration.spec.ts` is green on the untouched code and stays green through phase 5.
 
 1. Read-back: every journey value comes back identical through the read endpoints and `GET /budgets/export`.
 2. Search, orders, duplicates and lengths as listed in the Test Scope.

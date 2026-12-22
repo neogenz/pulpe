@@ -106,7 +106,7 @@ status: pending
 > The rule lives where the plain name is known.
 
 1. `create-tag.use-case.ts` and `update-tag.use-case.ts` (reused by `write-tags-in-process.use-case.ts`), `create-asset-category.use-case.ts` and `update-asset-category.use-case.ts`: compare `normalize('NFC').toLowerCase()` with the user's other names read through the repository; throw the existing `TAG_ALREADY_EXISTS` or `ASSET_CATEGORY_DUPLICATE`.
-2. Keep the `23505` mapping and the two unique indexes: they still hold for plaintext and go in phase 6.
+2. Keep the `23505` mapping and the two unique indexes: they still hold for plaintext and go in phase 5.
 3. `tag-links.util.ts` also maps a `23505`, to the caller's `duplicateErrorDef`: only the budget-line repository passes one, for a duplicate budget line. No SQL function inserts a tag at runtime (the only `INSERT INTO tag` is the data migration `20260702130000`), so the check has no other call to guard.
 4. Lengths need no code: the request schemas already cap tag and category names at 30 and the other names at 100, and phase 2 proves no request reaches the three `CHECK` constraints.
 
@@ -116,7 +116,7 @@ status: pending
 
 1. Goal-plan apply: each item of `p_plan_withdrawals` may carry the withdrawal line name. `apply-savings-goal-plan.use-case.ts` builds `Retrait — <goal name>`, the strict item schema of the savings-goal `rpc-payload.schemas.ts` gains the optional field with its spec case, and the function reads it. Wrapper and core keep their signatures, so the grants stay and `security_definer_function_privileges.sql` still counts 5 authenticated definers.
 2. Budget generation: `generate_budgets_from_template` gains one defaulted parameter, a description per period, with a strict Zod schema and its spec. `generate-budgets.use-case.ts` builds `Budget <month>/<year>`, as `ensure-budgets-for-periods.use-case.ts` already does for `create_budgets_from_template`. A new parameter is a new signature: the migration drops the old one and creates the new one with its grant. The function runs with invoker rights, so the definer count does not move.
-3. A call without the text, as an old backend sends during a deploy, still builds it in SQL; phase 6 makes the text mandatory.
+3. A call without the text, as an old backend sends during a deploy, still builds it in SQL; phase 5 makes the text mandatory.
 4. The copies of a goal name stay in SQL: `enforce_budget_line_savings_goal_source`, `create_savings_goal_withdrawal`, `update_savings_goal_withdrawal`, the plan apply and `sync_savings_goal_withdrawal_name` copy `savings_goal.name` as it is stored, without reading it. No change.
 5. One contract migration, `-- pulpe:safe-after` the release in production when it merges: a drop and a grant are refused in an expand migration, and nothing in it breaks the previous backend. Then `bun run generate-types:local` and `bun run format`.
 
@@ -125,7 +125,7 @@ status: pending
 > Q5: a cache only if the real p95 passes 500 ms.
 
 1. A week after the release, read the response times of `GET /transactions/search` in the production request logs: each request line carries its duration.
-2. Write the p95 in the epic. Above 500 ms, the cache gets its own change before phase 6.
+2. Write the p95 in the epic. Above 500 ms, the cache gets its own change before phase 5.
 
 ## Test acceptance criteria
 
