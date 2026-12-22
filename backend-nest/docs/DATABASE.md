@@ -24,7 +24,10 @@ that introduced the field.
   to their repositories.
 - User-data repositories use the authenticated Supabase provider from CLS by default.
   Encryption-key and account-deletion infrastructure use the service-role client for explicit
-  privileged operations; the user repository uses both where its contract requires it. See
+  privileged operations; the user repository uses both where its contract requires it. The
+  suggestion repository inserts as the user but counts the daily limit and records the Linear
+  ticket number with the service role, because clients get no read or update on
+  `user_suggestion`. See
   [ADR-0014](../../docs/adr/0014-service-role-encryption-key-boundary.md).
 
 Templates are user-owned. Historical migrations mention public templates, but current

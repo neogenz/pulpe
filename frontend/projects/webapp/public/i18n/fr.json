@@ -43,6 +43,8 @@
     "savingsGoalsShort": "Objectifs",
     "settings": "Paramètres",
     "about": "À propos",
+    "suggestion": "Une idée ? Un souci ?",
+    "suggestionSubtitle": "Écris-moi, je lis tout",
     "discoverPage": "Aide sur cette page",
     "dashboardTooltip": "Ta vue d'ensemble du mois",
     "budgetsTooltip": "Planifie tous tes mois",
@@ -1933,7 +1935,8 @@
           "google": "Si tu t'inscris via Google : email, nom et photo de profil transmis par Google",
           "financial": "Informations financières (revenus, dépenses, épargne)",
           "preferences": "Préférences et paramètres de l'application",
-          "feedback": "Notes et commentaire facultatif envoyés depuis « Donner mon avis »"
+          "feedback": "Notes et commentaire facultatif envoyés depuis « Donner mon avis »",
+          "suggestion": "Messages envoyés depuis « Une idée ? Un souci ? », avec la plateforme, la version de l'app et l'écran d'où tu écris"
         },
         "automaticTitle": "Données collectées automatiquement :",
         "automatic": {
@@ -1952,7 +1955,8 @@
           "improve": "Améliorer l'application et corriger les bugs",
           "communication": "Communiquer des informations importantes sur le service",
           "security": "Assurer la sécurité de ton compte",
-          "feedback": "Analyser tes avis pour améliorer Pulpe et prioriser les évolutions"
+          "feedback": "Analyser tes avis pour améliorer Pulpe et prioriser les évolutions",
+          "suggestion": "Lire tes messages et te répondre par e-mail"
         }
       },
       "analytics": {
@@ -1997,6 +2001,7 @@
         "vercel": " (CDN global) : interface web",
         "posthog": " (Europe) : analyses",
         "cloudflare": " : vérification anti-bot utilisée uniquement en mode démo (aucun cookie stocké)",
+        "linear": " : suivi des messages envoyés depuis « Une idée ? Un souci ? » (message, e-mail, plateforme, version de l'app, écran d'origine)",
         "google": " (OAuth) : connexion via ton compte Google (si tu choisis cette méthode d'inscription)",
         "noteTitle": "Note :",
         "noteBody": "tes données sont principalement stockées en Europe (Supabase). Le backend Railway ne fait que les faire transiter, sans stockage permanent."
@@ -2015,7 +2020,7 @@
         "title": "7. Partage des données",
         "neverSell": "Je ne vends jamais tes données personnelles.",
         "privateBody": "Tes données transitent uniquement par les services mentionnés ci-dessus. Le code source peut être consulté publiquement sur GitHub, mais tes données restent privées.",
-        "processors": "Les services tiers listés (Supabase, Railway, Vercel, PostHog, Cloudflare et Google) agissent comme sous-traitants au sens de l'article 28 du RGPD. Un Data Processing Agreement (DPA) dédié a été signé avec PostHog Inc. Pour les autres sous-traitants, les engagements de traitement sont fournis via leurs conditions de service standard, conformément à l'article 28 du RGPD."
+        "processors": "Les services tiers listés (Supabase, Railway, Vercel, PostHog, Cloudflare, Linear et Google) agissent comme sous-traitants au sens de l'article 28 du RGPD. Un Data Processing Agreement (DPA) dédié a été signé avec PostHog Inc. Pour les autres sous-traitants, les engagements de traitement sont fournis via leurs conditions de service standard, conformément à l'article 28 du RGPD."
       },
       "retention": {
         "title": "8. Durée de conservation",
@@ -2025,7 +2030,8 @@
           "analytics": "Données d'analyse : maximum 12 mois",
           "deletion": "Après suppression du compte : effacement sous 3 jours, avis envoyés compris",
           "demo": "Données de session démo : supprimées automatiquement après 24 heures",
-          "feedback": "Avis envoyés : conservés avec ton compte"
+          "feedback": "Avis envoyés : conservés avec ton compte",
+          "suggestion": "Messages envoyés : conservés avec ton compte ; le ticket Linear qui en garde une copie est archivé un mois après sa clôture, puis effacé définitivement sous 30 jours après la suppression de ton compte"
         },
         "analyticsDeletionTitle": "Suppression des données d'analyse :",
         "analyticsDeletionBody": "la suppression de ton compte Pulpe déclenche automatiquement celle de ton profil PostHog, événements et enregistrements de session inclus. L'effacement chez PostHog est asynchrone et finalisé sous quelques jours après la fin du délai de grâce de ton compte."
@@ -2606,6 +2612,22 @@
     "submitting": "Envoi…",
     "error": "Ton avis n'est pas parti. Réessaie.",
     "thanks": "Merci. Ton avis fait progresser Pulpe."
+  },
+  "suggestion": {
+    "title": "Une idée ? Un souci ?",
+    "intro": "Maxime, créateur de Pulpe. Je lis chaque message et je te réponds par e-mail.",
+    "categoryIdea": "Une idée",
+    "categoryProblem": "Un problème",
+    "categoryQuestion": "Une question",
+    "messageLabel": "Ton message",
+    "messagePlaceholder": "Écris-moi, je lis tout",
+    "send": "Envoyer",
+    "sending": "Envoi…",
+    "cancel": "Annuler",
+    "sent": "Merci ! Ton message est bien arrivé. Je te réponds par e-mail.",
+    "error": "Ton message n'est pas parti. Réessaie.",
+    "limit": "Tu as déjà envoyé 5 messages aujourd'hui. Réessaie demain.",
+    "rateLimited": "Trop de tentatives — réessaie plus tard"
   },
   "androidBetaInvite": {
     "title": "Pulpe arrive sur Android",

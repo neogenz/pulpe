@@ -77,7 +77,8 @@ struct AnalyticsServiceTests {
         "feedback_viewed",
         "feedback_submitted",
         "feedback_cancelled",
-        "store_review_requested"
+        "store_review_requested",
+        "suggestion_sent"
     ]
 
     @Test func eventRawValues_matchWebConvention() {

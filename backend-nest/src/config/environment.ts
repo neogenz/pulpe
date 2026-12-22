@@ -102,6 +102,13 @@ const envSchema = z
       })
       .optional(),
 
+    // Public project token (`phc_...`, same as the web app) for backend error
+    // tracking. Absent: errors are only logged.
+    POSTHOG_PROJECT_TOKEN: z.string().optional(),
+    // Opens a Linear ticket per user suggestion. Production only; absent:
+    // the message is stored without a ticket.
+    LINEAR_API_KEY: z.string().optional(),
+
     // Force-update gate (consumed by GET /api/v1/app/version)
     MIN_IOS_VERSION: z.string().regex(SEMVER_PATTERN).default('1.0.0'),
     // Fallback only: `IosVersionGateService` publishes the version the App

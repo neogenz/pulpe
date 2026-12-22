@@ -1728,6 +1728,10 @@
         "title": "Ton profil"
       },
       "rows": {
+        "suggestion": {
+          "title": "Une idée ? Un souci ?",
+          "description": "Écris-moi, je lis tout"
+        },
         "faq": {
           "description": "Aide et questions fréquentes",
           "title": "FAQ et support"
@@ -1976,6 +1980,22 @@
         "futurePlanning": "Planification des prochains mois",
         "homeClarity": "Clarté de l'accueil"
       }
+    },
+    "suggestion": {
+      "title": "Une idée ? Un souci ?",
+      "intro": "Maxime, créateur de Pulpe. Je lis chaque message et je te réponds par e-mail.",
+      "categories": {
+        "idea": "Une idée",
+        "problem": "Un problème",
+        "question": "Une question"
+      },
+      "messageLabel": "Ton message",
+      "messagePlaceholder": "Écris-moi, je lis tout",
+      "send": "Envoyer",
+      "sent": "Merci ! Ton message est bien arrivé. Je te réponds par e-mail.",
+      "error": "Ton message n'est pas parti. Réessaie.",
+      "limitReached": "Tu as déjà envoyé 5 messages aujourd'hui. Réessaie demain.",
+      "rateLimited": "Trop de tentatives, patiente un moment"
     },
     "connections": {
       "title": "Connexions",

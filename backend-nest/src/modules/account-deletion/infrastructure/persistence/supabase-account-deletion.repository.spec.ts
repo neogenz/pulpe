@@ -170,4 +170,66 @@ describe('SupabaseAccountDeletionRepository', () => {
       await expect(repo.deleteUser('user-1')).resolves.toBeUndefined();
     });
   });
+
+  describe('listLinearIssues', () => {
+    const clientAnswering = (...pages: { data: unknown; error: unknown }[]) => {
+      let call = 0;
+      const query = {
+        select: mock(() => query),
+        eq: mock(() => query),
+        order: mock(() => query),
+        range: mock(() => Promise.resolve(pages[call++])),
+      };
+      const client = { from: mock(() => query) };
+      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
+        () => client,
+      );
+      return { client, query };
+    };
+
+    it("returns the user's Linear issues, by message id when no number was saved", async () => {
+      const { client, query } = clientAnswering({
+        data: [
+          { id: 'message-1', linear_issue_id: 'PUL-500' },
+          { id: 'message-2', linear_issue_id: null },
+        ],
+        error: null,
+      });
+
+      expect(await repo.listLinearIssues('user-1')).toEqual([
+        { id: 'PUL-500', isConfirmed: true },
+        { id: 'message-2', isConfirmed: false },
+      ]);
+      expect(client.from).toHaveBeenCalledWith('user_suggestion');
+      expect(query.eq).toHaveBeenCalledWith('user_id', 'user-1');
+    });
+
+    it('reads past the 1000-row page limit', async () => {
+      const fullPage = Array.from({ length: 1000 }, (_, i) => ({
+        id: `message-${i}`,
+        linear_issue_id: `PUL-${i}`,
+      }));
+      const { query } = clientAnswering(
+        { data: fullPage, error: null },
+        {
+          data: [{ id: 'message-1000', linear_issue_id: 'PUL-1000' }],
+          error: null,
+        },
+      );
+
+      const issues = await repo.listLinearIssues('user-1');
+
+      expect(issues).toHaveLength(1001);
+      expect(issues.at(-1)?.id).toBe('PUL-1000');
+      expect(query.range).toHaveBeenCalledWith(1000, 1999);
+    });
+
+    it('throws when the read fails', async () => {
+      clientAnswering({ data: null, error: new Error('read failed') });
+
+      await expect(repo.listLinearIssues('user-1')).rejects.toThrow(
+        'read failed',
+      );
+    });
+  });
 });

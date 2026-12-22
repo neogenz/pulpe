@@ -145,4 +145,9 @@ enum AnalyticsEvent: String, CaseIterable {
     /// The app asked for the native rating prompt (`source` = `automatic`) or opened the App
     /// Store review page (`settings`). Apple never says whether the prompt showed.
     case storeReviewRequested = "store_review_requested"
+
+    // MARK: - Suggestion
+    /// The backend accepted a message from « Une idée ? Un souci ? ».
+    /// Property: `category` (`idea` | `problem` | `question`), omitted when none. Never the text.
+    case suggestionSent = "suggestion_sent"
 }

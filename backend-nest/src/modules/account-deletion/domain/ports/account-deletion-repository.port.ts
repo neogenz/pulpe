@@ -1,4 +1,5 @@
 import type { ScheduledDeletionUser } from '../account-deletion.entity';
+import type { LinearIssueReference } from './linear-issue-deletion.port';
 
 export const ACCOUNT_DELETION_REPOSITORY = Symbol(
   'ACCOUNT_DELETION_REPOSITORY',
@@ -19,4 +20,7 @@ export interface AccountDeletionRepositoryPort {
    * `savings_goal`, etc. via FK ON DELETE CASCADE.
    */
   deleteUser(userId: string): Promise<void>;
+
+  /** One Linear issue per suggestion of the user, confirmed or not. */
+  listLinearIssues(userId: string): Promise<LinearIssueReference[]>;
 }

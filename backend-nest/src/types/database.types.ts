@@ -591,6 +591,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"user_suggestion": {
+                  Row: {
+                    "app_version": string,"category": string | null,"created_at": string,"id": string,"linear_issue_id": string | null,"message": string,"platform": string,"screen": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "app_version": string,"category"?: string | null,"created_at"?: string,"id"?: string,"linear_issue_id"?: string | null,"message": string,"platform": string,"screen": string,"user_id": string
+                  }
+                  Update: {
+                    "app_version"?: string,"category"?: string | null,"created_at"?: string,"id"?: string,"linear_issue_id"?: string | null,"message"?: string,"platform"?: string,"screen"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 }
           }
           Views: {

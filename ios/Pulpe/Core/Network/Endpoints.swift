@@ -109,6 +109,10 @@ enum Endpoint {
     case feedback
     case feedbackStatus
 
+    // MARK: - Suggestion
+
+    case suggestion
+
     // MARK: - Encryption
 
     case encryptionVaultStatus
@@ -221,6 +225,7 @@ enum Endpoint {
         // Feedback
         case .feedback: return "/feedback"
         case .feedbackStatus: return "/feedback/status"
+        case .suggestion: return "/suggestions"
 
         // Encryption
         case .encryptionVaultStatus: return "/encryption/vault-status"
@@ -249,7 +254,7 @@ enum Endpoint {
              .templateLines, .templateFromOnboarding, .templateLinesBulk,
              .budgetLineToggle, .budgetLinePostpone, .budgetLineResetFromTemplate,
              .transactionToggle, .transactionPostpone,
-             .feedback,
+             .feedback, .suggestion,
              .encryptionValidateKey, .encryptionSetupRecovery, .encryptionRegenerateRecovery, .encryptionRecover,
              .encryptionVerifyRecoveryKey, .encryptionChangePin,
              .savingsGoalPlanApply, .savingsGoalGenerationStop, .savingsGoalDeletion,
