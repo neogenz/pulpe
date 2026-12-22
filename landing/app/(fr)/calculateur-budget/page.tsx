@@ -4,7 +4,7 @@ import { BudgetCalculator } from "@/components/calculator/BudgetCalculator";
 import { Container } from "@/components/ui";
 import { getDictionary } from "@/content/dictionary";
 import { DEFAULT_LOCALE } from "@/lib/i18n";
-import { socialPreviewImage } from "@/lib/metadata";
+import { socialMetadata } from "@/lib/metadata";
 import { CALCULATOR_ROUTE } from "@/lib/routes";
 import Link from "next/link";
 
@@ -13,29 +13,20 @@ const PAGE_DESCRIPTION =
   "Calcule ton disponible mensuel en francs : revenus, charges, épargne. Sans compte, sans banque, les montants restent sur ta machine.";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const image = socialPreviewImage(DEFAULT_LOCALE);
-  const imageAlt = (await getDictionary(DEFAULT_LOCALE)).site.socialImageAlt;
+  const { site } = await getDictionary(DEFAULT_LOCALE);
   return {
     title: PAGE_TITLE,
     description: PAGE_DESCRIPTION,
     alternates: { canonical: CALCULATOR_ROUTE },
-    openGraph: {
+    ...socialMetadata({
+      locale: DEFAULT_LOCALE,
+      path: CALCULATOR_ROUTE,
       title: `${PAGE_TITLE} | Pulpe`,
       description: PAGE_DESCRIPTION,
-      siteName: "Pulpe",
+      imageAlt: site.socialImageAlt,
       type: "website",
-      url: CALCULATOR_ROUTE,
-      locale: "fr_CH",
-      images: [
-        {
-          url: image,
-          width: 1200,
-          height: 630,
-          alt: imageAlt,
-          type: "image/png",
-        },
-      ],
-    },
+      alternateLocale: ["fr_FR"],
+    }),
   };
 }
 
@@ -87,8 +78,9 @@ export default async function CalculatorPage() {
                 >
                   pilier 3a
                 </a>
-                . Ici, ces postes ont une ligne : tu l’ajoutes d’un geste, tu
-                peux la modifier ou la retirer. Pour un jeune de 19 à 25 ans, la
+                . Ici, la prime a son champ et le 3e pilier s’ajoute d’un geste.
+                Pour la redevance et les impôts, compte un douzième du montant
+                annuel dans la ligne Épargne. Pour un jeune de 19 à 25 ans, la
                 prime moyenne 2026 est à 326.30 CHF (OFSP).
               </p>
               <p>

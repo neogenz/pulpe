@@ -16,7 +16,7 @@ test("un visiteur suisse lit des francs", () => {
 });
 
 // La précédence voulue : le franc l'emporte dès qu'un des deux signaux est
-// suisse. Sans le `!isSwiss`, ce cas basculerait en euros et un Suisse de
+// suisse. Sans le `!paysInFrancs`, ce cas basculerait en euros et un Suisse de
 // passage à Paris verrait sa page changer de devise.
 test("un navigateur suisse sur un fuseau français reste en francs", () => {
   assert.equal(currencyFor("Europe/Paris", "fr-CH"), "CHF");
@@ -35,6 +35,11 @@ test("un visiteur allemand ou italien lit des euros", () => {
 test("un navigateur suisse alémanique ou italophone reste en francs", () => {
   assert.equal(currencyFor("Europe/Zurich", "de-CH,de"), "CHF");
   assert.equal(currencyFor("Europe/Rome", "it-CH"), "CHF");
+});
+
+test("un visiteur du Liechtenstein lit des francs", () => {
+  assert.equal(currencyFor("Europe/Vaduz", "de"), "CHF");
+  assert.equal(currencyFor("Europe/Vienna", "de-LI,de"), "CHF");
 });
 
 test("hors zone franco-suisse, le franc par défaut", () => {
