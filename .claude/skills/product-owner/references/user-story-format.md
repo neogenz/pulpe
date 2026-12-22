@@ -1,6 +1,6 @@
 # Template User Story — Pulpe
 
-Ce fichier définit le template **exact** à utiliser pour toute user story. Chaque section est obligatoire sauf indication contraire. Le template doit être copié tel quel et les placeholders remplacés.
+Ce fichier définit le template **exact** à utiliser pour toute user story (labels `Feature` et `Improvement`). Les autres types suivent les sections listées dans `SKILL.md`. Chaque section est obligatoire sauf indication contraire. Le template doit être copié tel quel et les placeholders remplacés.
 
 ## Template (copier-coller exact)
 
@@ -27,7 +27,7 @@ Ce fichier définit le template **exact** à utiliser pour toute user story. Cha
 
 ### Notes techniques
 
-- **Package(s) concerné(s)** : `frontend` / `backend-nest` / `ios` / `shared` / `landing`
+- **Package(s) concerné(s)** : `frontend` / `backend-nest` / `ios` / `android` / `shared` / `landing`
 - [Indice d'implémentation 1]
 - [Indice d'implémentation 2]
 
@@ -40,11 +40,11 @@ Ce fichier définit le template **exact** à utiliser pour toute user story. Cha
 
 1. **Toutes les sections sont obligatoires** — ne jamais en supprimer une
 2. **Ordre des sections fixe** — toujours dans cet ordre exact
-3. **Personas autorisés** : `Utilisateur` (utilisateur final) ou `Développeur` (mainteneur, pour les issues techniques)
+3. **Persona** : `Utilisateur`. Un travail que l'utilisateur ne voit pas est une tâche (`technical`), pas une story
 4. **Critères d'acceptation** : préfixés `CA1:`, `CA2:`, etc. avec checkbox `- [ ]`. Chaque CA doit être vérifiable par oui/non
-5. **Regroupement des CA** : si multi-plateforme, regrouper sous des sous-titres en gras (ex: `**Web :**`, `**iOS :**`, `**Commun :**`)
+5. **Regroupement des CA** : si multi-plateforme, regrouper sous des sous-titres en gras (ex: `**Web :**`, `**iOS :**`, `**Android :**`, `**Commun :**`)
 6. **Notes techniques** : toujours commencer par la ligne `Package(s) concerné(s)` en gras
-7. **Estimation** : passer uniquement via le champ `estimate` de Linear (`save_issue`). **Ne jamais écrire l'estimation dans le body de l'issue.**
+7. **Estimation** : passer uniquement via le champ `estimate` de Linear (`--estimate`). **Ne jamais écrire l'estimation dans le body de l'issue.**
 8. **Langue** : tout en français
 9. **Vocabulaire domaine** : utiliser les termes du glossaire Pulpe (prévisions, récurrent, prévu, etc.)
 10. **Si > 21 points** (au-delà du max de l'échelle) : ne pas créer la story, la découper en stories plus petites et demander validation
@@ -62,7 +62,7 @@ Ce fichier définit le template **exact** à utiliser pour toute user story. Cha
 
 ### Règles d'estimation
 
-- **Couches** : `frontend`, `backend-nest`, `ios`, `shared`, `landing` — chaque package touché = une couche
+- **Couches** : `frontend`, `backend-nest`, `ios`, `android`, `shared`, `landing` — chaque package touché = une couche
 - **Toujours estimer en relatif** : comparer à des stories déjà estimées du même projet
 - **En cas de doute, arrondir vers le haut** : mieux vaut surestimer que sous-estimer
 - **L'estimation porte sur la complexité**, pas sur le temps — un dev de 2h sur du code crypto vaut plus qu'un dev de 4h sur du copier-coller
