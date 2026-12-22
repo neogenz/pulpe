@@ -98,7 +98,8 @@ function clampAmount(amount: number): number {
 /** Reads an amount the way people type it: `1'200.50`, `1 200,50`, `Fr. 1500.-`. */
 export function parseAmount(text: string): number {
   const amount = text
-    .replace(/^\D+|['’‘´`\s]/g, "")
+    // Drops the currency, keeps the sign that opens `.50`.
+    .replace(/^(?!\s*[.,]\d)\D+|['’‘´`\s]/g, "")
     // In `1,200` and `1.200,50`, the three digits after the first sign are thousands.
     .replace(/^\d{1,3}(?:[.,]\d{3})+(?!\d)/, (thousands) =>
       thousands.replace(/\D/g, ""),
