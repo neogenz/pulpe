@@ -1,11 +1,19 @@
-import type { TemplateLine } from "pulpe-shared";
+import type { BudgetLine, TemplateLine } from "pulpe-shared";
+
+import { DUPONT, separatedAccounts } from "@/core/testing/net-worth-accounts";
+import { NO_EFFECT_CONTEXT } from "@/features/budget-details/month-impact";
 
 import {
   canCreateTemplate,
   MAX_TEMPLATES,
+  propagationAvailableImpact,
   propagationBudgetCount,
+  propagationCurrentPeriod,
   type TemplateUsage,
+  templateAvailable,
+  templateLineCount,
   templateLineSections,
+  templateStartEffect,
 } from "./template-vm";
 
 function line(overrides: Partial<TemplateLine> = {}): TemplateLine {
@@ -150,5 +158,132 @@ describe("canCreateTemplate", () => {
   it("closes at the ceiling", () => {
     expect(canCreateTemplate(MAX_TEMPLATES - 1)).toBe(true);
     expect(canCreateTemplate(MAX_TEMPLATES)).toBe(false);
+  });
+});
+
+describe("propagationCurrentPeriod", () => {
+  const now = new Date(2026, 7, 11);
+
+  it("names the current period when a budget of the model covers it", () => {
+    expect(
+      propagationCurrentPeriod(usage([{ month: 8, year: 2026 }]), null, now),
+    ).toEqual({ month: 8, year: 2026 });
+  });
+
+  it("is null when the current month was not built from the model", () => {
+    expect(
+      propagationCurrentPeriod(usage([{ month: 9, year: 2026 }]), null, now),
+    ).toBeNull();
+  });
+});
+
+describe("templateAvailable", () => {
+  it("is income minus everything that leaves, savings included", () => {
+    expect(
+      templateAvailable([
+        line({ kind: "income", amount: 5000 }),
+        line({ kind: "expense", amount: 1200 }),
+        line({ kind: "saving", amount: 300 }),
+      ]),
+    ).toBe(3500);
+  });
+});
+
+describe("propagationAvailableImpact", () => {
+  const monthLine = (overrides: Partial<BudgetLine>): BudgetLine =>
+    ({
+      id: "month-rent",
+      budgetId: "b",
+      templateLineId: "tpl-rent",
+      savingsGoalId: null,
+      assetId: null,
+      name: "Loyer",
+      amount: 1200,
+      kind: "expense",
+      recurrence: "fixed",
+      isManuallyAdjusted: false,
+      checkedAt: null,
+      createdAt: "2026-11-01T00:00:00.000Z",
+      updatedAt: "2026-11-01T00:00:00.000Z",
+      ...overrides,
+    }) as BudgetLine;
+  const ledgerWith = (lines: BudgetLine[]) => ({
+    lines,
+    transactions: [],
+    rollover: 0,
+  });
+
+  it("shows the disponible before and after the month follows the line", () => {
+    const impact = propagationAvailableImpact(
+      ledgerWith([monthLine({})]),
+      "tpl-rent",
+      { amount: 1300, kind: "expense" },
+    );
+
+    expect(impact?.delta).toBe(-100);
+    expect(impact?.after).toBe((impact?.before ?? 0) - 100);
+  });
+
+  it("moves the account opposite a pointed copy when the edit changes it", () => {
+    const impact = propagationAvailableImpact(
+      ledgerWith([monthLine({ checkedAt: "2026-11-10T10:00:00.000Z" })]),
+      "tpl-rent",
+      { amount: 1200, kind: "expense", assetId: DUPONT },
+      { ...NO_EFFECT_CONTEXT, accounts: separatedAccounts() },
+    );
+
+    expect(impact?.accounts).toContainEqual(
+      expect.objectContaining({ accountId: DUPONT, before: 20_000 }),
+    );
+  });
+
+  it("is null when the month's copy was changed by hand", () => {
+    expect(
+      propagationAvailableImpact(
+        ledgerWith([monthLine({ isManuallyAdjusted: true })]),
+        "tpl-rent",
+        { amount: 1300, kind: "expense" },
+      ),
+    ).toBeNull();
+  });
+});
+
+describe("templateStartEffect (PUL-389 CA21)", () => {
+  const separated = new Set(["dupont"]);
+  const salary = line({ id: "salary", kind: "income", amount: 6000 });
+
+  it("counts a line of the budget in the starting disponible", () => {
+    const effect = templateStartEffect([salary], separated, null, {
+      kind: "expense",
+      amount: 200,
+      accountId: null,
+    });
+
+    expect(effect).toMatchObject({ before: 6000, after: 5800, tone: "over" });
+  });
+
+  it("leaves the starting disponible alone for a line of a separated account", () => {
+    const effect = templateStartEffect([salary], separated, null, {
+      kind: "expense",
+      amount: 200,
+      accountId: "dupont",
+    });
+
+    expect(effect).toMatchObject({
+      before: 6000,
+      after: 6000,
+      tone: "neutral",
+    });
+  });
+});
+
+describe("templateLineCount", () => {
+  it("counts the lines of the separated accounts with the budget's", () => {
+    const view = {
+      lines: [line(), line()],
+      separatedAccounts: [{ lines: [line()] }, { lines: [line(), line()] }],
+    };
+
+    expect(templateLineCount(view)).toBe(5);
   });
 });

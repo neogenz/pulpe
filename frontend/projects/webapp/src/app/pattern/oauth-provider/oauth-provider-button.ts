@@ -34,13 +34,14 @@ const PROVIDER_LABEL_KEYS: Record<OAuthProvider, string> = {
     TranslocoPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'pulpe-button-48' },
   template: `
     @if (buttonType() === 'filled') {
       <button
         matButton="filled"
         color="primary"
         type="button"
-        class="w-full h-12"
+        class="w-full"
         [attr.data-testid]="resolvedTestId()"
         [disabled]="isLoading() || disabled()"
         (click)="signIn()"
@@ -51,7 +52,7 @@ const PROVIDER_LABEL_KEYS: Record<OAuthProvider, string> = {
       <button
         matButton="outlined"
         type="button"
-        class="w-full h-12"
+        class="w-full"
         [class.pulpe-apple-signin]="provider() === 'apple'"
         [attr.data-testid]="resolvedTestId()"
         [disabled]="isLoading() || disabled()"
@@ -69,7 +70,7 @@ const PROVIDER_LABEL_KEYS: Record<OAuthProvider, string> = {
             [diameter]="20"
             [attr.aria-label]="'auth.oauthLoading' | transloco"
             role="progressbar"
-            class="pulpe-loading-indicator pulpe-loading-small mr-2"
+            class="pulpe-loading-indicator mr-2"
           ></mat-progress-spinner>
           <span aria-live="polite">{{ 'auth.oauthLoading' | transloco }}</span>
         </div>

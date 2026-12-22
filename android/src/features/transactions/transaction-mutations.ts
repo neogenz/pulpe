@@ -1,9 +1,16 @@
+import { captureTransactionCreated } from "@/core/observability/product-events";
 import {
   type QueryClient,
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import type { Transaction, TransactionCreate } from "pulpe-shared";
+import {
+  movementSide,
+  type NetWorth,
+  separatedAccountIds,
+  type Transaction,
+  type TransactionCreate,
+} from "pulpe-shared";
 
 import {
   type ApiError,
@@ -15,12 +22,19 @@ import {
   budgetKeys,
   invalidateAfterBudgetWrite,
 } from "@/features/budgets/budget-queries";
+import { netWorthKeys } from "@/features/net-worth/net-worth-keys";
 import { goalKeys } from "@/features/savings-goals/goals-queries";
 
+import {
+  type FirstMovementSource,
+  recordMovementCreated,
+} from "./first-movement-tracker";
+import { recordMovementForStoreReview } from "./store-review-prompt";
 import {
   createTransaction,
   deleteTransaction,
   fetchTransaction,
+  postponeTransaction,
   updateTransaction,
 } from "./transaction-api";
 
@@ -72,7 +86,9 @@ const unsavedCreates = new WeakSet<object>();
  * does not prove that a changed retry was saved, and a goal withdrawal can
  * fail its balance check before the server even reaches the duplicate id.
  */
-async function createOnce(payload: TransactionCreate): Promise<Transaction> {
+export async function createOnce(
+  payload: TransactionCreate,
+): Promise<Transaction> {
   try {
     return await createTransaction(payload);
   } catch (error) {
@@ -153,7 +169,8 @@ function matchesSubmittedCreate(
       ((written.sourceSavingsGoalId ?? null) ===
         (payload.sourceSavingsGoalId ?? null) &&
         (payload.sourceSavingsGoalId !== undefined ||
-          written.sourceSavingsGoalName == null))) &&
+          written.sourceSavingsGoalName == null) &&
+        (written.assetId ?? null) === (payload.assetId ?? null))) &&
     writtenTags.length === submittedTags.length &&
     submittedTags.every((id, index) => writtenTags[index] === id) &&
     (written.originalAmount ?? null) ===
@@ -170,23 +187,91 @@ function matchesSubmittedCreate(
  * and a refetch that lags or fails would otherwise leave a write that happened
  * looking as if it had not — the surest way to have it written twice.
  */
-function addToBudgetDetails(queryClient: QueryClient, created: Transaction) {
+export function addToBudgetDetails(
+  queryClient: QueryClient,
+  created: Transaction,
+) {
   queryClient.setQueryData<BudgetDetails>(
     budgetKeys.detail(created.budgetId),
-    (details) =>
-      details === undefined ||
-      details.transactions.some((row) => row.id === created.id)
-        ? details
-        : { ...details, transactions: [...details.transactions, created] },
+    (details) => {
+      if (
+        details === undefined ||
+        details.transactions.some((row) => row.id === created.id) ||
+        details.separatedAccounts.some((section) =>
+          section.transactions.some((row) => row.id === created.id),
+        )
+      ) {
+        return details;
+      }
+      const { separatedAccounts: sections } = details;
+      const accounts =
+        queryClient.getQueryData<NetWorth>(netWorthKeys.all)?.assets ?? [];
+      const separatedIds = new Set([
+        ...sections.map((section) => section.accountId),
+        ...separatedAccountIds(accounts),
+      ]);
+      const lineAccountIds = new Map(
+        [...details.budgetLines, ...sections.flatMap((s) => s.budgetLines)].map(
+          (line) => [line.id, line.accountId ?? null],
+        ),
+      );
+      if (movementSide(created, separatedIds, lineAccountIds) === "budget") {
+        return { ...details, transactions: [...details.transactions, created] };
+      }
+
+      // A separated movement never joins the budget's list, which would move
+      // the disponible until the refetch: it goes to its section.
+      const accountId =
+        created.budgetLineId === null
+          ? created.accountId
+          : lineAccountIds.get(created.budgetLineId);
+      const section = sections.find((s) => s.accountId === accountId);
+      if (section !== undefined) {
+        return {
+          ...details,
+          separatedAccounts: sections.map((s) =>
+            s === section
+              ? { ...s, transactions: [...s.transactions, created] }
+              : s,
+          ),
+        };
+      }
+      const account = accounts.find((asset) => asset.id === accountId);
+      if (accountId == null || account === undefined) return details;
+      return {
+        ...details,
+        separatedAccounts: [
+          ...sections,
+          {
+            accountId,
+            accountName: account.name,
+            budgetLines: [],
+            transactions: [created],
+          },
+        ].sort((a, b) => a.accountName.localeCompare(b.accountName, "fr")),
+      };
+    },
   );
 }
 
-export function useCreateTransaction() {
-  return useTransactionMutation(createOnce, addToBudgetDetails);
+export function useCreateTransaction(
+  source: FirstMovementSource = "budget_details",
+) {
+  return useTransactionMutation(createOnce, (queryClient, transaction) => {
+    addToBudgetDetails(queryClient, transaction);
+    // Here and not in `createOnce`: restoring a deleted row is not a new entry.
+    captureTransactionCreated(transaction.kind);
+    recordMovementCreated(transaction.kind, source);
+    void recordMovementForStoreReview();
+  });
 }
 
 export function useUpdateTransaction() {
   return useTransactionMutation(updateTransaction);
+}
+
+export function usePostponeTransaction() {
+  return useTransactionMutation(postponeTransaction);
 }
 
 /** Takes the whole row rather than its id, as the undo restores it whole. */

@@ -20,10 +20,7 @@ import { StateCard } from '@ui/state-card/state-card';
     >
       <header class="pulpe-page-header" data-testid="page-header">
         <div class="min-w-0">
-          <h1
-            class="text-headline-medium md:text-display-small font-bold truncate"
-            data-testid="page-title"
-          >
+          <h1 class="page-title truncate" data-testid="page-title">
             {{ 'settings.tags.title' | transloco }}
           </h1>
           <p class="text-body-medium text-on-surface-variant mt-1">
@@ -84,10 +81,12 @@ import { StateCard } from '@ui/state-card/state-card';
                   class="flex items-center gap-4 min-h-16 px-5 py-3 bg-surface-container-low"
                   data-testid="tag-row"
                 >
-                  <mat-icon class="text-on-surface-variant" aria-hidden="true"
+                  <mat-icon class="text-on-surface-variant!" aria-hidden="true"
                     >sell</mat-icon
                   >
-                  <span class="text-body-large break-words min-w-0">
+                  <span
+                    class="ph-no-capture amounts-visible text-body-large break-words min-w-0"
+                  >
                     {{ tag.name }}
                   </span>
                 </li>

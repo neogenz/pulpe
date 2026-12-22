@@ -6,6 +6,12 @@ import type {
   TransactionUpdate,
 } from "pulpe-shared";
 
+import {
+  conversionUpdate,
+  type ForeignLeg,
+  type MovementConversion,
+} from "./movement-conversion";
+
 export interface TransactionDraft {
   budgetId: string;
   name: string;
@@ -21,6 +27,8 @@ export interface TransactionDraft {
    * create schema refuses both declarations at once.
    */
   sourceSavingsGoalId: string | null;
+  /** The counterpart account (« Versée sur / Dette remboursée / Tiré de ») on a free movement (PUL-396). */
+  assetId: string | null;
 }
 
 /**
@@ -51,6 +59,9 @@ export function buildTransactionPayload(
     ...(draft.tagIds.length > 0 ? { tagIds: draft.tagIds } : {}),
     ...(draft.kind === "income" && draft.sourceSavingsGoalId !== null
       ? { sourceSavingsGoalId: draft.sourceSavingsGoalId }
+      : {}),
+    ...(draft.kind !== "income" && draft.assetId !== null
+      ? { assetId: draft.assetId }
       : {}),
   };
 }
@@ -131,6 +142,7 @@ export function transactionDraftFrom(
     isChecked: transaction.checkedAt !== null,
     tagIds: transaction.tagIds ?? [],
     sourceSavingsGoalId: transaction.sourceSavingsGoalId ?? null,
+    assetId: transaction.assetId ?? null,
   };
 }
 
@@ -146,6 +158,15 @@ export function transactionDraftFrom(
 export function buildTransactionUpdate(
   draft: TransactionDraft,
   transaction: Transaction,
+  /**
+   * Set when the amount is edited in the currency it was typed in: the draft
+   * then holds that figure, not the booked one, and a moved amount travels as
+   * the fresh `conversion` with its foreign leg.
+   */
+  foreign: {
+    leg: ForeignLeg;
+    conversion: MovementConversion | null;
+  } | null = null,
 ): TransactionUpdate {
   if (draft.amount === null || draft.amount <= 0) {
     throw new Error("A positive amount is required.");
@@ -156,16 +177,37 @@ export function buildTransactionUpdate(
   // Moving the day keeps the original clock, so a day left alone rebuilds the
   // exact instant that was stored and drops out of the diff on its own.
   const day = atTimeOfDay(draft.day, original).toISOString();
+  const isKindChanged = draft.kind !== transaction.kind;
+  // The server clears the counterpart when the kind changes without one
+  // (`assetIdPatchForKind`), so a kind change always states the one it keeps.
+  const statesCounterpart =
+    transaction.budgetLineId === null &&
+    transaction.sourceSavingsGoalId == null &&
+    (isKindChanged || draft.assetId !== (transaction.assetId ?? null));
 
   return {
     ...(name !== transaction.name ? { name } : {}),
-    ...(draft.amount !== transaction.amount ? { amount: draft.amount } : {}),
-    ...(draft.kind !== transaction.kind ? { kind: draft.kind } : {}),
+    ...amountChange(draft.amount, transaction, foreign),
+    ...(isKindChanged ? { kind: draft.kind } : {}),
     ...(day !== original.toISOString() ? { transactionDate: day } : {}),
     ...(haveSameTags(draft.tagIds, transaction.tagIds ?? [])
       ? {}
       : { tagIds: draft.tagIds }),
+    ...(statesCounterpart ? { assetId: draft.assetId } : {}),
   };
+}
+
+function amountChange(
+  amount: number,
+  transaction: Transaction,
+  foreign: { leg: ForeignLeg; conversion: MovementConversion | null } | null,
+): TransactionUpdate {
+  if (foreign === null) {
+    return amount !== transaction.amount ? { amount } : {};
+  }
+  // Left alone, the stored rate stays: a rename must not re-price the row.
+  if (amount === foreign.leg.amount || foreign.conversion === null) return {};
+  return conversionUpdate(foreign.conversion);
 }
 
 /** Order carries no meaning in a tag list, so it must not count as a change. */
@@ -190,6 +232,7 @@ function haveSameTags(chosen: string[], stored: string[]): boolean {
  */
 export function buildTransactionRestore(
   transaction: Transaction,
+  isNetWorthEnabled: boolean,
 ): TransactionCreate {
   const declarableOrigin =
     transaction.kind === "income" && transaction.budgetLineId === null
@@ -204,9 +247,20 @@ export function buildTransactionRestore(
     kind: transaction.kind,
     transactionDate: transaction.transactionDate,
     checkedAt: transaction.checkedAt,
+    // A free movement restores its account, « Aucun » included, so the
+    // default never lands on it; an allocated one follows its prévision (CA4).
+    // Without the account field the request stays the pre-feature one.
     ...(transaction.budgetLineId !== null
       ? { budgetLineId: transaction.budgetLineId }
-      : {}),
+      : isNetWorthEnabled
+        ? {
+            accountId: transaction.accountId ?? null,
+            ...(transaction.assetId != null &&
+            transaction.sourceSavingsGoalId == null
+              ? { assetId: transaction.assetId }
+              : {}),
+          }
+        : {}),
     ...(transaction.tagIds !== undefined && transaction.tagIds.length > 0
       ? { tagIds: transaction.tagIds }
       : {}),

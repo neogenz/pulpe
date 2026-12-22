@@ -41,7 +41,7 @@ import { BudgetDetailsStore } from '../store/budget-details-store';
       <div class="p-5 border-b border-outline-variant">
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0 flex items-center gap-3">
-            <mat-icon class="text-primary shrink-0">timelapse</mat-icon>
+            <mat-icon class="text-primary! shrink-0">timelapse</mat-icon>
             <h2 class="text-title-large font-semibold ph-no-capture">
               {{
                 'budgetLine.spread.panelTitle'
@@ -108,7 +108,7 @@ export class SpreadOccurrencesPanel {
   // PUL-17 — derived once in the store (single source for every detail surface).
   protected readonly occurrences = this.store.spreadOccurrenceViewModels;
   protected readonly tracker = this.store.spreadTracker;
-  protected readonly isCurrentPeriod = this.store.isViewingSpreadCurrentPeriod;
+  protected readonly isCurrentPeriod = this.store.isViewingCurrentPeriod;
 
   protected close(): void {
     this.#dialogRef.close();

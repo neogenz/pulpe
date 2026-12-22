@@ -11,7 +11,7 @@ import {
   type BudgetTemplateDeleteResponse,
   type BudgetTemplateUpdate,
   budgetTemplateUpdateSchema,
-  type TemplateLineListResponse,
+  type TemplateLinesResponse,
   type TemplateLinesBulkOperations,
   templateLinesBulkOperationsSchema,
   type TemplateLinesBulkOperationsResponse,
@@ -20,7 +20,7 @@ import {
   budgetTemplateResponseSchema,
   budgetTemplateCreateResponseSchema,
   budgetTemplateDeleteResponseSchema,
-  templateLineListResponseSchema,
+  templateLinesResponseSchema,
   templateLinesBulkOperationsResponseSchema,
   templateUsageResponseSchema,
 } from 'pulpe-shared';
@@ -90,10 +90,10 @@ export class BudgetTemplatesApi {
 
   getTemplateTransactions$(
     templateId: string,
-  ): Observable<TemplateLineListResponse> {
+  ): Observable<TemplateLinesResponse> {
     return this.#api.get$(
       `/budget-templates/${templateId}/lines`,
-      templateLineListResponseSchema,
+      templateLinesResponseSchema,
     );
   }
 

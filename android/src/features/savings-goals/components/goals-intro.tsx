@@ -7,7 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Card } from "@/core/ui/card";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { Amount } from "@/core/ui/amount";
-import { formatCompactCurrency, formatCurrency } from "@/core/ui/amount-format";
+import { formatCurrency } from "@/core/ui/amount-format";
 import { RADIUS, SPACING } from "@/core/ui/theme";
 import { formatMonthName } from "@/core/ui/date-format";
 
@@ -57,6 +57,7 @@ export function GoalsIntro({ currency, onComplete }: GoalsIntroProps) {
             mode="text"
             onPress={() => onComplete(false)}
             accessibilityLabel={t("goals.intro.skipAccessibility")}
+            testID="goals-intro-skip"
           >
             {t("goals.intro.skip")}
           </Button>
@@ -135,11 +136,7 @@ function GoalPreview({ currency }: { currency: SupportedCurrency }) {
     <Card mode="contained" style={styles.preview}>
       <Card.Content style={styles.previewContent}>
         <Text variant="titleMedium">{t("goals.intro.sampleName")}</Text>
-        {/* Compact like the real progress card this previews — a sample that
-            prints centimes promises a card that never does. */}
-        <Amount size="hero">
-          {formatCompactCurrency(SAMPLE_SAVED, currency)}
-        </Amount>
+        <Amount size="hero">{formatCurrency(SAMPLE_SAVED, currency)}</Amount>
         <ProgressBar
           progress={SAMPLE_SAVED / SAMPLE_TARGET}
           style={styles.progress}
@@ -149,7 +146,7 @@ function GoalPreview({ currency }: { currency: SupportedCurrency }) {
           style={{ color: theme.colors.onSurfaceVariant }}
         >
           {t("goals.intro.sampleTarget", {
-            amount: formatCompactCurrency(SAMPLE_TARGET, currency),
+            amount: formatCurrency(SAMPLE_TARGET, currency),
           })}
         </Text>
       </Card.Content>

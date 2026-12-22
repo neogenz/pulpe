@@ -30,6 +30,11 @@ const MONTHS = [
   'Décembre',
 ] as const;
 
+/** The HTTP contract plus the account, which in-process readers need. */
+export type TransactionSearchHit = TransactionSearchResult & {
+  accountId: string | null;
+};
+
 @Injectable()
 export class SearchTransactionsUseCase {
   constructor(
@@ -42,7 +47,7 @@ export class SearchTransactionsUseCase {
   async execute(
     filters: TransactionSearchQuery,
     user: AuthenticatedUser,
-  ): Promise<TransactionSearchResult[]> {
+  ): Promise<TransactionSearchHit[]> {
     const startedAt = performance.now();
     const searchPattern = filters.q ? this.buildSearchPattern(filters.q) : null;
 
@@ -91,7 +96,7 @@ export class SearchTransactionsUseCase {
 
   private mapTransactionToResult(
     t: TransactionSearchTransactionRow,
-  ): TransactionSearchResult {
+  ): TransactionSearchHit {
     return {
       id: t.id,
       itemType: 'transaction' as const,
@@ -106,12 +111,13 @@ export class SearchTransactionsUseCase {
       month: t.budget?.month ?? 1,
       monthLabel: MONTHS[(t.budget?.month ?? 1) - 1] ?? '',
       tagIds: t.tagIds,
+      accountId: t.accountId,
     };
   }
 
   private mapBudgetLineToResult(
     bl: TransactionSearchBudgetLineRow,
-  ): TransactionSearchResult {
+  ): TransactionSearchHit {
     return {
       id: bl.id,
       itemType: 'budget_line' as const,
@@ -126,6 +132,7 @@ export class SearchTransactionsUseCase {
       month: bl.budget?.month ?? 1,
       monthLabel: MONTHS[(bl.budget?.month ?? 1) - 1] ?? '',
       tagIds: bl.tagIds,
+      accountId: bl.accountId,
     };
   }
 }

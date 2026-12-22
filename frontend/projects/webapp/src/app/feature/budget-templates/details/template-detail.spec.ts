@@ -52,6 +52,7 @@ registerLocaleData(localeDeCH, 'de-CH');
 })
 class StubTemplateLinesGrid {
   readonly lines = input.required<readonly TemplateLine[]>();
+  readonly separatedAccounts = input<unknown[]>([]);
   readonly currency = input<SupportedCurrency>('CHF');
   readonly savingsGoalNameById = input<ReadonlyMap<string, string>>(new Map());
   readonly edit = output<TemplateLine>();
@@ -133,6 +134,7 @@ const storeSavingsGoalNameById = signal<ReadonlyMap<string, string>>(new Map());
 const storeTemplateLines = computed(
   () => storeTemplateDetails()?.transactions ?? [],
 );
+const storeSeparatedLines = signal<TemplateLine[]>([]);
 
 const storeTotals = computed(() =>
   storeTemplateLines().reduce(
@@ -158,6 +160,8 @@ const mockStore = {
   hasValue: computed(() => !!storeTemplateDetails()),
   template: computed(() => storeTemplateDetails()?.template ?? null),
   templateLines: storeTemplateLines,
+  separatedAccounts: signal([]),
+  allLines: computed(() => [...storeTemplateLines(), ...storeSeparatedLines()]),
   savingsGoalNameById: storeSavingsGoalNameById,
   totals: storeTotals,
   netBalance: storeNetBalance,
@@ -306,6 +310,7 @@ describe('TemplateDetail', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     storeTemplateDetails.set(mockTemplateDetails);
+    storeSeparatedLines.set([]);
     storeIsLoading.set(false);
     storeError.set(null);
     storeSavingsGoalNameById.set(new Map());
@@ -415,15 +420,21 @@ describe('TemplateDetail', () => {
       const el = fixture.nativeElement as HTMLElement;
 
       expect(el.querySelector('[role="alert"]')).toBeTruthy();
+      expect(
+        el.querySelector('[data-testid="template-details-error"]'),
+      ).toBeTruthy();
     });
 
-    it('should render delete button when data is loaded', async () => {
+    it('should keep delete in the actions menu when data is loaded', async () => {
       const fixture = await createFixture();
       const el = fixture.nativeElement as HTMLElement;
 
       expect(
-        el.querySelector('[data-testid="delete-template-detail-button"]'),
+        el.querySelector('[data-testid="template-detail-actions-button"]'),
       ).toBeTruthy();
+      expect(
+        el.querySelector('[data-testid="delete-template-detail-button"]'),
+      ).toBeNull();
     });
 
     it('should render the template-lines-grid', async () => {
@@ -443,6 +454,27 @@ describe('TemplateDetail', () => {
 
       const fab = el.querySelector('[data-testid="add-template-line-fab"]');
       expect(fab?.textContent).toContain('Ajouter une prévision');
+    });
+
+    it('should hide the FAB when the template has no line', async () => {
+      storeTemplateDetails.set({ template: mockTemplate, transactions: [] });
+      const fixture = await createFixture();
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(
+        el.querySelector('[data-testid="add-template-line-fab"]'),
+      ).toBeNull();
+    });
+
+    it('should keep the FAB when every line sits on a separated account', async () => {
+      storeTemplateDetails.set({ template: mockTemplate, transactions: [] });
+      storeSeparatedLines.set([mockLines[0]]);
+      const fixture = await createFixture();
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(
+        el.querySelector('[data-testid="add-template-line-fab"]'),
+      ).not.toBeNull();
     });
   });
 

@@ -151,7 +151,7 @@ struct CatchUpSheet: View {
         return head + " " + invite
     }
 
-    /// « Courses 64.20 · Sorties 38.00 »
+    /// « Courses 64.20 · Sorties 38 »
     private var breakdown: String {
         plan.overruns.map { "\($0.name) \($0.amount.asAmount(for: currency))" }.joined(separator: " · ")
     }
@@ -162,7 +162,7 @@ struct CatchUpSheet: View {
         return AppLocale.string("Reste \(remaining) · passe à \(choice.newAmount.asAmount(for: currency))")
     }
 
-    /// « Loisirs & sport passe de 150.00 à 47.80 prévus pour novembre. »
+    /// « Loisirs & sport passe de 150 à 47.80 prévus pour novembre. »
     private func impactNote(for choice: CatchUpPlan.Choice) -> String {
         let from = choice.line.amount.asAmount(for: currency)
         let to = choice.newAmount.asAmount(for: currency)

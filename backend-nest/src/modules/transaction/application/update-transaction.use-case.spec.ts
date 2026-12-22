@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { Buffer } from 'node:buffer';
 import { UpdateTransactionUseCase } from './update-transaction.use-case';
 import { TRANSACTION_REPOSITORY } from '../domain/ports/transaction-repository.port';
+import { USER_REPOSITORY } from '@modules/user/domain/ports/user-repository.port';
 import { CacheService } from '@modules/cache/cache.service';
 import { CurrencyService } from '@modules/currency/currency.service';
 import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
@@ -23,6 +24,8 @@ const mockEntity: Transaction = {
   id: 'txn-1',
   budgetId: 'budget-1',
   budgetLineId: null,
+  accountId: null,
+  assetId: null,
   amount: 50,
   name: 'Restaurant',
   kind: 'expense',
@@ -38,6 +41,9 @@ const mockEntity: Transaction = {
   sourceSavingsGoalId: null,
   sourceSavingsGoalName: null,
 };
+
+const CHANTIER_ID = '123e4567-e89b-42d3-a456-000000000007';
+const ARCHIVED_ID = '123e4567-e89b-42d3-a456-000000000008';
 
 describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => {
   let useCase: UpdateTransactionUseCase;
@@ -59,6 +65,8 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
       findMutationContext: jest.fn().mockResolvedValue({
         budgetId: 'budget-1',
         budgetLineId: null,
+        accountId: null,
+        assetId: null,
         kind: 'expense',
         amount: 50,
         sourceSavingsGoalId: null,
@@ -84,6 +92,32 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
         { provide: CacheService, useValue: mockCache },
         { provide: CurrencyService, useValue: mockCurrency },
         { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudget },
+        {
+          provide: USER_REPOSITORY,
+          useValue: {
+            findSideAccounts: async () =>
+              [
+                {
+                  id: '123e4567-e89b-42d3-a456-000000000001',
+                  separatedFromBudget: false,
+                },
+                {
+                  id: '123e4567-e89b-42d3-a456-000000000002',
+                  separatedFromBudget: false,
+                },
+                { id: CHANTIER_ID, separatedFromBudget: true },
+                {
+                  id: ARCHIVED_ID,
+                  separatedFromBudget: false,
+                  archivedAt: '2026-10-01T00:00:00.000Z',
+                },
+              ].map((account) => ({
+                direction: 'own',
+                archivedAt: null,
+                ...account,
+              })),
+          },
+        },
         {
           provide: SAVINGS_GOAL_WITHDRAWAL_POLICY,
           useValue: mockWithdrawalPolicy,
@@ -344,6 +378,195 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
         useCase.execute('txn-1', { kind: 'saving' }, mockUser),
       ).rejects.toThrow(BusinessException);
       expect(mockRepo.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('account of the movement (PUL-378)', () => {
+    const revolutId = '123e4567-e89b-42d3-a456-000000000002';
+
+    it('CA11: moves a free movement to another account (Restaurant to Revolut)', async () => {
+      await useCase.execute('txn-1', { accountId: revolutId }, mockUser);
+
+      expect(mockRepo.update.mock.calls[0][1]).toEqual({
+        accountId: revolutId,
+      });
+    });
+
+    it('PUL-388: accepts a separated account, refuses an archived one being set', async () => {
+      await useCase.execute('txn-1', { accountId: CHANTIER_ID }, mockUser);
+      expect(mockRepo.update.mock.calls[0][1]).toEqual({
+        accountId: CHANTIER_ID,
+      });
+
+      await expect(
+        useCase.execute('txn-1', { accountId: ARCHIVED_ID }, mockUser),
+      ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
+      expect(mockRepo.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('PUL-388: keeps an archived account the movement already holds', async () => {
+      mockRepo.findMutationContext.mockResolvedValue({
+        budgetId: 'budget-1',
+        budgetLineId: null,
+        accountId: ARCHIVED_ID,
+        kind: 'expense',
+        amount: 50,
+        sourceSavingsGoalId: null,
+        sourceSavingsGoalName: null,
+      });
+
+      await useCase.execute('txn-1', { accountId: ARCHIVED_ID }, mockUser);
+
+      expect(mockRepo.update.mock.calls[0][1]).toEqual({
+        accountId: ARCHIVED_ID,
+      });
+    });
+
+    it('clears the account with an explicit null', async () => {
+      await useCase.execute('txn-1', { accountId: null }, mockUser);
+
+      expect(mockRepo.update.mock.calls[0][1]).toEqual({ accountId: null });
+    });
+
+    it('CA26: an update without the account keeps it, without tags', async () => {
+      await useCase.execute('txn-1', { amount: 90 }, mockUser);
+
+      expect(mockRepo.update.mock.calls[0][1]).not.toHaveProperty('accountId');
+    });
+
+    it('CA26: an update without the account keeps it, with tags', async () => {
+      await useCase.execute(
+        'txn-1',
+        { amount: 90, tagIds: ['123e4567-e89b-42d3-a456-000000000003'] },
+        mockUser,
+      );
+
+      expect(mockRepo.update.mock.calls[0][1]).not.toHaveProperty('accountId');
+    });
+
+    it('CA4: ignores an account sent for a movement allocated to a prévision', async () => {
+      mockRepo.findMutationContext.mockResolvedValue({
+        budgetId: 'budget-1',
+        budgetLineId: 'line-courses',
+        accountId: null,
+        assetId: null,
+        kind: 'expense',
+        amount: 120,
+        sourceSavingsGoalId: null,
+        sourceSavingsGoalName: null,
+      });
+
+      await useCase.execute(
+        'txn-1',
+        { name: 'Courses Migros', accountId: revolutId },
+        mockUser,
+      );
+
+      expect(mockRepo.update.mock.calls[0][1]).toEqual({
+        name: 'Courses Migros',
+      });
+    });
+  });
+
+  describe('counterpart assetId (PUL-396)', () => {
+    const budgetAccountId = '123e4567-e89b-42d3-a456-000000000001';
+    const otherBudgetAccountId = '123e4567-e89b-42d3-a456-000000000002';
+
+    it('updates and clears assetId on a free income already carrying one', async () => {
+      mockRepo.findMutationContext.mockResolvedValue({
+        budgetId: 'budget-1',
+        budgetLineId: null,
+        accountId: budgetAccountId,
+        assetId: CHANTIER_ID,
+        kind: 'income',
+        amount: 2000,
+        sourceSavingsGoalId: null,
+        sourceSavingsGoalName: null,
+      });
+
+      await useCase.execute(
+        'txn-1',
+        { assetId: otherBudgetAccountId },
+        mockUser,
+      );
+      expect(mockRepo.update.mock.calls[0][1]).toEqual({
+        assetId: otherBudgetAccountId,
+      });
+
+      await useCase.execute('txn-1', { assetId: null }, mockUser);
+      expect(mockRepo.update.mock.calls[1][1]).toEqual({ assetId: null });
+    });
+
+    it('clears assetId when kind changes without an explicit assetId', async () => {
+      mockRepo.findMutationContext.mockResolvedValue({
+        budgetId: 'budget-1',
+        budgetLineId: null,
+        accountId: budgetAccountId,
+        assetId: CHANTIER_ID,
+        kind: 'income',
+        amount: 2000,
+        sourceSavingsGoalId: null,
+        sourceSavingsGoalName: null,
+      });
+
+      await useCase.execute('txn-1', { kind: 'expense' }, mockUser);
+      expect(mockRepo.update.mock.calls[0][1]).toEqual({
+        kind: 'expense',
+        assetId: null,
+      });
+    });
+
+    it('ignores assetId on an allocated transaction', async () => {
+      mockRepo.findMutationContext.mockResolvedValue({
+        budgetId: 'budget-1',
+        budgetLineId: 'line-1',
+        accountId: null,
+        assetId: null,
+        kind: 'expense',
+        amount: 50,
+        sourceSavingsGoalId: null,
+        sourceSavingsGoalName: null,
+      });
+
+      await useCase.execute(
+        'txn-1',
+        { name: 'Updated', assetId: CHANTIER_ID },
+        mockUser,
+      );
+
+      expect(mockRepo.update.mock.calls[0][1]).toEqual({ name: 'Updated' });
+    });
+
+    it('rejects non-null assetId on a savings-goal withdrawal and omits assetId from withdrawal patch', async () => {
+      mockRepo.findMutationContext.mockResolvedValue({
+        budgetId: 'budget-1',
+        budgetLineId: null,
+        accountId: budgetAccountId,
+        assetId: null,
+        kind: 'income',
+        amount: 500,
+        sourceSavingsGoalId: 'goal-1',
+        sourceSavingsGoalName: 'Vacances',
+      });
+
+      await expect(
+        useCase.execute('txn-1', { assetId: CHANTIER_ID }, mockUser),
+      ).rejects.toMatchObject({
+        code: 'ERR_SAVINGS_GOAL_WITHDRAWAL_TRANSACTION_INVALID',
+      });
+      expect(mockRepo.updateWithdrawal).not.toHaveBeenCalled();
+
+      await useCase.execute(
+        'txn-1',
+        { name: 'Retrait vacances', assetId: null },
+        mockUser,
+      );
+      expect(mockRepo.updateWithdrawal.mock.calls[0][1]).toEqual({
+        name: 'Retrait vacances',
+      });
+      expect(mockRepo.updateWithdrawal.mock.calls[0][1]).not.toHaveProperty(
+        'assetId',
+      );
     });
   });
 });

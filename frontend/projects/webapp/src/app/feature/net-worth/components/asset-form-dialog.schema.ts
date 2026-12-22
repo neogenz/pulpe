@@ -1,9 +1,16 @@
 import {
   assetCreateSchema,
+  bankBalance,
+  bankBreakdown,
+  toCents,
   assetUpdateSchema,
+  isAccountOffered,
+  offersBudgetFunding,
+  type AccountListRequest,
   type Asset,
   type AssetCategory,
   type AssetDirection,
+  type SideAccount,
   type SupportedCurrency,
 } from 'pulpe-shared';
 import type { CategoryChoice } from '@core/asset/asset-category';
@@ -23,6 +30,14 @@ export interface AssetFormValue {
   /** Always a magnitude; `isOverdraft` carries the sign of an account. */
   value: number | null;
   isOverdraft: boolean;
+  /** « Compter dans mon budget du mois »: off sets the account apart from the budget. */
+  countedInBudget: boolean;
+  /** « Cet argent est sur un de tes comptes ? »: the budget account the money comes from, `null` for « Non ». */
+  fundedFromAssetId: string | null;
+  /** « Son argent est sur »: the budget account that holds a separated account's money, `null` for « Aucun ». */
+  holdingAccountId: string | null;
+  /** « Cet argent compte-t-il déjà dans ton budget ? »: `null` until the person answers, no default. */
+  fundedFromBudget: boolean | null;
 }
 
 export const NEW_CATEGORY_PREFIX = 'new:';
@@ -93,20 +108,116 @@ function toCategoryChoice(value: AssetFormValue): CategoryChoice {
 }
 
 // Only an account I own can be overdrawn; a debt is never negative.
-function signedValue(value: AssetFormValue): number {
+export function signedValue(value: AssetFormValue): number {
   const magnitude = value.value ?? 0;
   return value.direction === 'own' && value.isOverdraft && magnitude !== 0
     ? -magnitude
     : magnitude;
 }
 
-export function buildAssetCreate(value: AssetFormValue): AssetCreateRequest {
+/** The list of accounts the new account's money can come from (CA11, CA13). */
+export function creationSourceRequest(
+  value: AssetFormValue,
+): AccountListRequest {
+  return {
+    list: 'creationSource',
+    currency: value.currency,
+    direction: value.direction,
+    separatedFromBudget: !value.countedInBudget,
+    value: signedValue(value),
+  };
+}
+
+/** The budget accounts a separated account's money can be on (PUL-388). */
+export function holdingAccountRequest(
+  value: AssetFormValue,
+  original: Asset | null,
+): AccountListRequest {
+  return original
+    ? {
+        list: 'holdingAccount',
+        accountId: original.id,
+        currency: value.currency,
+        selectedId: original.holdingAccountId,
+      }
+    : { list: 'holdingAccount', currency: value.currency };
+}
+
+/** The source the money comes from, while the list still offers it (see `buildAssetCreate`). */
+export function offeredFundedFromId(
+  value: AssetFormValue,
+  accounts: readonly SideAccount[],
+): string | undefined {
+  return value.fundedFromAssetId !== null &&
+    isAccountOffered(
+      accounts,
+      creationSourceRequest(value),
+      value.fundedFromAssetId,
+    )
+    ? value.fundedFromAssetId
+    : undefined;
+}
+
+/** « Cet argent compte-t-il déjà dans ton budget ? » is shown for this form. */
+export function asksBudgetFunding(
+  value: AssetFormValue,
+  accounts: readonly SideAccount[],
+  baseCurrency: SupportedCurrency,
+): boolean {
+  return offersBudgetFunding({
+    fundedFromAssetId: offeredFundedFromId(value, accounts),
+    currency: value.currency,
+    baseCurrency,
+  });
+}
+
+/** The question is shown and still has no answer: « Ajouter » waits. */
+export function needsBudgetFundingAnswer(
+  value: AssetFormValue,
+  accounts: readonly SideAccount[],
+  baseCurrency: SupportedCurrency,
+): boolean {
+  return (
+    value.fundedFromBudget === null &&
+    asksBudgetFunding(value, accounts, baseCurrency)
+  );
+}
+
+/**
+ * `fundedFromAssetId` only goes out while the source is still offered: a value
+ * passed to 0, a debt, an account put back in the budget or another currency
+ * since the choice send nothing, so the server never refuses a stale choice.
+ */
+export function buildAssetCreate(
+  value: AssetFormValue,
+  accounts: readonly SideAccount[] = [],
+  baseCurrency: SupportedCurrency = value.currency,
+): AssetCreateRequest {
+  const fundedFromAssetId = offeredFundedFromId(value, accounts);
+  const holdingAccountId =
+    value.holdingAccountId !== null &&
+    value.direction === 'own' &&
+    !value.countedInBudget &&
+    isAccountOffered(
+      accounts,
+      holdingAccountRequest(value, null),
+      value.holdingAccountId,
+    )
+      ? value.holdingAccountId
+      : undefined;
+  const fundedFromBudget = asksBudgetFunding(value, accounts, baseCurrency)
+    ? (value.fundedFromBudget ?? undefined)
+    : undefined;
   return {
     asset: assetCreateWithoutCategorySchema.parse({
       name: value.name,
       currency: value.currency,
       direction: value.direction,
       value: signedValue(value),
+      separatedFromBudget: !value.countedInBudget,
+      ...(fundedFromAssetId && { fundedFromAssetId }),
+      ...(holdingAccountId && { holdingAccountId }),
+      ...(fundedFromBudget !== undefined && { fundedFromBudget }),
     }),
     category: toCategoryChoice(value),
   };
@@ -119,16 +230,44 @@ export function buildAssetCreate(value: AssetFormValue): AssetCreateRequest {
 export function buildAssetEdit(
   value: AssetFormValue,
   original: Asset,
+  held: readonly Asset[] = [],
 ): AssetEditRequest {
   const edit: AssetEditRequest = {};
   const name = value.name.trim();
-  if (name !== original.name) {
-    edit.updates = assetUpdateSchema.parse({ name });
+  const separatedFromBudget = !value.countedInBudget;
+  const updates = {
+    ...(name !== original.name && { name }),
+    ...(separatedFromBudget !== original.separatedFromBudget && {
+      separatedFromBudget,
+    }),
+    // Back in the budget, the database clears the link by itself.
+    ...(separatedFromBudget &&
+      value.holdingAccountId !== (original.holdingAccountId ?? null) && {
+        holdingAccountId: value.holdingAccountId,
+      }),
+  };
+  if (Object.keys(updates).length > 0) {
+    edit.updates = assetUpdateSchema.parse(updates);
   }
   if (value.categoryKey !== original.categoryId) {
     edit.category = toCategoryChoice(value);
   }
   const signed = signedValue(value);
-  if (signed !== original.latestValue) edit.value = signed;
+  // Switching apart turns the field to the account's own value; the bank's total
+  // typed back would count the held accounts twice, so no value is recorded.
+  if (separatedFromBudget && signed === bankBalance(original, held)) {
+    return edit;
+  }
+  // The typed value is the bank's: what the separated accounts hold is not the
+  // budget's. Switched apart in this edit, the account holds nothing anymore.
+  const recorded =
+    held.length > 0 && !separatedFromBudget
+      ? bankBreakdown({
+          totalCents: toCents(signed),
+          realizedBalance: 0,
+          chosen: held,
+        }).forBudget
+      : signed;
+  if (recorded !== original.latestValue) edit.value = recorded;
   return edit;
 }

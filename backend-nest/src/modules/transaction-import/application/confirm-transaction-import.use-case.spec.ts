@@ -29,24 +29,28 @@ const SALARY_LINE: AttachableLine = {
   name: 'Salaire',
   kind: 'income',
   amount: 5200,
+  separatedAccountName: null,
 };
 const GROCERIES_LINE: AttachableLine = {
   id: 'a2222222-2222-4222-8222-222222222222',
   name: 'Courses',
   kind: 'expense',
   amount: 600,
+  separatedAccountName: null,
 };
 const CAFE_LINE: AttachableLine = {
   id: 'a3333333-3333-4333-8333-333333333333',
   name: 'Café',
   kind: 'expense',
   amount: 50,
+  separatedAccountName: null,
 };
 const SAVING_LINE: AttachableLine = {
   id: 'a4444444-4444-4444-8444-444444444444',
   name: 'Épargne vacances',
   kind: 'saving',
   amount: 150,
+  separatedAccountName: null,
 };
 const LINES = [SALARY_LINE, GROCERIES_LINE, CAFE_LINE, SAVING_LINE];
 const user = { id: 'user-1' } as AuthenticatedUser;
@@ -58,7 +62,11 @@ const logger: InfoLogger = {
 } as unknown as InfoLogger;
 
 function setup(
-  options: { imported?: string[]; currency?: 'CHF' | 'EUR' } = {},
+  options: {
+    imported?: string[];
+    currency?: 'CHF' | 'EUR';
+    defaultAccountId?: string | null;
+  } = {},
 ) {
   const inserted: PlannedImport[][] = [];
   const repo = {
@@ -92,6 +100,7 @@ function setup(
       currency: options.currency ?? 'CHF',
       showCurrencySelector: false,
     })),
+    findDefaultAccountId: mock(async () => options.defaultAccountId ?? null),
   } as unknown as UserRepositoryPort;
   const cache = { invalidateForUser: mock(async () => {}) };
   const recalculation = { recalculate: mock(async () => {}) };
@@ -113,8 +122,10 @@ function setup(
       repo,
       cache as unknown as CacheService,
       recalculation as BudgetRecalculationPort,
+      users,
       logger,
     ),
+    users,
   };
 }
 
@@ -201,6 +212,25 @@ describe('PreviewTransactionImportUseCase', () => {
       // Pending: it will not be created, so nothing is suggested for it.
       null,
     ]);
+  });
+
+  // CA12, CA23: the separated account's name reaches the preview.
+  it('hands the name of a separated account to the preview', async () => {
+    const carreleur: AttachableLine = {
+      id: 'a5555555-5555-4555-8555-555555555555',
+      name: 'Carreleur',
+      kind: 'expense',
+      amount: 3000,
+      separatedAccountName: 'Chantier Dupont',
+    };
+    const { preview, repo } = setup();
+    repo.findAttachableLines.mockResolvedValue([...LINES, carreleur]);
+
+    const result = await preview.execute(sample, BUDGET_ID);
+
+    expect(result.budgetLines.at(-1)?.separatedAccountName).toBe(
+      'Chantier Dupont',
+    );
   });
 
   it('marks what a previous import already created', async () => {
@@ -349,6 +379,27 @@ describe('ConfirmTransactionImportUseCase', () => {
       budgetLineId: null,
       checkedAt: null,
     });
+  });
+
+  // CA32: free Réels of an import take the default account; CA4: attached
+  // ones follow their Prévision, the repository writes no account on them.
+  it('hands the default account to the batch for its free Réels', async () => {
+    const compteCourantId = 'c0000000-0000-4000-8000-000000000001';
+    ctx = setup({ defaultAccountId: compteCourantId });
+
+    await ctx.confirm.execute(
+      sample,
+      BUDGET_ID,
+      [{ position: 1, budgetLineId: SALARY_LINE.id }],
+      user,
+    );
+
+    expect(ctx.repo.insertAll).toHaveBeenCalledWith(
+      BUDGET_ID,
+      expect.any(Array),
+      compteCourantId,
+    );
+    expect(ctx.users.findDefaultAccountId).toHaveBeenCalledTimes(1);
   });
 
   it.each([

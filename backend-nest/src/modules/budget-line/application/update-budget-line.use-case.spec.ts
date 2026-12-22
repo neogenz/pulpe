@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { Buffer } from 'node:buffer';
 import { UpdateBudgetLineUseCase } from './update-budget-line.use-case';
 import { BUDGET_LINE_REPOSITORY } from '../domain/ports/budget-line-repository.port';
+import { USER_REPOSITORY } from '@modules/user/domain/ports/user-repository.port';
 import { CacheService } from '@modules/cache/cache.service';
 import { CurrencyService } from '@modules/currency/currency.service';
 import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
@@ -17,6 +18,7 @@ const mockEntity: BudgetLine = {
   templateLineId: null,
   savingsGoalId: null,
   assetId: null,
+  accountId: null,
   tagIds: [],
   spreadGroupId: null,
   savingsWithdrawalGroupId: null,
@@ -42,6 +44,34 @@ const mockUser: AuthenticatedUser = {
   accessToken: 'token',
   clientKey: Buffer.from('key'),
 };
+
+const ACCOUNTS: {
+  id: string;
+  direction: 'own' | 'owe';
+  archivedAt: string | null;
+  separatedFromBudget: boolean;
+}[] = [
+  '8a0f6c80-1234-4e5f-89ab-555555555555',
+  '8a0f6c80-1234-4e5f-89ab-777777777777',
+].map((id) => ({
+  id,
+  direction: 'own' as const,
+  archivedAt: null,
+  separatedFromBudget: id.endsWith('7'),
+}));
+const ARCHIVED_ID = '8a0f6c80-1234-4e5f-89ab-888888888888';
+ACCOUNTS.push({
+  id: '8a0f6c80-1234-4e5f-89ab-444444444444',
+  direction: 'owe',
+  archivedAt: null,
+  separatedFromBudget: false,
+});
+ACCOUNTS.push({
+  id: ARCHIVED_ID,
+  direction: 'own',
+  archivedAt: '2026-10-01T00:00:00.000Z',
+  separatedFromBudget: false,
+});
 
 describe('UpdateBudgetLineUseCase', () => {
   let useCase: UpdateBudgetLineUseCase;
@@ -71,6 +101,10 @@ describe('UpdateBudgetLineUseCase', () => {
         { provide: CacheService, useValue: mockCache },
         { provide: CurrencyService, useValue: mockCurrency },
         { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudget },
+        {
+          provide: USER_REPOSITORY,
+          useValue: { findSideAccounts: async () => ACCOUNTS },
+        },
         {
           provide: `INFO_LOGGER:${UpdateBudgetLineUseCase.name}`,
           useValue: {
@@ -225,7 +259,7 @@ describe('UpdateBudgetLineUseCase', () => {
   });
 
   describe('asset link', () => {
-    const assetId = '8a0f6c80-1234-4e5f-89ab-444444444444';
+    const ownId = '8a0f6c80-1234-4e5f-89ab-555555555555';
     const patchSentToRepo = () => mockRepo.update.mock.calls[0][1];
 
     it('keeps the link when the patch has no assetId and no new kind', async () => {
@@ -261,11 +295,11 @@ describe('UpdateBudgetLineUseCase', () => {
     it('writes the new asset, with or without a kind change', async () => {
       await useCase.execute(
         mockEntity.id,
-        { id: mockEntity.id, kind: 'income', assetId },
+        { id: mockEntity.id, kind: 'income', assetId: ownId },
         mockUser,
       );
 
-      expect(patchSentToRepo().assetId).toBe(assetId);
+      expect(patchSentToRepo().assetId).toBe(ownId);
     });
 
     it('unlinks on an explicit null', async () => {
@@ -276,6 +310,107 @@ describe('UpdateBudgetLineUseCase', () => {
       );
 
       expect(patchSentToRepo().assetId).toBeNull();
+    });
+  });
+
+  describe('account (PUL-378)', () => {
+    const compteCourantId = '8a0f6c80-1234-4e5f-89ab-555555555555';
+    const patchSentToRepo = () => mockRepo.update.mock.calls[0][1];
+
+    it('CA26: an update without the account keeps it, without tags', async () => {
+      await useCase.execute(
+        mockEntity.id,
+        { id: mockEntity.id, amount: 1500 },
+        mockUser,
+      );
+
+      expect(patchSentToRepo()).not.toHaveProperty('accountId');
+    });
+
+    it('CA26: an update without the account keeps it, with tags', async () => {
+      await useCase.execute(
+        mockEntity.id,
+        {
+          id: mockEntity.id,
+          amount: 1500,
+          tagIds: ['8a0f6c80-1234-4e5f-89ab-666666666666'],
+        },
+        mockUser,
+      );
+
+      expect(patchSentToRepo()).not.toHaveProperty('accountId');
+    });
+
+    it('writes the account and keeps it across a kind change', async () => {
+      await useCase.execute(
+        mockEntity.id,
+        { id: mockEntity.id, kind: 'income', accountId: compteCourantId },
+        mockUser,
+      );
+
+      expect(patchSentToRepo().accountId).toBe(compteCourantId);
+    });
+
+    // PUL-388: only a choice being set or changed is checked against the list.
+    it('accepts a separated account', async () => {
+      await useCase.execute(
+        mockEntity.id,
+        { id: mockEntity.id, accountId: ACCOUNTS[1].id },
+        mockUser,
+      );
+
+      expect(patchSentToRepo().accountId).toBe(ACCOUNTS[1].id);
+    });
+
+    it('refuses an archived account being set', async () => {
+      await expect(
+        useCase.execute(
+          mockEntity.id,
+          { id: mockEntity.id, accountId: ARCHIVED_ID },
+          mockUser,
+        ),
+      ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
+      expect(mockRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('keeps an archived account the line already holds', async () => {
+      mockRepo.findById.mockResolvedValue({
+        ...mockEntity,
+        accountId: ARCHIVED_ID,
+      });
+
+      await useCase.execute(
+        mockEntity.id,
+        { id: mockEntity.id, accountId: ARCHIVED_ID },
+        mockUser,
+      );
+
+      expect(patchSentToRepo().accountId).toBe(ARCHIVED_ID);
+    });
+
+    it('accepts null to clear the account of an archived one', async () => {
+      mockRepo.findById.mockResolvedValue({
+        ...mockEntity,
+        accountId: ARCHIVED_ID,
+      });
+
+      await useCase.execute(
+        mockEntity.id,
+        { id: mockEntity.id, accountId: null },
+        mockUser,
+      );
+
+      expect(patchSentToRepo().accountId).toBeNull();
+    });
+
+    it('a kind change without the account leaves it untouched', async () => {
+      await useCase.execute(
+        mockEntity.id,
+        { id: mockEntity.id, kind: 'income' },
+        mockUser,
+      );
+
+      expect(patchSentToRepo()).not.toHaveProperty('accountId');
     });
   });
 
@@ -325,5 +460,55 @@ describe('UpdateBudgetLineUseCase', () => {
     ).rejects.toThrow('recalc failed');
 
     expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
+  });
+
+  describe('counterpart (PUL-392)', () => {
+    const livretId = '8a0f6c80-1234-4e5f-89ab-555555555555';
+    const chantierId = '8a0f6c80-1234-4e5f-89ab-777777777777';
+    const stored = {
+      ...mockEntity,
+      kind: 'expense' as const,
+      assetId: livretId,
+    };
+
+    it('refuses a counterpart the list does not offer and writes nothing', async () => {
+      await expect(
+        useCase.execute(
+          mockEntity.id,
+          { id: mockEntity.id, assetId: livretId },
+          mockUser,
+        ),
+      ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
+      expect(mockRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('keeps a stored choice the list no longer offers, with the same triple', async () => {
+      mockRepo.findById.mockResolvedValue(stored);
+
+      await useCase.execute(
+        mockEntity.id,
+        { id: mockEntity.id, amount: 1500, assetId: livretId },
+        mockUser,
+      );
+
+      expect(mockRepo.update).toHaveBeenCalled();
+    });
+
+    it('refuses the same counterpart once the « Compte » changes', async () => {
+      mockRepo.findById.mockResolvedValue({
+        ...stored,
+        kind: 'saving',
+        accountId: null,
+      });
+
+      await expect(
+        useCase.execute(
+          mockEntity.id,
+          { id: mockEntity.id, accountId: chantierId },
+          mockUser,
+        ),
+      ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
+      expect(mockRepo.update).not.toHaveBeenCalled();
+    });
   });
 });

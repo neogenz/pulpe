@@ -70,7 +70,9 @@ interface BudgetUsage {
         </div>
       } @else {
         <div class="flex flex-col gap-4">
-          <p class="text-body-large text-on-surface">
+          <p
+            class="ph-no-capture amounts-visible text-body-large text-on-surface"
+          >
             {{
               'template.usedInBudgets'
                 | transloco: { name: data.templateName, count: budgetCount() }
@@ -86,7 +88,7 @@ interface BudgetUsage {
                 @for (budget of budgets(); track budget.id) {
                   <mat-card
                     appearance="outlined"
-                    class="cursor-pointer transition-all hover:bg-surface-container-highest focus-visible:outline-primary"
+                    class="cursor-pointer transition-colors hover:bg-surface-container-highest focus-visible:outline-primary"
                     (click)="navigateToBudget(budget)"
                     role="button"
                     tabindex="0"
@@ -108,7 +110,7 @@ interface BudgetUsage {
                           </div>
                           @if (budget.description) {
                             <div
-                              class="text-body-small text-on-surface-variant"
+                              class="ph-no-capture amounts-visible text-body-small text-on-surface-variant"
                             >
                               {{ budget.description }}
                             </div>

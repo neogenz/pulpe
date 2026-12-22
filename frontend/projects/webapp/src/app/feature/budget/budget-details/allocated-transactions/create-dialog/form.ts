@@ -113,14 +113,14 @@ interface CreateAllocatedTransactionModel {
             <span class="text-label-small text-on-surface-variant">
               {{ 'savingsGoals.currentBalance' | transloco }}
               <span class="ph-no-capture">{{
-                confirmedBalance()! | appCurrency: currency() : '1.0-2'
+                confirmedBalance()! | appCurrency: currency()
               }}</span>
             </span>
           }
           <span class="text-label-small text-on-surface-variant">
             {{ 'budgetLine.remainingPlannedWithdrawal' | transloco }}
             <span class="ph-no-capture">{{
-              realization.remainingAmount | appCurrency: currency() : '1.0-2'
+              realization.remainingAmount | appCurrency: currency()
             }}</span>
           </span>
         </div>
@@ -192,7 +192,7 @@ interface CreateAllocatedTransactionModel {
           }}</span>
           <mat-slide-toggle
             [formField]="transactionForm.isChecked"
-            [attr.aria-label]="'transactionForm.checkedToggle' | transloco"
+            [aria-label]="'transactionForm.checkedToggle' | transloco"
           />
         }
       </div>

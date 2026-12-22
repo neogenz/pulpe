@@ -93,15 +93,23 @@ final class BudgetDetailsProjector {
         syncStore: SyncStateStore,
         searchText: String
     ) -> BudgetDetailsScreenState {
+        // Indexed over both sides: a separated prévision opens its detail page like any other.
         let consumptionByLineId = makeConsumptionIndex(
-            budgetLines: dataStore.budgetLines,
-            transactions: dataStore.transactions
+            budgetLines: dataStore.storedBudgetLines,
+            transactions: dataStore.storedTransactions
         )
-        let lineById = makeLineByIdIndex(budgetLines: dataStore.budgetLines)
+        let lineById = makeLineByIdIndex(budgetLines: dataStore.storedBudgetLines)
         let transactionsByLineId = makeTransactionsByLineIdIndex(
-            transactions: dataStore.transactions
+            transactions: dataStore.storedTransactions
         )
         let sections = makeSections(
+            dataStore: dataStore,
+            filtersStore: filtersStore,
+            syncStore: syncStore,
+            searchText: searchText,
+            consumptionByLineId: consumptionByLineId
+        )
+        let separated = makeSeparatedSections(
             dataStore: dataStore,
             filtersStore: filtersStore,
             syncStore: syncStore,
@@ -121,6 +129,7 @@ final class BudgetDetailsProjector {
                 syncStore: syncStore,
                 searchText: searchText,
                 sections: sections,
+                separated: separated,
                 free: free,
                 consumptionByLineId: consumptionByLineId,
                 lineById: lineById,
@@ -137,6 +146,7 @@ final class BudgetDetailsProjector {
         let syncStore: SyncStateStore
         let searchText: String
         let sections: [BudgetDetailsScreenState.Section]
+        let separated: [BudgetDetailsScreenState.SeparatedSection]
         let free: [BudgetDetailsScreenState.FreeTransactionItem]
         let consumptionByLineId: [String: BudgetFormulas.Consumption]
         let lineById: [String: BudgetLine]
@@ -163,39 +173,35 @@ final class BudgetDetailsProjector {
             ),
             rollover: makeRollover(dataStore: ctx.dataStore),
             sections: ctx.sections,
+            separated: ctx.separated,
             free: ctx.free,
             kindCounts: ctx.filtersStore.kindCounts(
                 for: ctx.dataStore.budgetLines,
                 consumptionByLineId: ctx.consumptionByLineId
             ),
             checkedCounts: ctx.filtersStore.checkedCounts(
-                for: ctx.dataStore.budgetLines,
+                for: ctx.dataStore.storedBudgetLines,
                 consumptionByLineId: ctx.consumptionByLineId
             ),
+            canCatchUp: makeCanCatchUp(ctx),
             pagerMonths: makePagerMonths(from: ctx.dataStore.pagerMonths),
             typeFilter: ctx.filtersStore.typeFilter,
             checkedFilter: ctx.filtersStore.checkedFilter,
             isShowingOnlyUnchecked: ctx.filtersStore.isShowingOnlyUnchecked,
             canPostpone: ctx.dataStore.hasNextMonthBudget,
             nextMonthLabel: ctx.dataStore.nextMonthLabel,
-            canShowEmptyChecked: makeCanShowEmptyChecked(
-                dataStore: ctx.dataStore,
-                filtersStore: ctx.filtersStore,
-                searchText: ctx.searchText,
-                sections: ctx.sections,
-                free: ctx.free
-            ),
+            canShowEmptyChecked: makeCanShowEmptyChecked(ctx),
             canShowEmptyOver: makeCanShowEmptyOver(ctx),
             consumptionByLineId: ctx.consumptionByLineId,
             lineById: ctx.lineById,
             transactionsByLineId: ctx.transactionsByLineId,
             referencedTagIds: makeReferencedTagIds(
-                budgetLines: ctx.dataStore.budgetLines,
-                transactions: ctx.dataStore.transactions
+                budgetLines: ctx.dataStore.storedBudgetLines,
+                transactions: ctx.dataStore.storedTransactions
             ),
             checkedTickHash: makeCheckedTickHash(
-                budgetLines: ctx.dataStore.budgetLines,
-                transactions: ctx.dataStore.transactions
+                budgetLines: ctx.dataStore.storedBudgetLines,
+                transactions: ctx.dataStore.storedTransactions
             )
         )
     }
@@ -211,18 +217,21 @@ final class BudgetDetailsProjector {
         )
     }
 
-    private static func makeCanShowEmptyChecked(
-        dataStore: BudgetDataStore,
-        filtersStore: FiltersStore,
-        searchText: String,
-        sections: [BudgetDetailsScreenState.Section],
-        free: [BudgetDetailsScreenState.FreeTransactionItem]
-    ) -> Bool {
-        searchText.isEmpty
-            && filtersStore.isShowingOnlyUnchecked
-            && sections.isEmpty
-            && free.isEmpty
-            && (!dataStore.budgetLines.isEmpty || !dataStore.transactions.isEmpty)
+    private static func makeCanShowEmptyChecked(_ ctx: AssemblyContext) -> Bool {
+        ctx.searchText.isEmpty
+            && ctx.filtersStore.isShowingOnlyUnchecked
+            && ctx.sections.isEmpty
+            && ctx.separated.isEmpty
+            && ctx.free.isEmpty
+            && (!ctx.dataStore.budgetLines.isEmpty || !ctx.dataStore.transactions.isEmpty)
+    }
+
+    private static func makeCanCatchUp(_ ctx: AssemblyContext) -> Bool {
+        FiltersStore.checkedCounts(
+            for: ctx.dataStore.budgetLines,
+            typeFilter: ctx.filtersStore.typeFilter,
+            consumptionByLineId: ctx.consumptionByLineId
+        ).over > 0
     }
 
     /// Counts overruns across every kind: a type filter that hides the overrun dépenses
@@ -232,7 +241,7 @@ final class BudgetDetailsProjector {
             && ctx.filtersStore.checkedFilter == .over
             && !ctx.dataStore.budgetLines.isEmpty
             && FiltersStore.checkedCounts(
-                for: ctx.dataStore.budgetLines,
+                for: ctx.dataStore.storedBudgetLines,
                 typeFilter: .all,
                 consumptionByLineId: ctx.consumptionByLineId
             ).over == 0

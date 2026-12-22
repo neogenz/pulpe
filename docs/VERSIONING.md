@@ -105,7 +105,7 @@ Sept variables d'env pilotent ce gate côté backend, validées par Zod (`backen
 La dernière version web vient de `backend-nest/package.json`, embarqué dans l'artifact.
 Les politiques minimales restent dans Railway (env Production).
 
-Android n'a pas d'équivalent public au lookup App Store. `LATEST_ANDROID_VERSION` se bump donc à la main à chaque release, et `MIN_ANDROID_VERSION` doit rester ≤ `LATEST_ANDROID_VERSION` — un refine Zod refuse le boot sinon.
+Android n'a pas d'équivalent public au lookup App Store. `LATEST_ANDROID_VERSION` se bump donc à la main, une fois la version disponible sur Play. L'app Android ne lit que `minVersion` (`android/src/core/system/system-store.ts`) : une valeur en retard n'a aucun effet pour l'utilisateur. Elle compte seulement avant de relever le plancher, car `MIN_ANDROID_VERSION` doit rester ≤ `LATEST_ANDROID_VERSION` — un refine Zod refuse le boot sinon.
 
 ### iOS : la version publiée se résout toute seule
 
@@ -132,6 +132,15 @@ Bumper `MIN_IOS_VERSION` / `MIN_WEB_VERSION` / `MIN_ANDROID_VERSION` **uniquemen
 Hors ces cas, `MIN_*` reste figé. Une release web classique ne modifie aucune variable
 de version ; l'iOS continue d'utiliser son fallback `LATEST_IOS_VERSION`, tandis que
 `LATEST_ANDROID_VERSION` suit manuellement la version réellement disponible sur Play.
+
+### Planchers en attente
+
+Un plancher en attente est un relèvement de `MIN_*` que la release suivante doit proposer, sans le faire d'avance. Chaque entrée dit quelle version le déclenche et pourquoi ; on la retire une fois le plancher relevé.
+
+- **PUL-388 (séparer un compte de mon budget).** La version qui livre l'epic doit devenir le minimum iOS et Android. Raison : les apps plus anciennes proposent encore les comptes séparés dans « Compte », et un mouvement qu'elles y mettent quitte le budget sans qu'elles le sachent ; elles enregistrent aussi encore le solde tapé comme valeur du compte, et leur « Modifier » d'un compte qui porte un compte séparé (« Son argent est sur ») enregistre le solde bancaire tapé entier, si bien que l'argent séparé compte deux fois ; elles appellent « Dette remboursée » une Dépense versée sur un compte et y affichent l'aide d'une dette, et leur Épargne ou Revenu avec un compte d'en face sur un « Compte » séparé est refusé (400).
+  - `MIN_IOS_VERSION` peut s'armer d'avance : le plancher servi est borné par la version App Store téléchargeable.
+  - `MIN_ANDROID_VERSION` ne se relève qu'après la disponibilité sur Play, jamais avant.
+  - Rien n'est relevé par le code ni par la release sans confirmation explicite.
 
 ### Procédure de rollout
 

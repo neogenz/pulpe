@@ -259,7 +259,7 @@ describe('GoalMonthTimeline', () => {
     expect(nested()).not.toContain('sm:hidden');
     expect(
       query('goal-plan-real-transaction').nativeElement.textContent,
-    ).toContain('559.00');
+    ).toContain('559 CHF');
     expect(row().textContent).toContain('À pointer');
   });
 

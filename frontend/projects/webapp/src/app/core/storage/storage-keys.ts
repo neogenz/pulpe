@@ -30,6 +30,20 @@ export const STORAGE_KEYS = {
   FIRST_TRANSACTION_RECORDED: 'pulpe-first-transaction-recorded',
   // Dashboard: the last closed month whose recap was dismissed, as "YYYY-MM"
   DASHBOARD_MONTH_RECAP_SEEN: 'pulpe-dashboard-month-recap-seen',
+  // Dashboard: the Android closed-test invitation was dismissed
+  ANDROID_BETA_INVITE_DISMISSED: 'pulpe-android-beta-invite-dismissed',
+
+  // Net worth: the Types folded on this device, by category id (or "overdrafts")
+  NET_WORTH_COLLAPSED_TYPES: 'pulpe-net-worth-collapsed-types',
+  // Net worth: the explainer opened by itself once on this device
+  NET_WORTH_INTRO_SEEN: 'pulpe-net-worth-intro-seen',
+  // Net worth: the « Séparé du budget » guide opened once on this device
+  SEPARATED_GUIDE_SEEN: 'pulpe-separated-guide-seen',
+
+  // Comparer avec mes comptes: the guide opened by itself once on this device
+  RECONCILE_GUIDE_SEEN: 'pulpe-reconcile-guide-seen',
+  // Comparer avec mes comptes: names and sides of the free rows, never amounts
+  RECONCILE_FREE_ACCOUNTS: 'pulpe-reconcile-free-accounts',
 
   // Currency snapshot — read at bootstrap to pick the formatting locale (fr-CH / fr-FR)
   SETTINGS_CURRENCY: 'pulpe-settings-currency',

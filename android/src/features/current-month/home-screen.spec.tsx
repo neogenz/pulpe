@@ -1,7 +1,11 @@
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
 
-import HomeScreen from "@/app/(main)/(tabs)/home";
+import HomeScreen from "@/app/(main)/(tabs)/(home)/home";
+import {
+  keepReconcileDraft,
+  pendingReconcileResume,
+} from "@/features/current-month/reconcile-draft";
 
 const mockRefresh = jest.fn(async () => undefined);
 const mockCurrentMonth = { status: "loading" } as Record<string, unknown>;
@@ -18,7 +22,13 @@ const mockReminders = {
   enable: jest.fn(),
 };
 
-jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
+const mockRefetchStaleList = jest.fn();
+jest.mock("expo-router", () => ({
+  router: { push: jest.fn() },
+  useFocusEffect: (effect: () => void) => effect(),
+  useIsFocused: () => true,
+  useNavigationContainerRef: jest.fn(),
+}));
 jest.mock("react-native-safe-area-context", () => ({
   SafeAreaView: jest.requireActual("react-native").View,
 }));
@@ -180,27 +190,52 @@ jest.mock("@/core/linking/deep-links", () => ({
 jest.mock("@/core/notifications/use-reminder-priming", () => ({
   useReminderPriming: () => mockReminders,
 }));
+jest.mock("@/core/notifications/use-weekly-recap-sync", () => ({
+  useWeeklyRecapSync: jest.fn(),
+}));
+jest.mock("@/features/feedback/use-automatic-feedback-prompt", () => ({
+  useAutomaticFeedbackPrompt: () => ({
+    promptNumber: null,
+    dismiss: jest.fn(),
+  }),
+}));
+jest.mock("@/features/feedback/components/feedback-sheet", () => ({
+  FeedbackSheet: () => null,
+}));
 jest.mock("@/core/tips/tips-store", () => ({ dismissTip: jest.fn() }));
 jest.mock("@/core/tips/tooltip", () => ({ Tooltip: () => null }));
 jest.mock("@/features/current-month/current-month-queries", () => ({
   useCurrentMonth: () => mockCurrentMonth,
+  currentBudgetPeriod: () => ({ month: 8, year: 2026 }),
+}));
+jest.mock("@/features/current-month/use-movement-editor", () => ({
+  useMovementEditor: () => ({ edit: jest.fn(), isOpen: false, element: null }),
 }));
 jest.mock("@/features/budgets/budget-queries", () => ({
   useBudgetList: () => mockBudgets,
+  refetchStaleBudgetList: () => mockRefetchStaleList(),
 }));
 jest.mock("@/features/budgets/toggle-check-mutation", () => ({
   useToggleCheck: () => mockToggle,
   usePendingCheck: () => () => false,
 }));
+const mockHeroInput = jest.fn();
 jest.mock("@/features/current-month/home-hero-presentation", () => ({
-  heroPresentation: () => ({ absorbsEnvelopeOverrun: false }),
+  heroPresentation: (input: unknown) => {
+    mockHeroInput(input);
+    return { absorbsEnvelopeOverrun: false };
+  },
 }));
 jest.mock("@/features/current-month/components/home-hero-card", () => {
   const { Pressable, Text } = jest.requireActual("react-native");
   return {
-    HomeHeroCard: ({ onPressMetrics }: { onPressMetrics: () => void }) => (
-      <Pressable onPress={onPressMetrics}>
-        <Text>open-realized</Text>
+    HomeHeroCard: ({
+      onPressCalculation,
+    }: {
+      onPressCalculation: () => void;
+    }) => (
+      <Pressable onPress={onPressCalculation}>
+        <Text>open-calculation</Text>
       </Pressable>
     ),
   };
@@ -213,19 +248,29 @@ jest.mock("@/features/current-month/components/home-hero-skeleton", () => {
     ),
   };
 });
-jest.mock("@/features/current-month/components/drift-card", () => ({
-  DriftCard: () => null,
-}));
 jest.mock("@/features/current-month/components/savings-done-card", () => ({
   SavingsDoneCard: () => null,
 }));
-jest.mock("@/features/current-month/components/activity-card", () => ({
-  ActivityCard: () => null,
-}));
-jest.mock("@/features/current-month/components/realized-balance-sheet", () => {
+jest.mock(
+  "@/features/current-month/components/recent-movements-section",
+  () => ({ RecentMovementsSection: () => null }),
+);
+jest.mock("@/features/current-month/components/home-start-card", () => {
+  const { Text } = jest.requireActual("react-native");
+  return { HomeStartCard: () => <Text>start-card</Text> };
+});
+jest.mock("@/features/current-month/components/home-no-budget-view", () => {
+  const { Text } = jest.requireActual("react-native");
+  return {
+    HomeNoBudgetView: ({ monthName }: { monthName: string }) => (
+      <Text>{`no-budget:${monthName}`}</Text>
+    ),
+  };
+});
+jest.mock("@/features/current-month/components/calculation-sheet", () => {
   const { Pressable, Text } = jest.requireActual("react-native");
   return {
-    RealizedBalanceSheet: ({
+    CalculationSheet: ({
       isVisible,
       onReconcile,
     }: {
@@ -234,7 +279,7 @@ jest.mock("@/features/current-month/components/realized-balance-sheet", () => {
     }) =>
       isVisible && onReconcile ? (
         <Pressable onPress={onReconcile}>
-          <Text>reconcile-from-realized</Text>
+          <Text>reconcile-from-calculation</Text>
         </Pressable>
       ) : null,
   };
@@ -252,15 +297,13 @@ jest.mock(
         onDismiss,
         onRecorded,
         onRecordFailed,
-        onViewItemsToCheck,
       }: {
         isVisible: boolean;
         budgetId: string;
-        month: { rollover: number } | null;
+        month: { available: number } | null;
         onDismiss: () => void;
         onRecorded: () => void;
         onRecordFailed?: () => void;
-        onViewItemsToCheck: () => void;
       }) {
         useEffect(() => {
           mockSheetLifecycle.mounts += 1;
@@ -270,7 +313,7 @@ jest.mock(
         }, []);
         return isVisible ? (
           <View>
-            <Text>{`reconcile-sheet:${budgetId}:${month?.rollover ?? "none"}`}</Text>
+            <Text>{`reconcile-sheet:${budgetId}:${month?.available ?? "none"}`}</Text>
             <Pressable onPress={onDismiss}>
               <Text>close-reconcile</Text>
             </Pressable>
@@ -287,9 +330,6 @@ jest.mock(
             <Pressable onPress={onRecorded}>
               <Text>record-adjustment</Text>
             </Pressable>
-            <Pressable onPress={onViewItemsToCheck}>
-              <Text>view-items</Text>
-            </Pressable>
           </View>
         ) : null;
       },
@@ -300,27 +340,27 @@ jest.mock(
   "@/features/current-month/components/notification-prime-sheet",
   () => ({ NotificationPrimeSheet: () => null }),
 );
-jest.mock(
-  "@/features/current-month/components/unchecked-operations-card",
-  () => {
-    const { Pressable, Text } = jest.requireActual("react-native");
-    return {
-      UncheckedOperationsCard: ({
-        items,
-        onToggle,
-      }: {
-        items: { id: string }[];
-        onToggle: (item: { id: string; name: string }) => void;
-      }) => (
-        <Pressable
-          onPress={() => onToggle(items[0] as { id: string; name: string })}
-        >
-          <Text>{`point:${items[0].id}`}</Text>
-        </Pressable>
-      ),
-    };
-  },
-);
+jest.mock("@/features/current-month/components/month-recap-sheet", () => ({
+  MonthRecapSheet: () => null,
+}));
+jest.mock("@/features/current-month/components/home-todo-card", () => {
+  const { Pressable, Text } = jest.requireActual("react-native");
+  return {
+    HomeTodoCard: ({
+      items,
+      onPointItem,
+    }: {
+      items: { id: string }[];
+      onPointItem: (item: { id: string; name: string }) => void;
+    }) => (
+      <Pressable
+        onPress={() => onPointItem(items[0] as { id: string; name: string })}
+      >
+        <Text>{`point:${items[0].id}`}</Text>
+      </Pressable>
+    ),
+  };
+});
 jest.mock("@/features/transactions/components/transaction-sheet", () => {
   const { Pressable, Text, View } = jest.requireActual("react-native");
   return {
@@ -383,14 +423,17 @@ function readyMonth() {
     payDayOfMonth: null,
     refresh: mockRefresh,
     viewModel: {
+      periodProgress: { day: 3, totalDays: 30 },
+      uncheckedMovementCount: 1,
       metrics: { remaining: 100, endingBalance: 100 },
+      plannedRemaining: 150,
       trajectory: [],
       driftLines: [],
       driftTotal: 0,
       savings: { isComplete: false, totalRealized: 0 },
       uncheckedCount: 1,
+      separatedToPoint: [],
       uncheckedItems: [{ id: "item-1", name: "Courses", type: "transaction" }],
-      daysRemaining: 5,
       realized: {},
     },
   };
@@ -405,9 +448,11 @@ beforeEach(() => {
   Object.assign(mockSheetLifecycle, { mounts: 0, unmounts: 0 });
 });
 
-it("renders loading, retryable failure and empty creation states", async () => {
+it("renders loading, retryable failure and the no-budget view", async () => {
   const loading = await render(<HomeScreen />);
   expect(loading.getByTestId("home-hero-skeleton")).toBeTruthy();
+  // The Bilan reads the budget list: a stale one is asked again on focus.
+  expect(mockRefetchStaleList).toHaveBeenCalled();
   expect(loading.getByLabelText("common.loading")).toBeTruthy();
   // The mocked spinner prints its label as text; the skeleton only labels it.
   expect(loading.queryByText("common.loading")).toBeNull();
@@ -419,8 +464,19 @@ it("renders loading, retryable failure and empty creation states", async () => {
 
   Object.assign(mockCurrentMonth, { status: "empty", viewModel: null });
   await loading.rerender(<HomeScreen />);
-  await fireEvent.press(loading.getByText("home.states.createBudget"));
-  expect(router.push).toHaveBeenCalledWith("/budget/create");
+  expect(loading.getByText("no-budget:août")).toBeTruthy();
+});
+
+it("swaps « À faire » for the start card on a first, untouched month", async () => {
+  Object.assign(mockCurrentMonth, readyMonth());
+  mockBudgets.data = [{ id: "budget-1" }];
+  const first = await render(<HomeScreen />);
+  expect(first.getByText("start-card")).toBeTruthy();
+  expect(first.queryByText("point:item-1")).toBeNull();
+
+  mockBudgets.data = [{ id: "budget-0" }, { id: "budget-1" }];
+  await first.rerender(<HomeScreen />);
+  expect(first.getByText("point:item-1")).toBeTruthy();
 });
 
 /**
@@ -450,14 +506,24 @@ it("opens addition from its action and a pending deep link", async () => {
   await fireEvent.press(view.getByTestId("home-add-entry"));
   expect(view.getByText("add-sheet")).toBeTruthy();
   await fireEvent.press(view.getByText("save-entry"));
-  expect(view.getByText("home.activity.added")).toBeTruthy();
+  expect(view.getByText("home.movements.added")).toBeTruthy();
 
   mockDeepLink.isAddExpenseRequested = true;
   await view.rerender(<HomeScreen />);
   expect(view.getByText("add-sheet")).toBeTruthy();
 });
 
-it("hands the realized balance over to the reconciliation of the loaded budget", async () => {
+it("reads the plan alone when the month has no trajectory, like iOS", async () => {
+  Object.assign(mockCurrentMonth, readyMonth());
+  await render(<HomeScreen />);
+
+  // 150 planned, 100 left after the movements: the gap must not read zero.
+  expect(mockHeroInput).toHaveBeenLastCalledWith(
+    expect.objectContaining({ fallbackPlannedBalance: 150 }),
+  );
+});
+
+it("hands « Le calcul » over to the reconciliation of the loaded budget", async () => {
   Object.assign(mockCurrentMonth, readyMonth(), {
     details: {
       budget: { id: "budget-1", month: 8, year: 2026, rollover: -120 },
@@ -466,30 +532,56 @@ it("hands the realized balance over to the reconciliation of the loaded budget",
   });
   const view = await render(<HomeScreen />);
 
-  await fireEvent.press(view.getByText("open-realized"));
-  await fireEvent.press(view.getByText("reconcile-from-realized"));
+  await fireEvent.press(view.getByText("open-calculation"));
+  await fireEvent.press(view.getByText("reconcile-from-calculation"));
 
-  expect(view.queryByText("reconcile-from-realized")).toBeNull();
-  expect(view.getByText("reconcile-sheet:budget-1:-120")).toBeTruthy();
+  expect(view.queryByText("reconcile-from-calculation")).toBeNull();
+  expect(view.getByText("reconcile-sheet:budget-1:100")).toBeTruthy();
   expect(view.queryByTestId("home-add-entry")).toBeNull();
 
   await fireEvent.press(view.getByText("record-adjustment"));
 
-  expect(view.queryByText("reconcile-sheet:budget-1:-120")).toBeNull();
+  expect(view.queryByText("reconcile-sheet:budget-1:100")).toBeNull();
   expect(view.getByText("home.reconcile.recorded")).toBeTruthy();
+});
+
+it("reopens the reconciliation a lock took away, on its own month only", async () => {
+  const loaded = {
+    details: {
+      budget: { id: "budget-1", month: 8, year: 2026, rollover: -120 },
+      transactions: [],
+    },
+  };
+  const draft = {
+    rows: [],
+    chosenIds: [],
+    unchosenIds: [],
+    hasCompleted: false,
+  };
+  Object.assign(mockCurrentMonth, readyMonth(), loaded);
+  keepReconcileDraft({ budgetId: "budget-1", ...draft });
+  const view = await render(<HomeScreen />);
+  expect(view.getByText("reconcile-sheet:budget-1:100")).toBeTruthy();
+  await view.unmount();
+  keepReconcileDraft(null);
+
+  keepReconcileDraft({ budgetId: "budget-0", ...draft });
+  const other = await render(<HomeScreen />);
+  expect(other.queryByText(/reconcile-sheet:budget/)).toBeNull();
+  expect(pendingReconcileResume()).toBeNull();
 });
 
 it("offers the reconciliation only once the loaded budget's own details are in", async () => {
   Object.assign(mockCurrentMonth, readyMonth(), { details: null });
   const view = await render(<HomeScreen />);
-  await fireEvent.press(view.getByText("open-realized"));
-  expect(view.queryByText("reconcile-from-realized")).toBeNull();
+  await fireEvent.press(view.getByText("open-calculation"));
+  expect(view.queryByText("reconcile-from-calculation")).toBeNull();
 
   Object.assign(mockCurrentMonth, {
     details: { budget: { id: "budget-0", month: 7, year: 2026 } },
   });
   await view.rerender(<HomeScreen />);
-  expect(view.queryByText("reconcile-from-realized")).toBeNull();
+  expect(view.queryByText("reconcile-from-calculation")).toBeNull();
   expect(view.queryByText(/reconcile-sheet/)).toBeNull();
 });
 
@@ -500,9 +592,9 @@ it("locks each opening to the budget loaded when it opened", async () => {
   });
   Object.assign(mockCurrentMonth, readyMonth(), month("budget-1", -120));
   const view = await render(<HomeScreen />);
-  await fireEvent.press(view.getByText("open-realized"));
-  await fireEvent.press(view.getByText("reconcile-from-realized"));
-  expect(view.getByText("reconcile-sheet:budget-1:-120")).toBeTruthy();
+  await fireEvent.press(view.getByText("open-calculation"));
+  await fireEvent.press(view.getByText("reconcile-from-calculation"));
+  expect(view.getByText("reconcile-sheet:budget-1:100")).toBeTruthy();
 
   // The screen loads another budget under the open sheet: its identity and
   // its figures stay out of the flow aimed at the first one.
@@ -513,16 +605,16 @@ it("locks each opening to the budget loaded when it opened", async () => {
 
   // The next opening takes the budget loaded at that moment.
   await fireEvent.press(view.getByText("close-reconcile"));
-  await fireEvent.press(view.getByText("open-realized"));
-  await fireEvent.press(view.getByText("reconcile-from-realized"));
-  expect(view.getByText("reconcile-sheet:budget-2:300")).toBeTruthy();
+  await fireEvent.press(view.getByText("open-calculation"));
+  await fireEvent.press(view.getByText("reconcile-from-calculation"));
+  expect(view.getByText("reconcile-sheet:budget-2:100")).toBeTruthy();
 });
 
 it("says so on the screen when a write refused after the budget changed closes the sheet", async () => {
   Object.assign(mockCurrentMonth, readyMonth());
   const view = await render(<HomeScreen />);
-  await fireEvent.press(view.getByText("open-realized"));
-  await fireEvent.press(view.getByText("reconcile-from-realized"));
+  await fireEvent.press(view.getByText("open-calculation"));
+  await fireEvent.press(view.getByText("reconcile-from-calculation"));
   Object.assign(mockCurrentMonth, {
     budgetId: "budget-2",
     details: { budget: { id: "budget-2", month: 9, year: 2026 } },
@@ -548,9 +640,9 @@ it.each([
   async (_status, next) => {
     Object.assign(mockCurrentMonth, readyMonth());
     const view = await render(<HomeScreen />);
-    await fireEvent.press(view.getByText("open-realized"));
-    await fireEvent.press(view.getByText("reconcile-from-realized"));
-    expect(view.getByText("reconcile-sheet:budget-1:0")).toBeTruthy();
+    await fireEvent.press(view.getByText("open-calculation"));
+    await fireEvent.press(view.getByText("reconcile-from-calculation"));
+    expect(view.getByText("reconcile-sheet:budget-1:100")).toBeTruthy();
 
     Object.assign(mockCurrentMonth, next);
     await view.rerender(<HomeScreen />);
@@ -566,18 +658,6 @@ it.each([
     expect(mockSheetLifecycle).toEqual({ mounts: 1, unmounts: 0 });
   },
 );
-
-it("opens the loaded budget from the reconciliation to show what is left to check", async () => {
-  Object.assign(mockCurrentMonth, readyMonth());
-  const view = await render(<HomeScreen />);
-  await fireEvent.press(view.getByText("open-realized"));
-  await fireEvent.press(view.getByText("reconcile-from-realized"));
-
-  await fireEvent.press(view.getByText("view-items"));
-
-  expect(router.push).toHaveBeenCalledWith("/budget/budget-1");
-  expect(view.queryByText("reconcile-sheet:budget-1:0")).toBeNull();
-});
 
 it("surfaces pointing and undo failures without hiding the recovery action", async () => {
   Object.assign(mockCurrentMonth, readyMonth());

@@ -8,6 +8,8 @@ import {
 import {
   BudgetApi,
   calculateAllConsumptions,
+  flattenSections,
+  placeBySide,
   type BudgetLineConsumption,
 } from '@core/budget';
 import { DOCUMENT } from '@angular/common';
@@ -16,13 +18,17 @@ import { Logger } from '@core/logging/logger';
 import { cachedMutation, cachedResource } from 'ngx-ziflux';
 import { filter, firstValueFrom, fromEvent } from 'rxjs';
 import { UserSettingsStore } from '@core/user-settings';
+import { PostHogService } from '@core/analytics/posthog';
+import { injectNetWorthResource } from '@core/asset/net-worth';
 import {
   type BudgetLine,
+  type SeparatedAccountMovements,
   type Transaction,
   type TransactionCreate,
   API_ERROR_CODES,
   BudgetFormulas,
   checkingPriority,
+  FEATURE_FLAGS,
   getBudgetPeriodDates,
   getBudgetPeriodForDate,
   isOutflowKind,
@@ -112,6 +118,12 @@ export class DashboardStore {
   readonly #apiErrorLocalizer = inject(ApiErrorLocalizer);
   readonly #transloco = inject(TranslocoService);
   readonly #firstTransactionTracker = inject(FirstTransactionTracker);
+  // Nothing to fetch with the flag off: only the sections tell which accounts are separated.
+  readonly #netWorth = inject(PostHogService).isFeatureEnabled(
+    FEATURE_FLAGS.NET_WORTH,
+  )
+    ? injectNetWorthResource()
+    : null;
 
   // ── 2. State ──
   readonly #pendingChecks = signal(new Set<string>());
@@ -198,6 +210,12 @@ export class DashboardStore {
 
   readonly budgetLines = computed<BudgetLine[]>(
     () => this.dashboardData()?.budgetLines ?? [],
+  );
+
+  // Kept apart from the two lists above: they feed every figure of the month,
+  // and a separated movement is outside all of them.
+  readonly separatedAccounts = computed<SeparatedAccountMovements[]>(
+    () => this.dashboardData()?.separatedAccounts ?? [],
   );
 
   readonly #isSettingsLoading = computed(() =>
@@ -421,6 +439,26 @@ export class DashboardStore {
       this.#firstTransactionTracker.isAwaitingFirstTransaction(),
   );
 
+  /** The month as the effect of a movement reads it: both sides merged. */
+  readonly movementEffectMonth = computed(() => {
+    if (!this.dashboardData()?.budget) return null;
+    const sections = this.separatedAccounts();
+    return {
+      ledger: {
+        budgetLines: [
+          ...this.budgetLines(),
+          ...sections.flatMap((section) => section.budgetLines),
+        ],
+        transactions: [
+          ...this.transactions(),
+          ...sections.flatMap((section) => section.transactions),
+        ],
+        rollover: this.rolloverAmount(),
+      },
+      sectionAccountIds: sections.map((section) => section.accountId),
+    };
+  });
+
   readonly rolloverAmount = computed<number>(() => {
     const budget = this.dashboardData()?.budget;
     return budget?.rollover ?? 0;
@@ -491,12 +529,28 @@ export class DashboardStore {
   // with a 422, so listing it under "à pointer" would offer a button that
   // cannot succeed. Deleting the goal nulls the column (`ON DELETE SET NULL`)
   // and the line becomes pointable again, deliberately.
+  readonly #isPointable = (line: BudgetLine): boolean =>
+    (line.recurrence === 'fixed' || line.recurrence === 'one_off') &&
+    !line.sourceSavingsGoalId;
+
   readonly #pointableForecasts = computed<BudgetLine[]>(() =>
-    this.budgetLines().filter(
-      (line) =>
-        (line.recurrence === 'fixed' || line.recurrence === 'one_off') &&
-        !line.sourceSavingsGoalId,
+    this.budgetLines().filter(this.#isPointable),
+  );
+
+  readonly #separatedPointableForecasts = computed<BudgetLine[]>(() =>
+    this.separatedAccounts().flatMap((section) =>
+      section.budgetLines.filter(this.#isPointable),
     ),
+  );
+
+  /** The account each separated forecast belongs to, to group the list under its name. */
+  readonly separatedAccountNameByLineId = computed<ReadonlyMap<string, string>>(
+    () =>
+      new Map(
+        this.separatedAccounts().flatMap((section) =>
+          section.budgetLines.map((line) => [line.id, section.accountName]),
+        ),
+      ),
   );
 
   // Sorted, because the card shows five: the truncation has to swallow the
@@ -511,25 +565,45 @@ export class DashboardStore {
     const today = this.elapsedDayOfPeriod();
     const remainingOf = (line: BudgetLine): number =>
       Math.max(0, consumptions.get(line.id)?.remaining ?? line.amount);
-    return this.#pointableForecasts()
-      .filter((line) => line.checkedAt === null)
-      .toSorted(
-        (a, b) =>
-          checkingPriority(days[a.id], today) -
-            checkingPriority(days[b.id], today) ||
-          Number(isOutflowKind(b.kind)) - Number(isOutflowKind(a.kind)) ||
-          remainingOf(b) - remainingOf(a),
-      );
+    const unchecked = (lines: BudgetLine[]) =>
+      lines
+        .filter((line) => line.checkedAt === null)
+        .toSorted(
+          (a, b) =>
+            checkingPriority(days[a.id], today) -
+              checkingPriority(days[b.id], today) ||
+            Number(isOutflowKind(b.kind)) - Number(isOutflowKind(a.kind)) ||
+            remainingOf(b) - remainingOf(a),
+        );
+    // The budget's, then each separated account's: the card groups the latter
+    // under their account name.
+    return [
+      ...unchecked(this.#pointableForecasts()),
+      ...this.separatedAccounts().flatMap((section) =>
+        unchecked(section.budgetLines.filter(this.#isPointable)),
+      ),
+    ];
   });
 
   // The denominator the block's subtitle needs: "10" alone reads as a backlog
   // with no end, "10 sur 30" as a month two thirds done.
   readonly forecastsTotalCount = computed(
-    () => this.#pointableForecasts().length,
+    () =>
+      this.#pointableForecasts().length +
+      this.#separatedPointableForecasts().length,
   );
 
   readonly consumptions = computed<Map<string, BudgetLineConsumption>>(() =>
-    calculateAllConsumptions(this.budgetLines(), this.transactions()),
+    calculateAllConsumptions(
+      [
+        ...this.budgetLines(),
+        ...this.separatedAccounts().flatMap((s) => s.budgetLines),
+      ],
+      [
+        ...this.transactions(),
+        ...this.separatedAccounts().flatMap((s) => s.transactions),
+      ],
+    ),
   );
 
   // The chart draws "Dépenses" and "Épargne" as two bars of one month, so they
@@ -672,10 +746,9 @@ export class DashboardStore {
         // Only into the month it was written to: the page can load another one
         // while the request is out, and the patch lands in its cache entry too.
         if (this.dashboardData()?.budget?.id === response.data.budgetId) {
-          this.#updateDashboard((current) => ({
-            ...current,
-            transactions: [...current.transactions, response.data],
-          }));
+          this.#updateDashboard((current) =>
+            this.#withCreatedTransaction(current, response.data),
+          );
         }
         succeed(response.data.id);
       },
@@ -731,12 +804,22 @@ export class DashboardStore {
   async deleteTransaction(transactionId: string): Promise<string | null> {
     const deleteFailed = () =>
       this.#transloco.translate('currentMonth.undoTransactionError');
-    const removed = this.transactions().find((t) => t.id === transactionId);
+    const removed = [
+      ...this.transactions(),
+      ...this.separatedAccounts().flatMap((s) => s.transactions),
+    ].find((t) => t.id === transactionId);
     if (!removed) return deleteFailed();
 
-    this.#patchTransactions((transactions) =>
-      transactions.filter((t) => t.id !== transactionId),
-    );
+    this.#updateDashboard((data) => ({
+      ...data,
+      transactions: data.transactions.filter((t) => t.id !== transactionId),
+      separatedAccounts: data.separatedAccounts?.map((section) => ({
+        ...section,
+        transactions: section.transactions.filter(
+          (t) => t.id !== transactionId,
+        ),
+      })),
+    }));
 
     try {
       await firstValueFrom(this.#budgetApi.deleteTransaction$(transactionId));
@@ -747,7 +830,9 @@ export class DashboardStore {
     } catch (error: unknown) {
       // Appended rather than spliced back at its index: `recentTransactions`
       // sorts by date, so position in this array carries nothing.
-      this.#patchTransactions((transactions) => [...transactions, removed]);
+      this.#updateDashboard((data) =>
+        this.#withCreatedTransaction(data, removed),
+      );
       this.#logger.error('Delete transaction failed', {
         transactionId,
         error,
@@ -765,7 +850,7 @@ export class DashboardStore {
   /** Returns the localized reason on refusal, or `null` when it went through. */
   async checkBudgetLine(budgetLineId: string): Promise<string | null> {
     if (this.#pendingChecks().has(budgetLineId)) return null;
-    const budgetLine = this.budgetLines().find((l) => l.id === budgetLineId);
+    const budgetLine = this.#findBudgetLine(budgetLineId);
     if (!budgetLine || budgetLine.checkedAt !== null) return null;
 
     return this.#sendCheckToggle(
@@ -785,7 +870,7 @@ export class DashboardStore {
     const undoFailed = () =>
       this.#transloco.translate('currentMonth.undoError');
     if (this.#pendingChecks().has(budgetLineId)) return undoFailed();
-    const budgetLine = this.budgetLines().find((l) => l.id === budgetLineId);
+    const budgetLine = this.#findBudgetLine(budgetLineId);
     if (!budgetLine || budgetLine.checkedAt === null) return undoFailed();
 
     return this.#sendCheckToggle(
@@ -796,31 +881,76 @@ export class DashboardStore {
     );
   }
 
+  // Pointing a movement from the reconciliation, guarded like
+  // `checkBudgetLine`: a movement already pointed or in flight is a no-op.
+  /** Returns the localized reason on refusal, or `null` when it went through. */
+  async checkTransaction(transactionId: string): Promise<string | null> {
+    if (this.#pendingChecks().has(transactionId)) return null;
+    const transaction = [
+      ...this.transactions(),
+      ...this.separatedAccounts().flatMap((s) => s.transactions),
+    ].find((t) => t.id === transactionId);
+    if (!transaction || transaction.checkedAt !== null) return null;
+
+    return this.#sendCheckToggle(
+      transactionId,
+      new Date().toISOString(),
+      null,
+      'currentMonth.updateError',
+      'transaction',
+    );
+  }
+
+  // The reversal of `checkTransaction` for a movement pointed during the
+  // reconciliation: a movement already unpointed or in flight is a no-op.
+  /** Returns the localized reason on refusal, or `null` when it went through. */
+  async uncheckTransaction(transactionId: string): Promise<string | null> {
+    if (this.#pendingChecks().has(transactionId)) return null;
+    const transaction = [
+      ...this.transactions(),
+      ...this.separatedAccounts().flatMap((s) => s.transactions),
+    ].find((t) => t.id === transactionId);
+    if (!transaction || transaction.checkedAt === null) return null;
+
+    return this.#sendCheckToggle(
+      transactionId,
+      null,
+      transaction.checkedAt,
+      'currentMonth.updateError',
+      'transaction',
+    );
+  }
+
   // ── 6. Private utils ──
   // The server refuses some toggles on business grounds and says why: reporting
   // "vérifie ta connexion" over a considered refusal sends the user to their
   // wifi for a rule the response spelled out. The generic line is the fallback.
   async #sendCheckToggle(
-    budgetLineId: string,
+    id: string,
     optimisticCheckedAt: string | null,
     rollbackCheckedAt: string | null,
     transportErrorKey: string,
+    row: 'budgetLine' | 'transaction' = 'budgetLine',
   ): Promise<string | null> {
-    this.#pendingChecks.update((s) => new Set([...s, budgetLineId]));
-    this.#patchBudgetLineCheckedAt(budgetLineId, optimisticCheckedAt);
+    const patch = (checkedAt: string | null) =>
+      row === 'budgetLine'
+        ? this.#patchBudgetLineCheckedAt(id, checkedAt)
+        : this.#patchTransactionCheckedAt(id, checkedAt);
+    this.#pendingChecks.update((s) => new Set([...s, id]));
+    patch(optimisticCheckedAt);
 
     try {
-      await firstValueFrom(
-        this.#budgetApi.toggleBudgetLineCheck$(budgetLineId),
-      );
+      await (row === 'budgetLine'
+        ? firstValueFrom(this.#budgetApi.toggleBudgetLineCheck$(id))
+        : firstValueFrom(this.#budgetApi.toggleTransactionCheck$(id)));
       for (const key of CHECK_INVALIDATION_KEYS) {
         this.#budgetApi.cache.invalidate(key);
       }
       return null;
     } catch (error: unknown) {
-      this.#patchBudgetLineCheckedAt(budgetLineId, rollbackCheckedAt);
-      this.#logger.error('Toggle budget line check failed', {
-        budgetLineId,
+      patch(rollbackCheckedAt);
+      this.#logger.error(`Toggle ${row} check failed`, {
+        id,
         error,
       });
       return isApiError(error)
@@ -828,9 +958,9 @@ export class DashboardStore {
         : this.#transloco.translate(transportErrorKey);
     } finally {
       this.#pendingChecks.update((s) => {
-        if (!s.has(budgetLineId)) return s;
+        if (!s.has(id)) return s;
         const next = new Set(s);
-        next.delete(budgetLineId);
+        next.delete(id);
         return next;
       });
     }
@@ -842,22 +972,67 @@ export class DashboardStore {
     this.#dashboardResource.update(() => fn(current));
   }
 
-  #patchTransactions(fn: (transactions: Transaction[]) => Transaction[]): void {
+  // A separated account's movement is pointed in its section, like its prévisions.
+  #patchTransactionCheckedAt(
+    transactionId: string,
+    checkedAt: string | null,
+  ): void {
+    const patch = (transaction: Transaction) =>
+      transaction.id === transactionId
+        ? { ...transaction, checkedAt }
+        : transaction;
     this.#updateDashboard((data) => ({
       ...data,
-      transactions: fn(data.transactions),
+      transactions: data.transactions.map(patch),
+      separatedAccounts: data.separatedAccounts?.map((section) => ({
+        ...section,
+        transactions: section.transactions.map(patch),
+      })),
     }));
+  }
+
+  #findBudgetLine(budgetLineId: string): BudgetLine | undefined {
+    return [
+      ...this.budgetLines(),
+      ...this.separatedAccounts().flatMap((s) => s.budgetLines),
+    ].find((line) => line.id === budgetLineId);
+  }
+
+  // A separated movement goes into its section: in `transactions` it would
+  // move « Disponible à dépenser » until the reload.
+  #withCreatedTransaction(
+    data: DashboardData,
+    created: Transaction,
+  ): DashboardData {
+    const sections = data.separatedAccounts ?? [];
+    const names = new Map(
+      (this.#netWorth?.value()?.assets ?? [])
+        .filter((asset) => asset.separatedFromBudget)
+        .map((asset) => [asset.id, asset.name]),
+    );
+    for (const section of sections) {
+      names.set(section.accountId, section.accountName);
+    }
+    const flat = flattenSections({ ...data, separatedAccounts: sections });
+    return placeBySide(
+      { ...flat, transactions: [...flat.transactions, created] },
+      names,
+    );
   }
 
   #patchBudgetLineCheckedAt(
     budgetLineId: string,
     checkedAt: string | null,
   ): void {
+    const patch = (line: BudgetLine) =>
+      line.id === budgetLineId ? { ...line, checkedAt } : line;
     this.#updateDashboard((data) => ({
       ...data,
-      budgetLines: data.budgetLines.map((line) =>
-        line.id === budgetLineId ? { ...line, checkedAt } : line,
-      ),
+      budgetLines: data.budgetLines.map(patch),
+      separatedAccounts: data.separatedAccounts?.map((section) => ({
+        ...section,
+        budgetLines: section.budgetLines.map(patch),
+      })),
     }));
   }
 }

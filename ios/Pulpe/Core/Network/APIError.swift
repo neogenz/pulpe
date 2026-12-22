@@ -56,6 +56,7 @@ enum APIError: LocalizedError {
     case assetCreateFailed
     case assetUpdateFailed
     case assetDeleteFailed
+    case assetFundingNeedsBudget
 
     var errorDescription: String? {
         message(in: AppLocale.currentUILocale)
@@ -209,6 +210,8 @@ enum APIError: LocalizedError {
             return "La modification a échoué — réessaie"
         case .assetDeleteFailed:
             return "La suppression a échoué — réessaie"
+        case .assetFundingNeedsBudget:
+            return "Ce mois n'a pas encore de budget : crée-le d'abord, ou réponds « Non »."
 
         // Answered by `message(in:)` before it reaches this table. Listed one by one rather
         // than under a `default` so a new case has to state which half it belongs to.
@@ -270,6 +273,7 @@ enum APIError: LocalizedError {
         "ERR_ASSET_CREATE_FAILED": .assetCreateFailed,
         "ERR_ASSET_UPDATE_FAILED": .assetUpdateFailed,
         "ERR_ASSET_DELETE_FAILED": .assetDeleteFailed,
+        "ERR_ASSET_FUNDING_NEEDS_BUDGET": .assetFundingNeedsBudget,
     ]
 
     /// Create APIError from server error code

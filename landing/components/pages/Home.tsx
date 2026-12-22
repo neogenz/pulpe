@@ -1,16 +1,11 @@
-import { MarkerDraw, StickyCTA } from "@/components/ui";
-import { Assistants } from "@/components/sections/Assistants";
+import { Container, MarkerDraw, SignupCta, StickyCTA } from "@/components/ui";
 import {
   Header,
   Hero,
-  PainPoints,
-  Solution,
+  HowItWorks,
   Testimonials,
-  Features,
   Platforms,
   WhyFree,
-  FAQ,
-  FinalCTA,
   Footer,
 } from "@/components/sections";
 import type { Dictionary } from "@/content/dictionary";
@@ -20,36 +15,48 @@ export function Home({ dict, locale }: { dict: Dictionary; locale: Locale }) {
   const home = dict.home;
 
   return (
-    <>
+    <div className="bg-background">
       <a
         href="#main-content"
-        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-4 focus-visible:left-4 focus-visible:z-[60] focus-visible:bg-primary focus-visible:text-white focus-visible:px-4 focus-visible:py-2 focus-visible:rounded-lg"
+        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-4 focus-visible:left-4 focus-visible:z-[60] focus-visible:bg-primary focus-visible:text-on-primary focus-visible:px-4 focus-visible:py-2 focus-visible:rounded-lg"
       >
         {dict.common.skipToContent}
       </a>
 
-      <Header dict={dict.header} locale={locale} />
+      <Header dict={dict.header} locale={locale} home />
 
-      {/* pb reserves the StickyCTA's own height so the bar never lands on the
-          last readable line; dropped at lg, where the bar does not render.
-          3.75rem is that height measured, not chosen: the Button's base
-          min-h-[48px] plus the 6px of p-1.5 the StickyCTA wraps it in, top and
-          bottom. Change either and this reserve is the thing that goes stale. */}
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="pb-[calc(3.75rem+max(0.75rem,env(safe-area-inset-bottom)))] lg:pb-0"
-      >
-        <Hero dict={home.hero} dashboardDict={home.dashboard} locale={locale} />
-        <PainPoints dict={home.painPoints} />
-        <Solution dict={home.solution} howItWorksDict={home.howItWorks} />
+      <main id="main-content" tabIndex={-1}>
+        <Hero
+          dict={home.hero}
+          yearBoardDict={home.yearBoard}
+          appStoreLabel={dict.common.appStoreCta}
+          locale={locale}
+        />
         <Testimonials dict={home.testimonials} />
-        <Features dict={home.features} />
-        <Assistants dict={dict.assistant} locale={locale} />
-        <Platforms dict={home.platforms} locale={locale} />
+        <HowItWorks dict={home.howItWorks} />
         <WhyFree dict={home.whyFree} />
-        <FAQ dict={home.faq} />
-        <FinalCTA dict={home.finalCta} locale={locale} />
+        <section id="final-cta" className="pb-12 lg:pb-20">
+          <Container>
+            <div className="rounded-3xl bg-panel px-5 py-9 text-center text-on-panel sm:rounded-[32px] sm:py-14 lg:py-16">
+              <h2 className="mx-auto max-w-[34ch] text-[clamp(1.5rem,3.6vw,2.75rem)] font-bold leading-[1.12] tracking-[-0.035em]">
+                {home.closing.heading}
+              </h2>
+              <SignupCta
+                locale={locale}
+                utmContent="final_cta_commencer"
+                ctaName="commencer_gratuitement"
+                ctaLocation="final_cta"
+                label={home.hero.ctaShort}
+                appStoreLabel={home.hero.appStoreCtaShort}
+                variant="inverse"
+                className="focus-on-dark mt-6 w-full sm:w-auto sm:min-w-64"
+              />
+              <p className="mt-3 text-sm text-on-panel/90">
+                {home.closing.note}
+              </p>
+            </div>
+          </Container>
+        </section>
       </main>
 
       <Footer
@@ -57,9 +64,15 @@ export function Home({ dict, locale }: { dict: Dictionary; locale: Locale }) {
         language={dict.language}
         locale={locale}
         route="/"
-      />
+      >
+        <Platforms dict={home.platforms} locale={locale} />
+      </Footer>
       <MarkerDraw />
-      <StickyCTA label={home.stickyCta} locale={locale} />
-    </>
+      <StickyCTA
+        label={home.stickyCta}
+        appStoreLabel={dict.common.appStoreCta}
+        locale={locale}
+      />
+    </div>
   );
 }

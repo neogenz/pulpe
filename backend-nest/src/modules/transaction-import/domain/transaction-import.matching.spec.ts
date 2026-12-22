@@ -7,6 +7,7 @@ import { planImport, suggestMatch } from './transaction-import.matching';
 
 const line = (overrides: Partial<AttachableLine>): AttachableLine => ({
   id: 'line',
+  separatedAccountName: null,
   name: 'Prévision',
   kind: 'expense',
   amount: 100,

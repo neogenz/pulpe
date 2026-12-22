@@ -25,6 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
       description,
       imageAlt: site.socialImageAlt,
       type: "website",
+      alternateLocale: ["fr_FR"],
     }),
   };
 }
@@ -36,7 +37,7 @@ export default async function PrivacyPage() {
     <>
       <a
         href="#main-content"
-        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:left-4 focus-visible:top-4 focus-visible:z-[60] focus-visible:rounded-lg focus-visible:bg-primary focus-visible:px-4 focus-visible:py-2 focus-visible:text-white"
+        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:left-4 focus-visible:top-4 focus-visible:z-[60] focus-visible:rounded-lg focus-visible:bg-primary focus-visible:px-4 focus-visible:py-2 focus-visible:text-on-primary"
       >
         {dict.common.skipToContent}
       </a>
@@ -45,7 +46,7 @@ export default async function PrivacyPage() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="pb-16 pt-[calc(9rem+env(safe-area-inset-top))] md:pb-24 md:pt-[calc(10rem+env(safe-area-inset-top))]"
+        className="pb-16 pt-[9rem] md:pb-24 md:pt-[10rem]"
       >
         <Container>
           <article className="mx-auto max-w-3xl">
@@ -95,9 +96,9 @@ export default async function PrivacyPage() {
                   montants, mots de passe, clés de récupération et libellés
                   financiers en sont exclus. Le partage des diagnostics peut
                   être arrêté immédiatement dans les préférences de chaque
-                  appareil ; ce choix coupe les nouvelles captures et efface
-                  l’association locale à l’identité PostHog. Le replay est
-                  désactivé en production.
+                  appareil&nbsp;; ce choix coupe les nouvelles captures et
+                  efface l’association locale à l’identité PostHog. Le replay
+                  est désactivé en production.
                 </p>
               </section>
 

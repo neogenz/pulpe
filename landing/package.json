@@ -1,6 +1,7 @@
 {
   "name": "pulpe-landing",
-  "version": "0.60.0",
+  "version": "0.67.0",
+  "license": "AGPL-3.0-only",
   "private": true,
   "type": "module",
   "browserslist": [
@@ -16,19 +17,20 @@
     "build": "next build",
     "start": "next start",
     "verify:agents": "node scripts/verify-agent-readiness.js",
-    "test": "tsx --test --experimental-test-module-mocks app/accessibility.test.tsx app/agent-readiness.test.tsx components/guides/ArticleLayout.test.tsx content/dictionaries.test.ts data/releases.test.ts lib/amount.test.ts lib/budgetCalculator.test.ts lib/visitorCurrency.test.ts lib/bodyScrollLock.test.ts scripts/create-release.test.js",
+    "test": "tsx --test --experimental-test-module-mocks app/accessibility.test.tsx app/agent-readiness.test.tsx app/every-page.test.tsx components/guides/ArticleLayout.test.tsx content/dictionaries.test.ts data/releases.test.ts lib/amount.test.ts lib/budgetCalculator.test.ts lib/heroSeason.test.ts lib/visitorCurrency.test.ts lib/bodyScrollLock.test.ts scripts/create-release.test.js",
     "lint": "eslint .",
     "format": "prettier --write \"{app,components,content,lib,scripts}/**/*.{ts,tsx,css}\" \"*.{ts,json}\"",
     "format:check": "prettier --check \"{app,components,content,lib,scripts}/**/*.{ts,tsx,css}\" \"*.{ts,json}\"",
     "type-check": "tsc --noEmit",
+    "check:links": "node scripts/check-links.js",
     "generate:og": "npx tsx scripts/generate-og-image.ts",
     "create:release": "node scripts/create-release.js"
   },
   "dependencies": {
     "lucide-react": "^1.25.0",
     "negotiator": "1.0.0",
-    "next": "16.4.2",
-    "posthog-js": "^1.407.0",
+    "next": "16.4.5",
+    "posthog-js": "^1.467.2",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
   },
@@ -41,7 +43,7 @@
     "@types/react-dom": "^19.2.3",
     "eslint": "^9.39.5",
     "eslint-config-next": "16.4.2",
-    "satori": "^0.28.2",
+    "satori": "^0.33.5",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.23.1",
     "typescript": "~6.0.3"

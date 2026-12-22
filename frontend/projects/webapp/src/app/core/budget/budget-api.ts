@@ -8,6 +8,8 @@ import {
   type BudgetDeletionImpact,
   budgetDeletionImpactResponseSchema,
   type BudgetDetailsResponse,
+  type EarlierSeparatedMonth,
+  earlierSeparatedMovementsResponseSchema,
   budgetDetailsResponseSchema,
   budgetExistsResponseSchema,
   type BudgetExportResponse,
@@ -20,6 +22,7 @@ import {
   budgetResponseSchema,
   budgetSparseListResponseSchema,
   type BudgetLine,
+  type SeparatedAccountMovements,
   type BudgetLineCreate,
   budgetLineCreateSchema,
   type BudgetLineUpdate,
@@ -63,6 +66,25 @@ import { TransactionApi } from '../transaction/transaction-api';
 
 export interface CreateBudgetApiResponse {
   readonly budget: Budget;
+}
+
+/** `budgetLines` and `transactions` are the budget side; the rest sits in `separatedAccounts`. */
+export type BudgetDetailsViewModel = {
+  transactions: Transaction[];
+  budgetLines: BudgetLine[];
+  separatedAccounts: SeparatedAccountMovements[];
+} & Budget;
+
+/** The only shape cached under `['budget', 'details', id]`: every loader of that key maps through here. */
+export function toBudgetDetailsViewModel({
+  data,
+}: BudgetDetailsResponse): BudgetDetailsViewModel {
+  return {
+    ...data.budget,
+    budgetLines: data.budgetLines,
+    transactions: data.transactions,
+    separatedAccounts: data.separatedAccounts,
+  };
 }
 
 @Service()
@@ -133,6 +155,18 @@ export class BudgetApi {
     );
   }
 
+  /** What is left to point on the separated accounts in the months before this one. */
+  earlierSeparatedMovements$(
+    budgetId: string,
+  ): Observable<EarlierSeparatedMonth[]> {
+    return this.#api
+      .get$(
+        `/budgets/${budgetId}/earlier-separated-movements`,
+        earlierSeparatedMovementsResponseSchema,
+      )
+      .pipe(map((response) => response.data));
+  }
+
   /** What deleting this month takes with it, links to other months included. */
   getDeletionImpact$(budgetId: string): Observable<BudgetDeletionImpact> {
     return this.#api
@@ -183,6 +217,7 @@ export class BudgetApi {
     budget: Budget | null;
     transactions: Transaction[];
     budgetLines: BudgetLine[];
+    separatedAccounts?: SeparatedAccountMovements[];
     checkingDays?: Record<string, number>;
   }> {
     return this.getBudgetForMonth$(month, year).pipe(
@@ -200,6 +235,7 @@ export class BudgetApi {
             budget: response.data.budget,
             transactions: response.data.transactions,
             budgetLines: response.data.budgetLines,
+            separatedAccounts: response.data.separatedAccounts,
             checkingDays: response.data.checkingDays,
           })),
         );

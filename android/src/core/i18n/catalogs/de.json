@@ -8,7 +8,8 @@
       "sentBody": "Falls ein Konto mit dieser Adresse existiert, erhältst du eine E-Mail mit einem Link zum Zurücksetzen.",
       "sentTitle": "E-Mail gesendet",
       "spam": "Prüfe auch deinen Spam-Ordner, falls du sie nicht siehst.",
-      "title": "Passwort vergessen"
+      "title": "Passwort vergessen",
+      "reassurance": "Dein PIN und deine Beträge bleiben unverändert."
     },
     "reset": {
       "confirmPassword": "Neues Passwort bestätigen",
@@ -28,7 +29,8 @@
       "submit": "Bestätigen",
       "submitting": "Passwort wird zurückgesetzt",
       "title": "Passwort zurücksetzen",
-      "verifying": "Link wird überprüft"
+      "verifying": "Link wird überprüft",
+      "reassurance": "Dein PIN und deine Beträge bleiben unverändert."
     },
     "restore": {
       "hint": "Prüfe deine Verbindung und versuch es erneut. Deine Daten sind auf diesem Gerät geblieben.",
@@ -49,7 +51,7 @@
       "showPassword": "Passwort anzeigen",
       "submit": "Anmelden",
       "submitting": "Anmeldung läuft",
-      "subtitle": "Melde dich an, um auf dein Budget zuzugreifen",
+      "subtitle": "Melde dich an, um dein Budget wiederzufinden.",
       "terms": "Nutzungsbedingungen",
       "title": "Willkommen zurück"
     }
@@ -73,25 +75,30 @@
     },
     "detail": {
       "activityLongPressHint": "Lange drücken, um zu löschen oder zu bearbeiten",
-      "allChecked": "Für diesen Monat ist alles abgehakt.",
-      "amountSuffix": {
-        "overrun": "über dem Budget",
-        "planned": "geplant",
-        "plannedTotal": "/ %{amount} geplant",
-        "remaining": "übrig von %{amount}"
-      },
+      "allChecked": "Alles ist abgehakt.",
       "deletedGoal": "Dieses Ziel wurde gelöscht. Die Einnahme bleibt in deinem Budget.",
       "deleteMonth": {
         "action": "Diesen Monat löschen",
         "title": "%{month} löschen?",
-        "body": "Seine Planungen (%{forecastCount}) und seine Bewegungen (%{movementCount}) werden gelöscht. Das lässt sich nicht rückgängig machen.",
         "links": "Dieser Monat ist auch mit anderen Monaten oder einem Sparziel verknüpft: %{links}. Die anderen Monate behalten ihren Anteil.",
         "linkSpread": "verteilter Planposten (%{count})",
         "linkGoal": "Sparziel (%{count})",
         "linkWithdrawal": "Entnahme aus Ersparnissen (%{count})",
-        "confirm": "Löschen",
+        "confirm": "%{month} löschen",
         "loadError": "Die Details des Monats konnten nicht geladen werden. Versuche es erneut.",
-        "failure": "Der Monat konnte nicht gelöscht werden. Versuche es erneut."
+        "failure": "Der Monat konnte nicht gelöscht werden. Versuche es erneut.",
+        "onlyUpcoming": "Nur ein kommender Monat",
+        "forecasts": {
+          "one": "%{count} Planposten geht mit.",
+          "other": "Seine %{count} Planposten gehen mit."
+        },
+        "movements": {
+          "one": "%{count} Bewegung geht auch.",
+          "other": "Seine %{count} Bewegungen gehen auch."
+        },
+        "movementsNone": "Er hat noch keine Bewegungen.",
+        "finality": "Dein Verfügbares im %{month} ändert sich nicht. Das ist endgültig.",
+        "finalityElided": "Dein Verfügbares im %{month} ändert sich nicht. Das ist endgültig."
       },
       "filters": {
         "all": "Alle",
@@ -99,28 +106,25 @@
         "expense": "Ausgaben",
         "income": "Einnahmen",
         "saving": "Sparen",
-        "unchecked": "Abzuhaken"
+        "unchecked": "Abzuhaken",
+        "over": "Überschritten"
       },
       "gesturesMessage": "Tippe auf den Kreis oder wische die Zeile nach rechts zum Abhaken · Tippe zum Bearbeiten auf die Zeile",
       "gesturesTitle": "Zwei Gesten pro Zeile",
       "goal": "Ziel: %{name}",
       "goalShort": "Ziel",
       "hero": {
-        "accessibility": "%{state} %{amount}, %{percent} % verwendet",
         "available": "Verfügbar zum Ausgeben",
-        "deficit": "Defizit",
-        "distribution": "Monatsaufteilung",
-        "expenses": "Ausgaben",
-        "income": "Einnahmen",
-        "previousMonth": "den Vormonat",
-        "rollover": "Übertrag aus dem Vormonat enthalten",
-        "rolloverNamed": "Übertrag aus %{month} enthalten",
-        "savings": "Sparen",
-        "viewMonth": "%{month} anzeigen",
-        "verdict": {
-          "comfortable": "Du hast diesen Monat Spielraum.",
-          "tight": "Dieser Monat ist etwas knapp.",
-          "deficit": "Du gibst diesen Monat mehr aus, als du verdienst."
+        "availableProjected": "Geplant verfügbar",
+        "calculation": "Die Rechnung",
+        "calculationHint": "Rechendetails öffnen",
+        "rolloverIncluded": "Übertrag von %{amount} enthalten",
+        "rolloverEstimated": "Mit dem Übertrag aus %{month}, geschätzt auf %{amount}",
+        "viewPrevious": "Vorheriges Budget anzeigen",
+        "split": {
+          "expenses": "Ausgaben",
+          "savings": "Sparen",
+          "available": "Verfügbar"
         }
       },
       "inEnvelope": "In der Planung %{name}",
@@ -140,32 +144,39 @@
         "pointedAllocated": "In einer Planung abgehakt"
       },
       "spread": "Verteilt",
-      "status": {
-        "overBudget": "Budget überschritten",
-        "received": "Erhalten",
-        "toReceive": "%{amount} noch zu erhalten",
-        "toTransfer": "%{amount} noch zu übertragen",
-        "transferred": "Übertragen"
-      },
       "withdrawnFrom": "Entnommen aus: %{name}",
       "tracking": "Budgetverlauf",
       "swipe": {
         "point": "Abhaken",
         "unpoint": "Nicht mehr abhaken"
+      },
+      "noOver": "Diesen Monat ist nichts mehr überschritten.",
+      "upcomingBanner": "Dieser Monat hat noch nicht begonnen. Seine Planungen stammen aus deiner Vorlage: Passe sie jetzt an, wenn du schon weisst, was sich ändert.",
+      "period": {
+        "range": "%{start} bis %{end}",
+        "day": "%{range} · Tag %{day} von %{count}",
+        "startsIn": {
+          "one": "%{range} · beginnt in %{count} Tag",
+          "other": "%{range} · beginnt in %{count} Tagen"
+        }
+      },
+      "pointed": "abgehakt",
+      "withdrawal": "Aus deinem Ersparten geholt",
+      "row": {
+        "remaining": "%{amount} übrig",
+        "overrun": "%{amount} über dem Plan"
+      },
+      "separated": {
+        "totals": "Einnahmen %{income} · Ausgaben %{expenses}",
+        "note": "Zählt nicht zu Verfügbar zum Ausgeben"
       }
     },
     "actions": {
       "line": {
         "actions": "Aktionen für die Planung",
-        "activityMany": "%{count} Vorgänge",
-        "activityNone": "Keine Vorgänge",
-        "activityOne": "1 Vorgang",
         "cancelPair": "Beide stornieren",
         "createTargetBudget": "Erstelle zuerst das Budget für %{month}",
-        "deleteEmpty": "Danach verschwindet sie aus diesem Monat.",
-        "deleteTitle": "Diese Planung löschen?",
-        "deleteWithMany": "Die %{count} verknüpften Vorgänge bleiben erhalten, aber ohne Planung.",
-        "deleteWithOne": "Der verknüpfte Vorgang bleibt erhalten, aber ohne Planung.",
+        "deleteTitle": "%{name} löschen?",
         "empty": "Mit dieser Planung ist noch nichts verknüpft.",
         "failure": {
           "deleteLine": "Die Planung konnte nicht gelöscht werden. Versuche es erneut.",
@@ -176,19 +187,25 @@
         "loadError": "Diese Planung konnte nicht geladen werden.",
         "missingHint": "Möglicherweise wurde sie auf einem anderen Gerät gelöscht.",
         "missingTitle": "Diese Planung existiert nicht mehr",
-        "overrun": "%{amount} über dem Budget",
         "pairDescription": "+%{amount} in %{incomeMonth} ist mit -%{amount} in %{repaymentMonth} verknüpft.",
         "pairTitle": "Diese beiden Zeilen sind verknüpft",
         "plannedAmount": "von %{amount} geplant",
         "postpone": "Auf nächsten Monat verschieben",
-        "remaining": "%{amount} übrig",
         "viewSpread": "Verteilte Monate anzeigen",
         "leftEyebrow": "Übrig",
         "overrunEyebrow": "Überschreitung",
         "notedOf": "%{noted} erfasst von %{planned} geplant",
         "movements": "Bewegungen",
         "emptyTitle": "Noch nichts erfasst",
-        "note": "Betrag erfassen"
+        "note": "Betrag erfassen",
+        "deleteConfirm": "Planung löschen",
+        "deleteMovements": {
+          "one": "%{count} Bewegung wird ungeplant: %{total}.",
+          "other": "Die %{count} Bewegungen werden ungeplant: insgesamt %{total}."
+        },
+        "deleteNoMove": "Dein Verfügbares bleibt gleich.",
+        "deleteTemplate": "Nur der %{month} ist betroffen: Deine Vorlage behält %{name}.",
+        "overrunSeparated": "Diese %{amount} gehen von %{account} ab."
       },
       "spread": {
         "complete": "Ziel erreicht",
@@ -258,25 +275,65 @@
     },
     "mutations": {
       "activity": {
+        "addAmount": "%{amount} hinzufügen",
         "allocatedIn": "In „%{name}“ berücksichtigt",
         "alreadyChecked": "Bereits abgehakt",
         "alreadyCheckedAccessibility": "Vorgang bereits abgehakt",
-        "alreadyCheckedHint": "Im bisherigen Kontostand enthalten",
-        "createTitle": "Vorgang hinzufügen",
+        "currencyPicker": "Währungsauswahl",
+        "rateUnavailable": "Wechselkurs nicht verfügbar",
+        "alreadyCheckedHint": "Der Betrag ist bereits über dein Konto gelaufen.",
         "date": "Datum des Vorgangs",
-        "editTitle": "Vorgang bearbeiten",
+        "editTitles": {
+          "expense": "Ausgabe bearbeiten",
+          "income": "Einnahme bearbeiten",
+          "saving": "Sparen bearbeiten"
+        },
         "error": "Der Vorgang konnte nicht gespeichert werden. Versuche es erneut.",
         "goalsAvailable": "Verfügbare Ziele",
+        "impact": {
+          "note": {
+            "covered": "Das war in %{name} geplant: %{after} übrig statt %{before}.",
+            "overLine": "%{name} ist überschritten: der Mehrbetrag geht von deinem Verfügbaren ab.",
+            "uncovered": "Keine Planung deckt das ab.",
+            "overLineSeparated": "%{name} ist überschritten: der Mehrbetrag geht von %{account} ab."
+          }
+        },
+        "leftChip": "noch %{amount}",
         "noGoals": "Derzeit ist in keinem Ziel Geld verfügbar.",
         "originAccessibility": "Einnahme aus einem Sparziel",
         "originHint": "Der Betrag wird aus dem gewählten Ziel entnommen.",
-        "originTitle": "Diese Einnahme stammt aus einem Sparziel",
+        "originTitle": "Dieses Geld kommt aus meinem Ersparten",
+        "other": "Andere",
+        "picker": {
+          "left": "übrig",
+          "margin": "Mit Spielraum",
+          "noMatch": "Kein Planposten gefunden",
+          "otherExpense": "Andere Ausgaben",
+          "otherIncome": "Andere Einnahmen",
+          "over": "darüber",
+          "overSection": "Schon überschritten",
+          "planned": "%{amount} geplant",
+          "plannedCaption": "geplant",
+          "pointedRecurrence": "%{recurrence} · abgehakt",
+          "search": "Planung suchen",
+          "title": "In welcher Planung?",
+          "unplannedHint": "Keine Planung: dein Verfügbares sinkt",
+          "separatedSection": "%{name} · Vom Budget getrennt",
+          "unplannedVerdict": "Keine Planung: %{verdict}"
+        },
         "placeholders": {
           "expense": "Restaurant, Benzin…",
           "income": "Bonus, Erstattung…",
           "saving": "Überweisung zum Sparen…"
         },
-        "retryUnchanged": "Dieser Eintrag wurde möglicherweise bereits gespeichert. Versuche es mit den unten stehenden Werten erneut, um ihn zu bestätigen. Danach kannst du ihn im Budget bearbeiten."
+        "question": "War das in deinem Budget geplant?",
+        "retryUnchanged": "Dieser Eintrag wurde möglicherweise bereits gespeichert. Versuche es mit den unten stehenden Werten erneut, um ihn zu bestätigen. Danach kannst du ihn im Budget bearbeiten.",
+        "titles": {
+          "expense": "Neue Ausgabe",
+          "income": "Neues Einkommen",
+          "saving": "Neue Ersparnis"
+        },
+        "unplanned": "Nein, das war unvorhergesehen"
       },
       "activityAction": "Ein Vorgang",
       "add": "Hinzufügen",
@@ -289,17 +346,17 @@
         "editTitle": "Planung bearbeiten",
         "error": "Die Planung konnte nicht gespeichert werden. Versuche es erneut.",
         "monthlyAmount": "Betrag pro Monat",
-        "oneOffHint": "Existiert nur in diesem Monat.",
         "placeholders": {
           "expense": "Miete, Einkäufe…",
           "income": "Gehalt, Zulage…",
           "saving": "Urlaubssparen…"
         },
         "plannedAmount": "Geplanter Betrag",
-        "recurringHint": "Kehrt jeden Monat in deinen nächsten Budgets zurück.",
-        "spreadHint": "Eine grosse Ausgabe, die nicht nur einen Monat verzerrt",
         "spreadTitle": "Auf mehrere Monate verteilen",
-        "totalAmount": "Gesamtbetrag"
+        "totalAmount": "Gesamtbetrag",
+        "when": "Wann?",
+        "perMonth": "pro Monat",
+        "inTotal": "insgesamt"
       },
       "forecastAction": "Eine Planung",
       "name": "Name",
@@ -307,7 +364,8 @@
         "activityAdded": "Vorgang hinzugefügt",
         "activityUpdated": "Vorgang geändert",
         "forecastAdded": "Planung hinzugefügt",
-        "withdrawalReady": "Alles erledigt"
+        "withdrawalReady": "Alles erledigt",
+        "forecastUpdated": "Planposten geändert"
       },
       "removal": {
         "deleteError": "Der Vorgang konnte nicht gelöscht werden. Versuche es erneut.",
@@ -329,7 +387,8 @@
       }
     },
     "list": {
-      "adjustment": "Anpassung",
+      "available": "verfügbar",
+      "availablePlanned": "geplant verfügbar",
       "create": "Budget erstellen",
       "createAccessibility": "Ein Budget erstellen",
       "emptyHint": "Erstelle deinen ersten Monat aus einer deiner Vorlagen.",
@@ -337,14 +396,18 @@
       "loadErrorHint": "Prüfe deine Verbindung und versuche es erneut.",
       "loadErrorTitle": "Deine Budgets konnten nicht geladen werden",
       "planAccessibility": "Mehrere Budgets planen",
-      "potential": "Potenzial",
       "title": "Budgets",
-      "yearBalance": "Saldo zum Jahresende",
-      "yearReview": "Jahresbilanz",
+      "usage": "%{percent} % verplant",
+      "yearBalance": "Saldo zum Jahresende %{year}",
+      "yearReview": "Bilanz %{year}",
       "verdict": {
         "none": "Noch kein Monat budgetiert. Fang jetzt an.",
-        "all": "Du hast das ganze Jahr budgetiert. Bravo!",
-        "some": "Du hast %{count} von 12 Monaten des Jahres budgetiert."
+        "all": "Alle 12 Monate von %{year} haben ihr Budget.",
+        "some": {
+          "one": "%{count} von 12 Monaten hat sein Budget.",
+          "other": "%{count} von 12 Monaten haben ihr Budget."
+        },
+        "estimated": "Geschätzt für Ende Dezember, wenn der Rest des Jahres dem Plan folgt."
       },
       "yearSelector": "Jahr wählen",
       "notCreated": "Noch kein Budget",
@@ -356,7 +419,8 @@
       "showClosed": "Anzeigen",
       "hideClosed": "Ausblenden",
       "showClosedAccessibility": "Abgeschlossene Monate anzeigen",
-      "hideClosedAccessibility": "Abgeschlossene Monate ausblenden"
+      "hideClosedAccessibility": "Abgeschlossene Monate ausblenden",
+      "closedSubtitle": "Was am Ende jedes Monats übrig blieb"
     },
     "plan": {
       "default": "Standard",
@@ -419,6 +483,45 @@
         "11": "Bald ist Bilanz – du schaffst das",
         "12": "Auf der Zielgeraden"
       }
+    },
+    "impact": {
+      "neutral": "Dein Verfügbares ändert sich nicht",
+      "over": "Dein Verfügbares sinkt um %{amount}",
+      "ok": "Dein Verfügbares steigt um %{amount}",
+      "availableOf": "Dein Verfügbares im %{month}",
+      "availableOfElided": "Dein Verfügbares im %{month}",
+      "onceCheckedFeminine": "Sobald abgehakt:",
+      "onceCheckedMasculine": "Sobald abgehakt:",
+      "owedOn": "Noch geschuldet bei %{name}",
+      "accountReading": "%{name}, vorher %{before}, nachher %{after}.",
+      "figuresReading": "vorher %{before}, nachher %{after}",
+      "included": "%{name}: bereits in deiner Eingabe vom %{date} enthalten",
+      "monthContext": "Budget · %{month}",
+      "separatedNoteOther": "%{name} ist vom Budget getrennt — diese Bewegung bleibt ausserhalb des Budgets.",
+      "separatedNoteIncome": "%{name} ist vom Budget getrennt — diese Bewegung bleibt ausserhalb des Budgets. Um Geld aus deinem Budget beiseitezulegen, erfasse eine Ersparnis oder Ausgabe mit „Eingezahlt auf“."
+    },
+    "postpone": {
+      "title": "In den %{month} verschieben?",
+      "message": "Die für %{name} geplanten %{amount} verlassen den %{current} und gehen in den %{next}.",
+      "confirm": "Verschieben"
+    },
+    "catchUp": {
+      "title": "Ausgleichen",
+      "fromMonth": "Das Zuviel aufholen",
+      "fromForecast": "Mit einer anderen Planung ausgleichen",
+      "bannerOne": "%{name} ist um %{total} überschritten.",
+      "bannerTwo": "%{first} und %{second} sind um %{total} überschritten.",
+      "bannerMany": "%{count} Planungen sind um %{total} überschritten.",
+      "inviteOne": "Gleiche es bei einer Planung aus, die diesen Monat noch Spielraum hat.",
+      "inviteMany": "Gleiche es bei einer Planung aus, die diesen Monat noch Spielraum hat.",
+      "toTakeBack": "Auszugleichen",
+      "whichForecast": "Bei welcher Planung?",
+      "noChoice": "Keine Planung kann diese Überschreitung diesen Monat ausgleichen.",
+      "coversAll": "Noch %{remaining} · wird zu %{amount}",
+      "coversPart": "Noch %{remaining} · deckt einen Teil",
+      "impactNote": "%{name} sinkt von %{from} auf %{to} geplant für %{month}.",
+      "submit": "Bei %{name} ausgleichen",
+      "error": "Die Planung konnte nicht geändert werden. Versuche es erneut."
     }
   },
   "common": {
@@ -431,6 +534,7 @@
     "cancel": "Abbrechen",
     "choose": "Auswählen",
     "clear": "Löschen",
+    "clearText": "Text löschen",
     "close": "Schliessen",
     "contactSupport": "Support kontaktieren",
     "continue": "Weiter",
@@ -446,11 +550,12 @@
     "password": "Passwort",
     "retry": "Erneut versuchen",
     "signOut": "Abmelden",
-    "quickAmountAccessibility": "Betrag auf %{amount} setzen",
     "screenError": {
       "title": "Dieser Bildschirm hatte ein Problem",
       "hint": "Deine Daten sind unverändert. Versuch es erneut; passiert es wieder, schliesse Pulpe und öffne es neu."
-    }
+    },
+    "replayAnimation": "Animation wiederholen",
+    "stepGuideBack": "Zurück"
   },
   "goals": {
     "status": {
@@ -461,13 +566,41 @@
     "list": {
       "addAccessibility": "Ziel hinzufügen",
       "create": "Ziel erstellen",
-      "deadline": "Zieldatum %{date}",
       "emptyHint": "Verfolge langfristige Sparprojekte, ohne selbst nachzurechnen.",
       "emptyTitle": "Lege dein erstes Ziel fest",
       "loadErrorTitle": "Deine Ziele konnten nicht geladen werden",
-      "since": "Seit %{date}",
       "title": "Sparziele",
-      "section": "Ziele"
+      "subtitle": "Deine Sparprojekte, Monat für Monat",
+      "total": "Für deine Ziele zurückgelegt",
+      "count": {
+        "one": "Über %{count} Ziel.",
+        "other": "Über %{count} Ziele."
+      },
+      "sections": {
+        "ACTIVE": "Laufend",
+        "PAUSED": "Pausiert",
+        "COMPLETED": "Erreicht"
+      },
+      "ofTarget": "von %{amount}",
+      "fact": {
+        "reached": "Ziel erreicht",
+        "toConfirm": "zu bestätigen",
+        "overdue": "Frist abgelaufen",
+        "toPlan": {
+          "one": "%{count} Monat zu planen",
+          "other": "%{count} Monate zu planen"
+        }
+      },
+      "starter": {
+        "title": "Für den Anfang",
+        "note": "Ich trage den Namen ein, du wählst Betrag und Datum.",
+        "cushion": "Notgroschen",
+        "cushionHint": "Drei Monate Fixkosten, ohne Frist",
+        "trip": "Reise",
+        "tripHint": "Ein Betrag und ein Abreisedatum",
+        "purchase": "Grosse Anschaffung",
+        "purchaseHint": "Auto, Sofa, Computer"
+      }
     },
     "intro": {
       "create": "Mein Ziel erstellen",
@@ -522,33 +655,57 @@
       "loadErrorTitle": "Dieses Ziel konnte nicht geladen werden",
       "missingHint": "Es wurde vielleicht auf einem anderen Gerät gelöscht.",
       "missingTitle": "Dieses Ziel existiert nicht mehr",
-      "statusError": "Der Status konnte nicht geändert werden. Versuch es nochmal."
+      "statusError": "Der Status konnte nicht geändert werden. Versuch es nochmal.",
+      "statusPaused": "Ziel pausiert",
+      "statusReopened": "Sparziel wieder geöffnet",
+      "since": "Seit %{date}",
+      "thisMonth": "Diesen Monat",
+      "upcoming": "Kommend",
+      "nothingPlanned": "Nichts geplant",
+      "history": "Verlauf",
+      "menu": {
+        "pause": "Pausieren",
+        "resume": "Fortsetzen",
+        "withdraw": "Etwas entnehmen"
+      },
+      "month": {
+        "planned": "%{month} · %{amount} geplant",
+        "checkedOn": "Abgehakt am %{date}",
+        "notChecked": "Noch nicht in deinem Budget abgehakt",
+        "partial": "%{amount} bisher abgehakt"
+      },
+      "plan": {
+        "adjust": "Meinen Plan anpassen",
+        "plan": "%{range} planen",
+        "planCount": {
+          "one": "%{count} Monat planen",
+          "other": "%{count} Monate planen"
+        },
+        "explain": "Du wählst den Betrag. Nichts ändert sich, bevor du bestätigst."
+      },
+      "range": {
+        "to": "%{first} bis %{last}",
+        "and": "%{first} und %{last}"
+      },
+      "run": {
+        "noBudget": "Noch kein Budget",
+        "noLine": "Keine verknüpfte Planung",
+        "same": {
+          "one": "%{count} Monat zu %{amount}",
+          "other": "%{count} Monate zu %{amount}"
+        },
+        "planned": {
+          "one": "%{count} Monat geplant",
+          "other": "%{count} Monate geplant"
+        }
+      }
     },
     "progress": {
-      "achievementAccessibility": "%{percent} % des Ziels gespart",
       "initial": "Startbetrag",
-      "ofTarget": "von %{amount}",
-      "pace": {
-        "ahead": "Voraus",
-        "behind": "Etwas im Rückstand",
-        "on_track": "Auf Kurs"
-      },
-      "paceAdvice": "Dein geplantes Tempo: %{pace}/Monat · für dein Zieldatum solltest du %{required}/Monat anstreben",
-      "paceAdviceDate": "Dein geplantes Tempo: %{pace}/Monat · für den Abschluss am %{date} solltest du %{required}/Monat anstreben",
-      "perMonth": "%{amount} / Monat",
-      "planReady": "Dein Plan ist bereit — lege diesen Monat %{amount} zurück.",
-      "planned": "Bereits geplant",
       "projection": "Planprojektion",
-      "required": "Für dein Zieldatum",
       "saved": "Gespart",
       "target": "Ziel %{amount}",
       "trajectory": "Dein Verlauf"
-    },
-    "contributions": {
-      "loadError": "Die Beiträge dieses Ziels konnten nicht geladen werden.",
-      "movements": "Tatsächliche Bewegungen",
-      "openBudget": "Budget für %{period} öffnen",
-      "title": "Dein Verlauf"
     },
     "states": {
       "complete": "Als erreicht markieren",
@@ -654,106 +811,139 @@
       "inPlan": "Im Plan vorgesehen",
       "loadError": "Die Entnahmen dieses Ziels konnten nicht geladen werden.",
       "openBudget": "Budget für %{name} öffnen",
-      "planned": "Geplante Entnahmen",
-      "realized": "Realisierte Entnahmen",
       "status": {
         "partially_realized": "Teilweise realisiert",
         "planned": "Ausstehend",
         "realized": "Realisiert"
-      },
-      "title": "Entnahmen"
+      }
     },
-    "plan": {
-      "adjust": "Anpassen",
-      "adjustAccessibility": "Plan anpassen",
-      "availability": {
-        "no-budget": "Kein Budget",
-        "unfunded": "Keine Ersparnis geplant"
+    "hero": {
+      "captionBoth": "von %{target} · davon %{initial} Startbetrag",
+      "captionTarget": "von %{target}",
+      "captionInitial": "Davon %{initial} Startbetrag",
+      "left": "noch %{amount}",
+      "short": "es fehlen %{amount}",
+      "reachedOn": "Ziel erreicht am %{date}",
+      "reached": "Ziel erreicht",
+      "required": "Peile %{amount} pro Monat an, um im %{month} fertig zu sein.",
+      "pace": "Seit %{month} legst du %{amount} pro Monat zurück.",
+      "barAccessibility": "%{percent} des Ziels gespart"
+    },
+    "history": {
+      "title": "Verlauf",
+      "start": "Start",
+      "paid": {
+        "one": "Eingezahlt, %{count} Monat abgehakt",
+        "other": "Eingezahlt, %{count} Monate abgehakt"
       },
-      "showAll": {
-        "one": "Gesamten Plan anzeigen (%{count} Monat)",
-        "other": "Gesamten Plan anzeigen (%{count} Monate)"
+      "withdrawn": "Entnommen",
+      "saved": "Zurückgelegt",
+      "endOfMonth": "%{amount} am Monatsende",
+      "initialHint": "Bei der Erstellung schon zurückgelegt",
+      "contribution": "Einzahlung",
+      "contributionAccessibility": "Einzahlung %{amount}, %{percent} des Geplanten",
+      "startAmount": "%{amount} zu Beginn",
+      "pointed": {
+        "one": "%{count} Monat abgehakt",
+        "other": "%{count} Monate abgehakt"
       },
-      "showLess": "Weniger anzeigen",
-      "state": {
-        "checked": "Abgehakt",
-        "locked": "Gesperrt"
-      },
-      "thisMonth": "Dieser Monat",
-      "title": "Dein Plan, Monat für Monat",
-      "unlinked": {
-        "one": "%{count} verbleibender Monat hat keine Planung für dieses Ziel.",
-        "other": "%{count} verbleibende Monate haben keine Planung für dieses Ziel."
-      },
-      "withdrawal": "davon %{amount} zur Entnahme"
+      "withdrawalCount": {
+        "one": "%{count} Entnahme",
+        "other": "%{count} Entnahmen"
+      }
+    },
+    "chart": {
+      "accessibility": "%{saved} gespart, Planprojektion %{projection}",
+      "accessibilityHidden": "Verlauf des Sparziels, Beträge ausgeblendet"
     }
   },
   "home": {
     "accountAccessibility": "Mein Konto",
-    "activity": {
-      "added": "Eintrag hinzugefügt",
-      "empty": {
-        "month": "Nichts in diesem Monat",
-        "week": "Nichts in den letzten 7 Tagen"
-      },
-      "emptyHint": "Deine Einträge erscheinen hier",
-      "title": "Aktivität",
-      "viewAll": "Alle ansehen",
-      "window": {
-        "month": "Dieser Monat",
-        "week": "7 Tage"
-      },
-      "windowAccessibility": "Aktivität für %{window}"
-    },
     "add": "Hinzufügen",
-    "addAccessibility": "Eintrag hinzufügen",
+    "addAccessibility": "Bewegung hinzufügen",
     "checking": {
-      "confirm": "Ist erfolgt",
-      "confirmAccessibility": "%{name} abhaken",
-      "later": "Später",
-      "laterAccessibility": "%{name} später prüfen",
       "pointFailure": "Der Eintrag konnte nicht abgehakt werden. Versuche es erneut.",
       "pointed": "%{name} abgehakt",
-      "title": "Offene Einträge",
       "tooltipMessage": "Wenn ein Eintrag auf deinem Konto erscheint, hake ihn hier ab, um den Überblick zu behalten.",
       "tooltipTitle": "Abhaken",
       "undoFailure": "Das Abhaken konnte nicht rückgängig gemacht werden. Versuche es im Budget erneut."
     },
-    "drift": {
-      "hidden": {
-        "one": "+1 weitere Planung",
-        "other": "+%{count} weitere Planungen"
-      },
-      "overBy": "+%{amount} zu viel",
-      "summary": "%{amount} über dem Plan",
-      "summaryAbsorbed": "%{amount} über dem Plan, diesen Monat an anderer Stelle ausgeglichen",
-      "title": "Vom Plan abgewichen",
-      "catchUp": "Diese %{amount} zu viel ausgleichen",
-      "catchUpHint": "Öffne das Budget, um deine Umschläge anzupassen"
-    },
     "hero": {
-      "chartAccessibility": "Geschätzter Saldo im Monatsverlauf im Vergleich zum Plan",
-      "detail": "Budget ansehen",
-      "detailAccessibility": "Budgetdetails ansehen",
-      "estimate": "Geschätzt Ende %{month}",
-      "metricsAccessibility": "%{count} offen, %{variance} gegenüber dem Plan",
-      "metricsHint": "Übersicht der Ist-Werte öffnen",
-      "toCheck": "Offen",
       "verdict": {
         "gain": "Dir bleibt mehr als geplant.",
-        "gainDated": "Seit %{date} über deinem Plan.",
-        "onPlan": "Du liegst genau im Plan.",
+        "gainDated": "Seit dem %{date} bleibt dir mehr als geplant.",
+        "onPlan": "Du bist genau auf Plan.",
         "overrun": "Dir bleibt weniger als geplant.",
-        "overrunDated": "Seit %{date} unter deinem Plan."
+        "overrunDated": "Seit dem %{date} bleibt dir weniger als geplant."
       },
-      "vsPlanned": "Abweichung vom Plan",
       "chart": {
-        "today": "heute"
+        "today": "Heute",
+        "accessibility": {
+          "plannedAvailable": "Geplant verfügbar %{amount}.",
+          "plannedEnd": "Geplant zum Periodenende %{amount}.",
+          "realToday": "Tatsächlich heute %{amount}.",
+          "trend": "Wenn du so weitermachst, %{amount}.",
+          "hidden": "Verlauf des Zeitraums bis zum Monatsende, Beträge ausgeblendet."
+        }
+      },
+      "scrub": {
+        "real": "Tatsächlich am %{date}",
+        "realWithPlan": "Tatsächlich am %{date} · Geplant %{amount}",
+        "estimated": "Geschätzt am %{date}",
+        "estimatedWithPlan": "Geschätzt am %{date} · Geplant %{amount}"
+      },
+      "rhythm": {
+        "pace": "In diesem Tempo bleiben dir am %{date} nur %{amount} statt der geplanten %{planned}.",
+        "lessHidden": "Am %{date} bleibt dir weniger als geplant.",
+        "moreHidden": "Am %{date} bleibt dir mehr als geplant."
+      },
+      "eyebrow": "Verfügbar zum Ausgeben",
+      "hideAmounts": "Beträge ausblenden",
+      "showAmounts": "Beträge anzeigen",
+      "calculation": "Die Rechnung",
+      "calculationHint": "Rechendetails öffnen",
+      "fresh": {
+        "verdict": "Genau nach Plan.",
+        "tail": "Trag deine Ausgaben im Lauf des Monats ein: Diese Zahl aktualisiert sich sofort."
       }
     },
-    "periodRemaining": {
-      "one": "Letzter Tag der Periode",
-      "other": "%{count} Tage bis zum nächsten Zahltag"
+    "recap": {
+      "rowTitle": "%{month} ist vorbei",
+      "subtitleCarried": "%{amount} auf %{month} übertragen",
+      "subtitleSaved": "Gut gemacht, du hast %{amount} zur Seite gelegt.",
+      "subtitleOverspent": "Kann passieren: %{amount} mehr als geplant.",
+      "subtitleBalanced": "Budget eingehalten.",
+      "title": "Bilanz %{month}",
+      "titleElided": "Bilanz %{month}",
+      "finished": "%{month} ist vorbei",
+      "carriedCaption": "auf %{month} übertragen, bereits in deinem verfügbaren Betrag enthalten",
+      "income": "Einnahmen",
+      "report": "Übertrag aus %{month}",
+      "reportElided": "Übertrag aus %{month}",
+      "reportUnknown": "Übertrag aus dem Vormonat",
+      "expenses": "Ausgaben",
+      "savings": "Eingezahlte Ersparnisse",
+      "finalBalance": "Endsaldo",
+      "acknowledge": "Verstanden",
+      "showBudget": "Budget %{month} ansehen",
+      "showBudgetElided": "Budget %{month} ansehen",
+      "findings": {
+        "title": "Was gezählt hat",
+        "savingsFull": "Ersparnisse vollständig eingezahlt",
+        "savingsPartial": "Ersparnisse teilweise eingezahlt",
+        "notPaid": "Nicht eingezahlt: %{names}",
+        "overruns": {
+          "one": "%{count} Prognose überschritten",
+          "other": "%{count} Prognosen überschritten"
+        },
+        "allPointed": "Alles ist abgehakt",
+        "waiting": "%{count} noch abzuhaken",
+        "pointed": {
+          "one": "%{count} Bewegung im %{month} abgehakt",
+          "other": "%{count} Bewegungen im %{month} abgehakt"
+        },
+        "nothingPointed": "Im %{month} nichts abgehakt"
+      }
     },
     "prepareNextMonth": "Nächsten Monat vorbereiten",
     "realized": {
@@ -799,45 +989,150 @@
     },
     "reconcile": {
       "accounts": {
-        "accountName": "Kontoname (optional)",
-        "addAccount": "Konto hinzufügen",
+        "stepLabel": "Schritt 1 von 2",
+        "heading": "Wie viel hast du heute?",
+        "hint": "Gib ein, was deine Bank heute anzeigt, Konto für Konto.",
+        "accountName": "Kontoname",
         "amount": "Saldo",
-        "firstAmount": "Saldo deines Kontos",
-        "heading": "Wie viel ist auf deinen Konten?",
-        "hint": "Gib den Saldo ein, den deine Bank heute anzeigt. Eine Überziehung gibst du negativ ein.",
+        "amountOf": "Saldo von %{name}",
         "invalidAmount": "Gib einen Betrag wie 1250.40 oder -80 ein",
-        "negative": "Negativer Saldo (Überziehung)",
-        "removeNamed": "Konto „%{name}“ entfernen",
-        "removeNumbered": "Konto %{index} entfernen",
-        "total": "Summe deiner Konten"
+        "accountNumbered": "Konto %{index}",
+        "addAccount": "Konto hinzufügen",
+        "total": "Insgesamt",
+        "side": "%{name}: was ich habe oder was ich schulde",
+        "own": "Ich habe",
+        "owe": "Ich schulde",
+        "remove": "%{name} aus der Liste entfernen",
+        "cardCaption": "Alles, was du schuldest, auch die letzten Einkäufe. Nicht dein Limit.",
+        "cardHelp": "Zahlst du auch mit Kreditkarte, PayPal oder Klarna?",
+        "addOwe": "Hinzufügen, was ich schulde",
+        "breakdown": "%{own} − %{owe}, die du schuldest",
+        "compare": "Vergleichen",
+        "add": {
+          "title": "Konto hinzufügen",
+          "intro": "Nur die Konten für deine Ausgaben. Nicht das Sparen.",
+          "newTitle": "Neues Konto",
+          "newHint": "Nur zum Vergleichen",
+          "oweTitle": "Ein Betrag, den ich schulde",
+          "oweHint": "PayPal, Klarna, geplante Rechnung",
+          "fromNetWorth": "Aus Mein Vermögen"
+        },
+        "separatedQuestion": "Liegt %{accounts} auf einem dieser Konten?",
+        "separatedChoose": "Auswählen",
+        "timingTip": "Am einfachsten: Vergleiche am Zahltag, direkt nach der Abbuchung deiner Karte."
       },
-      "back": "Zurück",
-      "continue": "Weiter",
-      "realized": {
-        "balance": "Abgehakter Saldo",
-        "checkedIncome": "Abgehakte Einnahmen",
-        "checkedOutflows": "Abgehakte Ausgaben und Sparen",
-        "heading": "Dein abgehakter Saldo",
-        "hint": "Nur Abgehaktes zählt. Fehlt etwas? Hake es zuerst ab und komm dann zurück.",
-        "period": "Vom %{start} bis %{end}",
-        "rollover": "Übertrag aus dem Vormonat",
-        "viewItemsToCheck": "Offene Posten ansehen"
-      },
-      "recorded": "Ausgleich erfasst",
-      "stepOf": "Schritt %{step} von 3",
-      "title": "Konten abgleichen",
-      "verdict": {
-        "defaultLabel": "Ausgleich",
+      "compare": {
+        "stepLabel": "Schritt 2 von 2",
+        "less": "Deine Konten haben %{amount} weniger als Pulpe",
+        "more": "Deine Konten haben %{amount} mehr als Pulpe",
+        "matched": "Auf beiden Seiten gleich",
+        "onAccounts": "Auf deinen Konten",
+        "inPulpe": "In Pulpe, schon abgehakt",
+        "instead": "statt %{amount}",
+        "found": "%{amount} gefunden",
+        "leadExpense": "Hake die Ausgaben ab, die du in deiner Bank-App siehst.",
+        "leadExpenseSaving": "Hake die Ausgaben und das Sparen ab, die du in deiner Bank-App siehst.",
+        "leadCard": "Hake die Einkäufe ab, die du mit deiner Karte gemacht hast.",
+        "leadIncome": "Hake die Einnahmen ab, die du in deiner Bank-App siehst.",
+        "plannedThisMonth": "Diesen Monat geplant",
+        "othersOne": "%{count} weiteren zum Abhaken ansehen",
+        "othersMany": "Die %{count} anderen zum Abhaken ansehen",
+        "oweQuestion": "Hakst du deine Karteneinkäufe erst bei der Rechnung ab?",
+        "removeOwe": "„Ich schulde %{amount}“ entfernen",
+        "noExpenseMatches": "Keine Ausgabe passt",
+        "noIncomeMatches": "Keine Einnahme passt",
+        "nothingMatches": "Nichts passt",
+        "leaveAsIs": "So lassen",
+        "noLeaveAsIs": "Nein, so lassen",
+        "smallGapQuestion": "Eine Rundung oder Gebühren deiner Bank?",
+        "smallGapSample": "Kaffee · bezahlt %{paid} · notiert %{noted}",
+        "largeGapQuestion": "Siehst du %{amount} in deiner Bank-App, aber nicht in Pulpe?",
+        "noteExpense": "Ausgabe von %{amount} notieren",
+        "noteIncome": "Einnahme von %{amount} notieren",
+        "yesNoteExpense": "Ja, Ausgabe von %{amount} notieren",
+        "yesNoteIncome": "Ja, Einnahme von %{amount} notieren",
+        "availableNote": "Verfügbar: %{before} → %{after}",
+        "stillPlanned": "Noch geplant",
+        "stillToReceive": "Noch zu erhalten",
+        "toSpend": "Diesen Monat auszugeben",
         "finish": "Fertig",
-        "label": "Bezeichnung",
-        "labelRequired": "Gib diesem Ausgleich eine Bezeichnung",
-        "lessMessage": "Wir erfassen eine Ausgleichsausgabe von %{amount}, bereits abgehakt: Dein abgehakter Saldo entspricht dann der Summe deiner Konten.",
-        "lessTitle": "Auf deinen Konten fehlen %{amount}",
-        "moreMessage": "Wir erfassen eine Ausgleichseinnahme von %{amount}, bereits abgehakt: Dein abgehakter Saldo entspricht dann der Summe deiner Konten.",
-        "moreTitle": "Auf deinen Konten sind %{amount} mehr",
-        "record": "Ausgleich erfassen",
-        "upToDateMessage": "Deine Konten stimmen mit deinem abgehakten Saldo überein.",
-        "upToDateTitle": "Alles ist aktuell"
+        "entryName": "Abweichung zu meinen Konten",
+        "salaryQuestion": "Ist dein Lohn früher gekommen?",
+        "salaryComeBack": "Vergleich am %{day}. nochmal, an deinem Zahltag.",
+        "seeOtherReasons": "Andere Gründe ansehen",
+        "cardQuestion": "Hast du mit Kreditkarte, PayPal oder Klarna bezahlt?",
+        "atBank": "Bei der Bank",
+        "deduction": "Davon %{name}",
+        "forBudget": "Für dein Budget",
+        "separatedStale": "Ich konnte die Werte der gewählten Konten nicht aktualisieren.",
+        "separatedRetry": "Nochmal versuchen",
+        "gapMatchesOne": "%{name} ist %{amount} wert: liegt sein Geld auf diesem Konto?",
+        "gapMatchesMany": "%{name} ist %{amount} wert: liegt sein Geld auf einem dieser Konten?",
+        "gapMatchesTake": "Ja, abziehen",
+        "earlierRow": "%{name}, %{month}",
+        "continue": "Weiter",
+        "matchedContinue": "Passt, auf beiden Seiten gleich"
+      },
+      "followFailed": "Vergleich erledigt, aber ich konnte deine Konten nicht merken.",
+      "guide": {
+        "help": "Anleitung nochmals ansehen",
+        "next": "Weiter",
+        "sample": {
+          "bank": "Meine Bank",
+          "checked": "Schon abgehakt",
+          "onAccounts": "Auf deinen Konten",
+          "matched": "Auf beiden Seiten gleich",
+          "essence": "Benzin",
+          "restaurant": "Restaurant",
+          "card": "Kreditkarte",
+          "owe": "Ich schulde %{amount}",
+          "notYetOut": "Restaurant, noch nicht vom Konto abgegangen"
+        },
+        "scenes": {
+          "same": {
+            "title": "Pulpe und deine Bank müssen dasselbe sagen",
+            "body": "Alles, was du in Pulpe abhakst, ist schon über dein Konto gelaufen. Die beiden Summen sind also gleich.",
+            "example": "Beispiel: Deine Bank zeigt %{start}, in Pulpe sind %{start} abgehakt. Auf beiden Seiten gleich."
+          },
+          "gap": {
+            "title": "Ein Unterschied? Pulpe zeigt dir, woher er kommt",
+            "body": "Oft ist es eine Ausgabe, die noch nicht abgehakt ist. Du hakst sie hier ab, und alles stimmt.",
+            "example": "Beispiel: Deine Bank zeigt %{afterEssence}, Pulpe %{start}. Du hakst das Benzin von %{essence} ab: %{afterEssence} auf beiden Seiten."
+          },
+          "card": {
+            "title": "Kreditkarte: Die Abbuchung kommt später",
+            "body": "Du hast einen Kauf mit Karte abgehakt, aber deine Bank hat ihn noch nicht von deinem Konto abgezogen. Füge deine Karte unter «Ich schulde» mit diesem Betrag hinzu.",
+            "example": "Beispiel: Du hast das Restaurant von %{restaurant} abgehakt, mit Karte bezahlt. Bei der Bank ist es noch nicht vom Konto abgegangen: Pulpe zeigt %{afterRestaurant}, deine Bank %{afterEssence}. Du fügst deine Kreditkarte unter «Ich schulde» hinzu, %{restaurant}: %{afterRestaurant} auf beiden Seiten."
+          }
+        },
+        "skip": "Überspringen",
+        "start": "Jetzt vergleichen",
+        "stepOf": "Schritt %{current} von %{total}"
+      },
+      "recorded": "Abweichung notiert",
+      "title": "Mit meinen Konten vergleichen",
+      "reasons": {
+        "label": "Andere Gründe",
+        "title": "Woher kommen diese %{amount}?",
+        "cardSample": "Kleider",
+        "bank": "Deine Bank",
+        "notYetThere": "Noch nicht da",
+        "partlySpentQuestion": "Ein abgehakter Planposten ist nicht ganz ausgegeben?",
+        "spent": "%{amount} ausgegeben",
+        "left": "%{amount} noch da",
+        "nothingToDo": "Normal, nichts zu tun",
+        "incomeQuestion": "Hast du Geld bekommen?",
+        "incomeSample": "Prämie · %{date}",
+        "notInPulpe": "Nicht in Pulpe",
+        "savingsQuestion": "Ist dein Sparkonto in der Liste?",
+        "savingsSample": "Sparkonto",
+        "toRemove": "Entfernen",
+        "reviewAccounts": "Meine Konten prüfen"
+      },
+      "separated": {
+        "title": "Getrennte Konten",
+        "hint": "Wähle die, deren Geld auf einem Konto liegt, das du vergleichst.",
+        "done": "OK"
       }
     },
     "reminderPrime": {
@@ -852,30 +1147,123 @@
       "title": "Monatliches Sparen überwiesen"
     },
     "states": {
-      "createBudget": "Budget erstellen",
-      "emptyHint": "Erstelle es, um deine Übersicht zu sehen.",
+      "createBudget": "Budget für %{month} erstellen",
+      "emptyHint": "Ich starte mit deiner Vorlage: Du passt an, was sich ändert, und fertig.",
       "emptyTitle": "Noch kein Budget für diesen Monat",
       "loadErrorHint": "Versuche es erneut. Falls es weiter nicht klappt, prüfe deine Verbindung.",
       "loadErrorTitle": "Dein Monat konnte nicht geladen werden"
+    },
+    "periodCaption": "Tag %{day} von %{total} · bis %{date}",
+    "todo": {
+      "title": "Zu erledigen",
+      "toPoint": "%{count} abzuhaken",
+      "toPointMovements": {
+        "one": "%{count} Bewegung abzuhaken",
+        "other": "%{count} Bewegungen abzuhaken"
+      },
+      "toPointHint": "Hak ab, was schon auf deinem Konto durch ist.",
+      "driftOne": "%{name} ist überschritten",
+      "driftTwo": "%{first} und %{second} sind überschritten",
+      "driftMany": "%{name} und %{count} weitere sind überschritten",
+      "driftHint": "%{amount} über dem Plan, aufzuholen"
+    },
+    "start": {
+      "title": "Zum Einstieg",
+      "addTitle": "Trag deine erste Ausgabe ein",
+      "addHint": "Ein Kaffee, eine Tankfüllung, Einkäufe",
+      "pointTitle": "Hak ab, was schon durch ist",
+      "pair": "%{first} und %{second}",
+      "many": {
+        "one": "%{first}, %{second} und %{count} weitere Planung",
+        "other": "%{first}, %{second} und %{count} weitere Planungen"
+      }
+    },
+    "movements": {
+      "title": "Bewegungen",
+      "latest": "Letzte Bewegungen",
+      "viewAll": "Alles zeigen",
+      "empty": "Deine Bewegungen erscheinen hier.\nMit dem + fügst du sie hinzu.",
+      "subtitle": {
+        "one": "%{month} · %{count} Bewegung",
+        "other": "%{month} · %{count} Bewegungen"
+      },
+      "search": "Bewegung suchen",
+      "filter": {
+        "all": "Alle",
+        "unpointed": "Offen",
+        "unplanned": "Ausserhalb der Planung"
+      },
+      "nothing": "Hier gibt es nichts anzuzeigen.",
+      "noMatch": "Keine Bewegung passt.",
+      "unplanned": "Ausserhalb der Planung",
+      "saving": "Sparen",
+      "pointed": "abgehakt",
+      "added": "Bewegung hinzugefügt"
+    },
+    "toPoint": {
+      "title": "Offen",
+      "subtitle": "Hak ab, was schon auf deinem Konto durch ist.",
+      "balance": "Dein abgehakter Saldo",
+      "compare": "Mit meinen Konten vergleichen",
+      "balanceHint": "Er ändert sich bei jedem Abhaken. Dein Verfügbares ändert sich nicht.",
+      "remaining": "%{count} abzuhaken",
+      "forecasts": "Planung des Monats",
+      "forecastsHint": "Hak sie ab, sobald die Abbuchung durch ist",
+      "done": "Alles ist abgehakt.",
+      "over": "%{amount} über dem Plan",
+      "left": "%{amount} übrig",
+      "saving": "Ersparnis · %{rhythm}",
+      "pointedNow": "gerade abgehakt"
+    },
+    "noBudget": {
+      "period": "Vom %{start} bis %{end}",
+      "default": "Standard",
+      "income": "Einnahmen",
+      "expenses": "Geplante Ausgaben",
+      "savings": "Geplantes Sparen",
+      "available": "Verfügbar zum Ausgeben",
+      "otherTemplate": "Mit einer anderen Vorlage starten"
+    },
+    "calculation": {
+      "available": "Verfügbar im %{month}",
+      "total": "Verfügbar zum Ausgeben",
+      "incomeUnplanned": "Einnahmen ohne Prognose",
+      "expenses": "Geplante Ausgaben",
+      "expensesCaption": "Der höhere Wert aus geplant und ausgegeben",
+      "expenseUnplanned": "Ohne Prognose",
+      "savings": "Geplantes Sparen",
+      "plan": "Im Vergleich zu deinem Plan",
+      "gap": "Abweichung vom Plan",
+      "plannedAtStart": "Zu Beginn geplant: %{amount}",
+      "checkedBalance": "Dein abgehakter Saldo: %{amount}, das Ergebnis deiner abgehakten Bewegungen.",
+      "compare": "Mit meinen Konten vergleichen",
+      "list": {
+        "two": "%{first} und %{second}",
+        "three": "%{first}, %{second} und %{third}",
+        "more": {
+          "one": "%{first}, %{second} und %{count} weitere",
+          "other": "%{first}, %{second} und %{count} weitere"
+        }
+      }
     }
   },
   "main": {
     "handoff": {
       "future": {
-        "description": "Deine nächsten dreizehn Budgets sind erstellt – du kannst jedes davon im Voraus anpassen.",
-        "title": "Die nächsten Monate sind schon da"
+        "description": "Deine nächsten dreizehn Monate gibt es schon. Passe sie im Voraus an, wann du willst.",
+        "title": "Die nächsten Monate sind bereit"
       },
-      "intro": "Jetzt fehlt nur noch eine Gewohnheit – und dafür reicht eine Geste.",
       "point": {
-        "description": "Miete bezahlt, Einkauf erledigt: Hake es ab, und der verfügbare Betrag wird aktualisiert.",
-        "title": "Abhaken, was passiert ist"
+        "description": "Wenn die Ausgabe auf deinem Konto erscheint, tippe auf den Kreis. Dein Verfügbares bleibt korrekt.",
+        "title": "Hake ab, was durch ist"
       },
-      "review": {
-        "description": "Zwei Minuten genügen. Den Rest der Zeit wartet Pulpe.",
-        "title": "Einmal pro Woche nachsehen"
-      },
-      "start": "Loslegen",
-      "title": "Dein Budget ist bereit"
+      "start": "Meinen Monat öffnen",
+      "title": "Eine letzte Sache",
+      "subtitle": "Dein Budget ist eine Planung. So hältst du es aktuell.",
+      "add": {
+        "title": "Füge hinzu, was du ausgibst",
+        "description": "Das grüne +, auf jedem Bildschirm. Sag, in welche Planung es fällt, oder dass es unvorhergesehen ist."
+      }
     },
     "tabs": {
       "budgets": {
@@ -890,10 +1278,283 @@
         "accessibility": "Tab Start",
         "short": "Start"
       },
+      "netWorth": {
+        "accessibility": "Tab Vermögen",
+        "short": "Vermögen"
+      },
       "templates": {
         "accessibility": "Tab Vorlagen",
         "short": "Vorlagen"
       }
+    }
+  },
+  "netWorth": {
+    "title": "Mein Vermögen",
+    "add": "Hinzufügen",
+    "addAsset": "Vermögenswert hinzufügen",
+    "addAccessibility": "Vermögenswert hinzufügen",
+    "emptyTitle": "Dein Vermögen beginnt hier",
+    "emptyHint": "Füge ein Konto, ein Sparbuch oder eine Schuld hinzu, um dein heutiges Nettovermögen zu sehen.",
+    "loadErrorTitle": "Dein Vermögen konnte nicht geladen werden",
+    "saveError": "Speichern fehlgeschlagen. Versuch es noch einmal.",
+    "net": "Nettovermögen",
+    "have": "Was ich habe",
+    "owe": "Was ich schulde",
+    "negativeNote": "Was ich schulde, übersteigt heute, was ich habe. Jede abgehakte Rückzahlung bringt diese Zahl näher an null.",
+    "allocation": {
+      "title": "Verteilung heute",
+      "subtitle": "Von dem, was ich habe, bis zu meinem Nettovermögen"
+    },
+    "foreignNote": "Werte in Fremdwährung werden zum Tageskurs umgerechnet.",
+    "incompleteNote": "Mir fehlt der heutige %{currencies}-Kurs: Die Summe enthält %{names} nicht. Das ändert sich, sobald der Kurs verfügbar ist.",
+    "overdrafts": "Überziehungen",
+    "renameType": "Typ umbenennen",
+    "typeName": "Name des Typs",
+    "actionsFor": "Aktionen für %{name}",
+    "archive": "Archivieren",
+    "unarchive": "Wiederherstellen",
+    "openAccessibility": "Öffnet die Details von %{name}",
+    "deleteTitle": "%{name} löschen?",
+    "deleteMessage": "Auch der ganze Wertverlauf wird gelöscht. Archiviere stattdessen, um den Eintrag aus den Summen zu nehmen und den Verlauf zu behalten.",
+    "archiveInstead": "Stattdessen archivieren",
+    "budgetImpact": {
+      "separateTitle": "%{name} vom Budget trennen?",
+      "returnTitle": "%{name} wieder ins Budget aufnehmen?",
+      "leaving": {
+        "one": "%{count} Bewegung%{where} verlässt dein Budget.",
+        "other": "%{count} Bewegungen%{where} verlassen dein Budget."
+      },
+      "returning": {
+        "one": "%{count} Bewegung%{where} kommt zurück in dein Budget.",
+        "other": "%{count} Bewegungen%{where} kommen zurück in dein Budget."
+      },
+      "from": "von %{month}",
+      "fromElided": "von %{month}",
+      "span": "%{from} bis %{to}",
+      "moves": "%{title} ändert sich von %{before} auf %{after}.",
+      "unchanged": "%{title} ändert sich nicht.",
+      "confirm": "Bestätigen",
+      "only": "von %{month}",
+      "onlyElided": "von %{month}"
+    },
+    "hideArchived": "Archiv ausblenden",
+    "showArchived": "Archiv anzeigen (%{count})",
+    "updated": "Aktualisiert %{when}",
+    "updatedIn": "%{category} · aktualisiert %{when}",
+    "today": "heute",
+    "ageYesterday": "gestern",
+    "ageDays": {
+      "one": "vor %{count} Tag",
+      "other": "vor %{count} Tagen"
+    },
+    "ageMonths": {
+      "one": "vor %{count} Monat",
+      "other": "vor %{count} Monaten"
+    },
+    "ageYears": {
+      "one": "vor %{count} Jahr",
+      "other": "vor %{count} Jahren"
+    },
+    "whenMatching": "%{line} · beim Vergleich",
+    "sinceEntry": "%{amount} seit deiner Eingabe vom %{date}",
+    "sinceEntryDebt": "%{category} · %{amount} seit deiner Eingabe vom %{date}",
+    "badgeOverdraft": "Überzogen",
+    "badgeExcluded": "Nicht in der Summe",
+    "form": {
+      "addTitle": "Zu meinem Vermögen hinzufügen",
+      "currency": "Währung",
+      "editTitle": "%{name} bearbeiten",
+      "lastValue": "Deine letzte Eingabe: %{amount}, am %{date}",
+      "value": "Aktueller Wert",
+      "overdraft": "Negativer Saldo (überzogen)",
+      "namePlaceholder": "UBS-Konto, Leasing…",
+      "name": "Name",
+      "nameError": "Gib einen Namen ein",
+      "side": "Art",
+      "frozen": "Seite und Währung bleiben wie bei der Erstellung.",
+      "type": "Typ",
+      "otherType": "Anderer Typ…",
+      "save": "Speichern",
+      "create": "Hinzufügen",
+      "countsInBudget": "In mein Monatsbudget einrechnen",
+      "separatedHint": "Die Bewegungen dieses Kontos bleiben in deinem Budget sichtbar, ändern aber weder Verfügbar zum Ausgeben noch das, was in den nächsten Monat übergeht. Nur der Wert dieses Kontos ändert sich.",
+      "separatedDefaultWarning": "%{name} wird nicht mehr dein Standardkonto sein",
+      "impactError": "Die Auswirkung auf dein Budget konnte nicht berechnet werden. Versuche es erneut.",
+      "fundedFrom": "Liegt dieses Geld auf einem deiner Konten?",
+      "fundedNone": "Nein",
+      "fundedSentence": "%{name} sinkt von %{before} auf %{after}",
+      "holdingAccount": "Sein Geld liegt auf",
+      "holdingAccountHint": "Das Budgetkonto, auf dem dieses Geld bei der Bank liegt.",
+      "fundedFromBudget": "Zählt dieses Geld schon in deinem Budget?",
+      "fundedFromBudgetYes": "Ja",
+      "fundedFromBudgetNo": "Nein",
+      "fundedFromBudgetYesEffect": "Ich trage es diesen Monat als Ausgabe ein: dein Verfügbares sinkt um %{amount}.",
+      "fundingNeedsBudget": "Für diesen Monat gibt es noch kein Budget: Lege es zuerst an oder antworte mit „Nein“."
+    },
+    "starter": {
+      "accounts": "Konten",
+      "savings": "Sparen",
+      "investments": "Anlagen",
+      "cash": "Bargeld",
+      "valuables": "Wertgegenstände",
+      "property": "Sachwerte",
+      "loan": "Kredit",
+      "mortgage": "Hypothek",
+      "leasing": "Leasing",
+      "creditCard": "Kreditkarte"
+    },
+    "intro": {
+      "help": "Mein Vermögen verstehen",
+      "example": "Beispiel",
+      "stepOf": "Schritt %{current} von %{total}",
+      "actions": {
+        "next": "Weiter",
+        "done": "Verstanden",
+        "add": "Mein erstes Konto hinzufügen"
+      },
+      "steps": {
+        "overview": {
+          "title": "Dein ganzes Geld an einem Ort",
+          "body": "Konten, Ersparnisse, Anlagen, aber auch dein Auto oder deine Wohnung: Füge alles hinzu, was du besitzt. Deine Bank zeigt einen anderen Betrag? Gib den neuen ein.",
+          "scene": "Beispiel: Bankkonto %{checking}, Sparkonto %{savings} und Auto %{car}, insgesamt %{gross}."
+        },
+        "netWorth": {
+          "title": "Deine Lage auf einen Blick",
+          "body": "Ich ziehe ab, was du schuldest, Kredit oder Leasing. Übrig bleibt eine Zahl: dein Nettovermögen, der echte Stand deiner Finanzen.",
+          "scene": "Beispiel: %{gross} minus ein Kredit von %{debt}, Nettovermögen %{net}."
+        },
+        "update": {
+          "title": "Abhaken bewegt das Geld",
+          "body": "Deine Ersparnis von %{line} wird von deinem Bankkonto genommen und auf dein Sparkonto eingezahlt. Wenn du sie abhakst, führt Pulpe diese Bewegung aus.",
+          "scene": "Beispiel: In deinem Budget für Dezember wird deine Ersparnis von %{line} von deinem Bankkonto genommen und auf dein Sparkonto eingezahlt. Du hakst sie ab: In Mein Vermögen verliert das Bankkonto %{line} und sinkt von %{checking} auf %{checkingAfter}, das Sparkonto gewinnt %{line} und steigt von %{savings} auf %{savingsAfter}."
+        }
+      },
+      "sample": {
+        "everything": "Alles, was ich habe",
+        "checking": "Bankkonto",
+        "savings": "Ersparnisse",
+        "car": "Auto",
+        "loan": "Kredit",
+        "savingsAccount": "Sparkonto",
+        "budgetMonth": "Mein Budget · Dezember",
+        "balancesBefore": "Salden vor dem Abhaken",
+        "balancesAfter": "Salden nach dem Abhaken"
+      }
+    },
+    "link": {
+      "ownLabel": "Eingezahlt auf",
+      "oweLabel": "Getilgte Schuld",
+      "drawnLabel": "Entnommen aus",
+      "drawnFrom": "Geholt von",
+      "expenseSuggestion": "Wenn diese %{amount} Miete oder Einkäufe bezahlen, ist es eine Ausgabe.",
+      "makeExpense": "Als Ausgabe erfassen"
+    },
+    "account": {
+      "label": "Konto",
+      "none": "Keine",
+      "defaultLabel": "Standardkonto",
+      "defaultBadge": "Standard",
+      "defaultSection": "Mein Budget",
+      "defaultHint": "Jede neue Bewegung startet auf diesem Konto. Du kannst es jedes Mal ändern.",
+      "setDefault": "Als Standard verwenden…",
+      "unsetDefault": "Nicht mehr als Standard verwenden",
+      "separatedGroup": "Vom Budget getrennt",
+      "separatedBadge": "Vom Budget getrennt",
+      "labelExpense": "Bezahlt von",
+      "labelSaving": "Genommen von",
+      "labelIncome": "Erhalten auf",
+      "archiveHint": "Zählt nicht mehr zu deinem Vermögen. Du findest es im Archiv.",
+      "deleteHint": "Verschwindet mit seinem ganzen Verlauf.",
+      "defaultBadgeAction": "Standardkonto, ändern",
+      "inBudgetBadge": "Im Budget",
+      "archivedNotice": "%{name} ist im Archiv."
+    },
+    "separatedGuide": {
+      "help": "Wie funktioniert das?",
+      "next": "Weiter",
+      "skip": "Überspringen",
+      "done": "Verstanden",
+      "stepOf": "Schritt %{current} von %{total}",
+      "sample": {
+        "account": "Gemeinschaftskonto",
+        "rent": "Miete",
+        "share": "Dein Anteil"
+      },
+      "scenes": {
+        "separate": {
+          "title": "Geld zum Verfolgen, nicht zum Ausgeben",
+          "body": "Ein Gemeinschaftskonto, das Geld für eine Baustelle: Ich verfolge es hier, aber es zählt nicht zu deinem Verfügbaren.",
+          "example": "Beispiel: verfügbar zum Ausgeben %{available}, Gemeinschaftskonto %{account}, vom Budget getrennt."
+        },
+        "spend": {
+          "title": "Die Miete berührt dein Verfügbares nicht",
+          "body": "Wähle das Gemeinschaftskonto für deine Miete von %{rent}: Es sinkt, dein Verfügbares bleibt gleich.",
+          "example": "Beispiel: Die Miete von %{rent} senkt das Gemeinschaftskonto von %{from} auf %{to}, dein Verfügbares bleibt gleich."
+        },
+        "share": {
+          "title": "Dein Anteil kommt aus deinem Budget",
+          "body": "Dein Anteil von %{share} ist eine Ausgabe deines Budgets, eingezahlt auf das Gemeinschaftskonto: Dein Verfügbares sinkt einmal, das Gemeinschaftskonto steigt.",
+          "example": "Beispiel: Dein Anteil von %{share} senkt dein Verfügbares von %{availableFrom} auf %{availableTo} und hebt das Gemeinschaftskonto von %{accountFrom} auf %{accountTo}."
+        }
+      }
+    },
+    "detail": {
+      "back": "Zurück zu Mein Vermögen",
+      "history": "Verlauf",
+      "recorded": "Erfasster Wert",
+      "superseded": "Bereits in deiner Eingabe vom %{date} enthalten",
+      "nothingSince": "Du hast seit deiner Eingabe vom %{date} nichts abgehakt.",
+      "loadError": "Dieser Verlauf konnte nicht geladen werden, versuche es nochmal",
+      "loadMoreError": "Weitere Einträge konnten nicht geladen werden, versuche es nochmal",
+      "notFound": "Dieses Element ist nicht mehr verfügbar",
+      "monthEnd": "Ende %{month}: %{amount}",
+      "monthEndAccessibility": "Ende %{month}: %{amount}, wenn diesen Monat alles wie geplant läuft"
+    },
+    "transfer": {
+      "action": "Überweisung erfassen",
+      "editTitle": "Überweisung bearbeiten",
+      "subtitle": "Erfasse eine Überweisung, die du bei deiner Bank schon gemacht hast. Ich sende kein Geld.",
+      "amount": "Betrag",
+      "date": "Datum",
+      "from": "Von",
+      "to": "An",
+      "submit": "Überweisung erfassen",
+      "noAccount": "Kein Konto möglich",
+      "deletedAccount": "Gelöschtes Konto",
+      "hint": {
+        "separatedNotOffered": "Vom Budget getrennte Konten werden nicht angeboten. Um Geld auf eines davon zu legen, füge in deinem Budget eine Ausgabe oder Sparen auf dieses Konto hinzu.",
+        "budgetNotOffered": "Die Konten deines Budgets werden nicht angeboten. Um dieses Geld in dein Budget zurückzuholen, füge eine Einnahme von %{name} hinzu.",
+        "budgetNotOfferedElided": "Die Konten deines Budgets werden nicht angeboten. Um dieses Geld in dein Budget zurückzuholen, füge eine Einnahme von %{name} hinzu.",
+        "noOtherInCurrency": "Kein anderes Konto in %{currency}."
+      },
+      "delete": "Überweisung löschen",
+      "deleteTitle": "Diese Überweisung löschen?",
+      "deleteLine": "Zeile löschen",
+      "deleteLineTitle": "Diese Zeile löschen?",
+      "icon": "Überweisung",
+      "label": {
+        "to": "Überweisung an %{name}",
+        "from": "Überweisung von %{name}",
+        "fromElided": "Überweisung von %{name}",
+        "creation": "Eröffnung von %{name}",
+        "creationElided": "Eröffnung von %{name}",
+        "toDeleted": "Überweisung an ein gelöschtes Konto",
+        "fromDeleted": "Überweisung von einem gelöschten Konto",
+        "creationDeleted": "Eröffnung eines gelöschten Kontos"
+      },
+      "countedAs": "Gezählt als",
+      "swap": "Von und An tauschen",
+      "countedInSaving": "Zählt zu dem, was du beiseitelegst",
+      "countedInExpense": "Zählt zu deinen Ausgaben des Monats",
+      "description": "Beschreibung",
+      "missingBudget": "Kein Budget für %{month}. Erstelle zuerst dieses Budget, um diese Überweisung zu notieren.",
+      "fxUnavailable": "Kurs %{from} → %{to} derzeit nicht verfügbar."
+    },
+    "defaultDialog": {
+      "sampleTitle": "Ausgabe hinzufügen",
+      "sampleDescription": "Einkauf",
+      "explanation": "Pulpe wählt immer standardmässig dieses Konto, wenn du eine Ausgabe oder Sparen hinzufügst. Du kannst es jedes Mal ändern.",
+      "confirm": "Als Standard verwenden"
     }
   },
   "onboarding": {
@@ -903,29 +1564,31 @@
       "addExpense": "Ausgabe hinzufügen",
       "healthInsurance": "Krankenkasse",
       "housing": "Wohnen",
-      "insurance": "Versicherungen & Abos",
+      "insurance": "Versicherungen und Abos",
       "leasingCredit": "Leasing oder Kreditrate",
-      "mobility": "Mobilität & Kredit",
+      "mobility": "Mobilität und Kredit",
       "phonePlan": "Handy-Abo",
       "plannedItems": "Meine Planposten",
       "rent": "Monatsmiete",
       "subtitle": "Trage ein, was du weisst — der Rest kann warten",
-      "title": "Deine Ausgaben",
+      "title": "Was sind deine Fixkosten?",
       "total": "Gesamtausgaben",
       "transport": "Transport (Abo, Treibstoff…)"
     },
     "exit": {
       "body": "Deine Eingaben werden gelöscht.",
       "leave": "Verlassen",
-      "stay": "Weiter",
-      "title": "Budget-Einrichtung verlassen?"
+      "stay": "Bleiben",
+      "title": "Registrierung verlassen?"
     },
     "firstName": {
       "accessibility": "Vorname, erforderlich",
       "label": "Vorname",
       "placeholder": "Dein Vorname",
-      "subtitle": "Nur dein Vorname",
-      "title": "Wie heisst du?"
+      "subtitle": "Ich nutze ihn nur, um dich zu begrüssen, sonst nichts.",
+      "title": "Wie heisst du?",
+      "greeting": "Freut mich,",
+      "greetingFallback": "dich"
     },
     "legal": {
       "possessive": "unsere",
@@ -940,27 +1603,36 @@
       "extraIncome": "Zusätzliches Einkommen",
       "monthlyIncome": "Monatliches Nettoeinkommen",
       "privacy": "Niemand sonst sieht diese Beträge — nicht einmal die Person, die Pulpe entwickelt.",
-      "subtitle": "Was jeden Monat auf deinem Konto eingeht",
-      "title": "Dein Einkommen",
+      "subtitle": "Dein Nettogehalt, das, was auf deinem Konto ankommt.",
+      "title": "Wie viel verdienst du pro Monat?",
       "total": "Gesamteinkommen"
     },
     "pin": {
       "back": "Zurück zur Vorschau"
     },
     "preview": {
-      "available": "Zum Ausgeben verfügbar · %{currency}",
       "edit": "Bereich %{label} bearbeiten",
-      "emotion": {
-        "comfortable": "Du hast Spielraum. Das bleibt nach allem anderen übrig.",
-        "deficit": "Deine Ausgaben übersteigen dein Einkommen — wir schauen uns das gemeinsam an.",
-        "tight": "Es geht auf, aber knapp. Du kannst jederzeit nachjustieren."
-      },
-      "expenses": "Ausgaben",
-      "income": "Einkommen",
-      "savings": "Sparen",
+      "income": "Einnahmen",
       "start": "Los geht's",
-      "subtitle": "So sieht es aus",
-      "title": "Dein Budget"
+      "headline": {
+        "comfortable": "Dein Budget hat Luft",
+        "tight": "Dein Budget steht",
+        "deficit": "Dein Monat geht noch nicht auf"
+      },
+      "sentence": {
+        "comfortable": "Schöner Spielraum für den Monat. Du kannst später feinjustieren.",
+        "tight": "Es ist ausgeglichen, aber knapp. Du kannst später feinjustieren.",
+        "deficitCharges": "Deine Fixkosten übersteigen dein Einkommen. Tippe darauf, um sie anzupassen.",
+        "deficitSavings": "Senke dein Sparen um %{amount} und alles geht auf."
+      },
+      "fixedCharges": "Fixkosten",
+      "plannedSavings": "Geplantes Sparen",
+      "salary": "Gehalt",
+      "summaryOne": "%{first} und 1 weitere",
+      "summaryMany": "%{first} und %{count} weitere",
+      "template": "Diese Beträge werden zu deiner Monatsvorlage: Jeder neue Monat startet hier, und du kannst sie jederzeit ändern.",
+      "ringToSpend": "%{currency} · zum Ausgeben",
+      "ringPerMonth": "%{currency} pro Monat"
     },
     "registration": {
       "criteria": {
@@ -981,7 +1653,7 @@
       "add": "Sparen hinzufügen",
       "items": "Mein Sparen",
       "subtitle": "Was du jeden Monat beiseitelegst",
-      "title": "Dein Sparen",
+      "title": "Wie viel legst du zur Seite?",
       "total": "Sparen gesamt"
     },
     "skip": "Diesen Schritt überspringen",
@@ -1025,18 +1697,23 @@
       }
     },
     "welcome": {
-      "benefits": {
-        "plan": "Ein klarer Plan für jeden Monat",
-        "privacy": "Deine Beträge bleiben privat",
-        "tracking": "Ausgaben mit einem Tippen abhaken"
-      },
       "emailSignup": "Mit E-Mail registrieren",
       "google": "Mit Google fortfahren",
       "googleError": "Google-Anmeldung nicht möglich — versuche es erneut.",
       "legalPrefix": "Wenn du fortfährst, akzeptierst du",
       "signIn": "Ich habe bereits ein Konto",
-      "subtitle": "Dein Budget ist in 2 Minuten bereit",
-      "title": "Behalte den Überblick über deine Finanzen"
+      "subtitle": "Dein Budget steht in 2 Minuten",
+      "title": "Dein Monat, im Voraus geplant.",
+      "stickers": {
+        "charges": "Kosten",
+        "savings": "Sparen",
+        "salary": "Gehalt"
+      }
+    },
+    "resumed": "Ich mache da weiter, wo du aufgehört hast.",
+    "ring": {
+      "available": "Verfügbar",
+      "missing": "Es fehlen"
     }
   },
   "settings": {
@@ -1056,7 +1733,8 @@
           "title": "FAQ und Support"
         },
         "preferences": {
-          "description": "Zahltag und Währung",
+          "description": "Währung, Sprache, Zahltag, Erinnerungen",
+          "descriptionWithDefaultAccount": "Währung, Sprache, Zahltag, Standardkonto, Erinnerungen",
           "title": "Einstellungen"
         },
         "privacy": {
@@ -1064,20 +1742,40 @@
           "title": "Datenschutzhinweis"
         },
         "security": {
-          "description": "PIN-Code, Passwort und Biometrie",
+          "description": "PIN-Code, Passwort, Biometrie",
           "title": "Sicherheit"
         },
         "tags": {
           "description": "Deine persönlichen Tags",
-          "title": "Meine Tags"
+          "title": "Meine Tags",
+          "count": {
+            "one": "%{count} Tag",
+            "other": "%{count} Tags"
+          }
         },
         "terms": {
           "description": "Nutzungsbedingungen von Pulpe",
           "title": "Allgemeine Geschäftsbedingungen"
         },
         "whatsNew": {
-          "description": "Letzte Aktualisierungen",
+          "description": "Was sich in %{version} geändert hat",
           "title": "Neuigkeiten"
+        },
+        "feedback": {
+          "title": "Feedback geben",
+          "description": "Ein Eindruck in 30 Sekunden"
+        },
+        "rateApp": {
+          "title": "Pulpe bewerten",
+          "description": "Öffnet den Play Store"
+        },
+        "connections": {
+          "title": "Verbindungen",
+          "description": "Autorisierte KI-Assistenten",
+          "count": {
+            "one": "%{count} KI-Assistent erlaubt",
+            "other": "%{count} KI-Assistenten erlaubt"
+          }
         }
       },
       "sections": {
@@ -1089,7 +1787,8 @@
         "description": "Du musst dich erneut mit deiner E-Mail-Adresse und deinem Passwort anmelden und danach deinen PIN-Code eingeben.",
         "title": "Abmelden"
       },
-      "title": "Konto"
+      "title": "Konto",
+      "footer": "Pulpe %{version} · Android %{os}"
     },
     "language": {
       "description": "Wähle die Sprache der App",
@@ -1109,11 +1808,6 @@
     },
     "preferences": {
       "currencyDescription": "Damit werden alle deine Beträge angezeigt.",
-      "currencyDialogAction": "Ändern",
-      "currencyDialogDescription": "Deine bestehenden Beträge werden nicht umgerechnet — 100 bleibt 100 und wird in %{currency} angezeigt. Nur die Anzeigewährung ändert sich.",
-      "currencyDialogTitle": "Anzeigewährung ändern?",
-      "currencyRate": "Richtkurs: 1 %{base} = %{rate} %{target}",
-      "currencySaveError": "Die Währung konnte nicht gespeichert werden.",
       "currencyTitle": "Währung",
       "dataPrivacySection": "Daten und Datenschutz",
       "diagnosticsDescription": "Verknüpft technische Ereignisse und Fehler mit deinem Konto, damit wir Probleme verstehen und dir schneller helfen können. Es werden keine Beträge oder eingegebenen Inhalte erfasst.",
@@ -1130,23 +1824,33 @@
       "reminderPermissionBlocked": "Benachrichtigungen sind in den Android-Einstellungen blockiert.",
       "remindersSection": "Erinnerungen",
       "reminderTitle": "Monatliche Erinnerung",
-      "title": "Einstellungen"
+      "title": "Einstellungen",
+      "weeklyRecap": {
+        "title": "Montags-Rückblick",
+        "description": "Deine Woche und was dir bleibt",
+        "notificationTitle": "Deine Woche im Überblick",
+        "lastWeek": {
+          "one": "Letzte Woche: %{count} Bewegung erfasst.",
+          "other": "Letzte Woche: %{count} Bewegungen erfasst."
+        },
+        "newWeek": "Neue Woche: eine Minute, um deine letzten Bewegungen zu erfassen?",
+        "exhausted": "Dein Verfügbares ist aufgebraucht: kurz reinschauen, um deine Woche anzupassen?",
+        "allowanceUsual": "Diese Woche: etwa %{amount} zum Ausgeben (normalerweise gibst du %{usual} aus).",
+        "allowance": "Diese Woche: etwa %{amount} zum Ausgeben.",
+        "expected": "Diese Woche geplant: %{names}."
+      }
     },
     "security": {
       "accessSection": "Zugriff",
-      "biometric": {
-        "face": "Gesichtserkennung",
-        "fingerprint": "Fingerabdruck",
-        "generic": "Biometrische Entsperrung"
-      },
+      "biometric": "Biometrische Entsperrung",
       "biometricDescription": "Entsperre Pulpe, ohne deinen PIN-Code einzugeben.",
       "biometricDisableAction": "Deaktivieren",
       "biometricDisableDescription": "Du musst deinen PIN-Code bei jeder Entsperrung eingeben.",
       "biometricDisableError": "Die biometrische Entsperrung konnte nicht deaktiviert werden. Versuche es erneut.",
-      "biometricDisableTitle": "%{label} deaktivieren?",
-      "biometricDisabled": "%{label} deaktiviert",
+      "biometricDisableTitle": "Biometrische Entsperrung deaktivieren?",
+      "biometricDisabled": "Biometrische Entsperrung deaktiviert",
       "biometricEnableError": "Die biometrische Entsperrung konnte nicht aktiviert werden. Versuche es erneut.",
-      "biometricEnabled": "%{label} aktiviert",
+      "biometricEnabled": "Biometrische Entsperrung aktiviert",
       "biometricPrompt": "Pulpe entsperren",
       "biometricSection": "Biometrie",
       "confirmPasswordAction": "Bestätigen",
@@ -1221,6 +1925,101 @@
         "selectionLimit": "Maximal %{count} Tags",
         "tooLong": "Maximal %{count} Zeichen"
       }
+    },
+    "currency": {
+      "description": "Alle deine Beträge werden in dieser Währung angezeigt.",
+      "selectorTitle": "In einer anderen Währung erfassen",
+      "selectorDescription": "Wenn aktiviert, erscheint neben dem Betrag eine Währungsauswahl, sobald du eine Ausgabe oder ein Einkommen hinzufügst. Pulpe rechnet zum Tageskurs um.",
+      "confirmTitle": "Deine Beträge in %{currency} anzeigen?",
+      "confirmBody": "Nichts wird umgerechnet: 100 bleibt 100, angezeigt in %{symbol}. Nur das Symbol ändert sich.",
+      "keep": "%{currency} behalten",
+      "show": "In %{currency} anzeigen",
+      "saved": "Anzeige in %{symbol}. Deine Beträge behalten ihren Wert.",
+      "saveError": "Die Währung konnte nicht gespeichert werden.",
+      "converter": {
+        "title": "Umrechner",
+        "hint": "„Von“ übernimmt die Kontowährung; „Nach“ zeigt den berechneten Gegenwert.",
+        "from": "Von",
+        "to": "Nach",
+        "auto": "Automatisch berechnet",
+        "loading": "Tageskurs wird abgerufen…",
+        "failed": "Der aktuelle Kurs liess sich nicht holen. Deine bereits gespeicherten Beträge bleiben unangetastet.",
+        "retry": "Nochmal versuchen",
+        "rate": "1 %{base} = %{rate} %{target} (%{date})",
+        "input": "Betrag in %{currency}",
+        "output": "Gegenwert in %{currency}"
+      }
+    },
+    "feedback": {
+      "title": "Dein Feedback zu Pulpe",
+      "privacy": "Privat, nie im Play Store veröffentlicht.",
+      "overallQuestion": "Wie läuft es mit Pulpe?",
+      "detailsTitle": "Feedback ergänzen",
+      "detailsDescription": "%{count} kurze Fragen und ein Kommentar, wenn du magst",
+      "commentLabel": "Optionaler Kommentar",
+      "commentPlaceholder": "Möchtest du etwas ergänzen?",
+      "send": "Senden",
+      "later": "Später",
+      "thanks": "Danke. Dein Feedback bringt Pulpe weiter.",
+      "error": "Dein Feedback wurde nicht gesendet. Versuch es noch einmal.",
+      "ratings": {
+        "1": "Ausbaufähig",
+        "2": "Schwierig",
+        "3": "Okay",
+        "4": "Gut",
+        "5": "Sehr gut"
+      },
+      "areas": {
+        "onboarding": "Erstellung meines ersten Budgets",
+        "budgetClarity": "Verständlichkeit der App",
+        "currentMonth": "Verwaltung des Monatsbudgets",
+        "futurePlanning": "Planung der kommenden Monate",
+        "homeClarity": "Klarheit der Startseite"
+      }
+    },
+    "connections": {
+      "title": "Verbindungen",
+      "subtitle": "Die KI-Assistenten mit Zugriff auf dein Budget",
+      "since": "%{mode} · seit %{date}",
+      "listFooter": "Tippe auf einen Assistenten, um zu sehen, was er getan hat, oder ihm den Zugriff zu entziehen.",
+      "addHint": "Um einen neuen Assistenten zu verbinden, öffne Pulpe im Web unter Einstellungen, dann Verbindungen. Du wählst seine Rechte und bestätigst mit deinem PIN-Code.",
+      "emptyTitle": "Kein Assistent verbunden",
+      "emptyHint": "Du kannst Pulpe in ChatGPT oder Claude verbinden, um dein Budget im Gespräch zu verwalten. Nichts wird geteilt, solange du nichts autorisiert hast.",
+      "modes": {
+        "read": "Nur Lesen",
+        "read_write": "Lesen und Schreiben"
+      },
+      "detailTitle": "Anmeldung",
+      "grantedOn": "%{mode} · autorisiert am %{date}",
+      "activityTitle": "Letzte Aktionen",
+      "activityEmpty": "Noch keine Aktion.",
+      "activityError": "Die letzten Aktionen konnten nicht geladen werden.",
+      "failed": "Fehlgeschlagen",
+      "revoke": "Zugriff entziehen",
+      "revokeTitle": "Zugriff entziehen?",
+      "revokeConsequence": "%{name} kann dein Budget nicht mehr lesen oder ändern. Um den Assistenten wieder zu verbinden, musst du ihn erneut mit deinem Code autorisieren.",
+      "revokeError": "Der Zugriff konnte nicht entzogen werden. Versuch es noch einmal.",
+      "tools": {
+        "add_movement": "Bewegung hinzugefügt",
+        "update_movement": "Bewegung geändert",
+        "delete_movement": "Bewegung gelöscht",
+        "add_forecast": "Planposten hinzugefügt",
+        "update_forecast": "Planposten geändert",
+        "spread_expense": "Verteilte Ausgabe",
+        "create_month_from_template": "Monatsbudget erstellt",
+        "delete_month": "Monat gelöscht",
+        "toggle_check": "Abhaken geändert",
+        "create_tag": "Tag erstellt",
+        "rename_tag": "Tag umbenannt",
+        "delete_tag": "Tag gelöscht",
+        "tag_items": "Tags aktualisiert",
+        "create_template": "Vorlage erstellt",
+        "update_template": "Vorlage aktualisiert",
+        "delete_template": "Vorlage gelöscht",
+        "duplicate_template": "Vorlage dupliziert",
+        "edit_template_lines": "Planung der Vorlage aktualisiert",
+        "adjust_over_months": "Über mehrere Monate angepasst"
+      }
     }
   },
   "system": {
@@ -1242,8 +2041,9 @@
       "title": "Deine Einstellungen sind nicht verfügbar"
     },
     "whatsNew": {
-      "acknowledge": "Verstanden",
-      "title": "Neuigkeiten"
+      "acknowledge": "Los geht's",
+      "title": "Neuigkeiten",
+      "version": "Version %{version}"
     }
   },
   "startup": {
@@ -1258,15 +2058,14 @@
       "addAccessibility": "Vorlage hinzufügen",
       "count": "%{count}/%{max} Vorlagen",
       "create": "Vorlage erstellen",
-      "emptyHint": "Ein typischer Monat: Einnahmen, Ausgaben und Ersparnisse, bereit zur Wiederverwendung.",
-      "emptyTitle": "Erstelle deine erste Vorlage",
+      "emptyHint": "Erstelle eine, um deine nächsten Budgets schneller vorzubereiten.",
+      "emptyTitle": "Noch keine Vorlage",
       "limit": "Du hast das Limit von %{count} Vorlagen erreicht. Lösche eine, um eine neue zu erstellen.",
       "loadErrorTitle": "Deine Vorlagen konnten nicht geladen werden",
-      "openWeb": "Im Web öffnen",
       "title": "Vorlagen",
-      "webBody": "Noch sind nicht alle Vorlagenaktionen hier verfügbar. Die Web-App bietet bei Bedarf den vollständigen Umfang.",
-      "webTitle": "Vorlagen: Android ist noch reduziert",
-      "section": "Vorlagen"
+      "subtitle": "Der Ausgangspunkt jedes neuen Monats",
+      "available": "verfügbar",
+      "emptyExplainer": "Eine Vorlage listet deine üblichen Einnahmen, Ausgaben und Ersparnisse auf. Jeder neue Monat startet damit, danach passt du an."
     },
     "form": {
       "create": "Vorlage erstellen",
@@ -1288,7 +2087,7 @@
     "lines": {
       "add": "Hinzufügen",
       "amount": "Geplanter Betrag",
-      "apply": "Anwenden",
+      "apply": "Die Vorlage und deine bereits erstellten Monate",
       "createTitle": "Neue Planung",
       "deleteAccessibility": "%{name} löschen",
       "editAccessibility": "%{name} bearbeiten",
@@ -1297,39 +2096,68 @@
       "linkGoal": "Mit einem Ziel verknüpfen",
       "noGoal": "Keines",
       "propagationBody": {
-        "one": "Diese Vorlage wird von %{count} Budget verwendet. „Anwenden“ aktualisiert aktuelle und zukünftige Budgets. Manuell bearbeitete Planungen bleiben unverändert.",
-        "other": "Diese Vorlage wird von %{count} Budgets verwendet. „Anwenden“ aktualisiert aktuelle und zukünftige Budgets. Manuell bearbeitete Planungen bleiben unverändert."
+        "one": "Diese Vorlage wird von %{count} Budget verwendet. Aktuelle und künftige Budgets können deiner Änderung folgen. Eine Planung, die du in einem Monat von Hand geändert hast, bewegt sich nie.",
+        "other": "Diese Vorlage wird von %{count} Budgets verwendet. Aktuelle und künftige Budgets können deiner Änderung folgen. Eine Planung, die du in einem Monat von Hand geändert hast, bewegt sich nie."
       },
-      "propagationTitle": "Auf folgende Monate anwenden?",
+      "propagationTitle": "Und deine bereits erstellten Monate?",
       "save": "Speichern",
       "templateOnly": "Nur Vorlage",
-      "longPressHint": "Lange drücken zum Löschen"
+      "longPressHint": "Lange drücken zum Löschen",
+      "when": "Wann?",
+      "whenFixed": "Jeder mit %{name} erstellte Monat erhält diese Planung.",
+      "whenOneOff": "Diese Planung ist in den mit %{name} erstellten Monaten als einmalig markiert.",
+      "propagationTitleMonth": "Und %{month}?",
+      "applyMonth": "Die Vorlage und %{month}",
+      "updated": {
+        "one": "Planposten geändert — %{count} Budget aktualisiert",
+        "other": "Planposten geändert — %{count} Budgets aktualisiert"
+      },
+      "updatedTemplateOnly": "Planposten geändert",
+      "start": {
+        "neutral": "Das Anfangsverfügbare der Vorlage ändert sich nicht",
+        "over": "Das Anfangsverfügbare der Vorlage sinkt um %{amount}",
+        "ok": "Das Anfangsverfügbare der Vorlage steigt um %{amount}"
+      }
     },
     "detail": {
       "addLine": "Planung hinzufügen",
-      "balance": "Übrig",
       "confirmDelete": "Löschen",
       "delete": "Vorlage löschen",
       "deleteLineBody": "„%{name}“ wird aus der Vorlage entfernt. Bestehende Budgets behalten ihre Kopie.",
       "deleteLineError": "Die Planung konnte nicht gelöscht werden. Versuche es erneut.",
       "deleteLineTitle": "Diese Planung löschen?",
-      "deleteTemplateBody": "Budgets, die bereits aus „%{name}“ erstellt wurden, bleiben unverändert. Nur die Vorlage verschwindet.",
+      "deleteTemplateBody": {
+        "one": "Kein Budget nutzt sie. %{count} Zeile verschwindet mit ihr, ohne Rückgängig.",
+        "other": "Kein Budget nutzt sie. %{count} Zeilen verschwinden mit ihr, ohne Rückgängig."
+      },
       "deleteTemplateError": "Die Vorlage konnte nicht gelöscht werden. Versuche es erneut.",
       "deleteTemplateTitle": "Diese Vorlage löschen?",
       "empty": "Diese Vorlage ist noch leer. Füge Einnahmen, Ausgaben und Ersparnisse hinzu, damit sie als typischer Monat dienen kann.",
-      "income": "Einnahmen",
       "loadErrorTitle": "Diese Vorlage konnte nicht geladen werden",
       "missingHint": "Vielleicht wurde sie auf einem anderen Gerät gelöscht.",
       "missingTitle": "Diese Vorlage existiert nicht mehr",
-      "outgoing": "Ausgaben und Ersparnisse",
       "rename": "Umbenennen",
       "usageCount": {
         "one": "%{count} Budget aus dieser Vorlage erstellt",
         "other": "%{count} Budgets aus dieser Vorlage erstellt"
       },
       "usageError": "Die mit dieser Vorlage verknüpften Budgets konnten nicht geprüft werden.",
-      "usageHint": "Das Löschen der Vorlage wirkt sich nicht auf diese Budgets aus.",
-      "summary": "Übersicht"
+      "heroLabel": "Verfügbar zum Start",
+      "heroSentence": "Was diese Vorlage von %{income} Einnahmen zum Ausgeben lässt, vor dem Übertrag des Vormonats.",
+      "defaultLabel": "Standard",
+      "usedFor": {
+        "one": "hat %{count} Budget gedient",
+        "other": "hat %{count} Budgets gedient"
+      },
+      "neverUsed": "nie verwendet",
+      "deleteSection": "Vorlage",
+      "deleteChecking": "Ich prüfe, ob sie verwendet wird",
+      "deleteFree": "Kein Budget nutzt sie",
+      "deleteBlocked": {
+        "one": "Nicht möglich: Es hat %{count} Budget gedient",
+        "other": "Nicht möglich: Es hat %{count} Budgets gedient"
+      },
+      "linkedToGoal": "mit dem Ziel verknüpft"
     }
   },
   "vault": {
@@ -1347,7 +2175,8 @@
       "mintedBody": "Notiere diesen Schlüssel an einem sicheren Ort. Damit kannst du wieder auf deine Daten zugreifen, falls du deinen PIN-Code vergisst.",
       "mintFailedBody": "Die Wiederherstellung war erfolgreich, aber ein neuer Wiederherstellungsschlüssel konnte nicht erstellt werden. Du kannst ihn in den Einstellungen erstellen.",
       "understood": "Verstanden",
-      "warning": "Ohne diesen Schlüssel und deinen PIN-Code sind deine Finanzdaten dauerhaft nicht mehr zugänglich."
+      "warning": "Ohne diesen Schlüssel und deinen PIN-Code sind deine Finanzdaten dauerhaft nicht mehr zugänglich.",
+      "clipboardClears": "Die Kopie wird nach 2 Minuten gelöscht."
     },
     "recovery": {
       "invalidCharacters": "Dein Schlüssel enthält ungültige Zeichen",
@@ -1365,13 +2194,15 @@
       "subtitle": "Er schützt deine Beträge.",
       "confirmHint": "Gib die %{count} Ziffern, die du gerade gewählt hast, erneut ein.",
       "mismatch": "Dieser Code unterscheidet sich vom ersten. Versuche es erneut.",
-      "changeCode": "Meinen Code ändern"
+      "changeCode": "Meinen Code ändern",
+      "step": "Schritt %{current} von %{total}"
     },
     "unlock": {
       "biometric": "Mit Biometrie entsperren",
       "forgot": "Code vergessen?",
-      "subtitle": "Er entsperrt deine Beträge",
-      "title": "Dein Code"
+      "subtitle": "Gib deinen Code ein, um dein Budget zu öffnen.",
+      "greeting": "Hallo, %{name}",
+      "greetingAnonymous": "Hallo"
     },
     "offline": "Verbindungsfehler, versuch es nochmal",
     "tooManyAttempts": "Zu viele Versuche, warte einen Moment",

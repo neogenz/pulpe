@@ -15,7 +15,9 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { filter, merge } from 'rxjs';
+import { DialogScrollEdges } from '@ui/dialogs/dialog-scroll-edges';
 
+import { MOVEMENT_EFFECT_BLOCK_ID } from '@app/pattern/movement-effect/movement-effect-block';
 import { LoadingButton } from '@ui/loading-button/loading-button';
 import {
   AddTransactionForm,
@@ -26,6 +28,7 @@ import type { AddTransactionShellData } from './add-transaction-shell-data';
 @Component({
   selector: 'pulpe-add-transaction-dialog',
   imports: [
+    DialogScrollEdges,
     MatButtonModule,
     MatDialogModule,
     MatIconModule,
@@ -54,10 +57,11 @@ import type { AddTransactionShellData } from './add-transaction-shell-data';
       }}
     </h2>
 
-    <mat-dialog-content>
+    <mat-dialog-content pulpeScrollEdges>
       <pulpe-add-transaction-form
         #form
         class="add-transaction-form-wide block"
+        [effectMonth]="effectMonth()"
         (created)="onCreated($event)"
       />
     </mat-dialog-content>
@@ -93,6 +97,7 @@ import type { AddTransactionShellData } from './add-transaction-shell-data';
         [fullWidth]="false"
         [loading]="form.isSubmitting() || isPersisting()"
         [disabled]="!form.canSubmit() || isPersisting()"
+        [describedBy]="effectBlockId"
         [loadingText]="'common.loading' | transloco"
         (click)="form.submit()"
         testId="transaction-submit-button"
@@ -113,6 +118,8 @@ export class AddTransactionDialog {
   // The dialog holds the only copy of what was typed, so it stays up until the
   // write is accepted. `isSubmitting` on the form ends at the built payload,
   // which is why the button stopped spinning while the request was still out.
+  protected readonly effectBlockId = MOVEMENT_EFFECT_BLOCK_ID;
+  protected readonly effectMonth = () => this.#data.effectMonth();
   protected readonly isPersisting = signal(false);
   protected readonly refusal = signal('');
 

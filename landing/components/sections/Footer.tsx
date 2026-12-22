@@ -1,10 +1,11 @@
+import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Container } from "@/components/ui";
 import type { Dictionary } from "@/content/dictionary";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { angularUrl, CONTACT_EMAIL, GITHUB_URL } from "@/lib/config";
-import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n";
+import type { Locale } from "@/lib/i18n";
 import {
   DE_COMPARISON_SLUG,
   DE_PREMIUMS_SLUG,
@@ -16,8 +17,11 @@ import {
   ADVICE_INDEX_ROUTE,
   CALCULATOR_LABEL_FR,
   CALCULATOR_ROUTE,
+  DE_ADVICE_LABEL,
   DE_ADVICE_SECTION_PATH,
   DE_COMPARISON_GUIDE_LABEL,
+  IT_ADVICE_LABEL,
+  IT_ADVICE_SECTION_PATH,
   DE_PREMIUMS_GUIDE_LABEL,
   localizedPath,
   type Route,
@@ -31,30 +35,42 @@ const FOOTER_GROUPS = [
   {
     id: "discover",
     links: [
-      { id: "about", href: ABOUT_ROUTE, internal: true, frenchOnly: true },
+      { id: "about", href: ABOUT_ROUTE, internal: true, onlyIn: "fr" },
       {
         id: "guides",
         href: ADVICE_INDEX_ROUTE,
         internal: true,
-        frenchOnly: true,
+        onlyIn: "fr",
       },
       {
         id: "calculator",
         href: CALCULATOR_ROUTE,
         internal: true,
-        frenchOnly: true,
+        onlyIn: "fr",
+      },
+      {
+        id: "deGuides",
+        href: DE_ADVICE_SECTION_PATH,
+        internal: true,
+        onlyIn: "de",
+      },
+      {
+        id: "itGuides",
+        href: IT_ADVICE_SECTION_PATH,
+        internal: true,
+        onlyIn: "it",
       },
       {
         id: "deComparison",
         href: `${DE_ADVICE_SECTION_PATH}/${DE_COMPARISON_SLUG}`,
         internal: true,
-        germanOnly: true,
+        onlyIn: "de",
       },
       {
         id: "dePremiums",
         href: `${DE_ADVICE_SECTION_PATH}/${DE_PREMIUMS_SLUG}`,
         internal: true,
-        germanOnly: true,
+        onlyIn: "de",
       },
       { id: "changelog", href: "/changelog", internal: true },
       { id: "source", href: GITHUB_URL, external: true },
@@ -81,8 +97,8 @@ const FOOTER_GROUPS = [
     href: string;
     external?: boolean;
     internal?: boolean;
-    frenchOnly?: boolean;
-    germanOnly?: boolean;
+    /** A page published in one language only: the other footers drop it. */
+    onlyIn?: Locale;
     angular?: boolean;
   }[];
 }[];
@@ -91,11 +107,13 @@ const linkClassName =
   "inline-flex min-h-11 items-center rounded-md text-sm text-text-secondary transition-colors duration-200 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none";
 
 export function Footer({
+  children,
   dict,
   language,
   locale,
   route,
 }: {
+  children?: ReactNode;
   dict: Dictionary["footer"];
   language: Dictionary["language"];
   locale: Locale;
@@ -109,6 +127,8 @@ export function Footer({
     if (id === "about") return ABOUT_LABEL_FR;
     if (id === "guides") return ADVICE_LABEL_FR;
     if (id === "calculator") return CALCULATOR_LABEL_FR;
+    if (id === "deGuides") return DE_ADVICE_LABEL;
+    if (id === "itGuides") return IT_ADVICE_LABEL;
     if (id === "deComparison") return DE_COMPARISON_GUIDE_LABEL;
     if (id === "dePremiums") return DE_PREMIUMS_GUIDE_LABEL;
     return dict.links[id as FooterLinkId];
@@ -133,8 +153,13 @@ export function Footer({
 
           <nav
             aria-label={dict.navAriaLabel}
-            className="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-3 sm:gap-x-12"
+            className={
+              children
+                ? "grid grid-cols-2 gap-x-5 gap-y-6 hyphens-auto [overflow-wrap:anywhere] md:grid-cols-4 lg:gap-x-7"
+                : "grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-3 sm:gap-x-12"
+            }
           >
+            {children}
             {FOOTER_GROUPS.map((group) => (
               <div key={group.id}>
                 <h2 className="text-sm font-semibold text-text">
@@ -142,15 +167,9 @@ export function Footer({
                 </h2>
                 <ul className="mt-2">
                   {group.links
-                    .filter((link) => {
-                      if ("frenchOnly" in link && link.frenchOnly) {
-                        return locale === DEFAULT_LOCALE;
-                      }
-                      if ("germanOnly" in link && link.germanOnly) {
-                        return locale === "de";
-                      }
-                      return true;
-                    })
+                    .filter(
+                      (link) => !("onlyIn" in link) || link.onlyIn === locale,
+                    )
                     .map((link) => (
                       <li key={link.id}>
                         {"internal" in link && link.internal ? (

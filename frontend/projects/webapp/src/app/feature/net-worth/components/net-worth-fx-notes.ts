@@ -51,6 +51,11 @@ import { CURRENCY_CONFIG, CurrencyConverterService } from '@core/currency';
       align-items: center;
       gap: 0.25rem;
     }
+
+    /* An empty host still takes a flex gap in the page above it. */
+    :host:empty {
+      display: none;
+    }
   `,
 })
 export class NetWorthFxNotes {

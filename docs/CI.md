@@ -7,7 +7,7 @@ the same tree.
 
 Security-sensitive workflow contracts are explicit: a read-only token
 (`contents: read` is the only workflow permission), `NODE_VERSION: "24.22.1"`, and
-CLI Supabase 2.113.0. E2E failures are diagnosed through the native Playwright
+CLI Supabase 3.5.0. E2E failures are diagnosed through the native Playwright
 reporters — GitHub annotations, JUnit and blob — plus the report and
 test-results artifacts uploaded on every outcome; no job writes checks or PR
 comments.
@@ -45,6 +45,7 @@ so the required check exists (and can never hang Pending) on every PR.
 | Change surface                                                                                           | Units that run                           |
 | -------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
 | `.github/**` (static automation)                                                                         | Automation gates                         |
+| `aidd_docs/**` (plans, reviews, project memory)                                                          | Automation gates                         |
 | `.github/actions/**`, `.github/scripts/start-supabase.sh` (executed inside runtime jobs)                 | Full run (all units)                     |
 | `ios/**`                                                                                                 | Automation gates, iOS tests              |
 | `frontend/**`                                                                                            | Workspace (affected), E2E                |
@@ -94,13 +95,15 @@ decision is routed, the workspace runs `build`, unit tests and `lint` with
   finding remains blocking.
 - `test-ios` uses one macOS runner and one generated Xcode project. It first runs
   `xcodebuild test -scheme PulpeLocal` to compile the app and widget and execute
-  the Swift tests, then reuses the simulator and DerivedData for the single targeted
-  `BudgetOpensFromListUITests` smoke. Either proof failing or running zero tests fails
-  the same job; there is no second iOS runner.
+  the Swift tests, then reuses the simulator and DerivedData for two targeted UI tests,
+  `BudgetOpensFromListUITests` and `ReconcileResumeAfterLockUITests`. Either proof
+  failing or running fewer tests fails the same job; there is no second iOS runner.
 - `migration-contract` validates new migration metadata, additive SQL and immutable history.
 - `ci-success` is the single protected status and fails unless every required
   job succeeded — a unit may be skipped only when the routing decision
-  declares it not required.
+  declares it not required. It also fails when `main` moved while the PR was
+  tested (`main advanced from tested base …`): no code is at fault, merging
+  `main` into the PR branch and pushing reruns CI on the current base.
 
 There is no performance-test job: the former job selected a deleted test file, so Bun ran
 zero tests while reporting success.

@@ -13,6 +13,7 @@ import {
   storeClientKey,
 } from "@/core/crypto/client-key-manager";
 import { deriveClientKey } from "@/core/crypto/pbkdf2";
+import { queryClient } from "@/core/query/query-client";
 
 import {
   changePin,
@@ -28,6 +29,7 @@ import {
   changeVaultPin,
   disableVaultBiometrics,
   enableVaultBiometrics,
+  lockVault,
   recoverVaultWithKey,
   setupVaultPin,
   unlockVaultWithBiometrics,
@@ -42,6 +44,12 @@ import {
  * pulls in the configured API client, which refuses to load without the
  * `EXPO_PUBLIC_*` values Metro inlines into a real bundle.
  */
+jest.mock("@/core/observability/product-events", () => ({
+  captureLogoutCompleted: jest.fn(),
+  capturePinChanged: jest.fn(),
+  capturePinEntered: jest.fn(),
+  captureRecoveryKeyAcknowledged: jest.fn(),
+}));
 jest.mock("./vault-api", () => ({
   fetchSalt: jest.fn(),
   fetchVaultStatus: jest.fn(),
@@ -474,5 +482,21 @@ describe("changeVaultPin", () => {
     await changeVaultPin("1234", "4321");
 
     expect(useVaultStore.getState().isBiometricAvailable).toBe(false);
+  });
+});
+
+describe("lockVault", () => {
+  it("should close the vault before the key leaves memory", async () => {
+    useVaultStore.setState({ status: "unlocked", isBiometricAvailable: true });
+    let statusWhenKeyCleared: string | undefined;
+    mocked.clearSessionKey.mockImplementation(async () => {
+      statusWhenKeyCleared = useVaultStore.getState().status;
+    });
+
+    await lockVault();
+
+    expect(statusWhenKeyCleared).toBe("locked");
+    expect(useVaultStore.getState().status).toBe("locked");
+    expect(queryClient.clear).toHaveBeenCalled();
   });
 });

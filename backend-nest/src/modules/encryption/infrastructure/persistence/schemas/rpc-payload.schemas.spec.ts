@@ -2,6 +2,8 @@ import { describe, it, expect } from 'bun:test';
 import {
   rekeyAssetSnapshotRpcPayloadSchema,
   rekeyAssetSnapshotsRpcPayloadSchema,
+  rekeyAssetTransferRpcPayloadSchema,
+  rekeyAssetTransfersRpcPayloadSchema,
   rekeyBudgetLineRpcPayloadSchema,
   rekeyBudgetLinesRpcPayloadSchema,
   rekeyMonthlyBudgetRpcPayloadSchema,
@@ -324,5 +326,47 @@ describe('rekeyAssetSnapshotRpcPayloadSchema', () => {
 describe('rekeyAssetSnapshotsRpcPayloadSchema', () => {
   it('should accept an empty list', () => {
     expect(rekeyAssetSnapshotsRpcPayloadSchema.parse([])).toEqual([]);
+  });
+});
+
+describe('rekeyAssetTransferRpcPayloadSchema', () => {
+  it('should accept a valid item', () => {
+    const valid = { id: VALID_UUID, amount: VALID_CIPHERTEXT };
+    expect(rekeyAssetTransferRpcPayloadSchema.parse(valid)).toEqual(valid);
+  });
+
+  it('should reject a null amount (column is NOT NULL in DB)', () => {
+    expect(() =>
+      rekeyAssetTransferRpcPayloadSchema.parse({
+        id: VALID_UUID,
+        amount: null,
+      }),
+    ).toThrow();
+  });
+
+  it('should reject use of value key (wrong field name for asset_transfer)', () => {
+    const forged = { id: VALID_UUID, value: VALID_CIPHERTEXT };
+    expect(() => rekeyAssetTransferRpcPayloadSchema.parse(forged)).toThrow();
+  });
+
+  it('should reject extra keys', () => {
+    const forged = {
+      id: VALID_UUID,
+      amount: VALID_CIPHERTEXT,
+      from_asset_id: VALID_UUID,
+    };
+    expect(() => rekeyAssetTransferRpcPayloadSchema.parse(forged)).toThrow();
+  });
+
+  it('should reject an empty ciphertext string', () => {
+    expect(() =>
+      rekeyAssetTransferRpcPayloadSchema.parse({ id: VALID_UUID, amount: '' }),
+    ).toThrow();
+  });
+});
+
+describe('rekeyAssetTransfersRpcPayloadSchema', () => {
+  it('should accept an empty list', () => {
+    expect(rekeyAssetTransfersRpcPayloadSchema.parse([])).toEqual([]);
   });
 });

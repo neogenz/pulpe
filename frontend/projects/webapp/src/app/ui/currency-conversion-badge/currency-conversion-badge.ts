@@ -9,7 +9,9 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { getCurrencyFormatter, parseIsoDateLocal } from 'pulpe-shared';
+import { parseIsoDateLocal, type SupportedCurrency } from 'pulpe-shared';
+
+import { formatAmount } from '@ui/amount/amount';
 
 @Component({
   selector: 'pulpe-currency-conversion-badge',
@@ -84,7 +86,7 @@ import { getCurrencyFormatter, parseIsoDateLocal } from 'pulpe-shared';
 
     .badge-fallback {
       background: var(--pulpe-amber-container);
-      color: var(--pulpe-amber);
+      color: var(--pulpe-amber-on-container);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -135,6 +137,6 @@ export class CurrencyConversionBadge {
     const amount = this.originalAmount();
     const currency = this.originalCurrency();
     if (amount == null || !currency) return '';
-    return getCurrencyFormatter(currency).format(amount);
+    return formatAmount(amount, currency as SupportedCurrency);
   });
 }

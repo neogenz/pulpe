@@ -1,6 +1,16 @@
 import { AuthRetryableFetchError, type Session } from "@supabase/supabase-js";
 
 import {
+  keepReconcileDraft,
+  pendingReconcileResume,
+  reconcileDraft,
+} from "@/features/current-month/reconcile-draft";
+import {
+  readFreeAccounts,
+  saveFreeAccounts,
+} from "@/features/current-month/reconcile-free-accounts";
+
+import {
   endRecoverySession,
   observeSession,
   useSessionStore,
@@ -29,6 +39,12 @@ let mockAuthListener:
   | ((event: string, session: Session | null) => void)
   | null = null;
 
+jest.mock("@/core/observability/product-events", () => ({
+  captureLogoutCompleted: jest.fn(),
+  capturePinChanged: jest.fn(),
+  capturePinEntered: jest.fn(),
+  captureRecoveryKeyAcknowledged: jest.fn(),
+}));
 jest.mock("./password-recovery", () => ({
   clearRecoveryPending: () => mockClearRecoveryPending(),
   isRecoveryPending: () => mockIsRecoveryPending(),
@@ -71,17 +87,18 @@ jest.mock("@/core/crypto/client-key-manager", () => ({
   retireLegacyBiometricCandidate: () => mockRetireLegacyBiometric(),
 }));
 jest.mock("@/core/notifications/scheduler", () => ({
-  cancelMonthlyReminder: () => mockCancelReminder(),
+  cancelAllReminders: () => mockCancelReminder(),
 }));
 jest.mock("@/core/notifications/reminder-flags", () => ({
   writeRemindersEnabled: (isEnabled: boolean) =>
     mockWriteRemindersEnabled(isEnabled),
+  writeWeeklyRecapEnabled: jest.fn(),
 }));
 
 const session = (id: string) => ({ user: { id } }) as Session;
 
 async function settle(): Promise<void> {
-  for (let index = 0; index < 16; index += 1) await Promise.resolve();
+  for (let index = 0; index < 32; index += 1) await Promise.resolve();
 }
 
 function deferred() {
@@ -314,6 +331,22 @@ describe("session lifecycle", () => {
     expect(mockQueryClear).toHaveBeenCalledTimes(1);
     expect(useSessionStore.getState().status).toBe("unauthenticated");
     unsubscribe();
+  });
+
+  it("leaves the next account none of the comparison's free account names or typed draft", async () => {
+    saveFreeAccounts([{ name: "Revolut", side: "own" }]);
+    keepReconcileDraft({
+      budgetId: "budget-1",
+      rows: [],
+      chosenIds: [],
+      unchosenIds: [],
+    });
+
+    await useSessionStore.getState().signOut();
+
+    expect(readFreeAccounts()).toEqual([]);
+    expect(reconcileDraft("budget-1")).toBeNull();
+    expect(pendingReconcileResume()).toBeNull();
   });
 
   it("keeps local preferences for an initial signed-out session", async () => {

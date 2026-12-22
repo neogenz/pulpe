@@ -10,7 +10,7 @@ import { hapticSuccess } from "@/core/ui/haptics";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { Card } from "@/core/ui/card";
 import { Amount } from "@/core/ui/amount";
-import { formatCompactCurrency, formatCurrency } from "@/core/ui/amount-format";
+import { formatCurrency } from "@/core/ui/amount-format";
 import { formatMonthLabel } from "@/core/ui/date-format";
 import { FormModal } from "@/core/ui/sheet";
 import { SPACING } from "@/core/ui/theme";
@@ -164,9 +164,7 @@ export function GoalGenerationStopSheet({
 
           <View style={styles.row}>
             <Text variant="labelLarge">{t("goals.stop.total")}</Text>
-            <Amount size="meta">
-              {formatCompactCurrency(total, currency)}
-            </Amount>
+            <Amount size="meta">{formatCurrency(total, currency)}</Amount>
           </View>
         </Card.Content>
       </Card>

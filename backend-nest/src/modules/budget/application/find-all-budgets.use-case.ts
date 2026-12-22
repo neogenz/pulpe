@@ -89,6 +89,10 @@ export class FindAllBudgetsUseCase {
     payDayOfMonth: number,
     rolloverInputs: RolloverInput[],
   ): Promise<BudgetWithRemaining[]> {
+    // Read once for every budget. On failure each budget re-reads and falls back below, as before.
+    const sideAccounts = await this.repo
+      .fetchSideAccounts('enrichBudgetsWithRemaining')
+      .catch(() => undefined);
     return Promise.all(
       budgets.map(async (budget) => {
         const rolloverData = calculateRolloverFromBudgets(
@@ -98,7 +102,10 @@ export class FindAllBudgetsUseCase {
         );
         try {
           const currentBalance =
-            await this.recalculateUseCase.calculateEndingBalance(budget.id);
+            await this.recalculateUseCase.calculateEndingBalance(
+              budget.id,
+              sideAccounts,
+            );
           return {
             ...budget,
             remaining: currentBalance + rolloverData.rollover,

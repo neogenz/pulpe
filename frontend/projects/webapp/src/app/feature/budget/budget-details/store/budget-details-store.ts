@@ -9,8 +9,16 @@ import {
 } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
 import { cachedMutation, cachedResource } from 'ngx-ziflux';
-import { BudgetCalculator, calculateAllConsumptions } from '@core/budget';
-import { BudgetApi } from '@core/budget/budget-api';
+import {
+  BudgetCalculator,
+  calculateAllConsumptions,
+  flattenSections,
+  isLineEffectivelyChecked,
+  placeBySide,
+} from '@core/budget';
+import { PostHogService } from '@core/analytics/posthog';
+import { injectNetWorthResource } from '@core/asset/net-worth';
+import { BudgetApi, toBudgetDetailsViewModel } from '@core/budget/budget-api';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
 import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
@@ -22,6 +30,7 @@ import { STORAGE_KEYS } from '@core/storage/storage-keys';
 import { UserSettingsStore } from '@core/user-settings';
 import { FirstTransactionTracker } from '@core/transaction/first-transaction-tracker';
 import {
+  FEATURE_FLAGS,
   type BudgetDeletionImpact,
   type BudgetLine,
   type BudgetLineCreate,
@@ -195,6 +204,8 @@ const WITHDRAWAL_ERROR_CODES = new Set<string>([
   API_ERROR_CODES.SAVINGS_GOAL_WITHDRAWAL_CONFLICT,
 ]);
 
+const JUST_CHECKED_LISTED_MS = 600;
+
 const BUDGET_DETAIL_INVALIDATION_KEYS: string[][] = [
   ['budget', 'details'],
   ['budget', 'list'],
@@ -234,8 +245,17 @@ export class BudgetDetailsStore {
   );
   readonly isShowingOnlyUnchecked = this.#isShowingOnlyUnchecked.asReadonly();
 
+  // A line just pointed stays listed for a moment: without it the "À pointer"
+  // filter removes it in the same frame and the pointing reward is never seen.
+  readonly #justCheckedIds = signal<ReadonlySet<string>>(new Set());
+
   readonly #searchText = signal('');
   readonly searchText = this.#searchText.asReadonly();
+
+  // Kept here, not in the section: the grid is rebuilt on each month switch and
+  // a category the user folded would otherwise reopen.
+  readonly #collapsedSections = signal<ReadonlySet<string>>(new Set());
+  readonly collapsedSections = this.#collapsedSections.asReadonly();
 
   constructor() {
     effect(() => {
@@ -253,6 +273,29 @@ export class BudgetDetailsStore {
   }
 
   // ── 3. Data loading (resource) ──
+  // Separated accounts of « Mon patrimoine »: a movement filed on one by a form
+  // belongs in its section before the reload. Absent with the flag off.
+  readonly #netWorth = inject(PostHogService).isFeatureEnabled(
+    FEATURE_FLAGS.NET_WORTH,
+  )
+    ? injectNetWorthResource()
+    : null;
+  // Every account of Mon patrimoine by id: a line names the one it pays into.
+  readonly linkedAssets = computed(
+    () =>
+      new Map(
+        (this.#netWorth?.value()?.assets ?? []).map((asset) => [
+          asset.id,
+          asset,
+        ]),
+      ),
+  );
+  readonly #separatedAccountNames = computed<[string, string][]>(() =>
+    (this.#netWorth?.value()?.assets ?? [])
+      .filter((asset) => asset.separatedFromBudget)
+      .map((asset) => [asset.id, asset.name]),
+  );
+
   readonly #budgetDetailsResource = cachedResource<
     BudgetDetailsViewModel,
     { budgetId: string }
@@ -268,22 +311,9 @@ export class BudgetDetailsStore {
     // budgets cancels the request for the one being left instead of letting it
     // run to completion.
     loader: ({ params }) =>
-      this.#budgetApi.getBudgetWithDetails$(params.budgetId).pipe(
-        map((response) => {
-          if (!response.success || !response.data) {
-            this.#logger.error('Failed to fetch budget details', {
-              budgetId: params.budgetId,
-            });
-            throw new Error('Failed to fetch budget details');
-          }
-
-          return {
-            ...response.data.budget,
-            budgetLines: response.data.budgetLines,
-            transactions: response.data.transactions,
-          };
-        }),
-      ),
+      this.#budgetApi
+        .getBudgetWithDetails$(params.budgetId)
+        .pipe(map(toBudgetDetailsViewModel)),
   });
 
   readonly #allBudgetsResource = cachedResource({
@@ -362,13 +392,37 @@ export class BudgetDetailsStore {
     buildSpreadTracker(this.spreadOccurrenceViewModels()),
   );
 
-  readonly isViewingSpreadCurrentPeriod = computed<boolean>(() => {
+  // Pay-day aware: the viewed budget is the one today falls in.
+  readonly isViewingCurrentPeriod = computed<boolean>(() => {
     const reference = this.#spreadReferencePeriod();
     if (!reference) return false;
     return compareBudgetPeriods(reference, this.#spreadLivePeriod()) === 0;
   });
 
   // ── 4. Public selectors (readonly/computed) ──
+  /** Both sides in one list: what a mutation searches. The selectors below read the budget side only. */
+  readonly ledger = computed(() => {
+    const details = this.#budgetDetailsResource.value();
+    return details ? flattenSections(details) : null;
+  });
+
+  /** The month as the effect of a movement reads it: both sides, with the section accounts. */
+  readonly movementEffectMonth = computed(() => {
+    const ledger = this.ledger();
+    const details = this.budgetDetails();
+    if (!ledger || !details) return null;
+    return {
+      ledger: {
+        budgetLines: ledger.budgetLines,
+        transactions: ledger.transactions,
+        rollover: details.rollover ?? 0,
+      },
+      sectionAccountIds: details.separatedAccounts.map(
+        (section) => section.accountId,
+      ),
+    };
+  });
+
   readonly budgetDetails = computed(
     () => this.#budgetDetailsResource.value() ?? null,
   );
@@ -494,7 +548,11 @@ export class BudgetDetailsStore {
     const rollover = this.previousMonthRollover();
     const consumptionMap = calculateAllConsumptions(lines, transactions);
 
-    const income = this.#budgetCalculator.calculatePlannedIncome(lines);
+    // Free movements already count in transactionImpact below.
+    const income = BudgetFormulas.calculateTotalIncome(
+      lines,
+      transactions.filter((tx) => tx.budgetLineId),
+    );
     const { expenses, savings } = this.#aggregatePlannedByKind(
       lines,
       consumptionMap,
@@ -584,16 +642,15 @@ export class BudgetDetailsStore {
     return { expenses, savings };
   }
 
+  // Separated accounts count too: « Tout est pointé » means every movement.
   readonly checkedItemsCount = computed<number>(() => {
     const details = this.budgetDetails();
     if (!details) return 0;
-    const lines = this.displayBudgetLines();
-    const transactions = details.transactions;
+    const { budgetLines: lines, transactions } = flattenSections(details);
     const consumptionMap = calculateAllConsumptions(lines, transactions);
     return (
-      lines.filter((line) =>
-        this.#isLineEffectivelyChecked(line, consumptionMap),
-      ).length +
+      lines.filter((line) => isLineEffectivelyChecked(line, consumptionMap))
+        .length +
       transactions.filter((transaction) => transaction.checkedAt != null).length
     );
   });
@@ -601,29 +658,77 @@ export class BudgetDetailsStore {
   readonly totalItemsCount = computed<number>(() => {
     const details = this.budgetDetails();
     if (!details) return 0;
-    const lines = this.displayBudgetLines();
-    const transactions = details.transactions;
-    return lines.length + transactions.length;
+    const { budgetLines, transactions } = flattenSections(details);
+    return budgetLines.length + transactions.length;
   });
 
   readonly totalBudgetLinesCount = computed<number>(
     () => this.displayBudgetLines().length,
   );
 
-  readonly filteredBudgetLines = computed<BudgetLine[]>(() => {
-    let lines = this.displayBudgetLines();
+  readonly filteredBudgetLines = computed<BudgetLine[]>(() =>
+    this.#filterLines(
+      this.displayBudgetLines(),
+      this.budgetDetails()?.transactions ?? [],
+    ),
+  );
+
+  readonly filteredTransactions = computed<Transaction[]>(() => {
+    const details = this.budgetDetails();
+    if (!details) return [];
+    return this.#filterTransactions(
+      this.filteredBudgetLines(),
+      details.transactions,
+    );
+  });
+
+  /**
+   * One section per separated account, with the same checked filter and search
+   * as the budget. Totals ignore the filters: they describe the whole month.
+   * A section the filters empty is not listed.
+   */
+  readonly separatedSections = computed(() =>
+    (this.budgetDetails()?.separatedAccounts ?? [])
+      .map((section) => {
+        const budgetLines = this.#filterLines(
+          section.budgetLines,
+          section.transactions,
+        );
+        return {
+          ...section,
+          budgetLines,
+          transactions: this.#filterTransactions(
+            budgetLines,
+            section.transactions,
+          ),
+          income: BudgetFormulas.calculateTotalIncome(
+            section.budgetLines,
+            section.transactions,
+          ),
+          expenses: BudgetFormulas.calculateTotalExpenses(
+            section.budgetLines,
+            section.transactions,
+          ),
+        };
+      })
+      .filter(
+        (section) =>
+          section.budgetLines.length + section.transactions.length > 0,
+      ),
+  );
+
+  #filterLines(lines: BudgetLine[], transactions: Transaction[]): BudgetLine[] {
     if (this.#isShowingOnlyUnchecked()) {
-      const consumptionMap = calculateAllConsumptions(
-        lines,
-        this.budgetDetails()?.transactions ?? [],
-      );
+      const consumptionMap = calculateAllConsumptions(lines, transactions);
+      const justChecked = this.#justCheckedIds();
       lines = lines.filter(
-        (line) => !this.#isLineEffectivelyChecked(line, consumptionMap),
+        (line) =>
+          justChecked.has(line.id) ||
+          !isLineEffectivelyChecked(line, consumptionMap),
       );
     }
     const search = normalizeText(this.#searchText());
     if (!search) return lines;
-    const transactions = this.budgetDetails()?.transactions ?? [];
 
     const budgetLineIdsWithMatchingTx = new Set(
       transactions
@@ -642,16 +747,13 @@ export class BudgetDetailsStore {
         String(line.amount).includes(search) ||
         budgetLineIdsWithMatchingTx.has(line.id),
     );
-  });
+  }
 
-  readonly filteredTransactions = computed<Transaction[]>(() => {
-    const details = this.budgetDetails();
-    if (!details) return [];
-
-    const transactions = details.transactions;
-    const visibleBudgetLineIds = new Set(
-      this.filteredBudgetLines().map((line) => line.id),
-    );
+  #filterTransactions(
+    visibleLines: BudgetLine[],
+    transactions: Transaction[],
+  ): Transaction[] {
+    const visibleBudgetLineIds = new Set(visibleLines.map((line) => line.id));
     const search = normalizeText(this.#searchText());
 
     return transactions.filter((tx) => {
@@ -660,7 +762,9 @@ export class BudgetDetailsStore {
       }
       // Free transaction
       const passesCheckedFilter =
-        !this.#isShowingOnlyUnchecked() || tx.checkedAt === null;
+        !this.#isShowingOnlyUnchecked() ||
+        tx.checkedAt === null ||
+        this.#justCheckedIds().has(tx.id);
       if (!passesCheckedFilter) return false;
       if (!search) return true;
       return (
@@ -668,23 +772,39 @@ export class BudgetDetailsStore {
         String(tx.amount).includes(search)
       );
     });
-  });
+  }
+
+  #keepListedBriefly(id: string): void {
+    this.#justCheckedIds.update((ids) => new Set(ids).add(id));
+    setTimeout(
+      () =>
+        this.#justCheckedIds.update((ids) => {
+          const next = new Set(ids);
+          next.delete(id);
+          return next;
+        }),
+      JUST_CHECKED_LISTED_MS,
+    );
+  }
 
   setIsShowingOnlyUnchecked(value: boolean): void {
     this.#isShowingOnlyUnchecked.set(value);
   }
 
-  setSearchText(value: string): void {
-    this.#searchText.set(value);
+  setSectionExpanded(title: string, expanded: boolean): void {
+    // The panels emit (opened) on every render of an expanded section: a write
+    // that changes nothing would still hand every section a new Set.
+    if (this.#collapsedSections().has(title) !== expanded) return;
+    this.#collapsedSections.update((current) => {
+      const next = new Set(current);
+      if (expanded) next.delete(title);
+      else next.add(title);
+      return next;
+    });
   }
 
-  #isLineEffectivelyChecked(
-    line: BudgetLine,
-    consumptionMap: Map<string, { consumed: number; transactionCount: number }>,
-  ): boolean {
-    if (line.checkedAt != null) return true;
-    if (!line.sourceSavingsGoalId) return false;
-    return (consumptionMap.get(line.id)?.consumed ?? 0) >= line.amount;
+  setSearchText(value: string): void {
+    this.#searchText.set(value);
   }
 
   setBudgetId(budgetId: string): void {
@@ -1047,11 +1167,18 @@ export class BudgetDetailsStore {
         this.#budgetApi.deleteBudgetLine$(id).pipe(map(() => void 0 as void)),
       onMutate: (id) => {
         const previous = this.budgetDetails();
+        // Freed movements keep the account of the prévision they leave (CA46),
+        // wherever it sits.
+        const accountId =
+          this.ledger()?.budgetLines.find((line) => line.id === id)
+            ?.accountId ?? null;
         this.#updateDetails((details) => ({
           ...details,
           budgetLines: details.budgetLines.filter((line) => line.id !== id),
           transactions: details.transactions.map((tx) =>
-            tx.budgetLineId === id ? { ...tx, budgetLineId: null } : tx,
+            tx.budgetLineId === id
+              ? { ...tx, budgetLineId: null, accountId }
+              : tx,
           ),
         }));
         return this.#rewindPoint(previous);
@@ -1118,9 +1245,9 @@ export class BudgetDetailsStore {
           catchError((error) =>
             this.#budgetApi.getBudgetWithDetails$(data.budgetId).pipe(
               map((response) => {
-                const written = response.data.transactions.find(
-                  (tx) => tx.id === data.id,
-                );
+                const written = flattenSections(
+                  response.data,
+                ).transactions.find((tx) => tx.id === data.id);
                 if (
                   !written ||
                   written.name !== data.name ||
@@ -1310,7 +1437,7 @@ export class BudgetDetailsStore {
       invalidateKeys: () => BUDGET_DETAIL_INVALIDATION_KEYS,
       mutationFn: (id) => this.#budgetApi.toggleBudgetLineCheck$(id),
       onMutate: (id) => {
-        const details = this.budgetDetails();
+        const details = this.ledger();
         if (!details) return null;
         const result = calculateBudgetLineToggle(id, {
           budgetLines: details.budgetLines,
@@ -1345,13 +1472,14 @@ export class BudgetDetailsStore {
   async toggleCheck(id: string): Promise<CheckOutcome> {
     if (this.#mutatingIds.has(id)) return { status: 'skipped' };
 
-    const details = this.budgetDetails();
+    const details = this.ledger();
     if (!details) return { status: 'skipped' };
 
     const lineExists = details.budgetLines.some((l) => l.id === id);
     if (!lineExists) return { status: 'skipped' };
 
     this.#mutatingIds.add(id);
+    this.#keepListedBriefly(id);
     try {
       const { error } = await this.#runMutation(this.#toggleCheckMutation, id);
       return error
@@ -1368,7 +1496,7 @@ export class BudgetDetailsStore {
       invalidateKeys: () => BUDGET_DETAIL_INVALIDATION_KEYS,
       mutationFn: (id) => this.#budgetApi.toggleTransactionCheck$(id),
       onMutate: (id) => {
-        const details = this.budgetDetails();
+        const details = this.ledger();
         if (!details) return null;
         const result = calculateTransactionToggle(id, {
           budgetLines: details.budgetLines,
@@ -1402,6 +1530,7 @@ export class BudgetDetailsStore {
   async toggleTransactionCheck(id: string): Promise<CheckOutcome> {
     if (this.#mutatingIds.has(id)) return { status: 'skipped' };
     this.#mutatingIds.add(id);
+    this.#keepListedBriefly(id);
     try {
       const { error } = await this.#runMutation(
         this.#toggleTransactionCheckMutation,
@@ -1422,7 +1551,7 @@ export class BudgetDetailsStore {
       mutationFn: (budgetLineId) =>
         this.#budgetApi.checkBudgetLineTransactions$(budgetLineId),
       onMutate: (budgetLineId) => {
-        const details = this.budgetDetails();
+        const details = this.ledger();
         if (!details) return null;
         const previous = details;
         const now = new Date().toISOString();
@@ -1470,7 +1599,7 @@ export class BudgetDetailsStore {
     budgetLineId: string,
   ): Promise<CheckOutcome> {
     if (this.#mutatingIds.has(budgetLineId)) return { status: 'skipped' };
-    const details = this.budgetDetails();
+    const details = this.ledger();
     if (!details) return { status: 'skipped' };
     const hasUnchecked = details.transactions.some(
       (tx) => tx.budgetLineId === budgetLineId && tx.checkedAt === null,
@@ -1578,7 +1707,12 @@ export class BudgetDetailsStore {
   /** The pair `#rollback` needs, or `null` when there is nothing to undo. */
   #rewindPoint(previous: BudgetDetailsViewModel | null): RewindPoint | null {
     const optimistic = this.budgetDetails();
-    return previous && optimistic ? { previous, optimistic } : null;
+    return previous && optimistic
+      ? {
+          previous: flattenSections(previous),
+          optimistic: flattenSections(optimistic),
+        }
+      : null;
   }
 
   #rollback(rewind: RewindPoint | null | undefined): void {
@@ -1607,7 +1741,14 @@ export class BudgetDetailsStore {
     // write `undefined` through to the DataCache under this budget's key.
     const current = this.#budgetDetailsResource.value();
     if (!current) return;
-    this.#budgetDetailsResource.update(() => fn(current));
+    // Mutations work on both sides at once; the result goes back on its side.
+    const names = new Map(this.#separatedAccountNames());
+    for (const section of current.separatedAccounts) {
+      names.set(section.accountId, section.accountName);
+    }
+    this.#budgetDetailsResource.update(() =>
+      placeBySide(fn(flattenSections(current)), names),
+    );
   }
 
   // Shared failure path for the 2 postpone mutations (mirrors #handleSpreadError):
@@ -1664,16 +1805,11 @@ export class BudgetDetailsStore {
     const ids = [prevId, nextId].filter((id): id is string => id !== null);
     for (const id of ids) {
       this.#budgetApi.cache
-        .prefetch(['budget', 'details', id], async () => {
-          const response = await firstValueFrom(
-            this.#budgetApi.getBudgetWithDetails$(id),
-          );
-          return {
-            ...response.data.budget,
-            budgetLines: response.data.budgetLines,
-            transactions: response.data.transactions,
-          };
-        })
+        .prefetch(['budget', 'details', id], async () =>
+          toBudgetDetailsViewModel(
+            await firstValueFrom(this.#budgetApi.getBudgetWithDetails$(id)),
+          ),
+        )
         .catch((error) => {
           this.#logger.warn(
             `[BudgetDetailsStore] Failed to prefetch budget ${id}`,

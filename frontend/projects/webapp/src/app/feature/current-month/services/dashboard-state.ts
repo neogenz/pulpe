@@ -1,9 +1,15 @@
-import type { Budget, BudgetLine, Transaction } from 'pulpe-shared';
+import type {
+  Budget,
+  BudgetLine,
+  SeparatedAccountMovements,
+  Transaction,
+} from 'pulpe-shared';
 
 export interface DashboardData {
   budget: Budget | null;
   transactions: Transaction[];
   budgetLines: BudgetLine[];
+  separatedAccounts?: SeparatedAccountMovements[];
   checkingDays?: Record<string, number>;
 }
 

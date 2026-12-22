@@ -24,7 +24,7 @@ import {
 
 import {
   applyAmountValidators,
-  AppCurrencyPipe,
+  formatAppCurrency,
   type AmountFormSlice,
   createAmountSlice,
   CurrencyConverterService,
@@ -38,6 +38,7 @@ import { AmountInput } from '@app/pattern/amount-input/amount-input';
 
 import { offsetMonth } from '../create/spread.utils';
 import { budgetLineSavingsWithdrawalFromFormSchema } from './dialog.schema';
+import { Amount, AMOUNT_SLOT } from '@ui/amount/amount';
 
 export interface SavingsWithdrawalDialogData {
   budgetId: string;
@@ -72,13 +73,13 @@ interface SavingsWithdrawalModel {
 @Component({
   selector: 'pulpe-savings-withdrawal-dialog',
   imports: [
+    Amount,
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
     MatIconModule,
     TranslocoPipe,
-    AppCurrencyPipe,
     FormField,
     AmountInput,
   ],
@@ -108,10 +109,17 @@ interface SavingsWithdrawalModel {
               data-testid="withdrawal-deficit-chip"
             >
               <mat-icon>savings</mat-icon>
-              {{
-                'budget.savingsWithdrawal.deficitChip'
-                  | transloco: { amount: deficitChipDisplay() }
-              }}
+              @let chipText =
+                (
+                  'budget.savingsWithdrawal.deficitChip'
+                  | transloco: { amount: AMOUNT_SLOT }
+                ).split(AMOUNT_SLOT);
+              <!-- One flex item: the button would drop the space before the amount. -->
+              <span
+                >{{ chipText[0]
+                }}<span class="ph-no-capture">{{ deficitChipDisplay() }}</span
+                >{{ chipText[1] }}</span
+              >
             </button>
           }
 
@@ -157,7 +165,10 @@ interface SavingsWithdrawalModel {
             <span
               class="text-headline-small font-bold text-financial-income ph-no-capture"
             >
-              +{{ previewAmount() | appCurrency: previewCurrency() : '1.2-2' }}
+              +<pulpe-amount
+                [value]="previewAmount()"
+                [currency]="previewCurrency()"
+              />
             </span>
             <span class="text-body-medium text-on-surface-variant">
               {{ 'budget.savingsWithdrawal.incomeNote' | transloco }}
@@ -188,7 +199,10 @@ interface SavingsWithdrawalModel {
             <span
               class="text-headline-small font-bold text-primary ph-no-capture"
             >
-              −{{ previewAmount() | appCurrency: previewCurrency() : '1.2-2' }}
+              −<pulpe-amount
+                [value]="previewAmount()"
+                [currency]="previewCurrency()"
+              />
             </span>
             <span class="text-body-medium text-on-surface-variant">
               {{ 'budget.savingsWithdrawal.savingNote' | transloco }}
@@ -303,14 +317,9 @@ export class SavingsWithdrawalDialog {
     Math.max(0, this.#data.deficitAmount),
   );
 
-  readonly #currencyPipe = new AppCurrencyPipe();
-  protected readonly deficitChipDisplay = computed(
-    () =>
-      this.#currencyPipe.transform(
-        this.deficitChipAmount(),
-        this.currency(),
-        '1.0-2',
-      ) ?? '',
+  protected readonly AMOUNT_SLOT = AMOUNT_SLOT;
+  protected readonly deficitChipDisplay = computed(() =>
+    formatAppCurrency(this.deficitChipAmount(), this.currency()),
   );
 
   protected readonly previewAmount = computed(

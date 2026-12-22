@@ -109,6 +109,33 @@ function reconcileChecks(queryClient: QueryClient, budgetId: string | null) {
 }
 
 /**
+ * Resolves once no check is out and the budgets they re-read have landed, a
+ * failed read included. A check settling behind another one
+ * leaves its re-read to the last, so its own `mutateAsync` resolves before it.
+ */
+export function useChecksSettled(): () => Promise<void> {
+  const queryClient = useQueryClient();
+  const isSettled = () =>
+    queryClient.isMutating({ mutationKey: toggleCheckKeys }) === 0 &&
+    queryClient.isFetching({ queryKey: budgetKeys.all }) === 0;
+
+  return () =>
+    new Promise((resolve) => {
+      const unsubscribes: (() => void)[] = [];
+      const settle = () => {
+        if (!isSettled()) return;
+        unsubscribes.forEach((unsubscribe) => unsubscribe());
+        resolve();
+      };
+      unsubscribes.push(
+        queryClient.getMutationCache().subscribe(settle),
+        queryClient.getQueryCache().subscribe(settle),
+      );
+      settle();
+    });
+}
+
+/**
  * Whether a row's pointing is still on its way to the server — every row in
  * flight, not only the last one tapped. `useMutation`'s own state follows the
  * latest call alone, so pointing a second row while the first was pending
@@ -156,8 +183,11 @@ function findRow(
   details: BudgetDetails,
   target: CheckTarget,
 ): CheckableRow | undefined {
+  const sections = details.separatedAccounts;
   const rows: CheckableRow[] =
-    target.source === "budgetLine" ? details.budgetLines : details.transactions;
+    target.source === "budgetLine"
+      ? [...details.budgetLines, ...sections.flatMap((s) => s.budgetLines)]
+      : [...details.transactions, ...sections.flatMap((s) => s.transactions)];
   return rows.find((row) => row.id === target.sourceId);
 }
 
@@ -173,9 +203,22 @@ function withCheckedAt(
         : row,
     );
 
+  const separatedAccounts = details.separatedAccounts.map((section) =>
+    target.source === "budgetLine"
+      ? { ...section, budgetLines: update(section.budgetLines) }
+      : { ...section, transactions: update(section.transactions) },
+  );
   return target.source === "budgetLine"
-    ? { ...details, budgetLines: update(details.budgetLines) }
-    : { ...details, transactions: update(details.transactions) };
+    ? {
+        ...details,
+        budgetLines: update(details.budgetLines),
+        separatedAccounts,
+      }
+    : {
+        ...details,
+        transactions: update(details.transactions),
+        separatedAccounts,
+      };
 }
 
 /**

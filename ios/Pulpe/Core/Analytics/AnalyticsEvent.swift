@@ -66,11 +66,18 @@ enum AnalyticsEvent: String, CaseIterable {
     /// (PUL-306), from whichever surface recorded it.
     /// Properties: `type`, `source` (`FirstTransactionTracker.Source`).
     case firstTransactionCreated = "first_transaction_created"
-    /// Fires once when "Rapprocher mes comptes" completes: after its adjustment is
+    /// Fires once when "Comparer avec mes comptes" completes: after its adjustment is
     /// recorded, or when the user confirms the accounts already match (PUL-351).
     /// Property: `adjustment_kind` (`AccountReconciliation.Completion`). Never an
     /// amount, an account name or a label.
     case accountReconciliationCompleted = "account_reconciliation_completed"
+    /// Fires when the "Comparer avec mes comptes" guide opens. Property: `source`
+    /// (`auto` the first time, `help` when replayed). Never an amount or a label.
+    case accountReconciliationGuideViewed = "account_reconciliation_guide_viewed"
+    /// Fires on "Comparer maintenant", the guide's last action. Property: `source`.
+    case accountReconciliationGuideCompleted = "account_reconciliation_guide_completed"
+    /// Fires on any other exit of the guide. Property: `source`.
+    case accountReconciliationGuideSkipped = "account_reconciliation_guide_skipped"
 
     // MARK: - Navigation
     case tabSwitched = "tab_switched"
@@ -114,6 +121,18 @@ enum AnalyticsEvent: String, CaseIterable {
     case savingsGoalsIntroCompleted = "savings_goals_intro_completed"
     case savingsGoalsIntroSkipped = "savings_goals_intro_skipped"
 
+    // MARK: - Net Worth
+    /// Patrimoine explainer sheet. `viewed` fires on open, then exactly one of
+    /// `completed` (final button) or `skipped` (closed before the end).
+    case netWorthIntroViewed = "net_worth_intro_viewed"
+    case netWorthIntroCompleted = "net_worth_intro_completed"
+    case netWorthIntroSkipped = "net_worth_intro_skipped"
+    /// Separated-account guide. `viewed` fires on open, then exactly one of
+    /// `completed` (last scene button) or `skipped` (any other exit).
+    case separatedAccountGuideViewed = "separated_account_guide_viewed"
+    case separatedAccountGuideCompleted = "separated_account_guide_completed"
+    case separatedAccountGuideSkipped = "separated_account_guide_skipped"
+
     // MARK: - Feedback
     /// `viewed` fires on open, then exactly one of `submitted` or `cancelled`.
     /// Properties: `source` (`automatic` | `settings`), `prompt_number` for `automatic`.
@@ -121,4 +140,9 @@ enum AnalyticsEvent: String, CaseIterable {
     case feedbackViewed = "feedback_viewed"
     case feedbackSubmitted = "feedback_submitted"
     case feedbackCancelled = "feedback_cancelled"
+
+    // MARK: - Store review
+    /// The app asked for the native rating prompt (`source` = `automatic`) or opened the App
+    /// Store review page (`settings`). Apple never says whether the prompt showed.
+    case storeReviewRequested = "store_review_requested"
 }

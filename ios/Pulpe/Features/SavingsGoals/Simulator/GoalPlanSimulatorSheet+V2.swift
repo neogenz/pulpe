@@ -3,7 +3,7 @@ import SwiftUI
 /// V2 additions of « Ajuster mon plan »: the open-months caption, the quick amounts and the
 /// « Ton disponible de <mois> » card for the first month the plan changes.
 extension GoalPlanSimulatorSheet {
-    /// « 400.00 requis », then two rounder steps above it (400 → 500, 700). Empty without a
+    /// « 400 requis », then two rounder steps above it (400 → 500, 700). Empty without a
     /// required pace: there is nothing to anchor the shortcuts on. The server pace is rounded
     /// up to the cent (`docs/SAVINGS.md`), or the plan would end a cent short of the target.
     static func quickAmounts(required rawRequired: Decimal?) -> [Decimal] {

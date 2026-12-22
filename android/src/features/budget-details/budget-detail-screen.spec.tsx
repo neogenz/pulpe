@@ -13,7 +13,7 @@ import type {
   Transaction,
 } from "pulpe-shared";
 
-import BudgetDetailScreen from "@/app/(main)/budget/[id]";
+import BudgetDetailScreen from "@/app/(main)/(tabs)/(home,budgets,goals,templates)/budget/[id]";
 
 const mockDetailsRefetch = jest.fn(async () => undefined);
 const mockSettingsRefetch = jest.fn(async () => undefined);
@@ -195,11 +195,13 @@ jest.mock("@/core/i18n/locale-store", () => ({
 }));
 jest.mock("@/core/ui/date-format", () => ({
   formatMonthName: (month: number, year: number) => `${year}-${month}`,
+  formatDayMonth: () => "day",
 }));
 jest.mock("@/core/ui/theme", () => ({
   SPRING: { duration: 500, dampingRatio: 0.8 },
   SCREEN_PADDING: 16,
-  SPACING: { sm: 8, md: 16, lg: 24, xl: 32 },
+  SPACING: { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 },
+  RADIUS: { sm: 8, card: 16, full: 999 },
 }));
 jest.mock("@/core/ui/scheme-colors", () => ({
   useHeroColors: () => ({ surface: "green", ink: "white" }),
@@ -265,6 +267,12 @@ jest.mock("@/core/tips/tips-store", () => ({
   dismissTip: jest.fn(),
   useIsTipArmed: () => false,
 }));
+jest.mock("@/features/net-worth/net-worth-queries", () => ({
+  useNetWorth: () => ({ data: undefined }),
+}));
+jest.mock("@/core/observability/feature-flags", () => ({
+  useFeatureFlag: () => false,
+}));
 jest.mock("@/core/tips/tooltip", () => ({ Tooltip: () => null }));
 jest.mock("@/features/tags/tag-selection", () => ({
   tagSummary: () => null,
@@ -301,13 +309,24 @@ jest.mock("@/features/current-month/current-month-view-model", () => ({
 jest.mock("./components/budget-detail-hero", () => {
   const { Pressable, Text } = jest.requireActual("react-native");
   return {
-    BudgetDetailHero: ({ onPressMetrics }: { onPressMetrics: () => void }) => (
-      <Pressable onPress={onPressMetrics}>
+    BudgetDetailHero: ({
+      onPressCalculation,
+      projectedReportMonth,
+    }: {
+      onPressCalculation: () => void;
+      projectedReportMonth: string | null;
+    }) => (
+      <Pressable onPress={onPressCalculation}>
         <Text>open-metrics</Text>
+        <Text>{`projected:${projectedReportMonth}`}</Text>
       </Pressable>
     ),
     BudgetDetailSkeleton: () => <Text>common.loading</Text>,
   };
+});
+jest.mock("./components/upcoming-banner", () => {
+  const { Text } = jest.requireActual("react-native");
+  return { UpcomingBanner: () => <Text>upcoming-banner</Text> };
 });
 jest.mock("./components/budget-line-row", () => {
   const { Pressable, Text, View } = jest.requireActual("react-native");
@@ -355,14 +374,21 @@ jest.mock("./components/transaction-row", () => {
     ),
   };
 });
+jest.mock("./components/separated-account-section", () => ({
+  SeparatedAccountHeader: () => null,
+}));
 jest.mock("./components/details-filter-bar", () => {
   const { Pressable, Text, View } = jest.requireActual("react-native");
   return {
     DetailsFilterBar: ({
       filters,
+      checkedCounts,
+      hideChecked,
       onChange,
     }: {
       filters: { kind: string; checked: string; search: string };
+      checkedCounts: { over: number };
+      hideChecked: boolean;
       onChange: (filters: {
         kind: "all" | "income";
         checked: "all" | "unchecked";
@@ -371,6 +397,12 @@ jest.mock("./components/details-filter-bar", () => {
     }) => (
       <View>
         <Text>{`filters:${filters.kind}:${filters.checked}`}</Text>
+        <Text>{`rail:${hideChecked ? "hidden" : "shown"}:over=${checkedCounts.over}`}</Text>
+        <Pressable
+          onPress={() => onChange({ ...filters, checked: "over" } as never)}
+        >
+          <Text>show-over</Text>
+        </Pressable>
         <Pressable
           onPress={() => onChange({ ...filters, checked: "all" } as never)}
         >
@@ -388,9 +420,13 @@ jest.mock("./components/details-filter-bar", () => {
 jest.mock("./components/delete-month-action", () => {
   const { Text } = jest.requireActual("react-native");
   return {
-    DeleteMonthAction: ({ budgetId }: { budgetId: string }) => (
-      <Text>{`delete-month:${budgetId}`}</Text>
-    ),
+    DeleteMonthAction: ({
+      budgetId,
+      isAllowed,
+    }: {
+      budgetId: string;
+      isAllowed: boolean;
+    }) => <Text>{`delete-month:${budgetId}:${isAllowed}`}</Text>,
   };
 });
 jest.mock("./components/month-pager", () => {
@@ -434,6 +470,7 @@ jest.mock("./components/budget-detail-overlays", () => {
         showTransactionMenu: () => setMessage("transaction-menu"),
         showWithdrawal: () => setMessage("withdrawal"),
         showRealizedBalance: () => setMessage("realized"),
+        showCatchUp: () => setMessage("catch-up"),
         showToggleFailure: () => setToggleFailed(true),
         showPointed: setPointed,
       }));
@@ -526,6 +563,7 @@ function readyDetails(): BudgetDetailsResponse["data"] {
     ],
     transactions: [transaction()],
     history: null,
+    separatedAccounts: [],
   };
 }
 
@@ -592,6 +630,24 @@ it("filters, searches and navigates between rendered budget months", async () =>
   await fireEvent.press(view.getByText("month:budget-2"));
   expect(router.replace).toHaveBeenCalledWith("/budget/budget-2");
   expect(mockUseBudgetPeriods).toHaveBeenCalledWith(2026);
+});
+
+it("counts the separated forecasts its filtered list shows", async () => {
+  const details = readyDetails();
+  details.separatedAccounts = [
+    {
+      accountId: "dupont",
+      accountName: "Chantier Dupont",
+      budgetLines: [line({ id: "tiler", name: "Carreleur", amount: 100 })],
+      transactions: [
+        transaction({ id: "tiles", budgetLineId: "tiler", amount: 150 }),
+      ],
+    },
+  ];
+  mockDetails.data = details;
+  const view = await render(<BudgetDetailScreen />);
+
+  expect(view.getByText("rail:shown:over=1")).toBeTruthy();
 });
 
 it("loads the previous-year neighbor when January opens directly", async () => {
@@ -712,6 +768,90 @@ it.each([
 
     const view = await render(<BudgetDetailScreen />);
 
-    expect(view.queryByText("delete-month:budget-1") !== null).toBe(canDelete);
+    expect(view.getByText(`delete-month:budget-1:${canDelete}`)).toBeTruthy();
   },
 );
+
+it("reads a month that has not started as a projection, with no state rail", async () => {
+  jest.useFakeTimers({ now: new Date(2026, 9, 26, 12), advanceTimers: true });
+  const details = readyDetails();
+  details.budget.month = 12;
+  mockDetails.data = details;
+
+  const view = await render(<BudgetDetailScreen />);
+
+  expect(view.getByText("upcoming-banner")).toBeTruthy();
+  expect(view.getByText("projected:2026-11")).toBeTruthy();
+  expect(view.getByText(/^rail:hidden/)).toBeTruthy();
+  // Nothing to point yet: the list shows everything, not only what is unpointed.
+  expect(view.getByText("filters:all:all")).toBeTruthy();
+});
+
+it("offers to catch up from the over filter, and says when nothing is over", async () => {
+  jest.useFakeTimers({ now: new Date(2026, 9, 26, 12), advanceTimers: true });
+  const details = readyDetails();
+  details.budget.month = 10;
+  mockDetails.data = details;
+  const view = await render(<BudgetDetailScreen />);
+
+  expect(view.queryByText("upcoming-banner")).toBeNull();
+  expect(view.getByText(/^rail:shown/)).toBeTruthy();
+  await fireEvent.press(view.getByText("show-over"));
+  expect(view.getByText("budgets.detail.noOver")).toBeTruthy();
+  expect(view.queryByText("budgets.catchUp.fromMonth")).toBeNull();
+
+  mockDetails.data = {
+    ...details,
+    transactions: [
+      transaction({ id: "big", budgetLineId: "rent", amount: 1500 }),
+    ],
+  };
+  await view.rerender(<BudgetDetailScreen />);
+  await fireEvent.press(view.getByText("budgets.catchUp.fromMonth"));
+  expect(view.getByText("catch-up")).toBeTruthy();
+});
+
+it("does not offer to catch up an overrun that only a separated account has", async () => {
+  jest.useFakeTimers({ now: new Date(2026, 9, 26, 12), advanceTimers: true });
+  const details = readyDetails();
+  details.budget.month = 10;
+  details.separatedAccounts = [
+    {
+      accountId: "dupont",
+      accountName: "Chantier Dupont",
+      budgetLines: [line({ id: "tiler", name: "Carreleur", amount: 3000 })],
+      transactions: [
+        transaction({ id: "tiles", budgetLineId: "tiler", amount: 3500 }),
+      ],
+    },
+  ];
+  mockDetails.data = details;
+  const view = await render(<BudgetDetailScreen />);
+
+  await fireEvent.press(view.getByText("show-over"));
+  expect(view.getByText("line:Carreleur")).toBeTruthy();
+  expect(view.queryByText("budgets.detail.noOver")).toBeNull();
+  expect(view.queryByText("budgets.catchUp.fromMonth")).toBeNull();
+});
+
+it("never says everything is pointed while a separated forecast is still listed", async () => {
+  const details = readyDetails();
+  details.budgetLines = details.budgetLines.map((l) => ({
+    ...l,
+    checkedAt: "2026-08-02T00:00:00.000Z",
+  }));
+  details.transactions = [];
+  details.separatedAccounts = [
+    {
+      accountId: "dupont",
+      accountName: "Chantier Dupont",
+      budgetLines: [line({ id: "tiler", name: "Carreleur", amount: 100 })],
+      transactions: [],
+    },
+  ];
+  mockDetails.data = details;
+  const view = await render(<BudgetDetailScreen />);
+
+  expect(view.getByText("line:Carreleur")).toBeTruthy();
+  expect(view.queryByText("budgets.detail.allChecked")).toBeNull();
+});

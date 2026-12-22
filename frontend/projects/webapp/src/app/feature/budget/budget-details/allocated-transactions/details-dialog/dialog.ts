@@ -35,6 +35,7 @@ import { UserSettingsStore } from '@core/user-settings';
 import { getDateDisplayFormats } from '@core/date/date-display-formats';
 import { BudgetDetailsStore } from '../../store/budget-details-store';
 import { consumptionProgressMessage } from '../../view-models/budget-item-constants';
+import { Amount } from '@ui/amount/amount';
 
 export interface AllocatedTransactionsDialogData {
   budgetLine: BudgetLine;
@@ -50,6 +51,7 @@ export interface AllocatedTransactionsDialogResult {
 @Component({
   selector: 'pulpe-allocated-transactions-dialog',
   imports: [
+    Amount,
     MatDialogModule,
     MatTableModule,
     MatButtonModule,
@@ -68,7 +70,10 @@ export interface AllocatedTransactionsDialogResult {
     TranslocoPipe,
   ],
   template: `
-    <h2 mat-dialog-title class="text-headline-small">
+    <h2
+      mat-dialog-title
+      class="ph-no-capture amounts-visible text-headline-small"
+    >
       {{
         'budget.transactionsDialogTitle'
           | transloco: { name: data.budgetLine.name }
@@ -102,7 +107,10 @@ export interface AllocatedTransactionsDialogResult {
             <div
               class="text-title-medium font-semibold ph-no-capture flex items-center justify-center gap-1"
             >
-              {{ data.budgetLine.amount | appCurrency: currency() }}
+              <pulpe-amount
+                [value]="data.budgetLine.amount"
+                [currency]="currency()"
+              />
               <pulpe-currency-conversion-badge
                 [originalAmount]="data.budgetLine.originalAmount"
                 [originalCurrency]="data.budgetLine.originalCurrency"
@@ -116,9 +124,10 @@ export interface AllocatedTransactionsDialogResult {
               {{ 'budget.consumedLabel' | transloco }}
             </div>
             <div class="text-title-medium font-semibold ph-no-capture">
-              {{
-                data.consumption.consumed | appCurrency: currency() : '1.0-2'
-              }}
+              <pulpe-amount
+                [value]="data.consumption.consumed"
+                [currency]="currency()"
+              />
             </div>
           </div>
           <div class="text-center">
@@ -130,9 +139,10 @@ export interface AllocatedTransactionsDialogResult {
               [class.text-error]="data.consumption.remaining < 0"
               [class.text-financial-income]="data.consumption.remaining >= 0"
             >
-              {{
-                data.consumption.remaining | appCurrency: currency() : '1.0-2'
-              }}
+              <pulpe-amount
+                [value]="data.consumption.remaining"
+                [currency]="currency()"
+              />
             </div>
           </div>
         </div>
@@ -149,14 +159,13 @@ export interface AllocatedTransactionsDialogResult {
             class="text-label-small text-on-surface-variant text-center mt-1"
           >
             @if (progress.key === 'budgetLine.exceededBy') {
-              <span class="text-financial-over-budget">
+              <span class="ph-no-capture text-financial-over-budget">
                 {{
                   progress.key
                     | transloco
                       : {
                           amount:
-                            (progress.params.amount
-                            | appCurrency: currency() : '1.0-2'),
+                            (progress.params.amount | appCurrency: currency()),
                         }
                 }}
               </span>
@@ -205,7 +214,7 @@ export interface AllocatedTransactionsDialogResult {
                 class="text-right text-body-medium font-medium ph-no-capture"
               >
                 <span class="inline-flex items-center gap-1">
-                  {{ tx.amount | appCurrency: currency() }}
+                  <pulpe-amount [value]="tx.amount" [currency]="currency()" />
                   <pulpe-currency-conversion-badge
                     [originalAmount]="tx.originalAmount"
                     [originalCurrency]="tx.originalCurrency"
@@ -236,7 +245,7 @@ export interface AllocatedTransactionsDialogResult {
                   [attr.aria-label]="
                     'budget.deleteTransactionAriaLabel' | transloco
                   "
-                  class="text-error"
+                  class="warn-theme"
                 >
                   <mat-icon>delete</mat-icon>
                 </button>
@@ -261,7 +270,7 @@ export interface AllocatedTransactionsDialogResult {
         @if (data.budgetLine.spreadGroupId) {
           <mat-divider />
           <div class="flex items-center gap-2">
-            <mat-icon class="text-primary shrink-0">timelapse</mat-icon>
+            <mat-icon class="text-primary! shrink-0">timelapse</mat-icon>
             <h3 class="text-title-small font-semibold">
               {{
                 'budgetLine.spread.sectionTitle'
@@ -376,7 +385,7 @@ export class AllocatedTransactionsDialog {
   // (budget-items-container) sets the spreadGroupId on open so the resource loads.
   protected readonly spreadOccurrences = this.store.spreadOccurrenceViewModels;
   protected readonly spreadTracker = this.store.spreadTracker;
-  protected readonly isCurrentPeriod = this.store.isViewingSpreadCurrentPeriod;
+  protected readonly isCurrentPeriod = this.store.isViewingCurrentPeriod;
 
   close(): void {
     this.#dialogRef.close();

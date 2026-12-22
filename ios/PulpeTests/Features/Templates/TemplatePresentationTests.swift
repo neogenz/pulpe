@@ -60,22 +60,38 @@ struct TemplatePresentationTests {
         #expect(linked.hasPrefix("Mensuel · "))
     }
 
-    @Test func availableImpactMovesOnlyWhenTheLineChanges() throws {
-        let unchanged = TemplatePresentation.availableImpact(
-            lines: Self.lines, lineId: "food", amount: 600, kind: .expense
-        )
-        #expect(unchanged == nil)
+    private func item(
+        _ amount: Decimal, _ kind: TransactionKind, account: String? = nil
+    ) -> MovementEffect.TemplateItem {
+        MovementEffect.TemplateItem(id: "food", kind: kind, amount: amount, accountId: account)
+    }
 
-        let raised = try #require(
-            TemplatePresentation.availableImpact(lines: Self.lines, lineId: "food", amount: 700, kind: .expense)
-        )
+    @Test func availableImpactMovesOnlyWhenTheLineChanges() throws {
+        func impact(_ after: MovementEffect.TemplateItem) -> MovementEffect.Available? {
+            MovementEffect.templateLine(
+                lines: Self.lines, separatedIds: [], before: item(600, .expense), after: after
+            )
+        }
+        #expect(impact(item(600, .expense)) == nil)
+
+        let raised = try #require(impact(item(700, .expense)))
         #expect(raised.before == 3250)
         #expect(raised.after == 3150)
 
-        let reclassified = try #require(
-            TemplatePresentation.availableImpact(lines: Self.lines, lineId: "food", amount: 600, kind: .income)
-        )
+        let reclassified = try #require(impact(item(600, .income)))
         #expect(reclassified.after == 4450)
+    }
+
+    @Test func movingALineToASeparatedAccountReleasesItsAmount() throws {
+        let moved = try #require(MovementEffect.templateLine(
+            lines: Self.lines, separatedIds: ["savings"], before: item(600, .expense),
+            after: item(600, .expense, account: "savings")
+        ))
+        #expect(moved.delta == 600)
+        #expect(
+            TemplatePresentation.impactTitle(moved, currency: .chf)
+                .hasPrefix("Le disponible de départ du modèle monte de")
+        )
     }
 
     @Test func propagationNamesTheFollowingMonthsOnlyWhenSeveralBudgetsAreReached() {
@@ -91,7 +107,7 @@ struct TemplatePresentationTests {
 
         let propagation = TemplateLinePropagation.make(
             monthLine: monthLine, monthName: "novembre", ledger: ledger,
-            budgetCount: 3, edit: .init(name: "food", amount: 700, kind: .expense)
+            budgetCount: 3, edit: .init(name: "food", amount: 700, kind: .expense, accountId: nil, assetId: nil)
         )
 
         let available = try #require(propagation.available)
@@ -100,9 +116,15 @@ struct TemplatePresentationTests {
         #expect(propagation.monthAmount == 600)
         #expect(propagation.bothDetail(currency: .chf).contains("mois suivants"))
 
+        let hidden = propagation.bothDetail(currency: .chf, hidesAmounts: true)
+        #expect(hidden.hasPrefix("food passe à Montant masqué dans"))
+        #expect(hidden.hasSuffix("Ton disponible baisse de Montant masqué"))
+        #expect(!hidden.contains("700") && !hidden.contains("5500") && !hidden.contains("5'500"))
+        #expect(!propagation.templateOnlyDetail(currency: .chf, hidesAmounts: true).contains("600"))
+
         let detached = TemplateLinePropagation.make(
             monthLine: nil, monthName: "novembre", ledger: ledger,
-            budgetCount: 3, edit: .init(name: "food", amount: 700, kind: .expense)
+            budgetCount: 3, edit: .init(name: "food", amount: 700, kind: .expense, accountId: nil, assetId: nil)
         )
         #expect(detached.available == nil)
         #expect(detached.monthName == nil)

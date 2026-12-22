@@ -38,10 +38,13 @@ struct MovementSheet: View {
     let onRequestNewForecast: (() -> Void)?
 
     @Environment(\.dismiss) var dismiss
+    @Environment(\.amountsHidden) var amountsHidden
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(ToastManager.self) var toastManager
     @Environment(UserSettingsStore.self) var userSettingsStore
     @Environment(SavingsGoalStore.self) var savingsGoalStore
+    @Environment(AssetStore.self) var assetStore
+    @Environment(FeatureFlagsStore.self) var featureFlags
     @State var name: String
     @State var amount: Decimal?
     @State var amountText: String
@@ -54,6 +57,9 @@ struct MovementSheet: View {
     @State var submitSuccessTrigger = false
     @State var inputCurrency: SupportedCurrency
     @State var selectedTagIds: Set<String>
+    @State var accountId: String?
+    @State var assetId: String?
+    @State var didPrefillAccount = false
     @State var linePick: LinePick?
     @State var showsLinePicker = false
     @State var isConfirmingPostpone = false
@@ -79,6 +85,7 @@ struct MovementSheet: View {
     let dependencies: AddTransactionDependencies
     let conversionService = CurrencyConversionService.shared
 
+    // swiftlint:disable:next function_body_length
     init(
         context: MovementSheetContext,
         editActions: MovementSheetEditActions? = nil,
@@ -112,9 +119,11 @@ struct MovementSheet: View {
             _isChecked = State(initialValue: tx.isChecked)
             _inputCurrency = State(initialValue: currency)
             _selectedTagIds = State(initialValue: tagIds)
+            _accountId = State(initialValue: tx.accountId)
+            _assetId = State(initialValue: tx.assetId)
             self.initialTagIds = tagIds
         } else {
-            let line = context.preselectedLineId.flatMap { id in context.budgetLines.first { $0.id == id } }
+            let line = context.preselectedLineId.flatMap { id in context.allLines.first { $0.id == id } }
             _name = State(initialValue: "")
             _amount = State(initialValue: nil)
             _amountText = State(initialValue: "")
@@ -162,17 +171,39 @@ struct MovementSheet: View {
         )
     }
 
+    /// A movement allocated to a prévision follows its prévision's account (CA4).
+    var showsAccountField: Bool { selectedLineId == nil && !routesToWithdrawal }
+
+    /// Counterpart field (« Versée sur / Dette remboursée / Tiré de ») on free movements (PUL-396).
+    var showsCounterpartField: Bool {
+        guard counterpartRule.applies(to: kind) else { return false }
+        return AssetPickerField.isShown(
+            flagEnabled: featureFlags.isNetWorthEnabled,
+            choices: assetStore.accountChoices(.counterpart(kind: kind, accountId: accountId, selectedId: assetId))
+        )
+    }
+
+    var counterpartRule: CounterpartRule {
+        CounterpartRule(editing: context.editing, showsAccountField: showsAccountField)
+    }
+
+    func keptAssetId(from oldKind: TransactionKind, to newKind: TransactionKind) -> String? {
+        counterpartRule.kept(
+            assetId, accounts: assetStore.netWorth?.assets ?? [], from: oldKind, to: newKind, accountId: accountId
+        )
+    }
+
     var routesToWithdrawal: Bool { savingsOriginRule.routesToWithdrawal }
 
     /// An announced withdrawal still to realize, when the sheet was opened on one.
     var realization: AddAllocatedTransactionLogic.RealizationPrefill? {
         guard !isEditing, let line = preselectedLine else { return nil }
-        let consumption = BudgetFormulas.calculateConsumption(for: line, transactions: context.transactions)
+        let consumption = BudgetFormulas.calculateConsumption(for: line, transactions: context.allTransactions)
         return AddAllocatedTransactionLogic.realizationPrefill(for: line, consumption: consumption)
     }
 
     var preselectedLine: BudgetLine? {
-        context.preselectedLineId.flatMap { id in context.budgetLines.first { $0.id == id } }
+        context.preselectedLineId.flatMap { id in context.allLines.first { $0.id == id } }
     }
 
     /// A saved movement keeps the kind of its prévision or goal; a realization is an income.
@@ -216,15 +247,19 @@ struct MovementSheet: View {
         }
         .sensoryFeedback(.success, trigger: submitSuccessTrigger)
         .onAppear { if !isEditing { inputCurrency = startCurrency ?? userSettingsStore.currency } }
-        .onChange(of: kind) { _, newKind in
+        .onChange(of: kind) { oldKind, newKind in
             if case .line(let id) = linePick,
-               context.budgetLines.first(where: { $0.id == id })?.kind != newKind {
+               context.allLines.first(where: { $0.id == id })?.kind != newKind {
                 linePick = nil
             }
+            assetId = keptAssetId(from: oldKind, to: newKind)
             guard newKind != .income else { return }
             isFromSavings = false
             savingsOrigin = .goal
             savingsGoalId = nil
+        }
+        .onChange(of: accountId) { _, _ in
+            assetId = keptAssetId(from: kind, to: kind)
         }
         .task(id: ConversionKey(amount: amount, inputCurrency: inputCurrency)) {
             await refreshConvertedAmount()
@@ -268,6 +303,17 @@ struct MovementSheet: View {
             descriptionField
             lineQuestion
             if !isEditing { savingsOriginCard }
+            if showsAccountField {
+                AccountPickerField(
+                    selection: $accountId,
+                    kind: kind,
+                    link: showsCounterpartField ? assetId : nil,
+                    didPrefill: isEditing ? nil : $didPrefillAccount
+                )
+            }
+            if showsCounterpartField {
+                counterpartCard
+            }
             impactBlock
             detailsCard
 

@@ -217,7 +217,7 @@ final class BudgetDetailsCoordinator {
         guard !syncStore.isSyncing(lineId: line.id) else { return false }
 
         if !line.isChecked, !line.isPlannedSavingsWithdrawal,
-           dataStore.transactions.contains(where: {
+           dataStore.storedTransactions.contains(where: {
                 $0.budgetLineId == line.id && !$0.isChecked
            }) {
             syncStore.presentCheckAllAlert(for: line)
@@ -253,9 +253,10 @@ final class BudgetDetailsCoordinator {
         syncStore.markSyncing(lineId: line.id)
         defer { syncStore.clearSyncing(lineId: line.id) }
 
-        let originalLines = dataStore.budgetLines
-        if dataStore.budgetLines.contains(where: { $0.id == line.id }) {
-            dataStore.updateBudgetLine(line.toggled())
+        let flip = dataStore.storedBudgetLines.first { $0.id == line.id }
+            .map { (original: $0, written: line.toggled()) }
+        if let flip {
+            dataStore.updateBudgetLine(flip.written)
             dataStore.recomputeMetrics()
             dataStore.syncCache()
             dataStore.invalidateAdjacentCache()
@@ -265,7 +266,7 @@ final class BudgetDetailsCoordinator {
             _ = try await budgetLineService.toggleCheck(id: line.id)
             return true
         } catch {
-            dataStore.setBudgetLines(originalLines)
+            dataStore.setBudgetLines(dataStore.storedBudgetLines.undoing(flip))
             dataStore.recomputeMetrics()
             dataStore.syncCache()
             syncStore.setError(error)
@@ -278,7 +279,7 @@ final class BudgetDetailsCoordinator {
     /// the error toast; this method only reconciles local state via reload.
     @discardableResult
     private func checkAllAllocatedTransactions(for budgetLineId: String) async -> Bool {
-        let unchecked = dataStore.transactions.filter {
+        let unchecked = dataStore.storedTransactions.filter {
             $0.budgetLineId == budgetLineId && !$0.isChecked
         }
         guard !unchecked.isEmpty else { return false }
@@ -325,9 +326,10 @@ final class BudgetDetailsCoordinator {
 
         syncStore.markSyncing(txId: transaction.id)
 
-        let originalTransactions = dataStore.transactions
-        if dataStore.transactions.contains(where: { $0.id == transaction.id }) {
-            dataStore.updateTransaction(transaction.toggled())
+        let flip = dataStore.storedTransactions.first { $0.id == transaction.id }
+            .map { (original: $0, written: transaction.toggled()) }
+        if let flip {
+            dataStore.updateTransaction(flip.written)
             dataStore.recomputeMetrics()
             dataStore.syncCache()
             dataStore.invalidateAdjacentCache()
@@ -336,7 +338,7 @@ final class BudgetDetailsCoordinator {
         do {
             _ = try await transactionService.toggleCheck(id: transaction.id)
         } catch {
-            dataStore.setTransactions(originalTransactions)
+            dataStore.setTransactions(dataStore.storedTransactions.undoing(flip))
             dataStore.recomputeMetrics()
             dataStore.syncCache()
             syncStore.setError(error)

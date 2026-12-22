@@ -41,6 +41,11 @@ export const completeProfileDraftSchema = z.object({
 
 export type CompleteProfileDraft = z.infer<typeof completeProfileDraftSchema>;
 
+export const freeAccountsSchema = z.array(
+  z.object({ name: z.string().min(1).max(60), side: z.enum(['own', 'owe']) }),
+);
+export type FreeAccount = z.infer<typeof freeAccountsSchema>[number];
+
 const feedbackPromptStateSchema = z.object({
   activeDayCount: z.number().int().nonnegative(),
   lastActiveDay: z.string().nullable(),
@@ -94,6 +99,37 @@ export const STORAGE_SCHEMAS = {
     scope: 'user',
   },
 
+  [STORAGE_KEYS.NET_WORTH_COLLAPSED_TYPES]: {
+    version: 1,
+    schema: z.array(z.string()),
+    scope: 'user',
+  },
+  // Scope 'app': like iOS and Android, the explainer opens by itself once per
+  // device, so a sign-out must not bring it back.
+  [STORAGE_KEYS.NET_WORTH_INTRO_SEEN]: {
+    version: 1,
+    schema: z.boolean(),
+    scope: 'app',
+  },
+  // Same reasoning as the « Mon patrimoine » explainer: once per device.
+  [STORAGE_KEYS.RECONCILE_GUIDE_SEEN]: {
+    version: 1,
+    schema: z.boolean(),
+    scope: 'app',
+  },
+  [STORAGE_KEYS.SEPARATED_GUIDE_SEEN]: {
+    version: 1,
+    schema: z.boolean(),
+    scope: 'app',
+  },
+
+  // Scope 'user': account names belong to the person, a sign-out clears them.
+  [STORAGE_KEYS.RECONCILE_FREE_ACCOUNTS]: {
+    version: 1,
+    schema: freeAccountsSchema,
+    scope: 'user',
+  },
+
   [STORAGE_KEYS.DASHBOARD_POINTING_LEARNED]: {
     version: 1,
     schema: z.boolean(),
@@ -110,6 +146,14 @@ export const STORAGE_SCHEMAS = {
     version: 1,
     schema: z.string().regex(/^\d{4}-\d{2}$/),
     scope: 'user',
+  },
+
+  // Scope 'app': an invitation hidden on this phone stays hidden after a
+  // sign-out, it is about the device, not the account.
+  [STORAGE_KEYS.ANDROID_BETA_INVITE_DISMISSED]: {
+    version: 1,
+    schema: z.boolean(),
+    scope: 'app',
   },
 
   // Currency snapshot for bootstrap locale selection (device-level, preserved across sessions)

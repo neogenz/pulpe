@@ -121,6 +121,22 @@ function equivalentForecasts(
   );
 }
 
+/** A separated account's prévisions and movements can be adjusted like any other. */
+function withSeparatedAccounts(details: BudgetWithDetails): BudgetWithDetails {
+  return {
+    ...details,
+    budgetLines: [
+      ...details.budgetLines,
+      ...details.separatedAccounts.flatMap((s) => s.budgetLines),
+    ],
+    transactions: [
+      ...details.transactions,
+      ...details.separatedAccounts.flatMap((s) => s.transactions),
+    ],
+    separatedAccounts: [],
+  };
+}
+
 /**
  * The same change on a forecast, or on a movement allocated to a forecast,
  * across consecutive months. It never creates a month and never guesses: an
@@ -143,9 +159,11 @@ export class AdjustOverMonthsUseCase {
     const periods = Array.from({ length: input.count }, (_, i) =>
       periodFromIndex(periodIndex(input.from) + i),
     );
-    const months = await Promise.all(
-      periods.map((p) => this.monthRead.readMonth(p.month, p.year)),
-    );
+    const months = (
+      await Promise.all(
+        periods.map((p) => this.monthRead.readMonth(p.month, p.year)),
+      )
+    ).map((details) => details && withSeparatedAccounts(details));
 
     const plan = this.#match(input, periods, months);
     if (plan.ambiguous.length > 0) {

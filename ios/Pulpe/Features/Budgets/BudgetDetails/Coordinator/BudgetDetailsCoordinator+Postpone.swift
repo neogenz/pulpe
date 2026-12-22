@@ -33,7 +33,7 @@ extension BudgetDetailsCoordinator {
         // rollover line, which is never a real server entity.
         guard !(line.isRollover ?? false) else { return false }
 
-        let originalLines = dataStore.budgetLines
+        let originalLines = dataStore.storedBudgetLines
         let targetMonth = dataStore.nextMonthLabel
         dataStore.removeBudgetLine(id: line.id)
         dataStore.recomputeMetrics()
@@ -62,7 +62,7 @@ extension BudgetDetailsCoordinator {
     /// `postponeBudgetLine` for the return-value rationale.
     @discardableResult
     func postponeTransaction(_ transaction: Transaction, context: ToastContext) async -> Bool {
-        let originalTransactions = dataStore.transactions
+        let originalTransactions = dataStore.storedTransactions
         let targetMonth = dataStore.nextMonthLabel
         dataStore.removeTransaction(id: transaction.id)
         dataStore.recomputeMetrics()

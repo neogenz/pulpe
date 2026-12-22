@@ -244,7 +244,7 @@ extension GoalGenerationStopSheet {
         var id: String { title }
     }
 
-    /// The first month alone, then one row per year: « Janvier à juin 2027 · 6 mois à 500.00 ».
+    /// The first month alone, then one row per year: « Janvier à juin 2027 · 6 mois à 500 ».
     static func groupedLines(_ lines: [SavingsGoalFutureLine], currency: SupportedCurrency) -> [LineGroup] {
         let sorted = lines.sorted { ($0.year, $0.month) < ($1.year, $1.month) }
         guard let first = sorted.first else { return [] }

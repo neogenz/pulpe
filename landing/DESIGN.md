@@ -18,10 +18,10 @@ colors:
 typography:
   display:
     fontFamily: "Poppins, system-ui, sans-serif"
-    fontSize: "clamp(2.75rem, 5.6vw, 5rem)"
+    fontSize: "clamp(2rem, 4.6vw, 3.6rem)"
     fontWeight: 800
-    lineHeight: 0.98
-    letterSpacing: "-0.04em"
+    lineHeight: 1.06
+    letterSpacing: "-0.03em"
   headline:
     fontFamily: "Poppins, system-ui, sans-serif"
     fontSize: "clamp(2rem, 9vw, 3rem)"
@@ -107,10 +107,10 @@ La précision suisse reste chaleureuse. Les alignements, contrastes, transitions
 
 - Une seule famille, Poppins, modulée par l'échelle, le poids et l'espacement.
 - Un champ atmosphérique vert très diffus sur desktop, remplacé par des halos locaux performants sur mobile.
-- Un dashboard annuel large comme preuve principale, visible dès le rendu serveur.
+- Le chemin de l’année sur le Cervin, avec les montants disponibles en juillet et en décembre.
 - Des surfaces éditoriales plates ou légèrement soulevées, jamais une grille de cartes génériques.
 - Un surligneur feutre animé comme signature narrative, toujours décoratif et compatible avec la réduction de mouvement.
-- Un CTA dominant par moment de conversion, avec retour tactile précis.
+- Un CTA dominant par moment de conversion, avec retour tactile précis ; la démo n'y apparaît qu'en action secondaire.
 
 ## Colors
 
@@ -147,6 +147,12 @@ La palette repose sur la Forêt Pulpe, une toile chaude et des accents naturels.
 
 **The Contrast-before-Atmosphere Rule.** Un effet ambiant est supprimé ou affaibli dès qu'il dégrade la lisibilité d'un texte, d'une preuve ou d'une action.
 
+### Thème sombre
+
+Le landing suit le réglage clair ou sombre de l'appareil, comme l'app web. En sombre, les mêmes tokens prennent les valeurs de la **Nuit alpine** : fond `#0d131a`, surfaces `#151d26`, texte `#e4e9ee` et `#a9b5c0`. Le bleu nuit prolonge le ciel des illustrations de nuit. Les verts sont ceux du thème sombre de l'app : `#7edb83` pour le vert principal, avec une encre `on-primary` vert foncé sur les boutons, car le blanc n'atteint pas le contraste AA sur un vert clair. Le grand panneau vert passe en vert profond (`panel` / `on-panel`) pour ne pas éblouir. Le Cervin passe de nuit, dans la même saison, et les captures de l'app web et de l'app iPhone passent en sombre. Les deux versions d'une capture montrent le même compte, le même jour.
+
+**The Same-Path Rule.** Une illustration de nuit garde le cadrage, la silhouette et le chemin de son image de jour, au pixel près, pour réutiliser les mesures de `lib/heroTrails.json`. Une image qui s'en écarte est refusée ou remesurée.
+
 ## Typography
 
 **Display Font:** Poppins, avec repli système.
@@ -157,7 +163,7 @@ La palette repose sur la Forêt Pulpe, une toile chaude et des accents naturels.
 
 ### Hierarchy
 
-- **Display** : promesse du héros, échelle fluide jusqu'à `5rem`, graisse 800, interlettrage `-0.04em`.
+- **Display** : promesse du héros, échelle fluide jusqu'à `3.6rem`, graisse 800, interligne `1.06`, interlettrage `-0.03em`.
 - **Headline** : titres de sections, échelle fluide jusqu'à `3rem`, graisse 700.
 - **Title** : titres des cartes de preuve et plateformes, autour de `1.875rem`, graisse 600.
 - **Body** : récit et explications, généralement `1rem` à `1.25rem`, interligne relâché.
@@ -175,11 +181,11 @@ Les titres utilisent `text-wrap: balance` et les paragraphes éditoriaux `text-w
 
 Le canevas central mesure au maximum `72rem` avec des gouttières de `16px`, `24px` et `32px`. Les sections contribuent chacune la moitié d'une frontière verticale : `40px` sur mobile et `60px` sur desktop, soit un rythme réel de `80px / 120px` entre deux sections ordinaires.
 
-Le héros concentre la promesse, un CTA et la preuve dashboard dans une colonne large. Les sections suivantes alternent texte, démonstrations et compositions asymétriques ; les grilles égales ne sont utilisées que lorsque le contenu est réellement pair, comme les trois témoignages.
+Le héros reste centré. La promesse, le sous-titre, les deux actions et la réassurance précèdent le Cervin en pleine largeur. Les avis suivent directement l’image, puis les trois étapes, le mot de Maxime et une seule action sur fond vert.
 
-Sur desktop, sept gradients radiaux forment un champ continu sur toute la page. Sous `768px`, le fond global disparaît au profit de halos locaux sur le héros et l'ouverture narrative. Ces halos sont dessinés en gradients radiaux superposés plutôt qu'avec un flou coûteux, afin de préserver Safari mobile.
+L’illustration se fond dans le fond du canevas, crème `#f7f6f3` ou bleu nuit `#0d131a`, jusqu’au pied de page, à toute largeur. Les dégradés verts et les halos mobiles restent réservés aux pages secondaires.
 
-La navigation flotte dans les safe areas. Le CTA persistant apparaît sous `lg` après la sortie du héros et disparaît avant le CTA final ; au-dessus, l'action vit dans la barre de navigation.
+La navigation respecte les zones sûres de l’écran. Sous `1024px`, le bouton persistant apparaît dès que le Cervin ou la navigation recouvre les boutons du héros. Il se retire quand le panneau final ou le pied de page est visible.
 
 ### Named Rules
 
@@ -196,7 +202,7 @@ Le landing reste plat par défaut. Les surfaces se distinguent par leur ton, un 
 ### Shadow Vocabulary
 
 - **Organic** : deux niveaux verts diffus pour les cartes éditoriales qui doivent se détacher du champ ambiant.
-- **Screenshot** : profondeur plus nette pour le dashboard, traité comme preuve tangible et non comme carte ordinaire.
+- **Screenshot** donne de la profondeur aux captures de produit.
 - **Glass** : ombre large et légère pour la coque du CTA mobile flottant.
 - **Scrolled navigation** : ombre neutre courte sous la barre translucide, active uniquement après le seuil de scroll.
 
@@ -208,7 +214,7 @@ Le landing reste plat par défaut. Les surfaces se distinguent par leur ton, un 
 
 ## Shapes
 
-Les cartes éditoriales emploient `16px`, les grandes preuves et panneaux `20px`, les actions et badges une capsule complète. Les petits contrôles natifs utilisent des angles de `8–12px`. Les formes restent douces mais nettes, sans blobs décoratifs répétés.
+Les témoignages ont un rayon de `20px` et le panneau final un rayon de `24px` sur téléphone, puis de `32px`. Les boutons gardent leur forme de capsule.
 
 Les panneaux imbriqués réduisent leur rayon pour conserver des courbes concentriques. Une carte combine au maximum un filet et une ombre courte ; elle n'empile pas bordure forte, halo et verre.
 
@@ -219,12 +225,12 @@ Les panneaux imbriqués réduisent leur rayon pour conserver des courbes concent
 - **Primary** : capsule Forêt Pulpe, texte clair, hauteur minimale `48px` et `56px` sur grand desktop.
 - **Secondary** : porcelaine chaude, filet d'encre à 10 %, texte principal.
 - **Ghost** : texte vert sur fond transparent, soulignement au hover.
-- **Inverse** : blanc sur fond vert, réservé aux surfaces primaires.
+- **Inverse** : couleurs du panneau vert inversées, réservé au panneau vert.
 - L'état pressé réduit l'échelle à `0.96`; le hover desktop monte de `2px` au maximum. La réduction de mouvement supprime ces transformations.
 
 ### Navigation
 
-La barre mesure `56px` sur mobile et `72px` sur desktop. Avant scroll elle se fond dans le champ ambiant ; après `20px`, elle devient porcelaine translucide, saturée et floutée. Le menu mobile repose sur `<details>` et un panneau plein écran utilisable sans attendre l'hydratation.
+Sur l’accueil, la navigation reste dans une capsule opaque et fixe pendant que le Cervin passe devant le titre. La connexion reste visible. La création du budget se trouve dans la capsule sur grand écran et dans le menu natif sur téléphone. Sur les autres pages, la barre devient translucide après `20px` de défilement.
 
 ### Badges
 
@@ -232,15 +238,19 @@ Les badges sont des capsules petites et informatives, en vert ou bleu à faible 
 
 ### Editorial Cards
 
-Les cartes associent un récit et une micro-maquette utile. Les panneaux pairs alignent leurs rangées de texte et de preuve avec subgrid ; les surfaces alternent porcelaine et menthe selon le rôle, pas pour créer un damier.
+Le texte de chaque avis est suivi de l’initiale, du nom et de la date. Les trois étapes se lisent directement sur le fond crème.
 
 ### FAQ
 
 `AccordionItem` utilise `<details>` et `<summary>` natifs. La réponse est présente au rendu serveur, la cible conserve son focus visible, et l'animation de hauteur est supprimée avec `prefers-reduced-motion`.
 
-### Product Proof Dashboard
+### Avis et prise en main
 
-Le dashboard est la signature visuelle principale : grand montant, prévisions pointables, progression et projection annuelle. Son rayon de `20px`, son ombre screenshot et ses surfaces internes de `14px` le font lire comme un produit réel. Les valeurs sont cohérentes entre elles et la devise s'adapte au visiteur.
+Les trois témoignages gardent leur auteur, leur date et un extrait surligné en jaune. Sous `1024px`, le début de la carte suivante invite au balayage. La flèche permet aussi de passer d’un avis à l’autre au clavier. La capture de Pulpe sur iPhone suit les trois étapes sur téléphone et les accompagne à droite sur grand écran. La légende au-dessus de la capture précise qu’il s’agit d’un autre budget. Le surligneur vert souligne le résultat de la troisième étape.
+
+### Hero au Cervin
+
+Un ciel chaud en dégradé, trois nuages qui dérivent lentement (un seul sur téléphone), puis l'illustration du Cervin au ciel détouré. Au défilement, le texte reste en place pendant que la silhouette du Cervin recouvre progressivement la réassurance, les boutons puis le titre. Sur un écran court, le texte défile d’abord assez pour rendre les boutons et la réassurance visibles. Le trait et ses étiquettes suivent le paysage. Le chemin peint dans l'image est l'année : un trait vert fin, mêlé à la peinture et plus fin au loin, s'y dessine de janvier à décembre. Le départ indique le disponible habituel. Les étiquettes de juillet et décembre montrent la dépense ponctuelle et ce qui reste, même en format court. Les montants viennent de `lib/yearPlan.ts`. Août n'a pas d'étiquette : elle cachait le panneau en bois peint. Le texte du héros reste court pour que l'étiquette de juillet tienne dans le premier écran d'un téléphone ; le trait se dessine dès que le départ ou le point de juillet entre à l’écran, au plus tôt 1,1 s après le chargement. Sous `760px` de scène, les libellés sont courts ; sur téléphone, un seul trait suit le chemin en continu, derrière le petit talus, masqué uniquement par le poteau du panneau. L'image suit la saison du mois, choisie au rendu serveur, et passe de nuit en thème sombre. Avec la réduction de mouvement, rien ne bouge et le trait est déjà dessiné.
 
 ### Marker Highlight
 
@@ -254,13 +264,14 @@ Le surligneur feutre suit le texte sans modifier son flux. Il se dessine une foi
 - **Do** conserver une seule action dominante par moment de conversion.
 - **Do** utiliser Poppins, les chiffres tabulaires et des lignes équilibrées sur toute la page.
 - **Do** préserver le rendu serveur, les safe areas, le focus visible et la réduction de mouvement.
-- **Do** réserver les détails expressifs aux endroits qui racontent quelque chose : surligneur, dashboard, navigation.
+- **Do** réserver les détails expressifs aux endroits qui racontent quelque chose : surligneur, chemin de l’année, navigation.
 
 ### Don't:
 
 - **Don't** cacher une promesse, une preuve ou un témoignage derrière une animation de scroll.
 - **Don't** transformer chaque section en grille de cartes égales avec badge et icône.
 - **Don't** utiliser de verre, grain, grande ombre noire ou gradient saturé sur les cartes de contenu.
-- **Don't** ajouter une deuxième famille typographique ou un thème sombre au landing.
+- **Don't** ajouter une deuxième famille typographique au landing.
+- **Don't** écrire une couleur en dur dans un composant : un token ou une variable de `globals.css` porte ses deux valeurs, claire et sombre. Seules exceptions : les couleurs de marque d'autres entreprises (Apple, Google, Android) et les maquettes de pages tierces, qui restent claires sous `.theme-light`.
 - **Don't** employer le surligneur jaune pour une affirmation marketing non prouvée.
 - **Don't** introduire une grande couche floutée sur mobile lorsque des gradients locaux produisent le même résultat.

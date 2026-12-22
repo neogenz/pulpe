@@ -30,6 +30,7 @@ struct TemplateLine: Codable, Identifiable, Hashable, Sendable {
     // Savings goal link (PUL-12) — the primary tagging surface lives on the template
     var savingsGoalId: String?
     var assetId: String?
+    var accountId: String?
     var tagIds: [String]?
 
     // Currency conversion metadata
@@ -37,6 +38,37 @@ struct TemplateLine: Codable, Identifiable, Hashable, Sendable {
     var originalCurrency: SupportedCurrency?
     var targetCurrency: SupportedCurrency?
     var exchangeRate: Decimal?
+}
+
+/// The lines of a template whose account is separated from the budget (PUL-389). The server
+/// keeps them out of the lines every template total reads.
+struct SeparatedTemplateLines: Decodable, Equatable, Sendable, Identifiable {
+    let accountId: String
+    let accountName: String
+    let lines: [TemplateLine]
+
+    var id: String { accountId }
+}
+
+/// `GET /budget-templates/:id/lines`: the budget's lines in `data`, the others by account.
+struct TemplateLinesResponse: Decodable, Sendable {
+    let data: [TemplateLine]
+    let separatedAccounts: [SeparatedTemplateLines]
+
+    init(data: [TemplateLine], separatedAccounts: [SeparatedTemplateLines] = []) {
+        self.data = data
+        self.separatedAccounts = separatedAccounts
+    }
+
+    private enum CodingKeys: String, CodingKey { case data, separatedAccounts }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        data = try container.decode([TemplateLine].self, forKey: .data)
+        separatedAccounts = try container.decodeIfPresent(
+            [SeparatedTemplateLines].self, forKey: .separatedAccounts
+        ) ?? []
+    }
 }
 
 // MARK: - Create/Update DTOs
@@ -74,6 +106,8 @@ struct TemplateLineCreate: Encodable {
     let description: String
     let savingsGoalId: String?
     let assetId: String?
+    /// Tri-state (PUL-378), see `TransactionCreate.accountId`.
+    let accountId: String??
     let originalAmount: Decimal?
     let originalCurrency: SupportedCurrency?
     let targetCurrency: SupportedCurrency?
@@ -88,6 +122,7 @@ struct TemplateLineCreate: Encodable {
         description: String = "",
         savingsGoalId: String? = nil,
         assetId: String? = nil,
+        accountId: String?? = nil,
         originalAmount: Decimal? = nil,
         originalCurrency: SupportedCurrency? = nil,
         targetCurrency: SupportedCurrency? = nil,
@@ -101,6 +136,7 @@ struct TemplateLineCreate: Encodable {
         self.description = description
         self.savingsGoalId = savingsGoalId
         self.assetId = assetId
+        self.accountId = accountId
         self.originalAmount = originalAmount
         self.originalCurrency = originalCurrency
         self.targetCurrency = targetCurrency
@@ -118,6 +154,7 @@ struct TemplateLineUpdate: Encodable {
     /// Tri-state savings-goal link — see `BudgetLineUpdate.savingsGoalId`.
     var savingsGoalId: String??
     var assetId: String??
+    var accountId: String??
     var originalAmount: Decimal?
     var originalCurrency: SupportedCurrency?
     var targetCurrency: SupportedCurrency?
@@ -156,6 +193,7 @@ struct TemplateLineUpdateWithId: Encodable {
     /// Tri-state savings-goal link — see `BudgetLineUpdate.savingsGoalId`.
     var savingsGoalId: String??
     var assetId: String??
+    var accountId: String??
     var originalAmount: Decimal?
     var originalCurrency: SupportedCurrency?
     var targetCurrency: SupportedCurrency?

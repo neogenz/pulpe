@@ -1,23 +1,30 @@
 import {
   type BudgetPeriod,
   getBudgetPeriodDates,
+  getBudgetPeriodForDate,
+  type SeparatedAccountMovements,
   type SupportedCurrency,
   type Transaction,
 } from "pulpe-shared";
 import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
 import { BackHandler, StyleSheet } from "react-native";
-import { FAB, Menu, useTheme } from "react-native-paper";
+import { FAB, useTheme } from "react-native-paper";
 
+import { Menu } from "@/core/ui/menu";
+import { budgetTiming } from "@/features/budgets/budget-list-selectors";
 import { Notice } from "@/core/ui/notice";
 import { useTranslation } from "@/core/i18n/locale-store";
+import { useCurrentMonth } from "@/features/current-month/current-month-queries";
 import type { CurrentMonthViewModel } from "@/features/current-month/current-month-view-model";
 import { ReconcileAccountsSheet } from "@/features/current-month/components/reconcile-accounts-sheet";
 import { RealizedBalanceSheet } from "@/features/current-month/components/realized-balance-sheet";
 import { TransactionSheet } from "@/features/transactions/components/transaction-sheet";
 import { useTransactionRemoval } from "@/features/transactions/use-transaction-removal";
 
+import type { MonthLedger } from "../month-impact";
 import { SavingsWithdrawalSheet } from "../savings-withdrawal/components/savings-withdrawal-sheet";
 import { BudgetLineSheet } from "./budget-line-sheet";
+import { CatchUpSheet } from "./catch-up-sheet";
 
 export interface BudgetDetailOverlaysHandle {
   editTransaction: (transaction: Transaction) => void;
@@ -27,6 +34,7 @@ export interface BudgetDetailOverlaysHandle {
   ) => void;
   showWithdrawal: () => void;
   showRealizedBalance: () => void;
+  showCatchUp: () => void;
   showToggleFailure: () => void;
   /** Offers to take a pointing back: under "À pointer" the row just left. */
   showPointed: (pointed: { name: string; undo: () => void } | null) => void;
@@ -39,6 +47,12 @@ interface BudgetDetailOverlaysProps {
   payDayOfMonth: number | null;
   missingAmount: number;
   viewModel: CurrentMonthViewModel | null;
+  /** The whole month, for « Rattraper ». */
+  ledger: MonthLedger;
+  /** The month's movements of each separated account, for « Comparer avec mes comptes ». */
+  separatedAccounts: SeparatedAccountMovements[];
+  /** The month in a sentence: « novembre ». */
+  monthName: string;
 }
 
 /** One owner for every action surface mounted above the budget route. */
@@ -46,11 +60,23 @@ export const BudgetDetailOverlays = forwardRef<
   BudgetDetailOverlaysHandle,
   BudgetDetailOverlaysProps
 >(function BudgetDetailOverlays(
-  { budgetId, period, currency, payDayOfMonth, missingAmount, viewModel },
+  {
+    budgetId,
+    period,
+    currency,
+    payDayOfMonth,
+    missingAmount,
+    viewModel,
+    ledger,
+    separatedAccounts,
+    monthName,
+  },
   ref,
 ) {
   const theme = useTheme();
   const { t } = useTranslation();
+  // Held against the bank today: a past or a future month offers no comparison.
+  const isCurrentMonth = useCurrentMonth().budgetId === budgetId;
   const [isLineSheetVisible, setLineSheetVisible] = useState(false);
   const [isTransactionSheetVisible, setTransactionSheetVisible] =
     useState(false);
@@ -61,6 +87,7 @@ export const BudgetDetailOverlays = forwardRef<
   } | null>(null);
   const [isWithdrawalVisible, setWithdrawalVisible] = useState(false);
   const [isRealizedVisible, setRealizedVisible] = useState(false);
+  const [isCatchUpVisible, setCatchUpVisible] = useState(false);
   const [reconcileBudgetId, setReconcileBudgetId] = useState<string | null>(
     null,
   );
@@ -70,6 +97,7 @@ export const BudgetDetailOverlays = forwardRef<
     | "activityAdded"
     | "activityUpdated"
     | "withdrawalReady"
+    | "forecastUpdated"
     | null
   >(null);
   const [hasToggleFailed, setToggleFailed] = useState(false);
@@ -78,6 +106,10 @@ export const BudgetDetailOverlays = forwardRef<
     undo: () => void;
   } | null>(null);
   const [isFabOpen, setFabOpen] = useState(false);
+  // A closed month has no model to write into: « Mensuel » would be a lie.
+  const isClosedMonth =
+    budgetTiming(period, getBudgetPeriodForDate(new Date(), payDayOfMonth)) ===
+    "past";
   const periodDates = getBudgetPeriodDates(
     period.month,
     period.year,
@@ -105,6 +137,7 @@ export const BudgetDetailOverlays = forwardRef<
       setContextual({ transaction, anchor }),
     showWithdrawal: () => setWithdrawalVisible(true),
     showRealizedBalance: () => setRealizedVisible(true),
+    showCatchUp: () => setCatchUpVisible(true),
     showToggleFailure: () => setToggleFailed(true),
     showPointed: setPointed,
   }));
@@ -129,13 +162,17 @@ export const BudgetDetailOverlays = forwardRef<
           {
             icon: "calendar-check",
             label: t("budgets.mutations.forecastAction"),
-            onPress: () => setLineSheetVisible(true),
+            onPress: () => {
+              setLineSheetVisible(true);
+            },
             testID: "budget-add-forecast",
           },
           {
             icon: "cash",
             label: t("budgets.mutations.activityAction"),
-            onPress: () => setTransactionSheetVisible(true),
+            onPress: () => {
+              setTransactionSheetVisible(true);
+            },
             testID: "budget-add-activity",
           },
         ]}
@@ -213,6 +250,7 @@ export const BudgetDetailOverlays = forwardRef<
         budgetId={budgetId}
         anchor={period}
         currency={currency}
+        isEveryMonthDisabled={isClosedMonth}
         onSaved={() => {
           setLineSheetVisible(false);
           setSavedMessage("forecastAdded");
@@ -274,6 +312,20 @@ export const BudgetDetailOverlays = forwardRef<
         />
       </Menu>
 
+      {isCatchUpVisible && (
+        <CatchUpSheet
+          onDismiss={() => setCatchUpVisible(false)}
+          onDone={() => {
+            setCatchUpVisible(false);
+            setSavedMessage("forecastUpdated");
+          }}
+          ledger={ledger}
+          focusLineId={null}
+          monthName={monthName}
+          currency={currency}
+        />
+      )}
+
       <SavingsWithdrawalSheet
         isVisible={isWithdrawalVisible}
         onDismiss={() => setWithdrawalVisible(false)}
@@ -297,14 +349,16 @@ export const BudgetDetailOverlays = forwardRef<
         onRecordFailed={() =>
           setReconcileNotice("budgets.mutations.activity.error")
         }
-        onViewItemsToCheck={() => setReconcileBudgetId(null)}
         budgetId={reconcileBudgetId ?? ""}
         month={
-          viewModel !== null && budgetId === reconcileBudgetId
+          viewModel !== null && isCurrentMonth && budgetId === reconcileBudgetId
             ? {
                 realized: viewModel.realized,
-                rollover: viewModel.metrics.rollover,
-                period: periodDates,
+                available: viewModel.metrics.remaining,
+                budgetLines: ledger.lines,
+                transactions: ledger.transactions,
+                separatedAccounts,
+                period,
               }
             : null
         }
@@ -314,10 +368,14 @@ export const BudgetDetailOverlays = forwardRef<
         <RealizedBalanceSheet
           isVisible={isRealizedVisible}
           onDismiss={() => setRealizedVisible(false)}
-          onReconcile={() => {
-            setRealizedVisible(false);
-            setReconcileBudgetId(budgetId);
-          }}
+          onReconcile={
+            isCurrentMonth
+              ? () => {
+                  setRealizedVisible(false);
+                  setReconcileBudgetId(budgetId);
+                }
+              : undefined
+          }
           metrics={viewModel.metrics}
           realized={viewModel.realized}
           currency={currency}

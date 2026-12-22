@@ -123,7 +123,7 @@ export function Support({
 
       <a
         href="#main-content"
-        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:left-4 focus-visible:top-4 focus-visible:z-[60] focus-visible:rounded-lg focus-visible:bg-primary focus-visible:px-4 focus-visible:py-2 focus-visible:text-white"
+        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:left-4 focus-visible:top-4 focus-visible:z-[60] focus-visible:rounded-lg focus-visible:bg-primary focus-visible:px-4 focus-visible:py-2 focus-visible:text-on-primary"
       >
         {dict.common.skipToContent}
       </a>
@@ -131,7 +131,7 @@ export function Support({
       <Header dict={dict.header} locale={locale} />
 
       <main id="main-content" tabIndex={-1}>
-        <section className="hero-mesh relative overflow-hidden pb-10 pt-[calc(9rem+env(safe-area-inset-top))] md:pb-16 md:pt-[calc(10rem+env(safe-area-inset-top))]">
+        <section className="hero-mesh relative overflow-hidden pb-10 pt-[9rem] md:pb-16 md:pt-[10rem]">
           <Container>
             <div className="mx-auto max-w-3xl">
               <h1 className="text-4xl font-bold leading-[1.05] tracking-[-0.035em] text-text sm:text-5xl lg:text-6xl">
@@ -235,7 +235,11 @@ export function Support({
           </div>
         </Section>
 
-        <FinalCTA dict={dict.home.finalCta} locale={locale} />
+        <FinalCTA
+          dict={dict.home.finalCta}
+          appStoreLabel={dict.common.appStoreCta}
+          locale={locale}
+        />
       </main>
 
       <Footer

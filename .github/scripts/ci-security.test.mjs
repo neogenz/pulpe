@@ -164,11 +164,11 @@ test("release instructions use only the Railway-owned production path", () => {
 test("Supabase archives are pinned and verified before extraction", () => {
   assert.match(
     action,
-    /14659e7148ad17b77e69e5c36b27be572110519c76c796da1b53c07c3590f593/,
+    /bde26c74b368a8f564e931fd2094c1549405ed62e047e42238eb8e38a9fa869c/,
   );
   assert.match(
     action,
-    /e2697de24a58a10820cd631dd78ae1e1ef2fe5f6625f4447ca65624dbe86072e/,
+    /d2f9dff3c7f26f90f886df4ea5d9c3db49a9695a4df9a43c3582542c8c5187b8/,
   );
   assert.match(action, /key:.*sha256/);
 
@@ -219,11 +219,8 @@ test("Supabase type generation pulls postgres-meta inside the retry boundary", (
   // tracked file — never written over it, and never shipped via artifact.
   assert.match(workflow, /generated="\$RUNNER_TEMP\/database\.types\.ts"/);
   assert.match(workflow, /trap 'rm -f "\$generated"' EXIT/);
-  assert.match(
-    workflow,
-    /supabase gen types typescript --local > "\$generated"/,
-  );
-  assert.doesNotMatch(workflow, /--local > src\/types\/database\.types\.ts/);
+  assert.match(workflow, /supabase gen types typescript > "\$generated"/);
+  assert.doesNotMatch(workflow, /> src\/types\/database\.types\.ts/);
   assert.match(workflow, /\[ ! -s "\$generated" \]/);
   assert.match(
     workflow,
@@ -338,10 +335,10 @@ test("CI is PR-only and production owns migration credentials", () => {
   assert.doesNotMatch(workflow, /secrets\.|supabase db push/);
   assert.match(production, /environment: production/);
   const dryRun = production.indexOf(
-    "run: supabase db push --dry-run --include-all\n",
+    "run: supabase db push --remote --dry-run --include-all\n",
   );
   const apply = production.indexOf(
-    "          supabase db push --include-all\n",
+    "          supabase db push --remote --include-all --yes\n",
   );
   assert.notEqual(dryRun, -1);
   assert.notEqual(apply, -1);
@@ -363,7 +360,7 @@ test("the migration contract is required and replayed before production apply", 
   );
   const replay = production.indexOf("Verify migration contract");
   const dryRun = production.indexOf(
-    "run: supabase db push --dry-run --include-all\n",
+    "run: supabase db push --remote --dry-run --include-all\n",
   );
   assert.ok(replay >= 0 && replay < dryRun);
   assert.match(
@@ -513,6 +510,7 @@ test("the shadow staging proof fails closed on identity or deployment drift", ()
   assert.match(stagingProof, /actions: read/);
   assert.match(stagingProof, /deployments: read/);
   assert.match(stagingProof, /pull-requests: read/);
+  assert.match(stagingProof, /statuses: read/);
   assert.match(stagingProof, /timeout-minutes: 55/);
   assert.match(stagingProof, /for iteration in \{1\.\.180\}/);
   assert.match(stagingProof, /actions\/runs\/\$ci_run_id/);
@@ -561,6 +559,147 @@ test("the shadow staging proof fails closed on identity or deployment drift", ()
       /^(?:.*@[0-9a-f]{40}|\.\/\.github\/workflows\/production\.yml)$/,
       `workflow action is not pinned: ${actionUse[1]}`,
     );
+  }
+});
+
+const runStagingWait = (scenario) => {
+  const directory = mkdtempSync(join(tmpdir(), "ci-staging-wait-"));
+  const step = stagingProof
+    .split("      - name: 🚦 Wait for exact staging deployments\n")[1]
+    .split("\n      - name:")[0]
+    .split("        run: |\n")[1]
+    .replace(/^ {10}/gm, "");
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
+  );
+  const git = (...args) => {
+    const result = spawnSync(
+      "git",
+      ["-c", "core.hooksPath=/dev/null", ...args],
+      {
+        cwd: directory,
+        env,
+        encoding: "utf8",
+      },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  try {
+    git("init", "--initial-branch=main");
+    git("config", "user.name", "CI fixture");
+    git("config", "user.email", "ci-fixture@example.invalid");
+    mkdirSync(join(directory, "landing"));
+    writeFileSync(
+      join(directory, "landing/vercel.json"),
+      read("landing/vercel.json"),
+    );
+    git("add", ".");
+    git("commit", "-m", "Previous staging build");
+    const previous = git("rev-parse", "HEAD");
+    if (scenario === "changed") {
+      writeFileSync(join(directory, "landing/change"), "updated");
+      git("add", ".");
+    }
+    git("commit", "--allow-empty", "-m", "Staging candidate");
+    const candidate = git("rev-parse", "HEAD");
+    const output = join(directory, "output");
+    writeFileSync(output, "");
+    const mock = String.raw`
+gh() {
+  case "$*" in
+    *"/branches/main "*) printf "%s\n" "$GITHUB_SHA" ;;
+    *"/deployments "*"environment=Preview – pulpe-frontend"*)
+      printf '[{"id":11,"sha":"%s","creator":{"login":"vercel[bot]"}}]\n' "$GITHUB_SHA" ;;
+    *"/deployments "*"environment=Preview – pulpe-landing"*)
+      if [[ "$*" == *"sha=$PREVIOUS "* ]]; then
+        printf '[{"id":22,"sha":"%s","creator":{"login":"vercel[bot]"}}]\n' "$PREVIOUS"
+      else
+        echo "[]"
+      fi ;;
+    *"/deployments "*"environment=pulpe-backend / preview"*)
+      printf '[{"id":33,"sha":"%s","creator":{"login":"railway-app[bot]"}}]\n' "$GITHUB_SHA" ;;
+    *"/commits/"*"/statuses?"*)
+      echo '[{"id":1,"context":"Vercel – pulpe-landing","state":"success","description":"Canceled by Ignored Build Step","creator":{"login":"vercel[bot]"}}]' ;;
+    *"/deployments/11/statuses "*|*"/deployments/22/statuses "*)
+      printf '[{"id":1,"state":"success","creator":{"login":"vercel[bot]"},"environment_url":"https://preview.example"}]' | jq -r "$4" ;;
+    *"/deployments/33/statuses "*)
+      local state=success
+      case "$SCENARIO" in
+        provider-failure) state=failure ;;
+        timeout) state=in_progress ;;
+      esac
+      printf '[{"id":1,"state":"%s","creator":{"login":"railway-app[bot]"}}]' "$state" | jq -r "$4" ;;
+    *) echo "Unexpected gh call: $*" >&2; return 19 ;;
+  esac
+}
+sleep() { :; }
+`;
+    const result = spawnSync("bash", ["-c", mock + step], {
+      cwd: directory,
+      encoding: "utf8",
+      env: {
+        ...env,
+        GITHUB_API_URL: "https://api.github.com",
+        GITHUB_REPOSITORY: "fixture/pulpe",
+        GITHUB_SHA: candidate,
+        GITHUB_OUTPUT: output,
+        PREVIOUS: previous,
+        SCENARIO: scenario,
+      },
+    });
+    assert.ifError(result.error);
+    return {
+      ...result,
+      candidate,
+      previous,
+      output: readFileSync(output, "utf8"),
+    };
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+};
+
+test("staging reuses a deliberately skipped landing build only if unchanged", () => {
+  const result = runStagingWait("skip");
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(result.output.includes(`frontend_build_sha=${result.candidate}\n`));
+  assert.ok(result.output.includes(`landing_build_sha=${result.previous}\n`));
+  assert.match(result.output, /^railway_id=33$/m);
+  assert.doesNotMatch(result.stderr, /Last observed staging states/);
+
+  const changed = runStagingWait("changed");
+  assert.notEqual(changed.status, 0);
+  assert.match(changed.stderr, /Last observed staging states/);
+  assert.match(
+    changed.stdout,
+    /pulpe-landing changed since its last successful main build/,
+  );
+  assert.equal(changed.output, "");
+});
+
+test("staging names the blocking provider when a deployment fails or times out", () => {
+  for (const [scenario, state, reason] of [
+    ["provider-failure", "failure", /provider deployment failed/],
+    ["timeout", "in_progress", /Timed out waiting for staging deployments/],
+  ]) {
+    const result = runStagingWait(scenario);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stdout, reason);
+    assert.match(
+      result.stderr,
+      /Vercel frontend: state=success .* deployment=11/,
+    );
+    assert.match(
+      result.stderr,
+      /Vercel landing: state=skipped .* deployment=none/,
+    );
+    assert.ok(
+      result.stderr.includes(
+        `Railway backend: state=${state} sha=${result.candidate} deployment=33 https://api.github.com/repos/fixture/pulpe/deployments/33/statuses`,
+      ),
+    );
+    assert.equal(result.output, "");
   }
 });
 
@@ -880,7 +1019,11 @@ test("one macOS CI job proves units and the targeted iOS smoke", () => {
     iosJob,
     /-only-testing:PulpeUITests\/BudgetOpensFromListUITests/,
   );
-  assert.match(iosJob, /Executed 1 test/);
+  assert.match(
+    iosJob,
+    /-only-testing:PulpeUITests\/ReconcileResumeAfterLockUITests/,
+  );
+  assert.match(iosJob, /Executed 2 tests/);
   assert.doesNotMatch(iosJob, /-scheme PulpeTests|xcodebuild build/);
   assert.equal(
     [...iosJob.matchAll(/xcodebuild test/g)].length,
@@ -1361,13 +1504,32 @@ test("Android diagnostics identify failed flows without printing their output", 
   }
 });
 
-test("the Android production build follows the production pointer", () => {
-  // `main` est le tronc : chaque merge de feature y arrive. Un build EAS
-  // déclenché depuis `main` consommerait le quota du plan Free et pousserait
-  // un brouillon Play à chaque feature.
-  const easProduction = read("android/.eas/workflows/deploy-production.yml");
-  assert.match(easProduction, /on:\n  push:\n    branches: \[production\]/);
-  assert.doesNotMatch(easProduction, /branches: \[main\]/);
+test("Android distribution is dispatched by hand and builds on the runner", () => {
+  // Un build cloud EAS consomme le quota mensuel du plan Free, et un
+  // déclencheur sur push publierait un AAB à chaque merge. Les pistes
+  // production et beta de Play restent vides tant que le test fermé dure.
+  const distribution = read(".github/workflows/android-distribute.yml");
+  const fastfile = read("android/fastlane/Fastfile");
+
+  assert.equal(
+    readOptional("android/.eas/workflows/deploy-production.yml"),
+    "",
+  );
+  assert.match(distribution, /^on:\n  workflow_dispatch:\n/m);
+  assert.doesNotMatch(distribution, /^ {2}(push|pull_request|schedule):/m);
+  assert.match(
+    distribution,
+    /eas-cli@\$\{EAS_CLI_VERSION\}" build [^\n]*\n\s+--local /,
+  );
+  for (const actionUse of distribution.matchAll(/^\s*uses:\s*([^\s#]+)/gm)) {
+    assert.match(actionUse[1], /@[0-9a-f]{40}$/, `unpinned: ${actionUse[1]}`);
+  }
+
+  const tracks = [...fastfile.matchAll(/track(?:_promote_to)?: "([^"]+)"/g)];
+  assert.ok(tracks.length > 0, "the Fastfile must name its Play tracks");
+  for (const [, track] of tracks) {
+    assert.ok(["internal", "alpha"].includes(track), `track ${track}`);
+  }
 });
 
 test("the boundaries upgrade keeps a modern explicit policy", () => {

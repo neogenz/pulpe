@@ -56,7 +56,7 @@ struct PulpeApp: App {
             featureFlagsStore: featureFlagsStore
         )
 
-        Self.wireStores(currentMonthStore, budgetListStore, dashboardStore, savingsGoalStore)
+        Self.wireStores(currentMonthStore, budgetListStore, dashboardStore, savingsGoalStore, assetStore)
         Self.wireCurrencyPersistence(appState, userSettingsStore)
 
         _appState = State(initialValue: appState)
@@ -220,6 +220,8 @@ struct PulpeApp: App {
             LoginFlowUITestHarness()
         case .planBudgetsPending:
             PlanBudgetsUITestHarness()
+        case .netWorthAccounts:
+            NetWorthAccountsUITestHarness()
         case .savingsGoalForm,
              .savingsGoalFormInvalidInterval,
              .savingsGoalDetailNameOnly,
@@ -307,7 +309,11 @@ struct RootView: View {
             onWhatsNewCheck: { await whatsNewStore.check() },
             onWhatsNewSessionEnded: whatsNewStore.invalidateSession,
             onClientKeyCheckFailed: handleClientKeyCheckFailed,
-            onPendingDeepLink: handlePendingDeepLink
+            onPendingDeepLink: handlePendingDeepLink,
+            onWidgetItemPointed: {
+                currentMonthStore.invalidateCache()
+                BudgetDetailCache.shared.invalidateAll()
+            }
         ))
         .syncCurrencyAnalytics()
         .environment(\.amountsHidden, uiPreferences.amountsHidden)
@@ -433,6 +439,7 @@ struct RootView: View {
                     appState.send(.biometricUnlockSucceeded)
                 }
             } : nil,
+            autoTriggersBiometric: !appState.biometricAskedBeforePinEntry,
             onForgotPin: { appState.send(.recoveryInitiated) },
             onLogout: { await appState.logout() }
         )
@@ -472,11 +479,11 @@ struct RootView: View {
                 deepLinkHandler.setPending(destination)
                 deepLinkDestination = nil
             case .addExpense:
-                guard appState.authState == .authenticated else { break }
+                guard appState.canOpenProtectedDeepLink else { break }
                 deepLinkDestination = nil
                 showAddExpenseSheet = true
             case .viewBudget(let budgetId):
-                guard appState.authState == .authenticated else { break }
+                guard appState.canOpenProtectedDeepLink else { break }
                 deepLinkDestination = nil
                 appState.openBudgetMonth(budgetId)
             }

@@ -3,44 +3,53 @@ import type { Dictionary } from "../dictionary";
 // L’italiano dà del tu, mai del Lei. Nessuno spazio prima di `?`: quella è
 // tipografia francese. I termini di prodotto seguono il lessico fissato in
 // `docs/I18N.md`.
+const appStoreCta = "Scarica sull’App Store";
+
 const it: Dictionary = {
   site: {
-    titleDefault:
-      "Pulpe: app di budget | Pianifica l’anno, vedi quanto ti resterà",
+    titleDefault: "Pulpe: app di budget gratuita | Vedi quanto ti resterà",
     titleTemplate: "%s | Pulpe",
     description:
-      "App di budget per pianificare entrate, spese e risparmio. Pulpe ti mostra quanto ti resterà ogni mese, senza collegamento bancario.",
+      "App di budget gratuita, senza abbonamento né pubblicità. Pianifica entrate, spese e risparmio: Pulpe ti mostra quanto ti resterà ogni mese, senza collegamento bancario.",
     socialImageAlt:
       "Pulpe proietta il tuo budget sull’anno e mostra quanto ti resterà",
     graphDescription:
-      "Pulpe è un’app di budget per pianificare l’anno, senza collegamento bancario.",
+      "Pulpe è un’app di budget annuale nata in Svizzera: gratuita, senza abbonamento, senza pubblicità e senza collegamento bancario. È open source, con licenza AGPL-3.0.",
     featureList: [
       "Pianificazione annuale",
       "Disponibile da spendere ogni mese",
       "Senza collegamento bancario",
+      "Gratis, senza abbonamento né pubblicità",
+      "Franchi svizzeri ed euro",
+      "Open source (licenza AGPL-3.0)",
     ],
     socialCard: {
-      subhead: "Pianifica il tuo anno. Vedi ogni mese quanto ti resta.",
+      headlineLead: "Sai con mesi di anticipo ",
+      headlineHighlight: "quanto ti resterà.",
+      subhead:
+        "Tasse, vacanze, grandi acquisti: ogni spesa ha già il suo mese.",
       badge: "Gratis · Senza collegamento bancario",
     },
   },
 
   common: {
     skipToContent: "Vai al contenuto",
+    appStoreCta,
   },
 
   header: {
+    login: "Accedi",
     navAriaLabel: "Navigazione principale",
     mobileNavAriaLabel: "Navigazione mobile",
     menuLabel: "Menu",
     homeAriaLabel: "Pulpe, pagina iniziale",
     cta: "Crea il mio budget",
+    appStoreCta,
     nav: {
-      painPoints: "Perché Pulpe",
       howItWorks: "Come funziona",
       platforms: "App",
       support: "Aiuto",
-      whyFree: "Perché è gratis",
+      whyFree: "Chi ha creato Pulpe?",
     },
   },
 
@@ -64,117 +73,68 @@ const it: Dictionary = {
 
   home: {
     hero: {
-      headlineLead: "Sai con mesi di anticipo ",
-      headlineHighlight: "quanto ti resterà.",
-      subheadLead: "Pianifica il tuo budget ",
-      subheadEmphasis: "sull’anno intero",
-      subheadTail:
-        ". Vedi quanto ti resterà ogni mese e prepari i tuoi progetti con più serenità.",
+      headline: "Le grandi spese? Le vedi arrivare.",
+      subhead:
+        "Prepara il budget per tutto l’anno e vedi quanto ti resta da spendere ogni mese.",
       cta: "Crea il mio budget gratis",
-      reassurance: "Gratis · Importi cifrati · Nessun collegamento bancario",
+      ctaShort: "Crea il mio budget",
+      appStoreCtaShort: "Scarica l’app",
+      reassurance: "Gratis, senza pubblicità · Nessun accesso alla banca",
+      demoCta: "Prova senza account",
+      sceneAlt:
+        "Un sentiero di montagna porta ai piedi del Cervino, nella luce della sera.",
+      trailStart: "Di solito restano",
+      trailStartShort: "Di solito",
+      trailLeftShort: "Restano",
     },
 
-    dashboard: {
-      caption: "Anteprima della dashboard di Pulpe",
-      title: "Dashboard",
-      scope: "Vista annuale",
-      currentMonth: "Mese in corso",
-      available: "Disponibile questo mese",
-      spent: "Speso",
-      outOf: "su",
-      note: "Le tue spese grosse sono già inserite nei mesi che arrivano.",
-      previsionsTitle: "Previsioni del mese",
-      previsions: {
-        rent: "Affitto",
-        insurance: "Assicurazione",
-        electricity: "Elettricità",
+    yearBoard: {
+      title: "Il tuo anno",
+      income: "Entrate",
+      recurring: "Mensile",
+      saving: "Risparmio",
+      usual: "Disponibile abituale",
+      upcoming: "in arrivo",
+      left: "Ti resteranno",
+      oneOffs: {
+        tax: "Tasse",
+        holidays: "Vacanze",
+        christmas: "Natale",
       },
-      projectionTitle: "Proiezione del saldo",
-      projectionHint: "Lo vedi arrivare",
-      projectionAriaLabel: "Proiezione del saldo in crescita sull’anno",
-    },
-
-    painPoints: {
-      heading:
-        "Le tasse arrivano a luglio. Sai già quanto ti resterà ad agosto.",
-      intro:
-        "Una spesa grossa cade in un mese, ma il suo effetto si sente ben oltre. Con un foglio di calcolo devi ricalcolare il resto. Un’app di monitoraggio te la mostra solo una volta pagata.",
-      spreadsheet: {
-        title: "Con un foglio di calcolo devi tenere tutto aggiornato.",
-        text: "Al minimo cambiamento modifichi le righe, i mesi e a volte le formule. Se il tuo file non è più aggiornato, non lo è più nemmeno la tua proiezione.",
-      },
-      tracking: {
-        title: "Il monitoraggio comincia a soldi già spesi.",
-        text: "Un’app di monitoraggio ti spiega dove sono finiti i tuoi soldi. Ti aiuta meno a sapere se una spesa prevista a settembre rientra ancora nel tuo budget.",
-      },
-    },
-
-    solution: {
-      headingLead: "Parti da un mese tipo. ",
-      headingHighlight: "Pulpe proietta il resto.",
-      intro:
-        "Parti da un mese abituale. Pulpe lo usa per preparare i successivi. Poi collochi le tasse, le vacanze e gli acquisti importanti nei mesi in cui cadono.",
     },
 
     howItWorks: {
-      steps: {
-        template: {
-          title: "Inserisci un mese abituale",
+      heading: "Il tuo budget in tre passi.",
+      screenAlt:
+        "Pulpe in francese. A dicembre restano 4’870 CHF da spendere e quindici movimenti da verificare.",
+      screenCaption: "Un altro budget su iPhone",
+      webScreenCaption: "Un altro budget, su computer e su iPhone",
+      webPhoneCaption: "Un altro budget nell’app web",
+      webScreenAlt:
+        "Pulpe in francese, nel browser. A dicembre restano 8’760.49 CHF da spendere e tre movimenti previsti su quindici sono verificati.",
+      steps: [
+        {
+          title: "Crea il tuo mese tipo",
           description:
-            "Aggiungi le tue entrate, le tue spese ricorrenti e quello che vuoi mettere da parte.",
-          captionLead: "Il tuo mese tipo: su 3.500 ",
-          captionTail:
-            " di entrate, 1.600 di spese ricorrenti e 500 di risparmio lasciano 1.400 disponibili ogni mese",
+            "Salva stipendio, affitto e bollette in un modello. Puoi riutilizzarlo ogni mese.",
         },
-        year: {
-          title: "Inserisci le spese una tantum",
+        {
+          title: "Prepara i mesi più cari",
           description:
-            "Aggiungi le tasse, le vacanze e gli acquisti importanti nei mesi in cui avverranno.",
-          captionLead: "Il tuo anno: dodici mesi a 1.400 ",
-          captionTail:
-            " disponibili, tranne luglio a 500 per le tasse, agosto a 700 per le vacanze e dicembre a 200 per un acquisto importante",
+            "Aggiungi le spese occasionali, come le imposte a luglio. Per la tua prossima auto, fissa un obiettivo di risparmio.",
         },
-        month: {
-          title: "Vedi quanto ti resterà",
+        {
+          title: "Vedi quanto ti resta da spendere",
           description:
-            "Apri un mese futuro per vedere il tuo disponibile, poi correggi il budget se serve.",
-          captionLead: "Luglio: su 3.500 ",
-          captionTail:
-            " di entrate, 1.600 di ricorrente, 500 di risparmio e 900 di tasse lasciano 500 disponibili",
+            "Registra i tuoi acquisti man mano che li fai. Quando compaiono sul conto, spuntali in Pulpe.",
         },
-      },
-      visuals: {
-        templateTitle: "Il tuo mese tipo",
-        yearTitle: "Il tuo anno",
-        monthTitle: "Luglio, in arrivo",
-        income: "Entrate",
-        recurring: "Mensile",
-        saving: "Risparmio",
-        tax: "Tasse",
-        available: "Disponibile",
-        templatePayoff: "Disponibile da spendere, ogni mese",
-        monthPayoff: "Ti resterà a luglio",
-        yearLegend:
-          "Luglio, tasse · Agosto, vacanze · Dicembre, acquisto importante",
-        monthInitials: [
-          "G",
-          "F",
-          "M",
-          "A",
-          "M",
-          "G",
-          "L",
-          "A",
-          "S",
-          "O",
-          "N",
-          "D",
-        ],
-      },
+      ],
     },
 
     testimonials: {
-      eyebrow: "Testimonianze",
+      hint: "Scorri per leggere le altre recensioni",
+      openQuote: "«",
+      closeQuote: "»",
       heading: "Perché usano Pulpe.",
       items: [
         {
@@ -201,121 +161,42 @@ const it: Dictionary = {
       ],
     },
 
-    features: {
-      headingLead: "Quando i tuoi piani cambiano, ",
-      headingHighlight: "Pulpe ricalcola il resto.",
-      spread: {
-        title: "Ripartisci una spesa grossa su più mesi.",
-        bodyEmphasis: "Il totale non cambia.",
-        bodyTail:
-          " Scegli i mesi, Pulpe calcola la quota di ciascuno e ti mostra quanto resta da mettere da parte.",
-        mockLabel: "Assicurazione annuale",
-        mockMonths: ["Mag", "Giu", "Lug", "Ago"],
-      },
-      goal: {
-        title: "Avanza verso il tuo obiettivo, anche se un mese cambia.",
-        body: "Fissa un traguardo e una data. Vedi i risparmi che vi contribuiscono e puoi ripartire il resto sui mesi successivi.",
-        mockLabel: "Vacanze",
-        mockDeadline: "Per settembre",
-        mockRemaining: "Resto ripartito",
-        mockMonths: ["Ago", "Set"],
-      },
-    },
-
     platforms: {
-      heading: "Il tuo budget ti segue ovunque.",
-      intro:
-        "Su iPhone o nel browser ritrovi lo stesso anno e le stesse cifre.",
-      ios: {
-        badge: "Disponibile",
-        title: "Pulpe per iPhone",
-        text: "Un’app nativa con notifiche, widget e Face ID, pensata per consultare e aggiornare il tuo budget ovunque.",
-        storeAriaLabel: "Scarica Pulpe sull’App Store",
-        storeBadgeAlt: "Scarica sull’App Store",
-      },
-      web: {
-        title: "Nel tuo browser",
-        text: "Apri Pulpe nel browser, su computer o cellulare. Niente da installare.",
-        cta: "Apri l’app web",
-      },
-      android: {
-        title: "Android",
-        badge: "Presto",
-        text: "L’app nativa è in lavorazione. La versione Web funziona già sui cellulari Android.",
-      },
+      heading: "App",
+      web: "Apri l’app web",
+      android: "Android (beta)",
+      assistant: "Assistenti IA",
     },
 
     whyFree: {
       portraitAlt: "Maxime, il creatore di Pulpe",
       eyebrow: "Una nota dal creatore",
-      heading: "Avevo bisogno di vedere i mesi a venire.",
       paragraphs: [
         "Ho creato Pulpe dopo aver passato troppo tempo a tenere aggiornati i miei fogli di calcolo. Volevo sapere che cosa una decisione avrebbe cambiato nei mesi successivi, non solo capire dove erano finiti i miei soldi.",
         "Il progetto oggi è gratis, senza pubblicità né abbonamento. Il suo codice resta pubblico perché tu possa verificare come funziona.",
       ],
-      signature: "Maxime, il creatore di Pulpe",
       sourceLink: "Vedi il codice sorgente",
-      guarantees: {
-        encryption: {
-          title: "Importi protetti",
-          text: "I tuoi importi non sono conservati in chiaro. Sono cifrati con AES-256-GCM grazie a due chiavi conservate separatamente.",
-        },
-        analytics: {
-          title: "Misurazione d’uso in Europa",
-          text: "I dati d’uso che servono a migliorare Pulpe sono trattati sui server europei di PostHog.",
-        },
-        openSource: {
-          title: "Codice aperto",
-          text: "Il codice sorgente è pubblico: puoi vedere come funziona Pulpe e come sono protetti i tuoi importi.",
-        },
-      },
-    },
-
-    faq: {
-      heading: "Domande frequenti.",
-      items: [
-        {
-          question: "Pulpe è un’app di budget?",
-          answer:
-            "Sì. È così che la cercano. Pulpe serve soprattutto a pianificare l’anno: vedi quanto ti resterà ogni mese, invece di elencare solo ciò che è già stato speso.",
-        },
-        {
-          question: "Perché Pulpe invece di Excel?",
-          answer:
-            "Excel fa il suo lavoro, ma le formule diventano fragili appena sposti una riga. E su cellulare è scomodo. Pulpe mantiene la visione d’insieme e ricalcola il resto quando correggi il budget.",
-        },
-        {
-          question: "È davvero gratis?",
-          answer:
-            "Sì. Pulpe oggi è gratis, senza pubblicità né abbonamento. Il progetto è personale e il suo codice sorgente è pubblico.",
-        },
-        {
-          question: "Recupero i miei dati se smetto?",
-          answer:
-            "Sì. Puoi esportare i tuoi budget dall’app. I tuoi dati non sono chiusi dentro Pulpe.",
-        },
-        {
-          question: "I miei importi sono protetti?",
-          answer:
-            "Sì. I tuoi importi non sono mai conservati in chiaro. Sono cifrati nel database con AES-256-GCM. Vengono decifrati lato server durante le tue richieste autenticate grazie a due chiavi conservate separatamente, una delle quali derivata dal tuo codice PIN. Una fuga del solo database non basta quindi a leggerli. I tuoi importi e le tue etichette finanziarie non sono né ceduti a fini pubblicitari né rivenduti. Il codice sorgente è pubblico.",
-        },
-        {
-          question: "Perché nessun collegamento con la mia banca?",
-          answer:
-            "Mi sarebbe piaciuto offrire una sincronizzazione bancaria. Per farlo bene in Svizzera e in Francia servono fornitori esterni e vincoli normativi. Per un progetto che sviluppo da solo, la sera dopo il lavoro, il costo è troppo alto. Quindi, per ora, l’inserimento resta manuale.",
-        },
-        {
-          question: "Quanto tempo serve per cominciare?",
-          answer:
-            "Bastano pochi minuti: inserisci un mese abituale, aggiungi le spese una tantum che conosci, poi guarda la proiezione del tuo anno.",
-        },
+      heading: "Perché ho creato Pulpe",
+      intro:
+        "Mi chiamo Maxime. Volevo vedere quanto mi sarebbe rimasto nei mesi successivi senza passare così tanto tempo sui fogli di calcolo. Pulpe è gratuita, senza pubblicità né abbonamenti, e",
+      publicCode: "il codice è pubblico",
+      promises: [
+        "I tuoi importi sono cifrati",
+        "Nessun collegamento alla tua banca",
+        "Esporta i tuoi budget quando vuoi",
       ],
     },
 
+    closing: {
+      heading: "Inizia dal tuo mese tipo.",
+      note: "Gratis, senza pubblicità, creato in Svizzera.",
+    },
+
     finalCta: {
-      heading: "Prepara il tuo anno. Vedi quanto ti resterà ogni mese.",
+      heading: "Basta un mese abituale. Pulpe prepara il resto dell’anno.",
       body: "Comincia gratis, senza collegare i tuoi conti bancari. I tuoi importi sono cifrati nel database e non sono mai rivenduti.",
       cta: "Crea il mio budget gratis",
+      demoCta: "Prova la demo",
       arrowNote: "Pronto a respirare?",
     },
 
@@ -475,14 +356,6 @@ const it: Dictionary = {
       intro:
         "Con ChatGPT o Claude, fai una domanda sul tuo mese, ritrova una spesa o chiedi all’assistente di registrarla in Pulpe.",
       cta: "Scopri la connessione",
-      examplesTitle: "Esempi di domande",
-      examples: [
-        "Quanto posso ancora spendere questo mese?",
-        "Trova le mie spese alimentari.",
-        "Registra la spesa al ristorante di ieri.",
-      ],
-      availability:
-        "Dipende dalle funzioni del tuo assistente e dal tuo abbonamento. La guida indica le piattaforme disponibili.",
     },
     dataSharing:
       "Scegli cosa l’assistente può leggere o modificare. I dati utilizzati gli vengono inviati e trattati dal suo fornitore. Puoi interrompere l’accesso in qualsiasi momento.",
@@ -584,6 +457,79 @@ const it: Dictionary = {
     },
     githubRelease: "GitHub Release",
     frenchArchive: "Consulta l’archivio completo in francese",
+  },
+
+  androidBeta: {
+    metaTitle: "Prova Pulpe su Android",
+    metaDescription:
+      "Partecipa al test dell’app Pulpe per Android in due passaggi. Gratis, due minuti, e puoi uscire quando vuoi.",
+    heading: "Prova Pulpe su Android prima di tutti.",
+    intro:
+      "L’app è pronta. Prima di pubblicarla, Google mi chiede di farla testare. Due passaggi, due minuti, ed è fatta.",
+    promises: [
+      "Gratis, senza pubblicità",
+      "Due minuti",
+      "Esci quando vuoi",
+      "Nessun dato venduto",
+    ],
+    desktopNote:
+      "Entrambi i passaggi si fanno sul tuo telefono Android. Apri pulpe.app/android da lì.",
+    inApp: {
+      title: "Apri questa pagina in Chrome",
+      text: "Il browser di Instagram o di Facebook non è collegato al tuo account Google, e il test ne ha bisogno.",
+      openChrome: "Apri in Chrome",
+      copyLink: "Copia il link",
+      copied: "Link copiato",
+      manual:
+        "Altrimenti tocca ⋮ in alto a destra, poi «Apri in Chrome» o «Apri nel browser».",
+    },
+    stepsHeading: "Due passaggi, due pulsanti.",
+    join: {
+      title: "Entra nel gruppo dei tester",
+      text: "Accedi al tuo account Google se richiesto, poi tocca «Iscriviti al gruppo». È questo che ti apre l’accesso al test.",
+      cta: "Entra nel gruppo",
+      mockAlt:
+        "Anteprima della pagina del gruppo su Google Groups, con il pulsante «Iscriviti al gruppo».",
+      mockButton: "Iscriviti al gruppo",
+    },
+    install: {
+      title: "Accetta il test e installa l’app",
+      text: "Tocca «Diventa un tester», poi installa Pulpe dal Play Store come qualsiasi altra app.",
+      cta: "Diventa un tester",
+      storeCta: "Installa dal Play Store",
+      mockAlt:
+        "Anteprima della pagina del test su Google Play, con il pulsante «Diventa un tester».",
+      mockButton: "Diventa un tester",
+    },
+    sameAccount:
+      "Usa lo stesso account Google in entrambi i passaggi e sul Play Store.",
+    whyHeading: "Perché te lo chiedo",
+    whyParagraphs: [
+      "Mi chiamo Maxime e sviluppo Pulpe da solo, in Svizzera.",
+      "Per pubblicare una nuova app, Google richiede che un gruppo di tester la usi per due settimane. Il tuo aiuto è ciò che porterà Pulpe sul Play Store per tutti.",
+      "In cambio hai l’app prima dell’uscita e una linea diretta con me. Leggo ogni riscontro che mi mandi.",
+    ],
+    portraitAlt: "Maxime, creatore di Pulpe",
+    signature: "Maxime, creatore di Pulpe",
+    faqHeading: "Se qualcosa non va",
+    faq: {
+      joinButton: {
+        question: "Non vedo il pulsante «Iscriviti al gruppo»",
+        answer:
+          "Il pulsante compare solo dopo l’accesso al tuo account Google. Se sei in Instagram o Facebook, apri prima la pagina in Chrome. E se la pagina dice che fai già parte del gruppo, passa direttamente al passaggio 2.",
+      },
+      install: {
+        question: "Non si installa",
+        answer:
+          "Dopo il passaggio 1, Google può metterci qualche minuto ad aprirti l’accesso. Aspetta un po’, poi riapri il link del passaggio 2. Controlla anche che il Play Store usi lo stesso account Google del gruppo.",
+      },
+      leave: {
+        question: "Come esco dal test?",
+        answer:
+          "Riapri il link del passaggio 2 e tocca «Abbandona il programma». Poi puoi disinstallare l’app e lasciare il gruppo dalla sua pagina. Nient’altro da fare.",
+      },
+    },
+    contactText: "Ancora bloccato? Scrivimi, rispondo io:",
   },
 
   notFound: {

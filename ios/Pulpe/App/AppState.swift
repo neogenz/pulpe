@@ -59,7 +59,9 @@ final class AppState {
         case system
     }
 
-    var authState: AuthStatus = .loading
+    var authState: AuthStatus = .loading {
+        didSet { if authState != .needsPinEntry { biometricAskedBeforePinEntry = false } }
+    }
     var currentUser: UserInfo?
     var showPostAuthError = false
 
@@ -162,6 +164,10 @@ final class AppState {
     var isRestoringSession: Bool { sessionLifecycleCoordinator.isRestoringSession }
 
     var lastLockReason: AppFlowState.LockReason = .coldStart
+
+    /// A return from the background asked for Face ID and landed on the PIN screen anyway:
+    /// that screen asking again on its own, right after a cancel, read as Face ID in a loop.
+    var biometricAskedBeforePinEntry = false
 
     var backgroundRefreshTask: Task<Void, Never>?
     var isLoggingOut = false

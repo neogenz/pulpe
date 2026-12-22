@@ -66,7 +66,6 @@ struct ImpactConfirmSheet: View {
 
             if let impact {
                 ImpactBlock(title: impact.title, impact: impact.figures, currency: currency, note: impact.note)
-                    .sensitiveAmount()
             }
 
             VStack(spacing: DesignTokens.Spacing.sm) {

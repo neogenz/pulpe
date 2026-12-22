@@ -63,6 +63,7 @@ extension AddBudgetLineSheet {
                 // creating the real income, which is what debits the goal.
                 sourceSavingsGoalId: isPlannedWithdrawalMode ? sourceSavingsGoalId : nil,
                 assetId: linkedAssetId,
+                accountId: AccountLink.onCreate(account: accountId, didPrefill: didPrefillAccount),
                 checkedAt: nil,
                 originalAmount: conversion?.originalAmount,
                 originalCurrency: conversion?.originalCurrency,
@@ -102,6 +103,7 @@ extension AddBudgetLineSheet {
                 recurrence: .fixed,
                 savingsGoalId: kind.savingsGoalLink(savingsGoalId),
                 assetId: linkedAssetId,
+                accountId: AccountLink.onCreate(account: accountId, didPrefill: didPrefillAccount),
                 originalAmount: conversion?.originalAmount,
                 originalCurrency: conversion?.originalCurrency,
                 targetCurrency: conversion?.targetCurrency,
@@ -145,7 +147,8 @@ extension AddBudgetLineSheet {
                     conversion: conversion,
                     spreadGroupId: spreadGroupId,
                     savingsGoalId: savingsGoalId,
-                    assetId: assetId
+                    assetId: assetId,
+                    accountId: AccountLink.onCreate(account: accountId, didPrefill: didPrefillAccount)
                 )
             )
 

@@ -295,4 +295,82 @@ struct TransactionTests {
         #expect(realizedIncome == 100)
         #expect(realizedExpenses == 0)
     }
+
+    // MARK: - Counterpart Asset Link (PUL-396)
+
+    @Test func toggled_preservesAssetId() {
+        let transaction = TestDataFactory.createTransaction(
+            accountId: "compte-courant",
+            assetId: "pilier-3a"
+        )
+        let toggled = transaction.toggled()
+        #expect(toggled.accountId == "compte-courant")
+        #expect(toggled.assetId == "pilier-3a")
+    }
+}
+
+extension TransactionTests {
+    @Test func decode_withoutAssetId_defaultsToNil() throws {
+        let json = """
+        {
+            "id": "tx-1",
+            "budgetId": "b-1",
+            "budgetLineId": null,
+            "name": "Courses",
+            "amount": 42,
+            "kind": "expense",
+            "transactionDate": "2026-12-08T10:00:00Z",
+            "category": null,
+            "checkedAt": null,
+            "createdAt": "2026-12-08T10:00:00Z",
+            "updatedAt": "2026-12-08T10:00:00Z"
+        }
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let decoded = try decoder.decode(Transaction.self, from: Data(json.utf8))
+        #expect(decoded.assetId == nil)
+    }
+
+    @Test func decode_withAssetId_preservesValue() throws {
+        let json = """
+        {
+            "id": "tx-1",
+            "budgetId": "b-1",
+            "budgetLineId": null,
+            "name": "Virement 3e pilier",
+            "amount": 4500,
+            "kind": "saving",
+            "transactionDate": "2026-12-08T10:00:00Z",
+            "category": null,
+            "checkedAt": "2026-12-08T10:00:00Z",
+            "createdAt": "2026-12-08T10:00:00Z",
+            "updatedAt": "2026-12-08T10:00:00Z",
+            "accountId": "compte-courant",
+            "assetId": "pilier-3a"
+        }
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let decoded = try decoder.decode(Transaction.self, from: Data(json.utf8))
+        #expect(decoded.accountId == "compte-courant")
+        #expect(decoded.assetId == "pilier-3a")
+    }
+
+    @Test func transactionUpdate_encodesTriStateAssetId() throws {
+        let encoder = JSONEncoder()
+
+        let omitted = try JSONSerialization.jsonObject(with: encoder.encode(TransactionUpdate())) as? [String: Any]
+        #expect(omitted?["assetId"] == nil)
+
+        var clearedPatch = TransactionUpdate()
+        clearedPatch.assetId = .some(nil)
+        let cleared = try JSONSerialization.jsonObject(with: encoder.encode(clearedPatch)) as? [String: Any]
+        #expect(cleared?["assetId"] is NSNull)
+
+        var setPatch = TransactionUpdate()
+        setPatch.assetId = .some("pilier-3a")
+        let set = try JSONSerialization.jsonObject(with: encoder.encode(setPatch)) as? [String: Any]
+        #expect(set?["assetId"] as? String == "pilier-3a")
+    }
 }

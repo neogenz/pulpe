@@ -46,34 +46,14 @@ enum Formatters {
         .replacingOccurrences(of: "'", with: swissGroupingSeparator)
     }
 
-    /// Thread-safe cache for currency formatters
-    nonisolated(unsafe) private static let formatterCache = NSCache<NSString, NumberFormatter>()
-
-    /// Returns a cached NumberFormatter for the given currency
-    static func currencyFormatter(for currency: SupportedCurrency, wholeNumber: Bool = false) -> NumberFormatter {
-        let key = "\(currency.rawValue)_\(wholeNumber)" as NSString
-        if let cached = formatterCache.object(forKey: key) {
-            return cached
-        }
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .currency
-        formatter.currencyCode = currency.rawValue
-        formatter.locale = locale(for: currency)
-        formatter.maximumFractionDigits = wholeNumber ? 0 : 2
-        if currency == .chf {
-            formatter.groupingSeparator = swissGroupingSeparator
-        }
-        formatterCache.setObject(formatter, forKey: key)
-        return formatter
-    }
-
-    /// Thread-safe cache for plain decimal formatters used by `Decimal.asAmount` /
-    /// `Decimal.asCompactAmount`. Locale drives the decimal separator; for CHF we
-    /// override the grouping separator to the canonical U+2019 apostrophe.
+    /// Thread-safe cache for plain decimal formatters used by `Decimal.asAmount`.
+    /// Locale drives the decimal separator; for CHF we override the grouping
+    /// separator to the canonical U+2019 apostrophe.
     nonisolated(unsafe) private static let amountFormatterCache = NSCache<NSString, NumberFormatter>()
 
     /// Returns a cached decimal NumberFormatter for displaying amounts without a currency symbol.
-    /// `wholeNumber: true` rounds to integer (used by `asCompactAmount`).
+    /// Fixed precision: 2 decimals, or none with `wholeNumber: true`. A displayed amount
+    /// goes through `Decimal.asAmount`, which picks one of the two at the cent.
     static func amountFormatter(for currency: SupportedCurrency, wholeNumber: Bool = false) -> NumberFormatter {
         let key = "\(currency.rawValue)_\(wholeNumber)" as NSString
         if let cached = amountFormatterCache.object(forKey: key) {
@@ -97,8 +77,6 @@ enum Formatters {
         amountFormatterCache.setObject(formatter, forKey: key)
         return formatter
     }
-
-    static let chfCompact: NumberFormatter = currencyFormatter(for: .chf)
 
     /// Thread-safe cache for amount-input formatters used to prefill editable
     /// amount fields. Locale follows the field's currency (CHF → fr_CH, EUR → fr_FR).
@@ -212,6 +190,7 @@ enum Formatters {
         static let monthYear = "MMMMyyyy"
         static let shortMonthYear = "MMMyyyy"
         static let dayMonth = "dMMMM"
+        static let dayMonthYear = "dMMMMyyyy"
         static let shortMonth = "MMM"
         static let month = "MMMM"
         static let weekday = "EEEE"
@@ -256,12 +235,19 @@ enum Formatters {
     /// It is grammar, not locale data: French writes "1er août", Italian "1º agosto".
     /// German needs no special case — its template already yields "1. August" — and
     /// English writes "August 1" in running text, so neither is touched here.
-    static func dayMonthLabel(for date: Date, in language: SupportedLocale = AppLocale.current) -> String {
-        let dayAndMonth = dateFormatter(Template.dayMonth, in: language).string(from: date)
+    /// `withYear` appends the year: "5 juillet 2025", "1er août 2025".
+    static func dayMonthLabel(
+        for date: Date,
+        in language: SupportedLocale = AppLocale.current,
+        withYear: Bool = false
+    ) -> String {
+        let dayAndMonth = dateFormatter(withYear ? Template.dayMonthYear : Template.dayMonth, in: language)
+            .string(from: date)
         guard Calendar.current.component(.day, from: date) == 1 else {
             return dayAndMonth
         }
-        let monthName = dateFormatter(Template.month, in: language).string(from: date)
+        let monthName = dateFormatter(withYear ? Template.monthYear : Template.month, in: language)
+            .string(from: date)
         switch language {
         case .fr: return "1er \(monthName)"
         case .it: return "1º \(monthName)"

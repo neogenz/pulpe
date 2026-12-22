@@ -21,18 +21,21 @@ flowchart LR
 ## Native access
 
 - Face ID/Touch ID, Keychain, Sign in with Apple/Google callback, deep links, BackgroundTasks, WidgetKit, and App Group storage. No camera/location/push permission exists.
-- Android uses SecureStore, biometric unlock, App Links/deep links and notifications; sensitive data backup is disabled.
+- Android uses SecureStore, biometric unlock, App Links/deep links and local notifications (monthly budget reminder, Monday recap; no push); sensitive data backup is disabled.
 
 ## UI controls
 
-- Every 1-of-N selector goes through `SegmentedPicker`, a thin wrapper over the native `Picker(.segmented)` — chosen over a hand-built capsule control after an on-device comparison (PR #603) for cross-release stability. `UISegmentedControl` constraints to respect: labels must be plain Text/Image (composed views explode into extra segments), and the selected label's color cannot be styled per instance from SwiftUI (`foregroundStyle` is ignored; only the global UIKit appearance proxy exists) — per-context accent ink is a deliberate concession. A non-nil title must be resolved with `AppLocale.string(...)` before it reaches the wrapper because its `String` title does not localize against Pulpe's explicit app locale.
+- Every 1-of-N selector goes through `SegmentedPicker`, built from buttons on a `sunk` capsule track rather than the native `Picker(.segmented)`; Android's `SegmentedPicker` mirrors it. A check marks the chosen option, its place kept on every segment so no label moves when the choice changes. On iOS the segments stack one per line at accessibility sizes and whenever a label would not fit its share at full size; Android stacks them from font scale 1.25 (`STACKED_FONT_SCALE` in `segmented-picker.tsx`). Labels are plain `Text`. A non-nil title must be resolved with `AppLocale.string(...)` before it reaches the wrapper because its `String` title does not localize against Pulpe's explicit app locale.
 
 ## State and storage
 
 - Observable stores with API authority; session/encryption secrets use Keychain/memory. Bounded drafts/preferences use UserDefaults; widget snapshots use App Group UserDefaults.
+- An iOS `@Observable` flow or view model never marks `@ObservationIgnored` a stored `var` whose change the screen must show, even when it reads it only through a computed property: the screen misses the change and does not redraw (PUL-388: a separated account unchecked by hand stayed checked on screen). A test that reads the value inside `withObservationTracking` catches it.
 - Android keeps server state in TanStack Query, app state in Zustand, and the active client key in memory with an optional authenticated SecureStore slot.
 
 ## Build and release
 
 - Generate with XcodeGen, build/test through Xcode/GitHub Actions, and export for App Store Connect; no OTA path exists.
-- Android uses EAS for distributable builds and GitHub Actions for Maestro smoke flows; Expo Updates provides the OTA path within the configured runtime version.
+- Android builds its production AAB with `eas build --local` on a GitHub runner (EAS keeps the upload key and `versionCode`) and GitHub Actions runs the Maestro smoke flows; Expo Updates provides the OTA path within the configured runtime version.
+- `android-distribute.yml` uploads each production AAB to the Play internal track with fastlane and promotes it to the closed test, whose testers are a Google Group; the 12-testers/14-days gate, the webapp invite and its flag are in `android/docs-android/RELEASE.md#closed-test`.
+- Android mirrors the iOS feedback sheet, assistant connections and reminders. Feedback is stored under its own `platform` value, and every analytics event carries `platform: android` (`android/docs-android/ANALYTICS.md`).

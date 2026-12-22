@@ -42,7 +42,10 @@ export const AMOUNT_FIELD_SELECTOR = '[inputmode="decimal"]';
     CreateAllocatedTransactionForm,
   ],
   template: `
-    <h2 mat-dialog-title class="text-headline-small">
+    <h2
+      mat-dialog-title
+      class="ph-no-capture amounts-visible text-headline-small"
+    >
       {{
         'budget.newTransactionTitle' | transloco: { name: data.budgetLine.name }
       }}

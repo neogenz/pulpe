@@ -181,7 +181,7 @@ const DESCRIPTION_MAX_LENGTH = BUDGET_DESCRIPTION_MAX_LENGTH;
             [diameter]="24"
             [attr.aria-label]="'budget.creationInProgress' | transloco"
             role="progressbar"
-            class="pulpe-loading-indicator pulpe-loading-small mr-2 shrink-0"
+            class="pulpe-loading-indicator mr-2 shrink-0"
           ></mat-progress-spinner>
           <span aria-live="polite">{{ 'budget.creating' | transloco }}</span>
         } @else {
@@ -323,7 +323,6 @@ export class CreateBudgetDialogComponent {
         this.#transloco.translate('budget.created'),
         this.#transloco.translate('common.close'),
         {
-          duration: 5000,
           panelClass: ['!bg-primary', '!text-on-primary'],
         },
       );
@@ -338,7 +337,7 @@ export class CreateBudgetDialogComponent {
         this.#transloco.translate('common.close'),
         {
           duration: 8000,
-          panelClass: ['!bg-error', '!text-on-error'],
+          panelClass: ['pulpe-snackbar-error'],
         },
       );
     }

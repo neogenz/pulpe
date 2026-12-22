@@ -14,6 +14,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { type BudgetLine, type SupportedCurrency } from 'pulpe-shared';
 import { AppCurrencyPipe, FormatConversionPipe } from '@core/currency';
+import { Amount } from '@ui/amount/amount';
 import { FinancialKindDirective } from '@ui/financial-kind';
 import { FinancialKindIndicator } from '@ui/financial-kind-indicator';
 import { OriginalAmountLine } from '@ui/original-amount-line';
@@ -31,6 +32,7 @@ import {
 import type { BudgetLineTableItem } from '../../view-models/table-items.view-model';
 import { SegmentedBudgetProgress } from '../segmented-budget-progress';
 import { BudgetActionMenu } from '../budget-action-menu';
+import { CounterpartLine } from '../counterpart-line';
 
 /**
  * Desktop forecast card.
@@ -41,6 +43,7 @@ import { BudgetActionMenu } from '../budget-action-menu';
 @Component({
   selector: 'pulpe-budget-grid-card',
   imports: [
+    CounterpartLine,
     MatButtonModule,
     MatChipsModule,
     MatIconModule,
@@ -48,6 +51,7 @@ import { BudgetActionMenu } from '../budget-action-menu';
     MatTooltipModule,
     TranslocoPipe,
     AppCurrencyPipe,
+    Amount,
     FinancialKindDirective,
     OriginalAmountLine,
     FormatConversionPipe,
@@ -105,7 +109,9 @@ import { BudgetActionMenu } from '../budget-action-menu';
                 <mat-icon class="text-sm! h-auto! w-auto!" aria-hidden="true"
                   >search</mat-icon
                 >
-                <span class="truncate">{{ matchAnnotation() }}</span>
+                <span class="ph-no-capture amounts-visible truncate">{{
+                  matchAnnotation()
+                }}</span>
               </span>
             } @else if (
               item().metadata.savingsWithdrawalOriginLabel;
@@ -134,6 +140,11 @@ import { BudgetActionMenu } from '../budget-action-menu';
               >
                 {{ linkedGoalName() }}
               </span>
+            } @else if (item().metadata.counterpart; as counterpart) {
+              <pulpe-counterpart-line
+                class="max-w-full"
+                [counterpart]="counterpart"
+              />
             }
           </div>
         </div>
@@ -158,7 +169,7 @@ import { BudgetActionMenu } from '../budget-action-menu';
                  truncate leading-tight"
           [pulpeFinancialKind]="item().data.kind"
         >
-          {{ remaining | appCurrency: currency() : '1.0-2' }}
+          <pulpe-amount [value]="remaining" [currency]="currency()" />
         </p>
         <pulpe-original-amount-line
           [originalAmount]="item().data.originalAmount"
@@ -179,7 +190,7 @@ import { BudgetActionMenu } from '../budget-action-menu';
           class="mt-1 ph-no-capture text-label-small text-on-surface-variant
                  truncate"
         >
-          {{ consumed | appCurrency: currency() : '1.0-2' }}
+          {{ consumed | appCurrency: currency() }}
           {{ 'budgetLine.spent.' + item().data.kind | transloco }}
           ·
           @if (progressMessage.key === 'budgetLine.exceededBy') {
@@ -189,7 +200,7 @@ import { BudgetActionMenu } from '../budget-action-menu';
                   : {
                       amount:
                         (progressMessage.params.amount
-                        | appCurrency: currency() : '1.0-2'),
+                        | appCurrency: currency()),
                     }
             }}
           } @else {

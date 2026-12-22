@@ -15,6 +15,8 @@ struct BudgetMixedSection: View {
     /// resolves a name; other kinds never carry a `savingsGoalId`.
     let goalNamesById: [String: String]
     let tagNamesById: [String: String]
+    /// The accounts of Mon patrimoine by id, to name the one a prévision is linked to.
+    let assetsById: [String: Asset]
     /// Origin month name (M) of a savings-withdrawal repayment (PUL-292), = this
     /// budget's month − 1. Shown only on the M+1 "Remettre sur ton épargne" line.
     let savingsWithdrawalOriginMonthName: String?
@@ -39,6 +41,7 @@ struct BudgetMixedSection: View {
         currency: SupportedCurrency,
         goalNamesById: [String: String] = [:],
         tagNamesById: [String: String] = [:],
+        assetsById: [String: Asset] = [:],
         savingsWithdrawalOriginMonthName: String? = nil,
         checkingTipLineId: String? = nil,
         onPrepareTogglePointed: @escaping (BudgetLine) -> Bool = { _ in true },
@@ -53,6 +56,7 @@ struct BudgetMixedSection: View {
         self.currency = currency
         self.goalNamesById = goalNamesById
         self.tagNamesById = tagNamesById
+        self.assetsById = assetsById
         self.savingsWithdrawalOriginMonthName = savingsWithdrawalOriginMonthName
         self.checkingTipLineId = checkingTipLineId
         self.onPrepareTogglePointed = onPrepareTogglePointed
@@ -92,6 +96,7 @@ struct BudgetMixedSection: View {
                         savingsGoalName: goalName(for: item.line),
                         tagNames: TagChips.names(for: item.line.tagIds, namesById: tagNamesById),
                         savingsWithdrawalOriginMonthName: savingsWithdrawalOriginMonthName,
+                        counterpart: BudgetLineCounterpart.of(line: item.line, assetsById: assetsById),
                         showsCheckingTip: item.line.id == checkingTipLineId,
                         onPrepareTogglePointed: { onPrepareTogglePointed(item.line) },
                         onTap: { onTap(item.line) },
@@ -124,22 +129,29 @@ struct BudgetMixedSection: View {
 
 // MARK: - Report row
 
-/// The amount the previous month left, carried into this one.
+/// The amount the previous budget left, carried into this one.
 struct SectionRollover: Equatable {
-    let previousMonth: Int
+    /// The month of the budget it comes from; `nil` while the budget list does not hold it.
+    let sourceMonth: Int?
     let amount: Decimal
     var onTap: (() -> Void)?
     /// « Estimé, novembre en cours » on a month that has not started; `nil` keeps the default.
     var subtitle: String?
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.previousMonth == rhs.previousMonth && lhs.amount == rhs.amount && lhs.subtitle == rhs.subtitle
+        lhs.sourceMonth == rhs.sourceMonth && lhs.amount == rhs.amount && lhs.subtitle == rhs.subtitle
     }
 }
 
 private struct SectionRolloverRow: View {
     let rollover: SectionRollover
     let currency: SupportedCurrency
+
+    private var subtitle: String? {
+        rollover.subtitle ?? rollover.sourceMonth.map {
+            AppLocale.string("Ce qu'il te restait fin \(Formatters.monthNameInText(for: $0))")
+        }
+    }
 
     private var amountText: String {
         let rounded = rollover.amount.rounded(2)
@@ -160,14 +172,14 @@ private struct SectionRolloverRow: View {
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
-                    Text(ReportWording.reportTitle(of: rollover.previousMonth))
+                    Text(ReportWording.reportTitle(of: rollover.sourceMonth))
                         .font(PulpeTypography.rowTitle)
                         .foregroundStyle(Color.textPrimary)
-                    Text(rollover.subtitle ?? AppLocale.string(
-                        "Ce qu'il te restait fin \(Formatters.monthNameInText(for: rollover.previousMonth))"
-                    ))
-                        .font(PulpeTypography.captionRegular)
-                        .foregroundStyle(Color.textSecondary)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(PulpeTypography.captionRegular)
+                            .foregroundStyle(Color.textSecondary)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 

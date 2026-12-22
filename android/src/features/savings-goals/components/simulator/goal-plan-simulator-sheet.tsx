@@ -12,7 +12,7 @@ import { useTranslation } from "@/core/i18n/locale-store";
 import { Card } from "@/core/ui/card";
 import { Amount } from "@/core/ui/amount";
 import { AmountField } from "@/core/ui/amount-field";
-import { formatCompactCurrency, formatCurrency } from "@/core/ui/amount-format";
+import { formatCurrency } from "@/core/ui/amount-format";
 import { formatMonthLabel } from "@/core/ui/date-format";
 import { FormModal } from "@/core/ui/sheet";
 import { SPACING } from "@/core/ui/theme";
@@ -78,7 +78,7 @@ export function GoalPlanSimulatorSheet({
           period: formatMonthLabel(verdict.month, verdict.year, locale),
         })
       : t(`goals.simulator.verdict.${verdict.kind}`, {
-          amount: formatCompactCurrency(verdict.amount, currency),
+          amount: formatCurrency(verdict.amount, currency),
         });
 
   function rewrite(next: PlanOverrides) {

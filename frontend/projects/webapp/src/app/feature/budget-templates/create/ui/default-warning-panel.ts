@@ -27,7 +27,9 @@ import { TranslocoPipe } from '@jsverse/transloco';
         info
       </mat-icon>
       <div class="flex-1">
-        <span class="text-body-medium leading-relaxed">
+        <span
+          class="ph-no-capture amounts-visible text-body-medium leading-relaxed"
+        >
           {{ message() }}
         </span>
       </div>

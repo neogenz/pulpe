@@ -16,6 +16,7 @@ struct CurrentMonthView: View {
     @Environment(UserSettingsStore.self) var userSettingsStore
     @Environment(SavingsGoalStore.self) var savingsGoalStore
     @Environment(TagStore.self) var tagStore
+    @Environment(AssetStore.self) private var assetStore
     @Environment(ToastManager.self) var toastManager
     @State var activeSheet: CurrentMonthSheet?
     @Environment(UIPreferencesState.self) var uiPreferences
@@ -157,6 +158,12 @@ struct CurrentMonthView: View {
                     hasAppeared = true
                 }
             }
+            // A lock took « Comparer avec mes comptes » from « Le calcul »: reopen it there,
+            // which takes the resume. From « À pointer », that page takes it on its own.
+            if ReconcileDraftStore.shared.isResumePending, appState.currentMonthPath.isEmpty,
+               activeSheet == nil, store.budget != nil {
+                activeSheet = .calculation
+            }
             // After the reveal: the first-expense tip (PUL-306) can arrive a beat late
             await FirstTransactionTracker.shared.loadIfNeeded()
             // Sparse budget list feeds "retour au vert" (deficit hero) + create-budget gating
@@ -165,6 +172,10 @@ struct CurrentMonthView: View {
             if store.budgetLines.contains(where: { $0.savingsGoalId != nil }) {
                 await savingsGoalStore.loadIfNeeded()
             }
+        }
+        // A movement filed on a separated account leaves the budget before the next reload.
+        .onChange(of: assetStore.netWorth, initial: true) { _, netWorth in
+            store.registerSeparatedAccounts(netWorth?.assets ?? [])
         }
         .task(id: referencedTagIds) {
             await tagStore.loadIfNeeded(for: referencedTagIds)

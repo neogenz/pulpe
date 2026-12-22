@@ -1,5 +1,7 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { DOCUMENT } from '@angular/common';
 import { inject, InjectionToken, Service } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthStore } from '@core/auth/auth-store';
 import { StorageService, type StorageKey } from '@core/storage';
 import { TranslocoService } from '@jsverse/transloco';
@@ -69,6 +71,15 @@ export class ProductTourService {
   } | null = null;
 
   readonly #scrollPositions = new Map<HTMLElement, number>();
+
+  constructor() {
+    // driver.js sets `pointer-events: none` on everything but its popover and the
+    // highlighted element, so a dialog opened from that element (MatDialog and
+    // MatBottomSheet open through `Dialog` too) took no click while the tour ran.
+    inject(Dialog)
+      .afterOpened.pipe(takeUntilDestroyed())
+      .subscribe(() => this.cancelActiveTour());
+  }
 
   isAuthenticated(): boolean {
     return !!this.#authStore.user()?.id;
@@ -227,6 +238,30 @@ export class ProductTourService {
     this.#rememberScrollPositions();
     let completed = false;
 
+    // A refresh during a step change would pin the new popover to the previous target.
+    let isChangingStep = false;
+    const stopFollowing = () => {
+      pageObserver.disconnect();
+      this.#document.removeEventListener('scroll', followTarget, true);
+    };
+    const followTarget = () => {
+      // driver.js skips onDestroyed when destroyed before its first step settles.
+      if (!tourDriver.isActive()) return stopFollowing();
+      if (!isChangingStep) tourDriver.refresh();
+    };
+    // driver.js re-measures its target only when the window resizes or scrolls,
+    // so a banner loaded above the target or a scroll inside <main> left the
+    // highlight behind.
+    const pageObserver = new MutationObserver(followTarget);
+    pageObserver.observe(this.#document.body, {
+      childList: true,
+      subtree: true,
+    });
+    this.#document.addEventListener('scroll', followTarget, {
+      capture: true,
+      passive: true,
+    });
+
     const driverConfig: Config = {
       showProgress: true,
       showButtons: ['next', 'previous', 'close'],
@@ -242,20 +277,31 @@ export class ProductTourService {
       doneBtnText: this.#transloco.translate('productTour.controls.done'),
       allowClose: true,
       overlayColor: '#000',
-      overlayOpacity: 0.55,
+      overlayOpacity: this.#document.documentElement.classList.contains(
+        'dark-theme',
+      )
+        ? 0.7
+        : 0.55,
       smoothScroll: true,
       animate: !this.#document.defaultView?.matchMedia?.(
         '(prefers-reduced-motion: reduce)',
       ).matches,
       disableActiveInteraction: false,
-      stagePadding: 10,
-      stageRadius: 8,
+      stagePadding: 8,
+      stageRadius: 24,
       popoverOffset: 16,
       onPopoverRender: (popover) => {
         popover.closeButton.setAttribute(
           'aria-label',
           this.#transloco.translate('productTour.controls.close'),
         );
+      },
+      onHighlightStarted: () => {
+        isChangingStep = true;
+      },
+      onHighlighted: () => {
+        isChangingStep = false;
+        tourDriver.refresh();
       },
       onNextClick: (_element, _step, { driver: currentDriver }) => {
         if (currentDriver.isLastStep()) {
@@ -267,6 +313,7 @@ export class ProductTourService {
         currentDriver.moveNext();
       },
       onDestroyed: () => {
+        stopFollowing();
         this.#activeDriver = null;
         this.#cleanupDriverArtifacts();
         this.#markTour(tourId, completed ? 'completed' : 'dismissed');

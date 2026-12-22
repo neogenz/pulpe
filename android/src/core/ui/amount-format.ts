@@ -30,94 +30,56 @@ const FOREIGN_GROUPING_SEPARATORS = /['\u0020\u00A0\u202F\u2009]/g;
 const FULL_DIGITS = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
 const WHOLE_DIGITS = { minimumFractionDigits: 0, maximumFractionDigits: 0 };
 
+const HALF_CENTIME = 0.005;
+
 const formatters = new Map<string, Intl.NumberFormat>();
 
-/** `1’234.56 CHF` — the full amount, decimals included. */
+/**
+ * `1’960 CHF` / `1’960.50 CHF` — the centimes only when the amount has some,
+ * both then, never one: a whole amount carries no `.00` noise, and no total is
+ * rounded to the unit over centimes it really has. Every displayed amount, like
+ * `formatAppCurrency` on the web.
+ */
 export function formatCurrency(
   value: number,
   currency: SupportedCurrency,
 ): string {
   if (areAmountsHidden()) return MASK;
-  return withSymbol(format(value, currency, FULL_DIGITS), currency);
+  return formatSampleCurrency(value, currency);
 }
 
-/**
- * `1’235 CHF` — rounded to the unit. What the hero and the cards print: the
- * centimes belong to the budget detail, where a line is being edited.
- */
-export function formatCompactCurrency(
+/** `formatCurrency` that « Masquer les montants » leaves be: for the sample figures of a guide, which are not the user's data. */
+export function formatSampleCurrency(
   value: number,
   currency: SupportedCurrency,
 ): string {
-  if (areAmountsHidden()) return MASK;
-  return withSymbol(format(value, currency, WHOLE_DIGITS), currency);
+  return withSymbol(
+    format(value, currency, hasCents(value) ? FULL_DIGITS : WHOLE_DIGITS),
+    currency,
+  );
 }
 
-/**
- * `1’234.56` — decimals included, for a hero that sets its symbol apart. The
- * budget detail is where the centimes matter: rounded to the unit, forty
- * centimes of headroom printed as `+0`, a hero announcing a sign and then
- * nothing to put after it. Mirrors `asAmount(for:)` on iOS, which is what that
- * screen has always used.
- */
+/** `1’960.50` — `formatCurrency` without its symbol, for a hero that sets it apart. */
 export function formatAmount(
   value: number,
   currency: SupportedCurrency,
 ): string {
   if (areAmountsHidden()) return MASK;
-  return format(value, currency, FULL_DIGITS);
-}
-
-/** `1’235` — rounded to the unit, for a hero that sets its symbol apart. */
-export function formatCompactAmount(
-  value: number,
-  currency: SupportedCurrency,
-): string {
-  if (areAmountsHidden()) return MASK;
-  return format(value, currency, WHOLE_DIGITS);
+  return format(value, currency, hasCents(value) ? FULL_DIGITS : WHOLE_DIGITS);
 }
 
 /**
- * Carries a `+` only when the value is positive — a negative one already reads
- * as one, and a `+` on money you simply have would read as a variation.
- */
-export function formatSignedCompactCurrency(
-  value: number,
-  currency: SupportedCurrency,
-): string {
-  // No sign while masked: `+•••` still says the month went up.
-  if (areAmountsHidden()) return MASK;
-  const sign = value > 0 ? "+" : "";
-  return `${sign}${formatCompactCurrency(value, currency)}`;
-}
-
-/**
- * `+1’960 CHF` / `+1’960.50 CHF` — no centimes on a whole amount, both once it
- * carries some, never one. The budget list's month cards, like
- * `asAdaptiveCurrency` on iOS and `'1.0-2'` on the web.
- */
-export function formatSignedAdaptiveCurrency(
-  value: number,
-  currency: SupportedCurrency,
-): string {
-  if (areAmountsHidden()) return MASK;
-  const sign = value > 0 ? "+" : "";
-  const digits = hasCents(value) ? FULL_DIGITS : WHOLE_DIGITS;
-  return `${sign}${withSymbol(format(value, currency, digits), currency)}`;
-}
-
-/**
- * The same `+`, over the full amount. The budget detail's carry-over line, where
- * a rounded one reads as a report of nothing — `asArithmeticSignedCurrency` on
- * iOS.
+ * `+1’960.50 CHF` — carries a `+` only when the value is positive: a negative
+ * one already reads as one, and a `+` on money you simply have would read as a
+ * variation.
  */
 export function formatSignedCurrency(
   value: number,
   currency: SupportedCurrency,
 ): string {
+  // No sign while masked: `+•••` still says the month went up.
   if (areAmountsHidden()) return MASK;
-  const sign = value > 0 ? "+" : "";
-  return `${sign}${formatCurrency(value, currency)}`;
+  return withSign(value, formatCurrency(value, currency));
 }
 
 function format(
@@ -125,10 +87,19 @@ function format(
   currency: SupportedCurrency,
   digits: Intl.NumberFormatOptions,
 ): string {
-  const formatted = formatterFor(currency, digits).format(value);
+  // Float sums leave residues such as 0.3 - 0.1 - 0.2 = -2.8e-17, which Intl
+  // prints "-0"; iOS's Decimal reads 0. Only what is zero to the centime: a
+  // real -0.40 deficit keeps its sign.
+  const shown = Math.abs(value) < HALF_CENTIME ? 0 : value;
+  const formatted = formatterFor(currency, digits).format(shown);
   return currency === "CHF"
     ? formatted.replace(FOREIGN_GROUPING_SEPARATORS, SWISS_GROUPING_SEPARATOR)
     : formatted;
+}
+
+/** A `+` before what grew, never before an amount that prints as zero. */
+function withSign(value: number, formatted: string): string {
+  return value > 0 && /[1-9]/.test(formatted) ? `+${formatted}` : formatted;
 }
 
 function withSymbol(amount: string, currency: SupportedCurrency): string {

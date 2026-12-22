@@ -6,10 +6,8 @@ import {
   computed,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { FormControl } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -18,36 +16,27 @@ import type { SupportedCurrency } from 'pulpe-shared';
 import { TemplateListItem } from './template-list-item';
 import { type TemplateViewModel } from './template-view-model';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { SearchBar } from '@ui/search-bar';
 
 @Component({
   selector: 'pulpe-templates-list',
   imports: [
-    MatFormFieldModule,
-    MatInputModule,
     MatIconModule,
     MatButtonModule,
     MatRadioModule,
     MatProgressSpinnerModule,
-    ReactiveFormsModule,
     TemplateListItem,
+    SearchBar,
     TranslocoPipe,
   ],
   template: `
-    <!-- Search Field -->
-    <mat-form-field appearance="outline" class="w-full mb-2 md:mb-4">
-      <mat-label>{{ 'template.searchLabel' | transloco }}</mat-label>
-      <input
-        matInput
-        [formControl]="searchControl"
-        placeholder="Nom ou description..."
-      />
-      <mat-icon matPrefix>search</mat-icon>
-      @if (searchControl.value) {
-        <button matIconButton matSuffix (click)="searchControl.setValue('')">
-          <mat-icon>clear</mat-icon>
-        </button>
-      }
-    </mat-form-field>
+    <!-- One tone above the dialog surface, which is container-high itself. -->
+    <pulpe-search-bar
+      class="mb-2 md:mb-4 [&>div]:bg-surface-container-highest"
+      [placeholder]="'template.searchLabel' | transloco"
+      [value]="searchControl.value"
+      (valueChange)="searchControl.setValue($event)"
+    />
 
     <!-- Templates List -->
     <div class="template-list">
@@ -58,7 +47,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
             [diameter]="24"
             [attr.aria-label]="'template.loadingAriaLabel' | transloco"
             role="progressbar"
-            class="pulpe-loading-indicator pulpe-loading-medium"
+            class="pulpe-loading-indicator"
           ></mat-progress-spinner>
         </div>
       } @else if (hasError()) {
@@ -77,7 +66,9 @@ import { TranslocoPipe } from '@jsverse/transloco';
         <div class="py-12 px-4 text-center text-on-surface-variant">
           <p class="text-body-medium">
             @if (searchTerm()) {
-              {{ 'template.noResultsFor' | transloco: { term: searchTerm() } }}
+              <span class="ph-no-capture amounts-visible">{{
+                'template.noResultsFor' | transloco: { term: searchTerm() }
+              }}</span>
             } @else {
               {{ 'template.emptyTitle' | transloco }}
             }

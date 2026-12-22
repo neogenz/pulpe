@@ -116,6 +116,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
     captureException: ReturnType<typeof vi.fn>;
     isInitialized: ReturnType<typeof vi.fn>;
     isEnabled: ReturnType<typeof vi.fn>;
+    isFeatureEnabled: ReturnType<typeof vi.fn>;
   };
 
   // Helper function to wait for resource to stabilize
@@ -172,6 +173,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       captureException: vi.fn(),
       isInitialized: vi.fn(() => ({ value: true })),
       isEnabled: vi.fn(() => ({ value: true })),
+      isFeatureEnabled: vi.fn(() => false),
     };
 
     TestBed.configureTestingModule({
@@ -262,6 +264,19 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
 
       // January's request was dropped instead of running to completion
       expect(isCancelled.get(mockBudgetId)).toBe(true);
+    });
+  });
+
+  describe('User folds budget sections', () => {
+    it('keeps the same folded set when a section reports the state it already has', () => {
+      service.setSectionExpanded('Revenus', false);
+      const folded = service.collapsedSections();
+
+      service.setSectionExpanded('Revenus', false);
+      service.setSectionExpanded('Dépenses', true);
+
+      expect(service.collapsedSections()).toBe(folded);
+      expect(folded.has('Revenus')).toBe(true);
     });
   });
 
@@ -527,6 +542,50 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
 
       // Original values are preserved (via reload)
       // User doesn't see the failed update stuck in UI
+    });
+  });
+
+  describe('User deletes a prévision that carries an account (CA46)', () => {
+    const REVOLUT_ID = '00000000-0000-4000-8000-000000000b02';
+
+    it('its real movements stay in the budget with the prévision account', async () => {
+      mockBudgetApi.getBudgetWithDetails$.mockReturnValue(
+        of(
+          createMockBudgetDetailsResponse({
+            budget: { id: mockBudgetId },
+            budgetLines: [
+              createMockBudgetLine({
+                id: 'courses',
+                budgetId: mockBudgetId,
+                name: 'Courses',
+                amount: 400,
+                kind: 'expense',
+                accountId: REVOLUT_ID,
+              }),
+            ],
+            transactions: [
+              createMockTransaction({
+                id: 'tx-courses',
+                budgetId: mockBudgetId,
+                budgetLineId: 'courses',
+                amount: 120,
+                kind: 'expense',
+                accountId: null,
+              }),
+            ],
+          }),
+        ),
+      );
+      mockBudgetApi.deleteBudgetLine$ = vi.fn().mockReturnValue(of({}));
+      service.setBudgetId(mockBudgetId);
+      TestBed.tick();
+      await waitForResourceStable();
+
+      await service.deleteBudgetLine('courses');
+
+      const [freed] = service.budgetDetails()!.transactions;
+      expect(freed.budgetLineId).toBeNull();
+      expect(freed.accountId).toBe(REVOLUT_ID);
     });
   });
 
@@ -997,6 +1056,54 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         expect(mockBudgetApi.createTransaction$).toHaveBeenCalledTimes(1);
       },
     );
+
+    it('recovers a committed movement of a separated account after a lost response', async () => {
+      service.setBudgetId(mockBudgetId);
+      TestBed.tick();
+      await waitForResourceStable();
+      const written = createMockTransaction({
+        id: 'separated-tx-id',
+        budgetId: mockBudgetId,
+        budgetLineId: 'separated-line',
+        name: 'Carreleur',
+        amount: 3000,
+        kind: 'expense',
+        checkedAt: null,
+      });
+      mockBudgetApi.createTransaction$ = vi
+        .fn()
+        .mockReturnValue(throwError(() => new Error('Lost response')));
+      mockBudgetApi.getBudgetWithDetails$ = vi.fn().mockReturnValue(
+        of(
+          createMockBudgetDetailsResponse({
+            budget: { id: mockBudgetId },
+            budgetLines: [],
+            transactions: [],
+            separatedAccounts: [
+              {
+                accountId: 'acc-1',
+                accountName: 'Chantier Dupont',
+                budgetLines: [],
+                transactions: [written],
+              },
+            ],
+          }),
+        ),
+      );
+
+      expect(
+        await service.createAllocatedTransaction({
+          id: written.id,
+          budgetId: written.budgetId,
+          budgetLineId: written.budgetLineId,
+          name: written.name,
+          amount: written.amount,
+          kind: written.kind,
+          checkedAt: null,
+        }),
+      ).toBeNull();
+      expect(mockBudgetApi.createTransaction$).toHaveBeenCalledTimes(1);
+    });
 
     it.each(['absent', 'read failed', 'different amount'])(
       'keeps a failed adjustment retryable when read-back is %s',
@@ -1778,6 +1885,37 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         ['budget', 'details', nextBudgetId],
         expect.any(Function),
       );
+    });
+
+    it('stores the prefetched next month in the shape the budget page reads', async () => {
+      const next = { id: nextBudgetId, month: 2, year: 2024 };
+      mockBudgetApi.updateTransaction$ = vi
+        .fn()
+        .mockReturnValue(of({ data: createMockTransaction({ id: 'tx-1' }) }));
+      await service.updateTransaction('tx-1', { amount: 999 });
+      const [, load] = (
+        mockBudgetApi.cache['prefetch'] as ReturnType<typeof vi.fn>
+      ).mock.calls.find(
+        ([key]) => key.join('/') === `budget/details/${nextBudgetId}`,
+      )!;
+      mockBudgetApi.getBudgetWithDetails$ = vi.fn().mockReturnValue(
+        of({
+          success: true,
+          data: {
+            budget: next,
+            budgetLines: [{ id: 'line-1' }],
+            transactions: [],
+            separatedAccounts: [],
+          },
+        }),
+      );
+
+      await expect(load()).resolves.toEqual({
+        ...next,
+        budgetLines: [{ id: 'line-1' }],
+        transactions: [],
+        separatedAccounts: [],
+      });
     });
 
     it('re-prefetches next budget after budget line deletion', async () => {

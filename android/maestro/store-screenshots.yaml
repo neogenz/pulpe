@@ -1,0 +1,96 @@
+# Play Store screenshots — the iOS App Store roster, on Android.
+#
+# Run by `scripts/store-screenshots.sh` once per listing language, on a device
+# already signed in to the local seed account (`login-vault.yaml`). It only
+# opens screens and never saves, so the seed stays as it is. Every element is
+# reached by test id, so the same flow runs in every language.
+appId: app.pulpe.android
+env:
+  PIN: ${MAESTRO_PIN || "1234"}
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: "vault-unlock"
+    timeout: 30000
+- tapOn: ${PIN.charAt(0)}
+- tapOn: ${PIN.charAt(1)}
+- tapOn: ${PIN.charAt(2)}
+- tapOn: ${PIN.charAt(3)}
+- extendedWaitUntil:
+    visible:
+      id: "home-add-entry"
+    timeout: 30000
+- extendedWaitUntil:
+    notVisible:
+      id: "home-hero-skeleton"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 01-accueil
+
+- tapOn:
+    id: "tab-budgets"
+- extendedWaitUntil:
+    visible:
+      id: "budget-row-.*"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 02-vue-annuelle
+# The current month is the first row of the list.
+- tapOn:
+    id: "budget-row-.*"
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: "budget-add"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 05-prevu-vs-reel
+
+- tapOn:
+    id: "tab-goals"
+# The Objectifs intro shows once per install, and the script clears the app first.
+- runFlow:
+    when:
+      visible:
+        id: "goals-intro-skip"
+    commands:
+      - tapOn:
+          id: "goals-intro-skip"
+- extendedWaitUntil:
+    visible:
+      id: "goal-row-.*"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 07-objectifs
+- tapOn:
+    id: "goal-row-aaaaaaaa-2222-2222-8222-222222222222"
+- waitForAnimationToEnd
+- takeScreenshot: 08-objectif
+
+- tapOn:
+    id: "tab-templates"
+- extendedWaitUntil:
+    visible:
+      id: "template-row-.*"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 03-modeles
+- tapOn:
+    id: "template-row-aaaa1111-aaaa-1111-aaaa-111111111111"
+- waitForAnimationToEnd
+- takeScreenshot: 04-modele
+
+# Last, because leaving the entry sheet takes a back press that can also close
+# the app.
+- tapOn:
+    id: "tab-home"
+- tapOn:
+    id: "home-add-entry"
+- extendedWaitUntil:
+    visible:
+      id: "transaction-description"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 06-nouvelle-depense

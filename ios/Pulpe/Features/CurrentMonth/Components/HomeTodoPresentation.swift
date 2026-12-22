@@ -37,15 +37,15 @@ enum HomeTodoPresentation {
 
     /// What the closed month leaves: its carry-over when it has one, else its verdict.
     static func recapSubtitle(_ recap: MonthRecap, currency: SupportedCurrency) -> String {
-        if recap.carriedOver > 0 {
+        if recap.carriedOver.rounded(2) > 0 {
             let carried = recap.carriedOver.asAmount(for: currency)
             return AppLocale.string("\(carried) reportés sur \(Formatters.monthNameInText(for: recap.openedMonth))")
         }
         switch recap.outcome {
         case .saved:
-            return AppLocale.string("Bien joué, tu as mis \(recap.endingBalance.asAdaptiveCurrency(currency)) de côté.")
+            return AppLocale.string("Bien joué, tu as mis \(recap.endingBalance.asCurrency(currency)) de côté.")
         case .overspent:
-            let over = (-recap.endingBalance).asAdaptiveCurrency(currency)
+            let over = (-recap.endingBalance).asCurrency(currency)
             return AppLocale.string("Ça arrive : \(over) de plus que prévu.")
         case .balanced:
             return AppLocale.string("Budget respecté.")

@@ -1,6 +1,7 @@
+import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { inject, Service, Injector } from '@angular/core';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, type MatDialogConfig } from '@angular/material/dialog';
 import { TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 import type {
@@ -14,7 +15,7 @@ import type {
   TransactionUpdate,
 } from 'pulpe-shared';
 import type { BudgetLineConsumption } from '@core/budget';
-import { AppCurrencyPipe } from '@core/currency';
+import { formatAppCurrency } from '@core/currency';
 import {
   ProcessingDialog,
   type ProcessingDialogData,
@@ -56,6 +57,7 @@ import {
   EditTransactionDialog,
   type EditTransactionDialogData,
 } from './components/edit-transaction-form';
+import { SIDE_SHEET_CONFIG } from './side-sheet-config';
 import { SpreadOccurrencesPanel } from './spread-occurrences/spread-occurrences-panel';
 import { SpreadOccurrencesBottomSheet } from './spread-occurrences/spread-occurrences-bottom-sheet';
 import { SpreadExistingDialog } from './budget-line/spread-existing/dialog';
@@ -91,9 +93,9 @@ const SPREAD_PROCESSING_MIN_VISIBLE_MS = 700;
 export class BudgetDetailsDialogService {
   readonly #dialog = inject(MatDialog);
   readonly #bottomSheet = inject(MatBottomSheet);
+  readonly #breakpoints = inject(BreakpointObserver);
   readonly #injector = inject(Injector);
   readonly #transloco = inject(TranslocoService);
-  readonly #currencyPipe = new AppCurrencyPipe();
 
   openTagHistory(data: TagHistoryDialogData): void {
     this.#dialog.open(TagHistoryDialog, {
@@ -103,6 +105,21 @@ export class BudgetDetailsDialogService {
       maxHeight: '90vh',
       injector: this.#injector,
     });
+  }
+
+  // Add and edit share one frame: full screen on a phone, 600px elsewhere.
+  #lineFormLayout(): MatDialogConfig {
+    if (!this.#breakpoints.isMatched(Breakpoints.Handset)) {
+      return { width: '600px', maxWidth: '90vw' };
+    }
+    return {
+      panelClass: 'full-screen-dialog',
+      width: '100dvw',
+      height: '100dvh',
+      minWidth: '100dvw',
+      maxWidth: '100dvw',
+      maxHeight: '100dvh',
+    };
   }
 
   async openAddBudgetLineDialog(budget: {
@@ -116,8 +133,8 @@ export class BudgetDetailsDialogService {
         budgetMonth: budget.month,
         budgetYear: budget.year,
       } satisfies BudgetLineDialogData,
-      width: '600px',
-      maxWidth: '90vw',
+      ...this.#lineFormLayout(),
+      injector: this.#injector,
     });
 
     return firstValueFrom(dialogRef.afterClosed());
@@ -233,8 +250,8 @@ export class BudgetDetailsDialogService {
   ): Promise<BudgetLineUpdate | undefined> {
     const dialogRef = this.#dialog.open(EditBudgetLineDialog, {
       data: { budgetLine, budgetPeriod },
-      width: '400px',
-      maxWidth: '90vw',
+      ...this.#lineFormLayout(),
+      injector: this.#injector,
     });
 
     return firstValueFrom(dialogRef.afterClosed());
@@ -273,6 +290,7 @@ export class BudgetDetailsDialogService {
       } satisfies EditTransactionDialogData,
       width: '500px',
       maxWidth: '90vw',
+      injector: this.#injector,
     });
 
     return firstValueFrom<TransactionUpdate | undefined>(
@@ -301,11 +319,7 @@ export class BudgetDetailsDialogService {
 
     this.#dialog.open(SpreadOccurrencesPanel, {
       injector: this.#injector,
-      panelClass: 'side-sheet-panel',
-      position: { right: '0', top: '0' },
-      height: '100vh',
-      width: '480px',
-      maxWidth: '90vw',
+      ...SIDE_SHEET_CONFIG,
       autoFocus: false,
       closeOnNavigation: true,
     });
@@ -331,11 +345,7 @@ export class BudgetDetailsDialogService {
         detail: this.#transloco.translate(
           'budgetLine.spread.processingDetail',
           {
-            amount: this.#currencyPipe.transform(
-              Math.abs(echo.amount),
-              echo.currency,
-              '1.0-0',
-            ),
+            amount: formatAppCurrency(Math.abs(echo.amount), echo.currency),
             count: echo.monthCount,
           },
         ),

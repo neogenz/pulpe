@@ -1,5 +1,6 @@
 import { Children, Fragment, isValidElement, type ReactNode } from "react";
 import {
+  type AccessibilityState,
   Pressable,
   type StyleProp,
   StyleSheet,
@@ -74,6 +75,8 @@ interface LedgerRowProps {
   /** A 36dp disc: what the row is, before the eye reaches the words. */
   leading?: ReactNode;
   title: string;
+  /** The whole title on as many lines as it needs, where a cut name misleads. */
+  wrapsTitle?: boolean;
   /** One quiet line under the title. */
   subtitle?: ReactNode;
   /** The amount column. */
@@ -86,6 +89,8 @@ interface LedgerRowProps {
   isPending?: boolean;
   accessibilityLabel?: string;
   accessibilityHint?: string;
+  /** For a row that is a choice: selected, or disabled when locked. */
+  accessibilityState?: AccessibilityState;
   testID?: string;
 }
 
@@ -97,6 +102,7 @@ interface LedgerRowProps {
 export function LedgerRow({
   leading,
   title,
+  wrapsTitle = false,
   subtitle,
   trailing,
   onPress,
@@ -105,6 +111,7 @@ export function LedgerRow({
   isPending = false,
   accessibilityLabel,
   accessibilityHint,
+  accessibilityState,
   testID,
 }: LedgerRowProps) {
   const theme = useTheme();
@@ -116,7 +123,7 @@ export function LedgerRow({
       <View style={styles.text}>
         <Text
           variant="titleMedium"
-          numberOfLines={1}
+          numberOfLines={wrapsTitle ? undefined : 1}
           style={[
             {
               color: isStruck
@@ -151,8 +158,11 @@ export function LedgerRow({
       <View
         testID={testID}
         style={[styles.row, isPending && styles.pending]}
-        accessible={accessibilityLabel !== undefined}
+        accessible={
+          accessibilityLabel !== undefined || accessibilityState !== undefined
+        }
         accessibilityLabel={accessibilityLabel}
+        accessibilityState={accessibilityState}
       >
         {body}
       </View>
@@ -168,6 +178,7 @@ export function LedgerRow({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
+      accessibilityState={accessibilityState}
       style={[styles.row, isPending && styles.pending]}
     >
       {body}

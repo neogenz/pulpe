@@ -23,11 +23,11 @@ runs:
         # Digests published by GitHub for the corresponding supabase/cli
         # release assets. A version bump must add both Linux architectures.
         case "${{ inputs.version }}:${arch}" in
-          2.113.0:amd64)
-            sha256="14659e7148ad17b77e69e5c36b27be572110519c76c796da1b53c07c3590f593"
+          3.5.0:amd64)
+            sha256="bde26c74b368a8f564e931fd2094c1549405ed62e047e42238eb8e38a9fa869c"
             ;;
-          2.113.0:arm64)
-            sha256="e2697de24a58a10820cd631dd78ae1e1ef2fe5f6625f4447ca65624dbe86072e"
+          3.5.0:arm64)
+            sha256="d2f9dff3c7f26f90f886df4ea5d9c3db49a9695a4df9a43c3582542c8c5187b8"
             ;;
           *)
             echo "::error::No verified checksum for Supabase CLI ${{ inputs.version }} on ${arch}"

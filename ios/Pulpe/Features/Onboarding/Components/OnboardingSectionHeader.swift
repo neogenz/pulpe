@@ -65,7 +65,7 @@ struct OnboardingAmountRow: View {
             guard !isFocused else { return }
             text = displayed(newValue)
         }
-        // Typed "39" settles as "39.00" once the field lets go, like every other amount.
+        // Typed "39.5" settles as "39.50" once the field lets go, like every other amount.
         .onChange(of: isFocused) { _, focused in
             if !focused { text = displayed(value) }
         }

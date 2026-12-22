@@ -1,3 +1,7 @@
+import { API_ERROR_CODES } from "pulpe-shared";
+
+import { isApiError } from "@/core/api/api-error";
+import { hasClientKey } from "@/core/crypto/client-key-manager";
 import { queryClient } from "@/core/query/query-client";
 
 import { isVaultKeyRejected } from "./key-rejection";
@@ -23,6 +27,15 @@ export function observeVaultKeyRejection(): () => void {
     // Anything but `unlocked` is already on its way to the PIN screen — the
     // unlock attempt itself answers with this very code on a wrong PIN.
     if (useVaultStore.getState().status !== "unlocked") return;
+    // A request sent without a key while the vault was locking, answered after
+    // the next unlock, says nothing about the key now held.
+    if (
+      isApiError(error) &&
+      error.code === API_ERROR_CODES.AUTH_CLIENT_KEY_MISSING &&
+      hasClientKey()
+    ) {
+      return;
+    }
     void lockVault();
   };
 

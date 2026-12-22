@@ -3,7 +3,6 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Fragment, type ReactNode } from "react";
 import {
   CURRENCY_METADATA,
-  hasCents,
   moneyDifference,
   type SupportedCurrency,
   type TransactionKind,
@@ -13,11 +12,7 @@ import { Button, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { Amount } from "@/core/ui/amount";
-import {
-  formatAmount,
-  formatCompactAmount,
-  formatCompactCurrency,
-} from "@/core/ui/amount-format";
+import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
 import { HeroFigure, HeroProgress } from "@/core/ui/hero";
 import { useFinancialColors, useHeroColors } from "@/core/ui/scheme-colors";
 import { FormModal } from "@/core/ui/sheet";
@@ -78,9 +73,18 @@ export function RealizedBalanceSheet({
   const financial = useFinancialColors();
   const muted = { color: theme.colors.onSurfaceVariant };
   const spent = realized.realizedSpending;
-  const plannedSpending = metrics.totalExpenses - metrics.totalSavings;
-  const pendingIncome = metrics.totalIncome - realized.realizedIncome;
-  const amount = (value: number) => formatCompactCurrency(value, currency);
+  const plannedSpending = moneyDifference(
+    metrics.totalExpenses,
+    metrics.totalSavings,
+  );
+  // To the centime: a float residue of the sums would announce « 0 CHF »
+  // still expected or over plan.
+  const pendingIncome = moneyDifference(
+    metrics.totalIncome,
+    realized.realizedIncome,
+  );
+  const overPlan = moneyDifference(spent, plannedSpending);
+  const amount = (value: number) => formatCurrency(value, currency);
 
   return (
     <FormModal
@@ -125,17 +129,13 @@ export function RealizedBalanceSheet({
             overrun={financial.overBudget}
             height={FLOW_BAR_HEIGHT}
           />
-          {spent > plannedSpending ? (
+          {overPlan > 0 ? (
             <Text variant="labelMedium" style={{ color: financial.overBudget }}>
-              {t("home.realized.overPlan", {
-                amount: amount(spent - plannedSpending),
-              })}
+              {t("home.realized.overPlan", { amount: amount(overPlan) })}
             </Text>
           ) : (
             <Text variant="bodySmall" style={muted}>
-              {t("home.realized.margin", {
-                amount: amount(plannedSpending - spent),
-              })}
+              {t("home.realized.margin", { amount: amount(-overPlan) })}
             </Text>
           )}
         </KindTile>
@@ -245,11 +245,7 @@ function CheckedBalanceCard({
         eyebrow={t("home.realized.checkedBalance")}
         // Centimes when the balance has some, as on iOS: the bridge below adds
         // up to the centime and the hero has to be one of its terms.
-        amount={
-          hasCents(realized.realizedBalance)
-            ? formatAmount(realized.realizedBalance, currency)
-            : formatCompactAmount(realized.realizedBalance, currency)
-        }
+        amount={formatAmount(realized.realizedBalance, currency)}
         currency={CURRENCY_METADATA[currency].symbol}
       />
       {/* The state lives in the sentence, never in the surface (The Two-Zone Rule). */}
@@ -313,7 +309,7 @@ function CheckedBalanceCard({
 
       {(incoming > 0 || outgoing > 0) && (
         <View style={[styles.bridge, { borderTopColor: hero.muted }]}>
-          {/* Centimes always: rounded terms would stop adding up. */}
+          {/* Never rounded to the unit: rounded terms would stop adding up. */}
           <Text
             variant="bodySmall"
             style={[TABULAR_DIGITS, { color: hero.support }]}

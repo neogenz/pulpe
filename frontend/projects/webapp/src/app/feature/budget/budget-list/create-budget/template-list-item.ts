@@ -14,13 +14,13 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatRadioModule } from '@angular/material/radio';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { SupportedCurrency } from 'pulpe-shared';
-import { AppCurrencyPipe } from '@core/currency';
 import { type TemplateViewModel } from './template-view-model';
+import { Amount } from '@ui/amount/amount';
 
 @Component({
   selector: 'pulpe-template-list-item',
   imports: [
-    AppCurrencyPipe,
+    Amount,
     MatCardModule,
     MatRadioModule,
     MatIconModule,
@@ -34,7 +34,7 @@ import { type TemplateViewModel } from './template-view-model';
   template: `
     <mat-card
       appearance="outlined"
-      class="cursor-pointer transition-all hover:shadow-md"
+      class="cursor-pointer transition-[box-shadow,border-color] hover:shadow-md"
       [class.pulpe-template-card-selected]="isSelected()"
       (click)="selectTemplate.emit(templateViewModel().template.id)"
     >
@@ -56,7 +56,9 @@ import { type TemplateViewModel } from './template-view-model';
             ></mat-radio-button>
             <div>
               <div class="flex items-center gap-2">
-                <h3 class="text-title-medium text-on-surface">
+                <h3
+                  class="ph-no-capture amounts-visible text-title-medium text-on-surface"
+                >
                   {{ templateViewModel().template.name }}
                 </h3>
                 @if (templateViewModel().template.isDefault) {
@@ -66,7 +68,9 @@ import { type TemplateViewModel } from './template-view-model';
                 }
               </div>
               @if (templateViewModel().template.description) {
-                <p class="text-body-small text-on-surface-variant mt-1">
+                <p
+                  class="ph-no-capture amounts-visible text-body-small text-on-surface-variant mt-1"
+                >
                   {{ templateViewModel().template.description }}
                 </p>
               }
@@ -87,7 +91,7 @@ import { type TemplateViewModel } from './template-view-model';
                 mode="indeterminate"
                 [attr.aria-label]="'template.calculatingAriaLabel' | transloco"
                 role="progressbar"
-                class="pulpe-loading-indicator pulpe-loading-medium shrink-0"
+                class="pulpe-loading-indicator shrink-0"
                 [diameter]="24"
               ></mat-progress-spinner>
               <div class="text-center md:text-left">
@@ -117,9 +121,10 @@ import { type TemplateViewModel } from './template-view-model';
                 matListItemMeta
                 class="ph-no-capture text-body-medium! font-medium!"
               >
-                {{
-                  templateViewModel().income | appCurrency: currency() : '1.0-0'
-                }}
+                <pulpe-amount
+                  [value]="templateViewModel().income"
+                  [currency]="currency()"
+                />
               </span>
             </mat-list-item>
 
@@ -137,10 +142,10 @@ import { type TemplateViewModel } from './template-view-model';
                 matListItemMeta
                 class="ph-no-capture text-body-medium! font-medium!"
               >
-                {{
-                  templateViewModel().expenses
-                    | appCurrency: currency() : '1.0-0'
-                }}
+                <pulpe-amount
+                  [value]="templateViewModel().expenses"
+                  [currency]="currency()"
+                />
               </span>
             </mat-list-item>
 
@@ -158,10 +163,10 @@ import { type TemplateViewModel } from './template-view-model';
                 matListItemMeta
                 class="ph-no-capture text-body-medium! font-medium!"
               >
-                {{
-                  templateViewModel().netBalance
-                    | appCurrency: currency() : '1.0-0'
-                }}
+                <pulpe-amount
+                  [value]="templateViewModel().netBalance"
+                  [currency]="currency()"
+                />
               </span>
             </mat-list-item>
           </mat-list>

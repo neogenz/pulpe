@@ -11,7 +11,7 @@ checklist rather than a description of a finished release pipeline.
 | --- | ----------------------------------------- | -------------------------------------------------------------------- | ---------------------- |
 | 1   | Expo account + `eas init` + GitHub link   | expo.dev                                                             | every build/workflow   |
 | 2   | Google Play Console account (one-off fee) | play.google.com/console                                              | every submit           |
-| 3   | Play service-account JSON                 | Play Console → API access                                            | `eas submit`           |
+| 3   | Play service-account JSON                 | Play Console → API access                                            | Play upload (fastlane) |
 | 4   | Google OAuth client IDs (web + Android)   | Google Cloud, project `894420283180`                                 | Google sign-in         |
 | 5   | PostHog project key (EU host)             | posthog.com                                                          | analytics + JS errors  |
 | 6   | Backend env on Railway                    | `MIN_ANDROID_VERSION`, `LATEST_ANDROID_VERSION`, `ANDROID_STORE_URL` | force-update gate      |
@@ -73,13 +73,43 @@ Android version as a separate release step.
 
 ## Workflows
 
-One file in `.eas/workflows/` handles distributable builds:
+`.github/workflows/android-distribute.yml` publishes to Google Play. It only
+runs when dispatched by hand (the `/release` skill does it after production is
+finalized), and it never touches the production or beta tracks:
 
-- **`deploy-production.yml`** — pushes to `production` build the AAB and submit
-  it to the Play **internal** track as a **draft**. `production` is the
-  production pointer, advanced only by the release publish job, so a push there
-  is already a deliberate act; the draft status means nothing reaches a user
-  until it is promoted by hand. `main` is the trunk and never builds here.
+- **`internal`** builds the dispatched ref with `eas build --local` on the
+  GitHub runner, then uploads the AAB with fastlane `supply` to the **internal**
+  track, rolled out to internal testers under the release name `version`. The
+  local build still uses the upload key and the remote `versionCode` that EAS
+  owns, but it spends none of the monthly cloud-build quota, and the upload
+  skips the EAS submission queue, which once held a release for three hours.
+- **`promote-alpha`** promotes the internal release to the closed **Alpha**
+  track. With several releases on internal, pass the `versionCode` to promote.
+- **`validate_only`** has Google check the whole change without publishing it.
+  A build run still consumes a `versionCode`, like every build attempt.
+
+```bash
+gh workflow run android-distribute.yml --ref production -f action=internal
+gh workflow run android-distribute.yml --ref production -f action=promote-alpha
+```
+
+GitHub dispatches a workflow only once it exists on `main`, and only from a ref
+that contains it: until a release brings this file to `production`, use
+`--ref main`.
+
+The lanes live in `fastlane/Fastfile`, pinned by `Gemfile.lock`. The jobs run in
+the GitHub environment `android-distribution`, which holds three secrets:
+
+| Secret                      | Value                                                                                                                                                   |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `EXPO_TOKEN`                | expo.dev → account settings → Access tokens (a robot token of the `maximedesogus` account works); lets the build fetch the upload key and `versionCode` |
+| `PLAY_SERVICE_ACCOUNT_JSON` | the full JSON key of the Play service account that `eas submit` used (item 3), pasted as is                                                             |
+| `POSTHOG_CLI_API_KEY`       | the same PostHog personal API key as the EAS variable of that name (see Crash symbols); a Secret EAS variable never reaches a local build               |
+
+A manual fallback stays available: `eas submit -p android --profile production`
+sends an AAB through EAS to the internal track as a draft. `promote-alpha` only
+picks a completed release on its own, so after this fallback pass the
+`versionCode` to promote.
 
 There is no per-pull-request EAS build on purpose. The Free plan meters cloud
 builds per month, and a build on every Android PR spent the quota the
@@ -88,11 +118,6 @@ production AAB needs; the preview APK a PR requires is already built by
 run `eas build -p android -e preview` by hand, or wait for the Play internal
 track. A shareable APK per PR without the quota would be
 `eas build --local` on the runner with an `EXPO_TOKEN`; not wired today.
-
-This is a deliberate divergence from iOS, whose distribution workflow is
-`workflow_dispatch`-only with an explicit SHA. The safety comes from a
-different place on each platform — an explicit trigger there, a draft on a
-closed track here — and both end with a human promoting the build.
 
 `.github/workflows/android-e2e.yml` owns the smoke gate without a paid Expo
 plan. It generates a release APK for x86_64, checks that every native library
@@ -106,6 +131,29 @@ a web build. `expo-router` has an optional ReactDOM peer; without the local
 declaration, Expo Doctor traverses the monorepo and borrows Landing's 19.2.8,
 then reports a duplicate React installation. Landing deliberately remains on
 React/ReactDOM 19.2.8.
+
+## Closed test
+
+A personal Play developer account gets production access only after a closed
+test that keeps at least 12 opted-in testers for 14 consecutive days. The
+counter starts once the twelfth tester has opted in.
+
+- `android-distribute.yml` promotes the internal release to the closed track
+  (`promote-alpha`), and Google reviews every closed release before testers see
+  it. Managed publishing is off, so it reaches testers once approved.
+- The testers of the closed track are the members of the Google Group
+  `pulpe-android-beta`. Link to its About page
+  (<https://groups.google.com/g/pulpe-android-beta/about>): the group home
+  shows a permission error to signed-out visitors, and the About page is
+  readable only while the group setting "who can see the group" is "anyone on
+  the web". A track takes either e-mail lists or groups, never both. Joining the group
+  only makes someone eligible: they count toward the twelve once they have
+  opted in at <https://play.google.com/apps/testing/app.pulpe.android>, which
+  is also where the app installs from.
+- The webapp recruits them: the dashboard shows `pulpe-android-beta-invite` to
+  Android browsers behind the PostHog flag `android_beta_invite`. Turn the flag
+  on only once Google has approved a closed release and the webapp carrying the
+  card is in production; before that the second step leads nowhere.
 
 ## Crash symbols
 
@@ -135,7 +183,11 @@ pnpm dlx eas-cli@latest env:set --environment production --visibility secret --n
 `eu.i.` ingestion host) and `POSTHOG_CLI_PROJECT_ID` are not secret and live in
 the `production` profile of `eas.json`.
 
-To verify an upload happened, search the EAS build log (Run gradlew phase) for
+The GitHub build cannot read that Secret variable, so `android-distribute.yml`
+takes the same key from the `POSTHOG_CLI_API_KEY` secret of the
+`android-distribution` environment.
+
+To verify an upload happened, search the build log (Run gradlew phase) for
 the `PostHogUpload` and `uploadPostHogProguardMappings` tasks, then open PostHog
 → Error tracking → Configuration → Symbol sets: the build adds a Hermes source
 map and a ProGuard mapping for `app.pulpe.android`, `version`, `versionCode`.
@@ -237,9 +289,9 @@ labels are exercised on the exact candidate head.
 
 - **Title** Pulpe · **Category** Finance · **Copy** French
 - Icon: `assets/images/adaptive-icon.png` (adaptive, `#C6F0BA` background)
-- Feature graphic and screenshots: no Android sources exist yet. The iOS store
-  slides live in `~/Desktop/pulpe-marketing/slides/` (a Next.js project) and
-  are the obvious starting point, at Android's aspect ratios.
+- Feature graphic: edited in the Play Console.
+- Phone screenshots: generated from the real app, never edited in the Play
+  Console (see [Store screenshots](#store-screenshots)).
 - **Data safety**: internal-only releases are currently exempt from publishing
   the form, but complete it before any closed, open or production track. Audit
   the current build and privacy policy against this inventory — do not reduce
@@ -263,6 +315,51 @@ labels are exercised on the exact candidate head.
 Once the listing is published, its URL becomes `ANDROID_STORE_URL` on the
 backend (item 7). Until that variable is set, the force-update gate has no
 destination: it will still block the app, but its button has nowhere to go.
+
+## Store screenshots
+
+The six phone screenshots of the listing are the App Store ones on Android:
+the same headlines, around captures of the real app taken on every release
+that ships Android changes.
+
+```bash
+pnpm --filter pulpe-android store:screenshots
+```
+
+It needs this workspace's backend on port 3000 and the local Supabase with its
+seed; it starts neither. It builds a release APK against them, boots the
+dedicated `Pulpe_Play_Captures` emulator without a window, signs in to
+`demo@pulpe.test`, and runs `maestro/store-screenshots.yaml` once per language
+folder of `fastlane/metadata/android/`, with a fixed status bar (9:41, full
+battery). `landing/scripts/generate-store-screenshots.ts` then frames each
+capture under its headline and writes
+`fastlane/metadata/android/<language>/images/phoneScreenshots/`, and
+`fastlane/metadata/android/screenshots-version` records the app version they
+show. Look at every image before committing them: a loading state, a toast, a
+text cut off or figures that differ from the App Store visuals (a negative
+year-end balance) is a reason to run it again, not to ship it. The script runs
+on macOS only and needs the `system-images;android-36;google_apis_playstore;arm64-v8a`
+image installed.
+
+- **Upload.** The `internal` lane uploads these screenshots with the AAB, in the
+  same Play edit, so `validate_only` checks both. Leading images already
+  identical on Play stay; from the first one that changed, the rest are sent
+  again in order. The listing text and the feature graphic stay in the Play
+  Console.
+- **Freshness.** The `internal` job of `android-distribute.yml` stops before
+  the build when `screenshots-version` differs from `app.json`'s version.
+- **Languages.** Each folder is a Play listing language and must already exist
+  in the Play Console, because the upload never writes listing text (a folder
+  without a listing would publish an empty translation). Today: `fr-FR`. After
+  adding a translation in the Play Console, generate its folder once with
+  `pnpm --filter pulpe-android store:screenshots de-DE` (or `it-IT`, `en-US`);
+  it then joins every refresh. Headlines live in the generator, French first.
+- **Seed.** The seed only holds 2026 budgets, so the emulator clock is pinned
+  to Saturday 7 November 2026, the day the App Store captures show. Every row
+  a test or a hand edit adds to `demo@pulpe.test` lands in the captures too
+  (a few transfers in December are enough to turn the year-end balance
+  negative): capture from a freshly seeded database (`bun run supabase:reset`
+  in `backend-nest`).
 
 ## Release notes
 

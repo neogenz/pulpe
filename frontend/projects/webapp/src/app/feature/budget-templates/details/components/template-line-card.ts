@@ -49,11 +49,11 @@ import { FinancialLineCard } from '@pattern/financial-line-card';
           </button>
           <button
             mat-menu-item
-            class="text-error"
+            class="warn-theme"
             (click)="delete.emit(line().id)"
             [attr.data-testid]="'delete-template-line-' + line().id"
           >
-            <mat-icon matMenuItemIcon class="text-error">delete</mat-icon>
+            <mat-icon matMenuItemIcon>delete</mat-icon>
             <span>{{ 'common.delete' | transloco }}</span>
           </button>
         </mat-menu>

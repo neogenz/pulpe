@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { type InfoLogger, InjectInfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { PAY_DAY_MIN } from 'pulpe-shared';
+import type { NamedSideAccount } from '@common/utils/side-accounts';
 import {
   BUDGET_REPOSITORY,
   type BudgetRepositoryPort,
@@ -11,6 +12,7 @@ import {
   calculateRolloverFromBudgets,
 } from '../domain/budget.formulas';
 import type { Budget, BudgetForExport } from '../domain/budget.entity';
+import { separatedSections } from '../domain/separated-sections';
 
 @Injectable()
 export class ExportAllBudgetsUseCase {
@@ -33,9 +35,15 @@ export class ExportAllBudgetsUseCase {
       endingBalance: b.endingBalance ?? 0,
     }));
 
+    const sideAccounts = await this.repo.fetchSideAccounts('exportAllBudgets');
     const budgetsWithDetails = await Promise.all(
       budgets.map((budget) =>
-        this.enrichBudgetForExport(budget, payDayOfMonth, budgetsForRollover),
+        this.enrichBudgetForExport(
+          budget,
+          payDayOfMonth,
+          budgetsForRollover,
+          sideAccounts,
+        ),
       ),
     );
 
@@ -61,9 +69,13 @@ export class ExportAllBudgetsUseCase {
       year: number;
       endingBalance: number;
     }[],
+    sideAccounts: readonly NamedSideAccount[],
   ): Promise<BudgetForExport> {
-    const { transactions, budgetLines } = await this.repo.fetchBudgetData(
-      budget.id,
+    const data = await this.repo.fetchBudgetData(budget.id, sideAccounts);
+    const { transactions, budgetLines, separatedAccounts } = separatedSections(
+      data.budgetLines,
+      data.transactions,
+      data.accounts,
     );
 
     const rolloverData = calculateRolloverFromBudgets(
@@ -92,6 +104,7 @@ export class ExportAllBudgetsUseCase {
       budget,
       budgetLines,
       transactions,
+      separatedAccounts,
       rollover: rolloverData.rollover,
       previousBudgetId: rolloverData.previousBudgetId,
       remaining,

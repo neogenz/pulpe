@@ -32,10 +32,10 @@ struct FormattersLocaleSplitTests {
     }
 
     @Test(arguments: SupportedLocale.allCases)
-    func currencyFormatter_neverFollowsTheInterfaceLanguage(_ language: SupportedLocale) {
+    func amountFormatter_neverFollowsTheInterfaceLanguage(_ language: SupportedLocale) {
         let uiLocale = AppLocale.uiLocale(for: language)
 
-        let formatter = Formatters.currencyFormatter(for: .chf)
+        let formatter = Formatters.amountFormatter(for: .chf)
 
         #expect(formatter.locale.identifier == "fr_CH")
         #expect(formatter.locale.identifier != uiLocale.identifier || language == .fr)
@@ -107,6 +107,14 @@ struct FormattersLocaleSplitTests {
 
         #expect(german.contains("1.") && german.contains("August"))
         #expect(english.contains("1") && english.contains("August"))
+    }
+
+    @Test func dayMonthLabel_withYear_keepsTheDeclension() throws {
+        let first = try #require(Self.august1)
+        let fifth = try #require(Self.march5)
+
+        #expect(Formatters.dayMonthLabel(for: first, in: .fr, withYear: true) == "1er août 2026")
+        #expect(Formatters.dayMonthLabel(for: fifth, in: .fr, withYear: true) == "5 mars 2026")
     }
 
     @Test func dayMonthLabel_otherDays_areNotDeclined() throws {

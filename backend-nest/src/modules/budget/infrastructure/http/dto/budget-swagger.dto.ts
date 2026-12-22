@@ -10,6 +10,7 @@ import {
   budgetDeleteQuerySchema,
   budgetDeletionImpactResponseSchema,
   budgetDetailsResponseSchema,
+  earlierSeparatedMovementsResponseSchema,
   listBudgetsQuerySchema,
   budgetSparseListResponseSchema,
 } from 'pulpe-shared';
@@ -35,6 +36,9 @@ export class BudgetDeletionImpactResponseDto extends createZodDto(
 ) {}
 export class BudgetDetailsResponseDto extends createZodDto(
   budgetDetailsResponseSchema,
+) {}
+export class EarlierSeparatedMovementsResponseDto extends createZodDto(
+  earlierSeparatedMovementsResponseSchema,
 ) {}
 export class ListBudgetsQueryDto extends createZodDto(listBudgetsQuerySchema) {}
 export class BudgetSparseListResponseDto extends createZodDto(

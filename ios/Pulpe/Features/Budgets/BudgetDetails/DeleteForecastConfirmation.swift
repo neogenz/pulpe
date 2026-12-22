@@ -9,22 +9,25 @@ struct DeleteForecastConfirmation: ViewModifier {
     let transactionsByLineId: [String: [Transaction]]
     let currency: SupportedCurrency
     let onConfirm: (BudgetLine) -> Void
+    @Environment(AssetStore.self) private var assetStore
+    @Environment(FeatureFlagsStore.self) private var featureFlags
 
     func body(content: Content) -> some View {
         content.sheet(item: $line) { line in
-            let figures = dataStore.impactOfRemoving(lineId: line.id)
+            let figures = dataStore.impactOfRemoving(lineId: line.id) {
+                assetStore.informing($0, flagEnabled: featureFlags.isNetWorthEnabled)
+            }
+            let blockSpeaks = figures.tone != .neutral || !figures.accounts.isEmpty
             ImpactConfirmSheet(
                 title: AppLocale.string("Supprimer \(line.name) ?"),
                 message: Self.message(
                     line: line,
                     movements: transactionsByLineId[line.id] ?? [],
                     month: dataStore.budget?.month,
-                    disponibleMoves: figures.tone != .neutral,
+                    disponibleMoves: blockSpeaks,
                     currency: currency
                 ),
-                impact: figures.tone == .neutral
-                    ? nil
-                    : .init(title: figures.title(currency: currency), figures: figures),
+                impact: blockSpeaks ? .init(title: figures.title(currency: currency), figures: figures) : nil,
                 note: AppLocale.string("Tu auras quelques secondes pour annuler."),
                 currency: currency,
                 isDestructive: true,
@@ -33,6 +36,7 @@ struct DeleteForecastConfirmation: ViewModifier {
                     accessibilityIdentifier: "deleteForecastConfirmButton"
                 ) { onConfirm(line) }
             )
+            .task { if featureFlags.isNetWorthEnabled { await assetStore.loadIfNeeded() } }
         }
     }
 

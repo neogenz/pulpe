@@ -372,21 +372,40 @@ export function buildAttachmentPlan(
 export interface AttachmentOptionGroup {
   readonly kind: TransactionKind;
   readonly kindKey: string;
+  /** The separated account the Prévisions belong to, `null` for the budget's. */
+  readonly accountName: string | null;
   readonly lines: readonly TransactionImportBudgetLine[];
 }
 
-/** The menu of Prévisions an operation may go to, one group per compatible kind. */
+/**
+ * The menu of Prévisions an operation may go to, one group per compatible kind,
+ * then one per separated account and kind (CA12).
+ */
 export function buildAttachmentOptions(
   operation: Pick<TransactionImportOperation, 'kind'>,
   budgetLines: readonly TransactionImportBudgetLine[],
 ): AttachmentOptionGroup[] {
-  return TRANSACTION_IMPORT_ATTACHABLE_KINDS[operation.kind]
-    .map((kind) => ({
-      kind,
-      kindKey: `transactionKind.${kind}`,
-      lines: budgetLines.filter((line) => line.kind === kind),
-    }))
-    .filter((group) => group.lines.length > 0);
+  const accountNames = [
+    ...new Set(
+      budgetLines.flatMap((line) =>
+        line.separatedAccountName ? [line.separatedAccountName] : [],
+      ),
+    ),
+  ].sort((a, b) => a.localeCompare(b, 'fr'));
+  return [null, ...accountNames].flatMap((accountName) =>
+    TRANSACTION_IMPORT_ATTACHABLE_KINDS[operation.kind]
+      .map((kind) => ({
+        kind,
+        kindKey: `transactionKind.${kind}`,
+        accountName,
+        lines: budgetLines.filter(
+          (line) =>
+            line.kind === kind &&
+            (line.separatedAccountName ?? null) === accountName,
+        ),
+      }))
+      .filter((group) => group.lines.length > 0),
+  );
 }
 
 const MATCH_REASON_KEYS: Record<

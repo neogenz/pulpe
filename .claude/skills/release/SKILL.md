@@ -48,13 +48,14 @@ Use the user's invocation text as the argument (`$ARGUMENTS` in Claude Code, the
 
 Run this before modifying release files. A failed check stops the workflow without changing local or remote state.
 
-1. Require a clean, synchronized `main` worktree and fetch the release branches and tags:
+1. Require a clean worktree on `main`, or detached at `origin/main`, and fetch the release branches and tags. When `main` is already checked out elsewhere (a release run from a separate worktree), first run `git fetch origin main && git switch --detach origin/main`:
 
    ```bash
    test -z "$(git status --porcelain)"
    git fetch origin main production --tags
 
-   test "$(git branch --show-current)" = main
+   BASE_BRANCH=$(git branch --show-current)
+   test "$BASE_BRANCH" = main || test -z "$BASE_BRANCH"
    test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
    node .github/scripts/check-release-lineage.mjs "$(git rev-parse origin/production)" "$(git rev-parse HEAD)"
    ```
@@ -69,6 +70,7 @@ Run this before modifying release files. A failed check stops the workflow witho
    gh workflow view production.yml --repo neogenz/pulpe >/dev/null
    gh workflow view production-finalize.yml --repo neogenz/pulpe >/dev/null
    gh workflow view ios-distribute.yml --repo neogenz/pulpe >/dev/null
+   gh workflow view android-distribute.yml --repo neogenz/pulpe >/dev/null
    SECRET_NAMES=$(gh secret list --repo neogenz/pulpe --json name --jq '.[].name')
    grep -qx PULPE_RELEASE_APP_ID <<< "$SECRET_NAMES"
    grep -qx PULPE_RELEASE_APP_PRIVATE_KEY <<< "$SECRET_NAMES"
@@ -81,6 +83,14 @@ Run this before modifying release files. A failed check stops the workflow witho
    The environment still scopes production database credentials, but it must not contain a reviewer gate: Step 5 approval is the release authorization. A reviewer rule here would reintroduce a second manual action and must be removed during the one-time automation cutover, never during an active release.
 
    Missing workflow or secret names stops preparation before any release file changes.
+
+3. Read the pending floors in `docs/VERSIONING.md` § « Planchers en attente ». For each one that this release delivers, propose the `MIN_*` raise in the Step 5 proposal with its platform order (iOS may be armed in advance, Android only once the version is available on Play). NEVER change a `MIN_*` without the user's explicit confirmation of that raise.
+
+4. If `landing/**` changed since `origin/production`, check the sources the site cites and open each link it lists in a browser. Replace a dead one through a normal PR to `main` before releasing, because Step 8 does not stage pages:
+
+   ```bash
+   (cd landing && pnpm check:links)
+   ```
 
 ### Step 1: Determine base reference
 
@@ -461,7 +471,8 @@ Execute ONLY after user confirms.
 
    ```bash
    git fetch origin main
-   test "$(git branch --show-current)" = main
+   BASE_BRANCH=$(git branch --show-current)
+   test "$BASE_BRANCH" = main || test -z "$BASE_BRANCH"
    test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
    test -z "$(git branch --list "release/vX.Y.Z")"
    test -z "$(git ls-remote --heads origin "refs/heads/release/vX.Y.Z")"
@@ -507,6 +518,8 @@ Execute ONLY after user confirms.
    node .github/scripts/validate-release-manifest.mjs \
      --file .release/manifest.json --product-version X.Y.Z
    ```
+
+7. **Play Store screenshots** (only if Step 3 found version-bumping commits under `android/` or `shared/`): regenerate them on the bumped version with the `refresh-pulpe-play-store-captures` skill, so the Play upload of Step 9.6 shows this app and passes its freshness check. It takes about 15 minutes and stops on a stale local database, which only Maxime resets.
 
 ### Step 7: Quality check
 
@@ -580,6 +593,9 @@ git add ios/project.yml
 
 # Only if a new iOS marketing version is approved:
 git add ios/app-store-release.json
+
+# Only if Step 6.7 regenerated the Play Store screenshots:
+git add android/fastlane/metadata/android/
 ```
 
 Run `git status` and confirm only the expected files are staged. If anything unrelated landed in the staging area (an unrelated edit you forgot, an untracked file `git add .changeset/` accidentally picked up), unstage it before continuing — release commits should be 100% mechanical.
@@ -640,9 +656,34 @@ The Step 5 approval already authorized this handoff. Do not ask again.
 
    Verify the head still equals `RELEASE_SHA` and auto-merge is enabled (or the PR already merged that exact head). Do not use `--admin`, change the approved head or bypass CI. A changed base that invalidates the one-commit topology stops production.
 
-4. Follow the single `main`-push Actions run: staging → production → GitHub publication → optional iOS App Review with `AFTER_APPROVAL`. There is no routine dispatch or second approval. Exact SHA/notes checks remain at mutation boundaries. See [deployment operations](../../../../docs/DEPLOYMENT.md#release-process) for setup, concurrency and failure handling.
+4. Follow the single `main`-push Actions run named `✅ Staging Ready (shadow)`: staging → production → GitHub publication → optional iOS App Review with `AFTER_APPROVAL`. Other runs on the same merge commit (CodeQL `Push on main`, Dependabot updates) say nothing about the release. Merge nothing else into `main` while the release PR is open: a moved base breaks the one-commit topology and stops the release. There is no routine dispatch or second approval. Exact SHA/notes checks remain at mutation boundaries. See [deployment operations](../../../../docs/DEPLOYMENT.md#release-process) for setup, concurrency and failure handling.
 
 5. Read back production SHA, provider identities, annotated tag, exact GitHub notes and—when included—the iOS build and App Review state. Any ambiguity stops automatic mutation; do not rerun upload/submission or invent a replacement build. A failed run is not a completed release.
+
+6. **Android** (only if Step 3 found version-bumping commits (`feat`, `fix`, `perf`, breaking) under `android/` or `shared/`, which the app bundles): once step 5 confirmed `origin/production` at the release commit, publish it to Google Play. The Step 5 approval covers it. The first run builds the AAB on the runner and uploads it to the internal track, with the phone screenshots of Step 6.7 (it stops before the build if they show another version); the second promotes it to the closed Alpha track. The whole block lasts longer than a Bash call may, so run it with `run_in_background: true` and wait for its completion notification:
+
+   ```bash
+   set -euo pipefail
+   ANDROID_SECRETS=$(gh secret list --repo neogenz/pulpe --env android-distribution --json name --jq '.[].name')
+   for secret in EXPO_TOKEN PLAY_SERVICE_ACCOUNT_JSON POSTHOG_CLI_API_KEY; do
+     grep -qx "$secret" <<< "$ANDROID_SECRETS"
+   done
+
+   publish_android() {
+     local before run_id tries=0
+     before=$(gh run list --repo neogenz/pulpe --workflow android-distribute.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
+     gh workflow run android-distribute.yml --repo neogenz/pulpe --ref production -f action="$1"
+     until run_id=$(gh run list --repo neogenz/pulpe --workflow android-distribute.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0') && [ "$run_id" != "$before" ]; do
+       tries=$((tries + 1)); [ "$tries" -le 60 ] || { echo "no android-distribute run appeared" >&2; return 1; }
+       sleep 5
+     done
+     gh run watch "$run_id" --repo neogenz/pulpe --exit-status
+   }
+   publish_android internal
+   publish_android promote-alpha
+   ```
+
+   The build takes about 35 minutes on the runner and consumes one EAS `versionCode` per attempt, even a failed one. A failed `internal` run may be dispatched again. Before dispatching a failed `promote-alpha` again, check in the Play Console whether the release already reached Alpha. Google reviews the Alpha release before testers get it (up to 7 days). Never publish to the production or beta tracks from this skill. Setup and secrets: `android/docs-android/RELEASE.md#workflows`.
 
 ## Maintenance: Re-align an already published GitHub Release
 

@@ -18,6 +18,10 @@ export interface Transaction {
   id: string;
   budgetId: string;
   budgetLineId: string | null;
+  /** PUL-378 : toujours nul sur un mouvement rattaché, qui suit sa prévision. */
+  accountId: string | null;
+  /** PUL-396 : compte d'en face d'un mouvement libre, toujours nul si rattaché. */
+  assetId: string | null;
   name: string;
   amount: number;
   originalAmount: number | null;
@@ -53,6 +57,8 @@ export interface SpreadSourceTransaction {
   /** Owner of the parent budget — application-layer IDOR guard (defense-in-depth vs RLS). */
   userId: string;
   budgetLineId: string | null;
+  accountId: string | null;
+  assetId: string | null;
   month: number;
   year: number;
   name: string;
@@ -71,6 +77,8 @@ export interface TransactionCreateInput {
   id?: string;
   budgetId: string;
   budgetLineId?: string | null;
+  accountId?: string | null;
+  assetId?: string | null;
   name: string;
   amount: number;
   originalAmount?: number | null;
@@ -96,6 +104,8 @@ export interface TransactionCreateInput {
  * Currency metadata fields use `undefined` to mean "do not touch", `null` to mean "clear".
  */
 export interface TransactionUpdatePatch {
+  accountId?: string | null;
+  assetId?: string | null;
   name?: string;
   amount?: number;
   originalAmount?: number | null;
@@ -122,6 +132,8 @@ export interface TransactionUpdatePatch {
 export interface TransactionMutationContext {
   budgetId: string;
   budgetLineId: string | null;
+  accountId: string | null;
+  assetId: string | null;
   kind: TransactionKind;
   amount: number;
   sourceSavingsGoalId: string | null;
@@ -156,6 +168,7 @@ export interface TransactionSearchTransactionRow {
   kind: string;
   transactionDate: string;
   budgetId: string;
+  accountId: string | null;
   budget: { description: string; month: number; year: number } | null;
   tagIds: string[];
 }
@@ -167,6 +180,7 @@ export interface TransactionSearchBudgetLineRow {
   kind: string;
   recurrence: 'fixed' | 'one_off';
   budgetId: string;
+  accountId: string | null;
   budget: { description: string; month: number; year: number } | null;
   tagIds: string[];
 }

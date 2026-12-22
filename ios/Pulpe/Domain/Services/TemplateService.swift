@@ -5,8 +5,15 @@ import Foundation
 protocol TemplateServicing: Sendable {
     func getTemplate(id: String) async throws -> BudgetTemplate
     func getTemplateLines(templateId: String) async throws -> [TemplateLine]
+    func getTemplateLinesBySide(templateId: String) async throws -> TemplateLinesResponse
     func checkTemplateUsage(id: String) async throws -> TemplateUsageData
     func deleteTemplate(id: String) async throws
+}
+
+extension TemplateServicing {
+    func getTemplateLinesBySide(templateId: String) async throws -> TemplateLinesResponse {
+        TemplateLinesResponse(data: try await getTemplateLines(templateId: templateId))
+    }
 }
 
 /// Service for budget template API operations
@@ -74,6 +81,11 @@ actor TemplateService: TemplateServicing {
 
     /// Get all lines for a template
     func getTemplateLines(templateId: String) async throws -> [TemplateLine] {
+        try await getTemplateLinesBySide(templateId: templateId).data
+    }
+
+    /// The budget's lines and, apart, the lines of each separated account.
+    func getTemplateLinesBySide(templateId: String) async throws -> TemplateLinesResponse {
         try await apiClient.request(.templateLines(templateId: templateId), method: .get)
     }
 

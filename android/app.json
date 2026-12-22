@@ -2,7 +2,7 @@
   "expo": {
     "name": "Pulpe",
     "slug": "pulpe",
-    "version": "0.60.0",
+    "version": "0.67.0",
     "orientation": "portrait",
     "scheme": "pulpe",
     "userInterfaceStyle": "automatic",
@@ -47,7 +47,7 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 240,
           "resizeMode": "contain",
-          "backgroundColor": "#EFF3EE",
+          "backgroundColor": "#F2F1EC",
           "dark": {
             "backgroundColor": "#121611"
           }

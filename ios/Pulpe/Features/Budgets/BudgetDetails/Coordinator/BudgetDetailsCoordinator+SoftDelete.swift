@@ -44,7 +44,7 @@ extension BudgetDetailsCoordinator {
     ) {
         guard !line.isChecked, line.kind.isOutflow else { return }
 
-        let consumed = dataStore.transactions
+        let consumed = dataStore.storedTransactions
             .filter { $0.budgetLineId == line.id && $0.isChecked && $0.kind.isOutflow }
             .reduce(Decimal.zero) { $0 + $1.amount }
         let effective = max(line.amount, consumed)
@@ -116,11 +116,11 @@ extension BudgetDetailsCoordinator {
         guard let pending = mutationQueue.popLast() else { return }
         switch pending {
         case .transaction(let restored):
-            if !dataStore.transactions.contains(where: { $0.id == restored.id }) {
+            if !dataStore.storedTransactions.contains(where: { $0.id == restored.id }) {
                 dataStore.appendTransaction(restored)
             }
         case .budgetLine(let restored):
-            if !dataStore.budgetLines.contains(where: { $0.id == restored.id }) {
+            if !dataStore.storedBudgetLines.contains(where: { $0.id == restored.id }) {
                 dataStore.appendBudgetLine(restored)
             }
         }
@@ -159,19 +159,38 @@ extension BudgetDetailsCoordinator {
         guard !mutationQueue.isEmpty else { return details }
         var lineIds = Set<String>()
         var txIds = Set<String>()
+        var freedAccounts = [String: String]()
         for pending in mutationQueue.pendingSoftDeletions {
             switch pending {
             case .transaction(let tx):
                 txIds.insert(tx.id)
             case .budgetLine(let line):
                 lineIds.insert(line.id)
+                freedAccounts[line.id] = line.accountId
             }
         }
-        return BudgetDetails(
-            budget: details.budget,
-            transactions: details.transactions.filter { !txIds.contains($0.id) },
-            budgetLines: details.budgetLines.filter { !lineIds.contains($0.id) }
-        )
+        // Reals of a removed prévision keep its account, as the server trigger does on commit.
+        func keepingAccount(_ transactions: [Transaction]) -> [Transaction] {
+            transactions.filter { !txIds.contains($0.id) }.map { transaction in
+                guard transaction.accountId == nil, let id = transaction.budgetLineId,
+                      let accountId = freedAccounts[id] else { return transaction }
+                var carried = transaction
+                carried.accountId = accountId
+                return carried
+            }
+        }
+        var filtered = details
+        filtered.transactions = keepingAccount(details.transactions)
+        filtered.budgetLines = details.budgetLines.filter { !lineIds.contains($0.id) }
+        filtered.separatedAccounts = details.separatedAccounts.map {
+            SeparatedAccountMovements(
+                accountId: $0.accountId,
+                accountName: $0.accountName,
+                budgetLines: $0.budgetLines.filter { !lineIds.contains($0.id) },
+                transactions: keepingAccount($0.transactions)
+            )
+        }
+        return filtered
     }
 
     /// Finalize pending soft-deletions before the screen navigates to another

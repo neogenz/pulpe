@@ -32,7 +32,9 @@ export interface LinkedDeletionChoiceDialogData {
     <h2 mat-dialog-title>{{ data.title }}</h2>
 
     <mat-dialog-content>
-      <p class="whitespace-pre-line text-body-large text-on-surface">
+      <p
+        class="ph-no-capture whitespace-pre-line text-body-large text-on-surface"
+      >
         {{ data.message }}
       </p>
     </mat-dialog-content>
@@ -48,7 +50,7 @@ export interface LinkedDeletionChoiceDialogData {
       </button>
       <button
         matButton="filled"
-        class="delete-pair w-full"
+        class="warn-theme w-full"
         (click)="choosePair()"
         data-testid="linked-deletion-delete-pair"
       >
@@ -67,11 +69,6 @@ export interface LinkedDeletionChoiceDialogData {
     .choices {
       flex-direction: column;
       align-items: stretch;
-    }
-
-    .delete-pair {
-      --mat-button-filled-container-color: var(--mat-sys-error);
-      --mat-button-filled-label-text-color: var(--mat-sys-on-error);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

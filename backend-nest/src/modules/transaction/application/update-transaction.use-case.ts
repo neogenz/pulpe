@@ -18,12 +18,51 @@ import {
   TRANSACTION_REPOSITORY,
   type TransactionRepositoryPort,
 } from '../domain/ports/transaction-repository.port';
+import { assetIdPatchForKind } from '@common/utils/asset-link';
+import {
+  assertAccountChoice,
+  assertCounterpartChoice,
+} from '@common/utils/side-accounts';
+import {
+  USER_REPOSITORY,
+  type UserRepositoryPort,
+} from '@modules/user/domain/ports/user-repository.port';
 import { TransactionInvariants } from '../domain/transaction.invariants';
 import type {
   Transaction,
   TransactionMutationContext,
   TransactionUpdatePatch,
 } from '../domain/transaction.entity';
+
+/** Absent keeps the account (CA26); an allocated movement stores none (CA4). */
+function accountPatch(
+  accountId: string | null | undefined,
+  context: TransactionMutationContext | null,
+): Pick<TransactionUpdatePatch, 'accountId'> {
+  if (accountId === undefined || context?.budgetLineId) return {};
+  return { accountId };
+}
+
+/**
+ * PUL-396: absent keeps `assetId` (unless kind changed without an explicit
+ * replacement); allocated movements and savings-goal withdrawals never carry
+ * one (the withdrawal RPC payload schema is strict and rejects `asset_id`).
+ */
+function assetPatch(
+  dto: Pick<TransactionUpdate, 'kind' | 'assetId'>,
+  context: TransactionMutationContext | null,
+): Pick<TransactionUpdatePatch, 'assetId'> {
+  if (
+    !context ||
+    context.budgetLineId ||
+    context.sourceSavingsGoalId ||
+    context.sourceSavingsGoalName
+  ) {
+    return {};
+  }
+  const ruledAssetId = assetIdPatchForKind(dto.kind, context.kind, dto.assetId);
+  return ruledAssetId !== undefined ? { assetId: ruledAssetId } : {};
+}
 
 @Injectable()
 export class UpdateTransactionUseCase {
@@ -36,9 +75,27 @@ export class UpdateTransactionUseCase {
     private readonly budgetRecalculation: BudgetRecalculationPort,
     @Inject(SAVINGS_GOAL_WITHDRAWAL_POLICY)
     private readonly withdrawalPolicy: SavingsGoalWithdrawalPolicyPort,
+    @Inject(USER_REPOSITORY)
+    private readonly userRepo: UserRepositoryPort,
     @InjectInfoLogger(UpdateTransactionUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
+
+  /** An allocated movement follows its prévision's account: nothing to check. */
+  async #assertAccountChoice(
+    id: string,
+    requested: string | null | undefined,
+    context: TransactionMutationContext | null,
+    userId: string,
+  ): Promise<void> {
+    if (!context || context.budgetLineId) return;
+    await assertAccountChoice(
+      () => this.userRepo.findSideAccounts(),
+      requested,
+      context.accountId,
+      { operation: 'transaction.update', userId, entityId: id },
+    );
+  }
 
   async execute(
     id: string,
@@ -54,9 +111,13 @@ export class UpdateTransactionUseCase {
 
     await this.#assertKindKeepsForecast(dto, context, user.id);
 
+    await this.#assertAccountChoice(id, dto.accountId, context, user.id);
+
     const withRate = await this.currencyService.overrideExchangeRate(dto);
 
     const patch: TransactionUpdatePatch = {
+      ...accountPatch(withRate.accountId, context),
+      ...assetPatch(withRate, context),
       ...(withRate.amount !== undefined && { amount: withRate.amount }),
       ...(withRate.name !== undefined && { name: withRate.name }),
       ...(withRate.kind !== undefined && { kind: withRate.kind }),
@@ -77,6 +138,30 @@ export class UpdateTransactionUseCase {
         exchangeRate: withRate.exchangeRate,
       }),
     };
+
+    if (
+      context &&
+      !context.budgetLineId &&
+      !context.sourceSavingsGoalId &&
+      !context.sourceSavingsGoalName
+    ) {
+      await assertCounterpartChoice(
+        () => this.userRepo.findSideAccounts(),
+        {
+          kind: patch.kind ?? context.kind,
+          accountId:
+            patch.accountId !== undefined ? patch.accountId : context.accountId,
+          assetId:
+            patch.assetId !== undefined ? patch.assetId : context.assetId,
+        },
+        {
+          kind: context.kind,
+          accountId: context.accountId,
+          assetId: context.assetId,
+        },
+        { operation: 'transaction.update', userId: user.id, entityId: id },
+      );
+    }
 
     const entity = await this.updateUnderPolicy(id, patch, context, user);
 

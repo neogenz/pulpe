@@ -40,10 +40,12 @@ import type {
   AllocatedTransactionsDialogData,
   AllocatedTransactionsDialogResult,
 } from './dialog';
+import { Amount } from '@ui/amount/amount';
 
 @Component({
   selector: 'pulpe-allocated-transactions-bottom-sheet',
   imports: [
+    Amount,
     MatButtonModule,
     MatDividerModule,
     MatIconModule,
@@ -71,7 +73,7 @@ import type {
       <!-- Header -->
       <div class="flex justify-between items-center">
         <h2
-          class="text-title-large text-on-surface m-0"
+          class="ph-no-capture amounts-visible text-title-large text-on-surface m-0"
           data-testid="sheet-title"
         >
           {{ data.budgetLine.name }}
@@ -115,7 +117,10 @@ import type {
             [class.text-financial-expense]="data.budgetLine.kind === 'expense'"
             [class.text-financial-savings]="data.budgetLine.kind === 'saving'"
           >
-            {{ consumption().consumed | appCurrency: currency() : '1.0-2' }}
+            <pulpe-amount
+              [value]="consumption().consumed"
+              [currency]="currency()"
+            />
           </div>
         </div>
         <!-- Prévu -->
@@ -124,7 +129,10 @@ import type {
             {{ 'budget.tablePlanned' | transloco }}
           </div>
           <div class="text-title-small font-semibold ph-no-capture">
-            {{ data.budgetLine.amount | appCurrency: currency() : '1.2-2' }}
+            <pulpe-amount
+              [value]="data.budgetLine.amount"
+              [currency]="currency()"
+            />
           </div>
           <pulpe-original-amount-line
             [originalAmount]="data.budgetLine.originalAmount"
@@ -143,7 +151,10 @@ import type {
             [class.text-error]="consumption().remaining < 0"
             [class.text-financial-income]="consumption().remaining >= 0"
           >
-            {{ consumption().remaining | appCurrency: currency() : '1.0-2' }}
+            <pulpe-amount
+              [value]="consumption().remaining"
+              [currency]="currency()"
+            />
           </div>
         </div>
       </div>
@@ -158,14 +169,13 @@ import type {
         />
         <div class="text-label-small text-on-surface-variant text-center mt-1">
           @if (progress.key === 'budgetLine.exceededBy') {
-            <span class="text-financial-over-budget">
+            <span class="ph-no-capture text-financial-over-budget">
               {{
                 progress.key
                   | transloco
                     : {
                         amount:
-                          (progress.params.amount
-                          | appCurrency: currency() : '1.0-2'),
+                          (progress.params.amount | appCurrency: currency()),
                       }
               }}
             </span>
@@ -212,7 +222,7 @@ import type {
                   <span
                     class="text-body-medium font-semibold whitespace-nowrap ph-no-capture"
                   >
-                    {{ tx.amount | appCurrency: currency() : '1.2-2' }}
+                    <pulpe-amount [value]="tx.amount" [currency]="currency()" />
                   </span>
                   <button
                     matIconButton
@@ -229,9 +239,9 @@ import type {
                     [attr.aria-label]="
                       'budget.deleteTransactionAriaLabel' | transloco
                     "
-                    class="text-error"
+                    class="warn-theme"
                   >
-                    <mat-icon class="text-error">delete</mat-icon>
+                    <mat-icon>delete</mat-icon>
                   </button>
                 </div>
                 <div class="flex items-center justify-between gap-2">
@@ -263,7 +273,7 @@ import type {
       @if (data.budgetLine.spreadGroupId) {
         <mat-divider class="my-1" />
         <div class="flex items-center gap-2">
-          <mat-icon class="text-primary shrink-0">timelapse</mat-icon>
+          <mat-icon class="text-primary! shrink-0">timelapse</mat-icon>
           <h3 class="text-title-small font-semibold">
             {{
               'budgetLine.spread.sectionTitle'
@@ -352,7 +362,7 @@ export class AllocatedTransactionsBottomSheet {
   // (budget-items-container) sets the spreadGroupId on open so the resource loads.
   protected readonly spreadOccurrences = this.store.spreadOccurrenceViewModels;
   protected readonly spreadTracker = this.store.spreadTracker;
-  protected readonly isCurrentPeriod = this.store.isViewingSpreadCurrentPeriod;
+  protected readonly isCurrentPeriod = this.store.isViewingCurrentPeriod;
 
   protected readonly consumptionPercentage = computed(() =>
     this.data.budgetLine.amount > 0

@@ -14,11 +14,11 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visibility.service';
-import { AppCurrencyPipe } from '@core/currency';
 import { TagApi } from '@core/tag';
 import { StateCard } from '@ui/state-card/state-card';
 import type { SupportedCurrency, Tag, TagHistoryMonths } from 'pulpe-shared';
 import { TagHistoryChart } from './tag-history-chart';
+import { Amount } from '@ui/amount/amount';
 
 const MASKED_VALUE = '•••••';
 
@@ -33,6 +33,7 @@ export interface TagHistoryDialogData {
 @Component({
   selector: 'pulpe-tag-history-dialog',
   imports: [
+    Amount,
     MatButtonModule,
     MatDialogModule,
     MatFormFieldModule,
@@ -71,7 +72,7 @@ export interface TagHistoryDialogData {
     </div>
 
     <mat-dialog-content class="min-w-0 overflow-x-hidden!">
-      <div class="flex min-w-0 flex-col gap-5 py-1">
+      <div class="flex min-w-0 flex-col gap-5 pt-4 pb-1">
         <div class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>{{ 'tagHistory.tagLabel' | transloco }}</mat-label>
@@ -80,8 +81,15 @@ export interface TagHistoryDialogData {
               (selectionChange)="selectedTagId.set($event.value)"
               data-testid="tag-history-tag-select"
             >
+              <mat-select-trigger class="ph-no-capture amounts-visible">{{
+                selectedTag()?.name
+              }}</mat-select-trigger>
               @for (tag of data.tags; track tag.id) {
-                <mat-option [value]="tag.id">{{ tag.name }}</mat-option>
+                <mat-option [value]="tag.id">
+                  <span class="ph-no-capture amounts-visible">{{
+                    tag.name
+                  }}</span>
+                </mat-option>
               }
             </mat-select>
           </mat-form-field>
@@ -117,7 +125,7 @@ export interface TagHistoryDialogData {
             role="alert"
             data-testid="tag-history-error"
           >
-            <mat-icon class="text-error text-4xl! w-10! h-10!"
+            <mat-icon class="warn-theme text-4xl! w-10! h-10!"
               >error_outline</mat-icon
             >
             <div>
@@ -140,6 +148,7 @@ export interface TagHistoryDialogData {
         } @else if (history(); as history) {
           @if (isEmpty()) {
             <pulpe-state-card
+              class="ph-no-capture amounts-visible"
               variant="empty"
               [compact]="true"
               [title]="'tagHistory.emptyTitle' | transloco"
@@ -162,7 +171,14 @@ export interface TagHistoryDialogData {
                 <p
                   class="ph-no-capture text-title-medium font-semibold truncate"
                 >
-                  {{ formatAmount(history.totalActual) }}
+                  @if (amountsHidden()) {
+                    {{ maskedValue }}
+                  } @else {
+                    <pulpe-amount
+                      [value]="history.totalActual"
+                      [currency]="data.currency"
+                    />
+                  }
                 </p>
               </div>
               <div class="rounded-2xl bg-surface-container-low p-3 min-w-0">
@@ -172,7 +188,14 @@ export interface TagHistoryDialogData {
                 <p
                   class="ph-no-capture text-title-medium font-semibold truncate"
                 >
-                  {{ formatAmount(history.monthlyAverageActual) }}
+                  @if (amountsHidden()) {
+                    {{ maskedValue }}
+                  } @else {
+                    <pulpe-amount
+                      [value]="history.monthlyAverageActual"
+                      [currency]="data.currency"
+                    />
+                  }
                 </p>
               </div>
               <div class="rounded-2xl bg-surface-container-low p-3 min-w-0">
@@ -182,7 +205,14 @@ export interface TagHistoryDialogData {
                 <p
                   class="ph-no-capture text-title-medium font-semibold truncate"
                 >
-                  {{ formatAmount(history.totalPlanned) }}
+                  @if (amountsHidden()) {
+                    {{ maskedValue }}
+                  } @else {
+                    <pulpe-amount
+                      [value]="history.totalPlanned"
+                      [currency]="data.currency"
+                    />
+                  }
                 </p>
               </div>
               <div class="rounded-2xl bg-surface-container-low p-3 min-w-0">
@@ -226,7 +256,8 @@ export class TagHistoryDialog {
   protected readonly data = inject<TagHistoryDialogData>(MAT_DIALOG_DATA);
   readonly #tagApi = inject(TagApi);
   readonly #amountsVisibility = inject(AmountsVisibilityService);
-  readonly #currencyPipe = new AppCurrencyPipe();
+  protected readonly amountsHidden = this.#amountsVisibility.amountsHidden;
+  protected readonly maskedValue = MASKED_VALUE;
 
   protected readonly monthOptions: readonly TagHistoryMonths[] = [3, 6, 12, 24];
   protected readonly selectedTagId = signal(
@@ -267,13 +298,6 @@ export class TagHistoryDialog {
 
   protected retry(): void {
     this.historyResource.reload();
-  }
-
-  protected formatAmount(amount: number): string {
-    if (this.#amountsVisibility.amountsHidden()) return MASKED_VALUE;
-    return (
-      this.#currencyPipe.transform(amount, this.data.currency, '1.0-0') ?? ''
-    );
   }
 
   protected formatRatio(value: number | null): string {

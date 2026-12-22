@@ -40,6 +40,8 @@ export const FEATURE_FLAGS = {
   TRANSACTION_IMPORT: 'transaction_import',
   /** Shows « Mon patrimoine » in the main navigation (PUL-366). */
   NET_WORTH: 'net_worth',
+  /** Shows the Android closed-test invitation on the web dashboard. */
+  ANDROID_BETA_INVITE: 'android_beta_invite',
 } as const;
 
 /**
@@ -138,6 +140,17 @@ export const ANALYTICS_EVENTS = {
    * Never carries an amount, an account name or a label.
    */
   ACCOUNT_RECONCILIATION_COMPLETED: 'account_reconciliation_completed',
+  /**
+   * Fires when the "Comparer avec mes comptes" guide opens. Properties:
+   * `source` (`'auto' | 'help'`): first opening by itself, or replayed from
+   * the « ? » button. Never carries an amount or a label.
+   */
+  ACCOUNT_RECONCILIATION_GUIDE_VIEWED: 'account_reconciliation_guide_viewed',
+  /** Fires on « Comparer maintenant », the guide's last action. Properties: `source`. */
+  ACCOUNT_RECONCILIATION_GUIDE_COMPLETED:
+    'account_reconciliation_guide_completed',
+  /** Fires on any other exit of the guide (« Passer », close, back). Properties: `source`. */
+  ACCOUNT_RECONCILIATION_GUIDE_SKIPPED: 'account_reconciliation_guide_skipped',
   /** Fires when the active tab changes. Properties: `tab`. */
   TAB_SWITCHED: 'tab_switched',
   /** Fires when the notification pre-permission prompt appears. Properties: none. */
@@ -160,6 +173,10 @@ export const ANALYTICS_EVENTS = {
   CURRENCY_CHANGED: 'currency_changed',
   /** Fires after a successful "Saisir dans une autre devise" toggle in settings. Properties: `enabled`. */
   CURRENCY_SELECTOR_TOGGLED: 'currency_selector_toggled',
+  /** Fires when a link of the web Android closed-test invitation is followed. Properties: `step` (`group` | `install`). */
+  ANDROID_BETA_INVITE_CLICKED: 'android_beta_invite_clicked',
+  /** Fires when the web Android closed-test invitation is dismissed. Properties: none. */
+  ANDROID_BETA_INVITE_DISMISSED: 'android_beta_invite_dismissed',
   /** Fires after all onboarding currency persistence retries fail. Properties: `currency`, `attempts`. */
   CURRENCY_PERSIST_FAILED: 'currency_persist_failed',
   /**
@@ -185,6 +202,26 @@ export const ANALYTICS_EVENTS = {
   /** Fires when the savings-goals intro is skipped. Properties: none. */
   SAVINGS_GOALS_INTRO_SKIPPED: 'savings_goals_intro_skipped',
   /**
+   * Net-worth explainer, web, iOS and Android. `viewed` fires on open, then
+   * exactly one of `completed` (final button) or `skipped` (closed before the
+   * end). Properties: `source` (`auto` | `help`) on all three; `step` (0, 1, 2)
+   * on `skipped`; `action` (`add_asset` | `close`) on `completed`.
+   */
+  NET_WORTH_INTRO_VIEWED: 'net_worth_intro_viewed',
+  NET_WORTH_INTRO_COMPLETED: 'net_worth_intro_completed',
+  NET_WORTH_INTRO_SKIPPED: 'net_worth_intro_skipped',
+  /**
+   * Separated-account guide, web, iOS and Android. `viewed` fires when the
+   * guide opens, then exactly one of `completed` (« Compris » on the last
+   * scene) or `skipped` (« Passer », close, back, swipe, Escape). Properties:
+   * `source` (`'auto' | 'help'`) on all three: opened by itself when the user
+   * turns « Compter dans mon budget du mois » off, or from « Comment ça
+   * marche ? ». Never carries an amount or an account name.
+   */
+  SEPARATED_ACCOUNT_GUIDE_VIEWED: 'separated_account_guide_viewed',
+  SEPARATED_ACCOUNT_GUIDE_COMPLETED: 'separated_account_guide_completed',
+  SEPARATED_ACCOUNT_GUIDE_SKIPPED: 'separated_account_guide_skipped',
+  /**
    * Feedback form, web and iOS. `viewed` fires on open, then exactly one of
    * `submitted` or `cancelled`. Properties on all three: `source`
    * (`'automatic' | 'settings'`; the web only offers `automatic`) and, for
@@ -196,6 +233,15 @@ export const ANALYTICS_EVENTS = {
   FEEDBACK_VIEWED: 'feedback_viewed',
   FEEDBACK_SUBMITTED: 'feedback_submitted',
   FEEDBACK_CANCELLED: 'feedback_cancelled',
+  /**
+   * iOS and Android: the app asked the store for its native rating card, or
+   * opened the store's review page. Properties: `source` (`'automatic'` after
+   * the fifth movement recorded since the last request, at most once per app
+   * version; `'settings'` for the "Noter Pulpe" row). The stores never say
+   * whether the card showed or a rating was left: read the effect in App Store
+   * Connect and the Play Console.
+   */
+  STORE_REVIEW_REQUESTED: 'store_review_requested',
 } as const;
 
 export type AnalyticsEventName =

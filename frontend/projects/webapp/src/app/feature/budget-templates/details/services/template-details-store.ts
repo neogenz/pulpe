@@ -5,13 +5,15 @@ import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
 import {
   type BudgetTemplateResponse,
-  type TemplateLineListResponse,
+  type TemplateLine,
+  type SeparatedTemplateLines,
   BudgetFormulas,
 } from 'pulpe-shared';
 
 export interface BudgetTemplateDetailViewModel {
   template: BudgetTemplateResponse['data'];
-  transactions: TemplateLineListResponse['data'];
+  transactions: TemplateLine[];
+  separatedAccounts?: SeparatedTemplateLines[];
 }
 
 @Service({ autoProvided: false })
@@ -41,7 +43,11 @@ export class TemplateDetailsStore {
       if (!templateRes.data) {
         throw new Error(`Template with id ${params.templateId} not found`);
       }
-      return { template: templateRes.data, transactions: linesRes.data || [] };
+      return {
+        template: templateRes.data,
+        transactions: linesRes.data || [],
+        separatedAccounts: linesRes.separatedAccounts,
+      };
     },
   });
 
@@ -65,6 +71,14 @@ export class TemplateDetailsStore {
   readonly templateLines = computed(
     () => this.templateDetails()?.transactions ?? [],
   );
+  readonly separatedAccounts = computed(
+    () => this.templateDetails()?.separatedAccounts ?? [],
+  );
+  /** Both sides, for what looks a line up by id. */
+  readonly allLines = computed(() => [
+    ...this.templateLines(),
+    ...this.separatedAccounts().flatMap((section) => section.lines),
+  ]);
   readonly savingsGoalNameById = computed<ReadonlyMap<string, string>>(
     () =>
       new Map(
@@ -75,6 +89,7 @@ export class TemplateDetailsStore {
       ),
   );
 
+  // Budget side only: separated lines never count in the template's totals.
   readonly totals = computed(() => {
     const lines = this.templateLines();
     return {

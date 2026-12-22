@@ -1,15 +1,18 @@
-import type { BalanceTrajectory } from "pulpe-shared";
 import { i18n, translate } from "@/core/i18n/i18n";
 
+import { useAmountVisibility } from "@/core/ui/amount-visibility";
+
+import type { TrendedTrajectory } from "./current-month-view-model";
 import {
+  chartAccessibilityLabel,
   heroPresentation,
-  varianceLabel,
+  rhythmSentence,
   verdictSentence,
 } from "./home-hero-presentation";
 
 function trajectory(
-  overrides: Partial<BalanceTrajectory> = {},
-): BalanceTrajectory {
+  overrides: Partial<TrendedTrajectory> = {},
+): TrendedTrajectory {
   return {
     landing: [
       { day: 0, balance: 2500 },
@@ -27,6 +30,7 @@ function trajectory(
     plannedBalance: 2500,
     estimatedBalance: 2200,
     drift: -300,
+    trend: 2000,
     ...overrides,
   };
 }
@@ -65,27 +69,14 @@ describe("heroPresentation", () => {
     expect(presentation.verdict).toBe("gain");
     expect(presentation.tone).toBe("deficit");
   });
-
-  // The hero and the drift card have to agree: a month on plan absorbed the
-  // overrun, so the card cannot claim the money went missing.
-  it("treats a month exactly on plan as having absorbed its overruns", () => {
-    const presentation = heroPresentation({
-      estimatedBalance: 2500,
-      fallbackPlannedBalance: 2500,
-      trajectory: null,
-    });
-
-    expect(presentation.verdict).toBe("onPlan");
-    expect(presentation.absorbsEnvelopeOverrun).toBe(true);
-  });
 });
 
 describe("verdictSentence", () => {
   it.each([
-    ["fr", "Sous ton plan depuis le 5 juillet."],
-    ["en", "Below your plan since July 5."],
-    ["de", "Seit 5. Juli unter deinem Plan."],
-    ["it", "Sotto il tuo piano dal 5 luglio."],
+    ["fr", "Depuis le 5 juillet, il te reste moins que prévu."],
+    ["en", "Since July 5, you have less left than planned."],
+    ["de", "Seit dem 5. Juli bleibt dir weniger als geplant."],
+    ["it", "Dal 5 luglio ti resta meno del previsto."],
   ])("dates the drift in %s", (locale, expected) => {
     i18n.locale = locale;
     const sentence = verdictSentence(
@@ -132,20 +123,100 @@ describe("verdictSentence", () => {
   });
 });
 
-describe("varianceLabel", () => {
-  it("signs a gain and leaves a loss to its own minus", () => {
-    const gain = heroPresentation({
-      estimatedBalance: 2900,
-      fallbackPlannedBalance: 2500,
-      trajectory: null,
-    });
-    const loss = heroPresentation({
-      estimatedBalance: 2200,
-      fallbackPlannedBalance: 2500,
-      trajectory: null,
+describe("rhythmSentence", () => {
+  // Day 10 of 31, 700 under plan: 1800 − 70 × 10/17 × 21 = 935.29.
+  const offPace = trajectory({
+    today: 10,
+    totalDays: 31,
+    estimatedBalance: 1800,
+    drift: -700,
+    trend: 935.29,
+  });
+  const sentence = (
+    overrides: Partial<TrendedTrajectory> = {},
+    amountsHidden = false,
+  ) =>
+    rhythmSentence(translate, "fr", {
+      trajectory: { ...offPace, ...overrides },
+      periodEnd: new Date(2026, 7, 24),
+      currency: "CHF",
+      amountsHidden,
     });
 
-    expect(varianceLabel(gain, "CHF")).toBe("+400 CHF");
-    expect(varianceLabel(loss, "CHF")).toBe("-300 CHF");
+  beforeEach(() => {
+    i18n.locale = "fr";
+    useAmountVisibility.setState({ areAmountsHidden: false });
+  });
+
+  it("sets the landing against what the plan kept", () => {
+    expect(sentence()).toMatch(
+      /^À ce rythme, il te restera 935\.29 CHF le 24 août au lieu des 2.?500 CHF prévus\.$/,
+    );
+  });
+
+  it("keeps the direction and drops both figures when amounts are hidden", () => {
+    expect(sentence({}, true)).toBe(
+      "Le 24 août, il te restera moins que prévu.",
+    );
+    expect(
+      sentence({ estimatedBalance: 3200, drift: 700, trend: 3300 }, true),
+    ).toBe("Le 24 août, il te restera plus que prévu.");
+  });
+
+  it("says nothing on the last day or when the pace lands on the plan", () => {
+    expect(sentence({ today: 31 })).toBeNull();
+    expect(
+      sentence({ estimatedBalance: 2500, drift: 0, trend: 2500 }),
+    ).toBeNull();
+  });
+
+  it("rounds a negative half centime away from zero like iOS", () => {
+    // iOS reads -1.125 as -1.13: the same landing as the plan, so no sentence.
+    expect(
+      sentence({ plannedBalance: -1.13, drift: -0.005, trend: -1.125 }),
+    ).toBeNull();
+  });
+
+  it("quotes the trajectory's own trend, not one it recomputes", () => {
+    expect(sentence({ trend: 1500 })).toMatch(/il te restera 1.?500 CHF/);
+  });
+});
+
+describe("chartAccessibilityLabel", () => {
+  const label = (
+    overrides: Partial<TrendedTrajectory> = {},
+    amountsHidden = false,
+  ) =>
+    chartAccessibilityLabel(translate, {
+      trajectory: trajectory({
+        real: [
+          { day: 0, balance: 5000 },
+          { day: 1, balance: 4700.5 },
+        ],
+        ...overrides,
+      }),
+      currency: "CHF",
+      amountsHidden,
+    });
+
+  beforeEach(() => {
+    i18n.locale = "fr";
+    useAmountVisibility.setState({ areAmountsHidden: false });
+  });
+
+  it("speaks the opening, the plan, today and the trend", () => {
+    expect(label()).toMatch(
+      /^Disponible prévu 5.?000 CHF\. Prévu fin de période 2.?500 CHF\. Réel aujourd'hui 4.?700\.50 CHF\. Si tu continues, 2.?000 CHF\.$/,
+    );
+  });
+
+  it("leaves the trend out when it lands beside the plan", () => {
+    expect(label({ trend: 2501 })).not.toContain("Si tu continues");
+  });
+
+  it("is the masked sentence when amounts are hidden", () => {
+    expect(label({}, true)).toBe(
+      "Trajectoire d'atterrissage de la période, montants masqués.",
+    );
   });
 });

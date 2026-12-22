@@ -22,7 +22,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
   template: `
     @if (count() > 0) {
       <div
-        class="flex flex-col gap-3 rounded-xl bg-surface-container-low p-4
+        class="flex flex-col gap-3 rounded-panel bg-surface-container-low p-4
                sm:flex-row sm:items-center sm:justify-between"
         data-testid="goal-plan-repair-callout"
       >

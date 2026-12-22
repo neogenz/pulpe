@@ -42,6 +42,7 @@ function createDialog(currency: SupportedCurrency, deficitAmount = 0.3) {
         useValue: {
           currency: signal(currency),
           locale: signal<SupportedLocale>('fr'),
+          showCurrencySelector: signal(false),
         },
       },
       {
@@ -83,4 +84,19 @@ describe('SavingsWithdrawalDialog', () => {
       );
     },
   );
+
+  it('masks the amount alone in the deficit button', () => {
+    createDialog('CHF');
+    const fixture = TestBed.createComponent(SavingsWithdrawalDialog);
+    fixture.detectChanges();
+
+    const button = fixture.nativeElement.querySelector(
+      '[data-testid="withdrawal-deficit-chip"]',
+    ) as HTMLElement;
+
+    expect(button.textContent).toContain('Il te manque 0.30 CHF');
+    expect(button.querySelector('.ph-no-capture')?.textContent).toBe(
+      '0.30 CHF',
+    );
+  });
 });

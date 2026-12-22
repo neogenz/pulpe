@@ -61,7 +61,7 @@ struct DeleteMonthMenuTests {
         )
 
         #expect(message.hasPrefix("Ses 12 prévisions partent avec lui. Ses 3 mouvements partent aussi."))
-        #expect(message.contains("Assurance voiture y perd sa part lissée (120.00)"))
+        #expect(message.contains("Assurance voiture y perd sa part lissée (120)"))
         #expect(message.hasSuffix("Les autres mois ne changent pas."))
         #expect(!message.contains("Loyer"))
     }

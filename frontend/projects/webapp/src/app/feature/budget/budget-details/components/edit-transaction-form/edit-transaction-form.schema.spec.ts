@@ -134,4 +134,23 @@ describe('transactionUpdateFromFormSchema', () => {
 
     expect(result.exchangeRate).toBe(0.95);
   });
+
+  it('should forward assetId when provided and omit it when undefined', () => {
+    const ASSET_ID = '00000000-0000-4000-8000-000000000b02';
+    expect(
+      transactionUpdateFromFormSchema.parse(updateFormValue),
+    ).not.toHaveProperty('assetId');
+    expect(
+      transactionUpdateFromFormSchema.parse({
+        ...updateFormValue,
+        assetId: ASSET_ID,
+      }).assetId,
+    ).toBe(ASSET_ID);
+    expect(
+      transactionUpdateFromFormSchema.parse({
+        ...updateFormValue,
+        assetId: null,
+      }).assetId,
+    ).toBeNull();
+  });
 });

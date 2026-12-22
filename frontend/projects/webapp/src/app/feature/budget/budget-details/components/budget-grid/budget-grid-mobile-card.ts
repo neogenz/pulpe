@@ -1,3 +1,4 @@
+import { CounterpartLine } from '../counterpart-line';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -19,6 +20,7 @@ import { SavingsWithdrawalBadge } from '@ui/savings-withdrawal-badge';
 import { SavingsGoalSourceLine } from '@ui/savings-goal-source/savings-goal-source-line';
 import { TagIndicator } from '@ui/tag-indicator';
 import { CheckRewardDirective } from '@ui/check-reward';
+import { Amount } from '@ui/amount/amount';
 import { FinancialLineCard } from '@pattern/financial-line-card';
 import { OriginalAmountLine } from '@ui/original-amount-line';
 import { TagStore } from '@core/tag';
@@ -33,12 +35,14 @@ import { BudgetActionMenu } from '../budget-action-menu';
 @Component({
   selector: 'pulpe-budget-grid-mobile-card',
   imports: [
+    CounterpartLine,
     MatSlideToggleModule,
     MatIconModule,
     MatButtonModule,
     MatTooltipModule,
     TranslocoPipe,
     AppCurrencyPipe,
+    Amount,
     FinancialKindDirective,
     FinancialLineCard,
     OriginalAmountLine,
@@ -118,44 +122,30 @@ import { BudgetActionMenu } from '../budget-action-menu';
         />
       </ng-container>
 
-      @if (item().consumption?.hasTransactions) {
-        @let remaining = item().data.amount - item().consumption!.consumed;
-        <ng-container ngProjectAs="[amount]">
-          <div
-            class="ph-no-capture text-headline-medium font-bold"
-            [pulpeFinancialKind]="item().data.kind"
-            [class.text-financial-warning]="
-              item().consumption!.consumptionState === 'near-limit'
-            "
-            [class.text-financial-over-budget]="
-              item().consumption!.consumptionState === 'over-budget'
-            "
-          >
-            {{ remaining | appCurrency: currency() : '1.0-2' }}
-          </div>
-          <span class="text-label-small text-on-surface-variant">{{
-            'budgetLine.available.' + item().data.kind | transloco
-          }}</span>
-        </ng-container>
-      } @else {
-        <ng-container ngProjectAs="[amount]">
-          <div
-            class="ph-no-capture text-headline-medium font-bold"
-            [pulpeFinancialKind]="item().data.kind"
-          >
-            {{ item().data.amount | appCurrency: currency() : '1.2-2' }}
-          </div>
-          <span class="text-label-small text-on-surface-variant">{{
-            'budgetLine.planned' | transloco
-          }}</span>
-          <pulpe-original-amount-line
-            [originalAmount]="item().data.originalAmount"
-            [originalCurrency]="item().data.originalCurrency"
-            [displayCurrency]="currency()"
-            [tooltipText]="item().data | formatConversion"
-          />
-        </ng-container>
-      }
+      @let remaining = item().data.amount - (item().consumption?.consumed ?? 0);
+      <ng-container ngProjectAs="[amount]">
+        <div
+          class="ph-no-capture text-headline-medium font-bold"
+          [pulpeFinancialKind]="item().data.kind"
+          [class.text-financial-warning]="
+            item().consumption?.consumptionState === 'near-limit'
+          "
+          [class.text-financial-over-budget]="
+            item().consumption?.consumptionState === 'over-budget'
+          "
+        >
+          <pulpe-amount [value]="remaining" [currency]="currency()" />
+        </div>
+        <span class="text-label-small text-on-surface-variant">{{
+          'budgetLine.available.' + item().data.kind | transloco
+        }}</span>
+        <pulpe-original-amount-line
+          [originalAmount]="item().data.originalAmount"
+          [originalCurrency]="item().data.originalCurrency"
+          [displayCurrency]="currency()"
+          [tooltipText]="item().data | formatConversion"
+        />
+      </ng-container>
 
       <ng-container ngProjectAs="[footer]">
         @if (linkedGoalName()) {
@@ -172,6 +162,13 @@ import { BudgetActionMenu } from '../budget-action-menu';
               linkedGoalName()
             }}</span>
           </div>
+        }
+
+        @if (item().metadata.counterpart; as counterpart) {
+          <pulpe-counterpart-line
+            class="text-label-small mb-2 max-w-full"
+            [counterpart]="counterpart"
+          />
         }
 
         @if (item().data.sourceSavingsGoalName; as sourceName) {
@@ -208,7 +205,9 @@ import { BudgetActionMenu } from '../budget-action-menu';
             <mat-icon class="text-sm! shrink-0 h-auto! w-auto!">
               search
             </mat-icon>
-            <span class="truncate">{{ matchAnnotation() }}</span>
+            <span class="ph-no-capture amounts-visible truncate">{{
+              matchAnnotation()
+            }}</span>
           </div>
         }
 
@@ -230,21 +229,18 @@ import { BudgetActionMenu } from '../budget-action-menu';
               <span
                 class="ph-no-capture text-body-small text-on-surface-variant"
               >
-                {{
-                  item().consumption!.consumed
-                    | appCurrency: currency() : '1.0-2'
-                }}
+                {{ item().consumption!.consumed | appCurrency: currency() }}
                 {{ 'budgetLine.spent.' + item().data.kind | transloco }}
               </span>
               <span class="text-body-small font-medium">
                 @if (progressMessage.key === 'budgetLine.exceededBy') {
-                  <span class="text-financial-over-budget">{{
+                  <span class="ph-no-capture text-financial-over-budget">{{
                     progressMessage.key
                       | transloco
                         : {
                             amount:
                               (progressMessage.params.amount
-                              | appCurrency: currency() : '1.0-2'),
+                              | appCurrency: currency()),
                           }
                   }}</span>
                 } @else if (

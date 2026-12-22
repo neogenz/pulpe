@@ -1,10 +1,10 @@
 {
-  "productVersion": "0.60.0",
-  "marketingVersion": "1.14.0",
-  "buildNumber": "13",
+  "productVersion": "0.67.0",
+  "marketingVersion": "1.14.2",
+  "buildNumber": "4",
   "releaseType": "AFTER_APPROVAL",
   "whatsNew": {
-    "frFR": "Pulpe fait peau neuve !\n\nNouveautés :\n- Un nouveau design, plus clair, sur tous les écrans.\n- Dès l’accueil, tu vois ce qu’il te reste à pointer ce mois.\n- Objectifs : tu vois tout de suite où tu en es.\n- Le suivi du budget affiche le solde pointé à côté du reste à dépenser.\n\nCorrections :\n- Face ID n’est plus demandé une seconde fois après la connexion.\n- Meilleur affichage sur iPhone Duo."
+    "frFR": "Nouveautés :\n- « Comparer avec mes comptes » refait : un guide en trois écrans, puis tu indiques pour chaque compte ce que tu as et ce que tu dois.\n- Quand tes comptes et Pulpe ne tombent pas juste, Pulpe te propose les mouvements qui expliquent l’écart, même ceux du mois dernier.\n- Touche le montant de l’Accueil pour voir comment Pulpe l’obtient.\n- En notant une dépense, tape quelques lettres pour retrouver la bonne prévision.\n\nCorrections :\n- « Le calcul » cite aussi l’épargne qui explique un écart, par exemple « 3e pilier +100 ».\n- Ce qu’il te restait le mois d’avant porte le bon mois : « Ce qu’il te restait fin août » si tu n’as créé ni septembre ni octobre.\n- La phrase de l’Accueil se base sur ce qu’il te reste à dépenser.\n- En très grand texte, la feuille « Nouvelle dépense » tient dans l’écran et les boutons arrondis grandissent au lieu de couper leurs mots."
   },
-  "reviewNotes": "This update is a visual redesign of the whole app; features and data are unchanged. Sign in with the configured demo account. The home screen now lists this month's items still to check; the Budgets, Goals and Templates tabs keep the same flows with a new layout. New screenshots are included, with an iPhone Duo set: on iPhone Duo, opening the device shows lists next to their detail."
+  "reviewNotes": "Sign in with the configured demo account. On the home screen, tap the amount to open \"Le calcul\", then \"Comparer avec mes comptes\": a three-step guide introduces the comparison, then you enter what each account holds and owes. When logging an expense, type a few letters to find the matching planned item. With the largest accessibility text size, the \"Nouvelle dépense\" sheet fits on screen."
 }

@@ -132,6 +132,26 @@ export class ExcelExportService {
       ]);
     }
 
+    // After every SUM range, and without a total of their own: they are not part of the month.
+    for (const section of budget.separatedAccounts ?? []) {
+      rows.push([]);
+      rows.push([
+        `${section.accountName} · ${this.#transloco.translate('budget.separatedAccount.badge')}`,
+      ]);
+      if (section.budgetLines.length > 0) {
+        rows.push([t('name'), t('amount'), t('type'), t('recurrence')]);
+        for (const line of section.budgetLines) {
+          rows.push(this.#formatBudgetLine(line));
+        }
+      }
+      if (section.transactions.length > 0) {
+        rows.push([t('date'), t('name'), t('amount'), t('type'), t('tags')]);
+        for (const transaction of section.transactions) {
+          rows.push(this.#formatTransaction(transaction));
+        }
+      }
+    }
+
     return rows;
   }
 

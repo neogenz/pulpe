@@ -2,21 +2,45 @@ import Foundation
 
 extension Decimal {
     /// Format as currency with the currency's display symbol in suffix position —
-    /// `1'234.56 CHF` / `1 234,56 €`. Uses the currency's locale for number
-    /// formatting (separators, decimals). Swiss convention keeps the `CHF` code;
-    /// EUR uses `€` for naturalness — see `SupportedCurrency.symbol`.
+    /// `1'234.56 CHF` / `1 234,56 €`, `50 CHF` for a round amount (see `asAmount`).
+    /// Swiss convention keeps the `CHF` code; EUR uses `€` for naturalness — see
+    /// `SupportedCurrency.symbol`.
     func asCurrency(_ currency: SupportedCurrency) -> String {
         "\(asAmount(for: currency)) \(currency.symbol)"
+    }
+
+    /// `asCurrency` for an amount set inside a sentence: a non-breaking space keeps the symbol on the
+    /// number's line when the sentence wraps.
+    func asInlineCurrency(_ currency: SupportedCurrency) -> String {
+        "\(asAmount(for: currency))\u{00A0}\(currency.symbol)"
+    }
+
+    /// "+60 CHF" / "−60.50 CHF": signed by its own value with a true minus, like the web's `signed()`.
+    func asSignedInlineCurrency(_ currency: SupportedCurrency) -> String {
+        "\(isNegativeAtCent ? "\u{2212}" : "+")\(absoluteValue.asInlineCurrency(currency))"
+    }
+
+    /// "5'000 CHF" / "−15'000.50 CHF": `asCurrency` with a true minus, as the formatter's own sign is a hyphen.
+    func asMinusSignedCurrency(_ currency: SupportedCurrency) -> String {
+        "\(isNegativeAtCent ? "\u{2212}" : "")\(absoluteValue.asCurrency(currency))"
+    }
+
+    /// `asMinusSignedCurrency` for an amount set inside a sentence (see `asInlineCurrency`).
+    func asMinusSignedInlineCurrency(_ currency: SupportedCurrency) -> String {
+        "\(isNegativeAtCent ? "\u{2212}" : "")\(absoluteValue.asInlineCurrency(currency))"
     }
 
     /// Format as CHF currency using Swiss locale
     var asCHF: String { asCurrency(.chf) }
 
-    /// Format as amount only (no currency symbol) using the currency's locale.
+    /// Format as amount only (no currency symbol) using the currency's locale, with its cents
+    /// only when it has some: `50`, `50.50`, never `50.00` nor `50.5`, totals included.
+    /// Decided at the cent, so a residue like `112.229999` reads `112.23` and `50.001` reads `50`.
     /// EUR → `1 234,56`, CHF → `1'234.56` (U+2019 typographic apostrophe — see PUL-125).
     func asAmount(for currency: SupportedCurrency) -> String {
-        let formatter = Formatters.amountFormatter(for: currency)
-        return formatter.string(from: self as NSDecimalNumber) ?? "0.00"
+        let cents = rounded(2)
+        let formatter = Formatters.amountFormatter(for: currency, wholeNumber: cents.isWholeNumber)
+        return formatter.string(from: cents as NSDecimalNumber) ?? "0"
     }
 
     /// Format as signed amount (no currency symbol) using the currency's locale.
@@ -30,75 +54,21 @@ extension Decimal {
         signedFormatted(absoluteValue.asCurrency(currency), for: kind)
     }
 
-    /// Format as signed CHF based on transaction kind — "+1'234.56 CHF" for income, "-1'234.56 CHF" for expense/saving
+    /// Format as signed CHF based on transaction kind — "+1'234.56 CHF" for income, "-1'234 CHF" for expense/saving
     func asSignedCHF(for kind: TransactionKind) -> String {
         signedFormatted(absoluteValue.asCHF, for: kind)
     }
 
-    /// Format as signed compact CHF based on transaction kind — "+1'235 CHF" for income, "-1'235 CHF" for expense/saving
-    func asSignedCompactCHF(for kind: TransactionKind) -> String {
-        signedFormatted(absoluteValue.asCompactCHF, for: kind)
-    }
-
-    /// Format as signed compact currency based on transaction kind — "+1'235 CHF" for income, "-1 235 €" for expense/saving
-    func asSignedCompactCurrency(_ currency: SupportedCurrency, for kind: TransactionKind) -> String {
-        signedFormatted(absoluteValue.asCompactCurrency(currency), for: kind)
-    }
-
-    /// Format as compact amount only (no currency code, rounded to whole number) using the currency's locale.
-    /// EUR → `1 235`, CHF → `1'235` (U+2019 typographic apostrophe — see PUL-125).
-    func asCompactAmount(for currency: SupportedCurrency) -> String {
-        let formatter = Formatters.amountFormatter(for: currency, wholeNumber: true)
-        return formatter.string(from: self as NSDecimalNumber) ?? "0"
-    }
-
-    /// Format as compact currency (rounded to whole number) using the currency's locale.
-    /// EUR → `1 235 €`, CHF → `1'235 CHF`.
-    func asCompactCurrency(_ currency: SupportedCurrency) -> String {
-        "\(asCompactAmount(for: currency)) \(currency.symbol)"
-    }
-
-    /// Format as compact CHF (always rounded to whole number) — "1'235 CHF" (suffix position)
-    var asCompactCHF: String {
-        asCompactCurrency(.chf)
-    }
-
-    /// Format as amount only (no currency symbol), 0 or 2 decimals — none on a round
-    /// value, both once it carries cents, never the single one `1'960.5` would show.
-    /// EUR → `1 235` / `1 235,50`, CHF → `1'235` / `1'235.50`. Mirrors the webapp's
-    /// adaptive `'1.0-2'`.
-    func asAdaptiveAmount(for currency: SupportedCurrency) -> String {
-        rounded(2) == rounded(0) ? asCompactAmount(for: currency) : asAmount(for: currency)
-    }
-
-    /// Format as currency with 0 or 2 decimals (see `asAdaptiveAmount`) — the
-    /// display analog of an amount the user could re-type, e.g. a withdrawable
-    /// balance: round without noise, exact when it isn't round.
-    /// EUR → `1 235 €` / `1 235,15 €`, CHF → `1'235 CHF` / `1'235.15 CHF`.
-    func asAdaptiveCurrency(_ currency: SupportedCurrency) -> String {
-        "\(asAdaptiveAmount(for: currency)) \(currency.symbol)"
-    }
-
-    /// Format as signed CHF — "+1'234.56 CHF" for positive, "-1'234.56 CHF" for negative, "0.00 CHF" for zero.
+    /// Format as signed CHF — "+1'234.56 CHF" for positive, "-1'234 CHF" for negative, "0 CHF" for zero.
     /// Sign reflects the value's sign — for transaction-kind signing use `asSignedCHF(for:)`.
     var asSignedCHF: String {
         "\(signPrefix)\(asCHF)"
     }
 
-    /// Format as signed compact amount only using the currency's locale.
-    func asSignedCompactAmount(for currency: SupportedCurrency) -> String {
-        "\(signPrefix)\(asCompactAmount(for: currency))"
-    }
-
-    /// Format as signed compact CHF — "+1'235 CHF" for positive, "-1'235 CHF" for negative, "0 CHF" for zero
-    var asSignedCompactCHF: String {
-        "\(signPrefix)\(asCompactCHF)"
-    }
-
-    /// Format as arithmetic-signed compact currency — sign reflects the value's sign.
-    /// For transaction-kind signing, prefer `asSignedCompactCurrency(_:for:)`.
-    func asArithmeticSignedCompactCurrency(_ currency: SupportedCurrency) -> String {
-        "\(signPrefix)\(asCompactCurrency(currency))"
+    /// Format as arithmetic-signed currency — sign reflects the value's sign.
+    /// For transaction-kind signing, prefer `asSignedCurrency(_:for:)`.
+    func asArithmeticSignedCurrency(_ currency: SupportedCurrency) -> String {
+        "\(signPrefix)\(asCurrency(currency))"
     }
 
     /// Check if the decimal is a whole number
@@ -126,13 +96,18 @@ extension Decimal {
 }
 
 private extension Decimal {
+    /// Signs are decided at the cent, like the figure they prefix: `-0.001` must not read `−0`.
+    var isNegativeAtCent: Bool {
+        rounded(2) < 0
+    }
+
     var signPrefix: String {
-        self > 0 ? "+" : ""
+        rounded(2) > 0 ? "+" : ""
     }
 
     /// Nothing moved, so no direction: zero stays unsigned, as `signPrefix` leaves it.
     func signedFormatted(_ base: String, for kind: TransactionKind) -> String {
-        guard self != 0 else { return base }
+        guard rounded(2) != 0 else { return base }
         return switch kind {
         case .income: "+\(base)"
         case .expense, .saving: "-\(base)"

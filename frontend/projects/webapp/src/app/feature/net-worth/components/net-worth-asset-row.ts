@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -15,16 +14,26 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { differenceInCalendarDays } from 'date-fns';
-import type { Asset, SupportedCurrency } from 'pulpe-shared';
+import {
+  isAccountOffered,
+  offersTransfer,
+  type Asset,
+  type SupportedCurrency,
+} from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
+import { injectAssetHistoryPrefetch } from '@core/asset/asset-history';
+import { Amount } from '@ui/amount/amount';
+import { formatEntryDate } from '@core/date/entry-date';
 
 export type AssetRowAction =
+  | 'open'
   | 'edit'
+  | 'transfer'
   | 'archive'
   | 'unarchive'
   | 'delete'
-  | 'applySuggestion'
-  | 'dismissSuggestion';
+  | 'setDefault'
+  | 'unsetDefault';
 
 export interface AssetRowEvent {
   asset: Asset;
@@ -37,45 +46,75 @@ const DAYS_PER_YEAR = 365;
 @Component({
   selector: 'pulpe-net-worth-asset-row',
   host: {
-    class: 'flex flex-wrap items-center border-t border-outline-variant pr-2',
+    class:
+      'relative flex flex-wrap items-center border-t border-outline-variant pr-2',
     'data-testid': 'asset-row',
   },
   imports: [
-    NgTemplateOutlet,
     MatButtonModule,
     MatRippleModule,
     MatDividerModule,
     MatIconModule,
     MatMenuModule,
     TranslocoPipe,
-    AppCurrencyPipe,
+    Amount,
   ],
+  providers: [AppCurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <!-- The row and its menu are siblings: a button never holds a button. -->
-    @if (asset().archivedAt) {
-      <div class="summary">
-        <ng-container [ngTemplateOutlet]="summary" />
-      </div>
-    } @else {
-      <button
-        type="button"
-        class="summary summary-action"
-        matRipple
-        [disabled]="busy()"
-        (click)="emit('edit')"
-        data-testid="asset-row-edit-button"
-      >
-        <ng-container [ngTemplateOutlet]="summary" />
-      </button>
-    }
-    <ng-template #summary>
-      <span class="flex flex-wrap items-center gap-2 min-w-0 flex-1">
-        <span
-          class="ph-no-capture min-w-0 truncate text-body-large font-semibold"
-          data-testid="asset-row-name"
-          >{{ asset().name }}</span
-        >
+    <!-- The open button, the « Par défaut » badge and the menu are siblings: a button never holds a button. -->
+    <div class="summary">
+      <!-- Never narrower than a few letters: with large text the amount wraps below instead. -->
+      <span class="flex flex-wrap items-center gap-2 min-w-[8ch] flex-1">
+        @if (asset().archivedAt) {
+          <span
+            class="ph-no-capture min-w-0 truncate text-body-large font-semibold"
+            data-testid="asset-row-name"
+            >{{ asset().name }}</span
+          >
+        } @else {
+          <!-- Its ::after stretches over the whole row, so a tap anywhere opens the account. -->
+          <button
+            type="button"
+            #open
+            class="open min-w-[8ch]"
+            [disabled]="busy()"
+            (click)="emit('open')"
+            (pointerenter)="prefetchDetail()"
+            (focus)="prefetchDetail()"
+            data-testid="asset-row-open-button"
+          >
+            <span
+              class="ph-no-capture min-w-0 truncate text-body-large font-semibold"
+              data-testid="asset-row-name"
+              >{{ asset().name }}</span
+            >
+          </button>
+          <span
+            matRipple
+            [matRippleTrigger]="open"
+            class="pointer-events-none absolute inset-0"
+          ></span>
+        }
+        @if (isDefault()) {
+          <button
+            type="button"
+            class="chip chip-default chip-action"
+            [disabled]="busy()"
+            [attr.aria-label]="
+              'netWorth.account.defaultBadgeAction' | transloco
+            "
+            (click)="emit('unsetDefault')"
+            data-testid="asset-default-chip"
+          >
+            {{ 'netWorth.account.defaultBadge' | transloco }}
+          </button>
+        }
+        @if (asset().separatedFromBudget) {
+          <span class="chip chip-default" data-testid="asset-separated-chip">{{
+            'budget.separatedAccount.badge' | transloco
+          }}</span>
+        }
         @if (isOverdraft()) {
           <span class="chip chip-amber" data-testid="asset-overdraft-chip">{{
             'netWorth.overdraft' | transloco
@@ -86,10 +125,13 @@ const DAYS_PER_YEAR = 365;
       <span class="block text-right">
         <span
           class="ph-no-capture block whitespace-nowrap text-title-medium font-bold tabular-nums"
-          [class.amber]="isDebt()"
+          [class.text-financial-negative]="isDebt()"
           data-testid="asset-row-value"
         >
-          {{ asset().latestValue | appCurrency: asset().currency : '1.2-2' }}
+          <pulpe-amount
+            [value]="asset().latestValue"
+            [currency]="asset().currency"
+          />
         </span>
         @if (asset().currency !== baseCurrency()) {
           <span
@@ -98,9 +140,10 @@ const DAYS_PER_YEAR = 365;
           >
             @if (asset().convertedValue !== null) {
               ≈
-              {{
-                asset().convertedValue | appCurrency: baseCurrency() : '1.2-2'
-              }}
+              <pulpe-amount
+                [value]="asset().convertedValue"
+                [currency]="baseCurrency()"
+              />
             } @else if (!asset().archivedAt) {
               {{ 'netWorth.excluded' | transloco }}
             }
@@ -112,7 +155,17 @@ const DAYS_PER_YEAR = 365;
         class="ph-no-capture block w-full text-body-small text-on-surface-variant"
         data-testid="asset-row-meta"
       >
-        @if (categoryName(); as category) {
+        @if (sinceEntry(); as since) {
+          @if (categoryName(); as category) {
+            {{
+              'netWorth.sinceEntryDebt'
+                | transloco
+                  : { category, amount: since.amount, date: since.date }
+            }}
+          } @else {
+            {{ 'netWorth.sinceEntry' | transloco: since }}
+          }
+        } @else if (categoryName(); as category) {
           {{
             'netWorth.updatedDebt'
               | transloco: { category, when: updatedWhen() }
@@ -127,7 +180,7 @@ const DAYS_PER_YEAR = 365;
           }}</span>
         }
       </span>
-    </ng-template>
+    </div>
 
     <button
       matIconButton
@@ -136,60 +189,11 @@ const DAYS_PER_YEAR = 365;
       [attr.aria-label]="
         'netWorth.menu.actions' | transloco: { name: asset().name }
       "
+      class="menu-button"
       data-testid="asset-row-menu-button"
     >
       <mat-icon>more_vert</mat-icon>
     </button>
-    @if (visibleSuggestion(); as suggestion) {
-      <div
-        class="mb-3 ml-5 mr-3 flex w-full flex-wrap items-center gap-3 rounded-xl bg-surface-container-high py-3 pl-3.5 pr-3"
-        data-testid="asset-suggestion"
-      >
-        <mat-icon class="text-primary" aria-hidden="true"
-          >auto_awesome</mat-icon
-        >
-        <div class="ph-no-capture min-w-0 flex-[1_1_14rem] tabular-nums">
-          <p class="m-0 text-body-medium">
-            {{ 'netWorth.suggestion.proposes' | transloco }}
-            <strong data-testid="asset-suggestion-value">{{
-              suggestion.proposedValue | appCurrency: asset().currency : '1.2-2'
-            }}</strong>
-          </p>
-          <p
-            class="m-0 text-body-small text-on-surface-variant"
-            data-testid="asset-suggestion-detail"
-          >
-            {{
-              suggestionDetailKey()
-                | transloco
-                  : {
-                      amount:
-                        suggestionAmount()
-                        | appCurrency: asset().currency : '1.2-2',
-                    }
-            }}
-          </p>
-        </div>
-        <div class="ml-auto flex gap-1">
-          <button
-            matButton
-            [disabled]="busy()"
-            (click)="emit('dismissSuggestion')"
-            data-testid="asset-suggestion-dismiss-button"
-          >
-            {{ 'netWorth.suggestion.dismiss' | transloco }}
-          </button>
-          <button
-            matButton="tonal"
-            [disabled]="busy()"
-            (click)="emit('applySuggestion')"
-            data-testid="asset-suggestion-apply-button"
-          >
-            {{ 'netWorth.suggestion.apply' | transloco }}
-          </button>
-        </div>
-      </div>
-    }
     <mat-menu #menu="matMenu">
       @if (asset().archivedAt) {
         <button
@@ -209,24 +213,55 @@ const DAYS_PER_YEAR = 365;
           <mat-icon>edit</mat-icon>
           <span>{{ 'netWorth.menu.edit' | transloco }}</span>
         </button>
+        @if (offersTransfer()) {
+          <button
+            mat-menu-item
+            (click)="emit('transfer')"
+            data-testid="asset-transfer-action"
+          >
+            <mat-icon>swap_horiz</mat-icon>
+            <span>{{ 'netWorth.transfer.action' | transloco }}</span>
+          </button>
+        }
+        <!-- The default account of the budget: one at a time; the badge takes it off again. -->
+        @if (canBeDefault() && !isDefault()) {
+          <button
+            mat-menu-item
+            (click)="emit('setDefault')"
+            data-testid="asset-default-action"
+          >
+            <mat-icon>star_border</mat-icon>
+            <span>{{ 'netWorth.menu.setDefault' | transloco }}</span>
+          </button>
+        }
         <button
           mat-menu-item
           (click)="emit('archive')"
           data-testid="asset-archive-action"
         >
           <mat-icon>archive</mat-icon>
-          <span>{{ 'netWorth.menu.archive' | transloco }}</span>
+          <span class="menu-label">
+            {{ 'netWorth.menu.archive' | transloco }}
+            <span class="menu-hint" data-testid="asset-archive-hint">{{
+              'netWorth.menu.archiveHint' | transloco
+            }}</span>
+          </span>
         </button>
       }
       <mat-divider />
       <button
         mat-menu-item
-        class="text-error"
+        class="warn-theme"
         (click)="emit('delete')"
         data-testid="asset-delete-action"
       >
-        <mat-icon class="text-error">delete</mat-icon>
-        <span>{{ 'netWorth.menu.delete' | transloco }}</span>
+        <mat-icon>delete</mat-icon>
+        <span class="menu-label">
+          {{ 'netWorth.menu.delete' | transloco }}
+          <span class="menu-hint" data-testid="asset-delete-hint">{{
+            'netWorth.menu.deleteHint' | transloco
+          }}</span>
+        </span>
       </button>
     </mat-menu>
   `,
@@ -242,34 +277,83 @@ const DAYS_PER_YEAR = 365;
       text-align: left;
       color: inherit;
     }
-    .summary-action {
-      position: relative;
+    .open {
+      display: inline-flex;
+      max-width: 100%;
       cursor: pointer;
+      text-align: left;
+      color: inherit;
     }
-    .summary-action:hover:not(:disabled) {
-      background: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
+    .open::after {
+      content: '';
+      position: absolute;
+      inset: 0;
     }
-    .summary-action:focus-visible {
+    @media (hover: hover) {
+      :host:hover:has(.open:enabled) {
+        background: color-mix(
+          in srgb,
+          var(--mat-sys-on-surface) 8%,
+          transparent
+        );
+      }
+    }
+    :host:has(.open:focus-visible) {
       outline: 2px solid var(--mat-sys-primary);
       outline-offset: -2px;
     }
+    .open:focus-visible {
+      outline: none;
+    }
+    .menu-button,
+    .chip-action {
+      position: relative;
+      z-index: 1;
+    }
+    /* A badge is small: its hit area reaches past the pill, without covering the name. */
+    .chip-action {
+      cursor: pointer;
+    }
+    .chip-action::before {
+      content: '';
+      position: absolute;
+      inset: -0.5rem -0.25rem;
+    }
+    .chip-action:focus-visible {
+      outline: 2px solid var(--mat-sys-primary);
+      outline-offset: 2px;
+    }
+    .menu-label {
+      display: block;
+      white-space: normal;
+    }
+    .menu-hint {
+      display: block;
+      margin-top: 0.125rem;
+      font: var(--mat-sys-body-small);
+      color: var(--mat-sys-on-surface-variant);
+    }
     .chip {
+      border: 0;
       border-radius: 9999px;
       padding: 0.125rem 0.5rem;
       font-size: 0.6875rem;
       font-weight: 600;
     }
+    .chip-default {
+      background: var(--mat-sys-secondary-container);
+      color: var(--mat-sys-on-secondary-container);
+    }
     .chip-amber {
       background: var(--pulpe-amber-container);
       color: var(--pulpe-amber-on-container);
-    }
-    .amber {
-      color: var(--pulpe-amber);
     }
   `,
 })
 export class NetWorthAssetRow {
   readonly #locale = inject(LOCALE_ID);
+  readonly #currencyPipe = inject(AppCurrencyPipe);
+  readonly #prefetchHistory = injectAssetHistoryPrefetch();
   readonly #relativeTime = new Intl.RelativeTimeFormat(this.#locale, {
     numeric: 'auto',
   });
@@ -278,8 +362,24 @@ export class NetWorthAssetRow {
   readonly baseCurrency = input.required<SupportedCurrency>();
   /** Set on rows of the debts section, which name the category in their meta line. */
   readonly categoryName = input<string | null>(null);
+  /** The account new movements start on (CA47): shows the badge and flips the menu entry. */
+  readonly isDefault = input(false);
+  /** Every account of « Mon patrimoine »: « Noter un virement » needs another one in the same currency. */
+  readonly accounts = input<readonly Asset[]>([]);
   readonly busy = input(false);
   readonly action = output<AssetRowEvent>();
+
+  protected readonly offersTransfer = computed(() =>
+    offersTransfer(this.accounts(), this.asset().id),
+  );
+
+  protected readonly canBeDefault = computed(() =>
+    isAccountOffered(
+      [this.asset()],
+      { list: 'defaultAccount' },
+      this.asset().id,
+    ),
+  );
 
   // An overdrawn `own` account is counted on the debts side by the API.
   protected readonly isOverdraft = computed(
@@ -289,21 +389,19 @@ export class NetWorthAssetRow {
     () => this.asset().direction === 'owe' || this.isOverdraft(),
   );
 
-  // An archived asset never offers one, whatever the payload carries.
-  protected readonly visibleSuggestion = computed(() =>
-    this.asset().archivedAt ? null : this.asset().suggestion,
-  );
-  // The wording carries the direction (« pointée », « tiré »), so no sign.
-  protected readonly suggestionAmount = computed(() =>
-    Math.abs(this.visibleSuggestion()?.delta ?? 0),
-  );
-  protected readonly suggestionDetailKey = computed(() => {
-    if (this.asset().direction === 'owe') {
-      return 'netWorth.suggestion.detailRepaid';
-    }
-    return (this.visibleSuggestion()?.delta ?? 0) < 0
-      ? 'netWorth.suggestion.detailDrawn'
-      : 'netWorth.suggestion.detailSaved';
+  /** What was checked since my last entry, e.g. « +500 CHF depuis ta saisie du 3 novembre ». */
+  protected readonly sinceEntry = computed(() => {
+    const { latestValue, recordedValue, latestRecordedAt, currency } =
+      this.asset();
+    const deltaCents =
+      Math.round(latestValue * 100) - Math.round(recordedValue * 100);
+    if (deltaCents === 0) return null;
+    const amount = `${deltaCents < 0 ? '−' : '+'}${this.#currencyPipe.transform(
+      Math.abs(deltaCents) / 100,
+      currency,
+    )}`;
+    const date = formatEntryDate(latestRecordedAt, this.#locale);
+    return { amount, date };
   });
 
   protected readonly updatedWhen = computed(() => {
@@ -325,6 +423,10 @@ export class NetWorthAssetRow {
     }
     return this.#relativeTime.format(-days, 'day');
   });
+
+  protected prefetchDetail(): void {
+    this.#prefetchHistory(this.asset().id);
+  }
 
   protected emit(action: AssetRowAction): void {
     this.action.emit({ asset: this.asset(), action });

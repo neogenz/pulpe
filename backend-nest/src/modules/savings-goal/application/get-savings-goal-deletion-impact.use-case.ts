@@ -22,6 +22,20 @@ export class GetSavingsGoalDeletionImpactUseCase {
   ): Promise<SavingsGoalDeletionImpactResult> {
     await this.repo.findById(id);
     const impact = await this.repo.getDeletionImpact(id);
+    // A separated line frees no disponible when it is deleted.
+    const separatedLineIds = await this.repo.findSeparatedLineIds(
+      impact.budgets.flatMap((budget) => budget.lines.map((l) => l.lineId)),
+    );
+    const result = {
+      ...impact,
+      budgets: impact.budgets.map((budget) => ({
+        ...budget,
+        lines: budget.lines.map((line) => ({
+          ...line,
+          separated: separatedLineIds.has(line.lineId),
+        })),
+      })),
+    };
 
     this.logger.info(
       {
@@ -33,6 +47,6 @@ export class GetSavingsGoalDeletionImpactUseCase {
       'Savings goal deletion impact fetched',
     );
 
-    return impact;
+    return result;
   }
 }

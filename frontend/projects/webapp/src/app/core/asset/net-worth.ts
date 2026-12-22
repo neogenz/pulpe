@@ -1,28 +1,30 @@
 import { inject } from '@angular/core';
 import { cachedResource } from 'ngx-ziflux';
-import { map, type Observable } from 'rxjs';
-import type { AssetDirection, NetWorth, TransactionKind } from 'pulpe-shared';
+import { firstValueFrom, map, type Observable } from 'rxjs';
+import { FEATURE_FLAGS, keptCounterpart, type NetWorth } from 'pulpe-shared';
+
+import { PostHogService } from '@core/analytics/posthog';
 
 import { AssetApi, NET_WORTH_CACHE_KEY } from './asset-api';
-
-/**
- * Which assets a prévision of this kind can be linked to: an Épargne lands on
- * something I own, a Dépense repays something I owe. A Revenu has no field of
- * its own: it only gets the picker through its origin « Tiré de mon patrimoine »
- * (`kind="income"`, `direction="own"`). Mirrors the `asset_id` guard trigger,
- * which refuses any other pairing.
- */
-export function assetDirectionForKind(
-  kind: TransactionKind,
-): AssetDirection | null {
-  if (kind === 'saving') return 'own';
-  if (kind === 'expense') return 'owe';
-  return null;
-}
 
 /** The payload every `NET_WORTH_CACHE_KEY` reader stores. */
 export function loadNetWorth(api: AssetApi): Observable<NetWorth> {
   return api.getNetWorth$().pipe(map((response) => response.data));
+}
+
+/**
+ * After a pointing the open page re-reads the accounts too: going through the
+ * cache joins that read instead of sending `GET /assets` twice.
+ */
+export function readNetWorth(api: AssetApi): Promise<NetWorth> {
+  api.syncWithBudget();
+  const cached = api.cache.get<NetWorth>(NET_WORTH_CACHE_KEY);
+  if (cached?.fresh) return Promise.resolve(cached.data);
+  return api.cache.deduplicate(NET_WORTH_CACHE_KEY, async () => {
+    const netWorth = await firstValueFrom(loadNetWorth(api));
+    api.cache.set(NET_WORTH_CACHE_KEY, netWorth);
+    return netWorth;
+  });
 }
 
 /**
@@ -36,4 +38,18 @@ export function injectNetWorthResource() {
     cacheKey: NET_WORTH_CACHE_KEY,
     loader: () => loadNetWorth(api),
   });
+}
+
+/**
+ * `keptCounterpart` over the cached accounts, for a form whose nature or
+ * « Compte » changes. Call it from an injection context.
+ */
+export function injectKeptCounterpart() {
+  const netWorth = inject(PostHogService).isFeatureEnabled(
+    FEATURE_FLAGS.NET_WORTH,
+  )
+    ? injectNetWorthResource()
+    : null;
+  return (change: Parameters<typeof keptCounterpart>[1]) =>
+    keptCounterpart(netWorth?.value()?.assets ?? [], change);
 }

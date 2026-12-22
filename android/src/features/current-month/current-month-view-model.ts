@@ -8,8 +8,8 @@ import {
   calculateBalanceTrajectory,
   checkingPriority,
   type Consumption,
-  type EmotionState,
   getBudgetPeriodDates,
+  trendBalance,
   type Transaction,
   type TransactionKind,
 } from "pulpe-shared";
@@ -26,6 +26,9 @@ const MAX_UNCHECKED_ITEMS = 5;
 
 const MILLISECONDS_PER_DAY = 86_400_000;
 const PERCENT = 100;
+
+/** Mirror of `DesignTokens.Chart.trendPriorDays` on iOS. */
+const TREND_PRIOR_DAYS = 7;
 
 /** Order the "à pointer" card lists budget lines in, after the transactions. */
 const KIND_ORDER: TransactionKind[] = ["income", "expense", "saving"];
@@ -44,20 +47,24 @@ export interface CheckableItem extends CheckTarget {
   amount: number;
   /** Present when the item is, or belongs to, an envelope with a plan. */
   consumption: Consumption | null;
+  /** The forecast a movement is counted in, when it has one. */
+  envelopeName: string | null;
   /** Stable data rendered as a localized date or recurrence by the card. */
   subtitle:
     | { kind: "date"; value: string }
     | { kind: "recurrence"; value: BudgetLine["recurrence"] };
 }
 
+export interface SeparatedToPoint {
+  accountId: string;
+  accountName: string;
+  items: CheckableItem[];
+}
+
 export interface SavingsSummary {
-  totalPlanned: number;
   totalRealized: number;
-  checkedCount: number;
-  totalCount: number;
-  progressPercentage: number;
+  /** Every planned transfer reached its amount. */
   isComplete: boolean;
-  hasSavings: boolean;
 }
 
 export interface PeriodProgress {
@@ -78,20 +85,31 @@ export interface RealizedMetrics {
   totalItemsCount: number;
 }
 
+/** The trajectory and where it lands if the month keeps its pace. */
+export interface TrendedTrajectory extends BalanceTrajectory {
+  trend: number;
+}
+
 export interface CurrentMonthViewModel {
   metrics: ReturnType<typeof BudgetFormulas.calculateAllMetrics>;
-  emotion: EmotionState;
-  daysRemaining: number;
-  dailyBudget: number;
   driftLines: DriftLine[];
   driftTotal: number;
   uncheckedCount: number;
+  /** The part of `uncheckedCount` that is movements; the rest are forecasts. */
+  uncheckedMovementCount: number;
   uncheckedItems: CheckableItem[];
+  /** Per separated account, in the server's order; counted in `uncheckedCount` too. */
+  separatedToPoint: SeparatedToPoint[];
   savings: SavingsSummary;
   realized: RealizedMetrics;
   periodProgress: PeriodProgress;
   /** Absent while the user is looking at a budget outside its own period. */
-  trajectory: BalanceTrajectory | null;
+  trajectory: TrendedTrajectory | null;
+  /**
+   * The plan alone, before any movement: what the month set out to keep, read
+   * when there is no trajectory to take it from. iOS `plannedRemaining`.
+   */
+  plannedRemaining: number;
 }
 
 export interface CurrentMonthContext {
@@ -149,7 +167,14 @@ export function withRolloverLine(
 }
 
 export function buildCurrentMonthViewModel(
-  { budget, budgetLines, transactions, checkingDays }: BudgetDetails,
+  {
+    budget,
+    budgetLines,
+    transactions,
+    checkingDays,
+    history,
+    separatedAccounts,
+  }: BudgetDetails,
   { now, payDayOfMonth }: CurrentMonthContext,
 ): CurrentMonthViewModel {
   const metrics = BudgetFormulas.calculateAllMetrics(
@@ -158,26 +183,52 @@ export function buildCurrentMonthViewModel(
     budget.rollover ?? 0,
   );
   const driftLines = selectDriftLines(budgetLines, transactions);
-  const daysRemaining = countDaysRemaining(budget, now, payDayOfMonth);
   const periodProgress = measurePeriodProgress(budget, now, payDayOfMonth);
+  const separatedToPoint = separatedAccounts
+    .map((section) => ({
+      accountId: section.accountId,
+      accountName: section.accountName,
+      items: selectUncheckedItems(
+        section.budgetLines,
+        section.transactions,
+        checkingDays,
+        periodProgress.day,
+        Infinity,
+      ),
+    }))
+    .filter(({ items }) => items.length > 0);
+  const trajectory = calculateBalanceTrajectory({
+    budgetLines,
+    transactions,
+    budget,
+    payDayOfMonth,
+    referenceDate: now,
+  });
 
   return {
     metrics,
-    emotion: BudgetFormulas.emotionState(metrics),
-    daysRemaining,
-    dailyBudget: metrics.remaining > 0 ? metrics.remaining / daysRemaining : 0,
     driftLines,
     driftTotal: driftLines.reduce(
       (total, drift) => total - drift.consumption.available,
       0,
     ),
-    uncheckedCount: countUnchecked(budgetLines, transactions),
+    uncheckedCount:
+      countUnchecked(budgetLines, transactions) +
+      separatedToPoint.reduce((sum, { items }) => sum + items.length, 0),
+    uncheckedMovementCount:
+      transactions.filter(isUnchecked).length +
+      separatedToPoint.reduce(
+        (sum, { items }) =>
+          sum + items.filter((item) => item.source === "transaction").length,
+        0,
+      ),
     uncheckedItems: selectUncheckedItems(
       budgetLines,
       transactions,
       checkingDays,
       periodProgress.day,
     ),
+    separatedToPoint,
     savings: summarizeSavings(budgetLines, transactions),
     realized: summarizeRealized(
       withRolloverLine(budget, budgetLines),
@@ -185,13 +236,15 @@ export function buildCurrentMonthViewModel(
       budget.rollover ?? 0,
     ),
     periodProgress,
-    trajectory: calculateBalanceTrajectory({
+    plannedRemaining: BudgetFormulas.calculateAllMetrics(
       budgetLines,
-      transactions,
-      budget,
-      payDayOfMonth,
-      referenceDate: now,
-    }),
+      [],
+      budget.rollover ?? 0,
+    ).remaining,
+    trajectory: trajectory && {
+      ...trajectory,
+      trend: trendBalance(trajectory, TREND_PRIOR_DAYS, history),
+    },
   };
 }
 
@@ -268,10 +321,7 @@ function countUnchecked(
 ): number {
   const uncheckedTransactions = transactions.filter(isUnchecked).length;
   const uncheckedLines = budgetLines.filter(
-    (line) =>
-      isUnchecked(line) &&
-      line.isRollover !== true &&
-      line.sourceSavingsGoalId == null,
+    (line) => isUnchecked(line) && isPointableLine(line),
   ).length;
   return uncheckedTransactions + uncheckedLines;
 }
@@ -285,6 +335,7 @@ function selectUncheckedItems(
   transactions: Transaction[],
   days: Record<string, number> = {},
   today: number,
+  limit = MAX_UNCHECKED_ITEMS,
 ): CheckableItem[] {
   const unchecked = transactions.filter(isUnchecked);
   const linesById = new Map(budgetLines.map((line) => [line.id, line]));
@@ -292,7 +343,7 @@ function selectUncheckedItems(
   const freeTransactions = unchecked
     .filter((transaction) => transaction.budgetLineId === null)
     .sort(byTransactionDateDesc)
-    .map((transaction) => toCheckableItem(transaction, null));
+    .map((transaction) => toCheckableItem(transaction, null, null));
 
   const allocatedTransactions = unchecked
     .filter((transaction) => transaction.budgetLineId !== null)
@@ -302,37 +353,47 @@ function selectUncheckedItems(
       return toCheckableItem(
         transaction,
         line ? BudgetFormulas.calculateConsumption(line, transactions) : null,
+        line?.name ?? null,
       );
     });
 
-  const uncheckedLines = budgetLines
-    .filter(
-      (line) =>
-        isUnchecked(line) &&
-        line.isRollover !== true &&
-        line.sourceSavingsGoalId == null,
-    )
-    .sort(
-      (a, b) =>
-        checkingPriority(days[a.id], today) -
-          checkingPriority(days[b.id], today) || byKindThenNewest(a, b),
-    )
-    .map((line) => ({
-      id: `bl-${line.id}`,
-      source: "budgetLine" as const,
-      sourceId: line.id,
-      name: line.name,
-      kind: line.kind,
-      amount: line.amount,
-      consumption: BudgetFormulas.calculateConsumption(line, transactions),
-      subtitle: { kind: "recurrence" as const, value: line.recurrence },
-    }));
+  const uncheckedLines = orderForChecking(
+    budgetLines.filter((line) => isUnchecked(line) && isPointableLine(line)),
+    days,
+    today,
+  ).map((line) => ({
+    id: `bl-${line.id}`,
+    source: "budgetLine" as const,
+    sourceId: line.id,
+    name: line.name,
+    kind: line.kind,
+    amount: line.amount,
+    consumption: BudgetFormulas.calculateConsumption(line, transactions),
+    envelopeName: null,
+    subtitle: { kind: "recurrence" as const, value: line.recurrence },
+  }));
 
   return [
     ...freeTransactions,
     ...allocatedTransactions,
     ...uncheckedLines,
-  ].slice(0, MAX_UNCHECKED_ITEMS);
+  ].slice(0, limit);
+}
+
+/**
+ * Forecasts in the order they are likely to be pointed: the days the user has
+ * learned to point them on first, then income before outflows, newest first.
+ */
+export function orderForChecking(
+  lines: BudgetLine[],
+  days: Record<string, number> = {},
+  today: number,
+): BudgetLine[] {
+  return [...lines].sort(
+    (a, b) =>
+      checkingPriority(days[a.id], today) -
+        checkingPriority(days[b.id], today) || byKindThenNewest(a, b),
+  );
 }
 
 function summarizeSavings(
@@ -353,28 +414,9 @@ function summarizeSavings(
       : 0;
 
   return {
-    totalPlanned,
     totalRealized,
-    checkedCount: savingLines.filter((line) => !isUnchecked(line)).length,
-    totalCount: savingLines.length,
-    progressPercentage,
     isComplete: totalPlanned > 0 && progressPercentage >= PERCENT,
-    hasSavings: totalPlanned > 0 || totalRealized > 0,
   };
-}
-
-/** Today included, so the last day of the period still reads as one day left. */
-function countDaysRemaining(
-  budget: Budget,
-  now: Date,
-  payDayOfMonth?: number | null,
-): number {
-  const { endDate } = getBudgetPeriodDates(
-    budget.month,
-    budget.year,
-    payDayOfMonth,
-  );
-  return Math.max(countDaysBetween(now, endDate) + 1, 1);
 }
 
 function measurePeriodProgress(
@@ -397,7 +439,7 @@ function measurePeriodProgress(
  * Rounded rather than truncated: a period that crosses a daylight-saving change
  * spans 23 or 25 hours on one of its days, and flooring would lose it.
  */
-function countDaysBetween(from: Date, to: Date): number {
+export function countDaysBetween(from: Date, to: Date): number {
   return Math.round(
     (startOfDay(to).getTime() - startOfDay(from).getTime()) /
       MILLISECONDS_PER_DAY,
@@ -408,6 +450,13 @@ function startOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
+/** A prévision the user points: not the carry-over, nor a savings withdrawal. */
+export function isPointableLine(
+  line: Pick<BudgetLine, "isRollover" | "sourceSavingsGoalId">,
+): boolean {
+  return line.isRollover !== true && line.sourceSavingsGoalId == null;
+}
+
 function isUnchecked(item: { checkedAt: string | null }): boolean {
   return item.checkedAt === null;
 }
@@ -415,6 +464,7 @@ function isUnchecked(item: { checkedAt: string | null }): boolean {
 function toCheckableItem(
   transaction: Transaction,
   consumption: Consumption | null,
+  envelopeName: string | null,
 ): CheckableItem {
   return {
     id: `tx-${transaction.id}`,
@@ -424,6 +474,7 @@ function toCheckableItem(
     kind: transaction.kind,
     amount: transaction.amount,
     consumption,
+    envelopeName,
     subtitle: { kind: "date", value: transaction.transactionDate },
   };
 }

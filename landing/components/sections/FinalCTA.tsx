@@ -1,20 +1,22 @@
-import { ArrowNote, Button, Container } from "@/components/ui";
+import { ArrowNote, Button, Container, SignupCta } from "@/components/ui";
 import type { Dictionary } from "@/content/dictionary";
 import { angularUrl } from "@/lib/config";
 import type { Locale } from "@/lib/i18n";
 
 export function FinalCTA({
   dict,
+  appStoreLabel,
   locale,
 }: {
   dict: Dictionary["home"]["finalCta"];
+  appStoreLabel: string;
   locale: Locale;
 }) {
   return (
     <section id="final-cta" className="py-24 sm:py-28 lg:py-36">
       <Container>
-        <div className="mx-auto max-w-5xl text-center">
-          <h2 className="text-[clamp(2.75rem,7vw,6rem)] font-bold leading-[1.12] tracking-[-0.04em] text-text">
+        <div className="final-cta-card mx-auto max-w-6xl rounded-[32px] px-5 py-16 text-center outline outline-1 -outline-offset-1 outline-text/[0.08] sm:px-12 sm:py-24">
+          <h2 className="text-[clamp(2.4rem,5.5vw,4.5rem)] font-bold leading-[1.12] tracking-[-0.04em] text-text">
             {dict.heading}
           </h2>
           {/* La promesse de sécurité était la seule des trois à rester une
@@ -33,13 +35,24 @@ export function FinalCTA({
               label={dict.arrowNote}
               className="absolute bottom-full left-1/2 -mb-2.5 -translate-x-1/2 md:-mb-10 md:left-auto md:right-0 md:translate-x-38"
             />
+            <SignupCta
+              locale={locale}
+              utmContent="final_cta_commencer"
+              ctaName="commencer_gratuitement"
+              ctaLocation="final_cta"
+              label={dict.cta}
+              appStoreLabel={appStoreLabel}
+            />
+          </div>
+          <div className="mt-4">
             <Button
-              href={angularUrl("/signup", "final_cta_commencer", locale)}
-              data-cta-name="commencer_gratuitement"
+              variant="ghost"
+              href={angularUrl("/welcome", "final_cta_demo", locale)}
+              data-cta-name="essayer_demo"
               data-cta-location="final_cta"
-              data-cta-destination="/signup"
+              data-cta-destination="/welcome"
             >
-              {dict.cta}
+              {dict.demoCta}
             </Button>
           </div>
         </div>

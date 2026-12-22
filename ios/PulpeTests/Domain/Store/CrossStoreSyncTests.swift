@@ -91,12 +91,16 @@ struct BudgetListStoreCacheInvalidationTests {
         let savingsGoalStore = SavingsGoalStore(service: goalService)
         await savingsGoalStore.forceRefresh()
         let goalBaseline = goalService.getAllCallCount
+        let assetService = MockAssetService()
+        let assetStore = AssetStore(service: assetService)
+        await assetStore.forceRefresh()
         // mirrors BudgetDetailsView's .task — wires every app-scoped store
         coordinator.bind(
             budgetListStore: listStore,
             dashboardStore: dashboardStore,
             currentMonthStore: currentMonthStore,
-            savingsGoalStore: savingsGoalStore
+            savingsGoalStore: savingsGoalStore,
+            assetStore: assetStore
         )
         let tx = TestDataFactory.createTransaction(id: "new-tx", budgetId: currentBudget.id)
         await coordinator.dispatch(.addTransaction(tx))
@@ -124,6 +128,10 @@ struct BudgetListStoreCacheInvalidationTests {
             goalService.getAllCallCount > goalBaseline,
             "A detail mutation must invalidate the savings-goal TTL too (PUL-270)"
         )
+
+        // …and the accounts, whose values a pointing moves (PUL-388)
+        await assetStore.loadIfNeeded()
+        #expect(assetService.getNetWorthCallCount == 2, "A detail mutation must stale the accounts")
     }
 
     @Test

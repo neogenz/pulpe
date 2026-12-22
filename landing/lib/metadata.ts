@@ -12,7 +12,10 @@ import {
 // fenêtre. `viewportFit: cover` est ce qui laisse la landing s'étendre sous
 // l'encoche iOS ; l'oublier sur l'un des trois ne se voit que sur l'appareil.
 export const rootViewport: Viewport = {
-  themeColor: "#eaf6e6",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#eaf6e6" },
+    { media: "(prefers-color-scheme: dark)", color: "#14251d" },
+  ],
   viewportFit: "cover",
 };
 
@@ -37,12 +40,12 @@ export function socialPreviewFile(locale: Locale): string {
 }
 
 // Le `?v=` force les caches sociaux à recharger la vignette après un changement
-// de visuel. Le français en est à sa deuxième version.
+// de visuel. Le français en est à sa troisième version.
 const SOCIAL_PREVIEW_VERSION: Record<Locale, number> = {
-  fr: 2,
-  en: 1,
-  de: 1,
-  it: 1,
+  fr: 3,
+  en: 2,
+  de: 2,
+  it: 2,
 };
 
 export function socialPreviewImage(locale: Locale): string {
@@ -119,6 +122,7 @@ export function socialMetadata({
   description,
   imageAlt,
   type,
+  alternateLocale = openGraphAlternates(locale),
 }: {
   locale: Locale;
   path: string;
@@ -126,6 +130,8 @@ export function socialMetadata({
   description: string;
   imageAlt: string;
   type: "article" | "website";
+  /** Set it when the page is not translated into every language. */
+  alternateLocale?: string[];
 }): Pick<Metadata, "openGraph" | "twitter"> {
   const images = socialImages(locale, imageAlt);
 
@@ -137,7 +143,7 @@ export function socialMetadata({
       type,
       url: path,
       locale: OPEN_GRAPH_LOCALE[locale],
-      alternateLocale: openGraphAlternates(locale),
+      alternateLocale,
       images,
     },
     twitter: {

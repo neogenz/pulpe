@@ -240,9 +240,9 @@ private extension GoalPlanApplyRecapSheet {
         _ simMonth: SavingsPlanCalculator.SimulatedMonth
     ) -> String {
         let period = "\(Formatters.monthName(for: simMonth.month.month)) \(simMonth.month.year)"
-        let after = simMonth.simulatedAmount.asAdaptiveCurrency(currency)
+        let after = simMonth.simulatedAmount.asCurrency(currency)
         guard showsBeforeAmount(simMonth) else { return AppLocale.string("\(period), \(after)") }
-        let before = SavingsPlanCalculator.currentPlanMovement(simMonth.month).asAdaptiveCurrency(currency)
+        let before = SavingsPlanCalculator.currentPlanMovement(simMonth.month).asCurrency(currency)
         return AppLocale.string("\(period), de \(before) à \(after)")
     }
 

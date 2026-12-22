@@ -11,12 +11,21 @@ export interface SkippedWhatsNewRelease {
 }
 
 export const LATEST_RELEASE: WhatsNewRelease = {
-  version: '0.59.0',
+  version: '0.66.0',
   features: {
-    fr: ['Guide de connexion ChatGPT et Claude repensé'],
-    en: ['Improved ChatGPT and Claude connection guide'],
-    de: ['Überarbeitete Anleitung für ChatGPT und Claude'],
-    it: ['Guida di collegamento ChatGPT e Claude migliorata'],
+    fr: [
+      '« Comparer avec mes comptes » refait',
+      'Les mouvements qui expliquent un écart',
+    ],
+    en: ['“Compare with my accounts” redesigned', 'The movements behind a gap'],
+    de: [
+      '«Mit meinen Konten vergleichen» neu gestaltet',
+      'Die Bewegungen hinter einer Differenz',
+    ],
+    it: [
+      '«Confronta con i miei conti» rifatto',
+      'I movimenti dietro una differenza',
+    ],
   },
 };
 
@@ -28,6 +37,46 @@ export function featuresForLocale(locale: string): readonly string[] {
 }
 
 export const SKIPPED_RELEASES: readonly SkippedWhatsNewRelease[] = [
+  {
+    version: '0.67.0',
+    reason:
+      'Seule correction visible dans la webapp : le nom de l’interrupteur « Déjà pointé » pour les lecteurs d’écran ; Mon patrimoine reste en alpha pour les testeurs',
+  },
+  {
+    version: '0.66.2',
+    reason:
+      'Correction d’affichage dans « À pointer » sur iPhone et Android : pas de nouveauté à annoncer',
+  },
+  {
+    version: '0.66.1',
+    reason:
+      'Corrections de « Comparer avec mes comptes », sorti dans la version précédente : pas de nouveauté à annoncer',
+  },
+  {
+    version: '0.65.0',
+    reason:
+      'Seul changement de la webapp : la part de chaque type dans Mon patrimoine, réservé aux early adopters ; le reste concerne l’app Android et le site',
+  },
+  {
+    version: '0.64.1',
+    reason:
+      'Seule correction : les pages du site pulpe.app s’ouvraient tout en bas ; rien ne change dans la webapp',
+  },
+  {
+    version: '0.64.0',
+    reason:
+      'Seul changement de la webapp : la présentation de Mon patrimoine, réservée aux early adopters ; le reste concerne le site et l’app Android',
+  },
+  {
+    version: '0.63.0',
+    reason:
+      'Seule correction visible : un libellé de champ coupé dans trois fenêtres ; Mon patrimoine reste réservé aux early adopters et le reste concerne le site',
+  },
+  {
+    version: '0.61.0',
+    reason:
+      'Refonte Android et gains de vitesse serveur : aucun changement visible dans la webapp',
+  },
   {
     version: '0.60.0',
     reason:

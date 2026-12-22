@@ -4,6 +4,7 @@ import {
   type Transaction,
 } from "pulpe-shared";
 
+import { convertMovementAmount } from "./movement-conversion";
 import {
   buildTransactionPayload,
   buildTransactionRestore,
@@ -27,6 +28,7 @@ function draft(overrides: Partial<TransactionDraft> = {}): TransactionDraft {
     isChecked: true,
     tagIds: [],
     sourceSavingsGoalId: null,
+    assetId: null,
     ...overrides,
   };
 }
@@ -107,6 +109,17 @@ describe("buildTransactionPayload", () => {
   it("refuses an amount the form should never have submitted", () => {
     expect(() => buildTransactionPayload(draft({ amount: 0 }), NOW)).toThrow();
   });
+
+  it("sends assetId on non-income creation and omits it on income creation", () => {
+    const assetId = "9d8e7f6a-5b4c-4d3e-8f9a-0b1c2d3e4f5b";
+    expect(
+      buildTransactionPayload(draft({ kind: "saving", assetId }), NOW).assetId,
+    ).toBe(assetId);
+    expect(
+      "assetId" in
+        buildTransactionPayload(draft({ kind: "income", assetId }), NOW),
+    ).toBe(false);
+  });
 });
 
 describe("isDraftSubmittable", () => {
@@ -159,6 +172,48 @@ function transaction(overrides: Partial<Transaction> = {}): Transaction {
     ...overrides,
   };
 }
+
+describe("buildTransactionUpdate on a movement typed in another currency", () => {
+  const foreignRow = () =>
+    transaction({
+      amount: 450,
+      originalAmount: 500,
+      originalCurrency: "EUR",
+      targetCurrency: "CHF",
+      exchangeRate: 0.9,
+    });
+  const leg = { amount: 500, currency: "EUR" as const };
+  const conversion = convertMovementAmount(600, "EUR", "CHF", 0.95);
+
+  it("leaves the booked amount and its rate alone when only the name moved", () => {
+    const existing = foreignRow();
+    const payload = buildTransactionUpdate(
+      { ...transactionDraftFrom(existing), amount: 500, name: "Hôtel" },
+      existing,
+      { leg, conversion: null },
+    );
+
+    expect(payload).toEqual({ name: "Hôtel" });
+  });
+
+  it("sends the new booked amount with its foreign leg when the typed figure moved", () => {
+    const existing = foreignRow();
+    const payload = buildTransactionUpdate(
+      { ...transactionDraftFrom(existing), amount: 600 },
+      existing,
+      { leg, conversion },
+    );
+
+    expect(payload).toEqual({
+      amount: 570,
+      originalAmount: 600,
+      originalCurrency: "EUR",
+      targetCurrency: "CHF",
+      exchangeRate: 0.95,
+    });
+    expect(transactionUpdateSchema.safeParse(payload).success).toBe(true);
+  });
+});
 
 describe("buildTransactionUpdate", () => {
   it("carries only what changed", () => {
@@ -226,13 +281,98 @@ describe("buildTransactionUpdate", () => {
   });
 });
 
+describe("buildTransactionUpdate counterpart (PUL-396)", () => {
+  const pillar = "6e5d4c3b-2a19-4f8e-9d7c-6b5a4f3e2d1c";
+  const brokerage = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+
+  // The server clears a counterpart the PATCH does not mention when the kind
+  // changes: Épargne → Dépense keeping « 3ème pilier » used to lose it.
+  it("states the kept counterpart when the kind changes", () => {
+    const existing = transaction({ kind: "saving", assetId: pillar });
+    const payload = buildTransactionUpdate(
+      { ...transactionDraftFrom(existing), kind: "expense" },
+      existing,
+    );
+
+    expect(payload).toEqual({ kind: "expense", assetId: pillar });
+    expect(transactionUpdateSchema.safeParse(payload).success).toBe(true);
+  });
+
+  it("states « no counterpart » when the kind changes without one", () => {
+    const existing = transaction({ kind: "expense", assetId: null });
+    const payload = buildTransactionUpdate(
+      { ...transactionDraftFrom(existing), kind: "saving" },
+      existing,
+    );
+
+    expect(payload).toEqual({ kind: "saving", assetId: null });
+  });
+
+  it("sends a counterpart set on an unlinked movement", () => {
+    const existing = transaction({ kind: "saving", assetId: null });
+
+    expect(
+      buildTransactionUpdate(
+        { ...transactionDraftFrom(existing), assetId: brokerage },
+        existing,
+      ),
+    ).toEqual({ assetId: brokerage });
+  });
+
+  it("sends null when the counterpart is cleared", () => {
+    const existing = transaction({ kind: "saving", assetId: pillar });
+
+    expect(
+      buildTransactionUpdate(
+        { ...transactionDraftFrom(existing), assetId: null },
+        existing,
+      ),
+    ).toEqual({ assetId: null });
+  });
+
+  it("leaves an unchanged counterpart out when the kind stays", () => {
+    const existing = transaction({ kind: "saving", assetId: pillar });
+
+    expect(
+      buildTransactionUpdate(
+        { ...transactionDraftFrom(existing), name: "Versement" },
+        existing,
+      ),
+    ).toEqual({ name: "Versement" });
+  });
+
+  it("never states a counterpart on an allocated movement or a goal withdrawal", () => {
+    const allocated = transaction({
+      kind: "saving",
+      budgetLineId: "2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d",
+    });
+    const withdrawal = transaction({
+      kind: "income",
+      sourceSavingsGoalId: "9d8e7f6a-5b4c-4d3e-8f9a-0b1c2d3e4f5a",
+    });
+
+    expect(
+      buildTransactionUpdate(
+        { ...transactionDraftFrom(allocated), kind: "expense" },
+        allocated,
+      ),
+    ).toEqual({ kind: "expense" });
+    expect(
+      buildTransactionUpdate(
+        { ...transactionDraftFrom(withdrawal), assetId: pillar },
+        withdrawal,
+      ),
+    ).toEqual({});
+  });
+});
+
 describe("buildTransactionRestore", () => {
   it("puts back the same row, id included", () => {
     const deleted = transaction({
       budgetLineId: "2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d",
       tagIds: ["7b6b1a3e-0f4d-4c11-9a2b-3c4d5e6f7a80"],
     });
-    const payload = buildTransactionRestore(deleted);
+    const payload = buildTransactionRestore(deleted, false);
 
     expect(payload.id).toBe(deleted.id);
     expect(payload.budgetLineId).toBe(deleted.budgetLineId);
@@ -249,7 +389,7 @@ describe("buildTransactionRestore", () => {
       sourceSavingsGoalId: "9d8e7f6a-5b4c-4d3e-8f9a-0b1c2d3e4f5a",
       sourceSavingsGoalName: "Vacances",
     });
-    const payload = buildTransactionRestore(deleted);
+    const payload = buildTransactionRestore(deleted, false);
 
     expect(payload.sourceSavingsGoalId).toBe(deleted.sourceSavingsGoalId);
     expect(transactionCreateSchema.safeParse(payload).success).toBe(true);
@@ -266,15 +406,30 @@ describe("buildTransactionRestore", () => {
       sourceSavingsGoalName: "Vacances",
     });
 
-    const payload = buildTransactionRestore(deleted);
+    const payload = buildTransactionRestore(deleted, false);
 
     expect(payload.budgetLineId).toBe(deleted.budgetLineId);
     expect("sourceSavingsGoalId" in payload).toBe(false);
     expect(transactionCreateSchema.safeParse(payload).success).toBe(true);
   });
 
+  it("restores a free movement's account, « Aucun » included, once the field is offered", () => {
+    expect(
+      buildTransactionRestore(transaction({ accountId: null }), true),
+    ).toHaveProperty("accountId", null);
+    expect(
+      buildTransactionRestore(transaction({ accountId: "acc-1" }), true),
+    ).toHaveProperty("accountId", "acc-1");
+  });
+
+  it("states no account with the flag off (CA2)", () => {
+    expect(
+      buildTransactionRestore(transaction({ accountId: "acc-1" }), false),
+    ).not.toHaveProperty("accountId");
+  });
+
   it("omits what the create schema will not take as null", () => {
-    const payload = buildTransactionRestore(transaction());
+    const payload = buildTransactionRestore(transaction(), false);
 
     expect("budgetLineId" in payload).toBe(false);
     expect("sourceSavingsGoalId" in payload).toBe(false);

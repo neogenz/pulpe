@@ -43,6 +43,18 @@ const NoopIntersectionObserver = class {
 globalThis.IntersectionObserver = NoopIntersectionObserver;
 window.IntersectionObserver = NoopIntersectionObserver;
 
+// jsdom ships no matchMedia, and `ThemeService` reads it as soon as a chart
+// injects it. Specs that care about a query stub their own.
+window.matchMedia ??= (query: string) =>
+  ({
+    matches: false,
+    media: query,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }) as unknown as MediaQueryList;
+
 // jsdom does not implement scrolling; focus-management specs only need the call to succeed.
 HTMLElement.prototype.scrollIntoView = () => undefined;
 

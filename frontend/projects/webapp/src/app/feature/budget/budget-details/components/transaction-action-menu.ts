@@ -94,9 +94,9 @@ import type { Transaction } from 'pulpe-shared';
         mat-menu-item
         (click)="delete.emit(transaction().id)"
         [attr.data-testid]="'delete-tx-' + transaction().id"
-        class="text-error"
+        class="warn-theme"
       >
-        <mat-icon matMenuItemIcon class="text-error">delete</mat-icon>
+        <mat-icon matMenuItemIcon>delete</mat-icon>
         <span>{{ 'common.delete' | transloco }}</span>
       </button>
     </mat-menu>

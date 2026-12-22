@@ -28,6 +28,7 @@ enum Endpoint {
     case budgetsGenerate
     case budget(id: String)
     case budgetDetails(id: String)
+    case earlierSeparatedMovements(budgetId: String)
     case budgetDelete(id: String, confirmLinks: Bool)
     case budgetDeletionImpact(id: String)
     case budgetsExport
@@ -87,8 +88,11 @@ enum Endpoint {
 
     case assets
     case asset(id: String)
+    case assetHistory(id: String, cursor: String?)
+    case assetBudgetImpact(id: String, separatedFromBudget: Bool)
     case assetSnapshots
-    case assetDismissSuggestion(id: String)
+    case assetTransfers
+    case assetTransfer(id: String)
     case assetCategories
     case assetCategory(id: String)
 
@@ -146,6 +150,7 @@ enum Endpoint {
         case .budgetsGenerate: return "/budgets/generate"
         case .budget(let id): return "/budgets/\(id)"
         case .budgetDetails(let id): return "/budgets/\(id)/details"
+        case .earlierSeparatedMovements(let id): return "/budgets/\(id)/earlier-separated-movements"
         case .budgetDelete(let id, _): return "/budgets/\(id)"
         case .budgetDeletionImpact(let id): return "/budgets/\(id)/deletion-impact"
         case .budgetsExport: return "/budgets/export"
@@ -199,8 +204,11 @@ enum Endpoint {
         // Net Worth
         case .assets: return "/assets"
         case .asset(let id): return "/assets/\(id)"
+        case .assetHistory(let id, _): return "/assets/\(id)/history"
+        case .assetBudgetImpact(let id, _): return "/assets/\(id)/budget-impact"
         case .assetSnapshots: return "/assets/snapshots"
-        case .assetDismissSuggestion(let id): return "/assets/\(id)/dismiss-suggestion"
+        case .assetTransfers: return "/assets/transfers"
+        case .assetTransfer(let id): return "/assets/transfers/\(id)"
         case .assetCategories: return "/asset-categories"
         case .assetCategory(let id): return "/asset-categories/\(id)"
 
@@ -245,17 +253,17 @@ enum Endpoint {
              .encryptionValidateKey, .encryptionSetupRecovery, .encryptionRegenerateRecovery, .encryptionRecover,
              .encryptionVerifyRecoveryKey, .encryptionChangePin,
              .savingsGoalPlanApply, .savingsGoalGenerationStop, .savingsGoalDeletion,
-             .assetSnapshots, .assetDismissSuggestion, .assetCategories:
+             .assetSnapshots, .assetTransfers, .assetCategories:
             return .post
 
-        case .validateSession, .userProfile, .budget, .budgetDetails, .budgetDeletionImpact, .budgetsExport,
-             .budgetLine, .budgetLinesSpreadOccurrences, .transaction, .template, .templateUsage, .templateLine,
-             .transactionsByBudget, .transactionsExists, .budgetsSparse, .feedbackStatus,
+        case .validateSession, .userProfile, .budget, .budgetDetails, .earlierSeparatedMovements,
+             .budgetDeletionImpact, .budgetsExport, .budgetLine, .budgetLinesSpreadOccurrences, .transaction, .template,
+             .templateUsage, .templateLine, .transactionsByBudget, .transactionsExists, .budgetsSparse, .feedbackStatus,
              .savingsGoals, .savingsGoal, .savingsGoalProgress,
              .savingsGoalFutureLines, .savingsGoalDeletionImpact,
              .savingsGoalWithdrawalOptions, .savingsGoalWithdrawals,
              .encryptionVaultStatus, .encryptionSalt,
-             .assets, .asset, .assetCategory,
+             .assets, .asset, .assetHistory, .assetBudgetImpact, .assetTransfer, .assetCategory,
              .userSettings, .tags, .currencyRate, .whatsNewIos,
              .mcpConnections, .mcpConnectionActivity:
             return .get
@@ -274,7 +282,7 @@ enum Endpoint {
     // MARK: - URL Request
 
     func urlRequest(baseURL: URL) -> URLRequest {
-        var url = urlWithConfirmLinks(baseURL.appendingPathComponent(path))
+        var url = urlWithAssetSide(urlWithHistoryCursor(urlWithConfirmLinks(baseURL.appendingPathComponent(path))))
 
         // Add query parameters
         switch self {
@@ -332,6 +340,22 @@ private extension Endpoint {
         guard case let .budgetDelete(_, confirmLinks) = self else { return url }
         var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
         components?.queryItems = [URLQueryItem(name: "confirmLinks", value: confirmLinks ? "true" : "false")]
+        return components?.url ?? url
+    }
+
+    /// The side the dry-run of an account's change is asked for (PUL-390).
+    func urlWithAssetSide(_ url: URL) -> URL {
+        guard case let .assetBudgetImpact(_, separated) = self else { return url }
+        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        components?.queryItems = [URLQueryItem(name: "separatedFromBudget", value: separated ? "true" : "false")]
+        return components?.url ?? url
+    }
+
+    /// The opaque cursor of the next history page (PUL-379); the first page sends none.
+    func urlWithHistoryCursor(_ url: URL) -> URL {
+        guard case let .assetHistory(_, cursor?) = self else { return url }
+        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        components?.queryItems = [URLQueryItem(name: "cursor", value: cursor)]
         return components?.url ?? url
     }
 }

@@ -111,15 +111,25 @@ import { dateFnsLocaleFor } from '@core/locale';
           (selectionChange)="valueChanged.emit($event.value)"
           data-testid="savings-goal-withdrawal-select"
         >
-          @for (option of withdrawalOptions(); track option.goalId) {
-            <mat-option [value]="option.goalId">
-              <span>{{ option.name }}</span>
+          <mat-select-trigger>
+            <span class="ph-no-capture amounts-visible">{{
+              selectedOption()?.name
+            }}</span>
+            @if (selectedOption(); as option) {
               <span class="ph-no-capture text-on-surface-variant">
                 ·
-                {{
-                  option.availableAmount
-                    | appCurrency: option.currency : '1.0-2'
-                }}
+                {{ option.availableAmount | appCurrency: option.currency }}
+              </span>
+            }
+          </mat-select-trigger>
+          @for (option of withdrawalOptions(); track option.goalId) {
+            <mat-option [value]="option.goalId">
+              <span class="ph-no-capture amounts-visible">{{
+                option.name
+              }}</span>
+              <span class="ph-no-capture text-on-surface-variant">
+                ·
+                {{ option.availableAmount | appCurrency: option.currency }}
               </span>
             </mat-option>
           }
@@ -138,9 +148,9 @@ import { dateFnsLocaleFor } from '@core/locale';
           data-testid="savings-goal-withdrawal-preview"
         >
           {{ option.name }} ·
-          {{ option.availableAmount | appCurrency: option.currency : '1.0-2' }}
+          {{ option.availableAmount | appCurrency: option.currency }}
           →
-          {{ remainingAmount() | appCurrency: option.currency : '1.0-2' }}
+          {{ remainingAmount() | appCurrency: option.currency }}
         </p>
         @if (hasInsufficientBalance()) {
           <p
@@ -186,8 +196,13 @@ import { dateFnsLocaleFor } from '@core/locale';
           (selectionChange)="valueChanged.emit($event.value)"
           data-testid="savings-goal-planned-withdrawal-select"
         >
+          <mat-select-trigger class="ph-no-capture amounts-visible">{{
+            selectedGoalName()
+          }}</mat-select-trigger>
           @for (goal of goals(); track goal.id) {
-            <mat-option [value]="goal.id">{{ goal.name }}</mat-option>
+            <mat-option [value]="goal.id">
+              <span class="ph-no-capture amounts-visible">{{ goal.name }}</span>
+            </mat-option>
           }
         </mat-select>
       </mat-form-field>
@@ -204,9 +219,9 @@ import { dateFnsLocaleFor } from '@core/locale';
           data-testid="savings-goal-planned-withdrawal-preview"
         >
           {{ 'savingsGoals.plannedWithdrawalProjection' | transloco }} ·
-          {{ preview.before | appCurrency: currency() : '1.0-2' }}
+          {{ preview.before | appCurrency: currency() }}
           →
-          {{ preview.after | appCurrency: currency() : '1.0-2' }}
+          {{ preview.after | appCurrency: currency() }}
         </p>
         @if (hasInsufficientProjection()) {
           <p
@@ -242,6 +257,17 @@ import { dateFnsLocaleFor } from '@core/locale';
           (selectionChange)="onSelectionChange($event.value)"
           data-testid="savings-goal-picker-select"
         >
+          <mat-select-trigger>
+            <span class="ph-no-capture amounts-visible">{{
+              selectedGoalName()
+            }}</span>
+            @if (selectedDeadlineLabel(); as deadline) {
+              {{
+                'savingsGoals.pickerOutsideHorizon'
+                  | transloco: { month: deadline }
+              }}
+            }
+          </mat-select-trigger>
           <mat-option [value]="null">{{
             'savingsGoals.pickerNone' | transloco
           }}</mat-option>
@@ -251,7 +277,9 @@ import { dateFnsLocaleFor } from '@core/locale';
               [disabled]="option.deadlineLabel !== null"
               [attr.data-testid]="'savings-goal-picker-option-' + option.id"
             >
-              {{ option.name }}
+              <span class="ph-no-capture amounts-visible">{{
+                option.name
+              }}</span>
               @if (option.deadlineLabel; as deadline) {
                 <span class="block text-body-small text-on-surface-variant">
                   {{
@@ -331,6 +359,9 @@ export class SavingsGoalPickerField {
   });
 
   protected readonly goals = computed(() => this.#goalsResource.value() ?? []);
+  protected readonly selectedGoalName = computed(
+    () => this.goals().find((goal) => goal.id === this.value())?.name,
+  );
   protected readonly withdrawalOptions = computed(
     () => this.#withdrawalOptionsResource.value() ?? [],
   );
@@ -461,6 +492,12 @@ export class SavingsGoalPickerField {
       };
     });
   });
+
+  protected readonly selectedDeadlineLabel = computed(
+    () =>
+      this.goalOptions().find((option) => option.id === this.value())
+        ?.deadlineLabel,
+  );
 
   /**
    * Set once the user picks in THIS picker, as opposed to the link the caller

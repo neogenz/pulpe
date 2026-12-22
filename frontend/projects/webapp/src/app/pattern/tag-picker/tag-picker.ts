@@ -80,13 +80,15 @@ type TagSuggestion =
             @if (suggestion.type === 'create') {
               <span class="flex items-center gap-2">
                 <mat-icon class="mat-icon-sm">add</mat-icon>
-                {{
+                <span class="ph-no-capture amounts-visible">{{
                   'tagPicker.createOption'
                     | transloco: { name: suggestion.name }
-                }}
+                }}</span>
               </span>
             } @else {
-              {{ suggestion.name }}
+              <span class="ph-no-capture amounts-visible">{{
+                suggestion.name
+              }}</span>
             }
           </mat-option>
         }

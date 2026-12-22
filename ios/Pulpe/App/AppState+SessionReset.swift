@@ -17,6 +17,14 @@ extension AppState {
         sessionLifecycleCoordinator.prepareForForeground(authState: authState)
     }
 
+    /// A widget link can arrive before the foreground lock flips `authState`: while the grace
+    /// period is exceeded or Face ID is restoring, the link waits so its sheet never opens over the PIN screen.
+    var canOpenProtectedDeepLink: Bool {
+        authState == .authenticated
+            && !sessionLifecycleCoordinator.isRestoringSession
+            && !sessionLifecycleCoordinator.isBackgroundLockRequired
+    }
+
     func handleEnterForeground() async {
         defer { sessionLifecycleCoordinator.clearRestoringSession() }
         authDebug("AUTH_FG", "begin isRestoring=\(sessionLifecycleCoordinator.isRestoringSession)")
@@ -56,6 +64,7 @@ extension AppState {
             authDebug("AUTH_FG", "biometric unlock success, background refresh started")
         case .lockRequired, .staleKeyLockRequired:
             authDebug("AUTH_FG", "lock required, setting needsPinEntry")
+            biometricAskedBeforePinEntry = biometric.isEnabled
             authState = .needsPinEntry
         }
     }

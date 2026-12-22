@@ -33,7 +33,6 @@ jest.mock("@/core/ui/scheme-colors", () => ({
   useFinancialColors: () => ({ destructive: "red" }),
 }));
 jest.mock("@/core/ui/amount-format", () => ({
-  formatCompactCurrency: (amount: number) => `compact:${amount}`,
   formatCurrency: (amount: number) => `amount:${amount}`,
 }));
 jest.mock("@/core/ui/date-format", () => ({
@@ -255,6 +254,7 @@ it.each([
               amount: 120,
               recurrence: "fixed",
               checkedAt: null,
+              separated: false,
               updatedAt: "2026-08-01T00:00:00.000Z",
               transactions: [],
             },

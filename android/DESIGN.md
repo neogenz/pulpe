@@ -66,36 +66,37 @@ Two Android-specific consequences:
 it is tuned to clear 4.5:1 on the onboarding preview's mint surface, the darkest background it
 lands on.
 
-The canvas is the sage `#EFF3EE` (`#121611` dark), the value iOS already paints every screen
+The canvas is the V2 warm paper `#F2F1EC` (`#121611` dark), the value iOS paints every screen
 with, rather than the root doc's neutral `#F7F6F3`: the two native apps read as one product, and
 cards sit on it in `surface` — white — so a list is paper on a calm ground. `Card` forces that fill
-on Paper's contained mode, whose `surfaceVariant` vanished into the sage.
+on Paper's contained mode, whose `surfaceVariant` vanishes into the canvas. The V2 tokens MD3 has
+no role for (`accentWash`, `accentInk`, `sunk`, `overWash`, `coral`, `pointRing`, `ink3`, `line`,
+`line2`) are `V2_COLORS`, read through `useV2Colors()`.
 
 ## Two zones
 
 The Two-Zone Rule is `core/ui/hero.tsx`. Home, the budget list, budget detail and a savings goal
-open on the constant forest (`HERO_COLORS`, iOS's `hero*` tokens): `HeroAppBar` is forest too and
-holds still while the `HeroZone` gradient scrolls under it — a Material top app bar holding its
-colour — and the `ContentZone` rises over the hero on the canvas, its upper corners at
-`RADIUS.zone` (28, Material's extra-large shape; iOS's 44 continuous corner reads as a bubble when
-drawn circular). Templates, the goal list and settings have no dominant state and stay on the
+open on a white hero card (`HeroZone`, radius `RADIUS.zone`) laid on the paper canvas, with the
+content (`ContentZone`) flat on the same canvas below it. There is no coloured ground: the state
+shows in the ink of the figure and its verdict (`HERO_COLORS`: positive, caution, deficit), never
+in a background. Templates, the goal list and settings have no dominant state and stay on the
 canvas with `ScreenAppBar` / `TabHeader`.
 
 A hero is composed, never drawn: `HeroFigure` (eyebrow, Manrope figure, smaller currency on the
-same line), `HeroTile` (a translucent tile, never a chip), `HeroProgress`, `HeroVerdict` (one
-sentence, its accent the only place the state shows, optionally ending in a named link). The status
-bar turns light on exactly those routes, decided once from the path (`RouteStatusBar`,
-`hero-routes.ts`) because the tabs keep every visited screen mounted.
+same line), `HeroTile`, `HeroProgress`, `HeroVerdict` (one sentence, its accent the only place the
+state shows, optionally ending in a named link). The status bar follows the scheme on every route
+(`RouteStatusBar`).
 
 ## Ledger
 
 Every list is one `LedgerCard`: rows separated by hairlines that start under the text column, each
 row opening on a 36dp disc (`IconDisc`) in the colour of its nature. A virtualized list draws the
-same card in `LedgerSegment`s. A section names itself above its card with `SectionHeader` — Manrope
+same card in `LedgerSegment`s. A section names itself above its card with `SectionHeader` — MD3 `titleLarge`
 title, a quiet count, an optional summary amount and a _named_ link (`Tout voir`, `Ajuster`).
 
-On a budget, the disc is the pointing control (`PointCircle`): to point, the row's own disc ringed
-in dashes of its colour; pointed, filled with a check, and the name struck through. The disc is 36,
+On a budget, the pointing control (`PointCircle`) takes the disc's place, the same circle as iOS:
+to point, an empty `pointRing` circle, never tinted by the row's nature, so it reads as a box to
+tick; pointed, a filled primary disc with a check, and the name struck through. The circle is 28,
 the target Material's 48.
 
 Dragging a row to the right is the second path to the same toggle (`SwipeToPoint`): past its
@@ -114,7 +115,9 @@ extended form — icon and label — is spent only where the act is what the scr
 model happens rarely and each empty state already names it, so those lists carry a plain
 plus. A budget's two ways to grow — a forecast or a loose operation — sit behind one
 `FAB.Group`. `fab-clearance.spec.ts` holds both rules: a screen with a FAB leaves
-`FAB_CLEARANCE` under its content, and only those two screens label theirs.
+`FAB_CLEARANCE` under its content, and only those two screens label theirs. On the four
+tabs the FAB steps aside while the list goes down and returns as soon as it goes up
+(`useFabOnScroll`), so it never sits on a section's link.
 
 One notice slot per screen: the most pressing news wins, so a failure never hides under an undo.
 On a screen with a FAB the notice rises above it (`clearsFab`), where M3 puts a snackbar.
@@ -164,9 +167,8 @@ close button. While a write is pending, that button, the scrim and the Android
 back action all refuse dismissal so partially applied changes cannot disappear.
 
 A form that adds an operation or a forecast leads with what it asks for: the amount, in the same
-outlined Material field with its figure set large in Manrope (`AmountField isProminent`), then
-four suggestion chips (`QuickAmountChips`, the same 10 / 15 / 20 / 30 iOS offers) through the
-chip atom. The order below it is the platform-neutral one — what it is, then the details.
+outlined Material field as the others, at the field's own text size and weight, like the web currency input.
+The order below it is the platform-neutral one: what it is, then the details.
 
 It looks like a bottom sheet and is deliberately not one: no drag handle, no
 swipe dismissal, no `@gorhom/bottom-sheet`. A form with a pinned submit button
@@ -222,7 +224,7 @@ on its own:
 The adaptive background is `#C6F0BA`, the pale green sampled from the iOS icon's gradient.
 Android takes a flat colour here and a gradient is invisible at 48dp.
 
-The splash background is the app's own canvas (`#EFF3EE` light, `#121611` dark), not the iOS
+The splash background is the app's own canvas (`#F2F1EC` light, `#121611` dark), not the iOS
 launch screen's `#F8FAF9` — the splash hands off to the first rendered frame, and matching the
 canvas is what makes that handoff invisible.
 

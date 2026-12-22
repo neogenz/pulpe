@@ -1,5 +1,102 @@
 # pulpe-frontend
 
+## 0.67.0
+
+### Minor Changes
+
+- Suivi des comptes dans Mon patrimoine (alpha), corrections de lisibilité en très grand texte et de navigation.
+
+### Patch Changes
+
+- pulpe-shared@0.67.0
+
+## 0.66.2
+
+### Patch Changes
+
+- Dans « À pointer », un revenu garde son « + » sur iPhone et Android, comme dans le reste de l'app.
+  - pulpe-shared@0.66.2
+
+## 0.66.1
+
+### Patch Changes
+
+- « Comparer avec mes comptes » ne regarde plus que le « Solde pointé » du mois et ne pose plus la question « avant Pulpe » ; sur Android, une ligne à pointer montre un cercle vide.
+  - pulpe-shared@0.66.1
+
+## 0.66.0
+
+### Minor Changes
+
+- « Comparer avec mes comptes » refait sur le web, iOS et Android : guide en trois écrans, soldes J’ai / Je dois et mouvements proposés pour expliquer un écart.
+
+### Patch Changes
+
+- pulpe-shared@0.66.0
+
+## 0.65.0
+
+### Minor Changes
+
+- Android : les écrans de détail s’ouvrent dans leur onglet, sous la barre du bas. Mon patrimoine : la part de chaque type pour les early adopters. Site : le lien pulpe.app/telecharger mène à l’App Store sur iPhone.
+
+### Patch Changes
+
+- pulpe-shared@0.65.0
+
+## 0.64.1
+
+### Patch Changes
+
+- pulpe-shared@0.64.1
+
+## 0.64.0
+
+### Minor Changes
+
+- L’app Android à tester : un bandeau sur pulpe.app invite les visiteurs Android au test fermé. Mon patrimoine : présentation en trois étapes pour les early adopters.
+
+### Patch Changes
+
+- pulpe-shared@0.64.0
+
+## 0.63.0
+
+### Minor Changes
+
+- Inscription depuis iPhone vers l’App Store sur le site ; libellés de champ entiers dans les fenêtres ; Mon patrimoine pour les early adopters.
+
+### Patch Changes
+
+- pulpe-shared@0.63.0
+
+## 0.62.1
+
+### Patch Changes
+
+- Release v0.62.1
+  - pulpe-shared@0.62.1
+
+## 0.62.0
+
+### Minor Changes
+
+- Rapprochement : pointer les mouvements déjà passés avant un ajustement ; invitation au test Android sur le site.
+
+### Patch Changes
+
+- pulpe-shared@0.62.0
+
+## 0.61.0
+
+### Minor Changes
+
+- Refonte de l’app Android, récap du lundi, saisie dans une autre devise, connexions, budgets plus rapides.
+
+### Patch Changes
+
+- pulpe-shared@0.61.0
+
 ## 0.60.0
 
 ### Minor Changes

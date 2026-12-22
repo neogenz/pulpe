@@ -74,7 +74,7 @@ struct SavingsGoalsIntroCover: View {
     }
 }
 
-/// The example card: « Voyage » tagged « Exemple », 2'400.00 saved on 6'000.00, the bar
+/// The example card: « Voyage » tagged « Exemple », 2'400 saved on 6'000, the bar
 /// that fills once the page shows, and the two grey tiles of a real goal.
 private struct IntroExampleGoalCard: View {
     let currency: SupportedCurrency

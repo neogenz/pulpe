@@ -12,6 +12,7 @@ export const ROUTES = [
   "/support",
   "/support/modeles-et-budgets",
   "/support/connecter-un-assistant",
+  "/android",
 ] as const;
 
 export type Route = (typeof ROUTES)[number];
@@ -22,6 +23,7 @@ export type Route = (typeof ROUTES)[number];
 export const GUIDE_ROUTE = "/support/modeles-et-budgets" satisfies Route;
 export const ASSISTANT_ROUTE =
   "/support/connecter-un-assistant" satisfies Route;
+export const ANDROID_ROUTE = "/android" satisfies Route;
 
 /**
  * Budget advice index and label.
@@ -50,6 +52,10 @@ export const TRUST_ROUTES = [ABOUT_ROUTE, PRIVACY_ROUTE] as const;
  * than `dict.links`.
  */
 export const DE_ADVICE_SECTION_PATH = "/budget-ratgeber";
+export const DE_ADVICE_LABEL = "Budget-Ratgeber";
+// Italian advice follows the German model: its own slugs, outside `ROUTES`.
+export const IT_ADVICE_SECTION_PATH = "/guida-budget";
+export const IT_ADVICE_LABEL = "Guida al budget";
 export const DE_COMPARISON_GUIDE_LABEL = "Beste Budget-App Schweiz";
 export const DE_PREMIUMS_GUIDE_LABEL = "Krankenkassenprämien budgetieren";
 
@@ -57,7 +63,7 @@ export const DE_PREMIUMS_GUIDE_LABEL = "Krankenkassenprämien budgetieren";
  * A link path in a given language. French remains at the root because its URLs
  * are indexed and `/fr/…` would duplicate them.
  *
- * Also accepts a hash (`/#pain-points`) used by the navigation bar. The locale
+ * Also accepts a hash (`/#how-it-works`) used by the navigation bar. The locale
  * segment is inserted before `#`, never after it.
  */
 export function localizedPath(locale: Locale, href: string): string {

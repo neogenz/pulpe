@@ -34,6 +34,8 @@ export interface SavingsGoalRepositoryPort {
   update(id: string, patch: SavingsGoalUpdatePatch): Promise<SavingsGoal>;
   delete(id: string): Promise<void>;
   getDeletionImpact(goalId: string): Promise<SavingsGoalDeletionImpactResult>;
+  /** Those of `lineIds` whose account is separated from the budget (PUL-388). */
+  findSeparatedLineIds(lineIds: string[]): Promise<Set<string>>;
   applyDeletion(
     goalId: string,
     command: SavingsGoalDeletionCommand,

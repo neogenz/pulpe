@@ -34,6 +34,7 @@ import {
   type BudgetGenerateResponse,
   type BudgetSparseListResponse,
   type BudgetExportResponse,
+  type EarlierSeparatedMovementsResponse,
   type ListBudgetsQuery,
 } from 'pulpe-shared';
 import { AuthGuard } from '@common/guards/auth.guard';
@@ -52,6 +53,7 @@ import {
   BudgetDeleteQueryDto,
   BudgetDeletionImpactResponseDto,
   BudgetDetailsResponseDto,
+  EarlierSeparatedMovementsResponseDto,
   ListBudgetsQueryDto,
   BudgetSparseListResponseDto,
 } from './dto/budget-swagger.dto';
@@ -65,6 +67,7 @@ import { RemoveBudgetUseCase } from '../../application/remove-budget.use-case';
 import { GetBudgetDeletionImpactUseCase } from '../../application/get-budget-deletion-impact.use-case';
 import { GenerateBudgetsUseCase } from '../../application/generate-budgets.use-case';
 import { ExportAllBudgetsUseCase } from '../../application/export-all-budgets.use-case';
+import { ListEarlierSeparatedMovementsUseCase } from '../../application/list-earlier-separated-movements.use-case';
 import { BudgetMapper } from '../mappers/budget.mapper';
 
 @ApiTags('Budgets')
@@ -92,6 +95,7 @@ export class BudgetController {
     private readonly getBudgetDeletionImpactUseCase: GetBudgetDeletionImpactUseCase,
     private readonly generateBudgetsUseCase: GenerateBudgetsUseCase,
     private readonly exportAllBudgetsUseCase: ExportAllBudgetsUseCase,
+    private readonly listEarlierSeparatedMovementsUseCase: ListEarlierSeparatedMovementsUseCase,
     private readonly mapper: BudgetMapper,
   ) {}
 
@@ -306,6 +310,39 @@ export class BudgetController {
   ): Promise<BudgetDetailsResponse> {
     const composite = await this.findBudgetWithDetailsUseCase.execute(id, user);
     return this.mapper.toBudgetDetailsResponse(composite);
+  }
+
+  @Get(':id/earlier-separated-movements')
+  @ApiOperation({
+    summary: 'List what is left to point on separated accounts before a month',
+    description:
+      'For the comparison of this budget: per earlier month, newest first, the unchecked movements of each separated account, and its prévisions unchecked or holding an unchecked movement with all their movements. Not cached.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Unique budget identifier',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    type: 'string',
+    format: 'uuid',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Earlier separated movements retrieved successfully',
+    type: EarlierSeparatedMovementsResponseDto,
+  })
+  @ApiNotFoundResponse({
+    description: 'Budget not found',
+    type: ErrorResponseDto,
+  })
+  async listEarlierSeparatedMovements(
+    @Param('id', ParseUUIDPipe) id: string,
+    @User() user: AuthenticatedUser,
+  ): Promise<EarlierSeparatedMovementsResponse> {
+    const months = await this.listEarlierSeparatedMovementsUseCase.execute(
+      id,
+      user,
+    );
+    return this.mapper.toEarlierSeparatedMovementsResponse(months);
   }
 
   @Get(':id/deletion-impact')

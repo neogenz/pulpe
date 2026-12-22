@@ -30,6 +30,24 @@ extension MovementSheet {
         }
     }
 
+    // MARK: - Counterpart (PUL-396)
+
+    var counterpartCard: some View {
+        FormCard {
+            AssetPickerField(selection: $assetId, kind: kind, accountId: accountId)
+            if kind != .income {
+                ExpenseSuggestion(
+                    kind: kind,
+                    savingsGoalId: nil,
+                    amount: amount,
+                    counterpartId: assetId,
+                    currency: inputCurrency,
+                    onConvert: { kind = .expense }
+                )
+            }
+        }
+    }
+
     // MARK: - Details
 
     @ViewBuilder
@@ -58,13 +76,13 @@ extension MovementSheet {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
             SavingsGoalSourceLabel(source: realization.goalSource)
             if let confirmedBalance {
-                Text("Solde actuel · \(confirmedBalance.asAdaptiveCurrency(userSettingsStore.currency))")
+                Text("Solde actuel · \(confirmedBalance.asCurrency(userSettingsStore.currency))")
                     .font(PulpeTypography.footnote)
                     .foregroundStyle(Color.onSurfaceVariant)
                     .sensitiveAmount()
             }
             if let remaining = realization.remainingAmount {
-                Text("Montant restant prévu · \(remaining.asAdaptiveCurrency(userSettingsStore.currency))")
+                Text("Montant restant prévu · \(remaining.asCurrency(userSettingsStore.currency))")
                     .font(PulpeTypography.footnote)
                     .foregroundStyle(Color.onSurfaceVariant)
                     .sensitiveAmount()

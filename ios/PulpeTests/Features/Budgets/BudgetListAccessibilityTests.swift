@@ -55,32 +55,32 @@ struct BudgetListAccessibilityTests {
 
     // MARK: - Remaining Amount Formatting (used in accessibility labels)
 
-    @Test func compactCHFPositiveAmountIncludesNoSign() {
+    @Test func chfPositiveAmountIncludesNoSign() {
         let amount: Decimal = 5158.70
-        let formatted = amount.asCompactCHF
+        let formatted = amount.asCHF
 
         #expect(!formatted.hasPrefix("-"))
         #expect(formatted.contains("5"))
     }
 
-    @Test func compactCHFNegativeAmountIncludesMinusSign() {
+    @Test func chfNegativeAmountIncludesMinusSign() {
         let amount: Decimal = -1970.90
-        let formatted = amount.asCompactCHF
+        let formatted = amount.asCHF
 
         #expect(formatted.contains("-"))
     }
 
-    @Test func compactCHFZeroAmountFormatsCorrectly() {
+    @Test func chfZeroAmountFormatsCorrectly() {
         let amount: Decimal = 0
-        let formatted = amount.asCompactCHF
+        let formatted = amount.asCHF
 
         #expect(!formatted.isEmpty)
     }
 
     @Test func adaptiveBudgetAmountKeepsCentsWithoutNoisyZeros() {
-        #expect(Decimal(5_000).asAdaptiveCurrency(.chf) == "5’000 CHF")
-        #expect(Decimal(string: "0.05")?.asAdaptiveCurrency(.chf) == "0.05 CHF")
-        #expect(Decimal(string: "0.05")?.asAdaptiveCurrency(.eur) == "0,05 €")
+        #expect(Decimal(5_000).asCurrency(.chf) == "5’000 CHF")
+        #expect(Decimal(string: "0.05")?.asCurrency(.chf) == "0.05 CHF")
+        #expect(Decimal(string: "0.05")?.asCurrency(.eur) == "0,05 €")
     }
 
     // MARK: - Date.isPast (used for month row styling)

@@ -6,12 +6,26 @@ struct AddBudgetLineAssetOriginTests {
     @Test("A cold store offers no asset origin until the sheet has loaded it")
     func assetOrigin_appearsOnceLoaded() async {
         let store = AssetStore(service: MockAssetService())
-        #expect(!AddBudgetLineSheet.offersAsset(flagOn: true, store: store))
+        #expect(!AddBudgetLineSheet.offersAsset(flagOn: true, store: store, accountId: nil))
 
         await AddBudgetLineSheet.loadAssets(flagOn: true, store: store)
 
-        #expect(AddBudgetLineSheet.offersAsset(flagOn: true, store: store))
-        #expect(!AddBudgetLineSheet.offersAsset(flagOn: false, store: store))
+        #expect(AddBudgetLineSheet.offersAsset(flagOn: true, store: store, accountId: nil))
+        #expect(!AddBudgetLineSheet.offersAsset(flagOn: false, store: store, accountId: nil))
+    }
+
+    @Test("A Revenu on a separated « Compte » offers no asset origin")
+    func assetOrigin_goneOnSeparatedAccount() async {
+        let service = MockAssetService()
+        service.stubbedNetWorth = TestDataFactory.makeNetWorth(assets: [
+            TestDataFactory.makeAsset(id: "courant"),
+            TestDataFactory.makeAsset(id: "chantier", separatedFromBudget: true)
+        ])
+        let store = AssetStore(service: service)
+        await AddBudgetLineSheet.loadAssets(flagOn: true, store: store)
+
+        #expect(AddBudgetLineSheet.offersAsset(flagOn: true, store: store, accountId: "courant"))
+        #expect(!AddBudgetLineSheet.offersAsset(flagOn: true, store: store, accountId: "chantier"))
     }
 
     @Test("The savings origin toggle offers the asset segment only when asked")

@@ -33,6 +33,7 @@ export class AddTransactionDialogService {
    */
   async open(
     persist: (transaction: TransactionFormData) => Promise<string | null>,
+    effectMonth: AddTransactionShellData['effectMonth'],
   ): Promise<TransactionFormData | undefined> {
     // `confirmDiscard` voyage avec `persist` plutôt que d'être injecté par la
     // coque : ce service importe les deux coques pour les ouvrir, donc l'inverse
@@ -40,6 +41,7 @@ export class AddTransactionDialogService {
     // du même endroit.
     const data = {
       persist,
+      effectMonth,
       confirmDiscard: () => this.confirmDiscard(),
     } satisfies AddTransactionShellData;
 

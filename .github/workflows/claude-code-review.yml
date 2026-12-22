@@ -245,18 +245,28 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-      - name: Prepare Claude Code install path
+      # The action pins its own Claude Code, which lags behind new models (Opus 5.6 needs 2.1.354).
+      # The installer can exit 0 without a binary (claude-code-action#1290), hence the version check.
+      - name: Install latest Claude Code
         run: |
+          set -o pipefail
           mkdir -p "$HOME/.local/bin"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          for _ in 1 2 3; do
+            curl -fsSL https://claude.ai/install.sh | bash -s -- latest &&
+              "$HOME/.local/bin/claude" --version && exit 0
+            sleep 5
+          done
+          exit 1
 
       - name: Claude Code Review
-        uses: anthropics/claude-code-action@d70510b174a1244958df0b03166a54912811f3e6 # v1
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          path_to_claude_code_executable: /home/runner/.local/bin/claude
           allowed_bots: "pulpe-release[bot]"
           prompt: ${{ steps.prompt.outputs.review_prompt }}
           claude_args: |
             --max-turns 85
-            --model claude-sonnet-4-6
+            --model claude-opus-5-6
+            --effort medium
             --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh issue view:*),Read,Glob,Grep"

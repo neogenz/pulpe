@@ -15,7 +15,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatRadioModule } from '@angular/material/radio';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { formatBudgetPeriod, type SupportedCurrency } from 'pulpe-shared';
-import { AppCurrencyPipe } from '@core/currency';
+import { Amount } from '@ui/amount/amount';
 import type {
   GoalPlanWithdrawalDecision,
   GoalPlanWithdrawalDestination,
@@ -62,7 +62,7 @@ const MAX_DIFF_ROWS = 5;
     MatIconModule,
     MatRadioModule,
     TranslocoPipe,
-    AppCurrencyPipe,
+    Amount,
   ],
   template: `
     <h2 mat-dialog-title>
@@ -79,11 +79,12 @@ const MAX_DIFF_ROWS = 5;
           data-testid="goal-plan-apply-uniform"
         >
           <span class="text-on-surface-variant"
-            >{{ u.before | appCurrency: data.currency : '1.0-2' }} &rarr;
+            ><pulpe-amount [value]="u.before" [currency]="data.currency" />
+            &rarr;
           </span>
-          <span class="font-semibold">{{
-            u.after | appCurrency: data.currency : '1.0-2'
-          }}</span>
+          <span class="font-semibold"
+            ><pulpe-amount [value]="u.after" [currency]="data.currency"
+          /></span>
           <span class="text-on-surface-variant">
             {{
               'savingsGoals.simulate.applyPerMonth'
@@ -96,7 +97,7 @@ const MAX_DIFF_ROWS = 5;
           @for (row of visibleChanges(); track row.year * 12 + row.month) {
             @if (row.before < 0 || row.after < 0) {
               <li
-                class="flex flex-col gap-2 rounded-xl bg-surface-container-low p-3 text-body-medium"
+                class="flex flex-col gap-2 rounded-panel bg-surface-container-low p-3 text-body-medium"
                 data-testid="goal-plan-withdrawal-breakdown"
               >
                 <span class="font-medium text-on-surface">{{
@@ -115,20 +116,21 @@ const MAX_DIFF_ROWS = 5;
                   <span class="ph-no-capture shrink-0 tabular-nums font-medium">
                     @if (contributionBefore(row) !== contributionAfter(row)) {
                       <span class="text-on-surface-variant"
-                        >+{{
-                          contributionBefore(row)
-                            | appCurrency: data.currency : '1.0-2'
-                        }}
+                        >+<pulpe-amount
+                          [value]="contributionBefore(row)"
+                          [currency]="data.currency"
+                        />
                         &rarr;
                       </span>
                     }
                     @if (contributionAfter(row) > 0) {
                       <span>+</span>
                     }
-                    <span>{{
-                      contributionAfter(row)
-                        | appCurrency: data.currency : '1.0-2'
-                    }}</span>
+                    <span
+                      ><pulpe-amount
+                        [value]="contributionAfter(row)"
+                        [currency]="data.currency"
+                    /></span>
                   </span>
                 </div>
                 <div
@@ -140,16 +142,17 @@ const MAX_DIFF_ROWS = 5;
                   }}</span>
                   <span class="ph-no-capture shrink-0 tabular-nums">
                     <span class="text-on-surface-variant"
-                      >{{
-                        withdrawalBefore(row)
-                          | appCurrency: data.currency : '1.0-2'
-                      }}
+                      ><pulpe-amount
+                        [value]="withdrawalBefore(row)"
+                        [currency]="data.currency"
+                      />
                       &rarr;
                     </span>
-                    <span class="font-semibold text-on-surface">{{
-                      (row.after < 0 ? row.after : 0)
-                        | appCurrency: data.currency : '1.0-2'
-                    }}</span>
+                    <span class="font-semibold text-on-surface"
+                      ><pulpe-amount
+                        [value]="row.after < 0 ? row.after : 0"
+                        [currency]="data.currency"
+                    /></span>
                   </span>
                 </div>
                 <div
@@ -165,9 +168,11 @@ const MAX_DIFF_ROWS = 5;
                     @if (net(row) > 0) {
                       <span>+</span>
                     }
-                    <span>{{
-                      net(row) | appCurrency: data.currency : '1.0-2'
-                    }}</span>
+                    <span
+                      ><pulpe-amount
+                        [value]="net(row)"
+                        [currency]="data.currency"
+                    /></span>
                   </span>
                 </div>
                 @if (
@@ -196,13 +201,18 @@ const MAX_DIFF_ROWS = 5;
                 <span class="ph-no-capture shrink-0 tabular-nums">
                   @if (!isCreation()) {
                     <span class="text-on-surface-variant"
-                      >{{ row.before | appCurrency: data.currency : '1.0-2' }}
+                      ><pulpe-amount
+                        [value]="row.before"
+                        [currency]="data.currency"
+                      />
                       &rarr;
                     </span>
                   }
-                  <span class="font-semibold text-on-surface">{{
-                    row.after | appCurrency: data.currency : '1.0-2'
-                  }}</span>
+                  <span class="font-semibold text-on-surface"
+                    ><pulpe-amount
+                      [value]="row.after"
+                      [currency]="data.currency"
+                  /></span>
                 </span>
               </li>
             }
@@ -219,7 +229,7 @@ const MAX_DIFF_ROWS = 5;
       }
       @if (data.verdict) {
         <div
-          class="flex items-start gap-2 rounded-xl bg-financial-savings/10 px-3 py-2.5"
+          class="flex items-start gap-2 rounded-panel bg-financial-savings/10 px-3 py-2.5"
           data-testid="goal-plan-apply-verdict"
         >
           <mat-icon
@@ -228,8 +238,8 @@ const MAX_DIFF_ROWS = 5;
             >flag</mat-icon
           >
           <p
-            class="text-body-medium font-medium text-financial-savings"
-            [class.ph-no-capture]="isCreation()"
+            class="ph-no-capture text-body-medium font-medium text-financial-savings"
+            [class.amounts-visible]="!isCreation()"
           >
             {{ data.verdict }}
           </p>
@@ -249,7 +259,7 @@ const MAX_DIFF_ROWS = 5;
           </h3>
           @for (change of withdrawalChanges(); track periodKey(change)) {
             <div
-              class="flex flex-col gap-2 rounded-xl bg-surface-container-low p-3"
+              class="flex flex-col gap-2 rounded-panel bg-surface-container-low p-3"
             >
               <h4
                 class="text-body-medium font-semibold"

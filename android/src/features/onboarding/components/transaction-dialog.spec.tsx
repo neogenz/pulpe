@@ -15,12 +15,8 @@ jest.mock("react-native-safe-area-context", () => ({
 jest.mock("@/core/ui/amount-field", () => {
   const { View } = jest.requireActual("react-native");
   return {
-    AmountField: (props: { isProminent?: boolean; autoFocus?: boolean }) => (
-      <View
-        testID="amount-field"
-        isProminent={props.isProminent}
-        autoFocus={props.autoFocus}
-      />
+    AmountField: (props: { autoFocus?: boolean }) => (
+      <View testID="amount-field" autoFocus={props.autoFocus} />
     ),
   };
 });
@@ -59,10 +55,10 @@ it("opens in the shared form modal with its action pinned in the footer", async 
 });
 
 /**
- * Like every form that takes an amount, the dialog leads with it, set large,
- * and opens the keyboard on it; the name follows.
+ * Like every form that takes an amount, the dialog leads with it and opens the
+ * keyboard on it; the name follows.
  */
-it("leads with the prominent amount, focused, before the name", async () => {
+it("leads with the amount, focused, before the name", async () => {
   const view = await render(
     <PaperProvider>
       <TransactionDialog
@@ -76,7 +72,6 @@ it("leads with the prominent amount, focused, before the name", async () => {
   );
 
   const amountField = view.getByTestId("amount-field");
-  expect(amountField.props.isProminent).toBe(true);
   expect(amountField.props.autoFocus).toBe(true);
 
   const nameField = view.getByPlaceholderText(

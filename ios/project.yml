@@ -22,7 +22,7 @@ packages:
     from: "4.0.0"
   posthog-ios:
     url: https://github.com/PostHog/posthog-ios
-    from: "3.56.0"
+    from: "3.97.1"
   google-sign-in-ios:
     url: https://github.com/google/GoogleSignIn-iOS
     from: "8.0.0"
@@ -37,8 +37,8 @@ settings:
     ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: NO
     EAGER_LINKING: YES
     ONLY_ACTIVE_ARCH: YES
-    MARKETING_VERSION: "1.14.0"
-    CURRENT_PROJECT_VERSION: "13"
+    MARKETING_VERSION: "1.14.2"
+    CURRENT_PROJECT_VERSION: "4"
     DEVELOPMENT_TEAM: AJ37X7C82G
     CODE_SIGN_STYLE: Automatic
   configs:
@@ -65,6 +65,10 @@ targets:
         excludes:
           - "**/.DS_Store"
       - path: PulpeWidget/Services
+        group: PulpeWidget
+        excludes:
+          - "**/.DS_Store"
+      - path: PulpeWidget/Intents
         group: PulpeWidget
         excludes:
           - "**/.DS_Store"
@@ -199,6 +203,8 @@ targets:
       - path: Pulpe/Shared/Styles
         excludes:
           - "**/.DS_Store"
+      # Amounts are set in Manrope like the app's; an extension only loads the fonts it bundles.
+      - path: Pulpe/Resources/Fonts/Manrope-VariableFont_wght.ttf
     entitlements:
       path: PulpeWidget/PulpeWidget.entitlements
       properties:
@@ -211,6 +217,8 @@ targets:
         SKIP_INSTALL: true
         TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_KEY_CFBundleDisplayName: "Pulpe Widget"
+        # The intent's network body is app-only: the extension only declares the button.
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) WIDGET_EXTENSION
     info:
       path: PulpeWidget/Info.plist
       properties:
@@ -221,6 +229,8 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundlePackageType: XPC!
         CFBundleExecutable: $(EXECUTABLE_NAME)
+        UIAppFonts:
+          - Manrope-VariableFont_wght.ttf
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
 

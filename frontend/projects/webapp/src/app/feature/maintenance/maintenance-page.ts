@@ -7,11 +7,12 @@ import {
 import { LottieComponent, type AnimationOptions } from 'ngx-lottie';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { MaintenanceApi } from '@core/maintenance';
+import { EntryHeader } from '@ui/entry-header';
 import { LoadingButton } from '@ui/loading-button';
 
 @Component({
   selector: 'pulpe-maintenance-page',
-  imports: [LottieComponent, LoadingButton, TranslocoPipe],
+  imports: [LottieComponent, EntryHeader, LoadingButton, TranslocoPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pulpe-entry-shell pulpe-gradient">
@@ -20,13 +21,11 @@ import { LoadingButton } from '@ui/loading-button';
       >
         <ng-lottie [options]="lottieOptions" class="w-48 h-48" />
 
-        <h1 class="text-headline-large text-on-surface">
-          {{ 'maintenance.title' | transloco }}
-        </h1>
-
-        <p class="text-body-large text-on-surface-variant">
-          {{ 'maintenance.message' | transloco }}
-        </p>
+        <pulpe-entry-header
+          class="mb-0!"
+          [title]="'maintenance.title' | transloco"
+          [subtitle]="'maintenance.message' | transloco"
+        />
 
         @if (statusMessage()) {
           <p class="text-body-medium text-error">{{ statusMessage() }}</p>

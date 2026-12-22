@@ -230,14 +230,14 @@ extension HomeHeroCard {
         // Self-contained sentences joined by a space, never one template: each is
         // translated whole, and only the order they are spoken in is fixed here.
         var spoken = [
-            AppLocale.string("Disponible prévu \(trajectory.plannedAvailable.asAdaptiveCurrency(currency))."),
-            AppLocale.string("Prévu fin de période \(trajectory.plannedBalance.asAdaptiveCurrency(currency))."),
+            AppLocale.string("Disponible prévu \(trajectory.plannedAvailable.asCurrency(currency))."),
+            AppLocale.string("Prévu fin de période \(trajectory.plannedBalance.asCurrency(currency))."),
             AppLocale.string(
-                "Réel aujourd’hui \((trajectory.real.last?.balance ?? 0).asAdaptiveCurrency(currency))."
+                "Réel aujourd’hui \((trajectory.real.last?.balance ?? 0).asCurrency(currency))."
             ),
         ]
         if showsTrendLabel(for: trajectory) {
-            spoken.append(AppLocale.string("Si tu continues, \(trend(for: trajectory).asCompactCurrency(currency))."))
+            spoken.append(AppLocale.string("Si tu continues, \(trend(for: trajectory).asCurrency(currency))."))
         }
         return spoken.joined(separator: " ")
     }
@@ -273,10 +273,11 @@ extension HomeHeroCard {
         return (lower - slackBelow - padding) ... (upper + slackAbove + padding)
     }
 
-    /// Every value the plot draws: both plan ends, the real stroke, the trend's landing.
+    /// Every value the plot draws: both plan ends, the real stroke, the projection. The trend
+    /// counts only while it is drawn, so the last day's undrawn landing cannot flatten the month.
     private static func plotted(_ trajectory: BudgetFormulas.BalanceTrajectory) -> [Double] {
-        (plan(for: trajectory) + trajectory.real).map { decimalValue($0.balance) }
-            + [decimalValue(trend(for: trajectory))]
+        (plan(for: trajectory) + trajectory.real + projection(for: trajectory))
+            .map { decimalValue($0.balance) }
     }
 
     static func decimalValue(_ value: Decimal) -> Double {

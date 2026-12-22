@@ -1151,16 +1151,13 @@ struct OnboardingStateTests {
     }
 
     @Test
-    func decimalFormatting_asCompactCurrencyEUR_roundsAndUsesEuroSign() {
+    func decimalFormatting_asCurrencyEUR_keepsCentsAndUsesEuroSign() {
         let amount: Decimal = 1234.56
 
-        let formatted = amount.asCompactCurrency(.eur)
+        let formatted = amount.asCurrency(.eur)
 
-        #expect(formatted.hasSuffix("€"))
+        #expect(formatted.hasSuffix("234,56 €"))
         #expect(!formatted.contains("EUR"))
-        // Compact means whole numbers only — no decimals
-        #expect(!formatted.contains("."))
-        #expect(!formatted.contains(","))
     }
 
     @Test("asCurrency uses the currency's display symbol as suffix", arguments: [
@@ -1174,21 +1171,6 @@ struct OnboardingStateTests {
         let formatted = Decimal(1234.56).asCurrency(currency)
         #expect(formatted.hasSuffix(expectedSuffix),
                 "Expected suffix \(expectedSuffix) for \(currency), got: \(formatted)")
-    }
-
-    @Test("asCompactCurrency uses the currency's display symbol as suffix", arguments: [
-        (SupportedCurrency.chf, "CHF"),
-        (SupportedCurrency.eur, "€"),
-    ])
-    func decimalFormatting_asCompactCurrency_suffixMatchesCurrencySymbol(
-        currency: SupportedCurrency,
-        expectedSuffix: String
-    ) {
-        let formatted = Decimal(1234.56).asCompactCurrency(currency)
-        #expect(formatted.hasSuffix(expectedSuffix),
-                "Expected suffix \(expectedSuffix) for \(currency), got: \(formatted)")
-        #expect(!formatted.contains("."), "Compact should not contain decimals, got: \(formatted)")
-        #expect(!formatted.contains(","), "Compact should not contain decimals, got: \(formatted)")
     }
 
     // MARK: - Emotion State

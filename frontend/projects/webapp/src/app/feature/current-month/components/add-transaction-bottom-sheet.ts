@@ -18,6 +18,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { filter, merge } from 'rxjs';
 
 import { BlurOnVisibilityResumeDirective } from '@ui/blur-on-visibility-resume/blur-on-visibility-resume.directive';
+import { MOVEMENT_EFFECT_BLOCK_ID } from '@app/pattern/movement-effect/movement-effect-block';
 import { LoadingButton } from '@ui/loading-button/loading-button';
 import {
   AddTransactionForm,
@@ -40,37 +41,49 @@ const SHEET_TITLE_ID = 'add-transaction-sheet-title';
   ],
   template: `
     <div class="flex flex-col gap-4 pb-6" pulpeBlurOnVisibilityResume>
+      <!-- The mirror of the actions row below: handle, title and close button stay
+           in reach while the form scrolls. -2 and pt-2 cancel the container's own
+           8px top padding, so no scrolled content shows above this strip. -->
       <div
-        class="w-9 h-1 bg-outline-variant rounded-sm mx-auto mt-3 mb-2"
-      ></div>
+        class="sticky -top-2 z-10 -mt-2 flex flex-col gap-4 bg-surface-container-low pt-2"
+      >
+        <div
+          class="w-9 h-1 bg-outline-variant rounded-sm mx-auto mt-3 mb-2"
+        ></div>
 
-      <div class="flex justify-between items-center gap-4">
-        <div class="min-w-0">
-          <h2
-            [id]="titleId"
-            class="text-title-large text-on-surface m-0 [text-wrap:balance]"
+        <div class="flex justify-between items-center gap-4">
+          <div class="min-w-0">
+            <h2
+              [id]="titleId"
+              class="text-title-large text-on-surface m-0 [text-wrap:balance]"
+            >
+              {{
+                'currentMonth.addTransactionTitle'
+                  | transloco
+                    : {
+                        nature:
+                          'transactionKindIndefinite.' + form.kind()
+                          | transloco,
+                      }
+              }}
+            </h2>
+          </div>
+          <button
+            matIconButton
+            (click)="close()"
+            [disabled]="isPersisting()"
+            [attr.aria-label]="'currentMonth.addTransactionClose' | transloco"
           >
-            {{
-              'currentMonth.addTransactionTitle'
-                | transloco
-                  : {
-                      nature:
-                        'transactionKindIndefinite.' + form.kind() | transloco,
-                    }
-            }}
-          </h2>
+            <mat-icon>close</mat-icon>
+          </button>
         </div>
-        <button
-          matIconButton
-          (click)="close()"
-          [disabled]="isPersisting()"
-          [attr.aria-label]="'currentMonth.addTransactionClose' | transloco"
-        >
-          <mat-icon>close</mat-icon>
-        </button>
       </div>
 
-      <pulpe-add-transaction-form #form (created)="onCreated($event)" />
+      <pulpe-add-transaction-form
+        #form
+        [effectMonth]="effectMonth()"
+        (created)="onCreated($event)"
+      />
 
       <!-- Pinned, because the sheet is taller than a phone: the submit button's
            top edge measured one pixel below the fold on a 812px viewport, and
@@ -79,10 +92,12 @@ const SHEET_TITLE_ID = 'add-transaction-sheet-title';
            guessing the sheet scrolls, which it gives no sign of doing. The
            background matches the sheet's own surface-container-low so the
            form passes under the bar instead of through it; the existing top
-           rule doubles as the scroll edge. Desktop uses the dialog, which is
+           rule doubles as the scroll edge. It sticks 8px below the
+           container's own bottom padding (-bottom-2) so the form never shows
+           through that strip under the buttons. Desktop uses the dialog, which is
            short enough that this changes nothing there. -->
       <div
-        class="sticky bottom-0 flex flex-col gap-3 pt-4 pb-2 -mb-2 border-t border-outline-variant bg-surface-container-low"
+        class="sticky -bottom-2 flex flex-col gap-3 pt-4 pb-4 -mb-2 border-t border-outline-variant bg-surface-container-low"
       >
         <!-- The refusal belongs here rather than in a toast: the sheet is
              still up, holding everything that was typed, and a toast at the
@@ -114,6 +129,7 @@ const SHEET_TITLE_ID = 'add-transaction-sheet-title';
             type="button"
             [loading]="form.isSubmitting() || isPersisting()"
             [disabled]="!form.canSubmit() || isPersisting()"
+            [describedBy]="effectBlockId"
             [loadingText]="'common.loading' | transloco"
             (click)="form.submit()"
             testId="transaction-submit-button"
@@ -140,6 +156,8 @@ export class AddTransactionBottomSheet {
   // The sheet holds the only copy of what was typed, so it stays up until the
   // write is accepted. `isSubmitting` on the form ends at the built payload,
   // which is why the button stopped spinning while the request was still out.
+  protected readonly effectBlockId = MOVEMENT_EFFECT_BLOCK_ID;
+  protected readonly effectMonth = () => this.#data.effectMonth();
   protected readonly isPersisting = signal(false);
   protected readonly refusal = signal('');
 

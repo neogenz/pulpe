@@ -1,5 +1,5 @@
 import type { BudgetLine, SupportedCurrency } from "pulpe-shared";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, Text, useTheme } from "react-native-paper";
 
 import { hapticSuccess } from "@/core/ui/haptics";
@@ -7,12 +7,21 @@ import { useTranslation } from "@/core/i18n/locale-store";
 import { formatCurrency } from "@/core/ui/amount-format";
 import { FormModal } from "@/core/ui/sheet";
 import { FieldError } from "@/core/ui/field-error";
+import { refetchStaleNetWorth } from "@/features/net-worth/net-worth-queries";
+import { useEffectContext } from "@/features/net-worth/use-effect-context";
+
+import {
+  effectBlockFor,
+  ImpactBlock,
+} from "../../components/impact-confirm-sheet";
+import { effectOf, lineItem, type MonthLedger } from "../../month-impact";
 
 import { useSpreadExistingLine } from "../spread-queries";
 import {
   DEFAULT_SPREAD_LENGTH,
   selectedPeriods,
   type SpreadPeriod,
+  spreadTranches,
   spreadWindow,
   spreadWindowProblem,
 } from "../spread-window";
@@ -28,6 +37,8 @@ interface SpreadExistingSheetProps {
   line: BudgetLine;
   anchor: SpreadPeriod;
   currency: SupportedCurrency;
+  /** The whole month, to say what the share left in it does to the disponible. */
+  month: MonthLedger;
   onSpread: () => void;
 }
 
@@ -43,6 +54,7 @@ export function SpreadExistingSheet({
   line,
   anchor,
   currency,
+  month,
   onSpread,
 }: SpreadExistingSheetProps) {
   const theme = useTheme();
@@ -52,6 +64,28 @@ export function SpreadExistingSheet({
   const [deselected, setDeselected] = useState<string[]>([]);
   const cells = spreadWindow(anchor, length, deselected);
   const problem = spreadWindowProblem(cells, MINIMUM_MONTHS);
+  const effectContext = useEffectContext();
+  // A pointing only marks the accounts stale and this sheet stays mounted: reread when it opens.
+  useEffect(() => {
+    if (isVisible) void refetchStaleNetWorth();
+  }, [isVisible]);
+  // This month keeps its share of the total, or nothing if it is left out.
+  const periods = selectedPeriods(cells);
+  const tranches = spreadTranches("total", line.amount, periods.length);
+  const share = periods.findIndex(
+    ({ year, month: m }) => year === anchor.year && m === anchor.month,
+  );
+  const effect =
+    problem === null
+      ? effectOf(
+          month,
+          effectContext,
+          lineItem(line),
+          share < 0
+            ? null
+            : { ...lineItem(line), amount: tranches[share] ?? 0 },
+        )
+      : null;
 
   function submit() {
     if (problem !== null) return;
@@ -99,6 +133,13 @@ export function SpreadExistingSheet({
           amount: formatCurrency(line.amount, currency),
         })}
       </Text>
+
+      {effect !== null && (
+        <ImpactBlock
+          {...effectBlockFor(t, effect, currency, line.kind)}
+          currency={currency}
+        />
+      )}
 
       <SpreadFormSection
         cells={cells}

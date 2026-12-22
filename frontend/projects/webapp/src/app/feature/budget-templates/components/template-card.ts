@@ -18,7 +18,7 @@ const LEADING_EMOJI_REGEX =
   imports: [RouterLink, MatCardModule, MatIconModule, TranslocoPipe],
   template: `
     <a
-      class="template-card-link block h-full"
+      class="pulpe-link-card-link block h-full"
       [routerLink]="['details', template().id]"
       [attr.data-testid]="'template-' + template().name"
       [attr.aria-label]="
@@ -27,8 +27,8 @@ const LEADING_EMOJI_REGEX =
     >
       <mat-card
         appearance="outlined"
-        class="template-card h-full cursor-pointer"
-        [class.template-card--default]="template().isDefault"
+        class="pulpe-link-card h-full cursor-pointer"
+        [class.pulpe-link-card--tinted]="template().isDefault"
       >
         <mat-card-content class="flex min-h-48 flex-col p-5!">
           <div class="flex items-start justify-between gap-3">
@@ -36,9 +36,11 @@ const LEADING_EMOJI_REGEX =
               class="template-card__mark flex size-11 shrink-0 items-center justify-center rounded-corner-medium bg-secondary-container text-on-secondary-container"
             >
               @if (emoji(); as leadingEmoji) {
-                <span class="text-2xl" aria-hidden="true">{{
-                  leadingEmoji
-                }}</span>
+                <span
+                  class="ph-no-capture amounts-visible text-2xl"
+                  aria-hidden="true"
+                  >{{ leadingEmoji }}</span
+                >
               } @else {
                 <mat-icon aria-hidden="true">view_quilt</mat-icon>
               }
@@ -72,7 +74,7 @@ const LEADING_EMOJI_REGEX =
             class="mt-auto flex items-center justify-between gap-3 pt-4 text-label-large text-primary"
           >
             <span>{{ 'template.open' | transloco }}</span>
-            <mat-icon aria-hidden="true" class="template-card__arrow"
+            <mat-icon aria-hidden="true" class="pulpe-link-card__arrow"
               >arrow_forward</mat-icon
             >
           </div>
@@ -84,65 +86,6 @@ const LEADING_EMOJI_REGEX =
     :host {
       display: block;
       height: 100%;
-    }
-
-    .template-card-link {
-      color: inherit;
-      text-decoration: none;
-    }
-
-    .template-card-link:focus-visible {
-      outline: 3px solid var(--mat-sys-primary);
-      outline-offset: 3px;
-      border-radius: var(--mat-sys-corner-large);
-    }
-
-    .template-card {
-      background: color-mix(
-        in srgb,
-        var(--mat-sys-surface-container-low) 18%,
-        var(--mat-sys-surface)
-      );
-      transition:
-        background-color var(--pulpe-motion-fast) var(--pulpe-ease-standard),
-        border-color var(--pulpe-motion-fast) var(--pulpe-ease-standard),
-        transform var(--pulpe-motion-fast) var(--pulpe-ease-standard);
-    }
-
-    .template-card--default {
-      background: color-mix(
-        in srgb,
-        var(--mat-sys-primary-container) 22%,
-        var(--mat-sys-surface)
-      );
-    }
-
-    .template-card-link:hover .template-card {
-      background: var(--mat-sys-surface-container-low);
-      border-color: var(--mat-sys-outline);
-      transform: translateY(-1px);
-    }
-
-    .template-card__arrow {
-      transition: transform var(--pulpe-motion-fast) var(--pulpe-ease-standard);
-    }
-
-    .template-card-link:hover .template-card__arrow,
-    .template-card-link:focus-visible .template-card__arrow {
-      transform: translateX(4px);
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .template-card,
-      .template-card__arrow {
-        transition: none;
-      }
-
-      .template-card-link:hover .template-card,
-      .template-card-link:hover .template-card__arrow,
-      .template-card-link:focus-visible .template-card__arrow {
-        transform: none;
-      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

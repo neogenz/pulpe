@@ -28,13 +28,22 @@ const poppins = Poppins({
 // several seconds after first paint on mobile. A `useEffect` would leave the
 // navbar transparent and the menu inert in the meantime. Menu disclosure is
 // native (`<details>`); this script only supplies missing browser behavior and
-// sets the scroll attribute on `<html>` before hydration. The expected mismatch
+// sets the scroll attribute on `<html>` before hydration. It also flags an
+// iPhone with `data-ios`, which points sign-up buttons at the App Store. iPads
+// stay on web sign-up: the app is iPhone-only, and iPadOS Safari reports itself
+// as a Mac anyway. Android gets `data-android`, which adapts the steps on
+// `/android`, and Instagram or Facebook's in-app
+// browser gets `data-in-app`, which asks to reopen `/android` in Chrome. The
+// expected mismatch
 // is suppressed on the root element. Client navigation rebuilds the header, so
 // listeners are delegated to the document and look up elements per event.
 // `toggle` does not bubble and is therefore captured.
 const headerScript = `(function(){
 if(window.pulpeHeaderReady)return;
 window.pulpeHeaderReady=1;
+if(/iPhone|iPod/.test(navigator.userAgent))document.documentElement.setAttribute('data-ios','');
+if(/Android/.test(navigator.userAgent))document.documentElement.setAttribute('data-android','');
+if(/Instagram|FBAN|FBAV|FB_IAB/.test(navigator.userAgent))document.documentElement.setAttribute('data-in-app','');
 function nav(){return document.getElementById('${MOBILE_NAV_ID}');}
 function close(){var n=nav();if(n&&n.open)n.open=false;}
 function syncPanel(){
@@ -65,6 +74,9 @@ if(!n||!n.open)return;
 n.open=false;
 var summary=n.querySelector('summary');
 if(summary)summary.focus({preventScroll:true});
+});
+document.addEventListener('focusin',function(e){
+if(e.target.closest&&!e.target.closest('#${MOBILE_NAV_ID},#${MOBILE_NAV_PANEL_ID}'))close();
 });
 window.addEventListener('scroll',close,{passive:true});
 window.addEventListener('resize',function(){
@@ -134,6 +146,8 @@ export function buildJsonLd(
         sameAs: [GITHUB_URL, IOS_APP_URL],
         downloadUrl: IOS_APP_URL,
         featureList: [...featureList],
+        isAccessibleForFree: true,
+        license: "https://www.gnu.org/licenses/agpl-3.0.html",
         author: { "@id": ORGANIZATION_ID },
         offers: {
           "@type": "Offer",
@@ -168,7 +182,15 @@ export function RootDocument({
   const jsonLd = buildJsonLd(locale, graphDescription, featureList);
 
   return (
-    <html lang={locale} className={poppins.variable} suppressHydrationWarning>
+    // `data-scroll-behavior` tells Next.js to drop the CSS smooth scroll while it
+    // resets the scroll on navigation. Otherwise some browsers (Samsung
+    // Internet) animate toward the footer and open the new page at its bottom.
+    <html
+      lang={locale}
+      className={poppins.variable}
+      data-scroll-behavior="smooth"
+      suppressHydrationWarning
+    >
       {/* This document is a root layout, so `<head>` is the correct element.
           The rule detects the App Router from the file path, while this shared
           component lives under `components/`. */}

@@ -1,3 +1,4 @@
+import type { NamedSideAccount } from '@common/utils/side-accounts';
 import type {
   BudgetTemplate,
   BudgetTemplateUpdatePatch,
@@ -48,6 +49,9 @@ export interface BudgetTemplateRepositoryPort {
     patch: TemplateLineUpdatePatch,
   ): Promise<TemplateLine>;
   deleteLine(lineId: string): Promise<void>;
+
+  /** Every account of the caller, archived ones included, with its side. */
+  findSideAccounts(): Promise<NamedSideAccount[]>;
 
   // Validation queries
   fetchTemplateBudgets(templateId: string): Promise<TemplateUsageBudget[]>;

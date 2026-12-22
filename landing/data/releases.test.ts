@@ -8,9 +8,9 @@ const releases = JSON.parse(
 ) as Array<Record<string, unknown>>;
 
 const localeMarkers = {
-  en: "A fresh look for Pulpe on iPhone",
-  de: "Pulpe im neuen Look auf dem iPhone",
-  it: "Pulpe si rifà il look su iPhone",
+  en: "Readable entry with very large text",
+  de: "Erfassung mit sehr grosser Schrift lesbar",
+  it: "Inserimento leggibile con testo molto grande",
 } as const;
 
 describe("localized release data", () => {
@@ -25,6 +25,14 @@ describe("localized release data", () => {
       assert.deepEqual(
         localized.map(({ version }) => version),
         [
+          "0.67.0",
+          "0.66.0",
+          "0.65.0",
+          "0.64.1",
+          "0.64.0",
+          "0.63.0",
+          "0.62.1",
+          "0.61.0",
           "0.60.0",
           "0.59.0",
           "0.58.0",
@@ -45,7 +53,14 @@ describe("localized release data", () => {
           "0.44.0",
         ],
       );
-      assert.equal(localized[0]?.changes.features[0]?.title, marker);
+      const [latest] = localized;
+      assert.equal(
+        [
+          ...(latest?.changes.features ?? []),
+          ...(latest?.changes.fixes ?? []),
+        ][0]?.title,
+        marker,
+      );
     });
   }
 

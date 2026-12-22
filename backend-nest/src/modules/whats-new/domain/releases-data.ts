@@ -54,6 +54,493 @@ export interface SilentIosReleaseEntry {
  */
 export const RELEASES: WhatsNewReleaseEntry[] = [
   {
+    version: '0.66.0',
+    iosVersion: '1.14.2',
+    date: '2026-11-22',
+    platforms: ['ios'],
+    changes: {
+      features: [
+        {
+          title: '« Comparer avec mes comptes » refait',
+          description:
+            'Un guide en trois écrans explique la comparaison, puis tu indiques pour chaque compte ce que tu as et ce que tu dois.',
+        },
+        {
+          title: 'Écart expliqué',
+          description:
+            'Quand tes comptes et Pulpe ne tombent pas juste, Pulpe te propose les mouvements qui l’expliquent, même ceux du mois dernier.',
+        },
+      ],
+      fixes: [
+        {
+          title: '« Le calcul » plus clair',
+          description:
+            'L’épargne apparaît par son nom, et le report indique le mois d’où il vient.',
+        },
+        {
+          title: 'Phrase de l’Accueil',
+          description:
+            'Elle se base maintenant sur ce qu’il te reste à dépenser.',
+        },
+      ],
+      technical: [],
+    },
+    translations: {
+      en: {
+        features: [
+          {
+            title: '“Compare with my accounts” redesigned',
+            description:
+              'A three-screen guide explains the comparison, then you enter what you have and what you owe on each account.',
+          },
+          {
+            title: 'Gap explained',
+            description:
+              'When your accounts and Pulpe don’t match, Pulpe suggests the movements that explain it, including last month’s.',
+          },
+        ],
+        fixes: [
+          {
+            title: 'Clearer “The calculation”',
+            description:
+              'Savings now appear by name, and the carry-over shows the month it comes from.',
+          },
+          {
+            title: 'Home sentence',
+            description: 'It is now based on what you have left to spend.',
+          },
+        ],
+      },
+      de: {
+        features: [
+          {
+            title: '«Mit meinen Konten vergleichen» neu gestaltet',
+            description:
+              'Eine Anleitung in drei Bildschirmen erklärt den Vergleich, dann gibst du für jedes Konto an, was du hast und was du schuldest.',
+          },
+          {
+            title: 'Differenz erklärt',
+            description:
+              'Stimmen deine Konten und Pulpe nicht überein, schlägt Pulpe die Bewegungen vor, die das erklären, auch die vom Vormonat.',
+          },
+        ],
+        fixes: [
+          {
+            title: 'Klarere «Rechnung»',
+            description:
+              'Das Sparen erscheint mit seinem Namen, und der Übertrag zeigt den Monat, aus dem er stammt.',
+          },
+          {
+            title: 'Satz auf der Startseite',
+            description:
+              'Er basiert jetzt auf dem, was dir zum Ausgeben bleibt.',
+          },
+        ],
+      },
+      it: {
+        features: [
+          {
+            title: '«Confronta con i miei conti» rifatto',
+            description:
+              'Una guida in tre schermate spiega il confronto, poi indichi per ogni conto quanto hai e quanto devi.',
+          },
+          {
+            title: 'Differenza spiegata',
+            description:
+              'Quando i tuoi conti e Pulpe non coincidono, Pulpe ti propone i movimenti che la spiegano, anche quelli del mese scorso.',
+          },
+        ],
+        fixes: [
+          {
+            title: '«Il calcolo» più chiaro',
+            description:
+              'Il risparmio compare con il suo nome e il riporto indica il mese da cui proviene.',
+          },
+          {
+            title: 'Frase della Home',
+            description: 'Ora si basa su quanto ti resta da spendere.',
+          },
+        ],
+      },
+    },
+  },
+  {
+    version: '0.66.0',
+    date: '2026-11-22',
+    platforms: ['android'],
+    changes: {
+      features: [
+        {
+          title: '« Comparer avec mes comptes » refait',
+          description:
+            'Un guide en trois écrans explique la comparaison, puis tu indiques pour chaque compte ce que tu as et ce que tu dois.',
+        },
+        {
+          title: 'Écart expliqué',
+          description:
+            'Quand tes comptes et Pulpe ne tombent pas juste, Pulpe te propose les mouvements qui l’expliquent, même ceux du mois dernier.',
+        },
+        {
+          title: '« Le calcul » depuis l’Accueil',
+          description:
+            'Touche le montant de l’Accueil pour voir comment Pulpe l’obtient.',
+        },
+        {
+          title: 'Recherche de prévision',
+          description:
+            'En notant une dépense, tape quelques lettres pour retrouver la bonne prévision.',
+        },
+      ],
+      fixes: [],
+      technical: [],
+    },
+    translations: {
+      en: {
+        features: [
+          {
+            title: '“Compare with my accounts” redesigned',
+            description:
+              'A three-screen guide explains the comparison, then you enter what you have and what you owe on each account.',
+          },
+          {
+            title: 'Gap explained',
+            description:
+              'When your accounts and Pulpe don’t match, Pulpe suggests the movements that explain it, including last month’s.',
+          },
+          {
+            title: '“The calculation” from Home',
+            description: 'Tap the Home amount to see how Pulpe gets it.',
+          },
+          {
+            title: 'Forecast search',
+            description:
+              'When noting an expense, type a few letters to find the right forecast.',
+          },
+        ],
+        fixes: [],
+      },
+      de: {
+        features: [
+          {
+            title: '«Mit meinen Konten vergleichen» neu gestaltet',
+            description:
+              'Eine Anleitung in drei Bildschirmen erklärt den Vergleich, dann gibst du für jedes Konto an, was du hast und was du schuldest.',
+          },
+          {
+            title: 'Differenz erklärt',
+            description:
+              'Stimmen deine Konten und Pulpe nicht überein, schlägt Pulpe die Bewegungen vor, die das erklären, auch die vom Vormonat.',
+          },
+          {
+            title: '«Die Rechnung» von der Startseite',
+            description:
+              'Tippe auf den Betrag der Startseite, um zu sehen, wie Pulpe ihn berechnet.',
+          },
+          {
+            title: 'Planungssuche',
+            description:
+              'Beim Erfassen einer Ausgabe tippst du ein paar Buchstaben, um die richtige Planung zu finden.',
+          },
+        ],
+        fixes: [],
+      },
+      it: {
+        features: [
+          {
+            title: '«Confronta con i miei conti» rifatto',
+            description:
+              'Una guida in tre schermate spiega il confronto, poi indichi per ogni conto quanto hai e quanto devi.',
+          },
+          {
+            title: 'Differenza spiegata',
+            description:
+              'Quando i tuoi conti e Pulpe non coincidono, Pulpe ti propone i movimenti che la spiegano, anche quelli del mese scorso.',
+          },
+          {
+            title: '«Il calcolo» dalla Home',
+            description:
+              'Tocca l’importo della Home per vedere come Pulpe lo ottiene.',
+          },
+          {
+            title: 'Ricerca della previsione',
+            description:
+              'Quando registri una spesa, digita qualche lettera per trovare la previsione giusta.',
+          },
+        ],
+        fixes: [],
+      },
+    },
+  },
+  {
+    version: '0.65.0',
+    date: '2026-11-20',
+    platforms: ['android'],
+    changes: {
+      features: [],
+      fixes: [
+        {
+          title: 'La barre d’onglets reste visible sur Android',
+          description:
+            'Un mois, un objectif ou un modèle s’ouvre dans l’onglet où tu l’as touché, sans cacher la barre du bas.',
+        },
+      ],
+      technical: [],
+    },
+    translations: {
+      en: {
+        features: [],
+        fixes: [
+          {
+            title: 'The tab bar stays visible on Android',
+            description:
+              'A month, a goal or a template opens in the tab you tapped it from, without hiding the bottom bar.',
+          },
+        ],
+      },
+      de: {
+        features: [],
+        fixes: [
+          {
+            title: 'Die Tableiste bleibt auf Android sichtbar',
+            description:
+              'Monate, Ziele und Vorlagen öffnen sich im Tab, in dem du sie antippst, ohne die untere Leiste zu verdecken.',
+          },
+        ],
+      },
+      it: {
+        features: [],
+        fixes: [
+          {
+            title: 'La barra delle schede resta visibile su Android',
+            description:
+              'Un mese, un obiettivo o un modello si apre nella scheda in cui l’hai toccato, senza nascondere la barra in basso.',
+          },
+        ],
+      },
+    },
+  },
+  {
+    version: '0.62.1',
+    iosVersion: '1.14.1',
+    date: '2026-11-15',
+    platforms: ['ios'],
+    changes: {
+      features: [],
+      fixes: [
+        {
+          title: 'Le rapprochement propose de pointer avant d’ajuster',
+          description:
+            'Quand ta banque affiche un autre solde que Pulpe, le rapprochement propose d’abord de pointer les mouvements déjà passés sur ton compte, au lieu d’un ajustement qui les compterait deux fois.',
+        },
+        {
+          title: 'Saisie gardée pendant le rapprochement',
+          description:
+            'Sur iPhone, les soldes saisis dans « Comparer avec mes comptes » t’attendent quand tu reviens de ton app bancaire, même si Pulpe s’est verrouillée entre-temps.',
+        },
+      ],
+      technical: [],
+    },
+    translations: {
+      en: {
+        features: [],
+        fixes: [
+          {
+            title: 'Matching suggests checking items before adjusting',
+            description:
+              'When your bank shows a different balance than Pulpe, matching first suggests checking off items that already went through your account, instead of an adjustment that would count them twice.',
+          },
+          {
+            title: 'Entries kept while matching',
+            description:
+              'On iPhone, balances entered in “Compare with my accounts” are still there when you come back from your banking app, even if Pulpe locked in the meantime.',
+          },
+        ],
+      },
+      de: {
+        features: [],
+        fixes: [
+          {
+            title: 'Der Abgleich schlägt Abhaken vor dem Ausgleich vor',
+            description:
+              'Zeigt deine Bank einen anderen Saldo als Pulpe, schlägt der Abgleich zuerst vor, bereits gebuchte Bewegungen abzuhaken, statt eines Ausgleichs, der sie doppelt zählen würde.',
+          },
+          {
+            title: 'Eingaben bleiben beim Abgleich erhalten',
+            description:
+              'Auf dem iPhone bleiben die in «Mit meinen Konten vergleichen» eingegebenen Salden erhalten, wenn du aus deiner Banking-App zurückkommst, auch wenn Pulpe sich inzwischen gesperrt hat.',
+          },
+        ],
+      },
+      it: {
+        features: [],
+        fixes: [
+          {
+            title: 'L’allineamento propone di spuntare prima di correggere',
+            description:
+              'Quando la tua banca mostra un saldo diverso da Pulpe, l’allineamento propone prima di spuntare i movimenti già passati sul conto, invece di una correzione che li conterebbe due volte.',
+          },
+          {
+            title: 'Dati conservati durante l’allineamento',
+            description:
+              'Su iPhone, i saldi inseriti in «Confronta con i miei conti» restano lì quando torni dall’app della banca, anche se Pulpe si è bloccata nel frattempo.',
+          },
+        ],
+      },
+    },
+  },
+  {
+    version: '0.62.1',
+    date: '2026-11-15',
+    platforms: ['android'],
+    changes: {
+      features: [],
+      fixes: [
+        {
+          title: 'Le rapprochement propose de pointer avant d’ajuster',
+          description:
+            'Quand ta banque affiche un autre solde que Pulpe, le rapprochement propose d’abord de pointer les mouvements déjà passés sur ton compte, au lieu d’un ajustement qui les compterait deux fois.',
+        },
+      ],
+      technical: [],
+    },
+    translations: {
+      en: {
+        features: [],
+        fixes: [
+          {
+            title: 'Matching suggests checking items before adjusting',
+            description:
+              'When your bank shows a different balance than Pulpe, matching first suggests checking off items that already went through your account, instead of an adjustment that would count them twice.',
+          },
+        ],
+      },
+      de: {
+        features: [],
+        fixes: [
+          {
+            title: 'Der Abgleich schlägt Abhaken vor dem Ausgleich vor',
+            description:
+              'Zeigt deine Bank einen anderen Saldo als Pulpe, schlägt der Abgleich zuerst vor, bereits gebuchte Bewegungen abzuhaken, statt eines Ausgleichs, der sie doppelt zählen würde.',
+          },
+        ],
+      },
+      it: {
+        features: [],
+        fixes: [
+          {
+            title: 'L’allineamento propone di spuntare prima di correggere',
+            description:
+              'Quando la tua banca mostra un saldo diverso da Pulpe, l’allineamento propone prima di spuntare i movimenti già passati sul conto, invece di una correzione che li conterebbe due volte.',
+          },
+        ],
+      },
+    },
+  },
+  {
+    version: '0.61.0',
+    date: '2026-11-14',
+    platforms: ['android'],
+    changes: {
+      features: [
+        {
+          title: 'Pulpe fait peau neuve sur Android',
+          description: 'Un nouveau design, plus clair, sur tous les écrans.',
+        },
+        {
+          title: 'Un récap chaque lundi',
+          description:
+            'Sur Android, active « Récap du lundi » dans les préférences pour recevoir un point sur ton mois.',
+        },
+        {
+          title: 'Saisie dans une autre devise',
+          description:
+            'Sur Android, active « Saisir dans une autre devise » dans les réglages pour noter une dépense faite à l’étranger.',
+        },
+        {
+          title: 'Tes connexions dans ton compte',
+          description:
+            'Sur Android, « Connexions » montre les assistants reliés à Pulpe et te laisse couper leur accès.',
+        },
+      ],
+      fixes: [],
+      technical: [],
+    },
+    translations: {
+      en: {
+        features: [
+          {
+            title: 'Pulpe gets a fresh look on Android',
+            description: 'A new, lighter design on every screen.',
+          },
+          {
+            title: 'A recap every Monday',
+            description:
+              'On Android, turn on “Monday recap” in preferences to get an update on your month.',
+          },
+          {
+            title: 'Enter amounts in another currency',
+            description:
+              'On Android, turn on “Enter in another currency” in settings to log spending made abroad.',
+          },
+          {
+            title: 'Your connections in your account',
+            description:
+              'On Android, “Connections” shows the assistants linked to Pulpe and lets you cut their access.',
+          },
+        ],
+        fixes: [],
+      },
+      de: {
+        features: [
+          {
+            title: 'Pulpe im neuen Look auf Android',
+            description: 'Ein neues, helleres Design auf allen Bildschirmen.',
+          },
+          {
+            title: 'Jeden Montag ein Rückblick',
+            description:
+              'Aktiviere auf Android «Montags-Rückblick» in den Einstellungen und erhalte einen Überblick über deinen Monat.',
+          },
+          {
+            title: 'Eingabe in einer anderen Währung',
+            description:
+              'Aktiviere auf Android «In einer anderen Währung erfassen», um Ausgaben im Ausland zu erfassen.',
+          },
+          {
+            title: 'Deine Verbindungen im Konto',
+            description:
+              'Auf Android zeigt «Verbindungen» die mit Pulpe verknüpften Assistenten, deren Zugriff du trennen kannst.',
+          },
+        ],
+        fixes: [],
+      },
+      it: {
+        features: [
+          {
+            title: 'Pulpe si rinnova su Android',
+            description: 'Un nuovo design, più chiaro, su tutte le schermate.',
+          },
+          {
+            title: 'Un riepilogo ogni lunedì',
+            description:
+              'Su Android, attiva «Riepilogo del lunedì» nelle preferenze per ricevere un punto sul tuo mese.',
+          },
+          {
+            title: 'Inserimento in un’altra valuta',
+            description:
+              'Su Android, attiva «Inserisci in un’altra valuta» nelle impostazioni per annotare una spesa fatta all’estero.',
+          },
+          {
+            title: 'Le tue connessioni nel tuo account',
+            description:
+              'Su Android, «Connessioni» mostra gli assistenti collegati a Pulpe e ti permette di interromperne l’accesso.',
+          },
+        ],
+        fixes: [],
+      },
+    },
+  },
+  {
     version: '0.60.0',
     iosVersion: '1.14.0',
     date: '2026-11-10',
@@ -1966,6 +2453,11 @@ export const RELEASES: WhatsNewReleaseEntry[] = [
  * no approved note met the iOS curation threshold.
  */
 export const SILENT_IOS_RELEASES: readonly SilentIosReleaseEntry[] = [
+  {
+    version: '0.67.0',
+    reason:
+      'La 1.14.2 a déjà sa feuille de nouveautés avec la 0.66.0 ; la 0.67.0 n’y ajoute que des corrections d’accessibilité, et Mon patrimoine reste en alpha pour les testeurs',
+  },
   {
     version: '0.59.0',
     reason:

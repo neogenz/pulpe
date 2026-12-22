@@ -153,7 +153,7 @@ it("adds the pointed balance up to what is left to spend", async () => {
 
   expect(
     view.getByText(
-      "1’499.99 home.realized.bridge.checked − 499.99 home.realized.bridge.outgoing = 1’000.00 home.realized.bridge.available",
+      "1’499.99 home.realized.bridge.checked − 499.99 home.realized.bridge.outgoing = 1’000 home.realized.bridge.available",
     ),
   ).toBeTruthy();
 });
@@ -172,7 +172,7 @@ it("adds what is still to come in before what is still to go out", async () => {
 
   expect(
     view.getByText(
-      "499.99 home.realized.bridge.checked + 1’000.00 home.realized.bridge.incoming − 499.99 home.realized.bridge.outgoing = 1’000.00 home.realized.bridge.available",
+      "499.99 home.realized.bridge.checked + 1’000 home.realized.bridge.incoming − 499.99 home.realized.bridge.outgoing = 1’000 home.realized.bridge.available",
     ),
   ).toBeTruthy();
 });
@@ -187,9 +187,22 @@ it("lands on the deficit when the plan is overspent", async () => {
 
   expect(
     view.getByText(
-      "1’499.99 home.realized.bridge.checked − 1’699.99 home.realized.bridge.outgoing = 200.00 home.realized.bridge.deficit",
+      "1’499.99 home.realized.bridge.checked − 1’699.99 home.realized.bridge.outgoing = 200 home.realized.bridge.deficit",
     ),
   ).toBeTruthy();
+});
+
+it("reads a float residue of the sums as nothing still expected", async () => {
+  const view = await render(
+    <RealizedBalanceSheet
+      {...props}
+      metrics={{ ...props.metrics, totalIncome: 0.1 + 0.2 }}
+      realized={{ ...props.realized, realizedIncome: 0.3 }}
+    />,
+  );
+
+  expect(view.getByText("home.realized.incomeArrived")).toBeTruthy();
+  expect(view.queryByText("home.realized.incomePending")).toBeNull();
 });
 
 it("leaves the coming months out of a past month", async () => {

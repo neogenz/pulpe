@@ -7,17 +7,17 @@ import {
   LOCALE_ID,
   output,
 } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
 import {
   CURRENCY_METADATA,
-  hasCents,
   moneyDifference,
   type BudgetPeriodDates,
   type SupportedCurrency,
 } from 'pulpe-shared';
+
+import { Amount, formatAmount, formatAmountNumber } from '@ui/amount/amount';
 
 const FULL_BAR_PERCENT = 100;
 const MS_PER_DAY = 86_400_000;
@@ -26,7 +26,7 @@ let heroInstanceCount = 0;
 
 @Component({
   selector: 'pulpe-dashboard-hero',
-  imports: [DecimalPipe, MatIconModule, TranslocoPipe],
+  imports: [Amount, MatIconModule, TranslocoPipe],
   template: `
     <!-- A section, not a role="button": ARIA prunes the roles and names of
          everything inside a button, which takes the heading, the three amounts
@@ -92,17 +92,11 @@ let heroInstanceCount = 0;
             class="font-extrabold text-display-medium sm:text-display-large tracking-tighter leading-none tabular-nums ph-no-capture"
             data-testid="hero-remaining-amount"
           >
-            {{
-              displayedRemaining()
-                | number: displayedRemainingDigits() : locale()
-            }}
+            <pulpe-amount
+              [value]="displayedRemaining()"
+              [currency]="currency()"
+            />
           </span>
-          <!-- 80%, not 70%: at 22px/600 the suffix is too small and too light
-               to earn WCAG's large-text exemption, and 70% white over the
-               gradient's lightest stop measured 4.00:1. -->
-          <span class="text-title-large font-semibold opacity-80">{{
-            currencySymbol()
-          }}</span>
         </div>
         <!-- Under the number rather than above it: the amount is what the card
              is for, so it is read first. No opacity on this line — the hero is a
@@ -140,19 +134,17 @@ let heroInstanceCount = 0;
                  a share of one — and a negative report is often the whole reason
                  the plan does not fit. -->
             @let deficitRollover = rolloverAmount();
-            @if (deficitRollover < 0) {
+            @if (isNegativeAtCent(deficitRollover)) {
               <span class="tabular-nums ph-no-capture">
                 · {{ 'dashboard.rolloverCause' | transloco }}
-                {{ deficitRollover | number: '1.0-0' : locale() }}
-                {{ currencySymbol() }}
+                {{ amountText(deficitRollover) }}
               </span>
             }
           } @else {
             {{ 'dashboard.availableToSpend' | transloco }}
             <span class="tabular-nums ph-no-capture">
               {{ 'dashboard.on' | transloco }}
-              {{ available() | number: '1.0-0' : locale() }}
-              {{ currencySymbol() }}
+              {{ amountText(available()) }}
             </span>
             <!-- Inside the branch that prints the ceiling, because that is the
                  figure it decomposes: the rollover is already part of it, and
@@ -160,12 +152,10 @@ let heroInstanceCount = 0;
                  numbers to add. "dont" says which of the two contains the
                  other. -->
             @let rollover = rolloverAmount();
-            @if (rollover !== 0) {
+            @if (isNonZeroAtCent(rollover)) {
               <span class="tabular-nums ph-no-capture">
                 · {{ 'dashboard.rollover' | transloco }}
-                {{ rollover > 0 ? '+' : ''
-                }}{{ rollover | number: '1.0-0' : locale() }}
-                {{ currencySymbol() }}
+                {{ rollover > 0 ? '+' : '' }}{{ amountText(rollover) }}
               </span>
             }
           }
@@ -206,19 +196,19 @@ let heroInstanceCount = 0;
           <div class="progress-segments">
             @if (spentShare() > 0) {
               <div
-                class="segment segment-spent motion-safe:transition-all motion-safe:duration-1000"
+                class="segment segment-spent motion-safe:transition-[flex-grow] motion-safe:duration-(--pulpe-motion-slow) motion-safe:ease-standard"
                 [style.flex-grow]="spentShare()"
               ></div>
             }
             @if (engagedShare() > 0) {
               <div
-                class="segment segment-engaged motion-safe:transition-all motion-safe:duration-1000"
+                class="segment segment-engaged motion-safe:transition-[flex-grow] motion-safe:duration-(--pulpe-motion-slow) motion-safe:ease-standard"
                 [style.flex-grow]="engagedShare()"
               ></div>
             }
             @if (freeShare() > 0) {
               <div
-                class="segment segment-free motion-safe:transition-all motion-safe:duration-1000"
+                class="segment segment-free motion-safe:transition-[flex-grow] motion-safe:duration-(--pulpe-motion-slow) motion-safe:ease-standard"
                 [style.flex-grow]="freeShare()"
               ></div>
             }
@@ -234,21 +224,15 @@ let heroInstanceCount = 0;
                above is drawn from, so a zero here is the reason for the verdict
                rather than the absence of one. Hiding it would leave the card
                asserting a good pace with nothing on screen to check it against. -->
-          <!-- The ISO code for the screen reader, the symbol for the eye, in a
-               product shipping CHF and EUR side by side. Measured at 375px: the
-               two keys go from 109 and 104 wide to 138 and 133 inside 335, and
-               the legend stays two rows, 48px. -->
           <span class="progress-legend-item">
             <span class="progress-legend-swatch swatch-realized"></span>
             {{ 'dashboard.spent' | transloco }}
             <b class="progress-legend-amount ph-no-capture">
-              <span data-testid="hero-spent-amount">{{
-                realizedExpenses() | number: '1.0-0' : locale()
-              }}</span>
-              <span class="progress-legend-unit" aria-hidden="true">{{
-                currencySymbol()
-              }}</span>
-              <span class="sr-only">{{ currency() }}</span>
+              <span data-testid="hero-spent-amount"
+                ><pulpe-amount
+                  [value]="realizedExpenses()"
+                  [currency]="currency()"
+              /></span>
             </b>
           </span>
           <!-- Gated like the key below it, and for the same reason: a swatch
@@ -265,13 +249,11 @@ let heroInstanceCount = 0;
                    total expenses MINUS what the key beside it shows. The name
                    is what keeps an end-to-end assertion from reading it as the
                    total. -->
-                <span data-testid="hero-engaged-amount">{{
-                  engagedNotSpent() | number: '1.0-0' : locale()
-                }}</span>
-                <span class="progress-legend-unit" aria-hidden="true">{{
-                  currencySymbol()
-                }}</span>
-                <span class="sr-only">{{ currency() }}</span>
+                <span data-testid="hero-engaged-amount"
+                  ><pulpe-amount
+                    [value]="engagedNotSpent()"
+                    [currency]="currency()"
+                /></span>
               </b>
             </span>
           }
@@ -299,7 +281,7 @@ let heroInstanceCount = 0;
              the gloss's quiet type, but that class was written for definitions,
              which carry no digits. These move under the finger — pointing a
              saving prévision patches the figure optimistically. -->
-        @if (roundedSavings() > 0) {
+        @if (hasSavings()) {
           <p
             class="progress-legend-note ph-no-capture tabular-nums"
             data-testid="hero-savings-note"
@@ -308,7 +290,7 @@ let heroInstanceCount = 0;
               'dashboard.spentIncludesSavings'
                 | transloco
                   : {
-                      amount: realizedSavings() | number: '1.0-0' : locale(),
+                      amount: savingsNumber(),
                       currency: currencySymbol(),
                     }
             }}
@@ -484,6 +466,8 @@ let heroInstanceCount = 0;
         line-height: var(--mat-sys-body-medium-line-height);
         font-weight: 700;
         margin-bottom: 0.75rem;
+        max-inline-size: 65ch;
+        text-wrap: pretty;
       }
 
       /* The evidence, not the claim: same line so the two are read together,
@@ -584,21 +568,6 @@ let heroInstanceCount = 0;
         font-variant-numeric: tabular-nums;
       }
 
-      /* A step under the figure it qualifies, the way the 22px suffix sits under
-         the 45px amount at the top of the card. Secondary is what the Stable
-         Amount Rule asks of a unit — present, never competing with the number.
-
-         The margin is load-bearing, not taste: Angular compiles templates with
-         preserveWhitespaces off, so the newline between the figure and this span
-         is dropped and the pair renders "580CHF". A flex gap is not an option
-         here — this sits inside a plain inline <b>, and the gap would also be
-         paid to the sr-only span beside it. */
-      .progress-legend-unit {
-        margin-left: 0.2em;
-        font-weight: 500;
-        opacity: 0.8;
-      }
-
       /* Explanatory copy, not metadata: it stays quieter than the amounts while
          remaining comfortable to read across the full-width hero. */
       .progress-legend-note {
@@ -647,7 +616,6 @@ export class DashboardHero {
   readonly warningThreshold = input(90);
 
   readonly currency = input<SupportedCurrency>('CHF');
-  readonly locale = input<string>('de-CH');
   protected readonly currencySymbol = computed(
     () => CURRENCY_METADATA[this.currency()].symbol,
   );
@@ -661,12 +629,33 @@ export class DashboardHero {
   // with nothing set aside drops the line rather than printing a zero.
   readonly realizedSavings = input(0);
 
-  // Asked of the figure as the line prints it, not as it is held: the line is an
-  // aggregation and renders without centimes, so a guard on the raw value would
-  // let forty centimes through to print a sentence about money that says none.
-  protected readonly roundedSavings = computed(() =>
-    Math.round(this.realizedSavings()),
+  // Asked at the cent, as the line prints it: a sub-cent residual would print
+  // "0" in a sentence about money set aside.
+  protected readonly hasSavings = computed(
+    () => Math.round(this.realizedSavings() * 100) > 0,
   );
+
+  // The note's translation takes the figure and the symbol apart.
+  protected readonly savingsNumber = computed(() => {
+    const value = this.realizedSavings();
+    return formatAmountNumber(
+      value,
+      CURRENCY_METADATA[this.currency()].numberLocale,
+    );
+  });
+
+  // The caption under the hero is a sentence, so its amounts are text at the caption's size.
+  protected amountText(value: number): string {
+    return formatAmount(value, this.currency());
+  }
+
+  protected isNonZeroAtCent(value: number): boolean {
+    return Math.round(value * 100) !== 0;
+  }
+
+  protected isNegativeAtCent(value: number): boolean {
+    return Math.round(value * 100) < 0;
+  }
 
   readonly heroClick = output<void>();
   readonly reconcileClick = output<void>();
@@ -756,11 +745,6 @@ export class DashboardHero {
   // "il manque" over "−500" is a double negative, which reads as a surplus.
   protected readonly displayedRemaining = computed(() =>
     Math.abs(this.remainingDifference()),
-  );
-
-  /** 0 decimals on a whole amount, 2 once it carries cents — never one. */
-  protected readonly displayedRemainingDigits = computed(() =>
-    hasCents(this.displayedRemaining()) ? '1.2-2' : '1.0-0',
   );
 
   readonly isWarning = computed(

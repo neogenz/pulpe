@@ -5,6 +5,15 @@ import { type BudgetLineCreate } from 'pulpe-shared';
 import { CacheService } from '@modules/cache/cache.service';
 import { CurrencyService } from '@modules/currency/currency.service';
 import { savingsGoalIdForKind } from '@common/utils/savings-goal-link';
+import { accountIdForCreate } from '@common/utils/asset-link';
+import {
+  assertAccountChoice,
+  assertCounterpartChoice,
+} from '@common/utils/side-accounts';
+import {
+  USER_REPOSITORY,
+  type UserRepositoryPort,
+} from '@modules/user/domain/ports/user-repository.port';
 import {
   BUDGET_RECALCULATION_PORT,
   type BudgetRecalculationPort,
@@ -28,6 +37,8 @@ export class CreateBudgetLineUseCase {
     private readonly currencyService: CurrencyService,
     @Inject(BUDGET_RECALCULATION_PORT)
     private readonly budgetRecalculation: BudgetRecalculationPort,
+    @Inject(USER_REPOSITORY)
+    private readonly userRepo: UserRepositoryPort,
     @InjectInfoLogger(CreateBudgetLineUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -39,6 +50,23 @@ export class CreateBudgetLineUseCase {
     BudgetLineInvariants.validateCreate(dto);
 
     const withRate = await this.currencyService.overrideExchangeRate(dto);
+    await assertAccountChoice(
+      () => this.userRepo.findSideAccounts(),
+      withRate.accountId,
+      null,
+      { operation: 'budgetLine.create', userId: user.id },
+    );
+    const accountId = await accountIdForCreate(
+      withRate.accountId,
+      withRate.assetId,
+      () => this.userRepo.findDefaultAccountId(),
+    );
+    await assertCounterpartChoice(
+      () => this.userRepo.findSideAccounts(),
+      { kind: withRate.kind, accountId, assetId: withRate.assetId ?? null },
+      null,
+      { operation: 'budgetLine.create', userId: user.id },
+    );
     const input: BudgetLineCreateInput = {
       ...(withRate.id ? { id: withRate.id } : {}),
       budgetId: withRate.budgetId!,
@@ -48,6 +76,7 @@ export class CreateBudgetLineUseCase {
         withRate.savingsGoalId,
       ),
       assetId: withRate.assetId ?? null,
+      accountId,
       sourceSavingsGoalId: withRate.sourceSavingsGoalId ?? null,
       name: withRate.name,
       amount: withRate.amount,
@@ -60,7 +89,8 @@ export class CreateBudgetLineUseCase {
       tagIds: withRate.tagIds,
       isManuallyAdjusted: withRate.isManuallyAdjusted ?? false,
       // The client only says "checked"; the server clock dates it, so the
-      // patrimoine suggestion cutoff never compares a skewed device clock.
+      // patrimoine cutoff (checked after my last entry) never compares a
+      // skewed device clock.
       checkedAt: withRate.checkedAt ? new Date().toISOString() : null,
     };
 

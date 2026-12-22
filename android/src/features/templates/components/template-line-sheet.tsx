@@ -1,8 +1,9 @@
-import type {
-  SupportedCurrency,
-  TemplateLine,
-  TransactionKind,
-  TransactionRecurrence,
+import {
+  keptCounterpart,
+  type SupportedCurrency,
+  type TemplateLine,
+  type TransactionKind,
+  type TransactionRecurrence,
 } from "pulpe-shared";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -11,7 +12,6 @@ import {
   Chip,
   Dialog,
   Portal,
-  SegmentedButtons,
   Text,
   TextInput,
   useTheme,
@@ -19,18 +19,40 @@ import {
 
 import { kindOptions, recurrenceOptions } from "@/core/ui/vocabulary";
 import { useTranslation } from "@/core/i18n/locale-store";
+import { formatAmount } from "@/core/ui/amount-format";
 import { hapticSuccess } from "@/core/ui/haptics";
 import { AmountField } from "@/core/ui/amount-field";
+import { SegmentedPicker } from "@/core/ui/segmented-picker";
 import { FormModal } from "@/core/ui/sheet";
 import { SPACING } from "@/core/ui/theme";
 import { FieldError } from "@/core/ui/field-error";
+import { assetChange } from "@/features/net-worth/account-link";
+import { AccountField } from "@/features/net-worth/components/account-field";
+import { ExpenseSuggestion } from "@/features/net-worth/components/expense-suggestion";
+import {
+  useAccountSelection,
+  useCounterpartChoices,
+} from "@/features/net-worth/use-account-selection";
+import type { MonthLedger } from "@/features/budget-details/month-impact";
+import {
+  effectBlockFor,
+  ImpactBlock,
+  impactBlockFor,
+  separatedAccountNote,
+} from "@/features/budget-details/components/impact-confirm-sheet";
+import { useEffectContext } from "@/features/net-worth/use-effect-context";
 import { useSavingsGoals } from "@/features/savings-goals/goals-queries";
 
 import {
   useBulkTemplateLines,
   useCreateTemplateLine,
+  useTemplateLines,
   useUpdateTemplateLine,
 } from "../template-queries";
+import {
+  propagationAvailableImpact,
+  templateStartEffect,
+} from "../template-vm";
 
 const NAME_MAX_LENGTH = 100;
 
@@ -45,11 +67,18 @@ interface TemplateLineSheetProps {
   onDismiss: () => void;
   templateId: string;
   currency: SupportedCurrency;
+  /** The model's name, which the « Quand ? » captions speak of. */
+  templateName: string;
   /** How many budgets an edit would reach — decides whether to ask. */
   propagationCount: number;
+  /** The current month's name when its budget was built from this model. */
+  propagationMonth?: string | null;
+  /** That month as it stands, to show what the edit does to its disponible. */
+  monthLedger?: MonthLedger | null;
   /** Absent when adding; the line being corrected otherwise. */
   line?: TemplateLine;
-  onSaved: () => void;
+  /** `updatedBudgets` is how many budgets the save reached, 0 for the model alone. */
+  onSaved: (outcome: { updatedBudgets: number }) => void;
 }
 
 /**
@@ -66,7 +95,10 @@ export function TemplateLineSheet({
   onDismiss,
   templateId,
   currency,
+  templateName,
   propagationCount,
+  propagationMonth = null,
+  monthLedger = null,
   line,
   onSaved,
 }: TemplateLineSheetProps) {
@@ -85,9 +117,16 @@ export function TemplateLineSheet({
   const [savingsGoalId, setSavingsGoalId] = useState<string | null>(
     line?.savingsGoalId ?? null,
   );
+  const [assetId, setAssetId] = useState<string | null>(line?.assetId ?? null);
   const [isPropagationVisible, setPropagationVisible] = useState(false);
 
   const isEditing = line !== undefined;
+  const account = useAccountSelection(
+    line?.accountId ?? null,
+    !isEditing,
+    null,
+    assetId,
+  );
   // The one asked last — starting either resets the other — so a failure
   // stays on screen once it lands. Keyed on `isPending` alone, a failed
   // "Appliquer" fell back to the untouched update and said nothing.
@@ -103,6 +142,77 @@ export function TemplateLineSheet({
     !mutation.isPending;
   // The backend guards the same way: only a saving carries a goal.
   const goalLink = kind === "saving" ? savingsGoalId : null;
+  const templateLines = useTemplateLines(templateId).data;
+  const sections = templateLines?.separatedAccounts;
+  const effectContext = useEffectContext();
+  // The model's own sections count too, so the flag off still keeps them out.
+  const separatedIds = new Set([
+    ...effectContext.separatedIds,
+    ...(sections ?? []).map((section) => section.accountId),
+  ]);
+  const chosenAccount = account.isOffered
+    ? account.account
+    : (line?.accountId ?? null);
+  const counterpart = useCounterpartChoices(kind, chosenAccount, assetId);
+  const stored = line && {
+    kind: line.kind,
+    accountId: line.accountId ?? null,
+    counterpartId: line.assetId ?? null,
+  };
+  const assetChanges = line
+    ? assetChange(
+        { kind: line.kind, assetId: line.assetId ?? null },
+        {
+          kind,
+          assetId,
+        },
+      )
+    : {};
+
+  function keep(to: { kind: TransactionKind; accountId: string | null }) {
+    setAssetId(
+      keptCounterpart(counterpart.accounts, {
+        from: { kind, counterpartId: assetId },
+        to,
+        stored: stored ?? null,
+      }),
+    );
+  }
+
+  function changeKind(next: TransactionKind) {
+    setKind(next);
+    keep({ kind: next, accountId: chosenAccount });
+  }
+
+  function changeAccount(id: string | null) {
+    account.setAccount(id);
+    keep({ kind, accountId: id });
+  }
+
+  function changeCounterpart(id: string | null) {
+    setAssetId(id);
+  }
+  const startEffect =
+    templateLines === undefined || amount === null || amount <= 0
+      ? null
+      : templateStartEffect(
+          [
+            ...templateLines.lines,
+            ...(sections ?? []).flatMap((section) => section.lines),
+          ],
+          separatedIds,
+          line ?? null,
+          { kind, amount, accountId: chosenAccount },
+        );
+  const impact =
+    line === undefined || monthLedger === null || amount === null
+      ? null
+      : propagationAvailableImpact(
+          monthLedger,
+          line.id,
+          { amount, kind, accountId: chosenAccount, assetId },
+          effectContext,
+        );
 
   function dismiss() {
     setPropagationVisible(false);
@@ -112,10 +222,10 @@ export function TemplateLineSheet({
     onDismiss();
   }
 
-  function succeed() {
+  function succeed(updatedBudgets = 0) {
     hapticSuccess();
     setPropagationVisible(false);
-    onSaved();
+    onSaved({ updatedBudgets });
   }
 
   function submit() {
@@ -131,8 +241,10 @@ export function TemplateLineSheet({
           recurrence,
           description: "",
           savingsGoalId: goalLink,
+          ...(assetId !== null ? { assetId } : {}),
+          ...account.create,
         },
-        { onSuccess: succeed },
+        { onSuccess: () => succeed() },
       );
       return;
     }
@@ -160,9 +272,11 @@ export function TemplateLineSheet({
           kind,
           recurrence,
           savingsGoalId: goalLink,
+          ...assetChanges,
+          ...account.change,
         },
       },
-      { onSuccess: succeed, onError: leaveDialogOnError },
+      { onSuccess: () => succeed(), onError: leaveDialogOnError },
     );
   }
 
@@ -183,12 +297,18 @@ export function TemplateLineSheet({
               kind,
               recurrence,
               savingsGoalId: goalLink,
+              ...assetChanges,
+              ...account.change,
             },
           ],
           propagateToBudgets: true,
         },
       },
-      { onSuccess: succeed, onError: leaveDialogOnError },
+      {
+        onSuccess: (result) =>
+          succeed(result.propagation?.affectedBudgetsCount ?? 0),
+        onError: leaveDialogOnError,
+      },
     );
   }
 
@@ -219,9 +339,9 @@ export function TemplateLineSheet({
           </>
         }
       >
-        <SegmentedButtons
+        <SegmentedPicker
           value={kind}
-          onValueChange={(next) => setKind(next as TransactionKind)}
+          onValueChange={changeKind}
           buttons={kindOptions(t).map((button) => ({
             ...button,
             icon: KIND_ICONS[button.value],
@@ -243,11 +363,80 @@ export function TemplateLineSheet({
           maxLength={NAME_MAX_LENGTH}
         />
 
-        <SegmentedButtons
-          value={recurrence}
-          onValueChange={(next) => setRecurrence(next as TransactionRecurrence)}
-          buttons={recurrenceOptions(t)}
-        />
+        {account.isOffered && (
+          <AccountField
+            kind={kind}
+            choices={account.choices}
+            value={account.account}
+            onChange={changeAccount}
+          />
+        )}
+
+        {kind !== "income" && counterpart.isOffered && (
+          <>
+            <AccountField
+              testID="counterpart-field"
+              label={counterpart.label}
+              choices={counterpart.choices}
+              value={assetId}
+              onChange={changeCounterpart}
+            />
+            <ExpenseSuggestion
+              kind={kind}
+              savingsGoalId={goalLink}
+              amount={amount}
+              counterpartId={assetId}
+              currency={currency}
+              onConvert={() => setKind("expense")}
+            />
+          </>
+        )}
+
+        {startEffect !== null && (
+          <ImpactBlock
+            {...impactBlockFor(
+              startEffect,
+              t(`templates.lines.start.${startEffect.tone}`, {
+                amount: formatAmount(Math.abs(startEffect.delta), currency),
+              }),
+            )}
+            separatedNote={separatedAccountNote(
+              t,
+              chosenAccount !== null && separatedIds.has(chosenAccount)
+                ? (effectContext.accountNames.get(chosenAccount) ??
+                    sections?.find((s) => s.accountId === chosenAccount)
+                      ?.accountName)
+                : undefined,
+              kind,
+            )}
+            currency={currency}
+          />
+        )}
+
+        <View style={styles.when}>
+          <Text
+            variant="labelMedium"
+            style={{ color: theme.colors.onSurfaceVariant }}
+          >
+            {t("templates.lines.when")}
+          </Text>
+          <SegmentedPicker
+            value={recurrence}
+            onValueChange={setRecurrence}
+            buttons={recurrenceOptions(t)}
+          />
+          <Text
+            variant="bodySmall"
+            style={{ color: theme.colors.onSurfaceVariant }}
+          >
+            {t(
+              recurrence === "fixed"
+                ? "templates.lines.whenFixed"
+                : "templates.lines.whenOneOff",
+              { name: templateName },
+            )}
+          </Text>
+        </View>
 
         {kind === "saving" && (goals.data ?? []).length > 0 && (
           <View style={styles.goals}>
@@ -284,13 +473,27 @@ export function TemplateLineSheet({
           onDismiss={() => setPropagationVisible(false)}
           dismissable={!mutation.isPending}
         >
-          <Dialog.Title>{t("templates.lines.propagationTitle")}</Dialog.Title>
+          <Dialog.Title>
+            {propagationMonth === null
+              ? t("templates.lines.propagationTitle")
+              : t("templates.lines.propagationTitleMonth", {
+                  month: propagationMonth,
+                })}
+          </Dialog.Title>
           <Dialog.Content>
             <Text variant="bodyMedium">
               {t("templates.lines.propagationBody", {
                 count: propagationCount,
               })}
             </Text>
+            {impact !== null && (
+              <View style={styles.impact}>
+                <ImpactBlock
+                  {...effectBlockFor(t, impact, currency, kind)}
+                  currency={currency}
+                />
+              </View>
+            )}
           </Dialog.Content>
           <Dialog.Actions style={styles.dialogActions}>
             <Button
@@ -308,7 +511,9 @@ export function TemplateLineSheet({
               disabled={mutation.isPending}
               loading={bulk.isPending}
             >
-              {t("templates.lines.apply")}
+              {propagationMonth === null
+                ? t("templates.lines.apply")
+                : t("templates.lines.applyMonth", { month: propagationMonth })}
             </Button>
           </Dialog.Actions>
         </Dialog>
@@ -319,6 +524,8 @@ export function TemplateLineSheet({
 
 const styles = StyleSheet.create({
   goals: { gap: SPACING.xs },
+  when: { gap: SPACING.xs },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: SPACING.xs },
+  impact: { marginTop: SPACING.sm },
   dialogActions: { flexWrap: "wrap", gap: SPACING.xs },
 });

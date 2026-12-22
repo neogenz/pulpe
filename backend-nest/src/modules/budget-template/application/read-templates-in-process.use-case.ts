@@ -27,11 +27,11 @@ export class ReadTemplatesInProcessUseCase implements BudgetTemplateReadPort {
 
   async get(id: string): Promise<TemplateDetails> {
     const { user } = this.session;
-    const [template, lines, usage] = await Promise.all([
+    const [template, { lines, separatedAccounts }, usage] = await Promise.all([
       this.findTemplate.execute(id, user),
       this.findLines.execute(id, user),
       this.checkUsage.execute(id, user),
     ]);
-    return { template, lines, months: usage.budgets };
+    return { template, lines, separatedAccounts, months: usage.budgets };
   }
 }

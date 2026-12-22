@@ -18,6 +18,7 @@ import { MatRipple } from '@angular/material/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { SectionHeader } from '@ui/section-header/section-header';
 import { FinancialKindDirective } from '@ui/financial-kind';
 import { StateCard } from '@ui/state-card/state-card';
 import {
@@ -27,10 +28,12 @@ import {
 import type { BudgetLineConsumption } from '@core/budget';
 import type { BudgetLine, SupportedCurrency } from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
+import { Amount } from '@ui/amount/amount';
+import { ListSettleDirective } from '@ui/list-settle';
 
 const MAX_VISIBLE_FORECASTS = 5;
 const EXIT_ANIMATION_NAME = 'forecast-check-exit';
-const EXIT_ANIMATION_MS = 500;
+const EXIT_ANIMATION_MS = 700;
 const EXIT_TIMEOUT_BUFFER_MS = 100;
 
 interface AnimatingForecast {
@@ -40,11 +43,14 @@ interface AnimatingForecast {
 
 @Component({
   selector: 'pulpe-dashboard-unchecked-forecasts',
+  hostDirectives: [ListSettleDirective],
   imports: [
+    SectionHeader,
     MatButtonModule,
     MatRipple,
     MatIconModule,
     AppCurrencyPipe,
+    Amount,
     FinancialKindDirective,
     TransactionIconPipe,
     TransactionLabelPipe,
@@ -54,34 +60,13 @@ interface AnimatingForecast {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex flex-col w-full h-full">
-      <!-- gap-3 + min-w-0 + shrink-0 is the whole recipe, and the third card
-           built from it (dashboard-next-month) already carries all three.
-           Pinning the button without giving the text beside it somewhere to
-           shrink leaves the row with no give at all: below a certain card
-           width it would overflow rather than reflow. -->
-      <!-- Below 360px the button takes its own line — same reason as the twin
-           card, which lost that argument by 36px at 320. This title only clears
-           by 2px there, and it clears at all because "Prévisions à pointer"
-           happens to wrap; one copy edit to a single long word and it would
-           read like its twin. -->
-      <div
-        class="px-1 flex items-center justify-between gap-3 max-[360px]:flex-col max-[360px]:items-start"
+      <pulpe-section-header
         [class.mb-4]="!showsPointerHint()"
         [class.mb-2]="showsPointerHint()"
+        icon="checklist"
+        [title]="'currentMonth.uncheckedForecasts.title' | transloco"
       >
-        <div class="flex items-center gap-3 min-w-0">
-          <div
-            class="w-10 h-10 rounded-full bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0"
-          >
-            <mat-icon aria-hidden="true">checklist</mat-icon>
-          </div>
-          <div>
-            <h2
-              class="text-title-medium font-bold text-on-surface leading-tight"
-            >
-              {{ 'currentMonth.uncheckedForecasts.title' | transloco }}
-            </h2>
-            <!-- "Pointer" is this page's central verb and the one house word
+        <!-- "Pointer" is this page's central verb and the one house word
                  left undefined on the surface that runs on it — the tour says
                  what it means, and the tour is a screen most people see once,
                  months before they need the answer. At zero the count is the
@@ -94,32 +79,31 @@ interface AnimatingForecast {
                  congratulating the user for finishing work that never existed.
                  A month funded entirely from savings goals reaches this, since
                  those lines are filtered out upstream. -->
-            @if (totalCount() > 0 && !showsPointerHint()) {
-              <p
-                class="text-body-small text-on-surface-variant font-medium mt-0.5"
-                data-testid="dashboard-forecasts-subtitle"
-              >
-                @if (totalCount() === 1) {
-                  {{
-                    'currentMonth.uncheckedForecasts.countSingular'
-                      | transloco: { checked: checkedCount() }
-                  }}
-                } @else {
-                  {{
-                    'currentMonth.uncheckedForecasts.count'
-                      | transloco
-                        : { checked: checkedCount(), total: totalCount() }
-                  }}
-                }
-              </p>
+        @if (totalCount() > 0 && !showsPointerHint()) {
+          <p
+            class="text-body-small text-on-surface-variant font-medium mt-0.5"
+            data-testid="dashboard-forecasts-subtitle"
+          >
+            @if (totalCount() === 1) {
+              {{
+                'currentMonth.uncheckedForecasts.countSingular'
+                  | transloco: { checked: checkedCount() }
+              }}
+            } @else {
+              {{
+                'currentMonth.uncheckedForecasts.count'
+                  | transloco: { checked: checkedCount(), total: totalCount() }
+              }}
             }
-          </div>
-        </div>
-        <!-- Unconditional, like the twin block beside it. Hiding the way out
+          </p>
+        }
+
+        <ng-container ngProjectAs="[action]">
+          <!-- Unconditional, like the twin block beside it. Hiding the way out
              once five or fewer remained made two cards built from one header
              recipe behave differently side by side, and the escape hatch costs
              nothing when the list is short. -->
-        <!-- The distinction belongs in the visible label, not only in the
+          <!-- The distinction belongs in the visible label, not only in the
              aria-label. Both cards used to read "Voir le budget" and carry
              different accessible names, which fails Label in Name (WCAG 2.5.3,
              level A): a voice-control user saying the words on screen matched
@@ -127,7 +111,7 @@ interface AnimatingForecast {
              buttons at the same optical height in a two-column grid, and the
              answer to "which one do I want" was "either". The aria-label keeps
              the destination the label has no room for. -->
-        <!-- The header asks for more width than 375px has, and until now the
+          <!-- The header asks for more width than 375px has, and until now the
              button was one of the two things that gave: at 375 its label wrapped
              to two lines inside a control whose height is fixed at 40, so the
              text measured 42 tall and started a pixel above the button that owns
@@ -136,15 +120,16 @@ interface AnimatingForecast {
              is how a shared header recipe ended up with two different rhythms —
              the squeeze lands on whichever card carries the longer title, not on
              whichever carries the longer label. -->
-        <button
-          matButton
-          class="shrink-0"
-          [attr.aria-label]="'currentMonth.viewForecastsInBudget' | transloco"
-          (click)="viewBudget.emit()"
-        >
-          {{ 'currentMonth.viewForecasts' | transloco }}
-        </button>
-      </div>
+          <button
+            matButton
+            class="shrink-0"
+            [attr.aria-label]="'currentMonth.viewForecastsInBudget' | transloco"
+            (click)="viewBudget.emit()"
+          >
+            {{ 'currentMonth.viewForecasts' | transloco }}
+          </button>
+        </ng-container>
+      </pulpe-section-header>
 
       <!-- Full width, below the row rather than inside it. As the subtitle it
            shared the header's text column with a button pinned at shrink-0, so
@@ -167,16 +152,25 @@ interface AnimatingForecast {
         @if (displayedForecasts().length > 0) {
           <div class="flex flex-col gap-1">
             @for (forecast of displayedForecasts(); track forecast.id) {
+              @let accountName = accountNameOf(forecast.id);
+              @if (
+                accountName &&
+                accountName !==
+                  accountNameOf(displayedForecasts()[$index - 1]?.id)
+              ) {
+                <p
+                  class="ph-no-capture px-3 pt-3 text-label-large font-semibold text-on-surface-variant"
+                  data-testid="dashboard-forecasts-account"
+                >
+                  {{ accountName }} ·
+                  {{ 'budget.separatedAccount.badge' | transloco }}
+                </p>
+              }
               @let displayAmount = remainingToExpect(forecast);
-              <!-- Compared as the row prints them, not as they are held. The
-                   two figures sit at different precisions on purpose — an
-                   aggregation beside a ligne — so 50 centimes off a round 600
-                   made them differ in memory and identical on screen: a row
-                   flagged as partly consumed reading "600 restant sur 600.00",
-                   and a toggle announcing the same contradiction. -->
+              <!-- Compared at the cent, so a row is flagged as partly consumed
+                   only when the two figures it prints really differ. -->
               @let isPartlyConsumed =
-                roundToDisplay(displayAmount) !==
-                roundToDisplay(forecast.amount);
+                toCents(displayAmount) !== toCents(forecast.amount);
               @let isChecking = isExitAnimating(forecast.id);
               <!-- No hover tint on the row: nothing here handles a click. The
                    row lit up under the cursor and then swallowed the click,
@@ -185,6 +179,7 @@ interface AnimatingForecast {
               <div
                 class="relative overflow-hidden flex items-center gap-3 p-3 rounded-2xl"
                 [class.checking]="isChecking"
+                animate.enter="pulpe-item-enter"
                 (animationend)="onExitAnimationEnd(forecast.id, $event)"
                 data-testid="dashboard-forecasts-row"
               >
@@ -225,12 +220,22 @@ interface AnimatingForecast {
                        The worry that a column of rings reads as "choose one"
                        is real but cheap — it costs one tap to disprove, and
                        these rings carry a name and an amount, not a choice. -->
-                  <mat-icon [class.icon-filled]="isChecking" aria-hidden="true">
-                    {{ isChecking ? 'check_circle' : 'radio_button_unchecked' }}
-                  </mat-icon>
+                  <span
+                    class="forecast-mark relative flex"
+                    [class.pulpe-check-reward-halo]="isChecking"
+                  >
+                    <mat-icon
+                      [class.icon-filled]="isChecking"
+                      aria-hidden="true"
+                    >
+                      {{
+                        isChecking ? 'check_circle' : 'radio_button_unchecked'
+                      }}
+                    </mat-icon>
+                  </span>
                 </button>
                 <span
-                  class="text-body-medium font-bold text-on-surface truncate flex-1 min-w-0 ph-no-capture"
+                  class="text-body-medium font-bold text-on-surface line-clamp-2 text-pretty sm:line-clamp-none sm:truncate flex-1 min-w-0 ph-no-capture"
                   [id]="'forecast-name-' + forecast.id"
                   data-testid="dashboard-forecasts-name"
                 >
@@ -258,7 +263,10 @@ interface AnimatingForecast {
                       [id]="'forecast-amount-' + forecast.id"
                       data-testid="dashboard-forecasts-amount"
                     >
-                      {{ displayAmount | appCurrency: currency() : '1.0-0' }}
+                      <pulpe-amount
+                        [value]="displayAmount"
+                        [currency]="currency()"
+                      />
                     </span>
                   </span>
                   <!-- What the row prints is what the envelope still expects,
@@ -285,11 +293,7 @@ interface AnimatingForecast {
                       {{
                         'currentMonth.uncheckedForecasts.ofPlanned' | transloco
                       }}
-                      <!-- A budget_line amount is a LIGNE, so two decimals: at
-                           one, a plan of 1'500.50 was rounded to 1'501 and the
-                           row claimed the household owed a franc it did not.
-                           The figure beside it stays an aggregation. -->
-                      {{ forecast.amount | appCurrency: currency() : '1.2-2' }}
+                      {{ forecast.amount | appCurrency: currency() }}
                     </span>
                   }
                 </span>
@@ -345,7 +349,7 @@ interface AnimatingForecast {
               <div
                 class="w-16 h-16 rounded-full bg-financial-income/10 text-financial-income flex items-center justify-center mb-4"
               >
-                <mat-icon class="scale-150" aria-hidden="true"
+                <mat-icon class="size-9! text-[36px]!" aria-hidden="true"
                   >done_all</mat-icon
                 >
               </div>
@@ -380,27 +384,55 @@ interface AnimatingForecast {
       display: block;
     }
 
+    // The row first lets the pointing reward play, then fades out and folds its
+    // height so the rows below glide up instead of jumping. Where height cannot
+    // animate to 0 (no interpolate-size) the row simply disappears at the end.
     @keyframes forecast-check-exit {
       0%,
-      30% {
+      45% {
         opacity: 1;
         transform: translateX(0);
+        block-size: auto;
+        padding-block: 0.75rem;
+        margin-block: 0;
+      }
+      70% {
+        opacity: 0;
+        transform: translateX(1rem);
+        block-size: auto;
+        padding-block: 0.75rem;
+        margin-block: 0;
       }
       100% {
         opacity: 0;
         transform: translateX(1rem);
+        block-size: 0;
+        padding-block: 0;
+        margin-block: -0.125rem;
       }
     }
 
     .checking {
-      animation: forecast-check-exit 500ms var(--pulpe-ease-emphasized) forwards;
+      interpolate-size: allow-keywords;
+      animation: forecast-check-exit 700ms var(--pulpe-ease-emphasized) forwards;
       pointer-events: none;
+    }
+
+    // The halo comes from .pulpe-check-reward-halo (styles.scss); the mark
+    // animation is the budget toggles' too.
+    .checking mat-icon {
+      animation: pulpe-check-reward-mark 360ms 60ms var(--pulpe-ease-emphasized)
+        both;
     }
 
     @media (prefers-reduced-motion: reduce) {
       .checking {
         animation: forecast-check-exit 1ms forwards;
         opacity: 0.5;
+      }
+
+      .checking mat-icon {
+        animation: none;
       }
     }
   `,
@@ -416,6 +448,11 @@ export class DashboardUncheckedForecasts {
   // month for the rest of the account's life.
   readonly showPointerHint = input(true);
   readonly consumptions = input(new Map<string, BudgetLineConsumption>());
+  // The separated forecasts come last in `forecasts`; their account's name
+  // titles each run.
+  readonly separatedAccountNameByLineId = input<ReadonlyMap<string, string>>(
+    new Map(),
+  );
 
   // The definition and the count share one slot, so three places have to agree
   // on which is showing: the count, the definition, and the gap under the
@@ -519,9 +556,15 @@ export class DashboardUncheckedForecasts {
     return Math.max(0, consumption?.remaining ?? forecast.amount);
   }
 
-  // What the row's leading figure shows: an aggregation, so no centimes.
-  protected roundToDisplay(amount: number): number {
-    return Math.round(amount);
+  protected toCents(amount: number): number {
+    return Math.round(amount * 100);
+  }
+
+  protected accountNameOf(forecastId: string | undefined): string | null {
+    return (
+      (forecastId && this.separatedAccountNameByLineId().get(forecastId)) ||
+      null
+    );
   }
 
   protected isExitAnimating(forecastId: string): boolean {
@@ -564,7 +607,8 @@ export class DashboardUncheckedForecasts {
     event: AnimationEvent,
   ): void {
     if (event.target !== event.currentTarget) return;
-    if (event.animationName !== EXIT_ANIMATION_NAME) return;
+    // Angular scopes component keyframes: the runtime name is prefixed.
+    if (!event.animationName.endsWith(EXIT_ANIMATION_NAME)) return;
     this.#removeGhost(forecastId);
   }
 

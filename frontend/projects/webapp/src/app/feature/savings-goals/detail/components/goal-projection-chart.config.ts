@@ -171,8 +171,9 @@ function terminalPointRadii(data: readonly (number | null)[]): number[] {
 }
 
 /**
- * Three balance series over the anchor → target axis: amber target, savings
- * green for confirmed reality, and tertiary blue for the planned projection.
+ * Three balance series over the anchor → target axis: a neutral target line,
+ * savings green for confirmed reality, and a fainter green for the planned
+ * projection (a goal page stays in the savings hue, never amber or blue).
  * Simulation replaces the projection with the sandbox trajectory.
  */
 export function buildGoalProjectionChartData(
@@ -220,6 +221,8 @@ export function buildGoalProjectionChartData(
         : null,
   );
 
+  const projectionColor = colorWithAlpha(theme.savings, 0.55);
+
   const datasets: ChartConfiguration['data']['datasets'] = [
     {
       data: confirmedData,
@@ -236,11 +239,11 @@ export function buildGoalProjectionChartData(
     {
       data: projectionData,
       label: labels.projection,
-      borderColor: theme.income,
+      borderColor: projectionColor,
       borderDash: [4, 4],
       backgroundColor: 'transparent',
-      pointBackgroundColor: theme.income,
-      pointBorderColor: theme.income,
+      pointBackgroundColor: projectionColor,
+      pointBorderColor: projectionColor,
       pointBorderWidth: 2,
       pointRadius: terminalPointRadii(projectionData),
       fill: false,
@@ -251,7 +254,7 @@ export function buildGoalProjectionChartData(
     datasets.unshift({
       data: months.map(() => targetAmount),
       label: labels.target,
-      borderColor: theme.expense,
+      borderColor: theme.tickColor,
       borderWidth: 1.5,
       pointRadius: 0,
       pointHoverRadius: 0,

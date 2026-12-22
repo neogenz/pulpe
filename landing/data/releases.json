@@ -1,13 +1,949 @@
 [
   {
+    "version": "0.67.0",
+    "iosVersion": "1.14.2",
+    "date": "2026-11-26",
+    "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.67.0",
+    "platforms": ["web", "ios", "android"],
+    "changes": {
+      "features": [],
+      "fixes": [
+        {
+          "title": "Saisie lisible en très grand texte",
+          "description": "Sur iPhone, avec les plus grandes tailles de texte, la feuille « Nouvelle dépense » tient dans l’écran : la date passe sous son libellé au lieu de déborder."
+        },
+        {
+          "title": "Retour ferme d’abord le menu",
+          "description": "Sur Android, quand le menu ⋮ est ouvert, Retour le ferme sans quitter l’écran."
+        },
+        {
+          "title": "« Déjà pointé » lu par le lecteur d’écran",
+          "description": "Sur le web, le lecteur d’écran annonce le nom de l’interrupteur « Déjà pointé » quand tu ajoutes une prévision ou que tu notes une dépense."
+        }
+      ],
+      "technical": [
+        {
+          "title": "Mon patrimoine avance",
+          "description": "Encore en alpha pour les testeurs : une dépense ou un revenu peut maintenant indiquer son compte, et chaque élément affiche son historique."
+        }
+      ]
+    },
+    "translations": {
+      "en": {
+        "changes": {
+          "features": [],
+          "fixes": [
+            {
+              "title": "Readable entry with very large text",
+              "description": "On iPhone, at the largest text sizes, the “New expense” sheet fits on screen: the date moves below its label instead of spilling over the edges."
+            },
+            {
+              "title": "Back closes the menu first",
+              "description": "On Android, when the ⋮ menu is open, Back closes it without leaving the screen."
+            },
+            {
+              "title": "“Already checked” read by the screen reader",
+              "description": "On the web, the screen reader announces the name of the “Already checked” switch when you add a planned item or log an expense."
+            }
+          ],
+          "technical": [
+            {
+              "title": "My net worth moves forward",
+              "description": "Still in alpha for testers: an expense or an income can now name its account, and each item shows its history."
+            }
+          ]
+        }
+      },
+      "de": {
+        "changes": {
+          "features": [],
+          "fixes": [
+            {
+              "title": "Erfassung mit sehr grosser Schrift lesbar",
+              "description": "Auf dem iPhone passt das Blatt «Neue Ausgabe» bei den grössten Schriftgrössen auf den Bildschirm: Das Datum rückt unter seine Beschriftung, statt über den Rand hinauszuragen."
+            },
+            {
+              "title": "Zurück schliesst zuerst das Menü",
+              "description": "Auf Android schliesst Zurück das geöffnete Menü ⋮, ohne den Bildschirm zu verlassen."
+            },
+            {
+              "title": "«Schon abgehakt» vom Screenreader vorgelesen",
+              "description": "Im Web nennt der Screenreader den Namen des Schalters «Schon abgehakt», wenn du einen Planposten hinzufügst oder eine Ausgabe erfasst."
+            }
+          ],
+          "technical": [
+            {
+              "title": "Mein Vermögen geht voran",
+              "description": "Noch in der Alpha für Testerinnen und Tester: Eine Ausgabe oder ein Einkommen kann jetzt ihr Konto angeben, und jedes Element zeigt seinen Verlauf."
+            }
+          ]
+        }
+      },
+      "it": {
+        "changes": {
+          "features": [],
+          "fixes": [
+            {
+              "title": "Inserimento leggibile con testo molto grande",
+              "description": "Su iPhone, con le dimensioni di testo più grandi, il foglio «Nuova spesa» sta nello schermo: la data passa sotto la sua etichetta invece di uscire dai bordi."
+            },
+            {
+              "title": "Indietro chiude prima il menu",
+              "description": "Su Android, quando il menu ⋮ è aperto, Indietro lo chiude senza lasciare la schermata."
+            },
+            {
+              "title": "«Già spuntato» letto dallo screen reader",
+              "description": "Sul web, lo screen reader annuncia il nome dell’interruttore «Già spuntato» quando aggiungi una previsione o registri una spesa."
+            }
+          ],
+          "technical": [
+            {
+              "title": "Il mio patrimonio va avanti",
+              "description": "Ancora in alpha per i tester: una spesa o un’entrata ora può indicare il suo conto, e ogni elemento mostra la sua cronologia."
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "version": "0.66.0",
+    "iosVersion": "1.14.2",
+    "date": "2026-11-22",
+    "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.66.0",
+    "platforms": ["web", "ios", "android"],
+    "changes": {
+      "features": [
+        {
+          "title": "« Comparer avec mes comptes » refait",
+          "description": "Un guide en trois écrans explique la comparaison, puis tu indiques pour chaque compte ce que tu as et ce que tu dois."
+        },
+        {
+          "title": "Écart expliqué",
+          "description": "Quand tes comptes et Pulpe ne tombent pas juste, Pulpe te propose les mouvements qui l’expliquent, même ceux du mois dernier."
+        },
+        {
+          "title": "« Le calcul » depuis l’Accueil",
+          "description": "Touche le montant de l’Accueil pour voir comment Pulpe l’obtient."
+        },
+        {
+          "title": "Recherche de prévision",
+          "description": "En notant une dépense, tape quelques lettres pour retrouver la bonne prévision."
+        }
+      ],
+      "fixes": [
+        {
+          "title": "« Le calcul » plus clair",
+          "description": "L’épargne apparaît par son nom, et le report indique le mois d’où il vient."
+        },
+        {
+          "title": "Phrase de l’Accueil",
+          "description": "Elle se base maintenant sur ce qu’il te reste à dépenser."
+        },
+        {
+          "title": "Grand texte",
+          "description": "Les boutons arrondis s’agrandissent avec le texte au lieu de couper leurs mots."
+        },
+        {
+          "title": "Recherche sans résultat",
+          "description": "Pulpe le dit clairement quand aucune prévision ne correspond."
+        },
+        {
+          "title": "Android plus fidèle à l’iPhone",
+          "description": "Un montant nul ne porte plus de signe, le solde de fin d’année s’affiche en entier et TalkBack lit les montants comme sur iPhone."
+        }
+      ],
+      "technical": []
+    },
+    "translations": {
+      "en": {
+        "changes": {
+          "features": [
+            {
+              "title": "“Compare with my accounts” redesigned",
+              "description": "A three-screen guide explains the comparison, then you enter what you have and what you owe on each account."
+            },
+            {
+              "title": "Gap explained",
+              "description": "When your accounts and Pulpe don’t match, Pulpe suggests the movements that explain it, including last month’s."
+            },
+            {
+              "title": "“The calculation” from Home",
+              "description": "Tap the Home amount to see how Pulpe gets it."
+            },
+            {
+              "title": "Forecast search",
+              "description": "When noting an expense, type a few letters to find the right forecast."
+            }
+          ],
+          "fixes": [
+            {
+              "title": "Clearer “The calculation”",
+              "description": "Savings now appear by name, and the carry-over shows the month it comes from."
+            },
+            {
+              "title": "Home sentence",
+              "description": "It is now based on what you have left to spend."
+            },
+            {
+              "title": "Large text",
+              "description": "Rounded buttons grow with the text instead of cutting their words."
+            },
+            {
+              "title": "Empty search",
+              "description": "Pulpe clearly says when no forecast matches."
+            },
+            {
+              "title": "Android closer to iPhone",
+              "description": "A zero amount no longer carries a sign, the year-end balance shows in full, and TalkBack reads amounts like on iPhone."
+            }
+          ],
+          "technical": []
+        }
+      },
+      "de": {
+        "changes": {
+          "features": [
+            {
+              "title": "«Mit meinen Konten vergleichen» neu gestaltet",
+              "description": "Eine Anleitung in drei Bildschirmen erklärt den Vergleich, dann gibst du für jedes Konto an, was du hast und was du schuldest."
+            },
+            {
+              "title": "Differenz erklärt",
+              "description": "Stimmen deine Konten und Pulpe nicht überein, schlägt Pulpe die Bewegungen vor, die das erklären, auch die vom Vormonat."
+            },
+            {
+              "title": "«Die Rechnung» von der Startseite",
+              "description": "Tippe auf den Betrag der Startseite, um zu sehen, wie Pulpe ihn berechnet."
+            },
+            {
+              "title": "Planungssuche",
+              "description": "Beim Erfassen einer Ausgabe tippst du ein paar Buchstaben, um die richtige Planung zu finden."
+            }
+          ],
+          "fixes": [
+            {
+              "title": "Klarere «Rechnung»",
+              "description": "Das Sparen erscheint mit seinem Namen, und der Übertrag zeigt den Monat, aus dem er stammt."
+            },
+            {
+              "title": "Satz auf der Startseite",
+              "description": "Er basiert jetzt auf dem, was dir zum Ausgeben bleibt."
+            },
+            {
+              "title": "Grosse Schrift",
+              "description": "Abgerundete Schaltflächen wachsen mit dem Text, statt Wörter abzuschneiden."
+            },
+            {
+              "title": "Suche ohne Treffer",
+              "description": "Pulpe sagt klar, wenn keine Planung passt."
+            },
+            {
+              "title": "Android näher am iPhone",
+              "description": "Ein Nullbetrag trägt kein Vorzeichen mehr, der Jahresendsaldo wird vollständig angezeigt, und TalkBack liest Beträge wie auf dem iPhone."
+            }
+          ],
+          "technical": []
+        }
+      },
+      "it": {
+        "changes": {
+          "features": [
+            {
+              "title": "«Confronta con i miei conti» rifatto",
+              "description": "Una guida in tre schermate spiega il confronto, poi indichi per ogni conto quanto hai e quanto devi."
+            },
+            {
+              "title": "Differenza spiegata",
+              "description": "Quando i tuoi conti e Pulpe non coincidono, Pulpe ti propone i movimenti che la spiegano, anche quelli del mese scorso."
+            },
+            {
+              "title": "«Il calcolo» dalla Home",
+              "description": "Tocca l’importo della Home per vedere come Pulpe lo ottiene."
+            },
+            {
+              "title": "Ricerca della previsione",
+              "description": "Quando registri una spesa, digita qualche lettera per trovare la previsione giusta."
+            }
+          ],
+          "fixes": [
+            {
+              "title": "«Il calcolo» più chiaro",
+              "description": "Il risparmio compare con il suo nome e il riporto indica il mese da cui proviene."
+            },
+            {
+              "title": "Frase della Home",
+              "description": "Ora si basa su quanto ti resta da spendere."
+            },
+            {
+              "title": "Testo grande",
+              "description": "I pulsanti arrotondati crescono con il testo invece di tagliare le parole."
+            },
+            {
+              "title": "Ricerca senza risultati",
+              "description": "Pulpe dice chiaramente quando nessuna previsione corrisponde."
+            },
+            {
+              "title": "Android più vicino all’iPhone",
+              "description": "Un importo nullo non ha più il segno, il saldo di fine anno appare per intero e TalkBack legge gli importi come su iPhone."
+            }
+          ],
+          "technical": []
+        }
+      }
+    }
+  },
+  {
+    "version": "0.65.0",
+    "date": "2026-11-20",
+    "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.65.0",
+    "platforms": ["web", "android"],
+    "changes": {
+      "features": [],
+      "fixes": [
+        {
+          "title": "La barre d’onglets reste visible sur Android",
+          "description": "Un mois, un objectif ou un modèle s’ouvre dans l’onglet où tu l’as touché, sans cacher la barre du bas."
+        }
+      ],
+      "technical": [
+        {
+          "title": "Mon patrimoine",
+          "description": "Pour les early adopters, chaque type de « Ce que j’ai » affiche sa part en pourcentage. La page reste affichée pendant sa mise à jour."
+        },
+        {
+          "title": "Lien de téléchargement",
+          "description": "Le lien pulpe.app/telecharger ouvre l’App Store sur iPhone et le site pulpe.app sur les autres appareils."
+        }
+      ]
+    },
+    "translations": {
+      "en": {
+        "changes": {
+          "features": [],
+          "fixes": [
+            {
+              "title": "The tab bar stays visible on Android",
+              "description": "A month, a goal or a template opens in the tab you tapped it from, without hiding the bottom bar."
+            }
+          ],
+          "technical": [
+            {
+              "title": "My net worth",
+              "description": "For early adopters, each type under “What I have” shows its share as a percentage. The page stays on screen while it refreshes."
+            },
+            {
+              "title": "Download link",
+              "description": "The pulpe.app/telecharger link opens the App Store on iPhone and the pulpe.app website on other devices."
+            }
+          ]
+        }
+      },
+      "de": {
+        "changes": {
+          "features": [],
+          "fixes": [
+            {
+              "title": "Die Tableiste bleibt auf Android sichtbar",
+              "description": "Monate, Ziele und Vorlagen öffnen sich im Tab, in dem du sie antippst, ohne die untere Leiste zu verdecken."
+            }
+          ],
+          "technical": [
+            {
+              "title": "Mein Vermögen",
+              "description": "Für Early Adopters zeigt jeder Typ unter «Was ich habe» seinen Anteil in Prozent. Die Seite bleibt sichtbar, während sie sich aktualisiert."
+            },
+            {
+              "title": "Download-Link",
+              "description": "Der Link pulpe.app/telecharger öffnet auf dem iPhone den App Store und auf anderen Geräten die Website pulpe.app."
+            }
+          ]
+        }
+      },
+      "it": {
+        "changes": {
+          "features": [],
+          "fixes": [
+            {
+              "title": "La barra delle schede resta visibile su Android",
+              "description": "Un mese, un obiettivo o un modello si apre nella scheda in cui l’hai toccato, senza nascondere la barra in basso."
+            }
+          ],
+          "technical": [
+            {
+              "title": "Il mio patrimonio",
+              "description": "Per gli early adopter, ogni tipo in «Ciò che ho» mostra la sua quota in percentuale. La pagina resta visibile mentre si aggiorna."
+            },
+            {
+              "title": "Link per il download",
+              "description": "Il link pulpe.app/telecharger apre l’App Store su iPhone e il sito pulpe.app sugli altri dispositivi."
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "version": "0.64.1",
+    "date": "2026-11-18",
+    "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.64.1",
+    "platforms": ["web"],
+    "changes": {
+      "features": [],
+      "fixes": [
+        {
+          "title": "Les pages s’ouvrent en haut",
+          "description": "Après « Je teste » ou un autre lien de pulpe.app, la page suivante s’affiche depuis son début, et non plus tout en bas."
+        }
+      ],
+      "technical": []
+    },
+    "translations": {
+      "en": {
+        "changes": {
+          "features": [],
+          "fixes": [
+            {
+              "title": "Pages open at the top",
+              "description": "After “I’m in” or any other link on pulpe.app, the next page shows from its start, no longer at the very bottom."
+            }
+          ],
+          "technical": []
+        }
+      },
+      "de": {
+        "changes": {
+          "features": [],
+          "fixes": [
+            {
+              "title": "Seiten öffnen sich oben",
+              "description": "Nach «Ich teste» oder einem anderen Link auf pulpe.app erscheint die nächste Seite von Anfang an und nicht mehr ganz unten."
+            }
+          ],
+          "technical": []
+        }
+      },
+      "it": {
+        "changes": {
+          "features": [],
+          "fixes": [
+            {
+              "title": "Le pagine si aprono dall’inizio",
+              "description": "Dopo «Ci sto» o un altro link su pulpe.app, la pagina successiva si apre dall’inizio e non più in fondo."
+            }
+          ],
+          "technical": []
+        }
+      }
+    }
+  },
+  {
+    "version": "0.64.0",
+    "date": "2026-11-18",
+    "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.64.0",
+    "platforms": ["web", "ios", "android"],
+    "changes": {
+      "features": [
+        {
+          "title": "L’app Android à tester",
+          "description": "Ouvre pulpe.app sur un téléphone Android et touche « Je teste » : deux étapes suffisent pour essayer l’app avant sa sortie."
+        }
+      ],
+      "fixes": [],
+      "technical": [
+        {
+          "title": "Mon patrimoine",
+          "description": "Pour les early adopters, trois étapes animées présentent la page à la première visite, et le bouton « Comprendre mon patrimoine » les rouvre."
+        }
+      ]
+    },
+    "translations": {
+      "en": {
+        "changes": {
+          "features": [
+            {
+              "title": "Try the Android app",
+              "description": "Open pulpe.app on an Android phone and tap “I’m in”: two steps are all it takes to try the app before it launches."
+            }
+          ],
+          "fixes": [],
+          "technical": [
+            {
+              "title": "My net worth",
+              "description": "For early adopters, three animated steps introduce the page on the first visit, and the “Understand my assets” button opens them again."
+            }
+          ]
+        }
+      },
+      "de": {
+        "changes": {
+          "features": [
+            {
+              "title": "Die Android-App testen",
+              "description": "Öffne pulpe.app auf einem Android-Handy und tippe auf «Ich teste»: Zwei Schritte genügen, um die App vor dem Start auszuprobieren."
+            }
+          ],
+          "fixes": [],
+          "technical": [
+            {
+              "title": "Mein Vermögen",
+              "description": "Für Early Adopters stellen drei animierte Schritte die Seite beim ersten Besuch vor, und der Button «Mein Vermögen verstehen» öffnet sie erneut."
+            }
+          ]
+        }
+      },
+      "it": {
+        "changes": {
+          "features": [
+            {
+              "title": "L’app Android da provare",
+              "description": "Apri pulpe.app su un telefono Android e tocca «Ci sto»: bastano due passaggi per provare l’app prima dell’uscita."
+            }
+          ],
+          "fixes": [],
+          "technical": [
+            {
+              "title": "Il mio patrimonio",
+              "description": "Per gli early adopter, tre passaggi animati presentano la pagina alla prima visita, e il pulsante «Capire il mio patrimonio» li riapre."
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "version": "0.63.0",
+    "date": "2026-11-17",
+    "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.63.0",
+    "platforms": ["web", "ios"],
+    "changes": {
+      "features": [
+        {
+          "title": "L’App Store depuis ton iPhone",
+          "description": "Sur pulpe.app, les boutons d’inscription ouvrent l’App Store quand tu viens d’un iPhone."
+        }
+      ],
+      "fixes": [
+        {
+          "title": "Libellés de champ entiers",
+          "description": "Dans « Filtrer par tags », « Évolution par tag » et « Planifier des budgets », le libellé du premier champ n’est plus coupé en haut."
+        }
+      ],
+      "technical": [
+        {
+          "title": "Mon patrimoine",
+          "description": "La page avance pour les early adopters : un type se replie sur son total, le diagramme défile sur téléphone."
+        }
+      ]
+    },
+    "translations": {
+      "en": {
+        "changes": {
+          "features": [
+            {
+              "title": "The App Store from your iPhone",
+              "description": "On pulpe.app, sign-up buttons open the App Store when you visit from an iPhone."
+            }
+          ],
+          "fixes": [
+            {
+              "title": "Field labels shown in full",
+              "description": "In “Filter by tags”, “Trend by tag” and “Plan budgets”, the first field’s label is no longer cut off at the top."
+            }
+          ],
+          "technical": [
+            {
+              "title": "My net worth",
+              "description": "The page moves forward for early adopters: a type folds down to its total, and the diagram scrolls on phones."
+            }
+          ]
+        }
+      },
+      "de": {
+        "changes": {
+          "features": [
+            {
+              "title": "Der App Store vom iPhone aus",
+              "description": "Auf pulpe.app öffnen die Anmelde-Buttons den App Store, wenn du von einem iPhone kommst."
+            }
+          ],
+          "fixes": [
+            {
+              "title": "Feldbeschriftungen vollständig sichtbar",
+              "description": "In «Nach Tags filtern», «Entwicklung nach Tag» und «Budgets planen» wird die Beschriftung des ersten Felds oben nicht mehr abgeschnitten."
+            }
+          ],
+          "technical": [
+            {
+              "title": "Mein Vermögen",
+              "description": "Die Seite entwickelt sich für Early Adopters weiter: Ein Typ lässt sich auf seine Summe zuklappen, das Diagramm scrollt auf dem Handy."
+            }
+          ]
+        }
+      },
+      "it": {
+        "changes": {
+          "features": [
+            {
+              "title": "L’App Store dal tuo iPhone",
+              "description": "Su pulpe.app, i pulsanti di iscrizione aprono l’App Store quando arrivi da un iPhone."
+            }
+          ],
+          "fixes": [
+            {
+              "title": "Etichette dei campi intere",
+              "description": "In «Filtra per tag», «Andamento per tag» e «Pianifica i budget», l’etichetta del primo campo non è più tagliata in alto."
+            }
+          ],
+          "technical": [
+            {
+              "title": "Il mio patrimonio",
+              "description": "La pagina avanza per gli early adopter: un tipo si richiude sul suo totale e il diagramma scorre sul telefono."
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "version": "0.62.1",
+    "iosVersion": "1.14.1",
+    "date": "2026-11-15",
+    "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.62.1",
+    "platforms": ["web", "ios", "android"],
+    "changes": {
+      "features": [
+        {
+          "title": "Pulpe sur Android, en test",
+          "description": "Sur pulpe.app, « Rejoindre le test » te permet d’essayer l’app Android avant sa sortie."
+        },
+        {
+          "title": "Noter Pulpe sur les stores",
+          "description": "Sur iPhone et Android, après quelques mouvements, Pulpe te propose de le noter sur l’App Store ou le Play Store, au plus une fois par version. Le lien « Noter Pulpe » est aussi disponible dans l’app."
+        }
+      ],
+      "fixes": [
+        {
+          "title": "Le rapprochement propose de pointer avant d’ajuster",
+          "description": "Quand ta banque affiche un autre solde que Pulpe, le rapprochement propose d’abord de pointer les mouvements déjà passés sur ton compte, au lieu d’un ajustement qui les compterait deux fois."
+        },
+        {
+          "title": "Saisie gardée pendant le rapprochement",
+          "description": "Sur iPhone, les soldes saisis dans « Comparer avec mes comptes » t’attendent quand tu reviens de ton app bancaire, même si Pulpe s’est verrouillée entre-temps."
+        },
+        {
+          "title": "Boutons « Pointer » clairs au lecteur d’écran",
+          "description": "Dans le rapprochement, le lecteur d’écran annonce le mouvement concerné par chaque bouton « Pointer »."
+        }
+      ],
+      "technical": [
+        {
+          "title": "Dépendances sécurisées",
+          "description": "Des bibliothèques signalées comme vulnérables ont été mises à jour."
+        }
+      ]
+    },
+    "translations": {
+      "en": {
+        "changes": {
+          "features": [
+            {
+              "title": "Pulpe on Android, in testing",
+              "description": "On pulpe.app, “Join the test” lets you try the Android app before its release."
+            },
+            {
+              "title": "Rate Pulpe on the stores",
+              "description": "On iPhone and Android, after a few entries, Pulpe offers to let you rate it on the App Store or Play Store, at most once per version. The “Rate Pulpe” link is also available in the app."
+            }
+          ],
+          "fixes": [
+            {
+              "title": "Matching suggests checking items before adjusting",
+              "description": "When your bank shows a different balance than Pulpe, matching first suggests checking off items that already went through your account, instead of an adjustment that would count them twice."
+            },
+            {
+              "title": "Entries kept while matching",
+              "description": "On iPhone, balances entered in “Compare with my accounts” are still there when you come back from your banking app, even if Pulpe locked in the meantime."
+            },
+            {
+              "title": "“Check off” buttons clear to screen readers",
+              "description": "When matching, the screen reader names the item each “Check off” button applies to."
+            }
+          ],
+          "technical": [
+            {
+              "title": "Secured dependencies",
+              "description": "Libraries flagged as vulnerable have been updated."
+            }
+          ]
+        }
+      },
+      "de": {
+        "changes": {
+          "features": [
+            {
+              "title": "Pulpe für Android im Test",
+              "description": "Auf pulpe.app kannst du mit «Am Test teilnehmen» die Android-App vor ihrem Start ausprobieren."
+            },
+            {
+              "title": "Pulpe in den Stores bewerten",
+              "description": "Auf iPhone und Android bietet dir Pulpe nach einigen Bewegungen an, die App im App Store oder Play Store zu bewerten, höchstens einmal pro Version. Der Link «Pulpe bewerten» ist auch in der App verfügbar."
+            }
+          ],
+          "fixes": [
+            {
+              "title": "Der Abgleich schlägt Abhaken vor dem Ausgleich vor",
+              "description": "Zeigt deine Bank einen anderen Saldo als Pulpe, schlägt der Abgleich zuerst vor, bereits gebuchte Bewegungen abzuhaken, statt eines Ausgleichs, der sie doppelt zählen würde."
+            },
+            {
+              "title": "Eingaben bleiben beim Abgleich erhalten",
+              "description": "Auf dem iPhone bleiben die in «Mit meinen Konten vergleichen» eingegebenen Salden erhalten, wenn du aus deiner Banking-App zurückkommst, auch wenn Pulpe sich inzwischen gesperrt hat."
+            },
+            {
+              "title": "«Abhaken»-Schaltflächen für Screenreader klar",
+              "description": "Beim Abgleich nennt der Screenreader die Bewegung, zu der jede «Abhaken»-Schaltfläche gehört."
+            }
+          ],
+          "technical": [
+            {
+              "title": "Abhängigkeiten abgesichert",
+              "description": "Als verwundbar gemeldete Bibliotheken wurden aktualisiert."
+            }
+          ]
+        }
+      },
+      "it": {
+        "changes": {
+          "features": [
+            {
+              "title": "Pulpe su Android, in test",
+              "description": "Su pulpe.app, «Partecipa al test» ti permette di provare l’app Android prima del lancio."
+            },
+            {
+              "title": "Valuta Pulpe sugli store",
+              "description": "Su iPhone e Android, dopo alcuni movimenti, Pulpe ti propone di valutarla sull’App Store o sul Play Store, al massimo una volta per versione. Il link «Valuta Pulpe» è disponibile anche nell’app."
+            }
+          ],
+          "fixes": [
+            {
+              "title": "L’allineamento propone di spuntare prima di correggere",
+              "description": "Quando la tua banca mostra un saldo diverso da Pulpe, l’allineamento propone prima di spuntare i movimenti già passati sul conto, invece di una correzione che li conterebbe due volte."
+            },
+            {
+              "title": "Dati conservati durante l’allineamento",
+              "description": "Su iPhone, i saldi inseriti in «Confronta con i miei conti» restano lì quando torni dall’app della banca, anche se Pulpe si è bloccata nel frattempo."
+            },
+            {
+              "title": "Pulsanti «Spunta» chiari per lo screen reader",
+              "description": "Durante l’allineamento, lo screen reader indica il movimento di ogni pulsante «Spunta»."
+            }
+          ],
+          "technical": [
+            {
+              "title": "Dipendenze messe in sicurezza",
+              "description": "Le librerie segnalate come vulnerabili sono state aggiornate."
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "version": "0.61.0",
+    "date": "2026-11-14",
+    "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.61.0",
+    "platforms": ["web", "ios", "android"],
+    "changes": {
+      "features": [
+        {
+          "title": "Pulpe fait peau neuve sur Android",
+          "description": "Un nouveau design, plus clair, sur tous les écrans."
+        },
+        {
+          "title": "Un récap chaque lundi",
+          "description": "Sur Android, active « Récap du lundi » dans les préférences pour recevoir un point sur ton mois."
+        },
+        {
+          "title": "Saisie dans une autre devise",
+          "description": "Sur Android, active « Saisir dans une autre devise » dans les réglages pour noter une dépense faite à l’étranger."
+        },
+        {
+          "title": "Tes connexions dans ton compte",
+          "description": "Sur Android, « Connexions » montre les assistants reliés à Pulpe et te laisse couper leur accès."
+        }
+      ],
+      "fixes": [
+        {
+          "title": "Bilan du mois juste en janvier",
+          "description": "Sur Android, le bilan compare correctement janvier à décembre."
+        },
+        {
+          "title": "Création de plusieurs budgets plus sûre",
+          "description": "Si un mois échoue, aucun budget n’est créé à moitié."
+        }
+      ],
+      "technical": [
+        {
+          "title": "Répartition d’une dépense plus rapide",
+          "description": "Répartir une dépense sur plusieurs mois prend moins de temps."
+        },
+        {
+          "title": "Budgets plus rapides à charger",
+          "description": "La liste et le détail de tes budgets s’affichent plus vite."
+        },
+        {
+          "title": "Mon patrimoine",
+          "description": "La page avance pour les early adopters : rangée par type, comptes du rapprochement liés."
+        }
+      ]
+    },
+    "translations": {
+      "en": {
+        "changes": {
+          "features": [
+            {
+              "title": "Pulpe gets a fresh look on Android",
+              "description": "A new, lighter design on every screen."
+            },
+            {
+              "title": "A recap every Monday",
+              "description": "On Android, turn on “Monday recap” in preferences to get an update on your month."
+            },
+            {
+              "title": "Enter amounts in another currency",
+              "description": "On Android, turn on “Enter in another currency” in settings to log spending made abroad."
+            },
+            {
+              "title": "Your connections in your account",
+              "description": "On Android, “Connections” shows the assistants linked to Pulpe and lets you cut their access."
+            }
+          ],
+          "fixes": [
+            {
+              "title": "Accurate monthly review in January",
+              "description": "On Android, the review compares January with December correctly."
+            },
+            {
+              "title": "Safer creation of several budgets",
+              "description": "If one month fails, no budget is left half created."
+            }
+          ],
+          "technical": [
+            {
+              "title": "Faster spreading of an expense",
+              "description": "Spreading an expense over several months takes less time."
+            },
+            {
+              "title": "Budgets load faster",
+              "description": "The list and the detail of your budgets show up sooner."
+            },
+            {
+              "title": "My net worth",
+              "description": "The page moves forward for early adopters: sorted by type, reconciliation accounts linked."
+            }
+          ]
+        }
+      },
+      "de": {
+        "changes": {
+          "features": [
+            {
+              "title": "Pulpe im neuen Look auf Android",
+              "description": "Ein neues, helleres Design auf allen Bildschirmen."
+            },
+            {
+              "title": "Jeden Montag ein Rückblick",
+              "description": "Aktiviere auf Android «Montags-Rückblick» in den Einstellungen und erhalte einen Überblick über deinen Monat."
+            },
+            {
+              "title": "Eingabe in einer anderen Währung",
+              "description": "Aktiviere auf Android «In einer anderen Währung erfassen», um Ausgaben im Ausland zu erfassen."
+            },
+            {
+              "title": "Deine Verbindungen im Konto",
+              "description": "Auf Android zeigt «Verbindungen» die mit Pulpe verknüpften Assistenten, deren Zugriff du trennen kannst."
+            }
+          ],
+          "fixes": [
+            {
+              "title": "Monatsbilanz stimmt im Januar",
+              "description": "Auf Android vergleicht die Bilanz Januar korrekt mit Dezember."
+            },
+            {
+              "title": "Mehrere Budgets sicherer erstellen",
+              "description": "Schlägt ein Monat fehl, bleibt kein halb erstelltes Budget zurück."
+            }
+          ],
+          "technical": [
+            {
+              "title": "Ausgaben schneller verteilen",
+              "description": "Das Verteilen einer Ausgabe auf mehrere Monate geht schneller."
+            },
+            {
+              "title": "Budgets laden schneller",
+              "description": "Die Liste und die Details deiner Budgets erscheinen schneller."
+            },
+            {
+              "title": "Mein Vermögen",
+              "description": "Die Seite entwickelt sich für Early Adopters weiter: nach Typ geordnet, Konten des Abgleichs verknüpft."
+            }
+          ]
+        }
+      },
+      "it": {
+        "changes": {
+          "features": [
+            {
+              "title": "Pulpe si rinnova su Android",
+              "description": "Un nuovo design, più chiaro, su tutte le schermate."
+            },
+            {
+              "title": "Un riepilogo ogni lunedì",
+              "description": "Su Android, attiva «Riepilogo del lunedì» nelle preferenze per ricevere un punto sul tuo mese."
+            },
+            {
+              "title": "Inserimento in un’altra valuta",
+              "description": "Su Android, attiva «Inserisci in un’altra valuta» nelle impostazioni per annotare una spesa fatta all’estero."
+            },
+            {
+              "title": "Le tue connessioni nel tuo account",
+              "description": "Su Android, «Connessioni» mostra gli assistenti collegati a Pulpe e ti permette di interromperne l’accesso."
+            }
+          ],
+          "fixes": [
+            {
+              "title": "Bilancio del mese corretto a gennaio",
+              "description": "Su Android, il bilancio confronta correttamente gennaio con dicembre."
+            },
+            {
+              "title": "Creazione di più budget più sicura",
+              "description": "Se un mese fallisce, nessun budget resta creato a metà."
+            }
+          ],
+          "technical": [
+            {
+              "title": "Ripartizione di una spesa più veloce",
+              "description": "Ripartire una spesa su più mesi richiede meno tempo."
+            },
+            {
+              "title": "Budget più veloci da caricare",
+              "description": "L’elenco e il dettaglio dei tuoi budget compaiono più in fretta."
+            },
+            {
+              "title": "Il mio patrimonio",
+              "description": "La pagina avanza per gli early adopter: ordinata per tipo, conti della riconciliazione collegati."
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
     "version": "0.60.0",
     "iosVersion": "1.14.0",
     "date": "2026-11-10",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.60.0",
-    "platforms": [
-      "ios",
-      "android"
-    ],
+    "platforms": ["ios", "android"],
     "changes": {
       "features": [
         {
@@ -178,11 +1114,7 @@
     "iosVersion": "1.13.1",
     "date": "2026-11-02",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.59.0",
-    "platforms": [
-      "web",
-      "ios",
-      "android"
-    ],
+    "platforms": ["web", "ios", "android"],
     "changes": {
       "features": [
         {
@@ -257,11 +1189,7 @@
     "iosVersion": "1.13.0",
     "date": "2026-10-30",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.58.0",
-    "platforms": [
-      "web",
-      "ios",
-      "android"
-    ],
+    "platforms": ["web", "ios", "android"],
     "changes": {
       "features": [
         {
@@ -420,9 +1348,7 @@
     "iosVersion": "1.12.0",
     "date": "2026-10-25",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.57.0",
-    "platforms": [
-      "ios"
-    ],
+    "platforms": ["ios"],
     "changes": {
       "features": [
         {
@@ -477,11 +1403,7 @@
     "iosVersion": "1.11.0",
     "date": "2026-10-25",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.56.0",
-    "platforms": [
-      "web",
-      "ios",
-      "android"
-    ],
+    "platforms": ["web", "ios", "android"],
     "changes": {
       "features": [
         {
@@ -671,9 +1593,7 @@
     "version": "0.54.1",
     "date": "2026-10-21",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.54.1",
-    "platforms": [
-      "web"
-    ],
+    "platforms": ["web"],
     "changes": {
       "features": [],
       "fixes": [
@@ -728,11 +1648,7 @@
     "iosVersion": "1.10.0",
     "date": "2026-10-20",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.54.0",
-    "platforms": [
-      "web",
-      "ios",
-      "android"
-    ],
+    "platforms": ["web", "ios", "android"],
     "changes": {
       "features": [
         {
@@ -855,10 +1771,7 @@
     "iosVersion": "1.9.0",
     "date": "2026-10-16",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.53.0",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [
         {
@@ -1001,10 +1914,7 @@
     "iosVersion": "1.8.0",
     "date": "2026-10-13",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.52.0",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [
         {
@@ -1111,10 +2021,7 @@
     "iosVersion": "1.7.0",
     "date": "2026-10-11",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.51.0",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [
         {
@@ -1304,9 +2211,7 @@
     "version": "0.50.0",
     "date": "2026-09-09",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.50.0",
-    "platforms": [
-      "web"
-    ],
+    "platforms": ["web"],
     "changes": {
       "features": [
         {
@@ -1397,11 +2302,7 @@
     "iosVersion": "1.6.0",
     "date": "2026-09-08",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.49.0",
-    "platforms": [
-      "web",
-      "ios",
-      "android"
-    ],
+    "platforms": ["web", "ios", "android"],
     "changes": {
       "features": [
         {
@@ -1508,10 +2409,7 @@
     "iosVersion": "1.5.0",
     "date": "2026-09-03",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.48.0",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [
         {
@@ -1618,10 +2516,7 @@
     "iosVersion": "1.4.3",
     "date": "2026-08-29",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.47.0",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [
         {
@@ -1764,10 +2659,7 @@
     "iosVersion": "1.4.2",
     "date": "2026-08-22",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.46.0",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [
         {
@@ -1894,9 +2786,7 @@
     "iosVersion": "1.4.1",
     "date": "2026-08-18",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.45.1",
-    "platforms": [
-      "ios"
-    ],
+    "platforms": ["ios"],
     "changes": {
       "features": [],
       "fixes": [
@@ -1951,10 +2841,7 @@
     "iosVersion": "1.4.0",
     "date": "2026-08-18",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.45.0",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [
         {
@@ -2109,10 +2996,7 @@
     "iosVersion": "1.3.2",
     "date": "2026-08-14",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.44.0",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [
         {
@@ -2334,10 +3218,7 @@
     "version": "0.43.0",
     "date": "2026-08-01",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.43.0",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [],
       "fixes": [
@@ -2383,10 +3264,7 @@
     "iosVersion": "1.3.1",
     "date": "2026-07-30",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.42.0",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [
         {
@@ -2420,9 +3298,7 @@
     "version": "0.41.0",
     "date": "2026-07-29",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.41.0",
-    "platforms": [
-      "web"
-    ],
+    "platforms": ["web"],
     "changes": {
       "features": [
         {
@@ -2452,10 +3328,7 @@
     "iosVersion": "1.3.0",
     "date": "2026-07-28",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.40.0",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [
         {
@@ -2497,10 +3370,7 @@
     "iosVersion": "1.2.2",
     "date": "2026-07-27",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.39.0",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [
         {
@@ -2526,10 +3396,7 @@
     "iosVersion": "1.2.1",
     "date": "2026-07-26",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.38.3",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [],
       "fixes": [
@@ -2557,9 +3424,7 @@
     "version": "0.38.1",
     "date": "2026-07-25",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.38.1",
-    "platforms": [
-      "web"
-    ],
+    "platforms": ["web"],
     "changes": {
       "features": [],
       "fixes": [
@@ -2585,10 +3450,7 @@
     "iosVersion": "1.2.0",
     "date": "2026-07-24",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.38.0",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [
         {
@@ -2662,9 +3524,7 @@
     "version": "0.37.1",
     "date": "2026-07-01",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.37.1",
-    "platforms": [
-      "web"
-    ],
+    "platforms": ["web"],
     "changes": {
       "features": [],
       "fixes": [
@@ -2681,10 +3541,7 @@
     "iosVersion": "1.1.0",
     "date": "2026-07-01",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.37.0",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [
         {
@@ -2719,10 +3576,7 @@
     "iosVersion": "1.0.4",
     "date": "2026-06-19",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.36.0",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [
         {
@@ -2773,10 +3627,7 @@
     "iosVersion": "1.0.3",
     "date": "2026-05-14",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.35.0",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [
         {
@@ -2826,9 +3677,7 @@
     "version": "0.34.1",
     "date": "2026-05-06",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.34.1",
-    "platforms": [
-      "web"
-    ],
+    "platforms": ["web"],
     "changes": {
       "features": [],
       "fixes": [
@@ -2854,10 +3703,7 @@
     "iosVersion": "1.0.0",
     "date": "2026-05-05",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.34.0",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [
         {
@@ -2959,9 +3805,7 @@
     "version": "0.33.1",
     "date": "2026-04-13",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.33.1",
-    "platforms": [
-      "web"
-    ],
+    "platforms": ["web"],
     "changes": {
       "features": [],
       "fixes": [
@@ -2987,9 +3831,7 @@
     "iosVersion": "1.0.0",
     "date": "2026-04-08",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.33.0",
-    "platforms": [
-      "ios"
-    ],
+    "platforms": ["ios"],
     "changes": {
       "features": [
         {
@@ -3014,10 +3856,7 @@
     "version": "0.32.1",
     "date": "2026-04-03",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.32.1",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [],
       "fixes": [
@@ -3041,10 +3880,7 @@
     "version": "0.32.0",
     "date": "2026-04-02",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.32.0",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [
         {
@@ -3094,9 +3930,7 @@
     "version": "0.31.2",
     "date": "2026-03-29",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.31.2",
-    "platforms": [
-      "ios"
-    ],
+    "platforms": ["ios"],
     "changes": {
       "features": [],
       "fixes": [
@@ -3124,9 +3958,7 @@
     "version": "0.31.1",
     "date": "2026-03-27",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.31.1",
-    "platforms": [
-      "ios"
-    ],
+    "platforms": ["ios"],
     "changes": {
       "features": [],
       "fixes": [
@@ -3162,10 +3994,7 @@
     "version": "0.31.0",
     "date": "2026-03-27",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.31.0",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [
         {
@@ -3239,10 +4068,7 @@
     "version": "0.30.0",
     "date": "2026-03-13",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.30.0",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [
         {
@@ -3316,10 +4142,7 @@
     "version": "0.29.0",
     "date": "2026-03-04",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.29.0",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [
         {
@@ -3373,10 +4196,7 @@
     "version": "0.28.0",
     "date": "2026-02-28",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.28.0",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [
         {
@@ -3417,10 +4237,7 @@
     "version": "0.27.0",
     "date": "2026-02-27",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.27.0",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [
         {
@@ -3473,9 +4290,7 @@
     "version": "0.26.0",
     "date": "2026-02-27",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.26.0",
-    "platforms": [
-      "web"
-    ],
+    "platforms": ["web"],
     "changes": {
       "features": [
         {
@@ -3513,9 +4328,7 @@
     "version": "0.25.0",
     "date": "2026-02-25",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.25.0",
-    "platforms": [
-      "web"
-    ],
+    "platforms": ["web"],
     "changes": {
       "features": [
         {
@@ -3535,9 +4348,7 @@
     "version": "0.24.0",
     "date": "2026-02-25",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.24.0",
-    "platforms": [
-      "web"
-    ],
+    "platforms": ["web"],
     "changes": {
       "features": [
         {
@@ -3562,9 +4373,7 @@
     "version": "0.23.1",
     "date": "2026-02-25",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.23.1",
-    "platforms": [
-      "web"
-    ],
+    "platforms": ["web"],
     "changes": {
       "features": [],
       "fixes": [
@@ -3584,9 +4393,7 @@
     "version": "0.23.0",
     "date": "2026-02-20",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.23.0",
-    "platforms": [
-      "web"
-    ],
+    "platforms": ["web"],
     "changes": {
       "features": [
         {
@@ -3619,10 +4426,7 @@
     "version": "0.22.0",
     "date": "2026-02-15",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.22.0",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [
         {
@@ -3684,9 +4488,7 @@
     "version": "0.21.0",
     "date": "2026-02-14",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.21.0",
-    "platforms": [
-      "web"
-    ],
+    "platforms": ["web"],
     "changes": {
       "features": [
         {
@@ -3720,10 +4522,7 @@
     "version": "0.20.0",
     "date": "2026-02-13",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.20.0",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [
         {
@@ -3747,9 +4546,7 @@
     "version": "0.19.1",
     "date": "2026-02-11",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.19.1",
-    "platforms": [
-      "web"
-    ],
+    "platforms": ["web"],
     "changes": {
       "features": [],
       "fixes": [
@@ -3765,10 +4562,7 @@
     "version": "0.19.0",
     "date": "2026-02-10",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.19.0",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [
         {
@@ -3820,10 +4614,7 @@
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.18.0",
     "headline": "Premiere release officielle",
     "description": "Pulpe est une application de gestion budgetaire personnelle pour le marche suisse. Cette premiere release regroupe l'ensemble des fonctionnalites developpees depuis la creation du projet.",
-    "platforms": [
-      "web",
-      "ios"
-    ],
+    "platforms": ["web", "ios"],
     "changes": {
       "features": [
         {

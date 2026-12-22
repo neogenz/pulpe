@@ -5,7 +5,8 @@ import {
   BUDGET_TEMPLATE_REPOSITORY,
   type BudgetTemplateRepositoryPort,
 } from '../domain/ports/budget-template-repository.port';
-import type { TemplateLine } from '../domain/budget-template.entity';
+import { separatedAccountIds, splitBySide } from 'pulpe-shared';
+import type { TemplateLinesBySide } from '../domain/budget-template.entity';
 
 @Injectable()
 export class FindTemplateLinesUseCase {
@@ -19,11 +20,28 @@ export class FindTemplateLinesUseCase {
   async execute(
     templateId: string,
     user: AuthenticatedUser,
-  ): Promise<TemplateLine[]> {
+  ): Promise<TemplateLinesBySide> {
     const startTime = Date.now();
 
     await this.repo.validateAccess(templateId, user.id);
-    const lines = await this.repo.findLinesByTemplateId(templateId);
+    const [allLines, accounts] = await Promise.all([
+      this.repo.findLinesByTemplateId(templateId),
+      this.repo.findSideAccounts(),
+    ]);
+    const { budget, separated } = splitBySide(
+      allLines,
+      [],
+      separatedAccountIds(accounts),
+    );
+    const names = new Map(accounts.map((a) => [a.id, a.name]));
+    const separatedAccounts = [...separated]
+      .map(([accountId, section]) => ({
+        accountId,
+        accountName: names.get(accountId) ?? '',
+        lines: section.budgetLines,
+      }))
+      .sort((a, b) => a.accountName.localeCompare(b.accountName, 'fr'));
+    const lines = budget.budgetLines;
 
     this.logger.info(
       {
@@ -31,11 +49,11 @@ export class FindTemplateLinesUseCase {
         userId: user.id,
         entityId: templateId,
         duration: Date.now() - startTime,
-        lineCount: lines.length,
+        lineCount: allLines.length,
       },
       'Template lines retrieved successfully',
     );
 
-    return lines;
+    return { lines, separatedAccounts };
   }
 }

@@ -16,6 +16,9 @@ expo-env.d.ts
 *.keystore
 *.mobileprovision
 
+# Raw Play Store captures, before framing (scripts/store-screenshots.sh)
+/store-screenshots/
+
 # Metro
 .metro-health-check*
 
@@ -26,3 +29,10 @@ expo-env.d.ts
 # Local secrets
 .env
 .env.local
+
+# fastlane / Bundler run artifacts
+/.bundle/
+/fastlane/README.md
+/fastlane/report.xml
+# The root ignores every *.lock; fastlane must stay pinned for CI.
+!/Gemfile.lock

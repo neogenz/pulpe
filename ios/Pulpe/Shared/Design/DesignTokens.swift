@@ -231,6 +231,8 @@ enum DesignTokens {
         static let minHeight: CGFloat = 60
         /// Form-card line (V2 `frow`) and the "add a prévision" row.
         static let formRowHeight: CGFloat = 52
+        /// A row « Comparer avec mes comptes » suggests to check: name, origin and amount.
+        static let suggestionMinHeight: CGFloat = 64
         /// Leading inset of the hairline between two ledger rows: past the disc and its gap,
         /// so the rule starts where the text does.
         static let dividerInset: CGFloat = TapTarget.minimum + Spacing.sm
@@ -260,6 +262,15 @@ enum DesignTokens {
     enum Numpad {
         static let buttonSize: CGFloat = 75
         static let dotSize: CGFloat = 14
+    }
+
+    // MARK: - Widgets
+
+    enum Widget {
+        /// Status mark leading a month row (current, budget, « à créer »)
+        static let monthMark: CGFloat = 8
+        /// Dashes of the mark of a month still to create
+        static let monthMarkDash: [CGFloat] = [2, 2]
     }
 
     // MARK: - Checkbox
@@ -433,6 +444,8 @@ enum DesignTokens {
         /// Fraction of the scroll offset the home hero follows, so the content card appears
         /// to rise over it. 0 = scrolls 1:1 with the card (what Reduce Motion gets).
         static let heroParallax: CGFloat = 0.35
+        /// Degrees a row of the net-worth explainer is tilted while it slides into its card.
+        static let introRowTilt: Double = 8
     }
 
     enum ProgressBar {

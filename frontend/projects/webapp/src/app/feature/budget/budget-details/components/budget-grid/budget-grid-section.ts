@@ -1,6 +1,13 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+} from '@angular/core';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatIconModule } from '@angular/material/icon';
+import { BudgetDetailsStore } from '../../store/budget-details-store';
 
 /**
  * Collapsible section group for budget categories
@@ -19,8 +26,9 @@ import { MatIconModule } from '@angular/material/icon';
   imports: [MatExpansionModule, MatIconModule],
   template: `
     <mat-expansion-panel
-      [expanded]="true"
-      class="!bg-transparent !shadow-none !rounded-corner-large"
+      [expanded]="expanded()"
+      (opened)="store.setSectionExpanded(foldKey(), true)"
+      (closed)="store.setSectionExpanded(foldKey(), false)"
     >
       <mat-expansion-panel-header
         class="!bg-surface-container !rounded-corner-large hover:!bg-surface-container-high"
@@ -56,6 +64,13 @@ import { MatIconModule } from '@angular/material/icon';
 })
 export class BudgetGridSection {
   readonly title = input.required<string>();
+  /** Identifies this fold state in the store; the same title can appear in several grids. */
+  readonly foldKey = input.required<string>();
   readonly icon = input.required<string>();
   readonly itemCount = input.required<number>();
+
+  protected readonly store = inject(BudgetDetailsStore);
+  protected readonly expanded = computed(
+    () => !this.store.collapsedSections().has(this.foldKey()),
+  );
 }

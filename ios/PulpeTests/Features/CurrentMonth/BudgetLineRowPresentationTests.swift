@@ -32,7 +32,7 @@ struct BudgetLineRowPresentationTests {
         // Both states must actually say something: a regression to `nil` would satisfy
         // a bare `!contains` on either of them without stating anything at all.
         #expect(untouched == "sur \(Decimal(1450).asCurrency(.chf))")
-        #expect(consumed == "\(Decimal(180).asAdaptiveCurrency(.chf)) dépensés · 12% utilisé")
+        #expect(consumed == "\(Decimal(180).asCurrency(.chf)) dépensés · 12% utilisé")
         for text in [untouched, consumed] {
             #expect(text?.contains(recurrence.label) == false)
         }
@@ -85,7 +85,61 @@ struct BudgetLineRowPresentationTests {
                 line: line,
                 consumption: consumption(allocated: 4200, available: 0, percentage: 100),
                 currency: .chf
-            ) == "\(Decimal(4200).asAdaptiveCurrency(.chf)) dépensés · 100% utilisé"
+            ) == "\(Decimal(4200).asCurrency(.chf)) dépensés · 100% utilisé"
         )
+    }
+}
+
+@Suite("Budget line counterpart")
+struct BudgetLineCounterpartTests {
+    private static let assets = [
+        "own": TestDataFactory.makeAsset(id: "own", name: "Pilier 3a"),
+        "owe": TestDataFactory.makeAsset(id: "owe", name: "Crédit auto", direction: .owe),
+    ]
+
+    private func counterpart(
+        kind: TransactionKind, assetId: String?, goalId: String? = nil, language: String = "fr"
+    ) -> String? {
+        let base = TestDataFactory.createBudgetLine(kind: kind)
+        var line = BudgetLine(
+            id: base.id,
+            budgetId: base.budgetId,
+            templateLineId: nil,
+            savingsGoalId: goalId,
+            name: base.name,
+            amount: base.amount,
+            kind: kind,
+            recurrence: base.recurrence,
+            isManuallyAdjusted: false,
+            checkedAt: nil,
+            createdAt: base.createdAt,
+            updatedAt: base.updatedAt,
+            isRollover: false,
+            rolloverSourceBudgetId: nil
+        )
+        line.assetId = assetId
+        return BudgetLineCounterpart.of(line: line, assetsById: Self.assets, locale: Locale(identifier: language))?.text
+    }
+
+    @Test("the label follows the kind and the side of the linked account")
+    func labelFollowsKindAndSide() {
+        #expect(counterpart(kind: .saving, assetId: "own") == "Versée sur · Pilier 3a")
+        #expect(counterpart(kind: .expense, assetId: "owe") == "Dette remboursée · Crédit auto")
+        #expect(counterpart(kind: .income, assetId: "own") == "Pris sur · Pilier 3a")
+    }
+
+    @Test("a linked income reads like the web's « Pris sur », not like the form's", arguments: [
+        ("fr", "Pris sur"), ("de", "Geholt von"), ("it", "Presa da"),
+    ])
+    func incomeLabelMatchesTheWeb(language: String, expected: String) {
+        #expect(counterpart(kind: .income, assetId: "own", language: language) == "\(expected) · Pilier 3a")
+    }
+
+    @Test("nothing without a found account, nor when a goal fills the fact")
+    func absentWhenUnlinkedOrGoalFact() {
+        #expect(counterpart(kind: .saving, assetId: nil) == nil)
+        #expect(counterpart(kind: .saving, assetId: "missing") == nil)
+        // Tied to a goal before the goals are loaded: the account never shows first, then gives way.
+        #expect(counterpart(kind: .saving, assetId: "own", goalId: "japon") == nil)
     }
 }

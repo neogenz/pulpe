@@ -21,6 +21,8 @@ export const ENDPOINTS = {
   budgetsGenerate: "/budgets/generate",
   budget: (id: string) => `/budgets/${id}`,
   budgetDetails: (id: string) => `/budgets/${id}/details`,
+  budgetEarlierSeparated: (id: string) =>
+    `/budgets/${id}/earlier-separated-movements`,
   budgetDeletionImpact: (id: string) => `/budgets/${id}/deletion-impact`,
   budgetsExport: "/budgets/export",
 
@@ -44,6 +46,7 @@ export const ENDPOINTS = {
     `/transactions/budget/${budgetId}`,
   transactionToggle: (id: string) => `/transactions/${id}/toggle-check`,
   transactionPostpone: (id: string) => `/transactions/${id}/postpone`,
+  transactionsExists: "/transactions/exists",
   transactionSpreadFromTransaction: (id: string) =>
     `/transactions/${id}/spread`,
 
@@ -61,8 +64,6 @@ export const ENDPOINTS = {
   savingsGoals: "/savings-goals",
   savingsGoal: (id: string) => `/savings-goals/${id}`,
   savingsGoalProgress: (id: string) => `/savings-goals/${id}/progress`,
-  savingsGoalContributions: (id: string) =>
-    `/savings-goals/${id}/contributions`,
   savingsGoalPlan: (id: string) => `/savings-goals/${id}/plan`,
   savingsGoalFutureLines: (id: string) => `/savings-goals/${id}/future-lines`,
   savingsGoalGenerationStop: (id: string) =>
@@ -73,7 +74,24 @@ export const ENDPOINTS = {
   savingsGoalWithdrawalOptions: "/savings-goals/withdrawal-options",
   savingsGoalWithdrawals: (id: string) => `/savings-goals/${id}/withdrawals`,
 
+  assets: "/assets",
+  asset: (id: string) => `/assets/${id}`,
+  assetHistory: (id: string) => `/assets/${id}/history`,
+  assetBudgetImpact: (id: string) => `/assets/${id}/budget-impact`,
+  assetSnapshots: "/assets/snapshots",
+  assetTransfers: "/assets/transfers",
+  assetTransfer: (id: string) => `/assets/transfers/${id}`,
+  assetCategories: "/asset-categories",
+  assetCategory: (id: string) => `/asset-categories/${id}`,
+
   currencyRate: "/currency/rate",
+
+  feedback: "/feedback",
+  feedbackStatus: "/feedback/status",
+
+  mcpConnections: "/mcp/connections",
+  mcpConnection: (id: string) => `/mcp/connections/${id}`,
+  mcpConnectionActivity: (id: string) => `/mcp/connections/${id}/activity`,
 
   appVersion: "/app/version",
   whatsNewAndroid: "/whats-new/android",

@@ -29,9 +29,9 @@ struct GoalProjectionChartTests {
         )
 
         let (saved, projected, target) = (
-            Decimal(2345).asCompactCurrency(.chf),
-            Decimal(3456).asCompactCurrency(.chf),
-            Decimal(5678).asCompactCurrency(.chf)
+            Decimal(2345).asCurrency(.chf),
+            Decimal(3456).asCurrency(.chf),
+            Decimal(5678).asCurrency(.chf)
         )
         #expect(summary == AppLocale.string(
             "Épargné \(saved), projection planifiée \(projected), cible \(target)"
@@ -44,7 +44,7 @@ struct GoalProjectionChartTests {
             series: series(target: nil), currency: .chf, amountsHidden: false
         )
 
-        let (saved, projected) = (Decimal(2345).asCompactCurrency(.chf), Decimal(3456).asCompactCurrency(.chf))
+        let (saved, projected) = (Decimal(2345).asCurrency(.chf), Decimal(3456).asCurrency(.chf))
         #expect(summary == AppLocale.string("Épargné \(saved), projection planifiée \(projected)"))
     }
 }

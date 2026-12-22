@@ -50,7 +50,10 @@ const makeBudget = (
 
 describe('FindAllBudgetsUseCase — persist-delta / read-time-rollover contract', () => {
   let useCase: FindAllBudgetsUseCase;
-  let mockRepo: { fetchAllBudgets: ReturnType<typeof mock> };
+  let mockRepo: {
+    fetchAllBudgets: ReturnType<typeof mock>;
+    fetchSideAccounts: ReturnType<typeof mock>;
+  };
   let mockCache: { getOrSet: ReturnType<typeof mock> };
   let mockSparse: { execute: ReturnType<typeof mock> };
   let mockRecalculate: {
@@ -79,6 +82,7 @@ describe('FindAllBudgetsUseCase — persist-delta / read-time-rollover contract'
   beforeEach(() => {
     mockRepo = {
       fetchAllBudgets: mock(() => Promise.resolve([JAN, FEB, MAR])),
+      fetchSideAccounts: mock(() => Promise.resolve([])),
     };
 
     mockCache = {
@@ -125,6 +129,19 @@ describe('FindAllBudgetsUseCase — persist-delta / read-time-rollover contract'
     expect(byId['budget-jan'].remaining).toBe(500); // 500 + 0
     expect(byId['budget-feb'].remaining).toBe(900); // 400 + 500
     expect(byId['budget-mar'].remaining).toBe(800); // -100 + 900
+  });
+
+  it('reads the accounts once and passes them to every month', async () => {
+    const accounts: unknown[] = [];
+    mockRepo.fetchSideAccounts = mock(() => Promise.resolve(accounts));
+    await useCase.execute(fakeUser as never);
+
+    expect(mockRepo.fetchSideAccounts).toHaveBeenCalledTimes(1);
+    const calls = mockRecalculate.calculateEndingBalance.mock.calls;
+    expect(calls).toHaveLength(3);
+    for (const [, passed] of calls as unknown[][]) {
+      expect(passed).toBe(accounts);
+    }
   });
 
   it('should never store rollover into endingBalance — persisted column stays the month delta', async () => {

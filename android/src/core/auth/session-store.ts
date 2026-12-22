@@ -12,10 +12,18 @@ import {
 import { languageWriter } from "@/core/i18n/language-writer";
 import { clearLocaleSnapshot } from "@/core/i18n/locale-store";
 import { forgetLandingPreference } from "@/core/navigation/landing-preference";
-import { writeRemindersEnabled } from "@/core/notifications/reminder-flags";
-import { cancelMonthlyReminder } from "@/core/notifications/scheduler";
+import {
+  writeRemindersEnabled,
+  writeWeeklyRecapEnabled,
+} from "@/core/notifications/reminder-flags";
+import { cancelAllReminders } from "@/core/notifications/scheduler";
+import { captureLogoutCompleted } from "@/core/observability/product-events";
 import { queryClient } from "@/core/query/query-client";
 import { resetVault } from "@/core/vault/vault-store";
+import { resetMonthRecap } from "@/features/current-month/month-recap-store";
+import { keepReconcileDraft } from "@/features/current-month/reconcile-draft";
+import { clearFreeAccounts } from "@/features/current-month/reconcile-free-accounts";
+import { resetFirstMovementTracker } from "@/features/transactions/first-movement-tracker";
 
 import { forgetGoogleAccount } from "./google-sign-in";
 import { clearRecoveryPending, isRecoveryPending } from "./password-recovery";
@@ -44,7 +52,8 @@ interface SessionState {
   session: Session | null;
   user: User | null;
   retrySessionRestore: () => Promise<void>;
-  signOut: () => Promise<void>;
+  /** `system` is a session the device lost, not one the user ended. */
+  signOut: (source?: "user_initiated" | "system") => Promise<void>;
 }
 
 interface AccountTeardownResult {
@@ -71,7 +80,8 @@ export const useSessionStore = create<SessionState>((set) => ({
 
   retrySessionRestore: () => restorePersistedSession(false),
 
-  signOut: async () => {
+  signOut: async (source = "user_initiated") => {
+    captureLogoutCompleted(source);
     const { providerError } = await teardownAccount(signOutThisDevice);
     if (providerError !== null) throw providerError;
   },
@@ -155,13 +165,18 @@ async function purgeLocalAccountData(): Promise<void> {
     () => clearLocaleSnapshot(),
     () => resetVault(),
     () => forgetLandingPreference(),
-    // The reminder is the departing account's opt-in: left armed, it kept
+    // The reminders are the departing account's opt-in: left armed, it kept
     // firing after sign-out, and the next account on the device inherited it.
     () => cancelReminder(),
     () => writeRemindersEnabled(false),
+    () => writeWeeklyRecapEnabled(false),
     () => clearAllKeys(),
     () => forgetGoogleAccount(),
     () => clearRecoveryPending(),
+    () => resetFirstMovementTracker(),
+    () => resetMonthRecap(),
+    () => clearFreeAccounts(),
+    () => keepReconcileDraft(null),
   ];
 
   for (const cleanup of cleanupSteps) {
@@ -181,7 +196,7 @@ async function purgeLocalAccountData(): Promise<void> {
  */
 async function cancelReminder(): Promise<void> {
   try {
-    await cancelMonthlyReminder();
+    await cancelAllReminders();
   } catch {
     // Already gone, or never there — either way nothing is left to fire.
   }

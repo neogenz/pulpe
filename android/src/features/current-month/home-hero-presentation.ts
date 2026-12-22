@@ -1,8 +1,12 @@
 import type { BalanceTrajectory, SupportedCurrency } from "pulpe-shared";
 import type { TranslateOptions } from "i18n-js";
 
-import { formatSignedCompactCurrency } from "@/core/ui/amount-format";
+import { formatCurrency } from "@/core/ui/amount-format";
 import { formatDayMonth } from "@/core/ui/date-format";
+
+import { chartProjection, showsTrendLabel } from "./balance-chart-scale";
+import { toCents } from "./balance-scrub";
+import type { TrendedTrajectory } from "./current-month-view-model";
 
 /**
  * What the hero says about the month, kept apart from how it is drawn. Port of
@@ -22,8 +26,6 @@ export interface HeroPresentation {
   tone: HeroTone;
   /** The day the month left its plan, or null when it never did. */
   driftDate: Date | null;
-  /** Whether an envelope overrun was paid for elsewhere in the month. */
-  absorbsEnvelopeOverrun: boolean;
 }
 
 export interface HeroPresentationInput {
@@ -54,9 +56,6 @@ export function heroPresentation({
     tone:
       estimatedBalance < 0 ? "deficit" : variance < 0 ? "caution" : "favorable",
     driftDate: trajectory?.driftDate ?? null,
-    // A month landing exactly on plan absorbed the overrun just as surely as
-    // one landing above it; only a month behind its own plan left it uncovered.
-    absorbsEnvelopeOverrun: verdict !== "overrun",
   };
 }
 
@@ -80,18 +79,6 @@ export function verdictSentence(
   }
 }
 
-/**
- * Carries its unit even though the hero above already shows one: its neighbour
- * on the row is a count of operations, and two figures in the same type have
- * nothing else to say which of them is money.
- */
-export function varianceLabel(
-  presentation: HeroPresentation,
-  currency: SupportedCurrency,
-): string {
-  return formatSignedCompactCurrency(presentation.variance, currency);
-}
-
 function datedVerdict(
   t: Translate,
   locale: string,
@@ -103,4 +90,84 @@ function datedVerdict(
     : t(`home.hero.verdict.${verdict}Dated`, {
         date: formatDayMonth(driftDate, locale),
       });
+}
+
+export interface RhythmSentenceInput {
+  trajectory: TrendedTrajectory;
+  periodEnd: Date;
+  currency: SupportedCurrency;
+  amountsHidden: boolean;
+}
+
+/**
+ * Where the month lands if it keeps its pace, against what the plan kept: the
+ * sentence that follows the verdict. `null` on the period's last day (nothing
+ * left to project) or when the pace lands exactly on the plan. Under the
+ * privacy mode it keeps the direction and drops both figures. Port of
+ * `HomeHeroCard.rhythmSentence` in Swift.
+ */
+export function rhythmSentence(
+  t: Translate,
+  locale: string,
+  { trajectory, periodEnd, currency, amountsHidden }: RhythmSentenceInput,
+): string | null {
+  if (chartProjection(trajectory).length === 0) return null;
+  // Compared in whole cents: two floats a rounding apart are the same landing.
+  const landing = toCents(trajectory.trend);
+  const planned = toCents(trajectory.plannedBalance);
+  if (landing === planned) return null;
+
+  const date = formatDayMonth(periodEnd, locale);
+  if (amountsHidden) {
+    return t(
+      landing < planned
+        ? "home.hero.rhythm.lessHidden"
+        : "home.hero.rhythm.moreHidden",
+      { date },
+    );
+  }
+  return t("home.hero.rhythm.pace", {
+    amount: formatCurrency(landing / 100, currency),
+    date,
+    planned: formatCurrency(planned / 100, currency),
+  });
+}
+
+export interface ChartAccessibilityInput {
+  trajectory: TrendedTrajectory;
+  currency: SupportedCurrency;
+  amountsHidden: boolean;
+}
+
+/**
+ * What a screen reader says about the plot, in the drawing's own order: what
+ * the period opened with, what the plan keeps, what is really left today, and
+ * where the month lands if it carries on. Self-contained sentences joined by a
+ * space, each translated whole. Port of `chartAccessibilityLabel` in Swift.
+ */
+export function chartAccessibilityLabel(
+  t: Translate,
+  { trajectory, currency, amountsHidden }: ChartAccessibilityInput,
+): string {
+  if (amountsHidden) return t("home.hero.chart.accessibility.hidden");
+  const real = trajectory.real[trajectory.real.length - 1]?.balance ?? 0;
+  const spoken = [
+    t("home.hero.chart.accessibility.plannedAvailable", {
+      amount: formatCurrency(trajectory.plannedAvailable, currency),
+    }),
+    t("home.hero.chart.accessibility.plannedEnd", {
+      amount: formatCurrency(trajectory.plannedBalance, currency),
+    }),
+    t("home.hero.chart.accessibility.realToday", {
+      amount: formatCurrency(real, currency),
+    }),
+  ];
+  if (showsTrendLabel(trajectory)) {
+    spoken.push(
+      t("home.hero.chart.accessibility.trend", {
+        amount: formatCurrency(trajectory.trend, currency),
+      }),
+    );
+  }
+  return spoken.join(" ");
 }

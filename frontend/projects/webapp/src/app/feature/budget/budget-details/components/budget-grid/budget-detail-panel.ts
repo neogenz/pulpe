@@ -1,3 +1,4 @@
+import { CounterpartLine } from '../counterpart-line';
 import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -25,6 +26,7 @@ import {
   CURRENCY_CONFIG,
   FormatConversionPipe,
 } from '@core/currency';
+import { Amount } from '@ui/amount/amount';
 import { TagStore } from '@core/tag';
 import { UserSettingsStore } from '@core/user-settings';
 import { getDateDisplayFormats } from '@core/date/date-display-formats';
@@ -85,6 +87,7 @@ const DETAIL_SEGMENT_COUNT = 12;
 @Component({
   selector: 'pulpe-budget-detail-panel',
   imports: [
+    CounterpartLine,
     MatButtonModule,
     MatDialogModule,
     MatIconModule,
@@ -94,6 +97,7 @@ const DETAIL_SEGMENT_COUNT = 12;
     MatSlideToggleModule,
     MatTooltipModule,
     AppCurrencyPipe,
+    Amount,
     FormatConversionPipe,
     TranslocoPipe,
     DatePipe,
@@ -149,6 +153,12 @@ const DETAIL_SEGMENT_COUNT = 12;
                     </span>
                   </button>
                 </div>
+              }
+              @if (envelope.metadata.counterpart; as counterpart) {
+                <pulpe-counterpart-line
+                  class="mt-1 text-label-small max-w-full"
+                  [counterpart]="counterpart"
+                />
               }
               @if (envelope.data.sourceSavingsGoalName; as sourceName) {
                 <div class="mt-1">
@@ -218,7 +228,7 @@ const DETAIL_SEGMENT_COUNT = 12;
 
             <button
               matIconButton
-              class="shrink-0 text-financial-critical"
+              class="shrink-0 warn-theme"
               (click)="onDeleteBudgetLine(envelope.data.id)"
               [matTooltip]="'common.delete' | transloco"
               [attr.aria-label]="
@@ -227,7 +237,7 @@ const DETAIL_SEGMENT_COUNT = 12;
               "
               [attr.data-testid]="'delete-' + envelope.data.id"
             >
-              <mat-icon class="text-financial-critical">delete</mat-icon>
+              <mat-icon>delete</mat-icon>
             </button>
 
             @if (hasMoreBudgetLineActions()) {
@@ -323,7 +333,10 @@ const DETAIL_SEGMENT_COUNT = 12;
               class="ph-no-capture text-title-medium font-bold"
               [pulpeFinancialKind]="envelope.data.kind"
             >
-              {{ envelope.data.amount | appCurrency: currency() : '1.2-2' }}
+              <pulpe-amount
+                [value]="envelope.data.amount"
+                [currency]="currency()"
+              />
             </div>
             <pulpe-original-amount-line
               [originalAmount]="envelope.data.originalAmount"
@@ -336,12 +349,11 @@ const DETAIL_SEGMENT_COUNT = 12;
             <div class="text-label-medium text-on-surface-variant">
               {{ 'budget.consumedLabel' | transloco }}
             </div>
-            <div class="ph-no-capture text-title-medium font-semibold">
-              {{
-                envelope.consumption?.consumed ?? 0
-                  | appCurrency: currency() : '1.0-2'
-              }}
-            </div>
+            <pulpe-amount
+              class="ph-no-capture text-title-medium font-semibold"
+              [value]="envelope.consumption?.consumed ?? 0"
+              [currency]="currency()"
+            />
           </div>
           <div class="text-center">
             <div class="text-label-medium text-on-surface-variant">
@@ -361,7 +373,7 @@ const DETAIL_SEGMENT_COUNT = 12;
                 envelope.consumption?.consumptionState === 'over-budget'
               "
             >
-              {{ remaining | appCurrency: currency() : '1.0-2' }}
+              <pulpe-amount [value]="remaining" [currency]="currency()" />
             </div>
           </div>
         </div>
@@ -391,7 +403,7 @@ const DETAIL_SEGMENT_COUNT = 12;
                       : {
                           amount:
                             (progressMessage.params.amount
-                            | appCurrency: currency() : '1.0-2'),
+                            | appCurrency: currency()),
                         }
                 }}
               </span>
@@ -478,7 +490,10 @@ const DETAIL_SEGMENT_COUNT = 12;
                       [class.text-financial-income]="tx.kind === 'income'"
                       [class.text-on-surface-variant]="tx.kind !== 'income'"
                     >
-                      {{ tx.amount | appCurrency: currency() : '1.2-2' }}
+                      <pulpe-amount
+                        [value]="tx.amount"
+                        [currency]="currency()"
+                      />
                     </div>
                     <pulpe-original-amount-line
                       [originalAmount]="tx.originalAmount"
@@ -523,8 +538,9 @@ const DETAIL_SEGMENT_COUNT = 12;
                         'budgetLine.deleteAriaLabel'
                           | transloco: { name: tx.name }
                       "
+                      class="warn-theme"
                     >
-                      <mat-icon class="text-error">delete</mat-icon>
+                      <mat-icon>delete</mat-icon>
                     </button>
                   </div>
                 </div>
@@ -539,7 +555,7 @@ const DETAIL_SEGMENT_COUNT = 12;
         @if (envelope.data.spreadGroupId) {
           <div class="p-5 border-t border-outline-variant">
             <div class="flex items-center gap-2 mb-4">
-              <mat-icon class="text-primary shrink-0">timelapse</mat-icon>
+              <mat-icon class="text-primary! shrink-0">timelapse</mat-icon>
               <h3 class="text-title-medium font-semibold">
                 {{
                   'budgetLine.spread.sectionTitle'
@@ -647,7 +663,8 @@ export class BudgetDetailPanel {
    * so Prévu/Dépensé/Reste update without closing the panel.
    */
   protected readonly envelopeItem = computed<BudgetLineTableItem>(() => {
-    const details = this.#store.budgetDetails();
+    // The ledger, not budgetDetails: a separated account's forecast and its movements live in its section.
+    const details = this.#store.ledger();
     if (!details) return this.data.item;
 
     const budgetLine = details.budgetLines.find(
@@ -663,6 +680,7 @@ export class BudgetDetailPanel {
         nextMonthLabel: this.#store.nextMonthLabel(),
       },
       savingsWithdrawalOriginLabel: this.#store.savingsWithdrawalOriginLabel(),
+      linkedAssets: this.#store.linkedAssets(),
     });
   });
 
@@ -690,7 +708,7 @@ export class BudgetDetailPanel {
    * Updates automatically when the store's transactions change (e.g., after adding a transaction).
    */
   protected readonly allocatedTransactions = computed(() => {
-    const details = this.#store.budgetDetails();
+    const details = this.#store.ledger();
     if (!details) return [];
     return details.transactions.filter(
       (tx) => tx.budgetLineId === this.data.item.data.id,
@@ -706,7 +724,7 @@ export class BudgetDetailPanel {
   // template can read them while #store stays private.
   protected readonly spreadOccurrences = this.#store.spreadOccurrenceViewModels;
   protected readonly spreadTracker = this.#store.spreadTracker;
-  protected readonly isCurrentPeriod = this.#store.isViewingSpreadCurrentPeriod;
+  protected readonly isCurrentPeriod = this.#store.isViewingCurrentPeriod;
   protected readonly isSpreadLoading = this.#store.isSpreadOccurrencesLoading;
   protected readonly spreadError = this.#store.spreadOccurrencesError;
 

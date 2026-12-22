@@ -56,6 +56,27 @@ describe('DashboardUncheckedForecasts', () => {
     setTestInput(component.totalCount, 0);
   });
 
+  it('titles the run of a separated account with its name', () => {
+    const sep: BudgetLine = {
+      ...mockForecasts[0],
+      id: 'sep',
+      name: 'Carreleur',
+    };
+    setTestInput(component.forecasts, [mockForecasts[0], sep]);
+    setTestInput(component.totalCount, 2);
+    setTestInput(
+      component.separatedAccountNameByLineId,
+      new Map([['sep', 'Chantier Dupont']]),
+    );
+    fixture.detectChanges();
+
+    const titles = fixture.debugElement.queryAll(
+      By.css('[data-testid="dashboard-forecasts-account"]'),
+    );
+    expect(titles.length).toBe(1);
+    expect(titles[0].nativeElement.textContent).toContain('Chantier Dupont');
+  });
+
   it('should create', () => {
     fixture.detectChanges();
     expect(component).toBeTruthy();
@@ -249,11 +270,12 @@ describe('DashboardUncheckedForecasts', () => {
     let rows = fixture.debugElement.queryAll(By.css('.checking'));
     expect(rows.length).toBe(1);
 
-    // Browser fires animationend after the keyframe completes. Simulate it.
+    // Browser fires animationend after the keyframe completes, under the
+    // name Angular's style scoping gave it. Simulate it.
     const row = rows[0].nativeElement as HTMLElement;
     row.dispatchEvent(
       Object.assign(new Event('animationend'), {
-        animationName: 'forecast-check-exit',
+        animationName: '_ngcontent-ng-c1_forecast-check-exit',
       }),
     );
     fixture.detectChanges();
@@ -310,7 +332,7 @@ describe('DashboardUncheckedForecasts', () => {
     expect(icon.nativeElement.classList.contains('text-primary')).toBe(false);
   });
 
-  it('should display forecast amount with aggregation digitsInfo (no decimals)', () => {
+  it('should display forecast amount without .00 when whole', () => {
     setTestInput(component.forecasts, mockForecasts);
     fixture.detectChanges();
 
@@ -322,7 +344,7 @@ describe('DashboardUncheckedForecasts', () => {
     expect(amountEl.nativeElement.textContent).not.toMatch(/[.,]00\b/);
   });
 
-  it('should display remaining from consumptions map with no decimals', () => {
+  it('should display remaining from consumptions map without .00 when whole', () => {
     setTestInput(component.forecasts, mockForecasts);
 
     const consumptionsMap = new Map<string, BudgetLineConsumption>([
@@ -389,6 +411,37 @@ describe('DashboardUncheckedForecasts', () => {
     for (const id of labelledBy.split(' ')) {
       expect(fixture.nativeElement.querySelector(`#${id}`)).not.toBeNull();
     }
+  });
+
+  it('should flag a plan that differs only by cents as partly consumed', () => {
+    setTestInput(component.forecasts, [{ ...mockForecasts[0], amount: 600 }]);
+    setTestInput(
+      component.consumptions,
+      new Map<string, BudgetLineConsumption>([
+        [
+          '1',
+          {
+            budgetLine: mockForecasts[0],
+            consumed: 0.3,
+            remaining: 599.7,
+            allocatedTransactions: [],
+            transactionCount: 1,
+          },
+        ],
+      ]),
+    );
+    fixture.detectChanges();
+
+    const amountEl = fixture.debugElement.query(
+      By.css('[data-testid="dashboard-forecasts-amount"]'),
+    );
+    const plannedEl = fixture.debugElement.query(
+      By.css('[data-testid="dashboard-forecasts-planned"]'),
+    );
+    expect(amountEl.nativeElement.textContent).toContain('599.70');
+    expect(plannedEl).not.toBeNull();
+    expect(plannedEl.nativeElement.textContent).toContain('600');
+    expect(plannedEl.nativeElement.textContent).not.toMatch(/[.,]00\b/);
   });
 
   it('should keep an untouched forecast amount on a single centered line', () => {
@@ -488,9 +541,9 @@ describe('DashboardUncheckedForecasts', () => {
       let rows = fixture.debugElement.queryAll(By.css('.checking'));
       expect(rows.length).toBe(1);
 
-      // Advance past animation duration + buffer (500ms + 100ms) without
+      // Advance past animation duration + buffer (700ms + 100ms) without
       // dispatching `animationend` — simulates iOS Safari skipping the event.
-      await vi.advanceTimersByTimeAsync(650);
+      await vi.advanceTimersByTimeAsync(850);
       fixture.detectChanges();
 
       rows = fixture.debugElement.queryAll(By.css('.checking'));

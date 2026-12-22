@@ -25,7 +25,7 @@ Two multi-line `Text(… + …)` sites in `Features/Auth` were exactly that.
 `optional.map { … } ?? "littéral"` splits on what the closure returns: a _literal_
 interpolation (`{ "\($0.asCurrency(c))" }`) keeps the whole expression
 `LocalizedStringKey` and both halves get extracted; a call returning `String`
-(`{ $0.asCompactCurrency(c) }`) pins `T = String` and the `??` default ships
+(`{ $0.asCurrency(c) }`) pins `T = String` and the `??` default ships
 untranslated. The two `.accessibilityValue` sites in `YearOverviewWidgetView` are one
 of each with the same `Pas de données` default.
 

@@ -4,6 +4,7 @@ import type {
   Budget,
   BudgetTemplate,
   TemplateLine,
+  SeparatedAccountMovements,
 } from 'pulpe-shared';
 
 // ============================================================================
@@ -244,6 +245,7 @@ export function createMockBudgetDetailsResponse(overrides?: {
   budget?: Partial<Budget>;
   budgetLines?: BudgetLine[];
   transactions?: Transaction[];
+  separatedAccounts?: SeparatedAccountMovements[];
 }) {
   const budget = createMockBudget(overrides?.budget);
   const budgetLines = overrides?.budgetLines || [
@@ -280,6 +282,7 @@ export function createMockBudgetDetailsResponse(overrides?: {
       budgetLines,
       transactions,
       history: null,
+      separatedAccounts: overrides?.separatedAccounts ?? [],
     },
   };
 }

@@ -16,7 +16,7 @@ Planification budgétaire personnelle pour la Suisse, sur le web et iOS.
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-v4-06b6d4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
 [![Zod](https://img.shields.io/badge/Zod-4-3068b7?logo=zod&logoColor=white)](https://zod.dev)
 [![pnpm](https://img.shields.io/badge/pnpm-10.12-f69220?logo=pnpm&logoColor=white)](https://pnpm.io)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 
 [pulpe.app](https://pulpe.app) · [App Store](https://apps.apple.com/app/id6758464920)
 

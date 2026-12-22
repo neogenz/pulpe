@@ -1,3 +1,4 @@
+import type { MovementEffectMonth } from '@app/pattern/movement-effect/movement-effect-block';
 import type { TransactionFormData } from './add-transaction-form';
 
 /**
@@ -16,5 +17,7 @@ export interface AddTransactionShellData {
   readonly persist: (
     transaction: TransactionFormData,
   ) => Promise<string | null>;
+  /** The month the movement lands in, read live by the effect block. */
+  readonly effectMonth: () => MovementEffectMonth | null;
   readonly confirmDiscard: () => Promise<boolean>;
 }

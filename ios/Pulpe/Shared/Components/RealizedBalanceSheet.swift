@@ -5,7 +5,7 @@ struct RealizedBalanceSheet: View {
     let realizedMetrics: BudgetFormulas.RealizedMetrics
     /// The month this sheet reads; the current period when nil.
     var period: BudgetPeriod?
-    /// "Rapprocher mes comptes", right under the balance it checks against the bank.
+    /// "Comparer avec mes comptes", right under the balance it checks against the bank.
     var onReconcile: (() -> Void)?
     @Environment(DashboardStore.self) private var dashboardStore
     @Environment(UserSettingsStore.self) private var userSettingsStore
@@ -22,7 +22,7 @@ struct RealizedBalanceSheet: View {
                         )
                         if let onReconcile {
                             Button(action: onReconcile) {
-                                Label("Rapprocher mes comptes", systemImage: "building.columns")
+                                Label("Comparer avec mes comptes", systemImage: "building.columns")
                             }
                             .secondaryButtonStyle()
                             .accessibilityIdentifier("reconcileAccountsButton")
@@ -76,7 +76,7 @@ struct RealizedBalanceSheet: View {
                 HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
                     tileAmount(spent, kind: .expense, font: PulpeTypography.amountDisplayLarge)
                     Spacer(minLength: DesignTokens.Spacing.sm)
-                    Text("sur \(planned.asAdaptiveCurrency(currency)) prévus")
+                    Text("sur \(planned.asCurrency(currency)) prévus")
                         .font(PulpeTypography.caption)
                         .foregroundStyle(Color.textSecondary)
                         .sensitiveAmount()
@@ -91,11 +91,11 @@ struct RealizedBalanceSheet: View {
                 )
                 Group {
                     if spent > planned {
-                        Text("+\((spent - planned).asAdaptiveCurrency(currency)) au-delà du prévu")
+                        Text("+\((spent - planned).asCurrency(currency)) au-delà du prévu")
                             .fontWeight(.semibold)
                             .foregroundStyle(Color.financialOverBudget)
                     } else {
-                        Text("Encore \((planned - spent).asAdaptiveCurrency(currency)) de marge")
+                        Text("Encore \((planned - spent).asCurrency(currency)) de marge")
                             .foregroundStyle(Color.textSecondary)
                     }
                 }
@@ -109,7 +109,7 @@ struct RealizedBalanceSheet: View {
                     tileAmount(realizedMetrics.realizedIncome, kind: .income, font: PulpeTypography.amountCard)
                     Label {
                         if pending > 0 {
-                            Text("\(pending.asAdaptiveCurrency(currency)) encore attendus")
+                            Text("\(pending.asCurrency(currency)) encore attendus")
                         } else {
                             Text("Tout est arrivé")
                         }
@@ -131,7 +131,7 @@ struct RealizedBalanceSheet: View {
                         height: DesignTokens.ProgressBar.height,
                         showsOverrun: false
                     )
-                    Text("sur \(metrics.totalSavings.asAdaptiveCurrency(currency)) prévus")
+                    Text("sur \(metrics.totalSavings.asCurrency(currency)) prévus")
                         .font(PulpeTypography.caption)
                         .foregroundStyle(Color.textSecondary)
                         .sensitiveAmount()
@@ -142,7 +142,7 @@ struct RealizedBalanceSheet: View {
     }
 
     private func tileAmount(_ amount: Decimal, kind: TransactionKind, font: Font) -> some View {
-        Text(amount.asAdaptiveCurrency(userSettingsStore.currency))
+        Text(amount.asCurrency(userSettingsStore.currency))
             .font(font)
             .foregroundStyle(kind.color)
             .monospacedDigit()

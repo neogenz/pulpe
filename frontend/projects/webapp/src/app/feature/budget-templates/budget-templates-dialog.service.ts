@@ -84,7 +84,6 @@ export class BudgetTemplatesDialogService {
     this.#snackBar.open(
       this.#transloco.translate('template.deleteCheckError'),
       this.#transloco.translate('common.close'),
-      { duration: 5000 },
     );
   }
 
@@ -92,7 +91,6 @@ export class BudgetTemplatesDialogService {
     this.#snackBar.open(
       this.#transloco.translate('template.verificationCheckError'),
       this.#transloco.translate('common.close'),
-      { duration: 5000 },
     );
   }
 
@@ -100,7 +98,6 @@ export class BudgetTemplatesDialogService {
     this.#snackBar.open(
       this.#transloco.translate('template.saveError'),
       this.#transloco.translate('common.close'),
-      { duration: 5000 },
     );
   }
 

@@ -48,6 +48,7 @@ function makeImpact(budgetCount = 1): SavingsGoalDeletionImpact {
           amount: 200,
           recurrence: 'fixed' as const,
           checkedAt: null,
+          separated: false,
           updatedAt: UPDATED_AT,
           transactions: [
             {
@@ -262,7 +263,7 @@ describe('GoalDeletionDialog', () => {
         By.css('[data-testid="goal-deletion-withdrawal-row"]'),
       );
       expect(rows).toHaveLength(2);
-      expect(rows[0].nativeElement.textContent).toContain('-800.00 CHF');
+      expect(rows[0].nativeElement.textContent).toContain('-800 CHF');
       expect(
         query('goal-deletion-withdrawals-total').nativeElement.textContent,
       ).toContain('-1’300 CHF');

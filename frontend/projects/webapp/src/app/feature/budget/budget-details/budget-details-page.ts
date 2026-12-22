@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { formatLocalDate } from '@core/date/format-local-date';
+import type { CheckTarget } from '@pattern/reconcile-accounts/reconcile-accounts-dialog';
 import { ReconcileAccountsDialogService } from '@pattern/reconcile-accounts/reconcile-accounts-dialog.service';
 import { Router } from '@angular/router';
 import { v4 as uuidv4 } from 'uuid';
@@ -25,6 +26,7 @@ import { BreadcrumbState } from '@core/shell/breadcrumb-state';
 import { ROUTES } from '@core/routing/routes-constants';
 import { formatDate } from 'date-fns';
 import { dateFnsLocaleFor } from '@core/locale';
+import { StateCard } from '@ui/state-card/state-card';
 import { BaseLoading } from '@ui/loading';
 import { BudgetFinancialOverview } from '@ui/budget-financial-overview/budget-financial-overview';
 import { BudgetDetailsStore } from './store/budget-details-store';
@@ -40,7 +42,6 @@ import {
 import {
   type BudgetDeletionImpact,
   formatBudgetPeriod,
-  getBudgetPeriodDates,
   transactionCreateSchema,
   type SupportedCurrency,
 } from 'pulpe-shared';
@@ -59,6 +60,7 @@ import { CURRENCY_CONFIG } from '@core/currency';
     BudgetItemsContainer,
     BudgetFinancialOverview,
     BaseLoading,
+    StateCard,
   ],
   providers: [
     BudgetDetailsStore,
@@ -71,62 +73,6 @@ import { CURRENCY_CONFIG } from '@core/currency';
       display: block;
       position: relative;
       padding-bottom: 100px;
-    }
-
-    /* Material tient la géométrie de la variante étendue (hauteur 56,
-       corner-large), il n'y a donc rien à figer ici. Aplati comme sur la page
-       d'accueil : DESIGN.md réserve le dégradé au hero. */
-    .fab-button {
-      position: fixed;
-      bottom: calc(24px + env(safe-area-inset-bottom));
-      right: 24px;
-      z-index: 100;
-
-      --mat-fab-container-color: var(--mat-sys-primary);
-      background: var(--mat-sys-primary);
-      color: var(--mat-sys-on-primary);
-
-      box-shadow: var(--mat-sys-level3);
-
-      transition:
-        transform 200ms var(--pulpe-ease-emphasized),
-        box-shadow 200ms var(--pulpe-ease-emphasized);
-
-      animation: fab-scale-in var(--pulpe-motion-base)
-        var(--pulpe-ease-emphasized) both;
-
-      &:hover {
-        transform: scale(1.05);
-        box-shadow: var(--mat-sys-level4);
-      }
-
-      &:active {
-        transform: scale(0.95);
-        box-shadow: var(--mat-sys-level1);
-        transition-duration: 100ms;
-      }
-    }
-
-    @keyframes fab-scale-in {
-      0% {
-        transform: scale(0);
-        opacity: 0;
-      }
-      70% {
-        transform: scale(1.08);
-        opacity: 1;
-      }
-      100% {
-        transform: scale(1);
-        opacity: 1;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .fab-button {
-        animation: none;
-        transition: none;
-      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -146,9 +92,6 @@ export default class BudgetDetailsPage {
   readonly #breakpoints = inject(BreakpointObserver);
   #isDeletingMonth = false;
 
-  protected readonly currencyLocale = computed(
-    () => CURRENCY_CONFIG[this.userSettingsStore.currency()].numberLocale,
-  );
   protected readonly dateLocale = computed(
     () => CURRENCY_CONFIG[this.userSettingsStore.currency()].locale,
   );
@@ -220,6 +163,18 @@ export default class BudgetDetailsPage {
       !this.#destroyRef.destroyed &&
       this.id() === budget.id &&
       this.store.budgetDetails()?.id === budget.id;
+    const toggleItem = async ({ source, id }: CheckTarget) => {
+      const outcome = await (source === 'transaction'
+        ? this.store.toggleTransactionCheck(id)
+        : this.store.toggleCheck(id));
+      if (outcome.status === 'failed') {
+        openMutationErrorSnackbar(
+          outcome.reason,
+          this.#snackBar,
+          this.#transloco,
+        );
+      }
+    };
     void this.#reconcileAccountsDialog.open(
       {
         realized: computed(() =>
@@ -228,20 +183,27 @@ export default class BudgetDetailsPage {
                 balance:
                   this.store.realizedBalance() +
                   this.store.previousMonthRollover(),
-                checkedIncome: this.store.realizedIncome(),
-                checkedOutflows: this.store.realizedExpenses(),
-                rollover: this.store.previousMonthRollover(),
+                available: this.store.financialTotals().remaining,
               }
             : null,
         ),
+        ledger: computed(() => {
+          const details = this.store.budgetDetails();
+          return matches() && details
+            ? {
+                budgetLines: details.budgetLines,
+                transactions: details.transactions,
+                separatedAccounts: details.separatedAccounts,
+              }
+            : null;
+        }),
+        // The store's toggle: on a suggestion it checks, on a row checked
+        // during this comparison it unchecks.
+        checkItem: toggleItem,
+        uncheckItem: toggleItem,
         currency: this.userSettingsStore.currency,
-        periodDates: computed(() =>
-          getBudgetPeriodDates(
-            budget.month,
-            budget.year,
-            this.userSettingsStore.payDayOfMonth(),
-          ),
-        ),
+        budgetId: budget.id,
+        period: { month: budget.month, year: budget.year },
         recordAdjustment: async (adjustment) => {
           if (!matches()) return false;
           const now = new Date();
@@ -257,11 +219,10 @@ export default class BudgetDetailsPage {
           this.#snackBar.open(
             error ?? this.#transloco.translate('budget.transactionAdded'),
             this.#transloco.translate('common.close'),
-            { duration: 5000, verticalPosition: 'top' },
+            { verticalPosition: 'top', panelClass: 'pulpe-snackbar-top' },
           );
           return error === null;
         },
-        viewItemsToCheck: () => undefined,
       },
       this.#breakpoints.isMatched(Breakpoints.Handset),
     );
