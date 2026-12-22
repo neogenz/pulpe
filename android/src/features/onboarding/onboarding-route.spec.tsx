@@ -144,6 +144,7 @@ it("asks before leaving from the first question, and keeps everything when refus
   expect(view.getByText("onboarding.exit.title")).toBeTruthy();
   await fireEvent.press(view.getByText("common.cancel"));
 
+  expect(view.queryByText("onboarding.exit.title")).toBeNull();
   expect(useOnboardingStore.getState().monthlyIncome).toBe(5000);
   expect(mockReplace).not.toHaveBeenCalled();
 });

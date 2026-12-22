@@ -285,6 +285,7 @@ it.each([
 
     await fireEvent.press(view.getByText("common.cancel"));
 
+    expect(view.queryByText(confirm)).toBeNull();
     expect(mutation).not.toHaveBeenCalled();
     expect(onLeave).not.toHaveBeenCalled();
     expect(mockMutationState.reset).toHaveBeenCalled();

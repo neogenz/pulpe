@@ -14,7 +14,10 @@ jest.mock("@/features/savings-goals/goals-queries", () => ({ goalKeys: {} }));
 jest.mock("./template-api", () => ({ fetchTemplateLines: jest.fn() }));
 
 it("asks nothing, and never fails, for an account that has no model yet", async () => {
-  const client = new QueryClient();
+  const client = new QueryClient({
+    // The default five minutes would hold jest open that long.
+    defaultOptions: { queries: { gcTime: Infinity } },
+  });
   const { result } = await renderHook(() => useTemplateLines(undefined), {
     wrapper: ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>

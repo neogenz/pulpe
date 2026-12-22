@@ -173,7 +173,16 @@ it("calls « À venir » expenses only when no income came in beyond the plan", 
 it("lands on a negative disponible when the plan is overspent", async () => {
   const view = await show({ metrics: { ...props.metrics, remaining: -200 } });
 
-  expect(bridge(view).slice(-2)).toEqual(["Disponible à dépenser", "−200"]);
+  expect(bridge(view)).toEqual([
+    "Pointé",
+    "4 pointées, 2 à pointer",
+    "+1’499.99",
+    "À venir",
+    "Dépenses et épargne",
+    "−1’699.99",
+    "Disponible à dépenser",
+    "−200",
+  ]);
 });
 
 it("reads a float residue of the sums as nothing still expected", async () => {

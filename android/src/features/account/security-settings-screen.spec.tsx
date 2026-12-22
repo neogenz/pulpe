@@ -312,6 +312,10 @@ it("says when the two new passwords differ and keeps the old one", async () => {
   const view = await render(<Screen />);
   await fireEvent.press(view.getByText("common.password"));
   await fireEvent.changeText(
+    view.getByLabelText("settings.security.changePasswordCurrent"),
+    "CurrentPassword42!",
+  );
+  await fireEvent.changeText(
     view.getByLabelText("settings.security.changePasswordNew"),
     "StrongPassword42!",
   );
@@ -326,6 +330,7 @@ it("says when the two new passwords differ and keeps the old one", async () => {
   await fireEvent.press(
     view.getByText("settings.security.changePasswordAction"),
   );
+  expect(mockVerifyPassword).not.toHaveBeenCalled();
   expect(mockUpdatePassword).not.toHaveBeenCalled();
 });
 

@@ -70,6 +70,9 @@ jest.mock("@/features/net-worth/net-worth-queries", () => ({
 
 beforeEach(() => jest.clearAllMocks());
 
+const isOn = (view: Awaited<ReturnType<typeof render>>, label: string) =>
+  view.getByLabelText(label).props.on;
+
 async function toggleRecap() {
   const view = await render(
     <PaperProvider>
@@ -115,6 +118,7 @@ it("flips back and schedules nothing when the permission is refused", async () =
   );
   expect(mockSchedule).not.toHaveBeenCalled();
   expect(mockWriteEnabled).toHaveBeenLastCalledWith(false);
+  expect(isOn(view, "settings.preferences.weeklyRecap.title")).toBe(false);
 });
 
 async function toggle(label: string, ...values: boolean[]) {
@@ -151,6 +155,7 @@ it("does not claim a monthly reminder the system refused", async () => {
   ).toBeTruthy();
   expect(mockWriteMonthly).toHaveBeenLastCalledWith(false);
   expect(mockScheduleMonthly).not.toHaveBeenCalled();
+  expect(isOn(view, MONTHLY)).toBe(false);
 });
 
 it("cancels the Monday recaps when switched off", async () => {

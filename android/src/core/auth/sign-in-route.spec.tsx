@@ -3,6 +3,10 @@ import { StyleSheet } from "react-native";
 import { PaperProvider } from "react-native-paper";
 
 import SignInScreen from "@/app/(auth)/sign-in";
+import {
+  forgetLandingPreference,
+  preferSignIn,
+} from "@/core/navigation/landing-preference";
 import { captureLoginCompleted } from "@/core/observability/product-events";
 
 let mockKeyboardHeight = 0;
@@ -127,12 +131,25 @@ it.each([
 
 it("shows the password only on request", async () => {
   const view = await render(page());
+  expect(view.getByTestId("sign-in-password").props.secureTextEntry).toBe(true);
 
   await fireEvent.press(view.getByLabelText("auth.signIn.showPassword"));
 
   expect(view.getByTestId("sign-in-password").props.secureTextEntry).toBe(
     false,
   );
+});
+
+it("brings the address the sign-up refused, which already has an account", async () => {
+  preferSignIn("deja@example.com");
+  try {
+    const view = await render(page());
+    expect(view.getByTestId("sign-in-email").props.value).toBe(
+      "deja@example.com",
+    );
+  } finally {
+    forgetLandingPreference();
+  }
 });
 
 async function continueWithGoogle() {

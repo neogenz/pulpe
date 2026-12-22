@@ -98,6 +98,7 @@ it("announces no figure without a default model or before its lines arrive", asy
   mockSummaries = new Map();
   expect(await impact(false, 50)).toBeNull();
 
+  mockSummaries = new Map([["model", { available: 1000 }]]);
   mockTemplates = [{ id: "model", isDefault: false }];
   expect(await impact(false, 50)).toBeNull();
 

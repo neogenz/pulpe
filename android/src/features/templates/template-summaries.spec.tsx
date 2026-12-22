@@ -22,7 +22,10 @@ it("counts the lines of the separated accounts too, as the detail does", async (
     lines: [line(100), line(50)],
     separatedAccounts: [{ lines: [line(10), line(20)] }],
   } as never);
-  const client = new QueryClient();
+  const client = new QueryClient({
+    // The default five minutes would hold jest open that long.
+    defaultOptions: { queries: { gcTime: Infinity } },
+  });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );

@@ -13,6 +13,7 @@ const mockOverlays = {
   showSpread: jest.fn(),
   postpone: jest.fn(),
   catchUp: jest.fn(),
+  showOccurrences: jest.fn(),
   showToggleFailure: jest.fn(),
 };
 const mockSettings = jest.fn();
@@ -231,6 +232,8 @@ describe("a one-off expense with no movement yet", () => {
         exact: false,
       }),
     ).toBeTruthy();
+    // What was planned stands as the figure, not a 0.
+    expect(view.getByLabelText("480 CHF")).toBeTruthy();
   });
 });
 
@@ -290,6 +293,24 @@ describe("what the actions of a forecast lead to", () => {
     await fireEvent.press(view.getByText(label));
 
     expect(mockOverlays[action]).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the matching form from each way to a movement", async () => {
+    const view = await show({
+      budgetLines: [{ ...line, spreadGroupId: "spread-1" }],
+      transactions: [spent],
+    });
+
+    await fireEvent.press(view.getByTestId("line-add-activity"));
+    expect(mockOverlays.addTransaction).toHaveBeenCalledTimes(1);
+    await fireEvent.press(view.getByText("budgets.actions.line.add"));
+    expect(mockOverlays.addTransaction).toHaveBeenCalledTimes(2);
+    await fireEvent.press(view.getByTestId("line-catch-up"));
+    expect(mockOverlays.catchUp).toHaveBeenCalledTimes(1);
+    await fireEvent.press(view.getByText("Garage"));
+    expect(mockOverlays.editTransaction).toHaveBeenCalledWith(spent);
+    await fireEvent.press(view.getByText("budgets.actions.line.viewSpread"));
+    expect(mockOverlays.showOccurrences).toHaveBeenCalledTimes(1);
   });
 
   it("says a pointing failed", async () => {

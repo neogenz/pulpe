@@ -73,17 +73,18 @@ describe("sheetBox", () => {
 describe("screens that scroll around a field", () => {
   const scrollsAroundAField = (source: string) =>
     /<(ScrollView|KeyboardScrollView|FlatList|SectionList)/.test(source) &&
-    source.includes("TextInput") &&
+    /TextInput|SheetTextField|AmountField/.test(source) &&
     !source.includes("<FormModal");
 
   it("pad themselves by the keyboard the window no longer subtracts", () => {
-    const blind = sourceFiles("src").filter((path) => {
-      const source = readFileSync(path, "utf8");
-      return (
-        scrollsAroundAField(source) && !source.includes("useKeyboardHeight")
-      );
-    });
+    const screens = sourceFiles("src").filter((path) =>
+      scrollsAroundAField(readFileSync(path, "utf8")),
+    );
+    expect(screens).not.toEqual([]);
 
+    const blind = screens.filter(
+      (path) => !readFileSync(path, "utf8").includes("useKeyboardHeight"),
+    );
     expect(blind).toEqual([]);
   });
 });
