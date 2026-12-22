@@ -26,6 +26,7 @@ import { StorageService } from '../storage/storage.service';
 import { STORAGE_KEYS } from '../storage/storage-keys';
 import { resolveStartupLanguage } from '../i18n/language-resolver';
 import { buildInfo } from '@env/build-info';
+import { POSTHOG_PRIVACY_CONFIG } from './posthog-privacy-config';
 import {
   AUTOCAPTURE_TAG_PATTERN,
   MAX_AUTOCAPTURE_ELEMENTS,
@@ -134,7 +135,7 @@ export class PostHogService implements OnDestroy {
         rageclick: false,
         capture_heatmaps: false,
         capture_dead_clicks: false,
-        enable_recording_console_log: false,
+        ...POSTHOG_PRIVACY_CONFIG,
         disable_surveys: true,
         disable_product_tours: true,
         disable_conversations: true,
@@ -142,12 +143,13 @@ export class PostHogService implements OnDestroy {
         save_campaign_params: false,
         save_referrer: false,
 
-        // Keep product copy and layout visible for support. Inputs are masked,
-        // sensitive DOM subtrees use PostHog's native `ph-no-capture` block,
-        // and replay URLs are sanitized before leaving the browser. See
+        // Keep product copy and layout visible for support. Inputs and text
+        // attributes are masked, sensitive DOM subtrees use PostHog's native
+        // `ph-no-capture` block, and replay URLs are sanitized before leaving
+        // the browser. See
         // `.claude/rules/05-workflows-and-processes/posthog-privacy.md`.
         session_recording: {
-          maskAllInputs: true,
+          ...POSTHOG_PRIVACY_CONFIG.session_recording,
           inlineStylesheet: true,
           collectFonts: false,
           slimDOMOptions: 'all',

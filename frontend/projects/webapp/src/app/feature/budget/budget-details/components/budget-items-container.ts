@@ -1009,7 +1009,12 @@ export class BudgetItemsContainer {
       this.#userSettings.currency(),
       this.#transloco,
     );
-    if (message) this.#snackBar.open(message, undefined, { duration: 3000 });
+    if (message) {
+      this.#snackBar.open(message, undefined, {
+        duration: 3000,
+        panelClass: 'ph-no-capture',
+      });
+    }
   }
 
   #showTransactionSnackbar(transactionId: string): void {
@@ -1021,7 +1026,12 @@ export class BudgetItemsContainer {
       this.#userSettings.currency(),
       this.#transloco,
     );
-    if (message) this.#snackBar.open(message, undefined, { duration: 3000 });
+    if (message) {
+      this.#snackBar.open(message, undefined, {
+        duration: 3000,
+        panelClass: 'ph-no-capture',
+      });
+    }
   }
 
   protected onResetFromTemplateClick(item: BudgetLineTableItem): void {

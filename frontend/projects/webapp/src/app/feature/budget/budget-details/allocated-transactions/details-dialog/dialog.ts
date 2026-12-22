@@ -70,7 +70,10 @@ export interface AllocatedTransactionsDialogResult {
     TranslocoPipe,
   ],
   template: `
-    <h2 mat-dialog-title class="text-headline-small">
+    <h2
+      mat-dialog-title
+      class="ph-no-capture amounts-visible text-headline-small"
+    >
       {{
         'budget.transactionsDialogTitle'
           | transloco: { name: data.budgetLine.name }
@@ -156,7 +159,7 @@ export interface AllocatedTransactionsDialogResult {
             class="text-label-small text-on-surface-variant text-center mt-1"
           >
             @if (progress.key === 'budgetLine.exceededBy') {
-              <span class="text-financial-over-budget">
+              <span class="ph-no-capture text-financial-over-budget">
                 {{
                   progress.key
                     | transloco

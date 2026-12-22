@@ -134,7 +134,7 @@ async function renderAction() {
   client = new QueryClient({
     // The app's own 30s stale window: the impact read has to opt out of it.
     defaultOptions: {
-      mutations: { retry: false },
+      mutations: { retry: false, gcTime: Infinity },
       queries: { retry: false, staleTime: 30_000 },
     },
   });

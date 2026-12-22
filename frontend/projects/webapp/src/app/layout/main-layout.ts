@@ -379,13 +379,13 @@ interface NavigationItem {
                         height="28"
                         alt=""
                         referrerpolicy="no-referrer"
-                        class="size-7 shrink-0 rounded-full object-cover bg-surface-container"
+                        class="ph-no-capture amounts-visible size-7 shrink-0 rounded-full object-cover bg-surface-container"
                         data-testid="user-avatar-image"
                         (error)="avatarLoadFailed.set(true)"
                       />
                     } @else {
                       <span
-                        class="inline-grid size-7 shrink-0 place-items-center rounded-full
+                        class="ph-no-capture amounts-visible inline-grid size-7 shrink-0 place-items-center rounded-full
                                bg-surface-container text-label-medium leading-none font-semibold
                                text-on-surface-variant"
                         aria-hidden="true"

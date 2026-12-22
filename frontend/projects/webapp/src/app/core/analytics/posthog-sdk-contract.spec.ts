@@ -3,6 +3,10 @@ import {
   PostHog,
   type CaptureResult,
 } from 'posthog-js/dist/module.full.no-external';
+import {
+  POSTHOG_PRIVACY_CONFIG,
+  REPLAY_MASKED_ATTRIBUTES,
+} from './posthog-privacy-config';
 import { sanitizeEventPayload } from './posthog-sanitizer';
 
 const SAFE_PRODUCT_TEXT = 'Open budget details';
@@ -10,17 +14,41 @@ const PRIVATE_SENTINEL = 'PRIVATE_FINANCIAL_TEXT_938475';
 const REQUEST_ID = '7ba2f8b6-9c66-49b7-aa13-f9d62980a002';
 const POSTHOG_TOKEN = 'phc_sdk_contract_test';
 const testWindow = window as Window & {
+  __PosthogExtensions__?: {
+    loadExternalDependency?: (
+      posthog: unknown,
+      kind: string,
+      callback: () => void,
+    ) => void;
+  };
   _POSTHOG_REMOTE_CONFIG?: Record<
     string,
     {
       config: {
         hasFeatureFlags: boolean;
         sessionRecording: { sampleRate: string };
+        logs?: { captureConsoleLogs: boolean };
       };
       siteApps: never[];
     }
   >;
 };
+
+/** Emulates array.js remote config so the real SDK starts without I/O. */
+function emulateRemoteConfig(settings: {
+  logs?: { captureConsoleLogs: boolean };
+}): void {
+  testWindow._POSTHOG_REMOTE_CONFIG = {
+    [POSTHOG_TOKEN]: {
+      config: {
+        hasFeatureFlags: false,
+        sessionRecording: { sampleRate: '1' },
+        ...settings,
+      },
+      siteApps: [],
+    },
+  };
+}
 
 describe('PostHog SDK replay contract', () => {
   let posthog: PostHog | undefined;
@@ -49,16 +77,7 @@ describe('PostHog SDK replay contract', () => {
     fixture.append(text, input, blocked);
     document.body.append(fixture);
 
-    // Emulate array.js remote config so the real recorder starts without I/O.
-    testWindow._POSTHOG_REMOTE_CONFIG = {
-      [POSTHOG_TOKEN]: {
-        config: {
-          hasFeatureFlags: false,
-          sessionRecording: { sampleRate: '1' },
-        },
-        siteApps: [],
-      },
-    };
+    emulateRemoteConfig({});
 
     posthog = new PostHog();
     posthog.init(POSTHOG_TOKEN, {
@@ -75,7 +94,7 @@ describe('PostHog SDK replay contract', () => {
       disable_conversations: true,
       strict_script_versioning: true,
       session_recording: {
-        maskAllInputs: true,
+        ...POSTHOG_PRIVACY_CONFIG.session_recording,
         // Expose rrweb output to the assertions; production uses SDK compression.
         compress_events: false,
       },
@@ -177,5 +196,153 @@ describe('PostHog SDK replay contract', () => {
     });
     expect(exception.properties).not.toHaveProperty('planned_amount');
     expect(JSON.stringify(exception)).not.toContain(PRIVATE_SENTINEL);
+  });
+
+  it('should keep private attributes and copied text out of a real recording', async () => {
+    const snapshots: string[] = [];
+    const describedBy = document.createElement('div');
+    describedBy.className = 'cdk-describedby-message-container';
+    const liveAnnouncer = document.createElement('div');
+    liveAnnouncer.className = 'cdk-live-announcer-element';
+    const copies = [
+      describedBy,
+      liveAnnouncer,
+      document.createElement('mat-tooltip-component'),
+    ];
+    for (const copy of copies) copy.textContent = PRIVATE_SENTINEL;
+    const initialTitle = document.title;
+    document.title = PRIVATE_SENTINEL;
+    fixture = document.createElement('section');
+    const label = document.createElement('p');
+    label.textContent = SAFE_PRODUCT_TEXT;
+    label.className = 'text-body-small';
+    for (const name of REPLAY_MASKED_ATTRIBUTES) {
+      label.setAttribute(name, PRIVATE_SENTINEL);
+    }
+    fixture.append(label, ...copies);
+    document.body.append(fixture);
+    emulateRemoteConfig({});
+
+    posthog = new PostHog();
+    posthog.init(POSTHOG_TOKEN, {
+      api_host: 'https://posthog.invalid',
+      persistence: 'memory',
+      capture_pageview: false,
+      autocapture: false,
+      ...POSTHOG_PRIVACY_CONFIG,
+      session_recording: {
+        ...POSTHOG_PRIVACY_CONFIG.session_recording,
+        compress_events: false,
+      },
+      before_send: (event) => {
+        if (event?.event === '$snapshot') snapshots.push(JSON.stringify(event));
+        return null;
+      },
+    });
+    posthog.startSessionRecording(true);
+    for (const name of REPLAY_MASKED_ATTRIBUTES) {
+      label.setAttribute(name, `${PRIVATE_SENTINEL} updated`);
+    }
+    for (const copy of copies) copy.textContent = `${PRIVATE_SENTINEL} updated`;
+    label.className = 'text-body-large';
+    // The recorder reads DOM changes in a MutationObserver callback.
+    await new Promise((done) => setTimeout(done));
+    posthog.stopSessionRecording();
+    document.title = initialTitle;
+
+    expect(snapshots.join()).toContain(SAFE_PRODUCT_TEXT);
+    expect(snapshots.join()).toContain('text-body-small');
+    expect(snapshots.join()).toContain('text-body-large');
+    expect(snapshots.join()).not.toContain(PRIVATE_SENTINEL);
+  });
+
+  it('should keep the name of a chosen file out of a real recording only when its field is masked', () => {
+    const snapshots: string[] = [];
+    fixture = document.createElement('section');
+    const chooseFile = (path: string, className: string) => {
+      const field = document.createElement('input');
+      field.type = 'file';
+      field.className = className;
+      fixture?.append(field);
+      return () => {
+        Object.defineProperty(field, 'value', { value: path });
+        field.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+    };
+    const choices = [
+      chooseFile('C:\\fakepath\\unmasked-field.xml', 'hidden'),
+      chooseFile(
+        `C:\\fakepath\\${PRIVATE_SENTINEL}.xml`,
+        'ph-no-capture hidden',
+      ),
+    ];
+    document.body.append(fixture);
+    emulateRemoteConfig({});
+
+    posthog = new PostHog();
+    posthog.init(POSTHOG_TOKEN, {
+      api_host: 'https://posthog.invalid',
+      persistence: 'memory',
+      capture_pageview: false,
+      autocapture: false,
+      ...POSTHOG_PRIVACY_CONFIG,
+      session_recording: {
+        ...POSTHOG_PRIVACY_CONFIG.session_recording,
+        compress_events: false,
+      },
+      before_send: (event) => {
+        if (event?.event === '$snapshot') snapshots.push(JSON.stringify(event));
+        return null;
+      },
+    });
+    posthog.startSessionRecording(true);
+    for (const choose of choices) choose();
+    posthog.stopSessionRecording();
+
+    // `maskAllInputs` leaves file fields readable: without the class, the name is sent.
+    expect(snapshots.join()).toContain('unmasked-field.xml');
+    expect(snapshots.join()).not.toContain(PRIVATE_SENTINEL);
+  });
+
+  it('should drop console logs even when the project settings capture them', () => {
+    const captured: string[] = [];
+    const sent: string[] = [];
+    const originalConsole = { ...console };
+    emulateRemoteConfig({ logs: { captureConsoleLogs: true } });
+    // The full bundle already holds the logs extension: nothing to download.
+    testWindow.__PosthogExtensions__ = {
+      ...testWindow.__PosthogExtensions__,
+      loadExternalDependency: (_posthog, _kind, callback) => callback(),
+    };
+
+    posthog = new PostHog();
+    posthog.init(POSTHOG_TOKEN, {
+      api_host: 'https://posthog.invalid',
+      persistence: 'memory',
+      capture_pageview: false,
+      autocapture: false,
+      disable_session_recording: true,
+      ...POSTHOG_PRIVACY_CONFIG,
+      logs: {
+        ...POSTHOG_PRIVACY_CONFIG.logs,
+        beforeSend: [
+          (record) => {
+            captured.push(record.body);
+            return record;
+          },
+          POSTHOG_PRIVACY_CONFIG.logs.beforeSend,
+          (record) => {
+            sent.push(record.body);
+            return record;
+          },
+        ],
+      },
+      before_send: () => null,
+    });
+    console.debug(PRIVATE_SENTINEL);
+    Object.assign(console, originalConsole);
+
+    expect(captured.join()).toContain(PRIVATE_SENTINEL);
+    expect(sent).toEqual([]);
   });
 });
