@@ -8,11 +8,17 @@ import {
   POSTHOG_PERSON_DELETION_PORT,
   type PostHogPersonDeletionPort,
 } from '../domain/ports/posthog-person-deletion.port';
+import {
+  LINEAR_ISSUE_DELETION_PORT,
+  type LinearIssueDeletionPort,
+  type LinearIssueReference,
+} from '../domain/ports/linear-issue-deletion.port';
 import type { ScheduledDeletionUser } from '../domain/account-deletion.entity';
 
 const SUMMARY_OP = 'accountDeletion.cleanup.summary';
 const FATAL_OP = 'accountDeletion.cleanup.fatal';
 const POSTHOG_FAILED_OP = 'accountDeletion.posthog.failed';
+const LINEAR_FAILED_OP = 'accountDeletion.linear.failed';
 
 interface CleanupSummary {
   op: typeof SUMMARY_OP;
@@ -32,6 +38,8 @@ interface CleanupSummary {
  * - savings_goal (user_id)
  * - asset_category (user_id), asset (user_id), asset_snapshot (user_id),
  *   asset_transfer (user_id)
+ * - user_suggestion (user_id): its Linear issues are read before the delete
+ *   and removed from Linear after it
  *
  * Alerting: failure paths emit `severity: 'critical'` with `op` tag —
  * matchable in PostHog and structured logs to escalate RGPD-impacting
@@ -44,6 +52,8 @@ export class CleanupExpiredDeletionsUseCase {
     private readonly repo: AccountDeletionRepositoryPort,
     @Inject(POSTHOG_PERSON_DELETION_PORT)
     private readonly posthog: PostHogPersonDeletionPort,
+    @Inject(LINEAR_ISSUE_DELETION_PORT)
+    private readonly linear: LinearIssueDeletionPort,
     @InjectInfoLogger(CleanupExpiredDeletionsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -82,7 +92,10 @@ export class CleanupExpiredDeletionsUseCase {
   ): Promise<PromiseSettledResult<void>[]> {
     return Promise.allSettled(
       users.map(async (user) => {
+        let linearIssues: LinearIssueReference[];
         try {
+          // Read before the delete: the cascade removes the rows holding them.
+          linearIssues = await this.repo.listLinearIssues(user.id);
           await this.repo.deleteUser(user.id);
         } catch (error) {
           this.logger.warn(
@@ -99,6 +112,7 @@ export class CleanupExpiredDeletionsUseCase {
 
         try {
           await this.#deletePostHogPerson(user.id);
+          await this.#deleteLinearIssues(user.id, linearIssues);
         } catch (error) {
           this.logger.warn(
             { userId: user.id, err: error },
@@ -125,6 +139,34 @@ export class CleanupExpiredDeletionsUseCase {
         statusCode: result.statusCode,
       },
       'PostHog person deletion failed — RGPD Art.17 manual follow-up may be required',
+    );
+  }
+
+  async #deleteLinearIssues(
+    userId: string,
+    issues: LinearIssueReference[],
+  ): Promise<void> {
+    if (issues.length === 0) return;
+    const result = await this.linear.deleteIssues(issues);
+    if (result.ok) return;
+
+    // A confirmed ticket was created with a key: no key now means it was
+    // removed, and the ticket still holds the user's email. The others most
+    // likely never existed, so they raise no alert without a key.
+    const linearIssueIds =
+      result.reason === 'disabled'
+        ? issues.filter((issue) => issue.isConfirmed).map((issue) => issue.id)
+        : result.failedIssueIds;
+    if (linearIssueIds.length === 0) return;
+
+    this.logger.warn(
+      {
+        op: LINEAR_FAILED_OP,
+        severity: 'critical',
+        userId,
+        linearIssueIds,
+      },
+      'Linear issue deletion failed — delete these issues by hand (RGPD Art.17)',
     );
   }
 

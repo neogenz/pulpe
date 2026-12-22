@@ -71,6 +71,16 @@ struct PreferencesUITestHarness: View {
         .environment(featureFlagsStore)
         .environment(appState.toastManager)
         .environment(\.locale, AppLocale.uiLocale(for: userSettingsStore.locale))
+        .environment(\.suggestionDependencies, suggestionDependencies)
+        .overlay(alignment: .topLeading) {
+            ToastOverlayWindowHost(toastManager: appState.toastManager)
+        }
+    }
+
+    private var suggestionDependencies: SuggestionDependencies {
+        ProcessInfo.processInfo.environment["UITEST_SUGGESTION"] == "1"
+            ? SuggestionDependencies(submit: { _ in }, track: { _, _ in })
+            : .live
     }
 
     private var dynamicTypeSize: DynamicTypeSize {

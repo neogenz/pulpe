@@ -108,6 +108,8 @@ interface SheetTextFieldProps extends Pick<
   isInvalid?: boolean;
   /** A key typed in groups, on several lines in a fixed-width face: the recovery key. */
   isMonospace?: boolean;
+  /** Room for a few sentences from the start, where one line would ask for a word. */
+  isMessage?: boolean;
   ref?: Ref<NativeTextInput>;
 }
 
@@ -119,6 +121,7 @@ export function SheetTextField({
   trailing,
   isInvalid = false,
   isMonospace = false,
+  isMessage = false,
   autoFocus = false,
   ref,
   ...rest
@@ -161,6 +164,7 @@ export function SheetTextField({
         style={[
           styles.fieldText,
           isMonospace && styles.fieldMono,
+          isMessage && styles.fieldMessage,
           leadingIcon !== undefined || trailing !== undefined
             ? styles.fieldTextWithParts
             : null,
@@ -361,6 +365,11 @@ const styles = StyleSheet.create({
     lineHeight: 25,
     letterSpacing: 0.5,
     minHeight: 96,
+    paddingVertical: SPACING.md - 2,
+    textAlignVertical: "top",
+  },
+  fieldMessage: {
+    minHeight: 128,
     paddingVertical: SPACING.md - 2,
     textAlignVertical: "top",
   },

@@ -43,6 +43,8 @@
     "savingsGoalsShort": "Goals",
     "settings": "Settings",
     "about": "About",
+    "suggestion": "An idea? A problem?",
+    "suggestionSubtitle": "Write to me, I read everything",
     "discoverPage": "Help on this page",
     "dashboardTooltip": "Your overview of the month",
     "budgetsTooltip": "Plan all your months",
@@ -1933,7 +1935,8 @@
           "google": "If you sign up with Google: email, name and profile picture provided by Google",
           "financial": "Financial information (income, expenses and savings)",
           "preferences": "Application preferences and settings",
-          "feedback": "Ratings and optional comment sent through “Share feedback”"
+          "feedback": "Ratings and optional comment sent through “Share feedback”",
+          "suggestion": "Messages sent through “An idea? A problem?”, with the platform, app version and screen you wrote from"
         },
         "automaticTitle": "Data collected automatically:",
         "automatic": {
@@ -1952,7 +1955,8 @@
           "improve": "Improve the application and fix bugs",
           "communication": "Communicate important information about the service",
           "security": "Keep your account secure",
-          "feedback": "Analyse your feedback to improve Pulpe and prioritise changes"
+          "feedback": "Analyse your feedback to improve Pulpe and prioritise changes",
+          "suggestion": "Read your messages and reply by email"
         }
       },
       "analytics": {
@@ -1997,6 +2001,7 @@
         "vercel": " (global CDN): web interface",
         "posthog": " (Europe): analytics",
         "cloudflare": " : anti-bot verification used only in demo mode (no cookie stored)",
+        "linear": " : tracking of messages sent through “An idea? A problem?” (message, email, platform, app version, screen it was sent from)",
         "google": " (OAuth): sign-in with your Google account (if you choose this sign-up method)",
         "noteTitle": "Note:",
         "noteBody": "your data is primarily stored in Europe (Supabase). The Railway backend only passes data through and does not store it permanently."
@@ -2015,7 +2020,7 @@
         "title": "7. Sharing data",
         "neverSell": "I never sell your personal data.",
         "privateBody": "Your data only passes through the services listed above. The source code can be viewed publicly on GitHub, but your data remains private.",
-        "processors": "The listed third-party services (Supabase, Railway, Vercel, PostHog, Cloudflare and Google) act as processors under Article 28 GDPR. A dedicated Data Processing Agreement (DPA) has been signed with PostHog Inc. For the other processors, processing commitments are provided through their standard terms of service in accordance with Article 28 GDPR."
+        "processors": "The listed third-party services (Supabase, Railway, Vercel, PostHog, Cloudflare, Linear and Google) act as processors under Article 28 GDPR. A dedicated Data Processing Agreement (DPA) has been signed with PostHog Inc. For the other processors, processing commitments are provided through their standard terms of service in accordance with Article 28 GDPR."
       },
       "retention": {
         "title": "8. Retention periods",
@@ -2025,7 +2030,8 @@
           "analytics": "Analytics data: no more than 12 months",
           "deletion": "After account deletion: erased within 3 days, including submitted feedback",
           "demo": "Demo session data: automatically deleted after 24 hours",
-          "feedback": "Submitted feedback: retained with your account"
+          "feedback": "Submitted feedback: retained with your account",
+          "suggestion": "Sent messages: retained with your account; the Linear ticket holding a copy is archived one month after it is closed, then permanently erased within 30 days after your account is deleted"
         },
         "analyticsDeletionTitle": "Analytics deletion:",
         "analyticsDeletionBody": "deleting your Pulpe account automatically triggers deletion of your PostHog profile, including events and session recordings. Deletion by PostHog is asynchronous and completed within a few days after your account grace period ends."
@@ -2606,6 +2612,22 @@
     "submitting": "Sending…",
     "error": "Your feedback wasn't sent. Try again.",
     "thanks": "Thanks. Your feedback helps Pulpe improve."
+  },
+  "suggestion": {
+    "title": "An idea? A problem?",
+    "intro": "Maxime, creator of Pulpe. I read every message and reply by email.",
+    "categoryIdea": "An idea",
+    "categoryProblem": "A problem",
+    "categoryQuestion": "A question",
+    "messageLabel": "Your message",
+    "messagePlaceholder": "Write to me, I read everything",
+    "send": "Send",
+    "sending": "Sending…",
+    "cancel": "Cancel",
+    "sent": "Thanks! Your message got through. I'll reply by email.",
+    "error": "Your message wasn't sent. Try again.",
+    "limit": "You've already sent 5 messages today. Try again tomorrow.",
+    "rateLimited": "Too many attempts — try again later"
   },
   "androidBetaInvite": {
     "title": "Pulpe is coming to Android",

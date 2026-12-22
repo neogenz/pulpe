@@ -47,6 +47,9 @@ jest.mock("@/features/account/account-queries", () => ({
 jest.mock("@/features/feedback/components/feedback-sheet", () => ({
   FeedbackSheet: () => null,
 }));
+jest.mock("@/features/suggestion/components/suggestion-sheet", () => ({
+  SuggestionSheet: () => null,
+}));
 jest.mock("@/features/account/components/profile-sheet", () => ({
   ProfileSheet: () => null,
 }));
