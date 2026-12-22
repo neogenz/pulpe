@@ -20,7 +20,10 @@ const mockedDeleteVoid = jest.mocked(api.deleteVoid);
 
 async function setup() {
   const client = new QueryClient({
-    defaultOptions: { mutations: { retry: false }, queries: { retry: false } },
+    defaultOptions: {
+      mutations: { retry: false, gcTime: Infinity },
+      queries: { retry: false },
+    },
   });
   const seeded = {
     list: budgetKeys.list(),
