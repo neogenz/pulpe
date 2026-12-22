@@ -30,6 +30,9 @@ final class BudgetDetailsRouter {
     /// The month page last shown under this tab, and whether the months list sat beside it.
     @ObservationIgnored private var lastPage: (month: BudgetMonthContext, isBesideList: Bool)?
 
+    /// The sheet this page opens once its month is loaded.
+    @ObservationIgnored private var pendingSheet: BudgetDetailDestination?
+
     // MARK: - Push
 
     func push(_ route: BudgetLinePushRoute) {
@@ -74,12 +77,15 @@ final class BudgetDetailsRouter {
     /// the new page opens the sheet the old one had. Not before its month is loaded: opened on an
     /// empty one, « Noter un montant » loses its prévision and files the movement outside it.
     func keepSheet(on month: BudgetMonthContext, isBesideList: Bool) {
-        guard month.coordinator.dataStore.budget != nil else { return }
-        if month.router.sheet == nil, let lastPage, lastPage.isBesideList != isBesideList,
+        let router = month.router
+        if let lastPage, lastPage.isBesideList != isBesideList,
            lastPage.month.coordinator.dataStore.budgetId == month.coordinator.dataStore.budgetId {
-            month.router.sheet = lastPage.month.router.sheet
+            router.pendingSheet = lastPage.month.router.sheet ?? lastPage.month.router.pendingSheet
         }
         lastPage = (month, isBesideList)
+        guard month.coordinator.dataStore.budget != nil else { return }
+        router.sheet = router.sheet ?? router.pendingSheet
+        router.pendingSheet = nil
     }
 
     func dismissSheet() {

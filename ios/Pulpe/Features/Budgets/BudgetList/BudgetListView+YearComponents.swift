@@ -85,7 +85,7 @@ private extension BudgetListPresentation.MonthCell {
 struct YearMonthCell: View {
     let cell: BudgetListPresentation.MonthCell
     let isSelected: Bool
-    var amountScale: CGFloat = 1
+    let amountScale: CGFloat
     let action: (() -> Void)?
 
     @Environment(\.amountsHidden) private var amountsHidden

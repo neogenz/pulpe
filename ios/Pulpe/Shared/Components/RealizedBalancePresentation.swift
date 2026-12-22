@@ -33,7 +33,7 @@ struct RealizedBalancePresentation {
         }
         if outgoing.rounded(2) > 0 {
             rows.append(Row(
-                title: AppLocale.string("À venir"),
+                title: AppLocale.string("realizedBalance.toGoOut"),
                 // More income than planned is part of this gap, and is neither.
                 caption: realizedMetrics.realizedIncome <= metrics.totalIncome
                     ? AppLocale.string("Dépenses et épargne") : nil,

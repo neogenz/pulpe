@@ -244,6 +244,8 @@ enum DesignTokens {
         /// Height under which a PIN page goes snug: with the « Se déconnecter » row, then without it.
         static let regularHeight: CGFloat = 755
         static let regularHeightWithoutLogout: CGFloat = 630
+        /// Choosing a PIN at sign-up: no « Se déconnecter », but its explanation stays.
+        static let setupRegularHeightWithoutLogout: CGFloat = 699
         static let dotSize: CGFloat = 14
     }
 

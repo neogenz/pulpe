@@ -30,6 +30,14 @@ struct RealizedBalancePresentationTests {
         #expect(rows.last?.caption == "Dépenses et épargne")
     }
 
+    /// Months to come are « In arrivo » in Italian: said of money, it reads as money coming in.
+    @Test(arguments: [("de", "Geht noch ab"), ("en", "To go out"), ("it", "In uscita")])
+    func moneyStillToGoOut_neverReadsAsMoneyComingIn(language: String, expected: String) throws {
+        let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
+        let bundle = try #require(Bundle(path: path))
+        #expect(bundle.localizedString(forKey: "realizedBalance.toGoOut", value: nil, table: nil) == expected)
+    }
+
     @Test("the count agrees with one item and with none")
     func pointedCaption() {
         #expect(presentation(income: 0, expenses: 0, savings: 0, checked: 2).rows[0].caption

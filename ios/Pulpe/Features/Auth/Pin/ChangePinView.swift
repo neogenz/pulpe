@@ -18,7 +18,9 @@ struct ChangePinView: View {
     @Environment(AppState.self) private var appState
 
     var body: some View {
-        PinFittingLayout(regularHeight: DesignTokens.Numpad.regularHeightWithoutLogout) { content($0) }
+        PinFittingLayout(regularHeight: DesignTokens.Numpad.regularHeightWithoutLogout) {
+            content($0, step: viewModel.step)
+        }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .pulpeBackground()
             .barTitle("Code PIN")
@@ -38,15 +40,15 @@ struct ChangePinView: View {
 
     // MARK: - Content
 
-    func content(_ density: PinDensity) -> some View {
+    func content(_ density: PinDensity, step: ChangePinStep) -> some View {
         VStack(spacing: 0) {
             Spacer(minLength: density.gap(DesignTokens.Spacing.sm))
 
-            switch viewModel.step {
+            switch step {
             case .enterOldPin:
                 pinStep(title: AppLocale.string("Saisis ton ancien code PIN"), density: density)
             case .enterNewPin:
-                pinStep(title: AppLocale.string("Saisis ton nouveau code PIN"), density: density)
+                pinStep(title: AppLocale.string("Nouveau code PIN"), density: density, onBack: viewModel.goBack)
             case .processing:
                 processingStep
             }
@@ -58,7 +60,7 @@ struct ChangePinView: View {
 
     // MARK: - PIN Step
 
-    private func pinStep(title: String, density: PinDensity) -> some View {
+    private func pinStep(title: String, density: PinDensity, onBack: (() -> Void)? = nil) -> some View {
         VStack(spacing: 0) {
             VStack(spacing: DesignTokens.Spacing.sm) {
                 Text(title)
@@ -90,10 +92,8 @@ struct ChangePinView: View {
 
             Spacer().frame(height: density.gap(DesignTokens.Spacing.xxl))
 
-            if viewModel.step == .enterNewPin {
-                Button("Revenir") {
-                    viewModel.goBack()
-                }
+            if let onBack {
+                Button("Revenir", action: onBack)
                 .font(PulpeTypography.labelLarge)
                 .foregroundStyle(Color.pulpePrimary)
                 .frame(minHeight: DesignTokens.TapTarget.minimum)

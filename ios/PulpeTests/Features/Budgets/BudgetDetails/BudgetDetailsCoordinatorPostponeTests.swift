@@ -18,9 +18,10 @@ struct BudgetDetailsCoordinatorPostponeTests {
     func postpone_signalsTheMutationOnceMoreWhenTheServerHasMovedTheRow() async {
         let budgetId = "postpone-signal"
         defer { BudgetDetailCache.shared.invalidate(budgetId: budgetId) }
+        let lineService = MockBudgetLineService()
+        let transactionService = MockTransactionService()
         let coord = BudgetDetailsCoordinator(
-            budgetId: budgetId, budgetLineService: MockBudgetLineService(),
-            transactionService: MockTransactionService()
+            budgetId: budgetId, budgetLineService: lineService, transactionService: transactionService
         )
         let line = TestDataFactory.createBudgetLine(id: "line-1", recurrence: .oneOff)
         let transaction = TestDataFactory.createTransaction(id: "tx-1")
@@ -30,13 +31,16 @@ struct BudgetDetailsCoordinatorPostponeTests {
             ),
             ifGenerationMatches: coord.dataStore.mutationGeneration
         )
-        var signals = 0
-        coord.dataStore.onMutation = { signals += 1 }
+        var callsWhenSignalled: [Int] = []
 
+        coord.dataStore.onMutation = { callsWhenSignalled.append(lineService.postponeCallCount) }
         await coord.dispatch(.postponeBudgetLine(line, makeContext()))
-        #expect(signals == 2)
+        #expect(callsWhenSignalled == [0, 1])
+
+        callsWhenSignalled = []
+        coord.dataStore.onMutation = { callsWhenSignalled.append(transactionService.postponeCallCount) }
         await coord.dispatch(.postponeTransaction(transaction, makeContext()))
-        #expect(signals == 4)
+        #expect(callsWhenSignalled == [0, 1])
     }
 
     // MARK: - Budget line postpone

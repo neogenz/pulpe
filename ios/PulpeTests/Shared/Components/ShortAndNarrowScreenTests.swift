@@ -103,6 +103,15 @@ struct ShortAndNarrowScreenTests {
         #expect(needed <= height)
     }
 
+    /// An 812pt iPhone leaves it about 728pt.
+    @Test("At sign-up, without « Se déconnecter », the regular keys fit an 812pt iPhone")
+    func pinSetupFitsAtSignUp() {
+        let view = PinSetupView(onComplete: {}, onLogout: nil)
+        let height = DesignTokens.Numpad.setupRegularHeightWithoutLogout
+        #expect(size(view.content(.regular).environment(\.pinDensity, .regular), width: 375).height <= height)
+        #expect(PinDensity(height: 728, regularHeight: height) == .regular)
+    }
+
     @Test("Changing the PIN fits the height it asks for, and both screens of the Duo", arguments: [
         (PinDensity.regular, CGFloat(361), DesignTokens.Numpad.regularHeightWithoutLogout),
         (.snug, 380, 590),
@@ -110,7 +119,10 @@ struct ShortAndNarrowScreenTests {
     ])
     func changePinFits(density: PinDensity, width: CGFloat, height: CGFloat) {
         let view = ChangePinView(onSuccess: {})
-        #expect(size(view.content(density).environment(\.pinDensity, density), width: width).height <= height)
+        for step in [ChangePinStep.enterOldPin, .enterNewPin] {
+            let content = view.content(density, step: step).environment(\.pinDensity, density)
+            #expect(size(content, width: width).height <= height, "\(step)")
+        }
     }
 
     @Test("A new PIN after a recovery fits the height it asks for")
@@ -188,7 +200,8 @@ struct ShortAndNarrowScreenTests {
     ])
     func sideListsKeepTheirTitle(path: String) throws {
         let source = try FeutreShellRulesTests.source(path)
-        #expect(source.firstMatch(of: /if (onSelect == nil|!isBesideDetail) \{\s+header/) == nil)
+        let titled = /var (goalList|templateList): some View \{\s+ScrollView \{\s+VStack\([^{]*\{\s+header\b/
+        #expect(source.firstMatch(of: titled) != nil)
     }
 
     @Test("The pointing tip wears the app's green, not the system blue")

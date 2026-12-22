@@ -1171,6 +1171,36 @@
         }
       }
     },
+    "realizedBalance.toGoOut" : {
+      "comment" : "Planned spending and savings not pointed yet, a negative amount in « Suivi du budget ». Not the months to come, « À venir » too in French, translated differently.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geht noch ab"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To go out"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À venir"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In uscita"
+          }
+        }
+      }
+    },
     "onboarding.suggestion.groceries" : {
       "comment" : "Suggested forecast of the onboarding. Not the sample expense « Courses », translated differently.",
       "extractionState" : "manual",
@@ -23801,28 +23831,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Scrivi la tua password per confermare"
-          }
-        }
-      }
-    },
-    "Saisis ton nouveau code PIN" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gib deinen neuen PIN-Code ein"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enter your new PIN"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inserisci il tuo nuovo codice PIN"
           }
         }
       }

@@ -9,6 +9,7 @@ struct BudgetListView: View {
     @Environment(BudgetListStore.self) private var store
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var createBudgetTarget: (month: Int, year: Int)?
 
     @State private var showsBudgetPlanner = false
@@ -156,7 +157,8 @@ struct BudgetListView: View {
     /// Never changes the year, so picking another year's chip is not undone, and never moves a
     /// list that already shows the month.
     private func scrollToSelectedMonth(proxy: ScrollViewProxy) {
-        guard selectsInPlace, !showsWholeYearGrid, let selectedBudgetId,
+        // At accessibility sizes the grid is taller than the screen: never whole, it never reports it.
+        guard selectsInPlace, !showsWholeYearGrid || dynamicTypeSize.isAccessibilitySize, let selectedBudgetId,
               let budget = store.budgets.first(where: { $0.id == selectedBudgetId }),
               budget.year == selectedYear else { return }
         let currentPeriod = BudgetPeriodCalculator.periodForDate(

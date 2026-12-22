@@ -188,6 +188,44 @@ struct BudgetDetailsRouterTests {
         #expect(folded.router.sheet != nil)
     }
 
+    /// Folded then unfolded again before the month is there.
+    @Test func keepSheet_followsTwoFoldsMadeBeforeTheMonthIsLoaded() {
+        let budgetId = "fold-twice"
+        defer { BudgetDetailCache.shared.invalidate(budgetId: budgetId) }
+        let tab = BudgetDetailsRouter()
+        let unfolded = loadedPage(budgetId)
+        tab.keepSheet(on: unfolded, isBesideList: true)
+        unfolded.router.present(.realizedBalance)
+
+        BudgetDetailCache.shared.invalidate(budgetId: budgetId)
+        tab.keepSheet(on: page(budgetId), isBesideList: false)
+        let unfoldedAgain = page(budgetId)
+        tab.keepSheet(on: unfoldedAgain, isBesideList: true)
+        #expect(unfoldedAgain.router.sheet == nil)
+
+        load(unfoldedAgain)
+        tab.keepSheet(on: unfoldedAgain, isBesideList: true)
+        #expect(unfoldedAgain.router.sheet?.id == "realizedBalance")
+    }
+
+    /// Folded, back to the list before the month is there, then the same month opened again.
+    @Test func keepSheet_forgetsASheetWhoseMonthWasLeftBeforeItLoaded() {
+        let budgetId = "fold-then-list"
+        defer { BudgetDetailCache.shared.invalidate(budgetId: budgetId) }
+        let tab = BudgetDetailsRouter()
+        let unfolded = loadedPage(budgetId)
+        tab.keepSheet(on: unfolded, isBesideList: true)
+        unfolded.router.present(.realizedBalance)
+
+        BudgetDetailCache.shared.invalidate(budgetId: budgetId)
+        tab.keepSheet(on: page(budgetId), isBesideList: false)
+        let reopened = page(budgetId)
+        tab.keepSheet(on: reopened, isBesideList: false)
+        load(reopened)
+        tab.keepSheet(on: reopened, isBesideList: false)
+        #expect(reopened.router.sheet == nil)
+    }
+
     private func loadedPage(_ budgetId: String) -> BudgetMonthContext {
         let month = page(budgetId)
         load(month)

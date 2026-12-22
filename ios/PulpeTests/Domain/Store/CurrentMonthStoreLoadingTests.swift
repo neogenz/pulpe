@@ -34,7 +34,7 @@ struct CurrentMonthStoreLoadingTests {
         let budget = TestDataFactory.createBudget(id: "loading-month", month: period.month, year: period.year)
         MonthServer.list = try encode(hasBudget ? [budget] : [])
         MonthServer.details = try encode(
-            Details(budget: budget, transactions: [movement], budgetLines: [line], checkingDays: ["food": 3])
+            Details(budget: budget, transactions: [movement], budgetLines: [line], checkingDays: ["food": 1])
         )
         MonthServer.isDown = false
     }
@@ -129,11 +129,13 @@ struct CurrentMonthStoreLoadingTests {
         try serve()
         let store = try makeStore()
         await store.forceRefresh()
+        let salary = TestDataFactory.createBudgetLine(id: "salary", budgetId: "loading-month", kind: .income)
+        #expect(store.orderedForChecking([salary, line]).map(\.id) == ["food", "salary"], "its usual day has come")
 
         store.setPayDay(25)
 
         #expect(store.payDayOfMonth == 25)
-        #expect(store.orderedForChecking([line]).map(\.id) == ["food"])
+        #expect(store.orderedForChecking([line, salary]).map(\.id) == ["salary", "food"])
         #expect(!store.hasTogglesInFlight)
     }
 }

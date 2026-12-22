@@ -366,5 +366,7 @@ schemes:
         PulpeUITests: all
     test:
       config: Local
+      # Same French pin as PulpeLocal: the tests read the app's French labels.
+      language: fr
       targets:
         - name: PulpeUITests
