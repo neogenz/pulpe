@@ -155,7 +155,7 @@ struct RealizedBalanceSheet: View {
 // MARK: - Checked Balance Card
 
 /// The pointed balance on the forest, and how much of the month is pointed: one dot per item.
-private struct CheckedBalanceCard: View {
+struct CheckedBalanceCard: View {
     let metrics: BudgetFormulas.Metrics
     let realizedMetrics: BudgetFormulas.RealizedMetrics
     let currency: SupportedCurrency
@@ -259,7 +259,9 @@ private struct CheckedBalanceCard: View {
         } else {
             LazyVGrid(
                 columns: Array(
-                    repeating: GridItem(.flexible(), spacing: DesignTokens.Spacing.xs),
+                    // A flexible column is at least 10pt by default: 25 of them pushed the whole
+                    // sheet past the edges of every iPhone narrower than 418pt.
+                    repeating: GridItem(.flexible(minimum: 0), spacing: DesignTokens.Spacing.xs),
                     count: DesignTokens.Chart.checkDotColumns
                 ),
                 alignment: .leading,
