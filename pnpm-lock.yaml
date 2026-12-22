@@ -520,8 +520,8 @@ importers:
         specifier: ^8.5.23
         version: 8.5.26
       posthog-js:
-        specifier: 1.449.2
-        version: 1.449.2(@types/react@19.2.18)(react@19.2.8)
+        specifier: 1.467.2
+        version: 1.467.2(@types/react@19.2.18)(react@19.2.8)
       pulpe-shared:
         specifier: workspace:*
         version: link:../shared
@@ -626,8 +626,8 @@ importers:
         specifier: 16.4.5
         version: 16.4.5(@opentelemetry/api@1.9.0)(@playwright/test@1.65.1)(@types/node@24.13.3)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(sass@1.104.1)
       posthog-js:
-        specifier: ^1.449.2
-        version: 1.449.2(@types/react@19.2.17)(react@19.2.8)
+        specifier: ^1.467.2
+        version: 1.467.2(@types/react@19.2.17)(react@19.2.8)
       react:
         specifier: ^19.2.8
         version: 19.2.8
@@ -3875,8 +3875,8 @@ packages:
   '@polka/url@1.0.0-next.29':
     resolution: {integrity: sha512-wwQAWhWSuHaag8c4q/KN/vCoeOJYshAIvMQwD4GpSb3OiZklFfvAgmj0VCBBImRpuF/aFgIRzllXlVX93Jevww==}
 
-  '@posthog/browser-common@0.11.0':
-    resolution: {integrity: sha512-aNj0D10kN/Owa39iyfrwHKg3XGIQq2azbTVa34uzQHJvlcnHphqIYB24qD4qFZqYjDvn1fKhWPA06p79WHUDpw==}
+  '@posthog/browser-common@0.16.15':
+    resolution: {integrity: sha512-9YrdLom/iJe2Ly/HUYnHUwXp9PX2hISZym31PoscXAqrqDWgyTJi7tqH1Ghisq9E0oH3j3/STtx934JLhiLy6A==}
 
   '@posthog/cli@0.18.10':
     resolution: {integrity: sha512-WFucXcIqUL35NkH4hVlch3TBSGRRAhjqvmh2/2z8sj+HsR7e+NUiG3QT5dy9Qs1C3hVe7uWkdNU6DKyKvONAXw==}
@@ -3892,6 +3892,9 @@ packages:
   '@posthog/core@1.67.3':
     resolution: {integrity: sha512-BAVJB+ADAjFNBVZKCRbMi5+WMJaSFHHIEId0/ebvAwhOVIMmK4mVrktGGjx9zJBHLe82JdQVVRhpaOwLgoBMgA==}
 
+  '@posthog/core@1.74.1':
+    resolution: {integrity: sha512-OTUJvP0UNvIKsrdlbKDswik6oH9AyyCKGbfekdvgqMrEcxrQ3NlAJopP2zyS6rfOLbE6ct8C4GNgRGVx1Dg2Fw==}
+
   '@posthog/react-native-plugin@2.13.1':
     resolution: {integrity: sha512-ZtH55ghSb3esO8nMEqMFJ1rc3/xyofq3U/sWKvn2OO7QGXANC2XEjDooa8WaWwPtzryAImanKGTmgs8LUAXf1A==}
     peerDependencies:
@@ -3900,6 +3903,9 @@ packages:
 
   '@posthog/types@1.425.1':
     resolution: {integrity: sha512-mh7jyQ5lN+XCeOnMdYkBEFtO/G0TxeLOKTWNH6E6OZjxS4nVM0Tb2xQt+FG5DCFM9qzL2HmuX6A793TwlJVDvw==}
+
+  '@posthog/types@1.430.2':
+    resolution: {integrity: sha512-lArG9BNKELOS0nf2POs5muxeouUjc8ZkLx/Dy5dVk0dLoL5v8UygaySyGfMdTlw9GsbLRspNVw+0Ctz86rYwCA==}
 
   '@radix-ui/primitive@1.1.7':
     resolution: {integrity: sha512-rqWnm76nYT8HoNNqEjpgJ7Pw/DrBj5iBTrmEPo6HTX5+VJyBNOqTdv4g89G63HuR5g0AaENoAcH7Is5fF2kZ8Q==}
@@ -10126,8 +10132,8 @@ packages:
     resolution: {integrity: sha512-RVHEU9/Pp1Fnjr/MpAJsZoADukCKhfIi15OunEYiGktIkYLkPVvC1sioWolGDS7XByMTx9m/IGbro0Js13zhnQ==}
     engines: {node: ^10 || ^12 || >=14}
 
-  posthog-js@1.449.2:
-    resolution: {integrity: sha512-vji+h92IHaLlFSEnRH1hwe8uLWGOdDUImmPXexj/+V7Xm7HTxIQisYE/Kom7Aaw4DRpzfdhQxiyAN1YVYR4G8Q==}
+  posthog-js@1.467.2:
+    resolution: {integrity: sha512-Tj+dR9aSLTrCDpSsyIUCRz7u1F3N2BudjrfmVepWhaooyjbwLfjoVNFUkOdEUNWyPNP98X99/fKpC3hOFn5W5g==}
     peerDependencies:
       '@types/react': '>=16.8.0'
       react: '>=16.8.0'
@@ -10293,9 +10299,6 @@ packages:
 
   quansync@0.2.10:
     resolution: {integrity: sha512-t41VRkMYbkHyCYmOvx/6URnN80H7k4X0lLdBMGsz+maAwrJQYB1djpV6vHrQIBE0WBSGqhtEHrK9U3DWWH8v7A==}
-
-  query-selector-shadow-dom@1.0.1:
-    resolution: {integrity: sha512-lT5yCqEBgfoMYpf3F2xQRK7zEr1rhIIZuceDK6+xRkJQ4NMbHTwXqk4NkwDwQMNqXgG9r9fyHnzwNVs6zV5KRw==}
 
   query-string@7.1.3:
     resolution: {integrity: sha512-hh2WYhq4fi8+b+/2Kg9CEge4fDPvHS534aOOvOZeQ3+Vf2mCFsaFBYj0i+iXcAq6I9Vzp5fjMFBlONvayDC1qg==}
@@ -15721,11 +15724,12 @@ snapshots:
 
   '@polka/url@1.0.0-next.29': {}
 
-  '@posthog/browser-common@0.11.0':
+  '@posthog/browser-common@0.16.15':
     dependencies:
-      '@posthog/core': 1.67.3
-      '@posthog/types': 1.425.1
+      '@posthog/core': 1.74.1
+      '@posthog/types': 1.430.2
       dompurify: 3.5.2
+      fflate: 0.4.9
       preact: 10.29.7
     transitivePeerDependencies:
       - preact-render-to-string
@@ -15749,12 +15753,18 @@ snapshots:
     dependencies:
       '@posthog/types': 1.425.1
 
+  '@posthog/core@1.74.1':
+    dependencies:
+      '@posthog/types': 1.430.2
+
   '@posthog/react-native-plugin@2.13.1(react-native@0.86.3(@babel/core@7.29.13)(@react-native/jest-preset@0.86.3(@babel/core@7.29.13)(react@19.2.3))(@react-native/metro-config@0.86.3(@babel/core@7.29.13))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)':
     dependencies:
       react: 19.2.3
       react-native: 0.86.3(@babel/core@7.29.13)(@react-native/jest-preset@0.86.3(@babel/core@7.29.13)(react@19.2.3))(@react-native/metro-config@0.86.3(@babel/core@7.29.13))(@types/react@19.2.18)(react@19.2.3)
 
   '@posthog/types@1.425.1': {}
+
+  '@posthog/types@1.430.2': {}
 
   '@radix-ui/primitive@1.1.7': {}
 
@@ -23122,16 +23132,15 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.2.2
 
-  posthog-js@1.449.2(@types/react@19.2.17)(react@19.2.8):
+  posthog-js@1.467.2(@types/react@19.2.17)(react@19.2.8):
     dependencies:
-      '@posthog/browser-common': 0.11.0
-      '@posthog/core': 1.67.3
-      '@posthog/types': 1.425.1
+      '@posthog/browser-common': 0.16.15
+      '@posthog/core': 1.74.1
+      '@posthog/types': 1.430.2
       core-js: 3.49.0
       dompurify: 3.5.2
       fflate: 0.4.9
       preact: 10.29.7
-      query-selector-shadow-dom: 1.0.1
       web-vitals: 6.2.3
       web-vitals-soft-navs: web-vitals@6.2.1
     optionalDependencies:
@@ -23140,16 +23149,15 @@ snapshots:
     transitivePeerDependencies:
       - preact-render-to-string
 
-  posthog-js@1.449.2(@types/react@19.2.18)(react@19.2.8):
+  posthog-js@1.467.2(@types/react@19.2.18)(react@19.2.8):
     dependencies:
-      '@posthog/browser-common': 0.11.0
-      '@posthog/core': 1.67.3
-      '@posthog/types': 1.425.1
+      '@posthog/browser-common': 0.16.15
+      '@posthog/core': 1.74.1
+      '@posthog/types': 1.430.2
       core-js: 3.49.0
       dompurify: 3.5.2
       fflate: 0.4.9
       preact: 10.29.7
-      query-selector-shadow-dom: 1.0.1
       web-vitals: 6.2.3
       web-vitals-soft-navs: web-vitals@6.2.1
     optionalDependencies:
@@ -23272,8 +23280,6 @@ snapshots:
       side-channel: 1.1.1
 
   quansync@0.2.10: {}
-
-  query-selector-shadow-dom@1.0.1: {}
 
   query-string@7.1.3:
     dependencies:
