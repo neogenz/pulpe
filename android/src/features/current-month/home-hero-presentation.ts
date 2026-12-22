@@ -15,7 +15,6 @@ import type { TrendedTrajectory } from "./current-month-view-model";
  * view is a sentence no test can read.
  */
 export type HeroVerdict = "gain" | "overrun" | "onPlan";
-export type HeroTone = "favorable" | "caution" | "deficit";
 type Translate = (key: string, options?: TranslateOptions) => string;
 
 export interface HeroPresentation {
@@ -23,7 +22,6 @@ export interface HeroPresentation {
   estimatedBalance: number;
   variance: number;
   verdict: HeroVerdict;
-  tone: HeroTone;
   /** The day the month left its plan, or null when it never did. */
   driftDate: Date | null;
 }
@@ -53,8 +51,6 @@ export function heroPresentation({
     estimatedBalance,
     variance,
     verdict,
-    tone:
-      estimatedBalance < 0 ? "deficit" : variance < 0 ? "caution" : "favorable",
     driftDate: trajectory?.driftDate ?? null,
   };
 }

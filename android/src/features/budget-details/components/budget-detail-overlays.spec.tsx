@@ -1,9 +1,15 @@
 import { buildCurrentMonthViewModel } from "@/features/current-month/current-month-view-model";
 import type { Transaction } from "pulpe-shared";
 import { createRef } from "react";
-import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
+import {
+  act,
+  fireEvent,
+  render,
+  waitFor,
+  within,
+} from "@testing-library/react-native";
 import { BackHandler } from "react-native";
-import { PaperProvider } from "react-native-paper";
+import { MD3LightTheme, PaperProvider } from "react-native-paper";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import {
@@ -171,6 +177,24 @@ it("offers the loose operation as the menu's second action", async () => {
     view.getByTestId("budget-add-activity", { includeHiddenElements: true }),
   );
   await waitFor(() => expect(view.getByText("add-activity")).toBeTruthy());
+});
+
+it("paints its round « + » in the colours of every other one, open or closed", async () => {
+  const { view } = await renderOverlays();
+  const { primary, onPrimary } = MD3LightTheme.colors;
+  const expectColours = () => {
+    expect(view.getByTestId("budget-add-container")).toHaveStyle({
+      backgroundColor: primary,
+    });
+    const icon = within(view.getByTestId("budget-add-content")).getByTestId(
+      "cross-fade-icon-current",
+    );
+    expect(icon.children[0]).toHaveStyle({ color: onPrimary });
+  };
+
+  expectColours();
+  await fireEvent.press(view.getByTestId("budget-add"));
+  expectColours();
 });
 
 it("folds the open speed dial on Back instead of leaving the budget", async () => {

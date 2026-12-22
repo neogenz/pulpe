@@ -92,7 +92,7 @@ route (`RouteStatusBar`).
 The home opens on paper under a centred `NavTitle` (the month, `Jour N sur M`, the eye and the
 account as round actions of `bar-actions.tsx`). Its figure is `HeroAmount size="home"`
 (Poppins ExtraBold 78, centred), « à dépenser d'ici le … » under it, then the verdict as one
-sentence whose key words sit on the highlight (`HighlightedSentence`: the catalog carries
+sentence in ink whose key words sit on the highlight (`HighlightedSentence`: the catalog carries
 `<mark>…</mark>`, so a translation chooses its own words). The verdict goes quiet, and so does
 the rhythm line, while forecasts are overrun or the month is short; a short month turns the figure
 ochre and offers « Couvrir avec mon épargne ». The chart runs edge to edge: an area under the real

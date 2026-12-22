@@ -76,7 +76,6 @@ export function HomeHeroCard({
 }: HomeHeroCardProps) {
   const hero = useHeroColors();
   const theme = useTheme();
-  const accent = useAccentColor(presentation);
   const { locale, t } = useTranslation();
   const ripple = useRipple();
   const areHidden = useAmountVisibility((state) => state.areAmountsHidden);
@@ -170,7 +169,7 @@ export function HomeHeroCard({
               style={{
                 ...BRAND_TYPE.verdict,
                 textAlign: "center",
-                color: startsFresh ? hero.ink : accent,
+                color: hero.ink,
               }}
             >
               {sentence}
@@ -227,26 +226,6 @@ export function HomeHeroCard({
       )}
     </View>
   );
-}
-
-/**
- * One accent for the verdict sentence and the projection. A month sitting
- * exactly on its plan takes the neutral ink: green is how this hero says
- * "better than planned", so spending it on "as planned" would leave nothing to
- * tell the two apart.
- */
-function useAccentColor(presentation: HeroPresentation): string {
-  const hero = useHeroColors();
-
-  if (presentation.verdict === "onPlan") return hero.ink;
-  switch (presentation.tone) {
-    case "favorable":
-      return hero.positive;
-    case "caution":
-      return hero.caution;
-    case "deficit":
-      return hero.deficit;
-  }
 }
 
 const styles = StyleSheet.create({

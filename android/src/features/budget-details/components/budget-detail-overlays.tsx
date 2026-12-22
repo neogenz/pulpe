@@ -171,6 +171,8 @@ export const BudgetDetailOverlays = forwardRef<
           !isLineSheetVisible && !isTransactionSheetVisible && edited === null
         }
         icon={isFabOpen ? "close" : "plus"}
+        color={theme.colors.onPrimary}
+        fabStyle={{ backgroundColor: theme.colors.primary }}
         onStateChange={({ open }) => setFabOpen(open)}
         // Above the month tabs, which sit one layer over the list: the scrim
         // has to dim the whole page, tabs included, while the menu is open.

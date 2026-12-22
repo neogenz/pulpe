@@ -50,7 +50,6 @@ function renderHero() {
         estimatedBalance: 1240.5,
         variance: 240.5,
         verdict: "gain",
-        tone: "favorable",
         driftDate: null,
       }}
       trajectory={trajectory}

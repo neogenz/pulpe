@@ -59,17 +59,6 @@ describe("heroPresentation", () => {
     expect(presentation.plannedBalance).toBe(2500);
     expect(presentation.driftDate).toBeNull();
   });
-
-  it("calls a month in the red a deficit even when it beat its plan", () => {
-    const presentation = heroPresentation({
-      estimatedBalance: -120,
-      fallbackPlannedBalance: -400,
-      trajectory: null,
-    });
-
-    expect(presentation.verdict).toBe("gain");
-    expect(presentation.tone).toBe("deficit");
-  });
 });
 
 describe("verdictSentence", () => {

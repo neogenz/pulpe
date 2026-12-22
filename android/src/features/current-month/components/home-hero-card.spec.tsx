@@ -28,7 +28,6 @@ const presentation: HeroPresentation = {
   estimatedBalance: 1240.5,
   variance: 240.5,
   verdict: "gain",
-  tone: "favorable",
   driftDate: null,
 };
 
@@ -115,7 +114,6 @@ it("turns a short month ochre, drops the sentence and offers the savings", async
       ...presentation,
       estimatedBalance: -71.5,
       verdict: "overrun",
-      tone: "deficit",
     },
     onCover,
   });
@@ -152,12 +150,22 @@ it("keeps the captions while the amounts are masked", async () => {
   expect(view.getByText("home.hero.chart.today")).toBeTruthy();
 });
 
-it("reads the verdict in the accent and the rhythm tail in the support ink", async () => {
+it.each(["gain", "overrun", "onPlan"] as const)(
+  "writes the %s sentence in ink: ochre is kept for what is exceeded",
+  async (verdict) => {
+    const view = await renderHero({
+      presentation: { ...presentation, verdict },
+    });
+
+    expect(
+      view.getByText(new RegExp(`^home\\.hero\\.verdict\\.${verdict}`)),
+    ).toHaveStyle({ color: HERO_COLORS.light.ink });
+  },
+);
+
+it("reads the rhythm tail in the support ink", async () => {
   const view = await renderHero({});
 
-  expect(view.getByText(/^home\.hero\.verdict\.gain/)).toHaveStyle({
-    color: HERO_COLORS.light.positive,
-  });
   expect(view.getByText(/home\.hero\.rhythm\.pace:/)).toHaveStyle({
     color: HERO_COLORS.light.support,
   });

@@ -187,8 +187,9 @@ export const ENTRY_COLORS = {
  * The V2 board tokens MD3 has no role for, from `Color+Pulpe.swift`. Green
  * acts, ink reads, ocre says « dépassé »: `accentWash` is the fill of a
  * selected chip or a secondary action, `sunk` a recessed block, `overWash` the
- * ground under an ocre label, `coral` a deficit, `pointRing` the ring of a
- * circle not pointed yet, `ink3` a placeholder or a struck-through figure.
+ * ground under an ocre label, `coral` a share of the net worth, `pointRing` the
+ * ring of a circle not pointed yet, `ink3` a placeholder or a struck-through
+ * figure.
  */
 export const V2_COLORS = {
   light: {
@@ -238,10 +239,10 @@ export const V2_COLORS = {
 
 /**
  * The hero: since the V2 boards it is a white card on the canvas, not a forest.
- * Ink reads, green is the one accent, ocre says « dépassé » and coral a
- * deficit — the verdict is still read in the sentence and one accent, never in
- * the surface turning colour. `surfaceTop` is the canvas the app bar and the
- * hero's margin sit on; `surface` is the card.
+ * Ink reads, the state sentence included, green is the one accent, and ocre
+ * says « dépassé » or « à combler ». The surface never turns colour.
+ * `surfaceTop` is the canvas the app bar and the hero's margin sit on;
+ * `surface` is the card.
  */
 export const HERO_COLORS = {
   light: {
@@ -256,7 +257,6 @@ export const HERO_COLORS = {
     muted: "#77706A",
     positive: "#006E25",
     caution: "#905800",
-    deficit: "#C45028",
     info: "#0061A6",
   },
   dark: {
@@ -269,7 +269,6 @@ export const HERO_COLORS = {
     muted: "#A39C94",
     positive: "#7EDB83",
     caution: "#E5A33A",
-    deficit: "#E8825A",
     info: "#5AA8E0",
   },
 } as const;
