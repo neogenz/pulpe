@@ -110,6 +110,35 @@ export function replacingAmount(
   };
 }
 
+/**
+ * The same month without some of its prévisions. Their movements stay, free, on
+ * the account the prévision was on: `carry_account_to_freed_transactions`.
+ */
+export function withoutLines(
+  ledger: MonthLedger,
+  lineIds: ReadonlySet<string>,
+): MonthLedger {
+  const removed = new Map(
+    ledger.lines
+      .filter((line) => lineIds.has(line.id))
+      .map((line) => [line.id, line]),
+  );
+  return {
+    ...ledger,
+    lines: ledger.lines.filter((line) => !removed.has(line.id)),
+    transactions: ledger.transactions.map((transaction) => {
+      const line = removed.get(transaction.budgetLineId ?? "");
+      return line === undefined
+        ? transaction
+        : {
+            ...transaction,
+            budgetLineId: null,
+            accountId: line.accountId ?? transaction.accountId,
+          };
+    }),
+  };
+}
+
 /** What the announcements know of the accounts: empty with the flag off. */
 export interface EffectContext {
   accounts: readonly Asset[];

@@ -89,8 +89,9 @@ export const TREND_ICONS = {
 /** A figure shown before and after draws its own trend; without both, the tone says it. */
 function trendOf(before?: number, after?: number): ImpactTone | null {
   if (before === undefined || after === undefined) return null;
-  if (after === before) return "neutral";
-  return after > before ? "ok" : "over";
+  const change = moneyDifference(after, before);
+  if (change === 0) return "neutral";
+  return change > 0 ? "ok" : "over";
 }
 
 /**

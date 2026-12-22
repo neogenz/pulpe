@@ -304,6 +304,17 @@ it("opens on the first month without a budget", async () => {
   expect(view.getByLabelText("budgets.plan.submit:12")).toBeTruthy();
 });
 
+it("keeps the range it sent while the months it created come in", async () => {
+  const view = await render(<PlanBudgetsScreen />);
+  await fireEvent.press(view.getByLabelText("budgets.plan.submit:12"));
+
+  mockBudgets.data = [9, 10, 11].map((month) => ({ month, year: 2026 }));
+  await view.rerender(<PlanBudgetsScreen />);
+
+  expect(view.getByText("2026-9 2026")).toBeTruthy();
+  expect(view.getByText("2027-8 2027")).toBeTruthy();
+});
+
 it("marks the months that are already there and creates only the others", async () => {
   mockBudgets.data = [{ month: 10, year: 2026 }];
   const view = await render(<PlanBudgetsScreen />);

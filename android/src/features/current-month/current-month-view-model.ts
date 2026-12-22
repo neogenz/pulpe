@@ -267,10 +267,7 @@ function summarizeRealized(
     displayLines,
     transactions,
   );
-  const realizedSavings = BudgetFormulas.calculateRealizedSavings(
-    displayLines,
-    transactions,
-  );
+  const realizedSavings = realizedSavingsOf(displayLines, transactions);
 
   return {
     realizedIncome,
@@ -407,10 +404,7 @@ function summarizeSavings(
     (line) => line.kind === "saving" && line.isRollover !== true,
   );
   const totalPlanned = savingLines.reduce((sum, line) => sum + line.amount, 0);
-  const totalRealized = BudgetFormulas.calculateRealizedSavings(
-    budgetLines,
-    transactions,
-  );
+  const totalRealized = realizedSavingsOf(budgetLines, transactions);
   const progressPercentage =
     totalPlanned > 0
       ? Math.max(0, Math.min((totalRealized / totalPlanned) * PERCENT, PERCENT))
@@ -489,4 +483,22 @@ function byTransactionDateDesc(a: Transaction, b: Transaction): number {
 function byKindThenNewest(a: BudgetLine, b: BudgetLine): number {
   const kindDelta = KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind);
   return kindDelta !== 0 ? kindDelta : b.createdAt.localeCompare(a.createdAt);
+}
+
+/** The shared formula reads the prévisions alone: a pointed saving without one adds to it. */
+function realizedSavingsOf(
+  budgetLines: BudgetLine[],
+  transactions: Transaction[],
+): number {
+  return transactions
+    .filter(
+      (transaction) =>
+        transaction.kind === "saving" &&
+        !transaction.budgetLineId &&
+        !isUnchecked(transaction),
+    )
+    .reduce(
+      (sum, transaction) => sum + transaction.amount,
+      BudgetFormulas.calculateRealizedSavings(budgetLines, transactions),
+    );
 }

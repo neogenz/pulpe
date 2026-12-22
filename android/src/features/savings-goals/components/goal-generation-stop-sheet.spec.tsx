@@ -5,7 +5,7 @@ import { setLocale } from "@/core/i18n/locale-store";
 
 import { GoalGenerationStopSheet } from "./goal-generation-stop-sheet";
 
-const mockAvailable = jest.fn((_month: unknown, _increase: number) => ({
+const mockAvailable = jest.fn((_first: unknown, _lines: unknown) => ({
   before: 1000,
   after: 1500,
   delta: 500,
@@ -21,8 +21,8 @@ jest.mock("@/core/ui/sheet", () => {
   };
 });
 jest.mock("../goal-impact", () => ({
-  useAvailableAfterSaving: (month: unknown, increase: number) =>
-    mockAvailable(month, increase),
+  useAvailableAfterRemoving: (first: unknown, all: unknown) =>
+    mockAvailable(first, all),
 }));
 jest.mock("../goals-queries", () => ({
   useStopSavingsGoalGeneration: () => ({ isPending: false, isError: false }),
@@ -60,8 +60,5 @@ it("names the goal, groups its months and says what taking them out gives back t
   expect(
     view.getByText(/Les 3’200 déjà épargnés restent de côté/),
   ).toBeTruthy();
-  expect(mockAvailable).toHaveBeenCalledWith(
-    { month: 8, year: 2027, hasBudget: true },
-    -500,
-  );
+  expect(mockAvailable).toHaveBeenCalledWith(lines[0], lines);
 });

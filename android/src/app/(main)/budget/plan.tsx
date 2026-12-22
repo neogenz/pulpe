@@ -131,6 +131,9 @@ export default function PlanBudgetsScreen() {
 
   function submit() {
     if (selectedTemplateId === null || created < 1) return;
+    // The months it creates would move the default range while the screen closes.
+    setChosenStart(start);
+    setChosenEnd(end);
     generate.mutate(
       {
         templateId: selectedTemplateId,

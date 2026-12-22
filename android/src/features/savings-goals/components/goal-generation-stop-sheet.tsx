@@ -22,7 +22,7 @@ import {
   impactBlockFor,
 } from "@/features/budget-details/components/impact-confirm-sheet";
 
-import { useAvailableAfterSaving } from "../goal-impact";
+import { useAvailableAfterRemoving } from "../goal-impact";
 import { futureLineRuns } from "../goal-presentation";
 import { useStopSavingsGoalGeneration } from "../goals-queries";
 
@@ -72,16 +72,7 @@ export function GoalGenerationStopSheet({
   );
   const firstMonthName =
     first === undefined ? "" : formatMonthName(first.month, first.year, locale);
-  const impact = useAvailableAfterSaving(
-    {
-      month: first?.month ?? 1,
-      year: first?.year ?? 0,
-      hasBudget: first !== undefined,
-    },
-    -lines
-      .filter((line) => line.month === first?.month && line.year === first.year)
-      .reduce((sum, line) => sum + line.amount, 0),
-  );
+  const impact = useAvailableAfterRemoving(first, lines);
   const total = lines.reduce((sum, line) => sum + line.amount, 0);
 
   function dismiss() {

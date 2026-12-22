@@ -1,4 +1,4 @@
-import { Link, useRouter } from "expo-router";
+import { Link, useIsFocused, useRouter } from "expo-router";
 import { useState } from "react";
 import { Linking, StyleSheet, Text, View } from "react-native";
 import { IconButton, useTheme } from "react-native-paper";
@@ -106,7 +106,8 @@ export default function SignInScreen() {
   }
 
   const isBusy = pending !== null;
-  const isTyping = keyboardHeight > 0;
+  // « Mot de passe oublié » opens over this page, with a keyboard of its own.
+  const isTyping = useIsFocused() && keyboardHeight > 0;
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>

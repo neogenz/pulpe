@@ -148,14 +148,22 @@ const OFF_SCREEN = -9999;
  * currency however many digits there are, and the words follow it, held inside
  * the row when the figure is long. Mirror of `HandNotePlacement` on iOS.
  */
-export function notePlacement(figureEnd: number, rowWidth: number) {
+export function notePlacement(
+  figureEnd: number,
+  rowWidth: number,
+  wordsWidth = 0,
+) {
   const arrowTip = Math.min(figureEnd + TIP_GAP, rowWidth - TAIL_REACH);
   return {
     arrowTip,
-    // Never short of the arrow's tail, which leaves from under the words.
-    textEnd: Math.min(
-      arrowTip + TEXT_REACH,
-      Math.max(rowWidth - TEXT_INSET, arrowTip + TAIL_REACH),
+    // Never short of the arrow's tail, which leaves from under the words, nor of
+    // their own width: beside a short figure they would start off the screen.
+    textEnd: Math.max(
+      wordsWidth,
+      Math.min(
+        arrowTip + TEXT_REACH,
+        Math.max(rowWidth - TEXT_INSET, arrowTip + TAIL_REACH),
+      ),
     ),
   };
 }
@@ -169,7 +177,8 @@ function NotedFigure({
 }) {
   const [rowWidth, setRowWidth] = useState(0);
   const [figureEnd, setFigureEnd] = useState(0);
-  const { arrowTip, textEnd } = notePlacement(figureEnd, rowWidth);
+  const [wordsWidth, setWordsWidth] = useState(0);
+  const { arrowTip, textEnd } = notePlacement(figureEnd, rowWidth, wordsWidth);
   const isMeasured = rowWidth > 0 && figureEnd > 0;
   const widthOf = (event: LayoutChangeEvent) => event.nativeEvent.layout.width;
 
@@ -184,6 +193,7 @@ function NotedFigure({
       </View>
       <View
         testID="figure-note-words"
+        onLayout={(event) => setWordsWidth(widthOf(event))}
         style={[
           styles.noteWords,
           { right: isMeasured ? rowWidth - textEnd : OFF_SCREEN },

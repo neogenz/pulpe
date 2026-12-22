@@ -1,5 +1,5 @@
 import { fireEvent, render } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { PaperProvider } from "react-native-paper";
 
 import { ChoiceChip } from "./choice-chip";
@@ -48,6 +48,24 @@ describe("FormRow", () => {
 
     expect(widthOf(beside, "Échéance")).toBe("65%");
     expect(widthOf(alone, "Rappel")).toBeUndefined();
+  });
+
+  it("wraps a long label rather than push a control or an amount out of the card", async () => {
+    const shrinkOf = async (row: React.ReactElement, text: string) => {
+      const view = await render(inProvider(row));
+      return StyleSheet.flatten(view.getByText(text).parent!.props.style)
+        .flexShrink;
+    };
+
+    expect(
+      await shrinkOf(
+        <FormRow label="À venir" trailing={<View />} />,
+        "À venir",
+      ),
+    ).toBe(1);
+    expect(
+      await shrinkOf(<FormRow label="Échéance" value="2027" />, "Échéance"),
+    ).toBe(0);
   });
 
   // The label stops at its cap: without this, « Aucun › » stood 30 dp short of the edge.

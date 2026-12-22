@@ -139,7 +139,8 @@ function offerUndo(context: UndoContext, target: ToggleTarget, name: string) {
 /** The carry-over line of Revenus, already worded. */
 interface RolloverView {
   title: string;
-  subtitle: string;
+  /** Absent while the budget it comes from is not known. */
+  subtitle?: string;
   amount: string;
   amountLabel: string;
   /** Absent when there is no earlier budget to open. */
@@ -331,6 +332,11 @@ export default function BudgetDetailScreen() {
   const details = useBudgetDetails(id);
   const viewedBudget = details.data?.budget;
   const budgetPeriods = useBudgetPeriods(viewedBudget?.year ?? null);
+  // The budget the carry-over comes from: any earlier one, when months were skipped.
+  const isPreviousInYear =
+    !viewedBudget?.previousBudgetId ||
+    budgetPeriods.data === undefined ||
+    budgetPeriods.data.some(({ id }) => id === viewedBudget.previousBudgetId);
   const boundaryPeriods = useBudgetPeriods(
     viewedBudget === undefined
       ? null
@@ -338,7 +344,9 @@ export default function BudgetDetailScreen() {
         ? viewedBudget.year - 1
         : viewedBudget.month === 12
           ? viewedBudget.year + 1
-          : null,
+          : isPreviousInYear
+            ? null
+            : viewedBudget.year - 1,
   );
   const tags = useTags();
   const linkedAssets = useNetWorth(useFeatureFlag(FEATURE_FLAGS.NET_WORTH));
@@ -594,13 +602,12 @@ export default function BudgetDetailScreen() {
   );
   const totals = sectionTotals(metrics);
 
-  // The month before, named where the carry-over line speaks of it.
   const rollover = budget.rollover ?? 0;
-  const previousMonthName = formatMonthName(
-    budget.month === 1 ? 12 : budget.month - 1,
-    budget.month === 1 ? budget.year - 1 : budget.year,
-    locale,
-  );
+  const source = months.find(({ id }) => id === budget.previousBudgetId);
+  const sourceMonthName =
+    source?.month === undefined || source.year === undefined
+      ? null
+      : formatMonthName(source.month, source.year, locale);
   const hasRolloverRow =
     moneyDifference(rollover, 0) !== 0 &&
     filters.search === "" &&
@@ -608,17 +615,22 @@ export default function BudgetDetailScreen() {
     (filters.kind === "all" || filters.kind === "income");
   const rolloverView: RolloverView | null = hasRolloverRow
     ? {
-        title: t(
-          elidesMonth(previousMonthName)
-            ? "budgets.detail.rollover.titleElided"
-            : "budgets.detail.rollover.title",
-          { month: previousMonthName },
-        ),
+        title:
+          sourceMonthName === null
+            ? t("home.recap.reportUnknown")
+            : t(
+                elidesMonth(sourceMonthName)
+                  ? "budgets.detail.rollover.titleElided"
+                  : "budgets.detail.rollover.title",
+                { month: sourceMonthName },
+              ),
         subtitle: isUpcoming
           ? t("budgets.detail.rollover.estimated", {
               month: formatMonthName(liveMonth, budget.year, locale),
             })
-          : t("budgets.detail.rollover.subtitle", { month: previousMonthName }),
+          : sourceMonthName === null
+            ? undefined
+            : t("budgets.detail.rollover.subtitle", { month: sourceMonthName }),
         amount: signedAmount(rollover, currency),
         amountLabel: formatCurrency(rollover, currency),
         previousBudgetId: budget.previousBudgetId ?? null,

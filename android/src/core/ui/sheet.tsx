@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Modal,
   Pressable,
@@ -27,16 +27,6 @@ import {
 import { useRipple } from "./ripple";
 import { useSheetColors, useV2Colors } from "./scheme-colors";
 import { BRAND_TYPE, RADIUS, SHEET, SPACING, TOUCH_TARGET } from "./theme";
-
-/**
- * Keeps a whole block of the sheet on screen while it holds the focus, not just
- * its text field: the tags that match what is being typed, say. Pass the block
- * on focus and `null` on blur; the sheet scrolls it back into view each time
- * the keyboard or the content resizes the body. A plain field takes `FieldBlock`.
- */
-export function useRevealInSheet() {
-  return useContext(RevealContext);
-}
 
 interface FormModalProps {
   isVisible: boolean;

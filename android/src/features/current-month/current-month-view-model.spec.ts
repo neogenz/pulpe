@@ -420,6 +420,52 @@ describe("savings", () => {
   });
 });
 
+/** Put aside straight from the « + », with no prévision behind it. */
+const freeSaving = (overrides: Partial<Transaction> = {}) =>
+  transaction({
+    id: "free-saving",
+    kind: "saving",
+    amount: 200,
+    checkedAt: "2026-08-10T00:00:00.000Z",
+    ...overrides,
+  });
+
+describe("a saving without a prévision", () => {
+  const planned = line({
+    id: "savings",
+    kind: "saving",
+    amount: 300,
+    checkedAt: "2026-08-05T00:00:00.000Z",
+  });
+
+  it("counts as put aside once pointed, never as spent", () => {
+    const { realized } = viewModelOf([planned], [freeSaving()]);
+
+    expect(realized.realizedExpenses).toBe(500);
+    expect(realized.realizedSavings).toBe(500);
+    expect(realized.realizedSpending).toBe(0);
+  });
+
+  it("waits to be pointed, and an attached one is not counted twice", () => {
+    const { realized } = viewModelOf(
+      [planned],
+      [
+        freeSaving({ id: "unpointed", checkedAt: null }),
+        freeSaving({ id: "attached", budgetLineId: "savings" }),
+      ],
+    );
+
+    expect(realized.realizedSavings).toBe(300);
+  });
+
+  it("adds to what the month put aside", () => {
+    expect(viewModelOf([planned], [freeSaving()]).savings).toEqual({
+      totalRealized: 500,
+      isComplete: true,
+    });
+  });
+});
+
 describe("realized", () => {
   it("carries the report in the balance, never in what was pointed", () => {
     const model = viewModelOf(

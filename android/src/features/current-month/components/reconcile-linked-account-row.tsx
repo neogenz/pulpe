@@ -1,5 +1,4 @@
 import { CURRENCY_METADATA, type SupportedCurrency } from "pulpe-shared";
-import { useRef } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
 import { IconButton, Text, useTheme } from "react-native-paper";
 
@@ -7,8 +6,7 @@ import { useTranslation } from "@/core/i18n/locale-store";
 import { FieldError } from "@/core/ui/field-error";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { SegmentedPicker } from "@/core/ui/segmented-picker";
-import { useFieldAutoFocus } from "@/core/ui/keyboard-scroll";
-import { useRevealInSheet } from "@/core/ui/sheet";
+import { FieldBlock, useFieldAutoFocus } from "@/core/ui/keyboard-scroll";
 import { SheetTextField } from "@/core/ui/sheet-parts";
 import {
   RADIUS,
@@ -70,13 +68,6 @@ export function ReconcileAccountRow({
   const isLinked = row.account.kind === "asset";
   const isOwed = row.side === "owe";
   const amountFocus = useFieldAutoFocus<TextInput>(autoFocus && isLinked);
-  // A focused field brings its whole row above the footer and the keyboard.
-  const card = useRef<View>(null);
-  const reveal = useRevealInSheet();
-  function focus() {
-    reveal(card.current);
-    onFocus?.();
-  }
   const symbol = CURRENCY_METADATA[currency].symbol;
   const name =
     row.label.trim() === ""
@@ -93,11 +84,8 @@ export function ReconcileAccountRow({
         accessibilityLabel={t("home.reconcile.accounts.amountOf", { name })}
         value={row.amountText}
         onChangeText={(amountText) => onChange({ amountText })}
-        onFocus={focus}
-        onBlur={() => {
-          reveal(null);
-          onLeaveAmount();
-        }}
+        onFocus={onFocus}
+        onBlur={onLeaveAmount}
         keyboardType="numeric"
         placeholder="0"
         placeholderTextColor={v2.ink3}
@@ -122,7 +110,8 @@ export function ReconcileAccountRow({
   );
 
   return (
-    <View ref={card} style={styles.row}>
+    // A focused field brings its whole row above the footer and the keyboard.
+    <FieldBlock style={styles.row}>
       {isLinked ? (
         <View style={styles.line}>
           <View style={styles.grow}>
@@ -164,8 +153,7 @@ export function ReconcileAccountRow({
                 onChangeText={(label) => onChange({ label })}
                 maxLength={ACCOUNT_NAME_MAX_LENGTH}
                 autoFocus={autoFocus}
-                onFocus={focus}
-                onBlur={() => reveal(null)}
+                onFocus={onFocus}
               />
             </View>
             <RemoveButton
@@ -204,7 +192,7 @@ export function ReconcileAccountRow({
           {t("home.reconcile.accounts.cardCaption")}
         </Text>
       )}
-    </View>
+    </FieldBlock>
   );
 }
 

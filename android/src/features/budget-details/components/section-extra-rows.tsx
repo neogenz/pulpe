@@ -21,7 +21,7 @@ const DISC = 28;
 
 interface RolloverRowProps {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   /** Printed amount, signed: « +340 ». */
   amount: string;
   /** Spoken in full, currency included. */
@@ -31,7 +31,7 @@ interface RolloverRowProps {
 }
 
 /**
- * What the month before left, as the first line of Revenus: a grey disc with
+ * What an earlier month left, as the first line of Revenus: a grey disc with
  * the undo mark, the amount, and a chevron when it opens that month.
  */
 export function RolloverRow({
@@ -50,7 +50,9 @@ export function RolloverRow({
       title={title}
       subtitle={subtitle}
       onPress={onPress}
-      accessibilityLabel={`${title}, ${subtitle}, ${amountLabel}`}
+      accessibilityLabel={[title, subtitle, amountLabel]
+        .filter(Boolean)
+        .join(", ")}
       leading={
         <View style={[styles.disc, { backgroundColor: v2.sunk }]}>
           <MaterialCommunityIcons

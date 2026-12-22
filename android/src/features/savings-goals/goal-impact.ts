@@ -1,4 +1,4 @@
-import { moneyDifference } from "pulpe-shared";
+import { moneyDifference, type SavingsGoalFutureLine } from "pulpe-shared";
 
 import {
   useBudgetDetails,
@@ -7,6 +7,7 @@ import {
 import {
   impactBetween,
   monthOf,
+  withoutLines,
   type DisponibleImpact,
 } from "@/features/budget-details/month-impact";
 import { selectBudgetIdForPeriod } from "@/features/current-month/current-month-view-model";
@@ -22,6 +23,33 @@ interface MonthRef {
   hasBudget: boolean;
 }
 
+function useMonthDetails(period: { month: number; year: number } | null) {
+  const periods = useBudgetPeriods(period?.year ?? null);
+  return useBudgetDetails(
+    period !== null && periods.data !== undefined
+      ? selectBudgetIdForPeriod(periods.data, period)
+      : null,
+  );
+}
+
+/**
+ * What the first month touched becomes once its prévisions among `lines` are
+ * taken out: the movements they held still count, so it gives back only what
+ * was planned beyond them. `null` while that month is loading.
+ */
+export function useAvailableAfterRemoving(
+  first: SavingsGoalFutureLine | undefined,
+  lines: SavingsGoalFutureLine[],
+): DisponibleImpact | null {
+  const details = useMonthDetails(first ?? null);
+  if (details.data === undefined) return null;
+  const month = monthOf(details.data);
+  return impactBetween(
+    month,
+    withoutLines(month, new Set(lines.map((line) => line.budgetLineId))),
+  );
+}
+
 /**
  * What a month's « disponible » becomes when its savings go up by `increase`
  * (negative: down). A month with a budget reads its own ledger; one without
@@ -32,12 +60,7 @@ export function useAvailableAfterSaving(
   { month, year, hasBudget }: MonthRef,
   increase: number,
 ): DisponibleImpact | null {
-  const periods = useBudgetPeriods(hasBudget ? year : null);
-  const budgetId =
-    hasBudget && periods.data !== undefined
-      ? selectBudgetIdForPeriod(periods.data, { month, year })
-      : null;
-  const details = useBudgetDetails(budgetId);
+  const details = useMonthDetails(hasBudget ? { month, year } : null);
   const templates = useTemplates();
   const defaultId = templates.data?.find((template) => template.isDefault)?.id;
   const summaries = useTemplateSummaries(

@@ -11,7 +11,9 @@ jest.mock("@/core/ui/keyboard-inset", () => ({
   ...jest.requireActual("@/core/ui/keyboard-inset"),
   useKeyboardHeight: () => mockKeyboardHeight,
 }));
+let mockIsFocused = true;
 jest.mock("expo-router", () => ({
+  useIsFocused: () => mockIsFocused,
   Link: ({ children }: { children: React.ReactNode }) => children,
   useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
 }));
@@ -50,6 +52,7 @@ const page = () => (
 beforeEach(() => {
   jest.clearAllMocks();
   mockKeyboardHeight = 0;
+  mockIsFocused = true;
 });
 
 it("keeps only its title in the header while typing, to leave room for the error and the button", async () => {
@@ -61,6 +64,15 @@ it("keeps only its title in the header while typing, to leave room for the error
 
   expect(view.getByText("auth.signIn.title")).toBeOnTheScreen();
   expect(view.queryByText("auth.signIn.subtitle")).toBeNull();
+});
+
+it("stays still behind « Mot de passe oublié », whose keyboard is not its own", async () => {
+  mockIsFocused = false;
+  mockKeyboardHeight = 300;
+  const view = await render(page());
+
+  expect(view.getByText("auth.signIn.subtitle")).toBeOnTheScreen();
+  expect(view.getByTestId("keyboard-scroll")).toHaveStyle({ marginBottom: 0 });
 });
 
 it("underlines the two legal links, not the « et » between them", async () => {

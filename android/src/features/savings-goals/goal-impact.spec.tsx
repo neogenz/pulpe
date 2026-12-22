@@ -1,14 +1,19 @@
 import { renderHook } from "@testing-library/react-native";
 
-import { useAvailableAfterSaving } from "./goal-impact";
+import {
+  useAvailableAfterRemoving,
+  useAvailableAfterSaving,
+} from "./goal-impact";
 
 interface Line {
-  kind: "income" | "expense";
+  kind: "income" | "expense" | "saving";
   amount: number;
 }
 
 let mockPeriods: { id: string; month: number; year: number }[] | undefined;
 let mockLedger: Line[] | undefined;
+let mockMovements: object[] = [];
+let mockSeparated: object[] = [];
 let mockTemplates: { id: string; isDefault: boolean }[] | undefined;
 let mockSummaries = new Map<string, { available: number }>();
 
@@ -27,8 +32,8 @@ jest.mock("@/features/budgets/budget-queries", () => ({
               checkedAt: null,
               ...line,
             })),
-            transactions: [],
-            separatedAccounts: [],
+            transactions: mockMovements,
+            separatedAccounts: mockSeparated,
           },
   }),
 }));
@@ -38,6 +43,8 @@ jest.mock("@/features/templates/template-queries", () => ({
 }));
 
 beforeEach(() => {
+  mockMovements = [];
+  mockSeparated = [];
   mockPeriods = [{ id: "budget-nov", month: 11, year: 2026 }];
   mockLedger = [
     { kind: "income", amount: 5000 },
@@ -96,4 +103,89 @@ it("announces no figure without a default model or before its lines arrive", asy
 
   mockTemplates = undefined;
   expect(await impact(false, 50)).toBeNull();
+});
+
+describe("taking a goal's forecasts out", () => {
+  const removed = (budgetLineId: string, month = 11) => ({
+    budgetLineId,
+    month,
+    year: 2026,
+    amount: 500,
+  });
+  const movement = (amount: number, budgetLineId: string) => ({
+    id: `movement-${budgetLineId}`,
+    budgetLineId,
+    name: "Virement",
+    kind: "saving",
+    amount,
+    checkedAt: null,
+  });
+  async function afterRemoving(...lines: ReturnType<typeof removed>[]) {
+    const { result } = await renderHook(() =>
+      useAvailableAfterRemoving(lines[0], lines),
+    );
+    return result.current;
+  }
+
+  beforeEach(() => {
+    mockLedger = [
+      { kind: "income", amount: 1500 },
+      { kind: "saving", amount: 500 },
+    ];
+  });
+
+  it("gives back what was planned and not moved yet", async () => {
+    expect(await afterRemoving(removed("line-1"))).toMatchObject({
+      before: 1000,
+      after: 1500,
+      tone: "ok",
+    });
+  });
+
+  it("gives back nothing of what already moved: those movements still count", async () => {
+    mockMovements = [movement(500, "line-1")];
+    expect(await afterRemoving(removed("line-1"))).toMatchObject({
+      before: 1000,
+      after: 1000,
+      delta: 0,
+    });
+
+    mockMovements = [movement(200, "line-1")];
+    expect(await afterRemoving(removed("line-1"))).toMatchObject({
+      after: 1300,
+    });
+  });
+
+  it("changes nothing in the budget for a forecast on a separate account", async () => {
+    mockLedger = [{ kind: "income", amount: 1500 }];
+    mockSeparated = [
+      {
+        accountId: "chantier",
+        accountName: "Chantier",
+        budgetLines: [
+          {
+            id: "apart",
+            name: "apart",
+            kind: "saving",
+            amount: 500,
+            accountId: "chantier",
+            checkedAt: null,
+          },
+        ],
+        // Attached, it says no account of its own: it follows its forecast's.
+        transactions: [movement(300, "apart")],
+      },
+    ];
+
+    expect(await afterRemoving(removed("apart"))).toMatchObject({
+      before: 1500,
+      after: 1500,
+    });
+  });
+
+  it("announces nothing while the month is loading, nor without a forecast", async () => {
+    mockLedger = undefined;
+    expect(await afterRemoving(removed("line-1"))).toBeNull();
+    expect(await afterRemoving()).toBeNull();
+  });
 });

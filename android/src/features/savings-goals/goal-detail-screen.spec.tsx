@@ -73,7 +73,10 @@ jest.mock("@/features/current-month/current-month-queries", () => ({
     payDayOfMonth: null,
   }),
 }));
-jest.mock("./goal-impact", () => ({ useAvailableAfterSaving: () => null }));
+jest.mock("./goal-impact", () => ({
+  useAvailableAfterSaving: () => null,
+  useAvailableAfterRemoving: () => null,
+}));
 jest.mock("@/core/ui/sheet", () => {
   const { Text, View } = jest.requireActual("react-native");
   return {

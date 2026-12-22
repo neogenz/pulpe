@@ -378,9 +378,10 @@ const styles = StyleSheet.create({
     minHeight: SHEET.rowHeight,
     paddingVertical: SPACING.sm,
   },
-  // The label keeps its words whole up to two thirds of the row; the value takes what is left and wraps at large text sizes.
-  rowText: { flexGrow: 1, flexShrink: 0, gap: SPACING.xxs },
-  rowTextBesideValue: { maxWidth: "65%" },
+  // Beside a control or an amount, the words wrap rather than push it out of the card.
+  rowText: { flexGrow: 1, flexShrink: 1, gap: SPACING.xxs },
+  // Beside a value, the label keeps its words whole up to two thirds of the row; the value takes what is left and wraps at large text sizes.
+  rowTextBesideValue: { flexShrink: 0, maxWidth: "65%" },
   rowLabel: { fontSize: 16, lineHeight: 22 },
   bold: { fontWeight: "700" },
   valueBold: { fontWeight: "600" },

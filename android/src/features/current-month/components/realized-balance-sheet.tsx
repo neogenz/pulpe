@@ -205,7 +205,11 @@ function BridgeCard({
       label: t("home.realized.bridge.outgoing"),
       value: outgoing,
       printed: signed(-outgoing),
-      caption: t("home.realized.bridge.outgoingCaption"),
+      // Income received beyond the plan is part of the gap, and no expense.
+      caption:
+        moneyDifference(realized.realizedIncome, metrics.totalIncome) <= 0
+          ? t("home.realized.bridge.outgoingCaption")
+          : undefined,
     },
   ].filter(({ value }, index) => index === 0 || value > 0);
 

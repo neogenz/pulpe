@@ -31,6 +31,7 @@ const mockSettings = {
   isError: false,
   refetch: mockSettingsRefetch,
 };
+const mockTranslate = jest.fn((key: string, _options?: object) => key);
 const mockPeriodsByYear = new Map<
   number,
   { id: string; month: number; year: number }[]
@@ -196,7 +197,7 @@ jest.mock("@/core/ui/amount-visibility", () => ({
   areAmountsHidden: () => false,
 }));
 jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
+  useTranslation: () => ({ locale: "fr", t: mockTranslate }),
 }));
 jest.mock("@/core/ui/date-format", () => ({
   capitalizeFirst: (text: string) => text,
@@ -1038,6 +1039,10 @@ describe("the month's sections", () => {
     details.budget.rollover = rollover;
     details.budget.previousBudgetId = rollover === 0 ? null : "budget-0";
     mockDetails.data = details;
+    mockPeriodsByYear.set(2026, [
+      { id: "budget-0", month: 7, year: 2026 },
+      { id: "budget-1", month: 8, year: 2026 },
+    ]);
     return details;
   }
 
@@ -1091,6 +1096,47 @@ describe("the month's sections", () => {
     await fireEvent.press(row);
 
     expect(router.push).toHaveBeenCalledWith("/budget/budget-0");
+  });
+
+  it("names the budget the carry-over comes from, not the skipped month before", async () => {
+    monthWith(340);
+    mockPeriodsByYear.set(2026, [
+      { id: "budget-0", month: 5, year: 2026 },
+      { id: "budget-1", month: 8, year: 2026 },
+    ]);
+    const view = await render(<BudgetDetailScreen />);
+
+    expect(view.getByText(/^rollover:/)).toBeTruthy();
+    expect(mockTranslate).toHaveBeenCalledWith(
+      "budgets.detail.rollover.title",
+      {
+        month: "2026-5",
+      },
+    );
+  });
+
+  it("looks for that budget in the year before when this one holds none earlier", async () => {
+    monthWith(340);
+    mockPeriodsByYear.set(2025, [{ id: "budget-0", month: 11, year: 2025 }]);
+    mockPeriodsByYear.set(2026, [{ id: "budget-1", month: 8, year: 2026 }]);
+    await render(<BudgetDetailScreen />);
+
+    expect(mockTranslate).toHaveBeenCalledWith(
+      "budgets.detail.rollover.title",
+      {
+        month: "2025-11",
+      },
+    );
+  });
+
+  it("names no month while the budget it comes from is not known", async () => {
+    monthWith(340);
+    mockPeriodsByYear.set(2026, []);
+    const view = await render(<BudgetDetailScreen />);
+
+    expect(
+      view.getByText("rollover:home.recap.reportUnknown|undefined|+340"),
+    ).toBeTruthy();
   });
 
   it("has no carry-over row at zero, or while searching", async () => {

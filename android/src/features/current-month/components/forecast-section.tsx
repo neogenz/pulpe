@@ -292,13 +292,9 @@ function Bars({
 const styles = StyleSheet.create({
   section: { gap: SPACING.sm },
   card: { borderRadius: RADIUS.formCard, padding: SPACING.md, gap: SPACING.xs },
-  readout: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "baseline",
-    gap: SPACING.sm,
-    marginTop: SPACING.sm,
-  },
+  // Always two lines: beside the figure, the longest caption alone would wrap
+  // and push the bars down under the finger.
+  readout: { marginTop: SPACING.sm },
   bars: { flexDirection: "row", marginTop: SPACING.md },
   column: { flex: 1, alignItems: "center" },
   side: { alignItems: "center", gap: SPACING.xxs },

@@ -367,8 +367,8 @@ jest.mock("./reconcile-guide-page", () => {
 const mockReveal = jest.fn();
 jest.mock("@/core/ui/sheet", () => {
   const { Pressable, Text, View } = jest.requireActual("react-native");
+  const { RevealContext } = jest.requireActual("@/core/ui/keyboard-scroll");
   return {
-    useRevealInSheet: () => mockReveal,
     FormModal: ({
       title,
       subtitle,
@@ -396,7 +396,9 @@ jest.mock("@/core/ui/sheet", () => {
           <Text>{subtitle}</Text>
           <Text>{`busy:${isBusy}`}</Text>
           {headerAction}
-          {children}
+          <RevealContext.Provider value={mockReveal}>
+            {children}
+          </RevealContext.Provider>
           {footer}
           <Pressable
             accessibilityLabel="scrim"
@@ -662,16 +664,15 @@ describe("guide", () => {
   });
 });
 
-it("brings a focused row above the footer and the keyboard, and lets go on blur", async () => {
+it("brings a focused row above the footer and the keyboard, and keeps the focus from the scroll", async () => {
+  const stopPropagation = jest.fn();
   const view = await renderSheet().view;
-  const amount = view.getByLabelText(AMOUNT);
 
-  await fireEvent(amount, "focus");
+  await fireEvent(view.getByLabelText(AMOUNT), "focus", { stopPropagation });
+
   expect(mockReveal).toHaveBeenLastCalledWith(expect.anything());
-  expect(mockReveal.mock.lastCall?.[0]).not.toBeNull();
-
-  await fireEvent(amount, "blur");
-  expect(mockReveal).toHaveBeenLastCalledWith(null);
+  // Reaching the scroll, the event would let go of the row it has just held.
+  expect(stopPropagation).toHaveBeenCalledTimes(1);
 });
 
 describe("with Mon patrimoine", () => {

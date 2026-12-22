@@ -118,6 +118,25 @@ describe("the note beside the figure", () => {
     expect(textEnd).toBeLessThanOrEqual(ROW);
   });
 
+  it("starts the words of a short figure at the row's edge, never off the screen", async () => {
+    const WORDS = 340;
+    const view = await render(
+      <HeroAmount value={0} currency="CHF" note="encore 3’000 à mettre" />,
+    );
+    const sizes = [
+      [view.getByTestId("noted-figure"), 80],
+      [view.getByTestId("noted-figure").parent as never, ROW],
+      [view.getByTestId("figure-note-words"), WORDS],
+    ] as const;
+    for (const [target, width] of sizes)
+      await fireEvent(target, "layout", { nativeEvent: { layout: { width } } });
+
+    const { right } = StyleSheet.flatten(
+      view.getByTestId("figure-note-words").props.style,
+    );
+    expect(ROW - right - WORDS).toBe(0);
+  });
+
   it("follows the measured figure, and stays hidden until it is measured", async () => {
     const view = await render(
       <HeroAmount value={45} currency="CHF" note="pour 9 jours" />,

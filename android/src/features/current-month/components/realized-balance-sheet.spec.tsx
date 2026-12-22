@@ -150,6 +150,26 @@ it("adds what is still to come in before what is still to go out", async () => {
   expect(view.getByText("1’000 encore attendus")).toBeTruthy();
 });
 
+it("calls « À venir » expenses only when no income came in beyond the plan", async () => {
+  const view = await show({
+    realized: {
+      ...props.realized,
+      realizedIncome: 5200,
+      realizedBalance: 1699.99,
+    },
+  });
+
+  expect(bridge(view)).toEqual([
+    "Pointé",
+    "4 pointées, 2 à pointer",
+    "+1’699.99",
+    "À venir",
+    "−699.99",
+    "Disponible à dépenser",
+    "1’000",
+  ]);
+});
+
 it("lands on a negative disponible when the plan is overspent", async () => {
   const view = await show({ metrics: { ...props.metrics, remaining: -200 } });
 
@@ -249,13 +269,13 @@ it("labels each coming month's bar with its amount", async () => {
   expect(view.getByText(/^Ça se resserre en/)).toBeTruthy();
 });
 
-it("lets the month's caption go under its figure instead of out of the card", async () => {
+it("keeps the caption on its own line, so the bars never move under the finger", async () => {
   const view = await show();
   const caption = view.getByText(/^fin /);
 
-  expect(StyleSheet.flatten(caption.parent?.props.style)).toMatchObject({
-    flexWrap: "wrap",
-  });
+  expect(
+    StyleSheet.flatten(caption.parent?.props.style).flexDirection,
+  ).toBeUndefined();
 });
 
 it("reads the tapped month above the bars, in ink unless it is short", async () => {

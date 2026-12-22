@@ -69,6 +69,8 @@ describe("the verdict of the impact block", () => {
     ["over", 4000, 3400, "trending-down"],
     ["ok", 4000, 4600, "trending-up"],
     ["neutral", undefined, undefined, "trending-neutral"],
+    // The same amount to the centime, whatever the float sums leave.
+    ["neutral", 0.1 + 0.2, 0.3, "trending-neutral"],
   ] as const)(
     "PUL-409 shows the web's trend icon for a %s move",
     async (tone, before, after, icon) => {
