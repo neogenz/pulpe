@@ -141,6 +141,29 @@ describe('TagPicker', () => {
     ).toBe(true);
   });
 
+  function search(query: string): unknown[] {
+    const input: HTMLInputElement =
+      fixture.nativeElement.querySelector('input');
+    input.value = query;
+    input.dispatchEvent(new Event('input'));
+    return component['suggestions']().map(({ type, name }) => ({ type, name }));
+  }
+
+  it('should list an accented tag first and still offer the creation for an unaccented query', () => {
+    setup([], [makeTag('tag-1', 'Santé')]);
+
+    expect(search('sante')).toEqual([
+      { type: 'existing', name: 'Santé' },
+      { type: 'create', name: 'sante' },
+    ]);
+  });
+
+  it('should not offer to create a tag that only differs by its case', () => {
+    setup([], [makeTag('tag-1', 'Santé')]);
+
+    expect(search('SANTÉ')).toEqual([{ type: 'existing', name: 'Santé' }]);
+  });
+
   it('should remove a tag when its chip is removed', () => {
     setup(
       ['tag-1', 'tag-2'],
