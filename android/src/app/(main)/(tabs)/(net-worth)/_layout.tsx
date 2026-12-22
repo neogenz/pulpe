@@ -2,6 +2,7 @@ import { Stack } from "expo-router";
 import { useTheme } from "react-native-paper";
 
 import { AmountMaskBoundary } from "@/core/ui/amount-mask-boundary";
+import { ArchivedAccountProvider } from "@/features/net-worth/archived-account-context";
 
 /**
  * « Patrimoine » is its own stack, as the other tabs: a detail screen opens
@@ -12,14 +13,16 @@ export default function NetWorthStackLayout() {
   const theme = useTheme();
 
   return (
-    <Stack
-      screenOptions={{
-        headerShown: false,
-        contentStyle: { backgroundColor: theme.colors.background },
-      }}
-      screenLayout={({ children }) => (
-        <AmountMaskBoundary>{children}</AmountMaskBoundary>
-      )}
-    />
+    <ArchivedAccountProvider>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: theme.colors.background },
+        }}
+        screenLayout={({ children }) => (
+          <AmountMaskBoundary>{children}</AmountMaskBoundary>
+        )}
+      />
+    </ArchivedAccountProvider>
   );
 }

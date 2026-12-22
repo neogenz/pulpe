@@ -1,9 +1,10 @@
 import type { Asset } from "pulpe-shared";
-import { useState } from "react";
+import { useContext } from "react";
 
 import { invalidateUserSettings } from "@/core/user-settings/user-settings-queries";
 import { useUpdateUserSettings } from "@/features/account/account-queries";
 
+import { ArchivedAccountContext } from "./archived-account-context";
 import { useUpdateAsset } from "./net-worth-queries";
 
 /**
@@ -17,12 +18,9 @@ export function useAccountArchiving(
 ) {
   const updateAsset = useUpdateAsset();
   const updateSettings = useUpdateUserSettings();
-  const [archived, setArchived] = useState<{
-    asset: Asset;
-    wasDefault: boolean;
-  } | null>(null);
-  // Paper fades the notice out after `archived` turns null: the last name stays on it until it is gone.
-  const [noticeName, setNoticeName] = useState("");
+  const [{ archived, noticeName }, setArchivedAccount] = useContext(
+    ArchivedAccountContext,
+  );
 
   function unarchive(asset: Asset, onSuccess?: () => void) {
     updateAsset.mutate(
@@ -31,23 +29,30 @@ export function useAccountArchiving(
     );
   }
 
+  function dismissNotice() {
+    setArchivedAccount((current) => ({ ...current, archived: null }));
+  }
+
   // Writes are awaited rather than given `mutate` callbacks: TanStack skips those when another archiving started meanwhile.
   return {
-    archive: (asset: Asset) => {
+    /** `onArchived` is skipped once the screen that asked is unmounted: the user already went back. */
+    archive: (asset: Asset, onArchived?: () => void) => {
       const wasDefault = defaultAccountId === asset.id;
       void (async () => {
         try {
-          await updateAsset.mutateAsync({
-            assetId: asset.id,
-            changes: { archived: true },
-          });
+          await updateAsset.mutateAsync(
+            { assetId: asset.id, changes: { archived: true } },
+            { onSuccess: onArchived },
+          );
         } catch {
           onError();
           return;
         }
         void invalidateUserSettings();
-        setArchived({ asset, wasDefault });
-        setNoticeName(asset.name);
+        setArchivedAccount({
+          archived: { asset, wasDefault },
+          noticeName: asset.name,
+        });
       })();
     },
     unarchive,
@@ -56,7 +61,7 @@ export function useAccountArchiving(
     undo: () => {
       if (archived === null) return;
       const { asset, wasDefault } = archived;
-      setArchived(null);
+      dismissNotice();
       void (async () => {
         try {
           await updateAsset.mutateAsync({
@@ -71,6 +76,8 @@ export function useAccountArchiving(
         }
       })();
     },
-    dismissNotice: () => setArchived(null),
+    dismissNotice,
+    isPending: updateAsset.isPending,
+    isSuccess: updateAsset.isSuccess,
   };
 }
