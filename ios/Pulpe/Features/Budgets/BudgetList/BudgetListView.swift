@@ -106,7 +106,8 @@ struct BudgetListView: View {
         }
         .onChange(of: appState.selectedTab) { oldTab, newTab in
             guard BudgetListRefreshPolicy.shouldLoadAfterTabChange(
-                from: oldTab, to: newTab, pathCount: appState.budgetPath.count
+                from: oldTab, to: newTab,
+                pathCount: appState.budgetPath.count, isBesideMonth: selectsInPlace
             ) else { return }
             Task { await store.loadIfNeeded() }
         }

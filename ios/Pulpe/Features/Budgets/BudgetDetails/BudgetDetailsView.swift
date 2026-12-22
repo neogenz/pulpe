@@ -166,6 +166,9 @@ struct BudgetDetailsView: View {
             isOnScreen = true
         }
         .onDisappear { isOnScreen = false }
+        .onChange(of: coordinator.dataStore.budget != nil) {
+            tabRouter.keepSheet(on: monthContext, isBesideList: isBesideList)
+        }
         // A covered page reloads anyway when it comes back.
         .onChange(of: budgetListStore.invalidationGeneration) { _, generation in
             guard isOnScreen else { return }

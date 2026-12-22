@@ -236,10 +236,11 @@ extension SavingsGoalDetailView {
         budgetListStore.invalidateCache()
         dashboardStore.invalidateCache()
         BudgetDetailCache.shared.invalidateAll()
-        // The open Duo keeps the goals beside this page: their tiles count the months left to plan.
-        store.invalidateFromBudgetMutation()
+        store.invalidateCache()
         await viewModel.load()
         toastManager.show(AppLocale.string("Ton plan est à jour"))
+        // The open Duo keeps the goals beside this page: their tiles count the months left to plan.
+        await store.refreshProgress()
     }
 
     /// A 409 means the recap's baseline is stale. The simulator has already

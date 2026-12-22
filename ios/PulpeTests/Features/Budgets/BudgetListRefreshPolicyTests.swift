@@ -7,17 +7,22 @@ struct BudgetListRefreshPolicyTests {
         #expect(BudgetListRefreshPolicy.shouldLoadAfterTabChange(
             from: .currentMonth,
             to: .budgets,
-            pathCount: 0
+            pathCount: 0, isBesideMonth: false
         ))
         #expect(!BudgetListRefreshPolicy.shouldLoadAfterTabChange(
             from: .budgets,
             to: .currentMonth,
-            pathCount: 0
+            pathCount: 0, isBesideMonth: false
         ))
         #expect(!BudgetListRefreshPolicy.shouldLoadAfterTabChange(
             from: .currentMonth,
             to: .budgets,
-            pathCount: 1
+            pathCount: 1, isBesideMonth: false
+        ))
+        #expect(BudgetListRefreshPolicy.shouldLoadAfterTabChange(
+            from: .currentMonth,
+            to: .budgets,
+            pathCount: 1, isBesideMonth: true
         ))
 
         #expect(BudgetListRefreshPolicy.shouldLoadAfterPathChange(from: 1, to: 0, selectedTab: .budgets))

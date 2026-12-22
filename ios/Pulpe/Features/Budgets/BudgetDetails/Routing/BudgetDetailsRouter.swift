@@ -71,9 +71,11 @@ final class BudgetDetailsRouter {
     }
 
     /// Folding or unfolding the Duo rebuilds the page of the month shown, and its router with it:
-    /// the new page opens the sheet the old one had.
+    /// the new page opens the sheet the old one had. Not before its month is loaded: opened on an
+    /// empty one, « Noter un montant » loses its prévision and files the movement outside it.
     func keepSheet(on month: BudgetMonthContext, isBesideList: Bool) {
-        if let lastPage, lastPage.isBesideList != isBesideList,
+        guard month.coordinator.dataStore.budget != nil else { return }
+        if month.router.sheet == nil, let lastPage, lastPage.isBesideList != isBesideList,
            lastPage.month.coordinator.dataStore.budgetId == month.coordinator.dataStore.budgetId {
             month.router.sheet = lastPage.month.router.sheet
         }

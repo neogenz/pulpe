@@ -422,7 +422,12 @@ private struct UITestTwoPanes: ViewModifier {
                     // Shrunk, the bar would sit under the Dynamic Island, which takes its taps.
                     .offset(y: isOpen ? window.safeAreaInsets.top : 0)
             }
-            .onChange(of: scenePhase) { _, phase in if phase == .background { isOpen.toggle() } }
+            .onChange(of: scenePhase) { _, phase in
+                guard phase == .background else { return }
+                // As after thirty seconds on the page: the rebuilt one has to load its month.
+                BudgetDetailCache.shared.invalidateAll()
+                isOpen.toggle()
+            }
         } else {
             content
         }
