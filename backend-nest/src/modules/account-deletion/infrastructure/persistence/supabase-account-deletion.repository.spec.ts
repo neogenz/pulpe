@@ -172,11 +172,14 @@ describe('SupabaseAccountDeletionRepository', () => {
   });
 
   describe('listLinearIssueIds', () => {
-    const clientAnswering = (result: { data: unknown; error: unknown }) => {
+    const clientAnswering = (...pages: { data: unknown; error: unknown }[]) => {
+      let call = 0;
       const query = {
         select: mock(() => query),
         eq: mock(() => query),
-        not: mock(() => Promise.resolve(result)),
+        not: mock(() => query),
+        order: mock(() => query),
+        range: mock(() => Promise.resolve(pages[call++])),
       };
       const client = { from: mock(() => query) };
       (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
@@ -198,6 +201,22 @@ describe('SupabaseAccountDeletionRepository', () => {
       expect(client.from).toHaveBeenCalledWith('user_suggestion');
       expect(query.eq).toHaveBeenCalledWith('user_id', 'user-1');
       expect(query.not).toHaveBeenCalledWith('linear_issue_id', 'is', null);
+    });
+
+    it('reads past the 1000-row page limit', async () => {
+      const fullPage = Array.from({ length: 1000 }, (_, i) => ({
+        linear_issue_id: `PUL-${i}`,
+      }));
+      const { query } = clientAnswering(
+        { data: fullPage, error: null },
+        { data: [{ linear_issue_id: 'PUL-1000' }], error: null },
+      );
+
+      const ids = await repo.listLinearIssueIds('user-1');
+
+      expect(ids).toHaveLength(1001);
+      expect(ids.at(-1)).toBe('PUL-1000');
+      expect(query.range).toHaveBeenCalledWith(1000, 1999);
     });
 
     it('throws when the read fails', async () => {
