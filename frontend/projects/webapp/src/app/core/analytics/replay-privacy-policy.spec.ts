@@ -3,7 +3,9 @@ import {
   type BindingPipe,
   Call,
   type Conditional,
+  KeyedRead,
   type LiteralMap,
+  NonNullAssert,
   parseTemplate,
   PropertyRead,
   RecursiveAstVisitor,
@@ -199,7 +201,11 @@ class DisplayedPaths extends RecursiveAstVisitor {
   static as(role: string, ast: AST): string[] {
     const paths = DisplayedPaths.of(ast);
     if (paths.length === 0) return [role];
-    return paths.map((path) => (isPrivate(path) ? path : `${path}.${role}`));
+    return paths.map((path) => {
+      // `report` skips a carrier's own name, so the role must stay readable.
+      const isNamed = isPrivate(path) && !isCarrier(path.split('.')[0]);
+      return isNamed ? path : `${path}.${role}`;
+    });
   }
 
   override visitPropertyRead(ast: PropertyRead, context: unknown): void {
@@ -250,6 +256,10 @@ class DisplayedPaths extends RecursiveAstVisitor {
       } else if (owner instanceof Call) {
         this.visitAll(owner.args, context);
         owner = owner.receiver;
+      } else if (owner instanceof KeyedRead) {
+        owner = owner.receiver;
+      } else if (owner instanceof NonNullAssert) {
+        owner = owner.expression;
       } else break;
     }
     this.paths.push(path.join('.'));
