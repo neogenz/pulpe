@@ -6,6 +6,7 @@ import SwiftUI
 struct FormulaRow: View {
     let title: String
     var caption: String?
+    var captionCarriesAmount = true
     let amount: String
     var tint: Color = .textPrimary
     var isTotal = false
@@ -20,7 +21,7 @@ struct FormulaRow: View {
                     Text(caption)
                         .font(PulpeTypography.captionRegular)
                         .foregroundStyle(Color.textSecondary)
-                        .sensitiveAmount()
+                        .sensitiveAmount(captionCarriesAmount)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

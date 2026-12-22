@@ -13,6 +13,32 @@ struct BudgetDetailsCoordinatorPostponeTests {
         ToastContext(toastManager: ToastManager(), presentationCurrency: .chf, amountsHidden: false)
     }
 
+    /// Before the server call for this month's caches, after it for the month that gains the row.
+    @Test
+    func postpone_signalsTheMutationOnceMoreWhenTheServerHasMovedTheRow() async {
+        let budgetId = "postpone-signal"
+        defer { BudgetDetailCache.shared.invalidate(budgetId: budgetId) }
+        let coord = BudgetDetailsCoordinator(
+            budgetId: budgetId, budgetLineService: MockBudgetLineService(),
+            transactionService: MockTransactionService()
+        )
+        let line = TestDataFactory.createBudgetLine(id: "line-1", recurrence: .oneOff)
+        let transaction = TestDataFactory.createTransaction(id: "tx-1")
+        coord.dataStore.applyDetails(
+            BudgetDetails(
+                budget: TestDataFactory.createBudget(id: budgetId), transactions: [transaction], budgetLines: [line]
+            ),
+            ifGenerationMatches: coord.dataStore.mutationGeneration
+        )
+        var signals = 0
+        coord.dataStore.onMutation = { signals += 1 }
+
+        await coord.dispatch(.postponeBudgetLine(line, makeContext()))
+        #expect(signals == 2)
+        await coord.dispatch(.postponeTransaction(transaction, makeContext()))
+        #expect(signals == 4)
+    }
+
     // MARK: - Budget line postpone
 
     @Test

@@ -101,7 +101,10 @@ struct RealizedBalanceFigures: View {
     private var formulaCard: some View {
         FormCard {
             ForEach(presentation.rows, id: \.title) { row in
-                FormulaRow(title: row.title, caption: row.caption, amount: row.amount.asFormulaAmount(for: currency))
+                FormulaRow(
+                    title: row.title, caption: row.caption, captionCarriesAmount: false,
+                    amount: row.amount.asFormulaAmount(for: currency)
+                )
                 FormRowDivider()
             }
             FormulaRow(
