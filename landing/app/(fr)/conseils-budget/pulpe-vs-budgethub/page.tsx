@@ -32,9 +32,10 @@ export default async function PulpeVsBudgetHubPage() {
         à venir. Les deux évitent la connexion bancaire forcée.
       </p>
       <p>
-        BudgetHub le dit ainsi : « Datenhaltung in der Schweiz, Compute in der
-        EU ». C’est une PWA. Son offre gratuite compte cinq comptes, cinq scans
-        de factures et dix crédits IA par mois, puis 6.90 ou 11.90 CHF par mois.
+        BudgetHub le dit ainsi&nbsp;: «&nbsp;Datenhaltung in der Schweiz,
+        Compute in der EU&nbsp;». C’est une PWA. Son offre gratuite compte cinq
+        comptes, cinq scans de factures et dix crédits IA par mois, puis 6.90 ou
+        11.90 CHF par mois.
       </p>
 
       <ComparisonTable
@@ -64,9 +65,10 @@ export default async function PulpeVsBudgetHubPage() {
 
       <h2>Les points forts de Pulpe</h2>
       <p>
-        Une app iPhone native, aucun palier payant, et une vue des mois suivants
-        : tu places une dépense en septembre, tu vois le disponible d’octobre.
-        BudgetHub raconte surtout le passé et le mois en cours.
+        Une app iPhone native, aucun palier payant, et une vue des mois
+        suivants&nbsp;: tu places une dépense en septembre, tu vois le
+        disponible d’octobre. BudgetHub raconte surtout le passé et le mois en
+        cours.
       </p>
       <p>
         Pulpe est plus jeune, sans import, sans foyer partagé. Si tu as déjà

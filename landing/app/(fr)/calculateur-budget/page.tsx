@@ -10,7 +10,7 @@ import Link from "next/link";
 
 const PAGE_TITLE = "Calculateur de budget suisse";
 const PAGE_DESCRIPTION =
-  "Calcule ton disponible mensuel en francs : revenus, charges, épargne. Sans compte, sans banque, les montants restent sur ta machine.";
+  "Calcule ton disponible mensuel en francs : revenus, charges, épargne. Sans compte, sans banque, les montants restent sur ta machine.";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { site } = await getDictionary(DEFAULT_LOCALE);
@@ -50,8 +50,9 @@ export default async function CalculatorPage() {
                 Calcule ton budget suisse
               </h1>
               <p className="pretty mt-4 text-lg leading-relaxed text-text-secondary">
-                Revenus, charges, épargne : le disponible se met à jour à chaque
-                saisie. C’est le même calcul que dans Pulpe, limité à un mois.
+                Revenus, charges, épargne&nbsp;: le disponible se met à jour à
+                chaque saisie. C’est le même calcul que dans Pulpe, limité à un
+                mois.
               </p>
             </header>
 
@@ -92,17 +93,17 @@ export default async function CalculatorPage() {
               <h2>Trois situations fréquentes</h2>
               <ul>
                 <li>
-                  Premier salaire : pose le net, le loyer, la prime, 50 CHF
+                  Premier salaire&nbsp;: pose le net, le loyer, la prime, 50 CHF
                   d’épargne. Regarde le disponible avant d’ajouter des
                   abonnements.
                 </li>
                 <li>
-                  Apprentissage : le revenu est plus bas, la prime jeune aussi.
-                  Garde une ligne d’épargne même petite.
+                  Apprentissage&nbsp;: le revenu est plus bas, la prime jeune
+                  aussi. Garde une ligne d’épargne même petite.
                 </li>
                 <li>
-                  Études : si tes parents paient le loyer, mets 0 à cette ligne.
-                  Le disponible doit coller à ce que tu gères vraiment.
+                  Études&nbsp;: si tes parents paient le loyer, mets 0 à cette
+                  ligne. Le disponible doit coller à ce que tu gères vraiment.
                 </li>
               </ul>
               <p>

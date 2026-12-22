@@ -4,6 +4,7 @@ import { Container } from "@/components/ui";
 import { Header, Footer } from "@/components/sections";
 import releases from "@/data/releases.json";
 import type { Dictionary } from "@/content/dictionary";
+import { frenchSpaces } from "@/lib/frenchSpaces";
 import type { Locale } from "@/lib/i18n";
 import { OPEN_GRAPH_LOCALE } from "@/lib/routes";
 
@@ -154,12 +155,12 @@ export function Changelog({
                   <div className="space-y-8">
                     {release.headline && (
                       <p className="text-lg font-semibold text-text">
-                        {release.headline}
+                        {frenchSpaces(release.headline)}
                       </p>
                     )}
                     {release.description && (
                       <p className="text-text-secondary leading-relaxed">
-                        {release.description}
+                        {frenchSpaces(release.description)}
                       </p>
                     )}
                     {SECTION_KEYS.map((key) => {
@@ -174,11 +175,11 @@ export function Changelog({
                             {items.map((item, i) => (
                               <li key={i} className="leading-relaxed">
                                 <span className="font-medium text-text">
-                                  {item.title}
+                                  {frenchSpaces(item.title)}
                                 </span>
                                 <span className="text-text-secondary">
                                   {" "}
-                                  &mdash; {item.description}
+                                  &mdash; {frenchSpaces(item.description)}
                                 </span>
                               </li>
                             ))}

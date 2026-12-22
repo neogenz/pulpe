@@ -54,9 +54,9 @@ export default async function PulpeVsBudgetChPage() {
       <h2>Quand BudgetCH est le meilleur choix</h2>
       <p>
         Tu vis à plusieurs, tu veux que chacun note ses dépenses, et tu te
-        reconnais dans les postes « fixes / variables » de Budget-conseil. L’app
-        est pensée pour ça. Pulpe n’a pas de budget partagé : si c’est le
-        besoin, BudgetCH gagne, clairement.
+        reconnais dans les postes «&nbsp;fixes / variables&nbsp;» de
+        Budget-conseil. L’app est pensée pour ça. Pulpe n’a pas de budget
+        partagé&nbsp;: si c’est le besoin, BudgetCH gagne, clairement.
       </p>
 
       <h2>Quand Pulpe est le meilleur choix</h2>
@@ -67,7 +67,7 @@ export default async function PulpeVsBudgetChPage() {
       </p>
       <p>
         Pulpe est plus jeune, sans synchro, sans mode famille. Ce n’est pas un
-        détail : si tu as besoin de ces trois choses, ce n’est pas encore
+        détail&nbsp;: si tu as besoin de ces trois choses, ce n’est pas encore
         l’outil.
       </p>
 

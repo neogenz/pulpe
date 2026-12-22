@@ -7,31 +7,31 @@ const COPY = {
   fr: {
     file: "/downloads/modele-budget-annuel-suisse-2027.xlsx",
     answer:
-      "Voici un modèle de budget Excel gratuit, pensé pour la Suisse : douze mois côte à côte, en francs, avec les dépenses qui ne tombent pas chaque mois (impôts, franchise, Serafe, vacances, 3e pilier). Tu le télécharges sans inscription, il s’ouvre dans Excel, Numbers ou Google Sheets.",
+      "Voici un modèle de budget Excel gratuit, pensé pour la Suisse : douze mois côte à côte, en francs, avec les dépenses qui ne tombent pas chaque mois (impôts, franchise, Serafe, vacances, 3e pilier). Tu le télécharges sans inscription, il s’ouvre dans Excel, Numbers ou Google Sheets.",
     download: "Télécharger le modèle Excel (gratuit)",
     meta: "Fichier .xlsx · français · sans inscription · sans macro",
     insideHeading: "Ce que contient le modèle",
     inside: [
-      "Une feuille « Budget 2027 » avec janvier à décembre en colonnes, un total annuel et une moyenne par mois.",
-      "Quatre blocs : revenus (13e salaire compris), dépenses fixes, dépenses irrégulières et épargne.",
-      "Une ligne « Reste du mois » qui passe en rouge quand un mois est dans le négatif, et un reste cumulé sur l’année.",
-      "Une feuille « Mode d’emploi » en cinq étapes.",
+      "Une feuille « Budget 2027 » avec janvier à décembre en colonnes, un total annuel et une moyenne par mois.",
+      "Quatre blocs : revenus (13e salaire compris), dépenses fixes, dépenses irrégulières et épargne.",
+      "Une ligne « Reste du mois » qui passe en rouge quand un mois est dans le négatif, et un reste cumulé sur l’année.",
+      "Une feuille « Mode d’emploi » en cinq étapes.",
     ],
-    note: "Le fichier ne contient aucun montant : tu y mets tes propres chiffres, rien n’est pré-rempli ni à mettre à jour.",
+    note: "Le fichier ne contient aucun montant : tu y mets tes propres chiffres, rien n’est pré-rempli ni à mettre à jour.",
     stepsHeading: "Remplir le modèle en cinq étapes",
     steps: [
       "Saisis ton salaire net dans chaque mois, et le 13e salaire dans le mois où il tombe (souvent novembre ou décembre).",
-      "Note les dépenses fixes : loyer, prime maladie, téléphone, transports, courses.",
-      "Place les dépenses irrégulières dans le mois où tu les paies : acomptes d’impôts, Serafe, vacances, cadeaux, dentiste.",
+      "Note les dépenses fixes : loyer, prime maladie, téléphone, transports, courses.",
+      "Place les dépenses irrégulières dans le mois où tu les paies : acomptes d’impôts, Serafe, vacances, cadeaux, dentiste.",
       "Fixe ce que tu veux épargner chaque mois, 3e pilier compris.",
-      "Regarde la ligne « Reste du mois ». Si un mois est rouge, déplace ou répartis une dépense avant d’y arriver.",
+      "Regarde la ligne « Reste du mois ». Si un mois est rouge, déplace ou répartis une dépense avant d’y arriver.",
     ],
     sheetsHeading: "L’ouvrir dans Google Sheets ou Numbers",
     sheets:
       "Dans Google Sheets, ouvre Fichier, puis Importer, et choisis le fichier téléchargé. Sur Mac ou iPhone, Numbers l’ouvre directement. Les formules restent actives dans les deux cas.",
     pulpeHeading: "La même chose sans tableur",
     pulpe:
-      "Un tableur demande de tenir les formules et de recopier les montants chaque année. Pulpe fait le même travail sur le web et sur iPhone, gratuitement : tu poses ton mois type, tu places les dépenses irrégulières, et l’app recalcule ce qu’il te restera chaque mois. Sans connexion bancaire, sans abonnement.",
+      "Un tableur demande de tenir les formules et de recopier les montants chaque année. Pulpe fait le même travail sur le web et sur iPhone, gratuitement : tu poses ton mois type, tu places les dépenses irrégulières, et l’app recalcule ce qu’il te restera chaque mois. Sans connexion bancaire, sans abonnement.",
   },
   de: {
     file: "/downloads/budget-vorlage-schweiz-2027.xlsx",
