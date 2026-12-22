@@ -56,13 +56,13 @@ struct PinRecoveryView: View {
         if viewModel.step == .enterRecoveryKey {
             recoveryKeyStep
         } else {
-            pinContent
+            PinFittingLayout { pinContent($0) }
         }
     }
 
-    private var pinContent: some View {
+    private func pinContent(_ density: PinDensity) -> some View {
         VStack(spacing: 0) {
-            Spacer()
+            Spacer(minLength: density.gap(DesignTokens.Spacing.sm))
 
             switch viewModel.step {
             case .enterRecoveryKey:
@@ -70,15 +70,16 @@ struct PinRecoveryView: View {
             case .createPin:
                 pinStep(
                     title: AppLocale.string("Nouveau code PIN"),
-                    subtitle: AppLocale.string("\(PinConstants.length) chiffres")
+                    subtitle: AppLocale.string("\(PinConstants.length) chiffres"),
+                    density: density
                 )
             case .confirmPin:
-                pinStep(title: AppLocale.string("Confirme ton code"), subtitle: nil)
+                pinStep(title: AppLocale.string("Confirme ton code"), subtitle: nil, density: density)
             case .processing:
                 processingStep
             }
 
-            Spacer().frame(height: DesignTokens.Spacing.lg)
+            Spacer().frame(height: density.gap(DesignTokens.Spacing.lg))
         }
         .padding(.horizontal, DesignTokens.Spacing.xl)
     }
@@ -258,7 +259,7 @@ struct PinRecoveryView: View {
 
     // MARK: - PIN Steps
 
-    private func pinStep(title: String, subtitle: String?) -> some View {
+    private func pinStep(title: String, subtitle: String?, density: PinDensity) -> some View {
         VStack(spacing: 0) {
             VStack(spacing: DesignTokens.Spacing.sm) {
                 Text(title)
@@ -272,7 +273,7 @@ struct PinRecoveryView: View {
                 }
             }
 
-            Spacer().frame(height: DesignTokens.Spacing.sectionGap)
+            Spacer().frame(height: density.gap(DesignTokens.Spacing.sectionGap))
 
             PinDotsErrorView(
                 enteredCount: viewModel.digits.count,
@@ -282,7 +283,7 @@ struct PinRecoveryView: View {
             )
 
             // The dots already reserve a line for the error, so a small gap is enough here.
-            Spacer().frame(height: DesignTokens.Spacing.lg)
+            Spacer().frame(height: density.gap(DesignTokens.Spacing.lg))
 
             NumpadView(
                 onDigit: { viewModel.appendDigit($0) },
@@ -290,7 +291,7 @@ struct PinRecoveryView: View {
                 isDisabled: viewModel.isProcessing || viewModel.isError
             )
 
-            Spacer().frame(height: DesignTokens.Spacing.xxl)
+            Spacer().frame(height: density.gap(DesignTokens.Spacing.xxl))
 
             Button("Revenir") {
                 viewModel.goBack()

@@ -244,6 +244,8 @@ enum DesignTokens {
 
     enum Numpad {
         static let buttonSize: CGFloat = 78
+        /// Keys of a short screen (`PinDensity`).
+        static let snugButtonSize: CGFloat = 60
         static let dotSize: CGFloat = 14
     }
 

@@ -9,6 +9,8 @@ struct LoginView: View {
     @State private var forgotPasswordPresentation: ForgotPasswordPresentation?
     @FocusState private var focusedField: Field?
     @State private var submitSuccessTrigger = false
+    @State private var cardHeight: CGFloat = 0
+    @State private var fieldsHeight: CGFloat = 0
 
     var isPresented: Binding<Bool>?
     /// Email carried over from another screen; wins over the last used one.
@@ -30,8 +32,11 @@ struct LoginView: View {
                     ScrollView {
                         VStack(spacing: DesignTokens.Spacing.xl) {
                             formSection
-                            createAccountSection
-                            termsFooter
+                            // Under the keyboard anyway; they would show cut above the pinned button.
+                            if !pinsLoginButton {
+                                createAccountSection
+                                termsFooter
+                            }
                         }
                         .padding(.horizontal, DesignTokens.Spacing.xl)
                         .padding(.vertical, DesignTokens.Spacing.xl)
@@ -39,6 +44,8 @@ struct LoginView: View {
                     .keepsFocusedFieldVisible($focusedField)
                     .scrollBounceBehavior(.basedOnSize)
                     .scrollDismissesKeyboard(.interactively)
+                    .pulpeStickyBottomCTA { if pinsLoginButton { loginButton } }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 }
                     // The card's fill runs under the home indicator and the side insets (the open
                     // iPhone Duo's status column); a clip on the view would stop it at the safe area
                     // and leave a forest strip with the zone's hard bottom edge showing.
@@ -138,19 +145,38 @@ extension LoginView {
 
     private var formSection: some View {
         VStack(spacing: DesignTokens.Spacing.xl) {
-            emailField.id(Field.email)
-            passwordField.id(Field.password)
-            forgotPasswordButton
-            loginButton
-            SocialLoginDivider()
-            SocialLoginSection {
-                appState.biometricError = nil
-                isPresented?.wrappedValue = false
+            VStack(spacing: DesignTokens.Spacing.xl) {
+                emailField.id(Field.email)
+                passwordField.id(Field.password)
+                forgotPasswordButton
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fieldsHeight = $0 }
+            if !pinsLoginButton {
+                loginButton.padding(.top, DesignTokens.Spacing.sm)
+                SocialLoginDivider()
+                SocialLoginSection {
+                    appState.biometricError = nil
+                    isPresented?.wrappedValue = false
+                }
             }
         }
         .opacity(isAppeared ? 1 : 0)
         .offset(y: isAppeared ? 0 : 20)
         .animation(reduceMotion ? nil : DesignTokens.Animation.entranceSpring.delay(0.2), value: isAppeared)
+    }
+
+    private var pinsLoginButton: Bool {
+        focusedField != nil && Self.pinsButton(cardHeight: cardHeight, fieldsHeight: fieldsHeight)
+    }
+
+    /// Whether the button leaves the form for the top of the keyboard: on a short screen (an iPhone
+    /// Duo, a 667pt iPhone) the keyboard would cover it. Not when it would leave no room for the
+    /// field being typed into, at the largest text sizes.
+    static func pinsButton(cardHeight: CGFloat, fieldsHeight: CGFloat) -> Bool {
+        let button = DesignTokens.FrameHeight.button
+        let inForm = DesignTokens.Spacing.xl * 2 + fieldsHeight + DesignTokens.Spacing.sm * 2 + button
+        let leftForFields = cardHeight - button - DesignTokens.Spacing.md * 2
+        return inForm > cardHeight && leftForFields > fieldsHeight / 3
     }
 
     private var loginError: String? { viewModel.errorMessage ?? appState.biometricError }
@@ -249,7 +275,6 @@ extension LoginView {
         .disabled(!viewModel.canSubmit)
         .animation(.easeInOut(duration: DesignTokens.Animation.fast), value: viewModel.canSubmit)
         .accessibilityIdentifier("loginButton")
-        .padding(.top, DesignTokens.Spacing.sm)
     }
 
     private var termsFooter: some View {

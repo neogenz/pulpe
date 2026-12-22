@@ -22,14 +22,7 @@ struct PinEntryView: View {
     @State private var hasTriggeredAutoBiometric = false
 
     var body: some View {
-        // At the largest text sizes the numpad no longer fits: the page scrolls instead of
-        // pushing « Se déconnecter » under the Dynamic Island and « Code PIN oublié ? » off screen.
-        GeometryReader { proxy in
-            ScrollView {
-                content.frame(minHeight: proxy.size.height)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-        }
+        PinFittingLayout { content($0) }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .pulpeBackground()
         .accessibilityIdentifier("pinEntryRoot")
@@ -48,24 +41,24 @@ struct PinEntryView: View {
 
     // MARK: - Content
 
-    private var content: some View {
+    func content(_ density: PinDensity) -> some View {
         VStack(spacing: 0) {
             logoutButton
-            Spacer()
-            headerSection
-            Spacer().frame(height: DesignTokens.Spacing.sectionGap)
+            Spacer(minLength: density.gap(DesignTokens.Spacing.sm))
+            headerSection(density)
+            Spacer().frame(height: density.gap(DesignTokens.Spacing.sectionGap))
             dotsSection
             // The dots already reserve a line for the error, so a small gap is enough here.
-            Spacer().frame(height: DesignTokens.Spacing.lg)
+            Spacer().frame(height: density.gap(DesignTokens.Spacing.lg))
             NumpadView(
                 onDigit: { viewModel.appendDigit($0) },
                 onDelete: { viewModel.deleteLastDigit() },
                 onBiometric: onBiometric,
                 isDisabled: viewModel.isValidating
             )
-            Spacer().frame(height: DesignTokens.Spacing.xxl)
+            Spacer().frame(height: density.gap(DesignTokens.Spacing.xxl))
             forgotPinLink
-            Spacer().frame(height: DesignTokens.Spacing.lg)
+            Spacer().frame(height: density.gap(DesignTokens.Spacing.lg))
         }
         .padding(.horizontal, DesignTokens.Spacing.xl)
     }
@@ -90,8 +83,8 @@ struct PinEntryView: View {
 
     // MARK: - Header
 
-    private var headerSection: some View {
-        VStack(spacing: DesignTokens.Spacing.md) {
+    private func headerSection(_ density: PinDensity) -> some View {
+        VStack(spacing: density == .regular ? DesignTokens.Spacing.md : DesignTokens.Spacing.sm) {
             ProfileAvatar(
                 firstName: firstName,
                 email: nil,

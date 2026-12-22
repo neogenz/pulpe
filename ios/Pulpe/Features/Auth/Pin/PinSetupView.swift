@@ -57,7 +57,7 @@ struct PinSetupView: View {
     }
 
     var body: some View {
-        content
+        PinFittingLayout { content($0) }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background { Color.appBackground.ignoresSafeArea() }
             .sensoryFeedback(.error, trigger: viewModel.hapticError)
@@ -80,30 +80,32 @@ struct PinSetupView: View {
 
     // MARK: - Content
 
-    private var content: some View {
+    func content(_ density: PinDensity) -> some View {
         VStack(spacing: 0) {
             if onLogout != nil {
                 logoutButton
             }
-            Spacer()
+            Spacer(minLength: density.gap(DesignTokens.Spacing.sm))
             headerSection
                 // The open iPhone Duo would run the subtitle on one 700 pt line.
                 .frame(maxWidth: DesignTokens.Entry.columnMaxWidth)
             // The gaps give way on a short screen (the open Duo) so the subtitle keeps both lines.
-            Spacer(minLength: DesignTokens.Spacing.lg).frame(maxHeight: DesignTokens.Spacing.sectionGap)
+            Spacer(minLength: density.gap(DesignTokens.Spacing.lg))
+                .frame(maxHeight: density.gap(DesignTokens.Spacing.sectionGap))
             dotsSection
-            Spacer(minLength: DesignTokens.Spacing.lg).frame(maxHeight: DesignTokens.Spacing.stepHeaderTop)
+            Spacer(minLength: density.gap(DesignTokens.Spacing.lg))
+                .frame(maxHeight: density.gap(DesignTokens.Spacing.stepHeaderTop))
             NumpadView(
                 onDigit: { viewModel.appendDigit($0) },
                 onDelete: { viewModel.deleteLastDigit() },
                 isDisabled: viewModel.isValidating || viewModel.isError
             )
-            Spacer().frame(height: DesignTokens.Spacing.xl)
+            Spacer().frame(height: density.gap(DesignTokens.Spacing.xl))
             // One height for every step's footer: the keypad must not move under the thumb
             // between « Choisis » and « Confirme ».
             footer
                 .frame(minHeight: DesignTokens.TapTarget.minimum)
-            Spacer().frame(height: DesignTokens.Spacing.xl)
+            Spacer().frame(height: density.gap(DesignTokens.Spacing.xl))
         }
         .padding(.horizontal, DesignTokens.Spacing.xl)
     }
