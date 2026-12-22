@@ -440,12 +440,16 @@ private struct PulpeStickyBottomCTAModifier<CTA: View>: ViewModifier {
     func body(content: Content) -> some View {
         content
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                stickyBottomCTAChrome
+                // A page whose button comes and goes passes nothing: padding nothing would still
+                // paint a patch of paper over the page.
+                Group(subviews: cta()) { subviews in
+                    if !subviews.isEmpty { chrome(subviews) }
+                }
             }
     }
 
-    private var stickyBottomCTAChrome: some View {
-        cta()
+    private func chrome(_ cta: some View) -> some View {
+        cta
             // As wide as the cards above it, on the same paper: no rule cuts the sheet in two.
             .padding(.horizontal, DesignTokens.Spacing.xl)
             .padding(.vertical, DesignTokens.Spacing.md)

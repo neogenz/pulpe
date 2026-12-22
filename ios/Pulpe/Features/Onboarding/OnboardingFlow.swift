@@ -8,6 +8,7 @@ struct OnboardingFlow: View {
     @State private var state: OnboardingState
     @State private var showPinSetup = false
     @State private var showExitConfirmation = false
+    @State private var hasTopSafeArea = true
     @State private var hasEmittedResumed = false
     @State private var hasEmittedStarted = false
     /// One-shot guard for the welcome-back toast on silent session resume.
@@ -49,6 +50,7 @@ struct OnboardingFlow: View {
                     if state.currentStep.showProgressBar {
                         OnboardingTopBar(state: state, onBack: goBack)
                             .padding(.horizontal, DesignTokens.Spacing.lg)
+                            .padding(.top, hasTopSafeArea ? DesignTokens.Spacing.none : DesignTokens.Spacing.md)
                             .transition(.opacity)
                     }
                     // Step content — no TabView so swipe is impossible
@@ -60,6 +62,8 @@ struct OnboardingFlow: View {
                         .sensoryFeedback(.impact(weight: .light), trigger: state.currentStep)
                 }
             }
+            // The open iPhone Duo keeps its status column on the side: nothing pushes the bar down.
+            .onGeometryChange(for: Bool.self) { $0.safeAreaInsets.top > 0 } action: { hasTopSafeArea = $0 }
             .toolbar(.hidden, for: .navigationBar)
             .alert(
                 state.isAuthenticated ? "Recommencer l'inscription ?" : "Quitter l'inscription ?",
