@@ -260,6 +260,10 @@ export {
   feedbackRatingSchema,
   feedbackCreateSchema,
   feedbackStatusResponseSchema,
+
+  // Suggestion
+  suggestionCategorySchema,
+  suggestionCreateSchema,
   // MCP agent connector
   mcpAccessModeSchema,
   mcpConsentDetailsResponseSchema,
@@ -751,6 +755,10 @@ export type {
   // Feedback
   FeedbackCreate,
   FeedbackStatusResponse,
+
+  // Suggestion
+  SuggestionCategory,
+  SuggestionCreate,
   McpAccessMode,
   McpConsentDetailsResponse,
   McpConsentApproveRequest,
