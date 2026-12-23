@@ -1,9 +1,15 @@
-import { act, fireEvent, render } from "@testing-library/react-native";
+import { act, fireEvent, render, within } from "@testing-library/react-native";
 import { Linking } from "react-native";
 import { PaperProvider } from "react-native-paper";
 
 import SettingsScreen from "@/app/(main)/(tabs)/(home,budgets,goals,templates)/settings/index";
 import { fetchLatestWhatsNew } from "@/core/system/whats-new-store";
+
+let mockFontScale = 1;
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: () => ({ width: 360, height: 800, fontScale: mockFontScale }),
+}));
 
 const mockIsFocused = jest.fn(() => true);
 
@@ -41,8 +47,9 @@ jest.mock("@/features/connections/connections-queries", () => ({
 jest.mock("@/features/tags/tag-queries", () => ({
   useTags: () => ({ data: [] }),
 }));
+let mockProfile: unknown;
 jest.mock("@/features/account/account-queries", () => ({
-  useUserProfile: () => ({ data: undefined, refetch: jest.fn() }),
+  useUserProfile: () => ({ data: mockProfile, refetch: jest.fn() }),
 }));
 jest.mock("@/features/feedback/components/feedback-sheet", () => ({
   FeedbackSheet: () => null,
@@ -78,6 +85,8 @@ beforeEach(() => {
   jest.mocked(fetchLatestWhatsNew).mockReset();
   openURL.mockClear();
   mockIsFocused.mockReturnValue(true);
+  mockFontScale = 1;
+  mockProfile = undefined;
 });
 
 it("asks for the release notes once however often the row is tapped", async () => {
@@ -96,3 +105,28 @@ it("opens nothing over the screen the user moved on to meanwhile", async () => {
   await fail();
   expect(openURL).not.toHaveBeenCalled();
 });
+
+it.each([
+  [1, 1, false],
+  [2, undefined, true],
+])(
+  "gives the name and email the whole row in very large text (×%s)",
+  async (fontScale, lines, isUnder) => {
+    mockFontScale = fontScale;
+    mockProfile = { firstName: "Nadine", email: "nadine@example.com" };
+    const view = await render(
+      <PaperProvider>
+        <SettingsScreen />
+      </PaperProvider>,
+    );
+
+    expect(view.getByText("Nadine").props.numberOfLines).toBe(lines);
+    expect(view.getByText("nadine@example.com").props.numberOfLines).toBe(
+      lines,
+    );
+    const identity = within(view.getByTestId("settings-identity"));
+    expect(identity.queryByText("settings.account.editProfile") !== null).toBe(
+      isUnder,
+    );
+  },
+);

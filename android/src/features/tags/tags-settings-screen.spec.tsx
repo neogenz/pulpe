@@ -68,3 +68,9 @@ it("renames a tag from a sheet that starts on its current name", async () => {
     expect.anything(),
   );
 });
+
+it("never cuts the name of a tag", async () => {
+  const view = await render(screen());
+
+  expect(view.getByText("Vacances").props.numberOfLines).toBeUndefined();
+});

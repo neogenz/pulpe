@@ -168,7 +168,6 @@ export default function TagsSettingsScreen() {
                     )}
                     <View style={styles.row}>
                       <Text
-                        numberOfLines={1}
                         style={[styles.name, { color: theme.colors.onSurface }]}
                       >
                         {tag.name}

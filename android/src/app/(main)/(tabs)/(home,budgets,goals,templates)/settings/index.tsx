@@ -11,6 +11,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { Appbar, useTheme } from "react-native-paper";
@@ -31,6 +32,7 @@ import { ConfirmAlert } from "@/core/ui/confirm-alert";
 import { useRipple } from "@/core/ui/ripple";
 import { useV2Colors } from "@/core/ui/scheme-colors";
 import {
+  ACCESSIBLE_FONT_SCALE,
   LEGEND_LABEL,
   SCREEN_PADDING,
   SETTINGS_ROW,
@@ -100,6 +102,18 @@ export default function SettingsScreen() {
     .filter((part) => part !== undefined && part.length > 0)
     .join(" ");
   const initial = (fullName || email || "?").slice(0, 1).toLocaleUpperCase();
+  // Very large, the button would leave the name and email a few letters each.
+  const stacksEdit = useWindowDimensions().fontScale >= ACCESSIBLE_FONT_SCALE;
+  const identityLines = stacksEdit ? undefined : 1;
+  const editButton = profile.data !== undefined && (
+    <ActionButton
+      variant="secondary"
+      size="small"
+      onPress={() => setEditingProfile(true)}
+    >
+      {t("settings.account.editProfile")}
+    </ActionButton>
+  );
   const version = Constants.expoConfig?.version ?? "";
   const androidRelease =
     Platform.OS === "android" ? Platform.constants.Release : "";
@@ -130,31 +144,26 @@ export default function SettingsScreen() {
                 {initial}
               </Text>
             </View>
-            <View style={styles.identity}>
+            <View testID="settings-identity" style={styles.identity}>
               {fullName.length > 0 && (
                 <Text
-                  numberOfLines={1}
+                  numberOfLines={identityLines}
                   style={[styles.name, { color: theme.colors.onSurface }]}
                 >
                   {fullName}
                 </Text>
               )}
               <Text
-                numberOfLines={1}
+                numberOfLines={identityLines}
                 style={[styles.email, { color: theme.colors.onSurfaceVariant }]}
               >
                 {email}
               </Text>
+              {stacksEdit && (
+                <View style={styles.stackedEdit}>{editButton}</View>
+              )}
             </View>
-            {profile.data !== undefined && (
-              <ActionButton
-                variant="secondary"
-                size="small"
-                onPress={() => setEditingProfile(true)}
-              >
-                {t("settings.account.editProfile")}
-              </ActionButton>
-            )}
+            {!stacksEdit && editButton}
           </View>
         </Card>
 
@@ -369,6 +378,7 @@ const styles = StyleSheet.create({
   identity: { flex: 1, minWidth: 0, gap: SPACING.xxs },
   name: { fontSize: 20, lineHeight: 26, fontWeight: "700" },
   email: LEGEND_LABEL,
+  stackedEdit: { alignItems: "flex-start", marginTop: SPACING.sm },
   signOut: { gap: SPACING.sm },
   signOutRow: {
     minHeight: SETTINGS_ROW.minHeight,

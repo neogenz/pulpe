@@ -32,7 +32,11 @@ import {
   verdictSentence,
   type HeroPresentation,
 } from "../home-hero-presentation";
-import { type HeroShape, rememberHeroShape } from "../home-hero-shape";
+import {
+  type HeroShape,
+  rememberHeroHeight,
+  rememberHeroShape,
+} from "../home-hero-shape";
 import { BalanceTrajectoryChart } from "./balance-trajectory-chart";
 
 interface HomeHeroCardProps {
@@ -132,7 +136,13 @@ export function HomeHeroCard({
 
   return (
     <View>
-      <View style={styles.top}>
+      <View
+        testID="home-hero-top"
+        style={styles.top}
+        onLayout={({ nativeEvent }) =>
+          rememberHeroHeight(nativeEvent.layout.height)
+        }
+      >
         <HeroAmount
           value={figure}
           currency={currency}

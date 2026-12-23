@@ -2,7 +2,7 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { router } from "expo-router";
 import type { SupportedCurrency } from "pulpe-shared";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { ActivityIndicator, Text, useTheme } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
@@ -49,6 +49,7 @@ export function HomeNoBudgetView({
   const theme = useTheme();
   const cardSurface = useCardSurface();
   const v2 = useV2Colors();
+  const tile = { backgroundColor: theme.colors.surfaceVariant };
   const { t } = useTranslation();
   const templates = useTemplates();
   const create = useCreateBudget();
@@ -91,9 +92,29 @@ export function HomeNoBudgetView({
           />
         ) : hasNoTemplate ? null : items === undefined ||
           template === undefined ? (
-          <ActivityIndicator accessibilityLabel={t("common.loading")} />
+          // The five lines to come, so the button below never moves.
+          <View
+            testID="home-no-budget-skeleton"
+            accessible
+            accessibilityRole="progressbar"
+            accessibilityLabel={t("common.loading")}
+          >
+            {[0, 1, 2, 3, 4].map((line) => (
+              <View
+                key={line}
+                style={[
+                  styles.row,
+                  line > 0 && styles.ruled,
+                  { borderTopColor: theme.colors.outlineVariant },
+                ]}
+              >
+                <View style={[styles.bar, styles.label, tile]} />
+                <View style={[styles.bar, styles.amount, tile]} />
+              </View>
+            ))}
+          </View>
         ) : (
-          <View style={styles.summary}>
+          <View testID="home-no-budget-summary" style={styles.summary}>
             <View style={styles.row}>
               <Text variant="titleMedium">{template.name}</Text>
               {template.isDefault === true && (
@@ -204,5 +225,8 @@ const styles = StyleSheet.create({
     minHeight: 48,
   },
   ruled: { borderTopWidth: StyleSheet.hairlineWidth },
+  bar: { height: 16, borderRadius: RADIUS.sm },
+  label: { width: 130 },
+  amount: { width: 76 },
   actions: { gap: SPACING.sm },
 });

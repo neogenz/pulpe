@@ -4,7 +4,7 @@ import { useAmountVisibility } from "@/core/ui/amount-visibility";
 import { FINANCIAL_COLORS, HERO_COLORS } from "@/core/ui/theme";
 
 import type { HeroPresentation } from "../home-hero-presentation";
-import { lastHeroShape } from "../home-hero-shape";
+import { lastHeroHeight, lastHeroShape } from "../home-hero-shape";
 import { HomeHeroCard } from "./home-hero-card";
 
 jest.mock("victory-native", () => ({
@@ -199,4 +199,14 @@ it("remembers the sentence alone once the amounts are hidden", async () => {
   );
 
   expect(lastHeroShape()).toBe("sentence");
+});
+
+it("remembers how tall it is above the curve for the next opening", async () => {
+  const view = await renderHero({});
+
+  await fireEvent(view.getByTestId("home-hero-top"), "layout", {
+    nativeEvent: { layout: { width: 411, height: 311.5 } },
+  });
+
+  expect(lastHeroHeight()).toBe(311.5);
 });

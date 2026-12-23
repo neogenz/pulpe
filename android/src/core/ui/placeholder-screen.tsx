@@ -1,6 +1,6 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import type { ComponentProps } from "react";
-import { StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Text, useTheme } from "react-native-paper";
 
@@ -60,7 +60,7 @@ export function PlaceholderScreen({
     <SafeAreaView
       style={[styles.screen, { backgroundColor: theme.colors.background }]}
     >
-      <View style={styles.middle}>
+      <ScrollView contentContainerStyle={styles.middle}>
         <View style={styles.above} />
         <View
           style={[
@@ -97,7 +97,7 @@ export function PlaceholderScreen({
           </Text>
         )}
         <View style={styles.below} />
-      </View>
+      </ScrollView>
       {(action !== undefined || secondaryAction !== undefined) && (
         <View style={styles.actions}>
           {action !== undefined && (
@@ -124,7 +124,7 @@ export function PlaceholderScreen({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   middle: {
-    flex: 1,
+    flexGrow: 1,
     alignItems: "center",
     gap: SPACING.md - 2,
     paddingHorizontal: SPACING.xl,
