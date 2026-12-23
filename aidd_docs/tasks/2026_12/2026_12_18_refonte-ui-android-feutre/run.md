@@ -83,3 +83,12 @@
 | 11.4 | `grep -rn "Manrope\|F2F1EC" android/src android/assets android/app.json android/DESIGN.md` | Aucune ligne |
 | 11.5 | `ls evidence/apres \| wc -l` | 12 captures, build final |
 | 11.6 | `pnpm quality` (racine), `pnpm deps:check`, `pnpm build:android`, `cd android && pnpm test` | exit 0 ; 19 tâches sur 19 ; aucune dépendance circulaire ; exit 0 ; 288 suites, 2395 tests, couverture 76.54 / 77 / 68.44 / 77.25 ; critère Maestro non tenu, parcours non lancé |
+
+## Run 2
+
+- Head: `fa36c56d6`, après la revue finale et la fusion de `origin/main` (`fc1687c9f`)
+- CI de la PR verte sur ce commit : 341 suites Jest, 2954 tests, 0 échec ; couverture 88.2 / 87.71 / 81.64 / 89.28 (instructions, branches, fonctions, lignes)
+- Maestro, jamais lancé au Run 1, est vert en CI : `login-vault`, `i18n`, `check-operation`, `add-operation`, `vault-resume`. Onze passages finis sur onze verts depuis `6cc19200e`
+- Corrigé dans ce commit, chaque règle vue en échec puis verte : montants du plan lisibles en sombre, prévision ajoutée ou lissée jamais cachée quand les animations sont coupées, « N mois à planifier » entier sur la tuile
+- Émulateur, APK release de ce commit : ces trois points revus, liens « Ajuster mon plan » et « Le calcul » entiers aux densités 360, 420 et 480
+- Left: aucun appareil physique ; TalkBack lu par l'arbre d'accessibilité, non écouté
