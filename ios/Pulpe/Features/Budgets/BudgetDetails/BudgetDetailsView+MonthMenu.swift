@@ -33,15 +33,22 @@ extension BudgetDetailsView {
 // MARK: - Page header
 
 extension BudgetDetailsView {
+    /// The list names the month until its budget is read.
+    private var titlePeriod: (month: Int?, year: Int?) {
+        let hero = projector.screenState.hero
+        guard hero.month == nil else { return (hero.month, hero.year) }
+        let listed = budgetListStore.budgets.first { $0.id == coordinator.dataStore.budgetId }
+        return (listed?.month, listed?.year)
+    }
+
     /// "Novembre": the month alone, the year sits in the back button.
     var pageTitle: String {
-        projector.screenState.hero.month.map { Formatters.monthName(for: $0) } ?? ""
+        titlePeriod.month.map { Formatters.monthName(for: $0) } ?? ""
     }
 
     var periodRange: String? {
-        guard let month = projector.screenState.hero.month, let year = projector.screenState.hero.year else {
-            return nil
-        }
+        let period = titlePeriod
+        guard let month = period.month, let year = period.year else { return nil }
         return Formatters.periodRange(month: month, year: year, payDayOfMonth: userSettingsStore.payDayOfMonth)
     }
 

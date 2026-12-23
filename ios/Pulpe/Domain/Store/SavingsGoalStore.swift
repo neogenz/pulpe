@@ -107,10 +107,13 @@ final class SavingsGoalStore: StoreProtocol {
         let loaded = await loadProgress(of: goals)
         // A cancelled `.task(id:)` turns in-flight reads into nil: assigning would drop cards.
         guard !Task.isCancelled else { return }
-        // Offline, a goal keeps the progression last read; a deleted one takes its own away.
-        progressById = Dictionary(uniqueKeysWithValues: goals.compactMap { goal in
-            (loaded[goal.id] ?? progressById[goal.id]).map { (goal.id, $0) }
-        })
+        // Offline, a goal keeps the progression last read, unless its target or deadline changed since.
+        progressById = goals.reduce(into: [:]) { kept, goal in
+            let last = progressById[goal.id].flatMap {
+                $0.targetAmount == goal.targetAmount && $0.targetDate == goal.targetDate ? $0 : nil
+            }
+            kept[goal.id] = loaded[goal.id] ?? last
+        }
     }
 
     private func loadProgress(of goals: [SavingsGoal]) async -> [String: SavingsGoalProgress] {

@@ -3,11 +3,17 @@ import SwiftUI
 import Testing
 import UIKit
 
-/// Budgets, Objectifs and Modèles while they load, once loaded and with nothing in them.
+/// The root pages while they load, once loaded and with nothing in them.
 @Suite(.serialized)
 @MainActor
 struct ListPagesLoadingTests {
-    enum Page: CaseIterable { case budgets, goals, models }
+    enum Page: CaseIterable {
+        case budgets, goals, models, netWorth
+
+        /// Those the open Duo keeps beside the page they open.
+        static let lists: [Page] = [.budgets, .goals, .models]
+    }
+
     enum Content { case loading, loaded, empty, cancelled }
 
     enum Screen: CaseIterable {
@@ -30,19 +36,19 @@ struct ListPagesLoadingTests {
         }
     }
 
-    @Test(arguments: Page.allCases, Screen.allCases)
+    @Test(arguments: Page.lists, Screen.allCases)
     func nothingMoves_whenTheListLands(page: Page, screen: Screen) async throws {
         let loading = try await Self.anchors(of: page, .loading, on: screen)
         let loaded = try await Self.anchors(of: page, .loaded, on: screen)
-        #expect(loading.title == loaded.title)
+        #expect(loading.title == loaded.title, "\(loading) then \(loaded)")
         #expect(abs(loading.firstBlock - loaded.firstBlock) <= 1, "\(loading) then \(loaded)")
     }
 
-    @Test(arguments: [Page.goals, .models], Screen.allCases)
+    @Test(arguments: Page.allCases, Screen.allCases)
     func anEmptyPage_keepsTheTitleWhereAListPutsIt(page: Page, screen: Screen) async throws {
         let empty = try await Self.anchors(of: page, .empty, on: screen)
         let loaded = try await Self.anchors(of: page, .loaded, on: screen)
-        #expect(empty.title == loaded.title)
+        #expect(empty.title == loaded.title, "\(empty) then \(loaded)")
     }
 
     /// Two half-width tiles cut the names, and their words in the middle.
@@ -87,7 +93,7 @@ struct ListPagesLoadingTests {
     }
 
     /// Nothing to pick yet: the page that is coming, or bare paper, never « Choisis un mois ».
-    @Test(arguments: Page.allCases)
+    @Test(arguments: Page.lists)
     func besideTheList_theComingPageThenBarePaper(page: Page) async throws {
         for content in [Content.loading, .empty] {
             let tab = Group {
@@ -95,6 +101,7 @@ struct ListPagesLoadingTests {
                 case .budgets: BudgetsTab()
                 case .goals: SavingsGoalsTab()
                 case .models: TemplatesTab(templateService: Templates(content: content))
+                case .netWorth: EmptyView()
                 }
             }
             let shot = try await Self.shot(of: tab, content, on: .openDuo)
@@ -121,12 +128,13 @@ struct ListPagesLoadingTests {
     private static func anchors(of page: Page, _ content: Content, on screen: Screen) async throws -> Anchors {
         let models = TemplateListViewModel(templateService: Templates(content: content))
         if content != .loading { await models.loadTemplates() }
-        let isOpen = screen == .openDuo
+        let isOpen = screen == .openDuo && page != .netWorth
         let list = Group {
             switch page {
             case .budgets: BudgetListView(selectsInPlace: isOpen, selectedBudgetId: isOpen ? "current" : nil)
             case .goals: SavingsGoalsListView(selectedGoalId: isOpen ? "goal" : nil, onSelect: isOpen ? { _ in } : nil)
             case .models: TemplateListView(selectedTemplateId: isOpen ? .constant("model") : nil, viewModel: models)
+            case .netWorth: NetWorthView()
             }
         }
         let shot = if isOpen {
@@ -162,9 +170,12 @@ struct ListPagesLoadingTests {
             await goalStore.forceRefresh()
         }
         defer { months.releaseSparse() }
+        let assets = MockAssetService()
+        if content == .empty { assets.stubbedNetWorth = TestDataFactory.makeNetWorth(assets: [], categories: []) }
 
         let defaults = try #require(UserDefaults(suiteName: "ListPagesLoadingTests"))
         defaults.set(true, forKey: SavingsGoalsIntroGate.storageKey)
+        defaults.set(true, forKey: NetWorthIntroGate.storageKey)
         let hosted = view
             .environment(AppState())
             .environment(budgetStore)
@@ -172,6 +183,9 @@ struct ListPagesLoadingTests {
             .environment(UserSettingsStore())
             .environment(UIPreferencesState())
             .environment(CurrentMonthStore())
+            .environment(AssetStore(service: assets))
+            .environment(FeatureFlagsStore())
+            .environment(ToastManager())
             .defaultAppStorage(defaults)
             // Without its shimmer a placeholder is as dark as it gets, its card's shadow too.
             .environment(\._accessibilityReduceMotion, true)
@@ -180,9 +194,7 @@ struct ListPagesLoadingTests {
             sizeClass: screen == .openDuo ? .regular : .compact
         )
         defer { window.close() }
-        // Past the fade of the list landing.
-        try await Task.sleep(for: .milliseconds(700))
-        return try window.pixels()
+        return try await window.settledPixels()
     }
 
     private static let months: [BudgetSparse] = {

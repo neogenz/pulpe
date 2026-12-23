@@ -1,4 +1,5 @@
 import SwiftUI
+import TipKit
 import UIKit
 
 /// A view on a screen of its own: a window of the size and safe area asked for, whichever
@@ -10,6 +11,8 @@ final class HostedScreen {
     init(
         showing view: some View, size: CGSize, insets: UIEdgeInsets, sizeClass: UIUserInterfaceSizeClass = .compact
     ) throws {
+        // On a simulator never used before a tip opens over the page, and no longer once seen.
+        Tips.hideAllTipsForTesting()
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else {
             throw URLError(.resourceUnavailable)
         }
@@ -56,6 +59,20 @@ final class HostedScreen {
         control.sendActions(for: .valueChanged)
     }
 
+    /// The screen once nothing moves on it: past a skeleton's shortest stay and the fade that follows,
+    /// two shots in a row alike. On a busy machine the first screens are still being drawn by then.
+    func settledPixels(paperRow: Int? = nil) async throws -> ScreenPixels {
+        try await Task.sleep(for: .milliseconds(1_200))
+        var last = try pixels(paperRow: paperRow)
+        for _ in 0..<20 {
+            try await Task.sleep(for: .milliseconds(200))
+            let next = try pixels(paperRow: paperRow)
+            if next == last { return next }
+            last = next
+        }
+        throw URLError(.timedOut)
+    }
+
     /// `paperRow`: a row whose left margin is bare, halfway down unless told otherwise.
     func pixels(paperRow: Int? = nil) throws -> ScreenPixels {
         let format = UIGraphicsImageRendererFormat()
@@ -71,7 +88,7 @@ final class HostedScreen {
 }
 
 /// A screen's pixels, one per point.
-struct ScreenPixels {
+struct ScreenPixels: Equatable {
     let width: Int
     let height: Int
     private let bytes: [UInt8]
@@ -131,9 +148,14 @@ struct ScreenPixels {
 
     /// The first band of rows holding dark text.
     func firstInk(columns: Range<Int>) -> ClosedRange<Int>? {
-        func hasInk(_ y: Int) -> Bool { columns.contains { color(x: $0, y: y).allSatisfy { $0 < 90 } } }
-        guard let top = (0..<height).first(where: hasInk) else { return nil }
-        let end = (top..<height).first { !hasInk($0) } ?? height
+        let isInked = { hasInk(columns: columns, rows: $0..<$0 + 1) }
+        guard let top = (0..<height).first(where: isInked) else { return nil }
+        let end = (top..<height).first { !isInked($0) } ?? height
         return top...(end - 1)
+    }
+
+    /// Dark text, which a placeholder never is.
+    func hasInk(columns: Range<Int>, rows: Range<Int>) -> Bool {
+        rows.contains { y in columns.contains { color(x: $0, y: y).allSatisfy { $0 < 90 } } }
     }
 }

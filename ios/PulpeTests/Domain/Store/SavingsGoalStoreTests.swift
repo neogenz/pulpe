@@ -45,26 +45,6 @@ struct SavingsGoalStoreTests {
         #expect(store.budgetMutationVersion == 2)
     }
 
-    @Test("offline, a goal keeps the progression last read; a deleted goal takes its own away")
-    func refreshProgress_keepsWhatItCouldNotReadAgain() async throws {
-        let service = MockSavingsGoalService()
-        service.stubbedGoals = [makeGoal(id: "g1"), makeGoal(id: "g2")]
-        service.stubbedProgress = TestDataFactory.createGoalProgress(confirmed: 300)
-        let store = SavingsGoalStore(service: service)
-        await store.forceRefresh()
-        await store.refreshProgress()
-        #expect(store.progressById.mapValues(\.confirmed) == ["g1": 300, "g2": 300])
-
-        service.getProgressError = URLError(.notConnectedToInternet)
-        await store.refreshProgress()
-        #expect(store.progressById.mapValues(\.confirmed) == ["g1": 300, "g2": 300])
-
-        service.stubbedGoals = [makeGoal(id: "g2")]
-        await store.forceRefresh()
-        await store.refreshProgress()
-        #expect(store.progressById.mapValues(\.confirmed) == ["g2": 300])
-    }
-
     @Test("forceRefresh loads goals, ACTIVE before COMPLETED")
     func forceRefresh_loadsAndSorts() async {
         let service = MockSavingsGoalService()

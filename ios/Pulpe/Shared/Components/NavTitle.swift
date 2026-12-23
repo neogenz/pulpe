@@ -35,7 +35,7 @@ extension View {
         modifier(BarTitle(title: { AppLocale.string(key, locale: $0) }))
     }
 
-    /// An empty title leaves the bar without one. `backTitle` is what the next page's back button
+    /// An empty title shows nothing and keeps its line. `backTitle` is what the next page's back button
     /// reads when the bar writes something shorter (« Décembre » for « Décembre 2026 »).
     func barTitle(
         verbatim title: String,
@@ -71,14 +71,13 @@ private struct BarTitle: ViewModifier {
         content
             .navigationTitle(Text(verbatim: backTitle ?? title))
             .navigationBarTitleDisplayMode(.inline)
-            // Without its own item, the bar would draw `backTitle` in the system font.
-            .toolbar(removing: title.isEmpty ? .title : nil)
             .toolbar {
-                if !title.isEmpty {
-                    ToolbarItem(placement: .principal) {
-                        NavTitle(title: title, caption: caption)
-                            .ifLet(identifier) { view, id in view.accessibilityIdentifier(id) }
-                    }
+                // Even without a title: the bar would draw `backTitle` in the system font, and on the
+                // folded iPhone Duo, whose buttons sit beside it, it has no height until one comes.
+                ToolbarItem(placement: .principal) {
+                    NavTitle(title: title.isEmpty ? " " : title, caption: title.isEmpty ? nil : caption)
+                        .ifLet(identifier) { view, id in view.accessibilityIdentifier(id) }
+                        .accessibilityHidden(title.isEmpty)
                 }
             }
     }

@@ -122,13 +122,22 @@ struct NetWorthView: View {
     }
 
     private var emptyScreen: some View {
-        PulpeEmptyState(
-            systemImage: "building.columns",
-            title: AppLocale.string("Ton patrimoine commence ici"),
-            message: AppLocale.string("Ajoute un compte, un livret ou une dette pour voir ta fortune nette du jour."),
-            actionTitle: AppLocale.string("Ajouter un avoir"),
-            action: { form = .create }
-        )
+        ScrollView {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
+                PageHeader(title: AppLocale.string("Mon patrimoine"))
+                EmptyStateCard(
+                    systemImage: "building.columns",
+                    title: AppLocale.string("Ton patrimoine commence ici"),
+                    message: AppLocale.string(
+                        "Ajoute un compte, un livret ou une dette pour voir ta fortune nette du jour."
+                    ),
+                    actionTitle: AppLocale.string("Ajouter un avoir")
+                ) { form = .create }
+                .padding(.horizontal, DesignTokens.Spacing.lg)
+            }
+            .padding(.vertical, DesignTokens.Spacing.sm)
+        }
+        .pulpeRootBottomInset()
     }
 
     private func loaded(_ sections: NetWorthSections) -> some View {

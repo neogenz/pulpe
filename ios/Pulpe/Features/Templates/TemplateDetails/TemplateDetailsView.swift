@@ -18,6 +18,8 @@ struct TemplateBudgetProjectionStores {
 
 struct TemplateDetailsView: View {
     let templateId: String
+    /// The name the list knows, for the bar until the model is read.
+    let listedName: String?
     @Environment(UserSettingsStore.self) var userSettingsStore
     @Environment(BudgetListStore.self) private var budgetListStore
     @Environment(DashboardStore.self) private var dashboardStore
@@ -34,8 +36,11 @@ struct TemplateDetailsView: View {
     @State var selectedLineForEdit: TemplateLine?
     @State var showDeleteConfirmation = false
 
-    init(templateId: String, templateService: any TemplateServicing = TemplateService.shared) {
+    init(
+        templateId: String, listedName: String? = nil, templateService: any TemplateServicing = TemplateService.shared
+    ) {
         self.templateId = templateId
+        self.listedName = listedName
         self._viewModel = State(initialValue: TemplateDetailsViewModel(
             templateId: templateId, templateService: templateService
         ))
@@ -60,7 +65,7 @@ struct TemplateDetailsView: View {
         .animation(DesignTokens.Animation.smoothEaseOut, value: viewModel.content)
         // « Mois standard » over « Par défaut · 11 lignes », as a month's page names itself.
         .barTitle(
-            verbatim: viewModel.template?.name ?? "",
+            verbatim: viewModel.template?.name ?? listedName ?? "",
             caption: viewModel.template?.subtitle(lineCount: viewModel.allLines.count),
             backTitle: viewModel.template?.name ?? AppLocale.string("Modèle")
         )

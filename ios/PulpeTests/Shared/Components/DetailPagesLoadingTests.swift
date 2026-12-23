@@ -8,7 +8,13 @@ import UIKit
 @MainActor
 struct DetailPagesLoadingTests {
     typealias Screen = ListPagesLoadingTests.Screen
-    enum Page: CaseIterable { case month, goal, goalWithDeadline, model }
+    enum Page: CaseIterable {
+        case month, model
+        /// Goals opened before the list has read their progression.
+        case goal, goalWithDeadline
+        /// Goals the list has read: the page to come has other lines.
+        case reachedGoal, lateGoal, pausedGoal, goalWithoutTarget
+    }
 
     @Test(arguments: Page.allCases, Screen.allCases)
     func theFirstSectionStaysPut_whenThePageLands(page: Page, screen: Screen) async throws {
@@ -17,30 +23,67 @@ struct DetailPagesLoadingTests {
         #expect(abs(loading - loaded) <= 2, "\(loading) then \(loaded)")
     }
 
-    /// Read down the cards' trailing side, where nothing over them is as tall as a row.
-    private static func firstCard(of page: Page, isLoaded: Bool, on screen: Screen) async throws -> Int {
-        let window = try await window(on: page, isLoaded: isLoaded, screen: screen)
-        defer { window.close() }
-        let shot = try window.pixels(paperRow: Int(screen.insets.top) + 54)
-        let x = Int(screen.size.width - screen.insets.right) - 44
-        return try #require(shot.firstBlock(below: Int(screen.insets.top) + 54, x: x, rows: 50))
+    /// The lines break where they fit there: the sections may move, but by less than two lines.
+    @Test(arguments: [Page.month, .model, .goalWithDeadline])
+    func atTheLargestTexts_theFirstSectionStaysClose(page: Page) async throws {
+        let loading = try await Self.firstCard(of: page, isLoaded: false, on: .iPhone, textSize: .accessibility3)
+        let loaded = try await Self.firstCard(of: page, isLoaded: true, on: .iPhone, textSize: .accessibility3)
+        #expect(abs(loading - loaded) < 96, "\(loading) then \(loaded)")
     }
 
-    static func window(on page: Page, isLoaded: Bool, screen: Screen) async throws -> HostedScreen {
+    /// On the folded Duo a bar has no height until its title comes: the page went down with it.
+    @Test(arguments: [Page.month, .model])
+    func theBarNamesThePage_whileItLoads(page: Page) async throws {
+        let window = try await Self.window(on: page, isLoaded: false, screen: .iPhone)
+        defer { window.close() }
+        let shot = try await window.settledPixels(paperRow: Self.top(of: .iPhone))
+        let bar = Int(Screen.iPhone.insets.top)..<Self.top(of: .iPhone)
+        #expect(shot.hasInk(columns: 150..<240, rows: bar))
+    }
+
+    private static func top(of screen: Screen) -> Int { Int(screen.insets.top) + 54 }
+
+    /// Read down the cards' trailing side, where nothing over them is as tall as a row.
+    private static func firstCard(
+        of page: Page, isLoaded: Bool, on screen: Screen, textSize: DynamicTypeSize = .large
+    ) async throws -> Int {
+        let window = try await window(on: page, isLoaded: isLoaded, screen: screen, textSize: textSize)
+        defer { window.close() }
+        let top = top(of: screen)
+        let shot = try await window.settledPixels(paperRow: top)
+        let trailing = Int(screen.size.width - screen.insets.right)
+        let card = try #require(shot.firstBlock(below: top, x: trailing - 44, rows: 50))
+        // Only the page's own figure is dark ink: a page still loading would compare to itself.
+        try #require(shot.hasInk(columns: 0..<trailing, rows: top..<card) == isLoaded)
+        return card
+    }
+
+    static func window(
+        on page: Page, isLoaded: Bool, screen: Screen, textSize: DynamicTypeSize = .large
+    ) async throws -> HostedScreen {
         BudgetDetailCache.shared.invalidateAll()
-        let goal = goal(targetDate: page == .goalWithDeadline ? "2099-01-01" : nil)
+        let goal = goal(for: page)
         let goals = MockSavingsGoalService()
         goals.stubbedGoals = [goal]
         let goalStore = SavingsGoalStore(service: goals)
         await goalStore.forceRefresh()
+        goals.stubbedProgress = progress(of: goal, for: page)
+        if page != .goal, page != .goalWithDeadline { await goalStore.refreshProgress() }
+        goals.holdsProgress = !isLoaded
+        let months = MockBudgetService()
+        months.stubbedSparse = [TestDataFactory.createBudgetSparse(id: "month", month: 12, year: 2026)]
+        let budgetStore = BudgetListStore(budgetService: months)
+        await budgetStore.forceRefresh()
         let detail = Group {
             switch page {
             case .month: BudgetDetailsView(budgetId: "month", budgetService: Months(isLoaded: isLoaded))
-            case .goal, .goalWithDeadline: SavingsGoalDetailView(goal: goal, service: goals)
-            case .model: TemplateDetailsView(templateId: "model", templateService: Models(isLoaded: isLoaded))
+            case .model:
+                TemplateDetailsView(
+                    templateId: "model", listedName: "Mois type", templateService: Models(isLoaded: isLoaded)
+                )
+            default: SavingsGoalDetailView(goal: goal, service: goals)
             }
         }
-        if isLoaded { goals.stubbedProgress = progress(of: goal) } else { goals.holdsProgress = true }
         let hosted = Group {
             if screen == .openDuo {
                 ListBesideDetail(path: .constant(NavigationPath())) { Color.appBackground } detail: { detail }
@@ -48,11 +91,11 @@ struct DetailPagesLoadingTests {
                 NavigationStack { detail }
             }
         }
-        let window = try HostedScreen(
+        return try HostedScreen(
             showing: hosted
                 .environment(AppState())
                 .environment(BudgetDetailsRouter())
-                .environment(BudgetListStore(budgetService: MockBudgetService()))
+                .environment(budgetStore)
                 .environment(goalStore)
                 .environment(UserSettingsStore())
                 .environment(CurrentMonthStore())
@@ -61,25 +104,30 @@ struct DetailPagesLoadingTests {
                 .environment(TagStore())
                 .environment(FeatureFlagsStore())
                 .environment(ToastManager())
-                .environment(\._accessibilityReduceMotion, true),
+                .environment(\._accessibilityReduceMotion, true)
+                .dynamicTypeSize(textSize),
             size: screen.size, insets: screen.insets, sizeClass: screen == .openDuo ? .regular : .compact
         )
-        // Past the skeleton's shortest stay and the fade that follows.
-        try await Task.sleep(for: .milliseconds(1_200))
-        return window
     }
 
     // MARK: - What the pages read
 
-    private static func goal(targetDate: String?) -> SavingsGoal {
-        SavingsGoal(
-            id: "goal", userId: "user", name: "Vacances", targetAmount: 1_200, targetDate: targetDate,
-            status: .active, createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
+    private static func goal(for page: Page) -> SavingsGoal {
+        let targetDate: String? = switch page {
+        case .goalWithDeadline: "2099-01-01"
+        case .lateGoal: "2020-01-01"
+        default: nil
+        }
+        return SavingsGoal(
+            id: "goal", userId: "user", name: "Vacances",
+            targetAmount: page == .goalWithoutTarget ? nil : 1_200, targetDate: targetDate,
+            status: page == .pausedGoal ? .paused : .active,
+            createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
         )
     }
 
     /// 100 set aside this month, not yet pointed.
-    private static func progress(of goal: SavingsGoal) -> SavingsGoalProgress {
+    private static func progress(of goal: SavingsGoal, for page: Page) -> SavingsGoalProgress {
         let now = Calendar.current.dateComponents([.month, .year], from: Date())
         let month = SavingsGoalPlanMonth(
             month: now.month ?? 1, year: now.year ?? 0, state: .current, isLocked: false, hasBudget: true,
@@ -87,7 +135,11 @@ struct DetailPagesLoadingTests {
             confirmedCumulative: 300,
             lines: [SavingsGoalPlanLine(budgetLineId: "trip", amount: 100, checkedAt: nil, isManuallyAdjusted: false)]
         )
-        return TestDataFactory.createGoalProgress(confirmed: 300, targetDate: goal.targetDate, months: [month])
+        return TestDataFactory.createGoalProgress(
+            confirmed: page == .reachedGoal ? 1_200 : 300, targetAmount: goal.targetAmount,
+            targetDate: goal.targetDate, isOverdue: page == .lateGoal, suggestCompletion: page == .reachedGoal,
+            months: [month]
+        )
     }
 
     private struct Months: BudgetServicing {

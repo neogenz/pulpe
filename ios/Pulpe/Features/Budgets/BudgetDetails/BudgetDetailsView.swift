@@ -9,7 +9,7 @@ struct BudgetDetailsView: View {
     @State private var isOnScreen = false
     @Environment(\.budgetMonthsInSidebar) private var isBesideList
     @Environment(UserSettingsStore.self) var userSettingsStore
-    @Environment(BudgetListStore.self) private var budgetListStore
+    @Environment(BudgetListStore.self) var budgetListStore
     @Environment(DashboardStore.self) private var dashboardStore
     @Environment(CurrentMonthStore.self) private var currentMonthStore
     @Environment(SavingsGoalStore.self) private var savingsGoalStore

@@ -10,9 +10,9 @@ import UIKit
 struct HomeLoadingTests {
     typealias Screen = ListPagesLoadingTests.Screen
 
-    /// Off its plan since a repair, as most months are; the same with amounts hidden, so no pace; or
-    /// with a forecast overrun, so no sentence at all.
-    enum Month: CaseIterable { case offPlan, amountsHidden, overrun }
+    /// Off its plan since a repair, as most months are; the same with amounts hidden, so no pace;
+    /// with a forecast overrun, so no sentence at all; or short, so a button in its place.
+    enum Month: CaseIterable { case offPlan, amountsHidden, overrun, short }
 
     @Test(arguments: Screen.allCases, Month.allCases)
     func nothingMoves_whenTheMonthLands(screen: Screen, month: Month) async throws {
@@ -38,11 +38,16 @@ struct HomeLoadingTests {
         let paneWidth = isOpen ? Int((screen.size.width - screen.insets.right) * 0.48) : Int(screen.size.width)
         let top = Int(screen.insets.top) + 54
         // The figure, until when, the sentence's two lines, the pace's two on a page that scrolls, the link.
-        let sentence = month == .overrun ? 0 : isOpen || month == .amountsHidden ? 2 : 4
+        let followUp = switch month {
+        case .overrun: 0
+        case .short: 1
+        case .amountsHidden: 2
+        case .offPlan: isOpen ? 2 : 4
+        }
         // Hidden, the figure's blur runs into the line under it: one band, and both are left out.
         let isBlurred = month == .amountsHidden
         let bands = shot.bands(columns: paneWidth / 2 - 60 ..< paneWidth / 2 + 60, from: top)
-            .prefix((isBlurred && isLoaded ? 2 : 3) + sentence)
+            .prefix((isBlurred && isLoaded ? 2 : 3) + followUp)
             .dropFirst(isBlurred ? (isLoaded ? 1 : 2) : 0)
         let link = try #require(bands.last)
         let card = isOpen
@@ -80,13 +85,13 @@ struct HomeLoadingTests {
                 .environment(WhatsNewStore())
                 .environment(DashboardStore())
                 .environment(\.amountsHidden, month == .amountsHidden)
+                .environment(\.requestSavingsWithdrawal) { _ in }
                 .defaultAppStorage(defaults)
                 .environment(\._accessibilityReduceMotion, true),
             size: screen.size, insets: screen.insets, sizeClass: screen == .openDuo ? .regular : .compact
         )
         defer { window.close() }
-        try await Task.sleep(for: .milliseconds(1_200))
-        return try window.pixels(paperRow: Int(screen.insets.top) + 54)
+        return try await window.settledPixels(paperRow: Int(screen.insets.top) + 54)
     }
 
     /// Small amounts in euros: the pace holds on two lines whatever the date it ends on, where the
@@ -103,7 +108,8 @@ struct HomeLoadingTests {
             ],
             transactions: [Transaction(
                 id: "repair", budgetId: "test-budget-1", budgetLineId: month == .overrun ? "car" : nil,
-                name: "Réparation", amount: 50, kind: .expense, transactionDate: repairDay, category: nil,
+                name: "Réparation", amount: month == .short ? 500 : 50, kind: .expense,
+                transactionDate: repairDay, category: nil,
                 checkedAt: repairDay, createdAt: repairDay, updatedAt: repairDay
             )],
             isFresh: true

@@ -28,8 +28,7 @@ struct HomeHeroCard: View {
     @Environment(\.amountsHidden) var amountsHidden
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.scenePhase) var scenePhase
-    /// Read by the next skeleton, which leaves no room for a sentence that will not come.
-    @AppStorage(CurrentMonthSkeletonView.sentenceKey) private var hadSentence = true
+    @AppStorage(HomeHeroFollowUp.storageKey) private var lastFollowUp = HomeHeroFollowUp.sentence
     @State private var tapTrigger = false
     @State var settlePulse = false
     /// The day under the finger while the plot is being scrubbed, `nil` at rest.
@@ -59,7 +58,10 @@ struct HomeHeroCard: View {
     /// The whole month is short: the figure turns ochre and the curve's area grey.
     var isShort: Bool { metrics.remaining.isNegativeAtCent }
 
-    private var hasSentence: Bool { !hasOverrunForecasts && !isShort }
+    private var followUp: HomeHeroFollowUp {
+        if isShort { return onCover == nil ? .nothing : .cover }
+        return hasOverrunForecasts ? .nothing : .sentence
+    }
 
     // MARK: - Body
 
@@ -88,7 +90,7 @@ struct HomeHeroCard: View {
         // change happens inside an animation, so the two ship together or neither works.
         .animation(DesignTokens.Animation.smoothEaseInOut, value: metrics)
         .animation(reduceMotion ? nil : DesignTokens.Animation.quickEaseInOut, value: scrubDay)
-        .onChange(of: hasSentence, initial: true) { hadSentence = hasSentence }
+        .onChange(of: followUp, initial: true) { lastFollowUp = followUp }
     }
 
     /// The figure and what is said of it, « Le calcul » included.
@@ -103,11 +105,11 @@ struct HomeHeroCard: View {
             )
             caption
                 .padding(.top, DesignTokens.HomeHero.noteGap)
-            if hasSentence {
+            if followUp == .sentence {
                 verdictSentence
                     .padding(.top, pane == nil ? DesignTokens.HomeHero.sentenceGap : DesignTokens.HomePane.sentenceGap)
             }
-            if let onCover, isShort {
+            if let onCover, followUp == .cover {
                 Button(AppLocale.string("Couvrir avec mon épargne"), action: onCover)
                     .secondaryButtonStyle(size: .small)
                     .fixedSize()

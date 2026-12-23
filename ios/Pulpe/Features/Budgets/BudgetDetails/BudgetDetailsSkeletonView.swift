@@ -8,7 +8,7 @@ struct BudgetDetailsSkeletonView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: DesignTokens.Spacing.none) {
-                PageHeroSkeleton()
+                PageHeroSkeleton(hasNote: true)
                     .padding(.horizontal, DesignTokens.Spacing.lg)
                     .padding(.top, DesignTokens.HeroAmount.pageTopInset)
                 filterRailSkeleton

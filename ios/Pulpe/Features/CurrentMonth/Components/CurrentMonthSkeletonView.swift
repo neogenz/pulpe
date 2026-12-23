@@ -1,15 +1,23 @@
 import SwiftUI
 
+/// What the hero writes between its date and « Le calcul »: remembered, so the next skeleton leaves
+/// room for that and nothing else.
+enum HomeHeroFollowUp: String {
+    case sentence
+    /// « Couvrir avec mon épargne ».
+    case cover
+    case nothing
+
+    static let storageKey = "homeHeroFollowUp"
+}
+
 /// Loading state for the dashboard. Its regions deliberately follow the loaded screen — the
 /// centred figure and its lines, the curve, « À faire », a few movement rows —
 /// so the transition keeps the same visual anchors.
 struct CurrentMonthSkeletonView: View {
-    static let sentenceKey = "homeHeroHadSentence"
-
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.amountsHidden) private var amountsHidden
-    /// Whether the hero last wrote its sentence: a short or overrun month has none.
-    @AppStorage(Self.sentenceKey) private var hadSentence = true
+    @AppStorage(HomeHeroFollowUp.storageKey) private var followUp = HomeHeroFollowUp.sentence
 
     var body: some View {
         Group {
@@ -67,7 +75,8 @@ struct CurrentMonthSkeletonView: View {
                 }
             SkeletonLine(font: PulpeTypography.callout, width: DesignTokens.Skeleton.longTextWidth)
                 .padding(.top, DesignTokens.HomeHero.noteGap)
-            if hadSentence {
+            switch followUp {
+            case .sentence:
                 VStack(spacing: DesignTokens.Spacing.xs) {
                     twoLines(PulpeTypography.verdictSentence)
                         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
@@ -75,6 +84,16 @@ struct CurrentMonthSkeletonView: View {
                     if !isPane, !amountsHidden { twoLines(PulpeTypography.callout) }
                 }
                 .padding(.top, isPane ? DesignTokens.HomePane.sentenceGap : DesignTokens.HomeHero.sentenceGap)
+            case .cover:
+                SkeletonShape(
+                    width: DesignTokens.Skeleton.longTextWidth,
+                    height: DesignTokens.FrameHeight.buttonSmall,
+                    cornerRadius: .infinity
+                )
+                .frame(minHeight: DesignTokens.TapTarget.minimum)
+                .padding(.top, isPane ? DesignTokens.HomePane.sentenceGap : DesignTokens.HomeHero.coverGap)
+            case .nothing:
+                EmptyView()
             }
             SkeletonLine(font: PulpeTypography.labelLarge, width: DesignTokens.Skeleton.compactTextWidth)
                 .frame(minHeight: DesignTokens.TapTarget.minimum)

@@ -30,15 +30,8 @@ struct BudgetListView: View {
                 .clearsFloatingAddButton()
                 .transition(.opacity)
             } else if store.budgets.isEmpty {
-                PulpeEmptyState(
-                    systemImage: "chart.bar.doc.horizontal",
-                    title: AppLocale.string("Pas encore de budget"),
-                    message: AppLocale.string("Crée-en un pour commencer à suivre tes dépenses"),
-                    actionTitle: AppLocale.string("Créer un budget")
-                ) {
-                    createBudgetTarget = store.nextAvailableMonth
-                }
-                .transition(.opacity)
+                emptyState
+                    .transition(.opacity)
             } else {
                 budgetList
                     .transition(.opacity)
@@ -172,6 +165,26 @@ struct BudgetListView: View {
         withAnimation(DesignTokens.Animation.smoothEaseInOut) {
             proxy.scrollTo(hasRow ? selectedBudgetId : Self.yearGridId)
         }
+    }
+
+    // MARK: - Empty
+
+    private var emptyState: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
+                PageHeader(title: AppLocale.string("Budgets"))
+                EmptyStateCard(
+                    systemImage: "chart.bar.doc.horizontal",
+                    title: AppLocale.string("Pas encore de budget"),
+                    message: AppLocale.string("Crée-en un pour commencer à suivre tes dépenses"),
+                    actionTitle: AppLocale.string("Créer un budget")
+                ) { createBudgetTarget = store.nextAvailableMonth }
+                .padding(.horizontal, DesignTokens.Spacing.lg)
+            }
+            .padding(.vertical, DesignTokens.Spacing.sm)
+        }
+        .pulpeRootBottomInset()
+        .pulpeBackground()
     }
 
     // MARK: - Budget List
