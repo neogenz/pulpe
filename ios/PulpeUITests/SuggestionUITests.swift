@@ -36,26 +36,25 @@ final class SuggestionUITests: XCTestCase {
     }
 
     /// Taller than the room over the keyboard, the field hid the very line being written.
-    func testALongMessageKeepsItsLastLineAboveTheKeyboardAtAccessibilityTextSize() {
+    func testALongMessageKeepsItsLastLineAboveTheKeyboardAtAccessibilityTextSize() throws {
         let app = openAtAccessibilityTextSize()
         let field = app.textFields["suggestionMessage"]
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
         field.typeText(String(repeating: "Un message assez long pour plusieurs lignes. ", count: 6))
+        let keyboard = try app.openKeyboard(on: field, at: CGVector(dx: 0.95, dy: 0.95))
         // Whole under the bar means whole above the keyboard: the form centres it in between.
         XCTAssertGreaterThanOrEqual(field.frame.minY, app.navigationBars.firstMatch.frame.maxY)
-        XCTAssertLessThan(field.frame.maxY, app.keyboards.firstMatch.frame.minY - 44)
+        XCTAssertLessThan(field.frame.maxY, keyboard.frame.minY - 44)
     }
 
     func testFormStaysUsableAtAccessibilityTextSizeAndKeepsAMessageThatDidNotLeave() throws {
         let app = openAtAccessibilityTextSize()
 
-        // The sheet opens on its field: what is typed shows above the keyboard.
+        // The sheet opens on its field, keyboard ready.
         let field = app.textFields["suggestionMessage"]
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 10), app.debugDescription)
         field.typeText("Clair 😀 et utile")
-        XCTAssertTrue(field.isHittable, app.debugDescription)
-        XCTAssertLessThan(field.frame.minY, keyboard.frame.minY - 44)
 
         let send = app.buttons["suggestionSend"]
         for _ in 0..<8 where !send.isHittable { app.swipeUp() }

@@ -105,6 +105,8 @@ final class NetWorthAccountsAccessibilityUITests: XCTestCase {
 
     func testTemplateLineSheetReadsTheAccountField() throws {
         launch("templateLine")
+        // The sheet opens on its amount, keyboard ready.
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
         // Its button is pinned: no keyboard bar, scrolling closes the keyboard.
         let keyboard = try app.openKeyboard(on: app.textFields.firstMatch)
         app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Chaque mois créé")).firstMatch
