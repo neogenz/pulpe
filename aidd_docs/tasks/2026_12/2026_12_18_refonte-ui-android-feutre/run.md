@@ -86,9 +86,89 @@
 
 ## Run 2
 
-- Head: `fa36c56d6`, après la revue finale et la fusion de `origin/main` (`fc1687c9f`)
+- Head: `fa36c56d6`
+- Passage de contrôle après la revue finale et la fusion de `origin/main` (`fc1687c9f`), pas une nouvelle exécution du plan
 - CI de la PR verte sur ce commit : 341 suites Jest, 2954 tests, 0 échec ; couverture 88.2 / 87.71 / 81.64 / 89.28 (instructions, branches, fonctions, lignes)
 - Maestro, jamais lancé au Run 1, est vert en CI : `login-vault`, `i18n`, `check-operation`, `add-operation`, `vault-resume`. Onze passages finis sur onze verts depuis `6cc19200e`
 - Corrigé dans ce commit, chaque règle vue en échec puis verte : montants du plan lisibles en sombre, prévision ajoutée ou lissée jamais cachée quand les animations sont coupées, « N mois à planifier » entier sur la tuile
 - Émulateur, APK release de ce commit : ces trois points revus, liens « Ajuster mon plan » et « Le calcul » entiers aux densités 360, 420 et 480
 - Left: aucun appareil physique ; TalkBack lu par l'arbre d'accessibilité, non écouté
+
+| Task | Validation | Result |
+| ---- | ---------- | ------ |
+| 1.1 | Non refait dans ce passage, voir Run 1 | Non contrôlé dans ce passage |
+| 1.2 | Non refait dans ce passage, voir Run 1 | Non contrôlé dans ce passage |
+| 1.3 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 1.4 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 1.5 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 1.6 | Non refait dans ce passage, voir Run 1 | Non contrôlé dans ce passage |
+| 1.7 | Non refait dans ce passage, voir Run 1 | Non contrôlé dans ce passage |
+| 2.1 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 2.2 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 2.3 | Non refait dans ce passage, voir Run 1 | Non contrôlé dans ce passage |
+| 3.1 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 3.2 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 3.3 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 3.4 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 3.5 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 3.6 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` ; règle écrite non refaite, voir Run 1 | 341 suites, 2954 tests, 0 échec en CI |
+| 3.7 | Non refait dans ce passage, voir Run 1 | Non contrôlé dans ce passage |
+| 4.1 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 4.2 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 4.3 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 4.4 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 4.5 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 4.6 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 4.7 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` ; règle écrite non refaite, voir Run 1 | 341 suites, 2954 tests, 0 échec en CI |
+| 4.8 | Non refait dans ce passage, voir Run 1 | Non contrôlé dans ce passage |
+| 4.9 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 5.1 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 5.2 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 5.3 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 5.4 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 5.5 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 5.6 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` ; règle écrite non refaite, voir Run 1 | 341 suites, 2954 tests, 0 échec en CI |
+| 5.7 | Non refait dans ce passage, voir Run 1 | Non contrôlé dans ce passage |
+| 6.1 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 6.2 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 6.3 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 6.4 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 6.5 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 6.6 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` ; règle écrite non refaite, voir Run 1 | 341 suites, 2954 tests, 0 échec en CI |
+| 6.7 | Non refait dans ce passage, voir Run 1 | Non contrôlé dans ce passage |
+| 6.8 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 7.1 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 7.2 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 7.3 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 7.4 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 7.5 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 7.6 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` ; règle écrite non refaite, voir Run 1 | 341 suites, 2954 tests, 0 échec en CI |
+| 7.7 | Non refait dans ce passage, voir Run 1 | Non contrôlé dans ce passage |
+| 7.8 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 7.9 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 7.10 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 8.1 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 8.2 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 8.3 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` ; règle écrite non refaite, voir Run 1 | 341 suites, 2954 tests, 0 échec en CI |
+| 8.4 | Non refait dans ce passage, voir Run 1 | Non contrôlé dans ce passage |
+| 9.1 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 9.2 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 9.3 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 9.4 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 9.5 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` ; règle écrite non refaite, voir Run 1 | 341 suites, 2954 tests, 0 échec en CI |
+| 9.6 | Non refait dans ce passage, voir Run 1 | Non contrôlé dans ce passage |
+| 9.7 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 10.1 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 10.2 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 10.3 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 10.4 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 10.5 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 10.6 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` ; règle écrite non refaite, voir Run 1 | 341 suites, 2954 tests, 0 échec en CI |
+| 10.7 | Non refait dans ce passage, voir Run 1 | Non contrôlé dans ce passage |
+| 10.8 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 11.1 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 11.2 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 11.3 | Non rejoué à part ; ses tests tournent dans la suite complète de `fa36c56d6` | 341 suites, 2954 tests, 0 échec en CI |
+| 11.4 | Non refait dans ce passage, voir Run 1 | Non contrôlé dans ce passage |
+| 11.5 | Non refait dans ce passage, voir Run 1 | Non contrôlé dans ce passage |
+| 11.6 | CI de la PR sur `fa36c56d6` : jobs « Workspace » (suite et couverture) et « Maestro smoke » ; `pnpm quality` par le crochet du commit | 341 suites, 2954 tests, 0 échec ; couverture 88.2 / 87.71 / 81.64 / 89.28 ; cinq parcours Maestro verts ; `pnpm quality` exit 0 |
