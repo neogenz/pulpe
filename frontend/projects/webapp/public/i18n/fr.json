@@ -734,7 +734,7 @@
     "searchPrompt": "Recherche dans tes budgets",
     "searchMinChars": "Saisis au moins 2 caractères ou sélectionne un tag",
     "lockedAmounts": "Montants verrouillés",
-    "estimatedBalanceTooltip": "Ce solde additionne les revenus pointés et soustrait les dépenses et l’épargne pointées. Il évolue à chaque pointage ; compare-le avec ton app bancaire.",
+    "estimatedBalanceTooltip": "Ce solde part du report du mois précédent, ajoute les revenus pointés et soustrait les dépenses et l’épargne pointées. Il évolue à chaque pointage ; compare-le avec ton app bancaire.",
     "lockedAmountsTooltip": "Montants verrouillés",
     "viewTransactionsCount": "Voir les {{ label }}",
     "snackbar": {

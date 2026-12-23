@@ -1,4 +1,4 @@
-import { describe, it, expect, mock } from 'bun:test';
+import { beforeEach, describe, it, expect, mock } from 'bun:test';
 import { ChangePinUseCase } from './change-pin.use-case';
 
 const createMockLogger = () => ({
@@ -8,9 +8,12 @@ const createMockLogger = () => ({
   trace: mock(() => {}),
 });
 
+const cache = { invalidateForUser: mock(() => Promise.resolve()) };
 const revoke = { revokeAll: mock(() => Promise.resolve()) };
 
 describe('ChangePinUseCase', () => {
+  beforeEach(() => cache.invalidateForUser.mockClear());
+
   it('returns the rekey result from crypto service', async () => {
     const expected = {
       keyCheck: 'new-key-check',
@@ -21,6 +24,7 @@ describe('ChangePinUseCase', () => {
     };
     const useCase = new ChangePinUseCase(
       cryptoService as any,
+      cache as any,
       revoke as any,
       createMockLogger() as any,
     );
@@ -34,6 +38,7 @@ describe('ChangePinUseCase', () => {
     );
 
     expect(result).toEqual(expected);
+    expect(cache.invalidateForUser).toHaveBeenCalledWith('user-1');
     expect(revoke.revokeAll).toHaveBeenCalledWith('user-1', 'jwt');
   });
 
@@ -49,6 +54,7 @@ describe('ChangePinUseCase', () => {
     const logger = createMockLogger();
     const useCase = new ChangePinUseCase(
       cryptoService as any,
+      cache as any,
       revoke as any,
       logger as any,
     );
@@ -82,6 +88,7 @@ describe('ChangePinUseCase', () => {
     };
     const useCase = new ChangePinUseCase(
       cryptoService as any,
+      cache as any,
       revoke as any,
       createMockLogger() as any,
     );
@@ -105,6 +112,7 @@ describe('ChangePinUseCase', () => {
     const logger = createMockLogger();
     const useCase = new ChangePinUseCase(
       cryptoService as any,
+      cache as any,
       revoke as any,
       logger as any,
     );
@@ -121,6 +129,8 @@ describe('ChangePinUseCase', () => {
     } catch (error: any) {
       expect(error.message).toBe('rekey failed');
     }
+
+    expect(cache.invalidateForUser).toHaveBeenCalledWith('user-1');
 
     expect(logger.info).not.toHaveBeenCalled();
   });

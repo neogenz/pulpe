@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { type InfoLogger, InjectInfoLogger } from '@common/logger';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import type { EncryptionChangePinResponse } from 'pulpe-shared';
+import { CacheService } from '@modules/cache/cache.service';
 import { AesGcmCryptoService } from '../infrastructure/crypto/aes-gcm.crypto-service';
 import {
   REVOKE_AGENT_CONNECTIONS_PORT,
@@ -12,6 +13,7 @@ import {
 export class ChangePinUseCase {
   constructor(
     private readonly cryptoService: AesGcmCryptoService,
+    private readonly cacheService: CacheService,
     @Inject(REVOKE_AGENT_CONNECTIONS_PORT)
     private readonly agentConnections: RevokeAgentConnectionsPort,
     @InjectInfoLogger(ChangePinUseCase.name)
@@ -25,12 +27,11 @@ export class ChangePinUseCase {
     supabase: AuthenticatedSupabaseClient,
     accessToken: string,
   ): Promise<EncryptionChangePinResponse> {
-    const result = await this.cryptoService.changePinRekey(
-      userId,
-      oldClientKey,
-      newClientKey,
-      supabase,
-    );
+    const result = await this.cryptoService
+      .changePinRekey(userId, oldClientKey, newClientKey, supabase)
+      // For up to 30 s, a device still on the old PIN would be served budgets
+      // from the cache. Also on failure: the key may have changed before it.
+      .finally(() => this.cacheService.invalidateForUser(userId));
     // Agents hold wrapped copies of the old key: dead after the rekey.
     await this.agentConnections.revokeAll(userId, accessToken);
 

@@ -158,7 +158,7 @@ export function computeEnvelopeSnackbarMessage(
       (tx) =>
         tx.budgetLineId === budgetLineId &&
         tx.checkedAt != null &&
-        (tx.kind === 'expense' || tx.kind === 'saving'),
+        (tx.kind === 'income') === (budgetLine.kind === 'income'),
     )
     .reduce((sum, tx) => sum + Math.abs(tx.amount), 0);
 
