@@ -12,7 +12,7 @@ const storage = createMMKV({ id: "pulpe-ui-preferences" });
 export type HeroShape = (typeof SHAPES)[number];
 
 /**
- * What the hero showed last, for the skeleton to keep the same room on the next
+ * What the hero showed last, for the skeleton to draw the same tiles on the next
  * cold start. The full sentence with its pace, the usual case, until it is known.
  */
 export function lastHeroShape(): HeroShape {

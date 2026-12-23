@@ -1,5 +1,5 @@
 import { act, fireEvent, render, within } from "@testing-library/react-native";
-import { Linking } from "react-native";
+import { Linking, StyleSheet } from "react-native";
 import { PaperProvider } from "react-native-paper";
 
 import SettingsScreen from "@/app/(main)/(tabs)/(home,budgets,goals,templates)/settings/index";
@@ -124,9 +124,25 @@ it.each([
     expect(view.getByText("nadine@example.com").props.numberOfLines).toBe(
       lines,
     );
+    view.getByText("settings.account.editProfile");
     const identity = within(view.getByTestId("settings-identity"));
     expect(identity.queryByText("settings.account.editProfile") !== null).toBe(
       isUnder,
     );
   },
 );
+
+it("keeps the room of « Modifier » until the profile is read", async () => {
+  mockFontScale = 2;
+  const view = await render(
+    <PaperProvider>
+      <SettingsScreen />
+    </PaperProvider>,
+  );
+
+  expect(view.queryByText("settings.account.editProfile")).toBeNull();
+  const room = within(view.getByTestId("settings-identity")).getByTestId(
+    "settings-edit-room",
+  );
+  expect(StyleSheet.flatten(room.props.style).minHeight).toBe(52);
+});

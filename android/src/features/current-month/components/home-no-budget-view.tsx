@@ -1,7 +1,12 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { router } from "expo-router";
 import type { SupportedCurrency } from "pulpe-shared";
-import { ScrollView, StyleSheet, View } from "react-native";
+import {
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
@@ -13,6 +18,7 @@ import { InlineQueryError } from "@/core/ui/inline-query-error";
 import { useCardSurface, useV2Colors } from "@/core/ui/scheme-colors";
 import { StateChip } from "@/core/ui/state-chip";
 import {
+  ACCESSIBLE_FONT_SCALE,
   BRAND_TYPE,
   ICON_SIZE,
   RADIUS,
@@ -49,7 +55,12 @@ export function HomeNoBudgetView({
   const theme = useTheme();
   const cardSurface = useCardSurface();
   const v2 = useV2Colors();
-  const tile = { backgroundColor: theme.colors.surfaceVariant };
+  // The room of a text not read yet. Android draws `transparent` text in black.
+  const unread = {
+    backgroundColor: theme.colors.surfaceVariant,
+    color: theme.colors.surfaceVariant,
+    borderRadius: RADIUS.sm,
+  };
   const { t } = useTranslation();
   const templates = useTemplates();
   const create = useCreateBudget();
@@ -61,6 +72,8 @@ export function HomeNoBudgetView({
   const summary = noBudgetSummary(items ?? []);
   const hasFailed = templates.isError || lines.isError;
   const hasNoTemplate = templates.data?.length === 0;
+  const isLoading = items === undefined;
+  const stacksLines = useWindowDimensions().fontScale >= ACCESSIBLE_FONT_SCALE;
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
@@ -90,34 +103,24 @@ export function HomeNoBudgetView({
               if (template !== undefined) void lines.refetch();
             }}
           />
-        ) : hasNoTemplate ? null : items === undefined ||
-          template === undefined ? (
-          // The five lines to come, so the button below never moves.
+        ) : hasNoTemplate ? null : (
+          // Loading draws the same rows, so the button below never moves.
           <View
-            testID="home-no-budget-skeleton"
-            accessible
-            accessibilityRole="progressbar"
-            accessibilityLabel={t("common.loading")}
+            testID={
+              isLoading ? "home-no-budget-skeleton" : "home-no-budget-summary"
+            }
+            accessible={isLoading}
+            accessibilityRole={isLoading ? "progressbar" : undefined}
+            accessibilityLabel={isLoading ? t("common.loading") : undefined}
           >
-            {[0, 1, 2, 3, 4].map((line) => (
-              <View
-                key={line}
-                style={[
-                  styles.row,
-                  line > 0 && styles.ruled,
-                  { borderTopColor: theme.colors.outlineVariant },
-                ]}
+            <View style={[styles.row, stacksLines && styles.stacked]}>
+              <Text
+                variant="titleMedium"
+                style={[styles.label, template === undefined && unread]}
               >
-                <View style={[styles.bar, styles.label, tile]} />
-                <View style={[styles.bar, styles.amount, tile]} />
-              </View>
-            ))}
-          </View>
-        ) : (
-          <View testID="home-no-budget-summary" style={styles.summary}>
-            <View style={styles.row}>
-              <Text variant="titleMedium">{template.name}</Text>
-              {template.isDefault === true && (
+                {template?.name ?? "0000000000"}
+              </Text>
+              {(template === undefined || template.isDefault === true) && (
                 // The chip holds to the top of its parent: this one is its own height.
                 <View>
                   <StateChip tint={theme.colors.onSurfaceVariant}>
@@ -138,12 +141,14 @@ export function HomeNoBudgetView({
                 key={key}
                 style={[
                   styles.row,
+                  stacksLines && styles.stacked,
                   { borderTopColor: theme.colors.outlineVariant },
                   styles.ruled,
                 ]}
               >
                 <Text
                   variant={key === "available" ? "titleMedium" : "bodyLarge"}
+                  style={styles.label}
                 >
                   {t(`home.noBudget.${key}`)}
                 </Text>
@@ -155,9 +160,10 @@ export function HomeNoBudgetView({
                       : BRAND_TYPE.rowAmount,
                     TABULAR_DIGITS,
                     { color: theme.colors.onSurface },
+                    isLoading && unread,
                   ]}
                 >
-                  {formatAmount(amount, currency)}
+                  {isLoading ? "0000" : formatAmount(amount, currency)}
                 </Text>
               </View>
             ))}
@@ -217,16 +223,20 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   centered: { textAlign: "center" },
-  summary: { gap: 0 },
   row: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: SPACING.sm,
     minHeight: 48,
   },
+  stacked: {
+    flexDirection: "column",
+    alignItems: "flex-start",
+    gap: SPACING.xs,
+    paddingVertical: SPACING.sm,
+  },
   ruled: { borderTopWidth: StyleSheet.hairlineWidth },
-  bar: { height: 16, borderRadius: RADIUS.sm },
-  label: { width: 130 },
-  amount: { width: 76 },
+  label: { flexShrink: 1 },
   actions: { gap: SPACING.sm },
 });

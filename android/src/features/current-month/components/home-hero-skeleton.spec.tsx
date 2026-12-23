@@ -16,11 +16,11 @@ async function top() {
 /** The tiles under the figure and its caption. */
 async function said() {
   const tiles = (await top()).children.slice(2);
-  return tiles.map((tile) =>
-    typeof tile === "string"
-      ? null
-      : (StyleSheet.flatten(tile.props.style).height ?? "stretched"),
-  );
+  return tiles.map((tile) => {
+    if (typeof tile === "string") return null;
+    const { flex, height } = StyleSheet.flatten(tile.props.style);
+    return flex === 1 ? "stretched" : height;
+  });
 }
 
 it("draws the sentence and its pace until the hero has shown", async () => {

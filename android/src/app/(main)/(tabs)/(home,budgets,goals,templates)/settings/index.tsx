@@ -33,6 +33,7 @@ import { useRipple } from "@/core/ui/ripple";
 import { useV2Colors } from "@/core/ui/scheme-colors";
 import {
   ACCESSIBLE_FONT_SCALE,
+  ACTION_HEIGHT,
   LEGEND_LABEL,
   SCREEN_PADDING,
   SETTINGS_ROW,
@@ -160,7 +161,9 @@ export default function SettingsScreen() {
                 {email}
               </Text>
               {stacksEdit && (
-                <View style={styles.stackedEdit}>{editButton}</View>
+                <View testID="settings-edit-room" style={styles.stackedEdit}>
+                  {editButton}
+                </View>
               )}
             </View>
             {!stacksEdit && editButton}
@@ -378,7 +381,12 @@ const styles = StyleSheet.create({
   identity: { flex: 1, minWidth: 0, gap: SPACING.xxs },
   name: { fontSize: 20, lineHeight: 26, fontWeight: "700" },
   email: LEGEND_LABEL,
-  stackedEdit: { alignItems: "flex-start", marginTop: SPACING.sm },
+  // Kept while the profile loads, so the button does not push the page down.
+  stackedEdit: {
+    alignItems: "flex-start",
+    minHeight: ACTION_HEIGHT.pill,
+    marginTop: SPACING.sm,
+  },
   signOut: { gap: SPACING.sm },
   signOutRow: {
     minHeight: SETTINGS_ROW.minHeight,

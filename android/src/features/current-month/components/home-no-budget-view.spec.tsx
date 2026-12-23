@@ -1,8 +1,15 @@
 import { fireEvent, render } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
+import { type StyleProp, StyleSheet, type TextStyle } from "react-native";
 
 import { HomeNoBudgetView } from "./home-no-budget-view";
 
+let mockFontScale = 1;
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: () => ({ width: 360, height: 800, fontScale: mockFontScale }),
+}));
+
+let mockHasTemplates = true;
 let mockLines: unknown;
 let mockHasFailed = false;
 const mockCreate = jest.fn();
@@ -20,10 +27,12 @@ jest.mock("@/features/budgets/create-budget-mutation", () => ({
 }));
 jest.mock("@/features/templates/template-queries", () => ({
   useTemplates: () => ({
-    data: [
-      { id: "t0", name: "Vacances", isDefault: false },
-      { id: "t1", name: "Mois type", isDefault: true },
-    ],
+    data: mockHasTemplates
+      ? [
+          { id: "t0", name: "Vacances", isDefault: false },
+          { id: "t1", name: "Mois type", isDefault: true },
+        ]
+      : undefined,
     isError: false,
     refetch: jest.fn(),
   }),
@@ -34,6 +43,11 @@ jest.mock("@/features/templates/template-queries", () => ({
   }),
 }));
 
+beforeEach(() => {
+  mockFontScale = 1;
+  mockHasTemplates = true;
+});
+
 const page = () => (
   <HomeNoBudgetView
     month={12}
@@ -43,24 +57,75 @@ const page = () => (
   />
 );
 
-async function rowHeights(testID: string) {
+async function rowStyles(testID: string) {
   const view = await render(page());
-  return view
+  const styles = view
     .getByTestId(testID)
     .children.map((row) =>
-      typeof row === "string"
-        ? null
-        : StyleSheet.flatten(row.props.style).minHeight,
+      typeof row === "string" ? null : StyleSheet.flatten(row.props.style),
     );
+  return { view, styles };
 }
 
-it("keeps the room of the plan while it loads, so the button stays put", async () => {
-  mockLines = undefined;
-  const loading = await rowHeights("home-no-budget-skeleton");
-  expect(loading).toEqual([48, 48, 48, 48, 48]);
+/** Written in the colour of its own tile, so only the tile shows. */
+function isUnread(text: { props: { style?: StyleProp<TextStyle> } }) {
+  const { color, backgroundColor } = StyleSheet.flatten(text.props.style) ?? {};
+  return backgroundColor !== undefined && color === backgroundColor;
+}
 
+const LABELS = ["income", "expenses", "savings", "available"].map(
+  (key) => `home.noBudget.${key}`,
+);
+
+it.each([1, 2])(
+  "keeps the room of the plan while it loads, so the button stays put (×%s)",
+  async (fontScale) => {
+    mockFontScale = fontScale;
+    mockHasTemplates = false;
+    mockLines = undefined;
+    const loading = await rowStyles("home-no-budget-skeleton");
+    for (const label of [...LABELS, "home.noBudget.default"]) {
+      loading.view.getByText(label);
+    }
+    // Drawn for its room only: neither a name nor an amount is made up.
+    const tiles = loading.view.getAllByText(/^0+$/);
+    expect(tiles).toHaveLength(5);
+    for (const tile of tiles) expect(isUnread(tile)).toBe(true);
+
+    mockHasTemplates = true;
+    mockLines = { lines: [] };
+    const loaded = await rowStyles("home-no-budget-summary");
+    expect(loaded.styles).toHaveLength(5);
+    expect(loaded.styles).toEqual(loading.styles);
+    for (const text of [
+      loaded.view.getByText("Mois type"),
+      ...loaded.view.getAllByText("0"),
+    ]) {
+      expect(isUnread(text)).toBe(false);
+    }
+  },
+);
+
+it("never pushes an amount out of the card", async () => {
   mockLines = { lines: [] };
-  expect(await rowHeights("home-no-budget-summary")).toEqual(loading);
+  const { view, styles } = await rowStyles("home-no-budget-summary");
+
+  for (const label of LABELS) {
+    expect(view.getByText(label)).toHaveStyle({ flexShrink: 1 });
+  }
+  expect(styles.map((style) => style?.flexDirection)).toEqual(
+    Array(5).fill("row"),
+  );
+});
+
+it("puts the amount under its label in very large text", async () => {
+  mockFontScale = 1.5;
+  mockLines = { lines: [] };
+  const { styles } = await rowStyles("home-no-budget-summary");
+
+  expect(styles.map((style) => style?.flexDirection)).toEqual(
+    Array(5).fill("column"),
+  );
 });
 
 it("creates the month from the default template", async () => {

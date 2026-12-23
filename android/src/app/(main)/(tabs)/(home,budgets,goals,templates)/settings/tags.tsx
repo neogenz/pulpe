@@ -278,7 +278,12 @@ const styles = StyleSheet.create({
   list: { gap: SPACING.sm - 2 },
   rows: { paddingLeft: SPACING.md, paddingRight: SPACING.xs },
   row: { flexDirection: "row", alignItems: "center", minHeight: 50 },
-  name: { flex: 1, fontSize: 17, lineHeight: 22 },
+  name: {
+    flex: 1,
+    paddingVertical: SPACING.sm,
+    fontSize: 17,
+    lineHeight: 22,
+  },
   divider: { height: StyleSheet.hairlineWidth },
   action: { margin: 0 },
   empty: { fontSize: 15, lineHeight: 21 },
