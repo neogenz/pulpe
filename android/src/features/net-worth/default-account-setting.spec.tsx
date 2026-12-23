@@ -149,6 +149,17 @@ describe("the choice of default account (CA28, CA34, CA35)", () => {
     });
   });
 
+  it("says so when the account could not be saved", async () => {
+    mockUpdate.mutate.mockImplementationOnce((_change, { onError }) =>
+      onError(),
+    );
+    const view = await render(inApp(<DefaultAccountScreen />));
+
+    await fireEvent.press(view.getByText("Livret"));
+
+    expect(view.getByText("L'enregistrement a échoué. Réessaie.")).toBeTruthy();
+  });
+
   it("CA35 reads an archived default as « Aucun »", async () => {
     mockState.defaultAccountId = COMPTE_COURANT;
     mockState.assets = contractAssets([
