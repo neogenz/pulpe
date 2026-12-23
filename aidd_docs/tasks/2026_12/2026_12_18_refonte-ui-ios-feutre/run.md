@@ -57,6 +57,45 @@
 
 | Task | Validation | Result |
 | ---- | ---------- | ------ |
-| 7.7 | `xcodebuild test -scheme PulpeUITests`, iPhone 17 en iOS 27.3, un seul passage | 64 tests UI, 0 échec |
-| 7.7 | `xcodebuild test -scheme PulpeLocal -only-testing:PulpeTests` | 3496 tests réussis |
-| 7.7 | CI de la PR, passage 51317626153, fusion avec `main` `fc1687c9f` | « CI Success » verte ; 3496 tests réussis, 2 tests de fumée, SwiftLint sans violation, `pnpm quality` 19 tâches sur 19 |
+| 1.1 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 1.2 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 1.3 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 1.4 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 1.5 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 1.6 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 1.7 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 1.8 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 2.1 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 2.2 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 2.3 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 3.1 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 3.2 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 3.3 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 3.4 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 3.5 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 3.6 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 4.1 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 4.2 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 4.3 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 4.4 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 4.5 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 4.6 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 4.7 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 5.1 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 5.2 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 5.3 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 5.4 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 5.5 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 5.6 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 6.1 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 6.2 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 6.3 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 6.4 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 6.5 | Non rejoué à part ; ses tests tournent dans la suite complète de `ac7044a11` | 3496 tests réussis, 64 tests UI sans échec |
+| 7.1 | Non refait dans ce passage | Voir Run 1 |
+| 7.2 | Non refait dans ce passage | Voir Run 1 |
+| 7.3 | Non refait dans ce passage | Voir Run 1 |
+| 7.4 | Non refait dans ce passage | Voir Run 1 |
+| 7.5 | Non refait dans ce passage | Voir Run 1 |
+| 7.6 | Non refait dans ce passage | Voir Run 1 |
+| 7.7 | `xcodebuild test -scheme PulpeUITests` (iPhone 17, iOS 27.3, un seul passage) ; `xcodebuild test -scheme PulpeLocal -only-testing:PulpeTests` ; CI de la PR, passage 51317626153, fusion avec `main` `fc1687c9f` | 64 tests UI, 0 échec ; 3496 tests réussis ; « CI Success » verte : 3496 tests, 2 tests de fumée, SwiftLint sans violation, `pnpm quality` 19 tâches sur 19 |
