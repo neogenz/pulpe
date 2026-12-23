@@ -10,11 +10,14 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
+import { Router } from '@angular/router';
+import { API_ERROR_CODES } from 'pulpe-shared';
 
 import { ApplicationConfiguration } from '@core/config/application-configuration';
 
 import { ClientKeyService } from './client-key.service';
 import { clientKeyInterceptor } from './client-key.interceptor';
+import { encryptionSetupGuard } from './encryption-setup.guard';
 
 describe('clientKeyInterceptor', () => {
   let http: HttpClient;
@@ -24,11 +27,16 @@ describe('clientKeyInterceptor', () => {
   const backendApiUrl = 'http://localhost:3000/api';
   const validKeyHex = 'a'.repeat(64);
 
+  let navigate: ReturnType<typeof vi.fn>;
+  let activeRoute: { canActivate: unknown[] };
+
   let getItemSpy: ReturnType<typeof vi.spyOn>;
   let setItemSpy: ReturnType<typeof vi.spyOn>;
   let removeItemSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
+    navigate = vi.fn();
+    activeRoute = { canActivate: [encryptionSetupGuard] };
     getItemSpy = vi.spyOn(Storage.prototype, 'getItem').mockReturnValue(null);
     setItemSpy = vi
       .spyOn(Storage.prototype, 'setItem')
@@ -42,6 +50,17 @@ describe('clientKeyInterceptor', () => {
         provideZonelessChangeDetection(),
         provideHttpClient(withInterceptors([clientKeyInterceptor])),
         provideHttpClientTesting(),
+        {
+          provide: Router,
+          useValue: {
+            navigate,
+            routerState: {
+              snapshot: {
+                root: { firstChild: { routeConfig: activeRoute } },
+              },
+            },
+          },
+        },
         {
           provide: ApplicationConfiguration,
           useValue: { backendApiUrl: () => backendApiUrl },
@@ -113,5 +132,103 @@ describe('clientKeyInterceptor', () => {
     const req = httpTesting.expectOne(`${backendApiUrl}/users`);
     expect(req.request.headers.has('X-Client-Key')).toBe(false);
     req.flush([]);
+  });
+
+  describe('a stored key the server refuses', () => {
+    const staleKeyBody = {
+      code: API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED,
+    };
+    const badRequest = { status: 400, statusText: 'Bad Request' };
+    const pinScreen = ['/', 'enter-vault-code'];
+
+    beforeEach(() => clientKeyService.setDirectKey(validKeyHex));
+
+    function send(
+      method: 'GET' | 'POST' | 'DELETE',
+      path: string,
+      headers: Record<string, string> = {},
+    ) {
+      const onError = vi.fn();
+      const url = `${backendApiUrl}${path}`;
+      http.request(method, url, { headers }).subscribe({ error: onError });
+      return { onError, req: httpTesting.expectOne(url) };
+    }
+
+    it('erases it, shows the PIN screen and rethrows on a read', () => {
+      const { req, onError } = send('GET', '/budgets');
+
+      req.flush(staleKeyBody, badRequest);
+
+      expect(clientKeyService.clientKeyHex()).toBeNull();
+      expect(navigate).toHaveBeenCalledWith(pinScreen);
+      expect(onError).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 400, error: staleKeyBody }),
+      );
+    });
+
+    it('does the same on a write', () => {
+      const { req } = send('DELETE', '/users/account');
+
+      req.flush(staleKeyBody, badRequest);
+
+      expect(clientKeyService.clientKeyHex()).toBeNull();
+      expect(navigate).toHaveBeenCalledWith(pinScreen);
+    });
+
+    it('reacts once when several requests are refused together', () => {
+      const clear = vi.spyOn(clientKeyService, 'clear');
+      const first = send('GET', '/budgets');
+      const second = send('GET', '/budget-templates');
+
+      first.req.flush(staleKeyBody, badRequest);
+      second.req.flush(staleKeyBody, badRequest);
+
+      expect(clear).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a key typed after the refused request left', () => {
+      const newKeyHex = 'b'.repeat(64);
+      const { req } = send('GET', '/budgets');
+
+      clientKeyService.setDirectKey(newKeyHex);
+      req.flush(staleKeyBody, badRequest);
+
+      expect(clientKeyService.clientKeyHex()).toBe(newKeyHex);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('erases it without leaving a page that works without the vault', () => {
+      activeRoute.canActivate = [];
+      const { req } = send('GET', '/budgets');
+
+      req.flush(staleKeyBody, badRequest);
+
+      expect(clientKeyService.clientKeyHex()).toBeNull();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        'an encryption screen call',
+        '/encryption/validate-key',
+        {},
+        staleKeyBody,
+      ],
+      [
+        'a request carrying its own key',
+        '/mcp/consent',
+        { 'X-Client-Key': 'c'.repeat(64) },
+        staleKeyBody,
+      ],
+      ['another 400', '/budgets', {}, { code: 'ERR_ZOD_VALIDATION_FAILED' }],
+    ])('leaves %s alone', (_label, path, headers, body) => {
+      const { req } = send('POST', path, headers as Record<string, string>);
+
+      req.flush(body, badRequest);
+
+      expect(clientKeyService.clientKeyHex()).toBe(validKeyHex);
+      expect(navigate).not.toHaveBeenCalled();
+    });
   });
 });
