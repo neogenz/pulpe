@@ -193,14 +193,12 @@ struct BudgetPreviewStep: View {
         .accessibilityLabel("\(title), \(amount). Toucher pour modifier.")
     }
 
-    /// First name of the block, then how many others: "Loyer et 4 autres".
+    /// « 3e pilier, Épargne », then from three names the first and how many others: « Loyer et 4 autres ».
     static func summary(of names: [String]) -> String? {
         guard let first = names.first else { return nil }
-        switch names.count - 1 {
-        case 0: return first
-        case 1: return AppLocale.string("\(first) et 1 autre")
-        case let others: return AppLocale.string("\(first) et \(others) autres")
-        }
+        return names.count <= 2
+            ? names.joined(separator: ", ")
+            : AppLocale.string("\(first) et \(names.count - 1) autres")
     }
 }
 

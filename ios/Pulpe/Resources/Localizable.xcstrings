@@ -34677,52 +34677,6 @@
         }
       }
     },
-    "Ton disponible actuel ne change pas" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your current available amount does not change"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dein aktuell Verfügbares ändert sich nicht"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il tuo disponibile attuale non cambia"
-          }
-        }
-      }
-    },
-    "Chaque nouveau mois part avec les prévisions du modèle, plus son report." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Each new month starts with the template's forecasts, plus its carry-over."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jeder neue Monat startet mit den Planposten der Vorlage, plus seinem Übertrag."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ogni nuovo mese parte con le previsioni del modello, più il suo riporto."
-          }
-        }
-      }
-    },
     "Créer %lld mois" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -34896,52 +34850,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld al massimo"
-          }
-        }
-      }
-    },
-    "Ces mois existent déjà : rien à créer." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "These months already exist: nothing to create."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diese Monate gibt es schon: nichts zu erstellen."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questi mesi esistono già: niente da creare."
-          }
-        }
-      }
-    },
-    "Les mois déjà là, je n'y touche pas. Les autres sont créés." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I leave the months already there untouched. The others are created."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die vorhandenen Monate rühre ich nicht an. Die anderen werden erstellt."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I mesi già presenti non li tocco. Gli altri vengono creati."
           }
         }
       }
@@ -40143,29 +40051,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rivedi il mio risparmio"
-          }
-        }
-      }
-    },
-    "%@ et 1 autre" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ and 1 other"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ und 1 weitere"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ e 1 altra"
           }
         }
       }
@@ -52003,6 +51888,267 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apri"
+          }
+        }
+      }
+    },
+    "Ton disponible de %@ ne change pas" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Verfügbares im %@ ändert sich nicht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your available amount for %@ does not change"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ton disponible de %@ ne change pas"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il tuo disponibile di %@ non cambia"
+          }
+        }
+      }
+    },
+    "Ton disponible d'%@ ne change pas" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Verfügbares im %@ ändert sich nicht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your available amount for %@ does not change"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ton disponible d'%@ ne change pas"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il tuo disponibile di %@ non cambia"
+          }
+        }
+      }
+    },
+    "Chaque nouveau mois part avec %@ à dépenser, plus son report." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeder neue Monat startet mit %@ zum Ausgeben, plus seinem Übertrag."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each new month starts with %@ to spend, plus its carry-over."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque nouveau mois part avec %@ à dépenser, plus son report."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ogni nuovo mese parte con %@ da spendere, più il suo riporto."
+          }
+        }
+      }
+    },
+    "%@ existe déjà : je n'y touche pas." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gibt es schon: Ich fasse ihn nicht an."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ already exists: I leave it alone."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ existe déjà : je n'y touche pas."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ esiste già: non lo tocco."
+          }
+        }
+      }
+    },
+    "%@ existe déjà : je n'y touche pas. L'autre est créé." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gibt es schon: Ich fasse ihn nicht an. Der andere wird erstellt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ already exists: I leave it alone. The other one is created."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ existe déjà : je n'y touche pas. L'autre est créé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ esiste già: non lo tocco. L'altro viene creato."
+          }
+        }
+      }
+    },
+    "%@ existe déjà : je n'y touche pas. Les %lld autres sont créés." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gibt es schon: Ich fasse ihn nicht an. Die anderen %lld werden erstellt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ already exists: I leave it alone. The other %lld are created."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ existe déjà : je n'y touche pas. Les %lld autres sont créés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ esiste già: non lo tocco. Gli altri %lld vengono creati."
+          }
+        }
+      }
+    },
+    "Ces %lld mois existent déjà : je n'y touche pas." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese %lld Monate gibt es schon: Ich fasse sie nicht an."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These %lld months already exist: I leave them alone."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ces %lld mois existent déjà : je n'y touche pas."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questi %lld mesi esistono già: non li tocco."
+          }
+        }
+      }
+    },
+    "%lld mois existent déjà : je n'y touche pas. L'autre est créé." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Monate gibt es schon: Ich fasse sie nicht an. Der andere wird erstellt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld months already exist: I leave them alone. The other one is created."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld mois existent déjà : je n'y touche pas. L'autre est créé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld mesi esistono già: non li tocco. L'altro viene creato."
+          }
+        }
+      }
+    },
+    "%lld mois existent déjà : je n'y touche pas. Les %lld autres sont créés." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Monate gibt es schon: Ich fasse sie nicht an. Die anderen %lld werden erstellt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld months already exist: I leave them alone. The other %lld are created."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld mois existent déjà : je n'y touche pas. Les %lld autres sont créés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld mesi esistono già: non li tocco. Gli altri %lld vengono creati."
           }
         }
       }

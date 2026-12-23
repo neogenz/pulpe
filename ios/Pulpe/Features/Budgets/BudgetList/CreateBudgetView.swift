@@ -163,7 +163,7 @@ struct CreateBudgetView: View {
             TemplateChoiceRow(
                 template: template,
                 subtitle: BudgetListPresentation.templateSubtitle(
-                    template, lineCount: viewModel.templateLines[template.id]?.count
+                    template, lineCount: viewModel.templateLineCounts[template.id]
                 ),
                 balance: viewModel.templateTotals[template.id]?.balance,
                 currency: currency,
@@ -268,6 +268,8 @@ final class CreateBudgetViewModel {
     private(set) var templateTotals: [String: BudgetFormulas.TemplateTotals] = [:]
     /// Missing for a template whose lines could not be read.
     private(set) var templateLines: [String: [TemplateLine]] = [:]
+    /// Separated accounts included, unlike `templateLines`: what the row says under the template's name.
+    private(set) var templateLineCounts: [String: Int] = [:]
     var selectedTemplateId: String?
 
     /// True before the first read too: a page must not say « no template » as it opens.
@@ -324,20 +326,21 @@ final class CreateBudgetViewModel {
         let choiceBefore = selectedTemplateId
 
         do {
-            templates = try await templateService.getAllTemplates()
+            templates = try await templateService.getAllTemplates().defaultFirst
             hasReadTemplates = true
 
             // Load each template's lines in parallel
-            await withTaskGroup(of: (String, [TemplateLine]?).self) { group in
+            await withTaskGroup(of: (String, TemplateLinesResponse?).self) { group in
                 for template in templates {
                     group.addTask {
-                        (template.id, try? await self.templateService.getTemplateLines(templateId: template.id))
+                        (template.id, try? await self.templateService.getTemplateLinesBySide(templateId: template.id))
                     }
                 }
-                for await (id, lines) in group {
-                    guard let lines else { continue }
-                    self.templateLines[id] = lines
-                    self.templateTotals[id] = BudgetFormulas.calculateTemplateTotals(lines: lines)
+                for await (id, sides) in group {
+                    guard let sides else { continue }
+                    self.templateLines[id] = sides.data
+                    self.templateLineCounts[id] = sides.lineCount
+                    self.templateTotals[id] = BudgetFormulas.calculateTemplateTotals(lines: sides.data)
                 }
             }
 

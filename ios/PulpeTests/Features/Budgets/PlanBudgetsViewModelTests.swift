@@ -156,7 +156,9 @@ struct PlanBudgetsViewModelTests {
         #expect(viewModel.plannedMonths.first == .init(period: BudgetPeriod(month: 10, year: 2027), exists: true))
         #expect(viewModel.plannedMonths.last == .init(period: BudgetPeriod(month: 3, year: 2028), exists: false))
         #expect(viewModel.newCount == 5)
-        #expect(viewModel.coverageSentence != nil)
+        #expect(
+            viewModel.coverageSentence == "Octobre 2027 existe déjà : je n'y touche pas. Les 5 autres sont créés."
+        )
         #expect(viewModel.canGenerate)
     }
 
@@ -172,7 +174,82 @@ struct PlanBudgetsViewModelTests {
 
         #expect(viewModel.newCount == 0)
         #expect(!viewModel.canGenerate)
-        #expect(viewModel.coverageSentence != nil)
+        #expect(viewModel.coverageSentence == "Ces 2 mois existent déjà : je n'y touche pas.")
+    }
+
+    @Test("the sentence counts the months left alone and those created", arguments: [
+        (1, "Janvier 2027 existe déjà : je n'y touche pas."),
+        (3, "2 mois existent déjà : je n'y touche pas. L'autre est créé."),
+        (4, "2 mois existent déjà : je n'y touche pas. Les 2 autres sont créés."),
+    ])
+    func coverageSentence(lastMonth: Int, expected: String) {
+        let viewModel = PlanBudgetsViewModel(
+            payDayOfMonth: nil,
+            existingPeriods: [BudgetPeriod(month: 1, year: 2027), BudgetPeriod(month: 2, year: 2027)]
+        )
+        viewModel.start = BudgetPeriod(month: 1, year: 2027)
+        viewModel.end = BudgetPeriod(month: lastMonth, year: 2027)
+        #expect(viewModel.coverageSentence == expected)
+
+        viewModel.start = BudgetPeriod(month: 2, year: 2027)
+        viewModel.end = BudgetPeriod(month: 3, year: 2027)
+        #expect(viewModel.coverageSentence == "Février 2027 existe déjà : je n'y touche pas. L'autre est créé.")
+    }
+
+    @Test("the page opens on the first month without a budget, so it always has something to create")
+    func opensOnTheFirstFreeMonth() throws {
+        let now = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 23)))
+        let december = BudgetPeriodCalculator.periodIndex(BudgetPeriod(month: 12, year: 2026))
+        // December 2026 to December 2027, as a sign-up writes them.
+        let thirteen = Set((december...december + 12).map(BudgetPeriodCalculator.periodFromIndex))
+        let planned = PlanBudgetsViewModel(payDayOfMonth: 1, existingPeriods: thirteen, now: now)
+        #expect(planned.start == BudgetPeriod(month: 1, year: 2028))
+        #expect(planned.end == BudgetPeriod(month: 12, year: 2028))
+        #expect(planned.newCount == 12)
+
+        // Every month within reach has its budget: the current one stays.
+        let all = Set((december...december + 48).map(BudgetPeriodCalculator.periodFromIndex))
+        let full = PlanBudgetsViewModel(payDayOfMonth: 1, existingPeriods: all, now: now)
+        #expect(full.start == BudgetPeriod(month: 12, year: 2026))
+    }
+
+    @Test("the end follows the start, a year in all, until it is chosen")
+    func endFollowsTheStart() {
+        let viewModel = PlanBudgetsViewModel(payDayOfMonth: nil)
+        viewModel.start = BudgetPeriod(month: 3, year: 2027)
+        #expect(viewModel.end == BudgetPeriod(month: 2, year: 2028))
+        #expect(viewModel.inclusiveCount == 12)
+
+        viewModel.end = BudgetPeriod(month: 6, year: 2028)
+        viewModel.start = BudgetPeriod(month: 1, year: 2028)
+        #expect(viewModel.end == BudgetPeriod(month: 6, year: 2028))
+    }
+
+    @Test("the note gives what the chosen template leaves to spend, and names the month being lived")
+    func impactNamesTheMonthAndTheTemplate() async throws {
+        let now = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 28)))
+        let templates = [Self.template(id: "regular", isDefault: false), Self.template(id: "default", isDefault: true)]
+        let viewModel = PlanBudgetsViewModel(
+            payDayOfMonth: 25, now: now, loadTemplates: { templates },
+            loadLines: { id in
+                guard id == "default" else { throw TestError.expected }
+                return await ListPagesLoadingTests.Templates.lines(of: id)
+            }
+        )
+        #expect(viewModel.unchangedTitle == "Ton disponible de novembre ne change pas")
+        await viewModel.loadTemplates()
+        #expect(viewModel.newMonthNote(currency: .chf) == nil)
+        await viewModel.loadSelectedBalance()
+        #expect(
+            viewModel.newMonthNote(currency: .chf) == "Chaque nouveau mois part avec 400 à dépenser, plus son report."
+        )
+
+        // Its lines cannot be read: no figure of another template in its place.
+        viewModel.selectedTemplateId = "regular"
+        await viewModel.loadSelectedBalance()
+        #expect(viewModel.newMonthNote(currency: .chf) == nil)
+        #expect(PlanBudgetsViewModel(payDayOfMonth: nil, now: now).unchangedTitle
+            == "Ton disponible d'octobre ne change pas")
     }
 
     @Test

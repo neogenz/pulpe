@@ -119,6 +119,25 @@ struct CreateBudgetViewModelTests {
         #expect(model.selectedTemplateId == "new")
     }
 
+    @Test func theDefaultTemplate_leadsTheChoice() async {
+        let model = await Self.model(reading: ScriptedTemplates(.newDefault))
+        #expect(model.templates.map(\.id) == ["new", "model"])
+    }
+
+    /// The template's own page says 3 lines: « Nouveau mois » and the list say the same.
+    @Test func theLineCount_includesSeparatedAccountsButTheBalanceDoesNot() async {
+        let templates = ScriptedTemplates(.one, separated: 1)
+        let model = await Self.model(reading: templates)
+        #expect(model.templateLineCounts["model"] == 3)
+        #expect(model.templateLines["model"]?.count == 2)
+        #expect(model.selectedBalance == 400)
+
+        let list = TemplateListViewModel(templateService: templates)
+        await list.loadTemplates()
+        #expect(list.summaries["model"]?.lineCount == 3)
+        #expect(list.summaries["model"]?.available == 400)
+    }
+
     /// Closing the sheet over the page reads again: the read it replaces must not end the new one's loading.
     @Test func aReplacedRead_leavesTheLoadingToTheNextOne() async {
         let model = CreateBudgetViewModel(month: 12, year: 2026, templateService: ScriptedTemplates(.silence))
@@ -152,12 +171,14 @@ final class ScriptedTemplates: TemplateServicing {
 
     private let answers: [Answer]
     private let lines: Answer
+    private let separated: Int
     private(set) var reads = 0
     private(set) var lineReads = 0
 
-    init(_ answers: Answer..., lines: Answer = .one) {
+    init(_ answers: Answer..., lines: Answer = .one, separated: Int = 0) {
         self.answers = answers
         self.lines = lines
+        self.separated = separated
     }
 
     func getAllTemplates() async throws -> [BudgetTemplate] {
@@ -177,6 +198,13 @@ final class ScriptedTemplates: TemplateServicing {
         lineReads += 1
         try await wait(for: lines)
         return ListPagesLoadingTests.Templates.lines(of: templateId)
+    }
+
+    func getTemplateLinesBySide(templateId: String) async throws -> TemplateLinesResponse {
+        let lines = try await getTemplateLines(templateId: templateId)
+        return TemplateLinesResponse(data: lines, separatedAccounts: separated == 0 ? [] : [
+            SeparatedTemplateLines(accountId: "work", accountName: "Chantier", lines: Array(lines.prefix(separated))),
+        ])
     }
 
     private func wait(for answer: Answer) async throws {

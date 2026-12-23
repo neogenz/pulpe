@@ -361,8 +361,7 @@ final class TemplateListViewModel {
                 try await DesignTokens.Animation.ensureMinimumSkeletonTime(since: loadStart)
             }
 
-            // The default model leads; the others keep the order the server gives.
-            templates = fetched.filter(\.isDefaultTemplate) + fetched.filter { !$0.isDefaultTemplate }
+            templates = fetched.defaultFirst
             summaries = fetchedSummaries
             lastLoadTime = Date()
         } catch where error.isCancellationOrURLCancellation {
@@ -378,9 +377,11 @@ final class TemplateListViewModel {
         await withTaskGroup(of: (String, Summary?).self) { group in
             for template in templates {
                 group.addTask {
-                    let lines = try? await self.templateService.getTemplateLines(templateId: template.id)
-                    return (template.id, lines.map {
-                        Summary(lineCount: $0.count, available: TemplatePresentation.Split(lines: $0).available)
+                    let sides = try? await self.templateService.getTemplateLinesBySide(templateId: template.id)
+                    return (template.id, sides.map {
+                        Summary(
+                            lineCount: $0.lineCount, available: TemplatePresentation.Split(lines: $0.data).available
+                        )
                     })
                 }
             }
