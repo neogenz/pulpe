@@ -77,11 +77,10 @@ struct CreateBudgetView: View {
             }
         }
         .sheet(isPresented: $showsMonthPicker) {
-            let firstYear = Calendar.current.component(.year, from: Date())
             MonthYearPickerSheet(
                 title: AppLocale.string("Mois"),
                 initial: viewModel.period,
-                yearRange: min(firstYear, viewModel.period.year)...(firstYear + AppConfiguration.maxBudgetYearsAhead)
+                yearRange: viewModel.yearRange
             ) { viewModel.period = $0 }
         }
     }
@@ -282,14 +281,19 @@ final class CreateBudgetViewModel {
     private let budgetService = BudgetService.shared
 
     private let existingPeriods: Set<BudgetPeriod>
+    /// From the year of the month first offered, still last year's in early January before the pay day.
+    let yearRange: ClosedRange<Int>
 
     init(
         month: Int,
         year: Int,
         existingPeriods: Set<BudgetPeriod> = [],
-        templateService: any TemplateServicing = TemplateService.shared
+        templateService: any TemplateServicing = TemplateService.shared,
+        now: Date = Date()
     ) {
         self.period = BudgetPeriod(month: month, year: year)
+        let thisYear = Calendar.current.component(.year, from: now)
+        self.yearRange = min(thisYear, year)...(thisYear + AppConfiguration.maxBudgetYearsAhead)
         self.existingPeriods = existingPeriods
         self.templateService = templateService
     }
@@ -311,7 +315,7 @@ final class CreateBudgetViewModel {
     var periodAlreadyExists: Bool { existingPeriods.contains(period) }
 
     var canCreate: Bool {
-        selectedTemplateId != nil && !periodAlreadyExists && !isCreating && !isLoadingTemplates
+        selectedTemplateId != nil && !periodAlreadyExists && !isCreating
     }
 
     func loadTemplates() async {
@@ -336,6 +340,9 @@ final class CreateBudgetViewModel {
                 }
             }
 
+            // Lines cut short: choosing the template now would show it without its figures.
+            try Task.checkCancellation()
+
             // Auto-select default template
             if let defaultTemplate = templates.first(where: { $0.isDefaultTemplate }) {
                 selectedTemplateId = defaultTemplate.id
@@ -343,7 +350,11 @@ final class CreateBudgetViewModel {
                 selectedTemplateId = first.id
             }
         } catch {
-            if !Task.isCancelled { self.error = error }
+            if !Task.isCancelled {
+                self.error = error
+                // « None » no longer holds: one may have been created since.
+                hasReadTemplates = !templates.isEmpty
+            }
         }
 
         // Cancelled, another read has taken over or will when the page comes back: it ends the loading.

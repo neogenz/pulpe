@@ -23,17 +23,26 @@ struct CurrentMonthStoreLoadingTests {
         let data: Payload
     }
 
-    private func encode(_ payload: some Encodable) throws -> Data {
+    nonisolated private static func encode(_ payload: some Encodable) throws -> Data {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         return try encoder.encode(Envelope(data: payload))
     }
 
-    /// `month: nil` answers an account that has no budget for the period.
-    private func serve(hasBudget: Bool = true) throws {
+    /// As the backend lists them: the farthest month first, one year when asked, then the limit.
+    private func serve(hasBudget: Bool = true, monthsAhead: Int = 0) throws {
         let budget = TestDataFactory.createBudget(id: "loading-month", month: period.month, year: period.year)
-        MonthServer.list = try encode(hasBudget ? [budget] : [])
-        MonthServer.details = try encode(
+        let ahead = (0..<monthsAhead).map {
+            let next = BudgetPeriodCalculator.periodFromIndex(BudgetPeriodCalculator.periodIndex(period) + 1 + $0)
+            return TestDataFactory.createBudget(id: "ahead-\($0)", month: next.month, year: next.year)
+        }
+        let months = ahead.reversed() + (hasBudget ? [budget] : [])
+        MonthServer.list = { query in
+            let asked = months.filter { query["year"] == nil || query["year"] == String($0.year) }
+            let limit = query["limit"].flatMap(Int.init) ?? asked.count
+            return try Self.encode(Array(asked.prefix(limit)))
+        }
+        MonthServer.details = try Self.encode(
             Details(budget: budget, transactions: [movement], budgetLines: [line], checkingDays: ["food": 1])
         )
         MonthServer.isDown = false
@@ -64,6 +73,15 @@ struct CurrentMonthStoreLoadingTests {
         #expect(store.contentState == .loaded)
         #expect(store.budgetLines.map(\.id) == ["food"])
         #expect(store.transactions.map(\.id) == ["shop"])
+    }
+
+    /// The accueil said there was no budget this month, and offered to create the one there was.
+    @Test func startup_findsTheMonthBehindAYearPlannedAhead() async throws {
+        try serve(monthsAhead: 13)
+        let store = try makeStore()
+        await store.loadBudgetSummary()
+        #expect(store.contentState == .loaded)
+        #expect(store.budget?.id == "loading-month")
     }
 
     @Test func startup_withoutABudgetForThePeriod_isEmpty() async throws {
@@ -142,7 +160,7 @@ struct CurrentMonthStoreLoadingTests {
 
 /// Answers the budget list, then the month's details; `isDown` cuts the connection.
 private final class MonthServer: URLProtocol, @unchecked Sendable {
-    nonisolated(unsafe) static var list = Data()
+    nonisolated(unsafe) static var list: @Sendable ([String: String]) throws -> Data = { _ in Data() }
     nonisolated(unsafe) static var details = Data()
     nonisolated(unsafe) static var isDown = false
 
@@ -155,10 +173,13 @@ private final class MonthServer: URLProtocol, @unchecked Sendable {
             return
         }
         let isDetails = request.url?.path.contains("loading-month") == true
+        let items = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems } ?? []
+        let query = Dictionary(items.map { ($0.name, $0.value ?? "") }) { first, _ in first }
+        let body = isDetails ? Self.details : (try? Self.list(query)) ?? Data()
         client?.urlProtocol(
             self, didReceive: makeHTTPResponse(for: request, statusCode: 200), cacheStoragePolicy: .notAllowed
         )
-        client?.urlProtocol(self, didLoad: isDetails ? Self.details : Self.list)
+        client?.urlProtocol(self, didLoad: body)
         client?.urlProtocolDidFinishLoading(self)
     }
 

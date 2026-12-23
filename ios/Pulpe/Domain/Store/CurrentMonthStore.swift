@@ -191,11 +191,9 @@ final class CurrentMonthStore: StoreProtocol {
         let loadStart = ContinuousClock.now
 
         do {
-            let sparseBudgets = try await budgetService.getBudgetsSparse(
-                fields: "month,year",
-                limit: 13
-            )
             let period = BudgetPeriodCalculator.periodForDate(Date(), payDayOfMonth: payDayOfMonth)
+            // The farthest month comes first: a limit would drop this one behind the months planned ahead.
+            let sparseBudgets = try await budgetService.getBudgetsSparse(fields: "month,year", year: period.year)
 
             guard let match = sparseBudgets.first(where: {
                 $0.month == period.month && $0.year == period.year

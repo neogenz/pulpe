@@ -167,6 +167,10 @@ struct BudgetListView: View {
         }
     }
 
+    private var nextAvailableMonth: (month: Int, year: Int)? {
+        store.nextAvailableMonth(on: Date(), payDayOfMonth: userSettingsStore.payDayOfMonth)
+    }
+
     // MARK: - Empty
 
     private var emptyState: some View {
@@ -178,7 +182,7 @@ struct BudgetListView: View {
                     title: AppLocale.string("Pas encore de budget"),
                     message: AppLocale.string("Crée-en un pour commencer à suivre tes dépenses"),
                     actionTitle: AppLocale.string("Créer un budget")
-                ) { createBudgetTarget = store.nextAvailableMonth }
+                ) { createBudgetTarget = nextAvailableMonth }
                 .padding(.horizontal, DesignTokens.Spacing.lg)
             }
             .padding(.vertical, DesignTokens.Spacing.sm)
@@ -290,8 +294,8 @@ extension BudgetListView {
                     monthsCard(budgets: sections.upcoming, role: .upcoming)
                 }
                 NextFreeMonthCard(
-                    month: store.nextAvailableMonth,
-                    onCreate: { createBudgetTarget = store.nextAvailableMonth },
+                    month: nextAvailableMonth,
+                    onCreate: { createBudgetTarget = nextAvailableMonth },
                     onPlan: { showsBudgetPlanner = true }
                 )
             }

@@ -6,20 +6,20 @@ import Testing
 @MainActor
 struct CreateBudgetViewModelTests {
     @Test func aReadTemplate_givesItsLinesAndWhatItLeavesToSpend() async {
-        let model = await Self.model(reading: FlakyTemplates())
+        let model = await Self.model(reading: ScriptedTemplates(.one))
         #expect(model.templateLines["model"]?.map(\.amount) == [900, 500])
         #expect(model.selectedBalance == 400)
     }
 
     @Test func linesThatCannotBeRead_leaveTheTemplateWithoutFigures() async {
-        let model = await Self.model(reading: FlakyTemplates(readsLines: false))
+        let model = await Self.model(reading: ScriptedTemplates(.one, lines: .failure))
         #expect(model.selectedTemplateId == "model")
         #expect(model.templateLines["model"] == nil)
         #expect(model.selectedBalance == nil)
     }
 
     @Test func aFailedRead_isNotAnAccountWithoutATemplate() async {
-        let model = await Self.model(reading: FlakyTemplates(failures: 1))
+        let model = await Self.model(reading: ScriptedTemplates(.failure, .one))
         #expect(!model.hasNoTemplate)
         #expect(model.templatesError != nil)
 
@@ -30,22 +30,79 @@ struct CreateBudgetViewModelTests {
     }
 
     @Test func anEmptyRead_isAnAccountWithoutATemplate() async {
-        let model = await Self.model(reading: ListPagesLoadingTests.Templates(content: .empty))
+        let model = await Self.model(reading: ScriptedTemplates(.none))
         #expect(model.hasNoTemplate)
         #expect(model.templatesError == nil)
     }
 
+    /// A template was just created from « Pas encore de modèle »: saying it again would have it created twice.
+    @Test func aFailedReadAfterAnEmptyOne_isNotAnAccountWithoutATemplate() async {
+        let model = await Self.model(reading: ScriptedTemplates(.none, .failure))
+        await model.loadTemplates()
+        #expect(!model.hasNoTemplate)
+        #expect(model.templatesError != nil)
+    }
+
+    @Test func aFailedReadAfterAFullOne_keepsTheTemplates() async {
+        let model = await Self.model(reading: ScriptedTemplates(.one, .failure))
+        await model.loadTemplates()
+        #expect(model.canCreate)
+        #expect(model.templatesError == nil)
+        #expect(model.error != nil)
+    }
+
+    @Test func theFirstRead_keepsTheMonthFromBeingCreatedUntilTheLinesAreIn() async {
+        let templates = ScriptedTemplates(.one, lines: .silence)
+        let model = CreateBudgetViewModel(month: 12, year: 2026, templateService: templates)
+        #expect(!model.canCreate)
+        let read = Task { await model.loadTemplates() }
+        await waitForCondition("the lines are being read") { templates.lineReads == 1 }
+        #expect(!model.canCreate)
+        read.cancel()
+        await read.value
+    }
+
+    /// Every closing sheet reads again: the button went grey under a template already on screen.
+    @Test func readingAgain_leavesTheMonthReadyToCreate() async {
+        let templates = ScriptedTemplates(.one, .silence)
+        let model = await Self.model(reading: templates)
+        let read = Task { await model.loadTemplates() }
+        await waitForCondition("the templates are being read again") { templates.reads == 2 }
+        #expect(model.canCreate)
+        read.cancel()
+        await read.value
+    }
+
+    /// Leaving the accueil meanwhile: it came back on a template without figures, then grew.
+    @Test func aReadCutDuringTheLines_choosesNothingAndKeepsWaiting() async {
+        let templates = ScriptedTemplates(.one, lines: .silence)
+        let model = CreateBudgetViewModel(month: 12, year: 2026, templateService: templates)
+        let read = Task { await model.loadTemplates() }
+        await waitForCondition("the lines are being read") { templates.lineReads == 1 }
+        read.cancel()
+        await read.value
+        #expect(model.selectedTemplateId == nil)
+        #expect(model.isLoadingTemplates)
+        #expect(model.error == nil)
+    }
+
     /// Closing the sheet over the page reads again: the read it replaces must not end the new one's loading.
     @Test func aReplacedRead_leavesTheLoadingToTheNextOne() async {
-        let model = CreateBudgetViewModel(
-            month: 12, year: 2026, templateService: ListPagesLoadingTests.Templates(content: .loading)
-        )
+        let model = CreateBudgetViewModel(month: 12, year: 2026, templateService: ScriptedTemplates(.silence))
         let read = Task { await model.loadTemplates() }
         await Task.yield()
         read.cancel()
         await read.value
         #expect(model.isLoadingTemplates)
         #expect(model.error == nil)
+    }
+
+    /// Paid on the 5th, 3 January 2027 still offers December 2026: picking January must not lose the way back.
+    @Test func theYearFirstOffered_staysWithinReach() throws {
+        let earlyJanuary = try #require(SavingsGoalDateFormatter.parse("2027-01-03"))
+        let model = CreateBudgetViewModel(month: 12, year: 2026, now: earlyJanuary)
+        model.period = BudgetPeriod(month: 1, year: 2027)
+        #expect(model.yearRange == 2026...(2027 + AppConfiguration.maxBudgetYearsAhead))
     }
 
     private static func model(reading templates: any TemplateServicing) async -> CreateBudgetViewModel {
@@ -55,30 +112,40 @@ struct CreateBudgetViewModelTests {
     }
 }
 
-/// One template, after as many failed reads as asked for.
+/// What each read of the templates answers, in order; the last answer holds from then on.
 @MainActor
-final class FlakyTemplates: TemplateServicing {
-    private var failures: Int
-    private let readsLines: Bool
-    private(set) var reads = 0
+final class ScriptedTemplates: TemplateServicing {
+    enum Answer { case one, none, failure, silence }
 
-    init(failures: Int = 0, readsLines: Bool = true) {
-        self.failures = failures
-        self.readsLines = readsLines
+    private let answers: [Answer]
+    private let lines: Answer
+    private(set) var reads = 0
+    private(set) var lineReads = 0
+
+    init(_ answers: Answer..., lines: Answer = .one) {
+        self.answers = answers
+        self.lines = lines
     }
 
     func getAllTemplates() async throws -> [BudgetTemplate] {
+        let answer = answers[min(reads, answers.count - 1)]
         reads += 1
-        if failures > 0 {
-            failures -= 1
-            throw APIError.networkError(URLError(.notConnectedToInternet))
-        }
-        return try await ListPagesLoadingTests.Templates(content: .loaded).getAllTemplates()
+        try await wait(for: answer)
+        return try await ListPagesLoadingTests.Templates(content: answer == .none ? .empty : .loaded).getAllTemplates()
     }
 
     func getTemplateLines(templateId: String) async throws -> [TemplateLine] {
-        guard readsLines else { throw URLError(.timedOut) }
+        lineReads += 1
+        try await wait(for: lines)
         return ListPagesLoadingTests.Templates.lines(of: templateId)
+    }
+
+    private func wait(for answer: Answer) async throws {
+        switch answer {
+        case .one, .none: break
+        case .failure: throw APIError.networkError(URLError(.notConnectedToInternet))
+        case .silence: try await Task.sleep(for: .seconds(60))
+        }
     }
 
     func getTemplate(id _: String) async throws -> BudgetTemplate { throw URLError(.unsupportedURL) }

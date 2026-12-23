@@ -166,12 +166,13 @@ enum TestDataFactory {
 
     static func createGoalProgress(
         goalId: String = "goal", confirmed: Decimal, targetAmount: Decimal? = 1_200, targetDate: String? = nil,
-        isOverdue: Bool = false, suggestCompletion: Bool = false, months: [SavingsGoalPlanMonth] = []
+        isOverdue: Bool = false, suggestCompletion: Bool = false, monthsRemaining: Int = 8,
+        months: [SavingsGoalPlanMonth] = []
     ) -> SavingsGoalProgress {
         SavingsGoalProgress(
             goalId: goalId, status: .active, targetAmount: targetAmount, targetDate: targetDate,
             plannedCumulative: 0, confirmed: confirmed, initialAmount: 0, achievementPercent: 25,
-            monthsElapsed: 0, monthsRemaining: 8,
+            monthsElapsed: 0, monthsRemaining: monthsRemaining,
             isOverdue: isOverdue, pace: 0, confirmedPace: 0, required: nil, projected: nil, paceStatus: nil,
             suggestCompletion: suggestCompletion, linkedLineCount: months.count, originalTargetAmount: nil,
             originalCurrency: nil, targetCurrency: nil, exchangeRate: nil, months: months

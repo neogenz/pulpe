@@ -26,6 +26,7 @@ struct AccountProfileCardTests {
         let shot = try await window.settledPixels(paperRow: Int(screen.insets.top) + 54)
         // Inside the margin the page leaves on its side: the card's shadow reaches there, never its white.
         let card = try #require(shot.firstBlock(below: Int(screen.insets.top) + 54, x: 60, rows: 100))
-        #expect((card..<card + 100).allSatisfy { shot.color(x: 10, y: $0) != [255, 255, 255] })
+        let keepsTheMargin = (card..<card + 100).allSatisfy { shot.color(x: 10, y: $0) != [255, 255, 255] }
+        #expect(keepsTheMargin)
     }
 }

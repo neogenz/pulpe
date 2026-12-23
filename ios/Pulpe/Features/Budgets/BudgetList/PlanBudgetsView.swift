@@ -66,13 +66,9 @@ struct PlanBudgetsView: View {
                         noteHasAmount: false
                     )
 
-                    if let error = viewModel.error {
-                        if viewModel.templates.isEmpty {
-                            RetryableErrorBanner(error: error) { await viewModel.loadTemplates() }
-                        } else {
-                            ErrorBanner(message: DomainErrorLocalizer.localize(error)) {
-                                viewModel.error = nil
-                            }
+                    if let error = viewModel.error, viewModel.templatesError == nil {
+                        ErrorBanner(message: DomainErrorLocalizer.localize(error)) {
+                            viewModel.error = nil
                         }
                     }
                 }
@@ -134,38 +130,45 @@ struct PlanBudgetsView: View {
                 .padding(.horizontal, DesignTokens.Spacing.xs)
                 .accessibilityAddTraits(.isHeader)
 
-            FormCard {
-                if viewModel.isLoadingTemplates {
-                    BudgetFormValueRow(
-                        title: AppLocale.string("Chargement des modèles..."),
-                        value: "",
-                        showsChevron: false
-                    )
-                } else if viewModel.templates.isEmpty {
-                    BudgetFormValueRow(
-                        title: AppLocale.string("Aucun modèle disponible"),
-                        value: "",
-                        showsChevron: false
-                    )
-                } else {
-                    // One row, the choice in a native menu: the grid below is what matters.
-                    Menu {
-                        Picker(AppLocale.string("Modèle"), selection: $viewModel.selectedTemplateId) {
-                            ForEach(viewModel.templates) { template in
-                                Text(template.name).tag(Optional(template.id))
-                            }
-                        }
-                    } label: {
-                        BudgetFormValueRow(
-                            title: viewModel.selectedTemplate?.name ?? "",
-                            value: viewModel.selectedTemplate?.isDefaultTemplate == true
-                                ? AppLocale.string("Par défaut") : "",
-                            emphasizesValue: false
-                        )
-                    }
-                    .plainPressedButtonStyle()
-                }
+            if let error = viewModel.templatesError {
+                RetryableErrorBanner(error: error) { await viewModel.loadTemplates() }
+            } else {
+                FormCard { templateChoice }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var templateChoice: some View {
+        if viewModel.isLoadingTemplates {
+            BudgetFormValueRow(
+                title: AppLocale.string("Chargement des modèles..."),
+                value: "",
+                showsChevron: false
+            )
+        } else if viewModel.templates.isEmpty {
+            BudgetFormValueRow(
+                title: AppLocale.string("Aucun modèle disponible"),
+                value: "",
+                showsChevron: false
+            )
+        } else {
+            // One row, the choice in a native menu: the grid below is what matters.
+            Menu {
+                Picker(AppLocale.string("Modèle"), selection: $viewModel.selectedTemplateId) {
+                    ForEach(viewModel.templates) { template in
+                        Text(template.name).tag(Optional(template.id))
+                    }
+                }
+            } label: {
+                BudgetFormValueRow(
+                    title: viewModel.selectedTemplate?.name ?? "",
+                    value: viewModel.selectedTemplate?.isDefaultTemplate == true
+                        ? AppLocale.string("Par défaut") : "",
+                    emphasizesValue: false
+                )
+            }
+            .plainPressedButtonStyle()
         }
     }
 
@@ -353,6 +356,9 @@ final class PlanBudgetsViewModel {
         )
     }
 
+    /// Set while there is nothing to pick from because of it.
+    var templatesError: Error? { templates.isEmpty && !isLoadingTemplates ? error : nil }
+
     var canGenerate: Bool {
         generateRequest != nil && newCount > 0 && !isLoadingTemplates && !isGenerating
     }
@@ -360,14 +366,16 @@ final class PlanBudgetsViewModel {
     func loadTemplates() async {
         isLoadingTemplates = true
         error = nil
-        defer { isLoadingTemplates = false }
 
         do {
             templates = try await loadTemplatesAction()
             selectedTemplateId = templates.first(where: \.isDefaultTemplate)?.id ?? templates.first?.id
         } catch {
-            self.error = error
+            if !Task.isCancelled { self.error = error }
         }
+
+        // Cancelled, the page reads again when it comes back: that read ends the loading.
+        if !Task.isCancelled { isLoadingTemplates = false }
     }
 
     func generate() async -> BudgetGenerateResponse? {

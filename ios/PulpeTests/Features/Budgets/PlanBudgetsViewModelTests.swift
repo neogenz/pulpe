@@ -47,6 +47,32 @@ struct PlanBudgetsViewModelTests {
     }
 
     @Test
+    func aFailedReadIsNotAnAccountWithoutATemplate() async {
+        let failed = PlanBudgetsViewModel(payDayOfMonth: nil, loadTemplates: { throw TestError.expected })
+        await failed.loadTemplates()
+        #expect(failed.templatesError != nil)
+
+        let empty = PlanBudgetsViewModel(payDayOfMonth: nil, loadTemplates: { [] })
+        await empty.loadTemplates()
+        #expect(empty.templatesError == nil)
+        #expect(!empty.isLoadingTemplates)
+    }
+
+    @Test
+    func aCancelledReadSaysNothingAndKeepsWaiting() async {
+        let viewModel = PlanBudgetsViewModel(payDayOfMonth: nil, loadTemplates: {
+            try await Task.sleep(for: .seconds(60))
+            return []
+        })
+        let read = Task { await viewModel.loadTemplates() }
+        await Task.yield()
+        read.cancel()
+        await read.value
+        #expect(viewModel.error == nil)
+        #expect(viewModel.isLoadingTemplates)
+    }
+
+    @Test
     func validRangeBuildsExactGeneratePayload() {
         let viewModel = PlanBudgetsViewModel(payDayOfMonth: nil)
         viewModel.start = BudgetPeriod(month: 11, year: 2026)

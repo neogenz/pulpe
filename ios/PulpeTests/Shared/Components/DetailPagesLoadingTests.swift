@@ -11,7 +11,8 @@ struct DetailPagesLoadingTests {
     enum Page: CaseIterable {
         case month, model
         /// Goals opened before the list has read their progression.
-        case goal, goalWithDeadline, unreadPausedGoal, unreadLateGoal, unreadGoalWithoutTarget
+        case goal, goalWithDeadline, unreadPausedGoal, unreadLateGoal, unreadGoalDueThisMonth
+        case unreadGoalWithoutTarget
         /// Goals the list has read: the page to come has other lines.
         case reachedGoal, lateGoal, pausedGoal, goalWithoutTarget
 
@@ -24,6 +25,15 @@ struct DetailPagesLoadingTests {
         let loading = try await Self.firstCard(of: page, isLoaded: false, on: screen)
         let loaded = try await Self.firstCard(of: page, isLoaded: true, on: screen)
         #expect(abs(loading - loaded) <= 2, "\(loading) then \(loaded)")
+    }
+
+    /// Paid on the 25th, 26 November is already December: a goal due on 20 November is late. On the
+    /// calendar it is due this month, neither late nor with months left.
+    @Test(arguments: [(25, "2026-11-20", -1), (nil, "2026-11-20", 0), (25, "2026-11-25", 0), (25, "2026-12-25", 1)])
+    func theDeadline_isCountedInBudgetMonths(payDay: Int?, deadline: String, months: Int) throws {
+        let date = try #require(SavingsGoalDateFormatter.parse(deadline))
+        let today = try #require(SavingsGoalDateFormatter.parse("2026-11-26"))
+        #expect(SavingsGoalDetailSkeletonView.monthsToDeadline(date, on: today, payDayOfMonth: payDay) == months)
     }
 
     /// The lines break where they fit there: the sections may move, but by less than two lines.
@@ -121,6 +131,7 @@ struct DetailPagesLoadingTests {
         let targetDate: String? = switch page {
         case .goalWithDeadline: "2099-01-01"
         case .lateGoal, .unreadLateGoal: "2020-01-01"
+        case .unreadGoalDueThisMonth: SavingsGoalDateFormatter.string(from: Date())
         default: nil
         }
         return SavingsGoal(
@@ -143,7 +154,8 @@ struct DetailPagesLoadingTests {
         return TestDataFactory.createGoalProgress(
             confirmed: page == .reachedGoal ? 1_200 : 300, targetAmount: goal.targetAmount,
             targetDate: goal.targetDate, isOverdue: [.lateGoal, .unreadLateGoal].contains(page),
-            suggestCompletion: page == .reachedGoal, months: [month]
+            suggestCompletion: page == .reachedGoal, monthsRemaining: page == .unreadGoalDueThisMonth ? 1 : 8,
+            months: [month]
         )
     }
 
