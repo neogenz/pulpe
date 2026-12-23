@@ -134,6 +134,7 @@ import { SettingsDialogService } from './settings-dialog.service';
                 </button>
                 <button
                   mat-menu-item
+                  class="warn-theme"
                   (click)="onDelete(tag)"
                   data-testid="delete-tag-action"
                 >
