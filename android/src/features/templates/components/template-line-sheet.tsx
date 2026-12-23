@@ -49,6 +49,7 @@ import {
   useUpdateTemplateLine,
 } from "../template-queries";
 import {
+  followingMonthLine,
   propagationAvailableImpact,
   templateStartEffect,
 } from "../template-vm";
@@ -321,6 +322,13 @@ export function TemplateLineSheet({
   // « passe à … » is false of a month whose copy was changed by hand (no
   // impact), and of an edit that leaves the amount alone.
   const saysAmounts = monthChoice && changesFigure && impact !== null;
+  // The month's own figure: the model may have moved without it.
+  const monthLine =
+    line === undefined || monthLedger === null
+      ? null
+      : followingMonthLine(monthLedger, line.id);
+  // The backend writes the current month and every one after it.
+  const reachesLaterMonths = propagationCount > 1;
 
   return (
     <>
@@ -509,12 +517,17 @@ export function TemplateLineSheet({
             }
             description={
               saysAmounts
-                ? t("templates.lines.becomes", {
-                    name: name.trim(),
-                    amount:
-                      amount === null ? "" : formatAmount(amount, currency),
-                    month: propagationMonth,
-                  })
+                ? t(
+                    reachesLaterMonths
+                      ? "templates.lines.becomesAll"
+                      : "templates.lines.becomes",
+                    {
+                      name: name.trim(),
+                      amount:
+                        amount === null ? "" : formatAmount(amount, currency),
+                      month: propagationMonth,
+                    },
+                  )
                 : t("templates.lines.applyHint")
             }
             isSelected={isBoth}
@@ -523,15 +536,14 @@ export function TemplateLineSheet({
           <PropagationChoice
             title={t("templates.lines.templateOnly")}
             description={
-              saysAmounts
-                ? t("templates.lines.keeps", {
-                    month: openingMonth,
-                    amount:
-                      line === undefined
-                        ? ""
-                        : formatAmount(line.amount, currency),
-                  })
-                : t("templates.lines.templateOnlyHint")
+              !saysAmounts || monthLine === null
+                ? t("templates.lines.templateOnlyHint")
+                : reachesLaterMonths
+                  ? t("templates.lines.keepsAll", { month: openingMonth })
+                  : t("templates.lines.keeps", {
+                      month: openingMonth,
+                      amount: formatAmount(monthLine.amount, currency),
+                    })
             }
             isSelected={!isBoth}
             onPress={() => setBoth(false)}

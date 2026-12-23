@@ -486,7 +486,9 @@ it("keeps rejected values editable and blocks dismissal while pending", async ()
 });
 
 /** November's budget, holding the copy of `line-1`. */
-function novemberWith(copy: { isManuallyAdjusted?: boolean } = {}) {
+function novemberWith(
+  copy: { isManuallyAdjusted?: boolean; amount?: number } = {},
+) {
   return {
     lines: [
       {
@@ -522,7 +524,9 @@ it("says no amount of a month whose copy was changed by hand", async () => {
   await editFields(view);
   await fireEvent.press(view.getByText("templates.lines.save"));
 
-  expect(view.queryByText(/^templates\.lines\.(becomes|keeps):/)).toBeNull();
+  expect(
+    view.queryByText(/^templates\.lines\.(becomes|keeps)(All)?:/),
+  ).toBeNull();
   expect(view.getByText("templates.lines.applyHint")).toBeTruthy();
   expect(view.getByText("templates.lines.templateOnlyHint")).toBeTruthy();
 });
@@ -548,8 +552,36 @@ it("names the current month in the propagation step", async () => {
   expect(
     view.getByText(/^templates\.lines\.propagationIntro:Novembre\|/),
   ).toBeTruthy();
-  expect(view.getByText(/^templates\.lines\.keeps:Novembre\|/)).toBeTruthy();
+  expect(
+    view.getByText("templates.lines.keepsAll:Novembre", { exact: true }),
+  ).toBeTruthy();
 });
+
+it.each([
+  [1, "becomes", "keeps:Novembre|150"],
+  [2, "becomesAll", "keepsAll:Novembre"],
+])(
+  "says what %i budget reached becomes and what the month itself holds",
+  async (propagationCount, becomes, keeps) => {
+    // The model went to 180 alone first: November still holds 150.
+    const view = await render(
+      <TemplateLineSheet
+        {...baseProps}
+        line={{ ...existingLine, amount: 180 }}
+        propagationCount={propagationCount}
+        propagationMonth="novembre"
+        monthLedger={novemberWith({ amount: 150 })}
+      />,
+    );
+    await editFields(view, "Loisirs");
+    await fireEvent.press(view.getByText("templates.lines.save"));
+
+    expect(
+      view.getByText(`templates.lines.${becomes}:Loisirs|250|novembre`),
+    ).toBeTruthy();
+    expect(view.getByText(`templates.lines.${keeps}`)).toBeTruthy();
+  },
+);
 
 it("captions what « Quand ? » means for the model's months", async () => {
   const view = await render(<TemplateLineSheet {...baseProps} />);
