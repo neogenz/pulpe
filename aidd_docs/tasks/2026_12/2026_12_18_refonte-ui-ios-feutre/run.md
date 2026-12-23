@@ -49,3 +49,14 @@
 | 7.5 | Relecture de `ios/DESIGN.md` et `aidd_docs/memory/design.md` contre le code, revue indépendante | Plus de carte blanche de héros, de disque coché hors widgets, de Manrope ; Poppins cité pour iOS |
 | 7.6 | Douze captures refaites sur le compte seed, build finale | `evidence/apres/01` à `06`, clair et sombre |
 | 7.7 | `swiftlint lint --strict` ; `xcodebuild test -scheme PulpeLocal` ; `xcodebuild test -scheme PulpeUITests` ; `pnpm test:public-surface` ; `pnpm run quality --filter="...[origin/main]"` | Aucune violation ; 3243 tests réussis ; 48 tests UI, 0 échec (sur `4aa0fff52`) ; 8 sur 8 ; 19 tâches sur 19. Branche à jour de `origin/main` (`17 0`) |
+
+## Run 2
+
+- Head: `ac7044a11`
+- Left: les passages suivants de la CI sont cités dans la description de la PR neogenz/pulpe#1017. iOS 18 à 26 non essayés.
+
+| Task | Validation | Result |
+| ---- | ---------- | ------ |
+| 7.7 | `xcodebuild test -scheme PulpeUITests`, iPhone 17 en iOS 27.3, un seul passage | 64 tests UI, 0 échec |
+| 7.7 | `xcodebuild test -scheme PulpeLocal -only-testing:PulpeTests` | 3496 tests réussis |
+| 7.7 | CI de la PR, passage 51317626153, fusion avec `main` `fc1687c9f` | « CI Success » verte ; 3496 tests réussis, 2 tests de fumée, SwiftLint sans violation, `pnpm quality` 19 tâches sur 19 |
