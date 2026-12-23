@@ -75,6 +75,7 @@ struct AddCustomExpenseSheet: View {
             isLoading: false,
             focus: $focusedField,
             focusOrder: [.amount, .description],
+            hasPinnedButton: true,
             detents: dynamicTypeSize.isAccessibilitySize
                 ? [.large]
                 : [.height(DesignTokens.SheetForm.shortHeight)]

@@ -54,9 +54,10 @@ final class FeedbackUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 2), app.debugDescription)
         comment.typeText("Clair 😀 et utile")
         XCTAssertEqual(comment.value as? String, "Clair 😀 et utile")
-        app.buttons["keyboardDismissButton"].tap()
 
         let submit = app.buttons["feedbackSubmit"]
+        app.staticTexts["Commentaire facultatif"].press(forDuration: 0.05, thenDragTo: submit)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), app.debugDescription)
         scrollUntilHittable(submit)
         XCTAssertFalse(submit.isEnabled)
 

@@ -40,7 +40,7 @@ struct EditTemplateLineSheet: View {
     @State private var selectedTagIds: Set<String>
     @State var isLoading = false
     @State var error: Error?
-    @FocusState private var focusedField: AmountDescriptionField?
+    @FocusState var focusedField: AmountDescriptionField?
     @State private var amountText: String
     @State private var submitSuccessTrigger = false
     @State var step = Step.edit
@@ -114,7 +114,8 @@ struct EditTemplateLineSheet: View {
             title: AppLocale.string("Modifier la ligne"),
             isLoading: isLoading,
             focus: $focusedField,
-            focusOrder: [.amount, .description]
+            focusOrder: [.amount, .description],
+            hasPinnedButton: true
         ) {
             if userSettingsStore.showCurrencySelector && isAlternateCurrency {
                 CurrencyAmountPicker(
@@ -135,7 +136,7 @@ struct EditTemplateLineSheet: View {
                 originalCurrency: templateLine.originalCurrency,
                 exchangeRate: templateLine.exchangeRate
             )
-            descriptionField
+            descriptionField.id(AmountDescriptionField.description)
             KindToggle(selection: $kind)
             TemplateWhenSection(recurrence: $recurrence, templateName: templateName)
             FormCard {
@@ -171,15 +172,8 @@ struct EditTemplateLineSheet: View {
                     )
                 )
             }
-
-            if let error {
-                ErrorBanner(message: DomainErrorLocalizer.localize(error)) {
-                    self.error = nil
-                }
-            }
-
-            saveButton
         }
+        .pulpeStickyBottomCTA { SaveFooter(error: $error, focus: $focusedField) { saveButton } }
         .sensoryFeedback(.success, trigger: submitSuccessTrigger)
         .onChange(of: kind) { oldKind, newKind in
             // Mirror the backend kind-guard: only savings can carry a goal.

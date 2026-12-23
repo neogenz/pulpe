@@ -27,7 +27,6 @@ struct GoalPlanSimulatorSheet: View {
     @State var viewModel: GoalPlanSimulatorViewModel
     @State private var showRecap = false
     @State private var showDiscardConfirm = false
-    @FocusState private var focusedAmount: AmountField?
     @State var templateBalance: Decimal?
 
     init(
@@ -87,8 +86,8 @@ struct GoalPlanSimulatorSheet: View {
                 .padding(.bottom, DesignTokens.Spacing.xxxl)
             }
             .scrollContentBackground(.hidden)
-            // The decimal pad has no return key: without this the keyboard can only leave with the sheet.
-            .keyboardFieldNavigation(focus: $focusedAmount, order: [.global])
+            // The decimal pad has no return key: scrolling closes it.
+            .scrollDismissesKeyboard(.immediately)
             .accessibilityIdentifier("goalPlanSimulatorRoot")
             .background(Color.sheetBackground)
             .barTitle("Ajuster mon plan")
@@ -180,7 +179,6 @@ struct GoalPlanSimulatorSheet: View {
                 // Variable months leave the field empty: its placeholder reads as a label, not a figure.
                 .font(viewModel.hasVariableMonthlyAmounts ? PulpeTypography.title3 : PulpeTypography.bigAmount)
                 .keyboardType(.decimalPad)
-                .focused($focusedAmount, equals: .global)
                 .monospacedDigit()
                 .fixedSize()
                 .frame(minHeight: DesignTokens.TapTarget.minimum)
@@ -273,8 +271,4 @@ struct GoalPlanSimulatorSheet: View {
         dismiss()
         await onPlanConflict()
     }
-}
-
-private enum AmountField {
-    case global
 }

@@ -37,7 +37,6 @@ struct ForgotPasswordSheet: View {
                     }
                 }
             }
-            .keyboardFieldNavigation(focus: $focusedField, order: [.email])
         }
         .standardSheetPresentation(detents: dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
         .task {

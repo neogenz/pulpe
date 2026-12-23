@@ -52,7 +52,6 @@ struct ChangePasswordSheet: View {
                 }
             }
             .background(Color.sheetBackground)
-            .keyboardFieldNavigation(focus: $focusedField, order: [.currentPassword, .newPassword, .confirmPassword])
             .dismissKeyboardOnTap()
         }
         .standardSheetPresentation()
@@ -96,6 +95,8 @@ struct ChangePasswordSheet: View {
                 focusField: .currentPassword
             )
             .textContentType(.password)
+            .submitLabel(.next)
+            .onSubmit { focusedField = .newPassword }
             .accessibilityIdentifier("changeCurrentPasswordInput")
         }
     }
@@ -114,6 +115,8 @@ struct ChangePasswordSheet: View {
                 focusField: .newPassword
             )
             .textContentType(.newPassword)
+            .submitLabel(.next)
+            .onSubmit { focusedField = .confirmPassword }
             .accessibilityIdentifier("changeNewPasswordInput")
 
             passwordRequirementsHint
@@ -140,6 +143,7 @@ struct ChangePasswordSheet: View {
                 focusField: .confirmPassword
             )
             .textContentType(.newPassword)
+            .submitLabel(.done)
             .accessibilityIdentifier("changeConfirmPasswordInput")
 
             if !viewModel.confirmPassword.isEmpty {

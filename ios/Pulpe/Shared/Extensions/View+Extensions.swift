@@ -453,8 +453,8 @@ private struct PulpeStickyBottomCTAModifier<CTA: View>: ViewModifier {
             // As wide as the cards above it, on the same paper: no rule cuts the sheet in two.
             .padding(.horizontal, DesignTokens.Spacing.xl)
             .padding(.vertical, DesignTokens.Spacing.md)
-            // Down under the keyboard too: its floating toolbar is see-through, and the form scrolled
-            // under the button would show between the button and the keys.
+            // Down under the keyboard too: the form scrolled under the button would show between the
+            // button and the keys.
             .background(Color.appBackground.ignoresSafeArea(edges: .bottom))
     }
 }

@@ -55,7 +55,8 @@ struct FeedbackSheet: View {
             }
             .keepsFocusedFieldVisible($focusedField)
             .scrollBounceBehavior(.basedOnSize)
-            .scrollDismissesKeyboard(.interactively)
+            // Return starts a new line in the comment: scrolling closes the keyboard.
+            .scrollDismissesKeyboard(.immediately)
 
             footer
                 .padding(.horizontal, DesignTokens.Spacing.xl)
@@ -68,7 +69,6 @@ struct FeedbackSheet: View {
         // A swipe mid-send would log a cancellation before the send succeeds.
         .interactiveDismissDisabled(viewModel.isSubmitting)
         .dismissKeyboardOnTap()
-        .keyboardFieldNavigation(focus: $focusedField, order: [.comment])
         .sensoryFeedback(.success, trigger: viewModel.isSubmitted)
         .suppressesTips()
         .standardSheetPresentation()

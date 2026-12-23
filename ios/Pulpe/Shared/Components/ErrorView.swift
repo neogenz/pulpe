@@ -97,6 +97,32 @@ struct RetryableErrorBanner: View {
     }
 }
 
+/// A form's pinned save button. A failed save says so beside it: at the end of a long form, the
+/// message would be out of sight.
+struct SaveFooter<SaveButton: View>: View {
+    @Binding var error: Error?
+    var focus: FocusState<AmountDescriptionField?>.Binding
+    @ViewBuilder let button: SaveButton
+
+    private var message: String? { error.map { DomainErrorLocalizer.localize($0) } }
+
+    var body: some View {
+        VStack(spacing: DesignTokens.Spacing.md) {
+            if let message {
+                ErrorBanner(message: message) { error = nil }
+            }
+            button
+        }
+        // At the largest text sizes, the message over an open keyboard hides the field being typed into.
+        .onChange(of: message) { _, message in
+            guard let message else { return }
+            focus.wrappedValue = nil
+            AccessibilityNotification.Announcement(message).post()
+        }
+        .onChange(of: focus.wrappedValue) { _, field in if field != nil { error = nil } }
+    }
+}
+
 #Preview("Error View") {
     ErrorView(error: APIError.networkError(URLError(.notConnectedToInternet))) {
         print("Retry tapped")

@@ -10,7 +10,7 @@ extension View {
     /// - Parameters:
     ///   - focus: The current focused field binding.
     ///   - order: The array defining the logical navigation order of the fields. Empty: no toolbar at
-    ///     all, for a form whose single field leaves the room to its button.
+    ///     all, for a form with a pinned button.
     ///   - showsKeyboardDismiss: When false (e.g. onboarding), only field navigation is shown.
     func keyboardFieldNavigation<Field: Hashable>(
         focus: FocusState<Field?>.Binding,

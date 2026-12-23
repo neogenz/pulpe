@@ -149,6 +149,27 @@ final class SavingsGoalIntervalUITests: XCTestCase {
         XCTAssertTrue(app.scrollViews["goalPlanSimulatorRoot"].waitForExistence(timeout: 10))
     }
 
+    /// With a keyboard toolbar, iOS lays the pinned button under it.
+    func testSimulatorButtonStaysAboveTheKeyboard() {
+        launch("UITEST_SAVINGS_GOAL_DETAIL_FULL")
+
+        let adjust = app.buttons["savingsGoalAdjustPlanButton"]
+        XCTAssertTrue(adjust.waitForExistence(timeout: 10))
+        adjust.tap()
+        let amount = app.textFields["Montant mensuel"]
+        XCTAssertTrue(amount.waitForExistence(timeout: 10))
+        amount.tap()
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
+        attachScreenshot("ios-simulator-keyboard-light-large")
+        XCTAssertFalse(app.buttons["keyboardDismissButton"].exists)
+        XCTAssertLessThanOrEqual(button(startingWith: "Appliquer").frame.maxY, keyboard.frame.minY)
+
+        let caption = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Chaque mois")).firstMatch
+        caption.press(forDuration: 0.05, thenDragTo: app.buttons["Fermer"])
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
+    }
+
     func testDeadlineReconciliationCancelWritesNothing() {
         openDeadlineReconciliation(darkMode: true)
 

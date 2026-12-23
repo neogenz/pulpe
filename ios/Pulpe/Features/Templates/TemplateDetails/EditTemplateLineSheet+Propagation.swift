@@ -203,27 +203,6 @@ extension EditTemplateLineSheet {
                     Text("Une prévision que tu as changée à la main dans un mois ne bouge jamais.")
                         .font(PulpeTypography.captionRegular)
                         .foregroundStyle(Color.textSecondary)
-
-                    if let error {
-                        ErrorBanner(message: DomainErrorLocalizer.localize(error)) { self.error = nil }
-                    }
-
-                    Button {
-                        Task {
-                            if propagationChoice == .templateAndMonths {
-                                await saveAndPropagateToBudgets()
-                            } else {
-                                await saveTemplateOnly()
-                            }
-                        }
-                    } label: {
-                        Text(propagationChoice == .templateAndMonths
-                            ? AppLocale.string("Enregistrer pour les deux")
-                            : AppLocale.string("Enregistrer pour le modèle"))
-                    }
-                    .primaryButtonStyle(isEnabled: !isLoading)
-                    .disabled(isLoading)
-                    .accessibilityIdentifier("templatePropagateSaveButton")
                 }
                 .padding(.horizontal, DesignTokens.Spacing.xl)
                 .padding(.top, DesignTokens.Spacing.lg)
@@ -231,6 +210,7 @@ extension EditTemplateLineSheet {
             }
             .scrollBounceBehavior(.basedOnSize)
             .background(Color.sheetBackground)
+            .pulpeStickyBottomCTA { SaveFooter(error: $error, focus: $focusedField) { propagationSaveButton } }
             .barTitle(verbatim: propagation.title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -245,5 +225,24 @@ extension EditTemplateLineSheet {
             .loadingOverlay(isLoading)
         }
         .standardSheetPresentation()
+    }
+
+    private var propagationSaveButton: some View {
+        Button {
+            Task {
+                if propagationChoice == .templateAndMonths {
+                    await saveAndPropagateToBudgets()
+                } else {
+                    await saveTemplateOnly()
+                }
+            }
+        } label: {
+            Text(propagationChoice == .templateAndMonths
+                ? AppLocale.string("Enregistrer pour les deux")
+                : AppLocale.string("Enregistrer pour le modèle"))
+        }
+        .primaryButtonStyle(isEnabled: !isLoading)
+        .disabled(isLoading)
+        .accessibilityIdentifier("templatePropagateSaveButton")
     }
 }

@@ -89,7 +89,8 @@ struct EditBudgetLineSheet: View {
             title: AppLocale.string("Modifier la prévision"),
             isLoading: isLoading,
             focus: $focusedField,
-            focusOrder: [.amount, .description]
+            focusOrder: [.amount, .description],
+            hasPinnedButton: true
         ) {
             if userSettingsStore.showCurrencySelector && isAlternateCurrency {
                 CurrencyAmountPicker(
@@ -111,7 +112,7 @@ struct EditBudgetLineSheet: View {
                 exchangeRate: budgetLine.exchangeRate
             )
             // The amount above, then its name, its nature, and the details.
-            descriptionField
+            descriptionField.id(AmountDescriptionField.description)
             KindToggle(selection: $kind)
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
                 FormCard {
@@ -166,15 +167,8 @@ struct EditBudgetLineSheet: View {
             if budgetLine.kind == .income, let drawnAssetId = budgetLine.assetId {
                 DrawnFromAssetCard(assetId: drawnAssetId)
             }
-
-            if let error {
-                ErrorBanner(message: DomainErrorLocalizer.localize(error)) {
-                    self.error = nil
-                }
-            }
-
-            saveButton
         }
+        .pulpeStickyBottomCTA { SaveFooter(error: $error, focus: $focusedField) { saveButton } }
         .sensoryFeedback(.success, trigger: submitSuccessTrigger)
         .task { await loadTemplateAmount() }
         .onChange(of: kind) { oldKind, newKind in

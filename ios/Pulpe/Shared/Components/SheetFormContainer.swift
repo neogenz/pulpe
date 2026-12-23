@@ -17,6 +17,8 @@ struct SheetFormContainer<Field: Hashable, Content: View>: View {
     let isLoading: Bool
     var focus: FocusState<Field?>.Binding
     var focusOrder: [Field]
+    /// Drops the keyboard toolbar, under which iOS can lay the button: scrolling closes the keyboard.
+    var hasPinnedButton = false
     var detents: Set<PresentationDetent> = [.large]
     @ViewBuilder let content: Content
 
@@ -33,7 +35,7 @@ struct SheetFormContainer<Field: Hashable, Content: View>: View {
             .keepsFocusedFieldVisible(focus)
             .contentMargins(.bottom, DesignTokens.Spacing.xxl, for: .scrollContent)
             .scrollBounceBehavior(.basedOnSize)
-            .scrollDismissesKeyboard(.interactively)
+            .scrollDismissesKeyboard(hasPinnedButton ? .immediately : .interactively)
             .background(Color.sheetBackground)
             .barTitle(verbatim: title)
             .toolbar {
@@ -43,7 +45,7 @@ struct SheetFormContainer<Field: Hashable, Content: View>: View {
             }
             .loadingOverlay(isLoading)
             .dismissKeyboardOnTap()
-            .keyboardFieldNavigation(focus: focus, order: focusOrder)
+            .keyboardFieldNavigation(focus: focus, order: hasPinnedButton ? [] : focusOrder)
             // Focused as the sheet appears, so the keyboard rises with it in one movement. A
             // delayed focus raised it mid-slide and swept the bottom button across the form.
             .onAppear {

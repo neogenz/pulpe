@@ -37,7 +37,6 @@ struct ResetPasswordFlowView: View {
                     SheetCloseButton { handleCloseAction() }
                 }
             }
-            .keyboardFieldNavigation(focus: $focusedField, order: [.newPassword, .confirmPassword])
         }
         .standardSheetPresentation()
         .sheet(isPresented: $showForgotPassword) {
@@ -151,6 +150,8 @@ struct ResetPasswordFlowView: View {
                 focusField: .newPassword
             )
             .textContentType(.newPassword)
+            .submitLabel(.next)
+            .onSubmit { focusedField = .confirmPassword }
             .accessibilityIdentifier("resetNewPassword")
             .accessibilityLabel("Nouveau mot de passe")
             .accessibilityHint("Saisis ton nouveau mot de passe")
@@ -174,6 +175,7 @@ struct ResetPasswordFlowView: View {
                 focusField: .confirmPassword
             )
             .textContentType(.newPassword)
+            .submitLabel(.done)
             .accessibilityIdentifier("resetConfirmPassword")
             .accessibilityLabel("Confirmation du mot de passe")
             .accessibilityHint("Confirme ton nouveau mot de passe")

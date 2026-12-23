@@ -444,9 +444,9 @@ families around them.
 
 ### Sheets
 
-- **Sheet Form Container (`SheetFormContainer`):** `NavigationStack > ScrollView > VStack`. Inline navigation title, leading close button (`SheetCloseButton`), `sheetBackground` background, `padding.xl` horizontal, `SheetForm.topInset` (10pt) top and `SheetForm.blockSpacing` (18pt) between blocks, `padding.xl` bottom; form rows are 52pt (`ListRow.formRowHeight`). Auto-focuses the first field after 200ms. Always declared with `.standardSheetPresentation()`.
+- **Sheet Form Container (`SheetFormContainer`):** `NavigationStack > ScrollView > VStack`. Inline navigation title, leading close button (`SheetCloseButton`), `sheetBackground` background, `padding.xl` horizontal, `SheetForm.topInset` (10pt) top and `SheetForm.blockSpacing` (18pt) between blocks, `padding.xl` bottom; form rows are 52pt (`ListRow.formRowHeight`). Auto-focuses the first field as it appears. Always declared with `.standardSheetPresentation()`.
 - **Detents:** Default `[.large]`; explicit `[.medium, .large]` only when partial-detent Liquid Glass is desired. A short form over its page (adding a line during onboarding) takes `SheetForm.shortHeight`, and `[.large]` at accessibility sizes.
-- **Keyboard:** the field being typed into and its message stay whole above the pinned button: `keepsFocusedFieldVisible`, already in `SheetFormContainer`, added by a form with its own `ScrollView`. It only finds a field tagged `.id(field)`: a form that pins its button (`pulpeStickyBottomCTA`) tags its fields.
+- **Keyboard:** the field being typed into and its message stay whole above the pinned button: `keepsFocusedFieldVisible`, already in `SheetFormContainer`, added by a form with its own `ScrollView`. It only finds a field tagged `.id(field)`: a form that pins its button (`pulpeStickyBottomCTA`) tags its fields. A pinned button never comes with the keyboard toolbar (`hasPinnedButton`, no `keyboardFieldNavigation`), because iOS can lay the button under it: the return key moves to the next field and, with `hasPinnedButton`, scrolling closes the keyboard.
 
 ### Navigation
 
@@ -470,7 +470,7 @@ families around them.
 
 **The Tap Target Rule (iOS).** Every interactive element has a 44×44pt minimum hit area (Apple HIG). The `frame(minHeight: 44)` goes on the **Button**, never inside the label — putting it on the label inflates the visible background. Pair with `.contentShape(...)` so the full hit area is tappable. Icon buttons use `IconButtonStyle()` or `CircleIconButtonStyle()` which encode this.
 
-**The Form Rule.** Every add or edit form reads top to bottom in the same order: the segmented choices the form needs (nature, once/spread, total/monthly, recurrence), the hero amount with its quick chips, a "what" `FormCard` (description, tags), a "details" `FormCard` (date, pointed, goal or origin), then one primary CTA (flat in a sheet, sticky on a page). Atoms inside a card wear `style: .row`; a form-specific block such as the spread section sits below the details card. A card that would be empty is not drawn.
+**The Form Rule.** Every add or edit form reads top to bottom in the same order: the segmented choices the form needs (nature, once/spread, total/monthly, recurrence), the hero amount with its quick chips, a "what" `FormCard` (description, tags), a "details" `FormCard` (date, pointed, goal or origin), then one primary CTA. Atoms inside a card wear `style: .row`; a form-specific block such as the spread section sits below the details card. A card that would be empty is not drawn.
 
 **The Chip Composition Rule (iOS implementation).** Chips and pills are **never** composed ad-hoc from `Capsule().fill(...)` + padding + text in feature code. They go through `PulpeChip` in `Shared/Components/`. SwiftLint rule `no_adhoc_capsule_chip` (warning) enforces this; legacy decorative shapes (progress bars, hero accents, toast rails) are explicitly excluded by path. New ad-hoc chips fail the lefthook gate.
 

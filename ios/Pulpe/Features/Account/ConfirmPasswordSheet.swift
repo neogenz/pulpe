@@ -44,7 +44,6 @@ struct ConfirmPasswordSheet: View {
                 }
             }
             .background(Color.sheetBackground)
-            .keyboardFieldNavigation(focus: $focusedField, order: [.password])
             .dismissKeyboardOnTap()
             .interactiveDismissDisabled(isVerifying)
             .onDisappear { verifyTask?.cancel() }
@@ -83,6 +82,7 @@ struct ConfirmPasswordSheet: View {
                 focusField: .password
             )
             .textContentType(.password)
+            .submitLabel(.done)
             .accessibilityIdentifier("confirmPasswordInput")
             .accessibilityLabel("Mot de passe")
             .accessibilityHint("Saisis ton mot de passe pour confirmer")
