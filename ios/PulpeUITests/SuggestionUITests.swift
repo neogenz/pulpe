@@ -40,8 +40,9 @@ final class SuggestionUITests: XCTestCase {
         let app = openAtAccessibilityTextSize()
         let field = app.textFields["suggestionMessage"]
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
-        field.typeText(String(repeating: "Un message assez long pour plusieurs lignes. ", count: 6))
-        let keyboard = try app.openKeyboard(on: field, at: CGVector(dx: 0.95, dy: 0.95))
+        let keyboard = try app.openKeyboard(on: field)
+        // On the keyboard itself: `typeText` would put it away.
+        for _ in 0..<12 { keyboard.buttons["Return"].tap() }
         // Whole under the bar means whole above the keyboard: the form centres it in between.
         XCTAssertGreaterThanOrEqual(field.frame.minY, app.navigationBars.firstMatch.frame.maxY)
         XCTAssertLessThan(field.frame.maxY, keyboard.frame.minY - 44)
