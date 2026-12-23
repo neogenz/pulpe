@@ -236,20 +236,44 @@ struct PlanBudgetsViewModelTests {
                 return await ListPagesLoadingTests.Templates.lines(of: id)
             }
         )
-        #expect(viewModel.unchangedTitle == "Ton disponible de novembre ne change pas")
+        viewModel.start = BudgetPeriod(month: 12, year: 2026)
+        #expect(viewModel.impact(currency: .chf) == .init(title: "Ton disponible de novembre ne change pas"))
         await viewModel.loadTemplates()
-        #expect(viewModel.newMonthNote(currency: .chf) == nil)
+        #expect(viewModel.impact(currency: .chf)?.note == nil)
         await viewModel.loadSelectedBalance()
         #expect(
-            viewModel.newMonthNote(currency: .chf) == "Chaque nouveau mois part avec 400 à dépenser, plus son report."
+            viewModel.impact(currency: .chf)?.note == "Chaque nouveau mois part avec 400 à dépenser, plus son report."
         )
 
         // Its lines cannot be read: no figure of another template in its place.
         viewModel.selectedTemplateId = "regular"
         await viewModel.loadSelectedBalance()
-        #expect(viewModel.newMonthNote(currency: .chf) == nil)
-        #expect(PlanBudgetsViewModel(payDayOfMonth: nil, now: now).unchangedTitle
-            == "Ton disponible d'octobre ne change pas")
+        #expect(viewModel.impact(currency: .chf)?.note == nil)
+        let october = PlanBudgetsViewModel(
+            payDayOfMonth: nil, existingPeriods: [BudgetPeriod(month: 10, year: 2026)], now: now
+        )
+        #expect(october.impact(currency: .chf)?.title == "Ton disponible d'octobre ne change pas")
+    }
+
+    @Test("creating the month being lived, or one before it, no longer promises that it does not change")
+    func impactOfARangeThatMovesTheCurrentMonth() async throws {
+        let now = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 10)))
+        let october = BudgetPeriod(month: 10, year: 2026)
+        let templates = [Self.template(id: "default", isDefault: true)]
+        for existing: Set<BudgetPeriod> in [[], [october]] {
+            let viewModel = PlanBudgetsViewModel(
+                payDayOfMonth: nil, existingPeriods: existing, now: now,
+                loadTemplates: { templates },
+                loadLines: { await ListPagesLoadingTests.Templates.lines(of: $0) }
+            )
+            if !existing.isEmpty { viewModel.start = BudgetPeriod(month: 9, year: 2026) }
+            #expect(viewModel.impact(currency: .chf) == nil)
+            await viewModel.loadTemplates()
+            await viewModel.loadSelectedBalance()
+            let impact = try #require(viewModel.impact(currency: .chf))
+            #expect(impact.title.hasPrefix("Chaque nouveau mois part avec"))
+            #expect(impact.note == nil)
+        }
     }
 
     @Test

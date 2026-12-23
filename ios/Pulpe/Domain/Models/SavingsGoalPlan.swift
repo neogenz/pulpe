@@ -201,13 +201,14 @@ struct SavingsGoalPlanMonth: Decodable, Sendable, Equatable, Identifiable {
     /// month isn't locked, AND it's contribution-eligible — re-testing those
     /// here would duplicate a guarantee the server already gives every client.
     /// `hasBudget` is NOT implied (`isProvisionable`'s `||` lets
-    /// `canProvisionMissingPeriods` substitute for it), so it stays explicit.
+    /// `canProvisionMissingPeriods` substitute for it), so it stays explicit. Neither is a
+    /// withdrawal already taken that month: the simulation refuses to change it, for the whole plan.
     ///
     /// Whether the PLAN offers the repair at all is a separate question this
     /// month cannot answer (`SavingsGoalDetailViewModel.canRepairPlan`), so any
     /// surface that shows the user an actionable repair must test both.
     var isRepairable: Bool {
-        hasBudget && isProvisionable
+        hasBudget && isProvisionable && !SavingsPlanCalculator.isPlanWithdrawalFrozenMonth(self)
     }
 }
 

@@ -100,7 +100,8 @@ struct BudgetLine: Codable, Identifiable, Hashable, Sendable {
         sourceSavingsGoalId != nil
     }
 
-    /// Neither the report nor an announced withdrawal has a circle to touch, so neither is « à pointer ».
+    /// The report is computed, and the server refuses to point an announced withdrawal: noting the real
+    /// income realizes it. Neither waits « à pointer ».
     var canBePointed: Bool {
         !isVirtualRollover && !isPlannedSavingsWithdrawal
     }

@@ -23,6 +23,19 @@ struct MovementSheetTests {
         )
     }
 
+    @Test("the effect names what is left in the forecast only when it changes")
+    func remainingNote_needsAChange() {
+        let note = { (before: Decimal, after: Decimal) in
+            MovementSheet.remainingNote(line: "Courses", before: before, after: after, currency: .chf)
+        }
+        #expect(note(188, 188) == nil)
+        #expect(note(-10, 0) == nil)
+        let left = Decimal(138).asAmount(for: .chf), before = Decimal(188).asAmount(for: .chf)
+        #expect(note(188, 138) == AppLocale.string(
+            "C'était prévu dans \("Courses") : il y reste \(left) au lieu de \(before)."
+        ))
+    }
+
     @Test("each forecast of the picker says where it stands, a separated account's too")
     @MainActor
     func pickerCaption_followsWhatIsLeft() {

@@ -8,9 +8,10 @@ extension GoalPlanSimulatorSheet {
         let isRequired: Bool
     }
 
-    /// « 400 requis », what the plan holds today (500), then a firmer pace than either (700), as
-    /// Android's `amountScale`. The server's `required` counts the month being lived even once it is
-    /// pointed, so what is left to put aside is spread here on the months that can still change.
+    /// « 400 requis », what every open month holds today (500) when they all hold the same, then a
+    /// firmer pace than either (700), as Android's `amountScale`. The server's `required` counts the
+    /// month being lived even once it is pointed, so what is left to put aside is spread here on the
+    /// months that can still change.
     static func quickAmounts(for progress: SavingsGoalProgress) -> [QuickAmount] {
         let editable = progress.months.filter { SavingsPlanCalculator.isContributivePlanMonth($0) }
         guard !editable.isEmpty else { return [] }
@@ -29,9 +30,11 @@ extension GoalPlanSimulatorSheet {
             required = max(0, ((target - (none.simulatedFinal - confirmed)) / count).rounded(4).rounded(0, .up))
         }
         let editableIds = Set(editable.map(\.id))
-        let planned = plan(withEveryMonthAt: nil)?.months.filter { editableIds.contains($0.id) } ?? []
-        let current = (planned.reduce(Decimal.zero) { $0 + $1.simulatedAmount } / count).rounded(0)
-        let firm = (max(required ?? 0, current) * 14 / 10 / 50).rounded(0, .up) * 50
+        let planned = (plan(withEveryMonthAt: nil)?.months ?? []).filter { editableIds.contains($0.id) }
+            .map(\.simulatedAmount)
+        let highest = planned.max() ?? 0
+        let current = planned.min() == highest ? highest : nil
+        let firm = (max(required ?? 0, highest) * 14 / 10 / 50).rounded(0, .up) * 50
 
         return Set([required, current, firm].compactMap(\.self)).filter { $0 > 0 }.sorted()
             .map { QuickAmount(amount: $0, isRequired: $0 == required) }

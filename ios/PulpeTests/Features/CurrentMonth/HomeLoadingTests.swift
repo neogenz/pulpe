@@ -91,7 +91,7 @@ struct HomeLoadingTests {
             size: screen.size, insets: screen.insets, sizeClass: screen == .openDuo ? .regular : .compact
         )
         defer { window.close() }
-        return try await window.settledPixels(paperRow: Int(screen.insets.top) + 54)
+        return try await window.settledPixels(paperRow: Int(screen.insets.top) + 54, staysLoading: !isLoaded)
     }
 
     /// Small amounts in euros: the pace holds on two lines whatever the date it ends on, where the

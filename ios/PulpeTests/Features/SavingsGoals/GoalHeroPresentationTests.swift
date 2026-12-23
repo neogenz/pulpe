@@ -129,6 +129,21 @@ struct GoalHeroPresentationTests {
         #expect(paused.isSettled && paused.note == nil && paused.paceLegend == nil)
     }
 
+    @Test("the note counts every month left when the plan has not started")
+    func note_countsTheMonthsStillToPay() {
+        let note = { (isEligible: Bool) in
+            let current = SavingsGoalPlanMonth(
+                month: 12, year: 2098, state: .current, isLocked: false, isContributionEligible: isEligible,
+                plannedAmount: 0, confirmedAmount: 0, plannedCumulative: 0, confirmedCumulative: 0, lines: []
+            )
+            return GoalHeroPresentation(
+                progress: self.makeProgress(months: [current]), status: .active, currency: self.currency
+            ).note
+        }
+        #expect(note(true) == AppLocale.string("encore \(5) mois"))
+        #expect(note(false) == AppLocale.string("encore \(6) mois"))
+    }
+
     @Test func noTargetMeansNoBar() {
         let hero = GoalHeroPresentation(progress: makeProgress(targetAmount: nil), status: .active, currency: currency)
         #expect(hero.bar == nil)

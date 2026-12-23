@@ -55,14 +55,17 @@ struct PlanBudgetsView: View {
                         monthsGrid
                     }
 
-                    ImpactBlock(
-                        title: viewModel.unchangedTitle,
-                        before: nil,
-                        after: 0,
-                        currency: userSettingsStore.currency,
-                        note: viewModel.newMonthNote(currency: userSettingsStore.currency),
-                        showsFigures: false
-                    )
+                    if let impact = viewModel.impact(currency: userSettingsStore.currency) {
+                        ImpactBlock(
+                            title: impact.title,
+                            before: nil,
+                            after: 0,
+                            currency: userSettingsStore.currency,
+                            note: impact.note,
+                            showsFigures: false,
+                            titleFigure: impact.titleHasAmount ? impact.title : nil
+                        )
+                    }
 
                     if let error = viewModel.error, viewModel.templatesError == nil {
                         ErrorBanner(message: DomainErrorLocalizer.localize(error)) {
@@ -361,7 +364,25 @@ final class PlanBudgetsViewModel {
         }
     }
 
-    var unchangedTitle: String {
+    struct Impact: Equatable {
+        let title: String
+        var note: String?
+        var titleHasAmount = false
+    }
+
+    /// Creating the month being lived, or one before it, changes the report it starts from: the block then
+    /// only says what a new month starts with, and nothing while that figure is unknown.
+    func impact(currency: SupportedCurrency) -> Impact? {
+        let note = newMonthNote(currency: currency)
+        let current = BudgetPeriodCalculator.periodIndex(currentPeriod)
+        let movesCurrentMonth = plannedMonths.contains {
+            !$0.exists && BudgetPeriodCalculator.periodIndex($0.period) <= current
+        }
+        guard movesCurrentMonth else { return Impact(title: unchangedTitle, note: note) }
+        return note.map { Impact(title: $0, titleHasAmount: true) }
+    }
+
+    private var unchangedTitle: String {
         let month = Formatters.monthNameInText(for: currentPeriod.month)
         return ReportWording.elides(month)
             ? AppLocale.string("Ton disponible d'\(month) ne change pas")
@@ -369,7 +390,7 @@ final class PlanBudgetsViewModel {
     }
 
     /// Without the template's lines there is no figure to promise.
-    func newMonthNote(currency: SupportedCurrency) -> String? {
+    private func newMonthNote(currency: SupportedCurrency) -> String? {
         guard let selectedTemplateId, let balance = templateBalances[selectedTemplateId] else { return nil }
         return AppLocale.string(
             "Chaque nouveau mois part avec \(balance.asAmount(for: currency)) à dépenser, plus son report."

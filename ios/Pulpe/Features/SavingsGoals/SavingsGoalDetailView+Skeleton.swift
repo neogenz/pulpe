@@ -28,12 +28,9 @@ struct SavingsGoalDetailSkeletonView: View {
     private var isSettled: Bool {
         lastRead?.isSettled ?? goal.map { $0.status != .active || monthsToDeadline(from: Date()) < 0 } ?? false
     }
-    /// Room over the figure for « encore 7 mois »: months left after the one being lived, or after the goal's
-    /// first when it is still to come.
+    /// Room over the figure for « encore 7 mois »: months left after the one being lived.
     private var showsNote: Bool {
-        lastRead.map { $0.note != nil } ?? goal.map {
-            !isSettled && monthsToDeadline(from: max(Date(), $0.startDateValue ?? .distantPast)) > 0
-        } ?? true
+        lastRead.map { $0.note != nil } ?? (goal == nil || (!isSettled && monthsToDeadline(from: Date()) > 0))
     }
 
     var body: some View {

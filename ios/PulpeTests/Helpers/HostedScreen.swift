@@ -61,8 +61,9 @@ final class HostedScreen {
 
     /// The screen once nothing moves on it: past a skeleton's shortest stay and the fade that follows,
     /// two shots in a row alike. On a busy machine the first screens are still being drawn by then.
-    func settledPixels(paperRow: Int? = nil) async throws -> ScreenPixels {
-        try await Task.sleep(for: .milliseconds(1_200))
+    /// A page that never leaves its skeleton has no stay or fade to wait for.
+    func settledPixels(paperRow: Int? = nil, staysLoading: Bool = false) async throws -> ScreenPixels {
+        if !staysLoading { try await Task.sleep(for: .milliseconds(1_200)) }
         var last = try pixels(paperRow: paperRow)
         for _ in 0..<20 {
             try await Task.sleep(for: .milliseconds(200))

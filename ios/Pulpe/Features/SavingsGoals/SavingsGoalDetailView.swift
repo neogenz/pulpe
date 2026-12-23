@@ -94,7 +94,7 @@ struct SavingsGoalDetailView: View {
                     currency: currency,
                     goalName: currentGoal.name,
                     targetAmount: progress.targetAmount,
-                    planEndId: progress.months.last?.id,
+                    deadlineMonthId: progress.deadlineMonthId,
                     onConfirm: { _ in
                         let succeeded = await viewModel.applyMissingForecasts(from: progress)
                         guard succeeded else {

@@ -64,12 +64,12 @@ struct GoalHeroPresentation: Equatable {
         showsRequiredPace = paceLegend != nil && (progress.required ?? 0) > 0
     }
 
-    /// `monthsRemaining` counts the month being lived; the note counts the ones after it.
+    /// `monthsRemaining` counts the month being lived once the plan has started; the note never does.
     private static func makeNote(_ progress: SavingsGoalProgress) -> String? {
-        guard progress.targetDateValue != nil, let remaining = progress.monthsRemaining, remaining > 1 else {
-            return nil
-        }
-        return AppLocale.string("encore \(remaining - 1) mois")
+        guard progress.targetDateValue != nil, let remaining = progress.monthsRemaining else { return nil }
+        let isCurrentInPlan = progress.months.contains { $0.state == .current && $0.isContributionEligible }
+        let left = isCurrentInPlan ? remaining - 1 : remaining
+        return left > 0 ? AppLocale.string("encore \(left) mois") : nil
     }
 
     private static func makePaceLegend(

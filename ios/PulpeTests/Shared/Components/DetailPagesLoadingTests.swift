@@ -49,7 +49,7 @@ struct DetailPagesLoadingTests {
     func theBarNamesThePage_whileItLoads(page: Page) async throws {
         let window = try await Self.window(on: page, isLoaded: false, screen: .iPhone)
         defer { window.close() }
-        let shot = try await window.settledPixels(paperRow: Self.top(of: .iPhone))
+        let shot = try await window.settledPixels(paperRow: Self.top(of: .iPhone), staysLoading: true)
         let bar = Int(Screen.iPhone.insets.top)..<Self.top(of: .iPhone)
         #expect(shot.hasInk(columns: 150..<240, rows: bar))
     }
@@ -63,7 +63,7 @@ struct DetailPagesLoadingTests {
         let window = try await window(on: page, isLoaded: isLoaded, screen: screen, textSize: textSize)
         defer { window.close() }
         let top = top(of: screen)
-        let shot = try await window.settledPixels(paperRow: top)
+        let shot = try await window.settledPixels(paperRow: top, staysLoading: !isLoaded)
         let trailing = Int(screen.size.width - screen.insets.right)
         let card = try #require(shot.firstBlock(below: top, x: trailing - 44, rows: 50))
         // Only the page's own figure is dark ink: a page still loading would compare to itself.
@@ -148,9 +148,9 @@ struct DetailPagesLoadingTests {
     private static func progress(of goal: SavingsGoal, for page: Page) -> SavingsGoalProgress {
         let now = Calendar.current.dateComponents([.month, .year], from: Date())
         let month = SavingsGoalPlanMonth(
-            month: now.month ?? 1, year: now.year ?? 0, state: .current, isLocked: false, hasBudget: true,
-            isProvisionable: true, plannedAmount: 100, confirmedAmount: 0, plannedCumulative: 400,
-            confirmedCumulative: 300,
+            month: now.month ?? 1, year: now.year ?? 0, state: .current, isLocked: false,
+            isContributionEligible: page != .unreadGoalWithinOneMonthToCome, hasBudget: true, isProvisionable: true,
+            plannedAmount: 100, confirmedAmount: 0, plannedCumulative: 400, confirmedCumulative: 300,
             lines: [SavingsGoalPlanLine(budgetLineId: "trip", amount: 100, checkedAt: nil, isManuallyAdjusted: false)]
         )
         let endsInItsFirstMonth = [.unreadGoalDueThisMonth, .unreadGoalWithinOneMonthToCome].contains(page)

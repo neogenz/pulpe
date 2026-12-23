@@ -174,11 +174,17 @@ extension MovementSheet {
         AppLocale.string("\(line) est dépassée : le surplus sort de \(account).")
     }
 
+    /// « Il y reste 188 au lieu de 238 », nothing when the change leaves the prévision as it was.
+    static func remainingNote(line: String, before: Decimal, after: Decimal, currency: SupportedCurrency) -> String? {
+        let beforeText = max(before, 0).asAmount(for: currency)
+        let afterText = max(after, 0).asAmount(for: currency)
+        guard beforeText != afterText else { return nil }
+        return AppLocale.string("C'était prévu dans \(line) : il y reste \(afterText) au lieu de \(beforeText).")
+    }
+
     private func impactNote(_ impact: MovementImpact) -> String? {
         let currency = userSettingsStore.currency
         if let line = selectedLine, let before = impact.lineBefore, let after = impact.lineAfter {
-            let beforeText = max(before, 0).asAmount(for: currency)
-            let afterText = max(after, 0).asAmount(for: currency)
             // A separated prévision overruns into its own account, never into the disponible.
             if let account = effectLedger.separatedAccountName(of: line) {
                 if after < 0 { return Self.separatedOverrunSentence(line: line.name, account: account) }
@@ -186,9 +192,7 @@ extension MovementSheet {
                 return AppLocale.string("\(line.name) est dépassée : le surplus sort de ton disponible.")
             }
             guard impact.tone == .neutral || effectLedger.separatedAccountName(of: line) != nil else { return nil }
-            return AppLocale.string(
-                "C'était prévu dans \(line.name) : il y reste \(afterText) au lieu de \(beforeText)."
-            )
+            return Self.remainingNote(line: line.name, before: before, after: after, currency: currency)
         }
         if impact.tone == .over { return AppLocale.string("Aucune prévision ne la couvre.") }
         if savingsOriginRule.isActive, let goalId = savingsGoalId,

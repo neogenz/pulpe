@@ -89,16 +89,16 @@ struct GoalSheetsPresentationTests {
         #expect(!GoalPlanApplyRecapSheet.rowTitle(for: 2, in: changes).contains("2027"))
     }
 
-    @Test("recap marks the month that crosses the target and totals the plan's last month only")
+    @Test("recap marks the month that crosses the target and totals the deadline's only")
     func recapRowCaptions() {
         let changes = [
             change(12, 2026, amount: 500, cumulative: 5700),
             change(1, 2027, amount: 500, cumulative: 6200),
             change(2, 2027, amount: 500, cumulative: 6700),
         ]
-        let caption = { (index: Int, planEndId: Int) in
+        let caption = { (index: Int, deadlineMonthId: Int) in
             GoalPlanApplyRecapSheet.rowCaption(
-                for: changes[index], planEndId: planEndId, targetAmount: 6000, currency: .chf
+                for: changes[index], deadlineMonthId: deadlineMonthId, targetAmount: 6000, currency: .chf
             )
         }
         let february = changes[2].id

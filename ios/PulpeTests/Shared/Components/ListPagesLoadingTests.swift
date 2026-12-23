@@ -200,7 +200,7 @@ struct ListPagesLoadingTests {
             sizeClass: screen == .openDuo ? .regular : .compact
         )
         defer { window.close() }
-        return try await window.settledPixels()
+        return try await window.settledPixels(staysLoading: content == .loading)
     }
 
     private static let months: [BudgetSparse] = {

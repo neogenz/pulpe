@@ -25,7 +25,7 @@ struct GoalPlanApplyRecapSheet: View {
     /// Marks the month whose cumulative crosses the target (« cible franchie »).
     var targetAmount: Decimal?
     /// The plan's last month, whether the changes reach it or not (« échéance »).
-    var planEndId: Int?
+    var deadlineMonthId: Int?
     /// Returns `true` on a successful write so the sheet can dismiss itself.
     let onConfirm: (GoalPlanWithdrawalDestinations) async -> Bool
 
@@ -45,7 +45,7 @@ struct GoalPlanApplyRecapSheet: View {
         currency: SupportedCurrency,
         goalName: String? = nil,
         targetAmount: Decimal? = nil,
-        planEndId: Int? = nil,
+        deadlineMonthId: Int? = nil,
         onConfirm: @escaping (GoalPlanWithdrawalDestinations) async -> Bool
     ) {
         self.mode = mode
@@ -54,7 +54,7 @@ struct GoalPlanApplyRecapSheet: View {
         self.currency = currency
         self.goalName = goalName
         self.targetAmount = targetAmount
-        self.planEndId = planEndId
+        self.deadlineMonthId = deadlineMonthId
         self.onConfirm = onConfirm
         _withdrawalDestinations = State(
             initialValue: Self.initialWithdrawalDestinations(for: changes)
@@ -273,7 +273,7 @@ private extension GoalPlanApplyRecapSheet {
                 .font(PulpeTypography.rowTitle)
                 .foregroundStyle(Color.textPrimary)
             if let caption = Self.rowCaption(
-                for: simMonth, planEndId: planEndId, targetAmount: targetAmount, currency: currency
+                for: simMonth, deadlineMonthId: deadlineMonthId, targetAmount: targetAmount, currency: currency
             ) {
                 Text(caption)
                     .font(PulpeTypography.captionRegular)
