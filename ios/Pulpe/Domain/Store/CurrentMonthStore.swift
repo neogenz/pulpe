@@ -692,7 +692,7 @@ extension CurrentMonthStore {
 
         // 3. Learned due dates first; the existing kind/date order breaks ties.
         items += orderedForChecking(
-            budgetLines.filter { !$0.isChecked && !($0.isRollover ?? false) },
+            budgetLines.filter { !$0.isChecked && $0.canBePointed },
             checkingDays: checkingDays,
             today: today
         )

@@ -72,12 +72,12 @@ struct BudgetDetailsFreeTransactionRow: View {
         .accessibilityHint("Touche pour modifier")
     }
 
-    /// « Imprévu · aujourd'hui », « Imprévu · 5 déc. ».
-    static func subtitle(for date: Date, calendar: Calendar = .current) -> String {
+    /// « Imprévu · aujourd'hui », « Imprévu · 5 déc. »; an unplanned saving gives its day alone.
+    static func subtitle(for date: Date, kind: TransactionKind, calendar: Calendar = .current) -> String {
         let day = calendar.isDateInToday(date)
             ? AppLocale.string("aujourd'hui")
             : Formatters.dayMonthLabel(for: date)
-        return "\(PendingWording.unplanned) · \(day)"
+        return kind == .saving ? day : "\(PendingWording.unplanned) · \(day)"
     }
 
     private var centerColumn: some View {
@@ -89,7 +89,7 @@ struct BudgetDetailsFreeTransactionRow: View {
                 .truncationMode(.tail)
 
             HStack(spacing: DesignTokens.Spacing.xs) {
-                Text(Self.subtitle(for: transaction.transactionDate))
+                Text(Self.subtitle(for: transaction.transactionDate, kind: kind))
                     .font(PulpeTypography.captionRegular)
                     .foregroundStyle(Color.textSecondary)
                     .lineLimit(1)

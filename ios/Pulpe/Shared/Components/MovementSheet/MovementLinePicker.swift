@@ -34,10 +34,10 @@ struct MovementLinePicker: View {
                 PulpeSearchField(prompt: "Rechercher une prévision", text: $query)
                 unplannedCard
                 section(AppLocale.string("Avec de la marge"), lines: matching(sections.margin))
-                section(AppLocale.string("Déjà dépassées"), lines: matching(sections.over), isOver: true)
+                section(AppLocale.string("Déjà dépassées"), lines: matching(sections.over))
                 section(otherTitle, lines: matching(sections.others), isPlannedList: true)
                 ForEach(separated) { group in
-                    section(group.name, lines: matching(group.lines), isPlannedList: false, isSeparated: true)
+                    section(group.name, lines: matching(group.lines), isSeparated: true)
                 }
                 if hasNoMatch {
                     Text("Aucune prévision trouvée")
@@ -89,7 +89,6 @@ struct MovementLinePicker: View {
     private func section(
         _ title: String,
         lines: [BudgetLine],
-        isOver: Bool = false,
         isPlannedList: Bool = false,
         isSeparated: Bool = false
     ) -> some View {
@@ -105,7 +104,7 @@ struct MovementLinePicker: View {
                 VStack(spacing: DesignTokens.Spacing.none) {
                     ForEach(lines) { line in
                         if line.id != lines.first?.id { FormRowDivider() }
-                        row(line, isOver: isOver, isPlannedList: isPlannedList)
+                        row(line, isPlannedList: isPlannedList)
                     }
                 }
                 .padding(.horizontal, DesignTokens.Spacing.lg)
@@ -114,8 +113,9 @@ struct MovementLinePicker: View {
         }
     }
 
-    private func row(_ line: BudgetLine, isOver: Bool, isPlannedList: Bool) -> some View {
+    private func row(_ line: BudgetLine, isPlannedList: Bool) -> some View {
         let consumption = BudgetFormulas.calculateConsumption(for: line, transactions: transactions)
+        let isOver = !isPlannedList && consumption.available < 0
         let isSelected = line.id == selectedLineId
         return Button { onPick(.line(line.id)) } label: {
             HStack(spacing: DesignTokens.Spacing.md) {
@@ -134,7 +134,7 @@ struct MovementLinePicker: View {
                         .font(PulpeTypography.rowAmount)
                         .foregroundStyle(isOver ? Color.financialOverBudget : Color.textPrimary)
                         .sensitiveAmount()
-                    Text(trailingCaption(isOver: isOver, isPlannedList: isPlannedList))
+                    Text(Self.trailingCaption(available: consumption.available, isPlannedList: isPlannedList))
                         .font(PulpeTypography.captionRegular)
                         .foregroundStyle(isOver ? Color.financialOverBudget : Color.textSecondary)
                 }
@@ -157,9 +157,9 @@ struct MovementLinePicker: View {
         return line.recurrence.label
     }
 
-    private func trailingCaption(isOver: Bool, isPlannedList: Bool) -> String {
-        if isOver { return AppLocale.string("au-delà") }
-        return isPlannedList ? AppLocale.string("prévus") : AppLocale.string("reste")
+    static func trailingCaption(available: Decimal, isPlannedList: Bool) -> String {
+        if isPlannedList { return AppLocale.string("prévus") }
+        return available < 0 ? AppLocale.string("au-delà") : AppLocale.string("reste")
     }
 }
 

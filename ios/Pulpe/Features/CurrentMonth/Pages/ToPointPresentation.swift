@@ -36,7 +36,7 @@ enum ToPointPresentation {
         pointedHere.contains(id) && isChecked
     }
 
-    /// "Courses à l’instant", "Imprévu · aujourd'hui", "Sorties · 31 oct.": where the movement
+    /// "Courses à l’instant", "Imprévu · aujourd'hui", "Épargne · 5 déc.": where the movement
     /// was counted, then that it was just pointed, or when it was noted.
     static func movementFact(
         for transaction: Transaction,
@@ -44,7 +44,7 @@ enum ToPointPresentation {
         pointedNow: Bool,
         calendar: Calendar = .current
     ) -> String {
-        let place = lineName ?? PendingWording.unplanned
+        let place = MovementRowPresentation.subtitle(for: transaction, lineName: lineName) ?? PendingWording.unplanned
         if pointedNow { return AppLocale.string("\(place) à l’instant") }
         let date = transaction.transactionDate
         let when = if calendar.isDateInToday(date) {

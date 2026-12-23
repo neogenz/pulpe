@@ -23,6 +23,14 @@ struct MovementSheetTests {
         )
     }
 
+    @Test("each forecast of the picker says where it stands, a separated account's too")
+    @MainActor
+    func pickerCaption_followsWhatIsLeft() {
+        #expect(MovementLinePicker.trailingCaption(available: -50, isPlannedList: false) == "au-delà")
+        #expect(MovementLinePicker.trailingCaption(available: 50, isPlannedList: false) == "reste")
+        #expect(MovementLinePicker.trailingCaption(available: 0, isPlannedList: true) == "prévus")
+    }
+
     @Test("« À remettre » hands over to the withdrawal: no goal sent, nothing blocks")
     func repay_routesWithoutAGoal() {
         let repay = origin(kind: .income, goalId: nil, isWithdrawalReady: false, savings: .repay)

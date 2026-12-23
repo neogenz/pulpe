@@ -26,9 +26,11 @@ struct ToPointPage: View {
 
     /// In the order the home summarises them: learned pointing days first.
     private var lines: [BudgetLine] {
-        store.orderedForChecking(
-            store.budgetLines.filter { !($0.isRollover ?? false) && (!$0.isChecked || pointedHere.contains($0.id)) }
-        )
+        store.orderedForChecking(Self.lines(in: store.budgetLines, pointedHere: pointedHere))
+    }
+
+    static func lines(in lines: [BudgetLine], pointedHere: Set<String>) -> [BudgetLine] {
+        lines.filter { $0.canBePointed && (!$0.isChecked || pointedHere.contains($0.id)) }
     }
 
     private var lineNames: [String: String] {
@@ -205,8 +207,7 @@ struct ToPointPage: View {
             let movements = section.transactions
                 .filter { !$0.isChecked || pointedHere.contains($0.id) }
                 .sorted { $0.transactionDate > $1.transactionDate }
-            let lines = section.budgetLines
-                .filter { !($0.isRollover ?? false) && (!$0.isChecked || pointedHere.contains($0.id)) }
+            let lines = Self.lines(in: section.budgetLines, pointedHere: pointedHere)
             guard !movements.isEmpty || !lines.isEmpty else { return nil }
             return SeparatedGroup(
                 name: section.accountName, accountId: section.accountId, movements: movements, lines: lines

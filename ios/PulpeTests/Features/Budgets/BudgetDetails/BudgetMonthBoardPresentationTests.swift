@@ -58,8 +58,10 @@ struct BudgetMonthBoardPresentationTests {
 
     @Test("an unplanned movement says so, then its day, and never that it is pointed")
     func unplannedSubtitle_namesTheDay() throws {
-        #expect(BudgetDetailsFreeTransactionRow.subtitle(for: .now) == "Imprévu · aujourd'hui")
+        #expect(BudgetDetailsFreeTransactionRow.subtitle(for: .now, kind: .expense) == "Imprévu · aujourd'hui")
         let day = try date(2026, 12, 5)
-        #expect(BudgetDetailsFreeTransactionRow.subtitle(for: day) == "Imprévu · \(Formatters.dayMonthLabel(for: day))")
+        let label = Formatters.dayMonthLabel(for: day)
+        #expect(BudgetDetailsFreeTransactionRow.subtitle(for: day, kind: .income) == "Imprévu · \(label)")
+        #expect(BudgetDetailsFreeTransactionRow.subtitle(for: day, kind: .saving) == label)
     }
 }

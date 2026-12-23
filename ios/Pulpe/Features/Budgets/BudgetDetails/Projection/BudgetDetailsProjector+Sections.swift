@@ -45,13 +45,21 @@ extension BudgetDetailsProjector {
             }
             let kindFree = freeByKind[kind] ?? []
             guard !items.isEmpty || !kindFree.isEmpty || (kind == .income && keepsIncome) else { return nil }
-            let planned = items.reduce(Decimal(0)) { $0 + max($1.line.amount, $1.consumption.allocated) }
             return BudgetDetailsScreenState.Section(
                 kind: kind,
                 items: items,
                 free: kindFree,
-                total: kindFree.reduce(planned) { $0 + $1.transaction.amount }
+                total: monthTotal(of: kind, in: dataStore.metrics)
             )
+        }
+    }
+
+    /// The same figures as the gauge's legend, savings being counted inside `totalExpenses`.
+    private static func monthTotal(of kind: TransactionKind, in metrics: BudgetFormulas.Metrics) -> Decimal {
+        switch kind {
+        case .income: metrics.totalIncome
+        case .saving: metrics.totalSavings
+        case .expense: metrics.totalExpenses - metrics.totalSavings
         }
     }
 

@@ -20,6 +20,24 @@ struct PayDaySettingViewModelTests {
         #expect(!vm.hasChanges)
     }
 
+    // MARK: - Period named under the setting
+
+    @Test("the sentence names the budget being lived, not the calendar month", arguments: [
+        (25, DateComponents(year: 2026, month: 12, day: 28), "Janvier", "25 déc.", "24 janv."),
+        (5, DateComponents(year: 2026, month: 12, day: 3), "Novembre", "5 nov.", "4 déc."),
+        (25, DateComponents(year: 2026, month: 11, day: 10), "Novembre", "25 oct.", "24 nov."),
+    ])
+    func payDayPeriod_isTheBudgetBeingLived(
+        payDay: Int, today: DateComponents, name: String, start: String, end: String
+    ) throws {
+        let now = try #require(Calendar.current.date(from: today))
+        #expect(PayDayPeriod.monthName(payDay: payDay, now: now) == name)
+        let bounds = try #require(PayDayPeriod.bounds(payDay: payDay, now: now))
+        #expect(bounds.start == start)
+        #expect(bounds.end == end)
+        #expect(PayDayPeriod.bounds(payDay: nil, now: now) == nil)
+    }
+
     // MARK: - selectDay
 
     @Test func selectDay_differentFromInitial_setsHasChanges() {

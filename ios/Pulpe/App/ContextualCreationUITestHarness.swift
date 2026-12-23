@@ -7,7 +7,7 @@ struct ContextualCreationUITestHarness: View {
     @State private var appState = AppState()
     @State private var uiPreferences = UIPreferencesState()
     @State private var currentMonthStore: CurrentMonthStore
-    @State private var budgetListStore = BudgetListStore()
+    @State private var budgetListStore: BudgetListStore
     @State private var dashboardStore = DashboardStore()
     @State private var userSettingsStore = UserSettingsStore()
     @State private var savingsGoalStore = SavingsGoalStore()
@@ -68,12 +68,14 @@ struct ContextualCreationUITestHarness: View {
             budgetLines: lines,
             transactions: transactions
         )
-        BudgetDetailCache.shared.storeAllBudgets([
+        let budgets = [
             BudgetSparse(
                 id: budgetId, month: period.month, year: period.year,
                 totalExpenses: 2_500, totalIncome: 5_000, remaining: 2_500
             ),
-        ])
+        ]
+        BudgetDetailCache.shared.storeAllBudgets(budgets)
+        _budgetListStore = State(initialValue: BudgetListStore(initialBudgets: budgets))
     }
 
     var body: some View {

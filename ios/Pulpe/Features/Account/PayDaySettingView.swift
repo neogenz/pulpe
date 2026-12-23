@@ -111,7 +111,7 @@ struct PayDayPickerSheet: View {
         let day = viewModel?.selectedDay ?? 1
         let bounds = PayDayPeriod.bounds(payDay: day)
         return VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-            Text("Ton budget «\u{00A0}\(PayDayPeriod.monthName)\u{00A0}»")
+            Text("Ton budget «\u{00A0}\(PayDayPeriod.monthName(payDay: day))\u{00A0}»")
                 .font(PulpeTypography.captionSemibold)
                 .foregroundStyle(Color.textSecondary)
 
@@ -171,21 +171,18 @@ struct PayDayPickerSheet: View {
     }
 }
 
-/// The budget period a pay day opens, for the current calendar month: « 25 oct. » and « 24 nov. ».
+/// The budget being lived with a given pay day, as the Accueil names it: « Novembre », « 25 oct. » and « 24 nov. ».
 enum PayDayPeriod {
-    static var monthName: String {
-        let month = Calendar.current.component(.month, from: Date())
+    static func monthName(payDay: Int?, now: Date = Date()) -> String {
+        let month = BudgetPeriodCalculator.periodForDate(now, payDayOfMonth: payDay).month
         return Formatters.monthYear.monthSymbols[month - 1].capitalized
     }
 
     /// `nil` for the 1st: the budget follows the calendar month.
-    static func bounds(payDay: Int?) -> (start: String, end: String)? {
-        let now = Date()
-        let calendar = Calendar.current
+    static func bounds(payDay: Int?, now: Date = Date()) -> (start: String, end: String)? {
+        let current = BudgetPeriodCalculator.periodForDate(now, payDayOfMonth: payDay)
         guard let period = BudgetPeriodCalculator.formatPeriod(
-            month: calendar.component(.month, from: now),
-            year: calendar.component(.year, from: now),
-            payDayOfMonth: payDay
+            month: current.month, year: current.year, payDayOfMonth: payDay
         ) else { return nil }
         let parts = period.components(separatedBy: " - ")
         guard parts.count == 2 else { return nil }

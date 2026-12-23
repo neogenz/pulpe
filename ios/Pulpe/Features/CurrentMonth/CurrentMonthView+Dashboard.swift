@@ -7,6 +7,14 @@ extension CurrentMonthView {
     /// first expense and the prévisions already gone through.
     var isFirstMonthStart: Bool {
         FirstTransactionTracker.shared.isAwaitingFirstTransaction && store.transactions.isEmpty
+            && Self.isFirstMonth(store.budget, among: budgetListStore.budgets)
+    }
+
+    /// No budget before this one; a month prepared ahead does not end the first month. `false` until
+    /// the list has this month, so an older account never sees the invitation flash in.
+    static func isFirstMonth(_ budget: Budget?, among budgets: [BudgetSparse]) -> Bool {
+        guard let budget, budgets.contains(where: { $0.id == budget.id }) else { return false }
+        return ReportWording.sourceMonth(before: budget.month, year: budget.year, among: budgets) == nil
     }
 
     var dashboardContent: some View {

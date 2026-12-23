@@ -7,9 +7,11 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct BudgetDetailsMonthBoardProjectionTests {
-    private func project(_ stack: ProjectionTestStack.StoreStack) -> BudgetDetailsScreenState {
+    private func project(
+        _ stack: ProjectionTestStack.StoreStack, searchText: String = ""
+    ) -> BudgetDetailsScreenState {
         BudgetDetailsProjector.project(
-            dataStore: stack.data, filtersStore: stack.filters, syncStore: stack.sync, searchText: ""
+            dataStore: stack.data, filtersStore: stack.filters, syncStore: stack.sync, searchText: searchText
         )
     }
 
@@ -72,6 +74,27 @@ struct BudgetDetailsMonthBoardProjectionTests {
         #expect(expense.total == Decimal(string: "106.50"))
         #expect(sections.first?.items.isEmpty == true)
         #expect(sections.first?.free.map(\.transaction.id) == ["cadeau"])
+    }
+
+    /// Board `Budget-mois`: each section states what the gauge's legend states.
+    @Test("a section's total is the month's, whatever the filter or the search hides", arguments: [
+        CheckedFilterOption.unchecked, .all,
+    ])
+    func sectionTotals_ignoreTheFilter(filter: CheckedFilterOption) {
+        let stack = ProjectionTestStack.makeStores(checkedFilter: filter)
+        stack.data.appendBudgetLine(TestDataFactory.createBudgetLine(id: "loyer", amount: 1850, isChecked: true))
+        stack.data.appendBudgetLine(line("courses", 600))
+        stack.data.appendBudgetLine(line("epargne", 500, .saving))
+        stack.data.appendTransaction(movement("t-courses", 650, on: "courses"))
+        stack.data.appendTransaction(movement("cafe", 6, isChecked: true))
+        stack.data.appendTransaction(movement("prime", 100, .income))
+
+        let totals = { (sections: [BudgetDetailsScreenState.Section]) in
+            Dictionary(uniqueKeysWithValues: sections.map { ($0.kind, $0.total) })
+        }
+
+        #expect(totals(project(stack).sections) == [.income: 100, .saving: 500, .expense: 2506])
+        #expect(totals(project(stack, searchText: "courses").sections) == [.expense: 2506])
     }
 
     @Test("« À pointer » and « Tout » count the unplanned movements too")

@@ -193,9 +193,8 @@ struct BudgetDetailsScreenState: Equatable {
         let items: [LineItem]
         /// Movements of this kind filed on no forecast, listed after the forecasts (V2 `Imprévu`).
         var free: [FreeTransactionItem] = []
-        /// What the header states on the right: max(planned, spent) of each forecast plus the
-        /// unplanned movements. An overspent expense row shows its forecast (V2 board), so the
-        /// rows of such a section add up to less than this total.
+        /// The month's total for this kind, as the gauge's legend writes it: a filter or a search
+        /// hides rows without changing it.
         var total: Decimal = 0
         var id: TransactionKind { kind }
     }
