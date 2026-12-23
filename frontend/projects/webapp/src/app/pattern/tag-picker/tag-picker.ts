@@ -20,6 +20,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { MAX_TAGS_PER_TRANSACTION } from 'pulpe-shared';
+import { normalizeText } from '@core/normalize-text';
 import { TagStore } from '@core/tag';
 import { safeFieldTreeRead } from '@core/validators';
 
@@ -130,17 +131,18 @@ export class TagPicker {
   protected readonly suggestions = computed<TagSuggestion[]>(() => {
     const query = this.#query().trim();
     const lowerQuery = query.toLocaleLowerCase();
+    const search = normalizeText(query);
     const selected = new Set(this.selectedIds());
     const allTags = this.#tagStore.tags.value() ?? [];
 
     const existing: TagSuggestion[] = allTags
       .filter(
         (tag) =>
-          !selected.has(tag.id) &&
-          (query === '' || tag.name.toLocaleLowerCase().includes(lowerQuery)),
+          !selected.has(tag.id) && normalizeText(tag.name).includes(search),
       )
       .map((tag) => ({ type: 'existing', id: tag.id, name: tag.name }));
 
+    // Keeps accents on purpose: the server accepts « sante » beside « Santé ».
     const exactMatchExists = allTags.some(
       (tag) => tag.name.toLocaleLowerCase() === lowerQuery,
     );
@@ -170,7 +172,7 @@ export class TagPicker {
       return;
     }
 
-    const created = await this.#tagStore.addTag(suggestion.name);
+    const { tag: created } = await this.#tagStore.addTag(suggestion.name);
     if (created) {
       this.#attach(created.id);
     } else {

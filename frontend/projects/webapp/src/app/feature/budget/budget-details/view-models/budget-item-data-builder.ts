@@ -13,6 +13,7 @@ import {
   type TableRowItem,
   type TransactionTableItem,
 } from './table-items.view-model';
+import { normalizeText } from '@core/normalize-text';
 import {
   KIND_ICONS,
   GROUP_LABELS,
@@ -25,7 +26,6 @@ import {
   calculatePercentage,
   consumptionProgressMessage,
   safeParseDate,
-  normalizeText,
   getBudgetConsumptionState,
 } from './budget-item-constants';
 

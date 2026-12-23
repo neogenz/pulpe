@@ -75,7 +75,7 @@ describe('TagPicker', () => {
   it('should create a tag and attach it when the create option is selected', async () => {
     setup([], []);
     const created = makeTag('tag-9', 'Santé');
-    tagStore.addTag.mockResolvedValue(created);
+    tagStore.addTag.mockResolvedValue({ tag: created });
 
     await component['onOptionSelected']({
       option: { value: { type: 'create', name: 'Santé' } },
@@ -87,9 +87,9 @@ describe('TagPicker', () => {
 
   it('should not attach a created tag when the selection reaches the limit while creation is pending', async () => {
     setup([], []);
-    let resolveCreation: ((tag: Tag) => void) | undefined;
+    let resolveCreation: ((result: { tag: Tag }) => void) | undefined;
     tagStore.addTag.mockReturnValue(
-      new Promise<Tag>((resolve) => {
+      new Promise<{ tag: Tag }>((resolve) => {
         resolveCreation = resolve;
       }),
     );
@@ -102,7 +102,7 @@ describe('TagPicker', () => {
       (_, index) => `tag-${index}`,
     );
     model.set({ tagIds: fullSelection });
-    resolveCreation?.(makeTag('tag-10', 'Santé'));
+    resolveCreation?.({ tag: makeTag('tag-10', 'Santé') });
     await selection;
 
     expect(model().tagIds).toEqual(fullSelection);
@@ -110,9 +110,9 @@ describe('TagPicker', () => {
 
   it('should ignore a created tag when the control becomes unavailable while creation is pending', async () => {
     setup([], []);
-    let resolveCreation: ((tag: Tag) => void) | undefined;
+    let resolveCreation: ((result: { tag: Tag }) => void) | undefined;
     tagStore.addTag.mockReturnValue(
-      new Promise<Tag>((resolve) => {
+      new Promise<{ tag: Tag }>((resolve) => {
         resolveCreation = resolve;
       }),
     );
@@ -121,7 +121,7 @@ describe('TagPicker', () => {
       option: { value: { type: 'create', name: 'Santé' } },
     } as MatAutocompleteSelectedEvent);
     fixture.destroy();
-    resolveCreation?.(makeTag('tag-10', 'Santé'));
+    resolveCreation?.({ tag: makeTag('tag-10', 'Santé') });
 
     await expect(selection).resolves.toBeUndefined();
     expect(model().tagIds).toEqual([]);
@@ -139,6 +139,29 @@ describe('TagPicker', () => {
     expect(
       suggestions.some((s) => s.type === 'create' && s.name === 'Santé'),
     ).toBe(true);
+  });
+
+  function search(query: string): unknown[] {
+    const input: HTMLInputElement =
+      fixture.nativeElement.querySelector('input');
+    input.value = query;
+    input.dispatchEvent(new Event('input'));
+    return component['suggestions']().map(({ type, name }) => ({ type, name }));
+  }
+
+  it('should list an accented tag first and still offer the creation for an unaccented query', () => {
+    setup([], [makeTag('tag-1', 'Santé')]);
+
+    expect(search('sante')).toEqual([
+      { type: 'existing', name: 'Santé' },
+      { type: 'create', name: 'sante' },
+    ]);
+  });
+
+  it('should not offer to create a tag that only differs by its case', () => {
+    setup([], [makeTag('tag-1', 'Santé')]);
+
+    expect(search('SANTÉ')).toEqual([{ type: 'existing', name: 'Santé' }]);
   });
 
   it('should remove a tag when its chip is removed', () => {

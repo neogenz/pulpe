@@ -36,4 +36,20 @@ export class SettingsDialogService {
     });
     return (await firstValueFrom(dialogRef.afterClosed())) === true;
   }
+
+  async confirmTagDeletion(name: string): Promise<boolean> {
+    const dialogRef = this.#dialog.open(ConfirmationDialog, {
+      data: {
+        title: this.#transloco.translate('settings.tags.deleteTitle'),
+        message: this.#transloco.translate('settings.tags.deleteMessage', {
+          name,
+        }),
+        confirmText: this.#transloco.translate('common.delete'),
+        cancelText: this.#transloco.translate('common.cancel'),
+        confirmColor: 'warn',
+      } satisfies ConfirmationDialogData,
+      width: '400px',
+    });
+    return (await firstValueFrom(dialogRef.afterClosed())) === true;
+  }
 }

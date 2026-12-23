@@ -1,22 +1,28 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   input,
   output,
   provideZonelessChangeDetection,
   signal,
+  type Signal,
   type WritableSignal,
 } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { By } from '@angular/platform-browser';
 import { TranslocoService } from '@jsverse/transloco';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Tag } from 'pulpe-shared';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { TagStore } from '@core/tag';
 import { BaseLoading } from '@ui/loading';
 import { StateCard } from '@ui/state-card/state-card';
+import { TagNameDialog } from './components/tag-name-dialog';
+import { SettingsDialogService } from './settings-dialog.service';
 import TagsSettingsPage from './tags-settings-page';
 
 @Component({
@@ -47,10 +53,12 @@ class StubStateCard {
 type ResourceStatus = 'loading' | 'error' | 'resolved';
 
 interface MockTagsResource {
-  value: WritableSignal<Tag[]>;
+  value: WritableSignal<Tag[] | undefined>;
   status: WritableSignal<ResourceStatus>;
   error: WritableSignal<unknown>;
   reload: ReturnType<typeof vi.fn>;
+  isInitialLoading: Signal<boolean>;
+  hasValue: () => boolean;
 }
 
 const tags: Tag[] = [
@@ -71,9 +79,23 @@ const tags: Tag[] = [
 ];
 
 describe('TagsSettingsPage', () => {
+  let store: {
+    tags: MockTagsResource;
+    addTag: ReturnType<typeof vi.fn>;
+    renameTag: ReturnType<typeof vi.fn>;
+    deleteTag: ReturnType<typeof vi.fn>;
+  };
+  const dialog = { open: vi.fn() };
+  const dialogs = { confirmTagDeletion: vi.fn() };
+  const snackBar = { open: vi.fn() };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
   async function render(
     status: ResourceStatus,
-    value: Tag[] = [],
+    value: Tag[] | undefined = status === 'resolved' ? [] : undefined,
   ): Promise<{
     fixture: ComponentFixture<TagsSettingsPage>;
     resource: MockTagsResource;
@@ -81,8 +103,19 @@ describe('TagsSettingsPage', () => {
     const resource: MockTagsResource = {
       value: signal(value),
       status: signal(status),
+      isInitialLoading: computed(
+        () => resource.status() === 'loading' && !resource.hasValue(),
+      ),
+      hasValue: () => resource.value() !== undefined,
       error: signal(status === 'error' ? new Error('network') : undefined),
       reload: vi.fn(),
+    };
+
+    store = {
+      tags: resource,
+      addTag: vi.fn(),
+      renameTag: vi.fn(),
+      deleteTag: vi.fn(),
     };
 
     await TestBed.configureTestingModule({
@@ -91,7 +124,10 @@ describe('TagsSettingsPage', () => {
         provideZonelessChangeDetection(),
         provideAnimationsAsync(),
         ...provideTranslocoForTest(),
-        { provide: TagStore, useValue: { tags: resource } },
+        { provide: TagStore, useValue: store },
+        { provide: MatDialog, useValue: dialog },
+        { provide: SettingsDialogService, useValue: dialogs },
+        { provide: MatSnackBar, useValue: snackBar },
       ],
     })
       .overrideComponent(TagsSettingsPage, {
@@ -125,34 +161,131 @@ describe('TagsSettingsPage', () => {
     expect(resource.reload).toHaveBeenCalledOnce();
   });
 
-  it('shows a distinct empty state without mutation controls', async () => {
+  const element = <T extends HTMLElement>(
+    fixture: ComponentFixture<TagsSettingsPage>,
+    testId: string,
+  ): T | null =>
+    fixture.nativeElement.querySelector(`[data-testid="${testId}"]`);
+
+  const names = (fixture: ComponentFixture<TagsSettingsPage>) =>
+    Array.from(
+      fixture.nativeElement.querySelectorAll(
+        '[data-testid="tag-name"]',
+      ) as NodeListOf<HTMLElement>,
+      (name) => name.textContent?.trim(),
+    );
+
+  async function openMenuAction(
+    fixture: ComponentFixture<TagsSettingsPage>,
+    testId: string,
+  ): Promise<void> {
+    element(fixture, 'tag-menu-button')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    document.querySelector<HTMLElement>(`[data-testid="${testId}"]`)!.click();
+    await fixture.whenStable();
+  }
+
+  it.each(['loading', 'error'] as const)(
+    'keeps the cached list on screen while the status is %s',
+    async (status) => {
+      const { fixture } = await render(status, tags);
+
+      expect(names(fixture)).toEqual(['Assurance', 'Bureau']);
+      expect(element(fixture, 'tags-loading')).toBeNull();
+      expect(element(fixture, 'tags-error')).toBeNull();
+      expect(element(fixture, 'tag-counter')).not.toBeNull();
+    },
+  );
+
+  it('blocks the creation until the tags are loaded', async () => {
+    const { fixture } = await render('error');
+
+    expect(
+      element<HTMLButtonElement>(fixture, 'create-tag-button')!.disabled,
+    ).toBe(true);
+  });
+
+  it('shows a distinct empty state with the creation button', async () => {
     const { fixture } = await render('resolved');
 
     expect(
       fixture.debugElement.query(By.directive(StubStateCard)),
     ).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('button')).toBeNull();
+    expect(
+      element<HTMLButtonElement>(fixture, 'create-tag-button')!.disabled,
+    ).toBe(false);
   });
 
-  it('renders every backend tag and their count without mutation controls', async () => {
+  it('renders every backend tag, their count and a menu per tag', async () => {
     const { fixture } = await render('resolved', tags);
-    const rows = fixture.nativeElement.querySelectorAll(
-      '[data-testid="tag-row"]',
-    ) as NodeListOf<HTMLElement>;
 
-    expect(rows).toHaveLength(2);
-    expect(Array.from(rows, (row) => row.textContent?.trim())).toEqual([
-      'sell Assurance',
-      'sell Bureau',
-    ]);
+    expect(names(fixture)).toEqual(['Assurance', 'Bureau']);
+    expect(element(fixture, 'tag-counter')!.textContent!.trim()).toBe(
+      '2 tags personnels',
+    );
     expect(
-      fixture.nativeElement
-        .querySelector('[data-testid="tag-counter"]')
-        .textContent.trim(),
-    ).toBe('2 tags personnels');
+      element(fixture, 'tag-menu-button')!.getAttribute('aria-label'),
+    ).toBe('Actions pour le tag Assurance');
     expect(fixture.nativeElement.textContent).not.toContain(
       TestBed.inject(TranslocoService).translate('settings.tags.emptyMessage'),
     );
-    expect(fixture.nativeElement.querySelector('button')).toBeNull();
   });
+
+  it('creates a tag from the dialog and hands the refusal back to it', async () => {
+    const { fixture } = await render('resolved', tags);
+    store.addTag.mockResolvedValue({ error: 'Un tag porte déjà ce nom' });
+
+    element(fixture, 'create-tag-button')!.click();
+
+    const [component, config] = dialog.open.mock.calls[0];
+    expect(component).toBe(TagNameDialog);
+    expect(config.data.tag).toBeUndefined();
+    await expect(config.data.save('bureau')).resolves.toBe(
+      'Un tag porte déjà ce nom',
+    );
+    expect(store.addTag).toHaveBeenCalledWith('bureau');
+  });
+
+  it('renames the tag of the row from the dialog', async () => {
+    const { fixture } = await render('resolved', tags);
+    store.renameTag.mockResolvedValue(null);
+
+    await openMenuAction(fixture, 'rename-tag-action');
+
+    const [, config] = dialog.open.mock.calls[0];
+    expect(config.data.tag).toEqual(tags[0]);
+    await expect(config.data.save('Assurances')).resolves.toBeNull();
+    expect(store.renameTag).toHaveBeenCalledWith('tag-1', 'Assurances');
+  });
+
+  it('deletes nothing when the confirmation is cancelled', async () => {
+    const { fixture } = await render('resolved', tags);
+    dialogs.confirmTagDeletion.mockResolvedValue(false);
+
+    await openMenuAction(fixture, 'delete-tag-action');
+
+    expect(dialogs.confirmTagDeletion).toHaveBeenCalledWith('Assurance');
+    expect(store.deleteTag).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [null, 'Tag supprimé', []],
+    ['refused', 'refused', ['pulpe-snackbar-error']],
+  ])(
+    'deletes after confirmation and reports %s',
+    async (failure, message, panelClass) => {
+      const { fixture } = await render('resolved', tags);
+      dialogs.confirmTagDeletion.mockResolvedValue(true);
+      store.deleteTag.mockResolvedValue(failure);
+
+      await openMenuAction(fixture, 'delete-tag-action');
+
+      expect(store.deleteTag).toHaveBeenCalledWith('tag-1');
+      expect(snackBar.open).toHaveBeenCalledWith(message, 'Fermer', {
+        duration: 4000,
+        panelClass,
+      });
+    },
+  );
 });

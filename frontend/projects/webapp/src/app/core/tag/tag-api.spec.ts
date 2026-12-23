@@ -36,6 +36,38 @@ describe('TagApi', () => {
 
   afterEach(() => httpTesting.verify());
 
+  it('renames a tag', async () => {
+    const responsePromise = firstValueFrom(
+      api.update$(TAG_ID, { name: 'Sorties' }),
+    );
+
+    const req = httpTesting.expectOne(`${baseUrl}/tags/${TAG_ID}`);
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ name: 'Sorties' });
+    req.flush({
+      success: true,
+      data: {
+        id: TAG_ID,
+        userId: '5f0c9d3a-6a5e-4a41-9d3b-9b6f0a2f7c11',
+        name: 'Sorties',
+        createdAt: '2026-07-01T00:00:00.000Z',
+        updatedAt: '2026-07-01T00:00:00.000Z',
+      },
+    });
+
+    expect((await responsePromise).data.name).toBe('Sorties');
+  });
+
+  it('deletes a tag', async () => {
+    const responsePromise = firstValueFrom(api.delete$(TAG_ID));
+
+    const req = httpTesting.expectOne(`${baseUrl}/tags/${TAG_ID}`);
+    expect(req.request.method).toBe('DELETE');
+    req.flush({ success: true, message: 'Tag deleted' });
+
+    expect((await responsePromise).success).toBe(true);
+  });
+
   it('loads history with the requested anchor and validates the response', async () => {
     const responsePromise = firstValueFrom(
       api.getHistory$(TAG_ID, { months: 6, endMonth: 7, endYear: 2026 }),
