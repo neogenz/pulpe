@@ -72,7 +72,8 @@ struct BudgetMonthRow: View {
     var body: some View {
         if let selection {
             rowContent
-                .selectsBesidePane(isSelected: selection.isSelected, action: activate)
+                // The month in progress sits alone in its card: a tile there draws a second border inside the first.
+                .selectsBesidePane(isSelected: selection.isSelected, lifts: role == .upcoming, action: activate)
                 .modifier(accessibility)
         } else {
             Button(action: activate) { rowContent }
