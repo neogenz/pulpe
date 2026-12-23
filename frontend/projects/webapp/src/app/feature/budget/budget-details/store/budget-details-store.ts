@@ -70,7 +70,7 @@ import {
   calculateBudgetLineToggle,
   calculateTransactionToggle,
 } from './budget-details-check.utils';
-import { normalizeText } from '../view-models/budget-item-constants';
+import { normalizeText } from '@core/normalize-text';
 import { offsetMonth } from '../budget-line/create/spread.utils';
 import { createInitialBudgetDetailsState } from './budget-details-state';
 import {

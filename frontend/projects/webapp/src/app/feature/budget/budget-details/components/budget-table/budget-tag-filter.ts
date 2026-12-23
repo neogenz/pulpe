@@ -26,6 +26,7 @@ import {
   type MatSelectionListChange,
 } from '@angular/material/list';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { normalizeText } from '@core/normalize-text';
 
 const MAX_INLINE_TAGS = 5;
 
@@ -108,12 +109,10 @@ class BudgetTagFilterDialog {
   protected readonly search = signal('');
   protected readonly selectedTagIds = signal(new Set(this.data.selectedTagIds));
   protected readonly filteredTags = computed(() => {
-    const query = this.search().trim().toLocaleLowerCase('fr');
-    return query
-      ? this.data.tags.filter((tag) =>
-          tag.name.toLocaleLowerCase('fr').includes(query),
-        )
-      : this.data.tags;
+    const query = normalizeText(this.search().trim());
+    return this.data.tags.filter((tag) =>
+      normalizeText(tag.name).includes(query),
+    );
   });
   readonly #dialogRef =
     inject<MatDialogRef<BudgetTagFilterDialog, string[]>>(MatDialogRef);

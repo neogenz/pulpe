@@ -111,6 +111,7 @@ const CODE_KEY_MAP = {
   [API_ERROR_CODES.ASSET_DELETE_FAILED]: 'apiError.assetDeleteFailed',
   [API_ERROR_CODES.ASSET_FUNDING_NEEDS_BUDGET]:
     'apiError.assetFundingNeedsBudget',
+  [API_ERROR_CODES.TAG_ALREADY_EXISTS]: 'apiError.tagAlreadyExists',
   [API_ERROR_CODES.USER_NOT_FOUND]: 'apiError.profileNotFound',
   [API_ERROR_CODES.USER_PROFILE_UPDATE_FAILED]: 'apiError.profileUpdateFailed',
   [API_ERROR_CODES.VALIDATION_FAILED]: 'apiError.validationFailed',

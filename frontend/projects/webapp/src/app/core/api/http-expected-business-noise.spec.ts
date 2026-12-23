@@ -41,6 +41,14 @@ describe('isExpectedBusinessHttpError', () => {
     expect(isExpectedBusinessHttpError(error)).toBe(true);
   });
 
+  it('returns true for 409 with ERR_TAG_ALREADY_EXISTS', () => {
+    const error = new HttpErrorResponse({
+      status: 409,
+      error: { code: API_ERROR_CODES.TAG_ALREADY_EXISTS },
+    });
+    expect(isExpectedBusinessHttpError(error)).toBe(true);
+  });
+
   it('returns false for 400 with unrelated business code', () => {
     const error = new HttpErrorResponse({
       status: 400,
