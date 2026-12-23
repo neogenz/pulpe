@@ -95,6 +95,14 @@ export interface BudgetRepositoryPort {
   ): Promise<BudgetDataForRecalc>;
 
   /**
+   * The same strict read for many budgets at once. A budget holding an
+   * undecryptable amount is left out, so one bad row only costs its own month.
+   */
+  fetchBudgetsDataForRecalc(
+    budgetIds: string[],
+  ): Promise<Map<string, BudgetDataForRecalc>>;
+
+  /**
    * Link columns of one month's forecasts and movements, for the deletion
    * impact. Read through the user-scoped client, so RLS still applies.
    */
