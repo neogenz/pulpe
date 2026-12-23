@@ -9,11 +9,15 @@ import {
   type BudgetRepositoryPort,
 } from '../domain/ports/budget-repository.port';
 import {
+  calculateRolloverFromBudgets,
   fieldsRequireAggregates,
   fieldsRequireRollover,
 } from '../domain/budget.formulas';
-import { RecalculateBudgetBalancesUseCase } from './recalculate-budget-balances.use-case';
-import type { Budget, SparseBudgetItem } from '../domain/budget.entity';
+import type {
+  Budget,
+  BudgetAggregates,
+  SparseBudgetItem,
+} from '../domain/budget.entity';
 
 const ALLOWED_SPARSE_FIELDS = [
   'month',
@@ -30,7 +34,6 @@ export class FindAllSparseBudgetsUseCase {
   constructor(
     @Inject(BUDGET_REPOSITORY)
     private readonly repo: BudgetRepositoryPort,
-    private readonly recalculateUseCase: RecalculateBudgetBalancesUseCase,
     @InjectInfoLogger(FindAllSparseBudgetsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -62,13 +65,14 @@ export class FindAllSparseBudgetsUseCase {
     });
     const budgetIds = budgetsList.map((b) => b.id);
 
-    const aggregatesMap = needsAggregates
-      ? await this.repo.fetchBudgetAggregates(budgetIds)
-      : new Map();
-
-    const rolloversMap = needsRollover
-      ? await this.fetchRolloversForBudgets(budgetsList, user)
-      : new Map<string, number>();
+    const [aggregatesMap, rolloversMap] = await Promise.all([
+      needsAggregates
+        ? this.repo.fetchBudgetAggregates(budgetIds)
+        : new Map<string, BudgetAggregates>(),
+      needsRollover
+        ? this.fetchRolloversForBudgets(budgetsList, user)
+        : new Map<string, number>(),
+    ]);
 
     const items: SparseBudgetItem[] = budgetsList.map((budget) => ({
       budget,
@@ -93,33 +97,28 @@ export class FindAllSparseBudgetsUseCase {
     budgets: Budget[],
     user: AuthenticatedUser,
   ): Promise<Map<string, number>> {
-    const payDayOfMonth = user.payDayOfMonth ?? PAY_DAY_MIN;
-    const rolloversMap = new Map<string, number>();
+    if (budgets.length === 0) return new Map();
 
-    await Promise.all(
-      budgets.map(async (budget) => {
-        try {
-          const rolloverData = await this.recalculateUseCase.getRollover(
-            budget.id,
-            payDayOfMonth,
-          );
-          rolloversMap.set(budget.id, rolloverData.rollover);
-        } catch (error) {
-          this.logger.warn(
-            {
-              budgetId: budget.id,
-              month: budget.month,
-              year: budget.year,
-              err: error,
-              operation: 'fetchRolloversForBudgets',
-            },
-            'Failed to fetch rollover for budget, using fallback of 0',
-          );
-          rolloversMap.set(budget.id, 0);
-        }
-      }),
-    );
-
-    return rolloversMap;
+    try {
+      // Every budget of the user, not only this page: a filtered-out month still carries over.
+      const allBudgets = await this.repo.fetchAllBudgetsForRollover(user.id);
+      const payDayOfMonth = user.payDayOfMonth ?? PAY_DAY_MIN;
+      return new Map(
+        budgets.map(({ id }) => [
+          id,
+          calculateRolloverFromBudgets(allBudgets, id, payDayOfMonth).rollover,
+        ]),
+      );
+    } catch (error) {
+      this.logger.warn(
+        {
+          userId: user.id,
+          err: error,
+          operation: 'fetchRolloversForBudgets',
+        },
+        'Failed to fetch rollovers, using fallback of 0',
+      );
+      return new Map(budgets.map(({ id }) => [id, 0]));
+    }
   }
 }

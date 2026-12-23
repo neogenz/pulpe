@@ -97,7 +97,7 @@ decision is routed, the workspace runs `build`, unit tests and `lint` with
   `xcodebuild test -scheme PulpeLocal` to compile the app and widget and execute
   the Swift tests, then reuses the simulator and DerivedData for two targeted UI tests,
   `BudgetOpensFromListUITests` and `ReconcileResumeAfterLockUITests`. Either proof
-  failing or running fewer tests fails the same job; there is no second iOS runner.
+  failing or stopping before its last test fails the same job; there is no second iOS runner.
 - `migration-contract` validates new migration metadata, additive SQL and immutable history.
 - `ci-success` is the single protected status and fails unless every required
   job succeeded — a unit may be skipped only when the routing decision

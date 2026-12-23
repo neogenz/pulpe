@@ -354,7 +354,7 @@
     "organizationDescription": "Hier findest du, womit du deine Finanzen ordnest.",
     "tags": {
       "title": "Meine Tags",
-      "description": "Sieh dir die persönlichen Tags an, die auf all deinen Geräten verfügbar sind.",
+      "description": "Leg deine Tags an, benenn sie um oder lösch sie.",
       "loading": "Deine Tags werden geladen...",
       "countOne": "{{ count }} persönlicher Tag",
       "countMany": "{{ count }} persönliche Tags",
@@ -362,7 +362,14 @@
       "emptyTitle": "Kein persönlicher Tag",
       "emptyMessage": "Die Tags, die du beim Notieren einer Ausgabe oder beim Anlegen eines Planpostens erstellst, tauchen hier auf.",
       "errorTitle": "Deine Tags konnten nicht geladen werden",
-      "errorMessage": "Das Laden hat geklemmt. Versuch es nochmal, um deinen Katalog zu bekommen."
+      "errorMessage": "Das Laden hat geklemmt. Versuch es nochmal, um deinen Katalog zu bekommen.",
+      "create": "Tag anlegen",
+      "rename": "Tag umbenennen",
+      "nameLabel": "Name des Tags",
+      "menu": "Aktionen für den Tag {{ name }}",
+      "deleteTitle": "Diesen Tag löschen?",
+      "deleteMessage": "„{{ name }}“ wird von den Planposten und Bewegungen entfernt, die ihn tragen. Diese bleiben, mit Betrag und anderen Tags.",
+      "deleteSuccess": "Tag gelöscht"
     },
     "howItWorks": "Wie funktioniert das?",
     "howItWorksDetail": "Wenn du am 27. bezahlt wirst, deckt dein Januar-Budget den 27. Dezember bis 26. Januar ab. So planst du deine Ausgaben in deinem echten Geldrhythmus.",
@@ -2410,6 +2417,7 @@
     "assetCategoryNotFound": "Dieser Typ wurde nicht gefunden — vielleicht ist er schon gelöscht",
     "assetCategoryNotEmpty": "Dieser Typ enthält noch Einträge — verschiebe sie zuerst in einen anderen Typ",
     "assetCategoryDuplicate": "Ein Typ trägt schon diesen Namen",
+    "tagAlreadyExists": "Ein Tag trägt schon diesen Namen",
     "assetValueInvalid": "Dieser Wert ist ungültig — eine Schuld kann nicht negativ sein",
     "assetFetchFailed": "Dein Vermögen konnte nicht geladen werden — versuche es nochmal",
     "assetCreateFailed": "Hinzufügen fehlgeschlagen — versuche es nochmal",

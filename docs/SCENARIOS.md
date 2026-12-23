@@ -691,6 +691,7 @@ Si l'enveloppe à 2000 CHF n'avait aucune transaction :
 - Toutes les données financières sont re-chiffrées avec la nouvelle clé dérivée du nouveau PIN
 - Une nouvelle clé de secours est toujours générée et affichée après le changement de PIN (l'ancienne, si elle existait, ne fonctionne plus)
 - Le nouveau code PIN fonctionne pour les connexions suivantes
+- Les autres appareils déjà ouverts demandent le nouveau code PIN à leur prochain échange avec le serveur, sans jamais afficher des montants à 0
 - Erreur si l'ancien code PIN est incorrect
 - Erreur si le nouveau code PIN est identique à l'ancien
 

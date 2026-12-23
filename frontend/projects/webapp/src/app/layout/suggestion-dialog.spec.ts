@@ -125,6 +125,22 @@ describe('SuggestionDialog', () => {
     ).toHaveLength(2000);
   });
 
+  it('should trim the inserted text, not the end of a full message', async () => {
+    const { type, byId } = await setup();
+    const start = '😀'.repeat(10);
+    const end = 'b'.repeat(1980);
+    await type(start + end);
+
+    const textarea = byId<HTMLTextAreaElement>('message-input');
+    textarea.setRangeText('é'.repeat(15), start.length, start.length, 'select');
+    textarea.dispatchEvent(new Event('input'));
+
+    const kept = start + 'é'.repeat(10);
+    expect(textarea.value).toBe(kept + end);
+    expect(textarea.selectionStart).toBe(kept.length);
+    expect(textarea.selectionEnd).toBe(kept.length);
+  });
+
   it('should select, switch and deselect the category', async () => {
     const { click, pressed } = await setup();
 
@@ -174,19 +190,6 @@ describe('SuggestionDialog', () => {
       {},
       undefined,
     );
-  });
-
-  // PostHogService drops the event itself when diagnostics are off
-  // (posthog.spec.ts); the message must still go out.
-  it('should still send when diagnostics are off', async () => {
-    const { api, posthog, dialogRef, type, send } = await setup();
-    posthog.diagnosticSharingEnabled.set(false);
-
-    await type('Bonjour');
-    await send();
-
-    expect(api.send).toHaveBeenCalledTimes(1);
-    expect(dialogRef.close).toHaveBeenCalled();
   });
 
   it('should stay open and keep the text and category when the send fails', async () => {

@@ -1558,7 +1558,7 @@ describe('AesGcmCryptoService', () => {
       expect(findSaltByUserId).toHaveBeenCalledTimes(1);
     });
 
-    it('should let reads fall back on a wrong key without poisoning the cache for writes', async () => {
+    it('should reject a wrong key on reads and keep it out of the cache for writes', async () => {
       const row = await buildRowWithCanaryFor(TEST_CLIENT_KEY);
       const wrongClientKey = randomBytes(32);
       const repo = createMockRepository({
@@ -1570,16 +1570,15 @@ describe('AesGcmCryptoService', () => {
         repo as any,
       );
 
-      const readDek = await service.getDekFor({
-        id: TEST_USER_ID,
-        clientKey: wrongClientKey,
+      await expect(
+        service.getDekFor({ id: TEST_USER_ID, clientKey: wrongClientKey }),
+      ).rejects.toMatchObject({
+        code: ERROR_DEFINITIONS.ENCRYPTION_KEY_CHECK_FAILED.code,
       });
-
-      expect(readDek.length).toBe(32);
       try {
         await service.ensureUserDEK(TEST_USER_ID, wrongClientKey);
         expect.unreachable(
-          'a read with a stale key must not let a concurrent write encrypt under the wrong DEK',
+          'a refused read must not leave a wrong DEK for a concurrent write',
         );
       } catch (error: unknown) {
         expect(error).toBeInstanceOf(BusinessException);
