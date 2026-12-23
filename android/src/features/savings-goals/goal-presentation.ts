@@ -23,6 +23,7 @@ import {
 } from "@/core/ui/date-format";
 
 import { hasClosedPlanMonth } from "./goals-vm";
+import { repairableMonths } from "./plan-simulator";
 import { roundUpToCentime } from "./round-up-to-centime";
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
@@ -222,14 +223,20 @@ export function goalHero(
     dateLine,
     bar,
     isOrdinary,
-    monthsLeft:
-      isOrdinary &&
-      progress.monthsRemaining !== null &&
-      progress.monthsRemaining > 1
-        ? progress.monthsRemaining - 1
-        : null,
+    monthsLeft: isOrdinary ? monthsAfterThisOne(progress) : null,
     sentence: parts.length === 0 ? null : parts.join(" "),
   };
+}
+
+/** The months still to come. The one being lived only counts among those left once the plan has started. */
+function monthsAfterThisOne(progress: SavingsGoalProgress): number | null {
+  if (progress.monthsRemaining === null) return null;
+  const isCurrentInPlan = progress.months.some(
+    (month) =>
+      month.state === "current" && month.isContributionEligible !== false,
+  );
+  const left = progress.monthsRemaining - (isCurrentInPlan ? 1 : 0);
+  return left > 0 ? left : null;
 }
 
 /** « Mars à octobre », « Août et septembre », « Mars 2025 à septembre 2026 », « Janvier à juin 2027 ». */
@@ -294,17 +301,6 @@ function planButtonTitle(months: SavingsGoalPlanMonth[], words: Words): string {
           last: formatMonthYearShort(last.month, last.year, locale),
         });
   return t("goals.detail.plan.plan", { range });
-}
-
-/** A month the repair can write a linked forecast into. */
-function isRepairable(month: SavingsGoalPlanMonth): boolean {
-  return month.hasBudget === true && month.isProvisionable === true;
-}
-
-export function repairableMonths(
-  months: SavingsGoalPlanMonth[],
-): SavingsGoalPlanMonth[] {
-  return months.filter(isRepairable);
 }
 
 /**

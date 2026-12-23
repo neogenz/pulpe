@@ -292,6 +292,18 @@ describe("repair", () => {
     ]);
   });
 
+  it("leaves out a month whose planned withdrawal has started", () => {
+    const frozen = month({
+      ...gap,
+      month: 10,
+      planWithdrawalConsumedAmount: 500,
+    });
+    const plan = progress([gap, frozen], { required: 150 });
+
+    expect(repairChanges(plan).map((change) => change.month)).toEqual([9]);
+    expect(canRepairPlan(progress([frozen], { required: 150 }))).toBe(false);
+  });
+
   it("offers no repair without a month to fill or a pace to hold", () => {
     expect(canRepairPlan(progress([month()], { required: 150 }))).toBe(false);
     expect(canRepairPlan(progress([gap], { required: 0 }))).toBe(false);
@@ -326,7 +338,10 @@ describe("readRecap", () => {
       lines: [],
     }),
   ];
-  const plan = progress(timeline, { targetAmount: 700 });
+  const plan = progress(timeline, {
+    targetAmount: 700,
+    targetDate: "2027-02-28",
+  });
   const changes = planChanges(
     simulatePlan(timeline, plan, {
       [monthKey(timeline[0])]: 400,
@@ -352,6 +367,30 @@ describe("readRecap", () => {
       { kind: "deadline", total: 1200 },
     ]);
     expect(reading.isSameEffect).toBe(true);
+  });
+
+  it("keeps the deadline on its month when a withdrawal is planned after it", () => {
+    const withdrawal = month({
+      month: 3,
+      year: 2027,
+      isContributionEligible: false,
+      plannedAmount: 0,
+      lines: [],
+    });
+    const longer = { ...plan, months: [...timeline, withdrawal] };
+
+    expect(readRecap(changes, longer).notes[2]).toEqual({
+      kind: "deadline",
+      total: 1200,
+    });
+  });
+
+  it("names no deadline for a goal that has none", () => {
+    expect(readRecap(changes, { ...plan, targetDate: null }).notes).toEqual([
+      null,
+      { kind: "target" },
+      null,
+    ]);
   });
 
   it("never calls a month to create one whose budget already exists", () => {
@@ -399,7 +438,10 @@ describe("readRecap", () => {
 
   it("marks the months to create among months that already have a budget", () => {
     const mixed = [month({ month: 11, year: 2026 }), ...timeline.slice(0, 1)];
-    const mixedPlan = progress(mixed, { targetAmount: 5000 });
+    const mixedPlan = progress(mixed, {
+      targetAmount: 5000,
+      targetDate: "2026-12-31",
+    });
     const reading = readRecap(
       planChanges(
         simulatePlan(mixed, mixedPlan, {
@@ -462,6 +504,28 @@ describe("the one monthly amount", () => {
     expect(planVerdict(all).kind).toBe("attained");
     // The same figure « Répartir le reste » spreads.
     expect(redistributedOverrides(started, plan, {})?.perMonth).toBe(400);
+  });
+
+  it("asks no franc more than the centimes already saved leave to find", () => {
+    // 1756 over two months: as floats, 1756.0000000000002 rounds up to 879.
+    const saved = [189.49, 656.43, 479.44].map((confirmedAmount, index) =>
+      month({
+        month: 9 + index,
+        state: "past",
+        isLocked: true,
+        plannedAmount: 0,
+        confirmedAmount,
+        lines: [],
+      }),
+    );
+    const months = [...saved, ...timeline.slice(1, 3)];
+    const required = amountScale(
+      months,
+      progress(months, { targetAmount: 3081.36 }),
+      200,
+    )?.chips.find((chip) => chip.isRequired);
+
+    expect(required?.amount).toBe(878);
   });
 
   it("does not offer the same amount twice when the plan already is the required one", () => {

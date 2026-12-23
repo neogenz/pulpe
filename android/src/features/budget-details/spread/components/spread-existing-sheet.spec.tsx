@@ -1,4 +1,4 @@
-import type { BudgetLine } from "pulpe-shared";
+import type { BudgetLine, Transaction } from "pulpe-shared";
 import { fireEvent, render } from "@testing-library/react-native";
 
 import type { ReactNode } from "react";
@@ -11,7 +11,8 @@ jest.mock("@/features/net-worth/net-worth-queries", () => ({
   refetchStaleNetWorth: () => mockRefetchStaleNetWorth(),
 }));
 jest.mock("@/features/net-worth/use-effect-context", () => ({
-  useEffectContext: () => null,
+  useEffectContext: () =>
+    jest.requireActual("../../month-impact").NO_EFFECT_CONTEXT,
 }));
 jest.mock("../spread-queries", () => ({
   useSpreadExistingLine: () => ({
@@ -28,10 +29,6 @@ jest.mock("@/core/ui/haptics", () => ({
   hapticSelection: jest.fn(),
   hapticSuccess: jest.fn(),
 }));
-jest.mock("../../month-impact", () => ({
-  ...jest.requireActual("../../month-impact"),
-  spreadEffect: () => null,
-}));
 
 const props = {
   onDismiss: jest.fn(),
@@ -43,7 +40,7 @@ const props = {
   } as BudgetLine,
   anchor: { year: 2026, month: 8 },
   currency: "CHF" as const,
-  month: { lines: [], transactions: [] } as never,
+  month: { lines: [], transactions: [], rollover: 0 },
   onSpread: jest.fn(),
 };
 
@@ -72,4 +69,40 @@ it("spreads the forecast over the months kept, then hands over", async () => {
   expect(periods).toContainEqual({ year: 2026, month: 8 });
   expect(periods).not.toContainEqual({ year: 2026, month: 9 });
   expect(props.onSpread).toHaveBeenCalledTimes(1);
+});
+
+it("says what the first share leaves this month, and what the next ones take", async () => {
+  const insurance = {
+    id: "insurance",
+    name: "Assurance",
+    amount: 300,
+    kind: "expense",
+  } as BudgetLine;
+  const view = await render(
+    <SpreadExistingSheet
+      {...props}
+      isVisible
+      line={insurance}
+      month={{
+        lines: [
+          { id: "salary", amount: 1300, kind: "income" } as BudgetLine,
+          insurance,
+        ],
+        transactions: [
+          {
+            id: "deposit",
+            budgetLineId: "insurance",
+            amount: 120,
+            kind: "expense",
+          } as Transaction,
+        ],
+        rollover: 0,
+      }}
+    />,
+  );
+
+  // 1300 less the 120 spent and the first share of 100.
+  expect(view.getByText("1’000")).toBeTruthy();
+  expect(view.getByText("1’080")).toBeTruthy();
+  expect(view.getByText("The next 2 months take 100 each.")).toBeTruthy();
 });

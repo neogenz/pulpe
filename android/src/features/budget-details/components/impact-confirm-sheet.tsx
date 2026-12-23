@@ -100,7 +100,8 @@ function trendOf(before?: number, after?: number): ImpactTone | null {
  * What an action does to a figure, shown before the user validates, laid out like
  * the web's `movement-effect-block`: a grey trend icon before the sentence, then
  * under it the « before » in grey, an arrow, the « after » in bold. A neutral
- * block repeats no figure: its caption says nothing moves.
+ * block repeats no figure, its caption says nothing moves, unless the caller
+ * passes `after`: it is then shown alone with its `afterCaption`.
  */
 export function ImpactBlock({
   eyebrow,

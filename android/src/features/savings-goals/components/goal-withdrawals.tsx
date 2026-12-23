@@ -19,7 +19,7 @@ interface GoalWithdrawalsProps {
 
 /**
  * « Retraits » of a goal whose target is reached: its money is there to be
- * spent, so taking some out leaves the menu for the page.
+ * spent, so taking some out is offered on the page too, not only in the menu.
  */
 export function GoalWithdrawals({
   withdrawals,

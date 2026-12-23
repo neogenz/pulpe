@@ -1,4 +1,8 @@
-import { BudgetFormulas, type EmotionState } from "pulpe-shared";
+import {
+  BudgetFormulas,
+  type EmotionState,
+  moneyDifference,
+} from "pulpe-shared";
 
 import type { OnboardingState } from "./onboarding-state";
 import { type OnboardingStep, ONBOARDING_STEPS } from "./onboarding-step";
@@ -177,15 +181,8 @@ export function totalIncome(state: OnboardingState): number {
 }
 
 export function availableToSpend(state: OnboardingState): number {
-  return toCentime(totalIncome(state) - totalExpenses(state));
-}
-
-/**
- * Float sums drift: 4850.45 minus its own parts leaves -0.0000000000009, which
- * would read as a month that does not hold. `+ 0` turns -0 into 0.
- */
-export function toCentime(amount: number): number {
-  return Math.round(amount * 100) / 100 + 0;
+  // To the centime: summed as floats, a month that lands on zero reads as short.
+  return moneyDifference(totalIncome(state), totalExpenses(state));
 }
 
 /**
@@ -200,7 +197,10 @@ export function availableAfterLine(
   previousAmount = 0,
 ): number {
   const sign = kind === "income" ? 1 : -1;
-  return toCentime(availableToSpend(state) + sign * (amount - previousAmount));
+  return moneyDifference(
+    availableToSpend(state),
+    sign * (previousAmount - amount),
+  );
 }
 
 /**

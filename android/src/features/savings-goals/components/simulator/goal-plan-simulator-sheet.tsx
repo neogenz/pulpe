@@ -189,6 +189,17 @@ export function GoalPlanSimulatorSheet({
     );
   }
 
+  /** A month emptied, or put back to what the plan holds, is not a typed one: the rest spreads over it. */
+  function typeMonth(month: SavingsPlanSimulatedMonth, amount: number | null) {
+    const key = monthKey(month);
+    const planned = spread[key] ?? currentPlanMovement(month);
+    setTyped(({ [key]: _, ...others }) =>
+      amount === null || amount === planned
+        ? others
+        : { ...others, [key]: amount },
+    );
+  }
+
   function redistribute() {
     if (redistribution === null) return;
     setSpread(redistribution.overrides);
@@ -390,13 +401,7 @@ export function GoalPlanSimulatorSheet({
                   key={`${monthKey(month)}-${generation}`}
                   month={month}
                   currency={currency}
-                  onChange={(amount) => {
-                    if (amount === null) return;
-                    setTyped((current) => ({
-                      ...current,
-                      [monthKey(month)]: amount,
-                    }));
-                  }}
+                  onChange={(amount) => typeMonth(month, amount)}
                 />
               ))}
             </FormCard>
@@ -457,6 +462,8 @@ function MonthRow({
           : label
       }
       amount={month.simulatedAmount}
+      // Emptied, the month is back to the plan's amount: not to zero.
+      placeholder={formatAmount(month.simulatedAmount, currency)}
       currency={currency}
       onChange={onChange}
     />

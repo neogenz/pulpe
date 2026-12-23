@@ -106,6 +106,19 @@ describe("recapFindings", () => {
     expect(findings[1]?.overrun).toBe(30);
   });
 
+  it("waits for no planned withdrawal, which is never ticked", () => {
+    const findings = recapFindings(
+      t,
+      [line({ id: "w", kind: "income", sourceSavingsGoalId: "goal" })],
+      [tx({ budgetLineId: "w", checkedAt: "2026-10-01" })],
+      "octobre",
+      amount,
+    );
+    expect(findings.map((finding) => finding.title)).toEqual([
+      "home.recap.findings.allPointed",
+    ]);
+  });
+
   it("says everything is pointed, savings paid in full", () => {
     const findings = recapFindings(
       t,

@@ -23,18 +23,18 @@ jest.mock("../goals-queries", () => ({
   useDeleteSavingsGoal: () => mockRemove,
   useSavingsGoalDeletionImpact: () => mockImpact,
 }));
+const mockAskedPeriod = jest.fn();
 jest.mock("../goal-impact", () => ({
   useAvailableAfterDeletion: (
-    _period: object,
+    period: object,
     _deletion: object,
     mode: string,
-  ) =>
-    mode === "goal_only"
+  ) => {
+    mockAskedPeriod(period);
+    return mode === "goal_only"
       ? { before: 1248.5, after: 1248.5, delta: 0, tone: "neutral" }
-      : { before: 1248.5, after: 1598.5, delta: 350, tone: "ok" },
-}));
-jest.mock("@/features/current-month/current-month-queries", () => ({
-  currentBudgetPeriod: () => ({ month: 11, year: 2026 }),
+      : { before: 1248.5, after: 1598.5, delta: 350, tone: "ok" };
+  },
 }));
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
@@ -149,9 +149,9 @@ const baseProps = {
   onDeleted: jest.fn(),
 };
 
-const sheet = () => (
+const sheet = (payDayOfMonth: number | null = null) => (
   <PaperProvider>
-    <GoalDeletionSheet {...baseProps} />
+    <GoalDeletionSheet {...baseProps} payDayOfMonth={payDayOfMonth} />
   </PaperProvider>
 );
 const renderSheet = () => render(sheet());
@@ -219,6 +219,22 @@ it("names the three tiles and writes none for an empty one", async () => {
   expect(view.getByText("9")).toBeTruthy();
   expect(view.getByText("amount:2800")).toBeTruthy();
   expect(view.getAllByText("goals.deletion.none")).toHaveLength(2);
+  // Read one by one: a label on the row would hide the three figures.
+  const tile = view.getByText("goals.deletion.budgetsLabel").parent;
+  expect(tile?.props.accessible).toBe(true);
+  expect(tile?.parent?.props.accessibilityLabel).toBeUndefined();
+});
+
+it("reads the current month from the pay day", async () => {
+  jest.useFakeTimers({
+    now: new Date(2026, 11, 28, 12),
+    advanceTimers: true,
+  });
+  mockImpact.data = emptyImpact;
+  await render(sheet(25));
+  jest.useRealTimers();
+
+  expect(mockAskedPeriod).toHaveBeenLastCalledWith({ month: 1, year: 2027 });
 });
 
 it.each([

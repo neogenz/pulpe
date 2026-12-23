@@ -107,7 +107,7 @@ export function lineFact(
   };
 }
 
-/** Where a movement was counted: its forecast, else « Imprévu ». */
+/** Where a movement was counted: its forecast, else « Épargne » or « Imprévu ». */
 export function movementPlace(
   t: Translate,
   kind: TransactionKind,
@@ -122,9 +122,8 @@ export function movementPlace(
 }
 
 /**
- * « Courses à l'instant », « Imprévu · aujourd'hui », « Sorties · 31 oct. ».
- * Unlike the home's list, an unallocated saving reads « Imprévu » here too,
- * and the tick already says « pointé ».
+ * « Courses à l'instant », « Imprévu · aujourd'hui », « Sorties · 31 oct. »:
+ * the tick already says « pointé ».
  */
 export function toPointMovementFact(
   t: Translate,
@@ -134,7 +133,7 @@ export function toPointMovementFact(
   isPointedNow: boolean,
   now: Date,
 ): string {
-  const place = lineName ?? t("budgets.detail.row.unplanned");
+  const place = movementPlace(t, transaction.kind, lineName);
   if (isPointedNow) return `${place} ${t("home.toPoint.pointedNow")}`;
   const day = formatRelativeDay(
     new Date(transaction.transactionDate),

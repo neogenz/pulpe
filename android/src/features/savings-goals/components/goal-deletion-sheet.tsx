@@ -1,9 +1,10 @@
 import { useCardSurface } from "@/core/ui/scheme-colors";
-import type {
-  SavingsGoal,
-  SavingsGoalDeletionImpact,
-  SavingsGoalDeletionMode,
-  SupportedCurrency,
+import {
+  getBudgetPeriodForDate,
+  type SavingsGoal,
+  type SavingsGoalDeletionImpact,
+  type SavingsGoalDeletionMode,
+  type SupportedCurrency,
 } from "pulpe-shared";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -42,7 +43,6 @@ import {
   ImpactBlock,
   impactBlockFor,
 } from "@/features/budget-details/components/impact-confirm-sheet";
-import { currentBudgetPeriod } from "@/features/current-month/current-month-queries";
 
 import { useAvailableAfterDeletion } from "../goal-impact";
 import {
@@ -88,7 +88,7 @@ export function GoalDeletionSheet({
     : deletesTransactions
       ? "goal_forecasts_and_transactions"
       : "goal_and_forecasts";
-  const thisMonth = currentBudgetPeriod(payDayOfMonth);
+  const thisMonth = getBudgetPeriodForDate(new Date(), payDayOfMonth);
   const available = useAvailableAfterDeletion(thisMonth, impact.data, mode);
 
   function dismiss() {
@@ -263,11 +263,7 @@ function ImpactSummary({
   const { summary } = impact;
 
   return (
-    <View
-      style={styles.summary}
-      accessible
-      accessibilityLabel={t("goals.deletion.summaryAccessibility")}
-    >
+    <View style={styles.summary}>
       <SummaryCard
         label={t("goals.deletion.template")}
         count={`${summary.templateLineCount}`}
@@ -307,7 +303,7 @@ function SummaryCard({
   const muted = { color: theme.colors.onSurfaceVariant };
 
   return (
-    <View style={[styles.summaryCard, cardSurface]}>
+    <View accessible style={[styles.summaryCard, cardSurface]}>
       <Text style={[LEGEND_LABEL, muted]}>{label}</Text>
       <Text style={[BRAND_TYPE.midFigure, TABULAR_DIGITS]}>{count}</Text>
       <Text style={[LEGEND_LABEL, muted]}>

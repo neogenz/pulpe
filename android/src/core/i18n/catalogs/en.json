@@ -842,7 +842,6 @@
       "movementsLabel": "Movements",
       "pending": "Deleting…",
       "question": "What do you want to delete?",
-      "summaryAccessibility": "Impact summary",
       "template": "Typical Month",
       "templateLines": "Typical Month forecasts",
       "title": "Delete goal",

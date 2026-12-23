@@ -70,6 +70,7 @@ async function setup(
   overrides: {
     isApplying?: boolean;
     changes?: SavingsPlanSimulatedMonth[];
+    payDayOfMonth?: number;
   } = {},
 ) {
   const onDismiss = jest.fn();
@@ -81,9 +82,9 @@ async function setup(
         onDismiss={onDismiss}
         changes={overrides.changes ?? [month]}
         goalName="Voyage"
-        progress={{ targetAmount: 6000, months: [] }}
+        progress={{ targetAmount: 6000, targetDate: null, months: [] }}
         currency="CHF"
-        payDayOfMonth={null}
+        payDayOfMonth={overrides.payDayOfMonth ?? null}
         isApplying={overrides.isApplying ?? false}
         hasFailed={false}
         onConfirm={onConfirm}
@@ -114,6 +115,16 @@ describe("GoalPlanApplyRecap", () => {
     });
     expect(touched.screen.getByText(/sameEffect.*2027-1/)).toBeTruthy();
     expect(touched.screen.queryByText(/currentUntouched/)).toBeNull();
+  });
+
+  it("reads the current month from the pay day", async () => {
+    jest.setSystemTime(new Date(2026, 11, 28, 12));
+    const { screen } = await setup({
+      changes: [{ ...month, month: 2 }],
+      payDayOfMonth: 25,
+    });
+
+    expect(screen.getByText(/currentUntouched.*2027-1"/)).toBeTruthy();
   });
 
   it("steps back to the simulator from the chevron and from cancel", async () => {

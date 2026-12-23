@@ -4,9 +4,11 @@ import {
   currentPlanMovement,
   isContributivePlanMonth,
   isOpenPlanMonth,
+  moneyDifference,
   periodIndex,
   redistributeRemainingEffort,
   type SavingsGoalPlanApply,
+  type SavingsGoalPlanMonth,
   type SavingsGoalProgress,
   type SavingsPlanAdjustment,
   type SavingsPlanSimulatedMonth,
@@ -198,11 +200,19 @@ export function repairAmount(progress: SavingsGoalProgress): number | null {
   return amount > 0 ? amount : null;
 }
 
-function repairableTimeline(
-  progress: SavingsGoalProgress,
-): SavingsPlanTimelineMonth[] {
-  return progress.months.filter(
-    (month) => month.hasBudget === true && month.isProvisionable === true,
+/**
+ * The months the repair can write a linked forecast into. The server still
+ * calls a month provisionable once its withdrawal has started, but the
+ * simulation throws on it.
+ */
+export function repairableMonths(
+  months: SavingsGoalPlanMonth[],
+): SavingsGoalPlanMonth[] {
+  return months.filter(
+    (month) =>
+      month.hasBudget === true &&
+      month.isProvisionable === true &&
+      isContributivePlanMonth(month),
   );
 }
 
@@ -211,7 +221,7 @@ export function canRepairPlan(progress: SavingsGoalProgress): boolean {
   return (
     progress.status === "ACTIVE" &&
     repairAmount(progress) !== null &&
-    repairableTimeline(progress).length > 0
+    repairableMonths(progress.months).length > 0
   );
 }
 
@@ -226,7 +236,7 @@ export function repairChanges(
   const amount = repairAmount(progress);
   if (amount === null) return [];
   const overrides = Object.fromEntries(
-    repairableTimeline(progress).map((month) => [monthKey(month), amount]),
+    repairableMonths(progress.months).map((month) => [monthKey(month), amount]),
   );
   return planChanges(simulatePlan(progress.months, progress, overrides));
 }
@@ -256,14 +266,20 @@ export type RecapNote =
 
 export function readRecap(
   changes: SavingsPlanSimulatedMonth[],
-  progress: Pick<SavingsGoalProgress, "targetAmount" | "months">,
+  progress: Pick<SavingsGoalProgress, "targetAmount" | "targetDate" | "months">,
 ): RecapReading {
   // A forecast can also be created in a month whose budget already exists.
   const isNew = (month: SavingsPlanSimulatedMonth) =>
     month.isProvisionable === true && month.hasBudget !== true;
   const created = changes.filter(isNew);
   const isAllNew = changes.every((month) => month.isProvisionable === true);
-  const last = progress.months.at(-1);
+  // The months go on past the deadline while a withdrawal is planned there.
+  const deadline =
+    progress.targetDate === null
+      ? undefined
+      : progress.months.findLast(
+          (month) => month.isContributionEligible !== false,
+        );
   const target = progress.targetAmount;
   const attained = changes.find(
     (month) => target !== null && month.simulatedCumulative >= target,
@@ -289,9 +305,9 @@ export function readRecap(
           },
     notes: changes.map((month) => {
       if (
-        last !== undefined &&
-        month.month === last.month &&
-        month.year === last.year
+        deadline !== undefined &&
+        month.month === deadline.month &&
+        month.year === deadline.year
       ) {
         return { kind: "deadline", total: month.simulatedCumulative };
       }
@@ -364,8 +380,10 @@ export function amountScale(
     required = Math.max(
       0,
       Math.ceil(
-        (progress.targetAmount - (none.simulatedFinal - confirmed)) /
-          editable.length,
+        moneyDifference(
+          progress.targetAmount,
+          none.simulatedFinal - confirmed,
+        ) / editable.length,
       ),
     );
   }

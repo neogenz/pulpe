@@ -110,6 +110,15 @@ describe("repairTitle", () => {
     expect(repairTitle(months, words)).toBe("goals.detail.plan.planCount:2");
   });
 
+  it("does not name a month whose planned withdrawal has started", () => {
+    const months = [
+      month({ month: 3 }),
+      month({ month: 4, planWithdrawalConsumedAmount: 500 }),
+    ];
+
+    expect(repairTitle(months, words)).toBe("goals.detail.plan.plan:mars");
+  });
+
   it("has no title when nothing is repairable", () => {
     expect(repairTitle([month({ isProvisionable: false })], words)).toBeNull();
   });
@@ -312,9 +321,24 @@ describe("goalHero", () => {
   ])(
     "counts the months after the one being lived: %s left gives %s",
     (monthsRemaining, monthsLeft) => {
-      expect(hero({ monthsRemaining }).monthsLeft).toBe(monthsLeft);
+      const months = [month({ state: "current" })];
+      expect(hero({ monthsRemaining, months }).monthsLeft).toBe(monthsLeft);
     },
   );
+
+  it("takes no month off a plan that starts later", () => {
+    // Seen in December, March to June: four months to pay.
+    const months = [
+      month({
+        month: 12,
+        year: 2026,
+        state: "current",
+        isContributionEligible: false,
+      }),
+      month(),
+    ];
+    expect(hero({ monthsRemaining: 4, months }).monthsLeft).toBe(4);
+  });
 
   it("is on its ordinary path only while active, on time and not reached", () => {
     expect(hero({}).isOrdinary).toBe(true);

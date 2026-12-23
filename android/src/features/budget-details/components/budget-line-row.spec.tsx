@@ -131,6 +131,9 @@ it("ticks a withdrawal whose money came in, with nothing to press", async () => 
 
   expect(view.queryByRole("checkbox")).toBeNull();
   expect(view.getByRole("button", { name: /Checked off$/ })).toBeTruthy();
+  expect(
+    view.getByTestId("hand-tick", { includeHiddenElements: true }),
+  ).toBeTruthy();
 });
 
 it.each([1, 1.5, 2])(

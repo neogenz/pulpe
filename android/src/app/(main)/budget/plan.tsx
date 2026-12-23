@@ -107,6 +107,26 @@ export default function PlanBudgetsScreen() {
     selectedTemplateId === null
       ? undefined
       : summaries.get(selectedTemplateId)?.available;
+  const newMonthNote =
+    available === undefined
+      ? undefined
+      : t("budgets.plan.impactNote", {
+          amount: formatAmount(available, currency),
+        });
+  // Creating the month being lived, or one before it, changes its report.
+  const createsLiveMonth = months.some(
+    (month) =>
+      !existing.has(periodIndex(month)) &&
+      periodIndex(month) <= periodIndex(defaultStart),
+  );
+  const impactTitle = createsLiveMonth
+    ? newMonthNote
+    : t(
+        elidesMonth(liveMonthName)
+          ? "budgets.plan.impactTitleElided"
+          : "budgets.plan.impactTitle",
+        { month: liveMonthName },
+      );
 
   useEffect(() => {
     if (!generate.isPending) return;
@@ -322,23 +342,14 @@ export default function PlanBudgetsScreen() {
               )}
             </View>
 
-            <ImpactBlock
-              tone="neutral"
-              title={t(
-                elidesMonth(liveMonthName)
-                  ? "budgets.plan.impactTitleElided"
-                  : "budgets.plan.impactTitle",
-                { month: liveMonthName },
-              )}
-              note={
-                available === undefined
-                  ? undefined
-                  : t("budgets.plan.impactNote", {
-                      amount: formatAmount(available, currency),
-                    })
-              }
-              currency={currency}
-            />
+            {impactTitle !== undefined && (
+              <ImpactBlock
+                tone="neutral"
+                title={impactTitle}
+                note={createsLiveMonth ? undefined : newMonthNote}
+                currency={currency}
+              />
+            )}
           </ScrollView>
 
           <Divider />

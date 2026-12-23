@@ -22,6 +22,7 @@ const mockSettings = {
   isError: false,
   refetch: jest.fn(async () => undefined),
 };
+const mockSummaries = new Map<string, { available: number }>();
 const mockGenerate = {
   mutate: jest.fn(),
   isPending: false,
@@ -106,7 +107,7 @@ jest.mock("@/features/budgets/budget-queries", () => ({
 }));
 jest.mock("@/features/templates/template-queries", () => ({
   useTemplates: () => mockTemplates,
-  useTemplateSummaries: () => new Map(),
+  useTemplateSummaries: () => mockSummaries,
 }));
 jest.mock("@/features/budgets/generate-budgets-mutation", () => ({
   useGenerateBudgets: () => mockGenerate,
@@ -197,6 +198,7 @@ beforeEach(() => {
   });
   Object.assign(mockBudgets, { data: [], isPending: false, isError: false });
   Object.assign(mockGenerate, { isPending: false, isError: false });
+  mockSummaries.clear();
   mockBackHandlers.length = 0;
   removeBackHandler.mockClear();
   jest
@@ -329,6 +331,28 @@ it("marks the months that are already there and creates only the others", async 
     expect.objectContaining({ startMonth: 9, count: 12 }),
     expect.any(Object),
   );
+});
+
+it("says the current disponible stays only when no created month can move it", async () => {
+  const view = await render(<PlanBudgetsScreen />);
+  // September is lived and has no budget: creating it is not « ne change pas ».
+  expect(view.queryByText("budgets.plan.impactTitle")).toBeNull();
+  expect(view.queryByText("budgets.plan.impactNote")).toBeNull();
+
+  mockSummaries.set("11111111-2222-3333-4444-555555555555", { available: 900 });
+  await view.rerender(<PlanBudgetsScreen />);
+  expect(view.queryByText("budgets.plan.impactTitle")).toBeNull();
+  expect(view.getAllByText("budgets.plan.impactNote")).toHaveLength(1);
+
+  mockBudgets.data = [{ month: 9, year: 2026 }];
+  await view.rerender(<PlanBudgetsScreen />);
+  expect(view.getByText("budgets.plan.impactTitle")).toBeTruthy();
+  expect(view.getByText("budgets.plan.impactNote")).toBeTruthy();
+
+  // In the range, but already there: it is skipped, so it still does not move.
+  await fireEvent.press(view.getByText("budgets.plan.from"));
+  await fireEvent.press(view.getByLabelText("option:L2026-9"));
+  expect(view.getByText("budgets.plan.impactTitle")).toBeTruthy();
 });
 
 it("creates nothing when every month of the span exists", async () => {

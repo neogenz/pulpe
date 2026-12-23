@@ -10,6 +10,8 @@ import {
 
 import { elidedKey, formatMonthName } from "@/core/ui/date-format";
 
+import { isPointableLine } from "./current-month-view-model";
+
 type Translate = (key: string, options?: TranslateOptions) => string;
 
 /** Half a currency unit either way, inclusive: the webapp's `monthRecapOutcome`. */
@@ -209,7 +211,8 @@ export function recapFindings(
   const waiting =
     transactions.length -
     pointed +
-    lines.filter((line) => line.checkedAt == null).length;
+    lines.filter((line) => line.checkedAt == null && isPointableLine(line))
+      .length;
   const pointedSubtitle =
     pointed === 0
       ? t("home.recap.findings.nothingPointed", { month: monthName })

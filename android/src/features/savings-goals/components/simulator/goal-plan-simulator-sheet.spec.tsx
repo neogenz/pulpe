@@ -18,16 +18,25 @@ jest.mock("@/core/ui/haptics", () => ({
 jest.mock("@/core/ui/amount-field", () => {
   const { Text } = jest.requireActual("react-native");
   return {
-    // Pressing a month's field types 100 into it.
+    // Pressing a month's field types 100 into it; a test sends it another amount.
     AmountField: ({
       label,
       amount,
+      placeholder,
       onChange,
     }: {
       label: string;
       amount: number;
-      onChange: (amount: number) => void;
-    }) => <Text onPress={() => onChange(100)}>{`${label}=${amount}`}</Text>,
+      placeholder: string;
+      onChange: (amount: number | null) => void;
+    }) => (
+      <Text
+        accessibilityHint={placeholder}
+        onPress={(typed: unknown) =>
+          onChange(typed === null || typeof typed === "number" ? typed : 100)
+        }
+      >{`${label}=${amount}`}</Text>
+    ),
   };
 });
 jest.mock("@/core/ui/sheet", () => {
@@ -148,6 +157,38 @@ describe("GoalPlanSimulatorSheet", () => {
       view.getByText(/goals\.simulator\.apply:\{"count":3\}/),
     ).toBeTruthy();
     expect(view.getByText(/goals\.simulator\.verdict\.attained/)).toBeTruthy();
+    // Every month loses the same: one block speaks for all of them.
+    expect(
+      view.getByText(
+        'goals.simulator.thenEach:{"amount":"400","last":"février"}',
+      ),
+    ).toBeTruthy();
+  });
+
+  it("steps the slider from a plan in centimes to a whole amount", async () => {
+    const view = await setup(
+      null,
+      months.map((month) => ({
+        ...month,
+        hasBudget: true,
+        isProvisionable: false,
+        plannedAmount: 333.34,
+        lines: [
+          { budgetLineId: `line-${month.month}`, amount: 333.34 },
+        ] as SavingsGoalPlanMonth["lines"],
+      })),
+    );
+    expect(view.getAllByText(/=333\.34$/)).toHaveLength(3);
+    // What an emptied month goes back to, so its field never reads zero.
+    expect(view.getAllByHintText("333.34")).toHaveLength(3);
+
+    await fireEvent(
+      view.getByLabelText("goals.simulator.amountAccessibility"),
+      "accessibilityAction",
+      { nativeEvent: { actionName: "increment" } },
+    );
+
+    expect(view.getAllByText(/=343$/)).toHaveLength(3);
   });
 
   it("moves the same figure from the slider's accessibility actions", async () => {
@@ -262,6 +303,30 @@ describe("GoalPlanSimulatorSheet", () => {
     expect(view.getByText(/^Décembre 2026.*=100$/)).toBeTruthy();
     expect(view.getByText(/^Janvier 2027.*=550$/)).toBeTruthy();
     expect(view.getByText(/^Février 2027.*=550$/)).toBeTruthy();
+  });
+
+  it.each([
+    ["emptied after its last digit", 5, null],
+    ["put back to what the plan holds", 100, 0],
+  ])("spreads the rest over a month %s", async (_, typed, last) => {
+    const view = await setup();
+    await fireEvent(view.getByText(/^Décembre 2026.*=0$/), "press", typed);
+    await fireEvent(
+      view.getByText(new RegExp(`^Décembre 2026.*=${typed}$`)),
+      "press",
+      last,
+    );
+
+    await fireEvent.press(
+      view.getByText('goals.simulator.redistribute:{"amount":"400"}'),
+    );
+
+    for (const name of [
+      /^Décembre.*=400$/,
+      /^Janvier.*=400$/,
+      /^Février.*=400$/,
+    ])
+      expect(view.getByText(name)).toBeTruthy();
   });
 
   it("offers nothing to spread once every month is typed", async () => {

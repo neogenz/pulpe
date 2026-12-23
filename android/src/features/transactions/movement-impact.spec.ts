@@ -167,6 +167,30 @@ describe("« Déjà sur mon compte » on an edit", () => {
     });
   });
 
+  it("says nothing of what remains when only the check changes", () => {
+    const stored = {
+      id: "tx",
+      kind: "expense",
+      amount: 40,
+      budgetLineId: "rent",
+      checkedAt: null,
+    } as Transaction;
+    const noteOf = (amount: number) =>
+      impactNote(
+        impactOf({
+          lines,
+          transactions: [stored],
+          rollover: 0,
+          replacingId: "tx",
+          draft: { kind: "expense", amount, lineId: "rent", isChecked: true },
+        }),
+        rent,
+      );
+
+    expect(noteOf(40)).toBeNull();
+    expect(noteOf(50)).toMatchObject({ before: 60, after: 50 });
+  });
+
   it("waits for the check once it is taken back, and says nothing when nothing changed", () => {
     const checked = saving("2026-11-10T08:00:00.000Z");
 

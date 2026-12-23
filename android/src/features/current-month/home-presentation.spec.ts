@@ -83,12 +83,15 @@ describe("lineFact rhythm", () => {
 describe("movement wording", () => {
   const now = new Date("2026-08-11T12:00:00.000Z");
 
-  it("names the prévision, else « Imprévu » even for a saving", () => {
+  it("names the prévision, else « Épargne » or « Imprévu »", () => {
     const saving = movement("s", { kind: "saving" });
 
     expect(toPointMovementFact(t, "fr-CH", saving, undefined, false, now)).toBe(
-      "budgets.detail.row.unplanned · aujourd'hui",
+      "home.movements.saving · aujourd'hui",
     );
+    expect(
+      toPointMovementFact(t, "fr-CH", movement("e", {}), undefined, false, now),
+    ).toBe("budgets.detail.row.unplanned · aujourd'hui");
     expect(toPointMovementFact(t, "fr-CH", saving, "Courses", true, now)).toBe(
       "Courses home.toPoint.pointedNow",
     );

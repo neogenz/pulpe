@@ -212,7 +212,9 @@ export function effectOf(
 
 /**
  * What spreading a prévision does to its month: the server deletes it, its
- * movements stay without a prévision, and its first share is a new one.
+ * movements stay without a prévision, and its first share is a new one. The
+ * calculator keeps those movements inside the share, so once there are some its
+ * account figures are wrong: none is announced.
  */
 export function spreadEffect(
   ledger: MonthLedger,
@@ -231,7 +233,14 @@ export function spreadEffect(
     ...freed,
     lines: [...freed.lines, { ...line, amount: share }],
   };
-  return { ...effect, ...impactBetween(ledger, after) };
+  const hasMovements = ledger.transactions.some(
+    (transaction) => transaction.budgetLineId === line.id,
+  );
+  return {
+    ...effect,
+    ...impactBetween(ledger, after),
+    accounts: hasMovements ? [] : effect.accounts,
+  };
 }
 
 /** What a transfer announces: the accounts it moves, the disponible never. */

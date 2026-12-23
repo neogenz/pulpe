@@ -45,7 +45,7 @@ interface GoalPlanApplyRecapProps {
   onDismiss: () => void;
   changes: SavingsPlanSimulatedMonth[];
   goalName: string;
-  progress: Pick<SavingsGoalProgress, "targetAmount" | "months">;
+  progress: Pick<SavingsGoalProgress, "targetAmount" | "targetDate" | "months">;
   currency: SupportedCurrency;
   payDayOfMonth: number | null;
   isApplying: boolean;
