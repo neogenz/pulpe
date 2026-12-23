@@ -530,6 +530,7 @@ export class BudgetDetailsStore {
     return BudgetFormulas.calculateRealizedBalance(
       this.displayBudgetLines(),
       details.transactions,
+      this.previousMonthRollover(),
     );
   });
 

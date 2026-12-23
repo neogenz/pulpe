@@ -349,7 +349,7 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
                   savings: 0,
                   remaining: 900,
                 }),
-                realizedBalance: signal(60),
+                realizedBalance: signal(40),
                 previousMonthRollover: signal(-20),
                 shouldShowSavingsWithdrawalAction: signal(false),
                 hasPrevious: signal(false),
