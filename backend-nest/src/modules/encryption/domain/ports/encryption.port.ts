@@ -16,7 +16,7 @@ export interface EncryptionPort {
   ensureUserDEK(userId: string, clientKey: Buffer): Promise<Buffer>;
   /** Initialize or validate the disposable demo vault with its server-owned fixed key. */
   ensureDemoUserDEK(userId: string): Promise<Buffer>;
-  /** Retrieve cached DEK; skip keyCheck validation. Use after `ensureUserDEK` already ran. */
+  /** Key for reads: rejects a key the canary refuses, tolerates an account without a canary. */
   getUserDEK(userId: string, clientKey: Buffer): Promise<Buffer>;
   /** Wrap a 32-byte secret (an agent's vault key) with MCP_WRAPPING_KEY, base64. */
   wrapSecret(secret: Buffer): string;

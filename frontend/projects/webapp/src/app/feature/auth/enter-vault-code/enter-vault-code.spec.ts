@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideRouter, Router } from '@angular/router';
+import { MatDialog } from '@angular/material/dialog';
 import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
 import { of, throwError } from 'rxjs';
 import { ANALYTICS_EVENTS, API_ERROR_CODES } from 'pulpe-shared';
@@ -17,6 +18,8 @@ import { Logger } from '@core/logging/logger';
 import { AuthSessionService } from '@core/auth/auth-session.service';
 import { PostHogService } from '@core/analytics/posthog';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
+
+import { LogoutDialog } from '@ui/dialogs/logout-dialog';
 
 import EnterVaultCode from './enter-vault-code';
 
@@ -126,6 +129,17 @@ describe('EnterVaultCode', () => {
       expect(hint?.textContent?.trim()).toBe(
         "Si tu coches cette case, tes montants s'ouvriront sans code sur cet appareil. À éviter sur un ordinateur partagé.",
       );
+    });
+  });
+
+  describe('Dialogs left open', () => {
+    it('should close them when the page takes over', async () => {
+      const dialog = TestBed.inject(MatDialog);
+      dialog.open(LogoutDialog);
+
+      TestBed.createComponent(EnterVaultCode);
+
+      await vi.waitFor(() => expect(dialog.openDialogs).toHaveLength(0));
     });
   });
 

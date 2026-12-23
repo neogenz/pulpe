@@ -77,6 +77,7 @@ function selected(view: Awaited<ReturnType<typeof render>>, label: string) {
 }
 
 beforeEach(() => jest.clearAllMocks());
+afterEach(() => jest.useRealTimers());
 
 it("shows the exact French copy of the ticket", async () => {
   const { view } = await open();
@@ -165,6 +166,32 @@ it("posts the message, then thanks, and reports the category without the text", 
   expect(captureEvent).toHaveBeenCalledWith("suggestion_sent", {
     category: "idea",
   });
+});
+
+it("sends once on a double tap, and again after a failure", async () => {
+  // Holds back the render that disables the button until after the second tap.
+  jest.useFakeTimers();
+  let failSend = () => {};
+  jest.mocked(sendSuggestion).mockReturnValueOnce(
+    new Promise((_resolve, reject) => {
+      failSend = () => reject(new Error("offline"));
+    }),
+  );
+  const { view, onSent } = await open();
+
+  await fireEvent.changeText(view.getByLabelText(messageLabel), "hello");
+  await fireEvent.press(view.getByText(sendButton));
+  await fireEvent.press(view.getByText(sendButton));
+  failSend();
+
+  await waitFor(() =>
+    expect(view.getByText(fr.settings.suggestion.error)).toBeTruthy(),
+  );
+  expect(sendSuggestion).toHaveBeenCalledTimes(1);
+
+  await fireEvent.press(view.getByText(sendButton));
+  await waitFor(() => expect(onSent).toHaveBeenCalledTimes(1));
+  expect(sendSuggestion).toHaveBeenCalledTimes(2);
 });
 
 it("omits the category from the event when none was chosen", async () => {

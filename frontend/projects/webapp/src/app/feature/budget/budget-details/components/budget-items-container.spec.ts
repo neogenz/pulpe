@@ -311,6 +311,24 @@ describe('BudgetItemsContainer — separated account sections', () => {
     expect(text).not.toContain('Pas encore de prévision');
   });
 
+  it('does not offer a tag id that no longer has a name', () => {
+    const mockStore = createMockStore();
+    mockStore.budgetDetails.set({
+      id: 'budget-1',
+      budgetLines: [],
+      transactions: [],
+      separatedAccounts: [chantier(['deleted-tag'])],
+    });
+    const fixture = setupComponent(
+      mockStore,
+      createMockDialogService(),
+      { open: vi.fn() },
+      createMockTagStore([]),
+    );
+
+    expect(fixture.componentInstance.availableTags()).toEqual([]);
+  });
+
   it('offers a tag used only on a separated movement, and hides the section a tag filter empties', () => {
     const tagId = privacyTestTag.id;
     const mockStore = createMockStore();

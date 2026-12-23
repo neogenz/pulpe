@@ -104,6 +104,9 @@ describe('Encryption integration (local Supabase)', () => {
   let supabaseEnv: SupabaseEnv;
   let adminClient: SupabaseClient<Database>;
   let encryptionService: AesGcmCryptoService;
+  // A rekey derives the new key while the canary still belongs to the old one,
+  // so this instance sees every vault as canary-less and only derives.
+  let newKeyDerivation: AesGcmCryptoService;
 
   async function initializeTestVault(
     userId: string,
@@ -200,6 +203,16 @@ describe('Encryption integration (local Supabase)', () => {
       mockLogger as any,
       configService,
       repository,
+    );
+    newKeyDerivation = new AesGcmCryptoService(
+      mockLogger as any,
+      configService,
+      {
+        findSaltByUserId: async (userId: string) => ({
+          ...(await repository.findSaltByUserId(userId)),
+          key_check: null,
+        }),
+      } as any,
     );
   });
 
@@ -319,7 +332,7 @@ describe('Encryption integration (local Supabase)', () => {
         })
         .eq('id', budgetId);
 
-      const newDek = await encryptionService.getUserDEK(userId, newClientKey);
+      const newDek = await newKeyDerivation.getUserDEK(userId, newClientKey);
       await encryptionService.reEncryptAllUserData(
         userId,
         oldDek,
@@ -433,7 +446,7 @@ describe('Encryption integration (local Supabase)', () => {
         ])
         .throwOnError();
 
-      const newDek = await encryptionService.getUserDEK(userId, newClientKey);
+      const newDek = await newKeyDerivation.getUserDEK(userId, newClientKey);
       const keyCheck = await encryptionService.reEncryptAllUserData(
         userId,
         oldDek,
@@ -530,7 +543,7 @@ describe('Encryption integration (local Supabase)', () => {
         .in('id', [courantId, chantierId])
         .throwOnError();
 
-      const newDek = await encryptionService.getUserDEK(userId, newClientKey);
+      const newDek = await newKeyDerivation.getUserDEK(userId, newClientKey);
       await encryptionService.reEncryptAllUserData(
         userId,
         oldDek,
@@ -634,7 +647,7 @@ describe('Encryption integration (local Supabase)', () => {
         .eq('id', transactionId)
         .single();
 
-      const newDek = await encryptionService.getUserDEK(userId, newClientKey);
+      const newDek = await newKeyDerivation.getUserDEK(userId, newClientKey);
       await expect(
         encryptionService.reEncryptAllUserData(
           userId,
@@ -926,7 +939,7 @@ describe('Encryption integration (local Supabase)', () => {
       }
 
       // Rekey via authenticated client (same path as production)
-      const newDek = await encryptionService.getUserDEK(userId, newClientKey);
+      const newDek = await newKeyDerivation.getUserDEK(userId, newClientKey);
       await encryptionService.reEncryptAllUserData(
         userId,
         oldDek,
@@ -1026,7 +1039,7 @@ describe('Encryption integration (local Supabase)', () => {
       });
       if (signInError) throw signInError;
 
-      const newDek = await encryptionService.getUserDEK(userId, newClientKey);
+      const newDek = await newKeyDerivation.getUserDEK(userId, newClientKey);
       await encryptionService.reEncryptAllUserData(
         userId,
         oldDek,

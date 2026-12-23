@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { randomUUID } from 'node:crypto';
 import { type INestApplication, VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
@@ -194,6 +195,44 @@ describe('Encryption E2E (local Supabase)', () => {
       .expect(400);
 
     expect(oldKeyRes.body.code).toBe('ERR_ENCRYPTION_KEY_CHECK_FAILED');
+
+    // 7. A read with the old key is refused instead of answering zeros. It needs
+    // a budget: an empty list is returned before any key is derived.
+    const budgetId = randomUUID();
+    const templateId = randomUUID();
+    const { error: templateError } = await adminClient
+      .from('template')
+      .insert({ id: templateId, user_id: testUserId, name: 'encryption e2e' });
+    expect(templateError).toBeNull();
+    const { error: budgetError } = await adminClient
+      .from('monthly_budget')
+      .insert({
+        id: budgetId,
+        user_id: testUserId,
+        month: 1,
+        year: 2030,
+        description: 'encryption e2e',
+        template_id: templateId,
+      });
+    expect(budgetError).toBeNull();
+
+    try {
+      const staleRead = await request(app.getHttpServer())
+        .get('/api/v1/budgets')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .set('X-Client-Key', OLD_CLIENT_KEY_HEX)
+        .expect(400);
+      expect(staleRead.body.code).toBe('ERR_ENCRYPTION_KEY_CHECK_FAILED');
+
+      await request(app.getHttpServer())
+        .get('/api/v1/budgets')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .set('X-Client-Key', NEW_CLIENT_KEY_HEX)
+        .expect(200);
+    } finally {
+      await adminClient.from('monthly_budget').delete().eq('id', budgetId);
+      await adminClient.from('template').delete().eq('id', templateId);
+    }
   }, 30_000);
 
   it('returns 400 when change-pin with wrong old key', async () => {

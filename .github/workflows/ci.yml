@@ -577,7 +577,7 @@ jobs:
     name: 🍎 iOS Tests
     # Same image and Xcode as the App Store archive (ios-distribute.yml).
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 45
     needs: [classify]
     if: needs.classify.outputs.ios == 'true'
     steps:
@@ -638,6 +638,9 @@ jobs:
         env:
           NSUnbufferedIO: "YES"
         run: |
+          # Swift Testing prints this total only once every test has run.
+          ALL_TESTS_RAN='Test run with [0-9]+ tests? in [0-9]+ suites?'
+
           # Workaround: xcodebuild hangs after tests on Xcode 26+ (actions/runner-images#13143)
           touch test-output.log
           # PulpeLocal compile l'app et le widget puis exécute PulpeTests.
@@ -655,11 +658,10 @@ jobs:
           tail -f test-output.log | grep --line-buffered -E '(✔|✘|Test Case|passed|failed|error:|Suite|TEST SUCCEEDED|TEST FAILED)' &
           TAIL_PID=$!
 
-          # Wait for test completion or timeout (13 min, leaving time for the smoke).
-          ELAPSED=0
+          # Wait for test completion or timeout: a slow runner spends up to 18 min on the build alone.
           LAST_SIZE=0
           IDLE=0
-          while kill -0 $XCODE_PID 2>/dev/null && [ $ELAPSED -lt 780 ]; do
+          while kill -0 $XCODE_PID 2>/dev/null && [ $SECONDS -lt 1800 ]; do
             if grep -q '\*\* TEST SUCCEEDED \*\*\|\*\* TEST FAILED \*\*' test-output.log 2>/dev/null; then
               echo "📋 Tests finished, cleaning up xcodebuild..."
               sleep 5
@@ -667,12 +669,12 @@ jobs:
             fi
 
             # Workaround: detect xcodebuild post-test hang (Xcode 26+ #13143).
-            # If log stops growing for 60s after suites have passed, treat as hang.
+            # If log stops growing for 60s after the last test, treat as hang.
             CURRENT_SIZE=$(wc -c < test-output.log 2>/dev/null || echo 0)
             if [ "$CURRENT_SIZE" = "$LAST_SIZE" ]; then
               IDLE=$((IDLE + 10))
-              if [ "$IDLE" -ge 60 ] && grep -q '✔ Suite' test-output.log 2>/dev/null && ! grep -q '✘' test-output.log 2>/dev/null; then
-                echo "📋 No log activity for ${IDLE}s after passing suites — xcodebuild hung, proceeding"
+              if [ "$IDLE" -ge 60 ] && grep -Eq "$ALL_TESTS_RAN (passed|failed)" test-output.log; then
+                echo "📋 No log activity for ${IDLE}s after the last test — xcodebuild hung, proceeding"
                 break
               fi
             else
@@ -681,32 +683,18 @@ jobs:
             fi
 
             sleep 10
-            ELAPSED=$((ELAPSED + 10))
           done
 
           kill $TAIL_PID 2>/dev/null || true
           kill $XCODE_PID 2>/dev/null || true
 
-          if grep -q '\*\* TEST SUCCEEDED \*\*' test-output.log; then
-            echo "✅ All tests passed"
-            exit 0
-          elif grep -q '\*\* TEST FAILED \*\*' test-output.log; then
+          if grep -q '\*\* TEST FAILED \*\*' test-output.log; then
             echo "❌ Tests failed"
             exit 1
-          elif grep -q '✘' test-output.log; then
-            echo "❌ Test failures detected (✘ found in output)"
-            exit 1
-          elif grep -q '✔' test-output.log && ! grep -q '✘' test-output.log; then
-            PASS_COUNT=$(grep -c '✔' test-output.log || echo 0)
-            echo "⚠️ xcodebuild hung before writing summary — ${PASS_COUNT} tests passed, no failures detected"
-            if [ "$PASS_COUNT" -lt 50 ]; then  # ~120 tests currently — 50 catches partial runs
-              echo "❌ Too few tests passed (${PASS_COUNT}) — likely hung before completing suite"
-              exit 1
-            fi
-            exit 0
+          elif grep -Eq "\*\* TEST SUCCEEDED \*\*|$ALL_TESTS_RAN passed" test-output.log; then
+            echo "✅ All tests passed"
           else
-            echo "⚠️ Could not determine test outcome"
-            tail -30 test-output.log
+            echo "❌ The run stopped before its last test"
             exit 1
           fi
 

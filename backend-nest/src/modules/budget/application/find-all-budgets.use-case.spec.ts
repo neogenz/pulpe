@@ -1,7 +1,10 @@
 import { describe, it, expect, beforeEach, mock, spyOn } from 'bun:test';
 import { BudgetFormulas } from 'pulpe-shared';
 import { FindAllBudgetsUseCase } from './find-all-budgets.use-case';
-import type { BudgetRepositoryPort } from '../domain/ports/budget-repository.port';
+import type {
+  BudgetDataForRecalc,
+  BudgetRepositoryPort,
+} from '../domain/ports/budget-repository.port';
 import type { Budget } from '../domain/budget.entity';
 
 /**
@@ -52,13 +55,10 @@ describe('FindAllBudgetsUseCase — persist-delta / read-time-rollover contract'
   let useCase: FindAllBudgetsUseCase;
   let mockRepo: {
     fetchAllBudgets: ReturnType<typeof mock>;
-    fetchSideAccounts: ReturnType<typeof mock>;
+    fetchBudgetsDataForRecalc: ReturnType<typeof mock>;
   };
   let mockCache: { getOrSet: ReturnType<typeof mock> };
   let mockSparse: { execute: ReturnType<typeof mock> };
-  let mockRecalculate: {
-    calculateEndingBalance: ReturnType<typeof mock>;
-  };
   let mockLogger: {
     info: ReturnType<typeof mock>;
     debug: ReturnType<typeof mock>;
@@ -72,17 +72,34 @@ describe('FindAllBudgetsUseCase — persist-delta / read-time-rollover contract'
   const FEB = makeBudget('budget-feb', 2, 2026, 400);
   const MAR = makeBudget('budget-mar', 3, 2026, -100);
 
-  // Per-month delta returned by the formula (mirrors what's persisted).
+  // Per-month delta given by the month's movements (mirrors what's persisted).
   const DELTA_BY_BUDGET: Record<string, number> = {
     'budget-jan': 500,
     'budget-feb': 400,
     'budget-mar': -100,
   };
 
+  const monthEndingOn = (delta: number): BudgetDataForRecalc => ({
+    budgetLines: [],
+    transactions: [
+      {
+        kind: delta < 0 ? 'expense' : 'income',
+        amount: Math.abs(delta),
+        budgetLineId: null,
+      },
+    ],
+  });
+
   beforeEach(() => {
     mockRepo = {
       fetchAllBudgets: mock(() => Promise.resolve([JAN, FEB, MAR])),
-      fetchSideAccounts: mock(() => Promise.resolve([])),
+      fetchBudgetsDataForRecalc: mock((budgetIds: string[]) =>
+        Promise.resolve(
+          new Map(
+            budgetIds.map((id) => [id, monthEndingOn(DELTA_BY_BUDGET[id])]),
+          ),
+        ),
+      ),
     };
 
     mockCache = {
@@ -90,12 +107,6 @@ describe('FindAllBudgetsUseCase — persist-delta / read-time-rollover contract'
     };
 
     mockSparse = { execute: mock(() => Promise.resolve([])) };
-
-    mockRecalculate = {
-      calculateEndingBalance: mock((budgetId: string) =>
-        Promise.resolve(DELTA_BY_BUDGET[budgetId]),
-      ),
-    };
 
     mockLogger = {
       info: mock(() => {}),
@@ -108,7 +119,6 @@ describe('FindAllBudgetsUseCase — persist-delta / read-time-rollover contract'
       mockRepo as unknown as BudgetRepositoryPort,
       mockCache as never,
       mockSparse as never,
-      mockRecalculate as never,
       mockLogger as never,
     );
   });
@@ -129,19 +139,6 @@ describe('FindAllBudgetsUseCase — persist-delta / read-time-rollover contract'
     expect(byId['budget-jan'].remaining).toBe(500); // 500 + 0
     expect(byId['budget-feb'].remaining).toBe(900); // 400 + 500
     expect(byId['budget-mar'].remaining).toBe(800); // -100 + 900
-  });
-
-  it('reads the accounts once and passes them to every month', async () => {
-    const accounts: unknown[] = [];
-    mockRepo.fetchSideAccounts = mock(() => Promise.resolve(accounts));
-    await useCase.execute(fakeUser as never);
-
-    expect(mockRepo.fetchSideAccounts).toHaveBeenCalledTimes(1);
-    const calls = mockRecalculate.calculateEndingBalance.mock.calls;
-    expect(calls).toHaveLength(3);
-    for (const [, passed] of calls as unknown[][]) {
-      expect(passed).toBe(accounts);
-    }
   });
 
   it('should never store rollover into endingBalance — persisted column stays the month delta', async () => {

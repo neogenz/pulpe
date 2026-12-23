@@ -66,6 +66,23 @@ struct SuggestionViewModelTests {
     }
 
     @Test
+    func send_whileAlreadySending_submitsOnce() async {
+        let recorder = SuggestionRecorder()
+        let viewModel = makeViewModel(recorder: recorder)
+        viewModel.updateMessage("Bravo")
+        viewModel.dependencies.submit = { submission in
+            try await recorder.submit(submission)
+            // Second tap while the first send is still running.
+            guard await recorder.submissions.count == 1 else { return }
+            #expect(!(await viewModel.send()))
+        }
+
+        #expect(await viewModel.send())
+
+        #expect(recorder.submissions.count == 1)
+    }
+
+    @Test
     func send_withoutCategory_tracksNoProperty() async {
         let recorder = SuggestionRecorder()
         let viewModel = makeViewModel(recorder: recorder)
