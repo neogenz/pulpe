@@ -4,15 +4,32 @@ import {
   computed,
   inject,
 } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { TranslocoPipe } from '@jsverse/transloco';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { type Tag } from 'pulpe-shared';
 import { TagStore } from '@core/tag';
 import { BaseLoading } from '@ui/loading';
 import { StateCard } from '@ui/state-card/state-card';
+import {
+  TagNameDialog,
+  type TagNameDialogData,
+} from './components/tag-name-dialog';
+import { SettingsDialogService } from './settings-dialog.service';
 
 @Component({
   selector: 'pulpe-tags-settings-page',
-  imports: [MatIconModule, TranslocoPipe, BaseLoading, StateCard],
+  imports: [
+    MatButtonModule,
+    MatIconModule,
+    MatMenuModule,
+    TranslocoPipe,
+    BaseLoading,
+    StateCard,
+  ],
   template: `
     <div
       class="flex flex-col gap-8 w-full max-w-5xl min-w-0 pb-8"
@@ -26,9 +43,7 @@ import { StateCard } from '@ui/state-card/state-card';
           <p class="text-body-medium text-on-surface-variant mt-1">
             {{ 'settings.tags.description' | transloco }}
           </p>
-          @if (
-            store.tags.status() !== 'loading' && store.tags.status() !== 'error'
-          ) {
+          @if (!store.tags.isInitialLoading() && !hasFailed()) {
             <p
               class="text-body-medium text-on-surface-variant mt-1"
               data-testid="tag-counter"
@@ -42,58 +57,94 @@ import { StateCard } from '@ui/state-card/state-card';
             </p>
           }
         </div>
+        <div class="flex gap-2 items-center shrink-0 ml-auto">
+          <button
+            matButton="filled"
+            class="shrink-0"
+            [disabled]="!canCreate()"
+            (click)="onCreate()"
+            data-testid="create-tag-button"
+          >
+            <mat-icon>add</mat-icon>
+            {{ 'settings.tags.create' | transloco }}
+          </button>
+        </div>
       </header>
 
-      @switch (store.tags.status()) {
-        @case ('loading') {
-          <pulpe-base-loading
-            [message]="'settings.tags.loading' | transloco"
-            size="large"
-            testId="tags-loading"
-          />
-        }
-        @case ('error') {
-          <pulpe-state-card
-            variant="error"
-            [title]="'settings.tags.errorTitle' | transloco"
-            [message]="'settings.tags.errorMessage' | transloco"
-            [actionLabel]="'common.retry' | transloco"
-            (action)="store.tags.reload()"
-            testId="tags-error"
-          />
-        }
-        @default {
-          @if (tagCount() === 0) {
-            <pulpe-state-card
-              variant="empty"
-              [title]="'settings.tags.emptyTitle' | transloco"
-              [message]="'settings.tags.emptyMessage' | transloco"
-              testId="tags-empty"
-            />
-          } @else {
-            <ul
-              class="rounded-2xl border border-outline-variant overflow-hidden divide-y divide-outline-variant"
-              [attr.aria-label]="'settings.tags.listLabel' | transloco"
-              data-testid="tags-list"
+      @if (store.tags.isInitialLoading()) {
+        <pulpe-base-loading
+          [message]="'settings.tags.loading' | transloco"
+          size="large"
+          testId="tags-loading"
+        />
+      } @else if (hasFailed()) {
+        <pulpe-state-card
+          variant="error"
+          [title]="'settings.tags.errorTitle' | transloco"
+          [message]="'settings.tags.errorMessage' | transloco"
+          [actionLabel]="'common.retry' | transloco"
+          (action)="store.tags.reload()"
+          testId="tags-error"
+        />
+      } @else if (tagCount() === 0) {
+        <pulpe-state-card
+          variant="empty"
+          [title]="'settings.tags.emptyTitle' | transloco"
+          [message]="'settings.tags.emptyMessage' | transloco"
+          testId="tags-empty"
+        />
+      } @else {
+        <ul
+          class="rounded-2xl border border-outline-variant overflow-hidden divide-y divide-outline-variant"
+          [attr.aria-label]="'settings.tags.listLabel' | transloco"
+          data-testid="tags-list"
+        >
+          @for (tag of store.tags.value() ?? []; track tag.id) {
+            <li
+              class="flex items-center gap-4 min-h-16 px-5 py-3 bg-surface-container-low"
+              data-testid="tag-row"
             >
-              @for (tag of store.tags.value() ?? []; track tag.id) {
-                <li
-                  class="flex items-center gap-4 min-h-16 px-5 py-3 bg-surface-container-low"
-                  data-testid="tag-row"
+              <mat-icon class="text-on-surface-variant!" aria-hidden="true"
+                >sell</mat-icon
+              >
+              <span
+                class="ph-no-capture amounts-visible text-body-large break-words min-w-0 flex-1"
+                data-testid="tag-name"
+              >
+                {{ tag.name }}
+              </span>
+              <button
+                matIconButton
+                [matMenuTriggerFor]="actions"
+                [attr.aria-label]="
+                  'settings.tags.menu' | transloco: { name: tag.name }
+                "
+                data-testid="tag-menu-button"
+              >
+                <mat-icon>more_vert</mat-icon>
+              </button>
+              <mat-menu #actions="matMenu" xPosition="before">
+                <button
+                  mat-menu-item
+                  (click)="onRename(tag)"
+                  data-testid="rename-tag-action"
                 >
-                  <mat-icon class="text-on-surface-variant!" aria-hidden="true"
-                    >sell</mat-icon
-                  >
-                  <span
-                    class="ph-no-capture amounts-visible text-body-large break-words min-w-0"
-                  >
-                    {{ tag.name }}
-                  </span>
-                </li>
-              }
-            </ul>
+                  <mat-icon>edit</mat-icon>
+                  <span>{{ 'settings.tags.rename' | transloco }}</span>
+                </button>
+                <button
+                  mat-menu-item
+                  class="warn-theme"
+                  (click)="onDelete(tag)"
+                  data-testid="delete-tag-action"
+                >
+                  <mat-icon>delete</mat-icon>
+                  <span>{{ 'common.delete' | transloco }}</span>
+                </button>
+              </mat-menu>
+            </li>
           }
-        }
+        </ul>
       }
     </div>
   `,
@@ -107,7 +158,52 @@ import { StateCard } from '@ui/state-card/state-card';
 })
 export default class TagsSettingsPage {
   protected readonly store = inject(TagStore);
+  readonly #dialog = inject(MatDialog);
+  readonly #dialogs = inject(SettingsDialogService);
+  readonly #snackBar = inject(MatSnackBar);
+  readonly #transloco = inject(TranslocoService);
+
   protected readonly tagCount = computed(
     () => this.store.tags.value()?.length ?? 0,
   );
+  // A failed refresh keeps showing the list already on screen.
+  protected readonly hasFailed = computed(
+    () => this.store.tags.status() === 'error' && !this.store.tags.hasValue(),
+  );
+  protected readonly canCreate = computed(() => this.store.tags.hasValue());
+
+  protected onCreate(): void {
+    this.#openNameDialog({
+      save: async (name) => (await this.store.addTag(name)).error ?? null,
+    });
+  }
+
+  protected onRename(tag: Tag): void {
+    this.#openNameDialog({
+      tag,
+      save: (name) => this.store.renameTag(tag.id, name),
+    });
+  }
+
+  protected async onDelete(tag: Tag): Promise<void> {
+    if (!(await this.#dialogs.confirmTagDeletion(tag.name))) return;
+
+    const failure = await this.store.deleteTag(tag.id);
+    this.#snackBar.open(
+      failure ?? this.#transloco.translate('settings.tags.deleteSuccess'),
+      this.#transloco.translate('common.close'),
+      {
+        duration: 4000,
+        panelClass: failure ? ['pulpe-snackbar-error'] : [],
+      },
+    );
+  }
+
+  #openNameDialog(data: TagNameDialogData): void {
+    this.#dialog.open(TagNameDialog, {
+      data,
+      width: '400px',
+      maxWidth: '90vw',
+    });
+  }
 }

@@ -15,6 +15,9 @@ function matchesExpectedBusinessNoise(
   if (status === 429) {
     return true;
   }
+  if (status === 409) {
+    return code === API_ERROR_CODES.TAG_ALREADY_EXISTS;
+  }
   if (status !== 400) {
     return false;
   }

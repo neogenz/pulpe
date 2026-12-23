@@ -103,4 +103,31 @@ struct BiometricDefaultValidateKeyTests {
         #expect(unlocked == true)
         #expect(manager.isEnabled == true, "handleStaleKey must not run: the enrollment survives")
     }
+
+    /// The backend throttler sends no `ERR_` code, only `HTTP_429`.
+    @Test("attemptUnlock on a throttled validate-key leaves Face ID enrolled")
+    func attemptUnlock_rateLimited_keepsBiometricEnabled() async {
+        InterceptingURLProtocol.requestHandler = { request in
+            let body = Data(
+                #"{"success":false,"code":"HTTP_429","message":"ThrottlerException: Too Many Requests"}"#.utf8
+            )
+            return (makeHTTPResponse(for: request, statusCode: 429), body)
+        }
+        defer { InterceptingURLProtocol.requestHandler = nil }
+
+        let manager = BiometricManager(
+            preferenceStore: AppStateTestFactory.biometricEnabledStore(),
+            clientKeyManager: .shared,
+            capability: { true },
+            authenticate: {},
+            resolveKey: { self.clientKey },
+            validateKey: makeValidateClosure()
+        )
+        manager.hydrate(true)
+
+        let unlocked = await manager.attemptUnlock()
+
+        #expect(unlocked == true)
+        #expect(manager.isEnabled == true, "Too many attempts says nothing about the key")
+    }
 }

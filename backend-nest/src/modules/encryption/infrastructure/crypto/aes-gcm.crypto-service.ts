@@ -312,12 +312,15 @@ export class AesGcmCryptoService {
     const salt = Buffer.from(row.salt, 'hex');
     const dek = this.#deriveDEK(clientKey, salt, userId);
 
-    // Invariant: only a canary-validated DEK enters the cache. On failure the
-    // derived DEK is still returned (reads keep their fallback-0 UX) but never
-    // cached, so a concurrent write re-derives and rejects the key instead of
-    // encrypting under a wrong DEK.
-    if (!row.key_check || !this.validateKeyCheck(row.key_check, dek)) {
-      return dek;
+    // No canary yet (vault being set up): tolerated, but never cached.
+    if (!row.key_check) return dek;
+    if (!this.validateKeyCheck(row.key_check, dek)) {
+      dek.fill(0);
+      throw new BusinessException(
+        ERROR_DEFINITIONS.ENCRYPTION_KEY_CHECK_FAILED,
+        undefined,
+        { userId, operation: 'getUserDEK.key_check_failed' },
+      );
     }
 
     this.#dekCache.set(cacheKey, {

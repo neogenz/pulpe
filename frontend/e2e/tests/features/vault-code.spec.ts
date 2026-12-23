@@ -698,6 +698,43 @@ test.describe('Vault Code', () => {
     });
   });
 
+  // --- Vault code changed on another device ---
+
+  test.describe('Stale key', () => {
+    test('lands on the PIN screen and closes the open dialog when the server refuses the stored key', async ({
+      authenticatedPage,
+    }) => {
+      await authenticatedPage.route(
+        '**/api/v1/transactions/search*',
+        (route: Route) =>
+          route.fulfill({
+            status: 400,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              success: false,
+              statusCode: 400,
+              error: 'EncryptionException',
+              code: 'ERR_ENCRYPTION_KEY_CHECK_FAILED',
+              message: 'Key check failed',
+            }),
+          }),
+      );
+      await authenticatedPage.goto('/budget');
+      await authenticatedPage.getByTestId('search-transactions-btn').click();
+
+      await authenticatedPage
+        .getByRole('dialog')
+        .getByRole('textbox')
+        .fill('Courses');
+
+      await expect(authenticatedPage).toHaveURL(/\/enter-vault-code/);
+      await expect(
+        authenticatedPage.getByTestId('enter-vault-code-page'),
+      ).toBeVisible();
+      await expect(authenticatedPage.getByRole('dialog')).toHaveCount(0);
+    });
+  });
+
   // --- Scenario E: Non-regression email/password ---
 
   test.describe('Non-regression', () => {
