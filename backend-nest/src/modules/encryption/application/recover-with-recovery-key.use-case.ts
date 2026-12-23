@@ -3,6 +3,7 @@ import { type InfoLogger, InjectInfoLogger } from '@common/logger';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
+import { CacheService } from '@modules/cache/cache.service';
 import { AesGcmCryptoService } from '../infrastructure/crypto/aes-gcm.crypto-service';
 import {
   REVOKE_AGENT_CONNECTIONS_PORT,
@@ -13,6 +14,7 @@ import {
 export class RecoverWithRecoveryKeyUseCase {
   constructor(
     private readonly cryptoService: AesGcmCryptoService,
+    private readonly cacheService: CacheService,
     @Inject(REVOKE_AGENT_CONNECTIONS_PORT)
     private readonly agentConnections: RevokeAgentConnectionsPort,
     @InjectInfoLogger(RecoverWithRecoveryKeyUseCase.name)
@@ -27,12 +29,11 @@ export class RecoverWithRecoveryKeyUseCase {
     accessToken: string,
   ): Promise<void> {
     try {
-      await this.cryptoService.recoverWithKey(
-        userId,
-        recoveryKey,
-        newClientKey,
-        supabase,
-      );
+      await this.cryptoService
+        .recoverWithKey(userId, recoveryKey, newClientKey, supabase)
+        // For up to 30 s, a device still on the old PIN would be served budgets
+        // from the cache. Also on failure: the key may have changed before it.
+        .finally(() => this.cacheService.invalidateForUser(userId));
     } catch (error) {
       if (error instanceof BusinessException) {
         throw error;

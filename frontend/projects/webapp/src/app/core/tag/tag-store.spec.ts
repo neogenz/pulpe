@@ -235,6 +235,7 @@ describe('TagStore over the real tags cache', () => {
   let store: TagStore;
   let serverTags: Tag[];
   const deleteRequest = vi.fn();
+  const renameRequest = vi.fn();
 
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -252,6 +253,7 @@ describe('TagStore over the real tags cache', () => {
           useValue: {
             get$: () => of({ data: serverTags, success: true }),
             delete$: deleteRequest,
+            patch$: renameRequest,
           },
         },
         { provide: BudgetApi, useValue: { cache: budgetCache } },
@@ -282,6 +284,25 @@ describe('TagStore over the real tags cache', () => {
     await settle();
     expect(store.tags.value()).toEqual([mockTags[1]]);
   });
+
+  it.each([
+    ['ERR_TAG_NOT_FOUND', 404],
+    ['ERR_TAG_ALREADY_EXISTS', 409],
+  ])(
+    'should catch up with another device after a %s refusal, the old list staying on screen',
+    async (code, status) => {
+      renameRequest.mockImplementation(() => {
+        serverTags = [mockTags[1]];
+        return throwError(() => new ApiError('', code, status, undefined));
+      });
+      vi.setSystemTime(Date.now() + TEN_MINUTES_MS + 1);
+
+      expect(await store.renameTag('tag-1', 'Sorties')).toBeTruthy();
+      expect(store.tags.value()).toEqual(mockTags);
+      await settle();
+      expect(store.tags.value()).toEqual([mockTags[1]]);
+    },
+  );
 
   it('should still clean up a deletion that a later one overtook', async () => {
     const first = new Subject<{ success: true; message: string }>();

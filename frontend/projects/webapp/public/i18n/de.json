@@ -734,7 +734,7 @@
     "searchPrompt": "In deinen Budgets suchen",
     "searchMinChars": "Gib mindestens 2 Zeichen ein oder wähl einen Tag",
     "lockedAmounts": "Beträge gesperrt",
-    "estimatedBalanceTooltip": "Dieser Saldo zählt die abgehakten Einnahmen zusammen und zieht die abgehakten Ausgaben und das abgehakte Sparen ab. Er ändert sich mit jedem Abhaken; vergleich ihn mit deiner Banking-App.",
+    "estimatedBalanceTooltip": "Dieser Saldo beginnt mit dem Übertrag aus dem Vormonat, zählt die abgehakten Einnahmen dazu und zieht die abgehakten Ausgaben und das abgehakte Sparen ab. Er ändert sich mit jedem Abhaken; vergleich ihn mit deiner Banking-App.",
     "lockedAmountsTooltip": "Beträge gesperrt",
     "viewTransactionsCount": "{{ label }} ansehen",
     "snackbar": {

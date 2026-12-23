@@ -734,7 +734,7 @@
     "searchPrompt": "Search your budgets",
     "searchMinChars": "Type at least 2 characters or pick a tag",
     "lockedAmounts": "Amounts locked",
-    "estimatedBalanceTooltip": "This balance adds up the income you checked and subtracts the expenses and savings you checked. It moves with every check; compare it with your banking app.",
+    "estimatedBalanceTooltip": "This balance starts from last month's carry-over, adds the income you checked and subtracts the expenses and savings you checked. It moves with every check; compare it with your banking app.",
     "lockedAmountsTooltip": "Amounts locked",
     "viewTransactionsCount": "See the {{ label }}",
     "snackbar": {

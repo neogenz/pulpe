@@ -1,5 +1,6 @@
 import { Service, computed, inject } from '@angular/core';
 import {
+  API_ERROR_CODES,
   type Tag,
   type TagCreate,
   type TagDeleteResponse,
@@ -146,6 +147,16 @@ export class TagStore {
 
   #failureReason(context: string, error: unknown): string {
     this.#logger.error(context, error);
+    // The list shown is out of date when another device took this name or
+    // deleted this tag.
+    if (
+      isApiError(error) &&
+      (error.code === API_ERROR_CODES.TAG_ALREADY_EXISTS ||
+        error.code === API_ERROR_CODES.TAG_NOT_FOUND)
+    ) {
+      // Not `invalidate`: it empties a list loaded more than 10 minutes ago.
+      this.tags.reload();
+    }
     return isApiError(error)
       ? this.#errorLocalizer.localizeApiError(error)
       : this.#transloco.translate('apiError.generic');

@@ -24,6 +24,7 @@ import { AesGcmCryptoService } from './infrastructure/crypto/aes-gcm.crypto-serv
 import { SupabaseEncryptionKeyRepository } from './infrastructure/persistence/supabase-encryption-key.repository';
 import { SupabaseService } from '@modules/supabase/supabase.service';
 import { ENCRYPTION_KEY_REPOSITORY } from './domain/ports/encryption-key-repository.port';
+import { CacheService } from '@modules/cache/cache.service';
 import { REVOKE_AGENT_CONNECTIONS_PORT } from '@modules/mcp/domain/ports/revoke-agent-connections.port';
 import { GlobalExceptionFilter } from '@common/filters/global-exception.filter';
 import { AuthGuard } from '@common/guards/auth.guard';
@@ -168,6 +169,10 @@ async function bootstrapApp(
       {
         provide: REVOKE_AGENT_CONNECTIONS_PORT,
         useValue: { revokeAll: async () => undefined },
+      },
+      {
+        provide: CacheService,
+        useValue: { invalidateForUser: async () => undefined },
       },
       { provide: SupabaseService, useValue: supabaseServiceMock },
       {

@@ -166,8 +166,11 @@ describe('clientKeyInterceptor', () => {
       );
     });
 
-    it('does the same on a write', () => {
-      const { req } = send('DELETE', '/users/account');
+    it.each([
+      ['DELETE', '/users/account'],
+      ['POST', '/encryption/regenerate-recovery'],
+    ] as const)('does the same on a write (%s %s)', (method, path) => {
+      const { req } = send(method, path);
 
       req.flush(staleKeyBody, badRequest);
 

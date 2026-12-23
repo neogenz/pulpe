@@ -49,7 +49,7 @@ Interceptor (`http-error-interceptor.ts`):
 
 `ApiError` with **`status === 0`** is **NOT** filtered, unlike `HttpErrorResponse` with status 0.
 A zero-status `ApiError` means a Zod parse failure or a generic JS failure — a real bug worth
-reporting. The comment at `http-expected-business-noise.ts:33-37` says so; do not "simplify" the
+reporting. The comment in `isExpectedBusinessHttpError` says so; do not "simplify" the
 two paths into one.
 
 ## Always

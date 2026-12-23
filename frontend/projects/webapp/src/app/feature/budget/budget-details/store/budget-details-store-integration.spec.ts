@@ -1701,7 +1701,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       mockBudgetApi.getBudgetWithDetails$ = vi.fn().mockReturnValue(
         of(
           createMockBudgetDetailsResponse({
-            budget: { id: mockBudgetId },
+            budget: { id: mockBudgetId, rollover: 500 },
             budgetLines: [
               checkedIncome,
               uncheckedIncome,
@@ -1717,8 +1717,8 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       TestBed.tick();
       await waitForResourceStable();
 
-      // Realized balance: checked income (5000) - checked expenses (1500) - checked transactions (200) = 3300
-      expect(service.realizedBalance()).toBe(3300);
+      // Checked income (5000) - checked expenses (1500) - checked transactions (200) + carry-over (500)
+      expect(service.realizedBalance()).toBe(3800);
     });
 
     it('should calculate realized expenses based on checked items only', async () => {
