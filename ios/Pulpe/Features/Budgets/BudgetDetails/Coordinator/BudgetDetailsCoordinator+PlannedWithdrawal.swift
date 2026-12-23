@@ -2,9 +2,8 @@ import Foundation
 
 /// Pointing an announced savings-goal withdrawal (PUL-329). Same gesture as every
 /// other line, but the line itself is never checked: the server refuses to check a
-/// live source, and a checked source would count the income twice. Pointing
-/// realizes it instead, with one allocated Réel for what is left; un-pointing deletes
-/// that Réel, which returns the money to the goal.
+/// live source. Pointing realizes it instead, with one allocated Réel for what is
+/// left; un-pointing deletes that Réel, which returns the money to the goal.
 extension BudgetDetailsCoordinator {
     /// What the screen still has to do once the gesture has been handled here.
     enum PlannedWithdrawalPointOutcome: Equatable {
