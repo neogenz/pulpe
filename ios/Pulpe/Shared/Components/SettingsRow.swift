@@ -37,6 +37,8 @@ struct SettingsRow: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            // A `Link` centres its text once it wraps.
+            .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
 
             if let value {

@@ -55,7 +55,7 @@ struct SavingsGoalDetailView: View {
         Group {
             if viewModel.isLoading, viewModel.progress == nil {
                 SavingsGoalDetailSkeletonView(
-                    hasNote: currentGoal.status == .active && currentGoal.targetDate != nil,
+                    goal: currentGoal,
                     lastRead: store.progressById[goal.id].map {
                         GoalHeroPresentation(progress: $0, status: currentGoal.status, currency: currency)
                     }

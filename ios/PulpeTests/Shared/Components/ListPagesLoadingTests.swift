@@ -148,6 +148,10 @@ struct ListPagesLoadingTests {
         }
 
         let title = try #require(shot.firstInk(columns: 26..<130)).upperBound
+        // Only what the page has read is dark ink under its title: still loading, it would compare to itself.
+        try #require(
+            shot.hasInk(columns: 0..<shot.width, rows: title + 1..<shot.height) == (content != .loading)
+        )
         // Past a block's rounded corner, and taller than a line of text.
         let firstBlock = try #require(shot.firstBlock(below: title + 1, x: 44, rows: 40))
         return Anchors(title: title, firstBlock: firstBlock)
@@ -172,6 +176,8 @@ struct ListPagesLoadingTests {
         defer { months.releaseSparse() }
         let assets = MockAssetService()
         if content == .empty { assets.stubbedNetWorth = TestDataFactory.makeNetWorth(assets: [], categories: []) }
+        let assetStore = AssetStore(service: assets)
+        if content != .loading { await assetStore.forceRefresh() }
 
         let defaults = try #require(UserDefaults(suiteName: "ListPagesLoadingTests"))
         defaults.set(true, forKey: SavingsGoalsIntroGate.storageKey)
@@ -183,7 +189,7 @@ struct ListPagesLoadingTests {
             .environment(UserSettingsStore())
             .environment(UIPreferencesState())
             .environment(CurrentMonthStore())
-            .environment(AssetStore(service: assets))
+            .environment(assetStore)
             .environment(FeatureFlagsStore())
             .environment(ToastManager())
             .defaultAppStorage(defaults)
@@ -211,7 +217,7 @@ struct ListPagesLoadingTests {
         createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
     )
 
-    private struct Templates: TemplateServicing {
+    struct Templates: TemplateServicing {
         let content: Content
 
         func getAllTemplates() async throws -> [BudgetTemplate] {

@@ -37,7 +37,7 @@ struct TemplateDetailsView: View {
     @State var showDeleteConfirmation = false
 
     init(
-        templateId: String, listedName: String? = nil, templateService: any TemplateServicing = TemplateService.shared
+        templateId: String, listedName: String?, templateService: any TemplateServicing = TemplateService.shared
     ) {
         self.templateId = templateId
         self.listedName = listedName
@@ -317,7 +317,7 @@ struct TemplateDetailsSkeletonView: View {
 
 #Preview {
     NavigationStack {
-        TemplateDetailsView(templateId: "test")
+        TemplateDetailsView(templateId: "test", listedName: nil)
     }
     .environment(UserSettingsStore())
     .environment(BudgetListStore())

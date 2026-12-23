@@ -268,18 +268,25 @@ final class CreateBudgetViewModel {
     private(set) var templateLineCounts: [String: Int] = [:]
     var selectedTemplateId: String?
 
-    private(set) var isLoadingTemplates = false
+    /// True before the first read too: a page must not say « no template » as it opens.
+    private(set) var isLoadingTemplates = true
     private(set) var isCreating = false
     var error: Error?
 
-    private let templateService = TemplateService.shared
+    private let templateService: any TemplateServicing
     private let budgetService = BudgetService.shared
 
     private let existingPeriods: Set<BudgetPeriod>
 
-    init(month: Int, year: Int, existingPeriods: Set<BudgetPeriod> = []) {
+    init(
+        month: Int,
+        year: Int,
+        existingPeriods: Set<BudgetPeriod> = [],
+        templateService: any TemplateServicing = TemplateService.shared
+    ) {
         self.period = BudgetPeriod(month: month, year: year)
         self.existingPeriods = existingPeriods
+        self.templateService = templateService
     }
 
     var monthYearFormatted: String {

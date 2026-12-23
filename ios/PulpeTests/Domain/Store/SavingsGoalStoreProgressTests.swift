@@ -7,11 +7,12 @@ import Testing
 @Suite("SavingsGoalStore progressions")
 struct SavingsGoalStoreProgressTests {
     private func makeGoal(
-        id: String, targetAmount: Decimal = 1_000, targetDate: String = "2099-01-01"
+        id: String, targetAmount: Decimal = 1_000, targetDate: String = "2099-01-01", initialAmount: Decimal? = nil
     ) -> SavingsGoal {
         SavingsGoal(
             id: id, userId: "user", name: "Goal", targetAmount: targetAmount, targetDate: targetDate,
-            status: .active, createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
+            status: .active, createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate,
+            initialAmount: initialAmount
         )
     }
 
@@ -40,11 +41,14 @@ struct SavingsGoalStoreProgressTests {
         confirmed: 300, targetAmount: 1_000, targetDate: "2099-01-01"
     )
 
-    /// Its facts are drawn from both: « Échéance passée » would outlive the date just moved.
-    @Test("offline, a goal whose target or deadline changed loses the progression last read", arguments: [
-        (Decimal(2_000), "2099-01-01"), (1_000, "2100-01-01"),
+    /// Its facts are drawn from them: « Échéance passée » would outlive the date just moved.
+    @Test("offline, a goal measured from something else loses the progression last read", arguments: [
+        (Decimal(2_000), "2099-01-01", nil), (1_000, "2100-01-01", nil),
+        (1_000, "2099-01-01", Decimal(50)),
     ])
-    func refreshProgress_dropsWhatTheGoalNoLongerMatches(targetAmount: Decimal, targetDate: String) async {
+    func refreshProgress_dropsWhatTheGoalNoLongerMatches(
+        targetAmount: Decimal, targetDate: String, initialAmount: Decimal?
+    ) async {
         let service = MockSavingsGoalService()
         service.stubbedGoals = [makeGoal(id: "g1")]
         service.stubbedProgress = Self.lastRead
@@ -53,22 +57,24 @@ struct SavingsGoalStoreProgressTests {
         await store.refreshProgress()
         #expect(store.progressById["g1"]?.confirmed == 300)
 
-        service.stubbedGoals = [makeGoal(id: "g1", targetAmount: targetAmount, targetDate: targetDate)]
+        service.stubbedGoals = [
+            makeGoal(id: "g1", targetAmount: targetAmount, targetDate: targetDate, initialAmount: initialAmount),
+        ]
         service.getProgressError = URLError(.notConnectedToInternet)
         await store.forceRefresh()
         await store.refreshProgress()
         #expect(store.progressById.isEmpty)
     }
 
-    /// `create` appends a goal that a refresh may have brought in the meantime.
-    @Test("a goal listed twice keeps its progression")
-    func refreshProgress_readsAGoalListedTwice() async {
+    /// Listed twice, it counted twice in « X mis de côté ».
+    @Test("a goal the list read while it was being created is listed once")
+    func create_replacesTheGoalARefreshBrought() async throws {
         let service = MockSavingsGoalService()
-        service.stubbedGoals = [makeGoal(id: "g1"), makeGoal(id: "g1")]
-        service.stubbedProgress = Self.lastRead
+        service.stubbedGoals = [makeGoal(id: "goal-1")]
         let store = SavingsGoalStore(service: service)
         await store.forceRefresh()
-        await store.refreshProgress()
-        #expect(store.progressById.mapValues(\.confirmed) == ["g1": 300])
+        let created = try await store.create(SavingsGoalCreate(name: "Imprévus", status: .active))
+        #expect(store.goals.map(\.id) == ["goal-1"])
+        #expect(store.goals.first?.name == created.name)
     }
 }

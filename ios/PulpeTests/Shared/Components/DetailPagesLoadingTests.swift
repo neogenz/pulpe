@@ -11,9 +11,12 @@ struct DetailPagesLoadingTests {
     enum Page: CaseIterable {
         case month, model
         /// Goals opened before the list has read their progression.
-        case goal, goalWithDeadline
+        case goal, goalWithDeadline, unreadPausedGoal, unreadGoalWithoutTarget
         /// Goals the list has read: the page to come has other lines.
         case reachedGoal, lateGoal, pausedGoal, goalWithoutTarget
+
+        var isRead: Bool { [.reachedGoal, .lateGoal, .pausedGoal, .goalWithoutTarget].contains(self) }
+        var hasTarget: Bool { self != .goalWithoutTarget && self != .unreadGoalWithoutTarget }
     }
 
     @Test(arguments: Page.allCases, Screen.allCases)
@@ -68,7 +71,7 @@ struct DetailPagesLoadingTests {
         let goalStore = SavingsGoalStore(service: goals)
         await goalStore.forceRefresh()
         goals.stubbedProgress = progress(of: goal, for: page)
-        if page != .goal, page != .goalWithDeadline { await goalStore.refreshProgress() }
+        if page.isRead { await goalStore.refreshProgress() }
         goals.holdsProgress = !isLoaded
         let months = MockBudgetService()
         months.stubbedSparse = [TestDataFactory.createBudgetSparse(id: "month", month: 12, year: 2026)]
@@ -120,8 +123,8 @@ struct DetailPagesLoadingTests {
         }
         return SavingsGoal(
             id: "goal", userId: "user", name: "Vacances",
-            targetAmount: page == .goalWithoutTarget ? nil : 1_200, targetDate: targetDate,
-            status: page == .pausedGoal ? .paused : .active,
+            targetAmount: page.hasTarget ? 1_200 : nil, targetDate: targetDate,
+            status: [.pausedGoal, .unreadPausedGoal].contains(page) ? .paused : .active,
             createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
         )
     }

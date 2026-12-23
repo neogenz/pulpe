@@ -7,6 +7,7 @@ struct AccountView: View {
     @Environment(TagStore.self) private var tagStore
     @Environment(FeatureFlagsStore.self) private var featureFlags
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showLogoutConfirmation = false
     @State private var isDebugVisible = false
     @State private var debugToggleTrigger = false
@@ -87,6 +88,11 @@ extension AccountView {
         let user = appState.currentUser
         let email = (user?.email).flatMap { $0.isEmpty ? nil : $0 } ?? AppLocale.string("Non connecté(e)")
         let firstName = FirstNameResolver.normalized(user?.firstName)
+        // Beside it at accessibility sizes, the button left the name a column so thin it broke mid-word.
+        let stacks = dynamicTypeSize.isAccessibilitySize
+        let layout = stacks
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.sm))
+            : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.lg))
         return HStack(spacing: DesignTokens.Spacing.lg) {
             // Decorative: the name and email beside it carry the identity.
             ProfileAvatar(
@@ -100,37 +106,39 @@ extension AccountView {
             )
             .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                if let firstName {
-                    Text(firstName)
-                        .font(PulpeTypography.profileName)
-                        .foregroundStyle(Color.textPrimary)
+            layout {
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+                    if let firstName {
+                        Text(firstName)
+                            .font(PulpeTypography.profileName)
+                            .foregroundStyle(Color.textPrimary)
+                    }
+                    Text(email)
+                        .font(PulpeTypography.footnote)
+                        .foregroundStyle(Color.textSecondary)
+                        .lineLimit(stacks ? nil : 1)
+                        .truncationMode(.middle)
                 }
-                Text(email)
-                    .font(PulpeTypography.footnote)
-                    .foregroundStyle(Color.textSecondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-            Button {
-                showEditFirstName = true
-            } label: {
-                Text(firstName == nil ? "Ajouter" : "Modifier")
-                    .font(PulpeTypography.labelLarge)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .foregroundStyle(Color.accentInk)
-                    .padding(.horizontal, DesignTokens.Spacing.md)
-                    .padding(.vertical, DesignTokens.Spacing.sm)
-                    .background(Color.accentWash, in: Capsule())
+                Button {
+                    showEditFirstName = true
+                } label: {
+                    Text(firstName == nil ? "Ajouter" : "Modifier")
+                        .font(PulpeTypography.labelLarge)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .foregroundStyle(Color.accentInk)
+                        .padding(.horizontal, DesignTokens.Spacing.md)
+                        .padding(.vertical, DesignTokens.Spacing.sm)
+                        .background(Color.accentWash, in: Capsule())
+                }
+                .frame(minHeight: DesignTokens.TapTarget.minimum)
+                .contentShape(Capsule())
+                .plainPressedButtonStyle()
+                .accessibilityLabel(Text(firstName == nil ? "Ajouter un prénom" : "Modifier"))
+                .accessibilityIdentifier(firstName == nil ? "addFirstNameButton" : "editFirstNameButton")
             }
-            .frame(minHeight: DesignTokens.TapTarget.minimum)
-            .contentShape(Capsule())
-            .plainPressedButtonStyle()
-            .accessibilityLabel(Text(firstName == nil ? "Ajouter un prénom" : "Modifier"))
-            .accessibilityIdentifier(firstName == nil ? "addFirstNameButton" : "editFirstNameButton")
         }
         .padding(DesignTokens.Spacing.lg)
         .frame(maxWidth: .infinity)

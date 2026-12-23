@@ -107,10 +107,11 @@ final class SavingsGoalStore: StoreProtocol {
         let loaded = await loadProgress(of: goals)
         // A cancelled `.task(id:)` turns in-flight reads into nil: assigning would drop cards.
         guard !Task.isCancelled else { return }
-        // Offline, a goal keeps the progression last read, unless its target or deadline changed since.
+        // Offline, a goal keeps the progression last read, unless what it is measured from changed since.
         progressById = goals.reduce(into: [:]) { kept, goal in
             let last = progressById[goal.id].flatMap {
-                $0.targetAmount == goal.targetAmount && $0.targetDate == goal.targetDate ? $0 : nil
+                $0.targetAmount == goal.targetAmount && $0.targetDate == goal.targetDate
+                    && $0.initialAmount == (goal.initialAmount ?? 0) ? $0 : nil
             }
             kept[goal.id] = loaded[goal.id] ?? last
         }
@@ -139,7 +140,8 @@ final class SavingsGoalStore: StoreProtocol {
     func create(_ data: SavingsGoalCreate) async throws -> SavingsGoal {
         do {
             let created = try await service.create(data)
-            goals = (goals + [created]).sortedForDisplay()
+            // A refresh may have brought it in the meantime.
+            goals = (goals.filter { $0.id != created.id } + [created]).sortedForDisplay()
             if data.monthlyContribution != nil { notifyBudgetDataMutation() }
             return created
         } catch let error as APIError {

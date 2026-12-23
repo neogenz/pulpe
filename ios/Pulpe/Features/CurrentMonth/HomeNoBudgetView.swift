@@ -9,6 +9,7 @@ struct HomeNoBudgetView: View {
     let isCreationAvailable: Bool
     let onCreated: (Budget) -> Void
     let onPickOtherTemplate: () -> Void
+    private let templateService: any TemplateServicing
 
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @State private var viewModel: CreateBudgetViewModel
@@ -19,14 +20,18 @@ struct HomeNoBudgetView: View {
         year: Int,
         isCreationAvailable: Bool,
         onCreated: @escaping (Budget) -> Void,
-        onPickOtherTemplate: @escaping () -> Void
+        onPickOtherTemplate: @escaping () -> Void,
+        templateService: any TemplateServicing = TemplateService.shared
     ) {
         self.month = month
         self.year = year
         self.isCreationAvailable = isCreationAvailable
         self.onCreated = onCreated
         self.onPickOtherTemplate = onPickOtherTemplate
-        _viewModel = State(initialValue: CreateBudgetViewModel(month: month, year: year))
+        self.templateService = templateService
+        _viewModel = State(initialValue: CreateBudgetViewModel(
+            month: month, year: year, templateService: templateService
+        ))
     }
 
     private var currency: SupportedCurrency { userSettingsStore.currency }
@@ -35,6 +40,9 @@ struct HomeNoBudgetView: View {
         viewModel.templates.first { $0.id == viewModel.selectedTemplateId }
     }
 
+    /// Read, and nothing to start from: neither a preview nor a button that could never be pressed.
+    private var hasNoTemplate: Bool { template == nil && !viewModel.isLoadingTemplates }
+
     private var monthName: String { Formatters.monthNameInText(for: month) }
 
     var body: some View {
@@ -42,14 +50,16 @@ struct HomeNoBudgetView: View {
             VStack(spacing: DesignTokens.Spacing.lg) {
                 card
                 VStack(spacing: DesignTokens.Spacing.sm) {
-                    Button(ReportWording.createBudgetTitle(of: monthName)) {
-                        Task {
-                            if let budget = await viewModel.createBudget() { onCreated(budget) }
+                    if !hasNoTemplate {
+                        Button(ReportWording.createBudgetTitle(of: monthName)) {
+                            Task {
+                                if let budget = await viewModel.createBudget() { onCreated(budget) }
+                            }
                         }
+                        .primaryButtonStyle(isEnabled: viewModel.canCreate && isCreationAvailable)
+                        .disabled(!viewModel.canCreate || !isCreationAvailable)
+                        .accessibilityIdentifier("homeCreateBudgetButton")
                     }
-                    .primaryButtonStyle(isEnabled: viewModel.canCreate && isCreationAvailable)
-                    .disabled(!viewModel.canCreate || !isCreationAvailable)
-                    .accessibilityIdentifier("homeCreateBudgetButton")
 
                     Button("Partir d'un autre modèle", action: onPickOtherTemplate)
                         .textLinkButtonStyle()
@@ -66,13 +76,15 @@ struct HomeNoBudgetView: View {
             .padding(.horizontal, DesignTokens.Spacing.lg)
             .padding(.top, DesignTokens.Spacing.lg)
             .padding(.bottom, DesignTokens.Spacing.lg)
+            .frame(maxWidth: DesignTokens.Entry.columnMaxWidth)
+            .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
         .loadingOverlay(viewModel.isCreating, message: AppLocale.string("Création..."))
         .task {
             await viewModel.loadTemplates()
             if let id = viewModel.selectedTemplateId {
-                templateLines = (try? await TemplateService.shared.getTemplateLines(templateId: id)) ?? []
+                templateLines = (try? await templateService.getTemplateLines(templateId: id)) ?? []
             }
         }
     }
@@ -113,7 +125,7 @@ struct HomeNoBudgetView: View {
                     totalRow(AppLocale.string("Disponible à dépenser"), totals.balance, isBold: true)
                 }
                 .transition(.opacity)
-            } else {
+            } else if !hasNoTemplate {
                 SkeletonShape(height: DesignTokens.Skeleton.lineHeight * 4).shimmering()
             }
         }

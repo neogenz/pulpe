@@ -3,15 +3,18 @@ import SwiftUI
 /// Loading state for the goal detail. Same slots and paddings as `content(progress:)`, flat on
 /// the paper: the hero, then titled cards, so nothing moves when the data lands.
 struct SavingsGoalDetailSkeletonView: View {
-    /// Room over the figure for « encore 7 mois », which only a goal with a deadline has.
-    var hasNote = true
+    /// `nil` while the list itself loads: no goal is known yet.
+    var goal: SavingsGoal?
     /// The progression the list last read: which lines the page will have, never their figures, that
-    /// may have changed since. `nil` when it was never read.
+    /// may have changed since. Never read, the goal itself says most of it.
     var lastRead: GoalHeroPresentation?
 
     /// A goal reached, paused or late: a smaller figure, then a card without a title.
-    private var isSettled: Bool { lastRead?.isSettled ?? false }
-    private var showsNote: Bool { lastRead.map { $0.note != nil } ?? hasNote }
+    private var isSettled: Bool { lastRead?.isSettled ?? goal.map { $0.status != .active } ?? false }
+    /// Room over the figure for « encore 7 mois », which only a goal with a deadline has.
+    private var showsNote: Bool {
+        lastRead.map { $0.note != nil } ?? goal.map { $0.status == .active && $0.targetDate != nil } ?? true
+    }
 
     var body: some View {
         ScrollView {
@@ -20,7 +23,7 @@ struct SavingsGoalDetailSkeletonView: View {
                     barGap: DesignTokens.Spacing.xs,
                     size: isSettled ? .compact : .month,
                     hasNote: showsNote,
-                    showsBar: lastRead.map { $0.bar != nil } ?? true
+                    showsBar: lastRead.map { $0.bar != nil } ?? goal.map { $0.targetAmount != nil } ?? true
                 )
                 if isSettled { cardSkeleton } else { sectionSkeleton }
                 sectionSkeleton
