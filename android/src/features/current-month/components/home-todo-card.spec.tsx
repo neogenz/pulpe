@@ -41,9 +41,13 @@ it("says « commence par là » only once the pointing tip is closed", async () 
   expect(view.getByText("home.todo.hint", hint)).toBeTruthy();
 });
 
-it("says it at once when nothing is left to point, so no tip shows", async () => {
+it("never points at the closed month, only at a row to deal with", async () => {
   const view = await render(card({ uncheckedCount: 0 }));
+  expect(view.getByText(recap.title)).toBeTruthy();
+  expect(view.queryByText("home.todo.hint", hint)).toBeNull();
 
+  const drifts = [{ line: { name: "Courses" } }] as DriftLine[];
+  await view.rerender(card({ uncheckedCount: 0, drifts }));
   expect(view.getByText("home.todo.hint", hint)).toBeTruthy();
 });
 

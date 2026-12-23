@@ -1231,7 +1231,6 @@
       "title": "Activity",
       "latest": "Latest movements",
       "viewAll": "See all",
-      "empty": "Your movements will show up here.\nThe + button adds them.",
       "subtitle": {
         "one": "%{month} · %{count} movement",
         "other": "%{month} · %{count} movements"
@@ -1662,7 +1661,7 @@
       "reviewSavings": "Review my savings",
       "reviewCharges": "Review my fixed costs",
       "deficit": {
-        "charges": "Your fixed costs are higher than your income. Tap them to adjust.",
+        "charges": "Your fixed costs are higher than your income. Lowering them by %{amount} makes everything fit.",
         "savings": "Your planned savings go past what is left after your fixed costs. Lowering them by %{amount} makes everything fit."
       }
     },

@@ -1231,7 +1231,6 @@
       "title": "Bewegungen",
       "latest": "Letzte Bewegungen",
       "viewAll": "Alles zeigen",
-      "empty": "Deine Bewegungen erscheinen hier.\nMit dem + fügst du sie hinzu.",
       "subtitle": {
         "one": "%{month} · %{count} Bewegung",
         "other": "%{month} · %{count} Bewegungen"
@@ -1662,7 +1661,7 @@
       "reviewSavings": "Meine Ersparnisse prüfen",
       "reviewCharges": "Meine Fixkosten prüfen",
       "deficit": {
-        "charges": "Deine Fixkosten übersteigen dein Einkommen. Tippe darauf, um sie anzupassen.",
+        "charges": "Deine Fixkosten übersteigen dein Einkommen. Mit %{amount} weniger geht alles auf.",
         "savings": "Deine geplanten Ersparnisse übersteigen, was nach den Fixkosten bleibt. Mit %{amount} weniger geht alles auf."
       }
     },

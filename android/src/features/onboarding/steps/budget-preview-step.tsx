@@ -6,7 +6,7 @@ import { useTheme } from "react-native-paper";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import { Amount } from "@/core/ui/amount";
-import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
+import { formatAmount } from "@/core/ui/amount-format";
 import { IconDisc } from "@/core/ui/icon-disc";
 import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
@@ -83,13 +83,9 @@ export function BudgetPreviewStep({ onExit }: { onExit: () => void }) {
     >
       {isShort && toFix !== null && (
         <ShortBanner
-          message={
-            toFix === "charges"
-              ? t("onboarding.preview.deficit.charges")
-              : t("onboarding.preview.deficit.savings", {
-                  amount: formatCurrency(Math.abs(available), currency),
-                })
-          }
+          message={t(`onboarding.preview.deficit.${toFix}`, {
+            amount: formatAmount(Math.abs(available), currency),
+          })}
           actionLabel={t(
             toFix === "charges"
               ? "onboarding.preview.reviewCharges"

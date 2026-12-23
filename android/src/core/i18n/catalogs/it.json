@@ -1231,7 +1231,6 @@
       "title": "Movimenti",
       "latest": "Ultimi movimenti",
       "viewAll": "Vedi tutto",
-      "empty": "I tuoi movimenti appariranno qui.\nIl pulsante + serve ad aggiungerli.",
       "subtitle": {
         "one": "%{month} · %{count} movimento",
         "other": "%{month} · %{count} movimenti"
@@ -1662,7 +1661,7 @@
       "reviewSavings": "Rivedi il mio risparmio",
       "reviewCharges": "Rivedi le mie spese fisse",
       "deficit": {
-        "charges": "Le tue spese fisse superano le entrate. Toccale per modificarle.",
+        "charges": "Le tue spese fisse superano le entrate. Ridurle di %{amount} basta a far tornare tutto.",
         "savings": "Il risparmio previsto supera quello che resta dopo le spese fisse. Ridurlo di %{amount} basta a far tornare tutto."
       }
     },

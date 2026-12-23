@@ -1231,7 +1231,6 @@
       "title": "Mouvements",
       "latest": "Derniers mouvements",
       "viewAll": "Tout voir",
-      "empty": "Tes mouvements s'afficheront ici.\nLe bouton + sert à les ajouter.",
       "subtitle": {
         "one": "%{month} · %{count} mouvement",
         "other": "%{month} · %{count} mouvements"
@@ -1662,7 +1661,7 @@
       "reviewSavings": "Revoir mon épargne",
       "reviewCharges": "Revoir mes charges",
       "deficit": {
-        "charges": "Tes charges dépassent tes revenus. Touche-les pour les ajuster.",
+        "charges": "Tes charges dépassent tes revenus. Les baisser de %{amount} suffit à tout faire tenir.",
         "savings": "Ton épargne prévue dépasse ce qui reste après tes charges. La baisser de %{amount} suffit à tout faire tenir."
       }
     },

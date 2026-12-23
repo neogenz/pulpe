@@ -9,6 +9,8 @@ import { formatAmount } from "@/core/ui/amount-format";
 import { HeroAmount } from "@/core/ui/hero-amount";
 import { SPACING } from "@/core/ui/theme";
 
+import { toCentime } from "../onboarding-selectors";
+
 /** The month's top and the question under it share this gutter on the boards. */
 const HERO_GUTTER = SPACING.lg + SPACING.xs;
 
@@ -36,7 +38,7 @@ export function OnboardingMonthHero({
 }: OnboardingMonthHeroProps) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const available = income - charges - savings;
+  const available = toCentime(income - charges - savings);
   const isShort = available < 0;
   const caption = t(
     isShort ? "budgets.detail.hero.short" : "budgets.detail.hero.available",

@@ -266,7 +266,10 @@ jest.mock("@/features/current-month/components/savings-done-card", () => ({
 }));
 jest.mock(
   "@/features/current-month/components/recent-movements-section",
-  () => ({ RecentMovementsSection: () => null }),
+  () => {
+    const { Text } = jest.requireActual("react-native");
+    return { RecentMovementsSection: () => <Text>latest-movements</Text> };
+  },
 );
 jest.mock("@/features/current-month/components/home-start-card", () => {
   const { Text } = jest.requireActual("react-native");
@@ -461,7 +464,8 @@ function readyMonth() {
 beforeEach(() => {
   jest.clearAllMocks();
   Object.assign(mockCurrentMonth, { status: "loading" });
-  mockBudgets.data = [];
+  // A month already lived: the start card is asked for by its own test.
+  mockBudgets.data = [{ id: "budget-0", month: 7, year: 2026 }];
   mockWithdrawal.isOffered = false;
   mockDeepLink.isAddExpenseRequested = false;
   Object.assign(mockReminders, { isVisible: false });
@@ -489,14 +493,33 @@ it("renders loading, retryable failure and the no-budget view", async () => {
 
 it("swaps « À faire » for the start card on a first, untouched month", async () => {
   Object.assign(mockCurrentMonth, readyMonth());
-  mockBudgets.data = [{ id: "budget-1" }];
+  // August is the current month; September was prepared ahead.
+  const august = { id: "budget-1", month: 8, year: 2026 };
+  mockBudgets.data = [august, { id: "budget-2", month: 9, year: 2026 }];
   const first = await render(<HomeScreen />);
   expect(first.getByText("start-card")).toBeTruthy();
   expect(first.queryByText("point:item-1")).toBeNull();
 
-  mockBudgets.data = [{ id: "budget-0" }, { id: "budget-1" }];
+  mockBudgets.data = [{ id: "budget-0", month: 7, year: 2026 }, august];
   await first.rerender(<HomeScreen />);
   expect(first.getByText("point:item-1")).toBeTruthy();
+});
+
+it("shows « Derniers mouvements » only once the month has one", async () => {
+  Object.assign(mockCurrentMonth, readyMonth());
+  const view = await render(<HomeScreen />);
+  expect(view.queryByText("latest-movements")).toBeNull();
+
+  const month = readyMonth();
+  Object.assign(mockCurrentMonth, {
+    ...month,
+    details: {
+      ...month.details,
+      transactions: [{ id: "t1", transactionDate: "2026-08-02T10:00:00.000Z" }],
+    },
+  });
+  await view.rerender(<HomeScreen />);
+  expect(view.getByText("latest-movements")).toBeTruthy();
 });
 
 /**

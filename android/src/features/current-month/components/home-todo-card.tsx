@@ -171,7 +171,9 @@ export function HomeTodoCard({
         {rows}
       </LedgerCard>
       {/* After the card, so the arrow is drawn over its top edge. */}
-      {!isTipOpen && <HandNoteSlot>{t("home.todo.hint")}</HandNoteSlot>}
+      {!isTipOpen && (uncheckedCount > 0 || drifts.length > 0) && (
+        <HandNoteSlot>{t("home.todo.hint")}</HandNoteSlot>
+      )}
     </View>
   );
 }

@@ -177,7 +177,15 @@ export function totalIncome(state: OnboardingState): number {
 }
 
 export function availableToSpend(state: OnboardingState): number {
-  return totalIncome(state) - totalExpenses(state);
+  return toCentime(totalIncome(state) - totalExpenses(state));
+}
+
+/**
+ * Float sums drift: 4850.45 minus its own parts leaves -0.0000000000009, which
+ * would read as a month that does not hold. `+ 0` turns -0 into 0.
+ */
+export function toCentime(amount: number): number {
+  return Math.round(amount * 100) / 100 + 0;
 }
 
 /**
@@ -192,7 +200,7 @@ export function availableAfterLine(
   previousAmount = 0,
 ): number {
   const sign = kind === "income" ? 1 : -1;
-  return availableToSpend(state) + sign * (amount - previousAmount);
+  return toCentime(availableToSpend(state) + sign * (amount - previousAmount));
 }
 
 /**

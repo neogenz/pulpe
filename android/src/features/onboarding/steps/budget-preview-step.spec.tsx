@@ -88,18 +88,30 @@ it("sends a short month back to the savings that overflow it", async () => {
 
   expect(view.getByText("onboarding.preview.refine")).toBeTruthy();
   expect(view.queryByText("onboarding.preview.template")).toBeNull();
-  expect(
-    view.getByText(/onboarding\.preview\.deficit\.savings .*CHF/),
-  ).toBeTruthy();
+  expect(view.getByText("onboarding.preview.deficit.savings 500")).toBeTruthy();
 
   await fireEvent.press(view.getByText("onboarding.preview.reviewSavings"));
   expect(mockJump).toHaveBeenCalledWith("savings");
 });
 
 it("sends it back to the charges when they alone pass the income", async () => {
-  const view = await show({ monthlyIncome: 2000, housingCosts: 2500 });
+  const view = await show({ monthlyIncome: 6000, housingCosts: 6300 });
 
-  expect(view.getByText("onboarding.preview.deficit.charges")).toBeTruthy();
+  expect(view.getByText("onboarding.preview.deficit.charges 300")).toBeTruthy();
   await fireEvent.press(view.getByText("onboarding.preview.reviewCharges"));
   expect(mockJump).toHaveBeenCalledWith("charges");
+});
+
+it("holds a month that lands on zero to the centime", async () => {
+  // Summed as floats, these parts leave -0.0000000000009.
+  const view = await show({
+    monthlyIncome: 4850.45,
+    housingCosts: 1650,
+    healthInsurance: 300.15,
+    customTransactions: [saving(2900.3)],
+  });
+
+  expect(view.getByText("onboarding.preview.start")).toBeTruthy();
+  expect(view.getByText("budgets.detail.hero.available")).toBeTruthy();
+  expect(view.queryByText("budgets.detail.hero.short")).toBeNull();
 });

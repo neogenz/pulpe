@@ -1,5 +1,5 @@
 import { router, useFocusEffect, useIsFocused } from "expo-router";
-import { getBudgetPeriodDates } from "pulpe-shared";
+import { compareBudgetPeriods, getBudgetPeriodDates } from "pulpe-shared";
 import { useCallback, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { FAB, useTheme } from "react-native-paper";
@@ -377,9 +377,18 @@ export default function HomeScreen() {
     ]),
   );
   // The first month of an account with nothing recorded: no plot to read yet,
-  // and « Pour bien démarrer » stands in for « À faire ».
+  // and « Pour bien démarrer » stands in for « À faire ». Months prepared ahead
+  // do not end it, a month already lived does.
   const isFirstMonthStart =
-    transactions.length === 0 && budgets.data?.length === 1;
+    transactions.length === 0 &&
+    budgets.data !== undefined &&
+    !budgets.data.some(
+      (budget) =>
+        compareBudgetPeriods(
+          { month: budget.month ?? month, year: budget.year ?? year },
+          { month, year },
+        ) < 0,
+    );
 
   function pointItem(item: PointedItem, wasPointed = false) {
     // Doing it explains it better than the tip ever could.
@@ -522,30 +531,31 @@ export default function HomeScreen() {
                 />
               )}
 
-            <RecentMovementsSection
-              transactions={latestMovements(transactions)}
-              hasMovements={transactions.length > 0}
-              lineNames={lineNames}
-              currency={currency}
-              isPending={(transaction) =>
-                isPendingCheck({
-                  source: "transaction",
-                  sourceId: transaction.id,
-                })
-              }
-              onToggle={(transaction) =>
-                pointItem(
-                  {
+            {transactions.length > 0 && (
+              <RecentMovementsSection
+                transactions={latestMovements(transactions)}
+                lineNames={lineNames}
+                currency={currency}
+                isPending={(transaction) =>
+                  isPendingCheck({
                     source: "transaction",
                     sourceId: transaction.id,
-                    name: transaction.name,
-                  },
-                  transaction.checkedAt !== null,
-                )
-              }
-              onEdit={editor.edit}
-              onViewAll={() => push("/movements")}
-            />
+                  })
+                }
+                onToggle={(transaction) =>
+                  pointItem(
+                    {
+                      source: "transaction",
+                      sourceId: transaction.id,
+                      name: transaction.name,
+                    },
+                    transaction.checkedAt !== null,
+                  )
+                }
+                onEdit={editor.edit}
+                onViewAll={() => push("/movements")}
+              />
+            )}
 
             {hasMonthToPrepare && (
               <ActionButton
