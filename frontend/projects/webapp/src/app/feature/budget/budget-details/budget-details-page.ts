@@ -180,9 +180,7 @@ export default class BudgetDetailsPage {
         realized: computed(() =>
           matches()
             ? {
-                balance:
-                  this.store.realizedBalance() +
-                  this.store.previousMonthRollover(),
+                balance: this.store.realizedBalance(),
                 available: this.store.financialTotals().remaining,
               }
             : null,

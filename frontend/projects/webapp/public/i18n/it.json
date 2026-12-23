@@ -734,7 +734,7 @@
     "searchPrompt": "Cerca nei tuoi budget",
     "searchMinChars": "Scrivi almeno 2 caratteri o scegli un tag",
     "lockedAmounts": "Importi bloccati",
-    "estimatedBalanceTooltip": "Questo saldo somma le entrate spuntate e sottrae le spese e il risparmio spuntati. Cambia a ogni spunta; confrontalo con la tua app bancaria.",
+    "estimatedBalanceTooltip": "Questo saldo parte dal riporto del mese scorso, aggiunge le entrate spuntate e sottrae le spese e il risparmio spuntati. Cambia a ogni spunta; confrontalo con la tua app bancaria.",
     "lockedAmountsTooltip": "Importi bloccati",
     "viewTransactionsCount": "Vedi i {{ label }}",
     "snackbar": {

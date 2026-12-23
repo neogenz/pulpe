@@ -436,7 +436,7 @@ Noter les valeurs initiales : montant enveloppe, dépensé enveloppe, reste glob
 > | Métrique | Calcul | Items pris en compte |
 > |----------|--------|---------------------|
 > | **Reste / Solde final** | `Disponible - totalDépenses` | Toutes les lignes et transactions (pointées ou non) |
-> | **Solde réalisé** | `RevenusPointés - DépensesPointées` | Uniquement les items pointés |
+> | **Solde réalisé** | `RevenusPointés - DépensesPointées + rollover` | Uniquement les items pointés |
 >
 > Formules de référence :
 > ```

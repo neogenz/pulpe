@@ -37,7 +37,7 @@ export const clientKeyInterceptor: HttpInterceptorFn = (req, next) => {
       if (
         error.status === 400 &&
         error.error?.code === API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED &&
-        !req.url.includes('/encryption/') &&
+        !carriesTypedKey(req.url) &&
         // A late answer for the old key must not erase the key typed since.
         clientKeyService.clientKeyHex() === clientKeyHex
       ) {
@@ -50,6 +50,15 @@ export const clientKeyInterceptor: HttpInterceptorFn = (req, next) => {
     }),
   );
 };
+
+// These calls check a PIN typed in a form, which shows the refusal itself.
+// Making a new recovery key relies on the stored key instead.
+function carriesTypedKey(url: string): boolean {
+  return (
+    url.includes('/encryption/') &&
+    !url.endsWith('/encryption/regenerate-recovery')
+  );
+}
 
 // The assistant consent and PIN setup pages work without a valid key: leaving
 // them would lose the request in progress.

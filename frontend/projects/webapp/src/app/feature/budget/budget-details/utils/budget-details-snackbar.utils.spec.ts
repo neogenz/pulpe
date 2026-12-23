@@ -232,6 +232,25 @@ describe('computeEnvelopeSnackbarMessage', () => {
     expect(result).not.toContain('EUR');
   });
 
+  it('announces the received amount when an income exceeds its plan', () => {
+    const budgetLine = makeBudgetLine({ amount: 6000, kind: 'income' });
+    const tx = makeTransaction({
+      amount: 6200,
+      kind: 'income',
+      checkedAt: NOW,
+    });
+
+    const result = computeEnvelopeSnackbarMessage(
+      budgetLine.id,
+      [budgetLine],
+      [tx],
+      'CHF',
+      transloco,
+    );
+
+    expect(result).toBe('Pointé · 6’200 CHF — 6’000 CHF prévus');
+  });
+
   it('AC4 — ignores income transactions in consumed calculation', () => {
     const budgetLine = makeBudgetLine({ amount: 408 });
     const transactions = [

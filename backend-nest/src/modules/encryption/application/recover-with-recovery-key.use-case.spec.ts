@@ -1,4 +1,4 @@
-import { describe, it, expect, mock } from 'bun:test';
+import { beforeEach, describe, it, expect, mock } from 'bun:test';
 import { RecoverWithRecoveryKeyUseCase } from './recover-with-recovery-key.use-case';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
@@ -10,9 +10,12 @@ const createMockLogger = () => ({
   trace: mock(() => {}),
 });
 
+const cache = { invalidateForUser: mock(() => Promise.resolve()) };
 const revoke = { revokeAll: mock(() => Promise.resolve()) };
 
 describe('RecoverWithRecoveryKeyUseCase', () => {
+  beforeEach(() => cache.invalidateForUser.mockClear());
+
   it('logs recovery.complete on successful recovery', async () => {
     const cryptoService = {
       recoverWithKey: mock(() => Promise.resolve()),
@@ -20,6 +23,7 @@ describe('RecoverWithRecoveryKeyUseCase', () => {
     const logger = createMockLogger();
     const useCase = new RecoverWithRecoveryKeyUseCase(
       cryptoService as any,
+      cache as any,
       revoke as any,
       logger as any,
     );
@@ -32,6 +36,7 @@ describe('RecoverWithRecoveryKeyUseCase', () => {
       'jwt',
     );
 
+    expect(cache.invalidateForUser).toHaveBeenCalledWith('user-1');
     expect(logger.info).toHaveBeenCalledTimes(1);
     expect(logger.info).toHaveBeenCalledWith(
       { userId: 'user-1', operation: 'recovery.complete' },
@@ -50,6 +55,7 @@ describe('RecoverWithRecoveryKeyUseCase', () => {
     };
     const useCase = new RecoverWithRecoveryKeyUseCase(
       cryptoService as any,
+      cache as any,
       revoke as any,
       createMockLogger() as any,
     );
@@ -67,6 +73,8 @@ describe('RecoverWithRecoveryKeyUseCase', () => {
       expect(error).toBe(original);
       expect(error.code).toBe(ERROR_DEFINITIONS.RECOVERY_KEY_INVALID.code);
     }
+
+    expect(cache.invalidateForUser).toHaveBeenCalledWith('user-1');
   });
 
   it('rethrows RECOVERY_KEY_NOT_CONFIGURED unchanged', async () => {
@@ -80,6 +88,7 @@ describe('RecoverWithRecoveryKeyUseCase', () => {
     };
     const useCase = new RecoverWithRecoveryKeyUseCase(
       cryptoService as any,
+      cache as any,
       revoke as any,
       createMockLogger() as any,
     );
@@ -108,6 +117,7 @@ describe('RecoverWithRecoveryKeyUseCase', () => {
     };
     const useCase = new RecoverWithRecoveryKeyUseCase(
       cryptoService as any,
+      cache as any,
       revoke as any,
       createMockLogger() as any,
     );
@@ -139,6 +149,7 @@ describe('RecoverWithRecoveryKeyUseCase', () => {
     const logger = createMockLogger();
     const useCase = new RecoverWithRecoveryKeyUseCase(
       cryptoService as any,
+      cache as any,
       revoke as any,
       logger as any,
     );
