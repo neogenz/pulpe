@@ -58,13 +58,24 @@ struct RealizedBalancePresentationTests {
         #expect(empty.rows.map(\.caption) == [nil])
     }
 
-    @Test("more income than planned: the lines still add up, and do not call the gap spending")
-    func incomeBeyondPlan() {
-        let rows = presentation(income: 5200, expenses: 3500, savings: 500).rows
+    /// The salary planned, pointed, and received by a pointed movement under it is one salary, not two.
+    @Test("a planned income pointed with its movement counts once")
+    func pointedIncomeWithItsMovement_countsOnce() {
+        let lines = [
+            TestDataFactory.createBudgetLine(id: "salary", amount: 5000, kind: .income, isChecked: true),
+            TestDataFactory.createBudgetLine(id: "rent", amount: 1500),
+        ]
+        let received = TestDataFactory.createTransaction(
+            budgetLineId: "salary", amount: 5000, kind: .income, isChecked: true
+        )
+        let rows = RealizedBalancePresentation(
+            metrics: BudgetFormulas.calculateAllMetrics(budgetLines: lines, transactions: [received]),
+            realizedMetrics: BudgetFormulas.calculateRealizedMetrics(budgetLines: lines, transactions: [received])
+        ).rows
 
-        #expect(rows.map(\.amount).reduce(0, +) == 1600)
-        #expect(rows.last?.title == "À venir")
-        #expect(rows.last?.caption == nil)
+        #expect(rows.map(\.title) == ["Pointé", "À venir"])
+        #expect(rows.map(\.amount) == [5000, -1500])
+        #expect(rows.last?.caption == "Dépenses et épargne")
     }
 
     @Test("a month entirely pointed has nothing to come")

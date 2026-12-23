@@ -15,8 +15,8 @@ struct RealizedBalancePresentation {
 
     /// Plus what is still to come in, minus what is still to go out. The outflow is the rest of
     /// the gap, so the lines always add up to the disponible. It is never negative: the rollover
-    /// cancels out, leaving totalExpenses − realizedExpenses (plus any income beyond plan), and a
-    /// pointed envelope never exceeds its envelope.
+    /// cancels out, leaving totalExpenses − realizedExpenses, and a pointed envelope never exceeds
+    /// its envelope.
     var rows: [Row] {
         let checked = realizedMetrics.checkedItemsCount
         let unchecked = realizedMetrics.totalItemsCount - checked
@@ -36,9 +36,7 @@ struct RealizedBalancePresentation {
         if outgoing.rounded(2) > 0 {
             rows.append(Row(
                 title: AppLocale.string("realizedBalance.toGoOut", locale: locale),
-                // More income than planned is part of this gap, and is neither.
-                caption: realizedMetrics.realizedIncome <= metrics.totalIncome
-                    ? AppLocale.string("Dépenses et épargne", locale: locale) : nil,
+                caption: AppLocale.string("Dépenses et épargne", locale: locale),
                 amount: -outgoing
             ))
         }

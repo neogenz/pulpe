@@ -224,7 +224,7 @@ extension AccountReconciliation {
 
     /// The items not checked yet that most likely explain the gap: each one, checked alone, brings the
     /// checked balance nearer the accounts total. The effect is measured, not read
-    /// from the amount: under a checked prévision an expense moves the balance by less, or not at all.
+    /// from the amount: under a checked prévision a movement moves the balance by less, or not at all.
     /// Two sources of the month only: unchecked budget lines, then unchecked movements; closest to settling
     /// first, ties keep that source order, at most three. The budget side offers only the month; a chosen
     /// separated account's earlier unchecked movements may be passed in `separated` (PUL-388). With
