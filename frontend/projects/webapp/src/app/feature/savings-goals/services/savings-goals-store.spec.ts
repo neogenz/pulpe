@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { of, Subject, throwError } from 'rxjs';
-import { provideZonelessChangeDetection } from '@angular/core';
+import { defer, of, Subject, throwError } from 'rxjs';
+import { inject, provideZonelessChangeDetection } from '@angular/core';
+import type { Session } from '@supabase/supabase-js';
 import {
   API_ERROR_CODES,
   type SavingsGoal,
@@ -14,7 +15,12 @@ import { SavingsGoalStore } from './savings-goals-store';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
 import { BudgetApi } from '@core/budget/budget-api';
 import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
+import { ApiClient } from '@core/api/api-client';
 import { ApiError } from '@core/api/api-error';
+import { AuthStore } from '@core/auth/auth-store';
+import { ClientKeyService } from '@core/encryption';
+import { Logger } from '@core/logging/logger';
+import { PreloadService } from '@core/preload/preload.service';
 import { createMockDataCache } from '@core/testing';
 
 const mockCache = createMockDataCache();
@@ -605,5 +611,73 @@ describe('SavingsGoalStore', () => {
     expect(mockApi.update$).toHaveBeenCalledWith('goal-1', {
       status: 'ACTIVE',
     });
+  });
+});
+
+describe('SavingsGoalStore after a PIN change on another device', () => {
+  const staleKeyHex = 'a'.repeat(64);
+  const newKeyHex = 'b'.repeat(64);
+  const contribution = { lineId: 'line-1', name: 'Épargne', amount: 300 };
+  const reads: Record<string, unknown> = {
+    '/savings-goals': { data: [makeGoal()] },
+    '/savings-goals/goal-1/progress': { data: makeProgress() },
+    '/savings-goals/goal-1/contributions': { data: [contribution] },
+    '/savings-goals/goal-1/withdrawals': { data: [], planned: [] },
+  };
+
+  it('should show the amounts the server refused once the new PIN is typed', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        SavingsGoalStore,
+        {
+          provide: ApiClient,
+          useFactory: () => {
+            const clientKey = inject(ClientKeyService);
+            return {
+              get$: (path: string) =>
+                defer(() =>
+                  clientKey.clientKeyHex() === newKeyHex
+                    ? of(reads[path])
+                    : throwError(
+                        () =>
+                          new ApiError(
+                            'Key check failed',
+                            API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED,
+                            400,
+                            null,
+                          ),
+                      ),
+                ),
+            };
+          },
+        },
+        { provide: Logger, useValue: { debug: vi.fn(), warn: vi.fn() } },
+      ],
+    });
+    const clientKey = TestBed.inject(ClientKeyService);
+    clientKey.setDirectKey(staleKeyHex);
+    TestBed.inject(AuthStore).set({
+      phase: 'authenticated',
+      session: {} as Session,
+    });
+    TestBed.inject(PreloadService);
+    const store = TestBed.inject(SavingsGoalStore);
+    store.setSelectedGoalId('goal-1');
+    await settle();
+    expect(store.savingsGoals.status()).toBe('error');
+    expect(store.progressError()).toBeInstanceOf(ApiError);
+    expect(store.contributions()).toEqual([]);
+
+    clientKey.clear();
+    await settle();
+    clientKey.setDirectKey(newKeyHex);
+    await settle();
+
+    expect(store.selectedGoal()?.targetAmount).toBe(3000);
+    expect(store.progress()?.confirmed).toBe(900);
+    expect(store.contributions()).toEqual([contribution]);
+    expect(store.withdrawalsError()).toBeUndefined();
+    clientKey.clear();
   });
 });
