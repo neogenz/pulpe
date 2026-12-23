@@ -1,7 +1,11 @@
 import Constants from "expo-constants";
 import { useMutation } from "@tanstack/react-query";
-import { API_ERROR_CODES, type SuggestionCategory } from "pulpe-shared";
-import { useState } from "react";
+import {
+  API_ERROR_CODES,
+  suggestionCategorySchema,
+  type SuggestionCategory,
+} from "pulpe-shared";
+import { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Button, TextInput } from "react-native-paper";
 
@@ -19,7 +23,6 @@ import { sendSuggestion } from "../suggestion-api";
 /** Same unit as the contract: Unicode code points, not UTF-16 units. */
 const MESSAGE_MAX_CODE_POINTS = 2_000;
 const TOO_MANY_REQUESTS = 429;
-const CATEGORIES = ["idea", "problem", "question"] as const;
 
 /** The hourly throttle answers 429 too: only the daily limit has its own code. */
 function errorKey(error: unknown) {
@@ -47,12 +50,16 @@ export function SuggestionSheet({
   const [category, setCategory] = useState<SuggestionCategory>();
   const [message, setMessage] = useState("");
   const send = useMutation({ mutationFn: sendSuggestion });
+  // `isPending` only turns true at the next render: a quick double tap sent the
+  // message twice before the button was disabled.
+  const isSending = useRef(false);
 
   const trimmedMessage = message.trim();
   const canSubmit = trimmedMessage.length > 0 && !send.isPending;
 
   function submit() {
-    if (!canSubmit) return;
+    if (!canSubmit || isSending.current) return;
+    isSending.current = true;
     send.mutate(
       {
         category,
@@ -66,6 +73,9 @@ export function SuggestionSheet({
           hapticSuccess();
           captureSuggestionSent(category);
           onSent();
+        },
+        onSettled: () => {
+          isSending.current = false;
         },
       },
     );
@@ -95,7 +105,7 @@ export function SuggestionSheet({
       }
     >
       <View style={styles.chips}>
-        {CATEGORIES.map((value) => (
+        {suggestionCategorySchema.options.map((value) => (
           <FilterChip
             key={value}
             selected={category === value}
