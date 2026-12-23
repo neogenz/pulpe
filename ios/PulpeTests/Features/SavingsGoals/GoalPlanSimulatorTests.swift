@@ -166,7 +166,7 @@ extension GoalPlanSimulatorTests {
         #expect(source.contains("Planifier le retrait"))
     }
 
-    @Test("uniform recap requires the previous and next amounts to both match")
+    @Test("uniform recap requires months that follow each other, with the same previous and next amounts")
     func recap_uniformSummaryRequiresMatchingBeforeAndAfter() {
         let first = SavingsPlanCalculator.SimulatedMonth(
             month: openMonth(month: 6, amount: 100),
@@ -183,14 +183,23 @@ extension GoalPlanSimulatorTests {
             replacesExistingPlanWithdrawal: false
         )
         let differentBefore = SavingsPlanCalculator.SimulatedMonth(
-            month: openMonth(month: 8, amount: 200),
+            month: openMonth(month: 7, amount: 200),
             simulatedAmount: 300,
-            simulatedCumulative: 900,
+            simulatedCumulative: 600,
+            isAdjusted: true,
+            replacesExistingPlanWithdrawal: false
+        )
+
+        let afterAGap = SavingsPlanCalculator.SimulatedMonth(
+            month: openMonth(month: 8, amount: 100),
+            simulatedAmount: 300,
+            simulatedCumulative: 600,
             isAdjusted: true,
             replacesExistingPlanWithdrawal: false
         )
 
         #expect(GoalPlanApplyRecapSheet.hasUniformAdjustment([first, same]))
+        #expect(!GoalPlanApplyRecapSheet.hasUniformAdjustment([first, afterAGap]))
         #expect(!GoalPlanApplyRecapSheet.hasUniformAdjustment([first, differentBefore]))
     }
 

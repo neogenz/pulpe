@@ -11,9 +11,8 @@ extension SavingsGoalDetailView {
         let month = currentGoal.status == .active
             ? progress.months.first { $0.state == .current && !$0.lines.isEmpty }
             : nil
-        let planTitle = planTitle(progress)
         // « Ajuster mon plan » sits in the hero's caption row; the card keeps the other buttons.
-        let plan = adjustsFromHero(progress) ? nil : planButton(progress, planTitle: planTitle)
+        let plan = adjustsFromHero(progress) ? nil : planButton(progress)
         let sentence = Self.paceSentence(hero, isPlanWhole: adjustsFromHero(progress))
         if GoalThisMonthCard.isRelevant(month: month, sentence: sentence, plan: plan) {
             GoalThisMonthCard(
@@ -50,17 +49,20 @@ extension SavingsGoalDetailView {
         canAdjust(progress) && planTitle(progress) == nil
     }
 
-    /// A whole plan has no title here: its link sits beside the hero's caption instead.
-    private func planButton(_ progress: SavingsGoalProgress, planTitle: String?) -> GoalThisMonthCard.PlanButton? {
-        guard let planTitle else { return nil }
+    private func planButton(_ progress: SavingsGoalProgress) -> GoalThisMonthCard.PlanButton? {
         if canAdjust(progress) {
-            return .init(title: planTitle, opensSimulator: true) { isSimulating = true }
+            // A whole plan has no title here: its link sits beside the hero's caption instead.
+            return planTitle(progress).map { .init(title: $0, opensSimulator: true) { isSimulating = true } }
         }
-        if SavingsGoalDetailViewModel.canRepairPlan(progress, status: currentGoal.status) {
-            let repairTitle = GoalMonthByMonthPresentation.repairTitle(progress.months) ?? planTitle
-            return .init(title: repairTitle, opensSimulator: false) { showRecoveryRecap = true }
+        return Self.repairTitle(progress, status: currentGoal.status).map {
+            .init(title: $0, opensSimulator: false) { showRecoveryRecap = true }
         }
-        return nil
+    }
+
+    /// The repair can write the current month alone, when no month ahead is left to plan.
+    static func repairTitle(_ progress: SavingsGoalProgress, status: SavingsGoalStatus) -> String? {
+        guard SavingsGoalDetailViewModel.canRepairPlan(progress, status: status) else { return nil }
+        return GoalMonthByMonthPresentation.repairTitle(progress.months)
     }
 
     /// The months ahead with their total; a planned run opens the plan to adjust it.

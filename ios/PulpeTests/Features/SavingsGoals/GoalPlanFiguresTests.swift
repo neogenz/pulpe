@@ -7,11 +7,13 @@ import Testing
 struct GoalPlanFiguresTests {
     private func month(
         _ month: Int, _ year: Int, planned: Decimal = 0, confirmed: Decimal = 0, hasBudget: Bool = true,
-        withdrawn: Decimal = 0, withdrawalPlanned: Decimal = 0, isEligible: Bool = true
+        withdrawn: Decimal = 0, withdrawalPlanned: Decimal = 0, isEligible: Bool = true,
+        state: SavingsPlanMonthState? = nil, isLocked: Bool = false
     ) -> SavingsGoalPlanMonth {
         SavingsGoalPlanMonth(
-            month: month, year: year, state: confirmed > 0 ? .current : .gap, isLocked: false,
-            isContributionEligible: isEligible, hasBudget: hasBudget, isProvisionable: planned == 0 && confirmed == 0,
+            month: month, year: year, state: state ?? (confirmed > 0 ? .current : .gap), isLocked: isLocked,
+            isContributionEligible: isEligible, hasBudget: hasBudget,
+            isProvisionable: !isLocked && planned == 0 && confirmed == 0,
             plannedAmount: planned, confirmedAmount: confirmed, remainingPlannedWithdrawalAmount: withdrawalPlanned,
             planOnlyWithdrawalAmount: withdrawalPlanned, planWithdrawalConsumedAmount: withdrawn,
             plannedCumulative: 0, confirmedCumulative: 0,
@@ -166,6 +168,19 @@ struct GoalPlanFiguresTests {
         let changes = SavingsGoalDetailView.recoveryChanges(plan)
         #expect(changes.map(\.month.month) == [12, 1, 3])
         #expect(changes.last?.simulatedCumulative == 5_250)
+    }
+
+    @Test("the repair is offered for the current month alone, though no month ahead is left to plan")
+    func recovery_ofTheLastMonth() {
+        // Created in October, due in December, nothing planned.
+        let plan = progress(required: 300, months: [
+            month(10, 2026, isLocked: true), month(11, 2026, isLocked: true), month(12, 2026, state: .current),
+        ])
+        let presentation = GoalMonthByMonthPresentation(months: plan.months, initialAmount: 0, currency: .chf)
+
+        #expect(presentation.planTitle == nil)
+        #expect(SavingsGoalDetailView.repairTitle(plan, status: .active) == "Planifier décembre")
+        #expect(SavingsGoalDetailView.repairTitle(plan, status: .paused) == nil)
     }
 
     @Test("« échéance » stays on the deadline's month when a withdrawal is planned after it")

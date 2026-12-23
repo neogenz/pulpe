@@ -142,6 +142,21 @@ struct GoalMonthByMonthPresentationTests {
         #expect(presentation.planTitle == nil)
     }
 
+    @Test("an empty month after the deadline is not listed, nor covered by the range around it")
+    func emptyMonthOutsideThePlanSplitsTheRange() {
+        let months = [month(12, .current, linked: true)]
+            + (1...6).map { month($0, .future, linked: true, year: 2027) }
+            + [
+                month(7, .gap, linked: false, year: 2027, isEligible: false),
+                month(8, .future, linked: true, year: 2027, isEligible: false),
+            ]
+        let ahead = GoalMonthByMonthPresentation(months: months, initialAmount: 0, currency: .chf)
+            .segments.filter { $0.kind != .current }
+
+        #expect(ahead.map { $0.months.map(\.month) } == [Array(1...6), [8]])
+        #expect(ahead.map(\.kind) == [.planned, .planned])
+    }
+
     @Test func fullyPlannedGoalOffersNoPlanningCTA() {
         let presentation = GoalMonthByMonthPresentation(
             months: [month(5, .current, linked: true), month(6, .future, linked: true)],

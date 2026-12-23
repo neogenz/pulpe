@@ -118,14 +118,16 @@ struct GoalPlanApplyRecapSheet: View {
         change.simulatedAmount < 0 && change.month.hasBudget
     }
 
+    /// The same step on months that follow each other: « chaque mois jusqu'en mars » covers no month left out.
     nonisolated static func hasUniformAdjustment(
         _ changes: [SavingsPlanCalculator.SimulatedMonth]
     ) -> Bool {
         guard let first = changes.first else { return false }
         let previousAmount = SavingsPlanCalculator.currentPlanMovement(first.month)
-        return changes.allSatisfy {
-            SavingsPlanCalculator.currentPlanMovement($0.month) == previousAmount
-                && $0.simulatedAmount == first.simulatedAmount
+        return zip(changes, first.month.id...).allSatisfy { change, monthId in
+            change.month.id == monthId
+                && SavingsPlanCalculator.currentPlanMovement(change.month) == previousAmount
+                && change.simulatedAmount == first.simulatedAmount
         }
     }
 
