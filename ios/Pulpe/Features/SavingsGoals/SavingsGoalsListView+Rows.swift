@@ -39,7 +39,7 @@ struct SavingsGoalRowFact: Equatable {
             let date = deadline.map {
                 GoalHeroPresentation.monthYear(month: $0.month ?? 1, year: $0.year ?? 0, capitalized: true)
             }
-            let open = progress?.months.count { $0.state != .past && $0.lines.isEmpty } ?? 0
+            let open = progress?.months.count(where: \.isLeftToPlan) ?? 0
             let toPlan = open > 0 ? AppLocale.string("\(open) mois à planifier") : nil
             (chip, text) = (nil, nil)
             self.deadline = date

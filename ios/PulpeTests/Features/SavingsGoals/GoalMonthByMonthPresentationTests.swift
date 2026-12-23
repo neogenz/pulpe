@@ -11,13 +11,16 @@ struct GoalMonthByMonthPresentationTests {
         confirmed: Decimal = 0,
         hasBudget: Bool = true,
         year: Int = 2026,
-        cumulative: Decimal? = nil
+        cumulative: Decimal? = nil,
+        isLocked: Bool = false,
+        isEligible: Bool = true
     ) -> SavingsGoalPlanMonth {
         SavingsGoalPlanMonth(
             month: month,
             year: year,
             state: state,
-            isLocked: false,
+            isLocked: isLocked,
+            isContributionEligible: isEligible,
             hasBudget: hasBudget,
             isProvisionable: false,
             plannedAmount: linked ? 300 : 0,
@@ -115,6 +118,28 @@ struct GoalMonthByMonthPresentationTests {
         #expect(oneMonth[0].title == Formatters.monthName(for: 12))
         #expect(oneMonth[0].subtitle == AppLocale.string("Prévu"))
         #expect(oneMonth[1].title == "\(Formatters.monthName(for: 1)) 2027")
+    }
+
+    @Test("a month missed in the past, or outside the plan, is not offered to plan", arguments: [false, true])
+    func monthsThatCannotBePlanned(startsLater: Bool) {
+        let months = startsLater
+            ? [
+                month(12, .current, linked: false, isEligible: false),
+                month(1, .gap, linked: false, year: 2027, isEligible: false),
+                month(2, .gap, linked: false, year: 2027, isEligible: false),
+                month(3, .future, linked: true, year: 2027), month(4, .future, linked: true, year: 2027),
+            ]
+            : [
+                month(9, .past, linked: true, confirmed: 300, isLocked: true),
+                month(10, .gap, linked: false, isLocked: true),
+                month(11, .past, linked: true, confirmed: 300, isLocked: true),
+                month(12, .current, linked: true), month(1, .future, linked: true, year: 2027),
+            ]
+        let presentation = GoalMonthByMonthPresentation(months: months, initialAmount: 0, currency: .chf)
+        let ahead = GoalUpcomingItem.items(segments: presentation.segments, planned: [], planOnly: [])
+
+        #expect(ahead.count == 1)
+        #expect(presentation.planTitle == nil)
     }
 
     @Test func fullyPlannedGoalOffersNoPlanningCTA() {

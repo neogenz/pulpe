@@ -203,12 +203,19 @@ struct SavingsGoalPlanMonth: Decodable, Sendable, Equatable, Identifiable {
     /// `hasBudget` is NOT implied (`isProvisionable`'s `||` lets
     /// `canProvisionMissingPeriods` substitute for it), so it stays explicit. Neither is a
     /// withdrawal already taken that month: the simulation refuses to change it, for the whole plan.
+    /// Nor one still planned: the simulation replaces it with the amount created, which the repair does not write.
     ///
     /// Whether the PLAN offers the repair at all is a separate question this
     /// month cannot answer (`SavingsGoalDetailViewModel.canRepairPlan`), so any
     /// surface that shows the user an actionable repair must test both.
     var isRepairable: Bool {
         hasBudget && isProvisionable && !SavingsPlanCalculator.isPlanWithdrawalFrozenMonth(self)
+            && SavingsPlanCalculator.managedPlanWithdrawalAmount(self) == 0
+    }
+
+    /// The server calls `gap` any month without a prévision but the current one, even past or outside the plan.
+    var isLeftToPlan: Bool {
+        lines.isEmpty && !isLocked && isContributionEligible
     }
 }
 

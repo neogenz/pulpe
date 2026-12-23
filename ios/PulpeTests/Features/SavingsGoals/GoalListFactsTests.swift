@@ -11,9 +11,12 @@ struct GoalListFactsTests {
         )
     }
 
-    private func month(_ month: Int, _ state: SavingsPlanMonthState, linked: Bool) -> SavingsGoalPlanMonth {
+    private func month(
+        _ month: Int, _ state: SavingsPlanMonthState, linked: Bool, isLocked: Bool? = nil, isEligible: Bool = true
+    ) -> SavingsGoalPlanMonth {
         SavingsGoalPlanMonth(
-            month: month, year: 2027, state: state, isLocked: false, plannedAmount: 0, confirmedAmount: 0,
+            month: month, year: 2027, state: state, isLocked: isLocked ?? (state == .past),
+            isContributionEligible: isEligible, plannedAmount: 0, confirmedAmount: 0,
             plannedCumulative: 0, confirmedCumulative: 0,
             lines: linked
                 ? [.init(budgetLineId: "l\(month)", amount: 300, checkedAt: nil, isManuallyAdjusted: false)] : []
@@ -75,6 +78,21 @@ struct GoalListFactsTests {
         #expect(fact.deadline == "Juin 2027")
         #expect(fact.toPlan == "2 mois à planifier")
         #expect(SavingsGoalRowFact(goal: goal(targetDate: nil), progress: progress()).toPlan == nil)
+    }
+
+    /// A month missed last autumn, or one before the goal starts, can no longer hold a prévision.
+    @Test func aMissedMonthAndOneOutsideThePlanAreNotLeftToPlan() {
+        let missed = [
+            month(9, .past, linked: true), month(10, .gap, linked: false, isLocked: true),
+            month(12, .current, linked: true),
+        ]
+        let toCome = [
+            month(1, .current, linked: false, isEligible: false), month(2, .gap, linked: false, isEligible: false),
+            month(3, .future, linked: true),
+        ]
+        for months in [missed, toCome] {
+            #expect(SavingsGoalRowFact(goal: goal(), progress: progress(months: months)).toPlan == nil)
+        }
     }
 
     @Test func aMonthWithoutBudgetTakesTheTemplateBalance() {

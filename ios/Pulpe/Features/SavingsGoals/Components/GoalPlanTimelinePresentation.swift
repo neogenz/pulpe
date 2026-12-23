@@ -89,7 +89,7 @@ struct GoalMonthByMonthPresentation: Equatable {
                 ? Self.runSegment([current], currentYear: current.year)
                 : Self.currentSegment(current, currency: currency))
         }
-        segments += Self.runs(months.filter { $0.state == .future || $0.state == .gap }).map {
+        segments += Self.runs(months.filter { $0.state == .future || ($0.state == .gap && $0.isLeftToPlan) }).map {
             Self.runSegment($0, currentYear: current?.year)
         }
         self.segments = segments

@@ -7,12 +7,13 @@ import Testing
 struct GoalPlanFiguresTests {
     private func month(
         _ month: Int, _ year: Int, planned: Decimal = 0, confirmed: Decimal = 0, hasBudget: Bool = true,
-        withdrawn: Decimal = 0, isEligible: Bool = true
+        withdrawn: Decimal = 0, withdrawalPlanned: Decimal = 0, isEligible: Bool = true
     ) -> SavingsGoalPlanMonth {
         SavingsGoalPlanMonth(
             month: month, year: year, state: confirmed > 0 ? .current : .gap, isLocked: false,
             isContributionEligible: isEligible, hasBudget: hasBudget, isProvisionable: planned == 0 && confirmed == 0,
-            plannedAmount: planned, confirmedAmount: confirmed, planWithdrawalConsumedAmount: withdrawn,
+            plannedAmount: planned, confirmedAmount: confirmed, remainingPlannedWithdrawalAmount: withdrawalPlanned,
+            planOnlyWithdrawalAmount: withdrawalPlanned, planWithdrawalConsumedAmount: withdrawn,
             plannedCumulative: 0, confirmedCumulative: 0,
             lines: planned == 0 ? [] : [
                 SavingsGoalPlanLine(
@@ -154,6 +155,17 @@ struct GoalPlanFiguresTests {
         let plan = progress(required: 400, months: [month(12, 2026, withdrawn: 50), month(1, 2027)])
         #expect(SavingsGoalDetailView.recoveryChanges(plan).map(\.month.month) == [1])
         #expect(plan.months.filter(\.isRepairable).map(\.month) == [1])
+    }
+
+    @Test("a month whose withdrawal is still planned keeps it: the recap's total counts it")
+    func recovery_leavesTheMonthOfAPlannedWithdrawal() {
+        // 5'000 to start, 250 in December, January and March, 500 taken in February.
+        let plan = progress(initial: 5_000, required: 250, months: [
+            month(12, 2026), month(1, 2027), month(2, 2027, withdrawalPlanned: 500), month(3, 2027),
+        ])
+        let changes = SavingsGoalDetailView.recoveryChanges(plan)
+        #expect(changes.map(\.month.month) == [12, 1, 3])
+        #expect(changes.last?.simulatedCumulative == 5_250)
     }
 
     @Test("« échéance » stays on the deadline's month when a withdrawal is planned after it")
