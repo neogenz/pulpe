@@ -75,7 +75,9 @@ struct ContextualCreationUITestHarness: View {
             ),
         ]
         BudgetDetailCache.shared.storeAllBudgets(budgets)
-        _budgetListStore = State(initialValue: BudgetListStore(initialBudgets: budgets))
+        // The tab container opens with no data behind it: its Budgets tab has no month to show.
+        let hasNoData = ProcessInfo.processInfo.environment["UITEST_HOME_SKELETON"] == "1"
+        _budgetListStore = State(initialValue: BudgetListStore(initialBudgets: hasNoData ? [] : budgets))
     }
 
     var body: some View {
