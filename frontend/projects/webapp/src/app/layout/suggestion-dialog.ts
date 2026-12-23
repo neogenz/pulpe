@@ -159,9 +159,17 @@ export class SuggestionDialog {
   // `maxlength` counts UTF-16 units, so an emoji would use two of the 2000.
   protected onMessageInput(event: Event): void {
     const textarea = event.target as HTMLTextAreaElement;
-    const codePoints = Array.from(textarea.value);
-    if (codePoints.length > MAX_MESSAGE_CODE_POINTS) {
-      textarea.value = codePoints.slice(0, MAX_MESSAGE_CODE_POINTS).join('');
+    const overflow =
+      Array.from(textarea.value).length - MAX_MESSAGE_CODE_POINTS;
+    if (overflow > 0) {
+      // The inserted text ends at the caret: trim it there, so the rest of the
+      // message stays whole. Setting `value` sends the caret to the end.
+      const caret = textarea.selectionEnd;
+      const beforeCaret = Array.from(textarea.value.slice(0, caret))
+        .slice(0, -overflow)
+        .join('');
+      textarea.value = beforeCaret + textarea.value.slice(caret);
+      textarea.setSelectionRange(beforeCaret.length, beforeCaret.length);
     }
     this.message.set(textarea.value);
   }

@@ -3109,22 +3109,27 @@ export type SuggestionCategory = z.infer<typeof suggestionCategorySchema>;
 
 const maximumSuggestionMessageCodePointCount = 2_000;
 
+// Postgres refuses a NUL character in `text`: the insert would answer 500.
+const suggestionTextSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .refine((value) => !value.includes('\0'), {
+    message: 'Invalid input: NUL character is not allowed',
+  });
+
 export const suggestionCreateSchema = z.strictObject({
   category: suggestionCategorySchema.optional(),
-  message: z
-    .string()
-    .trim()
-    .min(1)
-    .refine(
-      (value) =>
-        Array.from(value).length <= maximumSuggestionMessageCodePointCount,
-      {
-        message: `Too big: expected string to have <=${maximumSuggestionMessageCodePointCount} Unicode code points`,
-      },
-    ),
+  message: suggestionTextSchema.refine(
+    (value) =>
+      Array.from(value).length <= maximumSuggestionMessageCodePointCount,
+    {
+      message: `Too big: expected string to have <=${maximumSuggestionMessageCodePointCount} Unicode code points`,
+    },
+  ),
   platform: z.enum(['web', 'ios', 'android']),
-  appVersion: z.string().trim().min(1).max(32),
-  screen: z.string().trim().min(1).max(200),
+  appVersion: suggestionTextSchema.max(32),
+  screen: suggestionTextSchema.max(200),
 });
 export type SuggestionCreate = z.infer<typeof suggestionCreateSchema>;
 
