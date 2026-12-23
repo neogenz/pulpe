@@ -20,6 +20,7 @@ import {
   preferPitch,
   useLandingPreference,
 } from "@/core/navigation/landing-preference";
+import { usePushOnce } from "@/core/navigation/push-once";
 import { ActionButton } from "@/core/ui/action-button";
 import { APP_URLS } from "@/core/ui/app-urls";
 import { DiscControl } from "@/core/ui/disc-control";
@@ -50,6 +51,7 @@ export default function SignInScreen() {
   const theme = useTheme();
   const v2 = useV2Colors();
   const router = useRouter();
+  const push = usePushOnce();
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();
   const { t } = useTranslation();
@@ -110,7 +112,7 @@ export default function SignInScreen() {
     // A field that keeps the caret announces no focus when it is tapped again.
     Keyboard.dismiss();
     setHasTakenFocus(false);
-    router.push("/forgot-password");
+    push("/forgot-password");
   }
 
   const isBusy = pending !== null;

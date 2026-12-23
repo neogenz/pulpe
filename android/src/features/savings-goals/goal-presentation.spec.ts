@@ -67,9 +67,10 @@ describe("repairTitle", () => {
       month({ month: 2 }),
     ];
 
-    expect(repairTitle(months, words)).toBe(
-      "goals.detail.plan.plan:goals.detail.range.to:déc. 2026|févr. 2027",
-    );
+    const title =
+      "goals.detail.plan.plan:goals.detail.range.to:déc. 2026|févr. 2027";
+    expect(repairTitle(months, words)).toBe(title);
+    expect(planTitle(monthRuns(months, words), words)).toBe(title);
   });
 
   it("reads the same in Italian at the start of a title and after the verb", () => {

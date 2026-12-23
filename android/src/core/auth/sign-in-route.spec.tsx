@@ -18,8 +18,9 @@ jest.mock("@/core/ui/keyboard-inset", () => ({
 let mockIsFocused = true;
 const mockPush = jest.fn();
 jest.mock("expo-router", () => ({
+  router: { push: (href: string) => mockPush(href) },
   useIsFocused: () => mockIsFocused,
-  useRouter: () => ({ push: mockPush, replace: jest.fn() }),
+  useRouter: () => ({ replace: jest.fn() }),
 }));
 jest.mock("react-native-safe-area-context", () => ({
   ...jest.requireActual("react-native-safe-area-context"),
@@ -109,6 +110,15 @@ it("stays still behind « Mot de passe oublié » opened from a field of its own
   mockIsFocused = true;
   await view.rerender(page());
   expect(view.getByText("auth.signIn.subtitle")).toBeOnTheScreen();
+});
+
+it("opens « Mot de passe oublié » once for a double tap", async () => {
+  const view = await render(page());
+
+  await fireEvent.press(view.getByText("auth.signIn.forgotPassword"));
+  await fireEvent.press(view.getByText("auth.signIn.forgotPassword"));
+
+  expect(mockPush).toHaveBeenCalledTimes(1);
 });
 
 it("underlines the two legal links, not the « et » between them", async () => {

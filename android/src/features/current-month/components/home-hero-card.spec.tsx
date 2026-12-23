@@ -1,9 +1,10 @@
-import { fireEvent, render } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 
 import { useAmountVisibility } from "@/core/ui/amount-visibility";
 import { FINANCIAL_COLORS, HERO_COLORS } from "@/core/ui/theme";
 
 import type { HeroPresentation } from "../home-hero-presentation";
+import { lastHeroShape } from "../home-hero-shape";
 import { HomeHeroCard } from "./home-hero-card";
 
 jest.mock("victory-native", () => ({
@@ -170,4 +171,32 @@ it("reads the rhythm tail in the support ink", async () => {
   expect(view.getByText(/home\.hero\.rhythm\.pace:/)).toHaveStyle({
     color: HERO_COLORS.light.support,
   });
+});
+
+const short = { ...presentation, estimatedBalance: -71.5 };
+
+it.each([
+  ["pace", {}],
+  ["sentence", { startsFresh: true }],
+  ["cover", { presentation: short, onCover: jest.fn() }],
+  ["none", { presentation: short }],
+  ["none", { overrunCount: 1 }],
+])(
+  "remembers what it shows for the next opening (%s)",
+  async (shape, props) => {
+    await renderHero(props);
+
+    expect(lastHeroShape()).toBe(shape);
+  },
+);
+
+it("remembers the sentence alone once the amounts are hidden", async () => {
+  await renderHero({});
+  expect(lastHeroShape()).toBe("pace");
+
+  await act(async () =>
+    useAmountVisibility.setState({ areAmountsHidden: true }),
+  );
+
+  expect(lastHeroShape()).toBe("sentence");
 });

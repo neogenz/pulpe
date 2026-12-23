@@ -1,6 +1,6 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { type BudgetPeriodDates, type SupportedCurrency } from "pulpe-shared";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 
@@ -32,6 +32,7 @@ import {
   verdictSentence,
   type HeroPresentation,
 } from "../home-hero-presentation";
+import { type HeroShape, rememberHeroShape } from "../home-hero-shape";
 import { BalanceTrajectoryChart } from "./balance-trajectory-chart";
 
 interface HomeHeroCardProps {
@@ -119,6 +120,15 @@ export function HomeHeroCard({
           currency,
           amountsHidden: areHidden,
         });
+  const offersCover = isShort && onCover !== undefined;
+  const shape: HeroShape = offersCover
+    ? "cover"
+    : !isVerdictShown
+      ? "none"
+      : tail === null
+        ? "sentence"
+        : "pace";
+  useEffect(() => rememberHeroShape(shape), [shape]);
 
   return (
     <View>
@@ -142,7 +152,7 @@ export function HomeHeroCard({
           {caption}
         </Text>
 
-        {isShort && onCover !== undefined && (
+        {offersCover && (
           // Kept in place while a finger reads the chart: taking it out would
           // slide the plot up under that finger. It just stops answering.
           <View

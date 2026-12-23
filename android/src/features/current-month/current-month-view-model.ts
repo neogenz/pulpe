@@ -9,6 +9,7 @@ import {
   checkingPriority,
   type Consumption,
   getBudgetPeriodDates,
+  moneyDifference,
   trendBalance,
   type Transaction,
   type TransactionKind,
@@ -413,8 +414,10 @@ function summarizeSavings(
       totalPlanned > 0 &&
       savingLines.every(
         (line) =>
-          BudgetFormulas.calculateRealizedSavings([line], transactions) >=
-          line.amount,
+          moneyDifference(
+            BudgetFormulas.calculateRealizedSavings([line], transactions),
+            line.amount,
+          ) >= 0,
       ),
   };
 }

@@ -481,6 +481,15 @@ describe("a saving without a prévision", () => {
     });
   });
 
+  it("counts a transfer made in two goes as made, to the cent", () => {
+    const waiting = { ...planned, amount: 178.3, checkedAt: null };
+    const goes = [128.2, 50.1].map((amount, index) =>
+      freeSaving({ id: `go-${index}`, budgetLineId: "savings", amount }),
+    );
+
+    expect(viewModelOf([waiting], goes).savings.isComplete).toBe(true);
+  });
+
   it("adds to what the month put aside", () => {
     expect(viewModelOf([planned], [freeSaving()]).savings).toEqual({
       totalRealized: 500,

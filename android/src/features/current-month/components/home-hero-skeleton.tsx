@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { useAmountVisibility } from "@/core/ui/amount-visibility";
 import { useHeroColors } from "@/core/ui/scheme-colors";
 import { RADIUS, SCREEN_PADDING, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
 import { useTranslation } from "@/core/i18n/locale-store";
+
+import { lastHeroShape } from "../home-hero-shape";
 
 const CAPTION_WIDTH = 200;
 const AMOUNT_WIDTH = 240;
@@ -13,20 +15,21 @@ const BAR_HEIGHT = {
   amount: 78,
   verdict: 20,
   tail: 32,
+  cover: TOUCH_TARGET,
   chart: 150,
 } as const;
 
 /**
  * The hero's shape before its numbers, on the paper it will land on: quiet
- * tiles where the figure, its caption, its verdict, the pace and the curve will
- * be. No shimmer — the details arrive within a second, and a page that paints
+ * tiles where the figure, its caption, what the hero said last and the curve
+ * will be. No shimmer — the details arrive within a second, and a page that paints
  * its layout once is calmer than one that animates a wait.
  */
 export function HomeHeroSkeleton() {
   const hero = useHeroColors();
   const { t } = useTranslation();
-  // The pace sentence is all figures: hidden amounts leave it out.
-  const hasTail = !useAmountVisibility((state) => state.areAmountsHidden);
+  const [shape] = useState(lastHeroShape);
+  const hasVerdict = shape === "pace" || shape === "sentence";
   const tone = { backgroundColor: hero.tile };
 
   return (
@@ -39,8 +42,9 @@ export function HomeHeroSkeleton() {
     >
       <View style={[styles.bar, styles.amount, tone]} />
       <View style={[styles.bar, styles.caption, tone]} />
-      <View style={[styles.bar, styles.verdict, tone]} />
-      {hasTail && <View style={[styles.bar, styles.tail, tone]} />}
+      {shape === "cover" && <View style={[styles.bar, styles.cover, tone]} />}
+      {hasVerdict && <View style={[styles.bar, styles.verdict, tone]} />}
+      {shape === "pace" && <View style={[styles.bar, styles.tail, tone]} />}
       <View style={[styles.bar, styles.chart, tone]} />
     </View>
   );
@@ -69,7 +73,13 @@ const styles = StyleSheet.create({
   verdict: {
     width: VERDICT_WIDTH,
     height: BAR_HEIGHT.verdict,
-    marginVertical: SPACING.xs,
+    marginTop: SPACING.sm,
+    marginBottom: SPACING.xs,
+  },
+  cover: {
+    width: VERDICT_WIDTH,
+    height: BAR_HEIGHT.cover,
+    borderRadius: RADIUS.full,
   },
   // The two lines of « À ce rythme, il te restera… », shown most of the month.
   tail: {
@@ -81,6 +91,6 @@ const styles = StyleSheet.create({
   chart: {
     alignSelf: "stretch",
     height: BAR_HEIGHT.chart,
-    marginTop: TOUCH_TARGET + SPACING.xs,
+    marginTop: TOUCH_TARGET,
   },
 });
