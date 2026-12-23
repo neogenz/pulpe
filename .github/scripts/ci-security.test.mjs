@@ -1048,7 +1048,9 @@ test("the iOS unit step only accepts a run that reached its last test", () => {
 
   for (const hangs of [true, false])
     assert.equal(runIosUnitStep(unfinished, { hangs }).status, 1);
-  assert.equal(runIosUnitStep(total("failed"), { hangs: true }).status, 1);
+  const failedThenHung = runIosUnitStep(total("failed"), { hangs: true });
+  assert.equal(failedThenHung.status, 1);
+  assert.match(failedThenHung.stdout, /after the last test/);
   assert.equal(
     runIosUnitStep(`${total("passed")}\n** TEST FAILED **`).status,
     1,

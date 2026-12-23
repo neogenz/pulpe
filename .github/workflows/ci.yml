@@ -639,7 +639,7 @@ jobs:
           NSUnbufferedIO: "YES"
         run: |
           # Swift Testing prints this total only once every test has run.
-          ALL_TESTS_PASSED='Test run with [0-9]+ tests? in [0-9]+ suites? passed'
+          ALL_TESTS_RAN='Test run with [0-9]+ tests? in [0-9]+ suites?'
 
           # Workaround: xcodebuild hangs after tests on Xcode 26+ (actions/runner-images#13143)
           touch test-output.log
@@ -673,7 +673,7 @@ jobs:
             CURRENT_SIZE=$(wc -c < test-output.log 2>/dev/null || echo 0)
             if [ "$CURRENT_SIZE" = "$LAST_SIZE" ]; then
               IDLE=$((IDLE + 10))
-              if [ "$IDLE" -ge 60 ] && grep -Eq "$ALL_TESTS_PASSED" test-output.log; then
+              if [ "$IDLE" -ge 60 ] && grep -Eq "$ALL_TESTS_RAN (passed|failed)" test-output.log; then
                 echo "📋 No log activity for ${IDLE}s after the last test — xcodebuild hung, proceeding"
                 break
               fi
@@ -691,7 +691,7 @@ jobs:
           if grep -q '\*\* TEST FAILED \*\*' test-output.log; then
             echo "❌ Tests failed"
             exit 1
-          elif grep -Eq "\*\* TEST SUCCEEDED \*\*|$ALL_TESTS_PASSED" test-output.log; then
+          elif grep -Eq "\*\* TEST SUCCEEDED \*\*|$ALL_TESTS_RAN passed" test-output.log; then
             echo "✅ All tests passed"
           else
             echo "❌ The run stopped before its last test"
