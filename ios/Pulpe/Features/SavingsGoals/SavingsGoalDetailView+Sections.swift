@@ -14,8 +14,7 @@ extension SavingsGoalDetailView {
         let planTitle = planTitle(progress)
         // « Ajuster mon plan » sits in the hero's caption row; the card keeps the other buttons.
         let plan = adjustsFromHero(progress) ? nil : planButton(progress, planTitle: planTitle)
-        // A whole plan: the bar's legend already reads the pace (V2 `Objectif` draws no sentence).
-        let sentence = adjustsFromHero(progress) && hero.paceLegend != nil ? nil : hero.sentence
+        let sentence = Self.paceSentence(hero, isPlanWhole: adjustsFromHero(progress))
         if GoalThisMonthCard.isRelevant(month: month, sentence: sentence, plan: plan) {
             GoalThisMonthCard(
                 month: month,
@@ -25,6 +24,12 @@ extension SavingsGoalDetailView {
                 onOpenMonth: month.flatMap(budgetId).map { id in { openWithdrawal(id) } }
             )
         }
+    }
+
+    /// A whole plan: the bar's legend already reads the required pace (V2 `Objectif` draws no sentence).
+    /// Without a deadline the legend has no pace, so the sentence stays the only place that says it.
+    static func paceSentence(_ hero: GoalHeroPresentation, isPlanWhole: Bool) -> String? {
+        isPlanWhole && hero.showsRequiredPace ? nil : hero.sentence
     }
 
     /// The month's budget when the app already holds it: this month's, or one of the list.

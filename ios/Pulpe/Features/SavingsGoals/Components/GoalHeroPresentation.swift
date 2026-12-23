@@ -81,7 +81,7 @@ struct GoalHeroPresentation: Equatable {
         guard let required = progress.required, required > 0 else {
             return AppLocale.attributed("Reste **\(left)**")
         }
-        let pace = required.rounded(2, .up).asAmount(for: currency)
+        let pace = required.roundedUpToCent.asAmount(for: currency)
         return AppLocale.attributed("**\(pace)** par mois · Reste **\(left)**")
     }
 
@@ -187,7 +187,7 @@ struct GoalHeroPresentation: Equatable {
         var parts: [String] = []
         if let required = progress.required, required > 0, let deadline = progress.targetDateValue {
             let month = name(deadline)
-            let amount = required.rounded(2, .up).asAmount(for: currency)
+            let amount = required.roundedUpToCent.asAmount(for: currency)
             parts.append(AppLocale.string("Vise \(amount) par mois pour finir en \(month)."))
         }
         if progress.hasClosedPlanMonth, progress.confirmedPace > 0, let start = progress.startDateValue {

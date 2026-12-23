@@ -89,11 +89,12 @@ struct SavingsGoalDetailView: View {
             if let progress = viewModel.progress {
                 GoalPlanApplyRecapSheet(
                     mode: .creation,
-                    changes: recoveryChanges(progress),
+                    changes: Self.recoveryChanges(progress),
                     verdict: recoveryVerdict(progress),
                     currency: currency,
                     goalName: currentGoal.name,
                     targetAmount: progress.targetAmount,
+                    planEndId: progress.months.last?.id,
                     onConfirm: { _ in
                         let succeeded = await viewModel.applyMissingForecasts(from: progress)
                         guard succeeded else {

@@ -13,15 +13,14 @@ extension GoalPlanApplyRecapSheet {
     }
 
     /// « cible franchie » on the month whose cumulative crosses the target, « échéance · 6'700 au
-    /// total » on the last row.
+    /// total » on the plan's last month.
     static func rowCaption(
-        for index: Int,
-        in changes: [SavingsPlanCalculator.SimulatedMonth],
+        for change: SavingsPlanCalculator.SimulatedMonth,
+        planEndId: Int?,
         targetAmount: Decimal?,
         currency: SupportedCurrency
     ) -> String? {
-        let change = changes[index]
-        if index == changes.count - 1, changes.count > 1 {
+        if change.id == planEndId {
             return AppLocale.string("échéance · \(change.simulatedCumulative.asAmount(for: currency)) au total")
         }
         guard let targetAmount,

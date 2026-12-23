@@ -82,6 +82,11 @@ extension Decimal {
         return result
     }
 
+    /// Up to the cent, once the server's floating-point noise is gone: 100.10000000000001 stays 100.10.
+    var roundedUpToCent: Decimal {
+        rounded(4).rounded(2, .up)
+    }
+
     /// Absolute value
     var absoluteValue: Decimal {
         self < 0 ? -self : self

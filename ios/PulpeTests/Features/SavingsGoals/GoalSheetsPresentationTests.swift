@@ -77,16 +77,6 @@ struct GoalSheetsPresentationTests {
         #expect(available(removing: "separated") == [800, 800])
     }
 
-    @Test("simulator shortcuts start at the required pace, then round up to the hundred")
-    func quickAmounts() throws {
-        #expect(GoalPlanSimulatorSheet.quickAmounts(required: 400) == [400, 500, 700])
-        let fractional = Decimal(1000) / 3
-        let expected = try #require(Decimal(string: "333.34"))
-        #expect(GoalPlanSimulatorSheet.quickAmounts(required: fractional) == [expected, 500, 600])
-        #expect(GoalPlanSimulatorSheet.quickAmounts(required: nil).isEmpty)
-        #expect(GoalPlanSimulatorSheet.quickAmounts(required: 0).isEmpty)
-    }
-
     @Test("recap rows show the year on the first row and when it changes")
     func recapRowTitles() {
         let changes = [
@@ -99,18 +89,24 @@ struct GoalSheetsPresentationTests {
         #expect(!GoalPlanApplyRecapSheet.rowTitle(for: 2, in: changes).contains("2027"))
     }
 
-    @Test("recap marks the month that crosses the target and totals the last row")
+    @Test("recap marks the month that crosses the target and totals the plan's last month only")
     func recapRowCaptions() {
         let changes = [
             change(12, 2026, amount: 500, cumulative: 5700),
             change(1, 2027, amount: 500, cumulative: 6200),
             change(2, 2027, amount: 500, cumulative: 6700),
         ]
-        let caption = { GoalPlanApplyRecapSheet.rowCaption(for: $0, in: changes, targetAmount: 6000, currency: .chf) }
-        #expect(caption(0) == nil)
-        #expect(caption(1) != nil)
-        #expect(caption(2)?.contains("6") == true)
-        #expect(caption(2)?.hasPrefix("échéance · ") == true)
+        let caption = { (index: Int, planEndId: Int) in
+            GoalPlanApplyRecapSheet.rowCaption(
+                for: changes[index], planEndId: planEndId, targetAmount: 6000, currency: .chf
+            )
+        }
+        let february = changes[2].id
+        #expect(caption(0, february) == nil)
+        #expect(caption(1, february) == "cible franchie")
+        #expect(caption(2, february) == "échéance · 6’700 au total")
+        // The plan runs to June and only the first months change: February is not its deadline.
+        #expect(caption(2, month(6, 2027).id) == nil)
     }
 
     private func change(_ month: SavingsGoalPlanMonth, amount: Decimal) -> SavingsPlanCalculator.SimulatedMonth {

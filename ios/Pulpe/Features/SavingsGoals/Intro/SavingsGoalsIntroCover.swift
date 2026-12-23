@@ -76,7 +76,7 @@ struct SavingsGoalsIntroCover: View {
 
 /// The example card: « Voyage » tagged « Exemple », 2'400 saved on 6'000, the bar
 /// that fills once the page shows, and the two grey tiles of a real goal.
-private struct IntroExampleGoalCard: View {
+struct IntroExampleGoalCard: View {
     let currency: SupportedCurrency
     let filled: Bool
 
@@ -84,9 +84,13 @@ private struct IntroExampleGoalCard: View {
     private let target: Decimal = 6000
     private let monthly: Decimal = 400
 
-    /// The deadline the figures imply: (6'000 − 2'400) / 400 = 9 months from now.
     private var deadline: String {
-        let date = Calendar.current.date(byAdding: .month, value: 9, to: .now) ?? .now
+        Self.deadline(from: .now)
+    }
+
+    /// The deadline the figures imply: (6'000 − 2'400) / 400 = 9 months, this one included.
+    static func deadline(from now: Date) -> String {
+        let date = Calendar.current.date(byAdding: .month, value: 8, to: now) ?? now
         return Formatters.shortMonthYear.string(from: date)
     }
 
