@@ -132,6 +132,29 @@ it("names the goal, what is saved with no currency, and the target", async () =>
   expect(view.getByText("Juin 2027")).toBeTruthy();
 });
 
+// Beside the text, the chevron left Android a width too short for the last word.
+it("draws the chevron inside the months to plan, which take the tile's width", async () => {
+  const months = [3, 4, 5, 6].map((month) => ({
+    month,
+    year: 2027,
+    lines: [],
+  }));
+  const view = await render(
+    <GoalTile
+      goal={goal}
+      progress={progress({
+        months: months as unknown as SavingsGoalProgress["months"],
+      })}
+      currency="CHF"
+      onPress={jest.fn()}
+    />,
+  );
+
+  expect(view.getByText(/^goals\.list\.fact\.toPlan:4/)).toHaveTextContent(
+    "goals.list.fact.toPlan:4\u{F0142}",
+  );
+});
+
 it("opens the goal when pressed", async () => {
   const onPress = jest.fn();
   const view = await render(

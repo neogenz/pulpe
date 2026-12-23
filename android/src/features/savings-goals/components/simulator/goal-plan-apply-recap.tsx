@@ -223,7 +223,13 @@ export function GoalPlanApplyRecap({
                         />
                       </>
                     )}
-                    <Text style={[BRAND_TYPE.rowAmount, TABULAR_DIGITS]}>
+                    <Text
+                      style={[
+                        BRAND_TYPE.rowAmount,
+                        TABULAR_DIGITS,
+                        { color: theme.colors.onSurface },
+                      ]}
+                    >
                       {formatAmount(month.simulatedAmount, currency)}
                     </Text>
                   </View>

@@ -61,6 +61,8 @@ jest.mock("react-native-safe-area-context", () => ({
   SafeAreaView: jest.requireActual("react-native").View,
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
+let mockReducedMotion = false;
+let mockRowTransition: unknown;
 jest.mock("react-native-reanimated", () => {
   const { View } = jest.requireActual("react-native");
   return {
@@ -72,7 +74,8 @@ jest.mock("react-native-reanimated", () => {
           .FlatList;
       },
     },
-    LinearTransition: { springify: () => ({ dampingRatio: () => undefined }) },
+    LinearTransition: { springify: () => ({ dampingRatio: () => "spring" }) },
+    useReducedMotion: () => mockReducedMotion,
   };
 });
 jest.mock("react-native", () => {
@@ -84,23 +87,28 @@ jest.mock("react-native", () => {
       ListHeaderComponent,
       ListEmptyComponent,
       ListFooterComponent,
+      itemLayoutAnimation,
     }: {
+      itemLayoutAnimation?: unknown;
       data: { key: string }[];
       renderItem: (value: { item: { key: string } }) => React.ReactNode;
       ListHeaderComponent: React.ReactNode;
       ListEmptyComponent: React.ReactNode;
       ListFooterComponent: React.ReactNode;
-    }) => (
-      <actual.View>
-        {ListHeaderComponent}
-        {data.length === 0
-          ? ListEmptyComponent
-          : data.map((item) => (
-              <actual.View key={item.key}>{renderItem({ item })}</actual.View>
-            ))}
-        {ListFooterComponent}
-      </actual.View>
-    ),
+    }) => {
+      mockRowTransition = itemLayoutAnimation;
+      return (
+        <actual.View>
+          {ListHeaderComponent}
+          {data.length === 0
+            ? ListEmptyComponent
+            : data.map((item) => (
+                <actual.View key={item.key}>{renderItem({ item })}</actual.View>
+              ))}
+          {ListFooterComponent}
+        </actual.View>
+      );
+    },
   });
   Object.defineProperty(actual, "RefreshControl", { value: () => null });
   return actual;
@@ -668,6 +676,7 @@ beforeEach(() => {
   });
   mockPeriodsByYear.clear();
   mockBudgetList = null;
+  mockReducedMotion = false;
 });
 
 afterEach(() => jest.useRealTimers());
@@ -689,6 +698,21 @@ it("distinguishes loading, retryable failure and a deleted budget", async () => 
   await fireEvent.press(view.getByText("common.back"));
   expect(router.back).toHaveBeenCalledTimes(1);
 });
+
+// With reduced motion, Android left a moved row drawn over its neighbour.
+it.each([
+  { isReduced: false, transition: "spring" },
+  { isReduced: true, transition: undefined },
+])(
+  "animates a moved row unless motion is reduced (reduced: $isReduced)",
+  async ({ isReduced, transition }) => {
+    mockReducedMotion = isReduced;
+    mockDetails.data = readyDetails();
+    await render(<BudgetDetailScreen />);
+
+    expect(mockRowTransition).toBe(transition);
+  },
+);
 
 it("filters, searches and navigates between rendered budget months", async () => {
   mockDetails.data = readyDetails();

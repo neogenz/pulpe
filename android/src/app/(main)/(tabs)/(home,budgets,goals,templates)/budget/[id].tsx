@@ -1,5 +1,8 @@
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import Animated, { LinearTransition } from "react-native-reanimated";
+import Animated, {
+  LinearTransition,
+  useReducedMotion,
+} from "react-native-reanimated";
 import {
   BudgetFormulas,
   getBudgetPeriodForDate,
@@ -323,6 +326,7 @@ export default function BudgetDetailScreen() {
     checked?: string;
   }>();
   const theme = useTheme();
+  const shouldReduceMotion = useReducedMotion();
   const hero = useHeroColors();
   const v2 = useV2Colors();
   const push = usePushOnce();
@@ -748,9 +752,15 @@ export default function BudgetDetailScreen() {
         // either way, and an `entering` animation takes it out of flow while it
         // plays, which in this app once left a whole screen drawing over its
         // own chrome.
-        itemLayoutAnimation={LinearTransition.springify(
-          SPRING.duration,
-        ).dampingRatio(SPRING.dampingRatio)}
+        // None with reduced motion: a row added then stayed drawn over the next
+        // one, which read as a forecast lost.
+        itemLayoutAnimation={
+          shouldReduceMotion
+            ? undefined
+            : LinearTransition.springify(SPRING.duration).dampingRatio(
+                SPRING.dampingRatio,
+              )
+        }
         style={{ backgroundColor: theme.colors.background }}
         contentContainerStyle={styles.content}
         refreshControl={

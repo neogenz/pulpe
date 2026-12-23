@@ -1,6 +1,7 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import type { SavingsPlanSimulatedMonth } from "pulpe-shared";
-import { PaperProvider } from "react-native-paper";
+import { StyleSheet } from "react-native";
+import { MD3LightTheme, PaperProvider } from "react-native-paper";
 
 import { GoalPlanApplyRecap } from "./goal-plan-apply-recap";
 
@@ -115,6 +116,15 @@ describe("GoalPlanApplyRecap", () => {
     });
     expect(touched.screen.getByText(/sameEffect.*2027-1/)).toBeTruthy();
     expect(touched.screen.queryByText(/currentUntouched/)).toBeNull();
+  });
+
+  // Uncoloured, a native text is black: unreadable on the dark sheet.
+  it("draws the new amount in the ink of the theme", async () => {
+    const { screen } = await setup();
+
+    expect(
+      StyleSheet.flatten(screen.getByText("amount:500").props.style).color,
+    ).toBe(MD3LightTheme.colors.onSurface);
   });
 
   it("reads the current month from the pay day", async () => {

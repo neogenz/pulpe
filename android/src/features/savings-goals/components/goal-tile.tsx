@@ -87,23 +87,16 @@ export function GoalTile({ goal, progress, currency, onPress }: GoalTileProps) {
       </Text>
       {caption.text !== null &&
         (caption.isAction ? (
-          <View style={styles.action}>
-            <Text
-              style={[
-                LEGEND_LABEL,
-                styles.actionText,
-                { color: theme.colors.primary },
-              ]}
-            >
-              {caption.text}
-            </Text>
-            <MaterialCommunityIcons
-              name="chevron-right"
-              size={ICON_SIZE.sm}
-              color={theme.colors.primary}
-              importantForAccessibility="no"
-            />
-          </View>
+          <Text
+            style={[
+              LEGEND_LABEL,
+              styles.actionText,
+              { color: theme.colors.primary },
+            ]}
+          >
+            {caption.text}
+            <MaterialCommunityIcons name="chevron-right" size={ICON_SIZE.sm} />
+          </Text>
         ) : (
           <Text
             style={[LEGEND_LABEL, { color: theme.colors.onSurfaceVariant }]}
@@ -198,7 +191,6 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   name: { fontSize: 15, lineHeight: 19, fontWeight: "600" },
-  action: { flexDirection: "row", alignItems: "center" },
   actionText: { fontWeight: "600" },
   // The figure takes the room the name and caption leave, so it sits low.
   figure: { marginTop: "auto" },
