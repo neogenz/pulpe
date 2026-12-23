@@ -55,6 +55,68 @@ struct BudgetFormulasRealizedTests {
         #expect(income == 5000)
     }
 
+    // Same fixtures as `calculateRealizedIncome` in budget-formulas.spec.ts.
+    @Test("a planned income of 6000 counts once", arguments: [
+        (lineChecked: true, attached: [Decimal(6000)], expected: Decimal(6000)),
+        (lineChecked: true, attached: [Decimal(6200)], expected: Decimal(6200)),
+        (lineChecked: true, attached: [Decimal(2000)], expected: Decimal(6000)),
+        (lineChecked: false, attached: [Decimal(2000)], expected: Decimal(2000)),
+        (lineChecked: true, attached: [Decimal(3000), Decimal(3200)], expected: Decimal(6200))
+    ])
+    func calculateRealizedIncome_countsPlannedIncomeOnce(
+        lineChecked: Bool, attached: [Decimal], expected: Decimal
+    ) {
+        let salary = TestDataFactory.createBudgetLine(
+            id: "salary", amount: 6000, kind: .income, isChecked: lineChecked
+        )
+        let movements = attached.enumerated().map { index, amount in
+            TestDataFactory.createTransaction(
+                id: "t\(index)", budgetLineId: "salary", amount: amount, kind: .income, isChecked: true
+            )
+        }
+
+        let income = BudgetFormulas.calculateRealizedIncome(budgetLines: [salary], transactions: movements)
+
+        #expect(income == expected)
+    }
+
+    @Test func calculateRealizedIncome_ignoresUncheckedMovementOfCheckedLine() {
+        let salary = TestDataFactory.createBudgetLine(id: "salary", amount: 6000, kind: .income, isChecked: true)
+        let movement = TestDataFactory.createTransaction(
+            id: "t", budgetLineId: "salary", amount: 6200, kind: .income, isChecked: false
+        )
+
+        let income = BudgetFormulas.calculateRealizedIncome(budgetLines: [salary], transactions: [movement])
+
+        #expect(income == 6000)
+    }
+
+    @Test func calculateRealizedIncome_countsCheckedFreeMovement() {
+        let salary = TestDataFactory.createBudgetLine(id: "salary", amount: 6000, kind: .income, isChecked: true)
+        let movements = [
+            TestDataFactory.createTransaction(
+                id: "attached", budgetLineId: "salary", amount: 6000, kind: .income, isChecked: true
+            ),
+            TestDataFactory.createTransaction(id: "free", amount: 300, kind: .income, isChecked: true),
+            TestDataFactory.createTransaction(id: "open", amount: 200, kind: .income, isChecked: false)
+        ]
+
+        let income = BudgetFormulas.calculateRealizedIncome(budgetLines: [salary], transactions: movements)
+
+        #expect(income == 6300)
+    }
+
+    @Test func calculateRealizedIncome_ignoresIncomeAttachedToExpenseLine() {
+        let groceries = TestDataFactory.createBudgetLine(id: "groceries", amount: 400, kind: .expense, isChecked: true)
+        let refund = TestDataFactory.createTransaction(
+            id: "refund", budgetLineId: "groceries", amount: 50, kind: .income, isChecked: true
+        )
+
+        let income = BudgetFormulas.calculateRealizedIncome(budgetLines: [groceries], transactions: [refund])
+
+        #expect(income == 0)
+    }
+
     @Test func calculateRealizedBalance_carriesNegativeRolloverViaParameter() {
         // Same observable balance as when the virtual line inflated expenses: 5000 − 3000 − 1950.
         let rolloverLine = BudgetLine.rolloverLine(amount: -1950, budgetId: "b1", sourceBudgetId: nil)

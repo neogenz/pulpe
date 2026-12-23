@@ -272,6 +272,19 @@ struct AccountReconciliationTests {
         #expect(candidates == [candidate("big", -100)])
     }
 
+    @Test("under a checked planned income, what checking moves counts, not the amount")
+    func rankedPointingCandidates_underCheckedIncome() {
+        let salary = TestDataFactory.createBudgetLine(id: "salary", amount: 6000, kind: .income, isChecked: true)
+        let small = TestDataFactory.createTransaction(id: "small", budgetLineId: "salary", amount: 2000, kind: .income)
+        let big = TestDataFactory.createTransaction(id: "big", budgetLineId: "salary", amount: 6200, kind: .income)
+
+        let candidates = AccountReconciliation.rankedPointingCandidates(
+            gap: 200, lines: [salary], transactions: [small, big]
+        )
+
+        #expect(candidates == [candidate("big", 0)])
+    }
+
     @Test("three candidates at most")
     func rankedPointingCandidates_keepsThree() {
         let four = ["a", "b", "c", "d"].map { TestDataFactory.createTransaction(id: $0, amount: 10, kind: .expense) }

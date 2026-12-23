@@ -263,7 +263,98 @@ describe('BudgetFormulas', () => {
       ];
       expect(
         BudgetFormulas.calculateRealizedIncome(budgetLines, transactions),
-      ).toBe(5300);
+      ).toBe(5000);
+    });
+
+    it.each([
+      { lineChecked: true, attached: [6000], expected: 6000 },
+      { lineChecked: true, attached: [6200], expected: 6200 },
+      { lineChecked: true, attached: [2000], expected: 6000 },
+      { lineChecked: false, attached: [2000], expected: 2000 },
+      { lineChecked: true, attached: [3000, 3200], expected: 6200 },
+    ])(
+      'should count a planned 6000 once: checked $lineChecked, movements $attached',
+      ({ lineChecked, attached, expected }) => {
+        const salary = {
+          id: 'salary',
+          kind: 'income' as const,
+          amount: 6000,
+          checkedAt: lineChecked ? '2025-01-15' : null,
+        };
+        const movements = attached.map((amount) => ({
+          kind: 'income' as const,
+          amount,
+          checkedAt: '2025-01-16',
+          budgetLineId: 'salary',
+        }));
+
+        expect(
+          BudgetFormulas.calculateRealizedIncome([salary], movements),
+        ).toBe(expected);
+      },
+    );
+
+    it('should ignore an unchecked movement of a checked planned income', () => {
+      const salary = {
+        id: 'salary',
+        kind: 'income' as const,
+        amount: 6000,
+        checkedAt: '2025-01-15',
+      };
+      const movement = {
+        kind: 'income' as const,
+        amount: 6200,
+        checkedAt: null,
+        budgetLineId: 'salary',
+      };
+
+      expect(BudgetFormulas.calculateRealizedIncome([salary], [movement])).toBe(
+        6000,
+      );
+    });
+
+    it('should count a checked free movement on top of the planned income', () => {
+      const salary = {
+        id: 'salary',
+        kind: 'income' as const,
+        amount: 6000,
+        checkedAt: '2025-01-15',
+      };
+      const movement = (
+        amount: number,
+        checkedAt: string | null,
+        budgetLineId: string | null,
+      ) => ({ kind: 'income' as const, amount, checkedAt, budgetLineId });
+
+      expect(
+        BudgetFormulas.calculateRealizedIncome(
+          [salary],
+          [
+            movement(6000, '2025-01-16', 'salary'),
+            movement(300, '2025-01-16', null),
+            movement(200, null, null),
+          ],
+        ),
+      ).toBe(6300);
+    });
+
+    it('should ignore an income movement attached to an expense line', () => {
+      const groceries = {
+        id: 'groceries',
+        kind: 'expense' as const,
+        amount: 400,
+        checkedAt: '2025-01-15',
+      };
+      const refund = {
+        kind: 'income' as const,
+        amount: 50,
+        checkedAt: '2025-01-16',
+        budgetLineId: 'groceries',
+      };
+
+      expect(
+        BudgetFormulas.calculateRealizedIncome([groceries], [refund]),
+      ).toBe(0);
     });
 
     it('should ignore non-income items', () => {
