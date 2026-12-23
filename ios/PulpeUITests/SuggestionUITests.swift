@@ -56,10 +56,10 @@ final class SuggestionUITests: XCTestCase {
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 10), app.debugDescription)
         field.typeText("Clair 😀 et utile")
+        // `typeText` sends the keyboard away and iOS can bring it back: the button moves meanwhile.
+        _ = try app.openKeyboard(on: field)
 
-        let send = app.buttons["suggestionSend"]
-        for _ in 0..<8 where !send.isHittable { app.swipeUp() }
-        send.tap()
+        app.buttons["suggestionSend"].tap()
         let error = app.descendants(matching: .any)["suggestionError"].firstMatch
         XCTAssertTrue(error.waitForExistence(timeout: 30), app.debugDescription)
         XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5), "the keyboard hides why the message did not leave")
