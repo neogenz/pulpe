@@ -217,8 +217,14 @@ struct ListPagesLoadingTests {
         createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
     )
 
+    actor Reads {
+        private(set) var count = 0
+        func add() { count += 1 }
+    }
+
     struct Templates: TemplateServicing {
         let content: Content
+        let lineReads = Reads()
 
         func getAllTemplates() async throws -> [BudgetTemplate] {
             switch content {
@@ -233,7 +239,11 @@ struct ListPagesLoadingTests {
             }
         }
 
-        func getTemplateLines(templateId _: String) async throws -> [TemplateLine] { [] }
+        func getTemplateLines(templateId _: String) async throws -> [TemplateLine] {
+            await lineReads.add()
+            return []
+        }
+
         func getTemplate(id _: String) async throws -> BudgetTemplate { throw URLError(.unsupportedURL) }
         func checkTemplateUsage(id _: String) async throws -> TemplateUsageData { throw URLError(.unsupportedURL) }
         func deleteTemplate(id _: String) async throws { throw URLError(.unsupportedURL) }

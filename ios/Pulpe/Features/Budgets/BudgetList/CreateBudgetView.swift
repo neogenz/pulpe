@@ -162,7 +162,7 @@ struct CreateBudgetView: View {
             TemplateChoiceRow(
                 template: template,
                 subtitle: BudgetListPresentation.templateSubtitle(
-                    template, lineCount: viewModel.templateLineCounts[template.id]
+                    template, lineCount: viewModel.templateLines[template.id]?.count
                 ),
                 balance: viewModel.templateTotals[template.id]?.balance,
                 currency: currency,
@@ -265,7 +265,8 @@ final class CreateBudgetViewModel {
 
     private(set) var templates: [BudgetTemplate] = []
     private(set) var templateTotals: [String: BudgetFormulas.TemplateTotals] = [:]
-    private(set) var templateLineCounts: [String: Int] = [:]
+    /// Missing for a template whose lines could not be read.
+    private(set) var templateLines: [String: [TemplateLine]] = [:]
     var selectedTemplateId: String?
 
     /// True before the first read too: a page must not say « no template » as it opens.
@@ -310,18 +311,17 @@ final class CreateBudgetViewModel {
         do {
             templates = try await templateService.getAllTemplates()
 
-            // Load totals for each template in parallel
-            await withTaskGroup(of: (String, BudgetFormulas.TemplateTotals?, Int?).self) { group in
+            // Load each template's lines in parallel
+            await withTaskGroup(of: (String, [TemplateLine]?).self) { group in
                 for template in templates {
                     group.addTask {
-                        let lines = try? await self.templateService.getTemplateLines(templateId: template.id)
-                        let totals = lines.map { BudgetFormulas.calculateTemplateTotals(lines: $0) }
-                        return (template.id, totals, lines?.count)
+                        (template.id, try? await self.templateService.getTemplateLines(templateId: template.id))
                     }
                 }
-                for await (id, totals, count) in group {
-                    if let totals { self.templateTotals[id] = totals }
-                    if let count { self.templateLineCounts[id] = count }
+                for await (id, lines) in group {
+                    guard let lines else { continue }
+                    self.templateLines[id] = lines
+                    self.templateTotals[id] = BudgetFormulas.calculateTemplateTotals(lines: lines)
                 }
             }
 

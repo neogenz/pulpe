@@ -64,7 +64,6 @@ struct DetailPagesLoadingTests {
     static func window(
         on page: Page, isLoaded: Bool, screen: Screen, textSize: DynamicTypeSize = .large
     ) async throws -> HostedScreen {
-        BudgetDetailCache.shared.invalidateAll()
         let goal = goal(for: page)
         let goals = MockSavingsGoalService()
         goals.stubbedGoals = [goal]
@@ -77,6 +76,9 @@ struct DetailPagesLoadingTests {
         months.stubbedSparse = [TestDataFactory.createBudgetSparse(id: "month", month: 12, year: 2026)]
         let budgetStore = BudgetListStore(budgetService: months)
         await budgetStore.forceRefresh()
+        // The month opens on the filter last saved, by another suite too: cleared once nothing else can run
+        // before the page reads it.
+        ProjectionTestStack.resetEnvironment()
         let detail = Group {
             switch page {
             case .month: BudgetDetailsView(budgetId: "month", budgetService: Months(isLoaded: isLoaded))

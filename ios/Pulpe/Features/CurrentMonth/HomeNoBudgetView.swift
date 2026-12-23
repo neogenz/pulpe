@@ -9,11 +9,9 @@ struct HomeNoBudgetView: View {
     let isCreationAvailable: Bool
     let onCreated: (Budget) -> Void
     let onPickOtherTemplate: () -> Void
-    private let templateService: any TemplateServicing
 
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @State private var viewModel: CreateBudgetViewModel
-    @State private var templateLines: [TemplateLine] = []
 
     init(
         month: Int,
@@ -28,7 +26,6 @@ struct HomeNoBudgetView: View {
         self.isCreationAvailable = isCreationAvailable
         self.onCreated = onCreated
         self.onPickOtherTemplate = onPickOtherTemplate
-        self.templateService = templateService
         _viewModel = State(initialValue: CreateBudgetViewModel(
             month: month, year: year, templateService: templateService
         ))
@@ -81,18 +78,11 @@ struct HomeNoBudgetView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .loadingOverlay(viewModel.isCreating, message: AppLocale.string("Création..."))
-        .task {
-            await viewModel.loadTemplates()
-            if let id = viewModel.selectedTemplateId {
-                templateLines = (try? await templateService.getTemplateLines(templateId: id)) ?? []
-            }
-        }
+        .task { await viewModel.loadTemplates() }
     }
 
     private var card: some View {
-        let totals = BudgetFormulas.calculateTemplateTotals(lines: templateLines)
-        let savings = sum(.saving)
-        return VStack(spacing: DesignTokens.Spacing.lg) {
+        VStack(spacing: DesignTokens.Spacing.lg) {
             VStack(spacing: DesignTokens.Spacing.md) {
                 Image(systemName: "calendar")
                     .font(PulpeTypography.sectionIcon)
@@ -119,14 +109,11 @@ struct HomeNoBudgetView: View {
                         }
                     }
                     .frame(minHeight: DesignTokens.ListRow.formRowHeight)
-                    totalRow(AppLocale.string("Revenus"), totals.totalIncome)
-                    totalRow(AppLocale.string("Dépenses prévues"), sum(.expense))
-                    totalRow(AppLocale.string("Épargne prévue"), savings)
-                    totalRow(AppLocale.string("Disponible à dépenser"), totals.balance, isBold: true)
+                    if let lines = viewModel.templateLines[template.id] { totalRows(of: lines) }
                 }
                 .transition(.opacity)
             } else if !hasNoTemplate {
-                SkeletonShape(height: DesignTokens.Skeleton.lineHeight * 4).shimmering()
+                previewSkeleton
             }
         }
         .padding(DesignTokens.Spacing.xxl)
@@ -135,8 +122,34 @@ struct HomeNoBudgetView: View {
         .animation(DesignTokens.Animation.smoothEaseOut, value: template?.id)
     }
 
-    private func sum(_ kind: TransactionKind) -> Decimal {
-        templateLines.filter { $0.kind == kind }.reduce(Decimal.zero) { $0 + $1.amount }
+    /// The template's name over its four totals, so the button does not move once they are read.
+    private var previewSkeleton: some View {
+        VStack(spacing: DesignTokens.Spacing.none) {
+            ForEach(0..<5) { row in
+                if row > 0 { Divider().overlay(Color.outlineVariant) }
+                HStack {
+                    SkeletonLine(font: PulpeTypography.rowTitle, width: DesignTokens.Skeleton.mediumTextWidth)
+                    Spacer(minLength: DesignTokens.Spacing.sm)
+                    if row > 0 {
+                        SkeletonLine(font: PulpeTypography.rowAmount, width: DesignTokens.Skeleton.numericWidth)
+                    }
+                }
+                .frame(minHeight: DesignTokens.ListRow.formRowHeight)
+            }
+        }
+        .shimmering()
+    }
+
+    @ViewBuilder
+    private func totalRows(of lines: [TemplateLine]) -> some View {
+        let totals = BudgetFormulas.calculateTemplateTotals(lines: lines)
+        let sum = { (kind: TransactionKind) in
+            lines.filter { $0.kind == kind }.reduce(Decimal.zero) { $0 + $1.amount }
+        }
+        totalRow(AppLocale.string("Revenus"), totals.totalIncome)
+        totalRow(AppLocale.string("Dépenses prévues"), sum(.expense))
+        totalRow(AppLocale.string("Épargne prévue"), sum(.saving))
+        totalRow(AppLocale.string("Disponible à dépenser"), totals.balance, isBold: true)
     }
 
     private func totalRow(_ title: String, _ amount: Decimal, isBold: Bool = false) -> some View {
