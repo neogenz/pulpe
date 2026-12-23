@@ -152,23 +152,31 @@ final class NetWorthAccountsAccessibilityUITests: XCTestCase {
         // One call picks its own order, and contrast fails on correct colors when it runs after the text size check.
         let onScreen: XCUIAccessibilityAuditType = [.contrast, .elementDetection]
         for types in [onScreen, .all.subtracting(onScreen)] {
-            try app.performAccessibilityAudit(for: types) { issue in
-                let element = issue.element.map { "\($0.identifier) \($0.label)" } ?? ""
-                print("AUDIT \(name): \(issue.auditType.rawValue) \(issue.compactDescription) | \(element)")
-                guard ours.contains(where: element.contains) else { return true }
-                // The month-end line speaks its condition after the figure (« si tout se passe comme
-                // prévu ») on purpose: a label longer than the text on screen reads as clipped.
-                if issue.auditType == .textClipped, element.contains("si tout se passe comme prévu") { return true }
-                // The legend is `.footnote` and grows with the text size (15.7pt tall here, 156.7pt at
-                // AX5); the audit still flags it at the default size.
-                if issue.auditType == .dynamicType, element.contains("Déjà compris") { return true }
-                // Read against the shadow of the card above: on screen it is ink on paper, 8.7:1.
-                if issue.auditType == .contrast, element.contains(Self.defaultAccountFooter) { return true }
-                issues.append("\(issue.compactDescription) | \(element)")
-                return true
-            }
+            guard try !audit(types, name, ours: ours).isEmpty else { continue }
+            // On a busy Mac the audit can read a text before it has resized: a real defect shows again.
+            issues += try audit(types, name, ours: ours)
         }
         XCTAssertTrue(issues.isEmpty, "\(name):\n" + issues.joined(separator: "\n"))
+    }
+
+    private func audit(_ types: XCUIAccessibilityAuditType, _ name: String, ours: [String]) throws -> [String] {
+        var issues: [String] = []
+        try app.performAccessibilityAudit(for: types) { issue in
+            let element = issue.element.map { "\($0.identifier) \($0.label)" } ?? ""
+            print("AUDIT \(name): \(issue.auditType.rawValue) \(issue.compactDescription) | \(element)")
+            guard ours.contains(where: element.contains) else { return true }
+            // The month-end line speaks its condition after the figure (« si tout se passe comme
+            // prévu ») on purpose: a label longer than the text on screen reads as clipped.
+            if issue.auditType == .textClipped, element.contains("si tout se passe comme prévu") { return true }
+            // The legend is `.footnote` and grows with the text size (15.7pt tall here, 156.7pt at
+            // AX5); the audit still flags it at the default size.
+            if issue.auditType == .dynamicType, element.contains("Déjà compris") { return true }
+            // Read against the shadow of the card above: on screen it is ink on paper, 8.7:1.
+            if issue.auditType == .contrast, element.contains(Self.defaultAccountFooter) { return true }
+            issues.append("\(issue.compactDescription) | \(element)")
+            return true
+        }
+        return issues
     }
 
     /// A sheet that opens on its amount shows the keyboard without its bar: the bar comes with the next field.

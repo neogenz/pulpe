@@ -44,20 +44,17 @@ final class FeedbackUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts[label].exists, "Missing concrete feedback area \(label)")
         }
 
+        let submit = app.buttons["feedbackSubmit"]
         let comment = app.textFields["feedbackComment"]
-        for _ in 0..<4 {
-            app.swipeUp()
-        }
-        XCTAssertTrue(comment.isHittable, app.debugDescription)
+        openKeyboard(on: comment)
         XCTAssertEqual(comment.label, "Commentaire facultatif")
-        comment.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.85)).tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 2), app.debugDescription)
+        // Before typing: `typeText` hides the on-screen keyboard, as a hardware one does.
+        app.staticTexts["Commentaire facultatif"].press(forDuration: 0.05, thenDragTo: submit)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), app.debugDescription)
+        openKeyboard(on: comment)
         comment.typeText("Clair 😀 et utile")
         XCTAssertEqual(comment.value as? String, "Clair 😀 et utile")
 
-        let submit = app.buttons["feedbackSubmit"]
-        app.staticTexts["Commentaire facultatif"].press(forDuration: 0.05, thenDragTo: submit)
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), app.debugDescription)
         scrollUntilHittable(submit)
         XCTAssertFalse(submit.isEnabled)
 
@@ -68,6 +65,15 @@ final class FeedbackUITests: XCTestCase {
             .textClipped,
             .trait,
         ])
+    }
+
+    private func openKeyboard(on comment: XCUIElement) {
+        for _ in 0..<4 {
+            app.swipeUp()
+        }
+        XCTAssertTrue(comment.isHittable, app.debugDescription)
+        comment.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.85)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 2), app.debugDescription)
     }
 
     private func scrollUntilHittable(_ element: XCUIElement) {
