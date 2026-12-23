@@ -38,33 +38,20 @@ struct GoalPlannedWithdrawalRow: View {
     /// calendar scans as texture rather than information. The « Hors budget »
     /// segment of the subtitle already carries what the second glyph encoded.
     private func plannedRowContent(_ item: GoalWithdrawals.PlannedItem) -> some View {
-        // Ligne de base commune, pas alignement haut : la colonne de droite ne
-        // porte de contenu que sur la première ligne, alors un chevron centré
-        // sur une rangée de trois lignes flotte seul au milieu du vide.
-        HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.md) {
+        HStack(spacing: DesignTokens.Spacing.md) {
             if dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
                     plannedDescription(item)
-                    HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
-                        Spacer(minLength: DesignTokens.Spacing.none)
-                        plannedAmount(item)
-                        chevron(item)
-                    }
+                    plannedAmount(item)
                 }
             } else {
                 plannedDescription(item)
-                Spacer(minLength: DesignTokens.Spacing.sm)
                 plannedAmount(item)
-                chevron(item)
             }
+            // Hidden rather than dropped when nothing opens: the amounts keep one trailing edge.
+            RowChevron().opacity(item.budgetId == nil ? 0 : 1)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, DesignTokens.Spacing.md)
-    }
-
-    /// Hidden rather than dropped when nothing opens: the amounts keep one trailing edge.
-    private func chevron(_ item: GoalWithdrawals.PlannedItem) -> some View {
-        RowChevron().opacity(item.budgetId == nil ? 0 : 1)
     }
 
     private func plannedDescription(_ item: GoalWithdrawals.PlannedItem) -> some View {
@@ -91,7 +78,10 @@ struct GoalPlannedWithdrawalRow: View {
     }
 
     private func plannedAmount(_ item: GoalWithdrawals.PlannedItem) -> some View {
-        VStack(alignment: .trailing, spacing: DesignTokens.Spacing.xxs) {
+        VStack(
+            alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing,
+            spacing: DesignTokens.Spacing.xxs
+        ) {
             Text((-item.primaryAmount).asMinusSignedAmount(for: currency))
                 .font(PulpeTypography.rowAmount)
                 .monospacedDigit()
