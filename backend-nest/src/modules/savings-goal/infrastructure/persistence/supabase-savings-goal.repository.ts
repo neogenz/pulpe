@@ -353,6 +353,7 @@ export class SupabaseSavingsGoalRepository implements SavingsGoalRepositoryPort 
       const raw = savingsGoalDeletionImpactRpcSchema.parse(data);
       return await this.toDeletionImpact(raw);
     } catch (error) {
+      if (error instanceof BusinessException) throw error;
       throw new BusinessException(
         ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
         { id: goalId },

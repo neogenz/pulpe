@@ -80,7 +80,9 @@ export class RecalculateBudgetBalancesUseCase
     sideAccounts?: readonly NamedSideAccount[],
   ): Promise<number | null> {
     try {
-      return await this.calculateEndingBalance(budgetId, sideAccounts);
+      const { budgetLines, transactions } =
+        await this.repo.fetchBudgetDataForRecalc(budgetId, sideAccounts);
+      return calculateEndingBalanceFromMetrics(budgetLines, transactions);
     } catch (error) {
       // An undecryptable amount (e.g. a legacy cross-DEK row) is skipped and logged instead of failing the caller, so one bad row neither persists a wrong balance nor blocks every recalculation or preview of this budget.
       if (this.#isDecryptFailure(error)) {
@@ -99,16 +101,6 @@ export class RecalculateBudgetBalancesUseCase
       error instanceof BusinessException &&
       error.code === ERROR_DEFINITIONS.ENCRYPTION_DECRYPT_FAILED.code
     );
-  }
-
-  async calculateEndingBalance(
-    budgetId: string,
-    sideAccounts?: readonly NamedSideAccount[],
-  ): Promise<number> {
-    const { budgetLines, transactions } =
-      await this.repo.fetchBudgetDataForRecalc(budgetId, sideAccounts);
-
-    return calculateEndingBalanceFromMetrics(budgetLines, transactions);
   }
 
   async previewAvailable(input: {

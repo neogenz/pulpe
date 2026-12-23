@@ -38,10 +38,15 @@ export class PreloadService {
         this.#authStore.isAuthenticated() &&
         (this.#clientKeyService.hasClientKey() || this.#demoMode.isDemoMode());
 
-      if (isReady && !untracked(this.#hasPreloaded)) {
-        this.#hasPreloaded.set(true);
-        untracked(() => this.#preloadCriticalData());
+      if (!isReady) return;
+      if (untracked(this.#hasPreloaded)) {
+        // A read refused with the old key stays in error until its cache is
+        // invalidated. The savings goals and the assets follow the budgets.
+        untracked(() => this.#budgetApi.cache.invalidate(['budget']));
+        return;
       }
+      this.#hasPreloaded.set(true);
+      untracked(() => this.#preloadCriticalData());
     });
   }
 
