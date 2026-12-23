@@ -35,7 +35,10 @@ jest.mock("react-native-safe-area-context", () => ({
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({
     locale: "fr",
-    t: (key: string) => key,
+    t: (key: string, options?: { amount?: string }) =>
+      key === "budgets.detail.row.remaining"
+        ? `${key}:${options?.amount}`
+        : key,
   }),
 }));
 jest.mock("@/core/ui/amount-visibility", () => ({
@@ -186,6 +189,49 @@ describe("an envelope that went past its plan", () => {
     expect(view.getByText("budgets.mutations.edit")).toBeTruthy();
     expect(view.getByText("budgets.actions.line.deleteForecast")).toBeTruthy();
   });
+});
+
+it("says what is left of a forecast begun and not overrun", async () => {
+  mockLineId = "line-1";
+  const transport = {
+    id: "line-1",
+    name: "Transport",
+    kind: "expense",
+    recurrence: "fixed",
+    amount: 120,
+    checkedAt: null,
+  };
+  const spend = (amount: number) =>
+    mockDetails.mockReturnValue({
+      isPending: false,
+      isError: false,
+      data: {
+        budget: { id: "budget-1", year: 2026, month: 11 },
+        budgetLines: [transport],
+        transactions: [
+          {
+            id: "tx-1",
+            budgetLineId: "line-1",
+            name: "CFF",
+            kind: "expense",
+            amount,
+            transactionDate: "2026-11-03T10:00:00.000Z",
+            checkedAt: null,
+            tagIds: [],
+          },
+        ],
+        separatedAccounts: [],
+      },
+      refetch: mockDetailsRefetch,
+    });
+
+  spend(32);
+  const view = await render(<BudgetLineDetailScreen />);
+  expect(view.getByText("budgets.detail.row.remaining:88")).toBeTruthy();
+  spend(120);
+  await view.rerender(<BudgetLineDetailScreen />);
+  expect(view.queryByText(/budgets\.detail\.row\.remaining/)).toBeNull();
+  mockLineId = "missing-line";
 });
 
 describe("a one-off expense with no movement yet", () => {

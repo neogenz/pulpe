@@ -1,4 +1,4 @@
-import type { BudgetLine } from "pulpe-shared";
+import type { BudgetLine, Transaction } from "pulpe-shared";
 
 import {
   ANCIEN,
@@ -10,6 +10,7 @@ import {
 import {
   impactBetween,
   NO_EFFECT_CONTEXT,
+  spreadEffect,
   transferEffectOf,
 } from "./month-impact";
 
@@ -36,6 +37,36 @@ function line(
 }
 
 const income = line("salaire", "income", 3000);
+
+describe("spreadEffect", () => {
+  it("counts what was already spent beside the share, once the server has freed it", () => {
+    const insurance = line("assurance", "expense", 300);
+    const spent = {
+      id: "acompte",
+      budgetLineId: "assurance",
+      kind: "expense",
+      amount: 120,
+      checkedAt: null,
+    } as Transaction;
+    const ledger = {
+      lines: [line("salaire", "income", 1300), insurance],
+      transactions: [spent],
+      rollover: 0,
+    };
+
+    expect(
+      spreadEffect(ledger, NO_EFFECT_CONTEXT, insurance, 100),
+    ).toMatchObject({ before: 1000, after: 1080, delta: 80, tone: "ok" });
+    expect(
+      spreadEffect(
+        { ...ledger, transactions: [] },
+        NO_EFFECT_CONTEXT,
+        insurance,
+        100,
+      ),
+    ).toMatchObject({ before: 1000, after: 1200 });
+  });
+});
 
 describe("impactBetween", () => {
   it("is over when the disponible drops", () => {

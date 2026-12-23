@@ -227,6 +227,29 @@ describe("over filter", () => {
   });
 });
 
+describe("a withdrawal announced from a goal", () => {
+  const withdrawal = line("retrait", "income", 500, {
+    sourceSavingsGoalId: "voyage",
+  });
+  const received = (amount: number) => [
+    transaction("t1", amount, { budgetLineId: "retrait", kind: "income" }),
+  ];
+  const isLeft = (movements: Transaction[]) =>
+    detailsSections([withdrawal], movements, filters({ checked: "unchecked" }))
+      .length > 0;
+
+  it.each([
+    [499.99, 1],
+    [500, 0],
+  ])("once %d of 500 came in, leaves %d to point", (amount, left) => {
+    const movements = received(amount);
+
+    expect(checkedCounts([withdrawal], movements, "all").unchecked).toBe(left);
+    expect(isLeft(movements)).toBe(left === 1);
+    expect(firstItem([withdrawal], movements)?.isChecked).toBe(left === 0);
+  });
+});
+
 describe("freeTransactions", () => {
   it("keeps only the ones attached to no envelope, newest first", () => {
     const transactions = [

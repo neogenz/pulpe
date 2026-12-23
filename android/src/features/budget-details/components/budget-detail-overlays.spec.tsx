@@ -101,10 +101,15 @@ jest.mock("./budget-line-sheet", () => {
     }: {
       isVisible: boolean;
       initialKind?: string;
-      onSaved: () => void;
+      onSaved: (isEveryMonth: boolean) => void;
     }) =>
       isVisible ? (
-        <Text onPress={onSaved}>{`add-line:${initialKind}`}</Text>
+        <>
+          <Text
+            onPress={() => onSaved(false)}
+          >{`add-line:${initialKind}`}</Text>
+          <Text onPress={() => onSaved(true)}>add-every-month</Text>
+        </>
       ) : null,
   };
 });
@@ -439,9 +444,10 @@ describe("what happens to a movement", () => {
 describe("the confirmation after a change", () => {
   it.each([
     ["showForecast", "add-line:undefined", "forecastAdded"],
+    ["showForecast", "add-every-month", "forecastAddedEveryMonth"],
     ["showCatchUp", "finish-catch-up", "forecastUpdated"],
     ["showWithdrawal", "withdraw", "withdrawalReady"],
-  ] as const)("is worded for %s", async (open, save, outcome) => {
+  ] as const)("is worded for %s, %s", async (open, save, outcome) => {
     const { ref, view } = await renderOverlays();
     await act(() => ref.current?.[open]());
 

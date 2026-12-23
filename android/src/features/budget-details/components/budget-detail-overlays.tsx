@@ -103,6 +103,7 @@ export const BudgetDetailOverlays = forwardRef<
   const [reconcileNotice, setReconcileNotice] = useState<string | null>(null);
   const [savedMessage, setSavedMessage] = useState<
     | "forecastAdded"
+    | "forecastAddedEveryMonth"
     | "activityAdded"
     | "activityUpdated"
     | "withdrawalReady"
@@ -284,9 +285,11 @@ export const BudgetDetailOverlays = forwardRef<
         anchor={period}
         currency={currency}
         isEveryMonthDisabled={isClosedMonth}
-        onSaved={() => {
+        onSaved={(isEveryMonth) => {
           setLineSheetVisible(false);
-          setSavedMessage("forecastAdded");
+          setSavedMessage(
+            isEveryMonth ? "forecastAddedEveryMonth" : "forecastAdded",
+          );
         }}
       />
 

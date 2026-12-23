@@ -52,8 +52,32 @@ it("takes a month out of the window and shares the total again over the rest", a
   const { onToggleMonth, view } = await renderSection({}, ["2026-12"]);
 
   expect(view.getAllByText("50")).toHaveLength(2);
+  await fireEvent.press(view.getByText("janv. 27"));
+  expect(onToggleMonth).toHaveBeenCalledWith("2027-1");
+});
+
+it("keeps the starting month of an existing forecast, and says so", async () => {
+  const { onToggleMonth, view } = await renderSection();
+  const start = view.getByRole("checkbox", { name: /^novembre 2026/i });
+
+  expect(start).toBeDisabled();
+  await fireEvent.press(start);
+  expect(onToggleMonth).not.toHaveBeenCalled();
+  expect(
+    view.getByText(
+      "Touche un mois pour l'enlever. Novembre reste : c'est le départ.",
+    ),
+  ).toBeTruthy();
+});
+
+it("lets a new spread leave any month out", async () => {
+  const { onToggleMonth, view } = await renderSection({
+    onChangeMode: jest.fn(),
+  });
+
   await fireEvent.press(view.getByText("nov. 26"));
   expect(onToggleMonth).toHaveBeenCalledWith("2026-11");
+  expect(view.getByText("Touche un mois pour l'enlever.")).toBeTruthy();
 });
 
 it("reads each cell with its whole month and its share", async () => {

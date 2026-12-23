@@ -4,6 +4,7 @@ import { Icon, Text, useTheme } from "react-native-paper";
 
 import { KIND_ICONS, recurrenceLabel } from "@/core/ui/vocabulary";
 import { useTranslation } from "@/core/i18n/locale-store";
+import { HandTick } from "@/core/ui/hand-marks";
 import { IconDisc } from "@/core/ui/icon-disc";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
@@ -155,18 +156,25 @@ export function BudgetLineRow({
               metadata,
               counterpartText,
               formatCurrency(amountShown, currency),
+              !isPointable && item.isChecked
+                ? t("budgets.detail.filters.checked")
+                : null,
             ]
               .filter((part) => part !== null)
               .join(" · ")}
             accessibilityHint={t("budgets.detail.openForecast")}
           >
-            {/* Planned withdrawals are pointed from their goal. */}
+            {/* Planned withdrawals are pointed by the money they receive. */}
             {!isPointable && (
               <View style={styles.plainDisc}>
-                <IconDisc
-                  name={KIND_ICONS[line.kind]}
-                  tint={theme.colors.onSurface}
-                />
+                {item.isChecked ? (
+                  <HandTick />
+                ) : (
+                  <IconDisc
+                    name={KIND_ICONS[line.kind]}
+                    tint={theme.colors.onSurface}
+                  />
+                )}
               </View>
             )}
             <View style={styles.labels}>

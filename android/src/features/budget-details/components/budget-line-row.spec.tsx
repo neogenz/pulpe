@@ -1,5 +1,5 @@
 import { fireEvent, render } from "@testing-library/react-native";
-import type { BudgetLine } from "pulpe-shared";
+import type { BudgetLine, Transaction } from "pulpe-shared";
 import { StyleSheet } from "react-native";
 
 import { useAmountVisibility } from "@/core/ui/amount-visibility";
@@ -100,6 +100,37 @@ it("offers only the detail action when the goal owns pointing", async () => {
   expect(view.queryByRole("checkbox")).toBeNull();
   await fireEvent.press(view.getByRole("button", { name: /Loyer/ }));
   expect(onPress).toHaveBeenCalledTimes(1);
+});
+
+it("ticks a withdrawal whose money came in, with nothing to press", async () => {
+  const [section] = detailsSections(
+    [
+      {
+        id: "line-1",
+        name: "Retrait Voyage",
+        amount: 500,
+        kind: "income",
+        recurrence: "one_off",
+        sourceSavingsGoalId: "goal-1",
+        checkedAt: null,
+      } as BudgetLine,
+    ],
+    [{ id: "t1", budgetLineId: "line-1", amount: 500 } as Transaction],
+    { ...DEFAULT_FILTERS, checked: "all" },
+  );
+  const view = await render(
+    <BudgetLineRow
+      item={section.items[0]}
+      currency="CHF"
+      isSyncing={false}
+      tagSummary={null}
+      onPress={jest.fn()}
+      onToggle={jest.fn()}
+    />,
+  );
+
+  expect(view.queryByRole("checkbox")).toBeNull();
+  expect(view.getByRole("button", { name: /Checked off$/ })).toBeTruthy();
 });
 
 it.each([1, 1.5, 2])(

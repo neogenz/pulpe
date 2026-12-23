@@ -38,12 +38,14 @@ import {
 import { refetchStaleNetWorth } from "@/features/net-worth/net-worth-queries";
 import { useEffectContext } from "@/features/net-worth/use-effect-context";
 import { useBudgetDetails } from "@/features/budgets/budget-queries";
+import { useBulkTemplateLines } from "@/features/templates/template-queries";
 
 import {
   budgetLineDraftFrom,
   budgetLineDraftHint,
   buildBudgetLineCreate,
   buildBudgetLineUpdate,
+  buildEveryMonthLine,
   emptyBudgetLineDraft,
   isBudgetLineDraftSubmittable,
   type BudgetLineDraft,
@@ -65,7 +67,7 @@ import {
 import { SavingsGoalLinks } from "./savings-goal-links";
 import { useCreateSpread } from "../spread/spread-queries";
 import {
-  DEFAULT_SPREAD_LENGTH,
+  MINIMUM_SPREAD_MONTHS,
   selectedPeriods,
   type SpreadMode,
   spreadCounterpart,
@@ -76,6 +78,8 @@ import {
 } from "../spread/spread-window";
 
 const NAME_MAX_LENGTH = 100;
+/** Half a year: what the board of a new forecast opens on. */
+const STARTING_SPREAD_LENGTH = 6;
 
 /** The three answers of « Quand ? » (`SpreadModeToggle.swift`). */
 type When = "fixed" | "one_off" | "spread";
@@ -93,7 +97,8 @@ interface BudgetLineSheetProps {
   isEveryMonthDisabled?: boolean;
   /** The nature a new forecast opens on, when the user asked from one section's « Ajouter ». */
   initialKind?: TransactionKind;
-  onSaved: () => void;
+  /** `isEveryMonth`: written into the model, not in this month alone. */
+  onSaved: (isEveryMonth: boolean) => void;
 }
 
 /**
@@ -116,6 +121,7 @@ export function BudgetLineSheet({
   const v2 = useV2Colors();
   const { locale, t } = useTranslation();
   const create = useCreateBudgetLine();
+  const everyMonth = useBulkTemplateLines();
   const update = useUpdateBudgetLine();
   const spread = useCreateSpread();
   const startingDraft = (): BudgetLineDraft =>
@@ -123,7 +129,6 @@ export function BudgetLineSheet({
       ? {
           ...emptyBudgetLineDraft(),
           ...(initialKind !== undefined && { kind: initialKind }),
-          ...(isEveryMonthDisabled && { recurrence: "one_off" as const }),
         }
       : budgetLineDraftFrom(line);
   const [draft, setDraft] = useState<BudgetLineDraft>(startingDraft);
@@ -132,7 +137,7 @@ export function BudgetLineSheet({
   const [generation, setGeneration] = useState(0);
   const [isSpread, setSpread] = useState(false);
   const [spreadMode, setSpreadMode] = useState<SpreadMode>("total");
-  const [spreadLength, setSpreadLength] = useState(DEFAULT_SPREAD_LENGTH);
+  const [spreadLength, setSpreadLength] = useState(STARTING_SPREAD_LENGTH);
   const [deselected, setDeselected] = useState<string[]>([]);
   // One key per intention, replayed unchanged on a retry: a request that fails
   // after the rows were written must not leave a second group behind.
@@ -171,6 +176,7 @@ export function BudgetLineSheet({
   const canSpread = !isEditing && draft.kind !== "income";
   const cells = spreadWindow(anchor, spreadLength, deselected);
   const isSpreading = isSpread && canSpread;
+  const windowProblem = spreadWindowProblem(cells, MINIMUM_SPREAD_MONTHS);
   const when: When = isSpreading ? "spread" : draft.recurrence;
   // Spreading says which side of the division the amount is on.
   const amountCaption =
@@ -181,11 +187,14 @@ export function BudgetLineSheet({
           ? "inTotal"
           : "perMonth"
         : null;
+  const details = useBudgetDetails(budgetId);
+  const templateId = details.data?.budget.templateId;
   const whenOptions: { value: When; label: string; disabled?: boolean }[] = [
     {
       value: "fixed",
       label: t("vocabulary.recurrence.fixed"),
-      disabled: isPlannedWithdrawal || isEveryMonthDisabled,
+      disabled:
+        isPlannedWithdrawal || isEveryMonthDisabled || templateId === undefined,
     },
     {
       value: "one_off",
@@ -215,8 +224,13 @@ export function BudgetLineSheet({
           amount: formatAmount(monthlyShare, currency),
         })
       : t(`budgets.mutations.${isSpreading ? "spread" : "add"}`);
-  const mutation = isSpreading ? spread : isEditing ? update : create;
-  const details = useBudgetDetails(budgetId);
+  const mutation = isSpreading
+    ? spread
+    : isEditing
+      ? update
+      : draft.recurrence === "fixed"
+        ? everyMonth
+        : create;
   const effectContext = useEffectContext(details.data?.separatedAccounts);
   // A pointing only marks the accounts stale and this sheet stays mounted: reread when it opens.
   useEffect(() => {
@@ -285,7 +299,7 @@ export function BudgetLineSheet({
     setGeneration((current) => current + 1);
     setSpread(false);
     setSpreadMode("total");
-    setSpreadLength(DEFAULT_SPREAD_LENGTH);
+    setSpreadLength(STARTING_SPREAD_LENGTH);
     setDeselected([]);
     // A new form is a new intention, so it gets its own idempotency key.
     setSpreadGroupId(randomUUID());
@@ -295,6 +309,7 @@ export function BudgetLineSheet({
   function dismiss() {
     reset();
     create.reset();
+    everyMonth.reset();
     update.reset();
     spread.reset();
     onDismiss();
@@ -303,14 +318,15 @@ export function BudgetLineSheet({
   function submit() {
     if (!isBudgetLineDraftSubmittable(draft)) return;
 
-    const onSuccess = () => {
+    const succeed = (isEveryMonth: boolean) => {
       hapticSuccess();
       reset();
-      onSaved();
+      onSaved(isEveryMonth);
     };
+    const onSuccess = () => succeed(false);
 
     if (isSpreading && draft.amount !== null && draft.kind !== "income") {
-      if (spreadWindowProblem(cells, 1) !== null) return;
+      if (windowProblem !== null) return;
       spread.mutate(
         {
           name: draft.name.trim(),
@@ -325,6 +341,23 @@ export function BudgetLineSheet({
           ...account.create,
         },
         { onSuccess },
+      );
+      return;
+    }
+
+    if (line === undefined && draft.recurrence === "fixed") {
+      if (templateId === undefined) return;
+      everyMonth.mutate(
+        {
+          templateId,
+          operations: {
+            create: [{ ...buildEveryMonthLine(draft), ...account.create }],
+            update: [],
+            delete: [],
+            propagateToBudgets: true,
+          },
+        },
+        { onSuccess: () => succeed(true) },
       );
       return;
     }
@@ -416,7 +449,9 @@ export function BudgetLineSheet({
           <ActionButton
             onPress={submit}
             disabled={
-              !isBudgetLineDraftSubmittable(draft) || mutation.isPending
+              !isBudgetLineDraftSubmittable(draft) ||
+              (isSpreading && windowProblem !== null) ||
+              mutation.isPending
             }
             loading={mutation.isPending}
           >
@@ -492,7 +527,7 @@ export function BudgetLineSheet({
           mode={spreadMode}
           amount={draft.amount}
           currency={currency}
-          minimumMonths={1}
+          minimumMonths={MINIMUM_SPREAD_MONTHS}
           onChangeMode={setSpreadMode}
           onChangeLength={setSpreadLength}
           onToggleMonth={(key) =>

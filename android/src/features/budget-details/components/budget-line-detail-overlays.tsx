@@ -11,9 +11,17 @@ import { forwardRef, useImperativeHandle, useState } from "react";
 
 import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
 import { ConfirmAlert } from "@/core/ui/confirm-alert";
-import { elidedKey, formatMonthName } from "@/core/ui/date-format";
+import {
+  capitalizeFirst,
+  elidedKey,
+  formatMonthName,
+} from "@/core/ui/date-format";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { budgetTiming } from "@/features/budgets/budget-list-selectors";
+import {
+  refetchStaleBudgetList,
+  useBudgetList,
+} from "@/features/budgets/budget-queries";
 import { Notice } from "@/core/ui/notice";
 import { refetchStaleNetWorth } from "@/features/net-worth/net-worth-queries";
 import { useEffectContext } from "@/features/net-worth/use-effect-context";
@@ -24,7 +32,12 @@ import {
   useDeleteBudgetLine,
   usePostponeBudgetLine,
 } from "../budget-line-mutations";
-import { effectOf, lineItem, type MonthLedger } from "../month-impact";
+import {
+  budgetSide,
+  effectOf,
+  lineItem,
+  type MonthLedger,
+} from "../month-impact";
 import { announceRemovedLine } from "../removed-line-notice";
 import { postponeTargetPeriod } from "../postpone-gate";
 import { repaymentPeriod } from "../savings-withdrawal/withdrawal-gate";
@@ -105,6 +118,7 @@ export const BudgetLineDetailOverlays = forwardRef<
       },
     );
   const postpone = usePostponeBudgetLine();
+  const budgets = useBudgetList();
   const removal = useTransactionRemoval();
   const [isEditVisible, setEditVisible] = useState(false);
   const [isDeleteVisible, setDeleteVisible] = useState(false);
@@ -123,7 +137,10 @@ export const BudgetLineDetailOverlays = forwardRef<
     addTransaction: () => setAddVisible(true),
     showSpread: () => setSpreadVisible(true),
     showOccurrences: () => setOccurrencesVisible(true),
-    postpone: () => setPostponeVisible(true),
+    postpone: () => {
+      void refetchStaleBudgetList();
+      setPostponeVisible(true);
+    },
     catchUp: () => setCatchUpVisible(true),
     confirmDelete: () => {
       void refetchStaleNetWorth();
@@ -152,13 +169,31 @@ export const BudgetLineDetailOverlays = forwardRef<
     removalImpact === null
       ? undefined
       : effectBlockFor(t, removalImpact, currency, line.kind);
+  const nextBudget = budgets.data?.find(
+    ({ year, month }) =>
+      year === postponeTarget.year && month === postponeTarget.month,
+  );
+  // Only the budget's own money travels with the report, not a separated account's.
+  const postponeNote =
+    nextBudget?.remaining !== undefined &&
+    budgetSide(ledger).lines.some(({ id }) => id === line.id)
+      ? t("budgets.postpone.nextMonth", {
+          month: capitalizeFirst(nextMonthName, locale),
+          remaining: formatAmount(nextBudget.remaining, currency),
+          amount: formatAmount(line.amount, currency),
+        })
+      : undefined;
   // The board names the month's disponible, not the size of the move.
   const postponeBlock =
     removalBlock === undefined
       ? undefined
       : removalBlock.tone === "neutral"
-        ? removalBlock
-        : { ...removalBlock, title: availableOfTitle(t, currentMonthName) };
+        ? { ...removalBlock, note: postponeNote }
+        : {
+            ...removalBlock,
+            title: availableOfTitle(t, currentMonthName),
+            note: postponeNote,
+          };
   const deleteMessage = [
     transactions.length > 0
       ? t("budgets.actions.line.deleteMovements", {

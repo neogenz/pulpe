@@ -260,8 +260,14 @@ export function TransactionSheet({
     draft.amount > 0 &&
     draft.amount !== foreign?.amount &&
     conversion === null;
-  // What the budget will hold, whichever currency it was typed in.
-  const bookedAmount = conversion?.amount ?? draft.amount;
+  // What the budget will hold, whichever currency it was typed in: nothing to
+  // announce without a rate, and an amount left as typed keeps its stored one.
+  const bookedAmount =
+    inputCurrency === currency
+      ? draft.amount
+      : transaction !== undefined && draft.amount === foreign?.amount
+        ? transaction.amount
+        : (conversion?.amount ?? null);
   // A sheet that stays mounted keeps the day it was mounted on: opened two
   // days later, it booked the operation on the wrong day — possibly in the
   // previous month — unless the user happened to look at the date. A new

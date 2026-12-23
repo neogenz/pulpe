@@ -276,6 +276,7 @@
         "to": "Bis",
         "gridLabel": "%{count} Monate · %{amount} pro Monat",
         "gridHint": "Tippe auf einen Monat, um ihn zu entfernen.",
+        "gridHintLocked": "Tippe auf einen Monat, um ihn zu entfernen. %{month} bleibt: Das ist der Start.",
         "followingNote": {
           "one": "Der nächste Monat übernimmt %{amount}.",
           "other": "Die nächsten %{count} Monate übernehmen je %{amount}."
@@ -391,6 +392,7 @@
         "activityAdded": "Vorgang hinzugefügt",
         "activityUpdated": "Vorgang geändert",
         "forecastAdded": "Planung hinzugefügt",
+        "forecastAddedEveryMonth": "Planung jeden Monat hinzugefügt",
         "withdrawalReady": "Alles erledigt",
         "forecastUpdated": "Planposten geändert"
       },
@@ -509,6 +511,7 @@
     "postpone": {
       "title": "In den %{month} verschieben?",
       "message": "Die %{amount} von %{name} verlassen den %{current} und sind für den %{next} geplant.",
+      "nextMonth": "%{month} bleibt bei %{remaining}: Die %{amount} kommen dort mit dem Übertrag an.",
       "confirm": "Verschieben"
     },
     "catchUp": {

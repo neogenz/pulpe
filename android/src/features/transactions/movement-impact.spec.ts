@@ -119,6 +119,62 @@ describe("computeMovementImpact", () => {
   });
 });
 
+describe("« Déjà sur mon compte » on an edit", () => {
+  const [courant, dupont] = separatedAccounts();
+  const livret = {
+    ...dupont,
+    id: "livret",
+    name: "Livret",
+    latestValue: 3000,
+  };
+  const saving = (checkedAt: string | null) =>
+    ({
+      id: "tx",
+      kind: "saving",
+      amount: 500,
+      budgetLineId: null,
+      accountId: null,
+      assetId: "livret",
+      checkedAt,
+    }) as Transaction;
+  const edit = (stored: Transaction, isChecked: boolean, amount = 500) =>
+    computeMovementImpact({
+      lines,
+      transactions: [stored],
+      rollover: 0,
+      context: {
+        accounts: [courant, livret],
+        rates: {},
+        baseCurrency: "CHF",
+        separatedIds: new Set(),
+        accountNames: new Map(),
+      },
+      replacingId: "tx",
+      draft: {
+        kind: "saving",
+        amount,
+        lineId: null,
+        assetId: "livret",
+        isChecked,
+      },
+    });
+
+  it("announces the account it moves when only the check changes", () => {
+    expect(edit(saving(null), true)).toMatchObject({
+      delta: 0,
+      onceChecked: false,
+      accounts: [{ name: "Livret", before: 3000, after: 3500 }],
+    });
+  });
+
+  it("waits for the check once it is taken back, and says nothing when nothing changed", () => {
+    const checked = saving("2026-11-10T08:00:00.000Z");
+
+    expect(edit(checked, false, 600)?.onceChecked).toBe(true);
+    expect(edit(checked, true)).toBeNull();
+  });
+});
+
 describe("a movement on a separated account (PUL-389 CA24 to CA28)", () => {
   const salary6000 = {
     id: "salaire",

@@ -19,11 +19,11 @@ import {
   effectBlockFor,
   ImpactBlock,
 } from "../../components/impact-confirm-sheet";
-import { effectOf, lineItem, type MonthLedger } from "../../month-impact";
+import { type MonthLedger, spreadEffect } from "../../month-impact";
 
 import { useSpreadExistingLine } from "../spread-queries";
 import {
-  DEFAULT_SPREAD_LENGTH,
+  MINIMUM_SPREAD_MONTHS,
   selectedPeriods,
   type SpreadPeriod,
   spreadTranches,
@@ -33,8 +33,8 @@ import {
 
 import { SpreadFormSection } from "./spread-form-section";
 
-/** Spreading over one month would be a no-op, so the endpoint refuses it. */
-const MINIMUM_MONTHS = 2;
+/** Three months is the shape of the problem: a bill too big for one month. */
+const STARTING_LENGTH = 3;
 
 interface SpreadExistingSheetProps {
   isVisible: boolean;
@@ -65,36 +65,27 @@ export function SpreadExistingSheet({
   const theme = useTheme();
   const { locale, t } = useTranslation();
   const spread = useSpreadExistingLine();
-  const [length, setLength] = useState(DEFAULT_SPREAD_LENGTH);
+  const [length, setLength] = useState(STARTING_LENGTH);
   const [deselected, setDeselected] = useState<string[]>([]);
   const cells = spreadWindow(anchor, length, deselected);
-  const problem = spreadWindowProblem(cells, MINIMUM_MONTHS);
+  const problem = spreadWindowProblem(cells, MINIMUM_SPREAD_MONTHS);
   const effectContext = useEffectContext();
   // A pointing only marks the accounts stale and this sheet stays mounted: reread when it opens.
   useEffect(() => {
     if (isVisible) void refetchStaleNetWorth();
   }, [isVisible]);
-  // This month keeps its share of the total, or nothing if it is left out.
+  // This month always keeps the first share: its cell cannot be taken out.
   const periods = selectedPeriods(cells);
-  const tranches = spreadTranches("total", line.amount, periods.length);
-  const share = periods.findIndex(
-    ({ year, month: m }) => year === anchor.year && m === anchor.month,
+  const [share = 0, ...following] = spreadTranches(
+    "total",
+    line.amount,
+    periods.length,
   );
   const effect =
-    problem === null
-      ? effectOf(
-          month,
-          effectContext,
-          lineItem(line),
-          share < 0
-            ? null
-            : { ...lineItem(line), amount: tranches[share] ?? 0 },
-        )
-      : null;
+    problem === null ? spreadEffect(month, effectContext, line, share) : null;
 
   // « … chacun » only holds when they are equal: the leftover cents go to the
   // first shares, and the grid above already prints each one.
-  const following = tranches.filter((_, index) => index !== share);
   const note =
     following.length > 0 && following.every((part) => part === following[0])
       ? t("budgets.actions.spread.followingNote", {
@@ -164,7 +155,7 @@ export function SpreadExistingSheet({
         mode="total"
         amount={line.amount}
         currency={currency}
-        minimumMonths={MINIMUM_MONTHS}
+        minimumMonths={MINIMUM_SPREAD_MONTHS}
         onChangeLength={setLength}
         onToggleMonth={(key) =>
           setDeselected((current) =>

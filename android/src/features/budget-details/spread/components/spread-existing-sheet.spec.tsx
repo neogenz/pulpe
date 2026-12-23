@@ -30,7 +30,7 @@ jest.mock("@/core/ui/haptics", () => ({
 }));
 jest.mock("../../month-impact", () => ({
   ...jest.requireActual("../../month-impact"),
-  effectOf: () => null,
+  spreadEffect: () => null,
 }));
 
 const props = {

@@ -2,6 +2,7 @@ import type {
   BudgetLine,
   BudgetLineCreate,
   BudgetLineUpdate,
+  TemplateLineCreateWithoutTemplateId,
   TransactionKind,
   TransactionRecurrence,
 } from "pulpe-shared";
@@ -22,9 +23,8 @@ export function emptyBudgetLineDraft(): BudgetLineDraft {
     name: "",
     amount: null,
     kind: "expense",
-    // Most of what a budget plans comes back every month; the one-off is the
-    // exception the user reaches for.
-    recurrence: "fixed",
+    // « Chaque mois » writes into the model and every month after: never by oversight.
+    recurrence: "one_off",
     assetId: null,
   };
 }
@@ -73,6 +73,27 @@ export function buildBudgetLineCreate(
     // The server owns this flag for lines it generates from a template; one
     // typed by hand has no template to have been adjusted away from.
     isManuallyAdjusted: false,
+  };
+}
+
+/** « Chaque mois »: the same forecast, as a line of the model the budgets are made from. */
+export function buildEveryMonthLine(
+  draft: BudgetLineDraft,
+): Pick<
+  TemplateLineCreateWithoutTemplateId,
+  "name" | "amount" | "kind" | "recurrence" | "description" | "assetId"
+> {
+  if (draft.amount === null || draft.amount <= 0) {
+    throw new Error("A positive amount is required.");
+  }
+
+  return {
+    name: draft.name.trim(),
+    amount: draft.amount,
+    kind: draft.kind,
+    recurrence: "fixed",
+    description: "",
+    ...(draft.assetId !== null ? { assetId: draft.assetId } : {}),
   };
 }
 

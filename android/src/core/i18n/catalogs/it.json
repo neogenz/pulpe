@@ -276,6 +276,7 @@
         "to": "A",
         "gridLabel": "%{count} mesi · %{amount} al mese",
         "gridHint": "Tocca un mese per toglierlo.",
+        "gridHintLocked": "Tocca un mese per toglierlo. %{month} resta: è l'inizio.",
         "followingNote": {
           "one": "Il mese successivo prende %{amount}.",
           "other": "I %{count} mesi successivi prendono %{amount} ciascuno."
@@ -391,6 +392,7 @@
         "activityAdded": "Movimento aggiunto",
         "activityUpdated": "Movimento modificato",
         "forecastAdded": "Previsione aggiunta",
+        "forecastAddedEveryMonth": "Previsione aggiunta ogni mese",
         "withdrawalReady": "Tutto pronto",
         "forecastUpdated": "Previsione modificata"
       },
@@ -509,6 +511,7 @@
     "postpone": {
       "title": "Rinviare a %{month}?",
       "message": "I %{amount} di %{name} lasciano %{current} e sono previsti a %{next}.",
+      "nextMonth": "%{month} resta a %{remaining}: i %{amount} vi arrivano con il riporto.",
       "confirm": "Rinvia"
     },
     "catchUp": {

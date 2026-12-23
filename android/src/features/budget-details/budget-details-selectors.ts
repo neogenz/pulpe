@@ -103,7 +103,10 @@ export function freeTransactions(
       (transaction) =>
         filters.kind === "all" || transaction.kind === filters.kind,
     )
-    .filter((transaction) => matchesCheckedFilter(transaction, filters.checked))
+    .filter(
+      (transaction) =>
+        filters.checked === "all" || transaction.checkedAt === null,
+    )
     .filter(
       (transaction) =>
         filters.search === "" ||
@@ -245,7 +248,7 @@ function toLineItem(line: BudgetLine, transactions: Transaction[]): LineItem {
     shownAmount: Math.max(line.amount, consumption.allocated),
     consumed: consumedSubtitle(line, consumption, isOverBudget),
     isOverBudget,
-    isChecked: line.checkedAt !== null,
+    isChecked: isPointed(line, consumption.allocated),
   };
 }
 
@@ -263,11 +266,14 @@ function consumedSubtitle(
     : null;
 }
 
-function matchesCheckedFilter(
-  item: { checkedAt: string | null },
-  filter: CheckedFilter,
-): boolean {
-  return filter === "all" || item.checkedAt === null;
+/**
+ * A withdrawal announced from a goal is pointed by the money it received: the
+ * server refuses to check it by hand.
+ */
+function isPointed(line: BudgetLine, allocated: number): boolean {
+  return line.sourceSavingsGoalId == null
+    ? line.checkedAt !== null
+    : moneyDifference(allocated, line.amount) >= 0;
 }
 
 function matchesLineFilter(
@@ -275,9 +281,10 @@ function matchesLineFilter(
   transactions: Transaction[],
   filter: CheckedFilter,
 ): boolean {
-  return filter === "over"
-    ? isOverrun(line, transactions)
-    : matchesCheckedFilter(line, filter);
+  if (filter === "all") return true;
+  if (filter === "over") return isOverrun(line, transactions);
+  const { allocated } = BudgetFormulas.calculateConsumption(line, transactions);
+  return !isPointed(line, allocated);
 }
 
 /** A line answers a search through its own name, its amount, or its spending. */

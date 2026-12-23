@@ -181,6 +181,13 @@ const baseProps = {
   onSaved: jest.fn(),
 };
 const AMOUNT_LABEL = "common.amountInCurrency";
+const IMPACT = "budgets.impact.over";
+const emptyMonth = {
+  budget: { rollover: 1000 },
+  budgetLines: [],
+  transactions: [],
+  separatedAccounts: [],
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -781,6 +788,20 @@ describe("amount typed in the other currency", () => {
     expect(mockCreate.mutate).not.toHaveBeenCalled();
   });
 
+  it("announces no effect until the rate is known", async () => {
+    mockDetails = { data: emptyMonth };
+    const view = await render(<TransactionSheet {...baseProps} />);
+    await fill(view, 100, "Hôtel");
+    expect(view.getByText(IMPACT)).toBeTruthy();
+    await fireEvent.press(view.getByText(/EUR/));
+    expect(view.queryByText(IMPACT)).toBeNull();
+
+    mockRate = { data: { rate: 0.93, date: "2026-11-14" }, isError: false };
+    await view.rerender(<TransactionSheet {...baseProps} />);
+    expect(view.getByText(IMPACT)).toBeTruthy();
+    expect(view.getByText("907")).toBeTruthy();
+  });
+
   it("offers no currency choice unless the setting is on", async () => {
     mockSettings = { data: {} };
     const view = await render(<TransactionSheet {...baseProps} />);
@@ -829,6 +850,17 @@ describe("editing a movement typed in another currency", () => {
       { id: "tx-1", changes: { name: "Hôtel Lyon" } },
       expect.any(Object),
     );
+  });
+
+  it("announces the amount already booked while the typed figure stays", async () => {
+    mockDetails = { data: { ...emptyMonth, transactions: [booked] } };
+    mockRate = { data: undefined, isError: true };
+    const view = await render(
+      <TransactionSheet {...baseProps} transaction={booked} />,
+    );
+    await fireEvent.press(view.getByText("vocabulary.kind.income"));
+
+    expect(view.getByText("1’108")).toBeTruthy();
   });
 
   it("books the new figure at the fresh rate with its foreign leg", async () => {

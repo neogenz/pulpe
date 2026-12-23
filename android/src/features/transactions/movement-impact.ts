@@ -78,10 +78,9 @@ export function computeMovementImpact(input: {
       accountId: draft.accountId ?? null,
       assetId: draft.assetId ?? null,
       budgetLineId: draft.lineId,
-      checkedAt: stored
-        ? stored.checkedAt
-        : draft.isChecked === true
-          ? new Date().toISOString()
+      checkedAt:
+        draft.isChecked === true
+          ? (stored?.checkedAt ?? new Date().toISOString())
           : null,
     },
   );

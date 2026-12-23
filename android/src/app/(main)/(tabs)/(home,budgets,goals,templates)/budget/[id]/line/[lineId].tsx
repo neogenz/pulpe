@@ -255,6 +255,13 @@ export default function BudgetLineDetailScreen() {
                   )}
             </Text>
           )}
+          {!isUntouched && consumption.available > 0 && (
+            <Text variant="bodyMedium" style={{ color: hero.support }}>
+              {t("budgets.detail.row.remaining", {
+                amount: formatAmount(consumption.available, currency),
+              })}
+            </Text>
+          )}
           {canCatchUp && isOverrunLine && (
             <ActionButton
               variant="secondary"

@@ -5,7 +5,11 @@ import { useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
-import { formatMonthName, formatMonthShort } from "@/core/ui/date-format";
+import {
+  capitalizeFirst,
+  formatMonthName,
+  formatMonthShort,
+} from "@/core/ui/date-format";
 import { FieldError } from "@/core/ui/field-error";
 import { useRipple } from "@/core/ui/ripple";
 import { useV2Colors } from "@/core/ui/scheme-colors";
@@ -41,7 +45,7 @@ interface SpreadFormSectionProps {
   amount: number | null;
   currency: SupportedCurrency;
   minimumMonths: number;
-  /** Absent when the window's length is fixed, as when spreading an existing line. */
+  /** Absent when spreading an existing line: its total is known and its month stays in. */
   onChangeMode?: (mode: SpreadMode) => void;
   onChangeLength: (length: number) => void;
   onToggleMonth: (key: string) => void;
@@ -247,7 +251,8 @@ export function SpreadFormSection({
           </Text>
         )}
         <View style={styles.grid}>
-          {cells.map((cell) => {
+          {cells.map((cell, index) => {
+            const isLocked = !isCreating && index === 0;
             const share = cell.isSelected
               ? tranches[trancheIndex++]
               : undefined;
@@ -255,7 +260,11 @@ export function SpreadFormSection({
               <Pressable
                 key={cell.key}
                 accessibilityRole="checkbox"
-                accessibilityState={{ checked: cell.isSelected }}
+                accessibilityState={{
+                  checked: cell.isSelected,
+                  disabled: isLocked,
+                }}
+                disabled={isLocked}
                 // « nov. 26 » is heard as the 26th of November.
                 accessibilityLabel={[
                   `${formatMonthName(cell.month, cell.year, locale)} ${cell.year}`,
@@ -309,7 +318,13 @@ export function SpreadFormSection({
           })}
         </View>
         {problem === null ? (
-          <SheetCaption>{t("budgets.actions.spread.gridHint")}</SheetCaption>
+          <SheetCaption>
+            {isCreating || first === undefined
+              ? t("budgets.actions.spread.gridHint")
+              : t("budgets.actions.spread.gridHintLocked", {
+                  month: capitalizeFirst(monthName(first), locale),
+                })}
+          </SheetCaption>
         ) : (
           <FieldError visible>
             {t(`budgets.actions.spread.problem.${problem.kind}`, {

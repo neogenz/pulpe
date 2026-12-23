@@ -276,6 +276,7 @@
         "to": "To",
         "gridLabel": "%{count} months · %{amount} a month",
         "gridHint": "Tap a month to remove it.",
+        "gridHintLocked": "Tap a month to remove it. %{month} stays: it is the start.",
         "followingNote": {
           "one": "The next month takes %{amount}.",
           "other": "The next %{count} months take %{amount} each."
@@ -391,6 +392,7 @@
         "activityAdded": "Entry added",
         "activityUpdated": "Entry updated",
         "forecastAdded": "Forecast added",
+        "forecastAddedEveryMonth": "Forecast added every month",
         "withdrawalReady": "All set",
         "forecastUpdated": "Planned item updated"
       },
@@ -509,6 +511,7 @@
     "postpone": {
       "title": "Move to %{month}?",
       "message": "The %{amount} of %{name} leave %{current} and are planned for %{next}.",
+      "nextMonth": "%{month} stays at %{remaining}: the %{amount} arrive there with the carry-over.",
       "confirm": "Postpone"
     },
     "catchUp": {

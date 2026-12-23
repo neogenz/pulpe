@@ -210,6 +210,30 @@ export function effectOf(
   };
 }
 
+/**
+ * What spreading a prévision does to its month: the server deletes it, its
+ * movements stay without a prévision, and its first share is a new one.
+ */
+export function spreadEffect(
+  ledger: MonthLedger,
+  context: EffectContext,
+  line: BudgetLine,
+  share: number,
+): MonthEffect | null {
+  const source = lineItem(line);
+  const effect = effectOf(ledger, context, source, {
+    ...source,
+    amount: share,
+  });
+  if (effect === null) return null;
+  const freed = withoutLines(ledger, new Set([line.id]));
+  const after = {
+    ...freed,
+    lines: [...freed.lines, { ...line, amount: share }],
+  };
+  return { ...effect, ...impactBetween(ledger, after) };
+}
+
 /** What a transfer announces: the accounts it moves, the disponible never. */
 export function transferEffectOf(
   context: EffectContext,
