@@ -50,6 +50,24 @@ describe('fetchAllPages', () => {
     expect(source.ranges).toHaveLength(2);
   });
 
+  it('reads the pages after the first one together when asked to', async () => {
+    const source = pagedSource(POSTGREST_PAGE_SIZE * 4 + 800);
+    let inFlight = 0;
+    const inFlightByCall: number[] = [];
+
+    const rows = await fetchAllPages(async (from, to) => {
+      inFlightByCall.push(++inFlight);
+      const page = await source.page(from, to);
+      inFlight--;
+      return page;
+    }, 4);
+
+    expect(inFlightByCall).toEqual([1, 1, 2, 3, 4]);
+    expect(rows.map((row) => row.id)).toEqual(
+      Array.from({ length: 4800 }, (_, i) => `row-${i}`),
+    );
+  });
+
   it('raises the query error instead of returning a partial set', async () => {
     const boom = new Error('connection reset');
 

@@ -383,12 +383,17 @@ describe('separated accounts, server side (PUL-389)', () => {
     const repo = new SupabaseBudgetRepository(provider(), encryption);
 
     const recalc = await repo.fetchBudgetDataForRecalc(ids.november);
+    const grouped = await repo.fetchBudgetsDataForRecalc([
+      ids.october,
+      ids.november,
+    ]);
     const aggregates = await repo.fetchBudgetAggregates([ids.november]);
 
     expect(recalc.budgetLines).toEqual([
       { id: ids.salaire, kind: 'income', amount: 6000 },
     ]);
     expect(recalc.transactions).toEqual([]);
+    expect(grouped.get(ids.november)).toEqual(recalc);
     expect(aggregates.get(ids.november)).toEqual({
       totalIncome: 6000,
       totalExpenses: 0,
