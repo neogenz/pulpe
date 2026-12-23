@@ -519,6 +519,23 @@ describe("realized", () => {
     expect(model.realized.realizedBalance).toBe(5500);
   });
 
+  it("counts a pointed income once when its line and its movement are both pointed", () => {
+    const checkedAt = "2026-08-01T00:00:00.000Z";
+    const model = viewModelOf(
+      [line({ id: "salary", kind: "income", amount: 5000, checkedAt })],
+      [
+        transaction({
+          budgetLineId: "salary",
+          kind: "income",
+          amount: 5000,
+          checkedAt,
+        }),
+      ],
+    );
+
+    expect(model.realized.realizedBalance).toBe(5000);
+  });
+
   it("keeps savings transfers out of what was spent", () => {
     const model = viewModelOf([
       line({

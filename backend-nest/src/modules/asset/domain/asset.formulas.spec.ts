@@ -798,7 +798,7 @@ describe('computeNetWorth: a movement moves its account (PUL-378)', () => {
       );
     });
 
-    it('CA43: « Salaire » 6 000 checked with a movement of 6 000 checked: 11 000, while the budget counts 12 000', () => {
+    it('CA43: « Salaire » 6 000 checked with a movement of 6 000 checked: 11 000, and the budget counts 6 000', () => {
       const salaire = prevision({
         id: 'salaire',
         kind: 'income',
@@ -822,7 +822,7 @@ describe('computeNetWorth: a movement moves its account (PUL-378)', () => {
             },
           ],
         ),
-      ).toBe(12_000);
+      ).toBe(6_000);
     });
   });
 

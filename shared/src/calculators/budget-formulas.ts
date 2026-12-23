@@ -178,30 +178,54 @@ export class BudgetFormulas {
     );
   }
 
+  static #calculateRealizedTotal(
+    budgetLines: FinancialItemWithId[],
+    transactions: TransactionWithBudgetLineId[],
+    kindFilter: (kind: TransactionKind) => boolean,
+  ): number {
+    const txsByLineId = this.#indexByLineId(transactions);
+    let total = 0;
+
+    for (const line of budgetLines) {
+      if (!kindFilter(line.kind) || line.isRollover) continue;
+
+      const consumed = (txsByLineId.get(line.id) ?? [])
+        .filter((tx) => tx.checkedAt != null && kindFilter(tx.kind))
+        .reduce((sum, tx) => sum + tx.amount, 0);
+
+      if (line.checkedAt != null) {
+        total += Math.max(line.amount, consumed);
+      } else {
+        total += consumed;
+      }
+    }
+
+    for (const tx of txsByLineId.get('') ?? []) {
+      if (tx.checkedAt != null && kindFilter(tx.kind)) {
+        total += tx.amount;
+      }
+    }
+
+    return total;
+  }
+
   /**
-   * Calcule le revenu réalisé (uniquement les éléments pointés)
-   * Formule: Σ(items WHERE kind = 'income' AND checkedAt != null)
+   * Calcule le revenu réalisé (uniquement les éléments pointés), avec la même
+   * logique d'enveloppe que `calculateRealizedExpenses`
    *
-   * @param budgetLines - Lignes budgétaires planifiées
-   * @param transactions - Transactions réelles
-   * @returns Montant total des revenus pointés
+   * @param budgetLines - Lignes budgétaires planifiées avec IDs
+   * @param transactions - Transactions réelles avec budgetLineId optionnel
+   * @returns Montant total des revenus pointés (sans double comptage)
    */
   static calculateRealizedIncome(
     budgetLines: FinancialItemWithId[],
     transactions: TransactionWithBudgetLineId[] = [],
   ): number {
-    const checkedBudgetIncome = budgetLines
-      .filter(
-        (line) =>
-          line.checkedAt != null && line.kind === 'income' && !line.isRollover,
-      )
-      .reduce((sum, line) => sum + line.amount, 0);
-
-    const checkedTransactionIncome = transactions
-      .filter((t) => t.checkedAt != null && t.kind === 'income')
-      .reduce((sum, t) => sum + t.amount, 0);
-
-    return checkedBudgetIncome + checkedTransactionIncome;
+    return this.#calculateRealizedTotal(
+      budgetLines,
+      transactions,
+      (kind) => kind === 'income',
+    );
   }
 
   /**
@@ -220,30 +244,11 @@ export class BudgetFormulas {
     budgetLines: FinancialItemWithId[],
     transactions: TransactionWithBudgetLineId[] = [],
   ): number {
-    const txsByLineId = this.#indexByLineId(transactions);
-    let total = 0;
-
-    for (const line of budgetLines) {
-      if (!isOutflowKind(line.kind) || line.isRollover) continue;
-
-      const consumed = (txsByLineId.get(line.id) ?? [])
-        .filter((tx) => tx.checkedAt != null && isOutflowKind(tx.kind))
-        .reduce((sum, tx) => sum + tx.amount, 0);
-
-      if (line.checkedAt != null) {
-        total += Math.max(line.amount, consumed);
-      } else {
-        total += consumed;
-      }
-    }
-
-    for (const tx of txsByLineId.get('') ?? []) {
-      if (tx.checkedAt != null && isOutflowKind(tx.kind)) {
-        total += tx.amount;
-      }
-    }
-
-    return total;
+    return this.#calculateRealizedTotal(
+      budgetLines,
+      transactions,
+      isOutflowKind,
+    );
   }
 
   /**

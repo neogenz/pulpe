@@ -188,28 +188,6 @@ enum BudgetFormulas {
 
     // MARK: - Realized Calculations (checked items only)
 
-    /// Calculate realized income (only checked items).
-    ///
-    /// Realized flows (income/expenses/savings) EXCLUDE virtual rollover lines: the report
-    /// is not money that moved this month, and the planned side (`calculateAllMetrics`)
-    /// routes it through `available`, not the flows. The rollover reaches the realized
-    /// BALANCE via the explicit `rollover` parameter instead — the always-checked virtual
-    /// line would otherwise inflate "Pointé"/"Dépense réalisée" by the carried report.
-    static func calculateRealizedIncome(
-        budgetLines: [BudgetLine],
-        transactions: [Transaction] = []
-    ) -> Decimal {
-        let checkedBudgetIncome = budgetLines
-            .filter { $0.isChecked && $0.kind == .income && !($0.isRollover ?? false) }
-            .reduce(Decimal.zero) { $0 + $1.amount }
-
-        let checkedTransactionIncome = transactions
-            .filter { $0.isChecked && $0.kind == .income }
-            .reduce(Decimal.zero) { $0 + $1.amount }
-
-        return checkedBudgetIncome + checkedTransactionIncome
-    }
-
     /// Calculate realized expenses using envelope logic
     /// - Checked parent: max(envelope, consumed by checked transactions)
     /// - Unchecked parent: sum of checked allocated transactions
