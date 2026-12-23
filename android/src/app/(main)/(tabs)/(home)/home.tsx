@@ -381,6 +381,9 @@ export default function HomeScreen() {
   // do not end it, a month already lived does.
   const isFirstMonthStart =
     transactions.length === 0 &&
+    !(currentMonth.details?.separatedAccounts ?? []).some(
+      (account) => account.transactions.length > 0,
+    ) &&
     budgets.data !== undefined &&
     !budgets.data.some(
       (budget) =>

@@ -304,6 +304,18 @@ describe("repair", () => {
     expect(canRepairPlan(progress([frozen], { required: 150 }))).toBe(false);
   });
 
+  it("leaves out a month whose planned withdrawal is still to come", () => {
+    const withdrawing = month({
+      ...gap,
+      month: 10,
+      planLinkedWithdrawalAmount: 500,
+    });
+    const plan = progress([withdrawing], { required: 150 });
+
+    expect(canRepairPlan(plan)).toBe(false);
+    expect(repairChanges(plan)).toEqual([]);
+  });
+
   it("offers no repair without a month to fill or a pace to hold", () => {
     expect(canRepairPlan(progress([month()], { required: 150 }))).toBe(false);
     expect(canRepairPlan(progress([gap], { required: 0 }))).toBe(false);

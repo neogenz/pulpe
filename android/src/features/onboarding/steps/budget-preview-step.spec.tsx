@@ -102,6 +102,15 @@ it("sends it back to the charges when they alone pass the income", async () => {
   expect(mockJump).toHaveBeenCalledWith("charges");
 });
 
+it("lets TalkBack read what a block holds, and says as a hint that it opens", async () => {
+  const view = await show({ monthlyIncome: 6200, housingCosts: 1850 });
+
+  const [income] = view.getAllByRole("button", {
+    name: /onboarding\.preview\..*6’200/,
+  });
+  expect(income).toHaveProp("accessibilityHint", "onboarding.preview.edit");
+});
+
 it("holds a month that lands on zero to the centime", async () => {
   // Summed as floats, these parts leave -0.0000000000009.
   const view = await show({

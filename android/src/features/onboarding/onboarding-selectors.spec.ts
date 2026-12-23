@@ -223,6 +223,30 @@ describe("blockToFix", () => {
       ),
     ).toBe("savings");
   });
+
+  it("asks to fix the savings when the charges equal the income to the centime", () => {
+    // As floats, 1450 + 300.15 + 49.95 passes 1800.10.
+    expect(
+      blockToFix(
+        stateWith({
+          monthlyIncome: 1800.1,
+          housingCosts: 1450,
+          healthInsurance: 300.15,
+          phonePlan: 49.95,
+          customTransactions: [
+            {
+              id: "s",
+              name: "Projet",
+              amount: 200,
+              type: "saving",
+              expenseType: "fixed",
+              isRecurring: true,
+            },
+          ],
+        }),
+      ),
+    ).toBe("savings");
+  });
 });
 
 describe("previewBlockNames", () => {

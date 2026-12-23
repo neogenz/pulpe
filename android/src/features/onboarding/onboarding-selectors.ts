@@ -238,5 +238,7 @@ export function blockToFix(
   state: OnboardingState,
 ): "charges" | "savings" | null {
   if (emotionState(state) !== "deficit") return null;
-  return totalCharges(state) > totalIncome(state) ? "charges" : "savings";
+  return moneyDifference(totalCharges(state), totalIncome(state)) > 0
+    ? "charges"
+    : "savings";
 }

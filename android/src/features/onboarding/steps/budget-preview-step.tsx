@@ -233,7 +233,7 @@ function BlockRow({
       trailing={<Amount size="row">{amount}</Amount>}
       hasChevron
       onPress={() => jumpToStepForEdit(step)}
-      accessibilityLabel={t("onboarding.preview.edit", { label: title })}
+      accessibilityHint={t("onboarding.preview.edit", { label: title })}
     />
   );
 }

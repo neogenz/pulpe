@@ -110,10 +110,11 @@ describe("repairTitle", () => {
     expect(repairTitle(months, words)).toBe("goals.detail.plan.planCount:2");
   });
 
-  it("does not name a month whose planned withdrawal has started", () => {
+  it("does not name a month that holds a planned withdrawal, started or not", () => {
     const months = [
       month({ month: 3 }),
       month({ month: 4, planWithdrawalConsumedAmount: 500 }),
+      month({ month: 5, planLinkedWithdrawalAmount: 500 }),
     ];
 
     expect(repairTitle(months, words)).toBe("goals.detail.plan.plan:mars");
@@ -145,6 +146,43 @@ describe("monthRuns", () => {
     expect(runs.map((run) => run.kind)).toEqual(["planned", "empty"]);
     expect(runs[0].amount).toBe(200);
     expect(planTitle(runs, words)).toBe("goals.detail.plan.plan:mai");
+  });
+});
+
+describe("months the plan cannot fill", () => {
+  const line = [{} as never];
+  const outside = { isContributionEligible: false };
+
+  it.each([
+    [
+      "a past month without a forecast",
+      [
+        month({ month: 10, year: 2026, state: "gap", isLocked: true }),
+        month({ month: 12, year: 2026, state: "current", lines: line }),
+        month({ month: 1, lines: line }),
+      ],
+    ],
+    [
+      "the months before a start in March",
+      [
+        month({ month: 12, year: 2026, state: "current", ...outside }),
+        month({ month: 1, state: "gap", ...outside }),
+        month({ month: 2, state: "gap", ...outside }),
+        month({ month: 3, lines: line }),
+      ],
+    ],
+  ])("plans nothing in %s", (_, months) => {
+    const runs = monthRuns(months, words);
+
+    expect(runs.map((run) => run.kind)).toEqual(["planned"]);
+    expect(planTitle(runs, words)).toBeNull();
+    expect(
+      goalTileCaption(
+        { status: "ACTIVE", targetDate: "2027-06-30" } as SavingsGoal,
+        { months } as SavingsGoalProgress,
+        words,
+      ),
+    ).toEqual({ text: "Juin 2027", isAction: false });
   });
 });
 

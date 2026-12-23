@@ -201,9 +201,9 @@ export function repairAmount(progress: SavingsGoalProgress): number | null {
 }
 
 /**
- * The months the repair can write a linked forecast into. The server still
- * calls a month provisionable once its withdrawal has started, but the
- * simulation throws on it.
+ * The months the repair can write a linked forecast into. The server also calls
+ * provisionable a month that holds a planned withdrawal: the simulation pins it,
+ * and throws on it once the withdrawal has started.
  */
 export function repairableMonths(
   months: SavingsGoalPlanMonth[],
@@ -212,7 +212,7 @@ export function repairableMonths(
     (month) =>
       month.hasBudget === true &&
       month.isProvisionable === true &&
-      isContributivePlanMonth(month),
+      isEditablePlanMonth(month),
   );
 }
 

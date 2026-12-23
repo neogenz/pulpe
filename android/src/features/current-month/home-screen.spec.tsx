@@ -505,6 +505,26 @@ it("swaps « À faire » for the start card on a first, untouched month", async 
   expect(first.getByText("point:item-1")).toBeTruthy();
 });
 
+it("ends the start card with a first movement on a separate account", async () => {
+  const august = { id: "budget-1", month: 8, year: 2026 };
+  mockBudgets.data = [august];
+  const ready = readyMonth();
+  const onSeparateAccount = (transactions: object[]) => ({
+    ...ready,
+    details: {
+      ...ready.details,
+      separatedAccounts: [{ budgetLines: [{}], transactions }],
+    },
+  });
+  Object.assign(mockCurrentMonth, onSeparateAccount([]));
+  const view = await render(<HomeScreen />);
+  expect(view.getByText("start-card")).toBeTruthy();
+
+  Object.assign(mockCurrentMonth, onSeparateAccount([{ id: "tx" }]));
+  await view.rerender(<HomeScreen />);
+  expect(view.queryByText("start-card")).toBeNull();
+});
+
 it("shows « Derniers mouvements » only once the month has one", async () => {
   Object.assign(mockCurrentMonth, readyMonth());
   const view = await render(<HomeScreen />);

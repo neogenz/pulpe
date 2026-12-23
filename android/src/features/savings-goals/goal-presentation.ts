@@ -340,6 +340,18 @@ export interface MonthRun {
 }
 
 /**
+ * A month without a forecast that the plan can still fill: neither closed, nor
+ * before the goal starts, nor after its deadline.
+ */
+function isLeftToPlan(month: SavingsGoalPlanMonth): boolean {
+  return (
+    month.lines.length === 0 &&
+    !month.isLocked &&
+    month.isContributionEligible !== false
+  );
+}
+
+/**
  * The months ahead as a few runs instead of one row per month: consecutive
  * months that carry a forecast, or consecutive months that carry none. The
  * current month belongs to « Ce mois-ci ».
@@ -351,7 +363,11 @@ export function monthRuns(
   const { t } = words;
   const currentYear = months.find((month) => month.state === "current")?.year;
   return groupRuns(
-    months.filter((month) => month.state === "future" || month.state === "gap"),
+    months.filter(
+      (month) =>
+        month.state === "future" ||
+        (month.state === "gap" && isLeftToPlan(month)),
+    ),
   ).map((run) => {
     const title = rangeTitle(run, true, words, currentYear);
     if (run[0].lines.length === 0) return emptyRun(run, title, t);
@@ -749,11 +765,7 @@ export function historySummary(history: GoalHistory, words: Words): string {
 
 /** Months from today on that hold no forecast yet: what « Planifier » would fill. */
 function openMonthCount(progress: SavingsGoalProgress | undefined): number {
-  return (
-    progress?.months.filter(
-      (month) => month.state !== "past" && month.lines.length === 0,
-    ).length ?? 0
-  );
+  return progress?.months.filter(isLeftToPlan).length ?? 0;
 }
 
 export interface GoalTileCaption {
