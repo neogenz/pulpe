@@ -240,6 +240,23 @@ describe('rankedPointingCandidates over the movements of the month', () => {
     ]);
   });
 
+  it('measures what pointing moves under a pointée planned income', () => {
+    const salary = {
+      id: 'salary',
+      kind: 'income' as const,
+      amount: 6_000,
+      checkedAt: '2026-11-01',
+    };
+    const small = movement('small', 'income', 2_000, {
+      budgetLineId: 'salary',
+    });
+    const big = movement('big', 'income', 6_200, { budgetLineId: 'salary' });
+
+    expect(rankedPointingCandidates(200, [salary], [small, big])).toEqual([
+      candidate('big', 0),
+    ]);
+  });
+
   it('keeps three at most', () => {
     const four = ['a', 'b', 'c', 'd'].map((id) => movement(id, 'expense', 10));
 

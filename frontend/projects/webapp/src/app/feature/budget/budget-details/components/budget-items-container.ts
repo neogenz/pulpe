@@ -918,8 +918,7 @@ export class BudgetItemsContainer {
    * Un retrait annoncé se pointe comme les autres prévisions : pointer crée le
    * revenu réel du reste (le serveur débite l'objectif et le marque pointé),
    * dépointer supprime ce revenu et rend l'argent à l'objectif. `checkedAt` de
-   * la prévision n'est jamais posé : le serveur le refuse et le revenu serait
-   * compté deux fois.
+   * la prévision n'est jamais posé : le serveur le refuse.
    */
   async #toggleWithdrawalRealization(line: BudgetLine): Promise<void> {
     const context = this.#withdrawalRealizationContext(line);

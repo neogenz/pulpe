@@ -216,7 +216,7 @@ interface PointingTarget {
 /**
  * What pointing one target moves in the pointed balance, against a balance
  * before pointing computed once for a whole ranking. Measured rather than read
- * from the amount: under a pointée prévision a dépense moves it by less, or not
+ * from the amount: under a pointée prévision a movement moves it by less, or not
  * at all.
  */
 function effectAfterPointing(
