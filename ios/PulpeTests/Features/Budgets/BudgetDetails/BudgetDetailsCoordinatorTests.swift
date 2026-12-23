@@ -320,13 +320,11 @@ struct BudgetDetailsCoordinatorMutationTests {
         #expect(toastManager.currentToast?.message == "2 mouvements supprimés")
 
         toastManager.executeUndo()
-        try? await Task.sleep(for: .milliseconds(150))
-        #expect(coord.dataStore.transactions.count == 1)
+        await waitForCondition { coord.dataStore.transactions.count == 1 && toastManager.currentToast != nil }
         #expect(coord.dataStore.transactions.first?.id == "tx-2")
 
         toastManager.executeUndo()
-        try? await Task.sleep(for: .milliseconds(150))
-        #expect(coord.dataStore.transactions.count == 2)
+        await waitForCondition { coord.dataStore.transactions.count == 2 }
         let ids = Set(coord.dataStore.transactions.map(\.id))
         #expect(ids == ["tx-1", "tx-2"])
     }
@@ -347,8 +345,7 @@ struct BudgetDetailsCoordinatorMutationTests {
         #expect(toastManager.currentToast?.detail == "Dernière : Second")
 
         toastManager.executeUndo()
-        try? await Task.sleep(for: .milliseconds(150))
-        #expect(toastManager.currentToast?.detail == "First")
+        await waitForCondition { toastManager.currentToast?.detail == "First" }
     }
 
     @Test
@@ -381,13 +378,11 @@ struct BudgetDetailsCoordinatorMutationTests {
         #expect(toastManager.currentToast?.message == "2 prévisions supprimées")
 
         toastManager.executeUndo()
-        try? await Task.sleep(for: .milliseconds(150))
-        #expect(coord.dataStore.budgetLines.count == 1)
+        await waitForCondition { coord.dataStore.budgetLines.count == 1 && toastManager.currentToast != nil }
         #expect(coord.dataStore.budgetLines.first?.id == "line-2")
 
         toastManager.executeUndo()
-        try? await Task.sleep(for: .milliseconds(150))
-        #expect(coord.dataStore.budgetLines.count == 2)
+        await waitForCondition { coord.dataStore.budgetLines.count == 2 }
     }
 
     @Test
@@ -408,15 +403,13 @@ struct BudgetDetailsCoordinatorMutationTests {
         #expect(toastManager.currentToast?.message == "2 éléments supprimés")
 
         toastManager.executeUndo()
-        try? await Task.sleep(for: .milliseconds(150))
-        #expect(coord.dataStore.budgetLines.count == 1)
+        await waitForCondition { coord.dataStore.budgetLines.count == 1 && toastManager.currentToast != nil }
         #expect(coord.dataStore.budgetLines.first?.id == "line-1")
         #expect(coord.dataStore.transactions.isEmpty)
 
         toastManager.executeUndo()
-        try? await Task.sleep(for: .milliseconds(150))
+        await waitForCondition { coord.dataStore.transactions.count == 1 }
         #expect(coord.dataStore.budgetLines.count == 1)
-        #expect(coord.dataStore.transactions.count == 1)
         #expect(coord.dataStore.transactions.first?.id == "tx-1")
     }
 

@@ -20,11 +20,7 @@ func waitForCondition(
     _ comment: Comment? = nil,
     _ condition: @escaping () -> Bool
 ) async {
-    let timeoutAtto = timeout.components.seconds * 1_000_000_000_000_000_000
-        + timeout.components.attoseconds
-    let intervalAtto = pollingInterval.components.seconds * 1_000_000_000_000_000_000
-        + pollingInterval.components.attoseconds
-    let maxIterations = Int(timeoutAtto / intervalAtto)
+    let maxIterations = Int(timeout / pollingInterval)
 
     for _ in 0..<maxIterations {
         if condition() { return }

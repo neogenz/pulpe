@@ -167,18 +167,14 @@ final class NetWorthAccountsAccessibilityUITests: XCTestCase {
         XCTAssertTrue(issues.isEmpty, "\(name):\n" + issues.joined(separator: "\n"))
     }
 
-    /// The sheets focus the amount, and the number pad shows no toolbar here: the form, once
-    /// scrolled, is dragged down into the keyboard, which it dismisses interactively.
+    /// A sheet that opens on its amount shows the keyboard without its bar: the bar comes with the next field.
     private func dismissKeyboard() {
         guard app.keyboards.firstMatch.waitForExistence(timeout: 3) else { return }
-        // In the side margin, so the drag never starts on a control that would take it.
-        for _ in 0..<3 where app.keyboards.firstMatch.exists {
-            app.swipeUp()
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.3))
-                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.97)))
-            _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 2)
-        }
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), app.debugDescription)
+        app.textFields.matching(NSPredicate(format: "label != ''")).firstMatch.tap()
+        let dismissButton = app.buttons["keyboardDismissButton"]
+        XCTAssertTrue(dismissButton.waitForExistence(timeout: 5), app.debugDescription)
+        dismissButton.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), app.debugDescription)
     }
 
     private func scrollUntilHittable(_ element: XCUIElement) {
