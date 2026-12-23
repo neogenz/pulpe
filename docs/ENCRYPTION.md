@@ -19,7 +19,7 @@ DEK = HKDF-SHA256(clientKey + masterKey, salt, "pulpe-dek-{userId}")
 | `masterKey` | Variable d'environnement `ENCRYPTION_MASTER_KEY`            | Serveur uniquement. GitHub Secrets en prod, `.env` en local.                                                                                                                                                                 |
 | `salt`      | Généré aléatoirement par utilisateur                        | Table `user_encryption_key` (accessible uniquement au `service_role`).                                                                                                                                                       |
 
-La DEK n'est jamais stockée. Un cache mémoire de 5 minutes évite de répéter la dérivation, mais chaque nouvelle requête de mutation revalide son entrée avec le `key_check` courant.
+La DEK n'est jamais stockée. Un cache mémoire de 5 minutes évite de répéter la dérivation, mais chaque nouvelle requête de mutation revalide son entrée avec le `key_check` courant. Une lecture qui doit dériver la clé la contrôle aussi : une clé refusée répond `ERR_ENCRYPTION_KEY_CHECK_FAILED`, jamais des montants à 0.
 
 ### Ce que ça implique en cas de fuite
 
@@ -88,7 +88,8 @@ Le mode démo utilise un `clientKey` déterministe (`DEMO_CLIENT_KEY_BUFFER`) po
 3. AuthGuard extrait le clientKey du header
 4. Pour une mutation, AuthGuard valide le `key_check` courant avant le contrôleur
 5. Le service métier réutilise cette preuve uniquement dans la requête courante
-6. DEK = HKDF(clientKey + masterKey, salt)
+6. DEK = HKDF(clientKey + masterKey, salt) ; pour une lecture, une DEK que le
+   `key_check` refuse répond 400 `ERR_ENCRYPTION_KEY_CHECK_FAILED`
 7. Les montants sont chiffrés/déchiffrés avec cette DEK
 8. ClientKeyCleanupInterceptor efface le clientKey de la mémoire (buffer.fill(0))
 ```
@@ -214,6 +215,12 @@ La colonne `key_check` de `user_encryption_key` stocke un ciphertext canary : `A
    Si échec → 400 (code incorrect, accès refusé)
 ```
 
+### Clé périmée en cours de session
+
+Après un changement de PIN sur un autre appareil, le serveur refuse les lectures comme les écritures faites avec l'ancienne clé, et les trois clients redemandent le code PIN. Seul un compte sans `key_check` (coffre en cours de création) reste lisible sans contrôle, et sa DEK n'est jamais mise en cache.
+
+Côté web, `client-key.interceptor.ts` efface la clé stockée puis affiche l'écran de saisie si la page active dépend du coffre. Les appels `/encryption/*` et les requêtes portant leur propre clé gardent leur erreur en place. Une fois le nouveau PIN saisi, `preload.service.ts` invalide le cache des budgets, que suivent les objectifs d'épargne et le patrimoine : les lectures refusées repartent au lieu de rester en erreur.
+
 ### Cycle de vie du key_check
 
 | Événement                          | Action                                                                |
@@ -310,6 +317,7 @@ Le `clientKey` est stocké côté client via `StorageService` :
 - `sessionStorage` est limité à l'onglet (non partagé entre onglets)
 - `localStorage` persiste entre sessions (si l'utilisateur choisit « Se souvenir »)
 - Au logout, `clearPreservingDeviceTrust()` efface la clé en mémoire et en `sessionStorage`, mais **préserve** le `localStorage` si l'utilisateur a choisi « Se souvenir de cet appareil »
+- Quand le serveur refuse la clé (`ERR_ENCRYPTION_KEY_CHECK_FAILED`), `clear()` efface les deux stockages
 
 **Risque accepté :** une vulnérabilité XSS dans l'application permettrait de lire le `clientKey` depuis `sessionStorage`. Ce risque est atténué par :
 
