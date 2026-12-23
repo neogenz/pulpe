@@ -661,6 +661,27 @@ describe("a goal whose months hold no forecast", () => {
     expect(screen.queryByText(/^goals\.recap\.confirm/)).toBeNull();
   });
 
+  it("still offers to fill the month being lived when no other is left", async () => {
+    const empty = { isProvisionable: true, plannedAmount: 0, lines: [] };
+    server.progress = progressOf({
+      confirmed: 0,
+      linkedLineCount: 0,
+      required: 500,
+      months: [
+        planMonth(11, 2026, {
+          ...empty,
+          state: "gap",
+          isLocked: true,
+          isProvisionable: false,
+        }),
+        planMonth(12, 2026, { ...empty, state: "current" }),
+      ],
+    });
+    await openLoaded();
+
+    expect(screen.getByText(/^goals\.detail\.plan\.plan:.*déc/)).toBeTruthy();
+  });
+
   it("keeps the recap open when the plan cannot be written", async () => {
     jest.mocked(api.post).mockRejectedValue(new Error("offline"));
     await openLoaded();

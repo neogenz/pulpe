@@ -362,13 +362,16 @@ export function monthRuns(
 ): MonthRun[] {
   const { t } = words;
   const currentYear = months.find((month) => month.state === "current")?.year;
-  return groupRuns(
-    months.filter(
-      (month) =>
-        month.state === "future" ||
-        (month.state === "gap" && isLeftToPlan(month)),
-    ),
-  ).map((run) => {
+  // Grouped before the months outside the plan go, or their neighbours would
+  // read as one unbroken run over them.
+  const runs = groupRuns(
+    months.filter((month) => month.state === "future" || month.state === "gap"),
+  )
+    .map((run) =>
+      run.filter((month) => month.lines.length > 0 || isLeftToPlan(month)),
+    )
+    .filter((run) => run.length > 0);
+  return runs.map((run) => {
     const title = rangeTitle(run, true, words, currentYear);
     if (run[0].lines.length === 0) return emptyRun(run, title, t);
     return {

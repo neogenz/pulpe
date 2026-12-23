@@ -237,10 +237,10 @@ export default function GoalDetailScreen() {
     status === "ACTIVE" &&
     progress.data.linkedLineCount > 0 &&
     progress.data.months.some(isContributivePlanMonth);
-  const canRepair =
-    progress.data !== undefined &&
-    nextPlanTitle !== null &&
-    canRepairPlan(progress.data);
+  const nextRepairTitle =
+    progress.data !== undefined && canRepairPlan(progress.data)
+      ? repairTitle(progress.data.months, words)
+      : null;
   let plan = null;
   if (progress.data !== undefined && canAdjust) {
     plan = {
@@ -248,9 +248,9 @@ export default function GoalDetailScreen() {
       explainsChoice: nextPlanTitle !== null,
       onPress: () => setSimulatorVisible(true),
     };
-  } else if (progress.data !== undefined && canRepair) {
+  } else if (nextRepairTitle !== null) {
     plan = {
-      title: repairTitle(progress.data.months, words) ?? nextPlanTitle,
+      title: nextRepairTitle,
       explainsChoice: true,
       onPress: () => setRepairVisible(true),
     };

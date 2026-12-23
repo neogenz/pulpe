@@ -149,6 +149,24 @@ describe("monthRuns", () => {
   });
 });
 
+it("does not name a month outside the plan between two that hold a forecast", () => {
+  const line = [{} as never];
+  const runs = monthRuns(
+    [
+      month({ month: 5, lines: line }),
+      month({ month: 6, lines: line }),
+      month({ month: 7, state: "gap", isContributionEligible: false }),
+      month({ month: 8, lines: line }),
+    ],
+    words,
+  );
+
+  expect(runs.map((run) => run.months.map((entry) => entry.month))).toEqual([
+    [5, 6],
+    [8],
+  ]);
+});
+
 describe("months the plan cannot fill", () => {
   const line = [{} as never];
   const outside = { isContributionEligible: false };
