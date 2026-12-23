@@ -1008,6 +1008,61 @@ test("iOS distribution resumes the exact App Store build idempotently", () => {
     assert.match(iosDistribution, new RegExp(`"${field}"`));
 });
 
+const runIosUnitStep = (log, { hangs = false } = {}) => {
+  const step = workflow.match(
+    /- name: 🧪 Run Unit Tests[\s\S]*?\n        run: \|\n([\s\S]*?)(?=\n      - name:)/,
+  );
+  assert.ok(step, "missing real iOS unit test step");
+  const directory = mkdtempSync(join(tmpdir(), "pulpe-ios-units-"));
+  // The fake sleep moves bash's own clock ten times faster, so a hang costs no real time.
+  const mock = String.raw`
+tail() { :; }
+xcodebuild() { printf '%s\n' "$LOG"; [ "$HANGS" = "false" ] || exec tail -f /dev/null; }
+sleep() { SECONDS=$((SECONDS + 10 * $1)); }
+`;
+  try {
+    const result = spawnSync(
+      "bash",
+      ["-ec", mock + step[1].replace(/^ {10}/gm, "")],
+      {
+        cwd: directory,
+        encoding: "utf8",
+        env: { ...process.env, LOG: log, HANGS: String(hangs) },
+      },
+    );
+    assert.ifError(result.error);
+    return result;
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+};
+
+test("the iOS unit step only accepts a run that reached its last test", () => {
+  const unfinished = [
+    "✔ Suite AppStateLockReasonTests passed after 0.192 seconds.",
+    "◇ Suite AppStateLogoutBiometricTests started.",
+    ...Array(500).fill('✔ Test "a test" passed after 0.001 seconds.'),
+  ].join("\n");
+  const total = (verdict) =>
+    `${unfinished}\nTest run with 3238 tests in 362 suites ${verdict} after 176.642 seconds.`;
+
+  for (const hangs of [true, false])
+    assert.equal(runIosUnitStep(unfinished, { hangs }).status, 1);
+  const failedThenHung = runIosUnitStep(total("failed"), { hangs: true });
+  assert.equal(failedThenHung.status, 1);
+  assert.match(failedThenHung.stdout, /after the last test/);
+  assert.equal(
+    runIosUnitStep(`${total("passed")}\n** TEST FAILED **`).status,
+    1,
+  );
+
+  assert.equal(runIosUnitStep(total("passed"), { hangs: true }).status, 0);
+  assert.equal(
+    runIosUnitStep(`${total("passed")}\n** TEST SUCCEEDED **`).status,
+    0,
+  );
+});
+
 test("one macOS CI job proves units and the targeted iOS smoke", () => {
   const iosJob = workflow.slice(
     workflow.indexOf("\n  test-ios:"),
