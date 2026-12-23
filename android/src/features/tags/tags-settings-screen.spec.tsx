@@ -4,6 +4,8 @@ import { PaperProvider } from "react-native-paper";
 import TagsSettingsScreen from "@/app/(main)/(tabs)/(home,budgets,goals,templates)/settings/tags";
 
 const mockRename = jest.fn();
+const mockCreate = jest.fn();
+const mockDelete = jest.fn();
 const mockMutation = () => ({
   mutate: jest.fn(),
   reset: jest.fn(),
@@ -34,9 +36,9 @@ jest.mock("@/features/tags/tag-queries", () => ({
     isRefetching: false,
     refetch: jest.fn(),
   }),
-  useCreateTag: () => mockMutation(),
+  useCreateTag: () => ({ ...mockMutation(), mutate: mockCreate }),
   useRenameTag: () => ({ ...mockMutation(), mutate: mockRename }),
-  useDeleteTag: () => mockMutation(),
+  useDeleteTag: () => ({ ...mockMutation(), mutate: mockDelete }),
 }));
 
 function screen() {
@@ -73,4 +75,27 @@ it("never cuts the name of a tag", async () => {
   const view = await render(screen());
 
   expect(view.getByText("Vacances").props.numberOfLines).toBeUndefined();
+});
+
+it("creates a tag without its stray spaces, and none from an empty field", async () => {
+  const view = await render(screen());
+  const field = view.getByLabelText("settings.tags.newTag");
+
+  await fireEvent.changeText(field, "   ");
+  await fireEvent.press(view.getByText("settings.tags.add"));
+  expect(mockCreate).not.toHaveBeenCalled();
+
+  await fireEvent.changeText(field, " Courses ");
+  await fireEvent.press(view.getByText("settings.tags.add"));
+  expect(mockCreate).toHaveBeenCalledWith("Courses", expect.anything());
+});
+
+it("deletes a tag only once confirmed", async () => {
+  const view = await render(screen());
+
+  await fireEvent.press(view.getByLabelText("settings.tags.deleteA11y"));
+  expect(mockDelete).not.toHaveBeenCalled();
+
+  await fireEvent.press(view.getByText("settings.tags.delete"));
+  expect(mockDelete).toHaveBeenCalledWith("tag-1", expect.anything());
 });

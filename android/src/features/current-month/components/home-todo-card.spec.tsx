@@ -1,8 +1,10 @@
-import { act, render } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 import type { ComponentProps } from "react";
 
 import { useTipsStore } from "@/core/tips/tips-store";
+import { useAmountVisibility } from "@/core/ui/amount-visibility";
 
+import type { CheckableItem, DriftLine } from "../current-month-view-model";
 import { HomeTodoCard } from "./home-todo-card";
 
 jest.mock("@/core/i18n/locale-store", () => ({
@@ -43,4 +45,45 @@ it("says it at once when nothing is left to point, so no tip shows", async () =>
   const view = await render(card({ uncheckedCount: 0 }));
 
   expect(view.getByText("home.todo.hint", hint)).toBeTruthy();
+});
+
+const groceries: CheckableItem = {
+  source: "budgetLine",
+  sourceId: "l1",
+  id: "line-l1",
+  name: "Courses",
+  kind: "expense",
+  amount: 100,
+  consumption: { allocated: 150, available: -50, percentage: 150 },
+  envelopeName: null,
+  subtitle: { kind: "recurrence", value: "one_off", spreadGroupId: null },
+};
+
+it("drops the overrun of a row with the amounts it gives away", async () => {
+  const over = "home.toPoint.over";
+  const view = await render(card({ items: [groceries] }));
+  expect(view.getByText(over)).toBeTruthy();
+
+  await act(async () =>
+    useAmountVisibility.setState({ areAmountsHidden: true }),
+  );
+  await view.rerender(card({ items: [groceries] }));
+
+  expect(view.getByText("Courses")).toBeTruthy();
+  expect(view.queryByText(over)).toBeNull();
+  useAmountVisibility.setState({ areAmountsHidden: false });
+});
+
+it("opens the overruns and what is left to point each on their own page", async () => {
+  const onCatchUp = jest.fn();
+  const onPoint = jest.fn();
+  const drifts = [{ line: { name: "Courses" } }] as DriftLine[];
+  const view = await render(card({ drifts, onCatchUp, onPoint }));
+
+  await fireEvent.press(view.getByTestId("home-todo-drift"));
+  expect(onCatchUp).toHaveBeenCalledTimes(1);
+  expect(onPoint).not.toHaveBeenCalled();
+
+  await fireEvent.press(view.getByTestId("home-todo-to-point"));
+  expect(onPoint).toHaveBeenCalledTimes(1);
 });

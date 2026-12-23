@@ -12,7 +12,10 @@ jest.mock("../withdrawal-mutations", () => ({
     isError: false,
   }),
 }));
-jest.mock("react-native-quick-crypto", () => ({ randomUUID: () => "group-1" }));
+let mockUuids = 0;
+jest.mock("react-native-quick-crypto", () => ({
+  randomUUID: () => `group-${++mockUuids}`,
+}));
 jest.mock("@/core/i18n/locale-store", () => {
   const { translateForLocale } = jest.requireActual("@/core/i18n/i18n");
   return {
@@ -40,7 +43,10 @@ const sheet = (missingAmount: number) =>
     </PaperProvider>,
   );
 
-beforeEach(() => mockMutate.mockClear());
+beforeEach(() => {
+  mockMutate.mockReset();
+  mockUuids = 0;
+});
 
 it("opens on what the month is short of and covers exactly that", async () => {
   const view = await sheet(71.5);
@@ -73,4 +79,21 @@ it("follows the amount typed, and writes nothing while it is empty", async () =>
   await fireEvent.changeText(field, "");
   expect(view.getByRole("button", { name: "Confirmer" })).toBeDisabled();
   expect(mockMutate).not.toHaveBeenCalled();
+});
+
+it("replays the same withdrawal on a retry, and starts a new one once it is written", async () => {
+  const view = await sheet(50);
+  const cover = () => fireEvent.press(view.getByText("Couvrir 50 CHF"));
+
+  await cover();
+  mockMutate.mockImplementation((_request, { onSuccess }) => onSuccess());
+  await cover();
+  expect(props.onWithdrawn).toHaveBeenCalledTimes(1);
+  await cover();
+
+  const [first, retry, next] = mockMutate.mock.calls.map(
+    ([request]) => request.groupId,
+  );
+  expect(retry).toBe(first);
+  expect(next).not.toBe(first);
 });
