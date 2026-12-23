@@ -86,6 +86,39 @@ struct CreateBudgetViewModelTests {
         #expect(model.error == nil)
     }
 
+    /// A sheet closed while the lines came in, then the connection lost: the accueil stayed grey for good.
+    @Test func aFailedReadAfterACutOne_offersToRetry() async {
+        let templates = ScriptedTemplates(.one, .failure, lines: .silence)
+        let model = CreateBudgetViewModel(month: 12, year: 2026, templateService: templates)
+        let read = Task { await model.loadTemplates() }
+        await waitForCondition("the lines are being read") { templates.lineReads == 1 }
+        read.cancel()
+        await read.value
+
+        await model.loadTemplates()
+        #expect(model.templatesError != nil)
+    }
+
+    /// « Nouveau mois » shows the rows before their figures: the tap was lost once those came in.
+    @Test func aTemplateChosenDuringTheFirstRead_staysChosen() async {
+        let templates = ScriptedTemplates(.newDefault, lines: .pause)
+        let model = CreateBudgetViewModel(month: 12, year: 2026, templateService: templates)
+        let read = Task { await model.loadTemplates() }
+        await waitForCondition("the lines are being read") { templates.lineReads == 2 }
+        model.selectedTemplateId = "model"
+        await read.value
+        #expect(model.selectedTemplateId == "model")
+        #expect(!model.isLoadingTemplates)
+    }
+
+    /// Created from « Partir d'un autre modèle », it is what the accueil now offers to start from.
+    @Test func aNewDefaultTemplate_takesOverWhenTheTemplatesAreReadAgain() async {
+        let model = await Self.model(reading: ScriptedTemplates(.one, .newDefault))
+        #expect(model.selectedTemplateId == "model")
+        await model.loadTemplates()
+        #expect(model.selectedTemplateId == "new")
+    }
+
     /// Closing the sheet over the page reads again: the read it replaces must not end the new one's loading.
     @Test func aReplacedRead_leavesTheLoadingToTheNextOne() async {
         let model = CreateBudgetViewModel(month: 12, year: 2026, templateService: ScriptedTemplates(.silence))
@@ -115,7 +148,7 @@ struct CreateBudgetViewModelTests {
 /// What each read of the templates answers, in order; the last answer holds from then on.
 @MainActor
 final class ScriptedTemplates: TemplateServicing {
-    enum Answer { case one, none, failure, silence }
+    enum Answer { case one, newDefault, none, failure, silence, pause }
 
     private let answers: [Answer]
     private let lines: Answer
@@ -131,8 +164,14 @@ final class ScriptedTemplates: TemplateServicing {
         let answer = answers[min(reads, answers.count - 1)]
         reads += 1
         try await wait(for: answer)
-        return try await ListPagesLoadingTests.Templates(content: answer == .none ? .empty : .loaded).getAllTemplates()
+        let templates = ListPagesLoadingTests.Templates(content: answer == .none ? .empty : .loaded)
+        return try await templates.getAllTemplates() + (answer == .newDefault ? [Self.newDefault] : [])
     }
+
+    private static let newDefault = BudgetTemplate(
+        id: "new", name: "Nouveau", description: nil, userId: nil, isDefault: true,
+        createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
+    )
 
     func getTemplateLines(templateId: String) async throws -> [TemplateLine] {
         lineReads += 1
@@ -142,9 +181,10 @@ final class ScriptedTemplates: TemplateServicing {
 
     private func wait(for answer: Answer) async throws {
         switch answer {
-        case .one, .none: break
+        case .one, .newDefault, .none: break
         case .failure: throw APIError.networkError(URLError(.notConnectedToInternet))
         case .silence: try await Task.sleep(for: .seconds(60))
+        case .pause: try await Task.sleep(for: .milliseconds(300))
         }
     }
 

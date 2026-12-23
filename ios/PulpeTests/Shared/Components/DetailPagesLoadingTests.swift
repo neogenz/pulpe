@@ -12,7 +12,7 @@ struct DetailPagesLoadingTests {
         case month, model
         /// Goals opened before the list has read their progression.
         case goal, goalWithDeadline, unreadPausedGoal, unreadLateGoal, unreadGoalDueThisMonth
-        case unreadGoalWithoutTarget
+        case unreadGoalWithoutTarget, unreadGoalWithinOneMonthToCome
         /// Goals the list has read: the page to come has other lines.
         case reachedGoal, lateGoal, pausedGoal, goalWithoutTarget
 
@@ -132,13 +132,15 @@ struct DetailPagesLoadingTests {
         case .goalWithDeadline: "2099-01-01"
         case .lateGoal, .unreadLateGoal: "2020-01-01"
         case .unreadGoalDueThisMonth: SavingsGoalDateFormatter.string(from: Date())
+        case .unreadGoalWithinOneMonthToCome: "2099-07-20"
         default: nil
         }
         return SavingsGoal(
             id: "goal", userId: "user", name: "Vacances",
             targetAmount: page.hasTarget ? 1_200 : nil, targetDate: targetDate,
             status: [.pausedGoal, .unreadPausedGoal].contains(page) ? .paused : .active,
-            createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
+            createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate,
+            startDate: page == .unreadGoalWithinOneMonthToCome ? "2099-07-01" : nil
         )
     }
 
@@ -151,10 +153,11 @@ struct DetailPagesLoadingTests {
             confirmedCumulative: 300,
             lines: [SavingsGoalPlanLine(budgetLineId: "trip", amount: 100, checkedAt: nil, isManuallyAdjusted: false)]
         )
+        let endsInItsFirstMonth = [.unreadGoalDueThisMonth, .unreadGoalWithinOneMonthToCome].contains(page)
         return TestDataFactory.createGoalProgress(
             confirmed: page == .reachedGoal ? 1_200 : 300, targetAmount: goal.targetAmount,
             targetDate: goal.targetDate, isOverdue: [.lateGoal, .unreadLateGoal].contains(page),
-            suggestCompletion: page == .reachedGoal, monthsRemaining: page == .unreadGoalDueThisMonth ? 1 : 8,
+            suggestCompletion: page == .reachedGoal, monthsRemaining: endsInItsFirstMonth ? 1 : 8,
             months: [month]
         )
     }

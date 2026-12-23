@@ -321,6 +321,7 @@ final class CreateBudgetViewModel {
     func loadTemplates() async {
         isLoadingTemplates = true
         error = nil
+        let choiceBefore = selectedTemplateId
 
         do {
             templates = try await templateService.getAllTemplates()
@@ -343,17 +344,15 @@ final class CreateBudgetViewModel {
             // Lines cut short: choosing the template now would show it without its figures.
             try Task.checkCancellation()
 
-            // Auto-select default template
-            if let defaultTemplate = templates.first(where: { $0.isDefaultTemplate }) {
-                selectedTemplateId = defaultTemplate.id
-            } else if let first = templates.first {
-                selectedTemplateId = first.id
+            // A row tapped while the lines came in is the user's choice.
+            if selectedTemplateId == choiceBefore {
+                selectedTemplateId = (templates.first(where: \.isDefaultTemplate) ?? templates.first)?.id
             }
         } catch {
             if !Task.isCancelled {
                 self.error = error
-                // « None » no longer holds: one may have been created since.
-                hasReadTemplates = !templates.isEmpty
+                // Without one to show, « none » no longer holds: the page says what failed instead.
+                hasReadTemplates = templates.contains { $0.id == selectedTemplateId }
             }
         }
 

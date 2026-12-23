@@ -73,6 +73,18 @@ struct PlanBudgetsViewModelTests {
     }
 
     @Test
+    func aFailedCreation_keepsTheTemplateOnScreen() async {
+        let template = Self.template(id: "default", isDefault: true)
+        let viewModel = PlanBudgetsViewModel(
+            payDayOfMonth: nil, loadTemplates: { [template] }, generate: { _ in throw TestError.expected }
+        )
+        await viewModel.loadTemplates()
+        _ = await viewModel.generate()
+        #expect(viewModel.error != nil)
+        #expect(viewModel.templatesError == nil)
+    }
+
+    @Test
     func validRangeBuildsExactGeneratePayload() {
         let viewModel = PlanBudgetsViewModel(payDayOfMonth: nil)
         viewModel.start = BudgetPeriod(month: 11, year: 2026)

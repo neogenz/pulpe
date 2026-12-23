@@ -10,8 +10,8 @@ struct SavingsGoalDetailSkeletonView: View {
     var lastRead: GoalHeroPresentation?
     var payDayOfMonth: Int?
 
-    private var monthsToDeadline: Int? {
-        goal?.targetDateValue.map { Self.monthsToDeadline($0, on: Date(), payDayOfMonth: payDayOfMonth) }
+    private func monthsToDeadline(from date: Date) -> Int {
+        goal?.targetDateValue.map { Self.monthsToDeadline($0, on: date, payDayOfMonth: payDayOfMonth) } ?? 0
     }
 
     /// Budget months from the one being lived to the deadline's: below 0, the server calls the goal late.
@@ -23,13 +23,17 @@ struct SavingsGoalDetailSkeletonView: View {
         }
         return months[0] - months[1]
     }
+
     /// A goal reached, paused or late: a smaller figure, then a card without a title.
     private var isSettled: Bool {
-        lastRead?.isSettled ?? goal.map { $0.status != .active || (monthsToDeadline ?? 0) < 0 } ?? false
+        lastRead?.isSettled ?? goal.map { $0.status != .active || monthsToDeadline(from: Date()) < 0 } ?? false
     }
-    /// Room over the figure for « encore 7 mois », which only a goal with months left after this one has.
+    /// Room over the figure for « encore 7 mois »: months left after the one being lived, or after the goal's
+    /// first when it is still to come.
     private var showsNote: Bool {
-        lastRead.map { $0.note != nil } ?? goal.map { _ in !isSettled && (monthsToDeadline ?? 0) > 0 } ?? true
+        lastRead.map { $0.note != nil } ?? goal.map {
+            !isSettled && monthsToDeadline(from: max(Date(), $0.startDateValue ?? .distantPast)) > 0
+        } ?? true
     }
 
     var body: some View {
