@@ -251,13 +251,12 @@ final class BiometricManager {
             do {
                 try await encryptionAPI.validateKey(clientKeyHex)
                 return true
-            } catch let error as APIError where isTransportFailure(error) {
-                // Offline / server unreachable: the validate-key check could not be COMPLETED.
-                // APIClient wraps every URLSession failure into APIError.networkError, so a raw
-                // URLError never surfaces here — match the wrapped case. Tolerate so the
+            } catch let error as APIError where isValidationIncomplete(error) {
+                // The validate-key check could not be COMPLETED. Tolerate so the
                 // already-locally-passed Face ID unlock proceeds, instead of wiping the client
-                // key + disabling biometric over a network blip (PUL-280).
-                Logger.auth.info("Biometric key validation skipped (network unavailable)")
+                // key + disabling biometric (PUL-280). APIClient wraps every URLSession failure
+                // into APIError.networkError, so a raw URLError never surfaces here.
+                Logger.auth.info("Biometric key validation skipped: \(error.localizedDescription)")
                 return true
             } catch is URLError {
                 // Defensive: a raw URLError would only escape if thrown outside APIClient.
@@ -274,7 +273,7 @@ final class BiometricManager {
     }
 
     /// Tolerate biometric key-validation ONLY when the check could not be COMPLETED —
-    /// never on a server verdict. Two cases qualify:
+    /// never on a server verdict. Three cases qualify:
     ///
     /// - `.networkError`: APIClient wraps every URLSession failure into it, including a
     ///   cancelled in-flight request from a foreground bounce (URLError.cancelled) — races
@@ -283,12 +282,14 @@ final class BiometricManager {
     ///   server is reachable but deliberately unavailable, so it never even looked at the
     ///   key. Reading it as a verdict wiped the client key and disabled Face ID for every
     ///   biometric user, on every maintenance window (PUL-337).
+    /// - `.rateLimited`: validate-key accepts 5 calls per minute, wrong PIN codes and other
+    ///   devices included. Past that the server answers 429 before looking at the key.
     ///
     /// A genuine bad-key verdict is always `clientKeyInvalid` (HTTP 400), so it correctly
     /// falls through to `return false`.
-    nonisolated private static func isTransportFailure(_ error: APIError) -> Bool {
+    nonisolated private static func isValidationIncomplete(_ error: APIError) -> Bool {
         switch error {
-        case .networkError, .maintenance: true
+        case .networkError, .maintenance, .rateLimited: true
         default: false
         }
     }
