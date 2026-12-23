@@ -76,7 +76,9 @@ export interface GoalHero {
     paceLine: string | null;
     isMuted: boolean;
   } | null;
-  /** The note in the margin of the figure: months the plan still runs. */
+  /** On its ordinary path: active, neither late nor reached. */
+  isOrdinary: boolean;
+  /** The note in the margin of the figure: the months after the one being lived. */
   monthsLeft: number | null;
   /** « Vise X par mois pour finir en juin. Depuis août, tu mets Y par mois. » */
   sentence: string | null;
@@ -219,11 +221,12 @@ export function goalHero(
     caption,
     dateLine,
     bar,
+    isOrdinary,
     monthsLeft:
       isOrdinary &&
       progress.monthsRemaining !== null &&
-      progress.monthsRemaining > 0
-        ? progress.monthsRemaining
+      progress.monthsRemaining > 1
+        ? progress.monthsRemaining - 1
         : null,
     sentence: parts.length === 0 ? null : parts.join(" "),
   };
@@ -777,8 +780,19 @@ export function goalTileCaption(
   if (progress?.suggestCompletion === true) {
     return { text: t("goals.list.fact.reached"), isAction: false };
   }
-  if (progress?.isOverdue === true) {
-    return { text: t("goals.list.fact.overdue"), isAction: false };
+  const deadline =
+    goal.targetDate === null ? null : parseIsoDate(goal.targetDate);
+  if (progress?.isOverdue === true && deadline !== null) {
+    return {
+      text: t("goals.list.fact.overdue", {
+        month: monthInText(
+          deadline.getMonth() + 1,
+          deadline.getFullYear(),
+          locale,
+        ),
+      }),
+      isAction: false,
+    };
   }
   const open = openMonthCount(progress);
   if (open > 0) {
@@ -787,8 +801,7 @@ export function goalTileCaption(
       isAction: true,
     };
   }
-  if (goal.targetDate === null) return { text: null, isAction: false };
-  const deadline = parseIsoDate(goal.targetDate);
+  if (deadline === null) return { text: null, isAction: false };
   return {
     text: formatMonthLabel(
       deadline.getMonth() + 1,

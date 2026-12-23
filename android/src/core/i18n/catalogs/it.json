@@ -586,8 +586,8 @@
       },
       "ofTarget": "su %{amount}",
       "fact": {
-        "reached": "Obiettivo raggiunto",
-        "overdue": "Scadenza passata",
+        "reached": "Obiettivo raggiunto · da confermare",
+        "overdue": "Scadenza passata · %{month}",
         "toPlan": {
           "one": "%{count} mese da pianificare",
           "other": "%{count} mesi da pianificare"
@@ -770,11 +770,10 @@
       },
       "noEditableMonth": "Nessun mese di questo piano è ancora modificabile.",
       "notEditable": "Non modificabile",
-      "redistribute": "Ricalcola il resto",
+      "redistribute": "Ripartisci il resto: %{amount} al mese",
       "reset": "Riparti dal piano attuale",
       "title": "Regola il mio piano",
       "toCreate": "Da creare",
-      "total": "Totale simulato %{amount}",
       "verdict": {
         "attained": "Con questo piano raggiungi l'obiettivo a %{period}.",
         "missing": "Con questo piano ti mancano %{amount} per l'obiettivo.",
@@ -787,7 +786,9 @@
       "thenEach": "Poi %{amount} in meno ogni mese fino a %{last}.",
       "byMonth": "Mese per mese",
       "amountAccessibility": "Importo ogni mese",
-      "eachMonthElided": "Ogni mese, da %{from} a %{to}, metto"
+      "eachMonthElided": "Ogni mese, da %{from} a %{to}, metto",
+      "eachMonthPlain": "Ogni mese metto",
+      "varied": "Importi variabili"
     },
     "recap": {
       "applying": "Applicazione…",
@@ -816,7 +817,8 @@
       },
       "targetPassed": "obiettivo superato",
       "deadline": "scadenza · %{total} in totale",
-      "sameEffect": "Stesso effetto ogni mese fino a %{last}. %{previous} non cambia."
+      "sameEffect": "Stesso effetto ogni mese fino a %{last}.",
+      "currentUntouched": "%{month} non cambia."
     },
     "deletion": {
       "actual": "Reale",
@@ -848,7 +850,12 @@
       "withdrawalsHint": "Queste entrate restano nei rispettivi budget qualunque sia la tua scelta.",
       "withdrawnTotal": "Totale prelevato",
       "budgetsLabel": "Budget",
-      "none": "nessuno"
+      "none": "nessuno",
+      "unchanged": "invariato",
+      "forecastsKept": {
+        "one": "La previsione Risparmio resta nel tuo budget, senza obiettivo.",
+        "other": "Le %{count} previsioni Risparmio restano nei tuoi budget, senza obiettivo."
+      }
     },
     "withdrawals": {
       "detail": "%{status} · Previsto %{planned} · Realizzato %{realized}",
@@ -859,7 +866,10 @@
         "partially_realized": "Parzialmente realizzato",
         "planned": "Da realizzare",
         "realized": "Realizzato"
-      }
+      },
+      "title": "Prelievi",
+      "realizedOn": "%{date} · realizzato",
+      "hint": "Un prelievo abbassa il risparmiato, mai il tuo ritmo."
     },
     "hero": {
       "captionBoth": "Risparmiati su %{target} · di cui %{initial} iniziali",

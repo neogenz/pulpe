@@ -5,6 +5,7 @@ import type {
   SavingsGoal,
   SavingsGoalPlanMonth,
   SavingsGoalProgress,
+  SavingsGoalWithdrawal,
 } from "pulpe-shared";
 import { PaperProvider } from "react-native-paper";
 
@@ -227,6 +228,7 @@ let server: {
   goal: SavingsGoal | Error;
   progress: SavingsGoalProgress;
   lines: typeof futureLines | Error;
+  withdrawals: SavingsGoalWithdrawal[];
 };
 
 function serveStatus(status: SavingsGoal["status"]) {
@@ -268,11 +270,16 @@ beforeEach(() => {
   queryClient.clear();
   jest.clearAllMocks();
   mockCurrentBudgetId = "budget-now";
-  server = { goal, progress: progressOf(), lines: futureLines };
+  server = {
+    goal,
+    progress: progressOf(),
+    lines: futureLines,
+    withdrawals: [],
+  };
   jest.mocked(api.get).mockImplementation(async (path) => {
     if (path.endsWith("/progress")) return { data: server.progress };
     if (path.endsWith("/withdrawals")) {
-      return { data: [], planned: [], planOnly: [] };
+      return { data: server.withdrawals, planned: [], planOnly: [] };
     }
     const value = path.endsWith("/future-lines") ? server.lines : server.goal;
     if (value instanceof Error) throw value;
@@ -366,6 +373,79 @@ describe("what the goal shows", () => {
 
     await fireEvent.press(await screen.findByTestId("goal-adjust-plan"));
     expect(screen.getByText("sheet:goals.simulator.title")).toBeTruthy();
+  });
+});
+
+describe("a goal off its ordinary path", () => {
+  const withdrawal: SavingsGoalWithdrawal = {
+    transactionId: "44444444-4444-4444-8444-444444444444",
+    budgetId: "budget-07",
+    name: "Réparation voiture",
+    transactionDate: "2026-07-14T10:00:00.000Z",
+    amount: 1200,
+  };
+
+  it("shows one card, the reached one, when the deadline has passed too", async () => {
+    server.progress = progressOf({ isOverdue: true, suggestCompletion: true });
+    await openLoaded();
+
+    expect(await screen.findByText("goals.states.reachedTitle")).toBeTruthy();
+    expect(screen.queryByText("goals.states.overdueTitle")).toBeNull();
+  });
+
+  it("totals its history beside the title only on its ordinary path", async () => {
+    server.progress = progressOf({
+      months: [{ ...past, confirmedCumulative: 1234 }, current, future],
+    });
+    await openLoaded();
+    expect(screen.getAllByText("1’234")).toHaveLength(2);
+
+    server.progress = { ...server.progress, isOverdue: true };
+    await act(() => queryClient.invalidateQueries());
+    expect(await screen.findByText("goals.states.overdueTitle")).toBeTruthy();
+
+    expect(screen.getAllByText("1’234")).toHaveLength(1);
+  });
+
+  it.each(["COMPLETED", "ACTIVE"] as const)(
+    "lists what was taken out of a reached goal (%s) and offers to take more",
+    async (status) => {
+      serveStatus(status);
+      server.progress = {
+        ...server.progress,
+        suggestCompletion: status === "ACTIVE",
+      };
+      server.withdrawals = [withdrawal];
+      await openLoaded();
+
+      expect(await screen.findByText("−1’200")).toBeTruthy();
+      expect(
+        screen.getByText(/^goals\.withdrawals\.realizedOn.*14 juil/),
+      ).toBeTruthy();
+      expect(screen.getByText("goals.withdrawals.hint")).toBeTruthy();
+      await press("goals.detail.menu.withdraw");
+      expect(screen.getByText(`withdraw:${GOAL_ID}`)).toBeTruthy();
+    },
+  );
+
+  it("offers no withdrawal from the section without a budget this month", async () => {
+    mockCurrentBudgetId = null;
+    serveStatus("COMPLETED");
+    await openLoaded();
+
+    expect(screen.getByText("goals.withdrawals.title")).toBeTruthy();
+    expect(screen.queryByText("goals.detail.menu.withdraw")).toBeNull();
+  });
+
+  it("keeps the withdrawals of a goal in progress or paused in its history", async () => {
+    server.withdrawals = [withdrawal];
+    await openLoaded();
+    expect(screen.queryByText("goals.withdrawals.title")).toBeNull();
+
+    serveStatus("PAUSED");
+    await act(() => queryClient.invalidateQueries());
+    expect(await screen.findByText("goals.states.resume")).toBeTruthy();
+    expect(screen.queryByText("goals.withdrawals.title")).toBeNull();
   });
 });
 

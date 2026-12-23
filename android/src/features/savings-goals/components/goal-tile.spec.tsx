@@ -62,7 +62,7 @@ it("reads the line under the name with the rest of the tile", async () => {
 
   expect(
     view.getByLabelText(
-      "Voyage au Japon, goals.list.fact.overdue, 2’500 goals.list.ofTarget:6’000",
+      "Voyage au Japon, goals.list.fact.overdue:juin, 2’500 goals.list.ofTarget:6’000",
     ),
   ).toBeTruthy();
 });

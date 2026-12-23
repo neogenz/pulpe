@@ -68,35 +68,37 @@ export function GoalStateCards({
 
   return (
     <View style={styles.cards}>
-      {isActive && progress.isOverdue && (
-        <StateCard
-          icon="calendar-blank-outline"
-          title={t("goals.states.overdueTitle")}
-          message={t("goals.states.overdueBody")}
-          aside={
-            completion !== null && progress.confirmedPace > 0 ? (
-              <View style={styles.finish}>
-                <Text variant="bodyLarge" style={styles.finishLead}>
-                  {t("goals.states.overdueFinish", {
-                    amount: formatAmount(progress.confirmedPace, currency),
-                  })}
-                </Text>
-                <FigureValue>
-                  {t("goals.states.finishMonth", {
-                    month: formatMonthName(
-                      completion.month,
-                      completion.year,
-                      locale,
-                    ),
-                  })}
-                </FigureValue>
-              </View>
-            ) : null
-          }
-          actionLabel={t("goals.states.postpone")}
-          onPress={onEdit}
-        />
-      )}
+      {isActive &&
+        progress.isOverdue &&
+        progress.suggestCompletion !== true && (
+          <StateCard
+            icon="calendar-blank-outline"
+            title={t("goals.states.overdueTitle")}
+            message={t("goals.states.overdueBody")}
+            aside={
+              completion !== null && progress.confirmedPace > 0 ? (
+                <View style={styles.finish}>
+                  <Text variant="bodyLarge" style={styles.finishLead}>
+                    {t("goals.states.overdueFinish", {
+                      amount: formatAmount(progress.confirmedPace, currency),
+                    })}
+                  </Text>
+                  <FigureValue>
+                    {t("goals.states.finishMonth", {
+                      month: formatMonthName(
+                        completion.month,
+                        completion.year,
+                        locale,
+                      ),
+                    })}
+                  </FigureValue>
+                </View>
+              ) : null
+            }
+            actionLabel={t("goals.states.postpone")}
+            onPress={onEdit}
+          />
+        )}
 
       {isActive && progress.suggestCompletion === true && (
         <StateCard

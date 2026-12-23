@@ -150,22 +150,46 @@ describe("redistributedOverrides", () => {
   it("spreads what is left over the editable months", () => {
     const months = [month({ month: 8 }), month({ month: 9 })];
 
-    expect(redistributedOverrides(months, progress(months))).toEqual({
-      [monthKey({ month: 8, year: 2026 })]: 500,
-      [monthKey({ month: 9, year: 2026 })]: 500,
+    expect(redistributedOverrides(months, progress(months), {})).toEqual({
+      overrides: {
+        [monthKey({ month: 8, year: 2026 })]: 500,
+        [monthKey({ month: 9, year: 2026 })]: 500,
+      },
+      perMonth: 500,
     });
+  });
+
+  it("keeps the amount typed in a month and spreads the rest over the others", () => {
+    const months = [12, 1, 2, 3, 4, 5, 6].map((each) =>
+      month({ month: each, year: each === 12 ? 2026 : 2027 }),
+    );
+    const december = monthKey({ month: 12, year: 2026 });
+
+    const result = redistributedOverrides(
+      months,
+      progress(months, { targetAmount: 3500 }),
+      { [december]: 1000 },
+    );
+
+    expect(result?.perMonth).toBe(416.67);
+    expect(result?.overrides).not.toHaveProperty(`${december}`);
+    expect(Object.keys(result?.overrides ?? {})).toHaveLength(6);
   });
 
   it("gives up when no month can move", () => {
     const months = [month({ isLocked: true })];
 
-    expect(redistributedOverrides(months, progress(months))).toBeNull();
+    expect(redistributedOverrides(months, progress(months), {})).toBeNull();
   });
 
   it("lands on the target once applied", () => {
     const months = [month({ month: 8 }), month({ month: 9 })];
-    const overrides = redistributedOverrides(months, progress(months));
-    const result = simulatePlan(months, progress(months), overrides ?? {});
+    const spread = redistributedOverrides(months, progress(months), {});
+    const result = simulatePlan(
+      months,
+      progress(months),
+      spread?.overrides ?? {},
+    );
 
     expect(result.simulatedFinal).toBe(1000);
     expect(result.isTargetMet).toBe(true);
@@ -436,10 +460,8 @@ describe("the one monthly amount", () => {
 
     expect(required?.amount).toBe(400);
     expect(planVerdict(all).kind).toBe("attained");
-    // The same figure « Réajuster la suite » spreads.
-    expect(Object.values(redistributedOverrides(started, plan) ?? {})).toEqual([
-      400, 400, 400,
-    ]);
+    // The same figure « Répartir le reste » spreads.
+    expect(redistributedOverrides(started, plan, {})?.perMonth).toBe(400);
   });
 
   it("does not offer the same amount twice when the plan already is the required one", () => {
@@ -457,14 +479,36 @@ describe("the one monthly amount", () => {
     expect(amountScale(locked, progress(locked), 0)).toBeNull();
   });
 
-  it("reads the plan's figure as the mean of the months that can move", () => {
+  it("offers no amount of the plan's own when its months differ, and still reaches past the highest", () => {
+    const uneven = timeline.map((each, index) => ({
+      ...each,
+      plannedAmount: index === 0 ? 900 : 300,
+    }));
+
+    expect(amountScale(uneven, plan, null)).toMatchObject({
+      max: 2000,
+      chips: [
+        { amount: 400, isRequired: true },
+        { amount: 1300, isRequired: false },
+      ],
+    });
+  });
+
+  it("reads the plan's figure to the centime, and none when the months differ", () => {
     const simulation = simulatePlan(timeline, plan, {
       [monthKey(timeline[0])]: 300,
       [monthKey(timeline[1])]: 400,
       [monthKey(timeline[2])]: 500,
     });
 
-    expect(uniformAmount(simulation.months)).toBe(400);
+    expect(uniformAmount(simulation.months)).toBeNull();
+
+    const even = simulatePlan(
+      timeline,
+      plan,
+      Object.fromEntries(timeline.map((each) => [monthKey(each), 333.34])),
+    );
+    expect(uniformAmount(even.months)).toBe(333.34);
   });
 
   it("draws the simulated running total, month after month", () => {

@@ -5,7 +5,7 @@ import type {
 } from "pulpe-shared";
 import {
   currentPlanMovement,
-  periodFromIndex,
+  getBudgetPeriodForDate,
   periodIndex,
 } from "pulpe-shared";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
@@ -47,6 +47,7 @@ interface GoalPlanApplyRecapProps {
   goalName: string;
   progress: Pick<SavingsGoalProgress, "targetAmount" | "months">;
   currency: SupportedCurrency;
+  payDayOfMonth: number | null;
   isApplying: boolean;
   hasFailed: boolean;
   onConfirm: () => void;
@@ -64,6 +65,7 @@ export function GoalPlanApplyRecap({
   goalName,
   progress,
   currency,
+  payDayOfMonth,
   isApplying,
   hasFailed,
   onConfirm,
@@ -85,8 +87,22 @@ export function GoalPlanApplyRecap({
   );
   const created = reading.created;
   const lastMonth = changes.at(-1);
-  const previous =
-    first === undefined ? null : periodFromIndex(periodIndex(first) - 1);
+  const current = getBudgetPeriodForDate(new Date(), payDayOfMonth);
+  const notes = [
+    reading.isSameEffect && lastMonth !== undefined
+      ? t("goals.recap.sameEffect", {
+          last: formatMonthName(lastMonth.month, lastMonth.year, locale),
+        })
+      : null,
+    changes.some((month) => periodIndex(month) === periodIndex(current))
+      ? null
+      : t("goals.recap.currentUntouched", {
+          month: capitalizeFirst(
+            formatMonthName(current.month, current.year, locale),
+            locale,
+          ),
+        }),
+  ].filter((note) => note !== null);
 
   return (
     <FormModal
@@ -226,20 +242,7 @@ export function GoalPlanApplyRecap({
               t,
               formatMonthName(first.month, first.year, locale),
             ),
-            reading.isSameEffect && lastMonth !== undefined && previous !== null
-              ? t("goals.recap.sameEffect", {
-                  last: formatMonthName(
-                    lastMonth.month,
-                    lastMonth.year,
-                    locale,
-                  ),
-                  previous: formatMonthLabel(
-                    previous.month,
-                    previous.year,
-                    locale,
-                  ),
-                })
-              : undefined,
+            notes.length === 0 ? undefined : notes.join(" "),
           )}
           currency={currency}
         />

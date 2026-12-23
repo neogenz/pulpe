@@ -586,8 +586,8 @@
       },
       "ofTarget": "von %{amount}",
       "fact": {
-        "reached": "Ziel erreicht",
-        "overdue": "Frist abgelaufen",
+        "reached": "Ziel erreicht · zu bestätigen",
+        "overdue": "Frist abgelaufen · %{month}",
         "toPlan": {
           "one": "%{count} Monat zu planen",
           "other": "%{count} Monate zu planen"
@@ -770,11 +770,10 @@
       },
       "noEditableMonth": "Noch kein Monat in diesem Plan kann geändert werden.",
       "notEditable": "Nicht änderbar",
-      "redistribute": "Rest neu verteilen",
+      "redistribute": "Rest verteilen: %{amount} pro Monat",
       "reset": "Vom aktuellen Plan ausgehen",
       "title": "Meinen Plan anpassen",
       "toCreate": "Zu erstellen",
-      "total": "Simulierte Summe %{amount}",
       "verdict": {
         "attained": "Mit diesem Plan erreichst du dein Ziel im %{period}.",
         "missing": "Mit diesem Plan fehlen dir %{amount} bis zum Ziel.",
@@ -787,7 +786,9 @@
       "thenEach": "Danach jeden Monat %{amount} weniger bis %{last}.",
       "byMonth": "Monat für Monat",
       "amountAccessibility": "Betrag jeden Monat",
-      "eachMonthElided": "Jeden Monat, von %{from} bis %{to}, lege ich"
+      "eachMonthElided": "Jeden Monat, von %{from} bis %{to}, lege ich",
+      "eachMonthPlain": "Jeden Monat lege ich",
+      "varied": "Unterschiedliche Beträge"
     },
     "recap": {
       "applying": "Wird angewendet…",
@@ -816,7 +817,8 @@
       },
       "targetPassed": "Ziel erreicht",
       "deadline": "Fälligkeit · %{total} insgesamt",
-      "sameEffect": "Gleiche Wirkung jeden Monat bis %{last}. %{previous} bleibt, wie er ist."
+      "sameEffect": "Gleiche Wirkung jeden Monat bis %{last}.",
+      "currentUntouched": "%{month} bleibt unverändert."
     },
     "deletion": {
       "actual": "Tatsächlich",
@@ -848,7 +850,12 @@
       "withdrawalsHint": "Diese Einnahmen bleiben unabhängig von deiner Auswahl in ihren Budgets.",
       "withdrawnTotal": "Gesamt entnommen",
       "budgetsLabel": "Budgets",
-      "none": "keine"
+      "none": "keine",
+      "unchanged": "unverändert",
+      "forecastsKept": {
+        "one": "Die Spar-Planung bleibt ohne Ziel in deinem Budget.",
+        "other": "Die %{count} Spar-Planungen bleiben ohne Ziel in deinen Budgets."
+      }
     },
     "withdrawals": {
       "detail": "%{status} · Geplant %{planned} · Realisiert %{realized}",
@@ -859,7 +866,10 @@
         "partially_realized": "Teilweise realisiert",
         "planned": "Ausstehend",
         "realized": "Realisiert"
-      }
+      },
+      "title": "Entnahmen",
+      "realizedOn": "%{date} · realisiert",
+      "hint": "Eine Entnahme senkt dein Gespartes, nie dein Tempo."
     },
     "hero": {
       "captionBoth": "Gespart von %{target} · davon %{initial} Startbetrag",

@@ -65,6 +65,8 @@ export interface ImpactBlockContent {
   tone: ImpactTone;
   before?: number;
   after?: number;
+  /** « inchangé », beside a figure shown alone, in place of its currency. */
+  afterCaption?: string;
   note?: string;
   /** Explicit « hors budget » explanation when the primary account is separated. */
   separatedNote?: string;
@@ -107,6 +109,7 @@ export function ImpactBlock({
   tone,
   before,
   after,
+  afterCaption,
   note,
   separatedNote,
   countedAs,
@@ -158,7 +161,9 @@ export function ImpactBlock({
           after === undefined
             ? null
             : before === undefined
-              ? formatAmount(after, currency)
+              ? [formatAmount(after, currency), afterCaption]
+                  .filter((part) => part !== undefined)
+                  .join(" ")
               : t("budgets.impact.figuresReading", {
                   before: formatAmount(before, currency),
                   after: formatAmount(after, currency),
@@ -237,7 +242,7 @@ export function ImpactBlock({
                 { color: theme.colors.onSurfaceVariant },
               ]}
             >
-              {currency}
+              {afterCaption ?? currency}
             </Text>
           )}
         </View>

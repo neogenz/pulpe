@@ -60,49 +60,65 @@ export function pinnedAdjustments(
 
 export type PlanOverrides = Readonly<Record<number, number>>;
 
-export function simulatePlan(
+function adjustmentsOf(
   timeline: SavingsPlanTimelineMonth[],
-  progress: SavingsGoalProgress,
   overrides: PlanOverrides,
-): SavingsPlanSimulationResult {
-  const edits: SavingsPlanAdjustment[] = timeline
+): SavingsPlanAdjustment[] {
+  return timeline
     .filter((month) => overrides[monthKey(month)] !== undefined)
     .map((month) => ({
       month: month.month,
       year: month.year,
       amount: overrides[monthKey(month)],
     }));
+}
 
+export function simulatePlan(
+  timeline: SavingsPlanTimelineMonth[],
+  progress: SavingsGoalProgress,
+  overrides: PlanOverrides,
+): SavingsPlanSimulationResult {
   return simulateSavingsPlan({
     timeline,
     targetAmount: progress.targetAmount,
-    adjustments: [...pinnedAdjustments(timeline), ...edits],
+    adjustments: [
+      ...pinnedAdjustments(timeline),
+      ...adjustmentsOf(timeline, overrides),
+    ],
     initialAmount: progress.initialAmount,
   });
 }
 
 /**
- * « Réajuster la suite » — spreads what is left to save over the editable
- * months, cent-exact. Months carrying a withdrawal keep their movement.
+ * « Répartir le reste »: spreads what is left to save over the editable months,
+ * cent-exact. Months carrying a withdrawal keep their movement, and the months
+ * the user typed an amount into keep theirs.
  */
 export function redistributedOverrides(
   timeline: SavingsPlanTimelineMonth[],
   progress: SavingsGoalProgress,
-): PlanOverrides | null {
+  typed: PlanOverrides,
+): { overrides: PlanOverrides; perMonth: number } | null {
   const result = redistributeRemainingEffort({
     timeline,
     targetAmount: progress.targetAmount,
-    pinnedAdjustments: pinnedAdjustments(timeline),
+    pinnedAdjustments: [
+      ...pinnedAdjustments(timeline),
+      ...adjustmentsOf(timeline, typed),
+    ],
     initialAmount: progress.initialAmount,
   });
   if (!result.isDistributable) return null;
 
-  return Object.fromEntries(
-    result.adjustments.map((adjustment) => [
-      monthKey(adjustment),
-      adjustment.amount,
-    ]),
-  );
+  return {
+    overrides: Object.fromEntries(
+      result.adjustments.map((adjustment) => [
+        monthKey(adjustment),
+        adjustment.amount,
+      ]),
+    ),
+    perMonth: result.perRemainingMonth,
+  };
 }
 
 /**
@@ -307,12 +323,16 @@ function roundUpTo(value: number, unit: number): number {
   return Math.ceil(value / unit) * unit;
 }
 
-/** What every editable month holds, once rounded: the plan's one figure. */
-export function uniformAmount(months: SavingsPlanSimulatedMonth[]): number {
-  const editable = months.filter(isEditablePlanMonth);
-  if (editable.length === 0) return 0;
-  const total = editable.reduce((sum, month) => sum + month.simulatedAmount, 0);
-  return Math.round(total / editable.length);
+/** What every editable month holds, or null when they differ: no month holds their mean. */
+export function uniformAmount(
+  months: SavingsPlanSimulatedMonth[],
+): number | null {
+  const amounts = months
+    .filter(isEditablePlanMonth)
+    .map((month) => month.simulatedAmount);
+  return amounts.every((amount) => amount === amounts[0])
+    ? (amounts[0] ?? 0)
+    : null;
 }
 
 /**
@@ -324,7 +344,7 @@ export function uniformAmount(months: SavingsPlanSimulatedMonth[]): number {
 export function amountScale(
   timeline: SavingsPlanTimelineMonth[],
   progress: SavingsGoalProgress,
-  current: number,
+  current: number | null,
 ): AmountScale | null {
   const editable = timeline.filter(isEditablePlanMonth);
   if (editable.length === 0) return null;
@@ -349,7 +369,8 @@ export function amountScale(
       ),
     );
   }
-  const firm = roundUpTo(Math.max(required ?? 0, current) * 1.4, 50);
+  const highest = current ?? Math.max(...editable.map(currentPlanMovement));
+  const firm = roundUpTo(Math.max(required ?? 0, highest) * 1.4, 50);
   const amounts = [...new Set([required, current, firm])]
     .filter((amount): amount is number => amount !== null && amount > 0)
     .sort((left, right) => left - right);

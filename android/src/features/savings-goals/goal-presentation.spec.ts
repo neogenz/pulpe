@@ -8,6 +8,7 @@ import type {
 import { translateForLocale } from "@/core/i18n/i18n";
 
 import {
+  goalHero,
   futureLineRuns,
   goalHistory,
   goalTileCaption,
@@ -281,6 +282,48 @@ describe("goalHistory", () => {
   });
 });
 
+describe("goalHero", () => {
+  const hero = (
+    overrides: Partial<SavingsGoalProgress>,
+    status: SavingsGoal["status"] = "ACTIVE",
+  ) =>
+    goalHero(
+      {
+        targetAmount: 6000,
+        confirmed: 500,
+        initialAmount: 0,
+        startDate: null,
+        targetDate: "2027-06-30",
+        required: null,
+        isOverdue: false,
+        suggestCompletion: false,
+        months: [],
+        ...overrides,
+      } as unknown as SavingsGoalProgress,
+      status,
+      words,
+    );
+
+  it.each([
+    [8, 7],
+    [2, 1],
+    [1, null],
+    [null, null],
+  ])(
+    "counts the months after the one being lived: %s left gives %s",
+    (monthsRemaining, monthsLeft) => {
+      expect(hero({ monthsRemaining }).monthsLeft).toBe(monthsLeft);
+    },
+  );
+
+  it("is on its ordinary path only while active, on time and not reached", () => {
+    expect(hero({}).isOrdinary).toBe(true);
+    expect(hero({}, "PAUSED").isOrdinary).toBe(false);
+    expect(hero({ isOverdue: true }).isOrdinary).toBe(false);
+    expect(hero({ suggestCompletion: true }).isOrdinary).toBe(false);
+  });
+});
+
 describe("goalTileCaption", () => {
   const goal = (overrides: Partial<SavingsGoal> = {}) =>
     ({
@@ -313,7 +356,7 @@ describe("goalTileCaption", () => {
   it("says a passed deadline and a reached target plainly, never as an alert", () => {
     expect(
       goalTileCaption(goal(), { ...calm, isOverdue: true }, words),
-    ).toEqual({ text: "goals.list.fact.overdue", isAction: false });
+    ).toEqual({ text: "goals.list.fact.overdue:juin", isAction: false });
     expect(
       goalTileCaption(goal(), { ...calm, suggestCompletion: true }, words),
     ).toEqual({ text: "goals.list.fact.reached", isAction: false });

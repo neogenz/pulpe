@@ -23,6 +23,19 @@ jest.mock("../goals-queries", () => ({
   useDeleteSavingsGoal: () => mockRemove,
   useSavingsGoalDeletionImpact: () => mockImpact,
 }));
+jest.mock("../goal-impact", () => ({
+  useAvailableAfterDeletion: (
+    _period: object,
+    _deletion: object,
+    mode: string,
+  ) =>
+    mode === "goal_only"
+      ? { before: 1248.5, after: 1248.5, delta: 0, tone: "neutral" }
+      : { before: 1248.5, after: 1598.5, delta: 350, tone: "ok" },
+}));
+jest.mock("@/features/current-month/current-month-queries", () => ({
+  currentBudgetPeriod: () => ({ month: 11, year: 2026 }),
+}));
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
 }));
@@ -32,6 +45,7 @@ jest.mock("@/core/ui/amount-format", () => ({
   formatAmount: (amount: number) => `amount:${amount}`,
 }));
 jest.mock("@/core/ui/date-format", () => ({
+  ...jest.requireActual("@/core/ui/date-format"),
   formatMonthLabel: (month: number, year: number) => `${year}-${month}`,
 }));
 jest.mock("@/core/ui/card", () => {
@@ -131,6 +145,7 @@ const baseProps = {
   onDismiss: jest.fn(),
   goal,
   currency: "CHF" as const,
+  payDayOfMonth: null,
   onDeleted: jest.fn(),
 };
 
@@ -193,13 +208,15 @@ it("names the three tiles and writes none for an empty one", async () => {
     summary: {
       ...emptyImpact.summary,
       budgetCount: 8,
+      budgetLineCount: 9,
       budgetLineTotal: 2800,
     },
   } as SavingsGoalDeletionImpact;
   const view = await renderSheet();
 
   expect(view.getByText("goals.deletion.budgetsLabel")).toBeTruthy();
-  expect(view.getByText("8")).toBeTruthy();
+  // The forecasts its amount adds up, as the choice under it counts them.
+  expect(view.getByText("9")).toBeTruthy();
   expect(view.getByText("amount:2800")).toBeTruthy();
   expect(view.getAllByText("goals.deletion.none")).toHaveLength(2);
 });
@@ -260,6 +277,28 @@ it.each([
     );
   },
 );
+
+it("says the disponible stays when only the goal goes, and moves with its forecasts", async () => {
+  mockImpact.data = {
+    ...emptyImpact,
+    summary: { ...emptyImpact.summary, budgetLineCount: 8 },
+  };
+  const view = await renderSheet();
+  expect(view.getByText("budgets.impact.availableOf")).toBeTruthy();
+  expect(view.getByText("amount:1248.5")).toBeTruthy();
+  expect(view.getByText("goals.deletion.unchanged")).toBeTruthy();
+  expect(view.getByText("goals.deletion.forecastsKept")).toBeTruthy();
+
+  await fireEvent(
+    view.getByLabelText("goals.deletion.forecasts"),
+    "valueChange",
+    true,
+  );
+
+  expect(view.getByText("amount:1598.5")).toBeTruthy();
+  expect(view.queryByText("goals.deletion.unchanged")).toBeNull();
+  expect(view.queryByText("goals.deletion.forecastsKept")).toBeNull();
+});
 
 it("blocks a second confirmation and dismissal while deletion is pending", async () => {
   mockImpact.data = emptyImpact;

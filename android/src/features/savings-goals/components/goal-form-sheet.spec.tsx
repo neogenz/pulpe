@@ -190,6 +190,23 @@ it("shows the month's disponible and the months without a budget once a monthly 
   expect(view.getByText(/^goals\.form\.suggestionElided:/)).toBeTruthy();
 });
 
+it.each([
+  [new Date(2027, 8, 30), '"from":"octobre","to":"septembre"'],
+  [new Date(2028, 9, 31), '"from":"octobre 2026","to":"octobre 2028"'],
+])(
+  "names the years once the plan runs past twelve months",
+  async (end, span) => {
+    const view = await renderSheet();
+    await fireEvent.press(view.getByLabelText("goals.form.target"));
+    await fireEvent.press(view.getByText("goals.form.deadlineHint"));
+    await act(() => mockPicker?.onChange({ type: "set" }, end));
+
+    expect(view.getByText(/^goals\.form\.suggestion/)).toHaveTextContent(span, {
+      exact: false,
+    });
+  },
+);
+
 it("shows no impact for a goal being corrected", async () => {
   const view = await renderSheet(goal);
 

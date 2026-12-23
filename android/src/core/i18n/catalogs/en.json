@@ -586,8 +586,8 @@
       },
       "ofTarget": "of %{amount}",
       "fact": {
-        "reached": "Target reached",
-        "overdue": "Deadline passed",
+        "reached": "Target reached · to confirm",
+        "overdue": "Deadline passed · %{month}",
         "toPlan": {
           "one": "%{count} month to plan",
           "other": "%{count} months to plan"
@@ -770,11 +770,10 @@
       },
       "noEditableMonth": "No month in this plan can be changed yet.",
       "notEditable": "Not editable",
-      "redistribute": "Readjust the rest",
+      "redistribute": "Spread what's left: %{amount} per month",
       "reset": "Start from the current plan",
       "title": "Adjust my plan",
       "toCreate": "To create",
-      "total": "Simulated total %{amount}",
       "verdict": {
         "attained": "With this plan, you reach your target in %{period}.",
         "missing": "With this plan, you are %{amount} short of your target.",
@@ -787,7 +786,9 @@
       "thenEach": "Then %{amount} less each month until %{last}.",
       "byMonth": "Month by month",
       "amountAccessibility": "Amount each month",
-      "eachMonthElided": "Each month, from %{from} to %{to}, I put"
+      "eachMonthElided": "Each month, from %{from} to %{to}, I put",
+      "eachMonthPlain": "Each month, I put",
+      "varied": "Amounts vary"
     },
     "recap": {
       "applying": "Applying…",
@@ -816,7 +817,8 @@
       },
       "targetPassed": "target passed",
       "deadline": "deadline · %{total} in total",
-      "sameEffect": "Same effect every month until %{last}. %{previous} doesn't move."
+      "sameEffect": "Same effect every month until %{last}.",
+      "currentUntouched": "%{month} stays the same."
     },
     "deletion": {
       "actual": "Actual",
@@ -848,7 +850,12 @@
       "withdrawalsHint": "This income stays in its budget whatever you choose.",
       "withdrawnTotal": "Total withdrawn",
       "budgetsLabel": "Budgets",
-      "none": "none"
+      "none": "none",
+      "unchanged": "unchanged",
+      "forecastsKept": {
+        "one": "The Savings forecast stays in your budget, without a goal.",
+        "other": "The %{count} Savings forecasts stay in your budgets, without a goal."
+      }
     },
     "withdrawals": {
       "detail": "%{status} · Planned %{planned} · Realized %{realized}",
@@ -859,7 +866,10 @@
         "partially_realized": "Partially realized",
         "planned": "To do",
         "realized": "Realized"
-      }
+      },
+      "title": "Withdrawals",
+      "realizedOn": "%{date} · realized",
+      "hint": "A withdrawal lowers what you've saved, never your pace."
     },
     "hero": {
       "captionBoth": "Saved of %{target} · including %{initial} to start",

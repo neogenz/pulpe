@@ -66,7 +66,12 @@ const month = {
   lines: [],
 } as unknown as SavingsPlanSimulatedMonth;
 
-async function setup(overrides: { isApplying?: boolean } = {}) {
+async function setup(
+  overrides: {
+    isApplying?: boolean;
+    changes?: SavingsPlanSimulatedMonth[];
+  } = {},
+) {
   const onDismiss = jest.fn();
   const onConfirm = jest.fn();
   const screen = await render(
@@ -74,10 +79,11 @@ async function setup(overrides: { isApplying?: boolean } = {}) {
       <GoalPlanApplyRecap
         isVisible
         onDismiss={onDismiss}
-        changes={[month]}
+        changes={overrides.changes ?? [month]}
         goalName="Voyage"
         progress={{ targetAmount: 6000, months: [] }}
         currency="CHF"
+        payDayOfMonth={null}
         isApplying={overrides.isApplying ?? false}
         hasFailed={false}
         onConfirm={onConfirm}
@@ -87,7 +93,29 @@ async function setup(overrides: { isApplying?: boolean } = {}) {
   return { screen, onDismiss, onConfirm };
 }
 
+beforeEach(() => {
+  jest.useFakeTimers({
+    now: new Date(2026, 11, 10, 12),
+    advanceTimers: true,
+  });
+});
+
+afterEach(() => jest.useRealTimers());
+
 describe("GoalPlanApplyRecap", () => {
+  it("says the current month stays as it is, unless the plan changes it", async () => {
+    const untouched = await setup();
+    expect(
+      untouched.screen.getByText(/currentUntouched.*2026-12/),
+    ).toBeTruthy();
+
+    const touched = await setup({
+      changes: [{ ...month, month: 12, year: 2026 }, month],
+    });
+    expect(touched.screen.getByText(/sameEffect.*2027-1/)).toBeTruthy();
+    expect(touched.screen.queryByText(/currentUntouched/)).toBeNull();
+  });
+
   it("steps back to the simulator from the chevron and from cancel", async () => {
     const { screen, onDismiss } = await setup();
 

@@ -55,7 +55,18 @@ jest.mock("@/core/ui/sheet", () => {
 });
 jest.mock("./plan-chart", () => ({ PlanChart: () => null }));
 jest.mock("../../goal-impact", () => ({
-  useAvailableAfterSaving: () => null,
+  useAvailableAfterSaving: (
+    { month, year }: { month: number; year: number },
+    increase: number,
+  ) =>
+    increase === 0
+      ? { before: 1000, after: 1000, delta: 0, tone: "neutral" }
+      : {
+          before: year * 100 + month,
+          after: year * 100 + month - increase,
+          delta: -increase,
+          tone: "over",
+        },
 }));
 const mockApply = {
   mutate: jest.fn(),
@@ -232,9 +243,73 @@ describe("GoalPlanSimulatorSheet", () => {
   it("spreads what is left to save over the open months", async () => {
     const view = await setup();
 
-    await fireEvent.press(view.getByText("goals.simulator.redistribute"));
+    await fireEvent.press(
+      view.getByText('goals.simulator.redistribute:{"amount":"400"}'),
+    );
 
     expect(view.getByText(/^Décembre 2026.*=400$/)).toBeTruthy();
     expect(view.getByText(/simulator\.apply:\{"count":3\}/)).toBeTruthy();
+  });
+
+  it("keeps the month just typed when the rest is spread", async () => {
+    const view = await setup();
+    await fireEvent.press(view.getByText(/^Décembre 2026.*=0$/));
+
+    await fireEvent.press(
+      view.getByText('goals.simulator.redistribute:{"amount":"550"}'),
+    );
+
+    expect(view.getByText(/^Décembre 2026.*=100$/)).toBeTruthy();
+    expect(view.getByText(/^Janvier 2027.*=550$/)).toBeTruthy();
+    expect(view.getByText(/^Février 2027.*=550$/)).toBeTruthy();
+  });
+
+  it("offers nothing to spread once every month is typed", async () => {
+    const view = await setup();
+    for (const name of [/^Décembre.*=0$/, /^Janvier.*=0$/, /^Février.*=0$/]) {
+      await fireEvent.press(view.getByText(name));
+    }
+
+    expect(view.queryByText(/^goals\.simulator\.redistribute/)).toBeNull();
+  });
+
+  it("says the amounts vary instead of a figure no month holds", async () => {
+    const view = await setup();
+    expect(view.queryByText("goals.simulator.varied")).toBeNull();
+
+    await fireEvent.press(view.getByText(/^Janvier 2027.*=0$/));
+
+    expect(view.getByText("goals.simulator.varied")).toBeTruthy();
+    expect(
+      view.getByLabelText("goals.simulator.amountAccessibility").props
+        .accessibilityValue,
+    ).toEqual({ text: "goals.simulator.varied" });
+  });
+
+  it("shows the disponible of the first month that changes", async () => {
+    const view = await setup();
+    expect(view.queryByText(/availableOf/)).toBeNull();
+
+    await fireEvent.press(view.getByText(/^Janvier 2027.*=0$/));
+
+    expect(view.getByText(/availableOf.*janvier/)).toBeTruthy();
+    expect(view.getByText("202’601")).toBeTruthy();
+    expect(view.queryByText(/thenEach/)).toBeNull();
+  });
+
+  it("names the months the amount covers only when they follow each other", async () => {
+    const whole = await setup();
+    expect(whole.getByText(/eachMonth:.*décembre.*février/)).toBeTruthy();
+
+    const frozen = {
+      ...planMonth(1, 2027),
+      isLocked: true,
+      isProvisionable: false,
+    };
+    const broken = await setup(null, [months[0], frozen, months[2]]);
+    expect(broken.getByText("goals.simulator.eachMonthPlain")).toBeTruthy();
+
+    const single = await setup(null, [months[2]]);
+    expect(single.getByText("goals.simulator.eachMonthPlain")).toBeTruthy();
   });
 });

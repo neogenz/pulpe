@@ -1,4 +1,10 @@
-import { moneyDifference, type SavingsGoalFutureLine } from "pulpe-shared";
+import {
+  type BudgetPeriod,
+  moneyDifference,
+  type SavingsGoalDeletionImpact,
+  type SavingsGoalDeletionMode,
+  type SavingsGoalFutureLine,
+} from "pulpe-shared";
 
 import {
   useBudgetDetails,
@@ -48,6 +54,36 @@ export function useAvailableAfterRemoving(
     month,
     withoutLines(month, new Set(lines.map((line) => line.budgetLineId))),
   );
+}
+
+/**
+ * What a month becomes once a goal is deleted: its prévisions go or stay, and
+ * their movements go with them only when asked. `null` while the month loads.
+ */
+export function useAvailableAfterDeletion(
+  period: BudgetPeriod,
+  deletion: SavingsGoalDeletionImpact | undefined,
+  mode: SavingsGoalDeletionMode,
+): DisponibleImpact | null {
+  const details = useMonthDetails(deletion === undefined ? null : period);
+  if (details.data === undefined || deletion === undefined) return null;
+  const month = monthOf(details.data);
+  if (mode === "goal_only") return impactBetween(month, month);
+  const lineIds = new Set(
+    deletion.budgets.flatMap((budget) =>
+      budget.lines.map((line) => line.lineId),
+    ),
+  );
+  const kept =
+    mode === "goal_and_forecasts"
+      ? month
+      : {
+          ...month,
+          transactions: month.transactions.filter(
+            (transaction) => !lineIds.has(transaction.budgetLineId ?? ""),
+          ),
+        };
+  return impactBetween(month, withoutLines(kept, lineIds));
 }
 
 /**

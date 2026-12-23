@@ -50,6 +50,7 @@ import {
   monthKey,
   planChanges,
   planVerdict,
+  readRecap,
   redistributedOverrides,
   simulatePlan,
   simulatedBalances,
@@ -92,15 +93,21 @@ export function GoalPlanSimulatorSheet({
   const theme = useTheme();
   const { locale, t } = useTranslation();
   const apply = useApplySavingsGoalPlan();
-  const [overrides, setOverrides] = useState<PlanOverrides>({});
+  // The months typed one by one keep their amount when the rest is spread.
+  const [typed, setTyped] = useState<PlanOverrides>({});
+  const [spread, setSpread] = useState<PlanOverrides>({});
   // Bumped whenever the whole plan is rewritten at once, to re-seed the fields:
   // their text is local state, so they would otherwise keep the typed value.
   const [generation, setGeneration] = useState(0);
   const [isRecapVisible, setRecapVisible] = useState(false);
 
   const simulation = useMemo(
-    () => simulatePlan(progress.months, progress, overrides),
-    [progress, overrides],
+    () => simulatePlan(progress.months, progress, { ...spread, ...typed }),
+    [progress, spread, typed],
+  );
+  const redistribution = useMemo(
+    () => redistributedOverrides(progress.months, progress, typed),
+    [progress, typed],
   );
   const changes = useMemo(() => planChanges(simulation), [simulation]);
   const editableMonths = simulation.months.filter(isEditablePlanMonth);
@@ -143,21 +150,31 @@ export function GoalPlanSimulatorSheet({
     firstMonth === undefined
       ? ""
       : formatMonthName(firstMonth.month, firstMonth.year, locale);
-  const increases = editableMonths.map(
-    (month) => month.simulatedAmount - currentPlanMovement(month),
-  );
-  const increase = increases[0] ?? 0;
+  // A frozen month inside the range does not take the amount: it is not named.
+  const isUnbroken =
+    firstMonth !== undefined &&
+    lastMonth !== undefined &&
+    editableMonths.length > 1 &&
+    periodIndex(lastMonth) - periodIndex(firstMonth) + 1 ===
+      editableMonths.length;
+  const firstChange = changes[0];
+  const lastChange = changes.at(-1);
+  const increase =
+    firstChange === undefined
+      ? 0
+      : firstChange.simulatedAmount - currentPlanMovement(firstChange);
   const impact = useAvailableAfterSaving(
     {
-      month: firstMonth?.month ?? 1,
-      year: firstMonth?.year ?? 0,
-      hasBudget: firstMonth?.hasBudget === true,
+      month: firstChange?.month ?? 1,
+      year: firstChange?.year ?? 0,
+      hasBudget: firstChange?.hasBudget === true,
     },
     increase,
   );
 
   function rewrite(next: PlanOverrides) {
-    setOverrides(next);
+    setTyped({});
+    setSpread(next);
     setGeneration((current) => current + 1);
     hapticSelection();
   }
@@ -173,12 +190,15 @@ export function GoalPlanSimulatorSheet({
   }
 
   function redistribute() {
-    const next = redistributedOverrides(progress.months, progress);
-    if (next !== null) rewrite(next);
+    if (redistribution === null) return;
+    setSpread(redistribution.overrides);
+    setGeneration((current) => current + 1);
+    hapticSelection();
   }
 
   function dismiss() {
-    setOverrides({});
+    setTyped({});
+    setSpread({});
     setGeneration((current) => current + 1);
     setRecapVisible(false);
     apply.reset();
@@ -193,7 +213,8 @@ export function GoalPlanSimulatorSheet({
       {
         onSuccess: () => {
           hapticSuccess();
-          setOverrides({});
+          setTyped({});
+          setSpread({});
           setGeneration((current) => current + 1);
           setRecapVisible(false);
           onApplied();
@@ -231,16 +252,7 @@ export function GoalPlanSimulatorSheet({
           />
         )}
 
-        <View style={styles.verdict}>
-          <Text style={SHEET_VERDICT}>{verdictText}</Text>
-          <Text
-            style={[LEGEND_LABEL, { color: theme.colors.onSurfaceVariant }]}
-          >
-            {t("goals.simulator.total", {
-              amount: formatCurrency(simulation.simulatedFinal, currency),
-            })}
-          </Text>
-        </View>
+        <Text style={SHEET_VERDICT}>{verdictText}</Text>
 
         {firstMonth === undefined || lastMonth === undefined ? (
           <Text
@@ -255,35 +267,50 @@ export function GoalPlanSimulatorSheet({
               <Text
                 style={[LEGEND_LABEL, { color: theme.colors.onSurfaceVariant }]}
               >
-                {t(elidedKey("goals.simulator.eachMonth", firstMonthName), {
-                  from: firstMonthName,
-                  to: formatMonthName(lastMonth.month, lastMonth.year, locale),
-                })}
+                {isUnbroken
+                  ? t(elidedKey("goals.simulator.eachMonth", firstMonthName), {
+                      from: firstMonthName,
+                      to: formatMonthName(
+                        lastMonth.month,
+                        lastMonth.year,
+                        locale,
+                      ),
+                    })
+                  : t("goals.simulator.eachMonthPlain")}
               </Text>
-              <View style={styles.figure}>
-                <Text style={[BRAND_TYPE.paceFigure, TABULAR_DIGITS]}>
-                  {formatAmount(uniform, currency)}
-                </Text>
-                <Text
-                  style={[
-                    BRAND_TYPE.entryCurrency,
-                    { color: theme.colors.onSurfaceVariant },
-                  ]}
-                >
-                  {currency}
-                </Text>
-              </View>
+              {uniform === null ? (
+                <Text variant="titleLarge">{t("goals.simulator.varied")}</Text>
+              ) : (
+                <View style={styles.figure}>
+                  <Text style={[BRAND_TYPE.paceFigure, TABULAR_DIGITS]}>
+                    {formatAmount(uniform, currency)}
+                  </Text>
+                  <Text
+                    style={[
+                      BRAND_TYPE.entryCurrency,
+                      { color: theme.colors.onSurfaceVariant },
+                    ]}
+                  >
+                    {currency}
+                  </Text>
+                </View>
+              )}
             </View>
 
             {scale !== null && (
               <>
                 <AmountSlider
-                  value={uniform}
+                  value={uniform ?? firstMonth.simulatedAmount}
                   max={scale.max}
                   step={scale.step}
-                  onChange={setUniformAmount}
+                  // One step from 333.34 lands on a whole amount.
+                  onChange={(amount) => setUniformAmount(Math.round(amount))}
                   accessibilityLabel={t("goals.simulator.amountAccessibility")}
-                  valueText={formatCurrency(uniform, currency)}
+                  valueText={
+                    uniform === null
+                      ? t("goals.simulator.varied")
+                      : formatCurrency(uniform, currency)
+                  }
                 />
                 <View style={styles.chips}>
                   {scale.chips.map((chip) => (
@@ -303,36 +330,48 @@ export function GoalPlanSimulatorSheet({
               </>
             )}
 
-            {impact !== null && impact.tone !== "neutral" && (
-              <ImpactBlock
-                {...impactBlockFor(
-                  impact,
-                  availableOfTitle(t, firstMonthName),
-                  editableMonths.length > 1 &&
-                    increase > 0 &&
-                    increases.every((each) => each === increase)
-                    ? t("goals.simulator.thenEach", {
-                        amount: formatAmount(increase, currency),
-                        last: formatMonthName(
-                          lastMonth.month,
-                          lastMonth.year,
-                          locale,
-                        ),
-                      })
-                    : undefined,
-                )}
-                currency={currency}
-              />
-            )}
+            {firstChange !== undefined &&
+              lastChange !== undefined &&
+              impact !== null &&
+              impact.tone !== "neutral" && (
+                <ImpactBlock
+                  {...impactBlockFor(
+                    impact,
+                    availableOfTitle(
+                      t,
+                      formatMonthName(
+                        firstChange.month,
+                        firstChange.year,
+                        locale,
+                      ),
+                    ),
+                    increase > 0 && readRecap(changes, progress).isSameEffect
+                      ? t("goals.simulator.thenEach", {
+                          amount: formatAmount(increase, currency),
+                          last: formatMonthName(
+                            lastChange.month,
+                            lastChange.year,
+                            locale,
+                          ),
+                        })
+                      : undefined,
+                  )}
+                  currency={currency}
+                />
+              )}
 
             <View style={styles.actions}>
-              <ActionButton
-                variant="secondary"
-                size="small"
-                onPress={redistribute}
-              >
-                {t("goals.simulator.redistribute")}
-              </ActionButton>
+              {redistribution !== null && (
+                <ActionButton
+                  variant="secondary"
+                  size="small"
+                  onPress={redistribute}
+                >
+                  {t("goals.simulator.redistribute", {
+                    amount: formatAmount(redistribution.perMonth, currency),
+                  })}
+                </ActionButton>
+              )}
               {changes.length > 0 && (
                 <ActionButton
                   variant="text"
@@ -353,7 +392,7 @@ export function GoalPlanSimulatorSheet({
                   currency={currency}
                   onChange={(amount) => {
                     if (amount === null) return;
-                    setOverrides((current) => ({
+                    setTyped((current) => ({
                       ...current,
                       [monthKey(month)]: amount,
                     }));
@@ -372,6 +411,7 @@ export function GoalPlanSimulatorSheet({
         goalName={goalName}
         progress={progress}
         currency={currency}
+        payDayOfMonth={payDayOfMonth}
         isApplying={apply.isPending}
         hasFailed={apply.isError}
         onConfirm={confirm}
@@ -424,7 +464,6 @@ function MonthRow({
 }
 
 const styles = StyleSheet.create({
-  verdict: { gap: SPACING.xxs },
   pace: { gap: SPACING.xxs },
   figure: { flexDirection: "row", alignItems: "baseline", gap: SPACING.xs },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: SPACING.sm },

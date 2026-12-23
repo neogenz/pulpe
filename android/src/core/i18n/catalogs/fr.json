@@ -586,8 +586,8 @@
       },
       "ofTarget": "sur %{amount}",
       "fact": {
-        "reached": "Cible atteinte",
-        "overdue": "Échéance passée",
+        "reached": "Cible atteinte · à confirmer",
+        "overdue": "Échéance passée · %{month}",
         "toPlan": {
           "one": "%{count} mois à planifier",
           "other": "%{count} mois à planifier"
@@ -770,11 +770,10 @@
       },
       "noEditableMonth": "Aucun mois de ce plan n'est encore modifiable.",
       "notEditable": "Non modifiable",
-      "redistribute": "Réajuster la suite",
+      "redistribute": "Répartir le reste : %{amount} par mois",
       "reset": "Repartir du plan actuel",
       "title": "Ajuster mon plan",
       "toCreate": "À créer",
-      "total": "Total simulé %{amount}",
       "verdict": {
         "attained": "Avec ce plan, tu atteins ta cible en %{period}.",
         "missing": "Avec ce plan, il te manque %{amount} pour ta cible.",
@@ -787,7 +786,9 @@
       "thenEach": "Puis %{amount} de moins chaque mois jusqu'en %{last}.",
       "byMonth": "Mois par mois",
       "amountAccessibility": "Montant chaque mois",
-      "eachMonthElided": "Chaque mois, d'%{from} à %{to}, je mets"
+      "eachMonthElided": "Chaque mois, d'%{from} à %{to}, je mets",
+      "eachMonthPlain": "Chaque mois, je mets",
+      "varied": "Montants variables"
     },
     "recap": {
       "applying": "Application…",
@@ -816,7 +817,8 @@
       },
       "targetPassed": "cible franchie",
       "deadline": "échéance · %{total} au total",
-      "sameEffect": "Même effet chaque mois jusqu'en %{last}. %{previous} ne bouge pas."
+      "sameEffect": "Même effet chaque mois jusqu'en %{last}.",
+      "currentUntouched": "%{month} ne bouge pas."
     },
     "deletion": {
       "actual": "Réel",
@@ -848,7 +850,12 @@
       "withdrawalsHint": "Ces revenus restent dans leurs budgets, quel que soit ton choix.",
       "withdrawnTotal": "Total retiré",
       "budgetsLabel": "Budgets",
-      "none": "aucun"
+      "none": "aucun",
+      "unchanged": "inchangé",
+      "forecastsKept": {
+        "one": "La prévision Épargne reste dans ton budget, sans objectif.",
+        "other": "Les %{count} prévisions Épargne restent dans tes budgets, sans objectif."
+      }
     },
     "withdrawals": {
       "detail": "%{status} · Prévu %{planned} · Réalisé %{realized}",
@@ -859,7 +866,10 @@
         "partially_realized": "Partiellement réalisé",
         "planned": "À réaliser",
         "realized": "Réalisé"
-      }
+      },
+      "title": "Retraits",
+      "realizedOn": "%{date} · réalisé",
+      "hint": "Un retrait baisse ton épargné, jamais ton rythme."
     },
     "hero": {
       "captionBoth": "Épargné sur %{target} · dont %{initial} de départ",

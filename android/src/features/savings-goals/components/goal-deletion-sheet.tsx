@@ -21,7 +21,7 @@ import { ActionButton } from "@/core/ui/action-button";
 import { Card } from "@/core/ui/card";
 import { Amount } from "@/core/ui/amount";
 import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
-import { formatMonthLabel } from "@/core/ui/date-format";
+import { formatMonthLabel, formatMonthName } from "@/core/ui/date-format";
 import { FormModal } from "@/core/ui/sheet";
 import {
   FormCard,
@@ -37,7 +37,14 @@ import {
   TABULAR_DIGITS,
 } from "@/core/ui/theme";
 import { FieldError } from "@/core/ui/field-error";
+import {
+  availableOfTitle,
+  ImpactBlock,
+  impactBlockFor,
+} from "@/features/budget-details/components/impact-confirm-sheet";
+import { currentBudgetPeriod } from "@/features/current-month/current-month-queries";
 
+import { useAvailableAfterDeletion } from "../goal-impact";
 import {
   useDeleteSavingsGoal,
   useSavingsGoalDeletionImpact,
@@ -48,6 +55,7 @@ interface GoalDeletionSheetProps {
   onDismiss: () => void;
   goal: SavingsGoal;
   currency: SupportedCurrency;
+  payDayOfMonth: number | null;
   onDeleted: () => void;
 }
 
@@ -65,10 +73,11 @@ export function GoalDeletionSheet({
   onDismiss,
   goal,
   currency,
+  payDayOfMonth,
   onDeleted,
 }: GoalDeletionSheetProps) {
   const theme = useTheme();
-  const { t } = useTranslation();
+  const { locale, t } = useTranslation();
   const impact = useSavingsGoalDeletionImpact(isVisible ? goal.id : null);
   const remove = useDeleteSavingsGoal();
   const [deletesForecasts, setDeletesForecasts] = useState(false);
@@ -79,6 +88,8 @@ export function GoalDeletionSheet({
     : deletesTransactions
       ? "goal_forecasts_and_transactions"
       : "goal_and_forecasts";
+  const thisMonth = currentBudgetPeriod(payDayOfMonth);
+  const available = useAvailableAfterDeletion(thisMonth, impact.data, mode);
 
   function dismiss() {
     setDeletesForecasts(false);
@@ -212,6 +223,28 @@ export function GoalDeletionSheet({
             )}
           </View>
 
+          {available !== null && (
+            <ImpactBlock
+              {...impactBlockFor(
+                available,
+                availableOfTitle(
+                  t,
+                  formatMonthName(thisMonth.month, thisMonth.year, locale),
+                ),
+                deletesForecasts || impact.data.summary.budgetLineCount === 0
+                  ? undefined
+                  : t("goals.deletion.forecastsKept", {
+                      count: impact.data.summary.budgetLineCount,
+                    }),
+              )}
+              hasLabelTitle
+              // A choice that frees nothing still says what the month keeps.
+              after={available.after}
+              afterCaption={t("goals.deletion.unchanged")}
+              currency={currency}
+            />
+          )}
+
           <ImpactDetails impact={impact.data} currency={currency} />
         </>
       )}
@@ -243,7 +276,7 @@ function ImpactSummary({
       />
       <SummaryCard
         label={t("goals.deletion.budgetsLabel")}
-        count={`${summary.budgetCount}`}
+        count={`${summary.budgetLineCount}`}
         amount={summary.budgetLineTotal}
         currency={currency}
       />

@@ -31,6 +31,7 @@ import { GoalFormSheet } from "@/features/savings-goals/components/goal-form-she
 import { GoalGenerationStopSheet } from "@/features/savings-goals/components/goal-generation-stop-sheet";
 import { GoalThisMonth } from "@/features/savings-goals/components/goal-this-month";
 import { GoalUpcoming } from "@/features/savings-goals/components/goal-upcoming";
+import { GoalWithdrawals } from "@/features/savings-goals/components/goal-withdrawals";
 import { GoalProgressCard } from "@/features/savings-goals/components/goal-progress-card";
 import { GoalProjectionChart } from "@/features/savings-goals/components/goal-projection-chart";
 import { GoalStateCards } from "@/features/savings-goals/components/goal-state-cards";
@@ -443,7 +444,7 @@ export default function GoalDetailScreen() {
             <GoalUpcoming
               title={t("goals.detail.history")}
               testID="goal-history"
-              total={pastTotal(past)}
+              total={summary?.isOrdinary === true ? pastTotal(past) : null}
               items={past.map((run) => ({
                 id: `past-${run.months[0].year}-${run.months[0].month}`,
                 sortKey: run.months[0].year * 100 + run.months[0].month,
@@ -470,6 +471,20 @@ export default function GoalDetailScreen() {
                 onPress={openHistory}
               />
             </LedgerCard>
+          )}
+
+          {(status === "COMPLETED" ||
+            (status === "ACTIVE" &&
+              progress.data?.suggestCompletion === true)) && (
+            <GoalWithdrawals
+              withdrawals={withdrawals.data?.data ?? []}
+              currency={currency}
+              onWithdraw={
+                currentMonth.budgetId !== null && currentMonth.details !== null
+                  ? () => setWithdrawVisible(true)
+                  : undefined
+              }
+            />
           )}
 
           {series !== null && series.hasDrawableLine && (
@@ -549,6 +564,7 @@ export default function GoalDetailScreen() {
           goalName={goal.data.name}
           progress={progress.data}
           currency={currency}
+          payDayOfMonth={payDayOfMonth}
           isApplying={repair.isPending}
           hasFailed={repair.isError}
           onConfirm={() => {
@@ -582,6 +598,7 @@ export default function GoalDetailScreen() {
         onDismiss={() => setDeleteVisible(false)}
         goal={goal.data}
         currency={currency}
+        payDayOfMonth={payDayOfMonth}
         onDeleted={() => {
           setDeleteVisible(false);
           router.back();

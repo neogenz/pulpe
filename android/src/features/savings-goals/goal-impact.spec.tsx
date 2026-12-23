@@ -1,6 +1,12 @@
 import { renderHook } from "@testing-library/react-native";
 
+import type {
+  SavingsGoalDeletionImpact,
+  SavingsGoalDeletionMode,
+} from "pulpe-shared";
+
 import {
+  useAvailableAfterDeletion,
   useAvailableAfterRemoving,
   useAvailableAfterSaving,
 } from "./goal-impact";
@@ -188,5 +194,52 @@ describe("taking a goal's forecasts out", () => {
     mockLedger = undefined;
     expect(await afterRemoving(removed("line-1"))).toBeNull();
     expect(await afterRemoving()).toBeNull();
+  });
+});
+
+describe("deleting a goal", () => {
+  const deletion = {
+    budgets: [
+      { month: 11, year: 2026, lines: [{ lineId: "line-1" }] },
+      { month: 12, year: 2026, lines: [{ lineId: "line-other" }] },
+    ],
+  } as SavingsGoalDeletionImpact;
+
+  async function afterDeletion(mode: SavingsGoalDeletionMode) {
+    const { result } = await renderHook(() =>
+      useAvailableAfterDeletion({ month: 11, year: 2026 }, deletion, mode),
+    );
+    return result.current;
+  }
+
+  beforeEach(() => {
+    mockLedger = [
+      { kind: "income", amount: 1500 },
+      { kind: "saving", amount: 500 },
+    ];
+    mockMovements = [
+      {
+        id: "movement",
+        budgetLineId: "line-1",
+        name: "Virement",
+        kind: "saving",
+        amount: 200,
+        checkedAt: null,
+      },
+    ];
+  });
+
+  it.each([
+    ["goal_only", 1000],
+    // The 200 already moved still count, without a forecast.
+    ["goal_and_forecasts", 1300],
+    ["goal_forecasts_and_transactions", 1500],
+  ] as const)("with %s leaves the month at %s", async (mode, after) => {
+    expect(await afterDeletion(mode)).toMatchObject({ before: 1000, after });
+  });
+
+  it("announces nothing while the month is loading", async () => {
+    mockLedger = undefined;
+    expect(await afterDeletion("goal_only")).toBeNull();
   });
 });

@@ -298,8 +298,14 @@ export function GoalFormSheet({
                   : t(elidedKey("goals.form.suggestion", firstMonthName), {
                       target: formatAmount(remainingToSave(draft), currency),
                       count: plan.count,
-                      from: firstMonthName,
-                      to: formatMonthName(plan.to.month, plan.to.year, locale),
+                      // Past a year the month names repeat: « de décembre à décembre ».
+                      from:
+                        plan.count > 12
+                          ? `${firstMonthName} ${plan.from.year}`
+                          : firstMonthName,
+                      to: `${formatMonthName(plan.to.month, plan.to.year, locale)}${
+                        plan.count > 12 ? ` ${plan.to.year}` : ""
+                      }`,
                     })}
             </SheetCaption>
           </View>
