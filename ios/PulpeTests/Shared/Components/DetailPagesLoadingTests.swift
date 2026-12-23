@@ -11,7 +11,7 @@ struct DetailPagesLoadingTests {
     enum Page: CaseIterable {
         case month, model
         /// Goals opened before the list has read their progression.
-        case goal, goalWithDeadline, unreadPausedGoal, unreadGoalWithoutTarget
+        case goal, goalWithDeadline, unreadPausedGoal, unreadLateGoal, unreadGoalWithoutTarget
         /// Goals the list has read: the page to come has other lines.
         case reachedGoal, lateGoal, pausedGoal, goalWithoutTarget
 
@@ -120,7 +120,7 @@ struct DetailPagesLoadingTests {
     private static func goal(for page: Page) -> SavingsGoal {
         let targetDate: String? = switch page {
         case .goalWithDeadline: "2099-01-01"
-        case .lateGoal: "2020-01-01"
+        case .lateGoal, .unreadLateGoal: "2020-01-01"
         default: nil
         }
         return SavingsGoal(
@@ -142,8 +142,8 @@ struct DetailPagesLoadingTests {
         )
         return TestDataFactory.createGoalProgress(
             confirmed: page == .reachedGoal ? 1_200 : 300, targetAmount: goal.targetAmount,
-            targetDate: goal.targetDate, isOverdue: page == .lateGoal, suggestCompletion: page == .reachedGoal,
-            months: [month]
+            targetDate: goal.targetDate, isOverdue: [.lateGoal, .unreadLateGoal].contains(page),
+            suggestCompletion: page == .reachedGoal, months: [month]
         )
     }
 
@@ -180,12 +180,7 @@ struct DetailPagesLoadingTests {
         }
 
         func getTemplateLines(templateId: String) async throws -> [TemplateLine] {
-            [("salary", Decimal(900), TransactionKind.income), ("rent", 500, .expense)].map {
-                TemplateLine(
-                    id: $0.0, templateId: templateId, name: $0.0, amount: $0.1, kind: $0.2, recurrence: .fixed,
-                    description: "", createdAt: TestDataFactory.fixedDate, updatedAt: TestDataFactory.fixedDate
-                )
-            }
+            ListPagesLoadingTests.Templates.lines(of: templateId)
         }
 
         func getAllTemplates() async throws -> [BudgetTemplate] { [] }

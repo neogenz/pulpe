@@ -8,12 +8,23 @@ struct SavingsGoalDetailSkeletonView: View {
     /// The progression the list last read: which lines the page will have, never their figures, that
     /// may have changed since. Never read, the goal itself says most of it.
     var lastRead: GoalHeroPresentation?
+    var payDayOfMonth: Int?
 
+    /// The server's rule for a goal's progression: the budget month of its deadline is over.
+    private var isOverdue: Bool {
+        guard let deadline = goal?.targetDateValue else { return false }
+        let months = [deadline, Date()].map {
+            BudgetPeriodCalculator.periodIndex(
+                BudgetPeriodCalculator.periodForDate($0, payDayOfMonth: payDayOfMonth)
+            )
+        }
+        return months[0] < months[1]
+    }
     /// A goal reached, paused or late: a smaller figure, then a card without a title.
-    private var isSettled: Bool { lastRead?.isSettled ?? goal.map { $0.status != .active } ?? false }
+    private var isSettled: Bool { lastRead?.isSettled ?? goal.map { $0.status != .active || isOverdue } ?? false }
     /// Room over the figure for « encore 7 mois », which only a goal with a deadline has.
     private var showsNote: Bool {
-        lastRead.map { $0.note != nil } ?? goal.map { $0.status == .active && $0.targetDate != nil } ?? true
+        lastRead.map { $0.note != nil } ?? goal.map { !isSettled && $0.targetDate != nil } ?? true
     }
 
     var body: some View {

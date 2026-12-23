@@ -68,11 +68,7 @@ struct PlanBudgetsView: View {
 
                     if let error = viewModel.error {
                         if viewModel.templates.isEmpty {
-                            ErrorBanner(message: DomainErrorLocalizer.localize(error))
-                            Button("Réessayer") {
-                                Task { await viewModel.loadTemplates() }
-                            }
-                            .secondaryButtonStyle(size: .small)
+                            RetryableErrorBanner(error: error) { await viewModel.loadTemplates() }
                         } else {
                             ErrorBanner(message: DomainErrorLocalizer.localize(error)) {
                                 viewModel.error = nil

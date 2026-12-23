@@ -6,7 +6,8 @@ import SwiftUI
 struct HomeNoBudgetView: View {
     let month: Int
     let year: Int
-    let isCreationAvailable: Bool
+    /// Changes when a template may have been created: they are read again.
+    let templatesRevision: Int
     let onCreated: (Budget) -> Void
     let onPickOtherTemplate: () -> Void
 
@@ -16,14 +17,14 @@ struct HomeNoBudgetView: View {
     init(
         month: Int,
         year: Int,
-        isCreationAvailable: Bool,
+        templatesRevision: Int,
         onCreated: @escaping (Budget) -> Void,
         onPickOtherTemplate: @escaping () -> Void,
         templateService: any TemplateServicing = TemplateService.shared
     ) {
         self.month = month
         self.year = year
-        self.isCreationAvailable = isCreationAvailable
+        self.templatesRevision = templatesRevision
         self.onCreated = onCreated
         self.onPickOtherTemplate = onPickOtherTemplate
         _viewModel = State(initialValue: CreateBudgetViewModel(
@@ -37,24 +38,25 @@ struct HomeNoBudgetView: View {
         viewModel.templates.first { $0.id == viewModel.selectedTemplateId }
     }
 
-    /// Read, and nothing to start from: neither a preview nor a button that could never be pressed.
-    private var hasNoTemplate: Bool { template == nil && !viewModel.isLoadingTemplates }
-
     private var monthName: String { Formatters.monthNameInText(for: month) }
 
     var body: some View {
         ScrollView {
             VStack(spacing: DesignTokens.Spacing.lg) {
                 card
+                if let error = viewModel.templatesError {
+                    RetryableErrorBanner(error: error) { await viewModel.loadTemplates() }
+                }
                 VStack(spacing: DesignTokens.Spacing.sm) {
-                    if !hasNoTemplate {
+                    // Nothing to start from: neither a preview nor a button that could never be pressed.
+                    if !viewModel.hasNoTemplate {
                         Button(ReportWording.createBudgetTitle(of: monthName)) {
                             Task {
                                 if let budget = await viewModel.createBudget() { onCreated(budget) }
                             }
                         }
-                        .primaryButtonStyle(isEnabled: viewModel.canCreate && isCreationAvailable)
-                        .disabled(!viewModel.canCreate || !isCreationAvailable)
+                        .primaryButtonStyle(isEnabled: viewModel.canCreate)
+                        .disabled(!viewModel.canCreate)
                         .accessibilityIdentifier("homeCreateBudgetButton")
                     }
 
@@ -63,10 +65,9 @@ struct HomeNoBudgetView: View {
                         .font(PulpeTypography.buttonPrimary)
                         .foregroundStyle(Color.pulpePrimary)
                         .frame(minHeight: DesignTokens.TapTarget.minimum)
-                        .disabled(!isCreationAvailable)
                         .accessibilityIdentifier("homeOtherTemplateButton")
                 }
-                if let error = viewModel.error {
+                if let error = viewModel.error, viewModel.templatesError == nil {
                     ErrorBanner(message: DomainErrorLocalizer.localize(error)) { viewModel.error = nil }
                 }
             }
@@ -78,7 +79,7 @@ struct HomeNoBudgetView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .loadingOverlay(viewModel.isCreating, message: AppLocale.string("Création..."))
-        .task { await viewModel.loadTemplates() }
+        .task(id: templatesRevision) { await viewModel.loadTemplates() }
     }
 
     private var card: some View {
@@ -112,7 +113,7 @@ struct HomeNoBudgetView: View {
                     if let lines = viewModel.templateLines[template.id] { totalRows(of: lines) }
                 }
                 .transition(.opacity)
-            } else if !hasNoTemplate {
+            } else if !viewModel.hasNoTemplate, viewModel.templatesError == nil {
                 previewSkeleton
             }
         }

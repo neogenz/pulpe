@@ -83,6 +83,20 @@ struct ErrorBanner: View {
     }
 }
 
+/// What failed, in place of what it would have shown, over « Réessayer ».
+struct RetryableErrorBanner: View {
+    let error: Error
+    let retry: () async -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
+            ErrorBanner(message: DomainErrorLocalizer.localize(error))
+            Button("Réessayer") { Task { await retry() } }
+                .secondaryButtonStyle(size: .small)
+        }
+    }
+}
+
 #Preview("Error View") {
     ErrorView(error: APIError.networkError(URLError(.notConnectedToInternet))) {
         print("Retry tapped")

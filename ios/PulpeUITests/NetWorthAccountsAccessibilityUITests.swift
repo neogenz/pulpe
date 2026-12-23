@@ -136,6 +136,7 @@ final class NetWorthAccountsAccessibilityUITests: XCTestCase {
     /// elements only (`ours`: label or identifier fragments); the shared form parts around them
     /// (amount, kind toggle, tags) are outside PUL-376 and reported in its accessibility pass.
     private func auditAndCapture(_ name: String, ours: [String]) throws {
+        waitUntilStill()
         let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         screenshot.name = "ios-\(name)"
         screenshot.lifetime = .keepAlways
@@ -161,6 +162,17 @@ final class NetWorthAccountsAccessibilityUITests: XCTestCase {
             return true
         }
         XCTAssertTrue(issues.isEmpty, "\(name):\n" + issues.joined(separator: "\n"))
+    }
+
+    /// Audited while the page still scrolls, every text on it fails the contrast, ink on white included.
+    private func waitUntilStill() {
+        var last = XCUIScreen.main.screenshot().pngRepresentation
+        for _ in 0..<10 {
+            Thread.sleep(forTimeInterval: 0.5)
+            let next = XCUIScreen.main.screenshot().pngRepresentation
+            if next == last { return }
+            last = next
+        }
     }
 
     /// The sheets focus the amount, and the number pad shows no toolbar here: the form, once

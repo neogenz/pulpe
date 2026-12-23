@@ -58,7 +58,8 @@ struct SavingsGoalDetailView: View {
                     goal: currentGoal,
                     lastRead: store.progressById[goal.id].map {
                         GoalHeroPresentation(progress: $0, status: currentGoal.status, currency: currency)
-                    }
+                    },
+                    payDayOfMonth: userSettingsStore.payDayOfMonth
                 )
             } else if let progress = viewModel.progress {
                 content(progress: progress)

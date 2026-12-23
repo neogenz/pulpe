@@ -127,7 +127,9 @@ extension AccountView {
                     Text(firstName == nil ? "Ajouter" : "Modifier")
                         .font(PulpeTypography.labelLarge)
                         .lineLimit(1)
-                        .fixedSize()
+                        .minimumScaleFactor(DesignTokens.TextScale.floor)
+                        // The largest German word is wider than the folded Duo's card: it shrinks there.
+                        .fixedSize(horizontal: !stacks, vertical: !stacks)
                         .foregroundStyle(Color.accentInk)
                         .padding(.horizontal, DesignTokens.Spacing.md)
                         .padding(.vertical, DesignTokens.Spacing.sm)

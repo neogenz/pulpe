@@ -30,12 +30,16 @@ struct CurrentMonthView: View {
     @State private var uncheckedCountOnPush: Int?
     @State var pendingWithdrawal: SavingsWithdrawalRequest?
 
-    /// The month a budget would be created for: the next one without a budget, else this one.
-    private var noBudgetMonth: (month: Int, year: Int) {
-        budgetListStore.nextAvailableMonth ?? {
-            let now = Date()
-            return (Calendar.current.component(.month, from: now), Calendar.current.component(.year, from: now))
-        }()
+    /// Changes when a sheet closes: a template may have been created in it.
+    @State private var templatesRevision = 0
+
+    private var noBudgetMonth: BudgetPeriod {
+        Self.noBudgetMonth(on: Date(), payDayOfMonth: userSettingsStore.payDayOfMonth)
+    }
+
+    /// The month being lived, which the store found without a budget: the pay day sets it apart from the calendar's.
+    static func noBudgetMonth(on date: Date, payDayOfMonth: Int?) -> BudgetPeriod {
+        BudgetPeriodCalculator.periodForDate(date, payDayOfMonth: payDayOfMonth)
     }
 
     private var referencedTagIds: Set<String> {
@@ -64,7 +68,7 @@ struct CurrentMonthView: View {
                 HomeNoBudgetView(
                     month: noBudgetMonth.month,
                     year: noBudgetMonth.year,
-                    isCreationAvailable: budgetListStore.nextAvailableMonth != nil,
+                    templatesRevision: templatesRevision,
                     onCreated: { budget in
                         budgetListStore.addBudget(budget)
                         store.invalidateCache()
@@ -94,7 +98,10 @@ struct CurrentMonthView: View {
             backTitle: navTitle == nil ? "" : Tab.currentMonth.title
         )
         .tabAccountItems(isShown: true, showsAmountsToggle: showsAmountsToggle)
-        .sheet(item: $activeSheet, onDismiss: handOverPendingWithdrawal) { sheet in
+        .sheet(item: $activeSheet, onDismiss: {
+            templatesRevision += 1
+            handOverPendingWithdrawal()
+        }, content: { sheet in
             Group {
                 switch sheet {
                 case .calculation:
@@ -108,23 +115,21 @@ struct CurrentMonthView: View {
                 case .feedback(let promptNumber):
                     AutomaticFeedbackSheet(promptNumber: promptNumber)
                 case .createBudget:
-                    if let nextMonth = budgetListStore.nextAvailableMonth {
-                        CreateBudgetView(
-                            month: nextMonth.month,
-                            year: nextMonth.year,
-                            existingPeriods: budgetListStore.existingPeriods
-                        ) { budget in
-                            budgetListStore.addBudget(budget)
-                            store.invalidateCache()
-                            Task {
-                                await store.loadDetailsIfNeeded()
-                            }
+                    CreateBudgetView(
+                        month: noBudgetMonth.month,
+                        year: noBudgetMonth.year,
+                        existingPeriods: budgetListStore.existingPeriods
+                    ) { budget in
+                        budgetListStore.addBudget(budget)
+                        store.invalidateCache()
+                        Task {
+                            await store.loadDetailsIfNeeded()
                         }
                     }
                 }
             }
             .suppressesTips()
-        }
+        })
         .task {
             store.prepareForReload()
             // Ensure settings (payDay) are loaded before budget loading,

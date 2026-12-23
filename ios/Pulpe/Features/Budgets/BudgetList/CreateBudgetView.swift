@@ -40,7 +40,7 @@ struct CreateBudgetView: View {
                         )
                     }
 
-                    if let error = viewModel.error {
+                    if let error = viewModel.error, viewModel.templatesError == nil {
                         ErrorBanner(message: DomainErrorLocalizer.localize(error)) {
                             viewModel.error = nil
                         }
@@ -132,7 +132,9 @@ struct CreateBudgetView: View {
                 .padding(.horizontal, DesignTokens.Spacing.xs)
                 .accessibilityAddTraits(.isHeader)
 
-            if viewModel.isLoadingTemplates && viewModel.templates.isEmpty {
+            if let error = viewModel.templatesError {
+                RetryableErrorBanner(error: error) { await viewModel.loadTemplates() }
+            } else if viewModel.isLoadingTemplates && viewModel.templates.isEmpty {
                 SkeletonShape(height: DesignTokens.ListRow.minHeight * 2, cornerRadius: DesignTokens.CornerRadius.card)
                     .shimmering()
             } else if viewModel.templates.isEmpty {
@@ -271,6 +273,8 @@ final class CreateBudgetViewModel {
 
     /// True before the first read too: a page must not say « no template » as it opens.
     private(set) var isLoadingTemplates = true
+    /// Once the server has answered: a failed read says nothing about how many there are.
+    private var hasReadTemplates = false
     private(set) var isCreating = false
     var error: Error?
 
@@ -299,6 +303,11 @@ final class CreateBudgetViewModel {
         selectedTemplateId.flatMap { templateTotals[$0]?.balance }
     }
 
+    var hasNoTemplate: Bool { hasReadTemplates && templates.isEmpty }
+
+    /// Set while there is nothing to pick from because of it.
+    var templatesError: Error? { hasReadTemplates || isLoadingTemplates ? nil : error }
+
     var periodAlreadyExists: Bool { existingPeriods.contains(period) }
 
     var canCreate: Bool {
@@ -307,9 +316,11 @@ final class CreateBudgetViewModel {
 
     func loadTemplates() async {
         isLoadingTemplates = true
+        error = nil
 
         do {
             templates = try await templateService.getAllTemplates()
+            hasReadTemplates = true
 
             // Load each template's lines in parallel
             await withTaskGroup(of: (String, [TemplateLine]?).self) { group in
@@ -332,10 +343,11 @@ final class CreateBudgetViewModel {
                 selectedTemplateId = first.id
             }
         } catch {
-            self.error = error
+            if !Task.isCancelled { self.error = error }
         }
 
-        isLoadingTemplates = false
+        // Cancelled, another read has taken over or will when the page comes back: it ends the loading.
+        if !Task.isCancelled { isLoadingTemplates = false }
     }
 
     func createBudget() async -> Budget? {
