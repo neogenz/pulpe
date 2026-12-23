@@ -106,10 +106,10 @@ final class NetWorthAccountsAccessibilityUITests: XCTestCase {
     func testTemplateLineSheetReadsTheAccountField() throws {
         launch("templateLine")
         // Its button is pinned: no keyboard bar, scrolling closes the keyboard.
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+        let keyboard = try app.openKeyboard(on: app.textFields.firstMatch)
         app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Chaque mois créé")).firstMatch
             .press(forDuration: 0.05, thenDragTo: app.buttons["Fermer"])
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5), app.debugDescription)
         try assertAccountField(label: "Pris sur", value: "Compte courant")
         try auditAndCapture("template-line", ours: ["Pris sur"])
     }

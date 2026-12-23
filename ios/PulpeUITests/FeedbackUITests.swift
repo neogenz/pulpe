@@ -46,12 +46,12 @@ final class FeedbackUITests: XCTestCase {
 
         let submit = app.buttons["feedbackSubmit"]
         let comment = app.textFields["feedbackComment"]
-        openKeyboard(on: comment)
+        let keyboard = try openKeyboard(on: comment)
         XCTAssertEqual(comment.label, "Commentaire facultatif")
         // Before typing: `typeText` hides the on-screen keyboard, as a hardware one does.
         app.staticTexts["Commentaire facultatif"].press(forDuration: 0.05, thenDragTo: submit)
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), app.debugDescription)
-        openKeyboard(on: comment)
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5), app.debugDescription)
+        _ = try openKeyboard(on: comment)
         comment.typeText("Clair 😀 et utile")
         XCTAssertEqual(comment.value as? String, "Clair 😀 et utile")
 
@@ -67,13 +67,12 @@ final class FeedbackUITests: XCTestCase {
         ])
     }
 
-    private func openKeyboard(on comment: XCUIElement) {
+    private func openKeyboard(on comment: XCUIElement) throws -> XCUIElement {
         for _ in 0..<4 {
             app.swipeUp()
         }
         XCTAssertTrue(comment.isHittable, app.debugDescription)
-        comment.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.85)).tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 2), app.debugDescription)
+        return try app.openKeyboard(on: comment, at: CGVector(dx: 0.9, dy: 0.85))
     }
 
     private func scrollUntilHittable(_ element: XCUIElement) {

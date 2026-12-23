@@ -150,7 +150,7 @@ final class SavingsGoalIntervalUITests: XCTestCase {
     }
 
     /// With a keyboard toolbar, iOS lays the pinned button under it.
-    func testSimulatorButtonStaysAboveTheKeyboard() {
+    func testSimulatorButtonStaysAboveTheKeyboard() throws {
         launch("UITEST_SAVINGS_GOAL_DETAIL_FULL")
 
         let adjust = app.buttons["savingsGoalAdjustPlanButton"]
@@ -158,9 +158,7 @@ final class SavingsGoalIntervalUITests: XCTestCase {
         adjust.tap()
         let amount = app.textFields["Montant mensuel"]
         XCTAssertTrue(amount.waitForExistence(timeout: 10))
-        amount.tap()
-        let keyboard = app.keyboards.firstMatch
-        XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
+        let keyboard = try app.openKeyboard(on: amount)
         attachScreenshot("ios-simulator-keyboard-light-large")
         XCTAssertFalse(app.buttons["keyboardDismissButton"].exists)
         XCTAssertLessThanOrEqual(button(startingWith: "Appliquer").frame.maxY, keyboard.frame.minY)
