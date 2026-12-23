@@ -15,21 +15,33 @@ export const POSTGREST_FILTER_CHUNK_SIZE = 100;
 
 type PageResult<T> = PromiseLike<{ data: T[] | null; error: unknown }>;
 
-/** Read one query page by page until a page comes back short. */
+/**
+ * Read one query page by page until a page comes back short. The first page is
+ * always read alone; `nextPagesAtOnce` reads the following ones in parallel.
+ */
 export async function fetchAllPages<T>(
   fetchPage: (from: number, to: number) => PageResult<T>,
+  nextPagesAtOnce = 1,
 ): Promise<T[]> {
   const rows: T[] = [];
-  for (let from = 0; ; from += POSTGREST_PAGE_SIZE) {
-    const { data, error } = await fetchPage(
-      from,
-      from + POSTGREST_PAGE_SIZE - 1,
+  for (
+    let start = 0, pageCount = 1;
+    ;
+    start += pageCount * POSTGREST_PAGE_SIZE, pageCount = nextPagesAtOnce
+  ) {
+    const pages = await Promise.all(
+      Array.from({ length: pageCount }, (_, i) => {
+        const from = start + i * POSTGREST_PAGE_SIZE;
+        return fetchPage(from, from + POSTGREST_PAGE_SIZE - 1);
+      }),
     );
-    if (error) throw error;
-    if (data === null) throw new Error('Ambiguous Supabase response');
+    for (const { data, error } of pages) {
+      if (error) throw error;
+      if (data === null) throw new Error('Ambiguous Supabase response');
 
-    rows.push(...data);
-    if (data.length < POSTGREST_PAGE_SIZE) return rows;
+      rows.push(...data);
+      if (data.length < POSTGREST_PAGE_SIZE) return rows;
+    }
   }
 }
 
@@ -40,6 +52,7 @@ export async function fetchAllPages<T>(
 export async function fetchRowsByParentIds<T>(
   parentIds: string[],
   fetchPage: (ids: string[], from: number, to: number) => PageResult<T>,
+  nextPagesAtOnce?: number,
 ): Promise<T[]> {
   const rows: T[] = [];
   for (
@@ -48,7 +61,12 @@ export async function fetchRowsByParentIds<T>(
     offset += POSTGREST_FILTER_CHUNK_SIZE
   ) {
     const ids = parentIds.slice(offset, offset + POSTGREST_FILTER_CHUNK_SIZE);
-    rows.push(...(await fetchAllPages((from, to) => fetchPage(ids, from, to))));
+    rows.push(
+      ...(await fetchAllPages(
+        (from, to) => fetchPage(ids, from, to),
+        nextPagesAtOnce,
+      )),
+    );
   }
   return rows;
 }
