@@ -8,6 +8,8 @@ struct OnboardingFlow: View {
     @State private var state: OnboardingState
     @State private var showPinSetup = false
     @State private var showExitConfirmation = false
+    /// Its own flag: the page under the PIN cover cannot present an alert.
+    @State private var showPinExitConfirmation = false
     @State private var hasTopSafeArea = true
     @State private var hasEmittedResumed = false
     @State private var hasEmittedStarted = false
@@ -71,10 +73,7 @@ struct OnboardingFlow: View {
             ) {
                 Button("Rester", role: .cancel) { }
                 if state.isAuthenticated {
-                    Button("Recommencer", role: .destructive) {
-                        captureAbandoned(exitMethod: .restartButton)
-                        Task { await appState.abandonInProgressSignup() }
-                    }
+                    restartButton
                 } else {
                     Button("Quitter", role: .destructive) {
                         captureAbandoned(exitMethod: .quitButton)
@@ -116,8 +115,14 @@ struct OnboardingFlow: View {
                         state.saveToStorage()
                         showPinSetup = false
                     },
-                    onLogout: nil
+                    onLogout: { showPinExitConfirmation = true }
                 )
+                .alert("Recommencer l'inscription ?", isPresented: $showPinExitConfirmation) {
+                    Button("Rester", role: .cancel) { }
+                    restartButton
+                } message: {
+                    Text("Ton compte sera déconnecté et tout ce que tu as saisi sera effacé.")
+                }
             }
             .task {
                 // Cold-start resume landing directly on the budget preview with the
@@ -159,6 +164,13 @@ struct OnboardingFlow: View {
                     }
                 }
             }
+        }
+    }
+
+    private var restartButton: some View {
+        Button("Recommencer", role: .destructive) {
+            captureAbandoned(exitMethod: .restartButton)
+            Task { await appState.abandonInProgressSignup() }
         }
     }
 

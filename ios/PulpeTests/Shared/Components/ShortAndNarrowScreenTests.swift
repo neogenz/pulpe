@@ -114,16 +114,6 @@ struct ShortAndNarrowScreenTests {
         #expect(needed <= height)
     }
 
-    /// An 812pt iPhone leaves it about 728pt.
-    @Test("At sign-up, without « Se déconnecter », the regular keys fit an 812pt iPhone")
-    func pinSetupFitsAtSignUp() {
-        let view = PinSetupView(onComplete: {}, onLogout: nil)
-        let height = view.regularHeight
-        #expect(height < PinSetupView(onComplete: {}, onLogout: {}).regularHeight)
-        #expect(size(view.content(.regular).environment(\.pinDensity, .regular), width: 375).height <= height)
-        #expect(PinDensity(height: 728, regularHeight: height) == .regular)
-    }
-
     @Test("Changing the PIN fits the height it asks for, and both screens of the Duo", arguments: [
         (PinDensity.regular, CGFloat(361), DesignTokens.Numpad.regularHeightWithoutLogout),
         (.snug, 380, 590),

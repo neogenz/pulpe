@@ -25639,6 +25639,28 @@
         }
       }
     },
+    "Ton compte sera déconnecté et tout ce que tu as saisi sera effacé." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Konto wird abgemeldet und alles, was du eingegeben hast, wird gelöscht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your account will be signed out and everything you entered will be erased."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il tuo account verrà disconnesso e tutto ciò che hai inserito verrà cancellato."
+          }
+        }
+      }
+    },
     "Ton compte sera définitivement supprimé après un délai de 3 jours. Cette action est irréversible." : {
       "localizations" : {
         "de" : {

@@ -408,7 +408,7 @@ struct SavingsGoalIntervalUITestHarness: View {
              .contextualCreationHome,
              .contextualCreationBudget,
              .languageSettings,
-             .loginScreen,
+             .loginScreen, .signupPin,
              .planBudgetsPending,
              .netWorthAccounts:
             EmptyView()

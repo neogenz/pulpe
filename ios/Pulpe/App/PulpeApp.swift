@@ -216,8 +216,8 @@ struct PulpeApp: App {
             ContextualCreationUITestHarness(scenario: scenario)
         case .languageSettings:
             PreferencesUITestHarness()
-        case .loginScreen:
-            LoginFlowUITestHarness()
+        case .loginScreen, .signupPin:
+            LoginFlowUITestHarness(scenario: scenario)
         case .planBudgetsPending:
             PlanBudgetsUITestHarness()
         case .netWorthAccounts:

@@ -244,8 +244,6 @@ enum DesignTokens {
         /// Height under which a PIN page goes snug: with the « Se déconnecter » row, then without it.
         static let regularHeight: CGFloat = 755
         static let regularHeightWithoutLogout: CGFloat = 630
-        /// Choosing a PIN at sign-up: no « Se déconnecter », but its explanation stays.
-        static let setupRegularHeightWithoutLogout: CGFloat = 699
         static let dotSize: CGFloat = 14
     }
 
@@ -280,6 +278,10 @@ enum DesignTokens {
         /// Height of a short form (amount, one field, impact block). `.medium` left the end of the
         /// impact block under the button once the amount pad was up, and on a small screen always.
         static let shortHeight: CGFloat = 490
+        /// « Mot de passe oublié », then its « E-mail envoyé »: the boards' 394 and 440 pt, less
+        /// the bottom margin iOS adds.
+        static let forgotPasswordHeight: CGFloat = 370
+        static let resetLinkSentHeight: CGFloat = 416
     }
 
     // MARK: - Controls (V2)

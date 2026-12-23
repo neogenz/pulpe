@@ -19,6 +19,7 @@ enum UITestLaunchScenario {
     case contextualCreationBudget
     case languageSettings
     case loginScreen
+    case signupPin
     case planBudgetsPending
     case netWorthAccounts
 
@@ -40,6 +41,7 @@ enum UITestLaunchScenario {
     private static let contextualCreationBudgetKey = "UITEST_CONTEXTUAL_CREATION_BUDGET"
     private static let languageSettingsKey = "UITEST_LANGUAGE_SETTINGS"
     private static let loginScreenKey = "UITEST_LOGIN_SCREEN"
+    private static let signupPinKey = "UITEST_SIGNUP_PIN"
     private static let planBudgetsPendingKey = "UITEST_PLAN_BUDGETS_PENDING"
     private static let netWorthAccountsKey = "UITEST_NET_WORTH_ACCOUNTS"
     private static let scenarioEnvironmentKey = "UITEST_SCENARIO"
@@ -84,6 +86,7 @@ enum UITestLaunchScenario {
             contextualCreationBudgetKey: .contextualCreationBudget,
             languageSettingsKey: .languageSettings,
             loginScreenKey: .loginScreen,
+            signupPinKey: .signupPin,
             planBudgetsPendingKey: .planBudgetsPending,
             netWorthAccountsKey: .netWorthAccounts,
         ][key]
@@ -110,6 +113,7 @@ enum UITestLaunchScenario {
         case .contextualCreationBudget: "contextual-creation-budget"
         case .languageSettings: "language-settings"
         case .loginScreen: "login-screen"
+        case .signupPin: "signup-pin"
         case .planBudgetsPending: "plan-budgets-pending"
         case .netWorthAccounts: "net-worth-accounts"
         }

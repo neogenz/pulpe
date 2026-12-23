@@ -41,14 +41,14 @@ enum PinSetupStep {
 struct PinSetupView: View {
     let mode: PinSetupMode
     let onComplete: () async -> Void
-    let onLogout: (() async -> Void)?
+    let onLogout: () async -> Void
 
     @State private var viewModel: PinSetupViewModel
 
     init(
         mode: PinSetupMode = .chooseAndSetupRecovery,
         onComplete: @escaping () async -> Void,
-        onLogout: (() async -> Void)?
+        onLogout: @escaping () async -> Void
     ) {
         self.mode = mode
         self.onComplete = onComplete
@@ -57,7 +57,7 @@ struct PinSetupView: View {
     }
 
     var body: some View {
-        PinFittingLayout(regularHeight: regularHeight) { content($0) }
+        PinFittingLayout { content($0) }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background { Color.appBackground.ignoresSafeArea() }
             .sensoryFeedback(.error, trigger: viewModel.hapticError)
@@ -78,17 +78,11 @@ struct PinSetupView: View {
             }
     }
 
-    var regularHeight: CGFloat {
-        onLogout == nil ? DesignTokens.Numpad.setupRegularHeightWithoutLogout : DesignTokens.Numpad.regularHeight
-    }
-
     // MARK: - Content
 
     func content(_ density: PinDensity) -> some View {
         VStack(spacing: 0) {
-            if onLogout != nil {
-                logoutButton
-            }
+            logoutButton
             Spacer(minLength: density.gap(DesignTokens.Spacing.sm))
             headerSection
                 // The open iPhone Duo would run the subtitle on one 700 pt line.
@@ -120,7 +114,7 @@ struct PinSetupView: View {
         HStack {
             Spacer()
             Button {
-                Task { await onLogout?() }
+                Task { await onLogout() }
             } label: {
                 Text("Se déconnecter")
                     .font(PulpeTypography.labelLarge)
@@ -128,6 +122,7 @@ struct PinSetupView: View {
                     .frame(minHeight: DesignTokens.TapTarget.minimum)
             }
             .textLinkButtonStyle()
+            .disabled(viewModel.isValidating)
         }
         .padding(.top, DesignTokens.Spacing.md)
     }
@@ -420,5 +415,5 @@ final class PinSetupViewModel {
 // MARK: - Preview
 
 #Preview {
-    PinSetupView(onComplete: {}, onLogout: nil)
+    PinSetupView(onComplete: {}, onLogout: {})
 }

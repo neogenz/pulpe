@@ -9,6 +9,8 @@ struct ForgotPasswordSheet: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var viewModel = ForgotPasswordViewModel()
     @FocusState private var focusedField: FormField?
+    @ScaledMetric private var formHeight = DesignTokens.SheetForm.forgotPasswordHeight
+    @ScaledMetric private var messageHeight = DesignTokens.SheetForm.resetLinkSentHeight
 
     /// Email already typed on the login, so the user does not retype it.
     var initialEmail = ""
@@ -38,13 +40,28 @@ struct ForgotPasswordSheet: View {
                 }
             }
         }
-        .standardSheetPresentation(detents: dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        .standardSheetPresentation(detents: detents)
+        // iOS animates the sheet to another selection, where a change of `detents` makes it jump.
+        .presentationDetents(detents, selection: .constant(viewModel.isSuccess ? messageDetent : formDetent))
         .task {
             if viewModel.email.isEmpty { viewModel.email = initialEmail }
             // A prefilled e-mail leaves the keyboard closed so it does not cover the button.
             if viewModel.email.isEmpty { focusedField = .email }
         }
         .accessibilityIdentifier("forgotPasswordPage")
+    }
+
+    private var detents: Set<PresentationDetent> { [formDetent, messageDetent] }
+    private var formDetent: PresentationDetent {
+        detent(DesignTokens.SheetForm.forgotPasswordHeight, scaled: formHeight)
+    }
+    private var messageDetent: PresentationDetent {
+        detent(DesignTokens.SheetForm.resetLinkSentHeight, scaled: messageHeight)
+    }
+
+    /// Larger text makes the board's height grow, until the largest sizes take the whole page.
+    private func detent(_ height: CGFloat, scaled: CGFloat) -> PresentationDetent {
+        dynamicTypeSize.isAccessibilitySize ? .large : .height(max(height, scaled))
     }
 
     private var formState: some View {
@@ -72,6 +89,11 @@ struct ForgotPasswordSheet: View {
                         .keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                        .submitLabel(.send)
+                        .onSubmit {
+                            guard viewModel.canSubmit else { return }
+                            Task { await viewModel.submit() }
+                        }
                         .accessibilityIdentifier("forgotPasswordEmail")
                         .accessibilityLabel("Adresse e-mail")
                         .accessibilityHint("Saisis ton adresse e-mail")
@@ -92,7 +114,6 @@ struct ForgotPasswordSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .scrollClipDisabled()
 
             Button {
                 Task { await viewModel.submit() }
@@ -113,34 +134,41 @@ struct ForgotPasswordSheet: View {
 
     private var successState: some View {
         VStack(spacing: DesignTokens.Spacing.lg) {
-            Image(systemName: "envelope")
-                .font(.system(
-                    size: DesignTokens.Control.sheetStatusDisc * DesignTokens.Control.statusGlyphRatio,
-                    weight: .regular
-                ))
-                .foregroundStyle(Color.accentInk)
-                .frame(width: DesignTokens.Control.sheetStatusDisc, height: DesignTokens.Control.sheetStatusDisc)
-                .background(Color.accentWash, in: Circle())
-                .accessibilityHidden(true)
+            ScrollView {
+                VStack(spacing: DesignTokens.Spacing.lg) {
+                    Image(systemName: "envelope")
+                        .font(.system(
+                            size: DesignTokens.Control.sheetStatusDisc * DesignTokens.Control.statusGlyphRatio,
+                            weight: .regular
+                        ))
+                        .foregroundStyle(Color.accentInk)
+                        .frame(
+                            width: DesignTokens.Control.sheetStatusDisc,
+                            height: DesignTokens.Control.sheetStatusDisc
+                        )
+                        .background(Color.accentWash, in: Circle())
+                        .accessibilityHidden(true)
 
-            VStack(spacing: DesignTokens.Spacing.sm) {
-                Text("E-mail envoyé")
-                    .font(PulpeTypography.sheetHeadline)
-                    .tracking(DesignTokens.Tracking.statusSheet)
-                    .foregroundStyle(Color.textPrimary)
-                Text("""
-                    Si un compte existe avec **\(viewModel.email)**, tu vas recevoir un \
-                    lien pour choisir un nouveau mot de passe.
-                    """)
-                    .font(PulpeTypography.bannerText)
-                    .foregroundStyle(Color.textSecondary)
-                Text("Rien reçu ? Regarde dans tes spams.")
-                    .font(PulpeTypography.footnote)
-                    .foregroundStyle(Color.textSecondary)
+                    VStack(spacing: DesignTokens.Spacing.sm) {
+                        Text("E-mail envoyé")
+                            .font(PulpeTypography.sheetHeadline)
+                            .tracking(DesignTokens.Tracking.statusSheet)
+                            .foregroundStyle(Color.textPrimary)
+                        Text("""
+                            Si un compte existe avec **\(viewModel.email)**, tu vas recevoir un \
+                            lien pour choisir un nouveau mot de passe.
+                            """)
+                            .font(PulpeTypography.bannerText)
+                            .foregroundStyle(Color.textSecondary)
+                        Text("Rien reçu ? Regarde dans tes spams.")
+                            .font(PulpeTypography.footnote)
+                            .foregroundStyle(Color.textSecondary)
+                    }
+                    .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
             }
-            .multilineTextAlignment(.center)
-
-            Spacer(minLength: DesignTokens.Spacing.none)
+            .scrollBounceBehavior(.basedOnSize)
 
             Button("Retour à la connexion") {
                 dismiss()
