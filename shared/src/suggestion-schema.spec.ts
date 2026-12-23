@@ -55,6 +55,18 @@ describe('suggestionCreateSchema', () => {
     ).toBe(true);
   });
 
+  it.each(['message', 'appVersion', 'screen'])(
+    'rejects a NUL character in %s',
+    (field) => {
+      expect(
+        suggestionCreateSchema.safeParse({
+          ...validSuggestion,
+          [field]: 'a\0b',
+        }).success,
+      ).toBe(false);
+    },
+  );
+
   it('rejects an unknown category', () => {
     expect(
       suggestionCreateSchema.safeParse({ ...validSuggestion, category: 'bug' })
