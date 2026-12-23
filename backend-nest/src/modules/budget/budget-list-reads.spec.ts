@@ -317,6 +317,7 @@ describe('full budget list', () => {
     const budgets = await fullList();
 
     expect(budgets.map((b) => cents(b.remaining))).toEqual([1000, 2000, 3000]);
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 });
 

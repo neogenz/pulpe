@@ -102,7 +102,7 @@ export class FindAllBudgetsUseCase {
           },
           'Failed to read the budget list movements, using stored ending balances',
         );
-        return new Map<string, BudgetDataForRecalc>();
+        return null;
       });
 
     return budgets.map((budget) => {
@@ -111,7 +111,9 @@ export class FindAllBudgetsUseCase {
         budget.id,
         payDayOfMonth,
       );
-      const balance = this.#currentBalance(budget, dataByBudget.get(budget.id));
+      const balance = dataByBudget
+        ? this.#currentBalance(budget, dataByBudget.get(budget.id))
+        : (budget.endingBalance ?? 0);
       return { ...budget, remaining: balance + rollover };
     });
   }
@@ -130,7 +132,7 @@ export class FindAllBudgetsUseCase {
         year: budget.year,
         operation: 'enrichBudgetsWithRemaining',
       },
-      'Failed to calculate dynamic remaining, using stored ending_balance',
+      'Used the stored ending balance: an amount of this month could not be decrypted',
     );
     return budget.endingBalance ?? 0;
   }
