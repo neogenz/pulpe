@@ -48,18 +48,23 @@ struct GoalPlannedWithdrawalRow: View {
                     HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
                         Spacer(minLength: DesignTokens.Spacing.none)
                         plannedAmount(item)
-                        WithdrawalChevron().opacity(item.budgetId == nil ? 0 : 1)
+                        chevron(item)
                     }
                 }
             } else {
                 plannedDescription(item)
                 Spacer(minLength: DesignTokens.Spacing.sm)
                 plannedAmount(item)
-                WithdrawalChevron().opacity(item.budgetId == nil ? 0 : 1)
+                chevron(item)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, DesignTokens.Spacing.md)
+    }
+
+    /// Hidden rather than dropped when nothing opens: the amounts keep one trailing edge.
+    private func chevron(_ item: GoalWithdrawals.PlannedItem) -> some View {
+        RowChevron().opacity(item.budgetId == nil ? 0 : 1)
     }
 
     private func plannedDescription(_ item: GoalWithdrawals.PlannedItem) -> some View {
@@ -71,12 +76,12 @@ struct GoalPlannedWithdrawalRow: View {
             Text(verbatim: item.isPlanOnly
                 ? "\(item.periodLabel) · \(item.statusLabel) · " + AppLocale.string("Hors budget")
                 : "\(item.periodLabel) · \(item.statusLabel)")
-                .font(PulpeTypography.labelMedium)
-                .foregroundStyle(Color.textTertiary)
+                .font(PulpeTypography.captionRegular)
+                .foregroundStyle(Color.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             if item.isPartiallyRealized {
                 Text(item.contextLabel(currency: currency))
-                    .font(PulpeTypography.labelMedium)
+                    .font(PulpeTypography.captionRegular)
                     .foregroundStyle(Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .sensitiveAmount()
@@ -96,7 +101,7 @@ struct GoalPlannedWithdrawalRow: View {
 
             if let detail = item.primaryAmountDetail {
                 Text(detail)
-                    .font(PulpeTypography.labelMedium)
+                    .font(PulpeTypography.captionRegular)
                     .foregroundStyle(Color.textSecondary)
                     .accessibilityHidden(true)
             }
@@ -141,17 +146,5 @@ struct GoalRealizedWithdrawalRow: View {
         guard !amountsHidden else { return AppLocale.string("\(withdrawal.name), \(status), retrait réalisé") }
         let amount = withdrawal.amount.asCurrency(currency)
         return AppLocale.string("\(withdrawal.name), \(status), retrait réalisé \(amount)")
-    }
-}
-
-/// The only glyph of a withdrawal row: it points at a destination, which no word on the
-/// row already says. A row with nothing to open hides it rather than dropping it, so the
-/// amounts keep the trailing edge they are read against.
-private struct WithdrawalChevron: View {
-    var body: some View {
-        Image(systemName: "chevron.right")
-            .font(PulpeTypography.caption)
-            .foregroundStyle(Color.textTertiary)
-            .accessibilityHidden(true)
     }
 }
