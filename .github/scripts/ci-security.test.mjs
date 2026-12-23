@@ -1328,6 +1328,15 @@ test("Android diagnostics identify failed flows without printing their output", 
   ].map((match) => match[1]);
   flows.push("vault-resume");
   assert.match(script, new RegExp(`for flow in ${flows.join(" ")}; do`));
+  const beforeFlows = script.slice(0, script.indexOf("for flow in"));
+  assert.match(
+    beforeFlows,
+    /adb shell settings put global hide_error_dialogs 1;/,
+  );
+  assert.match(
+    beforeFlows,
+    /adb shell am broadcast -a android\.intent\.action\.CLOSE_SYSTEM_DIALOGS /,
+  );
   const driverErrors = [
     [
       "MaestroDriverStartupException$AndroidDriverTimeoutException",
@@ -1434,7 +1443,8 @@ test("Android diagnostics identify failed flows without printing their output", 
             "shell dumpsys activity exit-info")
               echo "          timestamp=2026-12-23 03:09:05.634 pid=1234 user=0"
               echo "          process=com.example.launcher reason=6 (ANR) status=0"
-              echo "          description=private-test-marker keyCode=1234" ;;
+              echo "          description=private-test-marker keyCode=1234"
+              echo "          process=com.example.closed reason=10 (USER REQUESTED) status=0" ;;
             "shell dumpsys activity exit-info app.pulpe.android")
               echo "description=private-test-marker"
               test -z "$EXIT_REASON" || echo "    process=app.pulpe.android reason=$EXIT_REASON (private-test-marker) subreason=0 status=0" ;;
@@ -1467,10 +1477,13 @@ test("Android diagnostics identify failed flows without printing their output", 
         result.stdout + result.stderr,
         /private-test-marker|1234/,
       );
-      assert.match(
-        result.stdout,
-        /^Android ANR: process=com\.example\.launcher timestamp=2026-12-23 03:09:05\.634$/m,
-      );
+      assert.doesNotMatch(result.stdout, /com\.example\.closed/);
+      // Read before the flows, then again once one of them has failed.
+      for (const part of result.stdout.split("::error::"))
+        assert.match(
+          part,
+          /^Android ANR: process=com\.example\.launcher timestamp=2026-12-23 03:09:05\.634$/m,
+        );
       assert.equal(
         result.stdout.includes("Android ANR window: app.pulpe.android\n"),
         focus[1] === "ANR_DIALOG",

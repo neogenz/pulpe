@@ -33,7 +33,7 @@ jest.mock("@/features/templates/template-queries", () => ({
           { id: "t1", name: "Mois type", isDefault: true },
         ]
       : undefined,
-    isError: false,
+    isError: mockHasFailed,
     refetch: jest.fn(),
   }),
   useTemplateLines: () => ({
@@ -46,6 +46,7 @@ jest.mock("@/features/templates/template-queries", () => ({
 beforeEach(() => {
   mockFontScale = 1;
   mockHasTemplates = true;
+  mockHasFailed = false;
 });
 
 const page = () => (
@@ -106,11 +107,32 @@ it.each([1, 2])(
   },
 );
 
+it("shows the plan's name before its amounts, never a zero for them", async () => {
+  mockLines = undefined;
+  const { view } = await rowStyles("home-no-budget-skeleton");
+
+  expect(isUnread(view.getByText("Mois type"))).toBe(false);
+  const amounts = view.getAllByText(/^[\d.’' ]+$/);
+  expect(amounts).toHaveLength(4);
+  for (const amount of amounts) expect(isUnread(amount)).toBe(true);
+});
+
+it("starts a new view once read, so TalkBack drops « Chargement… »", async () => {
+  mockLines = undefined;
+  const view = await render(page());
+  const loading = view.getByTestId("home-no-budget-skeleton");
+
+  mockLines = { lines: [] };
+  await view.rerender(page());
+
+  expect(view.getByTestId("home-no-budget-summary")).not.toBe(loading);
+});
+
 it("never pushes an amount out of the card", async () => {
   mockLines = { lines: [] };
   const { view, styles } = await rowStyles("home-no-budget-summary");
 
-  for (const label of LABELS) {
+  for (const label of ["Mois type", ...LABELS]) {
     expect(view.getByText(label)).toHaveStyle({ flexShrink: 1 });
   }
   expect(styles.map((style) => style?.flexDirection)).toEqual(
@@ -140,6 +162,15 @@ it("creates the month from the default template", async () => {
     description: "décembre",
     templateId: "t1",
   });
+});
+
+it("keeps the amounts already read when a second read fails", async () => {
+  mockLines = { lines: [] };
+  mockHasFailed = true;
+  const view = await render(page());
+
+  expect(view.getAllByText("0")).toHaveLength(4);
+  expect(view.queryByText("common.retry")).toBeNull();
 });
 
 it("reads the template again after a failure", async () => {

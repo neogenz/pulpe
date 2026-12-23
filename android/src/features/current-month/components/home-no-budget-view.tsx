@@ -70,7 +70,10 @@ export function HomeNoBudgetView({
   const lines = useTemplateLines(template?.id);
   const items = template === undefined ? undefined : lines.data?.lines;
   const summary = noBudgetSummary(items ?? []);
-  const hasFailed = templates.isError || lines.isError;
+  // A second read that fails keeps what the first one showed.
+  const hasFailed =
+    (templates.isError && templates.data === undefined) ||
+    (lines.isError && lines.data === undefined);
   const hasNoTemplate = templates.data?.length === 0;
   const isLoading = items === undefined;
   const stacksLines = useWindowDimensions().fontScale >= ACCESSIBLE_FONT_SCALE;
@@ -106,6 +109,9 @@ export function HomeNoBudgetView({
         ) : hasNoTemplate ? null : (
           // Loading draws the same rows, so the button below never moves.
           <View
+            // A new view once read: Android keeps the old label when it is only
+            // unset, and TalkBack would still say « Chargement… » on the figures.
+            key={isLoading ? "loading" : "read"}
             testID={
               isLoading ? "home-no-budget-skeleton" : "home-no-budget-summary"
             }
