@@ -14,6 +14,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
+import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { TOP_TOAST, Toasts } from '@core/toasts/toasts';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { trackLoading } from '@core/loading/loading-indicator';
@@ -75,6 +76,7 @@ export default class BudgetDetailsPage {
   readonly #destroyRef = inject(DestroyRef);
   readonly #dialogService = inject(BudgetDetailsDialogService);
   readonly #toasts = inject(Toasts);
+  readonly #errorLocalizer = inject(ApiErrorLocalizer);
   readonly #transloco = inject(TranslocoService);
   readonly #reconcileAccountsDialog = inject(ReconcileAccountsDialogService);
   readonly #breakpoints = inject(BreakpointObserver);
@@ -167,20 +169,28 @@ export default class BudgetDetailsPage {
         recordAdjustment: async (adjustment) => {
           if (!matches()) return false;
           const now = new Date();
-          const error = await this.store.createAllocatedTransaction(
-            transactionCreateSchema.parse({
-              ...adjustment,
-              id: adjustmentId,
-              budgetId: budget.id,
-              transactionDate: formatLocalDate(now),
-              checkedAt: now.toISOString(),
-            }),
-          );
+          try {
+            await this.store.createAllocatedTransaction(
+              transactionCreateSchema.parse({
+                ...adjustment,
+                id: adjustmentId,
+                budgetId: budget.id,
+                transactionDate: formatLocalDate(now),
+                checkedAt: now.toISOString(),
+              }),
+            );
+          } catch (error) {
+            this.#toasts.show(
+              this.#errorLocalizer.localizeApiError(error),
+              TOP_TOAST,
+            );
+            return false;
+          }
           this.#toasts.show(
-            error ?? this.#transloco.translate('budget.transactionAdded'),
+            this.#transloco.translate('budget.transactionAdded'),
             TOP_TOAST,
           );
-          return error === null;
+          return true;
         },
       },
       this.#breakpoints.isMatched(Breakpoints.Handset),
@@ -289,14 +299,14 @@ export default class BudgetDetailsPage {
           ),
         this.#toasts,
         this.#transloco,
+        this.#errorLocalizer,
       );
     } else if (result.mode === 'savingsWithdrawal') {
       await this.#openSavingsWithdrawalFlow(budget, result.prefill);
     } else {
-      const error = await this.store.createBudgetLine(result.value);
-      if (error) {
-        this.#toasts.error(error);
-      }
+      await this.#toasts.attempt(() =>
+        this.store.createBudgetLine(result.value),
+      );
     }
   }
 
@@ -327,6 +337,7 @@ export default class BudgetDetailsPage {
       (value) => this.store.createSavingsWithdrawal(value),
       this.#toasts,
       this.#transloco,
+      this.#errorLocalizer,
     );
   }
 }

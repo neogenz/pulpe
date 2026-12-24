@@ -14,7 +14,6 @@ import { TransactionImportApi } from '../transaction-import/transaction-import-a
 import { BudgetApi } from '@core/budget/budget-api';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
 import { ApiError } from '@core/api/api-error';
-import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { Logger } from '@core/logging/logger';
 import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { PostHogService } from '@core/analytics/posthog';
@@ -188,26 +187,23 @@ describe('BudgetDetailsStore — savings withdrawal (PUL-292)', () => {
       const result = await store.createSavingsWithdrawal(WITHDRAWAL_INPUT);
 
       expect(createSavingsWithdrawal$).toHaveBeenCalledWith(WITHDRAWAL_INPUT);
-      expect(result.data?.groupId).toBe(WITHDRAWAL_INPUT.groupId);
+      expect(result.groupId).toBe(WITHDRAWAL_INPUT.groupId);
     });
 
-    it('routes a typed ApiError through the localizer instead of a blanket message', async () => {
+    it('hands the refusal back and leaves the page up', async () => {
       createSavingsWithdrawal$.mockReturnValue(throwError(() => conflictError));
-      const localizer = TestBed.inject(ApiErrorLocalizer);
-      const localizeSpy = vi.spyOn(localizer, 'localizeApiError');
 
-      const result = await store.createSavingsWithdrawal(WITHDRAWAL_INPUT);
+      await expect(
+        store.createSavingsWithdrawal(WITHDRAWAL_INPUT),
+      ).rejects.toBe(conflictError);
 
-      expect(result.data).toBeUndefined();
-      expect(localizeSpy).toHaveBeenCalledWith(conflictError);
-      expect(result.error).toBe(localizer.localizeApiError(conflictError));
       expect(store.error()).toBeUndefined();
     });
   });
 
   describe('deleteSavingsWithdrawal', () => {
-    it('deletes with the chosen scope and returns null on success', async () => {
-      const error = await store.deleteSavingsWithdrawal(
+    it('deletes with the chosen scope', async () => {
+      await store.deleteSavingsWithdrawal(
         WITHDRAWAL_INPUT.groupId!,
         'repayment',
       );
@@ -216,19 +212,15 @@ describe('BudgetDetailsStore — savings withdrawal (PUL-292)', () => {
         WITHDRAWAL_INPUT.groupId,
         'repayment',
       );
-      expect(error).toBeNull();
     });
 
-    it('returns the localized message and does NOT collapse the page on failure', async () => {
+    it('hands the refusal back and does NOT collapse the page', async () => {
       deleteSavingsWithdrawal$.mockReturnValue(throwError(() => conflictError));
-      const localizer = TestBed.inject(ApiErrorLocalizer);
 
-      const error = await store.deleteSavingsWithdrawal(
-        WITHDRAWAL_INPUT.groupId!,
-        'pair',
-      );
+      await expect(
+        store.deleteSavingsWithdrawal(WITHDRAWAL_INPUT.groupId!, 'pair'),
+      ).rejects.toBe(conflictError);
 
-      expect(error).toBe(localizer.localizeApiError(conflictError));
       expect(store.error()).toBeUndefined();
     });
   });

@@ -66,8 +66,6 @@ describe('PlanBudgetsDialog', () => {
   const dialogOpen = vi.fn();
   const snackBarOpen = vi.fn();
   const selectedTemplateId = signal<string | null>(TEMPLATE_ID);
-  const generateBudgetsError = signal<unknown>(undefined);
-  const isGeneratingBudgets = signal(false);
 
   beforeEach(async () => {
     close.mockClear();
@@ -77,8 +75,6 @@ describe('PlanBudgetsDialog', () => {
     snackBarOpen.mockReset();
     dialogRef.disableClose = false;
     selectedTemplateId.set(TEMPLATE_ID);
-    generateBudgetsError.set(undefined);
-    isGeneratingBudgets.set(false);
 
     const templateStore = {
       templates: signal<BudgetTemplate[]>([]),
@@ -87,8 +83,6 @@ describe('PlanBudgetsDialog', () => {
       templateTotalsMap: signal<Record<string, TemplateTotals>>({}),
       isLoading: signal(false),
       error: signal<unknown>(undefined),
-      isGeneratingBudgets,
-      generateBudgetsError,
       generateBudgets,
       selectTemplate: vi.fn(),
       reloadTemplates: vi.fn(),
@@ -206,13 +200,13 @@ describe('PlanBudgetsDialog', () => {
   });
 
   it('blocks every exit while pending and restores them after an error', async () => {
-    let resolveGeneration!: (result: undefined) => void;
-    generateBudgets.mockImplementationOnce(() => {
-      isGeneratingBudgets.set(true);
-      return new Promise<undefined>((resolve) => {
-        resolveGeneration = resolve;
-      });
-    });
+    let refuseGeneration!: (error: Error) => void;
+    generateBudgets.mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          refuseGeneration = reject;
+        }),
+    );
 
     const submission = component['submit']();
     fixture.detectChanges();
@@ -227,9 +221,7 @@ describe('PlanBudgetsDialog', () => {
     expect(cancelButton.disabled).toBe(true);
     expect(submitContent?.querySelector('mat-progress-spinner')).not.toBeNull();
 
-    generateBudgetsError.set(new Error('API failed'));
-    isGeneratingBudgets.set(false);
-    resolveGeneration(undefined);
+    refuseGeneration(new Error('API failed'));
     await submission;
     fixture.detectChanges();
 
@@ -242,8 +234,7 @@ describe('PlanBudgetsDialog', () => {
   });
 
   it('keeps the dialog open and exposes a localized error', async () => {
-    generateBudgets.mockResolvedValueOnce(undefined);
-    generateBudgetsError.set(new Error('API failed'));
+    generateBudgets.mockRejectedValueOnce(new Error('API failed'));
 
     await component['submit']();
 

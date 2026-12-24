@@ -30,7 +30,7 @@ describe('BudgetDetailsDialogService', () => {
       tagIds: ['33333333-3333-4333-8333-333333333333'],
     };
     const open = vi.fn().mockReturnValue({ afterClosed: () => of(update) });
-    const submit = vi.fn().mockResolvedValue(null);
+    const submit = vi.fn();
 
     TestBed.configureTestingModule({
       providers: [

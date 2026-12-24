@@ -3,13 +3,6 @@ import { DataCache } from 'ngx-ziflux';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
-export const MONEY_KEYS = [
-  ['budget'],
-  ['templates'],
-  ['savings-goals'],
-  ['assets'],
-];
-
 /** Months, templates, goals and accounts: the server computes each from the others, so one write ages them all. */
 @Service()
 export class MoneyCache extends DataCache {
@@ -20,7 +13,10 @@ export class MoneyCache extends DataCache {
 
   /** After an accepted write, or a failed one the server may have committed. */
   written(): void {
-    for (const key of MONEY_KEYS) this.invalidate(key);
+    this.invalidate(['budget']);
+    this.invalidate(['templates']);
+    this.invalidate(['savings-goals']);
+    this.invalidate(['assets']);
   }
 
   /** After a check: no name, amount or month total moves, so the lists and the charts stay. */

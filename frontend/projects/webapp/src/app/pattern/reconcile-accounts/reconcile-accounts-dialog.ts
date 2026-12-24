@@ -27,7 +27,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TOP_TOAST, Toasts } from '@core/toasts/toasts';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { cachedMutation } from 'ngx-ziflux';
 import {
   accountChoices,
   accountsHeldOn,
@@ -58,11 +57,7 @@ import { Amount, AMOUNT_SLOT } from '@ui/amount/amount';
 import { LoadingButton } from '@ui/loading-button';
 import type { GuideSource } from './reconcile-guide.model';
 import { ReconcileGuide } from './reconcile-guide';
-import {
-  isEmptyPlan,
-  planAccountLinks,
-  type AccountLinkPlan,
-} from './reconcile-account-links';
+import { isEmptyPlan, planAccountLinks } from './reconcile-account-links';
 import {
   ReconcileAccountsStep,
   summarizeRows,
@@ -270,24 +265,6 @@ export class ReconcileAccountsDialog {
     );
     return this.#items.filter((asset) => !saving.has(asset.id));
   });
-  readonly #writeLinks = cachedMutation<AccountLinkPlan, true>({
-    cache: this.#cache,
-    invalidateKeys: () => [['assets']],
-    mutationFn: async (plan) => {
-      for (const [ids, inPulpe] of [
-        [plan.links, true],
-        [plan.unlinks, false],
-      ] as const) {
-        for (const id of ids) {
-          await firstValueFrom(this.#assetApi.update$(id, { inPulpe }));
-        }
-      }
-      return true as const;
-    },
-    // A write that stopped halfway still changed « Mon patrimoine ».
-    onError: () => this.#cache.invalidate(['assets']),
-  });
-
   protected readonly summary = computed(() => summarizeRows(this.accounts()));
 
   // Taken at this comparison's first check: « trouvés » measures from
@@ -806,10 +783,22 @@ export class ReconcileAccountsDialog {
       this.accounts(),
       this.#followed.map((asset) => asset.id),
     );
-    if (isEmptyPlan(plan) || (await this.#writeLinks.mutate(plan))) return;
-    this.#toasts.show(
-      this.#transloco.translate('currentMonth.reconcile.balancesNotSaved'),
-    );
+    if (isEmptyPlan(plan)) return;
+    try {
+      for (const id of plan.links) await this.#setInPulpe(id, true);
+      for (const id of plan.unlinks) await this.#setInPulpe(id, false);
+    } catch {
+      this.#toasts.show(
+        this.#transloco.translate('currentMonth.reconcile.balancesNotSaved'),
+      );
+    } finally {
+      // Also when it stopped halfway: the accounts before the refusal moved.
+      this.#cache.invalidate(['assets']);
+    }
+  }
+
+  async #setInPulpe(id: string, inPulpe: boolean): Promise<void> {
+    await firstValueFrom(this.#assetApi.update$(id, { inPulpe }));
   }
 
   protected showOthers(): void {

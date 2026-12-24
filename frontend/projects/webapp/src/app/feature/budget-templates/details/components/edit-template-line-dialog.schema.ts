@@ -2,7 +2,7 @@ import * as z from 'zod';
 import { transactionKindSchema } from 'pulpe-shared';
 import { conversionFormSchema } from '@core/currency';
 
-import type { TemplateLineFormInput } from '../services/template-line-store';
+import type { TemplateLineFormInput } from '../services/template-details-store';
 
 export const editTemplateLineFromFormSchema = z
   .object({
@@ -27,7 +27,3 @@ export const editTemplateLineFromFormSchema = z
       ...(input.conversion ?? {}),
     }),
   );
-
-export type EditTemplateLineFormValue = z.input<
-  typeof editTemplateLineFromFormSchema
->;

@@ -18,6 +18,7 @@ import {
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideLocale } from '@core/locale';
+import { ApiError } from '@core/api/api-error';
 import { UserSettingsStore } from '@core/user-settings';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { Subject, of } from 'rxjs';
@@ -145,8 +146,6 @@ describe('CreateBudgetDialogComponent', () => {
     const templateTotalsMapSignal = signal<Record<string, TemplateTotals>>({});
     const isLoadingSignal = signal<boolean>(false);
     const errorSignal = signal<Error | undefined>(undefined);
-    const isCreatingBudgetSignal = signal<boolean>(false);
-    const createBudgetErrorSignal = signal<unknown>(undefined);
 
     mockTemplateStore = {
       templates: templatesSignal,
@@ -156,8 +155,6 @@ describe('CreateBudgetDialogComponent', () => {
       templateTotalsMap: templateTotalsMapSignal,
       isLoading: isLoadingSignal,
       error: errorSignal,
-      isCreatingBudget: isCreatingBudgetSignal,
-      createBudgetError: createBudgetErrorSignal,
       createBudget: vi.fn().mockResolvedValue({
         budget: {
           id: 'budget-123',
@@ -603,17 +600,10 @@ describe('CreateBudgetDialogComponent', () => {
       expect(component.budgetForm.valid).toBe(true);
       expect(mockTemplateStore.selectedTemplate!()).toBeTruthy();
 
-      // Mock store returning undefined (error case) with error signal set
-      const budgetApiError = {
-        message: 'La création du budget a échoué — réessaie',
-        code: 'ERR_BUDGET_ALREADY_EXISTS',
-        details: undefined,
-      };
       (
         mockTemplateStore.createBudget as ReturnType<typeof vi.fn>
-      ).mockResolvedValue(undefined);
-      (mockTemplateStore.createBudgetError as WritableSignal<unknown>).set(
-        budgetApiError,
+      ).mockRejectedValue(
+        new ApiError('taken', 'ERR_BUDGET_ALREADY_EXISTS', 409, undefined),
       );
 
       // Spy on snackbar to verify error notification
@@ -641,20 +631,20 @@ describe('CreateBudgetDialogComponent', () => {
       );
     });
 
-    it('should reflect loading state from store', () => {
-      const isCreatingSignal =
-        mockTemplateStore.isCreatingBudget as WritableSignal<boolean>;
+    it('should say it is saving until the server answers', async () => {
+      let accept: () => void = () => undefined;
+      (
+        mockTemplateStore.createBudget as ReturnType<typeof vi.fn>
+      ).mockReturnValue(new Promise<void>((resolve) => (accept = resolve)));
+      component.budgetForm.patchValue(createValidBudgetForm());
+      mockTemplateStore.selectTemplate?.(mockTemplate.id);
 
-      // Initially not loading
-      expect(isCreatingSignal()).toBe(false);
+      const creation = component.onCreateBudget();
+      expect(component['isSaving']()).toBe(true);
 
-      // When store indicates creation in progress
-      isCreatingSignal.set(true);
-      expect(isCreatingSignal()).toBe(true);
-
-      // When creation completes
-      isCreatingSignal.set(false);
-      expect(isCreatingSignal()).toBe(false);
+      accept();
+      await creation;
+      expect(component['isSaving']()).toBe(false);
     });
   });
 

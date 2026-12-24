@@ -793,8 +793,7 @@
       "deleteCancel": "Nichts löschen",
       "deletedPair": "Die Einnahme und das Zurücklegen auf dein Sparen wurden gelöscht.",
       "deletedRepayment": "Nur das Zurücklegen auf dein Sparen wurde gelöscht. Der Betrag aus dem Vormonat bleibt in deinem Budget.",
-      "success": "Für diesen Monat ist es geregelt.",
-      "error": "Die Entnahme hat nicht geklappt — nichts hat sich geändert, du kannst es nochmal versuchen."
+      "success": "Für diesen Monat ist es geregelt."
     },
     "viewModeLabel": "Anzeigemodus",
     "transactionActions": "Aktionen",
@@ -863,7 +862,6 @@
       "processingTitle": "Wird verteilt",
       "processingDetail": "{{ amount }} auf {{ count }} Monate",
       "processingHint": "Das dauert ein paar Sekunden.",
-      "error": "Das Verteilen hat nicht geklappt — nichts hat sich geändert, du kannst es nochmal versuchen.",
       "trackerPosition": "{{ ordinal }}. Monat von {{ count }}",
       "trackerNotStarted": "Beginnt nächsten Monat",
       "trackerCumulated": "{{ cumulated }} von {{ total }}",

@@ -81,15 +81,6 @@ export const DASHBOARD_NOW = new InjectionToken<() => Date>('DASHBOARD_NOW', {
   factory: () => () => new Date(),
 });
 
-/**
- * The id of what was written, or the localized reason nothing was. The id is
- * what makes the write reversible: without it the caller can confirm the
- * transaction but not take it back.
- */
-export type AddTransactionOutcome =
-  | { readonly transactionId: string }
-  | { readonly reason: string };
-
 @Service({ autoProvided: false })
 export class DashboardStore {
   // ── 1. Dependencies ──
@@ -684,37 +675,40 @@ export class DashboardStore {
 
   // Shown once the server accepts it, and only in the month it was written to:
   // the page can load another one while the request is out.
-  async addTransaction(
-    transactionData: TransactionCreate,
-  ): Promise<AddTransactionOutcome> {
-    const result = await this.#month.write({
-      budgetId: transactionData.budgetId,
-      request: this.#transactionApi.create$(transactionData),
+  async addTransaction(data: TransactionCreate): Promise<Transaction> {
+    const response = await this.#month.write({
+      budgetId: data.budgetId,
+      request: this.#transactionApi.create$(data),
       saved: saveTransaction,
     });
-    return result.isAccepted
-      ? { transactionId: result.response.data.id }
-      : { reason: this.#apiErrorLocalizer.localizeApiError(result.error) };
+    return response.data;
   }
 
   // The reversal behind the confirmation toast: the caller has just promised an
-  // undo, so a transaction that is no longer here answers with a reason, never a
-  // silent success.
-  /** Returns the localized reason on refusal, or `null` when it went through. */
-  async deleteTransaction(transactionId: string): Promise<string | null> {
-    if (!this.#month.findRow({ source: 'transaction', id: transactionId })) {
-      return this.#transloco.translate('currentMonth.undoTransactionError');
+  // undo, so an entry that is no longer here is refused, never skipped.
+  async deleteTransaction(id: string): Promise<CheckOutcome> {
+    if (!this.#month.findRow({ source: 'transaction', id })) {
+      return {
+        status: 'failed',
+        reason: this.#transloco.translate('currentMonth.undoTransactionError'),
+      };
     }
-    const result = await this.#month.write({
-      request: this.#transactionApi.remove$(transactionId),
-      edit: removeTransaction(transactionId),
-    });
-    if (result.isAccepted) return null;
-    this.#logger.error('Delete transaction failed', {
-      transactionId,
-      error: result.error,
-    });
-    return this.#apiErrorLocalizer.localizeApiError(result.error);
+    try {
+      await this.#month.write({
+        request: this.#transactionApi.remove$(id),
+        edit: removeTransaction(id),
+      });
+      return { status: 'applied' };
+    } catch (error) {
+      this.#logger.error('Delete transaction failed', {
+        transactionId: id,
+        error,
+      });
+      return {
+        status: 'failed',
+        reason: this.#apiErrorLocalizer.localizeApiError(error),
+      };
+    }
   }
 
   async setChecked(

@@ -39,7 +39,6 @@ import {
   NetWorthDialogService,
 } from './services/net-worth-dialog.service';
 import { NetWorthStore } from './services/net-worth-store';
-import { injectWriteAttempt } from './services/write-attempt';
 
 const ARCHIVE_UNDO_MS = 6000;
 
@@ -411,7 +410,6 @@ export default class NetWorthPage {
   readonly #toasts = inject(Toasts);
   readonly #transloco = inject(TranslocoService);
   protected readonly defaultAccountId = this.#settings.defaultAccountId;
-  readonly #attempt = injectWriteAttempt();
   readonly #listFormat = new Intl.ListFormat(inject(LOCALE_ID), {
     style: 'long',
     type: 'conjunction',
@@ -510,7 +508,9 @@ export default class NetWorthPage {
     });
     const name = await firstValueFrom(dialogRef.afterClosed());
     if (name) {
-      await this.#attempt(() => this.store.renameCategory(category.id, name));
+      await this.#toasts.attempt(() =>
+        this.store.renameCategory(category.id, name),
+      );
     }
   }
 
@@ -518,7 +518,7 @@ export default class NetWorthPage {
     await this.#dialogs.openCreate(
       this.store.categories(),
       this.store.assets(),
-      (request) => this.#attempt(() => this.store.addAsset(request)),
+      (request) => this.#toasts.attempt(() => this.store.addAsset(request)),
     );
   }
 
@@ -533,7 +533,7 @@ export default class NetWorthPage {
           this.store.categories(),
           this.store.assets(),
           async (request) => {
-            const isSaved = await this.#attempt(() =>
+            const isSaved = await this.#toasts.attempt(() =>
               this.store.saveAsset(asset.id, request),
             );
             // The server clears the default account when it is set apart (CA6).
@@ -546,7 +546,7 @@ export default class NetWorthPage {
       }
       case 'transfer': {
         await this.#dialogs.openTransfer({ fromId: asset.id }, (write) =>
-          this.#attempt(() => this.store.saveTransfer(write)),
+          this.#toasts.attempt(() => this.store.saveTransfer(write)),
         );
         return;
       }
@@ -554,18 +554,20 @@ export default class NetWorthPage {
         await this.#archive(asset);
         return;
       case 'unarchive':
-        await this.#attempt(() => this.store.setArchived(asset.id, false));
+        await this.#toasts.attempt(() =>
+          this.store.setArchived(asset.id, false),
+        );
         // The server clears the default account when it goes away (CA35).
         this.#settings.reload();
         return;
       case 'delete': {
         // A cast: TS does not see the assignment made inside the callback.
         let choice = null as DeletionChoice | null;
-        const asked = await this.#attempt(async () => {
+        const asked = await this.#toasts.attempt(async () => {
           choice = await this.#dialogs.confirmDelete(asset);
         });
         if (!asked || choice === null) return;
-        await this.#attempt(() =>
+        await this.#toasts.attempt(() =>
           choice === 'archive'
             ? this.store.setArchived(asset.id, true)
             : this.store.deleteAsset(asset.id),
@@ -577,11 +579,11 @@ export default class NetWorthPage {
       case 'unsetDefault': {
         const mode = action === 'setDefault' ? 'set' : 'unset';
         let isConfirmed = false;
-        const asked = await this.#attempt(async () => {
+        const asked = await this.#toasts.attempt(async () => {
           isConfirmed = await this.#dialogs.confirmDefaultAccount(asset, mode);
         });
         if (!asked || !isConfirmed) return;
-        await this.#attempt(async () => {
+        await this.#toasts.attempt(async () => {
           await this.#settings.setDefaultAccount(
             mode === 'set' ? asset.id : null,
           );
@@ -594,7 +596,7 @@ export default class NetWorthPage {
   /** Archiving removes the default role server-side: « Annuler » puts the account back and gives it back. */
   async #archive(asset: Asset): Promise<void> {
     const wasDefault = this.defaultAccountId() === asset.id;
-    const isArchived = await this.#attempt(() =>
+    const isArchived = await this.#toasts.attempt(() =>
       this.store.setArchived(asset.id, true),
     );
     this.#settings.reload();
@@ -615,11 +617,11 @@ export default class NetWorthPage {
   }
 
   async #undoArchive(asset: Asset, wasDefault: boolean): Promise<void> {
-    const isRestored = await this.#attempt(() =>
+    const isRestored = await this.#toasts.attempt(() =>
       this.store.setArchived(asset.id, false),
     );
     if (!isRestored || !wasDefault) return;
-    await this.#attempt(async () => {
+    await this.#toasts.attempt(async () => {
       await this.#settings.setDefaultAccount(asset.id);
     });
   }

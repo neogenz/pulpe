@@ -31,7 +31,7 @@ import { MoneyCache } from '@core/cache/money-cache';
 import { injectNetWorthResource } from '@core/asset/net-worth';
 import { injectSavingsGoalListResource } from '@core/savings-goal/savings-goal-resources';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
-import { isApiError, isTransientStatus } from '@core/api/api-error';
+import { isApiError, isRetryableFailure } from '@core/api/api-error';
 import { Logger } from '@core/logging/logger';
 import { formatLocalDate } from '@core/date/format-local-date';
 import { StorageService } from '@core/storage/storage.service';
@@ -54,6 +54,7 @@ import {
   type Transaction,
   type TransactionCreate,
   type TransactionImportDecision,
+  type TransactionImportResponse,
   type TransactionUpdate,
   API_ERROR_CODES,
   BudgetFormulas,
@@ -77,39 +78,6 @@ import {
 } from '../spread-occurrences/spread-occurrence.view-model';
 import { TransactionImportApi } from '../transaction-import/transaction-import-api';
 import type { TransactionImportOutcome } from '../transaction-import/transaction-import.view-model';
-
-/**
- * What a write gives back: the server's answer, or the localized reason it was
- * refused. A write with nothing to return says the same thing with a plain
- * `string | null` — `null` meaning it went through.
- *
- * `retryable` says whether replaying the SAME request could land differently.
- * Only the submitters that offer a "Réessayer" action read it; a refusal the
- * server will repeat verbatim must not be offered a button that cannot work.
- */
-export interface MutationOutcome<T> {
-  data?: T;
-  error?: string;
-  retryable?: boolean;
-}
-
-type SendOutcome<T> =
-  | { readonly isAccepted: true; readonly response: T }
-  | {
-      readonly isAccepted: false;
-      readonly error: string;
-      readonly retryable: boolean;
-    };
-
-/**
- * A refusal the server decided on (any 4xx it will reach again from the same
- * body) is final. A timeout, a rate limit, a 5xx or a transport failure is the
- * request not getting a verdict — that is what replaying is for, and for the
- * idempotent creates it is also what heals a lost post-commit response.
- */
-function isRetryableFailure(error: unknown): boolean {
-  return !isApiError(error) || isTransientStatus(error.status);
-}
 
 const JUST_CHECKED_LISTED_MS = 600;
 
@@ -584,8 +552,7 @@ export class BudgetDetailsStore {
 
   // ── 5. Mutations ──
 
-  /** Returns the localized error message on failure, or `null` on success. */
-  async createBudgetLine(input: BudgetLineCreate): Promise<string | null> {
+  async createBudgetLine(input: BudgetLineCreate): Promise<void> {
     const id = input.id ?? uuidv4();
     const now = new Date().toISOString();
     const created: BudgetLine = {
@@ -598,39 +565,35 @@ export class BudgetDetailsStore {
       assetId: input.assetId ?? null,
       checkedAt: input.checkedAt ?? null,
     };
-    return this.#refusal(
-      await this.#send('Budget line create failed', {
-        request: this.#budgetApi.createBudgetLine$({ ...input, id }),
-        edit: (month) => ({
-          ...month,
-          budgetLines: addRow(month.budgetLines, created),
-        }),
-        saved: saveLine,
+    await this.#send('Budget line create failed', {
+      request: this.#budgetApi.createBudgetLine$({ ...input, id }),
+      edit: (month) => ({
+        ...month,
+        budgetLines: addRow(month.budgetLines, created),
       }),
-    );
+      saved: saveLine,
+    });
   }
 
   // PUL-17 — a spread fans out across N months, possibly created on the way, so
   // there is no edit to show on this one before the refresh.
   async createBudgetLineSpread(
     input: BudgetLineSpreadCreate,
-  ): Promise<MutationOutcome<BudgetLineSpreadResponse['data']>> {
-    return this.#payload(
-      await this.#send('Spread mutation failed', {
-        request: this.#budgetApi.createBudgetLineSpread$(input),
-      }),
-    );
+  ): Promise<BudgetLineSpreadResponse['data']> {
+    const { data } = await this.#send('Spread mutation failed', {
+      request: this.#budgetApi.createBudgetLineSpread$(input),
+    });
+    return data;
   }
 
   // PUL-292 — the pioche couple fans out across M and M+1, like the spread.
   async createSavingsWithdrawal(
     input: BudgetLineSavingsWithdrawalCreate,
-  ): Promise<MutationOutcome<BudgetLineSavingsWithdrawalResponse['data']>> {
-    return this.#payload(
-      await this.#send('Savings withdrawal mutation failed', {
-        request: this.#budgetApi.createSavingsWithdrawal$(input),
-      }),
-    );
+  ): Promise<BudgetLineSavingsWithdrawalResponse['data']> {
+    const { data } = await this.#send('Savings withdrawal mutation failed', {
+      request: this.#budgetApi.createSavingsWithdrawal$(input),
+    });
+    return data;
   }
 
   // PUL-25 — a bank-statement import creates N free Réels server-side, all or
@@ -641,40 +604,37 @@ export class BudgetDetailsStore {
     file: File,
     decisions: readonly TransactionImportDecision[] = [],
   ): Promise<TransactionImportOutcome> {
-    const result = await this.#month.write({
-      request: this.#transactionImportApi.import$(budgetId, file, decisions),
-    });
-    if (result.isAccepted) {
-      this.#prefetchMonths(this.nextBudgetId());
-      return { status: 'imported', result: result.response.data };
+    let response: TransactionImportResponse;
+    try {
+      response = await this.#month.write({
+        request: this.#transactionImportApi.import$(budgetId, file, decisions),
+      });
+    } catch (error) {
+      const message = this.#apiErrorLocalizer.localizeApiError(error);
+      // The Réels are committed and only the balances lag: the month is read again,
+      // and the server already reported the late balances as critical.
+      if (isImportRecalculationFailure(error)) {
+        this.#cache.written();
+        return { status: 'importedWithWarning', warning: message };
+      }
+      this.#logUnexpectedFailure('Transaction import failed', error);
+      return {
+        status: 'failed',
+        message,
+        code: isApiError(error) ? (error.code ?? null) : null,
+      };
     }
-
-    const { error } = result;
-    const message = this.#apiErrorLocalizer.localizeApiError(error);
-    // The Réels are committed and only the balances lag: the month is read again,
-    // and the server already reported the late balances as critical.
-    if (isImportRecalculationFailure(error)) {
-      this.#cache.written();
-      return { status: 'importedWithWarning', warning: message };
-    }
-    this.#logUnexpectedFailure('Transaction import failed', error);
-    return {
-      status: 'failed',
-      message,
-      code: isApiError(error) ? (error.code ?? null) : null,
-    };
+    this.#prefetchMonths(this.nextBudgetId());
+    return { status: 'imported', result: response.data };
   }
 
-  /** Returns the localized error message on failure, or `null` on success. */
   async deleteSavingsWithdrawal(
     groupId: string,
     scope: BudgetLineSavingsWithdrawalDeleteQuery['scope'],
-  ): Promise<string | null> {
-    return this.#refusal(
-      await this.#send('Savings withdrawal delete failed', {
-        request: this.#budgetApi.deleteSavingsWithdrawal$(groupId, scope),
-      }),
-    );
+  ): Promise<void> {
+    await this.#send('Savings withdrawal delete failed', {
+      request: this.#budgetApi.deleteSavingsWithdrawal$(groupId, scope),
+    });
   }
 
   // PUL-17 v1.1 — the server redistributes the total of an EXISTING prévision or
@@ -682,114 +642,91 @@ export class BudgetDetailsStore {
   async spreadExistingBudgetLine(
     id: string,
     periods: SpreadFromExistingPeriod[],
-  ): Promise<MutationOutcome<BudgetLineSpreadResponse['data']>> {
-    return this.#payload(
-      await this.#send('Spread mutation failed', {
-        request: this.#budgetApi.spreadExistingBudgetLine$(id, periods),
-      }),
-    );
+  ): Promise<BudgetLineSpreadResponse['data']> {
+    const { data } = await this.#send('Spread mutation failed', {
+      request: this.#budgetApi.spreadExistingBudgetLine$(id, periods),
+    });
+    return data;
   }
 
   async spreadExistingTransaction(
     id: string,
     periods: SpreadFromExistingPeriod[],
-  ): Promise<MutationOutcome<BudgetLineSpreadResponse['data']>> {
-    return this.#payload(
-      await this.#send('Spread mutation failed', {
-        request: this.#budgetApi.spreadExistingTransaction$(id, periods),
-      }),
-    );
+  ): Promise<BudgetLineSpreadResponse['data']> {
+    const { data } = await this.#send('Spread mutation failed', {
+      request: this.#budgetApi.spreadExistingTransaction$(id, periods),
+    });
+    return data;
   }
 
-  /** Returns the localized error message on failure, or `null` on success. */
-  async updateBudgetLine(data: BudgetLineUpdate): Promise<string | null> {
+  async updateBudgetLine(data: BudgetLineUpdate): Promise<void> {
     const updatedAt = new Date().toISOString();
-    return this.#refusal(
-      await this.#send('Budget line update failed', {
-        request: this.#budgetApi.updateBudgetLine$(data.id, data),
-        edit: (month) => {
-          // The database moves a forecast's movements only when its kind changes.
-          const newKind = month.budgetLines.some(
-            (line) => line.id === data.id && line.kind !== data.kind,
-          )
-            ? data.kind
-            : undefined;
-          return {
-            ...month,
-            budgetLines: patchRow(month.budgetLines, data.id, {
-              ...data,
-              updatedAt,
-            }),
-            transactions: month.transactions.map((tx) =>
-              newKind && tx.budgetLineId === data.id
-                ? { ...tx, kind: newKind }
-                : tx,
-            ),
-          };
-        },
-      }),
-    );
-  }
-
-  /** Returns the localized error message on failure, or `null` on success. */
-  async updateTransaction(
-    id: string,
-    data: TransactionUpdate,
-  ): Promise<string | null> {
-    const patch = { ...data, updatedAt: new Date().toISOString() };
-    return this.#refusal(
-      await this.#send('Transaction update failed', {
-        request: this.#transactionApi.update$(id, data),
-        edit: (month) => ({
+    await this.#send('Budget line update failed', {
+      request: this.#budgetApi.updateBudgetLine$(data.id, data),
+      edit: (month) => {
+        // The database moves a forecast's movements only when its kind changes.
+        const newKind = month.budgetLines.some(
+          (line) => line.id === data.id && line.kind !== data.kind,
+        )
+          ? data.kind
+          : undefined;
+        return {
           ...month,
-          transactions: patchRow(month.transactions, id, patch),
-        }),
+          budgetLines: patchRow(month.budgetLines, data.id, {
+            ...data,
+            updatedAt,
+          }),
+          transactions: month.transactions.map((tx) =>
+            newKind && tx.budgetLineId === data.id
+              ? { ...tx, kind: newKind }
+              : tx,
+          ),
+        };
+      },
+    });
+  }
+
+  async updateTransaction(id: string, data: TransactionUpdate): Promise<void> {
+    const patch = { ...data, updatedAt: new Date().toISOString() };
+    await this.#send('Transaction update failed', {
+      request: this.#transactionApi.update$(id, data),
+      edit: (month) => ({
+        ...month,
+        transactions: patchRow(month.transactions, id, patch),
       }),
-    );
+    });
   }
 
-  /** Returns the localized error message on failure, or `null` on success. */
-  async deleteBudgetLine(id: string): Promise<string | null> {
-    return this.#refusal(
-      await this.#send(
-        'Budget line delete failed',
-        {
-          request: this.#budgetApi.deleteBudgetLine$(id),
-          edit: (month) => {
-            // Freed movements keep the account of the prévision they leave (CA46).
-            const accountId =
-              month.budgetLines.find((line) => line.id === id)?.accountId ??
-              null;
-            return {
-              ...month,
-              budgetLines: month.budgetLines.filter((line) => line.id !== id),
-              transactions: month.transactions.map((tx) =>
-                tx.budgetLineId === id
-                  ? { ...tx, budgetLineId: null, accountId }
-                  : tx,
-              ),
-            };
-          },
-        },
-        'budget.forecastDeleteError',
-      ),
-    );
+  async deleteBudgetLine(id: string): Promise<void> {
+    await this.#send('Budget line delete failed', {
+      request: this.#budgetApi.deleteBudgetLine$(id),
+      edit: (month) => {
+        // Freed movements keep the account of the prévision they leave (CA46).
+        const accountId =
+          month.budgetLines.find((line) => line.id === id)?.accountId ?? null;
+        return {
+          ...month,
+          budgetLines: month.budgetLines.filter((line) => line.id !== id),
+          transactions: month.transactions.map((tx) =>
+            tx.budgetLineId === id
+              ? { ...tx, budgetLineId: null, accountId }
+              : tx,
+          ),
+        };
+      },
+    });
   }
 
-  /** Returns the localized error message on failure, or `null` on success. */
-  async deleteTransaction(id: string): Promise<string | null> {
-    return this.#refusal(
-      await this.#send('Transaction delete failed', {
-        request: this.#transactionApi.remove$(id),
-        edit: removeTransaction(id),
-      }),
-    );
+  async deleteTransaction(id: string): Promise<void> {
+    await this.#send('Transaction delete failed', {
+      request: this.#transactionApi.remove$(id),
+      edit: removeTransaction(id),
+    });
   }
 
-  /** Returns the localized error message on failure, or `null` on success. */
   async createAllocatedTransaction(
     transactionData: TransactionCreate,
-  ): Promise<string | null> {
+  ): Promise<void> {
     const id = transactionData.id ?? uuidv4();
     const data = { ...transactionData, id };
     const now = new Date().toISOString();
@@ -801,99 +738,85 @@ export class BudgetDetailsStore {
       updatedAt: now,
       checkedAt: data.checkedAt ?? null,
     };
-    const outcome = await this.#send('Allocated transaction create failed', {
-      request: this.#transactionApi.create$(data).pipe(
-        // A lost response or failed recalculation can follow a committed insert.
-        catchError((error) =>
-          this.#budgetApi.getBudgetWithDetails$(data.budgetId).pipe(
-            map((month) => {
-              const written = flattenSections(month).transactions.find(
-                (tx) => tx.id === data.id,
-              );
-              if (
-                !written ||
-                written.name !== data.name ||
-                written.amount !== data.amount ||
-                written.kind !== data.kind ||
-                written.budgetLineId !== (data.budgetLineId ?? null) ||
-                (written.checkedAt !== null) !== (data.checkedAt != null)
-              )
-                throw error;
-              return { data: written };
-            }),
-            catchError(() => throwError(() => error)),
+    const { data: saved } = await this.#send(
+      'Allocated transaction create failed',
+      {
+        request: this.#transactionApi.create$(data).pipe(
+          // A lost response or failed recalculation can follow a committed insert.
+          catchError((error) =>
+            this.#budgetApi.getBudgetWithDetails$(data.budgetId).pipe(
+              map((month) => {
+                const written = flattenSections(month).transactions.find(
+                  (tx) => tx.id === data.id,
+                );
+                if (
+                  !written ||
+                  written.name !== data.name ||
+                  written.amount !== data.amount ||
+                  written.kind !== data.kind ||
+                  written.budgetLineId !== (data.budgetLineId ?? null) ||
+                  (written.checkedAt !== null) !== (data.checkedAt != null)
+                )
+                  throw error;
+                return { data: written };
+              }),
+              catchError(() => throwError(() => error)),
+            ),
           ),
         ),
-      ),
-      edit: (month) => ({
-        ...month,
-        transactions: addRow(month.transactions, created),
-      }),
-      saved: (response) => (month) => {
-        // Checked while this request was out: that answer is the newer one.
-        const checkedAt =
-          month.transactions.find((tx) => tx.id === id)?.checkedAt ??
-          response.data.checkedAt;
-        return {
+        edit: (month) => ({
           ...month,
-          transactions: putRow(month.transactions, {
-            ...response.data,
-            checkedAt,
-          }),
-        };
-      },
-    });
-    if (outcome.isAccepted) {
-      this.#firstTransactionTracker.recordCreated(
-        outcome.response.data.kind,
-        'budget_details',
-      );
-    } else {
-      this.reloadBudgetDetails();
-    }
-    return this.#refusal(outcome);
-  }
-
-  /**
-   * Returns the localized error message on failure, or `null` on success.
-   * A tap on a row already being written also returns `null`: the gesture was a
-   * duplicate, so there is nothing to tell the user about.
-   */
-  async resetBudgetLineFromTemplate(id: string): Promise<string | null> {
-    return this.#refusal(
-      await this.#month.once(id, () =>
-        this.#send('Error resetting budget line from template', {
-          request: this.#budgetApi.resetBudgetLineFromTemplate$(id),
-          saved: saveLine,
+          transactions: addRow(month.transactions, created),
         }),
-      ),
-    );
-  }
-
-  /** Returns the localized error message on failure, or `null` on success. */
-  async postponeBudgetLine(id: string): Promise<string | null> {
-    return this.#refusal(
-      await this.#month.once(id, () =>
-        this.#send('Error postponing item to next month', {
-          request: this.#budgetApi.postponeBudgetLine$(id),
-          edit: (month) => ({
+        saved: (response) => (month) => {
+          // Checked while this request was out: that answer is the newer one.
+          const checkedAt =
+            month.transactions.find((tx) => tx.id === id)?.checkedAt ??
+            response.data.checkedAt;
+          return {
             ...month,
-            budgetLines: month.budgetLines.filter((line) => line.id !== id),
-          }),
-        }),
-      ),
+            transactions: putRow(month.transactions, {
+              ...response.data,
+              checkedAt,
+            }),
+          };
+        },
+      },
+    ).catch((error: unknown) => {
+      this.reloadBudgetDetails();
+      throw error;
+    });
+    this.#firstTransactionTracker.recordCreated(saved.kind, 'budget_details');
+  }
+
+  /** A second tap while the first is still out does nothing, and is no refusal. */
+  async resetBudgetLineFromTemplate(id: string): Promise<void> {
+    await this.#month.once(id, () =>
+      this.#send('Error resetting budget line from template', {
+        request: this.#budgetApi.resetBudgetLineFromTemplate$(id),
+        saved: saveLine,
+      }),
     );
   }
 
-  /** Returns the localized error message on failure, or `null` on success. */
-  async postponeTransaction(id: string): Promise<string | null> {
-    return this.#refusal(
-      await this.#month.once(id, () =>
-        this.#send('Error postponing item to next month', {
-          request: this.#transactionApi.postpone$(id),
-          edit: removeTransaction(id),
+  async postponeBudgetLine(id: string): Promise<void> {
+    await this.#month.once(id, () =>
+      this.#send('Error postponing item to next month', {
+        request: this.#budgetApi.postponeBudgetLine$(id),
+        edit: (month) => ({
+          ...month,
+          budgetLines: month.budgetLines.filter((line) => line.id !== id),
         }),
-      ),
+      }),
+    );
+  }
+
+  async postponeTransaction(id: string): Promise<void> {
+    await this.#month.once(id, () =>
+      this.#send('Error postponing item to next month', {
+        request: this.#transactionApi.postpone$(id),
+        edit: removeTransaction(id),
+      }),
     );
   }
 
@@ -933,10 +856,9 @@ export class BudgetDetailsStore {
         isLeftToCheck(tx) ? { ...tx, checkedAt: now } : tx,
       ),
     });
-    const outcome = await this.#month.once(budgetLineId, () =>
-      this.#send(
-        'Bulk check-all failed',
-        {
+    try {
+      const answer = await this.#month.once(budgetLineId, () =>
+        this.#send('Bulk check-all failed', {
           request: this.#budgetApi.checkBudgetLineTransactions$(budgetLineId),
           edit: checkAll,
           saved: ({ data }) => {
@@ -955,14 +877,15 @@ export class BudgetDetailsStore {
             };
           },
           isCheck: true,
-        },
-        'budget.checkAllError',
-      ),
-    );
-    if (!outcome) return { status: 'skipped' };
-    return outcome.isAccepted
-      ? { status: 'applied' }
-      : { status: 'failed', reason: outcome.error };
+        }),
+      );
+      return { status: answer ? 'applied' : 'skipped' };
+    } catch {
+      return {
+        status: 'failed',
+        reason: this.#transloco.translate('budget.checkAllError'),
+      };
+    }
   }
 
   /** What deleting month `id` takes with it, or `null` when unreadable. */
@@ -1020,36 +943,17 @@ export class BudgetDetailsStore {
 
   // ── 6. Private utility methods ──
 
-  /** One write and, on a refusal, the reason to show: the server's own, unless `refusedKey` names a fixed one. */
-  async #send<T>(
-    logLabel: string,
-    write: MonthWrite<T>,
-    refusedKey?: string,
-  ): Promise<SendOutcome<T>> {
-    const result = await this.#month.write(write);
-    if (result.isAccepted) {
-      // A check moves no amount, so the next month's carry-over stands.
-      if (!write.isCheck) this.#prefetchMonths(this.nextBudgetId());
-      return result;
+  async #send<T>(failureLog: string, write: MonthWrite<T>): Promise<T> {
+    let response: T;
+    try {
+      response = await this.#month.write(write);
+    } catch (error) {
+      this.#logUnexpectedFailure(failureLog, error);
+      throw error;
     }
-    this.#logUnexpectedFailure(logLabel, result.error);
-    return {
-      isAccepted: false,
-      error: refusedKey
-        ? this.#transloco.translate(refusedKey)
-        : this.#apiErrorLocalizer.localizeApiError(result.error),
-      retryable: isRetryableFailure(result.error),
-    };
-  }
-
-  #refusal(outcome: SendOutcome<unknown> | undefined): string | null {
-    return outcome && !outcome.isAccepted ? outcome.error : null;
-  }
-
-  #payload<T>(outcome: SendOutcome<{ data: T }>): MutationOutcome<T> {
-    return outcome.isAccepted
-      ? { data: outcome.response.data }
-      : { error: outcome.error, retryable: outcome.retryable };
+    // A check moves no amount, so the next month's carry-over stands.
+    if (!write.isCheck) this.#prefetchMonths(this.nextBudgetId());
+    return response;
   }
 
   async #toggle(

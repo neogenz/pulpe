@@ -212,7 +212,7 @@ export class BudgetDetailsDialogService {
       budgetYear: number;
       payDayOfMonth: number | null;
     },
-    submit: (transaction: TransactionCreate) => Promise<string | null>,
+    submit: (transaction: TransactionCreate) => Promise<void>,
     withdrawalRealization?: WithdrawalRealizationContext | null,
   ): Promise<TransactionCreate | undefined> {
     const data: CreateAllocatedTransactionDialogData = {
@@ -258,12 +258,8 @@ export class BudgetDetailsDialogService {
   }
 
   /**
-   * PUL-329 QA fix — `submit` is the actual mutation (already the exact shape
-   * `BudgetDetailsStore.updateTransaction` returns: the localized error, or
-   * `null` on success). The dialog awaits it and closes only once it resolves
-   * `null`; a refusal keeps the dialog open with the typed values and shows the
-   * reason inline. This service only wires the plumbing — navigation and
-   * success toasts stay with the caller.
+   * PUL-329 QA fix — the dialog runs `submit` itself and closes only once it
+   * went through; navigation and success toasts stay with the caller.
    */
   async openEditAllocatedTransactionDialog(
     transaction: Transaction,
@@ -272,7 +268,7 @@ export class BudgetDetailsDialogService {
       budgetYear: number;
       payDayOfMonth: number | null;
     },
-    submit: (update: TransactionUpdate) => Promise<string | null>,
+    submit: (update: TransactionUpdate) => Promise<void>,
   ): Promise<TransactionUpdate | undefined> {
     const { minDate, maxDate } = computeBudgetPeriodDateConstraints(
       budgetPeriod.budgetMonth,

@@ -1,4 +1,4 @@
-import { Component, inject, computed } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -159,15 +159,13 @@ const DESCRIPTION_MAX_LENGTH = BUDGET_DESCRIPTION_MAX_LENGTH;
       <button
         matButton="filled"
         [disabled]="
-          budgetForm.invalid ||
-          !templateStore.selectedTemplate() ||
-          templateStore.isCreatingBudget()
+          budgetForm.invalid || !templateStore.selectedTemplate() || isSaving()
         "
         (click)="onCreateBudget()"
         class="w-full md:w-auto min-h-[44px]"
         data-testid="create-budget-button"
       >
-        @if (templateStore.isCreatingBudget()) {
+        @if (isSaving()) {
           <mat-progress-spinner
             mode="indeterminate"
             [diameter]="24"
@@ -191,6 +189,7 @@ export class CreateBudgetDialogComponent {
   readonly #transloco = inject(TranslocoService);
   readonly #userSettingsStore = inject(UserSettingsStore);
   protected readonly templateStore = inject(TemplateStore);
+  protected readonly isSaving = signal(false);
   protected readonly currency = this.#userSettingsStore.currency;
   protected readonly monthYearHintSeparator = computed(
     () => getDateDisplayFormats(this.currency()).separator,
@@ -304,18 +303,19 @@ export class CreateBudgetDialogComponent {
     };
     const budgetData = budgetCreationFormSchema.parse(formData);
 
-    const result = await this.templateStore.createBudget(budgetData);
-
-    if (result !== undefined) {
-      this.#dialogRef.close({ success: true, data: formData });
-
-      this.#toasts.show(this.#transloco.translate('budget.created'), {
-        panelClass: ['!bg-primary', '!text-on-primary'],
-      });
-    } else {
-      this.#toasts.error(this.templateStore.createBudgetError(), {
-        duration: 8000,
-      });
+    this.isSaving.set(true);
+    try {
+      await this.templateStore.createBudget(budgetData);
+    } catch (error) {
+      this.#toasts.error(error, { duration: 8000 });
+      return;
+    } finally {
+      this.isSaving.set(false);
     }
+    this.#dialogRef.close({ success: true, data: formData });
+
+    this.#toasts.show(this.#transloco.translate('budget.created'), {
+      panelClass: ['!bg-primary', '!text-on-primary'],
+    });
   }
 }

@@ -17,6 +17,7 @@ import { TranslocoService } from '@jsverse/transloco';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Tag } from 'pulpe-shared';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
+import { ApiError } from '@core/api/api-error';
 import { TagStore } from '@core/tag';
 import { BaseLoading } from '@ui/loading';
 import { StateCard } from '@ui/state-card/state-card';
@@ -231,28 +232,26 @@ describe('TagsSettingsPage', () => {
 
   it('creates a tag from the dialog and hands the refusal back to it', async () => {
     const { fixture } = await render('resolved', tags);
-    store.addTag.mockResolvedValue({ error: 'Un tag porte déjà ce nom' });
+    const refusal = new Error('refused');
+    store.addTag.mockRejectedValue(refusal);
 
     element(fixture, 'create-tag-button')!.click();
 
     const [component, config] = dialog.open.mock.calls[0];
     expect(component).toBe(TagNameDialog);
     expect(config.data.tag).toBeUndefined();
-    await expect(config.data.save('bureau')).resolves.toBe(
-      'Un tag porte déjà ce nom',
-    );
+    await expect(config.data.save('bureau')).rejects.toBe(refusal);
     expect(store.addTag).toHaveBeenCalledWith('bureau');
   });
 
   it('renames the tag of the row from the dialog', async () => {
     const { fixture } = await render('resolved', tags);
-    store.renameTag.mockResolvedValue(null);
 
     await openMenuAction(fixture, 'rename-tag-action');
 
     const [, config] = dialog.open.mock.calls[0];
     expect(config.data.tag).toEqual(tags[0]);
-    await expect(config.data.save('Assurances')).resolves.toBeNull();
+    await config.data.save('Assurances');
     expect(store.renameTag).toHaveBeenCalledWith('tag-1', 'Assurances');
   });
 
@@ -267,14 +266,22 @@ describe('TagsSettingsPage', () => {
   });
 
   it.each([
-    [null, 'Tag supprimé', {}],
-    ['refused', 'refused', { panelClass: ['pulpe-snackbar-error'] }],
+    ['a success', () => Promise.resolve(), 'Tag supprimé', {}],
+    [
+      'a refusal',
+      () =>
+        Promise.reject(
+          new ApiError('Conflict', 'ERR_TAG_ALREADY_EXISTS', 409, undefined),
+        ),
+      'Un tag porte déjà ce nom',
+      { panelClass: ['pulpe-snackbar-error'] },
+    ],
   ])(
     'deletes after confirmation and reports %s',
-    async (failure, message, look) => {
+    async (_, deletion, message, look) => {
       const { fixture } = await render('resolved', tags);
       dialogs.confirmTagDeletion.mockResolvedValue(true);
-      store.deleteTag.mockResolvedValue(failure);
+      store.deleteTag.mockImplementation(deletion);
 
       await openMenuAction(fixture, 'delete-tag-action');
 

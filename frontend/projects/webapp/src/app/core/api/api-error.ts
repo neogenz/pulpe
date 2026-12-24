@@ -23,6 +23,11 @@ export function isTransientStatus(status: number): boolean {
   return status === 0 || status === 408 || status === 429 || status >= 500;
 }
 
+/** The same request could still go through: a refusal the server decided on cannot. */
+export function isRetryableFailure(error: unknown): boolean {
+  return !isApiError(error) || isTransientStatus(error.status);
+}
+
 export function normalizeApiError(error: unknown): ApiError {
   if (error instanceof ZodError) {
     return new ApiError(

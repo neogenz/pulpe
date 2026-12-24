@@ -793,8 +793,7 @@
       "deleteCancel": "Non eliminare niente",
       "deletedPair": "L'entrata e la restituzione sul tuo risparmio sono state eliminate.",
       "deletedRepayment": "È stata eliminata solo la restituzione sul tuo risparmio. La somma aggiunta il mese prima resta nel tuo budget.",
-      "success": "Per questo mese è sistemato.",
-      "error": "Il prelievo non ha funzionato — non è cambiato niente, puoi riprovare."
+      "success": "Per questo mese è sistemato."
     },
     "viewModeLabel": "Modalità di visualizzazione",
     "transactionActions": "Azioni",
@@ -863,7 +862,6 @@
       "processingTitle": "Ripartizione in corso",
       "processingDetail": "{{ amount }} su {{ count }} mesi",
       "processingHint": "Ci vogliono pochi secondi.",
-      "error": "La ripartizione non ha funzionato — non è cambiato niente, puoi riprovare.",
       "trackerPosition": "{{ ordinal }} mese su {{ count }}",
       "trackerNotStarted": "Inizia il mese prossimo",
       "trackerCumulated": "{{ cumulated }} su {{ total }}",

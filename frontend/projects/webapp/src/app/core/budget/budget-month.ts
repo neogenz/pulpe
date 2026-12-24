@@ -33,11 +33,6 @@ export interface MonthWrite<T> {
   readonly isCheck?: boolean;
 }
 
-/** An answer to read, never an exception: work done after an accepted write must not look like a refusal. */
-export type MonthWriteResult<T> =
-  | { readonly isAccepted: true; readonly response: T }
-  | { readonly isAccepted: false; readonly error: unknown };
-
 export interface CheckTarget {
   readonly source: 'budgetLine' | 'transaction';
   readonly id: string;
@@ -167,7 +162,7 @@ export function injectBudgetMonth(budgetId: () => string | null | undefined) {
     edit,
     saved,
     isCheck = false,
-  }: MonthWrite<T>): Promise<MonthWriteResult<T>> {
+  }: MonthWrite<T>): Promise<T> {
     const pending = id && edit ? { budgetId: id, edit } : null;
     if (pending) pendingEdits.update((edits) => [...edits, pending]);
     let response: T;
@@ -177,7 +172,7 @@ export function injectBudgetMonth(budgetId: () => string | null | undefined) {
       if (isApiError(error) && WITHDRAWAL_ERROR_CODES.has(error.code ?? '')) {
         cache.invalidate(['savings-goals']);
       }
-      return { isAccepted: false, error };
+      throw error;
     } finally {
       if (pending) {
         pendingEdits.update((edits) => edits.filter((e) => e !== pending));
@@ -188,7 +183,7 @@ export function injectBudgetMonth(budgetId: () => string | null | undefined) {
     if (id && settled) keep(id, settled);
     if (isCheck) cache.checked();
     else cache.written();
-    return { isAccepted: true, response };
+    return response;
   }
 
   // Into the month written to, not the one on screen: the user may have moved on.
@@ -224,7 +219,7 @@ export function injectBudgetMonth(budgetId: () => string | null | undefined) {
   function toggle(
     { source, id }: CheckTarget,
     isChecked: boolean,
-  ): Promise<MonthWriteResult<unknown>> {
+  ): Promise<unknown> {
     const now = new Date().toISOString();
     const patch = { checkedAt: isChecked ? now : null, updatedAt: now };
     return source === 'budgetLine'
@@ -258,11 +253,12 @@ export function injectBudgetMonth(budgetId: () => string | null | undefined) {
     if (!row || (row.checkedAt !== null) === isChecked) {
       return { status: 'skipped' };
     }
-    const result = await once(row.id, () => toggle(target, isChecked));
-    if (!result) return { status: 'skipped' };
-    return result.isAccepted
-      ? { status: 'applied' }
-      : { status: 'failed', reason: toReason(result.error) };
+    try {
+      const answer = await once(row.id, () => toggle(target, isChecked));
+      return { status: answer ? 'applied' : 'skipped' };
+    } catch (error) {
+      return { status: 'failed', reason: toReason(error) };
+    }
   }
 
   return {

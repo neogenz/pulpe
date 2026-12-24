@@ -1,4 +1,4 @@
-import { Service, computed, inject, signal } from '@angular/core';
+import { Service, computed, inject, signal, type Signal } from '@angular/core';
 import {
   API_ERROR_CODES,
   type SavingsGoal,
@@ -11,16 +11,16 @@ import {
   type SavingsGoalPlanApply,
   type SavingsGoalPlanApplyResponse,
   type SavingsGoalProgress,
+  type SavingsGoalResponse,
   type SavingsGoalUpdate,
   type SavingsGoalWithdrawal,
   type SavingsGoalPlannedWithdrawal,
   type SavingsGoalPlanOnlyWithdrawal,
-  type SavingsGoalWithdrawalsResponse,
 } from 'pulpe-shared';
-import { firstValueFrom, map } from 'rxjs';
-import { cachedResource, cachedMutation } from 'ngx-ziflux';
+import { firstValueFrom, map, type Observable } from 'rxjs';
+import { cachedResource } from 'ngx-ziflux';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
-import { MONEY_KEYS, MoneyCache } from '@core/cache/money-cache';
+import { MoneyCache } from '@core/cache/money-cache';
 import {
   injectSavingsGoalListResource,
   injectSavingsGoalProgressResource,
@@ -62,19 +62,12 @@ export class SavingsGoalStore {
   readonly progressError = this.#progressResource.error;
 
   // Linked saving lines + their allocated transactions (across all budgets).
-  readonly #contributionsResource = cachedResource<
-    SavingsGoalContribution[],
-    { goalId: string }
-  >({
-    cache: this.#cache,
-    cacheKey: (params) => ['savings-goals', 'contributions', params.goalId],
-    params: () => {
-      const id = this.#selectedGoalId();
-      return id ? { goalId: id } : undefined;
-    },
-    loader: ({ params }) =>
-      this.#api.getContributions$(params.goalId).pipe(map((res) => res.data)),
-  });
+  readonly #contributionsResource = this.#forGoal(
+    'contributions',
+    this.#selectedGoalId,
+    (goalId) =>
+      this.#api.getContributions$(goalId).pipe(map((res) => res.data)),
+  );
 
   readonly contributions = computed<SavingsGoalContribution[]>(
     () => this.#contributionsResource.value() ?? [],
@@ -85,18 +78,11 @@ export class SavingsGoalStore {
   // Sorties d'argent (PUL-329) — chargées en parallèle de la progression et des
   // contributions, avec leurs propres états pour qu'une erreur ici n'emporte pas
   // le reste du détail.
-  readonly #withdrawalsResource = cachedResource<
-    SavingsGoalWithdrawalsResponse,
-    { goalId: string }
-  >({
-    cache: this.#cache,
-    cacheKey: (params) => ['savings-goals', 'withdrawals', params.goalId],
-    params: () => {
-      const id = this.#selectedGoalId();
-      return id ? { goalId: id } : undefined;
-    },
-    loader: ({ params }) => this.#api.getWithdrawals$(params.goalId),
-  });
+  readonly #withdrawalsResource = this.#forGoal(
+    'withdrawals',
+    this.#selectedGoalId,
+    (goalId) => this.#api.getWithdrawals$(goalId),
+  );
 
   readonly withdrawals = computed<SavingsGoalWithdrawal[]>(
     () => this.#withdrawalsResource.value()?.data ?? [],
@@ -122,107 +108,20 @@ export class SavingsGoalStore {
     this.#progressResource.reload();
   }
 
-  readonly #createMutation = cachedMutation<
-    SavingsGoalCreate,
-    SavingsGoal,
-    void
-  >({
-    cache: this.#cache,
-    invalidateKeys: () => MONEY_KEYS,
-    mutationFn: (goal) =>
-      this.#api.create$(goal).pipe(map((response) => response.data)),
-    onMutate: () => {
-      // Server assigns the id — no stable optimistic entry to insert. The
-      // awaited mutate() return value settles the cache; latest-wins gotcha
-      // means we never rely on onSuccess to push state.
-    },
-    onError: (error) => {
-      if (
-        !isApiError(error) ||
-        error.code !==
-          API_ERROR_CODES.SAVINGS_GOAL_BASELINE_RECALCULATION_FAILED
-      ) {
-        return;
-      }
-      this.#cache.written();
-    },
-  });
-
-  readonly #updateMutation = cachedMutation<
-    { id: string; updates: SavingsGoalUpdate },
-    SavingsGoal,
-    SavingsGoal[]
-  >({
-    cache: this.#cache,
-    invalidateKeys: () => MONEY_KEYS,
-    mutationFn: ({ id, updates }) =>
-      this.#api.update$(id, updates).pipe(map((response) => response.data)),
-    onMutate: ({ id, updates }) => {
-      const previous = this.savingsGoals.value() ?? [];
-      const optimisticUpdates = { ...updates };
-      delete optimisticUpdates.reconciliation;
-      this.savingsGoals.update((data) =>
-        (data ?? []).map((goal) =>
-          goal.id === id ? { ...goal, ...optimisticUpdates } : goal,
-        ),
-      );
-      return previous;
-    },
-    onError: (error, { updates }, previous) => {
-      if (previous) this.savingsGoals.set(previous);
-      if (
-        updates.reconciliation &&
-        isApiError(error) &&
-        error.code ===
-          API_ERROR_CODES.SAVINGS_GOAL_RECONCILIATION_RECALCULATION_FAILED
-      ) {
-        this.#cache.written();
-      }
-    },
-  });
-
   // Arrêt de génération (PUL-285 CA5/CA8) — candidates advisory quand
   // l'objectif n'est pas ACTIVE : prévisions liées futures figeables/retirables.
-  readonly #futureLinesResource = cachedResource<
-    SavingsGoalFutureLine[],
-    { goalId: string }
-  >({
-    cache: this.#cache,
-    cacheKey: (params) => ['savings-goals', 'future-lines', params.goalId],
-    params: () => {
+  readonly #futureLinesResource = this.#forGoal(
+    'future-lines',
+    computed(() => {
       const goal = this.selectedGoal();
-      return goal && goal.status !== 'ACTIVE' ? { goalId: goal.id } : undefined;
-    },
-    loader: ({ params }) =>
-      this.#api
-        .getFutureLines$(params.goalId)
-        .pipe(map((res) => res.data ?? [])),
-  });
+      return goal && goal.status !== 'ACTIVE' ? goal.id : null;
+    }),
+    (goalId) => this.#api.getFutureLines$(goalId).pipe(map((res) => res.data)),
+  );
 
   readonly futureLines = computed<SavingsGoalFutureLine[]>(
     () => this.#futureLinesResource.value() ?? [],
   );
-
-  // Pessimistic: lines are frozen or DELETED server-side, atomically — no
-  // optimistic patch; the domain prefix invalidation covers future-lines too.
-  readonly #generationStopMutation = cachedMutation<
-    { goalId: string; decision: SavingsGoalGenerationStop },
-    { affectedCount: number },
-    void
-  >({
-    cache: this.#cache,
-    invalidateKeys: () => MONEY_KEYS,
-    mutationFn: ({ goalId, decision }) =>
-      this.#api
-        .applyGenerationStop$(goalId, decision)
-        .pipe(map((response) => response.data)),
-    onError: () => {
-      // Un 409/422 signifie que les candidates ont drifté (pointage, cycle) —
-      // la RPC est atomique (rien d'écrit) mais les caches de lecture sont
-      // périmés : même règle « succès ET erreur » que #applyPlanMutation.
-      this.#cache.written();
-    },
-  });
 
   /**
    * Fresh advisory list for a post-transition prompt. Writes the result into
@@ -248,50 +147,28 @@ export class SavingsGoalStore {
     goalId: string,
     decision: SavingsGoalGenerationStop,
   ): Promise<{ affectedCount: number }> {
-    const result = await this.#generationStopMutation.mutate({
-      goalId,
-      decision,
-    });
-    if (!result) {
-      throw (
-        this.#generationStopMutation.error() ??
-        new Error('Failed to apply the generation-stop decision')
+    try {
+      const { data } = await firstValueFrom(
+        this.#api.applyGenerationStop$(goalId, decision),
       );
-    }
-    this.reloadProgress();
-    return result;
-  }
-
-  // Plan apply (PUL-12 simulateur) — pessimistic write. The server owns the
-  // recomputed progression, so no optimistic patch: invalidate the whole domain
-  // prefix (progress + list + contributions) and refetch progress.
-  readonly #applyPlanMutation = cachedMutation<
-    { goalId: string; plan: SavingsGoalPlanApply },
-    SavingsGoalPlanApplyResponse['data'],
-    void
-  >({
-    cache: this.#cache,
-    invalidateKeys: () => MONEY_KEYS,
-    mutationFn: ({ goalId, plan }) =>
-      this.#api.applyPlan$(goalId, plan).pipe(map((response) => response.data)),
-    onError: () => {
-      // Provisioning may have committed before the final amount RPC failed.
+      return data;
+    } finally {
+      // A refusal writes nothing, but says the lines shown have moved since.
       this.#cache.written();
-    },
-  });
+    }
+  }
 
   async applyPlan(
     goalId: string,
     plan: SavingsGoalPlanApply,
   ): Promise<SavingsGoalPlanApplyResponse['data']> {
-    const result = await this.#applyPlanMutation.mutate({ goalId, plan });
-    if (!result) {
-      throw (
-        this.#applyPlanMutation.error() ?? new Error('Failed to apply plan')
-      );
+    try {
+      const { data } = await firstValueFrom(this.#api.applyPlan$(goalId, plan));
+      return data;
+    } finally {
+      // The missing months may be created before the amounts are refused.
+      this.#cache.written();
     }
-    this.reloadProgress();
-    return result;
   }
 
   refresh(): void {
@@ -299,40 +176,47 @@ export class SavingsGoalStore {
   }
 
   async addGoal(goal: SavingsGoalCreate): Promise<SavingsGoal> {
-    const result = await this.#createMutation.mutate(goal);
-    if (!result) {
-      throw (
-        this.#createMutation.error() ??
-        new Error('Failed to create savings goal')
-      );
+    let response: SavingsGoalResponse;
+    try {
+      response = await firstValueFrom(this.#api.create$(goal));
+    } catch (error) {
+      if (
+        isApiError(error) &&
+        error.code ===
+          API_ERROR_CODES.SAVINGS_GOAL_BASELINE_RECALCULATION_FAILED
+      ) {
+        this.#cache.written();
+      }
+      throw error;
     }
-    // Settle the cache from the awaited return value (latest-wins gotcha).
-    this.savingsGoals.update((data) => [...(data ?? []), result]);
-    return result;
+    this.#cache.written();
+    this.savingsGoals.update((goals) => [...(goals ?? []), response.data]);
+    return response.data;
   }
 
   async editGoal(id: string, updates: SavingsGoalUpdate): Promise<SavingsGoal> {
-    const result = await this.#updateMutation.mutate({ id, updates });
-    if (!result) {
-      throw (
-        this.#updateMutation.error() ??
-        new Error('Failed to update savings goal')
-      );
+    const { reconciliation, ...patch } = updates;
+    const previous = this.goals().find((goal) => goal.id === id);
+    if (previous) this.#put({ ...previous, ...patch });
+
+    let response: SavingsGoalResponse;
+    try {
+      response = await firstValueFrom(this.#api.update$(id, updates));
+    } catch (error) {
+      if (previous) this.#put(previous);
+      if (
+        reconciliation &&
+        isApiError(error) &&
+        error.code ===
+          API_ERROR_CODES.SAVINGS_GOAL_RECONCILIATION_RECALCULATION_FAILED
+      ) {
+        this.#cache.written();
+      }
+      throw error;
     }
-    this.savingsGoals.update((data) =>
-      (data ?? []).map((goal) => (goal.id === id ? result : goal)),
-    );
-    return result;
-  }
-
-  /** D2 — mark an objective as reached (never auto-flipped; user confirms). */
-  async completeGoal(id: string): Promise<SavingsGoal> {
-    return this.editGoal(id, { status: 'COMPLETED' });
-  }
-
-  /** Re-open a COMPLETED objective (reversible transition). */
-  async reopenGoal(id: string): Promise<SavingsGoal> {
-    return this.editGoal(id, { status: 'ACTIVE' });
+    this.#cache.written();
+    this.#put(response.data);
+    return response.data;
   }
 
   async fetchDeletionImpact(id: string): Promise<SavingsGoalDeletionImpact> {
@@ -373,5 +257,27 @@ export class SavingsGoalStore {
       (data ?? []).filter((goal) => goal.id !== id),
     );
     this.#cache.written();
+  }
+
+  #put(goal: SavingsGoal): void {
+    this.savingsGoals.update((goals) =>
+      (goals ?? []).map((current) => (current.id === goal.id ? goal : current)),
+    );
+  }
+
+  #forGoal<T extends object>(
+    scope: string,
+    goalId: Signal<string | null>,
+    load: (goalId: string) => Observable<T>,
+  ) {
+    return cachedResource<T, { goalId: string }>({
+      cache: this.#cache,
+      cacheKey: (params) => ['savings-goals', scope, params.goalId],
+      params: () => {
+        const id = goalId();
+        return id ? { goalId: id } : undefined;
+      },
+      loader: ({ params }) => load(params.goalId),
+    });
   }
 }

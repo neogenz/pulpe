@@ -465,7 +465,7 @@ describe('DashboardStore - Business Scenarios', () => {
       // The refresh that follows the write fails: the write still happened.
       refuseMonth(budgetApi, new Error('offline'));
 
-      const outcome = await store.addTransaction({
+      const added = await store.addTransaction({
         budgetId: 'budget-1',
         name: 'Ajustement',
         amount: 49.65,
@@ -473,7 +473,7 @@ describe('DashboardStore - Business Scenarios', () => {
         checkedAt: '2025-06-15T10:00:00.000Z',
       });
 
-      expect(outcome).toEqual({ transactionId: 'adjustment' });
+      expect(added.id).toBe('adjustment');
       expect(transactionApi.create$).toHaveBeenCalledTimes(1);
       expect(store.realizedBalance()).toBeCloseTo(4150.35, 10);
       expect(store.recentTransactions().map((tx) => tx.id)).toContain(
@@ -502,7 +502,7 @@ describe('DashboardStore - Business Scenarios', () => {
       // Only the store's own patch can then reach the loaded month.
       refuseMonth(budgetApi, new Error('offline'));
 
-      const outcome = await store.addTransaction({
+      const added = await store.addTransaction({
         budgetId: 'budget-previous',
         name: 'Ajustement',
         amount: 12.5,
@@ -510,7 +510,7 @@ describe('DashboardStore - Business Scenarios', () => {
         checkedAt: CHECKED_AT,
       });
 
-      expect(outcome).toEqual({ transactionId: 'previous-month-adjustment' });
+      expect(added.id).toBe('previous-month-adjustment');
       expect(store.transactions()).toEqual([]);
       expect(store.realizedBalance()).toBe(0);
     });
@@ -656,7 +656,7 @@ describe('DashboardStore - Business Scenarios', () => {
       ]);
     });
 
-    it('should not insert transaction and should set error signal when addTransaction fails', async () => {
+    it('should not insert the transaction when addTransaction fails', async () => {
       const budget = createMockBudget();
       const existingTx = createMockTransaction({ id: 'tx-existing' });
 
@@ -676,25 +676,24 @@ describe('DashboardStore - Business Scenarios', () => {
         expect(store.transactions().length).toBe(1);
       });
 
-      // cachedMutation.mutate() never rejects — the reason comes back returned.
-      const outcome = await store.addTransaction({
-        budgetId: 'budget-1',
-        name: 'Fail',
-        amount: 100,
-        kind: 'expense',
-      });
+      await expect(
+        store.addTransaction({
+          budgetId: 'budget-1',
+          name: 'Fail',
+          amount: 100,
+          kind: 'expense',
+        }),
+      ).rejects.toThrow('API error');
 
-      // Should rollback to original data (via onError)
       expect(store.transactions().length).toBe(1);
       expect(store.transactions()[0].id).toBe('tx-existing');
-      expect(outcome).toEqual({ reason: expect.any(String) });
       expect(mocks.postHogService.captureEvent).not.toHaveBeenCalled();
     });
 
     // A refused withdrawal has a precise reason the user must read: it says the
-    // income was NOT created. Kept in the store's return value, not in `error`,
-    // which the dashboard renders as a full-screen "could not load" card.
-    it('hands back the localized reason when the server refuses a withdrawal', async () => {
+    // income was NOT created. Thrown to the page, not kept in `error`, which the
+    // dashboard renders as a full-screen "could not load" card.
+    it('hands back the refusal of a withdrawal', async () => {
       const budget = createMockBudget();
       const refusal = new ApiError(
         'insufficient',
@@ -717,16 +716,16 @@ describe('DashboardStore - Business Scenarios', () => {
         expect(store.budget()).not.toBeNull();
       });
 
-      const outcome = await store.addTransaction({
-        budgetId: 'budget-1',
-        name: 'Retrait Maison',
-        amount: 100,
-        kind: 'income',
-        sourceSavingsGoalId: '11111111-1111-4111-8111-111111111111',
-      });
+      await expect(
+        store.addTransaction({
+          budgetId: 'budget-1',
+          name: 'Retrait Maison',
+          amount: 100,
+          kind: 'income',
+          sourceSavingsGoalId: '11111111-1111-4111-8111-111111111111',
+        }),
+      ).rejects.toBe(refusal);
 
-      const localizer = TestBed.inject(ApiErrorLocalizer);
-      expect(outcome).toEqual({ reason: localizer.localizeApiError(refusal) });
       expect(store.error()).toBeUndefined();
     });
 
@@ -754,17 +753,16 @@ describe('DashboardStore - Business Scenarios', () => {
         expect(store.budget()).not.toBeNull();
       });
 
-      const outcome = await store.addTransaction({
+      const added = await store.addTransaction({
         budgetId: 'budget-1',
         name: 'Courses',
         amount: 80,
         kind: 'expense',
       });
-      expect(outcome).toEqual({ transactionId: 'tx-new' });
 
-      const refusal = await store.deleteTransaction('tx-new');
-
-      expect(refusal).toBeNull();
+      expect(await store.deleteTransaction(added.id)).toEqual({
+        status: 'applied',
+      });
       expect(mocks.transactionApi.remove$).toHaveBeenCalledWith('tx-new');
       expect(store.transactions()).toEqual([]);
     });
@@ -801,7 +799,9 @@ describe('DashboardStore - Business Scenarios', () => {
       it('should undo it from its section', async () => {
         const { store, transactionApi } = await setupSeparated(of(undefined));
 
-        expect(await store.deleteTransaction('tx-sep')).toBeNull();
+        expect(await store.deleteTransaction('tx-sep')).toEqual({
+          status: 'applied',
+        });
 
         expect(transactionApi.remove$).toHaveBeenCalledWith('tx-sep');
         expect(store.separatedAccounts()).toEqual([]);
@@ -812,7 +812,7 @@ describe('DashboardStore - Business Scenarios', () => {
           throwError(() => new Error('API error')),
         );
 
-        expect(await store.deleteTransaction('tx-sep')).toBeTruthy();
+        expect(await store.deleteTransaction('tx-sep')).toEqual(REFUSED);
 
         expect(store.separatedAccounts()[0].transactions).toEqual([sepTx]);
         expect(store.transactions()).toEqual([]);
@@ -839,9 +839,7 @@ describe('DashboardStore - Business Scenarios', () => {
         expect(store.transactions().length).toBe(1);
       });
 
-      const refusal = await store.deleteTransaction('tx-existing');
-
-      expect(refusal).toBeTruthy();
+      expect(await store.deleteTransaction('tx-existing')).toEqual(REFUSED);
       expect(store.transactions()).toEqual([existingTx]);
     });
   });

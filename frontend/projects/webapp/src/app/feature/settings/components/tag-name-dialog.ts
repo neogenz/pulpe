@@ -10,6 +10,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { type Tag } from 'pulpe-shared';
+import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { ErrorAlert } from '@ui/error-alert';
 import { LoadingButton } from '@ui/loading-button';
 
@@ -18,8 +19,7 @@ const TAG_NAME_MAX_LENGTH = 30;
 export interface TagNameDialogData {
   /** Absent when creating. */
   tag?: Tag;
-  /** `null` once saved, otherwise the reason to show. */
-  save: (name: string) => Promise<string | null>;
+  save: (name: string) => Promise<unknown>;
 }
 
 @Component({
@@ -87,6 +87,7 @@ export interface TagNameDialogData {
 export class TagNameDialog {
   readonly #dialogRef = inject(MatDialogRef<TagNameDialog>);
   readonly #data = inject<TagNameDialogData>(MAT_DIALOG_DATA);
+  readonly #errorLocalizer = inject(ApiErrorLocalizer);
   readonly #original = this.#data.tag?.name ?? '';
 
   protected readonly isRename = !!this.#data.tag;
@@ -110,9 +111,10 @@ export class TagNameDialog {
     this.#dialogRef.disableClose = true;
     this.error.set(null);
     try {
-      const failure = await this.#data.save(this.name().trim());
-      if (failure === null) this.#dialogRef.close();
-      else this.error.set(failure);
+      await this.#data.save(this.name().trim());
+      this.#dialogRef.close();
+    } catch (error) {
+      this.error.set(this.#errorLocalizer.localizeApiError(error));
     } finally {
       this.isSaving.set(false);
       this.#dialogRef.disableClose = false;

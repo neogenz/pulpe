@@ -5,6 +5,7 @@ import { provideAnimationsAsync } from '@angular/platform-browser/animations/asy
 import { form } from '@angular/forms/signals';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { type MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
+import { TranslocoService } from '@jsverse/transloco';
 import type { Tag } from 'pulpe-shared';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { createMockTagStore } from '@app/testing/tag-store.mock';
@@ -75,7 +76,7 @@ describe('TagPicker', () => {
   it('should create a tag and attach it when the create option is selected', async () => {
     setup([], []);
     const created = makeTag('tag-9', 'Santé');
-    tagStore.addTag.mockResolvedValue({ tag: created });
+    tagStore.addTag.mockResolvedValue(created);
 
     await component['onOptionSelected']({
       option: { value: { type: 'create', name: 'Santé' } },
@@ -85,11 +86,28 @@ describe('TagPicker', () => {
     expect(model().tagIds).toEqual(['tag-9']);
   });
 
+  it('should say so and attach nothing when the tag cannot be created', async () => {
+    setup([], []);
+    tagStore.addTag.mockRejectedValue(new Error('offline'));
+    const open = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+
+    await component['onOptionSelected']({
+      option: { value: { type: 'create', name: 'Santé' } },
+    } as MatAutocompleteSelectedEvent);
+
+    expect(open).toHaveBeenCalledWith(
+      TestBed.inject(TranslocoService).translate('tagPicker.createError'),
+      'Fermer',
+      { duration: 4000 },
+    );
+    expect(model().tagIds).toEqual([]);
+  });
+
   it('should not attach a created tag when the selection reaches the limit while creation is pending', async () => {
     setup([], []);
-    let resolveCreation: ((result: { tag: Tag }) => void) | undefined;
+    let resolveCreation: ((tag: Tag) => void) | undefined;
     tagStore.addTag.mockReturnValue(
-      new Promise<{ tag: Tag }>((resolve) => {
+      new Promise<Tag>((resolve) => {
         resolveCreation = resolve;
       }),
     );
@@ -102,7 +120,7 @@ describe('TagPicker', () => {
       (_, index) => `tag-${index}`,
     );
     model.set({ tagIds: fullSelection });
-    resolveCreation?.({ tag: makeTag('tag-10', 'Santé') });
+    resolveCreation?.(makeTag('tag-10', 'Santé'));
     await selection;
 
     expect(model().tagIds).toEqual(fullSelection);
@@ -110,9 +128,9 @@ describe('TagPicker', () => {
 
   it('should ignore a created tag when the control becomes unavailable while creation is pending', async () => {
     setup([], []);
-    let resolveCreation: ((result: { tag: Tag }) => void) | undefined;
+    let resolveCreation: ((tag: Tag) => void) | undefined;
     tagStore.addTag.mockReturnValue(
-      new Promise<{ tag: Tag }>((resolve) => {
+      new Promise<Tag>((resolve) => {
         resolveCreation = resolve;
       }),
     );
@@ -121,7 +139,7 @@ describe('TagPicker', () => {
       option: { value: { type: 'create', name: 'Santé' } },
     } as MatAutocompleteSelectedEvent);
     fixture.destroy();
-    resolveCreation?.({ tag: makeTag('tag-10', 'Santé') });
+    resolveCreation?.(makeTag('tag-10', 'Santé'));
 
     await expect(selection).resolves.toBeUndefined();
     expect(model().tagIds).toEqual([]);

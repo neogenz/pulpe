@@ -793,8 +793,7 @@
       "deleteCancel": "Delete nothing",
       "deletedPair": "The income and the payback into your savings were both deleted.",
       "deletedRepayment": "Only the payback into your savings was deleted. The amount added the month before stays in your budget.",
-      "success": "That's sorted for this month.",
-      "error": "The withdrawal didn't go through — nothing changed, you can try again."
+      "success": "That's sorted for this month."
     },
     "viewModeLabel": "Display mode",
     "transactionActions": "Actions",
@@ -863,7 +862,6 @@
       "processingTitle": "Spreading",
       "processingDetail": "{{ amount }} over {{ count }} months",
       "processingHint": "This takes a few seconds.",
-      "error": "The spreading didn't work — nothing changed, you can try again.",
       "trackerPosition": "Month {{ ordinal }} of {{ count }}",
       "trackerNotStarted": "Starts next month",
       "trackerCumulated": "{{ cumulated }} out of {{ total }}",

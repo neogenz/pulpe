@@ -161,7 +161,7 @@ const PERIOD_VALIDATION_TEMPLATE_ID = '00000000-0000-4000-8000-000000000001';
         matButton
         mat-dialog-close
         type="button"
-        [disabled]="templateStore.isGeneratingBudgets()"
+        [disabled]="isSaving()"
         class="w-full md:w-auto min-h-[44px]"
       >
         {{ 'common.cancel' | transloco }}
@@ -175,7 +175,7 @@ const PERIOD_VALIDATION_TEMPLATE_ID = '00000000-0000-4000-8000-000000000001';
         (click)="submit()"
       >
         <span class="flex items-center justify-center gap-2">
-          @if (templateStore.isGeneratingBudgets()) {
+          @if (isSaving()) {
             <mat-progress-spinner
               mode="indeterminate"
               [diameter]="24"
@@ -201,6 +201,7 @@ export class PlanBudgetsDialog {
   readonly #apiErrorLocalizer = inject(ApiErrorLocalizer);
   readonly #userSettings = inject(UserSettingsStore);
   protected readonly templateStore = inject(TemplateStore);
+  protected readonly isSaving = signal(false);
   protected readonly currency = this.#userSettings.currency;
   protected readonly minDate = new Date(BUDGET_MIN_YEAR, 0, 1);
   protected readonly maxDate = new Date(BUDGET_MAX_YEAR, 11, 1);
@@ -239,11 +240,7 @@ export class PlanBudgetsDialog {
 
   protected readonly canSubmit = computed(() => {
     const templateId = this.templateStore.selectedTemplateId();
-    return (
-      !!templateId &&
-      !this.templateStore.isGeneratingBudgets() &&
-      this.#periodValidation().success
-    );
+    return !!templateId && !this.isSaving() && this.#periodValidation().success;
   });
 
   protected readonly templateViewModels = computed((): TemplateViewModel[] => {
@@ -300,15 +297,16 @@ export class PlanBudgetsDialog {
     if (!parsed.success) return;
 
     this.submissionError.set(null);
+    this.isSaving.set(true);
     this.#dialogRef.disableClose = true;
-    const result = await this.templateStore.generateBudgets(parsed.data);
-    if (result) {
+    try {
+      const result = await this.templateStore.generateBudgets(parsed.data);
       this.#dialogRef.close(result);
-      return;
+    } catch (error) {
+      this.#dialogRef.disableClose = false;
+      this.submissionError.set(this.#apiErrorLocalizer.localizeApiError(error));
+    } finally {
+      this.isSaving.set(false);
     }
-
-    this.#dialogRef.disableClose = false;
-    const error = this.templateStore.generateBudgetsError();
-    this.submissionError.set(this.#apiErrorLocalizer.localizeApiError(error));
   }
 }

@@ -45,4 +45,15 @@ export class Toasts {
         : this.#errorLocalizer.localizeApiError(error);
     this.show(message, { ...options, panelClass: ['pulpe-snackbar-error'] });
   }
+
+  /** Runs a write, shows why it was refused, and tells whether it went through. */
+  async attempt(write: () => Promise<unknown>): Promise<boolean> {
+    try {
+      await write();
+      return true;
+    } catch (error) {
+      this.error(error);
+      return false;
+    }
+  }
 }

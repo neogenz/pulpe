@@ -15,6 +15,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { Toasts } from '@core/toasts/toasts';
 import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
@@ -65,10 +66,7 @@ import { BudgetDetailsDialogService } from '../budget-details-dialog.service';
 import { type WithdrawalRealizationContext } from '../allocated-transactions/create-dialog/form';
 import { computeBudgetPeriodDateConstraints } from '../allocated-transactions/create-dialog/budget-period-date-constraints';
 import { transactionCreateFromFormSchema } from './edit-transaction-form';
-import {
-  BudgetDetailsStore,
-  type MutationOutcome,
-} from '../store/budget-details-store';
+import { BudgetDetailsStore } from '../store/budget-details-store';
 import {
   computeEnvelopeSnackbarMessage,
   computeSpreadSnackbarMessage,
@@ -410,6 +408,7 @@ export class BudgetItemsContainer {
   protected readonly store = inject(BudgetDetailsStore);
   readonly #destroyRef = inject(DestroyRef);
   readonly #toasts = inject(Toasts);
+  readonly #errorLocalizer = inject(ApiErrorLocalizer);
   readonly #dialog = inject(MatDialog);
   readonly #injector = inject(Injector);
   readonly #transloco = inject(TranslocoService);
@@ -626,11 +625,10 @@ export class BudgetItemsContainer {
   protected async handleUpdateBudgetLine(
     data: BudgetLineUpdate,
   ): Promise<void> {
-    const error = await this.store.updateBudgetLine(data);
-    if (error) {
-      this.#toasts.error(error);
-      return;
-    }
+    const isSaved = await this.#toasts.attempt(() =>
+      this.store.updateBudgetLine(data),
+    );
+    if (!isSaved) return;
     this.#toasts.show(this.#transloco.translate('budget.modificationSaved'));
   }
 
@@ -660,15 +658,16 @@ export class BudgetItemsContainer {
     });
     if (!result) return;
 
-    const outcome = await this.#dialogService.runSpreadProcessing(
-      () => this.store.spreadExistingBudgetLine(item.data.id, result.periods),
-      {
-        amount: item.data.amount,
-        monthCount: result.periods.length,
-        currency: this.currency(),
-      },
+    await this.#notifySpread(
+      this.#dialogService.runSpreadProcessing(
+        () => this.store.spreadExistingBudgetLine(item.data.id, result.periods),
+        {
+          amount: item.data.amount,
+          monthCount: result.periods.length,
+          currency: this.currency(),
+        },
+      ),
     );
-    this.#notifySpread(outcome);
   }
 
   protected async handleSpreadTransaction(item: Transaction): Promise<void> {
@@ -683,26 +682,28 @@ export class BudgetItemsContainer {
     });
     if (!result) return;
 
-    const outcome = await this.#dialogService.runSpreadProcessing(
-      () => this.store.spreadExistingTransaction(item.id, result.periods),
-      {
-        amount: item.amount,
-        monthCount: result.periods.length,
-        currency: this.currency(),
-      },
+    await this.#notifySpread(
+      this.#dialogService.runSpreadProcessing(
+        () => this.store.spreadExistingTransaction(item.id, result.periods),
+        {
+          amount: item.amount,
+          monthCount: result.periods.length,
+          currency: this.currency(),
+        },
+      ),
     );
-    this.#notifySpread(outcome);
   }
 
-  #notifySpread(
-    outcome: MutationOutcome<BudgetLineSpreadResponse['data']>,
-  ): void {
-    if (outcome.error) {
-      this.#toasts.error(outcome.error);
+  async #notifySpread(
+    write: Promise<BudgetLineSpreadResponse['data']>,
+  ): Promise<void> {
+    let spread: BudgetLineSpreadResponse['data'];
+    try {
+      spread = await write;
+    } catch (error) {
+      this.#toasts.error(error);
       return;
     }
-    const spread = outcome.data;
-    if (!spread) return;
     const snackbarRef = this.#toasts.show(
       computeSpreadSnackbarMessage(spread, this.#transloco),
       {
@@ -809,11 +810,10 @@ export class BudgetItemsContainer {
 
     if (!confirmed) return;
 
-    const error = await this.store.deleteTransaction(transaction.id);
-    if (error) {
-      this.#toasts.error(error);
-      return;
-    }
+    const isDeleted = await this.#toasts.attempt(() =>
+      this.store.deleteTransaction(transaction.id),
+    );
+    if (!isDeleted) return;
     this.#toasts.show(this.#transloco.translate('transaction.deleted'), {
       duration: 3000,
     });
@@ -920,10 +920,9 @@ export class BudgetItemsContainer {
       context.goalName,
     );
     if (!confirmed) return;
-    const error = await this.store.deleteTransaction(transaction.id);
-    if (error) {
-      this.#toasts.error(error);
-    }
+    await this.#toasts.attempt(() =>
+      this.store.deleteTransaction(transaction.id),
+    );
   }
 
   async #realizeWithdrawal(line: BudgetLine, amount: number): Promise<void> {
@@ -934,23 +933,24 @@ export class BudgetItemsContainer {
       budget.year,
       this.#userSettings.payDayOfMonth(),
     );
-    const error = await this.store.createAllocatedTransaction(
-      transactionCreateFromFormSchema.parse({
-        budgetId: line.budgetId,
-        budgetLineId: line.id,
-        name: line.name,
-        amount,
-        kind: line.kind,
-        transactionDate: formatLocalDate(defaultDate),
-        isChecked: true,
-        tagIds: [],
-        conversion: null,
-      }),
+    const isRealized = await this.#toasts.attempt(() =>
+      this.store.createAllocatedTransaction(
+        transactionCreateFromFormSchema.parse({
+          budgetId: line.budgetId,
+          budgetLineId: line.id,
+          name: line.name,
+          amount,
+          kind: line.kind,
+          transactionDate: formatLocalDate(defaultDate),
+          isChecked: true,
+          tagIds: [],
+          conversion: null,
+        }),
+      ),
     );
-    if (!error) return;
+    if (isRealized) return;
     // Solde insuffisant, conflit ou réseau : la boîte préremplie montre le
     // solde confirmé et laisse ajuster le montant.
-    this.#toasts.error(error);
     await this.openCreateAllocatedTransactionDialog(line);
   }
 
@@ -1008,11 +1008,10 @@ export class BudgetItemsContainer {
   }
 
   protected async handleResetFromTemplate(budgetLineId: string): Promise<void> {
-    const error = await this.store.resetBudgetLineFromTemplate(budgetLineId);
-    if (error) {
-      this.#toasts.error(error);
-      return;
-    }
+    const isReset = await this.#toasts.attempt(() =>
+      this.store.resetBudgetLineFromTemplate(budgetLineId),
+    );
+    if (!isReset) return;
     this.#toasts.show(this.#transloco.translate('budget.forecastReset'));
   }
 
@@ -1043,17 +1042,12 @@ export class BudgetItemsContainer {
     }
   }
 
-  async #postpone(mutate: () => Promise<string | null>): Promise<void> {
+  async #postpone(write: () => Promise<void>): Promise<void> {
     const nextMonthLabel = this.store.nextMonthLabel();
     const confirmed = await this.#dialogService.confirmPostpone(nextMonthLabel);
     if (!confirmed) return;
 
-    const error = await mutate();
-
-    if (error) {
-      this.#toasts.error(error);
-      return;
-    }
+    if (!(await this.#toasts.attempt(write))) return;
 
     this.#toasts.show(
       this.#transloco.translate('budget.postponed', { month: nextMonthLabel }),
@@ -1098,18 +1092,20 @@ export class BudgetItemsContainer {
     if (isBudgetLine) {
       // A removed forecast is its own confirmation: the row is gone. Only its
       // refusal needs saying.
-      const error = await this.store.deleteBudgetLine(id);
-      if (error) {
-        this.#toasts.error(error);
+      try {
+        await this.store.deleteBudgetLine(id);
+      } catch {
+        this.#toasts.error(
+          this.#transloco.translate('budget.forecastDeleteError'),
+        );
       }
       return;
     }
 
-    const error = await this.store.deleteTransaction(id);
-    if (error) {
-      this.#toasts.error(error);
-      return;
-    }
+    const isDeleted = await this.#toasts.attempt(() =>
+      this.store.deleteTransaction(id),
+    );
+    if (!isDeleted) return;
     this.#toasts.show(this.#transloco.translate('transaction.deleted'));
   }
 
@@ -1182,6 +1178,7 @@ export class BudgetItemsContainer {
           ),
         this.#toasts,
         this.#transloco,
+        this.#errorLocalizer,
       );
       return;
     }
@@ -1189,10 +1186,7 @@ export class BudgetItemsContainer {
       await this.#openSavingsWithdrawalFlow(budget, result.prefill);
       return;
     }
-    const error = await this.store.createBudgetLine(result.value);
-    if (error) {
-      this.#toasts.error(error);
-    }
+    await this.#toasts.attempt(() => this.store.createBudgetLine(result.value));
   }
 
   async #openSavingsWithdrawalFlow(
@@ -1216,6 +1210,7 @@ export class BudgetItemsContainer {
       (value) => this.store.createSavingsWithdrawal(value),
       this.#toasts,
       this.#transloco,
+      this.#errorLocalizer,
     );
   }
 
@@ -1259,11 +1254,10 @@ export class BudgetItemsContainer {
     });
     if (!scope) return;
 
-    const error = await this.store.deleteSavingsWithdrawal(groupId, scope);
-    if (error) {
-      this.#toasts.error(error);
-      return;
-    }
+    const isDeleted = await this.#toasts.attempt(() =>
+      this.store.deleteSavingsWithdrawal(groupId, scope),
+    );
+    if (!isDeleted) return;
     this.#toasts.show(
       this.#transloco.translate(
         scope === 'pair'

@@ -793,8 +793,7 @@
       "deleteCancel": "Ne rien supprimer",
       "deletedPair": "L'ajout et la remise sur ton épargne ont été supprimés.",
       "deletedRepayment": "Seule la remise sur ton épargne a été supprimée. La somme ajoutée au mois précédent reste dans ton budget.",
-      "success": "C'est réglé pour ce mois.",
-      "error": "La pioche n'a pas marché — rien n'a changé, tu peux réessayer."
+      "success": "C'est réglé pour ce mois."
     },
     "viewModeLabel": "Mode d'affichage",
     "transactionActions": "Actions",
@@ -863,7 +862,6 @@
       "processingTitle": "Lissage en cours",
       "processingDetail": "{{ amount }} sur {{ count }} mois",
       "processingHint": "Ça prend quelques secondes.",
-      "error": "Le lissage n'a pas marché — rien n'a changé, tu peux réessayer.",
       "trackerPosition": "{{ ordinal }} mois sur {{ count }}",
       "trackerNotStarted": "Commence le mois prochain",
       "trackerCumulated": "{{ cumulated }} sur {{ total }}",

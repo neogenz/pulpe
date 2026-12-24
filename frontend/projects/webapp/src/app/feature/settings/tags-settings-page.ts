@@ -167,9 +167,7 @@ export default class TagsSettingsPage {
   protected readonly canCreate = computed(() => this.store.tags.hasValue());
 
   protected onCreate(): void {
-    this.#openNameDialog({
-      save: async (name) => (await this.store.addTag(name)).error ?? null,
-    });
+    this.#openNameDialog({ save: (name) => this.store.addTag(name) });
   }
 
   protected onRename(tag: Tag): void {
@@ -182,9 +180,10 @@ export default class TagsSettingsPage {
   protected async onDelete(tag: Tag): Promise<void> {
     if (!(await this.#dialogs.confirmTagDeletion(tag.name))) return;
 
-    const failure = await this.store.deleteTag(tag.id);
-    if (failure) {
-      this.#toasts.error(failure, { duration: 4000 });
+    try {
+      await this.store.deleteTag(tag.id);
+    } catch (error) {
+      this.#toasts.error(error, { duration: 4000 });
       return;
     }
     this.#toasts.show(

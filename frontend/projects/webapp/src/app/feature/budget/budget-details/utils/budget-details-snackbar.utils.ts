@@ -10,8 +10,9 @@ import type {
   Transaction,
 } from 'pulpe-shared';
 
+import { isRetryableFailure } from '@core/api/api-error';
 import { formatAppCurrency } from '@core/currency';
-import type { MutationOutcome } from '../store/budget-details-store';
+import type { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 
 /**
  * Success toast for a smoothed expense (PUL-17). Base line counts the created
@@ -64,29 +65,35 @@ export async function submitSpreadWithRetry(
   value: BudgetLineSpreadCreate,
   create: (
     value: BudgetLineSpreadCreate,
-  ) => Promise<MutationOutcome<BudgetLineSpreadResponse['data']>>,
+  ) => Promise<BudgetLineSpreadResponse['data']>,
   toasts: Toasts,
   transloco: TranslocoService,
+  errorLocalizer: ApiErrorLocalizer,
 ): Promise<void> {
-  const outcome = await create(value);
-  if (outcome.data) {
-    toasts.show(computeSpreadSnackbarMessage(outcome.data, transloco));
-    return;
-  }
-
-  const ref = toasts.show(
-    outcome.error ?? transloco.translate('budgetLine.spread.error'),
-    {
+  let spread: BudgetLineSpreadResponse['data'];
+  try {
+    spread = await create(value);
+  } catch (error) {
+    const isRetryable = isRetryableFailure(error);
+    const ref = toasts.show(errorLocalizer.localizeApiError(error), {
       action: transloco.translate(
-        outcome.retryable ? 'common.retry' : 'common.close',
+        isRetryable ? 'common.retry' : 'common.close',
       ),
       duration: 8000,
-    },
-  );
-  if (!outcome.retryable) return;
-  ref.onAction().subscribe(() => {
-    void submitSpreadWithRetry(value, create, toasts, transloco);
-  });
+    });
+    if (!isRetryable) return;
+    ref.onAction().subscribe(() => {
+      void submitSpreadWithRetry(
+        value,
+        create,
+        toasts,
+        transloco,
+        errorLocalizer,
+      );
+    });
+    return;
+  }
+  toasts.show(computeSpreadSnackbarMessage(spread, transloco));
 }
 
 /**
@@ -120,29 +127,34 @@ export async function submitSavingsWithdrawalWithRetry(
   value: BudgetLineSavingsWithdrawalCreate,
   create: (
     value: BudgetLineSavingsWithdrawalCreate,
-  ) => Promise<MutationOutcome<BudgetLineSavingsWithdrawalResponse['data']>>,
+  ) => Promise<BudgetLineSavingsWithdrawalResponse['data']>,
   toasts: Toasts,
   transloco: TranslocoService,
+  errorLocalizer: ApiErrorLocalizer,
 ): Promise<void> {
-  const outcome = await create(value);
-  if (outcome.data) {
-    toasts.show(transloco.translate('budget.savingsWithdrawal.success'));
-    return;
-  }
-
-  const ref = toasts.show(
-    outcome.error ?? transloco.translate('budget.savingsWithdrawal.error'),
-    {
+  try {
+    await create(value);
+  } catch (error) {
+    const isRetryable = isRetryableFailure(error);
+    const ref = toasts.show(errorLocalizer.localizeApiError(error), {
       action: transloco.translate(
-        outcome.retryable ? 'common.retry' : 'common.close',
+        isRetryable ? 'common.retry' : 'common.close',
       ),
       duration: 8000,
-    },
-  );
-  if (!outcome.retryable) return;
-  ref.onAction().subscribe(() => {
-    void submitSavingsWithdrawalWithRetry(value, create, toasts, transloco);
-  });
+    });
+    if (!isRetryable) return;
+    ref.onAction().subscribe(() => {
+      void submitSavingsWithdrawalWithRetry(
+        value,
+        create,
+        toasts,
+        transloco,
+        errorLocalizer,
+      );
+    });
+    return;
+  }
+  toasts.show(transloco.translate('budget.savingsWithdrawal.success'));
 }
 
 export function computeEnvelopeSnackbarMessage(

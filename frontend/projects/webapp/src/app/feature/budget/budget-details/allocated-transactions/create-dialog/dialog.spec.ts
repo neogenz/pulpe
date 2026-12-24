@@ -13,7 +13,12 @@ import { CurrencyConverterService } from '@core/currency';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
 import { TagStore } from '@core/tag';
 import { createMockTagStore } from '@app/testing/tag-store.mock';
-import type { BudgetLine, TransactionCreate } from 'pulpe-shared';
+import {
+  API_ERROR_CODES,
+  type BudgetLine,
+  type TransactionCreate,
+} from 'pulpe-shared';
+import { ApiError } from '@core/api/api-error';
 import { of } from 'rxjs';
 import {
   CreateAllocatedTransactionDialog,
@@ -118,12 +123,18 @@ describe('CreateAllocatedTransactionDialog — the prefilled amount', () => {
 // PUL-329 v2 — realizing an announced withdrawal debits the goal, so the server
 // can refuse it. Closing on refusal would throw away everything the user typed.
 describe('CreateAllocatedTransactionDialog — a server refusal keeps the form open', () => {
+  const refusal = new ApiError(
+    'refused',
+    API_ERROR_CODES.SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE,
+    422,
+    undefined,
+  );
   beforeEach(() => TestBed.resetTestingModule());
 
   it('stays open and shows the refusal reason', async () => {
     const submit = vi
       .fn<CreateAllocatedTransactionDialogData['submit']>()
-      .mockResolvedValue('Ce montant dépasse ce que contient l’objectif.');
+      .mockRejectedValue(refusal);
     const { component, dialogRef } = configureDialog(submit);
 
     await component.onCreated(TRANSACTION);
@@ -131,7 +142,7 @@ describe('CreateAllocatedTransactionDialog — a server refusal keeps the form o
     expect(submit).toHaveBeenCalledWith(TRANSACTION);
     expect(dialogRef.close).not.toHaveBeenCalled();
     expect(component['submitError']()).toBe(
-      'Ce montant dépasse ce que contient l’objectif.',
+      "Cet objectif n'a pas assez d'argent pour ce montant — vérifie le disponible affiché",
     );
     expect(component['isSubmitting']()).toBe(false);
   });
@@ -139,7 +150,7 @@ describe('CreateAllocatedTransactionDialog — a server refusal keeps the form o
   it('closes with the transaction once the server accepts it', async () => {
     const submit = vi
       .fn<CreateAllocatedTransactionDialogData['submit']>()
-      .mockResolvedValue(null);
+      .mockResolvedValue();
     const { component, dialogRef } = configureDialog(submit);
 
     await component.onCreated(TRANSACTION);
@@ -149,10 +160,10 @@ describe('CreateAllocatedTransactionDialog — a server refusal keeps the form o
   });
 
   it('drops a second submit arriving while one is already in flight', async () => {
-    let resolveSubmit!: (value: string | null) => void;
+    let resolveSubmit!: () => void;
     const submit = vi.fn<CreateAllocatedTransactionDialogData['submit']>(
       () =>
-        new Promise<string | null>((resolve) => {
+        new Promise<void>((resolve) => {
           resolveSubmit = resolve;
         }),
     );
@@ -164,7 +175,7 @@ describe('CreateAllocatedTransactionDialog — a server refusal keeps the form o
     await component.onCreated(TRANSACTION);
     expect(submit).toHaveBeenCalledTimes(1);
 
-    resolveSubmit(null);
+    resolveSubmit();
     await first;
   });
 });

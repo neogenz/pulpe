@@ -80,6 +80,12 @@ const mockBudgetDetails = createMockBudgetDetails({
   ],
 });
 
+const refusalOf = (write: Promise<unknown>): Promise<unknown> =>
+  write.then(
+    () => null,
+    (error: unknown) => error,
+  );
+
 describe('BudgetDetailsStore - User Behavior Tests', () => {
   let service: BudgetDetailsStore;
   let httpMock: HttpTestingController;
@@ -339,14 +345,16 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         .mockReturnValue(throwError(() => new Error('Network error')));
 
       // User tries to add an expense but server is down
-      const error = await service.createBudgetLine({
-        budgetId: mockBudgetId,
-        name: 'Failed expense',
-        amount: 100,
-        kind: 'expense',
-        recurrence: 'fixed',
-        isManuallyAdjusted: false,
-      });
+      const error = await refusalOf(
+        service.createBudgetLine({
+          budgetId: mockBudgetId,
+          name: 'Failed expense',
+          amount: 100,
+          kind: 'expense',
+          recurrence: 'fixed',
+          isManuallyAdjusted: false,
+        }),
+      );
 
       // The caller gets the message to toast, and the page stays loaded:
       // error() drives the full-page load-error card, which a refused line
@@ -355,7 +363,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       expect(service.error()).toBeUndefined();
     });
 
-    it('surfaces the goal-horizon refusal instead of the generic add-failure copy', async () => {
+    it('hands the goal-horizon refusal over as it came', async () => {
       const horizonError = new ApiError(
         'unprocessable',
         API_ERROR_CODES.SAVINGS_GOAL_LINE_OUTSIDE_HORIZON,
@@ -366,17 +374,18 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         .fn()
         .mockReturnValue(throwError(() => horizonError));
 
-      const error = await service.createBudgetLine({
-        budgetId: mockBudgetId,
-        name: 'Épargne hors horizon',
-        amount: 100,
-        kind: 'saving',
-        recurrence: 'fixed',
-        isManuallyAdjusted: false,
-      });
+      const error = await refusalOf(
+        service.createBudgetLine({
+          budgetId: mockBudgetId,
+          name: 'Épargne hors horizon',
+          amount: 100,
+          kind: 'saving',
+          recurrence: 'fixed',
+          isManuallyAdjusted: false,
+        }),
+      );
 
-      const localizer = TestBed.inject(ApiErrorLocalizer);
-      expect(error).toBe(localizer.localizeApiError(horizonError));
+      expect(error).toBe(horizonError);
       expect(service.error()).toBeUndefined();
     });
 
@@ -407,7 +416,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
               ),
           ),
         );
-      await service.createBudgetLine(lineInput);
+      await refusalOf(service.createBudgetLine(lineInput));
 
       expect(mockLogger.error).not.toHaveBeenCalled();
 
@@ -416,80 +425,9 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         .mockReturnValue(
           throwError(() => new ApiError('boom', undefined, 503, undefined)),
         );
-      await service.createBudgetLine(lineInput);
+      await refusalOf(service.createBudgetLine(lineInput));
 
       expect(mockLogger.error).toHaveBeenCalledOnce();
-    });
-
-    // The spread submitter turns `retryable` into a "Réessayer" action. A 422 is
-    // a verdict on this exact body, so replaying it can only earn the same 422.
-    it('marks a refused spread final and a broken one worth replaying', async () => {
-      const spreadInput = {
-        budgetId: mockBudgetId,
-        name: 'Épargne lissée',
-        amount: 100,
-        kind: 'saving' as const,
-        mode: 'perMonth' as const,
-        perMonthAmount: 100,
-        months: [{ month: 6, year: 2026 }],
-        spreadGroupId: 'group-1',
-      };
-
-      mockBudgetApi.createBudgetLineSpread$ = vi
-        .fn()
-        .mockReturnValue(
-          throwError(
-            () =>
-              new ApiError(
-                'unprocessable',
-                API_ERROR_CODES.SAVINGS_GOAL_LINE_OUTSIDE_HORIZON,
-                422,
-                undefined,
-              ),
-          ),
-        );
-      const refused = await service.createBudgetLineSpread(spreadInput);
-
-      mockBudgetApi.createBudgetLineSpread$ = vi
-        .fn()
-        .mockReturnValue(
-          throwError(() => new ApiError('boom', undefined, 503, undefined)),
-        );
-      const broken = await service.createBudgetLineSpread(spreadInput);
-
-      expect(refused.error).toBeTruthy();
-      expect(refused.retryable).toBe(false);
-      expect(broken.error).toBeTruthy();
-      expect(broken.retryable).toBe(true);
-    });
-
-    // A request that never left the device carries `status: 0`. Nothing was
-    // decided, so replaying it is exactly what the idempotency key is for —
-    // offering "Fermer" instead of "Réessayer" strands the user offline.
-    it('marks a spread that never reached the server worth replaying', async () => {
-      const spreadInput = {
-        budgetId: mockBudgetId,
-        name: 'Épargne lissée',
-        amount: 100,
-        kind: 'saving' as const,
-        mode: 'perMonth' as const,
-        perMonthAmount: 100,
-        months: [{ month: 6, year: 2026 }],
-        spreadGroupId: 'group-offline',
-      };
-
-      mockBudgetApi.createBudgetLineSpread$ = vi
-        .fn()
-        .mockReturnValue(
-          throwError(
-            () =>
-              new ApiError('Http failure response', undefined, 0, undefined),
-          ),
-        );
-      const offline = await service.createBudgetLineSpread(spreadInput);
-
-      expect(offline.error).toBeTruthy();
-      expect(offline.retryable).toBe(true);
     });
   });
 
@@ -533,11 +471,13 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         .mockReturnValue(throwError(() => new Error('Server error')));
 
       // User tries to update but server fails
-      const error = await service.updateBudgetLine({
-        id: 'line-2',
-        name: 'Failed Update',
-        amount: 9999,
-      });
+      const error = await refusalOf(
+        service.updateBudgetLine({
+          id: 'line-2',
+          name: 'Failed Update',
+          amount: 9999,
+        }),
+      );
 
       // Same contract as create: the message goes back to the caller's toast,
       // never onto the page-level error signal.
@@ -611,7 +551,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         });
         movementRequest.error(new Error('offline'));
         forecastRequest.error(new Error('offline'));
-        await Promise.all([movementEdit, forecastEdit]);
+        await Promise.allSettled([movementEdit, forecastEdit]);
 
         expect(service.budgetDetails()?.transactions[0]).toMatchObject({
           amount: 500,
@@ -678,11 +618,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       const initialCount = service.budgetDetails()?.budgetLines.length || 0;
 
       // User deletes the rent expense
-      const error = await service.deleteBudgetLine('line-2');
-
-      // The delete mutation resolves `undefined` on SUCCESS too (its response is
-      // void), so a null message is the only thing that tells the two apart.
-      expect(error).toBeNull();
+      await service.deleteBudgetLine('line-2');
 
       // The line is no longer visible
       const remainingLines = service.budgetDetails()?.budgetLines;
@@ -696,7 +632,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         .mockReturnValue(throwError(() => new Error('Cannot delete')));
 
       // User tries to delete but server refuses
-      const error = await service.deleteBudgetLine('line-2');
+      const error = await refusalOf(service.deleteBudgetLine('line-2'));
 
       // The caller gets the message to toast, and the page stays loaded.
       expect(error).toBeTruthy();
@@ -881,7 +817,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
     });
 
     it('temporary budget line is replaced when server confirms', async () => {
-      // ReplaySubject(1) ensures emission is not lost if cachedMutation subscribes after emit
+      // ReplaySubject(1) ensures emission is not lost if the store subscribes after emit
       const createSubject = new ReplaySubject(1);
       mockBudgetApi.createBudgetLine$ = vi
         .fn()
@@ -920,7 +856,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
     });
 
     it('no temporary entries remain after server confirmation', async () => {
-      // ReplaySubject(1) ensures emission is not lost if cachedMutation subscribes after emit
+      // ReplaySubject(1) ensures emission is not lost if the store subscribes after emit
       const createSubject = new ReplaySubject(1);
       mockBudgetApi.createBudgetLine$ = vi
         .fn()
@@ -974,11 +910,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       mockTransactionApi.remove$ = vi.fn().mockReturnValue(of({}));
 
       // User deletes the transaction
-      const error = await service.deleteTransaction(transactionToDelete.id);
-
-      // Same void-response trap as deleteBudgetLine: a null motive is the only
-      // thing that separates this success from a failure.
-      expect(error).toBeNull();
+      await service.deleteTransaction(transactionToDelete.id);
 
       // The transaction is no longer in the list
       const remainingTransactions = service.budgetDetails()?.transactions || [];
@@ -1042,14 +974,16 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         .mockReturnValue(throwError(() => new Error('Network error')));
 
       // User tries to add an expense but network is down
-      const error = await service.createBudgetLine({
-        budgetId: mockBudgetId,
-        name: 'New expense',
-        amount: 100,
-        kind: 'expense',
-        recurrence: 'fixed',
-        isManuallyAdjusted: false,
-      });
+      const error = await refusalOf(
+        service.createBudgetLine({
+          budgetId: mockBudgetId,
+          name: 'New expense',
+          amount: 100,
+          kind: 'expense',
+          recurrence: 'fixed',
+          isManuallyAdjusted: false,
+        }),
+      );
 
       // User sees that something went wrong, in a toast over a live budget
       expect(error).toBeTruthy();
@@ -1078,7 +1012,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
           ),
         );
 
-      const error = await service.createBudgetLine(invalidExpense);
+      const error = await refusalOf(service.createBudgetLine(invalidExpense));
 
       // User sees an error occurred
       expect(error).toBeTruthy();
@@ -1114,16 +1048,14 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
             }),
           ),
         );
-        expect(
-          await service.createAllocatedTransaction({
-            id: written.id,
-            budgetId: written.budgetId,
-            name: written.name,
-            amount: written.amount,
-            kind: written.kind,
-            checkedAt: written.checkedAt,
-          }),
-        ).toBeNull();
+        await service.createAllocatedTransaction({
+          id: written.id,
+          budgetId: written.budgetId,
+          name: written.name,
+          amount: written.amount,
+          kind: written.kind,
+          checkedAt: written.checkedAt,
+        });
         expect(
           service
             .budgetDetails()
@@ -1167,17 +1099,15 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         ),
       );
 
-      expect(
-        await service.createAllocatedTransaction({
-          id: written.id,
-          budgetId: written.budgetId,
-          budgetLineId: written.budgetLineId,
-          name: written.name,
-          amount: written.amount,
-          kind: written.kind,
-          checkedAt: null,
-        }),
-      ).toBeNull();
+      await service.createAllocatedTransaction({
+        id: written.id,
+        budgetId: written.budgetId,
+        budgetLineId: written.budgetLineId,
+        name: written.name,
+        amount: written.amount,
+        kind: written.kind,
+        checkedAt: null,
+      });
       expect(mockTransactionApi.create$).toHaveBeenCalledTimes(1);
     });
 
@@ -1210,7 +1140,9 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
                 }),
               ),
         );
-        expect(await service.createAllocatedTransaction(payload)).toBeTruthy();
+        await expect(
+          service.createAllocatedTransaction(payload),
+        ).rejects.toThrow('Lost response');
         expect(mockTransactionApi.create$).toHaveBeenCalledTimes(1);
       },
     );
@@ -1995,9 +1927,8 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
 
       const initialCount = service.budgetDetails()?.budgetLines.length ?? 0;
 
-      const error = await service.postponeBudgetLine('line-2');
+      await service.postponeBudgetLine('line-2');
 
-      expect(error).toBeNull();
       const remaining = service.budgetDetails()?.budgetLines;
       expect(remaining?.length).toBe(initialCount - 1);
       expect(remaining?.find((l) => l.id === 'line-2')).toBeUndefined();
@@ -2009,7 +1940,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         .fn()
         .mockReturnValue(throwError(() => new Error('Cannot postpone')));
 
-      const error = await service.postponeBudgetLine('line-2');
+      const error = await refusalOf(service.postponeBudgetLine('line-2'));
 
       expect(error).toBeTruthy();
       expect(service.error()).toBeUndefined();
@@ -2032,9 +1963,8 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
 
       const initialCount = service.budgetDetails()?.transactions.length ?? 0;
 
-      const error = await service.postponeTransaction('tx-1');
+      await service.postponeTransaction('tx-1');
 
-      expect(error).toBeNull();
       const remaining = service.budgetDetails()?.transactions;
       expect(remaining?.length).toBe(initialCount - 1);
       expect(remaining?.find((t) => t.id === 'tx-1')).toBeUndefined();
@@ -2147,7 +2077,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       { year: 2024, month: 3, amount: 750 },
     ];
 
-    // The 3 check mutations answer with a 3-way outcome; only `failed` carries a motive.
+    // The 3 checks answer with an outcome; every other write throws.
     const checkOutcomeReason = (outcome: CheckOutcome): string | null =>
       outcome.status === 'failed' ? outcome.reason : null;
 
@@ -2156,40 +2086,43 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       api:
         | keyof typeof mockBudgetApi
         | `transaction.${keyof typeof mockTransactionApi}`;
-      run: () => Promise<string | null>;
+      run: () => Promise<unknown>;
     }[] = [
       {
         name: 'createBudgetLine',
         api: 'createBudgetLine$',
         run: () =>
-          service.createBudgetLine({
-            budgetId: mockBudgetId,
-            name: 'Courses',
-            amount: 100,
-            kind: 'expense',
-            recurrence: 'one_off',
-            isManuallyAdjusted: false,
-          }),
+          refusalOf(
+            service.createBudgetLine({
+              budgetId: mockBudgetId,
+              name: 'Courses',
+              amount: 100,
+              kind: 'expense',
+              recurrence: 'one_off',
+              isManuallyAdjusted: false,
+            }),
+          ),
       },
       {
         name: 'updateBudgetLine',
         api: 'updateBudgetLine$',
-        run: () => service.updateBudgetLine({ id: 'line-2', amount: 1600 }),
+        run: () =>
+          refusalOf(service.updateBudgetLine({ id: 'line-2', amount: 1600 })),
       },
       {
         name: 'deleteBudgetLine',
         api: 'deleteBudgetLine$',
-        run: () => service.deleteBudgetLine('line-2'),
+        run: () => refusalOf(service.deleteBudgetLine('line-2')),
       },
       {
         name: 'resetBudgetLineFromTemplate',
         api: 'resetBudgetLineFromTemplate$',
-        run: () => service.resetBudgetLineFromTemplate('line-2'),
+        run: () => refusalOf(service.resetBudgetLineFromTemplate('line-2')),
       },
       {
         name: 'postponeBudgetLine',
         api: 'postponeBudgetLine$',
-        run: () => service.postponeBudgetLine('line-2'),
+        run: () => refusalOf(service.postponeBudgetLine('line-2')),
       },
       {
         name: 'toggleCheck',
@@ -2209,24 +2142,26 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         name: 'createAllocatedTransaction',
         api: 'transaction.create$',
         run: () =>
-          service.createAllocatedTransaction({
-            budgetId: mockBudgetId,
-            budgetLineId: 'line-2',
-            name: 'Courses',
-            amount: 30,
-            kind: 'expense',
-            transactionDate: '2024-01-10',
-          }),
+          refusalOf(
+            service.createAllocatedTransaction({
+              budgetId: mockBudgetId,
+              budgetLineId: 'line-2',
+              name: 'Courses',
+              amount: 30,
+              kind: 'expense',
+              transactionDate: '2024-01-10',
+            }),
+          ),
       },
       {
         name: 'updateTransaction',
         api: 'transaction.update$',
-        run: () => service.updateTransaction('tx-1', { amount: 60 }),
+        run: () => refusalOf(service.updateTransaction('tx-1', { amount: 60 })),
       },
       {
         name: 'deleteTransaction',
         api: 'transaction.remove$',
-        run: () => service.deleteTransaction('tx-1'),
+        run: () => refusalOf(service.deleteTransaction('tx-1')),
       },
       {
         name: 'toggleTransactionCheck',
@@ -2237,59 +2172,58 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       {
         name: 'postponeTransaction',
         api: 'transaction.postpone$',
-        run: () => service.postponeTransaction('tx-1'),
+        run: () => refusalOf(service.postponeTransaction('tx-1')),
       },
-      // The four below answer with a payload wrapper; `.error` is the same motive.
       {
         name: 'createBudgetLineSpread',
         api: 'createBudgetLineSpread$',
-        run: async () =>
-          (
-            await service.createBudgetLineSpread({
+        run: () =>
+          refusalOf(
+            service.createBudgetLineSpread({
               name: 'Prime',
               kind: 'expense',
               mode: 'perMonth',
               perMonthAmount: 100,
               months: [{ year: 2024, month: 2 }],
               spreadGroupId: '11111111-1111-4111-8111-111111111111',
-            })
-          ).error ?? null,
+            }),
+          ),
       },
       {
         name: 'spreadExistingBudgetLine',
         api: 'spreadExistingBudgetLine$',
-        run: async () =>
-          (await service.spreadExistingBudgetLine('line-2', PERIODS)).error ??
-          null,
+        run: () =>
+          refusalOf(service.spreadExistingBudgetLine('line-2', PERIODS)),
       },
       {
         name: 'spreadExistingTransaction',
         api: 'spreadExistingTransaction$',
-        run: async () =>
-          (await service.spreadExistingTransaction('tx-1', PERIODS)).error ??
-          null,
+        run: () =>
+          refusalOf(service.spreadExistingTransaction('tx-1', PERIODS)),
       },
       {
         name: 'createSavingsWithdrawal',
         api: 'createSavingsWithdrawal$',
-        run: async () =>
-          (
-            await service.createSavingsWithdrawal({
+        run: () =>
+          refusalOf(
+            service.createSavingsWithdrawal({
               budgetId: mockBudgetId,
               groupId: '22222222-2222-4222-8222-222222222222',
               amount: 200,
               incomeName: 'Pioche épargne',
               savingName: 'Retrait épargne',
-            })
-          ).error ?? null,
+            }),
+          ),
       },
       {
         name: 'deleteSavingsWithdrawal',
         api: 'deleteSavingsWithdrawal$',
         run: () =>
-          service.deleteSavingsWithdrawal(
-            '22222222-2222-4222-8222-222222222222',
-            'pair',
+          refusalOf(
+            service.deleteSavingsWithdrawal(
+              '22222222-2222-4222-8222-222222222222',
+              'pair',
+            ),
           ),
       },
     ];
@@ -2375,11 +2309,8 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
           undefined,
         );
         failCall(api, refusal);
-        const localizer = TestBed.inject(ApiErrorLocalizer);
 
-        const error = await run();
-
-        expect(error).toBe(localizer.localizeApiError(refusal));
+        expect(await run()).toBe(refusal);
       },
     );
 
@@ -2392,9 +2323,8 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
             ?.value?.constructor?.name === 'AsyncFunction',
       );
 
-      // `importTransactions` answers with a richer outcome (it keeps the refusal
-      // code) and is covered by its own block below. `deletionImpact` and
-      // `deleteMonth` (PUL-361) answer a payload and a boolean, not a motive, and
+      // `importTransactions` answers with an outcome and is covered by its own
+      // block below. `deletionImpact` and `deleteMonth` (PUL-361) never throw and
       // are covered in budget-details-store.spec.ts.
       expect(asyncMethods.sort()).toEqual(
         [

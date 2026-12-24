@@ -9,7 +9,6 @@ import {
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { map } from 'rxjs/operators';
-import { cachedMutation } from 'ngx-ziflux';
 import {
   type BudgetCreate,
   type BudgetGenerate,
@@ -23,7 +22,7 @@ import {
   BudgetTemplatesApi,
   injectTemplateListResource,
 } from '@core/budget-template';
-import { MONEY_KEYS, MoneyCache } from '@core/cache/money-cache';
+import { MoneyCache } from '@core/cache/money-cache';
 import { Logger } from '@core/logging/logger';
 
 export interface TemplateTotals {
@@ -142,35 +141,16 @@ export class TemplateStore {
     this.#templatesResource.reload();
   }
 
-  readonly #createBudgetMutation = cachedMutation<BudgetCreate, Budget>({
-    cache: this.#cache,
-    invalidateKeys: () => MONEY_KEYS,
-    mutationFn: (data) => this.#budgetApi.createBudget$(data),
-  });
-
-  readonly isCreatingBudget = this.#createBudgetMutation.isPending;
-  readonly createBudgetError = this.#createBudgetMutation.error;
-
-  async createBudget(data: BudgetCreate): Promise<Budget | undefined> {
-    return this.#createBudgetMutation.mutate(data);
+  async createBudget(data: BudgetCreate): Promise<Budget> {
+    const budget = await firstValueFrom(this.#budgetApi.createBudget$(data));
+    this.#cache.written();
+    return budget;
   }
 
-  readonly #generateBudgetsMutation = cachedMutation<
-    BudgetGenerate,
-    BudgetGenerateResponse
-  >({
-    cache: this.#cache,
-    invalidateKeys: () => MONEY_KEYS,
-    mutationFn: (data) => this.#budgetApi.generateBudgets$(data),
-  });
-
-  readonly isGeneratingBudgets = this.#generateBudgetsMutation.isPending;
-  readonly generateBudgetsError = this.#generateBudgetsMutation.error;
-
-  async generateBudgets(
-    data: BudgetGenerate,
-  ): Promise<BudgetGenerateResponse | undefined> {
-    return this.#generateBudgetsMutation.mutate(data);
+  async generateBudgets(data: BudgetGenerate): Promise<BudgetGenerateResponse> {
+    const result = await firstValueFrom(this.#budgetApi.generateBudgets$(data));
+    this.#cache.written();
+    return result;
   }
 
   #calculateTotals(lines: TemplateLine[]): TemplateTotals {

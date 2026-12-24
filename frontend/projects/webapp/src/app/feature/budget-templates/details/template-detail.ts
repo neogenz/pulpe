@@ -17,7 +17,7 @@ import { ROUTES } from '@core/routing';
 import { PulpeTitleStrategy } from '@core/routing/title-strategy';
 import {
   type TemplateLine,
-  type TemplateLinesBulkOperationsResponse,
+  type TemplateLinesPropagationSummary,
 } from 'pulpe-shared';
 import { UserSettingsStore } from '@core/user-settings';
 import { AppCurrencyPipe } from '@core/currency';
@@ -32,11 +32,12 @@ import {
   EditTemplateLineDialog,
   type EditTemplateLineDialogData,
 } from './components/edit-template-line-dialog';
-import type { TemplateLineFormInput } from './services/template-line-store';
 import { BudgetTemplatesStore } from '../services/budget-templates-store';
 import { BudgetTemplatesDialogService } from '../budget-templates-dialog.service';
-import { TemplateDetailsStore } from './services/template-details-store';
-import { TemplateLineStore } from './services/template-line-store';
+import {
+  TemplateDetailsStore,
+  type TemplateLineFormInput,
+} from './services/template-details-store';
 
 @Component({
   selector: 'pulpe-template-detail',
@@ -51,11 +52,7 @@ import { TemplateLineStore } from './services/template-line-store';
     FinancialPills,
     StateCard,
   ],
-  providers: [
-    TemplateDetailsStore,
-    TemplateLineStore,
-    BudgetTemplatesDialogService,
-  ],
+  providers: [TemplateDetailsStore, BudgetTemplatesDialogService],
   template: `
     <div class="flex flex-col gap-8 min-w-0" data-testid="template-detail-page">
       @if (templateDetailsStore.isLoading()) {
@@ -238,7 +235,6 @@ import { TemplateLineStore } from './services/template-line-store';
 })
 export default class TemplateDetail implements OnInit {
   protected readonly templateDetailsStore = inject(TemplateDetailsStore);
-  readonly #templateLineStore = inject(TemplateLineStore);
   readonly #budgetTemplatesStore = inject(BudgetTemplatesStore);
   readonly #dialogService = inject(BudgetTemplatesDialogService);
   protected readonly currency = inject(UserSettingsStore).currency;
@@ -324,12 +320,10 @@ export default class TemplateDetail implements OnInit {
     const propagate = await this.#resolvePropagation(templateId);
     if (propagate === null) return;
 
-    const response = await this.#templateLineStore.createLine(
-      templateId,
-      result,
-      propagate,
+    await this.#notifyAfter(
+      this.templateDetailsStore.createLine(result, propagate),
+      'template.lineCreateSuccess',
     );
-    this.#notifyAfterMutation(response, 'template.lineCreateSuccess');
   }
 
   async handleEditLine(line: TemplateLine): Promise<void> {
@@ -346,13 +340,10 @@ export default class TemplateDetail implements OnInit {
     const propagate = await this.#resolvePropagation(templateId);
     if (propagate === null) return;
 
-    const response = await this.#templateLineStore.updateLine(
-      templateId,
-      line.id,
-      result,
-      propagate,
+    await this.#notifyAfter(
+      this.templateDetailsStore.updateLine(line.id, result, propagate),
+      'template.lineUpdateSuccess',
     );
-    this.#notifyAfterMutation(response, 'template.lineUpdateSuccess');
   }
 
   async #openLineDialog(
@@ -399,12 +390,10 @@ export default class TemplateDetail implements OnInit {
     const propagate = await this.#resolvePropagation(templateId);
     if (propagate === null) return;
 
-    const response = await this.#templateLineStore.deleteLine(
-      templateId,
-      lineId,
-      propagate,
+    await this.#notifyAfter(
+      this.templateDetailsStore.deleteLine(lineId, propagate),
+      'template.lineDeleteSuccess',
     );
-    this.#notifyAfterMutation(response, 'template.lineDeleteSuccess');
   }
 
   async deleteTemplate(): Promise<void> {
@@ -435,10 +424,10 @@ export default class TemplateDetail implements OnInit {
     );
     if (!confirmed) return;
 
-    await this.#budgetTemplatesStore.deleteTemplate(templateId);
-    const deleteError = this.#budgetTemplatesStore.deleteTemplateError();
-    if (deleteError) {
-      this.#logger.error('Failed to delete template', deleteError);
+    try {
+      await this.#budgetTemplatesStore.deleteTemplate(templateId);
+    } catch (error) {
+      this.#logger.error('Failed to delete template', error);
       this.#dialogService.notifyTemplateDeleteError();
       return;
     }
@@ -469,17 +458,17 @@ export default class TemplateDetail implements OnInit {
     return choice === 'propagate';
   }
 
-  #notifyAfterMutation(
-    response: TemplateLinesBulkOperationsResponse | undefined,
+  async #notifyAfter(
+    write: Promise<TemplateLinesPropagationSummary | null>,
     successKey: string,
-  ): void {
-    if (!response) {
+  ): Promise<void> {
+    let propagation: TemplateLinesPropagationSummary | null;
+    try {
+      propagation = await write;
+    } catch {
       this.#dialogService.notifyMutationError();
       return;
     }
-    this.#dialogService.notifyMutationSuccess(
-      successKey,
-      response.data.propagation,
-    );
+    this.#dialogService.notifyMutationSuccess(successKey, propagation);
   }
 }

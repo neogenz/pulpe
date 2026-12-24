@@ -11,7 +11,9 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
+import { ApiError } from '@core/api/api-error';
 import {
+  API_ERROR_CODES,
   getBudgetPeriodDates,
   type BudgetLine,
   type Transaction,
@@ -486,6 +488,15 @@ describe('CurrentMonth Component', () => {
   });
 });
 
+const REFUSAL = new ApiError(
+  'insufficient',
+  API_ERROR_CODES.SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE,
+  422,
+  undefined,
+);
+const REFUSAL_TEXT =
+  "Cet objectif n'a pas assez d'argent pour ce montant — vérifie le disponible affiché";
+
 describe('Dashboard (TestBed)', () => {
   const budgetId = '00000000-0000-4000-8000-000000000001';
 
@@ -508,8 +519,8 @@ describe('Dashboard (TestBed)', () => {
         separatedAccounts: [CHANTIER_SECTION],
       }),
       isBudgetMissing: signal(false),
-      addTransaction: vi.fn().mockResolvedValue({ transactionId: 'tx-new' }),
-      deleteTransaction: vi.fn().mockResolvedValue(null),
+      addTransaction: vi.fn().mockResolvedValue({ id: 'tx-new' }),
+      deleteTransaction: vi.fn().mockResolvedValue({ status: 'applied' }),
       isRefreshing: signal(false),
       isLoading: signal(false),
       isHistoryLoading: signal(false),
@@ -725,7 +736,7 @@ describe('Dashboard (TestBed)', () => {
         budgetId,
         firstExpense,
       );
-      mockStore.addTransaction.mockResolvedValue({ reason: 'Hors ligne' });
+      mockStore.addTransaction.mockRejectedValue(new Error('offline'));
 
       await component['openAddTransaction']('activation_prompt');
 
@@ -949,9 +960,7 @@ describe('Dashboard (TestBed)', () => {
     it('should toast a refusal and report it to the dialog, which keeps the entry', async () => {
       const { component, mockReconcileDialog, mockStore, mockSnackBar } =
         await setup(budgetId, undefined);
-      mockStore.addTransaction.mockResolvedValue({
-        reason: 'Le serveur a refusé',
-      });
+      mockStore.addTransaction.mockRejectedValue(REFUSAL);
       component['openReconcileAccounts']();
       const { data } = openedWith(mockReconcileDialog);
 
@@ -963,7 +972,7 @@ describe('Dashboard (TestBed)', () => {
 
       expect(isRecorded).toBe(false);
       expect(mockSnackBar.open).toHaveBeenCalledWith(
-        'Le serveur a refusé',
+        REFUSAL_TEXT,
         expect.any(String),
         expect.objectContaining({
           verticalPosition: 'top',
@@ -1160,15 +1169,11 @@ describe('Dashboard (TestBed)', () => {
     it('should hand the reason back to the sheet still holding the entry', async () => {
       const { component, mockStore, mockSnackBar, readPersistRefusal } =
         await setup(budgetId, quickIncome);
-      mockStore.addTransaction.mockResolvedValue({
-        reason: "Cet objectif n'a pas assez d'argent pour ce montant",
-      });
+      mockStore.addTransaction.mockRejectedValue(REFUSAL);
 
       await component['openAddTransaction']();
 
-      expect(readPersistRefusal()).toBe(
-        "Cet objectif n'a pas assez d'argent pour ce montant",
-      );
+      expect(readPersistRefusal()).toBe(REFUSAL_TEXT);
       expect(mockSnackBar.open).not.toHaveBeenCalled();
     });
 
@@ -1208,9 +1213,10 @@ describe('Dashboard (TestBed)', () => {
         budgetId,
         quickIncome,
       );
-      mockStore.deleteTransaction.mockResolvedValue(
-        'Impossible d’annuler — la transaction reste enregistrée',
-      );
+      mockStore.deleteTransaction.mockResolvedValue({
+        status: 'failed',
+        reason: 'Impossible d’annuler — la transaction reste enregistrée',
+      });
 
       await component['openAddTransaction']();
       undoAction.next();

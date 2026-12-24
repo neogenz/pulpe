@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { TranslocoService } from '@jsverse/transloco';
 import { of, Subject, throwError } from 'rxjs';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TagStore } from './tag-store';
@@ -128,34 +127,19 @@ describe('TagStore', () => {
 
       await settle();
 
-      const result = await store.addTag('Santé');
-
-      expect(result).toEqual({ tag: created });
+      expect(await store.addTag('Santé')).toEqual(created);
       expect(mockApi.create$).toHaveBeenCalledWith({ name: 'Santé' });
       expect(store.tags.value()?.some((tag) => tag.id === 'tag-3')).toBe(true);
     });
 
-    it('should return the reason and keep the list when the name is taken', async () => {
+    it('should refuse a taken name and keep the list', async () => {
       mockApi.create$ = vi.fn().mockReturnValue(duplicate());
       await settle();
 
-      const result = await store.addTag('courses');
-
-      expect(result).toEqual({ error: 'Un tag porte déjà ce nom' });
+      await expect(store.addTag('courses')).rejects.toMatchObject({
+        code: 'ERR_TAG_ALREADY_EXISTS',
+      });
       expect(store.tags.value()).toEqual(mockTags);
-    });
-
-    it('should fall back to the generic reason for an unknown failure', async () => {
-      mockApi.create$ = vi
-        .fn()
-        .mockReturnValue(throwError(() => new Error('boom')));
-      await settle();
-
-      const result = await store.addTag('Courses');
-
-      expect(result.error).toBe(
-        TestBed.inject(TranslocoService).translate('apiError.generic'),
-      );
     });
   });
 
@@ -167,9 +151,8 @@ describe('TagStore', () => {
       );
       await settle();
 
-      const failure = await store.renameTag('tag-1', 'Sorties');
+      await store.renameTag('tag-1', 'Sorties');
 
-      expect(failure).toBeNull();
       expect(mockApi.update$).toHaveBeenCalledWith('tag-1', {
         name: 'Sorties',
       });
@@ -177,13 +160,13 @@ describe('TagStore', () => {
       expect(store.tagNameById().get('tag-1')).toBe('Sorties');
     });
 
-    it('should return the reason and keep the list when the name is taken', async () => {
+    it('should refuse a taken name and keep the list', async () => {
       vi.mocked(mockApi.update$!).mockReturnValue(duplicate());
       await settle();
 
-      const failure = await store.renameTag('tag-1', 'loisirs');
-
-      expect(failure).toBe('Un tag porte déjà ce nom');
+      await expect(store.renameTag('tag-1', 'loisirs')).rejects.toMatchObject({
+        code: 'ERR_TAG_ALREADY_EXISTS',
+      });
       expect(store.tags.value()).toEqual(mockTags);
     });
   });
@@ -196,23 +179,20 @@ describe('TagStore', () => {
       await settle();
       const areFresh = cacheMoney();
 
-      const failure = await store.deleteTag('tag-1');
+      await store.deleteTag('tag-1');
 
-      expect(failure).toBeNull();
       expect(store.tags.value()).toEqual([mockTags[1]]);
       expect(areFresh()).toEqual([false, false]);
     });
 
-    it('should return the reason and keep everything when refused', async () => {
+    it('should keep everything when refused', async () => {
       vi.mocked(mockApi.delete$!).mockReturnValue(
         throwError(() => new Error('boom')),
       );
       await settle();
       const areFresh = cacheMoney();
 
-      const failure = await store.deleteTag('tag-1');
-
-      expect(failure).toBeTruthy();
+      await expect(store.deleteTag('tag-1')).rejects.toThrow('boom');
       expect(store.tags.value()).toEqual(mockTags);
       expect(areFresh()).toEqual([true, true]);
     });
@@ -263,9 +243,8 @@ describe('TagStore with a list loaded a while ago', () => {
     });
     vi.setSystemTime(Date.now() + TEN_MINUTES_MS + 1);
 
-    const failure = await store.deleteTag('tag-1');
+    await store.deleteTag('tag-1');
 
-    expect(failure).toBeNull();
     expect(store.tags.value()).toEqual([mockTags[1]]);
     await settle();
     expect(store.tags.value()).toEqual([mockTags[1]]);
@@ -283,7 +262,7 @@ describe('TagStore with a list loaded a while ago', () => {
       });
       vi.setSystemTime(Date.now() + TEN_MINUTES_MS + 1);
 
-      expect(await store.renameTag('tag-1', 'Sorties')).toBeTruthy();
+      await expect(store.renameTag('tag-1', 'Sorties')).rejects.toThrow();
       expect(store.tags.value()).toEqual(mockTags);
       await settle();
       expect(store.tags.value()).toEqual([mockTags[1]]);
@@ -302,8 +281,8 @@ describe('TagStore with a list loaded a while ago', () => {
     first.next({ success: true, message: 'Tag deleted' });
     second.error(new Error('boom'));
 
-    expect(await firstDeletion).toBeNull();
-    expect(await secondDeletion).toBeTruthy();
+    await firstDeletion;
+    await expect(secondDeletion).rejects.toThrow('boom');
     await settle();
     expect(store.tags.value()).toEqual([mockTags[1]]);
     expect(areFresh()).toEqual([false, false]);

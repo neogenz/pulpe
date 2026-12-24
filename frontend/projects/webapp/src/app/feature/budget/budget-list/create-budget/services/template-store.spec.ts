@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
-import { of, switchMap } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { type TemplateLine } from 'pulpe-shared';
 import { TemplateStore } from './template-store';
 import { BudgetApi } from '@core/budget/budget-api';
@@ -239,25 +239,20 @@ describe('TemplateStore', () => {
       expect(areAged()).toBe(true);
     });
 
-    it('should return undefined on error', async () => {
+    it('should age nothing when the server refuses', async () => {
       const areAged = cacheMonthsAndUsage();
-      budgetApiMock.createBudget$ = vi.fn().mockReturnValue(
-        of(null).pipe(
-          switchMap(() => {
-            throw new Error('API error');
-          }),
-        ),
-      );
+      budgetApiMock.createBudget$ = vi
+        .fn()
+        .mockReturnValue(throwError(() => new Error('API error')));
 
-      const result = await store.createBudget({
-        month: 3,
-        year: 2026,
-        description: '',
-        templateId: 'template1',
-      });
-
-      expect(result).toBeUndefined();
-      expect(store.createBudgetError()).toBeDefined();
+      await expect(
+        store.createBudget({
+          month: 3,
+          year: 2026,
+          description: '',
+          templateId: 'template1',
+        }),
+      ).rejects.toThrow('API error');
       expect(areAged()).toBe(false);
     });
   });
@@ -274,7 +269,7 @@ describe('TemplateStore', () => {
 
       const result = await store.generateBudgets(data);
 
-      expect(result?.data.skippedMonths).toHaveLength(1);
+      expect(result.data.skippedMonths).toHaveLength(1);
       expect(budgetApiMock.generateBudgets$).toHaveBeenCalledWith(data);
       expect(areAged()).toBe(true);
     });

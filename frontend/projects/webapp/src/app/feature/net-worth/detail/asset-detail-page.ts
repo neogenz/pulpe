@@ -14,6 +14,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Router } from '@angular/router';
+import { Toasts } from '@core/toasts/toasts';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   offersTransfer,
@@ -30,7 +31,6 @@ import { transferLabelKey } from '../components/transfer-label';
 import { formatEntryDate } from '@core/date/entry-date';
 import { NetWorthDialogService } from '../services/net-worth-dialog.service';
 import { NetWorthStore } from '../services/net-worth-store';
-import { injectWriteAttempt } from '../services/write-attempt';
 import { AssetHistoryStore } from './asset-history-store';
 
 type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
@@ -372,7 +372,7 @@ export default class AssetDetailPage {
   readonly #currencyPipe = inject(AppCurrencyPipe);
   readonly #locale = inject(LOCALE_ID);
   readonly #settings = inject(UserSettingsStore);
-  readonly #attempt = injectWriteAttempt();
+  readonly #toasts = inject(Toasts);
 
   readonly id = input.required<string>();
   private readonly sentinel = viewChild<ElementRef<HTMLElement>>('sentinel');
@@ -526,7 +526,7 @@ export default class AssetDetailPage {
       this.netWorth.categories(),
       this.netWorth.assets(),
       async (request) => {
-        const isSaved = await this.#attempt(() =>
+        const isSaved = await this.#toasts.attempt(() =>
           this.netWorth.saveAsset(asset.id, request),
         );
         // The server clears the default account when it is set apart (CA5).
@@ -552,7 +552,7 @@ export default class AssetDetailPage {
     data: { fromId: string } | { transfer: AssetHistoryTransfer },
   ): Promise<void> {
     await this.#dialogs.openTransfer(data, (write) =>
-      this.#attempt(() => this.netWorth.saveTransfer(write)),
+      this.#toasts.attempt(() => this.netWorth.saveTransfer(write)),
     );
   }
 

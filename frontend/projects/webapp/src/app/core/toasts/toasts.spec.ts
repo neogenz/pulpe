@@ -51,4 +51,15 @@ describe('Toasts', () => {
     toasts.error(new ApiError('nope', 'ERR_BUDGET_NOT_FOUND', 404, null));
     expect(open.mock.lastCall?.[0]).toBe('Budget introuvable');
   });
+
+  it('tells whether a write went through, and why when it did not', async () => {
+    expect(await toasts.attempt(async () => undefined)).toBe(true);
+    expect(open).not.toHaveBeenCalled();
+
+    const refused = toasts.attempt(async () => {
+      throw new ApiError('nope', 'ERR_BUDGET_NOT_FOUND', 404, null);
+    });
+    expect(await refused).toBe(false);
+    expect(open.mock.lastCall?.[0]).toBe('Budget introuvable');
+  });
 });

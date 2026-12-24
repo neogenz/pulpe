@@ -1,5 +1,4 @@
-import { computed, inject, Service } from '@angular/core';
-import { cachedMutation } from 'ngx-ziflux';
+import { computed, inject, Service, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
   API_ERROR_CODES,
@@ -19,7 +18,7 @@ import {
   type CategoryChoice,
 } from '@core/asset/asset-category';
 import { injectNetWorthResource } from '@core/asset/net-worth';
-import { MONEY_KEYS, MoneyCache } from '@core/cache/money-cache';
+import { MoneyCache } from '@core/cache/money-cache';
 import { TransactionApi } from '@core/transaction/transaction-api';
 
 export interface AssetCreateRequest {
@@ -46,9 +45,7 @@ export type TransferWrite =
 
 /**
  * « Mon patrimoine » state. Every figure is read from the API response; the
- * store only sorts assets into active and archived. Writes share one mutation
- * so any failure, including a category created before its asset failed,
- * refetches the page.
+ * store only sorts assets into active and archived.
  */
 @Service({ autoProvided: false })
 export class NetWorthStore {
@@ -75,18 +72,9 @@ export class NetWorthStore {
   );
   readonly isEmpty = computed(() => this.assets().length === 0);
 
-  readonly #write = cachedMutation<() => Promise<unknown>, true>({
-    cache: this.#cache,
-    invalidateKeys: () => MONEY_KEYS,
-    mutationFn: async (run) => {
-      await run();
-      return true as const;
-    },
-    onError: () => this.#cache.written(),
-  });
-
+  readonly #isSaving = signal(false);
   /** True while a write is in flight; a second one is not written meanwhile. */
-  readonly isSaving = this.#write.isPending;
+  readonly isSaving = this.#isSaving.asReadonly();
 
   refresh(): void {
     this.netWorth.reload();
@@ -197,9 +185,13 @@ export class NetWorthStore {
       if (isRefusedWhenBusy) throw new Error('Another write is in flight');
       return;
     }
-    const done = await this.#write.mutate(run);
-    if (!done) {
-      throw this.#write.error() ?? new Error('Net worth write failed');
+    this.#isSaving.set(true);
+    try {
+      await run();
+    } finally {
+      // Also when refused: the category may be created before its asset fails.
+      this.#cache.written();
+      this.#isSaving.set(false);
     }
   }
 

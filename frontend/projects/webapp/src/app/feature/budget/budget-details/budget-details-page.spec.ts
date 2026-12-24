@@ -195,7 +195,7 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
     isViewedMonthFuture = signal(true);
     isViewingCurrentPeriod = signal(true);
     store = {
-      createAllocatedTransaction: vi.fn().mockResolvedValue(null),
+      createAllocatedTransaction: vi.fn(),
       toggleTransactionCheck: vi.fn().mockResolvedValue({ status: 'applied' }),
       toggleCheck: vi.fn().mockResolvedValue({ status: 'applied' }),
       setIsShowingOnlyUnchecked: vi.fn(),
@@ -371,7 +371,9 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
       expect(store.toggleTransactionCheck).toHaveBeenCalledWith('tx-2');
       expect(store.toggleCheck).toHaveBeenCalledWith('line-2');
       const adjustment = { name: 'Écart', amount: 10, kind: 'income' as const };
-      store.createAllocatedTransaction.mockResolvedValueOnce('Réessaie');
+      store.createAllocatedTransaction.mockRejectedValueOnce(
+        new Error('Réessaie'),
+      );
       expect(await data.recordAdjustment(adjustment)).toBe(false);
       const attemptedId = store.createAllocatedTransaction.mock.calls[0][0].id;
       expect(attemptedId).toEqual(expect.any(String));

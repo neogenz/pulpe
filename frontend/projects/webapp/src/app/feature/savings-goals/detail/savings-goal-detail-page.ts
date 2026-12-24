@@ -1098,7 +1098,7 @@ export default class SavingsGoalDetailPage {
     const goal = this.goal();
     if (!goal) return;
     try {
-      await this.store.completeGoal(goal.id);
+      await this.store.editGoal(goal.id, { status: 'COMPLETED' });
     } catch {
       this.#showStatusError();
       return;
@@ -1169,7 +1169,7 @@ export default class SavingsGoalDetailPage {
     const goal = this.goal();
     if (!goal) return;
     try {
-      await this.store.reopenGoal(goal.id);
+      await this.store.editGoal(goal.id, { status: 'ACTIVE' });
     } catch {
       this.#showStatusError();
     }
@@ -1271,8 +1271,6 @@ export default class SavingsGoalDetailPage {
         error.code === API_ERROR_CODES.SAVINGS_GOAL_PLAN_CONFLICT
       ) {
         this.simulator.exit();
-        this.store.reloadProgress();
-        this.store.reloadWithdrawals();
       }
       this.#toasts.error(error);
     } finally {

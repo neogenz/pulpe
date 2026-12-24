@@ -18,7 +18,7 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { Toasts } from '@core/toasts/toasts';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { MAX_TAGS_PER_TRANSACTION } from 'pulpe-shared';
+import { MAX_TAGS_PER_TRANSACTION, type Tag } from 'pulpe-shared';
 import { normalizeText } from '@core/normalize-text';
 import { TagStore } from '@core/tag';
 import { safeFieldTreeRead } from '@core/validators';
@@ -170,14 +170,16 @@ export class TagPicker {
       return;
     }
 
-    const { tag: created } = await this.#tagStore.addTag(suggestion.name);
-    if (created) {
-      this.#attach(created.id);
-    } else {
+    let created: Tag;
+    try {
+      created = await this.#tagStore.addTag(suggestion.name);
+    } catch {
       this.#toasts.show(this.#transloco.translate('tagPicker.createError'), {
         duration: 4000,
       });
+      return;
     }
+    this.#attach(created.id);
   }
 
   protected removeTag(id: string): void {

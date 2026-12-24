@@ -13,6 +13,7 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { TOP_TOAST, Toasts } from '@core/toasts/toasts';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
@@ -30,7 +31,7 @@ import {
   transactionCreateFromQuickFormSchema,
   type TransactionFormData,
 } from './components/add-transaction-form.schema';
-import { transactionCreateSchema } from 'pulpe-shared';
+import { transactionCreateSchema, type Transaction } from 'pulpe-shared';
 import {
   FirstTransactionTracker,
   type FirstTransactionSource,
@@ -582,6 +583,7 @@ export default class Dashboard {
   readonly #addTransactionDialog = inject(AddTransactionDialogService);
   readonly #router = inject(Router);
   readonly #toasts = inject(Toasts);
+  readonly #errorLocalizer = inject(ApiErrorLocalizer);
   readonly #transloco = inject(TranslocoService);
   readonly #storage = inject(StorageService);
   readonly #dialog = inject(MatDialog);
@@ -971,13 +973,16 @@ export default class Dashboard {
     let firstRefusal = '';
     let refusedCount = 0;
     for (const action of [...actions].reverse()) {
-      const refusal =
+      const outcome =
         action.kind === 'check'
-          ? await this.#uncheckBudgetLine(action.id)
+          ? await this.store.setChecked(
+              { source: 'budgetLine', id: action.id },
+              false,
+            )
           : await this.store.deleteTransaction(action.id);
-      if (!refusal) continue;
+      if (outcome.status !== 'failed') continue;
       refusedCount += 1;
-      if (!firstRefusal) firstRefusal = refusal;
+      if (!firstRefusal) firstRefusal = outcome.reason;
     }
     if (refusedCount === 0) return;
     this.#notify(
@@ -987,14 +992,6 @@ export default class Dashboard {
             count: refusedCount,
           }),
     );
-  }
-
-  async #uncheckBudgetLine(id: string): Promise<string | null> {
-    const outcome = await this.store.setChecked(
-      { source: 'budgetLine', id },
-      false,
-    );
-    return outcome.status === 'failed' ? outcome.reason : null;
   }
 
   // Material holds one snackbar, so this message destroys any undo still on
@@ -1065,19 +1062,21 @@ export default class Dashboard {
       return false;
     }
     const now = new Date();
-    const outcome = await this.store.addTransaction(
-      transactionCreateSchema.parse({
-        budgetId,
-        name: adjustment.name,
-        amount: adjustment.amount,
-        kind: adjustment.kind,
-        transactionDate: formatLocalDate(now),
-        checkedAt: now.toISOString(),
-      }),
-    );
-    if ('reason' in outcome) {
+    let added: Transaction;
+    try {
+      added = await this.store.addTransaction(
+        transactionCreateSchema.parse({
+          budgetId,
+          name: adjustment.name,
+          amount: adjustment.amount,
+          kind: adjustment.kind,
+          transactionDate: formatLocalDate(now),
+          checkedAt: now.toISOString(),
+        }),
+      );
+    } catch (error) {
       // Keep the retry and Back actions reachable inside the full-height dialog.
-      this.#notify(outcome.reason, TOP_TOAST);
+      this.#notify(this.#errorLocalizer.localizeApiError(error), TOP_TOAST);
       return false;
     }
     this.#firstTransactionTracker.recordCreated(
@@ -1086,7 +1085,7 @@ export default class Dashboard {
     );
     this.#confirmWithUndo({
       kind: 'transaction',
-      id: outcome.transactionId,
+      id: added.id,
       name: adjustment.name,
     });
     return true;
@@ -1123,14 +1122,18 @@ export default class Dashboard {
       budgetId,
       transactionDate: formatLocalDate(new Date()),
     });
-    const outcome = await this.store.addTransaction(transactionCreate);
-    if ('reason' in outcome) return outcome.reason;
+    let added: Transaction;
+    try {
+      added = await this.store.addTransaction(transactionCreate);
+    } catch (error) {
+      return this.#errorLocalizer.localizeApiError(error);
+    }
 
     this.#firstTransactionTracker.recordCreated(transactionCreate.kind, source);
 
     this.#confirmWithUndo({
       kind: 'transaction',
-      id: outcome.transactionId,
+      id: added.id,
       name: transactionCreate.name,
     });
     return null;

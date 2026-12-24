@@ -15,7 +15,12 @@ import { Logger } from '@core/logging/logger';
 import { CurrencyConverterService } from '@core/currency';
 import { TagStore } from '@core/tag';
 import { createMockTagStore } from '@app/testing/tag-store.mock';
-import type { Transaction, TransactionUpdate } from 'pulpe-shared';
+import {
+  API_ERROR_CODES,
+  type Transaction,
+  type TransactionUpdate,
+} from 'pulpe-shared';
+import { ApiError } from '@core/api/api-error';
 import {
   EditTransactionDialog,
   type EditTransactionDialogData,
@@ -104,12 +109,18 @@ function configureDialog(submit: EditTransactionDialogData['submit']) {
 }
 
 describe('EditTransactionDialog — a server refusal keeps the form open (PUL-329)', () => {
+  const refusal = new ApiError(
+    'refused',
+    API_ERROR_CODES.SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE,
+    422,
+    undefined,
+  );
   beforeEach(() => TestBed.resetTestingModule());
 
   it('stays open and shows the refusal reason when the server rejects the update', async () => {
     const submit = vi
       .fn<EditTransactionDialogData['submit']>()
-      .mockResolvedValue('Le solde de l’objectif est insuffisant');
+      .mockRejectedValue(refusal);
     const { component, dialogRef } = configureDialog(submit);
 
     await component['onUpdateTransaction'](UPDATE);
@@ -117,7 +128,7 @@ describe('EditTransactionDialog — a server refusal keeps the form open (PUL-32
     expect(submit).toHaveBeenCalledWith(UPDATE);
     expect(dialogRef.close).not.toHaveBeenCalled();
     expect(component['submitError']()).toBe(
-      'Le solde de l’objectif est insuffisant',
+      "Cet objectif n'a pas assez d'argent pour ce montant — vérifie le disponible affiché",
     );
     expect(component['isSubmitting']()).toBe(false);
   });
@@ -125,7 +136,7 @@ describe('EditTransactionDialog — a server refusal keeps the form open (PUL-32
   it('closes with the update once the server accepts it', async () => {
     const submit = vi
       .fn<EditTransactionDialogData['submit']>()
-      .mockResolvedValue(null);
+      .mockResolvedValue();
     const { component, dialogRef } = configureDialog(submit);
 
     await component['onUpdateTransaction'](UPDATE);
@@ -136,10 +147,10 @@ describe('EditTransactionDialog — a server refusal keeps the form open (PUL-32
   });
 
   it('drops a second submit arriving while one is already in flight', async () => {
-    let resolveSubmit!: (value: string | null) => void;
+    let resolveSubmit!: () => void;
     const submit = vi.fn<EditTransactionDialogData['submit']>(
       () =>
-        new Promise<string | null>((resolve) => {
+        new Promise<void>((resolve) => {
           resolveSubmit = resolve;
         }),
     );
@@ -151,7 +162,7 @@ describe('EditTransactionDialog — a server refusal keeps the form open (PUL-32
     await component['onUpdateTransaction'](UPDATE);
     expect(submit).toHaveBeenCalledTimes(1);
 
-    resolveSubmit(null);
+    resolveSubmit();
     await first;
   });
 });

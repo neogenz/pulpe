@@ -39,7 +39,6 @@ describe('Connections', () => {
       loadActivity: vi.fn(async () => []),
       revoke: vi.fn(async (id: string) => {
         store.connections.update((list) => list.filter((c) => c.id !== id));
-        return null;
       }),
     };
     backendApiUrl.set('https://api.pulpe.app/api/v1');

@@ -5,6 +5,7 @@ import {
 } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { type TransactionCreate } from 'pulpe-shared';
 
@@ -99,6 +100,7 @@ export class CreateAllocatedTransactionBottomSheet {
     viewChild.required<CreateAllocatedTransactionForm>('form');
 
   protected readonly isSubmitting = signal(false);
+  readonly #errorLocalizer = inject(ApiErrorLocalizer);
   protected readonly submitError = signal<string | null>(null);
 
   close(): void {
@@ -116,12 +118,10 @@ export class CreateAllocatedTransactionBottomSheet {
     this.isSubmitting.set(true);
     this.submitError.set(null);
     try {
-      const error = await this.data.submit(tx);
-      if (error) {
-        this.submitError.set(error);
-        return;
-      }
+      await this.data.submit(tx);
       this.#bottomSheetRef.dismiss(tx);
+    } catch (error) {
+      this.submitError.set(this.#errorLocalizer.localizeApiError(error));
     } finally {
       this.isSubmitting.set(false);
     }

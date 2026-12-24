@@ -5,6 +5,7 @@ import { provideAnimationsAsync } from '@angular/platform-browser/animations/asy
 import { describe, expect, it, vi } from 'vitest';
 import type { Tag } from 'pulpe-shared';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
+import { ApiError } from '@core/api/api-error';
 import { TagNameDialog, type TagNameDialogData } from './tag-name-dialog';
 
 const tag: Tag = {
@@ -83,7 +84,11 @@ describe('TagNameDialog', () => {
   });
 
   it('should stay open and announce the reason until the name changes', async () => {
-    const save = vi.fn().mockResolvedValue('Un tag porte déjà ce nom');
+    const save = vi
+      .fn()
+      .mockRejectedValue(
+        new ApiError('Conflict', 'ERR_TAG_ALREADY_EXISTS', 409, undefined),
+      );
     await render({ tag, save });
 
     await type('restaurants');
@@ -99,9 +104,9 @@ describe('TagNameDialog', () => {
   });
 
   it('should block closing and a second save while saving', async () => {
-    let resolve: (failure: string | null) => void = () => undefined;
+    let refuse: (error: Error) => void = () => undefined;
     const save = vi.fn(
-      () => new Promise<string | null>((done) => (resolve = done)),
+      () => new Promise<void>((_, reject) => (refuse = reject)),
     );
     await render({ save });
     await type('Sorties');
@@ -116,7 +121,7 @@ describe('TagNameDialog', () => {
       true,
     );
 
-    resolve('refused');
+    refuse(new Error('refused'));
     await settle();
 
     expect(dialogRef.disableClose).toBe(false);

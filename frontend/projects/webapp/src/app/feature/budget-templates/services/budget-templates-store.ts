@@ -1,17 +1,15 @@
 import { Service, computed, inject, signal } from '@angular/core';
 import {
-  type BudgetTemplate,
   type BudgetTemplateCreate,
   type BudgetTemplateCreateResponse,
   type TemplateUsageResponse,
 } from 'pulpe-shared';
-import { firstValueFrom, map } from 'rxjs';
-import { cachedMutation } from 'ngx-ziflux';
+import { firstValueFrom } from 'rxjs';
 import {
   BudgetTemplatesApi,
   injectTemplateListResource,
 } from '@core/budget-template';
-import { MONEY_KEYS, MoneyCache } from '@core/cache/money-cache';
+import { MoneyCache } from '@core/cache/money-cache';
 
 @Service({ autoProvided: false })
 export class BudgetTemplatesStore {
@@ -42,53 +40,6 @@ export class BudgetTemplatesStore {
     () => this.#templates().find((t) => t.isDefault) ?? null,
   );
 
-  readonly #deleteTemplateMutation = cachedMutation<
-    string,
-    void,
-    BudgetTemplate[]
-  >({
-    cache: this.#cache,
-    invalidateKeys: () => MONEY_KEYS,
-    mutationFn: (id) =>
-      this.#budgetTemplatesApi.delete$(id).pipe(map(() => void 0 as void)),
-    onMutate: (id) => {
-      const previous = this.budgetTemplates.value() ?? [];
-      this.budgetTemplates.update((data) =>
-        (data ?? []).filter((t) => t.id !== id),
-      );
-      return previous;
-    },
-    onError: (_err, _id, previous) => {
-      if (previous) this.budgetTemplates.set(previous);
-    },
-  });
-
-  readonly deleteTemplateError = computed(() =>
-    this.#deleteTemplateMutation.error(),
-  );
-
-  readonly #createTemplateMutation = cachedMutation<
-    BudgetTemplateCreate,
-    BudgetTemplateCreateResponse,
-    void
-  >({
-    cache: this.#cache,
-    mutationFn: (template) => this.#budgetTemplatesApi.create$(template),
-    invalidateKeys: () => MONEY_KEYS,
-    onSuccess: (response) => {
-      if (response.data.template) {
-        this.budgetTemplates.update((data) => [
-          ...(data ?? []),
-          response.data.template!,
-        ]);
-        this.#cache.set(['templates', 'details', response.data.template.id], {
-          template: response.data.template,
-          transactions: response.data.lines ?? [],
-        });
-      }
-    },
-  });
-
   refreshData(): void {
     this.budgetTemplates.reload();
   }
@@ -98,39 +49,41 @@ export class BudgetTemplatesStore {
   }
 
   async deleteTemplate(id: string): Promise<void> {
-    await this.#deleteTemplateMutation.mutate(id);
+    await firstValueFrom(this.#budgetTemplatesApi.delete$(id));
+    // Before the page goes back to the list, which paints its last known rows first.
+    this.budgetTemplates.update((templates) =>
+      (templates ?? []).filter((template) => template.id !== id),
+    );
+    this.#cache.written();
   }
 
-  // The answer gates deletion and propagation, so a stale entry is never
-  // served: an invalidated or aged usage count waits for the server.
+  /** Never kept: it decides what can be deleted, and any budget created elsewhere changes it. */
   async checkUsage(templateId: string): Promise<TemplateUsageResponse['data']> {
-    const cacheKey: string[] = ['templates', 'usage', templateId];
-    const cached = this.#cache.get<TemplateUsageResponse['data']>(cacheKey);
-    if (cached?.fresh) return cached.data;
-
-    return this.#cache.deduplicate(cacheKey, async () => {
-      const response = await firstValueFrom(
-        this.#budgetTemplatesApi.checkUsage$(templateId),
-      );
-      this.#cache.set(cacheKey, response.data);
-      return response.data;
-    });
+    const { data } = await firstValueFrom(
+      this.#budgetTemplatesApi.checkUsage$(templateId),
+    );
+    return data;
   }
 
   async addTemplate(
     template: BudgetTemplateCreate,
-  ): Promise<BudgetTemplateCreateResponse['data'] | undefined> {
+  ): Promise<BudgetTemplateCreateResponse['data']> {
     if (this.isTemplateLimitReached()) {
       throw new Error('Template limit reached');
     }
 
-    const result = await this.#createTemplateMutation.mutate(template);
-    if (!result) {
-      throw (
-        this.#createTemplateMutation.error() ??
-        new Error('Failed to create template')
-      );
-    }
-    return result.data;
+    const { data } = await firstValueFrom(
+      this.#budgetTemplatesApi.create$(template),
+    );
+    this.budgetTemplates.update((templates) => [
+      ...(templates ?? []),
+      data.template,
+    ]);
+    this.#cache.set(['templates', 'details', data.template.id], {
+      template: data.template,
+      transactions: data.lines,
+    });
+    this.#cache.written();
+    return data;
   }
 }

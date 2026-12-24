@@ -25,7 +25,6 @@ import { type BudgetTemplateDetailViewModel } from './services/template-details-
 import { BudgetTemplatesStore } from '../services/budget-templates-store';
 import { BudgetTemplatesDialogService } from '../budget-templates-dialog.service';
 import { TemplateDetailsStore } from './services/template-details-store';
-import { TemplateLineStore } from './services/template-line-store';
 import { Logger } from '@core/logging/logger';
 import { PulpeTitleStrategy } from '@core/routing/title-strategy';
 import { TransactionLabelPipe } from '@ui/transaction-display';
@@ -162,41 +161,9 @@ const mockStore = {
   netBalance: storeNetBalance,
   initializeTemplateId: vi.fn(),
   reloadTemplateDetails: vi.fn(),
-  checkUsage: vi.fn(),
-  rawDetails: computed(() => storeTemplateDetails()),
-  setDetails: vi.fn(),
-};
-
-const mockTemplateLineStore = {
-  createLine: vi
-    .fn<
-      (
-        templateId: string,
-        input: unknown,
-        propagate: boolean,
-      ) => Promise<unknown>
-    >()
-    .mockResolvedValue({ data: { propagation: null } }),
-  updateLine: vi
-    .fn<
-      (
-        templateId: string,
-        lineId: string,
-        input: unknown,
-        propagate: boolean,
-      ) => Promise<unknown>
-    >()
-    .mockResolvedValue({ data: { propagation: null } }),
-  deleteLine: vi
-    .fn<
-      (
-        templateId: string,
-        lineId: string,
-        propagate: boolean,
-      ) => Promise<unknown>
-    >()
-    .mockResolvedValue({ data: { propagation: null } }),
-  isLoading: signal(false),
+  createLine: vi.fn<TemplateDetailsStore['createLine']>(),
+  updateLine: vi.fn<TemplateDetailsStore['updateLine']>(),
+  deleteLine: vi.fn<TemplateDetailsStore['deleteLine']>(),
 };
 
 const mockDialog = { open: vi.fn() };
@@ -218,7 +185,6 @@ const mockBudgetTemplatesStore = {
   deleteTemplate: vi
     .fn<(templateId: string) => Promise<void>>()
     .mockResolvedValue(undefined),
-  deleteTemplateError: vi.fn().mockReturnValue(null),
 };
 const mockDialogService = {
   openDeleteConfirmation: vi.fn<(name: string) => Promise<boolean>>(),
@@ -263,7 +229,6 @@ describe('TemplateDetail', () => {
         TransactionLabelPipe,
         { provide: ActivatedRoute, useValue: mockRoute },
         { provide: TemplateDetailsStore, useValue: mockStore },
-        { provide: TemplateLineStore, useValue: mockTemplateLineStore },
         { provide: MatDialog, useValue: mockDialog },
         { provide: BudgetTemplatesStore, useValue: mockBudgetTemplatesStore },
         {
@@ -286,7 +251,6 @@ describe('TemplateDetail', () => {
           imports: [StubTemplateLinesGrid, StubBaseLoading, StubFinancialPills],
           providers: [
             { provide: TemplateDetailsStore, useValue: mockStore },
-            { provide: TemplateLineStore, useValue: mockTemplateLineStore },
             {
               provide: BudgetTemplatesDialogService,
               useValue: mockDialogService,
@@ -313,19 +277,12 @@ describe('TemplateDetail', () => {
       budgets: [],
     });
     mockBudgetTemplatesStore.deleteTemplate.mockResolvedValue(undefined);
-    mockBudgetTemplatesStore.deleteTemplateError.mockReturnValue(null);
     mockDialogService.openDeleteConfirmation.mockResolvedValue(false);
     mockDialogService.openUsageDialog.mockResolvedValue(undefined);
     mockDialogService.openPropagationDialog.mockResolvedValue('template-only');
-    mockTemplateLineStore.createLine.mockResolvedValue({
-      data: { propagation: null },
-    });
-    mockTemplateLineStore.updateLine.mockResolvedValue({
-      data: { propagation: null },
-    });
-    mockTemplateLineStore.deleteLine.mockResolvedValue({
-      data: { propagation: null },
-    });
+    mockStore.createLine.mockResolvedValue(null);
+    mockStore.updateLine.mockResolvedValue(null);
+    mockStore.deleteLine.mockResolvedValue(null);
     mockRoute.snapshot.paramMap.get.mockImplementation((key: string) =>
       key === 'templateId' ? 'template-123' : null,
     );
@@ -623,7 +580,7 @@ describe('TemplateDetail', () => {
       await fixture.componentInstance.handleAddLine();
 
       expect(mockDialog.open).not.toHaveBeenCalled();
-      expect(mockTemplateLineStore.createLine).not.toHaveBeenCalled();
+      expect(mockStore.createLine).not.toHaveBeenCalled();
     });
 
     it('should do nothing when template is null', async () => {
@@ -633,7 +590,7 @@ describe('TemplateDetail', () => {
       await fixture.componentInstance.handleAddLine();
 
       expect(mockDialog.open).not.toHaveBeenCalled();
-      expect(mockTemplateLineStore.createLine).not.toHaveBeenCalled();
+      expect(mockStore.createLine).not.toHaveBeenCalled();
     });
 
     it('should open EditTemplateLineDialog without a line (create mode)', async () => {
@@ -659,11 +616,7 @@ describe('TemplateDetail', () => {
       const fixture = await createFixture();
       await fixture.componentInstance.handleAddLine();
 
-      expect(mockTemplateLineStore.createLine).toHaveBeenCalledWith(
-        'template-123',
-        dialogResult,
-        false,
-      );
+      expect(mockStore.createLine).toHaveBeenCalledWith(dialogResult, false);
     });
 
     it('should not call createLine when dialog is cancelled', async () => {
@@ -672,7 +625,7 @@ describe('TemplateDetail', () => {
       const fixture = await createFixture();
       await fixture.componentInstance.handleAddLine();
 
-      expect(mockTemplateLineStore.createLine).not.toHaveBeenCalled();
+      expect(mockStore.createLine).not.toHaveBeenCalled();
     });
   });
 
@@ -684,7 +637,7 @@ describe('TemplateDetail', () => {
       await fixture.componentInstance.handleEditLine(mockLines[0]);
 
       expect(mockDialog.open).not.toHaveBeenCalled();
-      expect(mockTemplateLineStore.updateLine).not.toHaveBeenCalled();
+      expect(mockStore.updateLine).not.toHaveBeenCalled();
     });
 
     it('should do nothing when template is null', async () => {
@@ -694,7 +647,7 @@ describe('TemplateDetail', () => {
       await fixture.componentInstance.handleEditLine(mockLines[0]);
 
       expect(mockDialog.open).not.toHaveBeenCalled();
-      expect(mockTemplateLineStore.updateLine).not.toHaveBeenCalled();
+      expect(mockStore.updateLine).not.toHaveBeenCalled();
     });
 
     it('should open EditTemplateLineDialog with the existing line (edit mode)', async () => {
@@ -720,8 +673,7 @@ describe('TemplateDetail', () => {
       const fixture = await createFixture();
       await fixture.componentInstance.handleEditLine(mockLines[0]);
 
-      expect(mockTemplateLineStore.updateLine).toHaveBeenCalledWith(
-        'template-123',
+      expect(mockStore.updateLine).toHaveBeenCalledWith(
         'line-1',
         dialogResult,
         false,
@@ -734,7 +686,7 @@ describe('TemplateDetail', () => {
       const fixture = await createFixture();
       await fixture.componentInstance.handleEditLine(mockLines[0]);
 
-      expect(mockTemplateLineStore.updateLine).not.toHaveBeenCalled();
+      expect(mockStore.updateLine).not.toHaveBeenCalled();
     });
   });
 
@@ -746,7 +698,7 @@ describe('TemplateDetail', () => {
       await fixture.componentInstance.handleDeleteLine('line-1');
 
       expect(mockDialog.open).not.toHaveBeenCalled();
-      expect(mockTemplateLineStore.deleteLine).not.toHaveBeenCalled();
+      expect(mockStore.deleteLine).not.toHaveBeenCalled();
     });
 
     it('should do nothing when the line is not found', async () => {
@@ -755,7 +707,7 @@ describe('TemplateDetail', () => {
       await fixture.componentInstance.handleDeleteLine('unknown-id');
 
       expect(mockDialog.open).not.toHaveBeenCalled();
-      expect(mockTemplateLineStore.deleteLine).not.toHaveBeenCalled();
+      expect(mockStore.deleteLine).not.toHaveBeenCalled();
     });
 
     it('should open ConfirmationDialog with warn color', async () => {
@@ -779,11 +731,36 @@ describe('TemplateDetail', () => {
       const fixture = await createFixture();
       await fixture.componentInstance.handleDeleteLine('line-1');
 
-      expect(mockTemplateLineStore.deleteLine).toHaveBeenCalledWith(
-        'template-123',
-        'line-1',
-        false,
+      expect(mockStore.deleteLine).toHaveBeenCalledWith('line-1', false);
+    });
+
+    it('should say how far an accepted write reached', async () => {
+      mockDialog.open.mockReturnValue({ afterClosed: () => of(true) });
+      const propagation = {
+        mode: 'propagate' as const,
+        affectedBudgetIds: ['budget-1'],
+        affectedBudgetsCount: 1,
+      };
+      mockStore.deleteLine.mockResolvedValue(propagation);
+
+      const fixture = await createFixture();
+      await fixture.componentInstance.handleDeleteLine('line-1');
+
+      expect(mockDialogService.notifyMutationSuccess).toHaveBeenCalledWith(
+        'template.lineDeleteSuccess',
+        propagation,
       );
+    });
+
+    it('should say a refused write failed, and announce no success', async () => {
+      mockDialog.open.mockReturnValue({ afterClosed: () => of(true) });
+      mockStore.deleteLine.mockRejectedValue(new Error('refused'));
+
+      const fixture = await createFixture();
+      await fixture.componentInstance.handleDeleteLine('line-1');
+
+      expect(mockDialogService.notifyMutationError).toHaveBeenCalledOnce();
+      expect(mockDialogService.notifyMutationSuccess).not.toHaveBeenCalled();
     });
 
     it('should not call deleteLine when confirmation is cancelled', async () => {
@@ -792,7 +769,7 @@ describe('TemplateDetail', () => {
       const fixture = await createFixture();
       await fixture.componentInstance.handleDeleteLine('line-1');
 
-      expect(mockTemplateLineStore.deleteLine).not.toHaveBeenCalled();
+      expect(mockStore.deleteLine).not.toHaveBeenCalled();
     });
   });
 
@@ -864,7 +841,7 @@ describe('TemplateDetail', () => {
     it('should show the error snackbar and log when the delete mutation fails', async () => {
       mockDialogService.openDeleteConfirmation.mockResolvedValue(true);
       const deleteError = new Error('boom');
-      mockBudgetTemplatesStore.deleteTemplateError.mockReturnValue(deleteError);
+      mockBudgetTemplatesStore.deleteTemplate.mockRejectedValue(deleteError);
 
       const fixture = await createFixture();
       const router = TestBed.inject(Router);

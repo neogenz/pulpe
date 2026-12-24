@@ -45,7 +45,7 @@ describe('ConnectionsStore cache wiring', () => {
   it('reuses root connection metadata and removes revoked access from that cache', async () => {
     expect(store.connections()).toEqual([connection]);
     expect(getConnections$).not.toHaveBeenCalled();
-    expect(await store.revoke(connection.id)).toBeNull();
+    await store.revoke(connection.id);
     expect(revoke$).toHaveBeenCalledWith(connection.id);
     expect(store.connections()).toEqual([]);
     expect(cache.get(['connections'])?.data).toEqual([]);
@@ -53,9 +53,7 @@ describe('ConnectionsStore cache wiring', () => {
 
   it('preserves the card if revocation fails', async () => {
     revoke$.mockReturnValueOnce(throwError(() => new Error('Unavailable')));
-    expect(await store.revoke(connection.id)).toBe(
-      'settings.connections.revokeError',
-    );
+    await expect(store.revoke(connection.id)).rejects.toThrow('Unavailable');
     expect(store.connections()).toEqual([connection]);
     expect(cache.get(['connections'])?.data).toEqual([connection]);
   });

@@ -6,6 +6,7 @@ import {
 } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { type TransactionCreate } from 'pulpe-shared';
 
@@ -20,7 +21,7 @@ export interface CreateAllocatedTransactionDialogData extends CreateAllocatedTra
    * ferme que sur `null` (succès). Un refus (solde d'objectif insuffisant)
    * renvoie sa raison localisée et la saisie reste à l'écran, intacte.
    */
-  submit: (transaction: TransactionCreate) => Promise<string | null>;
+  submit: (transaction: TransactionCreate) => Promise<void>;
 }
 
 /** The amount field, which a withdrawal realization opens on and selects. */
@@ -94,6 +95,7 @@ export class CreateAllocatedTransactionDialog {
   protected readonly form =
     viewChild.required<CreateAllocatedTransactionForm>('form');
 
+  readonly #errorLocalizer = inject(ApiErrorLocalizer);
   protected readonly isSubmitting = signal(false);
   protected readonly submitError = signal<string | null>(null);
 
@@ -132,12 +134,10 @@ export class CreateAllocatedTransactionDialog {
     this.isSubmitting.set(true);
     this.submitError.set(null);
     try {
-      const error = await this.data.submit(tx);
-      if (error) {
-        this.submitError.set(error);
-        return;
-      }
+      await this.data.submit(tx);
       this.#dialogRef.close(tx);
+    } catch (error) {
+      this.submitError.set(this.#errorLocalizer.localizeApiError(error));
     } finally {
       this.isSubmitting.set(false);
     }

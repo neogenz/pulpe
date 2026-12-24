@@ -129,12 +129,12 @@ export default class Connections {
     });
     if ((await firstValueFrom(dialogRef.afterClosed())) !== true) return;
 
-    const failure = await this.store.revoke(connection.id);
+    const outcome = await this.store.revoke(connection.id).then(
+      () => 'settings.connections.revokeSuccess',
+      () => 'settings.connections.revokeError',
+    );
     this.#toasts.show(
-      this.#transloco.translate(
-        failure ?? 'settings.connections.revokeSuccess',
-        { client: connection.clientName },
-      ),
+      this.#transloco.translate(outcome, { client: connection.clientName }),
       { action: null, duration: 4000 },
     );
   }

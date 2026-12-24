@@ -38,7 +38,9 @@ import { UserSettingsStore } from '@core/user-settings';
 import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { TransactionApi } from '@core/transaction/transaction-api';
 import { firstValueFrom, of } from 'rxjs';
+import { ApiError } from '@core/api/api-error';
 import {
+  API_ERROR_CODES,
   FEATURE_FLAGS,
   transactionUpdateSchema,
   type BudgetLine,
@@ -51,6 +53,15 @@ import { BudgetDetailsDialogService } from '../budget-details-dialog.service';
 import { BudgetDetailsStore } from '../store/budget-details-store';
 
 registerLocaleData(localeDE);
+
+const REFUSAL = new ApiError(
+  'refused',
+  API_ERROR_CODES.SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE,
+  422,
+  undefined,
+);
+const MOTIVE =
+  "Cet objectif n'a pas assez d'argent pour ce montant — vérifie le disponible affiché";
 
 const mockStorageService = {
   get: (key: string) =>
@@ -136,18 +147,16 @@ function createMockStore(): MockStore {
     deleteBudgetLine: vi.fn(),
     deleteTransaction: vi.fn(),
     resetBudgetLineFromTemplate: vi.fn(),
-    spreadExistingBudgetLine: vi.fn().mockResolvedValue({}),
-    // A mutation now answers with its refusal motive, so `null` is its success.
-    postponeBudgetLine: vi.fn().mockResolvedValue(null),
-    postponeTransaction: vi.fn().mockResolvedValue(null),
-    // The 3 check mutations answer with a 3-way outcome; `applied` is their default success.
+    spreadExistingBudgetLine: vi.fn(),
+    postponeBudgetLine: vi.fn(),
+    postponeTransaction: vi.fn(),
     toggleCheck: vi.fn().mockResolvedValue({ status: 'applied' }),
     toggleTransactionCheck: vi.fn().mockResolvedValue({ status: 'applied' }),
     checkAllAllocatedTransactions: vi
       .fn()
       .mockResolvedValue({ status: 'applied' }),
-    createAllocatedTransaction: vi.fn(),
-    updateTransaction: vi.fn(),
+    createAllocatedTransaction: vi.fn().mockResolvedValue(undefined),
+    updateTransaction: vi.fn().mockResolvedValue(undefined),
     createSavingsWithdrawal: vi.fn(),
     deleteSavingsWithdrawal: vi.fn(),
   };
@@ -384,8 +393,6 @@ describe('BudgetItemsContainer — deleting and postponing in a separated sectio
       transactions: [createMockTransaction({ id: MENUISIER })],
     }));
     mockStore.budgetDetails.set({ budgetLines: [], transactions: [] });
-    mockStore.deleteTransaction.mockResolvedValue(null);
-    mockStore.postponeTransaction.mockResolvedValue(null);
     const dialog = createMockDialogService();
     dialog.confirmDelete.mockResolvedValue(true);
     dialog.confirmPostpone.mockResolvedValue(true);
@@ -712,7 +719,9 @@ describe('BudgetItemsContainer — orchestration', () => {
       value: spread,
     });
     mockStore.createBudgetLineSpread.mockResolvedValue({
-      data: { lines: [], createdBudgets: [], skippedMonths: [] },
+      lines: [],
+      createdBudgets: [],
+      skippedMonths: [],
     });
 
     await component.openAddBudgetLineDialog();
@@ -724,14 +733,12 @@ describe('BudgetItemsContainer — orchestration', () => {
   it('shows the server motive when a postpone is refused', async () => {
     mockDialogService.confirmPostpone.mockResolvedValue(true);
     mockStore.nextMonthLabel.set('septembre 2026');
-    mockStore.postponeBudgetLine.mockResolvedValue(
-      'Le mois suivant est déjà clôturé',
-    );
+    mockStore.postponeBudgetLine.mockRejectedValue(REFUSAL);
 
     await component['handlePostponeBudgetLine']('line-1');
 
     expect(mockSnackBar.open).toHaveBeenCalledWith(
-      'Le mois suivant est déjà clôturé',
+      MOTIVE,
       expect.anything(),
       expect.objectContaining({ panelClass: expect.anything() }),
     );
@@ -754,7 +761,6 @@ describe('BudgetItemsContainer — orchestration', () => {
 describe('BudgetItemsContainer — a refused gesture speaks for itself', () => {
   const LINE_ID = '55555555-5555-4555-8555-555555555555';
   const TX_ID = '66666666-6666-4666-8666-666666666666';
-  const MOTIVE = 'Le mois est clôturé';
 
   const CHECKED_AT = '2026-01-10T10:00:00.000Z';
   let mockStore: MockStore;
@@ -770,8 +776,10 @@ describe('BudgetItemsContainer — a refused gesture speaks for itself', () => {
     arrange: () => void;
     act: () => Promise<void>;
     confirmation?: string;
-    // The 3 check mutations answer with a 3-way CheckOutcome, not `string | null`.
+    // The 3 checks answer with a CheckOutcome: a refusal is not an exception.
     isCheckOutcome?: boolean;
+    /** Text shown whatever the server said. */
+    fixedMotive?: string;
   }[] = [
     {
       name: 'deleting a transaction',
@@ -801,6 +809,7 @@ describe('BudgetItemsContainer — a refused gesture speaks for itself', () => {
         mockDialogService.confirmDelete.mockResolvedValue(true);
       },
       act: () => component['handleDeleteItem'](LINE_ID),
+      fixedMotive: 'Erreur lors de la suppression de la prévision',
     },
     {
       name: 'checking a transaction',
@@ -884,17 +893,17 @@ describe('BudgetItemsContainer — a refused gesture speaks for itself', () => {
 
   it.each(gestures)(
     'reports the server motive and nothing else when $name is refused',
-    async ({ mutation, arrange, act, isCheckOutcome }) => {
+    async ({ mutation, arrange, act, isCheckOutcome, fixedMotive }) => {
       arrange();
-      mutation().mockResolvedValue(
-        isCheckOutcome ? { status: 'failed', reason: MOTIVE } : MOTIVE,
-      );
+      if (isCheckOutcome)
+        mutation().mockResolvedValue({ status: 'failed', reason: MOTIVE });
+      else mutation().mockRejectedValue(REFUSAL);
 
       await act();
 
       expect(mockSnackBar.open).toHaveBeenCalledTimes(1);
       expect(mockSnackBar.open).toHaveBeenCalledWith(
-        MOTIVE,
+        fixedMotive ?? MOTIVE,
         'Fermer',
         expect.objectContaining({
           panelClass: ['pulpe-snackbar-error'],
@@ -910,7 +919,7 @@ describe('BudgetItemsContainer — a refused gesture speaks for itself', () => {
     mockDialogService.openSpreadExisting.mockResolvedValue({
       periods: [{ year: 2026, month: 2 }],
     });
-    mockStore.spreadExistingBudgetLine.mockResolvedValue({ error: MOTIVE });
+    mockStore.spreadExistingBudgetLine.mockRejectedValue(REFUSAL);
 
     await component['handleSpreadBudgetLine'](component.budgetLineItems()[0]);
 
@@ -925,9 +934,8 @@ describe('BudgetItemsContainer — a refused gesture speaks for itself', () => {
 
   it.each(gestures.filter((gesture) => gesture.confirmation))(
     'keeps the confirmation of $name when it goes through',
-    async ({ mutation, arrange, act, confirmation }) => {
+    async ({ arrange, act, confirmation }) => {
       arrange();
-      mutation().mockResolvedValue(null);
 
       await act();
 
@@ -968,12 +976,11 @@ describe('BudgetItemsContainer — editing a transaction (PUL-329)', () => {
   it('supplies a submit closure that routes straight to this transaction’s mutation', async () => {
     const transaction = createMockTransaction({ id: TX_ID });
     const update = { amount: 42 } as TransactionUpdate;
-    mockStore.updateTransaction.mockResolvedValue(null);
     mockDialogService.openEditAllocatedTransactionDialog.mockImplementation(
       async (
         _tx: unknown,
         _period: unknown,
-        submit: (u: TransactionUpdate) => Promise<string | null>,
+        submit: (u: TransactionUpdate) => Promise<void>,
       ) => submit(update).then(() => update),
     );
 
@@ -1000,14 +1007,14 @@ describe('BudgetItemsContainer — editing a transaction (PUL-329)', () => {
   it('shows no toast when the dialog stays open (a 422 refusal never resolves as a close)', async () => {
     const transaction = createMockTransaction({ id: TX_ID });
     const update = { amount: 42 } as TransactionUpdate;
-    mockStore.updateTransaction.mockResolvedValue('Solde insuffisant');
+    mockStore.updateTransaction.mockRejectedValue(REFUSAL);
     mockDialogService.openEditAllocatedTransactionDialog.mockImplementation(
       async (
         _tx: unknown,
         _period: unknown,
-        submit: (u: TransactionUpdate) => Promise<string | null>,
+        submit: (u: TransactionUpdate) => Promise<void>,
       ) => {
-        await submit(update);
+        await expect(submit(update)).rejects.toBe(REFUSAL);
         // A refused mutation keeps the dialog open — it never resolves as a close.
         return undefined;
       },
@@ -1071,7 +1078,6 @@ describe('BudgetItemsContainer — pointing an announced withdrawal (PUL-329 v2)
   });
 
   it('should create a pointed real income for the rest when switched on', async () => {
-    mockStore.createAllocatedTransaction.mockResolvedValue(null);
     setDetails([createMockTransaction({ budgetLineId: LINE_ID, amount: 300 })]);
 
     await component['handleToggleCheck'](LINE_ID);
@@ -1092,9 +1098,7 @@ describe('BudgetItemsContainer — pointing an announced withdrawal (PUL-329 v2)
   });
 
   it('should fall back to the prefilled entry when the realization is refused', async () => {
-    mockStore.createAllocatedTransaction.mockResolvedValue(
-      'Ce montant dépasse ce que contient l’objectif.',
-    );
+    mockStore.createAllocatedTransaction.mockRejectedValue(REFUSAL);
 
     await component['handleToggleCheck'](LINE_ID);
 
@@ -1116,7 +1120,6 @@ describe('BudgetItemsContainer — pointing an announced withdrawal (PUL-329 v2)
     });
     setDetails([realization]);
     mockDialogService.confirmUnrealizeWithdrawal.mockResolvedValue(true);
-    mockStore.deleteTransaction.mockResolvedValue(null);
 
     await component['handleToggleCheck'](LINE_ID);
 
@@ -1175,13 +1178,12 @@ describe('BudgetItemsContainer — pointing an announced withdrawal (PUL-329 v2)
 
   it('should supply a submit closure that routes straight to the create mutation', async () => {
     const created = { name: 'Apport cuisine', amount: 500 };
-    mockStore.createAllocatedTransaction.mockResolvedValue(null);
     mockDialogService.openCreateAllocatedTransactionDialog.mockImplementation(
       async (
         _line: unknown,
         _isMobile: unknown,
         _period: unknown,
-        submit: (tx: unknown) => Promise<string | null>,
+        submit: (tx: unknown) => Promise<void>,
       ) => submit(created).then(() => created),
     );
 
@@ -1196,17 +1198,17 @@ describe('BudgetItemsContainer — pointing an announced withdrawal (PUL-329 v2)
   });
 
   it('should show no toast when a refusal keeps the dialog open', async () => {
-    mockStore.createAllocatedTransaction.mockResolvedValue(
-      'Ce montant dépasse ce que contient l’objectif.',
-    );
+    mockStore.createAllocatedTransaction.mockRejectedValue(REFUSAL);
     mockDialogService.openCreateAllocatedTransactionDialog.mockImplementation(
       async (
         _line: unknown,
         _isMobile: unknown,
         _period: unknown,
-        submit: (tx: unknown) => Promise<string | null>,
+        submit: (tx: unknown) => Promise<void>,
       ) => {
-        await submit({ name: 'Apport cuisine', amount: 500 });
+        await expect(
+          submit({ name: 'Apport cuisine', amount: 500 }),
+        ).rejects.toBe(REFUSAL);
         // A refused mutation keeps the dialog open — it never resolves as a close.
         return undefined;
       },
@@ -1463,10 +1465,10 @@ describe('BudgetItemsContainer — PATCH transaction body contract', () => {
       async (
         _tx: unknown,
         _period: unknown,
-        submit: (u: TransactionUpdate) => Promise<string | null>,
+        submit: (u: TransactionUpdate) => Promise<void>,
       ) => {
-        const error = await submit(update);
-        return error ? undefined : update;
+        await submit(update);
+        return update;
       },
     );
 

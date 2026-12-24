@@ -109,11 +109,6 @@ export default class SavingsGoalsListPage {
 
   protected async onCreate(): Promise<void> {
     const result = await this.#dialogs.openCreate();
-    if (!result) return;
-    try {
-      await this.store.addGoal(result);
-    } catch (error) {
-      this.#toasts.error(error);
-    }
+    if (result) await this.#toasts.attempt(() => this.store.addGoal(result));
   }
 }

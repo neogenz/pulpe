@@ -7,9 +7,6 @@ import { BudgetTemplatesStore } from './budget-templates-store';
 import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
 import type { BudgetTemplate, BudgetTemplateCreate } from 'pulpe-shared';
 import { MoneyCache } from '@core/cache/money-cache';
-import { BudgetApi } from '@core/budget/budget-api';
-import { Logger } from '@core/logging/logger';
-import { TemplateStore } from '@app/feature/budget/budget-list/create-budget/services/template-store';
 
 describe('BudgetTemplatesStore', () => {
   let store: BudgetTemplatesStore;
@@ -405,91 +402,49 @@ describe('BudgetTemplatesStore', () => {
   });
 
   describe('Template Deletion', () => {
-    it('should delete template via mutation with optimistic update', async () => {
-      mockApi.delete$ = vi
-        .fn()
-        .mockReturnValue(of({ success: true, data: null }));
-
+    it('should leave the list without the template once the server deleted it', async () => {
+      mockApi.delete$ = vi.fn().mockReturnValue(of({ success: true }));
       await new Promise((resolve) => setTimeout(resolve, 100));
 
-      const initialCount = store.templateCount();
-
-      store.deleteTemplate('template-2');
-
-      // Optimistic update happens synchronously via onMutate
-      expect(store.templateCount()).toBe(initialCount - 1);
-      expect(
-        store.budgetTemplates.value()?.find((t) => t.id === 'template-2'),
-      ).toBeFalsy();
-
-      // Wait for mutation to complete
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await store.deleteTemplate('template-2');
 
       expect(mockApi.delete$).toHaveBeenCalledWith('template-2');
+      const cached = TestBed.inject(MoneyCache).get<BudgetTemplate[]>([
+        'templates',
+        'list',
+      ]);
+      expect(cached?.data.map(({ id }) => id)).toEqual(['template-1']);
+      expect(cached?.fresh).toBe(false);
+    });
+
+    it('should keep the template when the server refuses', async () => {
+      mockApi.delete$ = vi
+        .fn()
+        .mockReturnValue(throwError(() => new Error('refused')));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
+      await expect(store.deleteTemplate('template-2')).rejects.toThrow(
+        'refused',
+      );
+
+      expect(store.templateCount()).toBe(2);
     });
   });
 
-  describe('checkUsage', () => {
-    it('should call the API and cache the response on first call', async () => {
-      const usageData = {
-        isUsed: true,
-        budgetCount: 1,
-        budgets: [
-          { id: 'budget-1', month: 4, year: 2026, description: 'April' },
-        ],
-      };
-      mockApi.checkUsage$ = vi
-        .fn()
-        .mockReturnValue(of({ success: true, data: usageData }));
+  it('should ask the server at each usage check: the answer allows a deletion', async () => {
+    const unused = { isUsed: false, budgetCount: 0, budgets: [] };
+    const used = {
+      isUsed: true,
+      budgetCount: 1,
+      budgets: [{ id: 'budget-1', month: 4, year: 2026, description: 'April' }],
+    };
+    mockApi.checkUsage$ = vi
+      .fn()
+      .mockReturnValueOnce(of({ success: true, data: unused }))
+      .mockReturnValueOnce(of({ success: true, data: used }));
 
-      const result = await store.checkUsage('template-1');
-
-      expect(result).toEqual(usageData);
-      expect(mockApi.checkUsage$).toHaveBeenCalledTimes(1);
-      expect(
-        TestBed.inject(MoneyCache).get(['templates', 'usage', 'template-1']),
-      ).toEqual({ data: usageData, fresh: true });
-    });
-
-    it('should return fresh cached data without calling the API', async () => {
-      const usageData = {
-        isUsed: false,
-        budgetCount: 0,
-        budgets: [],
-      };
-      TestBed.inject(MoneyCache).set(
-        ['templates', 'usage', 'template-1'],
-        usageData,
-      );
-      mockApi.checkUsage$ = vi.fn();
-
-      const result = await store.checkUsage('template-1');
-
-      expect(result).toEqual(usageData);
-      expect(mockApi.checkUsage$).not.toHaveBeenCalled();
-    });
-
-    it('should wait for fresh data instead of serving a stale entry', async () => {
-      const staleData = { isUsed: false, budgetCount: 0, budgets: [] };
-      const freshData = {
-        isUsed: true,
-        budgetCount: 1,
-        budgets: [
-          { id: 'budget-1', month: 4, year: 2026, description: 'April' },
-        ],
-      };
-      const cache = TestBed.inject(MoneyCache);
-      cache.set(['templates', 'usage', 'template-1'], staleData);
-      cache.written();
-      mockApi.checkUsage$ = vi
-        .fn()
-        .mockReturnValue(of({ success: true, data: freshData }));
-
-      const result = await store.checkUsage('template-1');
-
-      expect(result).toEqual(freshData);
-      expect(mockApi.checkUsage$).toHaveBeenCalledWith('template-1');
-    });
+    expect(await store.checkUsage('template-1')).toEqual(unused);
+    expect(await store.checkUsage('template-1')).toEqual(used);
   });
 
   describe('Data Refresh', () => {
@@ -519,74 +474,5 @@ describe('BudgetTemplatesStore', () => {
       expect(store.budgetTemplates.error()).toBeTruthy();
       expect(store.budgetTemplates.status()).toBe('error');
     });
-  });
-});
-
-describe('BudgetTemplatesStore usage after budget creation', () => {
-  const unusedTemplate = { isUsed: false, budgetCount: 0, budgets: [] };
-  const usedTemplate = {
-    isUsed: true,
-    budgetCount: 1,
-    budgets: [{ id: 'budget-1', month: 4, year: 2026, description: 'April' }],
-  };
-
-  let templatesStore: BudgetTemplatesStore;
-  let templateStore: TemplateStore;
-  let checkUsage$: ReturnType<typeof vi.fn>;
-
-  beforeEach(() => {
-    checkUsage$ = vi
-      .fn()
-      .mockReturnValueOnce(of({ success: true, data: unusedTemplate }))
-      .mockReturnValueOnce(of({ success: true, data: usedTemplate }));
-
-    TestBed.configureTestingModule({
-      providers: [
-        provideZonelessChangeDetection(),
-        BudgetTemplatesStore,
-        TemplateStore,
-        {
-          provide: BudgetTemplatesApi,
-          useFactory: () => ({
-            getAll$: vi.fn().mockReturnValue(of({ success: true, data: [] })),
-            getTemplateTransactions$: vi
-              .fn()
-              .mockReturnValue(of({ success: true, data: [] })),
-            checkUsage$,
-          }),
-        },
-        {
-          provide: BudgetApi,
-          useValue: {
-            createBudget$: vi
-              .fn()
-              .mockReturnValue(of({ budget: { id: 'budget-1' } })),
-          },
-        },
-        {
-          provide: Logger,
-          useValue: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-        },
-      ],
-    });
-
-    templatesStore = TestBed.inject(BudgetTemplatesStore);
-    templateStore = TestBed.inject(TemplateStore);
-  });
-
-  it('should not return a stale usage count once a budget uses the template', async () => {
-    expect(await templatesStore.checkUsage('template-1')).toEqual(
-      unusedTemplate,
-    );
-
-    await templateStore.createBudget({
-      month: 4,
-      year: 2026,
-      description: 'April',
-      templateId: 'template-1',
-    });
-
-    expect(await templatesStore.checkUsage('template-1')).toEqual(usedTemplate);
-    expect(checkUsage$).toHaveBeenCalledTimes(2);
   });
 });

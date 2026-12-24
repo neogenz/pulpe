@@ -360,6 +360,26 @@ describe('SavingsGoalStore', () => {
     expect(areMonthsAged()).toBe(true);
   });
 
+  it('takes back only the goal a refused edit touched', async () => {
+    const refused = new Subject<never>();
+    const accepted = makeGoal({ id: 'goal-2', status: 'PAUSED' });
+    mockApi.update$ = vi
+      .fn()
+      .mockReturnValueOnce(refused)
+      .mockReturnValueOnce(of({ data: accepted, success: true }));
+    await settle();
+
+    const first = store.editGoal('goal-1', { status: 'COMPLETED' });
+    await store.editGoal('goal-2', { status: 'PAUSED' });
+    refused.error(new Error('update failed'));
+
+    await expect(first).rejects.toThrow('update failed');
+    expect(store.goals().map(({ id, status }) => [id, status])).toEqual([
+      ['goal-1', 'ACTIVE'],
+      ['goal-2', 'PAUSED'],
+    ]);
+  });
+
   it('editGoal rolls back the optimistic change on error', async () => {
     mockApi.update$ = vi
       .fn()
@@ -370,6 +390,7 @@ describe('SavingsGoalStore', () => {
       store.editGoal('goal-1', { status: 'PAUSED' }),
     ).rejects.toThrow();
     expect(store.goals().find((g) => g.id === 'goal-1')?.status).toBe('ACTIVE');
+    expect(areMonthsAged()).toBe(false);
   });
 
   it('fetchDeletionImpact always requests a fresh impact', async () => {
@@ -552,34 +573,6 @@ describe('SavingsGoalStore', () => {
     await settle();
     store.setSelectedGoalId('goal-2');
     expect(store.selectedGoal()?.name).toBe('Voiture');
-  });
-
-  it('completeGoal PATCHes status COMPLETED', async () => {
-    const updated = makeGoal({ id: 'goal-1', status: 'COMPLETED' });
-    mockApi.update$ = vi
-      .fn()
-      .mockReturnValue(of({ data: updated, success: true }));
-    await settle();
-
-    await store.completeGoal('goal-1');
-
-    expect(mockApi.update$).toHaveBeenCalledWith('goal-1', {
-      status: 'COMPLETED',
-    });
-  });
-
-  it('reopenGoal PATCHes status ACTIVE', async () => {
-    const updated = makeGoal({ id: 'goal-1', status: 'ACTIVE' });
-    mockApi.update$ = vi
-      .fn()
-      .mockReturnValue(of({ data: updated, success: true }));
-    await settle();
-
-    await store.reopenGoal('goal-1');
-
-    expect(mockApi.update$).toHaveBeenCalledWith('goal-1', {
-      status: 'ACTIVE',
-    });
   });
 });
 

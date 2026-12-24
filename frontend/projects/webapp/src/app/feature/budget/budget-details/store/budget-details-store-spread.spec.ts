@@ -15,7 +15,6 @@ import { TransactionImportApi } from '../transaction-import/transaction-import-a
 import { BudgetApi } from '@core/budget/budget-api';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
 import { ApiError } from '@core/api/api-error';
-import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { Logger } from '@core/logging/logger';
 import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { PostHogService } from '@core/analytics/posthog';
@@ -208,17 +207,10 @@ describe('BudgetDetailsStore — spread réalisé tracker', () => {
   });
 
   describe('spread mutation error mapping', () => {
-    it('routes a typed ApiError through the localizer instead of a blanket message', async () => {
-      // Arrange
-      const localizer = TestBed.inject(ApiErrorLocalizer);
-      const localizeSpy = vi.spyOn(localizer, 'localizeApiError');
-
-      // Act
-      const outcome = await store.createBudgetLineSpread(SPREAD_INPUT);
-
-      // Assert
-      expect(localizeSpy).toHaveBeenCalledWith(recalcError);
-      expect(outcome.error).toBe(localizer.localizeApiError(recalcError));
+    it('hands the refusal back and leaves the page up', async () => {
+      await expect(store.createBudgetLineSpread(SPREAD_INPUT)).rejects.toBe(
+        recalcError,
+      );
       expect(store.error()).toBeUndefined();
     });
   });

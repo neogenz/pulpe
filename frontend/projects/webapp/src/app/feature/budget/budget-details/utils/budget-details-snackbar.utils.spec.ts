@@ -7,6 +7,8 @@ import type {
   BudgetLineSpreadCreate,
   Transaction,
 } from 'pulpe-shared';
+import { ApiError } from '@core/api/api-error';
+import type { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import type { Toasts } from '@core/toasts/toasts';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import {
@@ -281,6 +283,9 @@ describe('computeEnvelopeSnackbarMessage', () => {
 });
 
 describe('submitSpreadWithRetry', () => {
+  const localizer = {
+    localizeApiError: (error: Error) => error.message,
+  } as unknown as ApiErrorLocalizer;
   const spreadValue: BudgetLineSpreadCreate = {
     name: 'Prime assurance',
     kind: 'expense',
@@ -297,10 +302,18 @@ describe('submitSpreadWithRetry', () => {
       .mockReturnValue({ onAction: () => new Subject<void>() });
     const toasts = { show } as unknown as Toasts;
     const create = vi.fn().mockResolvedValue({
-      data: { lines: [{}], createdBudgets: [], skippedMonths: [] },
+      lines: [{}],
+      createdBudgets: [],
+      skippedMonths: [],
     });
 
-    await submitSpreadWithRetry(spreadValue, create, toasts, transloco);
+    await submitSpreadWithRetry(
+      spreadValue,
+      create,
+      toasts,
+      transloco,
+      localizer,
+    );
 
     expect(create).toHaveBeenCalledTimes(1);
     expect(create).toHaveBeenCalledWith(spreadValue);
@@ -312,12 +325,18 @@ describe('submitSpreadWithRetry', () => {
     const action$ = new Subject<void>();
     const show = vi.fn().mockReturnValue({ onAction: () => action$ });
     const toasts = { show } as unknown as Toasts;
-    const create = vi.fn().mockResolvedValue({ retryable: true });
+    const create = vi.fn().mockRejectedValue(new Error('Connexion perdue'));
 
-    await submitSpreadWithRetry(spreadValue, create, toasts, transloco);
+    await submitSpreadWithRetry(
+      spreadValue,
+      create,
+      toasts,
+      transloco,
+      localizer,
+    );
 
     expect(create).toHaveBeenCalledTimes(1);
-    expect(show).toHaveBeenLastCalledWith('budgetLine.spread.error', {
+    expect(show).toHaveBeenLastCalledWith('Connexion perdue', {
       action: 'common.retry',
       duration: 8000,
     });
@@ -337,12 +356,24 @@ describe('submitSpreadWithRetry', () => {
     const action$ = new Subject<void>();
     const show = vi.fn().mockReturnValue({ onAction: () => action$ });
     const toasts = { show } as unknown as Toasts;
-    const create = vi.fn().mockResolvedValue({
-      error: "Cette épargne dépasse l'horizon de ton objectif",
-      retryable: false,
-    });
+    const create = vi
+      .fn()
+      .mockRejectedValue(
+        new ApiError(
+          "Cette épargne dépasse l'horizon de ton objectif",
+          undefined,
+          422,
+          undefined,
+        ),
+      );
 
-    await submitSpreadWithRetry(spreadValue, create, toasts, transloco);
+    await submitSpreadWithRetry(
+      spreadValue,
+      create,
+      toasts,
+      transloco,
+      localizer,
+    );
 
     expect(show).toHaveBeenLastCalledWith(
       "Cette épargne dépasse l'horizon de ton objectif",

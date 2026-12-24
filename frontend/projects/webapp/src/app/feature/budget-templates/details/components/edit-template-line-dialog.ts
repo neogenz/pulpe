@@ -16,7 +16,7 @@ import {
   type TransactionKind,
 } from 'pulpe-shared';
 import { editTemplateLineFromFormSchema } from './edit-template-line-dialog.schema';
-import type { TemplateLineFormInput } from '../services/template-line-store';
+import type { TemplateLineFormInput } from '../services/template-details-store';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { FinancialKindDirective } from '@ui/financial-kind';
 import {

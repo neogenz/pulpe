@@ -29,7 +29,7 @@ import {
   EditTemplateLineDialog,
   type EditTemplateLineDialogData,
 } from './edit-template-line-dialog';
-import type { TemplateLineFormInput } from '../services/template-line-store';
+import type { TemplateLineFormInput } from '../services/template-details-store';
 
 const DIRECTIONAL_LABELS = {
   expense: 'Payé depuis',

@@ -239,8 +239,6 @@ describe('SavingsGoalDetailPage', () => {
   const isWithdrawalsLoadingSig = signal(false);
   const withdrawalsErrorSig = signal<unknown>(null);
 
-  const completeGoal = vi.fn().mockResolvedValue(makeGoal());
-  const reopenGoal = vi.fn().mockResolvedValue(makeGoal());
   const reloadProgress = vi.fn();
   const reloadWithdrawals = vi.fn();
   const refresh = vi.fn();
@@ -278,8 +276,6 @@ describe('SavingsGoalDetailPage', () => {
     reloadProgress,
     reloadWithdrawals,
     refresh,
-    completeGoal,
-    reopenGoal,
     editGoal: vi.fn().mockResolvedValue(makeGoal()),
     deleteGoal: vi.fn().mockResolvedValue(undefined),
     fetchFutureLines: vi.fn().mockResolvedValue([]),
@@ -611,7 +607,9 @@ describe('SavingsGoalDetailPage', () => {
     query('savings-goal-mark-completed-button').nativeElement.click();
     await Promise.resolve();
 
-    expect(completeGoal).toHaveBeenCalledWith('goal-1');
+    expect(mockStore.editGoal).toHaveBeenCalledWith('goal-1', {
+      status: 'COMPLETED',
+    });
   });
 
   it('shows « Ré-ouvrir » for a COMPLETED goal and reopens on click', async () => {
@@ -624,7 +622,9 @@ describe('SavingsGoalDetailPage', () => {
     reopen.nativeElement.click();
     await Promise.resolve();
 
-    expect(reopenGoal).toHaveBeenCalledWith('goal-1');
+    expect(mockStore.editGoal).toHaveBeenCalledWith('goal-1', {
+      status: 'ACTIVE',
+    });
   });
 
   it.each([
@@ -1561,15 +1561,16 @@ describe('SavingsGoalDetailPage', () => {
       }),
     );
     mockDialogs.openApplyPlan.mockResolvedValueOnce(true);
-    mockStore.applyPlan.mockRejectedValueOnce(
-      new ApiError(
+    // The store reads the goal again after a refused plan.
+    mockStore.applyPlan.mockImplementationOnce(async () => {
+      isProgressLoadingSig.set(true);
+      throw new ApiError(
         'Stale plan',
         API_ERROR_CODES.SAVINGS_GOAL_PLAN_CONFLICT,
         409,
         null,
-      ),
-    );
-    reloadProgress.mockImplementationOnce(() => isProgressLoadingSig.set(true));
+      );
+    });
     fixture.detectChanges();
 
     component['simulator'].enter();
@@ -1584,8 +1585,6 @@ describe('SavingsGoalDetailPage', () => {
     expect(
       fixture.debugElement.query(By.directive(StubBaseLoading)),
     ).toBeTruthy();
-    expect(reloadProgress).toHaveBeenCalledOnce();
-    expect(reloadWithdrawals).toHaveBeenCalledOnce();
     expect(snackBarOpen).toHaveBeenCalledWith(
       'Le plan a changé entre-temps. Actualisation en cours — relance la simulation.',
       'Fermer',

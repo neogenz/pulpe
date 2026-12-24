@@ -7,6 +7,7 @@ import {
 } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
+import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { EditTransactionForm } from './edit-transaction-form';
 import { MOVEMENT_EFFECT_BLOCK_ID } from '@app/pattern/movement-effect/movement-effect-block';
@@ -18,12 +19,11 @@ export interface EditTransactionDialogData {
   minDate: Date;
   maxDate: Date;
   /**
-   * PUL-329 QA fix — the dialog submits itself and awaits the verdict; it
-   * closes only on `null` (success). A refusal (e.g. 422 insufficient
-   * balance) returns the localized reason and the dialog stays open with the
-   * typed values intact.
+   * PUL-329 QA fix — the dialog submits itself and awaits the verdict: it
+   * closes once this resolves. A refusal (e.g. 422 insufficient balance) shows
+   * inside and leaves the typed values intact.
    */
-  submit: (update: TransactionUpdate) => Promise<string | null>;
+  submit: (update: TransactionUpdate) => Promise<void>;
 }
 
 @Component({
@@ -105,6 +105,7 @@ export class EditTransactionDialog {
     viewChild.required<EditTransactionForm>('editForm');
 
   protected readonly effectBlockId = MOVEMENT_EFFECT_BLOCK_ID;
+  readonly #errorLocalizer = inject(ApiErrorLocalizer);
   protected readonly isSubmitting = signal(false);
   protected readonly submitError = signal<string | null>(null);
 
@@ -128,12 +129,10 @@ export class EditTransactionDialog {
     this.isSubmitting.set(true);
     this.submitError.set(null);
     try {
-      const error = await this.data.submit(transactionData);
-      if (error) {
-        this.submitError.set(error);
-        return;
-      }
+      await this.data.submit(transactionData);
       this.#dialogRef.close(transactionData);
+    } catch (error) {
+      this.submitError.set(this.#errorLocalizer.localizeApiError(error));
     } finally {
       this.isSubmitting.set(false);
     }
