@@ -499,7 +499,8 @@ const deploymentsScript = stagingWorkflow
   .join("\n");
 
 // Serves GitHub deployments and statuses from a fixture world and applies
-// `--jq` with the real jq. `sleep` stops the run: reaching it means "would wait".
+// `--jq` with the real jq. `sleep` stops the run: reaching it means "would wait",
+// unless the scenario waits until the step gives up.
 const providerFixture = `#!${process.execPath}
 import { appendFileSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -507,7 +508,7 @@ const root = process.env.RUNNER_TEMP;
 const args = process.argv.slice(2);
 if (process.argv[1].endsWith("/sleep")) {
   appendFileSync(root + "/sleeps", "sleep\\n");
-  process.exit(1);
+  process.exit(process.env.TIMES_OUT ? 0 : 1);
 }
 const world = JSON.parse(readFileSync(root + "/world.json", "utf8"));
 const path = args.find((arg) => arg.startsWith("repos/"));
@@ -569,8 +570,12 @@ function runStagingDeployments({
   m1Changes = ["frontend/app.txt"],
   mChanges = ["frontend/app.txt"],
   edit = () => {},
+  timesOut = false,
 } = {}) {
   const directory = mkdtempSync(join(tmpdir(), "staging-deployments-"));
+  const script = timesOut
+    ? deploymentsScript.replace("{1..120}", "{1..2}")
+    : deploymentsScript;
   const repo = join(directory, "repo");
   const git = (...args) =>
     execFileSync(
@@ -618,7 +623,7 @@ function runStagingDeployments({
       writeFileSync(join(directory, name), providerFixture, { mode: 0o755 });
     writeFileSync(join(directory, "world.json"), JSON.stringify(world));
     writeFileSync(join(directory, "output"), "");
-    const result = spawnSync("bash", ["-c", deploymentsScript], {
+    const result = spawnSync("bash", ["-c", script], {
       cwd: repo,
       encoding: "utf8",
       timeout: 20000,
@@ -627,8 +632,10 @@ function runStagingDeployments({
         PATH: `${directory}:${isolatedEnv.PATH}`,
         RUNNER_TEMP: directory,
         GITHUB_OUTPUT: join(directory, "output"),
+        GITHUB_API_URL: "https://api.github.com",
         GITHUB_REPOSITORY: "neogenz/pulpe",
         GITHUB_SHA: m,
+        ...(timesOut && { TIMES_OUT: "true" }),
       },
     });
     let sleeps = "";
@@ -834,5 +841,33 @@ for (const [name, change] of [
     });
     assert.equal(result.status, 1);
     assert.equal(result.waited, true);
+  });
+}
+
+for (const [state, timesOut, reason] of [
+  ["failure", false, /provider deployment failed/],
+  ["in_progress", true, /Timed out waiting for staging deployments/],
+]) {
+  test(`staging deployments name the provider that blocks on ${state}`, () => {
+    const result = runStagingDeployments({
+      timesOut,
+      edit: (world) => {
+        world.statuses[4][0].state = state;
+      },
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, reason);
+    assert.deepEqual(result.output, {});
+    for (const line of [
+      /Vercel frontend: state=success .* deployment=3 /,
+      /Vercel landing: state=skipped .* deployment=none /,
+    ])
+      assert.match(result.stderr, line);
+    assert.ok(
+      result.stderr.includes(
+        `Railway backend: state=${state} sha=${result.m} deployment=4 https://api.github.com/repos/neogenz/pulpe/deployments/4/statuses`,
+      ),
+      result.stderr,
+    );
   });
 }
