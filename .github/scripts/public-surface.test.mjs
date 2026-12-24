@@ -142,6 +142,21 @@ test("task notes stay tracked while their evidence and schema dumps stay out", (
   assert.match(seed, /demo@pulpe\.test/);
 });
 
+test("CLAUDE.md links every file at the root of the project memory", () => {
+  const files = git("ls-files", "--", ":(glob)aidd_docs/memory/*.md")
+    .split("\n")
+    .filter((path) => path && path !== "aidd_docs/memory/README.md");
+  const links = [
+    ...read("CLAUDE.md").matchAll(/\]\((aidd_docs\/memory\/[^/)]+\.md)\)/g),
+  ].map(([, path]) => path);
+
+  assert.deepEqual(
+    links.sort(),
+    files.sort(),
+    "CLAUDE.md, Memory Management: add the link of each new aidd_docs/memory/*.md file, remove the link of a deleted one",
+  );
+});
+
 test("the plugin manifest lets Claude Code see every release", () => {
   const manifest = JSON.parse(read("plugins/pulpe/.claude-plugin/plugin.json"));
   const marketplace = JSON.parse(read(".claude-plugin/marketplace.json"));

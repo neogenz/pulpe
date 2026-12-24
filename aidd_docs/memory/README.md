@@ -4,7 +4,7 @@ Structured context the AI assistant reads so it does not rediscover the project 
 
 ## How it loads
 
-Nothing here loads on its own. The files at the root of `memory/` are linked, one by one, in the "Memory Management" section of [`CLAUDE.md`](../../CLAUDE.md), and a session opens the ones its task needs. That list is kept by hand: add the link when you add a file. `internal/` and `external/` are read only when relevant.
+Nothing here loads on its own. The files at the root of `memory/` are linked, one by one, in the "Memory Management" section of [`CLAUDE.md`](../../CLAUDE.md), and a session opens the ones its task needs. `internal/` and `external/` are read only when relevant.
 
 ## How to maintain it
 
