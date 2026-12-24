@@ -65,17 +65,12 @@ overrides:
   'ws@>=8 <8.23.4': '^8.23.4'
 
 onlyBuiltDependencies:
-  - '@nestjs/core'
   # Its postinstall downloads the prebuilt libskia.a per ABI. Without it the
   # Android CMake configure fails outright — there is nothing to link against.
   - '@shopify/react-native-skia'
   - '@parcel/watcher'
-  - '@scarf/scarf'
-  - '@tailwindcss/oxide'
   - bun
   - esbuild
   - lmdb
   - msgpackr-extract
-  - nestjs-pino
-  - supabase
   - unrs-resolver
