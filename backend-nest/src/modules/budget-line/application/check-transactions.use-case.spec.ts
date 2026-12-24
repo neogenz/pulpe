@@ -5,19 +5,19 @@ import { Buffer } from 'node:buffer';
 import { CheckTransactionsUseCase } from './check-transactions.use-case';
 import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { BudgetLineCheckedTransaction } from '../domain/budget-line.entity';
+import type { Transaction } from '@modules/transaction/domain/transaction.entity';
 
-const mockTransactions: BudgetLineCheckedTransaction[] = [
+const mockTransactions: Omit<Transaction, 'tagIds'>[] = [
   {
     id: 'transaction-1',
     budgetId: 'budget-1',
     budgetLineId: 'line-1',
     name: 'Courses',
     amount: 75,
-    originalAmount: null,
-    originalCurrency: null,
-    targetCurrency: null,
-    exchangeRate: null,
+    accountId: null,
+    assetId: null,
+    sourceSavingsGoalId: null,
+    sourceSavingsGoalName: null,
     kind: 'expense',
     transactionDate: '2026-01-01',
     checkedAt: '2026-01-01T00:00:00.000Z',

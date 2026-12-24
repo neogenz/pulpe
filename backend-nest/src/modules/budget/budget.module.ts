@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { BudgetController } from './infrastructure/http/budget.controller';
 import { SupabaseBudgetRepository } from './infrastructure/persistence/supabase-budget.repository';
-import { BudgetMapper } from './infrastructure/mappers/budget.mapper';
 import { HasBudgetsUseCase } from './application/has-budgets.use-case';
 import { FindAllBudgetsUseCase } from './application/find-all-budgets.use-case';
 import { FindAllSparseBudgetsUseCase } from './application/find-all-sparse-budgets.use-case';
@@ -37,7 +36,6 @@ import { ReadBudgetMonthUseCase } from './application/read-budget-month.use-case
     EnsureBudgetsForPeriodsUseCase,
     ReadBudgetMonthUseCase,
     SupabaseBudgetRepository,
-    BudgetMapper,
   ],
   exports: [
     CreateBudgetUseCase,

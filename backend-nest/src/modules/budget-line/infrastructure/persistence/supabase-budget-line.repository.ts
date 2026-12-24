@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { Buffer } from 'node:buffer';
 import type { PostgrestError } from '@supabase/supabase-js';
 import { BusinessException } from '@common/exceptions/business.exception';
+import type { SpreadOccurrence } from 'pulpe-shared';
 import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
@@ -14,13 +15,18 @@ import { mapCurrencyNonAmountMetadataToDb } from '@common/utils/currency-metadat
 import { throwIfLineWriteRefused } from '@common/utils/line-link';
 import { parseRpcPayload } from '@common/utils/rpc-payload';
 import { throwIfRetryableConflict } from '@common/utils/postgres-conflict';
+import {
+  toBudgetLine,
+  toBudgetLineWithoutTags,
+  toTemplateLineWithoutTags,
+  toTransactionWithoutTags,
+} from '@common/utils/row-decoders';
 import * as tagLinks from '@common/utils/tag-links.util';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type {
   BudgetLine,
   BudgetLineAccess,
-  BudgetLineCheckedTransaction,
   BudgetLineCreateInput,
   BudgetLineUpdatePatch,
   BudgetLineInsert,
@@ -29,14 +35,10 @@ import type {
   SavingsWithdrawalDeleteScope,
   SavingsWithdrawalPairInputs,
   SpreadDeleteSource,
-  SpreadOccurrence,
   SpreadSourceLine,
-  TransactionRow,
 } from '../../domain/budget-line.entity';
-import type {
-  TemplateLine,
-  TemplateLineRow,
-} from '@modules/budget-template/domain/budget-template.entity';
+import type { TemplateLine } from '@modules/budget-template/domain/budget-template.entity';
+import type { Transaction } from '@modules/transaction/domain/transaction.entity';
 import {
   createBudgetLineSpreadListSchema,
   SPREAD_GROUP_EXISTS_RPC_MESSAGE,
@@ -190,27 +192,12 @@ export class SupabaseBudgetLineRepository {
     const row = data as BudgetLineRow & {
       monthly_budget: { month: number; year: number; user_id: string };
     };
-    const decrypted = this.encryption.decryptRowAmountFields(row, dek);
     return {
-      id: decrypted.id,
-      budgetId: decrypted.budget_id,
-      savingsGoalId: decrypted.savings_goal_id,
-      assetId: decrypted.asset_id,
-      accountId: decrypted.account_id,
+      ...toBudgetLineWithoutTags(
+        this.encryption.decryptRowAmountFields(row, dek),
+      ),
       month: row.monthly_budget.month,
       year: row.monthly_budget.year,
-      name: decrypted.name,
-      amount: decrypted.amount,
-      originalAmount: decrypted.original_amount,
-      originalCurrency:
-        decrypted.original_currency as SpreadSourceLine['originalCurrency'],
-      targetCurrency:
-        decrypted.target_currency as SpreadSourceLine['targetCurrency'],
-      exchangeRate: decrypted.exchange_rate,
-      kind: decrypted.kind,
-      recurrence: decrypted.recurrence,
-      spreadGroupId: decrypted.spread_group_id,
-      savingsWithdrawalGroupId: decrypted.savings_withdrawal_group_id,
     };
   }
 
@@ -693,7 +680,9 @@ export class SupabaseBudgetLineRepository {
     }
 
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return this.toTemplateLine(data, dek);
+    return toTemplateLineWithoutTags(
+      this.encryption.decryptRowAmountFields(data, dek),
+    );
   }
 
   async toggleCheckRpc(id: string): Promise<BudgetLine> {
@@ -736,7 +725,7 @@ export class SupabaseBudgetLineRepository {
 
   async checkUncheckedTransactionsRpc(
     id: string,
-  ): Promise<BudgetLineCheckedTransaction[]> {
+  ): Promise<Omit<Transaction, 'tagIds'>[]> {
     const supabase = this.supabaseProvider.client;
     const { data, error } = await supabase.rpc('check_unchecked_transactions', {
       p_budget_line_id: id,
@@ -751,88 +740,21 @@ export class SupabaseBudgetLineRepository {
 
     if (!data?.length) return [];
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return data.map((row) => this.toTransactionEntity(row, dek));
+    // This route has always answered null for the savings source of a withdrawal
+    // and for both accounts, whatever the row holds.
+    return data.map((row) => ({
+      ...toTransactionWithoutTags(
+        this.encryption.decryptRowAmountFields(row, dek),
+      ),
+      accountId: null,
+      assetId: null,
+      sourceSavingsGoalId: null,
+      sourceSavingsGoalName: null,
+    }));
   }
 
   private toEntity(row: BudgetLineRowWithTags, dek: Buffer): BudgetLine {
-    const decrypted = this.encryption.decryptRowAmountFields(row, dek);
-    return {
-      id: decrypted.id,
-      budgetId: decrypted.budget_id,
-      templateLineId: decrypted.template_line_id,
-      savingsGoalId: decrypted.savings_goal_id,
-      assetId: decrypted.asset_id,
-      accountId: decrypted.account_id,
-      spreadGroupId: decrypted.spread_group_id,
-      savingsWithdrawalGroupId: decrypted.savings_withdrawal_group_id,
-      sourceSavingsGoalId: decrypted.source_savings_goal_id,
-      sourceSavingsGoalName: decrypted.source_savings_goal_name,
-      name: decrypted.name,
-      amount: decrypted.amount,
-      originalAmount: decrypted.original_amount,
-      originalCurrency: decrypted.original_currency,
-      targetCurrency: decrypted.target_currency,
-      exchangeRate: decrypted.exchange_rate,
-      kind: decrypted.kind,
-      recurrence: decrypted.recurrence,
-      tagIds: (row.budget_line_tag ?? []).map((link) => link.tag_id),
-      isManuallyAdjusted: decrypted.is_manually_adjusted,
-      checkedAt: decrypted.checked_at,
-      createdAt: decrypted.created_at,
-      updatedAt: decrypted.updated_at,
-    };
-  }
-
-  private toTemplateLine(
-    row: TemplateLineRow,
-    dek: Buffer,
-  ): Omit<TemplateLine, 'tagIds'> {
-    return {
-      id: row.id,
-      templateId: row.template_id,
-      savingsGoalId: row.savings_goal_id ?? null,
-      assetId: row.asset_id ?? null,
-      accountId: row.account_id ?? null,
-      name: row.name,
-      amount: row.amount
-        ? this.encryption.tryDecryptAmount(row.amount, dek, 0)
-        : 0,
-      originalAmount: row.original_amount
-        ? this.encryption.tryDecryptAmount(row.original_amount, dek, null)
-        : null,
-      originalCurrency:
-        row.original_currency as TemplateLine['originalCurrency'],
-      targetCurrency: row.target_currency as TemplateLine['targetCurrency'],
-      exchangeRate: row.exchange_rate,
-      kind: row.kind,
-      recurrence: row.recurrence,
-      description: row.description,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-    };
-  }
-
-  private toTransactionEntity(
-    row: TransactionRow,
-    dek: Buffer,
-  ): BudgetLineCheckedTransaction {
-    const decrypted = this.encryption.decryptRowAmountFields(row, dek);
-    return {
-      id: decrypted.id,
-      budgetId: decrypted.budget_id,
-      budgetLineId: decrypted.budget_line_id,
-      name: decrypted.name,
-      amount: decrypted.amount,
-      originalAmount: decrypted.original_amount,
-      originalCurrency: decrypted.original_currency,
-      targetCurrency: decrypted.target_currency,
-      exchangeRate: decrypted.exchange_rate,
-      kind: decrypted.kind,
-      transactionDate: decrypted.transaction_date,
-      checkedAt: decrypted.checked_at,
-      createdAt: decrypted.created_at,
-      updatedAt: decrypted.updated_at,
-    };
+    return toBudgetLine(this.encryption.decryptRowAmountFields(row, dek));
   }
 
   private async toInsertRow(

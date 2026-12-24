@@ -6,7 +6,6 @@ import { SavingsGoalModule } from '@modules/savings-goal/savings-goal.module';
 import { UserModule } from '@modules/user/user.module';
 import { TransactionController } from './infrastructure/http/transaction.controller';
 import { SupabaseTransactionRepository } from './infrastructure/persistence/supabase-transaction.repository';
-import { TransactionMapper } from './infrastructure/mappers/transaction.mapper';
 import { FindTransactionUseCase } from './application/find-transaction.use-case';
 import { CreateTransactionUseCase } from './application/create-transaction.use-case';
 import { UpdateTransactionUseCase } from './application/update-transaction.use-case';
@@ -39,7 +38,6 @@ import { HasTransactionsUseCase } from './application/has-transactions.use-case'
     SpreadTransactionFromTxnUseCase,
     HasTransactionsUseCase,
     SupabaseTransactionRepository,
-    TransactionMapper,
   ],
   exports: [
     FindTransactionUseCase,

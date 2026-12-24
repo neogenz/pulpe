@@ -46,7 +46,7 @@ backend-nest/src/modules/<domain>/
 │   │   ├── supabase-<domain>.repository.ts
 │   │   └── schemas/                    # Zod schemas for RPC JSONB params
 │   └── mappers/
-│       └── <domain>.mapper.ts          # Entity <-> API DTO (called by controllers)
+│       └── <domain>.mapper.ts          # Only for an answer that differs from the entity
 └── <domain>.module.ts
 ```
 
@@ -117,12 +117,12 @@ The authenticated Supabase client is read lazily from CLS by `AuthenticatedSupab
 ## How to add a new module
 
 1. Create the folder structure above. Mirror an existing module like `backend-nest/src/modules/budget-line/`.
-2. Define entities + invariants in `domain/` (pure TS, no framework imports).
+2. Define entities + invariants in `domain/` (pure TS, no framework imports). An entity is the API type of `pulpe-shared`, re-exported.
 3. Write the repository in `infrastructure/persistence/`. If it touches encrypted columns, inject `ENCRYPTION_PORT` and decrypt before returning entities.
 4. Write use cases in `application/` (one verb per file, single `execute()`) for the actions that have a rule, a composition or a log line. Throw `BusinessException` with `ERROR_DEFINITIONS` on invariant failures. See [ADR-0005](../../docs/adr/0005-error-handling-business-exception.md).
-5. Add controller(s) in `infrastructure/http/`. Use `createZodDto()` from shared schemas for request DTOs. Map entities to API DTOs with mappers in `infrastructure/mappers/`.
+5. Add controller(s) in `infrastructure/http/`. Use `createZodDto()` from shared schemas for request DTOs. Return the entity as is; write a function in `infrastructure/mappers/` only for an answer that differs from it.
 6. If a controller calls an RPC with JSONB ciphertexts, add a strict Zod schema in `infrastructure/persistence/schemas/`. See [ADR-0007](../../docs/adr/0007-zod-rpc-payload-schemas.md).
-7. Wire the module: list the use cases, the repository and the mappers in `providers`, and in `exports` the use cases other modules call.
+7. Wire the module: list the use cases and the repository in `providers`, and in `exports` the use cases other modules call.
 8. Run `bun run quality` (it includes `lint:arch`).
 
 ## Common layer

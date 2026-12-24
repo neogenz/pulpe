@@ -1,5 +1,7 @@
 import type {
+  BudgetTemplate,
   SupportedCurrency,
+  TemplateLine as TemplateLineApi,
   TemplateLinesPropagationSummary,
 } from 'pulpe-shared';
 import type {
@@ -20,44 +22,14 @@ export type TransactionKindEnum =
 export type TransactionRecurrenceEnum =
   Database['public']['Enums']['transaction_recurrence'];
 
-/**
- * Domain entity for a budget template — camelCase, plain types.
- *
- * Repos return this shape. Use cases work with this. The mapper converts to API DTOs.
- */
-export interface BudgetTemplate {
-  id: string;
-  userId: string | null;
-  name: string;
-  description: string | null;
-  isDefault: boolean;
-  createdAt: string;
-  updatedAt: string;
-}
+export type { BudgetTemplate };
 
 /**
- * Domain entity for a template line — camelCase, decrypted plain numbers.
+ * The API shape itself, decrypted by the repository: controllers send it as is.
+ * The keys the schema leaves optional for an older server are always set here.
  */
-export interface TemplateLine {
-  id: string;
-  templateId: string;
-  savingsGoalId: string | null;
-  assetId: string | null;
-  accountId: string | null;
-  name: string;
-  amount: number;
-  originalAmount: number | null;
-  originalCurrency: SupportedCurrency | null;
-  targetCurrency: SupportedCurrency | null;
-  exchangeRate: number | null;
-  kind: TransactionKindEnum;
-  recurrence: TransactionRecurrenceEnum;
-  description: string | null;
-  /** PUL-18 — tag ids attached to the line (resolved to names client-side). */
-  tagIds: string[];
-  createdAt: string;
-  updatedAt: string;
-}
+export type TemplateLine = TemplateLineApi &
+  Required<Pick<TemplateLineApi, 'accountId' | 'tagIds'>>;
 
 /**
  * Repo write patch for partial template updates.

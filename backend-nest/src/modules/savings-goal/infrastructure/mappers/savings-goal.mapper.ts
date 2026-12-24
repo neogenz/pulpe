@@ -9,7 +9,6 @@ import {
   type SupportedCurrency,
 } from 'pulpe-shared';
 import { parseCurrency } from '@common/utils/currency-metadata.mapper';
-import { mapTransactionsToApi } from '@common/utils/transaction-api.mapper';
 import type {
   SavingsGoal,
   SavingsGoalContribution,
@@ -122,7 +121,7 @@ export class SavingsGoalMapper {
       checkedAt: contribution.checkedAt,
       budgetMonth: contribution.budgetMonth,
       budgetYear: contribution.budgetYear,
-      transactions: mapTransactionsToApi(contribution.transactions),
+      transactions: contribution.transactions,
     }));
   }
 }

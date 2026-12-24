@@ -64,7 +64,11 @@ import { GetBudgetDeletionImpactUseCase } from '../../application/get-budget-del
 import { GenerateBudgetsUseCase } from '../../application/generate-budgets.use-case';
 import { ExportAllBudgetsUseCase } from '../../application/export-all-budgets.use-case';
 import { ListEarlierSeparatedMovementsUseCase } from '../../application/list-earlier-separated-movements.use-case';
-import { BudgetMapper } from '../mappers/budget.mapper';
+import {
+  toBudgetDetailsResponse,
+  toExportResponse,
+  toSparseApiList,
+} from '../mappers/budget.mapper';
 
 @ApiTags('Budgets')
 @ApiBearerAuth()
@@ -91,7 +95,6 @@ export class BudgetController {
     private readonly generateBudgetsUseCase: GenerateBudgetsUseCase,
     private readonly exportAllBudgetsUseCase: ExportAllBudgetsUseCase,
     private readonly listEarlierSeparatedMovementsUseCase: ListEarlierSeparatedMovementsUseCase,
-    private readonly mapper: BudgetMapper,
   ) {}
 
   @Get()
@@ -146,13 +149,13 @@ export class BudgetController {
     if (result.kind === 'sparse') {
       return {
         success: true as const,
-        data: this.mapper.toSparseApiList(result.items),
+        data: toSparseApiList(result.items),
       };
     }
 
     return {
       success: true as const,
-      data: this.mapper.toApiList(result.budgets),
+      data: result.budgets,
     };
   }
 
@@ -178,7 +181,7 @@ export class BudgetController {
       createBudgetDto,
       user,
     );
-    return { success: true, data: this.mapper.toApi(entity) };
+    return { success: true, data: entity };
   }
 
   @Post('generate')
@@ -201,10 +204,7 @@ export class BudgetController {
     const result = await this.generateBudgetsUseCase.execute(dto, user);
     return {
       success: true,
-      data: {
-        budgets: this.mapper.toApiList(result.budgets),
-        skippedMonths: result.skippedMonths,
-      },
+      data: result,
     };
   }
 
@@ -222,7 +222,7 @@ export class BudgetController {
     @User() user: AuthenticatedUser,
   ): Promise<BudgetExportResponse> {
     const composites = await this.exportAllBudgetsUseCase.execute(user);
-    return this.mapper.toExportResponse(composites);
+    return toExportResponse(composites);
   }
 
   @Get('exists')
@@ -268,7 +268,7 @@ export class BudgetController {
     @User() user: AuthenticatedUser,
   ): Promise<BudgetResponse> {
     const entity = await this.findBudgetUseCase.execute(id, user);
-    return { success: true, data: this.mapper.toApi(entity) };
+    return { success: true, data: entity };
   }
 
   @Get(':id/details')
@@ -291,7 +291,7 @@ export class BudgetController {
     @User() user: AuthenticatedUser,
   ): Promise<BudgetDetailsResponse> {
     const composite = await this.findBudgetWithDetailsUseCase.execute(id, user);
-    return this.mapper.toBudgetDetailsResponse(composite);
+    return toBudgetDetailsResponse(composite);
   }
 
   @Get(':id/earlier-separated-movements')
@@ -317,7 +317,7 @@ export class BudgetController {
       id,
       user,
     );
-    return this.mapper.toEarlierSeparatedMovementsResponse(months);
+    return { success: true, data: months };
   }
 
   @Get(':id/deletion-impact')

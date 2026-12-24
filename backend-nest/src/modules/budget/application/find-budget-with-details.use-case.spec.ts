@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
-import { BudgetMapper } from '../infrastructure/mappers/budget.mapper';
+import { toBudgetDetailsResponse } from '../infrastructure/mappers/budget.mapper';
 import { FindBudgetWithDetailsUseCase } from './find-budget-with-details.use-case';
 import type { Budget } from '../domain/budget.entity';
 import type { HistoryMonth } from '../domain/drift-history';
@@ -132,9 +132,9 @@ describe('FindBudgetWithDetailsUseCase — drift history', () => {
       const result = await useCase.execute('cur', USER);
 
       expect(result.checkingDays).toEqual({ rent: 5 });
-      expect(
-        new BudgetMapper().toBudgetDetailsResponse(result).data.checkingDays,
-      ).toEqual({ rent: 5 });
+      expect(toBudgetDetailsResponse(result).data.checkingDays).toEqual({
+        rent: 5,
+      });
       expect(repo.fetchHistoryData).toHaveBeenCalledTimes(1);
     },
   );
@@ -292,7 +292,7 @@ describe('FindBudgetWithDetailsUseCase — drift history', () => {
       expect(result.separatedAccounts[1].transactions.map((t) => t.id)).toEqual(
         ['menuisier', 'reel-carreleur'],
       );
-      const response = new BudgetMapper().toBudgetDetailsResponse(result);
+      const response = toBudgetDetailsResponse(result);
       expect(response.data.separatedAccounts[1]).toMatchObject({
         accountId: 'chantier',
         accountName: 'Chantier Dupont',

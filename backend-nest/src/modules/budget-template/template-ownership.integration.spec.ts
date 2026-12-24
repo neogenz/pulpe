@@ -40,7 +40,11 @@ const repositoryOf = (userId: string, client: SupabaseClient<Database>) =>
     } as unknown as AuthenticatedSupabaseProvider,
     {
       getDekFor: async () => Buffer.alloc(32),
-      tryDecryptAmount: () => 10,
+      decryptRowAmountFields: (row: object) => ({
+        ...row,
+        amount: 10,
+        original_amount: null,
+      }),
     } as unknown as EncryptionPort,
     {} as InfoLogger,
   );

@@ -34,9 +34,14 @@ import {
 } from '@modules/encryption/domain/ports/encryption.port';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
+  fxOrNull,
   mapCurrencyNonAmountMetadataToDb,
   parseCurrency,
 } from '@common/utils/currency-metadata.mapper';
+import {
+  toBudgetLineWithoutTags,
+  toTransaction,
+} from '@common/utils/row-decoders';
 import type { Transaction } from '@modules/transaction/domain/transaction.entity';
 import type { Database, Tables } from '../../../../types/database.types';
 import type {
@@ -72,10 +77,6 @@ import {
 } from './schemas/rpc-payload.schemas';
 
 type TransactionKindEnum = Database['public']['Enums']['transaction_kind'];
-type TransactionRow = Tables<'transaction'>;
-type TransactionRowWithTags = TransactionRow & {
-  transaction_tag?: { tag_id: string }[];
-};
 type BudgetLineRow = Tables<'budget_line'>;
 
 interface RpcFailures {
@@ -791,7 +792,7 @@ export class SupabaseSavingsGoalRepository {
     const dek = await this.encryption.getDekFor(user);
     return {
       updatedLines: rpcResult.updated_lines.map((row) =>
-        this.toBudgetLineEntity(row, dek),
+        this.toPlanLine(row, dek),
       ),
       touchedBudgetIds: [...new Set(rpcResult.touched_budget_ids)],
     };
@@ -944,30 +945,16 @@ export class SupabaseSavingsGoalRepository {
     };
   }
 
-  private toBudgetLineEntity(row: BudgetLineRow, dek: Buffer): BudgetLine {
-    const decrypted = this.encryption.decryptRowAmountFields(row, dek);
-    return {
-      id: decrypted.id,
-      budgetId: decrypted.budget_id,
-      templateLineId: decrypted.template_line_id,
-      savingsGoalId: decrypted.savings_goal_id,
-      assetId: decrypted.asset_id,
-      accountId: decrypted.account_id,
-      spreadGroupId: decrypted.spread_group_id,
-      savingsWithdrawalGroupId: decrypted.savings_withdrawal_group_id,
-      name: decrypted.name,
-      amount: decrypted.amount,
-      originalAmount: decrypted.original_amount,
-      originalCurrency: parseCurrency(decrypted.original_currency) ?? null,
-      targetCurrency: parseCurrency(decrypted.target_currency) ?? null,
-      exchangeRate: decrypted.exchange_rate,
-      kind: decrypted.kind,
-      recurrence: decrypted.recurrence,
-      isManuallyAdjusted: decrypted.is_manually_adjusted,
-      checkedAt: decrypted.checked_at,
-      createdAt: decrypted.created_at,
-      updatedAt: decrypted.updated_at,
-    };
+  /** This route has always answered null FX fields and no savings source key. */
+  private toPlanLine(row: BudgetLineRow, dek: Buffer): BudgetLine {
+    const {
+      sourceSavingsGoalId: _sourceSavingsGoalId,
+      sourceSavingsGoalName: _sourceSavingsGoalName,
+      ...line
+    } = toBudgetLineWithoutTags(
+      this.encryption.decryptRowAmountFields(row, dek),
+    );
+    return { ...line, ...fxOrNull(line) };
   }
 
   /**
@@ -1173,8 +1160,10 @@ export class SupabaseSavingsGoalRepository {
     }
 
     const byLineId = new Map<string, Transaction[]>();
-    for (const row of (data ?? []) as TransactionRowWithTags[]) {
-      const transaction = this.toTransaction(row, dek);
+    for (const row of data ?? []) {
+      const transaction = toTransaction(
+        this.encryption.decryptRowAmountFields(row, dek),
+      );
       const lineId = transaction.budgetLineId;
       if (!lineId) continue;
       const group = byLineId.get(lineId);
@@ -1182,31 +1171,6 @@ export class SupabaseSavingsGoalRepository {
       else byLineId.set(lineId, [transaction]);
     }
     return byLineId;
-  }
-
-  private toTransaction(row: TransactionRowWithTags, dek: Buffer): Transaction {
-    const decrypted = this.encryption.decryptRowAmountFields(row, dek);
-    return {
-      id: decrypted.id,
-      budgetId: decrypted.budget_id,
-      budgetLineId: decrypted.budget_line_id,
-      accountId: decrypted.account_id,
-      assetId: decrypted.asset_id,
-      name: decrypted.name,
-      amount: decrypted.amount,
-      originalAmount: decrypted.original_amount,
-      originalCurrency: decrypted.original_currency,
-      targetCurrency: decrypted.target_currency,
-      exchangeRate: decrypted.exchange_rate,
-      kind: decrypted.kind,
-      sourceSavingsGoalId: decrypted.source_savings_goal_id,
-      sourceSavingsGoalName: decrypted.source_savings_goal_name,
-      tagIds: (row.transaction_tag ?? []).map((link) => link.tag_id),
-      transactionDate: decrypted.transaction_date,
-      checkedAt: decrypted.checked_at,
-      createdAt: decrypted.created_at,
-      updatedAt: decrypted.updated_at,
-    };
   }
 
   private async toDeletionImpact(

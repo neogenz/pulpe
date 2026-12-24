@@ -6,7 +6,6 @@ import { UserModule } from '@modules/user/user.module';
 import { BudgetLineController } from './infrastructure/http/budget-line.controller';
 import { SupabaseBudgetLineRepository } from './infrastructure/persistence/supabase-budget-line.repository';
 import { SupabaseBudgetLineSpreadReader } from './infrastructure/persistence/supabase-budget-line-spread.reader';
-import { BudgetLineMapper } from './infrastructure/mappers/budget-line.mapper';
 import { FindBudgetLineUseCase } from './application/find-budget-line.use-case';
 import { CreateBudgetLineUseCase } from './application/create-budget-line.use-case';
 import { CreateBudgetLineSpreadUseCase } from './application/create-budget-line-spread.use-case';
@@ -40,7 +39,6 @@ import { PostponeBudgetLineUseCase } from './application/postpone-budget-line.us
     PostponeBudgetLineUseCase,
     SupabaseBudgetLineSpreadReader,
     SupabaseBudgetLineRepository,
-    BudgetLineMapper,
   ],
   exports: [
     FindBudgetLineUseCase,

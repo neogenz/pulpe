@@ -25,7 +25,6 @@ import { CreateBudgetUseCase } from '../../application/create-budget.use-case';
 import { GenerateBudgetsUseCase } from '../../application/generate-budgets.use-case';
 import { ExportAllBudgetsUseCase } from '../../application/export-all-budgets.use-case';
 import { ListEarlierSeparatedMovementsUseCase } from '../../application/list-earlier-separated-movements.use-case';
-import { BudgetMapper } from '../mappers/budget.mapper';
 import { GlobalExceptionFilter } from '@common/filters/global-exception.filter';
 import { AuthGuard } from '@common/guards/auth.guard';
 import { BusinessException } from '@common/exceptions/business.exception';
@@ -94,7 +93,6 @@ beforeAll(async () => {
       { provide: GenerateBudgetsUseCase, ...unused },
       { provide: ExportAllBudgetsUseCase, ...unused },
       { provide: ListEarlierSeparatedMovementsUseCase, ...unused },
-      { provide: BudgetMapper, ...unused },
       { provide: APP_PIPE, useClass: ZodValidationPipe },
       {
         provide: APP_FILTER,

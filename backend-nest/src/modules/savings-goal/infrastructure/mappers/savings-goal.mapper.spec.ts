@@ -184,10 +184,6 @@ describe('SavingsGoalMapper', () => {
           assetId: null,
           name: 'Virement épargne',
           amount: 150,
-          originalAmount: null,
-          originalCurrency: null,
-          targetCurrency: null,
-          exchangeRate: null,
           sourceSavingsGoalId: null,
           sourceSavingsGoalName: null,
           kind: 'saving',
@@ -200,7 +196,7 @@ describe('SavingsGoalMapper', () => {
       ],
     };
 
-    it('maps the line identity and its nested transactions through the common mapper', () => {
+    it('maps the line identity and its nested transactions', () => {
       const [api] = mapper.toContributionsApi([contribution]);
 
       expect(api.lineId).toBe('line-1');
@@ -216,8 +212,6 @@ describe('SavingsGoalMapper', () => {
       expect(tx.amount).toBe(150);
       // The nested transaction carries no budget period — that lives on the line.
       expect('budgetMonth' in tx).toBe(false);
-      // v1 has no FX metadata — the common mapper leaves the door-keepers undefined.
-      expect(tx.originalAmount).toBeUndefined();
     });
   });
 });

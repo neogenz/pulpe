@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
+import { fxOrNull } from '@common/utils/currency-metadata.mapper';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { BudgetLineSpreadFromLineCreate } from 'pulpe-shared';
 import type { SpreadFanOutResult } from '../domain/spread-fan-out.entity';
@@ -40,7 +41,10 @@ export class SpreadBudgetLineFromLineUseCase {
     const source = await this.repo.findSpreadSource(id);
     BudgetLineInvariants.validateSpreadFromLineSource(source);
 
-    const plan = buildSpreadFromExistingPlan(source, dto.periods);
+    const plan = buildSpreadFromExistingPlan(
+      { ...source, ...fxOrNull(source) },
+      dto.periods,
+    );
 
     const result = await this.spread.fanOutStrict(
       {

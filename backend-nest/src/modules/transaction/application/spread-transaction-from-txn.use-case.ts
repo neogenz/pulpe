@@ -3,6 +3,7 @@ import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
+import { fxOrNull } from '@common/utils/currency-metadata.mapper';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { TransactionSpreadFromTxnCreate } from 'pulpe-shared';
 import { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
@@ -55,7 +56,10 @@ export class SpreadTransactionFromTxnUseCase {
     }
     TransactionInvariants.validateSpreadFromTransactionSource(source);
 
-    const plan = buildSpreadFromExistingPlan(source, dto.periods);
+    const plan = buildSpreadFromExistingPlan(
+      { ...source, ...fxOrNull(source) },
+      dto.periods,
+    );
 
     const result = await this.spread.fanOutStrict(
       {

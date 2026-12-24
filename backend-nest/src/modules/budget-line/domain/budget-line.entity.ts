@@ -1,5 +1,8 @@
-import type { SupportedCurrency } from 'pulpe-shared';
-import type { Transaction } from '@modules/transaction/domain/transaction.entity';
+import type {
+  BudgetLine as BudgetLineApi,
+  BudgetPeriod,
+  SupportedCurrency,
+} from 'pulpe-shared';
 import type {
   Database,
   Tables,
@@ -10,51 +13,27 @@ import type {
 export type BudgetLineRow = Tables<'budget_line'>;
 export type BudgetLineInsert = TablesInsert<'budget_line'>;
 export type BudgetLineUpdate = TablesUpdate<'budget_line'>;
-export type TransactionRow = Tables<'transaction'>;
 
 type TransactionKind = Database['public']['Enums']['transaction_kind'];
 type TransactionRecurrence =
   Database['public']['Enums']['transaction_recurrence'];
 
 /**
- * Domain entity for a budget line — camelCase, decrypted plain numbers.
- *
- * Repos return this shape. Use cases work with this. The mapper converts to API DTOs.
+ * The API shape itself, decrypted by the repository: controllers send it as is.
+ * The keys the schema leaves optional for an older server are always set here.
  */
-export interface BudgetLine {
-  id: string;
-  budgetId: string;
-  templateLineId: string | null;
-  savingsGoalId: string | null;
-  assetId: string | null;
-  accountId: string | null;
-  /** PUL-17: groupe des prévisions sœurs d'une dépense lissée. null = non lissée. */
-  spreadGroupId: string | null;
-  /** PUL-292: groupe du couple Revenu M ↔ Épargne M+1 (pioche dans l'épargne). null = non liée. */
-  savingsWithdrawalGroupId: string | null;
-  /**
-   * Retrait PLANIFIÉ : l'objectif dans lequel ce revenu prévu sera puisé.
-   * Trois états, comme sur Transaction — les deux nuls, les deux présents, ou
-   * l'identifiant nul avec le nom conservé (objectif supprimé). Le nom est un
-   * instantané écrit par la base, jamais par le client.
-   */
-  sourceSavingsGoalId: string | null;
-  sourceSavingsGoalName: string | null;
-  name: string;
-  amount: number;
-  originalAmount: number | null;
-  originalCurrency: string | null;
-  targetCurrency: string | null;
-  exchangeRate: number | null;
-  kind: TransactionKind;
-  recurrence: TransactionRecurrence;
-  /** Tags associés (PUL-18) — ids only, mêmes règles que Transaction.tagIds. */
-  tagIds: string[];
-  isManuallyAdjusted: boolean;
-  checkedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
+export type BudgetLine = BudgetLineApi &
+  Required<
+    Pick<
+      BudgetLineApi,
+      | 'accountId'
+      | 'tagIds'
+      | 'spreadGroupId'
+      | 'savingsWithdrawalGroupId'
+      | 'sourceSavingsGoalId'
+      | 'sourceSavingsGoalName'
+    >
+  >;
 
 /**
  * Ce que le contrôle d'accès rapporte de la ligne au passage. Les deux colonnes
@@ -69,63 +48,9 @@ export interface BudgetLineAccess {
 
 /**
  * Decrypted spread SOURCE: a budget_line plus its budget's month/year (M0),
- * the fields the total-preserving spread-from flow needs to validate eligibility
- * and redistribute the total (PUL-17 v1.1). Fetched in one join so the use case
- * stays I/O-free.
+ * fetched in one join so the use case stays I/O-free (PUL-17 v1.1).
  */
-export interface SpreadSourceLine {
-  id: string;
-  budgetId: string;
-  savingsGoalId: string | null;
-  assetId: string | null;
-  accountId: string | null;
-  month: number;
-  year: number;
-  name: string;
-  amount: number;
-  originalAmount: number | null;
-  originalCurrency: SupportedCurrency | null;
-  targetCurrency: SupportedCurrency | null;
-  exchangeRate: number | null;
-  kind: TransactionKind;
-  recurrence: TransactionRecurrence;
-  spreadGroupId: string | null;
-  /** PUL-292: set when the line is half of a Revenu M ↔ Épargne M+1 pair — such a line is not spreadable (deleting the source would orphan its sibling). */
-  savingsWithdrawalGroupId: string | null;
-}
-
-/**
- * One occurrence of a spread group across its months (PUL-17 Lot C, read-only).
- * Cross-budget projection: budget_line fields (decrypted) + its budget's month/year.
- */
-export interface SpreadOccurrence {
-  budgetLineId: string;
-  budgetId: string;
-  month: number;
-  year: number;
-  name: string;
-  amount: number;
-  /** Σ of this occurrence's allocated transactions (decrypted), 0 if none. */
-  consumed: number;
-  /** Number of allocated transactions — lets the client pick consumed vs prévu. */
-  transactionCount: number;
-  originalAmount: number | null;
-  originalCurrency: SupportedCurrency | null;
-  targetCurrency: SupportedCurrency | null;
-  exchangeRate: number | null;
-  kind: TransactionKind;
-  checkedAt: string | null;
-}
-
-/** What the check RPC returns of each transaction: neither its tags, its accounts nor its savings source. */
-export type BudgetLineCheckedTransaction = Omit<
-  Transaction,
-  | 'accountId'
-  | 'assetId'
-  | 'sourceSavingsGoalId'
-  | 'sourceSavingsGoalName'
-  | 'tagIds'
->;
+export type SpreadSourceLine = Omit<BudgetLine, 'tagIds'> & BudgetPeriod;
 
 /**
  * PUL-17 v1.1 (Defect 2): the source entity to delete ATOMICALLY inside the

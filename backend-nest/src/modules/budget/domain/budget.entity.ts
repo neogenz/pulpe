@@ -1,4 +1,4 @@
-import type { BudgetPeriod } from 'pulpe-shared';
+import type { Budget, BudgetPeriod } from 'pulpe-shared';
 import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
 import type { Transaction } from '@modules/transaction/domain/transaction.entity';
 import type { NamedSideAccount } from '@common/utils/side-accounts';
@@ -17,22 +17,8 @@ export interface BudgetAggregates {
   totalIncome: number;
 }
 
-/**
- * Domain entity for a monthly budget — camelCase, decrypted plain numbers.
- *
- * Repos return this shape. Use cases work with this. The mapper converts to API DTOs.
- */
-export interface Budget {
-  id: string;
-  userId: string | null;
-  templateId: string;
-  month: number;
-  year: number;
-  description: string;
-  endingBalance: number | null;
-  createdAt: string;
-  updatedAt: string;
-}
+/** The API shape itself: the repository decrypts `endingBalance` and leaves it out when none is stored. */
+export type { Budget };
 
 /**
  * Lightweight budget shape used for rollover computation.
@@ -77,9 +63,7 @@ export interface EarlierSeparatedMonth {
  * Domain composite — `Budget` enriched with the rolling computed `remaining` value
  * (used by `find-all-budgets` to return the dashboard list).
  */
-export interface BudgetWithRemaining extends Budget {
-  remaining: number;
-}
+export type BudgetWithRemaining = Budget & { remaining: number };
 
 /**
  * Domain composite — `Budget` plus full relations and rollover/previousBudgetId.

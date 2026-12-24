@@ -3,7 +3,6 @@ import { BudgetTemplateController } from './infrastructure/http/budget-template.
 import { BudgetModule } from '@modules/budget/budget.module';
 import { CurrencyModule } from '@modules/currency/currency.module';
 import { SupabaseBudgetTemplateRepository } from './infrastructure/persistence/supabase-budget-template.repository';
-import { BudgetTemplateMapper } from './infrastructure/mappers/budget-template.mapper';
 import { FindAllTemplatesUseCase } from './application/find-all-templates.use-case';
 import { DuplicateTemplateUseCase } from './application/duplicate-template.use-case';
 import { FindTemplateUseCase } from './application/find-template.use-case';
@@ -23,7 +22,6 @@ import { BulkTemplateLineOperationsUseCase } from './application/bulk-template-l
   imports: [BudgetModule, CurrencyModule],
   controllers: [BudgetTemplateController],
   providers: [
-    BudgetTemplateMapper,
     SupabaseBudgetTemplateRepository,
     FindAllTemplatesUseCase,
     FindTemplateUseCase,

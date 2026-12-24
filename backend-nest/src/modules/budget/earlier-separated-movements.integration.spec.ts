@@ -30,7 +30,6 @@ import { SupabaseBudgetLineRepository } from '@modules/budget-line/infrastructur
 import { SupabaseBudgetLineSpreadReader } from '@modules/budget-line/infrastructure/persistence/supabase-budget-line-spread.reader';
 import { ToggleBudgetLineCheckUseCase } from '@modules/budget-line/application/toggle-budget-line-check.use-case';
 import { SupabaseBudgetRepository } from './infrastructure/persistence/supabase-budget.repository';
-import { BudgetMapper } from './infrastructure/mappers/budget.mapper';
 import { ListEarlierSeparatedMovementsUseCase } from './application/list-earlier-separated-movements.use-case';
 import { createMockCurrencyService } from '@/test/test-mocks';
 
@@ -95,12 +94,12 @@ async function createUser(prefix: string): Promise<string> {
   return data.user.id;
 }
 
-/** `GET /v1/budgets/:id/earlier-separated-movements` as the controller maps it. */
+/** What `GET /v1/budgets/:id/earlier-separated-movements` answers. */
 async function earlierMonths(budgetId: string) {
-  const response = new BudgetMapper().toEarlierSeparatedMovementsResponse(
-    await earlier.execute(budgetId, authUser),
-  );
-  return earlierSeparatedMovementsResponseSchema.parse(response).data;
+  return earlierSeparatedMovementsResponseSchema.parse({
+    success: true,
+    data: await earlier.execute(budgetId, authUser),
+  }).data;
 }
 
 /** What each month offers, by account name and movement name. */

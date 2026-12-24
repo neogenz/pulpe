@@ -17,11 +17,13 @@ const spreadSourceTransaction = (
   year: 2026,
   name: 'Resto',
   amount: 120,
-  originalAmount: null,
-  originalCurrency: null,
-  targetCurrency: null,
-  exchangeRate: null,
   kind: 'expense',
+  transactionDate: '2026-01-05T00:00:00Z',
+  sourceSavingsGoalId: null,
+  sourceSavingsGoalName: null,
+  checkedAt: null,
+  createdAt: '2026-01-01T00:00:00Z',
+  updatedAt: '2026-01-01T00:00:00Z',
   ...overrides,
 });
 

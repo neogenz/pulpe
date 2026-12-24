@@ -16,6 +16,7 @@ import {
 } from '@modules/encryption/domain/ports/encryption.port';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { mapCurrencyNonAmountMetadataToDb } from '@common/utils/currency-metadata.mapper';
+import { toTemplateLine } from '@common/utils/row-decoders';
 import { throwIfLineLinkRefused } from '@common/utils/line-link';
 import { updateTaggedEntity } from '@common/utils/tag-links.util';
 import { InjectPinoLogger } from 'nestjs-pino';
@@ -236,7 +237,7 @@ export class SupabaseBudgetTemplateRepository {
 
     if (!data?.length) return [];
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return data.map((row) => this.toTemplateLine(row, dek));
+    return data.map((row) => this.toEntity(row, dek));
   }
 
   async insertLine(input: TemplateLineCreateInput): Promise<TemplateLine> {
@@ -301,7 +302,7 @@ export class SupabaseBudgetTemplateRepository {
       );
     }
 
-    return this.toTemplateLine(data, await this.encryption.getDekFor(user));
+    return this.toEntity(data, await this.encryption.getDekFor(user));
   }
 
   async updateLine(
@@ -329,7 +330,7 @@ export class SupabaseBudgetTemplateRepository {
         },
       );
       const dek = await this.encryption.getDekFor(user);
-      return { ...this.toTemplateLine(row, dek), tagIds: patch.tagIds };
+      return { ...this.toEntity(row, dek), tagIds: patch.tagIds };
     }
 
     const query = Object.keys(updateRow).length
@@ -361,7 +362,7 @@ export class SupabaseBudgetTemplateRepository {
     }
 
     const dek = await this.encryption.getDekFor(user);
-    return this.toTemplateLine(data, dek);
+    return this.toEntity(data, dek);
   }
 
   async deleteLine(lineId: string): Promise<void> {
@@ -628,7 +629,7 @@ export class SupabaseBudgetTemplateRepository {
 
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
     const byId = new Map<string, TemplateLine>(
-      rows.map((row) => [row.id, this.toTemplateLine(row, dek)]),
+      rows.map((row) => [row.id, this.toEntity(row, dek)]),
     );
 
     const updatedLines = input.updatedLines
@@ -644,43 +645,17 @@ export class SupabaseBudgetTemplateRepository {
   private toTemplateEntity(row: TemplateRow): BudgetTemplate {
     return {
       id: row.id,
-      userId: row.user_id,
+      userId: row.user_id ?? undefined,
       name: row.name,
-      description: row.description,
+      description: row.description ?? undefined,
       isDefault: row.is_default,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };
   }
 
-  private toTemplateLine(
-    row: TemplateLineRowWithTags,
-    dek: Buffer,
-  ): TemplateLine {
-    return {
-      id: row.id,
-      templateId: row.template_id,
-      savingsGoalId: row.savings_goal_id ?? null,
-      assetId: row.asset_id ?? null,
-      accountId: row.account_id ?? null,
-      name: row.name,
-      amount: row.amount
-        ? this.encryption.tryDecryptAmount(row.amount, dek, 0)
-        : 0,
-      originalAmount: row.original_amount
-        ? this.encryption.tryDecryptAmount(row.original_amount, dek, null)
-        : null,
-      originalCurrency:
-        row.original_currency as TemplateLine['originalCurrency'],
-      targetCurrency: row.target_currency as TemplateLine['targetCurrency'],
-      exchangeRate: row.exchange_rate,
-      kind: row.kind,
-      recurrence: row.recurrence,
-      description: row.description,
-      tagIds: (row.template_line_tag ?? []).map((link) => link.tag_id),
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-    };
+  private toEntity(row: TemplateLineRowWithTags, dek: Buffer): TemplateLine {
+    return toTemplateLine(this.encryption.decryptRowAmountFields(row, dek));
   }
 
   private async toTemplateLineUpdateRow(

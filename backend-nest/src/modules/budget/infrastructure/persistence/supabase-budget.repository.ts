@@ -11,6 +11,7 @@ import {
   type ErrorDefinition,
 } from '@common/constants/error-definitions';
 import { fetchRowsByParentIds } from '@common/utils/postgrest-pagination';
+import { toBudgetLine, toTransaction } from '@common/utils/row-decoders';
 import {
   fetchSideAccounts,
   type NamedSideAccount,
@@ -54,14 +55,6 @@ import {
 } from '../../schemas/rpc-responses.schema';
 
 export type { BudgetAggregates };
-
-/** Embedded junction rows so budget details reads map to tagIds (PUL-18). */
-type BudgetLineRowWithTags = BudgetLineRow & {
-  budget_line_tag?: { tag_id: string }[];
-};
-type TransactionRowWithTags = TransactionRow & {
-  transaction_tag?: { tag_id: string }[];
-};
 
 // An account of 4 800 movements has 5 pages: read one after another, the budget
 // list and the month details wait 5 times.
@@ -342,8 +335,12 @@ export class SupabaseBudgetRepository {
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
     return {
       budget: this.toEntity(budgetResult.data, dek),
-      budgetLines: budgetLines.map((row) => this.toBudgetLine(row, dek)),
-      transactions: transactions.map((row) => this.toTransaction(row, dek)),
+      budgetLines: budgetLines.map((row) =>
+        toBudgetLine(this.encryption.decryptRowAmountFields(row, dek)),
+      ),
+      transactions: transactions.map((row) =>
+        toTransaction(this.encryption.decryptRowAmountFields(row, dek)),
+      ),
       accounts,
     };
   }
@@ -414,9 +411,11 @@ export class SupabaseBudgetRepository {
 
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
     return {
-      budgetLines: lines.map((row) => this.toBudgetLine(row, dek)),
+      budgetLines: lines.map((row) =>
+        toBudgetLine(this.encryption.decryptRowAmountFields(row, dek)),
+      ),
       transactions: [...reals, ...freeMovements].map((row) =>
-        this.toTransaction(row, dek),
+        toTransaction(this.encryption.decryptRowAmountFields(row, dek)),
       ),
     };
   }
@@ -1127,70 +1126,16 @@ export class SupabaseBudgetRepository {
   private toEntity(row: BudgetRow, dek: Buffer): Budget {
     return {
       id: row.id,
-      userId: row.user_id,
+      userId: row.user_id ?? undefined,
       templateId: row.template_id,
       month: row.month,
       year: row.year,
       description: row.description,
       endingBalance: row.ending_balance
         ? this.encryption.tryDecryptAmount(row.ending_balance, dek, 0)
-        : null,
+        : undefined,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
-    };
-  }
-
-  private toBudgetLine(row: BudgetLineRowWithTags, dek: Buffer): BudgetLine {
-    const decrypted = this.encryption.decryptRowAmountFields(row, dek);
-    return {
-      id: decrypted.id,
-      budgetId: decrypted.budget_id,
-      templateLineId: decrypted.template_line_id,
-      savingsGoalId: decrypted.savings_goal_id,
-      assetId: decrypted.asset_id,
-      accountId: decrypted.account_id,
-      spreadGroupId: decrypted.spread_group_id ?? null,
-      savingsWithdrawalGroupId: decrypted.savings_withdrawal_group_id ?? null,
-      sourceSavingsGoalId: decrypted.source_savings_goal_id,
-      sourceSavingsGoalName: decrypted.source_savings_goal_name,
-      name: decrypted.name,
-      amount: decrypted.amount,
-      originalAmount: decrypted.original_amount,
-      originalCurrency: decrypted.original_currency,
-      targetCurrency: decrypted.target_currency,
-      exchangeRate: decrypted.exchange_rate,
-      kind: decrypted.kind,
-      recurrence: decrypted.recurrence,
-      tagIds: (row.budget_line_tag ?? []).map((link) => link.tag_id),
-      isManuallyAdjusted: decrypted.is_manually_adjusted,
-      checkedAt: decrypted.checked_at,
-      createdAt: decrypted.created_at,
-      updatedAt: decrypted.updated_at,
-    };
-  }
-
-  private toTransaction(row: TransactionRowWithTags, dek: Buffer): Transaction {
-    const decrypted = this.encryption.decryptRowAmountFields(row, dek);
-    return {
-      id: decrypted.id,
-      budgetId: decrypted.budget_id,
-      budgetLineId: decrypted.budget_line_id,
-      accountId: decrypted.account_id,
-      assetId: decrypted.asset_id,
-      name: decrypted.name,
-      amount: decrypted.amount,
-      originalAmount: decrypted.original_amount,
-      originalCurrency: decrypted.original_currency,
-      targetCurrency: decrypted.target_currency,
-      exchangeRate: decrypted.exchange_rate,
-      kind: decrypted.kind,
-      transactionDate: decrypted.transaction_date,
-      tagIds: (row.transaction_tag ?? []).map((link) => link.tag_id),
-      checkedAt: decrypted.checked_at,
-      createdAt: decrypted.created_at,
-      updatedAt: decrypted.updated_at,
-      sourceSavingsGoalId: decrypted.source_savings_goal_id,
-      sourceSavingsGoalName: decrypted.source_savings_goal_name,
     };
   }
 

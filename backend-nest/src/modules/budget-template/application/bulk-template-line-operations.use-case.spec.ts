@@ -31,7 +31,7 @@ const makeTemplateLine = (id: string): TemplateLine => ({
   exchangeRate: null,
   kind: 'income',
   recurrence: 'fixed',
-  description: null,
+  description: '',
   tagIds: [],
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',

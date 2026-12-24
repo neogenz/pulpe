@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { TemplateLine } from '@modules/budget-template/domain/budget-template.entity';
 import type { InfoLogger } from '@common/logger';
+import { fxOrNull } from '@common/utils/currency-metadata.mapper';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
@@ -56,14 +57,7 @@ export class ResetBudgetLineFromTemplateUseCase {
       savingsGoalId: templateLine.savingsGoalId,
       assetId: templateLine.assetId,
       accountId: templateLine.accountId,
-      originalAmount: templateLine.originalAmount,
-      originalCurrency:
-        (templateLine.originalCurrency as BudgetLineUpdatePatch['originalCurrency']) ??
-        null,
-      targetCurrency:
-        (templateLine.targetCurrency as BudgetLineUpdatePatch['targetCurrency']) ??
-        null,
-      exchangeRate: templateLine.exchangeRate,
+      ...fxOrNull(templateLine),
       kind: templateLine.kind,
       recurrence: templateLine.recurrence,
       isManuallyAdjusted: false,

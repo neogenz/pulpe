@@ -7,11 +7,10 @@ import {
   ENCRYPTION_PORT,
   type EncryptionPort,
 } from '@modules/encryption/domain/ports/encryption.port';
-import type {
-  BudgetLineRow,
-  SpreadOccurrence,
-  TransactionRow,
-} from '../../domain/budget-line.entity';
+import type { SpreadOccurrence } from 'pulpe-shared';
+import type { Tables } from '../../../../types/database.types';
+import { fxFromRow } from '@common/utils/currency-metadata.mapper';
+import type { BudgetLineRow } from '../../domain/budget-line.entity';
 
 @Injectable()
 export class SupabaseBudgetLineSpreadReader {
@@ -76,7 +75,7 @@ export class SupabaseBudgetLineSpreadReader {
       });
     }
 
-    for (const row of (data ?? []) as TransactionRow[]) {
+    for (const row of (data ?? []) as Tables<'transaction'>[]) {
       const lineId = row.budget_line_id;
       if (!lineId) continue;
       const { amount } = this.encryption.decryptRowAmountFields(row, dek);
@@ -108,14 +107,9 @@ export class SupabaseBudgetLineSpreadReader {
       amount: decrypted.amount,
       consumed,
       transactionCount,
-      originalAmount: decrypted.original_amount,
-      originalCurrency:
-        decrypted.original_currency as SpreadOccurrence['originalCurrency'],
-      targetCurrency:
-        decrypted.target_currency as SpreadOccurrence['targetCurrency'],
-      exchangeRate: decrypted.exchange_rate,
       kind: decrypted.kind,
       checkedAt: decrypted.checked_at,
+      ...fxFromRow(decrypted),
     };
   }
 }

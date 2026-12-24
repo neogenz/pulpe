@@ -5,7 +5,7 @@ import { BusinessException } from '@common/exceptions/business.exception';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
 import { FindBudgetLinesBySpreadGroupUseCase } from './find-budget-lines-by-spread-group.use-case';
-import type { SpreadOccurrence } from '../domain/budget-line.entity';
+import type { SpreadOccurrence } from 'pulpe-shared';
 
 const mockUser: AuthenticatedUser = {
   id: 'user-1',

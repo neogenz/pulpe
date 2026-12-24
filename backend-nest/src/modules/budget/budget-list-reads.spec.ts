@@ -14,7 +14,7 @@ import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption
 import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import { FindAllBudgetsUseCase } from './application/find-all-budgets.use-case';
 import { FindAllSparseBudgetsUseCase } from './application/find-all-sparse-budgets.use-case';
-import { BudgetMapper } from './infrastructure/mappers/budget.mapper';
+import { toSparseApiList } from './infrastructure/mappers/budget.mapper';
 import { SupabaseBudgetRepository } from './infrastructure/persistence/supabase-budget.repository';
 
 type Row = Record<string, unknown>;
@@ -133,7 +133,7 @@ async function sparseList(query: Partial<ListBudgetsQuery> = {}) {
     ...query,
   });
   if (result.kind !== 'sparse') throw new Error('expected the sparse list');
-  return new BudgetMapper().toSparseApiList(result.items).reverse();
+  return toSparseApiList(result.items).reverse();
 }
 
 const cents = (amount: number | undefined) => Math.round((amount ?? NaN) * 100);

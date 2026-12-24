@@ -58,6 +58,15 @@ const encryptionStub = {
     _dek: Buffer,
     fallback: number | null,
   ) => decodeEnc(cipher, fallback),
+  decryptRowAmountFields: <
+    T extends { amount: string | null; original_amount: string | null },
+  >(
+    row: T,
+  ) => ({
+    ...row,
+    amount: decodeEnc(row.amount, 0),
+    original_amount: decodeEnc(row.original_amount, null),
+  }),
 } as unknown as EncryptionPort;
 
 const noopLogger = {

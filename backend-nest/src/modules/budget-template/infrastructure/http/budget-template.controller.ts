@@ -68,7 +68,6 @@ import { CreateTemplateLineUseCase } from '../../application/create-template-lin
 import { UpdateTemplateLineUseCase } from '../../application/update-template-line.use-case';
 import { DeleteTemplateLineUseCase } from '../../application/delete-template-line.use-case';
 import { BulkTemplateLineOperationsUseCase } from '../../application/bulk-template-line-operations.use-case';
-import { BudgetTemplateMapper } from '../mappers/budget-template.mapper';
 
 @ApiTags('Budget Templates')
 @ApiBearerAuth()
@@ -98,7 +97,6 @@ export class BudgetTemplateController {
     private readonly updateTemplateLineUseCase: UpdateTemplateLineUseCase,
     private readonly deleteTemplateLineUseCase: DeleteTemplateLineUseCase,
     private readonly bulkTemplateLineOperationsUseCase: BulkTemplateLineOperationsUseCase,
-    private readonly mapper: BudgetTemplateMapper,
   ) {}
 
   @Get()
@@ -115,7 +113,7 @@ export class BudgetTemplateController {
     @User() user: AuthenticatedUser,
   ): Promise<BudgetTemplateListResponse> {
     const templates = await this.findAllTemplatesUseCase.execute(user);
-    return { success: true, data: this.mapper.toApiTemplateList(templates) };
+    return { success: true, data: templates };
   }
 
   @Post()
@@ -139,7 +137,7 @@ export class BudgetTemplateController {
       createTemplateDto,
       user,
     );
-    return this.mapper.toApiTemplateCreateResponse(composite);
+    return { success: true, data: composite };
   }
 
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
@@ -165,7 +163,7 @@ export class BudgetTemplateController {
       onboardingData,
       user,
     );
-    return this.mapper.toApiTemplateCreateResponse(composite);
+    return { success: true, data: composite };
   }
 
   @Get(':id/usage')
@@ -211,7 +209,7 @@ export class BudgetTemplateController {
     @User() user: AuthenticatedUser,
   ): Promise<BudgetTemplateResponse> {
     const template = await this.findTemplateUseCase.execute(id, user);
-    return { success: true, data: this.mapper.toApiTemplate(template) };
+    return { success: true, data: template };
   }
 
   @Patch(':id')
@@ -242,7 +240,7 @@ export class BudgetTemplateController {
       updateTemplateDto,
       user,
     );
-    return { success: true, data: this.mapper.toApiTemplate(template) };
+    return { success: true, data: template };
   }
 
   @Get(':id/lines')
@@ -264,8 +262,9 @@ export class BudgetTemplateController {
     @Param('id', ParseUUIDPipe) id: string,
     @User() user: AuthenticatedUser,
   ): Promise<TemplateLinesResponse> {
-    const lines = await this.findTemplateLinesUseCase.execute(id, user);
-    return this.mapper.toApiTemplateLinesResponse(lines);
+    const { lines, separatedAccounts } =
+      await this.findTemplateLinesUseCase.execute(id, user);
+    return { success: true, data: lines, separatedAccounts };
   }
 
   @Post(':id/lines/bulk-operations')
@@ -297,7 +296,15 @@ export class BudgetTemplateController {
       bulkOperationsDto,
       user,
     );
-    return this.mapper.toApiBulkOperationsResponse(result);
+    return {
+      success: true,
+      data: {
+        created: result.createdLines,
+        updated: result.updatedLines,
+        deleted: result.deletedIds,
+        propagation: result.propagation,
+      },
+    };
   }
 
   @Post(':id/lines')
@@ -327,7 +334,7 @@ export class BudgetTemplateController {
       createLineDto,
       user,
     );
-    return { success: true, data: this.mapper.toApiTemplateLine(line) };
+    return { success: true, data: line };
   }
 
   @Get(':templateId/lines/:lineId')
@@ -350,7 +357,7 @@ export class BudgetTemplateController {
     @User() user: AuthenticatedUser,
   ): Promise<TemplateLineResponse> {
     const line = await this.findTemplateLineUseCase.execute(lineId, user);
-    return { success: true, data: this.mapper.toApiTemplateLine(line) };
+    return { success: true, data: line };
   }
 
   @Patch(':templateId/lines/:lineId')
@@ -382,7 +389,7 @@ export class BudgetTemplateController {
       updateLineDto,
       user,
     );
-    return { success: true, data: this.mapper.toApiTemplateLine(line) };
+    return { success: true, data: line };
   }
 
   @Delete(':templateId/lines/:lineId')

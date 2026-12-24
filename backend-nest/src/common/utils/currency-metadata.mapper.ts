@@ -2,18 +2,11 @@ import { type SupportedCurrency, supportedCurrencySchema } from 'pulpe-shared';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
 
-interface DecryptedCurrencyMetadataDbRow {
-  original_amount?: number | null;
-  original_currency?: string | null;
-  target_currency?: string | null;
-  exchange_rate?: number | null;
-}
-
-interface CurrencyMetadataApi {
-  originalAmount?: number;
-  originalCurrency?: SupportedCurrency;
-  targetCurrency?: SupportedCurrency;
-  exchangeRate?: number;
+interface Fx {
+  originalAmount?: number | null;
+  originalCurrency?: SupportedCurrency | null;
+  targetCurrency?: SupportedCurrency | null;
+  exchangeRate?: number | null;
 }
 
 export function parseCurrency(
@@ -24,14 +17,28 @@ export function parseCurrency(
   return result.success ? result.data : undefined;
 }
 
-export function mapCurrencyMetadataToApi(
-  row: DecryptedCurrencyMetadataDbRow,
-): CurrencyMetadataApi {
+/** A null column becomes an absent key: that is what every response carries. */
+export function fxFromRow(row: {
+  original_amount: number | null;
+  original_currency: string | null;
+  target_currency: string | null;
+  exchange_rate: number | null;
+}) {
   return {
     originalAmount: row.original_amount ?? undefined,
     originalCurrency: parseCurrency(row.original_currency),
     targetCurrency: parseCurrency(row.target_currency),
     exchangeRate: row.exchange_rate ?? undefined,
+  };
+}
+
+/** For the callers that copy or clear the four fields: an absent key there would mean "do not touch". */
+export function fxOrNull(fx: Fx) {
+  return {
+    originalAmount: fx.originalAmount ?? null,
+    originalCurrency: fx.originalCurrency ?? null,
+    targetCurrency: fx.targetCurrency ?? null,
+    exchangeRate: fx.exchangeRate ?? null,
   };
 }
 

@@ -15,6 +15,10 @@ import {
 } from '@modules/encryption/domain/ports/encryption.port';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { mapCurrencyNonAmountMetadataToDb } from '@common/utils/currency-metadata.mapper';
+import {
+  toTransaction,
+  toTransactionWithoutTags,
+} from '@common/utils/row-decoders';
 import { throwIfRetryableConflict } from '@common/utils/postgres-conflict';
 import { throwIfAssetLinkRefused } from '@common/utils/asset-link';
 import {
@@ -135,25 +139,13 @@ export class SupabaseTransactionRepository {
     const row = data as TransactionRow & {
       monthly_budget: { month: number; year: number; user_id: string };
     };
-    const decrypted = this.encryption.decryptRowAmountFields(row, dek);
     return {
-      id: decrypted.id,
-      budgetId: decrypted.budget_id,
+      ...toTransactionWithoutTags(
+        this.encryption.decryptRowAmountFields(row, dek),
+      ),
       userId: row.monthly_budget.user_id,
-      budgetLineId: decrypted.budget_line_id,
-      accountId: decrypted.account_id,
-      assetId: decrypted.asset_id,
       month: row.monthly_budget.month,
       year: row.monthly_budget.year,
-      name: decrypted.name,
-      amount: decrypted.amount,
-      originalAmount: decrypted.original_amount,
-      originalCurrency:
-        decrypted.original_currency as SpreadSourceTransaction['originalCurrency'],
-      targetCurrency:
-        decrypted.target_currency as SpreadSourceTransaction['targetCurrency'],
-      exchangeRate: decrypted.exchange_rate,
-      kind: decrypted.kind,
     };
   }
 
@@ -999,28 +991,7 @@ export class SupabaseTransactionRepository {
   }
 
   private toEntity(row: TransactionRowWithTags, dek: Buffer): Transaction {
-    const decrypted = this.encryption.decryptRowAmountFields(row, dek);
-    return {
-      id: decrypted.id,
-      budgetId: decrypted.budget_id,
-      budgetLineId: decrypted.budget_line_id,
-      accountId: decrypted.account_id,
-      assetId: decrypted.asset_id,
-      name: decrypted.name,
-      amount: decrypted.amount,
-      originalAmount: decrypted.original_amount,
-      originalCurrency: decrypted.original_currency,
-      targetCurrency: decrypted.target_currency,
-      exchangeRate: decrypted.exchange_rate,
-      kind: decrypted.kind,
-      sourceSavingsGoalId: decrypted.source_savings_goal_id,
-      sourceSavingsGoalName: decrypted.source_savings_goal_name,
-      tagIds: (row.transaction_tag ?? []).map((link) => link.tag_id),
-      transactionDate: decrypted.transaction_date,
-      checkedAt: decrypted.checked_at,
-      createdAt: decrypted.created_at,
-      updatedAt: decrypted.updated_at,
-    };
+    return toTransaction(this.encryption.decryptRowAmountFields(row, dek));
   }
 
   private toSearchTransactionRow(

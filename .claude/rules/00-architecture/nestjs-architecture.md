@@ -27,7 +27,7 @@ Each domain in `src/modules/[domain]/`:
 │   ├── persistence/
 │   │   ├── supabase-[domain].repository.ts
 │   │   └── schemas/               # Zod for RPC JSONB params
-│   └── mappers/
+│   └── mappers/                   # Only for an answer that differs from the entity
 │       └── [domain].mapper.ts
 └── [domain].module.ts
 ```
@@ -122,7 +122,9 @@ export class BudgetLineModule {}
 
 - Domain layer: pure TypeScript, zero framework imports
 - Application layer: use cases only, no import of a controller, mapper, MCP tool or scheduled job
-- Mappers live in `infrastructure/mappers/` — called by **controllers** (entity → API DTO conversion at the HTTP boundary), never by use cases
+- An entity is the API type of `pulpe-shared` (`export type { Budget } from 'pulpe-shared'` in `domain/`, plus `Required<…>` on the fields a read always fills). A controller returns it as is: `{ success: true, data: entity }`
+- One decoder per table turns a decrypted row into the entity: `src/common/utils/row-decoders.ts` for tables read by several repositories, the repository's `toEntity` otherwise. List every field by hand: there is no response filter, so a spread row would send its internal columns to the client
+- `infrastructure/mappers/` holds plain functions for the answers that differ from the entity (sparse list, month details, export). Controllers call them, never use cases
 - All endpoints protected by `AuthGuard` by default
 - Encryption columns (`amount`, `target_amount`, `ending_balance`) are stored as ciphertext text. Repositories decrypt on read and encrypt on write internally via `ENCRYPTION_PORT`. Use cases see plain numbers only.
 - RPC calls with JSONB params containing ciphertexts: strict Zod schema in `infrastructure/persistence/schemas/`, consumed by the repository (not by use cases)

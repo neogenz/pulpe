@@ -36,9 +36,6 @@ import {
   User,
   type AuthenticatedUser,
 } from '@common/decorators/user.decorator';
-import { mapBudgetsToApi } from '@common/utils/budget-api.mapper';
-import { mapSpreadOccurrencesToApi } from '@common/utils/budget-line-api.mapper';
-import { mapTransactionsToApi } from '@common/utils/transaction-api.mapper';
 import {
   BudgetLineCreateDto,
   BudgetLineUpdateDto,
@@ -71,7 +68,6 @@ import { ResetBudgetLineFromTemplateUseCase } from '../../application/reset-budg
 import { ToggleBudgetLineCheckUseCase } from '../../application/toggle-budget-line-check.use-case';
 import { CheckTransactionsUseCase } from '../../application/check-transactions.use-case';
 import { PostponeBudgetLineUseCase } from '../../application/postpone-budget-line.use-case';
-import { BudgetLineMapper } from '../mappers/budget-line.mapper';
 
 @ApiTags('Budget Lines')
 @ApiBearerAuth()
@@ -100,7 +96,6 @@ export class BudgetLineController {
     private readonly toggleCheckUseCase: ToggleBudgetLineCheckUseCase,
     private readonly checkTransactionsUseCase: CheckTransactionsUseCase,
     private readonly postponeUseCase: PostponeBudgetLineUseCase,
-    private readonly mapper: BudgetLineMapper,
   ) {}
 
   @Post()
@@ -115,7 +110,7 @@ export class BudgetLineController {
     @User() user: AuthenticatedUser,
   ): Promise<BudgetLineResponse> {
     const entity = await this.createUseCase.execute(createBudgetLineDto, user);
-    return { success: true, data: this.mapper.toApi(entity) };
+    return { success: true, data: entity };
   }
 
   @Post('spread')
@@ -144,12 +139,7 @@ export class BudgetLineController {
     );
     return {
       success: true,
-      data: {
-        spreadGroupId: result.spreadGroupId,
-        lines: this.mapper.toApiList(result.lines),
-        createdBudgets: mapBudgetsToApi(result.createdBudgets),
-        skippedMonths: result.skippedMonths,
-      },
+      data: result,
     };
   }
 
@@ -174,7 +164,7 @@ export class BudgetLineController {
       spreadGroupId,
       user,
     );
-    return { success: true, data: mapSpreadOccurrencesToApi(occurrences) };
+    return { success: true, data: occurrences };
   }
 
   @Post('savings-withdrawal')
@@ -208,14 +198,7 @@ export class BudgetLineController {
     );
     return {
       success: true,
-      data: {
-        groupId: result.groupId,
-        incomeLine: this.mapper.toApi(result.incomeLine),
-        savingLine: this.mapper.toApi(result.savingLine),
-        createdBudget: result.createdBudget
-          ? mapBudgetsToApi([result.createdBudget])[0]
-          : null,
-      },
+      data: result,
     };
   }
 
@@ -283,12 +266,7 @@ export class BudgetLineController {
     );
     return {
       success: true,
-      data: {
-        spreadGroupId: result.spreadGroupId,
-        lines: this.mapper.toApiList(result.lines),
-        createdBudgets: mapBudgetsToApi(result.createdBudgets),
-        skippedMonths: result.skippedMonths,
-      },
+      data: result,
     };
   }
 
@@ -319,7 +297,7 @@ export class BudgetLineController {
       updateBudgetLineDto,
       user,
     );
-    return { success: true, data: this.mapper.toApi(entity) };
+    return { success: true, data: entity };
   }
 
   @Post(':id/reset-from-template')
@@ -346,7 +324,7 @@ export class BudgetLineController {
     @User() user: AuthenticatedUser,
   ): Promise<BudgetLineResponse> {
     const entity = await this.resetFromTemplateUseCase.execute(id, user);
-    return { success: true, data: this.mapper.toApi(entity) };
+    return { success: true, data: entity };
   }
 
   @Post(':id/toggle-check')
@@ -369,7 +347,7 @@ export class BudgetLineController {
     @User() user: AuthenticatedUser,
   ): Promise<BudgetLineResponse> {
     const entity = await this.toggleCheckUseCase.execute(id, user);
-    return { success: true, data: this.mapper.toApi(entity) };
+    return { success: true, data: entity };
   }
 
   @Post(':id/check-transactions')
@@ -391,7 +369,7 @@ export class BudgetLineController {
     @User() user: AuthenticatedUser,
   ): Promise<TransactionListResponse> {
     const transactions = await this.checkTransactionsUseCase.execute(id, user);
-    return { success: true, data: mapTransactionsToApi(transactions) };
+    return { success: true, data: transactions };
   }
 
   @Post(':id/postpone')
@@ -422,7 +400,7 @@ export class BudgetLineController {
       await this.postponeUseCase.execute(id, user);
     return {
       success: true,
-      data: { ...this.mapper.toApi(entity), sourceBudgetId, targetBudgetId },
+      data: { ...entity, sourceBudgetId, targetBudgetId },
     };
   }
 

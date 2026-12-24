@@ -1,14 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
+import { fxOrNull } from '@common/utils/currency-metadata.mapper';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
 import { BudgetTemplateInvariants } from '../domain/budget-template.invariants';
-import type {
-  TemplateLine,
-  TemplateLineRpcInput,
-  TemplateWithLines,
-} from '../domain/budget-template.entity';
+import type { TemplateWithLines } from '../domain/budget-template.entity';
 
 /**
  * Copies a template and every line, tags included, under a new name. The copy
@@ -39,9 +36,17 @@ export class DuplicateTemplateUseCase {
     const template = await this.repo.createTemplateWithLines({
       userId: user.id,
       name,
-      description: source.description ?? undefined,
+      description: source.description,
       isDefault: false,
-      lines: sourceLines.map((line) => this.toRpcInput(line)),
+      lines: sourceLines.map(
+        ({
+          id: _id,
+          templateId: _templateId,
+          createdAt: _createdAt,
+          updatedAt: _updatedAt,
+          ...line
+        }) => ({ ...line, ...fxOrNull(line) }),
+      ),
     });
     const lines = await this.repo.findLinesByTemplateId(template.id);
 
@@ -57,23 +62,5 @@ export class DuplicateTemplateUseCase {
     );
 
     return { template, lines };
-  }
-
-  private toRpcInput(line: TemplateLine): TemplateLineRpcInput {
-    return {
-      name: line.name,
-      amount: line.amount,
-      kind: line.kind,
-      recurrence: line.recurrence,
-      savingsGoalId: line.savingsGoalId,
-      assetId: line.assetId,
-      accountId: line.accountId,
-      tagIds: line.tagIds,
-      description: line.description ?? '',
-      originalAmount: line.originalAmount,
-      originalCurrency: line.originalCurrency,
-      targetCurrency: line.targetCurrency,
-      exchangeRate: line.exchangeRate,
-    };
   }
 }

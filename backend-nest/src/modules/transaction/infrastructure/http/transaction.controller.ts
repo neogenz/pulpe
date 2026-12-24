@@ -40,8 +40,6 @@ import {
   User,
   type AuthenticatedUser,
 } from '@common/decorators/user.decorator';
-import { mapBudgetsToApi } from '@common/utils/budget-api.mapper';
-import { mapBudgetLinesToApi } from '@common/utils/budget-line-api.mapper';
 import {
   TransactionCreateDto,
   TransactionUpdateDto,
@@ -63,7 +61,6 @@ import { SearchTransactionsUseCase } from '../../application/search-transactions
 import { PostponeTransactionUseCase } from '../../application/postpone-transaction.use-case';
 import { SpreadTransactionFromTxnUseCase } from '../../application/spread-transaction-from-txn.use-case';
 import { HasTransactionsUseCase } from '../../application/has-transactions.use-case';
-import { TransactionMapper } from '../mappers/transaction.mapper';
 
 const SEARCH_QUERY_VALIDATION_REASON_BY_CODE: Partial<Record<string, string>> =
   {
@@ -95,7 +92,6 @@ export class TransactionController {
     private readonly postponeUseCase: PostponeTransactionUseCase,
     private readonly spreadUseCase: SpreadTransactionFromTxnUseCase,
     private readonly hasTransactionsUseCase: HasTransactionsUseCase,
-    private readonly mapper: TransactionMapper,
   ) {}
 
   // Declared before `:id`, which would otherwise take "exists" for an id.
@@ -184,7 +180,7 @@ export class TransactionController {
     @User() user: AuthenticatedUser,
   ): Promise<TransactionResponse> {
     const entity = await this.createUseCase.execute(createTransactionDto, user);
-    return { success: true, data: this.mapper.toApi(entity) };
+    return { success: true, data: entity };
   }
 
   @Get(':id')
@@ -199,7 +195,7 @@ export class TransactionController {
     @User() user: AuthenticatedUser,
   ): Promise<TransactionResponse> {
     const entity = await this.findOneUseCase.execute(id, user);
-    return { success: true, data: this.mapper.toApi(entity) };
+    return { success: true, data: entity };
   }
 
   @Patch(':id')
@@ -229,7 +225,7 @@ export class TransactionController {
       updateTransactionDto,
       user,
     );
-    return { success: true, data: this.mapper.toApi(entity) };
+    return { success: true, data: entity };
   }
 
   @Delete(':id')
@@ -271,7 +267,7 @@ export class TransactionController {
     @User() user: AuthenticatedUser,
   ): Promise<TransactionResponse> {
     const entity = await this.toggleCheckUseCase.execute(id, user);
-    return { success: true, data: this.mapper.toApi(entity) };
+    return { success: true, data: entity };
   }
 
   @Post(':id/spread')
@@ -301,12 +297,7 @@ export class TransactionController {
     const result = await this.spreadUseCase.execute(id, spreadDto, user);
     return {
       success: true,
-      data: {
-        spreadGroupId: result.spreadGroupId,
-        lines: mapBudgetLinesToApi(result.lines),
-        createdBudgets: mapBudgetsToApi(result.createdBudgets),
-        skippedMonths: result.skippedMonths,
-      },
+      data: result,
     };
   }
 
@@ -338,7 +329,7 @@ export class TransactionController {
       await this.postponeUseCase.execute(id, user);
     return {
       success: true,
-      data: { ...this.mapper.toApi(entity), sourceBudgetId, targetBudgetId },
+      data: { ...entity, sourceBudgetId, targetBudgetId },
     };
   }
 

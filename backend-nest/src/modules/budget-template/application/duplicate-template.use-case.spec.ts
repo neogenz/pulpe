@@ -38,13 +38,9 @@ const line = (overrides: Partial<TemplateLine>): TemplateLine => ({
   accountId: null,
   name: 'Loyer',
   amount: 1500,
-  originalAmount: null,
-  originalCurrency: null,
-  targetCurrency: null,
-  exchangeRate: null,
   kind: 'expense',
   recurrence: 'fixed',
-  description: null,
+  description: '',
   tagIds: [],
   createdAt: '2026-05-09T00:00:00Z',
   updatedAt: '2026-05-09T00:00:00Z',
@@ -101,7 +97,7 @@ describe('DuplicateTemplateUseCase', () => {
           amount: 93,
           description: 'Voyage',
         }),
-        line({ id: 'line-2', description: null, assetId: debtId, accountId }),
+        line({ id: 'line-2', assetId: debtId, accountId }),
       ])
       .mockResolvedValueOnce([line({ templateId: 'copy-1' })]);
 

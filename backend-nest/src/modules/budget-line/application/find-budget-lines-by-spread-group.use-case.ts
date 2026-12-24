@@ -5,7 +5,7 @@ import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
-import type { SpreadOccurrence } from '../domain/budget-line.entity';
+import type { SpreadOccurrence } from 'pulpe-shared';
 
 /**
  * PUL-17 Lot C: read all occurrences of a spread group across their months.

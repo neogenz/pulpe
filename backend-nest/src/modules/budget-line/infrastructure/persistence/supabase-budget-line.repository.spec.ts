@@ -8,10 +8,10 @@ import {
 } from './schemas/rpc-payload.schemas';
 import { SpreadGroupAlreadyExistsError } from '../../domain/spread-group-conflict.error';
 import { BusinessException } from '@common/exceptions/business.exception';
+import type { SpreadOccurrence } from 'pulpe-shared';
 import type {
   BudgetLine,
   BudgetLineRow,
-  SpreadOccurrence,
 } from '../../domain/budget-line.entity';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
@@ -66,10 +66,6 @@ const expectedEntity: BudgetLine = {
   sourceSavingsGoalName: null,
   name: 'Loyer',
   amount: 1200,
-  originalAmount: null,
-  originalCurrency: null,
-  targetCurrency: null,
-  exchangeRate: null,
   kind: 'expense',
   recurrence: 'fixed',
   isManuallyAdjusted: false,

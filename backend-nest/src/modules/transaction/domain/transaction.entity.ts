@@ -1,4 +1,8 @@
-import type { SupportedCurrency } from 'pulpe-shared';
+import type {
+  BudgetPeriod,
+  SupportedCurrency,
+  Transaction as TransactionApi,
+} from 'pulpe-shared';
 import type {
   Database,
   Tables,
@@ -13,65 +17,30 @@ export type TransactionUpdate = TablesUpdate<'transaction'>;
 type TransactionKind = Database['public']['Enums']['transaction_kind'];
 
 /**
- * Domain entity for a transaction — camelCase, decrypted plain numbers.
- *
- * Repos return this shape. Use cases work with this. The mapper converts to API DTOs.
+ * The API shape itself, decrypted by the repository: controllers send it as is.
+ * The keys the schema leaves optional for an older server are always set here.
  */
-export interface Transaction {
-  id: string;
-  budgetId: string;
-  budgetLineId: string | null;
-  /** PUL-378 : toujours nul sur un mouvement rattaché, qui suit sa prévision. */
-  accountId: string | null;
-  /** PUL-396 : compte d'en face d'un mouvement libre, toujours nul si rattaché. */
-  assetId: string | null;
-  name: string;
-  amount: number;
-  originalAmount: number | null;
-  originalCurrency: string | null;
-  targetCurrency: string | null;
-  exchangeRate: number | null;
-  kind: TransactionKind;
-  /** Tags associés (PUL-18) — remplace l'ancien champ libre `category`. */
-  tagIds: string[];
-  transactionDate: string;
-  checkedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-  /**
-   * Origine d'épargne (PUL-329). Trois états, jamais un quatrième : les deux
-   * nuls = revenu ordinaire ; les deux présents = lien ACTIF ; identifiant nul
-   * et nom présent = lien CASSÉ (l'objectif a été supprimé, la provenance
-   * reste lisible). Aucune écriture ne peut les changer après la création.
-   */
-  sourceSavingsGoalId: string | null;
-  sourceSavingsGoalName: string | null;
-}
+export type Transaction = TransactionApi &
+  Required<
+    Pick<
+      TransactionApi,
+      | 'accountId'
+      | 'assetId'
+      | 'tagIds'
+      | 'sourceSavingsGoalId'
+      | 'sourceSavingsGoalName'
+    >
+  >;
 
 /**
  * Decrypted spread SOURCE: a transaction plus its budget's month/year (M0),
- * the fields the total-preserving spread-from flow needs to validate eligibility
- * (must be a free réel, non-income) and redistribute the total. Fetched in one
- * join so the use case stays I/O-free (PUL-17 v1.1).
+ * fetched in one join so the use case stays I/O-free (PUL-17 v1.1).
  */
-export interface SpreadSourceTransaction {
-  id: string;
-  budgetId: string;
-  /** Owner of the parent budget — application-layer IDOR guard (defense-in-depth vs RLS). */
-  userId: string;
-  budgetLineId: string | null;
-  accountId: string | null;
-  assetId: string | null;
-  month: number;
-  year: number;
-  name: string;
-  amount: number;
-  originalAmount: number | null;
-  originalCurrency: SupportedCurrency | null;
-  targetCurrency: SupportedCurrency | null;
-  exchangeRate: number | null;
-  kind: TransactionKind;
-}
+export type SpreadSourceTransaction = Omit<Transaction, 'tagIds'> &
+  BudgetPeriod & {
+    /** Owner of the parent budget — application-layer IDOR guard (defense-in-depth vs RLS). */
+    userId: string;
+  };
 
 /**
  * Repo write input for inserts. Plain numbers — repo encrypts internally.
