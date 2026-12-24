@@ -5,7 +5,7 @@ What a diff calls for, and why. Run every row whose trigger the diff matches, fr
 | The diff touches | Run | Why |
 | --- | --- | --- |
 | anything, in a fresh worktree | `pnpm install` (with scripts) | after `--ignore-scripts`, `backend-nest#lint` fails on « Bun's postinstall script was not run » |
-| anything | `pnpm quality` | the lefthook pre-commit runs it only on `...[HEAD^]` and skips it on merge and rebase |
+| anything | `pnpm quality` | the lefthook pre-commit runs `turbo quality` only on `...[HEAD]` and `quality:automation` only when `.github/**` is staged; it skips both on merge and rebase |
 | `shared/**` | `pnpm build:shared`, `cd shared && pnpm test && pnpm typecheck:spec`, then the rows of every package that imports what changed | every package builds on `shared` |
 | `shared/src/calculators/**`, `ios/Pulpe/Domain/Formulas/**`, `ios/Pulpe/Features/CurrentMonth/Reconciliation/AccountReconciliation.swift` | both sides' tests: `cd shared && pnpm exec vitest run src/calculators`, then the iOS suite; compare one shared input on web and iOS in the running apps | nothing fails when the TS and Swift twins diverge: web and iOS just show two amounts (`.claude/rules/00-architecture/formula-mirrors-ts-swift.md`) |
 | `frontend/**` | `pnpm build:frontend`, `cd frontend && pnpm exec ng test --include "<touched specs>"`, then `pnpm test` | Angular templates (strictTemplates) are only checked by `ng build` |
