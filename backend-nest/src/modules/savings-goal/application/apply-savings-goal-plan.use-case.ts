@@ -2,10 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   allocateMonthAmountToLines,
   buildSavingsGoalTimeline,
-  getBudgetPeriodForDate,
+  savingsGoalPeriods,
   MAX_SAVINGS_GOAL_PLAN_PERIODS,
   moneyDifference,
-  parseIsoDateLocal,
   periodIndex,
   type BudgetPeriod,
   type LinkedSavingLine,
@@ -92,35 +91,9 @@ export class ApplySavingsGoalPlanUseCase {
     const payDayOfMonth = user.payDayOfMonth ?? null;
     // The current cycle stays editable while unchecked; everything strictly
     // before it is locked. Same period helper the client simulates with.
-    const currentPeriodIndex = periodIndex(
-      getBudgetPeriodForDate(new Date(), payDayOfMonth),
-    );
-    const createdPeriodIndex = periodIndex(
-      getBudgetPeriodForDate(new Date(goal.createdAt), payDayOfMonth),
-    );
-    const startPeriodIndex =
-      goal.startDate == null
-        ? createdPeriodIndex
-        : periodIndex(
-            getBudgetPeriodForDate(
-              parseIsoDateLocal(goal.startDate),
-              payDayOfMonth,
-            ),
-          );
-    const minPeriodIndex = Math.max(
-      currentPeriodIndex,
-      createdPeriodIndex,
-      startPeriodIndex,
-    );
-    const targetPeriodIndex =
-      goal.targetDate == null
-        ? null
-        : periodIndex(
-            getBudgetPeriodForDate(
-              parseIsoDateLocal(goal.targetDate),
-              payDayOfMonth,
-            ),
-          );
+    const periods = savingsGoalPeriods(goal, payDayOfMonth);
+    const minPeriodIndex = periods.first;
+    const targetPeriodIndex = periods.target;
     // A zero-amount gap describes nothing to create, so it is dropped before
     // any check rather than rejected: a client published before PUL-316 emits
     // one whenever the target is already met, and failing here would discard

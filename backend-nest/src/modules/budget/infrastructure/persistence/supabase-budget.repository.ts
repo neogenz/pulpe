@@ -18,10 +18,9 @@ import {
 } from '@modules/encryption/encryption.tokens';
 import {
   BudgetFormulas,
-  getBudgetPeriodForDate,
   movementSide,
-  parseIsoDateLocal,
   periodIndex,
+  savingsGoalPeriods,
   separatedAccountIds,
   type BudgetPeriod,
   type TransactionKind,
@@ -851,26 +850,12 @@ export class SupabaseBudgetRepository
     const goals = await this.fetchGoalHorizons();
     const payDayOfMonth = this.supabaseProvider.user.payDayOfMonth ?? null;
     return Object.fromEntries(
-      periods.map((period) => {
-        const budgetPeriodIndex = periodIndex(period);
-        return [
-          `${period.month}/${period.year}`,
-          goals
-            .filter(
-              (goal) =>
-                budgetPeriodIndex <
-                  this.goalStartPeriodIndex(goal, payDayOfMonth) ||
-                (goal.target_date != null &&
-                  periodIndex(
-                    getBudgetPeriodForDate(
-                      parseIsoDateLocal(goal.target_date),
-                      payDayOfMonth,
-                    ),
-                  ) < budgetPeriodIndex),
-            )
-            .map((goal) => goal.id),
-        ];
-      }),
+      periods.map((period) => [
+        `${period.month}/${period.year}`,
+        goals
+          .filter((goal) => this.isOutsideGoal(period, goal, payDayOfMonth))
+          .map((goal) => goal.id),
+      ]),
     );
   }
 
@@ -884,32 +869,35 @@ export class SupabaseBudgetRepository
     const goals = await this.fetchGoalHorizons(uniqueGoalIds);
     const payDayOfMonth = this.supabaseProvider.user.payDayOfMonth ?? null;
 
-    const exclusions: [string, string[]][] = goals.map((goal) => {
-      const startPeriodIndex = this.goalStartPeriodIndex(goal, payDayOfMonth);
-      const targetPeriodIndex =
-        goal.target_date == null
-          ? null
-          : periodIndex(
-              getBudgetPeriodForDate(
-                parseIsoDateLocal(goal.target_date),
-                payDayOfMonth,
-              ),
-            );
-      return [
+    return new Map(
+      goals.map((goal) => [
         goal.id,
         periods
-          .filter((period) => {
-            const index = periodIndex(period);
-            return (
-              index < startPeriodIndex ||
-              (targetPeriodIndex != null && targetPeriodIndex < index)
-            );
-          })
+          .filter((period) => this.isOutsideGoal(period, goal, payDayOfMonth))
           .map((period) => period.id),
-      ];
-    });
+      ]),
+    );
+  }
 
-    return new Map(exclusions);
+  private isOutsideGoal(
+    period: BudgetPeriod,
+    goal: {
+      created_at: string;
+      start_date: string | null;
+      target_date: string | null;
+    },
+    payDayOfMonth: number | null,
+  ): boolean {
+    const { first, target } = savingsGoalPeriods(
+      {
+        createdAt: goal.created_at,
+        startDate: goal.start_date,
+        targetDate: goal.target_date,
+      },
+      payDayOfMonth,
+    );
+    const index = periodIndex(period);
+    return index < first || (target != null && target < index);
   }
 
   private async fetchGoalHorizons(goalIds?: string[]): Promise<
@@ -944,31 +932,6 @@ export class SupabaseBudgetRepository
     }
 
     return data ?? [];
-  }
-
-  private goalStartPeriodIndex(
-    goal: {
-      created_at: string;
-      start_date: string | null;
-    },
-    payDayOfMonth: number | null,
-  ): number {
-    const currentIndex = periodIndex(
-      getBudgetPeriodForDate(new Date(), payDayOfMonth),
-    );
-    const createdIndex = periodIndex(
-      getBudgetPeriodForDate(new Date(goal.created_at), payDayOfMonth),
-    );
-    const explicitStartIndex =
-      goal.start_date == null
-        ? createdIndex
-        : periodIndex(
-            getBudgetPeriodForDate(
-              parseIsoDateLocal(goal.start_date),
-              payDayOfMonth,
-            ),
-          );
-    return Math.max(currentIndex, createdIndex, explicitStartIndex);
   }
 
   async persistEndingBalance(

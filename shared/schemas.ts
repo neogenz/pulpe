@@ -519,31 +519,59 @@ export const savingsGoalPlanMonthSchema = z.object({
   month: z.number().int().min(1).max(12),
   year: z.number().int(),
   state: savingsPlanMonthStateSchema,
+  /** Non éditable : cycle passé OU toutes les lignes du mois pointées. */
   isLocked: z.boolean(),
-  /** False pour les rows conservées avant le début effectif de contribution. */
+  /** La période appartient à la fenêtre début → échéance de contribution. */
   isContributionEligible: z.boolean().optional(),
-  /** Distingue un budget matérialisé d'une période encore sans budget. */
+  /** Le budget de la période est déjà matérialisé. */
   hasBudget: z.boolean().optional(),
+  /** Prévision absente pouvant être créée dans un budget nouveau ou existant. */
   isProvisionable: z.boolean().optional(),
+  /** Σ line.amount des lignes épargne liées, ce mois. */
   plannedAmount: z.number(),
+  /** Enveloppe checked-only (`calculateRealizedSavings`) pour ce mois. */
   confirmedAmount: z.number(),
-  /** Σ des retraits du mois (§11) — creuse les cumuls, jamais la contribution. */
+  /**
+   * Σ des retraits (§11) portés par ce mois, toujours positive. Sortie de stock :
+   * elle creuse les cumuls, jamais `confirmedAmount`. Optionnelle — les payloads
+   * antérieurs à PUL-329 ne la portent pas.
+   *
+   * Sur la PREMIÈRE row, elle porte en plus les retraits antérieurs à la
+   * fenêtre, que l'horizon de 120 périodes a écartés : le mois d'ouverture
+   * cumule ce qui a quitté le stock jusqu'à lui, comme `initialAmount` cumule
+   * ce qui y est entré. À libeller « retiré jusqu'ici » et non « retiré ce
+   * mois-ci » si une UI vient un jour l'afficher ligne à ligne.
+   */
   withdrawnAmount: z.number().optional(),
-  /** Σ BRUTE des retraits ANNONCÉS du mois (§12) — affichage seul. */
+  /**
+   * Σ BRUTE des retraits ANNONCÉS pour ce mois (§12) — ce que la prévision
+   * affiche, réalisé ou non. Sert à l'écrire dans le calendrier ; jamais aux
+   * cumuls, qui doubleraient la part déjà sortie.
+   */
   plannedWithdrawalAmount: z.number().optional(),
-  /** Part de ces annonces encore à sortir — c'est elle que les cumuls retranchent. */
+  /**
+   * Part encore à sortir de ces mêmes prévisions. Zéro sur un mois passé (la
+   * prévision est échue) et hors de la fenêtre de contribution (au-delà de
+   * l'échéance, l'objectif n'est plus jugé). C'est CE montant que les cumuls
+   * retranchent, en plus des retraits réels.
+   */
   remainingPlannedWithdrawalAmount: z.number().optional(),
-  /** Part issue directement du plan, sans Prévision Revenu dans un budget. */
+  /** Sous-ensemble direct du reliquat, saisi dans le plan sans budget. */
   planOnlyWithdrawalAmount: z.number().nonnegative().optional(),
-  /** Part issue du plan sous forme de Prévision Revenu liée. */
+  /** Sous-ensemble lié au budget, mais piloté depuis le plan. */
   planLinkedWithdrawalAmount: z.number().nonnegative().optional(),
   /** Destination du retrait piloté par le plan, conservée lors d'une édition. */
   planWithdrawalDestination: z.enum(['goal_only', 'linked_income']).optional(),
-  /** Part de la Prévision Revenu liée déjà réalisée. */
+  /** Part du retrait lié déjà réalisée dans le budget. */
   planWithdrawalConsumedAmount: z.number().nonnegative().optional(),
   plannedCumulative: z.number(),
   confirmedCumulative: z.number(),
-  /** Solde attendu fin de mois si le plan se déroule tel quel (§12). */
+  /**
+   * Solde attendu à la fin de ce mois si le plan se déroule tel quel (§12) :
+   * confirmé acquis, reliquat prévu ajouté, sorties réelles et annoncées
+   * retranchées. C'est le nombre qu'un aperçu « combien restera-t-il en mars ? »
+   * doit lire — `confirmedCumulative` ne connaît que le passé pointé.
+   */
   projectedCumulative: z.number().optional(),
   lines: z.array(
     z.object({
@@ -563,6 +591,7 @@ export const savingsGoalProgressSchema = z.object({
   targetAmount: z.number().nonnegative().nullable(),
   targetDate: z.iso.date().nullable(),
   plannedCumulative: z.number(),
+  /** Montant de départ + prévisions liées dans la fenêtre de contribution. */
   plannedProjection: z.number(),
   confirmed: z.number(),
   achievementPercent: z.number().int().min(0).max(100).nullable(),
@@ -578,9 +607,9 @@ export const savingsGoalProgressSchema = z.object({
   // D2 — suggestion « marquer terminé ? ». Jamais d'auto-flip côté serveur.
   suggestCompletion: z.boolean().nullable(),
   linkedLineCount: z.number().int().min(0),
-  // Formule 10 — écart cumulé (prévu − confirmé), signé, jamais clampé.
+  /** Formule 10 — écart cumulé `plannedCumulative − confirmed` (signé, jamais clampé). */
   cumulativeGap: z.number(),
-  // Date d'atteinte estimée au rythme confirmé (docs/SAVINGS.md §10.2).
+  /** Formule 11 — date d'atteinte au rythme confirmé (docs/SAVINGS.md §10.2), `null` si non projetable. */
   estimatedCompletion: budgetPeriodSchema.nullable(),
   // Montant de départ (stock, inclus dans confirmed) — default 0 pour les
   // payloads/mocks existants qui ne portent pas encore le champ.

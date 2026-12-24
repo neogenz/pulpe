@@ -4,8 +4,7 @@ import { BusinessException } from '@common/exceptions/business.exception';
 import { type InfoLogger, InjectInfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
-  getBudgetPeriodForDate,
-  parseIsoDateLocal,
+  savingsGoalPeriods,
   periodIndex,
   type SavingsGoalCreate,
 } from 'pulpe-shared';
@@ -219,33 +218,14 @@ export class CreateSavingsGoalUseCase {
     monthlyContribution: number,
     payDayOfMonth: number | null,
   ): Promise<SpreadTranche[]> {
-    if (goal.targetDate == null) return [];
-
-    const currentIndex = periodIndex(
-      getBudgetPeriodForDate(new Date(), payDayOfMonth),
-    );
-    const createdIndex = periodIndex(
-      getBudgetPeriodForDate(new Date(goal.createdAt), payDayOfMonth),
-    );
-    const startIndex =
-      goal.startDate == null
-        ? createdIndex
-        : periodIndex(
-            getBudgetPeriodForDate(
-              parseIsoDateLocal(goal.startDate),
-              payDayOfMonth,
-            ),
-          );
-    const minPeriodIndex = Math.max(currentIndex, createdIndex, startIndex);
-    const targetIndex = periodIndex(
-      getBudgetPeriodForDate(parseIsoDateLocal(goal.targetDate), payDayOfMonth),
-    );
+    const { first, target } = savingsGoalPeriods(goal, payDayOfMonth);
+    if (target == null) return [];
 
     const budgetedPeriods = await this.repo.findMaterializedPeriods();
     return budgetedPeriods
       .filter((period) => {
         const index = periodIndex(period);
-        return index >= minPeriodIndex && index <= targetIndex;
+        return index >= first && index <= target;
       })
       .sort((a, b) => periodIndex(a) - periodIndex(b))
       .map((period) => ({
