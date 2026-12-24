@@ -55,7 +55,6 @@ export class ApplySavingsGoalGenerationStopUseCase {
         operation: 'savingsGoal.generationStop.recalcAfterCommit',
         affectedBudgetIds: result.touchedBudgetIds,
         savingsGoalId: id,
-        userId: user.id,
       },
     );
 

@@ -30,11 +30,7 @@ export class RecordAssetSnapshotsUseCase {
         throw new BusinessException(
           ERROR_DEFINITIONS.ASSET_NOT_FOUND,
           { id: assetId },
-          {
-            operation: 'recordAssetSnapshots',
-            entityId: assetId,
-            userId: user.id,
-          },
+          { operation: 'recordAssetSnapshots', entityId: assetId },
         );
       }
       AssetInvariants.validateValue(asset.direction, value);

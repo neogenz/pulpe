@@ -2,26 +2,22 @@ import {
   ERROR_DEFINITIONS,
   type ErrorDefinition,
 } from '@common/constants/error-definitions';
-import { BusinessException } from '@common/exceptions/business.exception';
+import { queryFailed } from '@common/exceptions/query-failed';
 import { throwIfLineLinkRefused } from '@common/utils/line-link';
-import { isRetryableTransactionConflict } from '@common/utils/postgres-conflict';
+import { throwIfRetryableConflict } from '@common/utils/postgres-conflict';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 
 interface ReplaceTagLinksParams {
   entityId: string;
   operation: string;
-  entityType: string;
-  userId: string;
   fallbackErrorDef: ErrorDefinition;
 }
 
-interface AtomicTaggedUpdateParams {
-  entityId: string;
-  operation: string;
-  entityType: string;
+interface AtomicTaggedUpdateParams extends ReplaceTagLinksParams {
+  /** Named to the client when a concurrent write wins. */
+  resource: string;
   parentNotFoundMessage: string;
   notFoundErrorDef: ErrorDefinition;
-  fallbackErrorDef: ErrorDefinition;
   duplicateErrorDef?: ErrorDefinition;
 }
 
@@ -40,100 +36,21 @@ type TagJunctionConfig =
       fkColumn: 'budget_line_id';
     };
 
+/** The tag does not exist, or belongs to someone else. */
+const isTagRefused = (error: TagRpcError): boolean =>
+  error.code === '23503' || error.code === '42501';
+
 export async function replaceTagLinks(
   rpc: PromiseLike<{ error: TagRpcError | null }>,
-  params: ReplaceTagLinksParams,
+  { entityId, operation, fallbackErrorDef }: ReplaceTagLinksParams,
 ): Promise<void> {
   const { error } = await rpc;
 
   if (!error) return;
-
-  const loggingContext = {
-    operation: params.operation,
-    entityId: params.entityId,
-    entityType: params.entityType,
-    userId: params.userId,
-    supabaseError: error,
-  };
-  if (error.code === '23503' || error.code === '42501') {
-    throw new BusinessException(
-      ERROR_DEFINITIONS.TAG_NOT_FOUND,
-      undefined,
-      loggingContext,
-      { cause: error },
-    );
-  }
-
-  throw new BusinessException(
-    params.fallbackErrorDef,
-    { id: params.entityId },
-    loggingContext,
-    { cause: error },
-  );
-}
-
-function throwTaggedBusinessError(
-  errorDef: ErrorDefinition,
-  details: Record<string, unknown> | undefined,
-  params: AtomicTaggedUpdateParams,
-  error: TagRpcError | null,
-): never {
-  throw new BusinessException(
-    errorDef,
-    details,
-    {
-      operation: params.operation,
-      entityId: params.entityId,
-      entityType: params.entityType,
-      supabaseError: error,
-    },
-    { cause: error ?? undefined },
-  );
-}
-
-function throwAtomicTaggedUpdateError(
-  params: AtomicTaggedUpdateParams,
-  error: TagRpcError | null,
-): never {
-  const details = { id: params.entityId };
-  const isParentNotFound =
-    !error ||
-    error.code === 'PGRST116' ||
-    (error.code === 'P0001' &&
-      error.message?.includes(params.parentNotFoundMessage));
-
-  if (isParentNotFound) {
-    throwTaggedBusinessError(params.notFoundErrorDef, details, params, error);
-  }
-  if (error.code === '23503' || error.code === '42501') {
-    throwTaggedBusinessError(
-      ERROR_DEFINITIONS.TAG_NOT_FOUND,
-      undefined,
-      params,
-      error,
-    );
-  }
-  if (error.code === '23505' && params.duplicateErrorDef) {
-    throwTaggedBusinessError(params.duplicateErrorDef, details, params, error);
-  }
-  throwIfLineLinkRefused(error, {
-    operation: params.operation,
-    entityId: params.entityId,
-    entityType: params.entityType,
-    supabaseError: error,
-  });
-  // The RPC locks its row before updating it, and the savings-goal revision
-  // triggers then take the goal row — the opposite order from the goal RPCs,
-  // which lock the goal first. The loser is rolled back whole, so it replays.
-  if (isRetryableTransactionConflict(error)) {
-    throwTaggedBusinessError(
-      ERROR_DEFINITIONS.CONCURRENT_MODIFICATION,
-      { resource: params.entityType },
-      params,
-      error,
-    );
-  }
-  throwTaggedBusinessError(params.fallbackErrorDef, details, params, error);
+  const context = { operation, entityId };
+  throw isTagRefused(error)
+    ? queryFailed(ERROR_DEFINITIONS.TAG_NOT_FOUND, error, context)
+    : queryFailed(fallbackErrorDef, error, context, { id: entityId });
 }
 
 export async function updateTaggedEntity<Row>(
@@ -143,7 +60,30 @@ export async function updateTaggedEntity<Row>(
   const { data, error } = await rpc;
 
   if (!error && data) return data;
-  throwAtomicTaggedUpdateError(params, error);
+
+  const context = { operation: params.operation, entityId: params.entityId };
+  const details = { id: params.entityId };
+  const isParentNotFound =
+    !error ||
+    error.code === 'PGRST116' ||
+    (error.code === 'P0001' &&
+      error.message?.includes(params.parentNotFoundMessage));
+
+  if (isParentNotFound) {
+    throw queryFailed(params.notFoundErrorDef, error, context, details);
+  }
+  if (isTagRefused(error)) {
+    throw queryFailed(ERROR_DEFINITIONS.TAG_NOT_FOUND, error, context);
+  }
+  if (error.code === '23505' && params.duplicateErrorDef) {
+    throw queryFailed(params.duplicateErrorDef, error, context, details);
+  }
+  throwIfLineLinkRefused(error, context);
+  // The RPC locks its row before updating it, and the savings-goal revision
+  // triggers then take the goal row — the opposite order from the goal RPCs,
+  // which lock the goal first. The loser is rolled back whole, so it replays.
+  throwIfRetryableConflict(error, params.resource, context);
+  throw queryFailed(params.fallbackErrorDef, error, context, details);
 }
 
 export async function fetchTagIds(
@@ -159,17 +99,7 @@ export async function fetchTagIds(
     .eq(config.fkColumn, entityId);
 
   if (error) {
-    throw new BusinessException(
-      fallbackErrorDef,
-      undefined,
-      {
-        operation,
-        entityId,
-        entityType: config.junctionTable,
-        supabaseError: error,
-      },
-      { cause: error },
-    );
+    throw queryFailed(fallbackErrorDef, error, { operation, entityId });
   }
 
   return ((data ?? []) as { tag_id: string }[]).map((link) => link.tag_id);

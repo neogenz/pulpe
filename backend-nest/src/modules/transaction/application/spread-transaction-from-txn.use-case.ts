@@ -50,11 +50,7 @@ export class SpreadTransactionFromTxnUseCase {
       throw new BusinessException(
         ERROR_DEFINITIONS.TRANSACTION_NOT_FOUND,
         { id },
-        {
-          operation: 'transaction.spreadFromTxn.ownership',
-          entityId: id,
-          userId: user.id,
-        },
+        { operation: 'transaction.spreadFromTxn.ownership', entityId: id },
       );
     }
     TransactionInvariants.validateSpreadFromTransactionSource(source);

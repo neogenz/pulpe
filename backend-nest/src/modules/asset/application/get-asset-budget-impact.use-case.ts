@@ -38,7 +38,7 @@ export class GetAssetBudgetImpactUseCase {
       throw new BusinessException(
         ERROR_DEFINITIONS.ASSET_NOT_FOUND,
         { id },
-        { operation: 'assetBudgetImpact.get', userId: user.id, entityId: id },
+        { operation: 'assetBudgetImpact.get', entityId: id },
       );
     }
 

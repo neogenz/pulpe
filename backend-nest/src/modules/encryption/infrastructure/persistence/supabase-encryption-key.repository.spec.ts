@@ -84,8 +84,6 @@ function expectRepositoryFailure(
   expect(ex.details).toBeUndefined();
   expect(ex.loggingContext.userId).toBe(USER_ID);
   expect(ex.loggingContext.operation).toBe(operation);
-  expect(ex.loggingContext.supabaseCode).toBe(cause.code);
-  expect(ex.loggingContext.supabaseMessage).toBe(cause.message);
   expect(ex.cause).toBe(cause);
 }
 
@@ -159,7 +157,7 @@ describe('SupabaseEncryptionKeyRepository', () => {
       expectRepositoryFailure(exception, 'findSaltByUserId', dbError);
     });
 
-    it('preserves undefined supabaseCode/supabaseMessage when error lacks both fields', async () => {
+    it('accepts an error without code nor message', async () => {
       const dbError = {} as { code?: string; message?: string };
       const { from } = buildServiceRoleClient({ data: null, error: dbError });
       (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
@@ -172,8 +170,6 @@ describe('SupabaseEncryptionKeyRepository', () => {
       const ex = exception as BusinessException;
       expect(ex.code).toBe(API_ERROR_CODES.ENCRYPTION_REPOSITORY_FAILURE);
       expect(ex.message).toBe('Encryption key store unavailable');
-      expect(ex.loggingContext.supabaseCode).toBeUndefined();
-      expect(ex.loggingContext.supabaseMessage).toBeUndefined();
       expect(ex.loggingContext.userId).toBe(USER_ID);
       expect(ex.loggingContext.operation).toBe('findSaltByUserId');
       expect(ex.cause).toBe(dbError);

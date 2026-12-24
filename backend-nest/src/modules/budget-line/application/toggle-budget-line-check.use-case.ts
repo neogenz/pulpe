@@ -20,7 +20,7 @@ export class ToggleBudgetLineCheckUseCase {
 
   async execute(id: string, user: AuthenticatedUser): Promise<BudgetLine> {
     const access = await this.repo.validateAccess(id, user.id);
-    this.assertNotAFakeRealization(access, id, user.id);
+    this.assertNotAFakeRealization(access, id);
     const entity = await this.repo.toggleCheckRpc(id);
 
     this.logger.info(
@@ -58,7 +58,6 @@ export class ToggleBudgetLineCheckUseCase {
   private assertNotAFakeRealization(
     line: BudgetLineAccess,
     budgetLineId: string,
-    userId: string,
   ): void {
     if (!line.sourceSavingsGoalId || line.checkedAt) return;
 
@@ -68,12 +67,7 @@ export class ToggleBudgetLineCheckUseCase {
         reason:
           'a planned withdrawal is realized by creating its real income, not by checking it',
       },
-      {
-        operation: 'budgetLine.toggleCheck',
-        userId,
-        entityId: budgetLineId,
-        entityType: 'budget_line',
-      },
+      { operation: 'budgetLine.toggleCheck', entityId: budgetLineId },
     );
   }
 }

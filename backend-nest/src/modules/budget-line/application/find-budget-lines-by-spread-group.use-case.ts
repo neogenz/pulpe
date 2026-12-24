@@ -30,11 +30,7 @@ export class FindBudgetLinesBySpreadGroupUseCase {
       throw new BusinessException(
         ERROR_DEFINITIONS.BUDGET_LINE_NOT_FOUND,
         { id: spreadGroupId },
-        {
-          operation: 'findBudgetLinesBySpreadGroup',
-          entityId: spreadGroupId,
-          userId: user.id,
-        },
+        { operation: 'findBudgetLinesBySpreadGroup', entityId: spreadGroupId },
       );
     }
 

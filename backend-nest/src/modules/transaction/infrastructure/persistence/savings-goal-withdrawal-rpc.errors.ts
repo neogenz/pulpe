@@ -1,6 +1,10 @@
 import type { PostgrestError } from '@supabase/supabase-js';
-import { BusinessException } from '@common/exceptions/business.exception';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
+import type { BusinessException } from '@common/exceptions/business.exception';
+import { queryFailed } from '@common/exceptions/query-failed';
+import {
+  ERROR_DEFINITIONS,
+  type ErrorDefinition,
+} from '@common/constants/error-definitions';
 import { isRetryableTransactionConflict } from '@common/utils/postgres-conflict';
 
 // Exact messages the withdrawal RPCs and the source-link trigger RAISE (P0001),
@@ -36,16 +40,12 @@ const INVALID_SHAPE_RPC_MESSAGES = [
   WITHDRAWAL_SOURCE_CHANGED_RPC_MESSAGE,
 ] as const;
 
-type ErrorDefinition =
-  (typeof ERROR_DEFINITIONS)[keyof typeof ERROR_DEFINITIONS];
-
 interface WithdrawalRpcFailure {
   error: PostgrestError | null;
   operation: string;
   /** Raised when the message matches nothing known — the RPC failed for a reason of its own. */
   fallbackErrorDef: ErrorDefinition;
   transactionId?: string;
-  userId: string;
 }
 
 /**
@@ -60,82 +60,66 @@ export function mapWithdrawalRpcError({
   operation,
   fallbackErrorDef,
   transactionId,
-  userId,
 }: WithdrawalRpcFailure): BusinessException {
   const message = error?.message ?? '';
-  const loggingContext = {
-    operation,
-    entityType: 'transaction',
-    ...(transactionId ? { entityId: transactionId } : {}),
-    userId,
-    supabaseError: error,
-  };
-  const options = { cause: error ?? undefined };
+  const loggingContext = { operation, entityId: transactionId };
 
   if (
     message.includes(WITHDRAWAL_BALANCE_CHANGED_RPC_MESSAGE) ||
     isRetryableTransactionConflict(error)
   ) {
-    return new BusinessException(
+    return queryFailed(
       ERROR_DEFINITIONS.SAVINGS_GOAL_WITHDRAWAL_CONFLICT,
-      undefined,
+      error,
       loggingContext,
-      options,
     );
   }
 
   if (message.includes(WITHDRAWAL_GOAL_DENIED_RPC_MESSAGE)) {
-    return new BusinessException(
+    return queryFailed(
       ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
-      undefined,
+      error,
       loggingContext,
-      options,
     );
   }
 
   if (message.includes(WITHDRAWAL_NOT_FOUND_RPC_MESSAGE)) {
-    return new BusinessException(
+    return queryFailed(
       ERROR_DEFINITIONS.TRANSACTION_NOT_FOUND,
-      { id: transactionId },
+      error,
       loggingContext,
-      options,
+      { id: transactionId },
     );
   }
 
   if (message.includes(WITHDRAWAL_BUDGET_DENIED_RPC_MESSAGE)) {
-    return new BusinessException(
+    return queryFailed(
       ERROR_DEFINITIONS.BUDGET_NOT_FOUND,
-      undefined,
+      error,
       loggingContext,
-      options,
     );
   }
 
   if (message.includes(WITHDRAWAL_TAG_DENIED_RPC_MESSAGE)) {
-    return new BusinessException(
-      ERROR_DEFINITIONS.TAG_NOT_FOUND,
-      undefined,
-      loggingContext,
-      options,
-    );
+    return queryFailed(ERROR_DEFINITIONS.TAG_NOT_FOUND, error, loggingContext);
   }
 
   const invalidShape = INVALID_SHAPE_RPC_MESSAGES.find((candidate) =>
     message.includes(candidate),
   );
   if (invalidShape) {
-    return new BusinessException(
+    return queryFailed(
       ERROR_DEFINITIONS.SAVINGS_GOAL_WITHDRAWAL_TRANSACTION_INVALID,
-      { reason: invalidShape },
+      error,
       loggingContext,
-      options,
+      { reason: invalidShape },
     );
   }
 
-  return new BusinessException(
+  return queryFailed(
     fallbackErrorDef,
-    transactionId ? { id: transactionId } : undefined,
+    error,
     loggingContext,
-    options,
+    transactionId ? { id: transactionId } : undefined,
   );
 }

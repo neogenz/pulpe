@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Buffer } from 'node:buffer';
-import { BusinessException } from '@common/exceptions/business.exception';
+import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import {
@@ -27,17 +27,10 @@ export class SupabaseBudgetLineSpreadReader {
       .eq('spread_group_id', spreadGroupId);
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_LINE_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'findBudgetLinesBySpreadGroup',
-          entityId: spreadGroupId,
-          entityType: 'budget_line',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_LINE_FETCH_FAILED, error, {
+        operation: 'findBudgetLinesBySpreadGroup',
+        entityId: spreadGroupId,
+      });
     }
 
     if (!data?.length) return [];
@@ -78,16 +71,9 @@ export class SupabaseBudgetLineSpreadReader {
       .in('budget_line_id', lineIds);
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'sumSpreadOccurrenceTransactions',
-          entityType: 'transaction',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED, error, {
+        operation: 'sumSpreadOccurrenceTransactions',
+      });
     }
 
     for (const row of (data ?? []) as TransactionRow[]) {

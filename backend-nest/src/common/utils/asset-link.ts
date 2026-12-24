@@ -1,6 +1,9 @@
 import type { TransactionKind } from 'pulpe-shared';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { BusinessException } from '@common/exceptions/business.exception';
+import {
+  queryFailed,
+  type LoggingContext,
+} from '@common/exceptions/query-failed';
 
 /**
  * Update path — `undefined` = leave the link untouched. A kind change without a
@@ -68,28 +71,23 @@ const ACCOUNT_NOT_ASSET_CONSTRAINT = '_account_not_asset';
  */
 export function throwIfAccountLinkRefused(
   error: unknown,
-  loggingContext: Record<string, unknown>,
+  loggingContext: LoggingContext,
 ): void {
   if (isP0001With(error, ACCOUNT_LINK_DENIED_MESSAGE)) {
-    throw new BusinessException(
-      ERROR_DEFINITIONS.ASSET_NOT_FOUND,
-      undefined,
-      loggingContext,
-      { cause: error ?? undefined },
-    );
+    throw queryFailed(ERROR_DEFINITIONS.ASSET_NOT_FOUND, error, loggingContext);
   }
   const { code, message } = (error ?? {}) as {
     code?: string;
     message?: string;
   };
   if (code === '23514' && message?.includes(ACCOUNT_NOT_ASSET_CONSTRAINT)) {
-    throw new BusinessException(
+    throw queryFailed(
       ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
+      error,
+      loggingContext,
       {
         rule: 'the account cannot be the asset the line feeds, draws from or repays',
       },
-      loggingContext,
-      { cause: error },
     );
   }
 }
@@ -103,25 +101,20 @@ export function throwIfAccountLinkRefused(
  */
 export function throwIfAssetLinkRefused(
   error: unknown,
-  loggingContext: Record<string, unknown>,
+  loggingContext: LoggingContext,
 ): void {
   throwIfAccountLinkRefused(error, loggingContext);
   if (isP0001With(error, ASSET_LINK_DENIED_MESSAGE)) {
-    throw new BusinessException(
-      ERROR_DEFINITIONS.ASSET_NOT_FOUND,
-      undefined,
-      loggingContext,
-      { cause: error ?? undefined },
-    );
+    throw queryFailed(ERROR_DEFINITIONS.ASSET_NOT_FOUND, error, loggingContext);
   }
   if (isP0001With(error, ASSET_LINK_DIRECTION_MESSAGE)) {
-    throw new BusinessException(
+    throw queryFailed(
       ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
+      error,
+      loggingContext,
       {
         rule: 'a debt links to an expense only',
       },
-      loggingContext,
-      { cause: error ?? undefined },
     );
   }
 }

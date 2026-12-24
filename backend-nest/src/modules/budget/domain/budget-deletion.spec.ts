@@ -188,7 +188,6 @@ describe('hasDeletionLinks', () => {
 describe('assertDeletableMonth', () => {
   const loggingContext = {
     operation: 'budget.remove',
-    userId: 'user-1',
     entityId: 'budget-1',
   };
 

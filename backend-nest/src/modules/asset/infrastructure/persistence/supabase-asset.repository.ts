@@ -1,15 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { PostgrestError } from '@supabase/supabase-js';
 import type {
   AssetTransferCreate,
   AssetTransferUpdate,
   SupportedCurrency,
 } from 'pulpe-shared';
 import { BusinessException } from '@common/exceptions/business.exception';
-import {
-  ERROR_DEFINITIONS,
-  type ErrorDefinition,
-} from '@common/constants/error-definitions';
+import { queryFailed } from '@common/exceptions/query-failed';
+import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { fetchAllPages } from '@common/utils/postgrest-pagination';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
@@ -82,14 +79,19 @@ export class SupabaseAssetRepository {
       .single();
 
     if (error?.code === POSTGRES_UNIQUE_VIOLATION) {
-      throw this.duplicateCategory('createAssetCategory', name, error);
+      throw queryFailed(
+        ERROR_DEFINITIONS.ASSET_CATEGORY_DUPLICATE,
+        error,
+        { operation: 'createAssetCategory' },
+        { name },
+      );
     }
     if (error) {
-      throw this.writeFailed(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_CREATE_FAILED,
-        'createAssetCategory',
-        'asset category',
         error,
+        { operation: 'createAssetCategory' },
+        { entity: 'asset category' },
       );
     }
     return this.toCategory(data);
@@ -105,22 +107,27 @@ export class SupabaseAssetRepository {
       .single();
 
     if (error?.code === POSTGRES_UNIQUE_VIOLATION) {
-      throw this.duplicateCategory('updateAssetCategory', name, error);
+      throw queryFailed(
+        ERROR_DEFINITIONS.ASSET_CATEGORY_DUPLICATE,
+        error,
+        { operation: 'updateAssetCategory' },
+        { name },
+      );
     }
     if (error?.code === POSTGREST_NO_ROWS) {
-      throw this.notFound(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_CATEGORY_NOT_FOUND,
-        'updateAssetCategory',
-        id,
         error,
+        { operation: 'updateAssetCategory', entityId: id },
+        { id },
       );
     }
     if (error) {
-      throw this.writeFailed(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_UPDATE_FAILED,
-        'updateAssetCategory',
-        'asset category',
         error,
+        { operation: 'updateAssetCategory' },
+        { entity: 'asset category' },
       );
     }
     return this.toCategory(data);
@@ -139,23 +146,23 @@ export class SupabaseAssetRepository {
       throw new BusinessException(
         ERROR_DEFINITIONS.ASSET_CATEGORY_NOT_EMPTY,
         { id },
-        this.logContext('deleteAssetCategory', id),
+        { operation: 'deleteAssetCategory', entityId: id },
         { cause: error },
       );
     }
     if (error) {
-      throw this.writeFailed(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_DELETE_FAILED,
-        'deleteAssetCategory',
-        'asset category',
         error,
+        { operation: 'deleteAssetCategory' },
+        { entity: 'asset category' },
       );
     }
     if (data.length === 0) {
-      throw this.notFound(
+      throw new BusinessException(
         ERROR_DEFINITIONS.ASSET_CATEGORY_NOT_FOUND,
-        'deleteAssetCategory',
-        id,
+        { id },
+        { operation: 'deleteAssetCategory', entityId: id },
       );
     }
   }
@@ -471,19 +478,19 @@ export class SupabaseAssetRepository {
       .single();
 
     if (error?.code === POSTGRES_FOREIGN_KEY_VIOLATION) {
-      throw this.notFound(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_CATEGORY_NOT_FOUND,
-        'createAsset',
-        input.categoryId,
         error,
+        { operation: 'createAsset', entityId: input.categoryId },
+        { id: input.categoryId },
       );
     }
     if (error) {
-      throw this.writeFailed(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_CREATE_FAILED,
-        'createAsset',
-        'asset',
         error,
+        { operation: 'createAsset' },
+        { entity: 'asset' },
       );
     }
     return this.toAsset(data);
@@ -520,27 +527,27 @@ export class SupabaseAssetRepository {
       .single();
 
     if (error?.code === POSTGREST_NO_ROWS) {
-      throw this.notFound(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_NOT_FOUND,
-        'updateAsset',
-        id,
         error,
+        { operation: 'updateAsset', entityId: id },
+        { id },
       );
     }
     if (error?.code === POSTGRES_FOREIGN_KEY_VIOLATION) {
-      throw this.notFound(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_CATEGORY_NOT_FOUND,
-        'updateAsset',
-        patch.categoryId,
         error,
+        { operation: 'updateAsset', entityId: patch.categoryId },
+        { id: patch.categoryId },
       );
     }
     if (error) {
-      throw this.writeFailed(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_UPDATE_FAILED,
-        'updateAsset',
-        'asset',
         error,
+        { operation: 'updateAsset' },
+        { entity: 'asset' },
       );
     }
     return this.toAsset(data);
@@ -556,15 +563,19 @@ export class SupabaseAssetRepository {
       .select('id');
 
     if (error) {
-      throw this.writeFailed(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_DELETE_FAILED,
-        'deleteAsset',
-        'asset',
         error,
+        { operation: 'deleteAsset' },
+        { entity: 'asset' },
       );
     }
     if (data.length === 0) {
-      throw this.notFound(ERROR_DEFINITIONS.ASSET_NOT_FOUND, 'deleteAsset', id);
+      throw new BusinessException(
+        ERROR_DEFINITIONS.ASSET_NOT_FOUND,
+        { id },
+        { operation: 'deleteAsset', entityId: id },
+      );
     }
 
     // The delete emptied its side of each transfer; one with no account left
@@ -577,7 +588,12 @@ export class SupabaseAssetRepository {
       .is('to_asset_id', null);
     if (cleanupError) {
       this.logger.warn(
-        { ...this.logContext('deleteAsset', id), err: cleanupError },
+        {
+          operation: 'deleteAsset',
+          entityId: id,
+          userId: this.supabaseProvider.user.id,
+          err: cleanupError,
+        },
         'Transfers without any account left behind',
       );
     }
@@ -646,11 +662,11 @@ export class SupabaseAssetRepository {
       .single();
 
     if (error) {
-      throw this.writeFailed(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_CREATE_FAILED,
-        'createAssetTransfer',
-        'asset transfer',
         error,
+        { operation: 'createAssetTransfer' },
+        { entity: 'asset transfer' },
       );
     }
     return this.toTransfer(data, dek);
@@ -682,19 +698,19 @@ export class SupabaseAssetRepository {
       .single();
 
     if (error?.code === POSTGREST_NO_ROWS) {
-      throw this.notFound(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_NOT_FOUND,
-        'updateAssetTransfer',
-        id,
         error,
+        { operation: 'updateAssetTransfer', entityId: id },
+        { id },
       );
     }
     if (error) {
-      throw this.writeFailed(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_UPDATE_FAILED,
-        'updateAssetTransfer',
-        'asset transfer',
         error,
+        { operation: 'updateAssetTransfer' },
+        { entity: 'asset transfer' },
       );
     }
     return this.toTransfer(data, dek);
@@ -709,18 +725,18 @@ export class SupabaseAssetRepository {
       .select('id');
 
     if (error) {
-      throw this.writeFailed(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_DELETE_FAILED,
-        'deleteAssetTransfer',
-        'asset transfer',
         error,
+        { operation: 'deleteAssetTransfer' },
+        { entity: 'asset transfer' },
       );
     }
     if (data.length === 0) {
-      throw this.notFound(
+      throw new BusinessException(
         ERROR_DEFINITIONS.ASSET_NOT_FOUND,
-        'deleteAssetTransfer',
-        id,
+        { id },
+        { operation: 'deleteAssetTransfer', entityId: id },
       );
     }
   }
@@ -742,19 +758,20 @@ export class SupabaseAssetRepository {
       .select('recorded_at');
 
     if (error?.code === POSTGRES_FOREIGN_KEY_VIOLATION) {
-      throw this.notFound(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_NOT_FOUND,
-        'recordAssetSnapshots',
-        undefined,
         error,
+        { operation: 'recordAssetSnapshots' },
+        // Which asset is unknown, but the answer carries `details`.
+        {},
       );
     }
     if (error) {
-      throw this.writeFailed(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_CREATE_FAILED,
-        'recordAssetSnapshots',
-        'asset snapshot',
         error,
+        { operation: 'recordAssetSnapshots' },
+        { entity: 'asset snapshot' },
       );
     }
     return data[0].recorded_at;
@@ -772,70 +789,15 @@ export class SupabaseAssetRepository {
     return data;
   }
 
-  private logContext(
-    operation: string,
-    entityId?: string,
-  ): Record<string, unknown> {
-    return {
-      operation,
-      entityId,
-      entityType: 'asset',
-      userId: this.supabaseProvider.user.id,
-    };
-  }
-
   private fetchFailed(
     operation: string,
     error: unknown,
     extra: Record<string, unknown> = {},
   ): BusinessException {
-    return new BusinessException(
-      ERROR_DEFINITIONS.ASSET_FETCH_FAILED,
-      undefined,
-      { ...this.logContext(operation), ...extra },
-      { cause: error },
-    );
-  }
-
-  private writeFailed(
-    definition: ErrorDefinition,
-    operation: string,
-    entity: string,
-    error: PostgrestError,
-  ): BusinessException {
-    return new BusinessException(
-      definition,
-      { entity },
-      this.logContext(operation),
-      { cause: error },
-    );
-  }
-
-  private notFound(
-    definition: ErrorDefinition,
-    operation: string,
-    id: string | undefined,
-    error?: PostgrestError,
-  ): BusinessException {
-    return new BusinessException(
-      definition,
-      { id },
-      this.logContext(operation, id),
-      { cause: error },
-    );
-  }
-
-  private duplicateCategory(
-    operation: string,
-    name: string,
-    error: PostgrestError,
-  ): BusinessException {
-    return new BusinessException(
-      ERROR_DEFINITIONS.ASSET_CATEGORY_DUPLICATE,
-      { name },
-      this.logContext(operation),
-      { cause: error },
-    );
+    return queryFailed(ERROR_DEFINITIONS.ASSET_FETCH_FAILED, error, {
+      operation,
+      ...extra,
+    });
   }
 
   private toCategory(row: AssetCategoryRow): AssetCategory {

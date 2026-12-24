@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { BusinessException } from '@common/exceptions/business.exception';
+import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { SupabaseService } from '@modules/supabase/supabase.service';
 import {
@@ -91,11 +91,10 @@ export class SupabaseMcpConnectionRepository {
   }
 
   #fail(operation: string, userId: string, cause: unknown): never {
-    throw new BusinessException(
+    throw queryFailed(
       ERROR_DEFINITIONS.MCP_CONNECTION_OPERATION_FAILED,
-      undefined,
+      cause,
       { operation, userId },
-      { cause },
     );
   }
 }

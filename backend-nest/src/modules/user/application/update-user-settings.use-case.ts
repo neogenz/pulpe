@@ -23,7 +23,7 @@ export class UpdateUserSettingsUseCase {
     patch: UpdateUserSettingsInput,
     user: AuthenticatedUser,
   ): Promise<UserSettings> {
-    await this.assertDefaultAccountOffered(patch.defaultAccountId, user.id);
+    await this.assertDefaultAccountOffered(patch.defaultAccountId);
     const settings = await this.repo.updateSettings(user.id, patch);
     this.logger.info(
       { userId: user.id, operation: 'user.updateSettings' },
@@ -38,7 +38,6 @@ export class UpdateUserSettingsUseCase {
    */
   private async assertDefaultAccountOffered(
     accountId: string | null | undefined,
-    userId: string,
   ): Promise<void> {
     if (!accountId) return;
     const accounts = await this.repo.findSideAccounts();
@@ -51,7 +50,7 @@ export class UpdateUserSettingsUseCase {
       throw new BusinessException(
         ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
         { rule: 'a separated account cannot be the default account' },
-        { operation: 'user.updateDefaultAccount', userId },
+        { operation: 'user.updateDefaultAccount' },
       );
     }
   }

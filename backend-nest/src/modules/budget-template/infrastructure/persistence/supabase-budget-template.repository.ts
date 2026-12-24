@@ -7,6 +7,7 @@ import {
   type NamedSideAccount,
 } from '@common/utils/side-accounts';
 import { BusinessException } from '@common/exceptions/business.exception';
+import { queryFailed } from '@common/exceptions/query-failed';
 import {
   ERROR_DEFINITIONS,
   type ErrorDefinition,
@@ -71,12 +72,9 @@ export class SupabaseBudgetTemplateRepository {
       .order('created_at', { ascending: false });
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TEMPLATE_FETCH_FAILED,
-        undefined,
-        { operation: 'findAllForUser', userId },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TEMPLATE_FETCH_FAILED, error, {
+        operation: 'findAllForUser',
+      });
     }
 
     return (data ?? []).map((row) => this.toTemplateEntity(row));
@@ -113,12 +111,9 @@ export class SupabaseBudgetTemplateRepository {
       .eq('user_id', userId);
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TEMPLATE_FETCH_FAILED,
-        undefined,
-        { operation: 'countForUser', userId },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TEMPLATE_FETCH_FAILED, error, {
+        operation: 'countForUser',
+      });
     }
 
     return count ?? 0;
@@ -135,12 +130,9 @@ export class SupabaseBudgetTemplateRepository {
       .maybeSingle();
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TEMPLATE_FETCH_FAILED,
-        undefined,
-        { operation: 'findDefaultTemplateId', userId },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TEMPLATE_FETCH_FAILED, error, {
+        operation: 'findDefaultTemplateId',
+      });
     }
 
     return data?.id ?? null;
@@ -164,12 +156,9 @@ export class SupabaseBudgetTemplateRepository {
     const { error } = await query;
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TEMPLATE_UPDATE_FAILED,
-        undefined,
-        { operation: 'resetDefaultTemplates', userId },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TEMPLATE_UPDATE_FAILED, error, {
+        operation: 'resetDefaultTemplates',
+      });
     }
   }
 
@@ -193,11 +182,11 @@ export class SupabaseBudgetTemplateRepository {
       .single();
 
     if (error || !result) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.TEMPLATE_NOT_FOUND,
-        { id },
+        error,
         { operation: 'update', entityId: id },
-        { cause: error ?? undefined },
+        { id },
       );
     }
 
@@ -209,11 +198,11 @@ export class SupabaseBudgetTemplateRepository {
     const { error } = await supabase.from('template').delete().eq('id', id);
 
     if (error) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.TEMPLATE_NOT_FOUND,
-        { id },
+        error,
         { operation: 'delete', entityId: id },
-        { cause: error },
+        { id },
       );
     }
   }
@@ -226,12 +215,9 @@ export class SupabaseBudgetTemplateRepository {
         this.supabaseProvider.user.id,
       );
     } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TEMPLATE_FETCH_FAILED,
-        undefined,
-        { operation: 'findSideAccounts' },
-        { cause },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TEMPLATE_FETCH_FAILED, cause, {
+        operation: 'findSideAccounts',
+      });
     }
   }
 
@@ -244,12 +230,10 @@ export class SupabaseBudgetTemplateRepository {
       .order('name', { ascending: true });
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TEMPLATE_FETCH_FAILED,
-        undefined,
-        { operation: 'findLinesByTemplateId', entityId: templateId },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TEMPLATE_FETCH_FAILED, error, {
+        operation: 'findLinesByTemplateId',
+        entityId: templateId,
+      });
     }
 
     if (!data?.length) return [];
@@ -377,7 +361,7 @@ export class SupabaseBudgetTemplateRepository {
         {
           entityId: lineId,
           operation: 'updateLine',
-          entityType: 'template_line',
+          resource: 'template_line',
           parentNotFoundMessage: 'Template line not found',
           notFoundErrorDef: ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND,
           fallbackErrorDef: ERROR_DEFINITIONS.TEMPLATE_LINE_UPDATE_FAILED,
@@ -407,11 +391,11 @@ export class SupabaseBudgetTemplateRepository {
         operation: 'updateLine',
         entityId: lineId,
       });
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND,
-        { id: lineId },
+        error,
         { operation: 'updateLine', entityId: lineId },
-        { cause: error ?? undefined },
+        { id: lineId },
       );
     }
 
@@ -427,11 +411,11 @@ export class SupabaseBudgetTemplateRepository {
       .eq('id', lineId);
 
     if (error) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND,
-        { id: lineId },
+        error,
         { operation: 'deleteLine', entityId: lineId },
-        { cause: error },
+        { id: lineId },
       );
     }
   }
@@ -448,12 +432,10 @@ export class SupabaseBudgetTemplateRepository {
       .order('month', { ascending: false });
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-        undefined,
-        { operation: 'fetchTemplateBudgets', entityId: templateId },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_FETCH_FAILED, error, {
+        operation: 'fetchTemplateBudgets',
+        entityId: templateId,
+      });
     }
 
     return (data ?? []) as TemplateUsageBudget[];
@@ -496,12 +478,10 @@ export class SupabaseBudgetTemplateRepository {
       .or(futureFilter);
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-        undefined,
-        { operation: 'fetchFutureBudgets', entityId: templateId },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_FETCH_FAILED, error, {
+        operation: 'fetchFutureBudgets',
+        entityId: templateId,
+      });
     }
 
     return (data ?? []) as Pick<MonthlyBudgetRow, 'id' | 'month' | 'year'>[];
@@ -533,16 +513,9 @@ export class SupabaseBudgetTemplateRepository {
       throwIfLineLinkRefused(error, { operation: 'createTemplateWithLines' });
       this.throwIfTagLinkDenied(error, 'createTemplateWithLines');
       if (error.code === '23503' || error.code === '42501') {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.TAG_NOT_FOUND,
-          undefined,
-          {
-            operation: 'createTemplateWithLines',
-            entityType: 'template_line_tag',
-            supabaseError: error,
-          },
-          { cause: error },
-        );
+        throw queryFailed(ERROR_DEFINITIONS.TAG_NOT_FOUND, error, {
+          operation: 'createTemplateWithLines',
+        });
       }
       throw error;
     }
@@ -557,11 +530,11 @@ export class SupabaseBudgetTemplateRepository {
   private throwIfTemplateLimitExceeded(error: unknown): void {
     const message = (error as { message?: string })?.message ?? '';
     if (message.includes('TEMPLATE_LIMIT_EXCEEDED')) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.TEMPLATE_LIMIT_EXCEEDED,
-        { limit: 5 },
+        error,
         { operation: 'createTemplateWithLines' },
-        { cause: error },
+        { limit: 5 },
       );
     }
   }
@@ -572,12 +545,7 @@ export class SupabaseBudgetTemplateRepository {
       message?: string;
     };
     if (code === 'P0001' && message?.includes('Tag access denied')) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TAG_NOT_FOUND,
-        undefined,
-        { operation },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TAG_NOT_FOUND, error, { operation });
     }
   }
 
@@ -589,27 +557,16 @@ export class SupabaseBudgetTemplateRepository {
     throwIfLineLinkRefused(error, { operation });
     this.throwIfTagLinkDenied(error, operation);
 
-    const loggingContext = {
-      operation,
-      entityIds: taggedLineIds,
-      entityType: 'template_line',
-      supabaseError: error,
-    };
+    const loggingContext = { operation, entityIds: taggedLineIds };
     if (error.code === '23503' || error.code === '42501') {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TAG_NOT_FOUND,
-        undefined,
-        { ...loggingContext, entityType: 'template_line_tag' },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TAG_NOT_FOUND, error, loggingContext);
     }
-    throw new BusinessException(
+    throw queryFailed(
       operation === 'insertLine'
         ? ERROR_DEFINITIONS.TEMPLATE_CREATE_FAILED
         : ERROR_DEFINITIONS.TEMPLATE_UPDATE_FAILED,
-      undefined,
+      error,
       loggingContext,
-      { cause: error },
     );
   }
 
@@ -696,14 +653,10 @@ export class SupabaseBudgetTemplateRepository {
       .in('id', writtenIds);
 
     if (fetchError || !rows) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.TEMPLATE_LINE_FETCH_FAILED,
-        undefined,
-        {
-          operation: `${operation}.refetch`,
-          entityType: 'template_line',
-        },
-        { cause: fetchError ?? new Error('No rows returned') },
+        fetchError,
+        { operation: `${operation}.refetch` },
       );
     }
 
@@ -803,14 +756,11 @@ export class SupabaseBudgetTemplateRepository {
 
     Object.assign(
       updateData,
-      mapCurrencyNonAmountMetadataToDb(
-        {
-          originalCurrency: patch.originalCurrency,
-          targetCurrency: patch.targetCurrency,
-          exchangeRate: patch.exchangeRate,
-        },
-        { userId: user.id },
-      ),
+      mapCurrencyNonAmountMetadataToDb({
+        originalCurrency: patch.originalCurrency,
+        targetCurrency: patch.targetCurrency,
+        exchangeRate: patch.exchangeRate,
+      }),
     );
 
     return updateData;
@@ -912,11 +862,11 @@ export class SupabaseBudgetTemplateRepository {
       return schema.parse(payload);
     } catch (err) {
       if (err instanceof ZodError) {
-        throw new BusinessException(
+        throw queryFailed(
           errorDefinition,
-          { reason: 'Invalid RPC payload structure' },
+          err,
           { operation, validationErrors: err.issues },
-          { cause: err },
+          { reason: 'Invalid RPC payload structure' },
         );
       }
       throw err;

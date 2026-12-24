@@ -502,7 +502,6 @@ describe('SupabaseBudgetTemplateRepository', () => {
           cause: tagError,
           loggingContext: {
             operation: 'createTemplateWithLines',
-            entityType: 'template_line_tag',
           },
         });
       },

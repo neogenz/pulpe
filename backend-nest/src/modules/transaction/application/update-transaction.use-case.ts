@@ -70,14 +70,13 @@ export class UpdateTransactionUseCase {
     id: string,
     requested: string | null | undefined,
     context: TransactionMutationContext | null,
-    userId: string,
   ): Promise<void> {
     if (!context || context.budgetLineId) return;
     await assertAccountChoice(
       () => this.userRepo.findSideAccounts(),
       requested,
       context.accountId,
-      { operation: 'transaction.update', userId, entityId: id },
+      { operation: 'transaction.update', entityId: id },
     );
   }
 
@@ -93,9 +92,9 @@ export class UpdateTransactionUseCase {
       TransactionInvariants.validateWithdrawalUpdate(dto);
     }
 
-    await this.#assertKindKeepsForecast(dto, context, user.id);
+    await this.#assertKindKeepsForecast(dto, context);
 
-    await this.#assertAccountChoice(id, dto.accountId, context, user.id);
+    await this.#assertAccountChoice(id, dto.accountId, context);
 
     const withRate = await this.currencyService.overrideExchangeRate(dto);
 
@@ -143,7 +142,7 @@ export class UpdateTransactionUseCase {
           accountId: context.accountId,
           assetId: context.assetId,
         },
-        { operation: 'transaction.update', userId: user.id, entityId: id },
+        { operation: 'transaction.update', entityId: id },
       );
     }
 
@@ -157,7 +156,6 @@ export class UpdateTransactionUseCase {
         operation: 'transaction.update.recalcAfterUpdate',
         transactionId: id,
         budgetId: entity.budgetId,
-        userId: user.id,
       },
       { id },
     );
@@ -177,7 +175,6 @@ export class UpdateTransactionUseCase {
   async #assertKindKeepsForecast(
     dto: TransactionUpdate,
     context: TransactionMutationContext | null,
-    userId: string,
   ): Promise<void> {
     if (
       dto.kind === undefined ||
@@ -196,9 +193,7 @@ export class UpdateTransactionUseCase {
         { id: context.budgetLineId },
         {
           operation: 'transaction.update.assertKindKeepsForecast',
-          userId,
           entityId: context.budgetLineId,
-          entityType: 'budget_line',
         },
       );
     }

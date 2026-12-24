@@ -844,7 +844,6 @@ describe('SupabaseBudgetRepository createBudgetFromTemplateRpc — savings goal 
       cause: rpcError,
       loggingContext: {
         operation: 'generateBudgetsFromTemplateAtomically',
-        userId: USER_UUID,
       },
     });
   });

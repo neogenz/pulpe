@@ -47,7 +47,7 @@ export class FindAllSparseBudgetsUseCase {
       throw new BusinessException(
         ERROR_DEFINITIONS.BUDGET_UNKNOWN_SPARSE_FIELDS,
         { fields: invalidFields.join(', ') },
-        { operation: 'findAllSparse', userId: user.id },
+        { operation: 'findAllSparse' },
       );
     }
 

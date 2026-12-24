@@ -3,6 +3,10 @@ import type { Buffer } from 'node:buffer';
 import { ZodError } from 'zod';
 import { BusinessException } from '@common/exceptions/business.exception';
 import {
+  queryFailed,
+  type LoggingContext,
+} from '@common/exceptions/query-failed';
+import {
   ERROR_DEFINITIONS,
   type ErrorDefinition,
 } from '@common/constants/error-definitions';
@@ -91,16 +95,9 @@ export class SupabaseBudgetRepository {
       .maybeSingle();
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'hasBudgets',
-          entityType: 'budget',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_FETCH_FAILED, error, {
+        operation: 'hasBudgets',
+      });
     }
 
     return data !== null;
@@ -115,16 +112,9 @@ export class SupabaseBudgetRepository {
       .order('month', { ascending: false });
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'listBudgets',
-          entityType: 'budget',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_FETCH_FAILED, error, {
+        operation: 'listBudgets',
+      });
     }
 
     if (!data?.length) return [];
@@ -153,16 +143,9 @@ export class SupabaseBudgetRepository {
     const { data, error } = await query;
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'listBudgetsSparse',
-          entityType: 'budget',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_FETCH_FAILED, error, {
+        operation: 'listBudgetsSparse',
+      });
     }
 
     if (!data?.length) return [];
@@ -179,16 +162,9 @@ export class SupabaseBudgetRepository {
       .order('month', { ascending: true });
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'exportAllBudgets',
-          entityType: 'budget',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_FETCH_FAILED, error, {
+        operation: 'exportAllBudgets',
+      });
     }
 
     if (!data?.length) return [];
@@ -210,9 +186,7 @@ export class SupabaseBudgetRepository {
     if (error || !data) {
       throw this.budgetReadError(error, id, {
         operation: 'getBudget',
-        userId,
         entityId: id,
-        entityType: 'budget',
       });
     }
 
@@ -232,7 +206,6 @@ export class SupabaseBudgetRepository {
       throw this.budgetReadError(error, id, {
         operation: 'getBudgetWithDetails',
         entityId: id,
-        entityType: 'budget',
       });
     }
 
@@ -254,7 +227,6 @@ export class SupabaseBudgetRepository {
       throw this.budgetReadError(error, id, {
         operation: 'deleteBudget',
         entityId: id,
-        entityType: 'budget',
       });
     }
   }
@@ -292,15 +264,9 @@ export class SupabaseBudgetRepository {
       .or(periodFilters);
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'getExistingPeriods',
-          entityType: 'budget',
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_FETCH_FAILED, error, {
+        operation: 'getExistingPeriods',
+      });
     }
 
     // periodKey → budgetId, so callers needing the id (spread provisioning) skip
@@ -344,7 +310,6 @@ export class SupabaseBudgetRepository {
           {
             errorDef: ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
             operation: 'fetchBudgetLines',
-            entityType: 'budgetLines',
           },
         ),
         this.readPagedRows(
@@ -360,7 +325,6 @@ export class SupabaseBudgetRepository {
           {
             errorDef: ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
             operation: 'fetchTransactions',
-            entityType: 'transactions',
           },
         ),
         sideAccounts ?? this.fetchSideAccounts('fetchBudgetData'),
@@ -370,7 +334,6 @@ export class SupabaseBudgetRepository {
       throw this.budgetReadError(budgetResult.error, budgetId, {
         operation: 'fetchBudget',
         entityId: budgetId,
-        entityType: 'budget',
       });
     }
 
@@ -398,12 +361,10 @@ export class SupabaseBudgetRepository {
     const lineContext = {
       errorDef: ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
       operation: 'fetchSeparatedMovements',
-      entityType: 'budgetLines',
     };
     const movementContext = {
       ...lineContext,
       errorDef: ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
-      entityType: 'transactions',
     };
     const lines = await this.readPagedRows(
       budgetIds,
@@ -528,7 +489,6 @@ export class SupabaseBudgetRepository {
         {
           errorDef: ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
           operation: 'fetchBudgetDataForRecalc',
-          entityType: 'budgetLines',
         },
       ),
       this.readPagedRows(
@@ -543,7 +503,6 @@ export class SupabaseBudgetRepository {
         {
           errorDef: ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
           operation: 'fetchBudgetDataForRecalc',
-          entityType: 'transactions',
         },
       ),
       sideAccounts ?? this.fetchSideAccounts('fetchBudgetDataForRecalc'),
@@ -572,12 +531,8 @@ export class SupabaseBudgetRepository {
         throw new BusinessException(
           ERROR_DEFINITIONS.ENCRYPTION_DECRYPT_FAILED,
           { budgetId },
-          {
-            operation: 'recalc.decrypt',
-            entityId: budgetId,
-            entityType: 'budget',
-          },
-          { cause: error instanceof Error ? error : new Error(String(error)) },
+          { operation: 'recalc.decrypt', entityId: budgetId },
+          { cause: error },
         );
       }
     };
@@ -619,7 +574,6 @@ export class SupabaseBudgetRepository {
         {
           errorDef: ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
           operation: 'fetchDeletionLinkRows',
-          entityType: 'budgetLines',
         },
       ),
       this.readPagedRows(
@@ -634,7 +588,6 @@ export class SupabaseBudgetRepository {
         {
           errorDef: ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
           operation: 'fetchDeletionLinkRows',
-          entityType: 'transactions',
         },
       ),
     ]);
@@ -702,15 +655,14 @@ export class SupabaseBudgetRepository {
       return budgets.map((budget) => this.toEntity(budget as BudgetRow, dek));
     } catch (err) {
       if (err instanceof ZodError) {
-        throw new BusinessException(
+        throw queryFailed(
           ERROR_DEFINITIONS.BUDGET_CREATE_FAILED,
-          { reason: 'Invalid result structure from RPC' },
+          err,
           {
             operation: 'createBudgetsFromTemplate',
-            userId: input.userId,
             validationErrors: err.issues,
           },
-          { cause: err },
+          { reason: 'Invalid result structure from RPC' },
         );
       }
       throw err;
@@ -742,14 +694,14 @@ export class SupabaseBudgetRepository {
       };
     } catch (err) {
       if (err instanceof ZodError) {
-        throw new BusinessException(
+        throw queryFailed(
           ERROR_DEFINITIONS.BUDGET_CREATE_FAILED,
-          { reason: 'Invalid result structure from RPC' },
+          err,
           {
             operation: 'createBudgetFromTemplateRpc',
             validationErrors: err.issues,
           },
-          { cause: err },
+          { reason: 'Invalid result structure from RPC' },
         );
       }
       throw err;
@@ -783,7 +735,11 @@ export class SupabaseBudgetRepository {
       },
     );
 
-    if (error) this.throwAtomicGenerationError(error, input.userId);
+    if (error) {
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_GENERATE_FAILED, error, {
+        operation: 'generateBudgetsFromTemplateAtomically',
+      });
+    }
 
     const createdBudgetIds = extractGeneratedBudgetIds(data);
     try {
@@ -794,15 +750,15 @@ export class SupabaseBudgetRepository {
       };
     } catch (err) {
       if (err instanceof ZodError) {
-        throw new BusinessException(
+        throw queryFailed(
           ERROR_DEFINITIONS.BUDGET_GENERATE_FAILED,
-          { reason: 'Invalid result structure from RPC' },
+          err,
           {
             operation: 'generateBudgetsFromTemplateAtomically',
             createdBudgetIds,
             validationErrors: err.issues,
           },
-          { cause: err },
+          { reason: 'Invalid result structure from RPC' },
         );
       }
       throw err;
@@ -814,15 +770,6 @@ export class SupabaseBudgetRepository {
   ): Promise<string[]> {
     const exclusions = await this.goalIdsExcludedByPeriod([period]);
     return exclusions[`${period.month}/${period.year}`] ?? [];
-  }
-
-  private throwAtomicGenerationError(error: unknown, userId: string): never {
-    throw new BusinessException(
-      ERROR_DEFINITIONS.BUDGET_GENERATE_FAILED,
-      undefined,
-      { operation: 'generateBudgetsFromTemplateAtomically', userId },
-      { cause: error },
-    );
   }
 
   private async goalIdsExcludedByPeriod(
@@ -901,14 +848,11 @@ export class SupabaseBudgetRepository {
 
     const { data, error } = await query;
     if (error) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.DATABASE_QUERY_FAILED,
+        error,
         { operation: 'fetchGoalHorizons' },
-        {
-          operation: 'fetchGoalHorizons',
-          userId: this.supabaseProvider.user.id,
-        },
-        { cause: error },
+        { operation: 'fetchGoalHorizons' },
       );
     }
 
@@ -934,15 +878,11 @@ export class SupabaseBudgetRepository {
       .eq('id', budgetId);
 
     if (error) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.BUDGET_UPDATE_FAILED,
+        error,
+        { operation: 'persistEndingBalance', entityId: budgetId },
         { budgetId },
-        {
-          operation: 'persistEndingBalance',
-          entityId: budgetId,
-          entityType: 'monthly_budget',
-        },
-        { cause: error },
       );
     }
   }
@@ -961,16 +901,9 @@ export class SupabaseBudgetRepository {
       .eq('user_id', userId);
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'fetchAllBudgetsForRollover',
-          entityType: 'budget',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_FETCH_FAILED, error, {
+        operation: 'fetchAllBudgetsForRollover',
+      });
     }
 
     if (!data?.length) return [];
@@ -1024,7 +957,6 @@ export class SupabaseBudgetRepository {
         {
           errorDef: ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
           operation: 'fetchBudgetAggregates',
-          entityType: 'budgetLines',
         },
       ),
       this.readPagedRows(
@@ -1039,7 +971,6 @@ export class SupabaseBudgetRepository {
         {
           errorDef: ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
           operation: 'fetchBudgetAggregates',
-          entityType: 'transactions',
         },
       ),
       this.fetchSideAccounts('fetchBudgetAggregates'),
@@ -1093,7 +1024,6 @@ export class SupabaseBudgetRepository {
         {
           errorDef: ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
           operation: 'fetchHistoryData',
-          entityType: 'budgetLines',
         },
       ),
       this.readPagedRows(
@@ -1110,7 +1040,6 @@ export class SupabaseBudgetRepository {
         {
           errorDef: ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
           operation: 'fetchHistoryData',
-          entityType: 'transactions',
         },
       ),
     ]);
@@ -1202,14 +1131,13 @@ export class SupabaseBudgetRepository {
   private budgetReadError(
     error: { code?: string } | null | undefined,
     id: string,
-    loggingContext: Record<string, unknown>,
+    loggingContext: LoggingContext,
   ): BusinessException {
     if (error && error.code !== 'PGRST116') {
-      return new BusinessException(
+      return queryFailed(
         ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-        undefined,
+        error,
         loggingContext,
-        { cause: error },
       );
     }
     return new BusinessException(
@@ -1330,12 +1258,9 @@ export class SupabaseBudgetRepository {
         this.supabaseProvider.user.id,
       );
     } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-        undefined,
-        { operation, entityType: 'asset' },
-        { cause },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_FETCH_FAILED, cause, {
+        operation,
+      });
     }
   }
 
@@ -1390,21 +1315,13 @@ export class SupabaseBudgetRepository {
     context: {
       errorDef: ErrorDefinition;
       operation: string;
-      entityType: string;
     },
   ): Promise<T[]> {
     return fetchRowsByParentIds(parentIds, fetchPage, PAGES_AT_ONCE).catch(
       (error: unknown) => {
-        throw new BusinessException(
-          context.errorDef,
-          undefined,
-          {
-            operation: context.operation,
-            entityType: context.entityType,
-            userId: this.supabaseProvider.user.id,
-          },
-          { cause: error },
-        );
+        throw queryFailed(context.errorDef, error, {
+          operation: context.operation,
+        });
       },
     );
   }

@@ -46,7 +46,7 @@ export class CreateTemplateUseCase {
       )
     ) {
       const accounts = await this.repo.findSideAccounts();
-      const context = { operation: 'create', userId: user.id };
+      const context = { operation: 'create' };
       for (const line of validated.lines) {
         await assertAccountChoice(
           async () => accounts,

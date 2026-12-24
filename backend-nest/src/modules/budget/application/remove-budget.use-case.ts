@@ -26,11 +26,7 @@ export class RemoveBudgetUseCase {
     user: AuthenticatedUser,
     confirmLinks = false,
   ): Promise<BudgetDeletionImpact> {
-    const loggingContext = {
-      operation: 'budget.remove',
-      userId: user.id,
-      entityId: id,
-    };
+    const loggingContext = { operation: 'budget.remove', entityId: id };
     assertDeletableMonth(
       await this.repo.fetchBudgetById(id, user.id),
       formatBusinessCalendarDate(),

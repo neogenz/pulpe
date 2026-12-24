@@ -120,7 +120,6 @@ describe('GetBudgetDeletionImpactUseCase', () => {
     expect(error.getStatus()).toBe(409);
     expect(error.loggingContext).toEqual({
       operation: 'budget.deletionImpact',
-      userId: 'user-1',
       entityId: 'budget-1',
     });
     expect(mockRepo.fetchDeletionLinkRows).not.toHaveBeenCalled();

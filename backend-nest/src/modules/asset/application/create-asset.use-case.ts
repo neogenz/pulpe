@@ -32,7 +32,7 @@ export class CreateAssetUseCase {
   ) {}
 
   async execute(dto: AssetCreate, user: AuthenticatedUser): Promise<Asset> {
-    const context = { operation: 'asset.create', userId: user.id };
+    const context = { operation: 'asset.create' };
     AssetInvariants.validateValue(dto.direction, dto.value);
     assertFollowable(
       { ...dto, archivedAt: null, inPulpe: false },

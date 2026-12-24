@@ -186,7 +186,6 @@ describe('RemoveBudgetUseCase', () => {
       expect(error.getStatus()).toBe(409);
       expect(error.loggingContext).toEqual({
         operation: 'budget.remove',
-        userId: 'user-1',
         entityId: 'budget-1',
       });
       expect(mockRepo.deleteBudget).not.toHaveBeenCalled();

@@ -43,7 +43,6 @@ export class DeleteSavingsWithdrawalUseCase {
         {
           operation: 'budgetLine.savingsWithdrawal.delete',
           savingsWithdrawalGroupId: groupId,
-          userId: user.id,
         },
       );
     }
@@ -59,7 +58,6 @@ export class DeleteSavingsWithdrawalUseCase {
         operation: 'budgetLine.savingsWithdrawal.delete.recalcAfterCommit',
         affectedBudgetIds: touchedBudgetIds,
         savingsWithdrawalGroupId: groupId,
-        userId: user.id,
       },
     );
 

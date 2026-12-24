@@ -39,7 +39,7 @@ export class CreateTemplateLineUseCase {
       () => this.repo.findSideAccounts(),
       validated.accountId,
       null,
-      { operation: 'createTemplateLine', userId: user.id },
+      { operation: 'createTemplateLine' },
     );
 
     await assertCounterpartChoice(
@@ -50,7 +50,7 @@ export class CreateTemplateLineUseCase {
         assetId: validated.assetId ?? null,
       },
       null,
-      { operation: 'createTemplateLine', userId: user.id },
+      { operation: 'createTemplateLine' },
     );
 
     const line = await this.repo.insertLine({

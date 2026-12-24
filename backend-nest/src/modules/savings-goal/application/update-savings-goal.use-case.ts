@@ -36,7 +36,7 @@ export class UpdateSavingsGoalUseCase {
     let current: SavingsGoal | undefined;
     if (dto.startDate !== undefined || dto.targetDate !== undefined) {
       current = await this.repo.findById(id);
-      this.validateMergedInterval(current, dto, user.id);
+      this.validateMergedInterval(current, dto);
     }
     const patch = this.buildPatch(dto);
     const entity =
@@ -107,7 +107,6 @@ export class UpdateSavingsGoalUseCase {
         {
           operation: 'savingsGoal.update.reconciliationRequired',
           entityId: current.id,
-          userId: user.id,
           candidateLineIds: candidates.map((line) => line.id),
         },
       );
@@ -130,7 +129,6 @@ export class UpdateSavingsGoalUseCase {
         operation: 'savingsGoal.update.refreshAfterReconciliation',
         affectedBudgetIds: result.touchedBudgetIds,
         savingsGoalId: id,
-        userId: user.id,
       },
     );
     return result.goal;
@@ -162,7 +160,6 @@ export class UpdateSavingsGoalUseCase {
   private validateMergedInterval(
     current: SavingsGoal,
     dto: SavingsGoalUpdate,
-    userId: string,
   ): void {
     const startDate =
       dto.startDate === undefined ? current.startDate : dto.startDate;
@@ -175,11 +172,7 @@ export class UpdateSavingsGoalUseCase {
     throw new BusinessException(
       ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
       { rule: 'savings_goal_start_date_before_target_date' },
-      {
-        operation: 'savingsGoal.update',
-        entityId: current.id,
-        userId,
-      },
+      { operation: 'savingsGoal.update', entityId: current.id },
     );
   }
 }

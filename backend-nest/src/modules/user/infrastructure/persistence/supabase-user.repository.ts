@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import { BusinessException } from '@common/exceptions/business.exception';
+import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import { SupabaseService } from '@modules/supabase/supabase.service';
@@ -70,12 +71,9 @@ export class SupabaseUserRepository {
     );
 
     if (error || !data.user) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.USER_PROFILE_UPDATE_FAILED,
-        undefined,
-        { operation: 'user.updateProfile', userId },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.USER_PROFILE_UPDATE_FAILED, error, {
+        operation: 'user.updateProfile',
+      });
     }
 
     return this.#toUserProfile(data.user as SupabaseUserShape);
@@ -103,12 +101,9 @@ export class SupabaseUserRepository {
       .maybeSingle();
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.USER_FETCH_FAILED,
-        undefined,
-        { operation: 'user.findDefaultAccount' },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.USER_FETCH_FAILED, error, {
+        operation: 'user.findDefaultAccount',
+      });
     }
     return data?.asset_id ?? null;
   }
@@ -121,12 +116,9 @@ export class SupabaseUserRepository {
         this.authenticatedProvider.user.id,
       );
     } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.USER_FETCH_FAILED,
-        undefined,
-        { operation: 'user.findSideAccounts' },
-        { cause },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.USER_FETCH_FAILED, cause, {
+        operation: 'user.findSideAccounts',
+      });
     }
   }
 
@@ -143,7 +135,7 @@ export class SupabaseUserRepository {
       throw new BusinessException(
         ERROR_DEFINITIONS.USER_SETTINGS_UPDATE_FAILED,
         undefined,
-        { operation: 'user.updateSettings', userId },
+        { operation: 'user.updateSettings' },
       );
     }
 
@@ -184,7 +176,7 @@ export class SupabaseUserRepository {
     assetId: string | null,
   ): Promise<string | null> {
     const client = this.authenticatedProvider.client;
-    const context = { operation: 'user.updateDefaultAccount', userId };
+    const context = { operation: 'user.updateDefaultAccount' };
 
     if (assetId === null) {
       const { error } = await client
@@ -192,11 +184,10 @@ export class SupabaseUserRepository {
         .delete()
         .eq('user_id', userId);
       if (error) {
-        throw new BusinessException(
+        throw queryFailed(
           ERROR_DEFINITIONS.USER_SETTINGS_UPDATE_FAILED,
-          undefined,
+          error,
           context,
-          { cause: error },
         );
       }
       return null;
@@ -210,11 +201,10 @@ export class SupabaseUserRepository {
       .is('archived_at', null)
       .maybeSingle();
     if (assetError) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.USER_SETTINGS_UPDATE_FAILED,
-        undefined,
+        assetError,
         context,
-        { cause: assetError },
       );
     }
     if (!asset) {
@@ -232,11 +222,10 @@ export class SupabaseUserRepository {
         { onConflict: 'user_id' },
       );
     if (error) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.USER_SETTINGS_UPDATE_FAILED,
-        undefined,
+        error,
         context,
-        { cause: error },
       );
     }
     return assetId;
@@ -263,12 +252,9 @@ export class SupabaseUserRepository {
       { user_metadata: merged },
     );
     if (error || !data.user) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.USER_SETTINGS_UPDATE_FAILED,
-        undefined,
-        { operation: 'user.updateSettings', userId },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.USER_SETTINGS_UPDATE_FAILED, error, {
+        operation: 'user.updateSettings',
+      });
     }
     return (data.user as SupabaseUserShape).user_metadata ?? current;
   }
@@ -296,12 +282,10 @@ export class SupabaseUserRepository {
     });
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.USER_ACCOUNT_DELETION_FAILED,
-        undefined,
-        { operation: 'user.scheduleDeletion', userId },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.USER_ACCOUNT_DELETION_FAILED, error, {
+        operation: 'user.scheduleDeletion',
+        userId,
+      });
     }
 
     return { scheduledDeletionAt, alreadyScheduled: false };
@@ -319,12 +303,9 @@ export class SupabaseUserRepository {
     );
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.USER_ACCOUNT_DELETION_FAILED,
-        undefined,
-        { operation: 'user.signOutGlobally' },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.USER_ACCOUNT_DELETION_FAILED, error, {
+        operation: 'user.signOutGlobally',
+      });
     }
   }
 
@@ -333,12 +314,9 @@ export class SupabaseUserRepository {
     const { data, error } = await supabase.auth.getUser();
 
     if (error || !data.user) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.USER_FETCH_FAILED,
-        undefined,
-        { operation: 'user.fetchCurrentMetadata' },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.USER_FETCH_FAILED, error, {
+        operation: 'user.fetchCurrentMetadata',
+      });
     }
 
     return data.user as SupabaseUserShape;
@@ -352,12 +330,9 @@ export class SupabaseUserRepository {
       .maybeSingle();
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.USER_FETCH_FAILED,
-        undefined,
-        { operation: 'user.findLocale' },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.USER_FETCH_FAILED, error, {
+        operation: 'user.findLocale',
+      });
     }
 
     return this.#parseLocale(data?.locale ?? user.user_metadata?.locale);
@@ -374,12 +349,9 @@ export class SupabaseUserRepository {
       .single();
 
     if (error || !data) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.USER_SETTINGS_UPDATE_FAILED,
-        undefined,
-        { operation: 'user.updateLocale', userId },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.USER_SETTINGS_UPDATE_FAILED, error, {
+        operation: 'user.updateLocale',
+      });
     }
 
     return this.#parseLocale(data.locale);

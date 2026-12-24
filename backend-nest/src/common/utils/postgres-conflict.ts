@@ -1,5 +1,8 @@
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { BusinessException } from '@common/exceptions/business.exception';
+import {
+  queryFailed,
+  type LoggingContext,
+} from '@common/exceptions/query-failed';
 
 /**
  * SQLSTATE class 40 — PostgreSQL rolled the whole transaction back because
@@ -45,13 +48,13 @@ export function isRetryableTransactionConflict(error: unknown): boolean {
 export function throwIfRetryableConflict(
   error: unknown,
   resource: string,
-  loggingContext: Record<string, unknown>,
+  loggingContext: LoggingContext,
 ): void {
   if (!isRetryableTransactionConflict(error)) return;
-  throw new BusinessException(
+  throw queryFailed(
     ERROR_DEFINITIONS.CONCURRENT_MODIFICATION,
-    { resource },
+    error,
     loggingContext,
-    { cause: error ?? undefined },
+    { resource },
   );
 }

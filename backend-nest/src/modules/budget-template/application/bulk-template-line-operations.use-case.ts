@@ -80,12 +80,7 @@ export class BulkTemplateLineOperationsUseCase {
       );
     }
 
-    await this.assertAccountChoices(
-      templateId,
-      rawUpdates,
-      rawCreates,
-      user.id,
-    );
+    await this.assertAccountChoices(templateId, rawUpdates, rawCreates);
 
     let updatedLines = await this.toRpcUpdates(rawUpdates);
     let createdLines = await this.toRpcCreates(rawCreates);
@@ -133,7 +128,6 @@ export class BulkTemplateLineOperationsUseCase {
         operation: 'bulkTemplateLineOps.recalcAfterPropagation',
         templateId,
         affectedBudgetIds: repoResult.affectedBudgetIds,
-        userId: user.id,
       },
       { id: templateId },
     );
@@ -218,7 +212,6 @@ export class BulkTemplateLineOperationsUseCase {
     templateId: string,
     updates: NonNullable<TemplateLinesBulkOperations['update']>,
     creates: NonNullable<TemplateLinesBulkOperations['create']>,
-    userId: string,
   ): Promise<void> {
     const setsAPair = (line: {
       accountId?: string | null;
@@ -234,7 +227,7 @@ export class BulkTemplateLineOperationsUseCase {
     }
     const accounts = await this.repo.findSideAccounts();
     const loadAccounts = async () => accounts;
-    const context = { operation: 'bulkTemplateLineOperations', userId };
+    const context = { operation: 'bulkTemplateLineOperations' };
 
     for (const line of creates) {
       await assertAccountChoice(loadAccounts, line.accountId, null, context);

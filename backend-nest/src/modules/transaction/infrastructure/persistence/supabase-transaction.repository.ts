@@ -3,7 +3,11 @@ import type { Buffer } from 'node:buffer';
 import type { PostgrestError } from '@supabase/supabase-js';
 import { z, ZodError } from 'zod';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
+import { queryFailed } from '@common/exceptions/query-failed';
+import {
+  ERROR_DEFINITIONS,
+  type ErrorDefinition,
+} from '@common/constants/error-definitions';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import {
   ENCRYPTION_PORT,
@@ -93,15 +97,11 @@ export class SupabaseTransactionRepository {
       .single();
 
     if (error || !data) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.TRANSACTION_NOT_FOUND,
+        error,
+        { operation: 'getTransaction', entityId: id },
         { id },
-        {
-          operation: 'getTransaction',
-          entityId: id,
-          entityType: 'transaction',
-          supabaseError: error,
-        },
       );
     }
 
@@ -123,16 +123,11 @@ export class SupabaseTransactionRepository {
       .single();
 
     if (error || !data) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.TRANSACTION_NOT_FOUND,
+        error,
+        { operation: 'findSpreadSource', entityId: id },
         { id },
-        {
-          operation: 'findSpreadSource',
-          entityId: id,
-          entityType: 'transaction',
-          supabaseError: error,
-        },
-        { cause: error ?? undefined },
       );
     }
 
@@ -172,16 +167,9 @@ export class SupabaseTransactionRepository {
       .maybeSingle();
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'hasAnyTransaction',
-          entityType: 'transaction',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED, error, {
+        operation: 'hasAnyTransaction',
+      });
     }
 
     return data !== null;
@@ -200,28 +188,23 @@ export class SupabaseTransactionRepository {
       .single();
 
     if (error || !row) {
-      const loggingContext = {
-        operation: 'createTransaction',
-        entityType: 'transaction',
-        supabaseError: error,
-      };
+      const loggingContext = { operation: 'createTransaction' };
 
       if (error?.code === '23505') {
-        throw new BusinessException(
+        throw queryFailed(
           ERROR_DEFINITIONS.TRANSACTION_ALREADY_EXISTS,
-          { id: input.id },
+          error,
           loggingContext,
-          { cause: error },
+          { id: input.id },
         );
       }
 
       throwIfAssetLinkRefused(error, loggingContext);
 
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.TRANSACTION_CREATE_FAILED,
-        undefined,
+        error,
         loggingContext,
-        { cause: error ?? undefined },
       );
     }
 
@@ -274,7 +257,7 @@ export class SupabaseTransactionRepository {
         {
           entityId: id,
           operation: 'updateTransaction',
-          entityType: 'transaction',
+          resource: 'transaction',
           parentNotFoundMessage: 'Transaction not found',
           notFoundErrorDef: ERROR_DEFINITIONS.TRANSACTION_NOT_FOUND,
           fallbackErrorDef: ERROR_DEFINITIONS.TRANSACTION_UPDATE_FAILED,
@@ -300,21 +283,16 @@ export class SupabaseTransactionRepository {
     const { data: row, error } = await query;
 
     if (error || !row) {
-      const loggingContext = {
-        operation: 'updateTransaction',
-        entityId: id,
-        entityType: 'transaction',
-        supabaseError: error,
-      };
+      const loggingContext = { operation: 'updateTransaction', entityId: id };
 
       throwIfRetryableConflict(error, 'transaction', loggingContext);
       throwIfAssetLinkRefused(error, loggingContext);
 
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.TRANSACTION_NOT_FOUND,
-        { id },
+        error,
         loggingContext,
-        { cause: error ?? undefined },
+        { id },
       );
     }
 
@@ -341,8 +319,6 @@ export class SupabaseTransactionRepository {
     await replaceTagLinksWithRpc(rpc, {
       entityId: transactionId,
       operation,
-      entityType: 'transaction_tag',
-      userId: this.supabaseProvider.user.id,
       fallbackErrorDef: ERROR_DEFINITIONS.TRANSACTION_UPDATE_FAILED,
     });
   }
@@ -375,16 +351,11 @@ export class SupabaseTransactionRepository {
       .single();
 
     if (error || !row) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.CONCURRENT_MODIFICATION,
+        error,
+        { operation: 'postponeTransaction', entityId: id },
         { resource: 'transaction' },
-        {
-          operation: 'postponeTransaction',
-          entityId: id,
-          entityType: 'transaction',
-          supabaseError: error,
-        },
-        { cause: error ?? undefined },
       );
     }
 
@@ -397,19 +368,15 @@ export class SupabaseTransactionRepository {
     const { error } = await supabase.from('transaction').delete().eq('id', id);
 
     if (error) {
-      const loggingContext = {
-        operation: 'deleteTransaction',
-        entityId: id,
-        entityType: 'transaction',
-        supabaseError: error,
-      };
+      const loggingContext = { operation: 'deleteTransaction', entityId: id };
 
       throwIfRetryableConflict(error, 'transaction', loggingContext);
 
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.TRANSACTION_NOT_FOUND,
-        { id },
+        error,
         loggingContext,
+        { id },
       );
     }
   }
@@ -431,28 +398,17 @@ export class SupabaseTransactionRepository {
         'Transaction not found or access denied',
       );
       if (isNotFoundOrForbidden) {
-        throw new BusinessException(
+        throw queryFailed(
           ERROR_DEFINITIONS.TRANSACTION_NOT_FOUND,
+          error,
+          { operation: 'toggleCheck', entityId: id },
           { id },
-          {
-            operation: 'toggleCheck',
-            entityId: id,
-            entityType: 'transaction',
-          },
-          { cause: error },
         );
       }
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_UPDATE_FAILED,
-        undefined,
-        {
-          operation: 'toggleCheck',
-          entityId: id,
-          entityType: 'transaction',
-          supabaseError: error,
-        },
-        { cause: error ?? undefined },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TRANSACTION_UPDATE_FAILED, error, {
+        operation: 'toggleCheck',
+        entityId: id,
+      });
     }
 
     const tagIds = await fetchTagIds(
@@ -495,17 +451,10 @@ export class SupabaseTransactionRepository {
     if (error) {
       // PGRST116 = "Searched for a single row but found 0 rows"
       if (error.code === 'PGRST116') return null;
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'findTransactionMutationContext',
-          entityId: id,
-          entityType: 'transaction',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED, error, {
+        operation: 'findTransactionMutationContext',
+        entityId: id,
+      });
     }
 
     if (!data) return null;
@@ -546,7 +495,6 @@ export class SupabaseTransactionRepository {
         {
           operation: 'findTransactionMutationContext',
           entityId: id,
-          entityType: 'transaction',
           violation: 'savings-goal withdrawal without an amount',
         },
       );
@@ -558,17 +506,11 @@ export class SupabaseTransactionRepository {
       // Même refus que la branche au-dessus, autre cause : la couche crypto ne
       // sait rien de la transaction. Sans cette enveloppe, l'incident sort en
       // 500 nu, avec pour seule trace la pile du déchiffrement.
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'findTransactionMutationContext',
-          entityId: id,
-          entityType: 'transaction',
-          violation: 'savings-goal withdrawal: amount ciphertext unreadable',
-        },
-        { cause },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED, cause, {
+        operation: 'findTransactionMutationContext',
+        entityId: id,
+        violation: 'savings-goal withdrawal: amount ciphertext unreadable',
+      });
     }
   }
 
@@ -715,30 +657,22 @@ export class SupabaseTransactionRepository {
     schema: T,
     candidate: unknown,
     operation: string,
-    fallbackErrorDef: (typeof ERROR_DEFINITIONS)[keyof typeof ERROR_DEFINITIONS],
+    fallbackErrorDef: ErrorDefinition,
   ): z.infer<T> {
     try {
       return schema.parse(candidate) as z.infer<T>;
     } catch (error) {
-      throw new BusinessException(
-        fallbackErrorDef,
-        undefined,
-        {
-          operation,
-          entityType: 'transaction',
-          userId: this.supabaseProvider.user.id,
-          validationErrors:
-            error instanceof ZodError ? error.issues : undefined,
-        },
-        { cause: error },
-      );
+      throw queryFailed(fallbackErrorDef, error, {
+        operation,
+        validationErrors: error instanceof ZodError ? error.issues : undefined,
+      });
     }
   }
 
   private withdrawalRpcError(
     error: PostgrestError | null,
     operation: string,
-    fallbackErrorDef: (typeof ERROR_DEFINITIONS)[keyof typeof ERROR_DEFINITIONS],
+    fallbackErrorDef: ErrorDefinition,
     transactionId?: string,
   ): BusinessException {
     throwIfAssetLinkRefused(error, { operation, entityId: transactionId });
@@ -747,7 +681,6 @@ export class SupabaseTransactionRepository {
       operation,
       fallbackErrorDef,
       transactionId,
-      userId: this.supabaseProvider.user.id,
     });
   }
 
@@ -766,17 +699,10 @@ export class SupabaseTransactionRepository {
     // Only a missing row is "not found": a failed read must not refuse as 404.
     if (error) {
       if (error.code === 'PGRST116') return null;
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_LINE_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'fetchBudgetLineForAllocation',
-          entityId: budgetLineId,
-          entityType: 'budget_line',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_LINE_FETCH_FAILED, error, {
+        operation: 'fetchBudgetLineForAllocation',
+        entityId: budgetLineId,
+      });
     }
     if (!data) return null;
 
@@ -801,16 +727,9 @@ export class SupabaseTransactionRepository {
       .in('year', years);
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'fetchBudgetIdsByYears',
-          entityType: 'monthly_budget',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED, error, {
+        operation: 'fetchBudgetIdsByYears',
+      });
     }
 
     return data?.map((b) => b.id) ?? [];
@@ -945,16 +864,9 @@ export class SupabaseTransactionRepository {
       .overrideTypes<RawSearchTransactionRow[], { merge: false }>();
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'fetchTransactionsByPattern',
-          entityType: 'transaction',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED, error, {
+        operation: 'fetchTransactionsByPattern',
+      });
     }
 
     return data ?? [];
@@ -971,17 +883,9 @@ export class SupabaseTransactionRepository {
       .filter('name', 'imatch', searchPattern);
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'fetchTransactionTagMatches',
-          userId,
-          entityType: 'tag',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED, error, {
+        operation: 'fetchTransactionTagMatches',
+      });
     }
 
     return data?.map(({ id }) => id) ?? [];
@@ -1020,17 +924,9 @@ export class SupabaseTransactionRepository {
       .limit(25)
       .overrideTypes<RawSearchTransactionRow[], { merge: false }>();
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'fetchTransactionsByTagIds',
-          userId: options.userId,
-          entityType: 'transaction',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED, error, {
+        operation: 'fetchTransactionsByTagIds',
+      });
     }
 
     return data ?? [];
@@ -1071,16 +967,9 @@ export class SupabaseTransactionRepository {
       .limit(25);
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'fetchBudgetLinesByPattern',
-          entityType: 'budget_line',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED, error, {
+        operation: 'fetchBudgetLinesByPattern',
+      });
     }
 
     return (data ?? []) as RawSearchBudgetLineRow[];
@@ -1123,16 +1012,9 @@ export class SupabaseTransactionRepository {
       .order('created_at', { ascending: false })
       .limit(25);
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'fetchBudgetLinesByTagIds',
-          entityType: 'budget_line',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED, error, {
+        operation: 'fetchBudgetLinesByTagIds',
+      });
     }
 
     return (data ?? []) as RawSearchBudgetLineRow[];
@@ -1230,14 +1112,11 @@ export class SupabaseTransactionRepository {
       kind: input.kind as TransactionKind,
       transaction_date: input.transactionDate,
       checked_at: input.checkedAt ?? null,
-      ...mapCurrencyNonAmountMetadataToDb(
-        {
-          originalCurrency: input.originalCurrency,
-          targetCurrency: input.targetCurrency,
-          exchangeRate: input.exchangeRate,
-        },
-        { userId: user.id },
-      ),
+      ...mapCurrencyNonAmountMetadataToDb({
+        originalCurrency: input.originalCurrency,
+        targetCurrency: input.targetCurrency,
+        exchangeRate: input.exchangeRate,
+      }),
     };
   }
 
@@ -1266,14 +1145,11 @@ export class SupabaseTransactionRepository {
 
     Object.assign(
       updateData,
-      mapCurrencyNonAmountMetadataToDb(
-        {
-          originalCurrency: patch.originalCurrency,
-          targetCurrency: patch.targetCurrency,
-          exchangeRate: patch.exchangeRate,
-        },
-        { userId: user.id },
-      ),
+      mapCurrencyNonAmountMetadataToDb({
+        originalCurrency: patch.originalCurrency,
+        targetCurrency: patch.targetCurrency,
+        exchangeRate: patch.exchangeRate,
+      }),
     );
 
     if (Object.keys(updateData).length || patch.tagIds !== undefined) {

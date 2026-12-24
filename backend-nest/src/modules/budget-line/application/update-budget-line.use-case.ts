@@ -58,7 +58,7 @@ export class UpdateBudgetLineUseCase {
       () => this.userRepo.findSideAccounts(),
       withRate.accountId,
       current.accountId,
-      { operation: 'budgetLine.update', userId: user.id, entityId: id },
+      { operation: 'budgetLine.update', entityId: id },
     );
     const currentKind =
       withRate.kind === undefined && typeof withRate.savingsGoalId === 'string'
@@ -75,7 +75,7 @@ export class UpdateBudgetLineUseCase {
         assetId: merged.assetId ?? null,
       },
       current,
-      { operation: 'budgetLine.update', userId: user.id, entityId: id },
+      { operation: 'budgetLine.update', entityId: id },
     );
 
     const entity = await this.repo.update(id, patch);

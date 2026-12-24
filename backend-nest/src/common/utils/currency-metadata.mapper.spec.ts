@@ -6,7 +6,7 @@ import { mapCurrencyNonAmountMetadataToDb } from './currency-metadata.mapper';
 function expectOriginalAmountGuard(input: never): void {
   let caught: unknown;
   try {
-    mapCurrencyNonAmountMetadataToDb(input, { userId: 'user-123' });
+    mapCurrencyNonAmountMetadataToDb(input);
   } catch (error) {
     caught = error;
   }
@@ -18,7 +18,6 @@ function expectOriginalAmountGuard(input: never): void {
   expect(businessError.loggingContext).toEqual({
     operation: 'mapCurrencyNonAmountMetadataToDb',
     violation: 'originalAmount present',
-    userId: 'user-123',
   });
   expect(businessError.cause).toBeInstanceOf(Error);
   expect((businessError.cause as Error).message).toBe(

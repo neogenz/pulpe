@@ -106,7 +106,6 @@ describe('RemoveSavingsGoalUseCase', () => {
       loggingContext: {
         operation: 'savingsGoal.remove',
         savingsGoalId: 'goal-1',
-        userId: mockUser.id,
       },
     });
     expect(budgetRecalculation.recalculate).not.toHaveBeenCalled();

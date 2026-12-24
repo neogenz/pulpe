@@ -64,7 +64,7 @@ export class CreateSavingsWithdrawalUseCase {
     try {
       return await this.provisionAndInsert(dto, user);
     } catch (error) {
-      throw this.toCreateError(error, user);
+      throw this.toCreateError(error);
     }
   }
 
@@ -146,7 +146,7 @@ export class CreateSavingsWithdrawalUseCase {
       throw new BusinessException(
         ERROR_DEFINITIONS.SAVINGS_WITHDRAWAL_MONTH_UNPROVISIONABLE,
         { month: repaymentPeriod.month, year: repaymentPeriod.year },
-        { operation: 'budgetLine.savingsWithdrawal', userId: user.id },
+        { operation: 'budgetLine.savingsWithdrawal' },
       );
     }
 
@@ -162,11 +162,10 @@ export class CreateSavingsWithdrawalUseCase {
     createdBudget: SavingsWithdrawalResult['createdBudget'],
     user: AuthenticatedUser,
   ): Promise<SavingsWithdrawalResult> {
-    const { incomeLine, savingLine } = this.splitPair(groupId, lines, user);
+    const { incomeLine, savingLine } = this.splitPair(groupId, lines);
     await this.recalculateAfterCommit(
       [...new Set([incomeLine.budgetId, savingLine.budgetId])],
       groupId,
-      user.id,
     );
 
     this.logger.info(
@@ -196,11 +195,10 @@ export class CreateSavingsWithdrawalUseCase {
     user: AuthenticatedUser,
   ): Promise<SavingsWithdrawalResult> {
     const lines = await this.repo.findBySavingsWithdrawalGroupId(groupId);
-    const { incomeLine, savingLine } = this.splitPair(groupId, lines, user);
+    const { incomeLine, savingLine } = this.splitPair(groupId, lines);
     await this.recalculateAfterCommit(
       [...new Set([incomeLine.budgetId, savingLine.budgetId])],
       groupId,
-      user.id,
     );
 
     this.logger.info(
@@ -218,7 +216,6 @@ export class CreateSavingsWithdrawalUseCase {
   private splitPair(
     groupId: string,
     lines: BudgetLine[],
-    user: AuthenticatedUser,
   ): { incomeLine: BudgetLine; savingLine: BudgetLine } {
     const incomeLine = lines.find((line) => line.kind === 'income');
     const savingLine = lines.find((line) => line.kind === 'saving');
@@ -229,7 +226,6 @@ export class CreateSavingsWithdrawalUseCase {
         {
           operation: 'budgetLine.savingsWithdrawal.replay',
           savingsWithdrawalGroupId: groupId,
-          userId: user.id,
         },
       );
     }
@@ -239,7 +235,6 @@ export class CreateSavingsWithdrawalUseCase {
   private async recalculateAfterCommit(
     budgetIds: string[],
     groupId: string,
-    userId: string,
   ): Promise<void> {
     await recalculateAfterCommit(
       this.budgetRecalculation,
@@ -249,20 +244,16 @@ export class CreateSavingsWithdrawalUseCase {
         operation: 'budgetLine.savingsWithdrawal.recalcAfterCommit',
         affectedBudgetIds: budgetIds,
         savingsWithdrawalGroupId: groupId,
-        userId,
       },
     );
   }
 
-  private toCreateError(
-    error: unknown,
-    user: AuthenticatedUser,
-  ): BusinessException {
+  private toCreateError(error: unknown): BusinessException {
     if (error instanceof BusinessException) return error;
     return new BusinessException(
       ERROR_DEFINITIONS.BUDGET_LINE_CREATE_FAILED,
       undefined,
-      { operation: 'budgetLine.savingsWithdrawal', userId: user.id },
+      { operation: 'budgetLine.savingsWithdrawal' },
       { cause: error },
     );
   }

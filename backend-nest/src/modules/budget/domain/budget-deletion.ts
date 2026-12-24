@@ -79,7 +79,7 @@ export function assertDeletableMonth(
   budget: BudgetPeriod,
   today: string,
   payDayOfMonth: number | null | undefined,
-  loggingContext: { operation: string; userId: string; entityId: string },
+  loggingContext: { operation: string; entityId: string },
 ): void {
   const livePeriod = getBudgetPeriodForDate(
     parseIsoDateLocal(today),

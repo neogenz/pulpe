@@ -1,17 +1,8 @@
 import { beforeEach, describe, expect, it } from 'bun:test';
-import { Buffer } from 'node:buffer';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { Asset } from '../domain/asset.entity';
 import { DismissAssetSuggestionUseCase } from './dismiss-asset-suggestion.use-case';
-
-const user: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('client-key'),
-};
 
 const livret: Asset = {
   id: 'livret-1',
@@ -38,13 +29,13 @@ describe('DismissAssetSuggestionUseCase (CA18: installed apps)', () => {
   });
 
   it('answers « Écarter » with the asset, unchanged, and writes nothing', async () => {
-    const asset = await useCase.execute(livret.id, user);
+    const asset = await useCase.execute(livret.id);
 
     expect(asset).toEqual(livret);
   });
 
   it('answers ASSET_NOT_FOUND for an asset the user does not have', async () => {
-    await expect(useCase.execute('other', user)).rejects.toMatchObject({
+    await expect(useCase.execute('other')).rejects.toMatchObject({
       code: ERROR_DEFINITIONS.ASSET_NOT_FOUND.code,
     });
   });

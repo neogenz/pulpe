@@ -106,7 +106,9 @@ describe('throwIfAssetLinkRefused (trigger rejection mapping)', () => {
       { code: 'P0001', message: 'Budget access denied' },
       { code: '23503', message: 'Asset access denied' },
     ]) {
-      expect(() => throwIfAssetLinkRefused(error, {})).not.toThrow();
+      expect(() =>
+        throwIfAssetLinkRefused(error, { operation: 'test' }),
+      ).not.toThrow();
     }
   });
 });
@@ -145,7 +147,7 @@ describe('throwIfAccountLinkRefused (account link refusals)', () => {
     expect(() =>
       throwIfAssetLinkRefused(
         { code: 'P0001', message: 'Account access denied' },
-        {},
+        { operation: 'test' },
       ),
     ).toThrow(BusinessException);
   });
@@ -156,7 +158,9 @@ describe('throwIfAccountLinkRefused (account link refusals)', () => {
       { code: '23514', message: 'violates check constraint "other_check"' },
       { code: 'P0001', message: 'Asset access denied' },
     ]) {
-      expect(() => throwIfAccountLinkRefused(error, {})).not.toThrow();
+      expect(() =>
+        throwIfAccountLinkRefused(error, { operation: 'test' }),
+      ).not.toThrow();
     }
   });
 });

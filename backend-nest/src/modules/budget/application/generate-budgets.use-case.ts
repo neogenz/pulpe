@@ -74,7 +74,6 @@ export class GenerateBudgetsUseCase {
         undefined,
         {
           operation: 'generateBudgets',
-          userId: user.id,
           ...(orphanedBudgetIds.length > 0 ? { orphanedBudgetIds } : {}),
         },
         { cause: error },

@@ -52,7 +52,6 @@ export class ConfirmTransactionImportUseCase {
         { errorCount: preview.errors.length },
         {
           operation: 'transactionImport.confirm',
-          userId: user.id,
           budgetId,
           errorCodes: [...new Set(preview.errors.map((error) => error.code))],
         },
@@ -71,7 +70,6 @@ export class ConfirmTransactionImportUseCase {
         { reason: `${plan.problem} at operation ${plan.position}` },
         {
           operation: 'transactionImport.confirm.planImport',
-          userId: user.id,
           budgetId,
           problem: plan.problem,
         },
@@ -94,7 +92,6 @@ export class ConfirmTransactionImportUseCase {
       ERROR_DEFINITIONS.TRANSACTION_IMPORT_RECALCULATION_FAILED,
       {
         operation: 'transactionImport.confirm.recalcAfterInsert',
-        userId: user.id,
         budgetId,
         createdCount: planned.length,
       },

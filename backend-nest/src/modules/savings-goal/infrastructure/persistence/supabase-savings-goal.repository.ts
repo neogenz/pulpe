@@ -14,6 +14,10 @@ import {
   type SavingsGoalGenerationStop,
 } from 'pulpe-shared';
 import { BusinessException } from '@common/exceptions/business.exception';
+import {
+  queryFailed,
+  type LoggingContext,
+} from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { throwIfRetryableConflict } from '@common/utils/postgres-conflict';
 import { fetchRowsByParentIds } from '@common/utils/postgrest-pagination';
@@ -174,16 +178,9 @@ export class SupabaseSavingsGoalRepository {
       .order('created_at', { ascending: false });
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'listSavingsGoals',
-          entityType: 'savings_goal',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED, error, {
+        operation: 'listSavingsGoals',
+      });
     }
 
     if (!data?.length) return [];
@@ -204,7 +201,6 @@ export class SupabaseSavingsGoalRepository {
       throw this.savingsGoalReadError(error, id, {
         operation: 'getSavingsGoal',
         entityId: id,
-        entityType: 'savings_goal',
       });
     }
 
@@ -221,14 +217,13 @@ export class SupabaseSavingsGoalRepository {
   private savingsGoalReadError(
     error: { code?: string } | null | undefined,
     id: string,
-    loggingContext: Record<string, unknown>,
+    loggingContext: LoggingContext,
   ): BusinessException {
     if (error && error.code !== 'PGRST116') {
-      return new BusinessException(
+      return queryFailed(
         ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
-        undefined,
+        error,
         loggingContext,
-        { cause: error },
       );
     }
     return new BusinessException(
@@ -250,17 +245,9 @@ export class SupabaseSavingsGoalRepository {
       .single();
 
     if (error || !data) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_CREATE_FAILED,
-        undefined,
-        {
-          operation: 'createSavingsGoal',
-          entityType: 'savings_goal',
-          userId: user.id,
-          supabaseError: error,
-        },
-        { cause: error ?? undefined },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.SAVINGS_GOAL_CREATE_FAILED, error, {
+        operation: 'createSavingsGoal',
+      });
     }
 
     const dek = await this.encryption.getDekFor(user);
@@ -284,17 +271,11 @@ export class SupabaseSavingsGoalRepository {
 
     // PGRST116 = zero rows matched → the NOT_FOUND branch below, not a 500.
     if (error && error.code !== 'PGRST116') {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.SAVINGS_GOAL_UPDATE_FAILED,
+        error,
+        { operation: 'updateSavingsGoal', entityId: id },
         { id },
-        {
-          operation: 'updateSavingsGoal',
-          entityId: id,
-          entityType: 'savings_goal',
-          userId: user.id,
-          supabaseError: error,
-        },
-        { cause: error },
       );
     }
 
@@ -302,12 +283,7 @@ export class SupabaseSavingsGoalRepository {
       throw new BusinessException(
         ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
         { id },
-        {
-          operation: 'updateSavingsGoal',
-          entityId: id,
-          entityType: 'savings_goal',
-          userId: user.id,
-        },
+        { operation: 'updateSavingsGoal', entityId: id },
       );
     }
 
@@ -322,16 +298,11 @@ export class SupabaseSavingsGoalRepository {
     const { error } = await supabase.from('savings_goal').delete().eq('id', id);
 
     if (error) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.SAVINGS_GOAL_DELETE_FAILED,
+        error,
+        { operation: 'deleteSavingsGoal', entityId: id },
         { id },
-        {
-          operation: 'deleteSavingsGoal',
-          entityId: id,
-          entityType: 'savings_goal',
-          supabaseError: error,
-        },
-        { cause: error },
       );
     }
   }
@@ -353,18 +324,16 @@ export class SupabaseSavingsGoalRepository {
       return await this.toDeletionImpact(raw);
     } catch (error) {
       if (error instanceof BusinessException) throw error;
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
-        { id: goalId },
+        error,
         {
           operation: 'getSavingsGoalDeletionImpact',
           entityId: goalId,
-          entityType: 'savings_goal',
-          userId: this.supabaseProvider.user.id,
           validationErrors:
             error instanceof ZodError ? error.issues : undefined,
         },
-        { cause: error },
+        { id: goalId },
       );
     }
   }
@@ -394,16 +363,9 @@ export class SupabaseSavingsGoalRepository {
           .map((line) => line.id),
       );
     } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'findSeparatedLineIds',
-          entityType: 'budget_line',
-          userId: this.supabaseProvider.user.id,
-        },
-        { cause },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED, cause, {
+        operation: 'findSeparatedLineIds',
+      });
     }
   }
 
@@ -428,18 +390,16 @@ export class SupabaseSavingsGoalRepository {
         touchedBudgetIds: [...new Set(rows.map((row) => row.budget_id))],
       };
     } catch (error) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.SAVINGS_GOAL_DELETE_FAILED,
-        { id: goalId },
+        error,
         {
           operation: 'applySavingsGoalDeletion',
           entityId: goalId,
-          entityType: 'savings_goal',
-          userId: this.supabaseProvider.user.id,
           validationErrors:
             error instanceof ZodError ? error.issues : undefined,
         },
-        { cause: error },
+        { id: goalId },
       );
     }
   }
@@ -548,16 +508,9 @@ export class SupabaseSavingsGoalRepository {
       .eq('user_id', this.supabaseProvider.user.id);
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'findSavingsGoalPlanWithdrawals',
-          entityType: 'savings_goal_plan_withdrawal',
-          userId: this.supabaseProvider.user.id,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED, error, {
+        operation: 'findSavingsGoalPlanWithdrawals',
+      });
     }
     if (!data?.length) return [];
 
@@ -635,17 +588,10 @@ export class SupabaseSavingsGoalRepository {
       .maybeSingle();
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'findSavingsGoalBalanceRevision',
-          entityId: goalId,
-          entityType: 'savings_goal',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED, error, {
+        operation: 'findSavingsGoalBalanceRevision',
+        entityId: goalId,
+      });
     }
 
     return data?.balance_revision ?? null;
@@ -720,16 +666,9 @@ export class SupabaseSavingsGoalRepository {
       .eq('user_id', this.supabaseProvider.user.id);
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'findSavingsGoalMaterializedPeriods',
-          entityType: 'monthly_budget',
-          userId: this.supabaseProvider.user.id,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED, error, {
+        operation: 'findSavingsGoalMaterializedPeriods',
+      });
     }
 
     return data ?? [];
@@ -859,14 +798,13 @@ export class SupabaseSavingsGoalRepository {
         reconcileSavingsGoalTargetDatePatchSchema.parse(encryptedPatch);
     } catch (cause) {
       if (cause instanceof ZodError) {
-        throw new BusinessException(
+        throw queryFailed(
           ERROR_DEFINITIONS.SAVINGS_GOAL_RECONCILIATION_FAILED,
-          undefined,
+          cause,
           {
             operation: 'reconcileSavingsGoalTargetDate.payload',
             validationErrors: cause.issues,
           },
-          { cause },
         );
       }
       throw cause;
@@ -896,14 +834,13 @@ export class SupabaseSavingsGoalRepository {
       };
     } catch (cause) {
       if (cause instanceof ZodError) {
-        throw new BusinessException(
+        throw queryFailed(
           ERROR_DEFINITIONS.SAVINGS_GOAL_RECONCILIATION_FAILED,
-          undefined,
+          cause,
           {
             operation: 'reconcileSavingsGoalTargetDate.response',
             validationErrors: cause.issues,
           },
-          { cause },
         );
       }
       throw cause;
@@ -921,11 +858,7 @@ export class SupabaseSavingsGoalRepository {
     error: PostgrestError | null,
     operation: string,
   ): void {
-    throwIfRetryableConflict(error, 'savings_goal', {
-      operation,
-      entityType: 'savings_goal',
-      userId: this.supabaseProvider.user.id,
-    });
+    throwIfRetryableConflict(error, 'savings_goal', { operation });
   }
 
   private throwTargetDateReconciliationRpcError(
@@ -933,35 +866,21 @@ export class SupabaseSavingsGoalRepository {
   ): never {
     this.throwIfConcurrentWriteAborted(error, 'reconcileSavingsGoalTargetDate');
     if (isSavingsGoalLinkDenied(error)) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
-        undefined,
-        {
-          operation: 'reconcileSavingsGoalTargetDate',
-          entityType: 'savings_goal',
-        },
-        { cause: error ?? undefined },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND, error, {
+        operation: 'reconcileSavingsGoalTargetDate',
+      });
     }
     if ((error?.message ?? '').includes(RECONCILIATION_CONFLICT_RPC_MESSAGE)) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.SAVINGS_GOAL_RECONCILIATION_CONFLICT,
-        undefined,
-        {
-          operation: 'reconcileSavingsGoalTargetDate',
-          entityType: 'savings_goal',
-        },
-        { cause: error ?? undefined },
+        error,
+        { operation: 'reconcileSavingsGoalTargetDate' },
       );
     }
-    throw new BusinessException(
+    throw queryFailed(
       ERROR_DEFINITIONS.SAVINGS_GOAL_RECONCILIATION_FAILED,
-      undefined,
-      {
-        operation: 'reconcileSavingsGoalTargetDate',
-        entityType: 'savings_goal',
-      },
-      { cause: error ?? undefined },
+      error,
+      { operation: 'reconcileSavingsGoalTargetDate' },
     );
   }
 
@@ -978,10 +897,7 @@ export class SupabaseSavingsGoalRepository {
    */
   private throwGenerationStopRpcError(error: PostgrestError | null): never {
     this.throwIfConcurrentWriteAborted(error, 'applySavingsGoalGenerationStop');
-    const context = {
-      operation: 'applySavingsGoalGenerationStop',
-      entityType: 'savings_goal',
-    };
+    const context = { operation: 'applySavingsGoalGenerationStop' };
     const options = { cause: error ?? undefined };
     if (isSavingsGoalLinkDenied(error)) {
       throw new BusinessException(
@@ -1015,7 +931,7 @@ export class SupabaseSavingsGoalRepository {
     throw new BusinessException(
       ERROR_DEFINITIONS.SAVINGS_GOAL_GENERATION_STOP_FAILED,
       undefined,
-      { ...context, supabaseError: error },
+      { ...context },
       options,
     );
   }
@@ -1023,43 +939,25 @@ export class SupabaseSavingsGoalRepository {
   private throwDeletionRpcError(error: PostgrestError | null): never {
     this.throwIfConcurrentWriteAborted(error, 'applySavingsGoalDeletion');
     if (isSavingsGoalLinkDenied(error)) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
-        undefined,
-        {
-          operation: 'applySavingsGoalDeletion',
-          entityType: 'savings_goal',
-          userId: this.supabaseProvider.user.id,
-        },
-        { cause: error ?? undefined },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND, error, {
+        operation: 'applySavingsGoalDeletion',
+      });
     }
     if (
       (error?.message ?? '').includes(
         SAVINGS_GOAL_DELETION_IMPACT_CHANGED_RPC_MESSAGE,
       )
     ) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.CONCURRENT_MODIFICATION,
+        error,
+        { operation: 'applySavingsGoalDeletion' },
         { resource: 'savings_goal_deletion_impact' },
-        {
-          operation: 'applySavingsGoalDeletion',
-          entityType: 'savings_goal',
-          userId: this.supabaseProvider.user.id,
-        },
-        { cause: error ?? undefined },
       );
     }
-    throw new BusinessException(
-      ERROR_DEFINITIONS.SAVINGS_GOAL_DELETE_FAILED,
-      undefined,
-      {
-        operation: 'applySavingsGoalDeletion',
-        entityType: 'savings_goal',
-        userId: this.supabaseProvider.user.id,
-      },
-      { cause: error ?? undefined },
-    );
+    throw queryFailed(ERROR_DEFINITIONS.SAVINGS_GOAL_DELETE_FAILED, error, {
+      operation: 'applySavingsGoalDeletion',
+    });
   }
 
   private deletionImpactReadError(
@@ -1069,16 +967,11 @@ export class SupabaseSavingsGoalRepository {
     const definition = isSavingsGoalLinkDenied(error)
       ? ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND
       : ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED;
-    return new BusinessException(
+    return queryFailed(
       definition,
+      error,
+      { operation: 'getSavingsGoalDeletionImpact', entityId: goalId },
       { id: goalId },
-      {
-        operation: 'getSavingsGoalDeletionImpact',
-        entityId: goalId,
-        entityType: 'savings_goal',
-        userId: this.supabaseProvider.user.id,
-      },
-      { cause: error ?? undefined },
     );
   }
 
@@ -1101,15 +994,10 @@ export class SupabaseSavingsGoalRepository {
       return applySavingsGoalPlanLineListSchema.parse(lineUpdates);
     } catch (error) {
       if (error instanceof ZodError) {
-        throw new BusinessException(
+        throw queryFailed(
           ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_APPLY_FAILED,
-          undefined,
-          {
-            operation: 'applySavingsGoalPlan',
-            entityType: 'savings_goal',
-            validationErrors: error.issues,
-          },
-          { cause: error },
+          error,
+          { operation: 'applySavingsGoalPlan', validationErrors: error.issues },
         );
       }
       throw error;
@@ -1148,15 +1036,13 @@ export class SupabaseSavingsGoalRepository {
       return applySavingsGoalPlanWithdrawalListSchema.parse(updates);
     } catch (error) {
       if (error instanceof ZodError) {
-        throw new BusinessException(
+        throw queryFailed(
           ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_APPLY_FAILED,
-          undefined,
+          error,
           {
             operation: 'applySavingsGoalPlan.withdrawalPayload',
-            entityType: 'savings_goal',
             validationErrors: error.issues,
           },
-          { cause: error },
         );
       }
       throw error;
@@ -1175,12 +1061,9 @@ export class SupabaseSavingsGoalRepository {
   private throwPlanRpcError(error: PostgrestError | null): never {
     this.throwIfConcurrentWriteAborted(error, 'applySavingsGoalPlan');
     if (isSavingsGoalLinkDenied(error)) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
-        undefined,
-        { operation: 'applySavingsGoalPlan', entityType: 'savings_goal' },
-        { cause: error ?? undefined },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND, error, {
+        operation: 'applySavingsGoalPlan',
+      });
     }
     const message = error?.message ?? '';
     if (
@@ -1189,39 +1072,27 @@ export class SupabaseSavingsGoalRepository {
       message.includes(PLAN_WITHDRAWAL_REALIZED_RPC_MESSAGE) ||
       message.includes(PLAN_BALANCE_CHANGED_RPC_MESSAGE)
     ) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_CONFLICT,
-        undefined,
-        { operation: 'applySavingsGoalPlan', entityType: 'savings_goal' },
-        { cause: error ?? undefined },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_CONFLICT, error, {
+        operation: 'applySavingsGoalPlan',
+      });
     }
     if (message.includes(PLAN_WITHDRAWAL_BUDGET_MISSING_RPC_MESSAGE)) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_MONTH_UNPROVISIONABLE,
-        undefined,
-        { operation: 'applySavingsGoalPlan', entityType: 'savings_goal' },
-        { cause: error ?? undefined },
+        error,
+        { operation: 'applySavingsGoalPlan' },
       );
     }
     if (message.includes(PLAN_LINE_NOT_LINKED_RPC_MESSAGE)) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_LINE_INVALID,
-        undefined,
-        { operation: 'applySavingsGoalPlan', entityType: 'savings_goal' },
-        { cause: error ?? undefined },
+        error,
+        { operation: 'applySavingsGoalPlan' },
       );
     }
-    throw new BusinessException(
-      ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_APPLY_FAILED,
-      undefined,
-      {
-        operation: 'applySavingsGoalPlan',
-        entityType: 'savings_goal',
-        supabaseError: error,
-      },
-      { cause: error ?? undefined },
-    );
+    throw queryFailed(ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_APPLY_FAILED, error, {
+      operation: 'applySavingsGoalPlan',
+    });
   }
 
   private toBudgetLineEntity(row: BudgetLineRow, dek: Buffer): BudgetLine {
@@ -1279,16 +1150,9 @@ export class SupabaseSavingsGoalRepository {
       .in('budget_line_id', lineIds);
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'findSavingsGoalLinkedTransactions',
-          entityType: 'transaction',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED, error, {
+        operation: 'findSavingsGoalLinkedTransactions',
+      });
     }
 
     return (data ?? []) as LinkedTransactionRow[];
@@ -1315,16 +1179,9 @@ export class SupabaseSavingsGoalRepository {
       .eq('kind', 'saving');
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'findSavingsGoalLinkedLines',
-          entityType: 'budget_line',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED, error, {
+        operation: 'findSavingsGoalLinkedLines',
+      });
     }
 
     return (data ?? []) as unknown as LinkedLineRow[];
@@ -1348,16 +1205,9 @@ export class SupabaseSavingsGoalRepository {
       .in('source_savings_goal_id', goalIds);
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'findSavingsGoalWithdrawals',
-          entityType: 'transaction',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED, error, {
+        operation: 'findSavingsGoalWithdrawals',
+      });
     }
 
     return (data ?? []) as unknown as WithdrawalRow[];
@@ -1408,16 +1258,9 @@ export class SupabaseSavingsGoalRepository {
       .eq('kind', 'income');
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'findSavingsGoalPlannedWithdrawals',
-          entityType: 'budget_line',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED, error, {
+        operation: 'findSavingsGoalPlannedWithdrawals',
+      });
     }
 
     return (data ?? []) as unknown as PlannedWithdrawalRow[];
@@ -1451,17 +1294,10 @@ export class SupabaseSavingsGoalRepository {
       .eq('kind', 'saving');
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'findSavingsGoalContributions',
-          entityId: goalId,
-          entityType: 'savings_goal',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED, error, {
+        operation: 'findSavingsGoalContributions',
+        entityId: goalId,
+      });
     }
 
     return (data ?? []) as unknown as ContributionLineRow[];
@@ -1482,16 +1318,9 @@ export class SupabaseSavingsGoalRepository {
       .order('transaction_date', { ascending: false });
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'findSavingsGoalContributions',
-          entityType: 'transaction',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED, error, {
+        operation: 'findSavingsGoalContributions',
+      });
     }
 
     const byLineId = new Map<string, Transaction[]>();
@@ -1660,14 +1489,11 @@ export class SupabaseSavingsGoalRepository {
       initial_amount: initialAmount,
       target_date: input.targetDate,
       status: input.status,
-      ...mapCurrencyNonAmountMetadataToDb(
-        {
-          originalCurrency: input.originalCurrency,
-          targetCurrency: input.targetCurrency,
-          exchangeRate: input.exchangeRate,
-        },
-        { userId: user.id },
-      ),
+      ...mapCurrencyNonAmountMetadataToDb({
+        originalCurrency: input.originalCurrency,
+        targetCurrency: input.targetCurrency,
+        exchangeRate: input.exchangeRate,
+      }),
     };
   }
 
@@ -1720,14 +1546,11 @@ export class SupabaseSavingsGoalRepository {
     } else {
       Object.assign(
         updateData,
-        mapCurrencyNonAmountMetadataToDb(
-          {
-            originalCurrency: patch.originalCurrency,
-            targetCurrency: patch.targetCurrency,
-            exchangeRate: patch.exchangeRate,
-          },
-          { userId: user.id },
-        ),
+        mapCurrencyNonAmountMetadataToDb({
+          originalCurrency: patch.originalCurrency,
+          targetCurrency: patch.targetCurrency,
+          exchangeRate: patch.exchangeRate,
+        }),
       );
     }
 

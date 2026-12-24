@@ -328,7 +328,6 @@ describe('CreateSavingsGoalUseCase — contribution plans', () => {
     expect(result.id).toBe(GOAL_ID);
     expect(logger.warn.mock.calls[0][0].err.loggingContext).toEqual({
       operation: 'templateLinePropagation.createLineAndPropagate',
-      userId: user.id,
       templateId: 'template-1',
       savingsGoalId: GOAL_ID,
     });

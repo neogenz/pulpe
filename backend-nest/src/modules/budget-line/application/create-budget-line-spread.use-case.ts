@@ -91,7 +91,7 @@ export class CreateBudgetLineSpreadUseCase {
       () => this.userRepo.findSideAccounts(),
       dto.accountId,
       null,
-      { operation: 'budgetLine.spread', userId: user.id },
+      { operation: 'budgetLine.spread' },
     );
     const accountId = await accountIdForCreate(dto.accountId, dto.assetId, () =>
       this.userRepo.findDefaultAccountId(),
@@ -100,7 +100,7 @@ export class CreateBudgetLineSpreadUseCase {
       () => this.userRepo.findSideAccounts(),
       { kind: dto.kind, accountId, assetId: dto.assetId ?? null },
       null,
-      { operation: 'budgetLine.spread', userId: user.id },
+      { operation: 'budgetLine.spread' },
     );
 
     // Total mode DIVIDES a typed total (Σ === total), so a month that cannot be
@@ -158,7 +158,7 @@ export class CreateBudgetLineSpreadUseCase {
     try {
       return await this.provisionAndInsert(input, user, false);
     } catch (error) {
-      throw this.toFanOutError(error, user);
+      throw this.toFanOutError(error);
     }
   }
 
@@ -179,7 +179,7 @@ export class CreateBudgetLineSpreadUseCase {
     try {
       return await this.provisionAndInsert(input, user, true, source);
     } catch (error) {
-      throw this.toFanOutError(error, user);
+      throw this.toFanOutError(error);
     }
   }
 
@@ -210,7 +210,7 @@ export class CreateBudgetLineSpreadUseCase {
             year: m.year,
           })),
         },
-        { operation: 'budgetLine.spreadFrom', userId: user.id },
+        { operation: 'budgetLine.spreadFrom' },
       );
     }
 
@@ -251,7 +251,7 @@ export class CreateBudgetLineSpreadUseCase {
     const touchedBudgetIds = [
       ...new Set(inputs.map((createInput) => createInput.budgetId)),
     ];
-    await this.recalculateAfterCommit(touchedBudgetIds, spreadGroupId, user.id);
+    await this.recalculateAfterCommit(touchedBudgetIds, spreadGroupId);
 
     this.logger.info(
       {
@@ -291,16 +291,12 @@ export class CreateBudgetLineSpreadUseCase {
       throw new BusinessException(
         ERROR_DEFINITIONS.BUDGET_LINE_ALREADY_SPREAD,
         undefined,
-        {
-          operation: 'budgetLine.spread.replay',
-          spreadGroupId,
-          userId: user.id,
-        },
+        { operation: 'budgetLine.spread.replay', spreadGroupId },
       );
     }
 
     const touchedBudgetIds = [...new Set(lines.map((line) => line.budgetId))];
-    await this.recalculateAfterCommit(touchedBudgetIds, spreadGroupId, user.id);
+    await this.recalculateAfterCommit(touchedBudgetIds, spreadGroupId);
 
     this.logger.info(
       {
@@ -320,15 +316,12 @@ export class CreateBudgetLineSpreadUseCase {
     };
   }
 
-  private toFanOutError(
-    error: unknown,
-    user: AuthenticatedUser,
-  ): BusinessException {
+  private toFanOutError(error: unknown): BusinessException {
     if (error instanceof BusinessException) return error;
     return new BusinessException(
       ERROR_DEFINITIONS.BUDGET_LINE_CREATE_FAILED,
       undefined,
-      { operation: 'budgetLine.spread', userId: user.id },
+      { operation: 'budgetLine.spread' },
       { cause: error },
     );
   }
@@ -336,7 +329,6 @@ export class CreateBudgetLineSpreadUseCase {
   private async recalculateAfterCommit(
     budgetIds: string[],
     spreadGroupId: string,
-    userId: string,
   ): Promise<void> {
     await recalculateAfterCommit(
       this.budgetRecalculation,
@@ -346,7 +338,6 @@ export class CreateBudgetLineSpreadUseCase {
         operation: 'budgetLine.spread.recalcAfterCommit',
         affectedBudgetIds: budgetIds,
         spreadGroupId,
-        userId,
       },
     );
   }

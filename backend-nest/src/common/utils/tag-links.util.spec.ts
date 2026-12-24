@@ -10,8 +10,6 @@ import {
 const replaceParams = {
   entityId: 'transaction-1',
   operation: 'updateTransaction',
-  entityType: 'transaction_tag',
-  userId: 'user-1',
   fallbackErrorDef: ERROR_DEFINITIONS.TRANSACTION_UPDATE_FAILED,
 };
 
@@ -33,8 +31,6 @@ describe('replaceTagLinks', () => {
         loggingContext: {
           operation: 'updateTransaction',
           entityId: 'transaction-1',
-          entityType: 'transaction_tag',
-          userId: 'user-1',
         },
       });
     });
@@ -55,7 +51,7 @@ describe('updateTaggedEntity', () => {
   const params = {
     entityId: 'line-1',
     operation: 'updateBudgetLine',
-    entityType: 'budget_line',
+    resource: 'budget_line',
     parentNotFoundMessage: 'Budget line not found',
     notFoundErrorDef: ERROR_DEFINITIONS.BUDGET_LINE_NOT_FOUND,
     fallbackErrorDef: ERROR_DEFINITIONS.BUDGET_LINE_UPDATE_FAILED,
@@ -117,6 +113,7 @@ describe('updateTaggedEntity', () => {
       updateTaggedEntity(Promise.resolve({ data: null, error }), params),
     ).rejects.toMatchObject({
       code: 'ERR_CONCURRENT_MODIFICATION',
+      details: { resource: 'budget_line' },
       cause: error,
     });
   });
@@ -183,7 +180,7 @@ describe('fetchTagIds', () => {
     ).rejects.toMatchObject({
       code: 'ERR_BUDGET_LINE_UPDATE_FAILED',
       cause: error,
-      loggingContext: { entityType: 'budget_line_tag' },
+      loggingContext: { operation: 'toggleCheck' },
     });
   });
 });

@@ -26,11 +26,7 @@ export class RemoveBudgetLineUseCase {
         this.budgetRecalculation,
         [budgetId],
         ERROR_DEFINITIONS.BUDGET_LINE_DELETE_FAILED,
-        {
-          operation: 'budgetLine.remove.recalcAfterDelete',
-          budgetId,
-          userId: user.id,
-        },
+        { operation: 'budgetLine.remove.recalcAfterDelete', budgetId },
         { id },
       );
     }

@@ -3,6 +3,7 @@ import type { Buffer } from 'node:buffer';
 import type { PostgrestError } from '@supabase/supabase-js';
 import { ZodError } from 'zod';
 import { BusinessException } from '@common/exceptions/business.exception';
+import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import {
@@ -72,15 +73,11 @@ export class SupabaseBudgetLineRepository {
       .single();
 
     if (error || !data) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.BUDGET_LINE_NOT_FOUND,
+        error,
+        { operation: 'getBudgetLine', entityId: id },
         { id },
-        {
-          operation: 'getBudgetLine',
-          entityId: id,
-          entityType: 'budget_line',
-          supabaseError: error,
-        },
       );
     }
 
@@ -98,20 +95,14 @@ export class SupabaseBudgetLineRepository {
       .eq('id', id)
       .single();
 
-    const loggingContext = {
-      operation: 'validateAccess',
-      entityId: id,
-      entityType: 'budget_line',
-      userId,
-      supabaseError: error,
-    };
+    const loggingContext = { operation: 'validateAccess', entityId: id };
 
     if (error || !data) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.BUDGET_LINE_NOT_FOUND,
-        { id },
+        error,
         loggingContext,
-        { cause: error ?? undefined },
+        { id },
       );
     }
 
@@ -124,7 +115,6 @@ export class SupabaseBudgetLineRepository {
         ERROR_DEFINITIONS.BUDGET_LINE_NOT_FOUND,
         { id },
         { ...loggingContext, reason: 'user_mismatch' },
-        { cause: undefined },
       );
     }
 
@@ -163,17 +153,10 @@ export class SupabaseBudgetLineRepository {
       .order('created_at', { ascending: true });
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_LINE_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'findBudgetLinesBySpreadGroup',
-          entityId: spreadGroupId,
-          entityType: 'budget_line',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_LINE_FETCH_FAILED, error, {
+        operation: 'findBudgetLinesBySpreadGroup',
+        entityId: spreadGroupId,
+      });
     }
 
     if (!data?.length) return [];
@@ -195,16 +178,11 @@ export class SupabaseBudgetLineRepository {
       .single();
 
     if (error || !data) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.BUDGET_LINE_NOT_FOUND,
+        error,
+        { operation: 'findSpreadSource', entityId: id },
         { id },
-        {
-          operation: 'findSpreadSource',
-          entityId: id,
-          entityType: 'budget_line',
-          supabaseError: error,
-        },
-        { cause: error ?? undefined },
       );
     }
 
@@ -247,17 +225,10 @@ export class SupabaseBudgetLineRepository {
     if (error) {
       // PGRST116 = "Searched for a single row but found 0 rows"
       if (error.code === 'PGRST116') return null;
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_LINE_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'fetchBudgetIdForLine',
-          entityId: id,
-          entityType: 'budget_line',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_LINE_FETCH_FAILED, error, {
+        operation: 'fetchBudgetIdForLine',
+        entityId: id,
+      });
     }
 
     return data?.budget_id ?? null;
@@ -276,28 +247,23 @@ export class SupabaseBudgetLineRepository {
       .single();
 
     if (error || !row) {
-      const loggingContext = {
-        operation: 'createBudgetLine',
-        entityType: 'budget_line',
-        supabaseError: error,
-      };
+      const loggingContext = { operation: 'createBudgetLine' };
 
       if (error?.code === '23505') {
-        throw new BusinessException(
+        throw queryFailed(
           ERROR_DEFINITIONS.BUDGET_LINE_ALREADY_EXISTS,
-          { id: input.id },
+          error,
           loggingContext,
-          { cause: error },
+          { id: input.id },
         );
       }
 
       throwIfLineLinkRefused(error, loggingContext);
 
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.BUDGET_LINE_CREATE_FAILED,
-        undefined,
+        error,
         loggingContext,
-        { cause: error ?? undefined },
       );
     }
 
@@ -343,8 +309,6 @@ export class SupabaseBudgetLineRepository {
     await tagLinks.replaceTagLinks(rpc, {
       entityId: budgetLineId,
       operation,
-      entityType: 'budget_line_tag',
-      userId: this.supabaseProvider.user.id,
       fallbackErrorDef: ERROR_DEFINITIONS.BUDGET_LINE_UPDATE_FAILED,
     });
   }
@@ -403,31 +367,18 @@ export class SupabaseBudgetLineRepository {
     error: PostgrestError | null,
     spreadGroupId: string,
   ): never {
-    throwIfLineLinkRefused(error, {
-      operation: 'createSpreadBudgetLines',
-      entityType: 'budget_line',
-    });
+    throwIfLineLinkRefused(error, { operation: 'createSpreadBudgetLines' });
     if (error?.message?.includes(SPREAD_GROUP_EXISTS_RPC_MESSAGE)) {
       throw new SpreadGroupAlreadyExistsError(spreadGroupId);
     }
     if (error?.message?.includes(SPREAD_SOURCE_UNAVAILABLE_RPC_MESSAGE)) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_LINE_ALREADY_SPREAD,
-        undefined,
-        { operation: 'createSpreadBudgetLines', entityType: 'budget_line' },
-        { cause: error },
-      );
-    }
-    throw new BusinessException(
-      ERROR_DEFINITIONS.BUDGET_LINE_CREATE_FAILED,
-      undefined,
-      {
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_LINE_ALREADY_SPREAD, error, {
         operation: 'createSpreadBudgetLines',
-        entityType: 'budget_line',
-        supabaseError: error,
-      },
-      { cause: error ?? undefined },
-    );
+      });
+    }
+    throw queryFailed(ERROR_DEFINITIONS.BUDGET_LINE_CREATE_FAILED, error, {
+      operation: 'createSpreadBudgetLines',
+    });
   }
 
   private parseSpreadPayload(
@@ -437,15 +388,14 @@ export class SupabaseBudgetLineRepository {
       return createBudgetLineSpreadListSchema.parse(rpcLines);
     } catch (error) {
       if (error instanceof ZodError) {
-        throw new BusinessException(
+        throw queryFailed(
           ERROR_DEFINITIONS.BUDGET_LINE_CREATE_FAILED,
-          { reason: 'Invalid spread RPC payload' },
+          error,
           {
             operation: 'createSpreadBudgetLines',
-            entityType: 'budget_line',
             validationErrors: error.issues,
           },
-          { cause: error },
+          { reason: 'Invalid spread RPC payload' },
         );
       }
       throw error;
@@ -536,16 +486,9 @@ export class SupabaseBudgetLineRepository {
     ) {
       throw new SavingsWithdrawalPairExistsError(groupId);
     }
-    throw new BusinessException(
-      ERROR_DEFINITIONS.BUDGET_LINE_CREATE_FAILED,
-      undefined,
-      {
-        operation: 'createSavingsWithdrawalPair',
-        entityType: 'budget_line',
-        supabaseError: error,
-      },
-      { cause: error ?? undefined },
-    );
+    throw queryFailed(ERROR_DEFINITIONS.BUDGET_LINE_CREATE_FAILED, error, {
+      operation: 'createSavingsWithdrawalPair',
+    });
   }
 
   /**
@@ -562,17 +505,10 @@ export class SupabaseBudgetLineRepository {
       .order('created_at', { ascending: true });
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_LINE_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'findBySavingsWithdrawalGroup',
-          entityId: groupId,
-          entityType: 'budget_line',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_LINE_FETCH_FAILED, error, {
+        operation: 'findBySavingsWithdrawalGroup',
+        entityId: groupId,
+      });
     }
 
     if (!data?.length) return [];
@@ -600,18 +536,11 @@ export class SupabaseBudgetLineRepository {
     const { error } = await query;
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_LINE_DELETE_FAILED,
-        undefined,
-        {
-          operation: 'deleteSavingsWithdrawalGroup',
-          entityId: groupId,
-          entityType: 'budget_line',
-          scope,
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_LINE_DELETE_FAILED, error, {
+        operation: 'deleteSavingsWithdrawalGroup',
+        entityId: groupId,
+        scope,
+      });
     }
   }
 
@@ -630,7 +559,7 @@ export class SupabaseBudgetLineRepository {
         {
           entityId: id,
           operation: 'updateBudgetLine',
-          entityType: 'budget_line',
+          resource: 'budget_line',
           parentNotFoundMessage: 'Budget line not found',
           notFoundErrorDef: ERROR_DEFINITIONS.BUDGET_LINE_NOT_FOUND,
           fallbackErrorDef: ERROR_DEFINITIONS.BUDGET_LINE_UPDATE_FAILED,
@@ -657,41 +586,35 @@ export class SupabaseBudgetLineRepository {
     const { data: row, error } = await query;
 
     if (error || !row) {
-      const loggingContext = {
-        operation: 'updateBudgetLine',
-        entityId: id,
-        entityType: 'budget_line',
-        supabaseError: error,
-      };
+      const loggingContext = { operation: 'updateBudgetLine', entityId: id };
 
       throwIfRetryableConflict(error, 'budget_line', loggingContext);
 
       // PGRST116 = "Searched for a single row but found 0 rows"
       if (!error || error.code === 'PGRST116') {
-        throw new BusinessException(
+        throw queryFailed(
           ERROR_DEFINITIONS.BUDGET_LINE_NOT_FOUND,
-          { id },
+          error,
           loggingContext,
-          { cause: error ?? undefined },
+          { id },
         );
       }
 
       if (error.code === '23505') {
-        throw new BusinessException(
+        throw queryFailed(
           ERROR_DEFINITIONS.BUDGET_LINE_ALREADY_EXISTS,
-          { id },
+          error,
           loggingContext,
-          { cause: error },
+          { id },
         );
       }
 
       throwIfLineLinkRefused(error, loggingContext);
 
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.BUDGET_LINE_UPDATE_FAILED,
-        undefined,
+        error,
         loggingContext,
-        { cause: error },
       );
     }
 
@@ -728,16 +651,11 @@ export class SupabaseBudgetLineRepository {
       .single();
 
     if (error || !row) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.CONCURRENT_MODIFICATION,
+        error,
+        { operation: 'postponeBudgetLine', entityId: id },
         { resource: 'budget_line' },
-        {
-          operation: 'postponeBudgetLine',
-          entityId: id,
-          entityType: 'budget_line',
-          supabaseError: error,
-        },
-        { cause: error ?? undefined },
       );
     }
 
@@ -753,17 +671,10 @@ export class SupabaseBudgetLineRepository {
       .eq('budget_line_id', budgetLineId);
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'hasAllocatedTransactions',
-          entityId: budgetLineId,
-          entityType: 'transaction',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED, error, {
+        operation: 'hasAllocatedTransactions',
+        entityId: budgetLineId,
+      });
     }
 
     return (count ?? 0) > 0;
@@ -774,20 +685,15 @@ export class SupabaseBudgetLineRepository {
     const { error } = await supabase.from('budget_line').delete().eq('id', id);
 
     if (error) {
-      const loggingContext = {
-        operation: 'deleteBudgetLine',
-        entityId: id,
-        entityType: 'budget_line',
-        supabaseError: error,
-      };
+      const loggingContext = { operation: 'deleteBudgetLine', entityId: id };
 
       throwIfRetryableConflict(error, 'budget_line', loggingContext);
 
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.BUDGET_LINE_DELETE_FAILED,
-        { id },
+        error,
         loggingContext,
-        { cause: error },
+        { id },
       );
     }
   }
@@ -823,20 +729,14 @@ export class SupabaseBudgetLineRepository {
       .single();
 
     if (error || !data) {
-      const loggingContext = {
-        operation: 'toggleCheck',
-        entityId: id,
-        entityType: 'budget_line',
-        supabaseError: error,
-      };
+      const loggingContext = { operation: 'toggleCheck', entityId: id };
 
       throwIfRetryableConflict(error, 'budget_line', loggingContext);
 
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.BUDGET_LINE_UPDATE_FAILED,
-        undefined,
+        error,
         loggingContext,
-        { cause: error ?? undefined },
       );
     }
 
@@ -867,16 +767,10 @@ export class SupabaseBudgetLineRepository {
     });
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_LINE_UPDATE_FAILED,
-        undefined,
-        {
-          operation: 'checkTransactions',
-          entityId: id,
-          entityType: 'budget_line',
-          supabaseError: error,
-        },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_LINE_UPDATE_FAILED, error, {
+        operation: 'checkTransactions',
+        entityId: id,
+      });
     }
 
     if (!data?.length) return [];
@@ -994,14 +888,11 @@ export class SupabaseBudgetLineRepository {
       name: input.name,
       amount: encryptedAmount,
       original_amount: encryptedOriginalAmount,
-      ...mapCurrencyNonAmountMetadataToDb(
-        {
-          originalCurrency: input.originalCurrency,
-          targetCurrency: input.targetCurrency,
-          exchangeRate: input.exchangeRate,
-        },
-        { userId: user.id },
-      ),
+      ...mapCurrencyNonAmountMetadataToDb({
+        originalCurrency: input.originalCurrency,
+        targetCurrency: input.targetCurrency,
+        exchangeRate: input.exchangeRate,
+      }),
       kind: input.kind,
       recurrence: input.recurrence,
       is_manually_adjusted: input.isManuallyAdjusted ?? false,
@@ -1034,14 +925,11 @@ export class SupabaseBudgetLineRepository {
 
     Object.assign(
       updateData,
-      mapCurrencyNonAmountMetadataToDb(
-        {
-          originalCurrency: patch.originalCurrency,
-          targetCurrency: patch.targetCurrency,
-          exchangeRate: patch.exchangeRate,
-        },
-        { userId: user.id },
-      ),
+      mapCurrencyNonAmountMetadataToDb({
+        originalCurrency: patch.originalCurrency,
+        targetCurrency: patch.targetCurrency,
+        exchangeRate: patch.exchangeRate,
+      }),
     );
 
     if (Object.keys(updateData).length || patch.tagIds !== undefined) {

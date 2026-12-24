@@ -40,7 +40,7 @@ export class UpdateTemplateLineUseCase {
       () => this.repo.findSideAccounts(),
       validated.accountId,
       currentLine.accountId,
-      { operation: 'updateTemplateLine', userId: user.id, entityId: lineId },
+      { operation: 'updateTemplateLine', entityId: lineId },
     );
 
     const assetId = assetIdPatchForKind(
@@ -60,7 +60,7 @@ export class UpdateTemplateLineUseCase {
           assetId === undefined ? (currentLine.assetId ?? null) : assetId,
       },
       currentLine,
-      { operation: 'updateTemplateLine', userId: user.id, entityId: lineId },
+      { operation: 'updateTemplateLine', entityId: lineId },
     );
 
     const effectiveKind =

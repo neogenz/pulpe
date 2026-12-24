@@ -413,7 +413,7 @@ describe('SupabaseTagRepository', () => {
     // CA20: the 4 000 prévu on Chantier Dupont and its 30 réel are left out.
   });
 
-  it('findHistoryContributions includes the user id when history loading fails', async () => {
+  it('findHistoryContributions names the tag when history loading fails', async () => {
     const dbError = { code: '08006', message: 'connection lost' };
     const provider = createMockProvider((table) => {
       if (table !== 'monthly_budget') {
@@ -443,8 +443,6 @@ describe('SupabaseTagRepository', () => {
       loggingContext: {
         operation: 'getTagHistory',
         entityId: 'tag-1',
-        entityType: 'tag',
-        userId: 'user-1',
       },
     });
   });

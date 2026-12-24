@@ -56,7 +56,7 @@ export class GetAssetHistoryUseCase {
       throw new BusinessException(
         ERROR_DEFINITIONS.ASSET_NOT_FOUND,
         { id },
-        { operation: 'assetHistory.get', userId: user.id, entityId: id },
+        { operation: 'assetHistory.get', entityId: id },
       );
     }
 

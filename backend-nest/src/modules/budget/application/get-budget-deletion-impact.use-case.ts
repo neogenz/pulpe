@@ -21,7 +21,7 @@ export class GetBudgetDeletionImpactUseCase {
       await this.repo.fetchBudgetById(id, user.id),
       formatBusinessCalendarDate(),
       user.payDayOfMonth,
-      { operation: 'budget.deletionImpact', userId: user.id, entityId: id },
+      { operation: 'budget.deletionImpact', entityId: id },
     );
 
     return summarizeDeletionImpact(await this.repo.fetchDeletionLinkRows(id));

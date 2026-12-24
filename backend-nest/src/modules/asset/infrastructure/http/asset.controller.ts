@@ -302,9 +302,8 @@ export class AssetController {
   })
   async dismissSuggestion(
     @Param('id', ParseUUIDPipe) id: string,
-    @User() user: AuthenticatedUser,
   ): Promise<AssetResponse> {
-    const entity = await this.dismissSuggestionUseCase.execute(id, user);
+    const entity = await this.dismissSuggestionUseCase.execute(id);
     return { success: true, data: this.mapper.toApi(entity) };
   }
 

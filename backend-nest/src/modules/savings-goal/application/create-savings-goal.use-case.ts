@@ -81,7 +81,7 @@ export class CreateSavingsGoalUseCase {
           )
         : await this.materializeContributions(goal, monthlyContribution, user);
     } catch (err) {
-      this.rethrowCommittedBaselineFailure(err, goal.id, user.id);
+      this.rethrowCommittedBaselineFailure(err, goal.id);
       this.logger.warn(
         {
           operation: 'savingsGoal.autoDecompose',
@@ -138,7 +138,6 @@ export class CreateSavingsGoalUseCase {
         { id: templateId },
         {
           operation: 'templateLinePropagation.createLineAndPropagate',
-          userId: user.id,
           templateId,
           savingsGoalId: goal.id,
         },
@@ -244,7 +243,6 @@ export class CreateSavingsGoalUseCase {
   private rethrowCommittedBaselineFailure(
     error: unknown,
     savingsGoalId: string,
-    userId: string,
   ): void {
     if (
       !(error instanceof BusinessException) ||
@@ -260,7 +258,6 @@ export class CreateSavingsGoalUseCase {
         severity: 'critical',
         partialFailure: true,
         affectedBudgetIds: error.loggingContext.affectedBudgetIds,
-        userId,
         savingsGoalId,
       },
       { cause: error },

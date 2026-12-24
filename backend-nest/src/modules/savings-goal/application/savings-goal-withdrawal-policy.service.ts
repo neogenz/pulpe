@@ -65,11 +65,7 @@ export class SavingsGoalWithdrawalPolicyService {
       throw new BusinessException(
         ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
         { id: goalId },
-        {
-          operation: 'savingsGoal.withdrawal.readBalance',
-          entityId: goalId,
-          userId: user.id,
-        },
+        { operation: 'savingsGoal.withdrawal.readBalance', entityId: goalId },
       );
     }
 
@@ -126,7 +122,6 @@ export class SavingsGoalWithdrawalPolicyService {
       {
         operation: 'savingsGoal.withdrawal.assertSufficient',
         entityId: input.goalId,
-        userId: input.user.id,
       },
     );
   }

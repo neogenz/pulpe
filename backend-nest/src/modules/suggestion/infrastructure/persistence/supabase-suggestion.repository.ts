@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { BusinessException } from '@common/exceptions/business.exception';
+import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import { SupabaseService } from '@modules/supabase/supabase.service';
@@ -28,12 +28,9 @@ export class SupabaseSuggestionRepository {
       });
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SUGGESTION_SUBMIT_FAILED,
-        undefined,
-        { userId: suggestion.userId, operation: 'suggestion.insert' },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.SUGGESTION_SUBMIT_FAILED, error, {
+        operation: 'suggestion.insert',
+      });
     }
   }
 
@@ -46,12 +43,9 @@ export class SupabaseSuggestionRepository {
       .gte('created_at', since.toISOString());
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SUGGESTION_SUBMIT_FAILED,
-        undefined,
-        { userId, operation: 'suggestion.count' },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.SUGGESTION_SUBMIT_FAILED, error, {
+        operation: 'suggestion.count',
+      });
     }
     return count ?? 0;
   }

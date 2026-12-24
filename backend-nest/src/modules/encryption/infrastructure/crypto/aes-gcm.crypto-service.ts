@@ -790,10 +790,7 @@ export class AesGcmCryptoService {
           undefined,
           { userId, operation: 'recover.recovery_wrap_failed' },
           {
-            cause:
-              wrapError instanceof Error
-                ? wrapError
-                : new Error(String(wrapError)),
+            cause: wrapError,
           },
         );
       }
@@ -974,10 +971,7 @@ export class AesGcmCryptoService {
           undefined,
           { userId, operation: 'pin_change.recovery_wrap_failed' },
           {
-            cause:
-              wrapError instanceof Error
-                ? wrapError
-                : new Error(String(wrapError)),
+            cause: wrapError,
           },
         );
       } finally {
@@ -1121,10 +1115,7 @@ export class AesGcmCryptoService {
         undefined,
         { userId, operation: 'rekey.payload_validation_failed' },
         {
-          cause:
-            validationError instanceof Error
-              ? validationError
-              : new Error(String(validationError)),
+          cause: validationError,
         },
       );
     }

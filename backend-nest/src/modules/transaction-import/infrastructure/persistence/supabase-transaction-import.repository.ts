@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { BusinessException } from '@common/exceptions/business.exception';
+import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import {
   fetchAllPages,
@@ -41,17 +41,11 @@ export class SupabaseTransactionImportRepository {
       .maybeSingle();
 
     if (error || !data) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.BUDGET_NOT_FOUND,
+        error,
+        { operation: 'transactionImport.findTargetBudget', entityId: budgetId },
         { id: budgetId },
-        {
-          operation: 'transactionImport.findTargetBudget',
-          userId: user.id,
-          entityId: budgetId,
-          entityType: 'budget',
-          supabaseError: error,
-        },
-        { cause: error ?? undefined },
       );
     }
     return data;
@@ -92,17 +86,10 @@ export class SupabaseTransactionImportRepository {
           (row.account_id && separatedNames.get(row.account_id)) || null,
       }));
     } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_LINE_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'transactionImport.findAttachableLines',
-          userId: user.id,
-          entityId: budgetId,
-          entityType: 'budget',
-        },
-        { cause },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_LINE_FETCH_FAILED, cause, {
+        operation: 'transactionImport.findAttachableLines',
+        entityId: budgetId,
+      });
     }
   }
 
@@ -137,15 +124,9 @@ export class SupabaseTransactionImportRepository {
       );
       return new Set(rows.map((row) => row.fingerprint));
     } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'transactionImport.findImportedFingerprints',
-          userId: this.supabaseProvider.user.id,
-        },
-        { cause },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED, cause, {
+        operation: 'transactionImport.findImportedFingerprints',
+      });
     }
   }
 
@@ -190,25 +171,20 @@ export class SupabaseTransactionImportRepository {
 
     const loggingContext = {
       operation: 'transactionImport.insertAll',
-      userId: user.id,
       entityId: budgetId,
-      entityType: 'budget',
       rowCount: rows.length,
-      supabaseError: error,
     };
     if (error.code === UNIQUE_VIOLATION) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.TRANSACTION_IMPORT_CONFLICT,
-        undefined,
+        error,
         loggingContext,
-        { cause: error },
       );
     }
-    throw new BusinessException(
+    throw queryFailed(
       ERROR_DEFINITIONS.TRANSACTION_IMPORT_FAILED,
-      undefined,
+      error,
       loggingContext,
-      { cause: error },
     );
   }
 }

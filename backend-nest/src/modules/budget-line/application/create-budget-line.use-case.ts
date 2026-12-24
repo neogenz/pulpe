@@ -41,7 +41,7 @@ export class CreateBudgetLineUseCase {
       () => this.userRepo.findSideAccounts(),
       withRate.accountId,
       null,
-      { operation: 'budgetLine.create', userId: user.id },
+      { operation: 'budgetLine.create' },
     );
     const accountId = await accountIdForCreate(
       withRate.accountId,
@@ -52,7 +52,7 @@ export class CreateBudgetLineUseCase {
       () => this.userRepo.findSideAccounts(),
       { kind: withRate.kind, accountId, assetId: withRate.assetId ?? null },
       null,
-      { operation: 'budgetLine.create', userId: user.id },
+      { operation: 'budgetLine.create' },
     );
     const input: BudgetLineCreateInput = {
       ...(withRate.id ? { id: withRate.id } : {}),

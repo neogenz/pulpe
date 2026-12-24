@@ -245,9 +245,6 @@ describe('SupabaseBudgetLineRepository', () => {
         loggingContext: {
           operation: 'validateAccess',
           entityId: 'line-1',
-          entityType: 'budget_line',
-          userId: mockUser.id,
-          supabaseError: null,
           reason: 'user_mismatch',
         },
       });
@@ -282,9 +279,6 @@ describe('SupabaseBudgetLineRepository', () => {
         loggingContext: {
           operation: 'validateAccess',
           entityId: 'line-1',
-          entityType: 'budget_line',
-          userId: mockUser.id,
-          supabaseError,
         },
       });
     });
@@ -470,7 +464,6 @@ describe('SupabaseBudgetLineRepository', () => {
         expect(businessError.code).toBe('ERR_BUDGET_LINE_DELETE_FAILED');
         expect(businessError.getStatus()).toBe(500);
         expect(businessError.cause).toBe(dbError);
-        expect(businessError.loggingContext.supabaseError).toBe(dbError);
       }
     });
   });

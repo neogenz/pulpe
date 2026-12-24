@@ -51,7 +51,6 @@ export class RemoveAssetUseCase {
           partialFailure: true,
           assetId: id,
           affectedBudgetIds: budgetIds,
-          userId: user.id,
         },
         { cause },
       );

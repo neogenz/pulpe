@@ -58,7 +58,7 @@ export class CreateTransactionUseCase {
         () => this.userRepo.findSideAccounts(),
         withRate.accountId,
         null,
-        { operation: 'transaction.create', userId: user.id },
+        { operation: 'transaction.create' },
       );
       accountId = await accountIdForCreate(withRate.accountId, assetId, () =>
         this.userRepo.findDefaultAccountId(),
@@ -67,7 +67,7 @@ export class CreateTransactionUseCase {
         () => this.userRepo.findSideAccounts(),
         { kind: withRate.kind, accountId, assetId },
         null,
-        { operation: 'transaction.create', userId: user.id },
+        { operation: 'transaction.create' },
       );
     }
 
@@ -105,7 +105,6 @@ export class CreateTransactionUseCase {
         operation: 'transaction.create.recalcAfterInsert',
         transactionId: entity.id,
         budgetId: entity.budgetId,
-        userId: user.id,
       },
     );
 
@@ -159,11 +158,7 @@ export class CreateTransactionUseCase {
       throw new BusinessException(
         ERROR_DEFINITIONS.BUDGET_LINE_NOT_FOUND,
         { id: budgetLineId },
-        {
-          operation: 'resolveBudgetLineForAllocation',
-          entityId: budgetLineId,
-          entityType: 'budget_line',
-        },
+        { operation: 'resolveBudgetLineForAllocation', entityId: budgetLineId },
       );
     }
 

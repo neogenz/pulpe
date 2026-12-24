@@ -1351,7 +1351,7 @@ describe('SupabaseSavingsGoalRepository', () => {
       expect(capturedEq).toEqual(['user_id', mockUser.id]);
     });
 
-    it('wraps fetch failures with user context and the original cause', async () => {
+    it('wraps fetch failures with the original cause', async () => {
       const dbError = { message: 'budget periods unavailable' };
       const provider = createMockProvider(() => ({
         select: () => ({
@@ -1374,8 +1374,6 @@ describe('SupabaseSavingsGoalRepository', () => {
       expect((caught as BusinessException).cause).toBe(dbError);
       expect((caught as BusinessException).loggingContext).toEqual({
         operation: 'findSavingsGoalMaterializedPeriods',
-        entityType: 'monthly_budget',
-        userId: mockUser.id,
       });
     });
   });
@@ -1694,7 +1692,6 @@ describe('SupabaseSavingsGoalRepository', () => {
       expect((caught as BusinessException).cause).toBe(dbError);
       expect((caught as BusinessException).loggingContext).toEqual({
         operation: 'reconcileSavingsGoalTargetDate',
-        entityType: 'savings_goal',
       });
     });
   });
@@ -1884,8 +1881,6 @@ describe('SupabaseSavingsGoalRepository', () => {
         loggingContext: {
           operation: 'getSavingsGoalDeletionImpact',
           entityId: goalId,
-          entityType: 'savings_goal',
-          userId: mockUser.id,
         },
       });
     });
@@ -2025,8 +2020,6 @@ describe('SupabaseSavingsGoalRepository', () => {
         cause: dbError,
         loggingContext: {
           operation: 'applySavingsGoalDeletion',
-          entityType: 'savings_goal',
-          userId: mockUser.id,
         },
       });
     });
@@ -2061,8 +2054,6 @@ describe('SupabaseSavingsGoalRepository', () => {
         cause: dbError,
         loggingContext: {
           operation: 'applySavingsGoalDeletion',
-          entityType: 'savings_goal',
-          userId: mockUser.id,
         },
       });
     });
@@ -2149,7 +2140,7 @@ describe('SupabaseSavingsGoalRepository', () => {
           code: ERROR_DEFINITIONS.CONCURRENT_MODIFICATION.code,
           status: 409,
           cause: dbError,
-          loggingContext: { operation, entityType: 'savings_goal' },
+          loggingContext: { operation },
         });
       },
     );

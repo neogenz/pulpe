@@ -44,7 +44,6 @@ export class CreateBudgetUseCase {
       {
         operation: 'budget.create.recalcAfterRpc',
         budgetId: rpcResult.budget.id,
-        userId: user.id,
         templateId: dto.templateId,
       },
     );
@@ -83,17 +82,12 @@ export class CreateBudgetUseCase {
         p_description: dto.description,
       });
     } catch (error) {
-      throw this.mapPostgreSQLErrorToBusinessException(
-        error,
-        user.id,
-        dto.templateId!,
-      );
+      throw this.mapPostgreSQLErrorToBusinessException(error, dto.templateId!);
     }
   }
 
   private mapPostgreSQLErrorToBusinessException(
     error: unknown,
-    userId: string,
     templateId: string,
   ): BusinessException {
     if (error instanceof BusinessException) {
@@ -108,7 +102,7 @@ export class CreateBudgetUseCase {
       return new BusinessException(
         ERROR_DEFINITIONS.BUDGET_ALREADY_EXISTS_FOR_MONTH,
         undefined,
-        { userId, templateId },
+        { templateId },
       );
     }
 
@@ -123,7 +117,7 @@ export class CreateBudgetUseCase {
         return new BusinessException(
           ERROR_DEFINITIONS.BUDGET_ALREADY_EXISTS_FOR_MONTH,
           undefined,
-          { userId, templateId },
+          { templateId },
         );
       }
       if (
@@ -139,7 +133,7 @@ export class CreateBudgetUseCase {
     return new BusinessException(
       ERROR_DEFINITIONS.BUDGET_CREATE_FAILED,
       undefined,
-      { userId, templateId },
+      { templateId },
       { cause: error },
     );
   }

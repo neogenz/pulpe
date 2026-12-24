@@ -13,7 +13,7 @@ import {
   type OAuthClientInformationFull,
 } from '@modelcontextprotocol/sdk/shared/auth.js';
 import type { AuthorizationParams } from '@modelcontextprotocol/sdk/server/auth/provider.js';
-import { BusinessException } from '@common/exceptions/business.exception';
+import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { SupabaseService } from '@modules/supabase/supabase.service';
 import type { Tables } from '@/types/database.types';
@@ -388,11 +388,10 @@ export class SupabaseMcpOAuthRepository {
 
   #check(error: unknown): void {
     if (error)
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.MCP_CONNECTION_OPERATION_FAILED,
-        undefined,
+        error,
         { operation: 'mcpOAuth.store' },
-        { cause: error },
       );
   }
 }

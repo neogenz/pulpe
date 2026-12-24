@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { SupabaseService } from '@modules/supabase/supabase.service';
-import { BusinessException } from '@common/exceptions/business.exception';
+import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { EncryptionKeyRepositoryPort } from '../../domain/ports/encryption-key-repository.port';
 import type {
@@ -50,16 +50,10 @@ export class SupabaseEncryptionKeyRepository implements EncryptionKeyRepositoryP
     if (error) {
       // PGRST116 = "Searched for a single row but found 0 rows" (not found)
       if (error.code === 'PGRST116') return null;
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.ENCRYPTION_REPOSITORY_FAILURE,
-        undefined,
-        {
-          userId,
-          operation: 'findSaltByUserId',
-          supabaseCode: error.code,
-          supabaseMessage: error.message,
-        },
-        { cause: error },
+        error,
+        { userId, operation: 'findSaltByUserId' },
       );
     }
     if (!data) return null;
@@ -82,16 +76,10 @@ export class SupabaseEncryptionKeyRepository implements EncryptionKeyRepositoryP
     );
 
     if (error) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.ENCRYPTION_REPOSITORY_FAILURE,
-        undefined,
-        {
-          userId,
-          operation: 'upsertSalt',
-          supabaseCode: error.code,
-          supabaseMessage: error.message,
-        },
-        { cause: error },
+        error,
+        { userId, operation: 'upsertSalt' },
       );
     }
   }
@@ -106,16 +94,10 @@ export class SupabaseEncryptionKeyRepository implements EncryptionKeyRepositoryP
 
     if (error) {
       if (error.code === 'PGRST116') return null;
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.ENCRYPTION_REPOSITORY_FAILURE,
-        undefined,
-        {
-          userId,
-          operation: 'findByUserId',
-          supabaseCode: error.code,
-          supabaseMessage: error.message,
-        },
-        { cause: error },
+        error,
+        { userId, operation: 'findByUserId' },
       );
     }
     return data ?? null;
@@ -131,16 +113,10 @@ export class SupabaseEncryptionKeyRepository implements EncryptionKeyRepositoryP
 
     if (error) {
       if (error.code === 'PGRST116') return false;
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.ENCRYPTION_REPOSITORY_FAILURE,
-        undefined,
-        {
-          userId,
-          operation: 'hasRecoveryKey',
-          supabaseCode: error.code,
-          supabaseMessage: error.message,
-        },
-        { cause: error },
+        error,
+        { userId, operation: 'hasRecoveryKey' },
       );
     }
     return !!data?.wrapped_dek;
@@ -157,16 +133,10 @@ export class SupabaseEncryptionKeyRepository implements EncryptionKeyRepositoryP
       .eq('user_id', userId);
 
     if (error) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.ENCRYPTION_REPOSITORY_FAILURE,
-        undefined,
-        {
-          userId,
-          operation: 'updateWrappedDEK',
-          supabaseCode: error.code,
-          supabaseMessage: error.message,
-        },
-        { cause: error },
+        error,
+        { userId, operation: 'updateWrappedDEK' },
       );
     }
   }
@@ -187,16 +157,10 @@ export class SupabaseEncryptionKeyRepository implements EncryptionKeyRepositoryP
           vaultCodeConfigured: false,
         };
       }
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.ENCRYPTION_REPOSITORY_FAILURE,
-        undefined,
-        {
-          userId,
-          operation: 'getVaultStatus',
-          supabaseCode: error.code,
-          supabaseMessage: error.message,
-        },
-        { cause: error },
+        error,
+        { userId, operation: 'getVaultStatus' },
       );
     }
 
@@ -219,16 +183,10 @@ export class SupabaseEncryptionKeyRepository implements EncryptionKeyRepositoryP
       .is('key_check', null);
 
     if (error) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.ENCRYPTION_REPOSITORY_FAILURE,
-        undefined,
-        {
-          userId,
-          operation: 'updateKeyCheckIfNull',
-          supabaseCode: error.code,
-          supabaseMessage: error.message,
-        },
-        { cause: error },
+        error,
+        { userId, operation: 'updateKeyCheckIfNull' },
       );
     }
   }
@@ -253,16 +211,10 @@ export class SupabaseEncryptionKeyRepository implements EncryptionKeyRepositoryP
       .maybeSingle();
 
     if (error) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.ENCRYPTION_REPOSITORY_FAILURE,
-        undefined,
-        {
-          userId,
-          operation: 'initializeVaultIfEmpty',
-          supabaseCode: error.code,
-          supabaseMessage: error.message,
-        },
-        { cause: error },
+        error,
+        { userId, operation: 'initializeVaultIfEmpty' },
       );
     }
     return data !== null;
@@ -298,12 +250,10 @@ export class SupabaseEncryptionKeyRepository implements EncryptionKeyRepositoryP
     );
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.ENCRYPTION_REKEY_FAILED,
-        undefined,
-        { userId, operation: 'rekey.rpc_failure' },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.ENCRYPTION_REKEY_FAILED, error, {
+        userId,
+        operation: 'rekey.rpc_failure',
+      });
     }
   }
 
@@ -321,16 +271,10 @@ export class SupabaseEncryptionKeyRepository implements EncryptionKeyRepositoryP
       .maybeSingle();
 
     if (error) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.ENCRYPTION_REPOSITORY_FAILURE,
-        undefined,
-        {
-          userId,
-          operation: 'updateWrappedDEKIfNull',
-          supabaseCode: error.code,
-          supabaseMessage: error.message,
-        },
-        { cause: error },
+        error,
+        { userId, operation: 'updateWrappedDEKIfNull' },
       );
     }
     return data !== null;

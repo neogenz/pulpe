@@ -37,15 +37,11 @@ export class UpdateAssetUseCase {
       dto.inPulpe === true ||
       dto.separatedFromBudget !== undefined ||
       dto.holdingAccountId !== undefined
-        ? await this.#read(id, user)
+        ? await this.#read(id)
         : null;
     if (read) {
       const { stored, assets } = read;
-      const context = {
-        operation: 'asset.update',
-        userId: user.id,
-        entityId: id,
-      };
+      const context = { operation: 'asset.update', entityId: id };
       assertFollowable(stored, dto, context);
       // The link changes no total: no recalculation for it.
       await assertHoldingAccount(
@@ -62,7 +58,7 @@ export class UpdateAssetUseCase {
         context,
       );
     }
-    const sideChange = read && (await this.#sideChange(read, dto, user));
+    const sideChange = read && (await this.#sideChange(read, dto));
     // Computed before any write: a failure here leaves nothing half done.
     const endingBalances = sideChange
       ? await this.budgetRecalculation.computeEndingBalances(
@@ -91,7 +87,6 @@ export class UpdateAssetUseCase {
             partialFailure: true,
             assetId: id,
             affectedBudgetIds: endingBalances.map(({ budgetId }) => budgetId),
-            userId: user.id,
           },
           { cause },
         );
@@ -106,17 +101,14 @@ export class UpdateAssetUseCase {
   }
 
   /** Every account of the caller and the one being updated, before any write. */
-  async #read(
-    id: string,
-    user: AuthenticatedUser,
-  ): Promise<{ assets: Asset[]; stored: Asset }> {
+  async #read(id: string): Promise<{ assets: Asset[]; stored: Asset }> {
     const assets = await this.repo.findAll();
     const stored = assets.find((asset) => asset.id === id);
     if (!stored) {
       throw new BusinessException(
         ERROR_DEFINITIONS.ASSET_NOT_FOUND,
         { id },
-        { operation: 'asset.update', userId: user.id, entityId: id },
+        { operation: 'asset.update', entityId: id },
       );
     }
     return { assets, stored };
@@ -130,7 +122,6 @@ export class UpdateAssetUseCase {
   async #sideChange(
     { assets, stored }: { assets: Asset[]; stored: Asset },
     dto: AssetUpdate,
-    user: AuthenticatedUser,
   ): Promise<{
     budgetIds: string[];
     sideAccounts: NamedSideAccount[];
@@ -147,7 +138,7 @@ export class UpdateAssetUseCase {
       throw new BusinessException(
         ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION,
         { rule: 'an archived account cannot change side' },
-        { operation: 'asset.update', userId: user.id, entityId: id },
+        { operation: 'asset.update', entityId: id },
       );
     }
 

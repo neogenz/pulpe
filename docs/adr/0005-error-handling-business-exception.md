@@ -14,16 +14,16 @@ We also discovered that `pino` accepts `error` as a top-level method on the logg
 
 Three rules, enforced at compile time and runtime:
 
-1. **Throw `BusinessException`, never NestJS HTTP exceptions.** Services and use cases throw `BusinessException(ERROR_DEFINITIONS.X, details, loggingContext, { cause })`. The fourth argument carries the original error via the ES2022 cause chain.
+1. **Throw `BusinessException`, never NestJS HTTP exceptions.** Services and use cases throw `BusinessException(ERROR_DEFINITIONS.X, details, loggingContext, { cause })`. The fourth argument carries the original error via the ES2022 cause chain. A query the database refused goes through `queryFailed(ERROR_DEFINITIONS.X, error, loggingContext, details)`, where the cause is a required argument and cannot be forgotten.
 2. **One place logs.** `GlobalExceptionFilter` (`backend-nest/src/common/filters/global-exception.filter.ts`) is the only place that calls `logger.error`. Everywhere else uses `InfoLogger`.
 3. **`InfoLogger` has no `error` method.** The interface (`backend-nest/src/common/logger.ts`) exposes `info`, `warn`, `debug`, `trace` only. Compile-time enforcement of "log or throw, never both."
 
 ```typescript
 throw new BusinessException(
   ERROR_DEFINITIONS.BUDGET_NOT_FOUND,
-  { id: budgetId },                              // details (interpolated, sent to client)
-  { userId: user.id, operation: 'findOne' },     // logging context (logs only)
-  { cause: error },                              // ES2022 cause chain (logs only)
+  { id: budgetId },               // details (interpolated, sent to client)
+  { operation: 'findOne' },       // logging context (logs only)
+  { cause: error },               // ES2022 cause chain (logs only)
 );
 ```
 
@@ -31,7 +31,7 @@ throw new BusinessException(
 
 - Positive: error responses have a stable `code` (e.g., `ERR_BUDGET_NOT_FOUND`) clients can branch on.
 - Positive: logs are deduplicated — one error, one log line, with the cause chain attached.
-- Positive: `loggingContext` carries operation + userId for fast querying without ever leaking to the client.
+- Positive: `loggingContext` carries the operation and the ids for fast querying without ever leaking to the client. The filter adds the user, the request and the database code itself.
 - Negative: `ERROR_DEFINITIONS` is a registry that must be maintained. Cost is low; benefit is enumerable error codes.
 - Negative: developers must remember the four-arg signature. Mitigated by the rule + sample patterns in `.claude/rules/05-workflows-and-processes/error-handling-backend.md`.
 
@@ -44,6 +44,7 @@ throw new BusinessException(
 ## References
 
 - `backend-nest/src/common/exceptions/business.exception.ts`
+- `backend-nest/src/common/exceptions/query-failed.ts`
 - `backend-nest/src/common/constants/error-definitions.ts`
 - `backend-nest/src/common/filters/global-exception.filter.ts`
 - `backend-nest/src/common/logger.ts`

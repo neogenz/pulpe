@@ -40,7 +40,6 @@ interface PlanWithdrawalBalanceInput {
   existingPlanWithdrawals: LinkedPlannedWithdrawal[];
   adjustments: PlanWithdrawalAdjustments;
   payDayOfMonth: number | null;
-  userId: string;
 }
 
 /**
@@ -97,16 +96,14 @@ export class ApplySavingsGoalPlanUseCase {
       linkedBefore.lines,
       minPeriodIndex,
       id,
-      user.id,
     );
     if (missing.length > 0 && targetPeriodIndex == null) {
-      this.throwLineInvalid(id, user.id);
+      this.throwLineInvalid(id);
     }
     this.validatePlanWithdrawalPeriods(
       planWithdrawals,
       { minPeriodIndex, targetPeriodIndex },
       id,
-      user.id,
     );
     let provisionedMonthCount = 0;
     if (missing.length > 0) {
@@ -128,11 +125,7 @@ export class ApplySavingsGoalPlanUseCase {
       throw new BusinessException(
         ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
         { id },
-        {
-          operation: 'savingsGoal.planApply.readRevision',
-          entityId: id,
-          userId: user.id,
-        },
+        { operation: 'savingsGoal.planApply.readRevision', entityId: id },
       );
     }
     const linkedForApply =
@@ -160,13 +153,12 @@ export class ApplySavingsGoalPlanUseCase {
         existingPlanWithdrawals,
         adjustments: planWithdrawals,
         payDayOfMonth,
-        userId: user.id,
       });
     }
 
     const lineAdjustments = [
       ...dto.monthAdjustments,
-      ...this.allocateMissingMonths(missing, linkedForApply.lines, id, user.id),
+      ...this.allocateMissingMonths(missing, linkedForApply.lines, id),
     ];
     const result = await this.repo.applyPlan(
       id,
@@ -186,7 +178,6 @@ export class ApplySavingsGoalPlanUseCase {
         operation: 'savingsGoal.planApply.recalcAfterCommit',
         affectedBudgetIds: result.touchedBudgetIds,
         savingsGoalId: id,
-        userId: user.id,
       },
     );
 
@@ -210,17 +201,16 @@ export class ApplySavingsGoalPlanUseCase {
     lines: LinkedSavingLine[],
     minPeriodIndex: number,
     goalId: string,
-    userId: string,
   ): void {
     const linesById = new Map(lines.map((line) => [line.id, line]));
     const missingPeriods = new Set(missing.map(this.periodKey));
     for (const adjustment of direct) {
       const line = linesById.get(adjustment.budgetLineId);
       if (!line || missingPeriods.has(this.periodKey(line))) {
-        this.throwLineInvalid(goalId, userId);
+        this.throwLineInvalid(goalId);
       }
       if (line.checkedAt != null || periodIndex(line) < minPeriodIndex) {
-        this.throwConflict(goalId, userId);
+        this.throwConflict(goalId);
       }
     }
   }
@@ -243,7 +233,7 @@ export class ApplySavingsGoalPlanUseCase {
       missing.map(({ month, year }) => ({ month, year })),
       linkedLines,
       bounds,
-      { goalId: goal.id, userId: user.id },
+      goal.id,
     );
     if (periodsToProvision.length === 0) return 0;
 
@@ -268,7 +258,7 @@ export class ApplySavingsGoalPlanUseCase {
       user,
     );
     if (result.skippedMonths.length > 0) {
-      this.throwMonthUnprovisionable(goal.id, user.id);
+      this.throwMonthUnprovisionable(goal.id);
     }
     return result.createdBudgets.length;
   }
@@ -277,7 +267,7 @@ export class ApplySavingsGoalPlanUseCase {
     periods: BudgetPeriod[],
     linkedLines: LinkedSavingLine[],
     bounds: { minPeriodIndex: number; targetPeriodIndex: number | null },
-    owner: { goalId: string; userId: string },
+    goalId: string,
   ): BudgetPeriod[] {
     const linkedPeriodKeys = new Set(linkedLines.map(this.periodKey));
     if (
@@ -290,7 +280,7 @@ export class ApplySavingsGoalPlanUseCase {
                 bounds.minPeriodIndex + MAX_SAVINGS_GOAL_PLAN_PERIODS)),
       )
     ) {
-      this.throwLineInvalid(owner.goalId, owner.userId);
+      this.throwLineInvalid(goalId);
     }
 
     return periods.filter(
@@ -302,14 +292,13 @@ export class ApplySavingsGoalPlanUseCase {
     missing: NonNullable<SavingsGoalPlanApply['missingMonthAdjustments']>,
     lines: LinkedSavingLine[],
     goalId: string,
-    userId: string,
   ): SavingsGoalPlanApply['monthAdjustments'] {
     return missing.flatMap((adjustment) => {
       const monthLines = lines.filter(
         (line) => this.periodKey(line) === this.periodKey(adjustment),
       );
       if (monthLines.length === 0) {
-        this.throwMonthUnprovisionable(goalId, userId);
+        this.throwMonthUnprovisionable(goalId);
       }
       return allocateMonthAmountToLines(
         monthLines.map((line) => ({
@@ -329,7 +318,6 @@ export class ApplySavingsGoalPlanUseCase {
     adjustments: PlanWithdrawalAdjustments,
     bounds: { minPeriodIndex: number; targetPeriodIndex: number | null },
     goalId: string,
-    userId: string,
   ): void {
     if (
       adjustments.some((adjustment) => {
@@ -342,7 +330,7 @@ export class ApplySavingsGoalPlanUseCase {
         );
       })
     ) {
-      this.throwLineInvalid(goalId, userId);
+      this.throwLineInvalid(goalId);
     }
   }
 
@@ -376,7 +364,6 @@ export class ApplySavingsGoalPlanUseCase {
         {
           operation: 'savingsGoal.planApply.assertWithdrawalBalance',
           entityId: input.goal.id,
-          userId: input.userId,
         },
       );
     }
@@ -431,42 +418,27 @@ export class ApplySavingsGoalPlanUseCase {
     );
   }
 
-  private throwLineInvalid(goalId: string, userId: string): never {
+  private throwLineInvalid(goalId: string): never {
     throw new BusinessException(
       ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_LINE_INVALID,
       undefined,
-      {
-        operation: 'savingsGoal.planApply',
-        userId,
-        goalId,
-        entityId: goalId,
-      },
+      { operation: 'savingsGoal.planApply', goalId, entityId: goalId },
     );
   }
 
-  private throwConflict(goalId: string, userId: string): never {
+  private throwConflict(goalId: string): never {
     throw new BusinessException(
       ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_CONFLICT,
       undefined,
-      {
-        operation: 'savingsGoal.planApply',
-        userId,
-        goalId,
-        entityId: goalId,
-      },
+      { operation: 'savingsGoal.planApply', goalId, entityId: goalId },
     );
   }
 
-  private throwMonthUnprovisionable(goalId: string, userId: string): never {
+  private throwMonthUnprovisionable(goalId: string): never {
     throw new BusinessException(
       ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_MONTH_UNPROVISIONABLE,
       undefined,
-      {
-        operation: 'savingsGoal.planApply',
-        userId,
-        goalId,
-        entityId: goalId,
-      },
+      { operation: 'savingsGoal.planApply', goalId, entityId: goalId },
     );
   }
 }

@@ -64,6 +64,6 @@ README.
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Base de données](docs/DATABASE.md)
-- [Logging](docs/LOGGING.md)
+- [Erreurs et logs](../.claude/rules/05-workflows-and-processes/error-handling-backend.md)
 - [ADRs](../docs/adr/README.md)
 - [Chiffrement](../docs/ENCRYPTION.md)

@@ -1,5 +1,8 @@
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { BusinessException } from '@common/exceptions/business.exception';
+import {
+  queryFailed,
+  type LoggingContext,
+} from '@common/exceptions/query-failed';
 import { throwIfAssetLinkRefused } from './asset-link';
 import {
   isSavingsGoalLinkDenied,
@@ -13,7 +16,7 @@ import {
  */
 export function throwIfLineLinkRefused(
   error: unknown,
-  loggingContext: Record<string, unknown>,
+  loggingContext: LoggingContext,
 ): void {
   throwIfAssetLinkRefused(error, loggingContext);
   const definition = isSavingsGoalLinkDenied(error)
@@ -22,8 +25,6 @@ export function throwIfLineLinkRefused(
       ? ERROR_DEFINITIONS.SAVINGS_GOAL_LINE_OUTSIDE_HORIZON
       : undefined;
   if (definition) {
-    throw new BusinessException(definition, undefined, loggingContext, {
-      cause: error,
-    });
+    throw queryFailed(definition, error, loggingContext);
   }
 }

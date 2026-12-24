@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { BusinessException } from '@common/exceptions/business.exception';
+import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import {
@@ -259,12 +259,9 @@ export class SupabaseDemoRepository {
       .eq('user_id', userId);
 
     if (fetchError) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR,
-        undefined,
-        { operation: 'fetchDemoTags', supabaseError: fetchError },
-        { cause: fetchError },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR, fetchError, {
+        operation: 'fetchDemoTags',
+      });
     }
 
     const tagIdByName = new Map(
@@ -302,12 +299,9 @@ export class SupabaseDemoRepository {
       .insert(links);
 
     if (linkError) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR,
-        undefined,
-        { operation: 'linkDemoTransactionTags', supabaseError: linkError },
-        { cause: linkError },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR, linkError, {
+        operation: 'linkDemoTransactionTags',
+      });
     }
   }
 
@@ -364,12 +358,9 @@ export class SupabaseDemoRepository {
       .in('id', budgetLineIds);
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR,
-        undefined,
-        { operation: 'linkDemoBudgetLinesToSavingsGoal', supabaseError: error },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR, error, {
+        operation: 'linkDemoBudgetLinesToSavingsGoal',
+      });
     }
   }
 
@@ -391,15 +382,9 @@ export class SupabaseDemoRepository {
       .in('id', templateLineIds);
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR,
-        undefined,
-        {
-          operation: 'linkDemoTemplateLinesToSavingsGoal',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR, error, {
+        operation: 'linkDemoTemplateLinesToSavingsGoal',
+      });
     }
   }
 
@@ -418,12 +403,9 @@ export class SupabaseDemoRepository {
     operation: string,
   ): T[] {
     if (error || !data) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR,
-        undefined,
-        { operation, supabaseError: error },
-        { cause: error ?? undefined },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR, error, {
+        operation,
+      });
     }
 
     return data;

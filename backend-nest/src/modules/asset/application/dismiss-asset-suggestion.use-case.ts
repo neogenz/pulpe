@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
@@ -15,13 +14,13 @@ import type { Asset } from '../domain/asset.entity';
 export class DismissAssetSuggestionUseCase {
   constructor(private readonly repo: SupabaseAssetRepository) {}
 
-  async execute(id: string, user: AuthenticatedUser): Promise<Asset> {
+  async execute(id: string): Promise<Asset> {
     const asset = (await this.repo.findAll()).find((a) => a.id === id);
     if (!asset) {
       throw new BusinessException(
         ERROR_DEFINITIONS.ASSET_NOT_FOUND,
         { id },
-        { operation: 'dismissAssetSuggestion', entityId: id, userId: user.id },
+        { operation: 'dismissAssetSuggestion', entityId: id },
       );
     }
     return asset;

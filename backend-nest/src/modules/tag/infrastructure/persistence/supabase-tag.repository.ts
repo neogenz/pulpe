@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Buffer } from 'node:buffer';
 import { BusinessException } from '@common/exceptions/business.exception';
+import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { fetchSideAccounts } from '@common/utils/side-accounts';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
@@ -68,17 +69,9 @@ export class SupabaseTagRepository {
       .order('name', { ascending: true });
 
     if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TAG_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'listTags',
-          entityType: 'tag',
-          userId,
-          supabaseError: error,
-        },
-        { cause: error },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TAG_FETCH_FAILED, error, {
+        operation: 'listTags',
+      });
     }
 
     return (data ?? []).map((row) => this.toEntity(row));
@@ -94,27 +87,20 @@ export class SupabaseTagRepository {
       .eq('user_id', userId)
       .single();
 
-    const loggingContext = {
-      operation: 'getTag',
-      entityId: id,
-      entityType: 'tag',
-      userId,
-      supabaseError: error,
-    };
+    const loggingContext = { operation: 'getTag', entityId: id };
     if (error?.code === POSTGREST_NO_ROWS || (!error && !data)) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.TAG_NOT_FOUND,
-        { id },
+        error,
         loggingContext,
-        { cause: error ?? undefined },
+        { id },
       );
     }
     if (error) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.TAG_FETCH_FAILED,
-        undefined,
+        error,
         loggingContext,
-        { cause: error },
       );
     }
 
@@ -191,30 +177,18 @@ export class SupabaseTagRepository {
       .single();
 
     if (error?.code === POSTGRES_UNIQUE_VIOLATION) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.TAG_ALREADY_EXISTS,
+        error,
+        { operation: 'createTag' },
         { name: input.name },
-        {
-          operation: 'createTag',
-          entityType: 'tag',
-          userId: user.id,
-        },
-        { cause: error },
       );
     }
 
     if (error || !data) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TAG_CREATE_FAILED,
-        undefined,
-        {
-          operation: 'createTag',
-          entityType: 'tag',
-          userId: user.id,
-          supabaseError: error,
-        },
-        { cause: error ?? undefined },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.TAG_CREATE_FAILED, error, {
+        operation: 'createTag',
+      });
     }
 
     return this.toEntity(data);
@@ -235,46 +209,29 @@ export class SupabaseTagRepository {
       .single();
 
     if (error?.code === POSTGRES_UNIQUE_VIOLATION) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.TAG_ALREADY_EXISTS,
+        error,
+        { operation: 'updateTag', entityId: id },
         { name: patch.name },
-        {
-          operation: 'updateTag',
-          entityId: id,
-          entityType: 'tag',
-          userId: user.id,
-        },
-        { cause: error },
       );
     }
 
     if (error?.code === POSTGREST_NO_ROWS || (!error && !data)) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.TAG_NOT_FOUND,
+        error,
+        { operation: 'updateTag', entityId: id },
         { id },
-        {
-          operation: 'updateTag',
-          entityId: id,
-          entityType: 'tag',
-          userId: user.id,
-          supabaseError: error,
-        },
-        { cause: error ?? undefined },
       );
     }
 
     if (error) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.TAG_UPDATE_FAILED,
+        error,
+        { operation: 'updateTag', entityId: id },
         { id },
-        {
-          operation: 'updateTag',
-          entityId: id,
-          entityType: 'tag',
-          userId: user.id,
-          supabaseError: error,
-        },
-        { cause: error },
       );
     }
 
@@ -291,17 +248,11 @@ export class SupabaseTagRepository {
       .eq('user_id', userId);
 
     if (error) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.TAG_DELETE_FAILED,
+        error,
+        { operation: 'deleteTag', entityId: id },
         { id },
-        {
-          operation: 'deleteTag',
-          entityId: id,
-          entityType: 'tag',
-          userId,
-          supabaseError: error,
-        },
-        { cause: error },
       );
     }
   }
@@ -367,18 +318,10 @@ export class SupabaseTagRepository {
   }
 
   private historyFetchError(id: string, error: unknown): BusinessException {
-    return new BusinessException(
-      ERROR_DEFINITIONS.TAG_FETCH_FAILED,
-      undefined,
-      {
-        operation: 'getTagHistory',
-        entityId: id,
-        entityType: 'tag',
-        userId: this.supabaseProvider.user.id,
-        supabaseError: error,
-      },
-      { cause: error },
-    );
+    return queryFailed(ERROR_DEFINITIONS.TAG_FETCH_FAILED, error, {
+      operation: 'getTagHistory',
+      entityId: id,
+    });
   }
 
   private toEntity(row: TagRow): Tag {

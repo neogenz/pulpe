@@ -35,12 +35,7 @@ export class RemoveTransactionUseCase {
       throw new BusinessException(
         ERROR_DEFINITIONS.TRANSACTION_NOT_FOUND,
         { id },
-        {
-          operation: 'transaction.remove',
-          userId: user.id,
-          entityId: id,
-          entityType: 'transaction',
-        },
+        { operation: 'transaction.remove', entityId: id },
       );
     }
     const budgetId = context?.budgetId ?? null;
@@ -52,11 +47,7 @@ export class RemoveTransactionUseCase {
         this.budgetRecalculation,
         [budgetId],
         ERROR_DEFINITIONS.TRANSACTION_DELETE_FAILED,
-        {
-          operation: 'transaction.remove.recalcAfterDelete',
-          budgetId,
-          userId: user.id,
-        },
+        { operation: 'transaction.remove.recalcAfterDelete', budgetId },
         { id },
       );
     }

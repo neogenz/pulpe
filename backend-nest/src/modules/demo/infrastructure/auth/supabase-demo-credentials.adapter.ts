@@ -3,7 +3,7 @@ import { ClsService } from 'nestjs-cls';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import { v4 as uuidv4 } from 'uuid';
-import { BusinessException } from '@common/exceptions/business.exception';
+import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import {
   type AuthenticatedSupabaseClient,
@@ -48,16 +48,10 @@ export class SupabaseDemoCredentialsAdapter {
       });
 
     if (createError || !authData.user) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR,
-        undefined,
-        {
-          operation: 'createDemoUser',
-          step: 'create_user',
-          supabaseError: createError,
-        },
-        { cause: createError },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR, createError, {
+        operation: 'createDemoUser',
+        step: 'create_user',
+      });
     }
 
     this.logger.info(
@@ -78,16 +72,10 @@ export class SupabaseDemoCredentialsAdapter {
       await adminClient.auth.signInWithPassword({ email, password });
 
     if (signInError || !signInData.session) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR,
-        undefined,
-        {
-          operation: 'signInDemoUser',
-          step: 'sign_in',
-          supabaseError: signInError,
-        },
-        { cause: signInError },
-      );
+      throw queryFailed(ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR, signInError, {
+        operation: 'signInDemoUser',
+        step: 'sign_in',
+      });
     }
 
     return { session: signInData.session, user: signInData.user };
