@@ -1,5 +1,4 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -19,7 +18,6 @@ export interface RenameTypeDialogData {
 @Component({
   selector: 'pulpe-rename-type-dialog',
   imports: [
-    FormsModule,
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
@@ -39,12 +37,13 @@ export interface RenameTypeDialogData {
       >
         <mat-label>{{ 'netWorth.type.nameLabel' | transloco }}</mat-label>
         <input
+          #nameInput
           matInput
           cdkFocusInitial
           class="ph-no-capture"
-          [maxlength]="maxLength"
-          [ngModel]="name()"
-          (ngModelChange)="name.set($event)"
+          [attr.maxlength]="maxLength"
+          [value]="name()"
+          (input)="name.set(nameInput.value)"
           (keydown.enter)="submit()"
           data-testid="rename-type-input"
         />
