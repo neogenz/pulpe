@@ -79,7 +79,7 @@ Release PR → preuve immuable → Vercel deploy → Build Next.js →
 
 ### Fonctionnement
 
-La landing utilise `output: 'export'` (site statique) — pas de sourcemaps. Le
+La landing n'envoie pas de sourcemaps. Le
 script crée la release via l'API REST et accepte une collision de hash uniquement
 si la relecture retourne exactement le même projet, la même version et le même
 hash. Les credentials manquants ou un déploiement non-production sont ignorés;

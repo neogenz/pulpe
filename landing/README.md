@@ -8,7 +8,7 @@
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](../LICENSE)
 [![Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-black?logo=vercel)](https://vercel.com)
 
-Site marketing statique construit avec Next.js 16, React 19 et Tailwind CSS v4.
+Site marketing prérendu construit avec Next.js 16, React 19 et Tailwind CSS v4.
 
 ## Développement
 
@@ -23,7 +23,7 @@ Depuis `landing/` :
 
 ```bash
 pnpm dev        # http://localhost:3001
-pnpm build      # export statique dans dist/
+pnpm build      # build Next.js dans .next/
 pnpm test
 pnpm lint
 pnpm type-check
@@ -40,7 +40,8 @@ production sont injectées par Vercel.
 - [`public/`](public/) : assets statiques ;
 - [`scripts/`](scripts/) : génération Open Graph et publication des releases PostHog.
 
-`next.config.ts` active l'export statique. `vercel.json` déploie ce projet séparément et
+`proxy.ts` choisit la langue de la racine et les pages d'accueil sont régénérées chaque
+heure. `vercel.json` déploie ce projet séparément et
 redirige `/app/*` vers `https://app.pulpe.app`.
 
 Voir [DESIGN.md](DESIGN.md) pour les règles visuelles et

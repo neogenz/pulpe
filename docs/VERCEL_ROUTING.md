@@ -168,5 +168,4 @@ GET app.pulpe.app/app/budget/123
 
 - [Vercel Rewrites](https://vercel.com/docs/rewrites)
 - [Vercel Redirects](https://vercel.com/docs/redirects)
-- [Next.js Static Export](https://nextjs.org/docs/app/building-your-application/deploying/static-exports)
 - [PostHog Vercel Reverse Proxy](https://posthog.com/docs/advanced/proxy/vercel)

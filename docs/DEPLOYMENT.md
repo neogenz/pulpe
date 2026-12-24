@@ -28,7 +28,7 @@ when declared, strict App Store validation and review submission.
 
 | Domain                        | Content        | Vercel Project   | Framework               |
 | ----------------------------- | -------------- | ---------------- | ----------------------- |
-| `pulpe.app` / `www.pulpe.app` | Landing page   | `pulpe-landing`  | Next.js (static export) |
+| `pulpe.app` / `www.pulpe.app` | Landing page   | `pulpe-landing`  | Next.js                 |
 | `app.pulpe.app`               | Angular webapp | `pulpe-frontend` | Angular                 |
 | `api.pulpe.app`               | Backend NestJS | Railway          | -                       |
 
@@ -236,8 +236,6 @@ Environment variables:
 | Variable                        | Value                      | Description                                                                   |
 | ------------------------------- | -------------------------- | ----------------------------------------------------------------------------- |
 | `NEXT_PUBLIC_ANGULAR_APP_URL`   | `https://app.pulpe.app`    | Webapp URL for CTA links                                                      |
-| `NEXT_PUBLIC_SUPABASE_URL`      | (same as frontend project) | Auth redirect detection                                                       |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | (same as frontend project) | Auth redirect detection                                                       |
 | `PUBLIC_POSTHOG_API_KEY`        | `phc_...`                  | PostHog project key (Pulpe Webapp, ID 87621)                                  |
 | `PUBLIC_POSTHOG_HOST`           | `/ph`                      | Reverse proxy (see landing/vercel.json)                                       |
 | `PUBLIC_POSTHOG_ENABLED`        | `true`                     | Enable analytics                                                              |
