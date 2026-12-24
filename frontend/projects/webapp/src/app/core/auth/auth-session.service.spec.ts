@@ -56,7 +56,6 @@ describe('AuthSessionService', () => {
     debug: Mock;
   };
   let mockErrorLocalizer: {
-    localizeError: Mock;
     localizeAuthError: Mock;
   };
   let mockSupabaseClient: MockSupabaseClient;
@@ -120,7 +119,6 @@ describe('AuthSessionService', () => {
     };
 
     mockErrorLocalizer = {
-      localizeError: vi.fn().mockReturnValue('Erreur localisée'),
       localizeAuthError: vi.fn().mockReturnValue('Erreur localisée'),
     };
 

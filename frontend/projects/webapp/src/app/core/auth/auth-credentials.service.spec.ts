@@ -41,7 +41,6 @@ describe('AuthCredentialsService', () => {
     };
 
     mockErrorLocalizer = {
-      localizeError: vi.fn().mockReturnValue('Erreur localisée'),
       localizeAuthError: vi.fn().mockReturnValue('Erreur localisée'),
     };
 

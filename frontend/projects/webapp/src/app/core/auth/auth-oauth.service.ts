@@ -2,7 +2,6 @@ import { Service, inject } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
 import { AuthSessionService, type AuthResult } from './auth-session.service';
 import { AuthStore } from './auth-store';
-import { AuthErrorLocalizer } from './auth-error-localizer';
 import { Logger } from '../logging/logger';
 import { AUTH_ERROR_KEYS } from './auth-constants';
 import { ROUTES } from '@core/routing/routes-constants';
@@ -19,7 +18,6 @@ export interface OAuthUserMetadata {
 export class AuthOAuthService {
   readonly #session = inject(AuthSessionService);
   readonly #authStore = inject(AuthStore);
-  readonly #errorLocalizer = inject(AuthErrorLocalizer);
   readonly #logger = inject(Logger);
   readonly #transloco = inject(TranslocoService);
 
@@ -63,13 +61,7 @@ export class AuthOAuthService {
         },
       });
 
-      if (error) {
-        this.#logger.error('OAuth init returned error', error);
-        return {
-          success: false,
-          error: this.#errorLocalizer.localizeError(error.message),
-        };
-      }
+      if (error) throw error;
 
       return { success: true };
     } catch (error) {
