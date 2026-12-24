@@ -1,6 +1,12 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import {
+  type FieldTree,
+  form,
+  FormField,
+  FormRoot,
+  submit,
+  validate,
+} from '@angular/forms/signals';
 import { MAT_DATE_FORMATS } from '@angular/material/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDatepickerModule } from '@angular/material/datepicker';
@@ -29,18 +35,14 @@ import { type TemplateViewModel } from '../create-budget/template-view-model';
 import { TemplatesList } from '../create-budget/templates-list';
 import { TemplateStore } from '../create-budget/services/template-store';
 import {
-  defaultPlanBudgetPeriods,
-  END_BEFORE_START,
+  defaultPlanRange,
   planBudgetCount,
-  planBudgetsFormSchema,
-  RANGE_TOO_LONG,
-} from './plan-budgets-dialog.schema';
+  planRangeErrorKey,
+} from './plan-range';
 
 export interface PlanBudgetsDialogData {
   currentPeriod: BudgetPeriod;
 }
-
-const PERIOD_VALIDATION_TEMPLATE_ID = '00000000-0000-4000-8000-000000000001';
 
 @Component({
   selector: 'pulpe-plan-budgets-dialog',
@@ -51,7 +53,8 @@ const PERIOD_VALIDATION_TEMPLATE_ID = '00000000-0000-4000-8000-000000000001';
     MatFormFieldModule,
     MatInputModule,
     MatProgressSpinnerModule,
-    ReactiveFormsModule,
+    FormField,
+    FormRoot,
     TemplatesList,
     TranslocoPipe,
   ],
@@ -67,14 +70,14 @@ const PERIOD_VALIDATION_TEMPLATE_ID = '00000000-0000-4000-8000-000000000001';
     <h2 mat-dialog-title>{{ 'budget.planTitle' | transloco }}</h2>
 
     <mat-dialog-content>
-      <form [formGroup]="planForm" class="py-4 space-y-4">
+      <form [formRoot]="planForm" class="py-4 space-y-4">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
           <mat-form-field appearance="outline">
             <mat-label>{{ 'budget.planFrom' | transloco }}</mat-label>
             <input
               matInput
               readonly
-              formControlName="startPeriod"
+              [formField]="planForm.startPeriod"
               [matDatepicker]="startPicker"
               [min]="minDate"
               [max]="maxDate"
@@ -84,7 +87,7 @@ const PERIOD_VALIDATION_TEMPLATE_ID = '00000000-0000-4000-8000-000000000001';
               #startPicker
               startView="multi-year"
               (monthSelected)="
-                onMonthSelected('startPeriod', $event, startPicker)
+                onMonthSelected(planForm.startPeriod, $event, startPicker)
               "
             />
           </mat-form-field>
@@ -94,7 +97,7 @@ const PERIOD_VALIDATION_TEMPLATE_ID = '00000000-0000-4000-8000-000000000001';
             <input
               matInput
               readonly
-              formControlName="endPeriod"
+              [formField]="planForm.endPeriod"
               [matDatepicker]="endPicker"
               [min]="minDate"
               [max]="maxDate"
@@ -104,7 +107,9 @@ const PERIOD_VALIDATION_TEMPLATE_ID = '00000000-0000-4000-8000-000000000001';
             <mat-datepicker
               #endPicker
               startView="multi-year"
-              (monthSelected)="onMonthSelected('endPeriod', $event, endPicker)"
+              (monthSelected)="
+                onMonthSelected(planForm.endPeriod, $event, endPicker)
+              "
             />
           </mat-form-field>
         </div>
@@ -161,7 +166,7 @@ const PERIOD_VALIDATION_TEMPLATE_ID = '00000000-0000-4000-8000-000000000001';
         matButton
         mat-dialog-close
         type="button"
-        [disabled]="isSaving()"
+        [disabled]="planForm().submitting()"
         class="w-full md:w-auto min-h-[44px]"
       >
         {{ 'common.cancel' | transloco }}
@@ -175,7 +180,7 @@ const PERIOD_VALIDATION_TEMPLATE_ID = '00000000-0000-4000-8000-000000000001';
         (click)="submit()"
       >
         <span class="flex items-center justify-center gap-2">
-          @if (isSaving()) {
+          @if (planForm().submitting()) {
             <mat-progress-spinner
               mode="indeterminate"
               [diameter]="24"
@@ -201,47 +206,33 @@ export class PlanBudgetsDialog {
   readonly #apiErrorLocalizer = inject(ApiErrorLocalizer);
   readonly #userSettings = inject(UserSettingsStore);
   protected readonly templateStore = inject(TemplateStore);
-  protected readonly isSaving = signal(false);
   protected readonly currency = this.#userSettings.currency;
   protected readonly minDate = new Date(BUDGET_MIN_YEAR, 0, 1);
   protected readonly maxDate = new Date(BUDGET_MAX_YEAR, 11, 1);
   protected readonly submissionError = signal<string | null>(null);
 
-  protected readonly planForm = inject(FormBuilder).nonNullable.group(
-    defaultPlanBudgetPeriods(this.#data.currentPeriod),
+  protected readonly planForm = form(
+    signal(defaultPlanRange(this.#data.currentPeriod)),
+    // On the form, not on a date: neither of the two is the wrong one.
+    (path) =>
+      validate(path, ({ value }) => {
+        const message = planRangeErrorKey(value());
+        return message ? { kind: 'range', message } : null;
+      }),
+    { submission: { action: () => this.#generate() } },
   );
-  readonly #formValue = toSignal(this.planForm.valueChanges, {
-    initialValue: this.planForm.getRawValue(),
-  });
-
-  protected readonly inclusivePeriodCount = computed(() => {
-    const { startPeriod, endPeriod } = this.#formValue();
-    return startPeriod && endPeriod
-      ? Math.max(0, planBudgetCount(startPeriod, endPeriod))
-      : 0;
-  });
-
-  readonly #periodValidation = computed(() =>
-    planBudgetsFormSchema.safeParse({
-      ...this.#formValue(),
-      templateId: PERIOD_VALIDATION_TEMPLATE_ID,
-    }),
+  protected readonly rangeErrorKey = computed(
+    () => this.planForm().getError('range')?.message,
   );
-
-  protected readonly rangeErrorKey = computed(() => {
-    const result = this.#periodValidation();
-    if (result.success) return null;
-
-    const reason = result.error.issues[0]?.message;
-    if (reason === END_BEFORE_START) return 'budget.planEndBeforeStart';
-    if (reason === RANGE_TOO_LONG) return 'budget.planRangeTooLong';
-    return 'budget.planInvalidPeriod';
-  });
-
-  protected readonly canSubmit = computed(() => {
-    const templateId = this.templateStore.selectedTemplateId();
-    return !!templateId && !this.isSaving() && this.#periodValidation().success;
-  });
+  protected readonly inclusivePeriodCount = computed(() =>
+    planBudgetCount(this.planForm().value()),
+  );
+  protected readonly canSubmit = computed(
+    () =>
+      this.templateStore.selectedTemplateId() !== null &&
+      this.planForm().valid() &&
+      !this.planForm().submitting(),
+  );
 
   protected readonly templateViewModels = computed((): TemplateViewModel[] => {
     const totals = this.templateStore.templateTotalsMap();
@@ -257,14 +248,11 @@ export class PlanBudgetsDialog {
   });
 
   protected onMonthSelected(
-    controlName: 'startPeriod' | 'endPeriod',
+    period: FieldTree<Date>,
     date: Date,
     picker: { close: () => void },
   ): void {
-    this.planForm.controls[controlName].setValue(
-      new Date(date.getFullYear(), date.getMonth(), 1),
-    );
-    this.planForm.controls[controlName].markAsTouched();
+    period().value.set(new Date(date.getFullYear(), date.getMonth(), 1));
     picker.close();
   }
 
@@ -290,23 +278,26 @@ export class PlanBudgetsDialog {
   }
 
   protected async submit(): Promise<void> {
-    const parsed = planBudgetsFormSchema.safeParse({
-      ...this.planForm.getRawValue(),
-      templateId: this.templateStore.selectedTemplateId(),
-    });
-    if (!parsed.success) return;
+    if (this.canSubmit()) await submit(this.planForm);
+  }
 
+  async #generate(): Promise<void> {
+    const templateId = this.templateStore.selectedTemplateId();
+    if (!templateId) return;
+    const range = this.planForm().value();
     this.submissionError.set(null);
-    this.isSaving.set(true);
     this.#dialogRef.disableClose = true;
     try {
-      const result = await this.templateStore.generateBudgets(parsed.data);
+      const result = await this.templateStore.generateBudgets({
+        templateId,
+        startMonth: range.startPeriod.getMonth() + 1,
+        startYear: range.startPeriod.getFullYear(),
+        count: planBudgetCount(range),
+      });
       this.#dialogRef.close(result);
     } catch (error) {
       this.#dialogRef.disableClose = false;
       this.submissionError.set(this.#apiErrorLocalizer.localizeApiError(error));
-    } finally {
-      this.isSaving.set(false);
     }
   }
 }

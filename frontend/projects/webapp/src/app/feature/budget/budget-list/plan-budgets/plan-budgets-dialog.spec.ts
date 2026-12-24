@@ -130,7 +130,7 @@ describe('PlanBudgetsDialog', () => {
   });
 
   it('starts on the current cycle with twelve inclusive periods', () => {
-    expect(component['planForm'].getRawValue()).toEqual({
+    expect(component['planForm']().value()).toEqual({
       startPeriod: new Date(2026, 8, 1),
       endPeriod: new Date(2027, 7, 1),
     });
@@ -139,7 +139,7 @@ describe('PlanBudgetsDialog', () => {
   });
 
   it('uses the singular label for a one-month period', () => {
-    component['planForm'].controls.endPeriod.setValue(new Date(2026, 8, 1));
+    component['planForm'].endPeriod().value.set(new Date(2026, 8, 1));
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('1 période');
@@ -161,7 +161,7 @@ describe('PlanBudgetsDialog', () => {
     [new Date(2026, 7, 1), 'budget.planEndBeforeStart'],
     [new Date(2029, 8, 1), 'budget.planRangeTooLong'],
   ])('blocks an invalid end period', (endPeriod, errorKey) => {
-    component['planForm'].controls.endPeriod.setValue(endPeriod);
+    component['planForm'].endPeriod().value.set(endPeriod);
 
     expect(component['rangeErrorKey']()).toBe(errorKey);
     expect(component['canSubmit']()).toBe(false);
@@ -169,7 +169,7 @@ describe('PlanBudgetsDialog', () => {
 
   it('announces a period rejected only by the shared contract', async () => {
     const maxYear = new Date().getFullYear() + 10;
-    component['planForm'].setValue({
+    component['planForm']().value.set({
       startPeriod: new Date(maxYear, 11, 1),
       endPeriod: new Date(maxYear + 1, 0, 1),
     });
@@ -227,7 +227,7 @@ describe('PlanBudgetsDialog', () => {
 
     expect(dialogRef.disableClose).toBe(false);
     expect(cancelButton.disabled).toBe(false);
-    expect(component['planForm'].getRawValue()).toEqual({
+    expect(component['planForm']().value()).toEqual({
       startPeriod: new Date(2026, 8, 1),
       endPeriod: new Date(2027, 7, 1),
     });

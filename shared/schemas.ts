@@ -200,7 +200,7 @@ export const budgetUpdateSchema = z.strictObject({
 });
 export type BudgetUpdate = z.infer<typeof budgetUpdateSchema>;
 
-const MAX_GENERATE_COUNT = 36;
+export const MAX_GENERATE_COUNT = 36;
 const DEFAULT_GENERATE_COUNT = 12;
 
 /** Schema for bulk-generating consecutive monthly budgets from a template */
