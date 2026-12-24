@@ -25,10 +25,7 @@ export class CleanupExpiredDemoUsersUseCase {
         'Cutoff time calculated',
       );
 
-      const expiredUsers = await this.creds.listExpiredDemoUsers(
-        cutoffTime,
-        false,
-      );
+      const expiredUsers = await this.creds.listExpiredDemoUsers(cutoffTime);
 
       if (expiredUsers.length === 0) {
         this.logger.info('No expired demo users to cleanup');

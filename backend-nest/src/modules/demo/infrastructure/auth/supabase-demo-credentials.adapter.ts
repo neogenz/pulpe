@@ -121,7 +121,6 @@ export class SupabaseDemoCredentialsAdapter {
 
   async listExpiredDemoUsers(
     cutoffTime: Date,
-    throwOnError: boolean,
   ): Promise<{ id: string; email: string }[]> {
     const adminClient = this.supabaseService.getServiceRoleClient();
     const perPage = 1000;
@@ -135,10 +134,6 @@ export class SupabaseDemoCredentialsAdapter {
       });
 
       if (error) {
-        if (throwOnError) {
-          throw error;
-        }
-
         this.logger.warn(
           { err: error, page },
           'Failed to list users for cleanup',

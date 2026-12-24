@@ -2704,14 +2704,6 @@ export const demoSessionResponseSchema = z.object({
 });
 export type DemoSessionResponse = z.infer<typeof demoSessionResponseSchema>;
 
-export const demoCleanupResponseSchema = z.object({
-  success: z.literal(true),
-  data: z.object({
-    deleted: z.number().int().nonnegative(),
-    failed: z.number().int().nonnegative(),
-  }),
-  message: z.string(),
-});
 // Encryption schemas
 
 // -- Request schemas --

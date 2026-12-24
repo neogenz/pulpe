@@ -56,7 +56,6 @@ describe('CleanupExpiredDemoUsersUseCase', () => {
 
       expect(mockCreds.listExpiredDemoUsers).toHaveBeenCalledWith(
         expect.any(Date),
-        false,
       );
       expect(mockCreds.bulkDeleteUsers).toHaveBeenCalledWith([
         'user-1',
