@@ -275,7 +275,7 @@ export class BudgetTemplateController {
       'Performs bulk operations (create, update, delete) on template lines for a specific budget template',
   })
   @ApiResponse({
-    status: 200,
+    status: 201,
     description: 'Bulk operations completed successfully',
     type: TemplateLinesBulkOperationsResponseDto,
   })

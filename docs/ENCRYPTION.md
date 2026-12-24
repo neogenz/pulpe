@@ -273,7 +273,7 @@ Décision : pas d'AAD pour l'instant. Si elle est implémentée un jour, la conc
 
 ## Transport du client key via header HTTP (risque accepté)
 
-Le header `X-Client-Key` est envoyé sur tous les endpoints de données (budgets, transactions, templates) car le serveur a besoin de la clé client au moment de la requête pour dériver la DEK. Les endpoints marqués `@SkipClientKey()` ne l'exigent pas : `vault-status`, `salt`, `validate-key`, `recover`, `verify-recovery-key` et `change-pin` côté chiffrement, ainsi que le feedback, les suggestions, le consentement et les connexions MCP.
+Le header `X-Client-Key` est envoyé sur tous les endpoints de données (budgets, transactions, templates) car le serveur a besoin de la clé client au moment de la requête pour dériver la DEK. Les endpoints marqués `@SkipClientKey()` ne l'exigent pas : `vault-status`, `salt`, `validate-key`, `recover`, `verify-recovery-key` et `change-pin` côté chiffrement, ainsi que le feedback, les suggestions, la lecture et le refus d'une demande de consentement MCP (l'approbation, elle, exige la clé) et les connexions MCP.
 
 Atténuations :
 

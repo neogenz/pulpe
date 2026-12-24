@@ -228,6 +228,14 @@ describe('Environment Validation', () => {
       expect(() => validateConfig(config)).toThrow(/SUPABASE_URL/);
     });
 
+    it('should refuse to boot when SUPABASE_URL is not an http(s) URL', () => {
+      for (const url of ['x.supabase.co', 'localhost:54321']) {
+        expect(() => validateConfig({ SUPABASE_URL: url })).toThrow(
+          /SUPABASE_URL must be a valid http/,
+        );
+      }
+    });
+
     it('should require SUPABASE_ANON_KEY', () => {
       const config = {
         NODE_ENV: 'development',

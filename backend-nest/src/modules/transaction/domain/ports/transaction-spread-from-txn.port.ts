@@ -13,7 +13,7 @@ export const TRANSACTION_SPREAD_FROM_TXN_PORT = Symbol(
 /**
  * BudgetLine projection returned by the transaction spread-from flow.
  *
- * A copy of the budget-line shape: change both.
+ * Subset of budget-line's `BudgetLine` (no tagIds, no source savings goal): a field needed here must be added by hand.
  */
 export interface TransactionSpreadBudgetLine {
   id: string;
