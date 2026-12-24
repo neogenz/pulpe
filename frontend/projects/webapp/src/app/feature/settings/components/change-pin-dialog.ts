@@ -1,11 +1,11 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import {
-  FormControl,
-  FormGroup,
-  ReactiveFormsModule,
-  Validators,
-} from '@angular/forms';
+  form,
+  FormField,
+  FormRoot,
+  maxLength,
+  required,
+} from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -19,7 +19,7 @@ import { API_ERROR_CODES } from 'pulpe-shared';
 
 import { isApiError } from '@core/api/api-error';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
-import { VAULT_CODE_LENGTH, VAULT_CODE_VALIDATORS } from '@core/auth';
+import { VAULT_CODE_LENGTH, vaultCodeRules } from '@core/auth';
 import {
   DERIVE_CLIENT_KEY,
   EncryptionApi,
@@ -29,12 +29,13 @@ import { Logger } from '@core/logging/logger';
 import { STORAGE_KEYS } from '@core/storage/storage-keys';
 import { StorageService } from '@core/storage/storage.service';
 import { ErrorAlert } from '@ui/error-alert';
-import { createFieldsMatchValidator } from '@core/validators';
+import { fieldsMatch, touchedFieldErrors } from '@core/validators';
 
 @Component({
   selector: 'pulpe-change-pin-dialog',
   imports: [
-    ReactiveFormsModule,
+    FormField,
+    FormRoot,
     MatButtonModule,
     MatDialogModule,
     MatFormFieldModule,
@@ -74,11 +75,7 @@ import { createFieldsMatchValidator } from '@core/validators';
       />
 
       @if (step() === 1) {
-        <form
-          id="change-old-pin-form"
-          [formGroup]="oldPinForm"
-          (ngSubmit)="onSubmitOldPin()"
-        >
+        <form id="change-old-pin-form" [formRoot]="oldPinForm">
           <mat-form-field
             appearance="outline"
             class="w-full"
@@ -91,8 +88,7 @@ import { createFieldsMatchValidator } from '@core/validators';
               matInput
               [type]="isOldPinHidden() ? 'password' : 'text'"
               inputmode="numeric"
-              [attr.maxlength]="VAULT_CODE_LENGTH"
-              formControlName="oldPin"
+              [formField]="oldPinForm.oldPin"
               data-testid="change-pin-old-pin-input"
             />
             <mat-icon matPrefix>lock</mat-icon>
@@ -112,19 +108,16 @@ import { createFieldsMatchValidator } from '@core/validators';
                 isOldPinHidden() ? 'visibility_off' : 'visibility'
               }}</mat-icon>
             </button>
-            @if (oldPinForm.get('oldPin')?.hasError('required')) {
+            @if (oldPinErrors().required) {
               <mat-error>{{
                 'settings.changePin.oldPinRequired' | transloco
               }}</mat-error>
-            } @else if (
-              oldPinForm.get('oldPin')?.hasError('minlength') ||
-              oldPinForm.get('oldPin')?.hasError('maxlength')
-            ) {
+            } @else if (oldPinErrors().minLength || oldPinErrors().maxLength) {
               <mat-error>{{
                 'settings.pinCodeLength'
                   | transloco: { length: VAULT_CODE_LENGTH }
               }}</mat-error>
-            } @else if (oldPinForm.get('oldPin')?.hasError('pattern')) {
+            } @else if (oldPinErrors().pattern) {
               <mat-error>{{
                 'settings.pinCodeDigitsOnly' | transloco
               }}</mat-error>
@@ -135,8 +128,7 @@ import { createFieldsMatchValidator } from '@core/validators';
         <form
           id="change-new-pin-form"
           class="space-y-4"
-          [formGroup]="newPinForm"
-          (ngSubmit)="onSubmitNewPin()"
+          [formRoot]="newPinForm"
         >
           <mat-form-field
             appearance="outline"
@@ -150,8 +142,7 @@ import { createFieldsMatchValidator } from '@core/validators';
               matInput
               [type]="isNewPinHidden() ? 'password' : 'text'"
               inputmode="numeric"
-              [attr.maxlength]="VAULT_CODE_LENGTH"
-              formControlName="newPin"
+              [formField]="newPinForm.newPin"
               data-testid="change-pin-new-pin-input"
             />
             <mat-icon matPrefix>lock</mat-icon>
@@ -171,19 +162,16 @@ import { createFieldsMatchValidator } from '@core/validators';
                 isNewPinHidden() ? 'visibility_off' : 'visibility'
               }}</mat-icon>
             </button>
-            @if (newPinForm.get('newPin')?.hasError('required')) {
+            @if (newPinErrors().required) {
               <mat-error>{{
                 'settings.changePin.newPinRequired' | transloco
               }}</mat-error>
-            } @else if (
-              newPinForm.get('newPin')?.hasError('minlength') ||
-              newPinForm.get('newPin')?.hasError('maxlength')
-            ) {
+            } @else if (newPinErrors().minLength || newPinErrors().maxLength) {
               <mat-error>{{
                 'settings.pinCodeLength'
                   | transloco: { length: VAULT_CODE_LENGTH }
               }}</mat-error>
-            } @else if (newPinForm.get('newPin')?.hasError('pattern')) {
+            } @else if (newPinErrors().pattern) {
               <mat-error>{{
                 'settings.pinCodeDigitsOnly' | transloco
               }}</mat-error>
@@ -201,18 +189,15 @@ import { createFieldsMatchValidator } from '@core/validators';
               matInput
               [type]="isNewPinHidden() ? 'password' : 'text'"
               inputmode="numeric"
-              [attr.maxlength]="VAULT_CODE_LENGTH"
-              formControlName="confirmPin"
+              [formField]="newPinForm.confirmPin"
               data-testid="change-pin-confirm-pin-input"
             />
             <mat-icon matPrefix>lock</mat-icon>
-            @if (newPinForm.controls.confirmPin.hasError('required')) {
+            @if (confirmPinErrors().required) {
               <mat-error>{{
                 'auth.vaultCode.confirmPinRequired' | transloco
               }}</mat-error>
-            } @else if (
-              newPinForm.controls.confirmPin.hasError('pinsMismatch')
-            ) {
+            } @else if (confirmPinErrors().pinsMismatch) {
               <mat-error>{{
                 'auth.vaultCode.pinsMismatch' | transloco
               }}</mat-error>
@@ -237,7 +222,7 @@ import { createFieldsMatchValidator } from '@core/validators';
           testId="change-pin-submit-button"
           form="change-old-pin-form"
           [loading]="isSubmitting()"
-          [disabled]="!isOldPinValid()"
+          [disabled]="!oldPinForm().valid()"
           [loadingText]="'common.loading' | transloco"
         >
           {{ 'settings.changePin.next' | transloco }}
@@ -248,7 +233,7 @@ import { createFieldsMatchValidator } from '@core/validators';
           testId="change-pin-submit-button"
           form="change-new-pin-form"
           [loading]="isSubmitting()"
-          [disabled]="!isNewPinValid()"
+          [disabled]="!newPinForm().valid()"
           [loadingText]="'common.loading' | transloco"
         >
           {{ 'common.confirm' | transloco }}
@@ -268,7 +253,9 @@ export class ChangePinDialog {
   readonly #deriveClientKey = inject(DERIVE_CLIENT_KEY);
 
   protected readonly step = signal<1 | 2>(1);
-  protected readonly isSubmitting = signal(false);
+  protected readonly isSubmitting = computed(
+    () => this.oldPinForm().submitting() || this.newPinForm().submitting(),
+  );
   protected readonly errorMessage = signal('');
   protected readonly isOldPinHidden = signal(true);
   protected readonly isNewPinHidden = signal(true);
@@ -279,57 +266,45 @@ export class ChangePinDialog {
 
   protected readonly VAULT_CODE_LENGTH = VAULT_CODE_LENGTH;
 
-  protected readonly oldPinForm = new FormGroup({
-    oldPin: new FormControl('', {
-      nonNullable: true,
-      validators: VAULT_CODE_VALIDATORS,
-    }),
-  });
-
-  protected readonly newPinForm = new FormGroup(
-    {
-      newPin: new FormControl('', {
-        nonNullable: true,
-        validators: VAULT_CODE_VALIDATORS,
-      }),
-      confirmPin: new FormControl('', {
-        nonNullable: true,
-        validators: Validators.required,
-      }),
-    },
-    {
-      validators: createFieldsMatchValidator(
-        'newPin',
-        'confirmPin',
-        'pinsMismatch',
-      ),
-    },
+  protected readonly oldPinForm = form(
+    signal({ oldPin: '' }),
+    (path) => vaultCodeRules(path.oldPin),
+    { submission: { action: () => this.#verifyOldPin() } },
+  );
+  protected readonly oldPinErrors = touchedFieldErrors(
+    () => this.oldPinForm.oldPin,
+    'required',
+    'minLength',
+    'maxLength',
+    'pattern',
   );
 
-  readonly #oldPinChanges = toSignal(this.oldPinForm.valueChanges, {
-    initialValue: this.oldPinForm.value,
-  });
+  protected readonly newPinForm = form(
+    signal({ newPin: '', confirmPin: '' }),
+    (path) => {
+      vaultCodeRules(path.newPin);
+      required(path.confirmPin);
+      maxLength(path.confirmPin, VAULT_CODE_LENGTH);
+      fieldsMatch(path.confirmPin, path.newPin, 'pinsMismatch');
+    },
+    { submission: { action: () => this.#changePin() } },
+  );
+  protected readonly newPinErrors = touchedFieldErrors(
+    () => this.newPinForm.newPin,
+    'required',
+    'minLength',
+    'maxLength',
+    'pattern',
+  );
+  protected readonly confirmPinErrors = touchedFieldErrors(
+    () => this.newPinForm.confirmPin,
+    'required',
+    'pinsMismatch',
+  );
 
-  readonly #newPinChanges = toSignal(this.newPinForm.valueChanges, {
-    initialValue: this.newPinForm.value,
-  });
+  async #verifyOldPin(): Promise<void> {
+    const { oldPin } = this.oldPinForm().value();
 
-  protected readonly isOldPinValid = computed(() => {
-    this.#oldPinChanges();
-    return this.oldPinForm.valid;
-  });
-
-  protected readonly isNewPinValid = computed(() => {
-    this.#newPinChanges();
-    return this.newPinForm.valid;
-  });
-
-  protected async onSubmitOldPin(): Promise<void> {
-    if (this.isSubmitting() || !this.oldPinForm.valid) return;
-
-    const { oldPin } = this.oldPinForm.getRawValue();
-
-    this.isSubmitting.set(true);
     this.errorMessage.set('');
 
     try {
@@ -346,7 +321,7 @@ export class ChangePinDialog {
       await firstValueFrom(
         this.#encryptionApi.validateKey$(this.#oldClientKey),
       );
-      this.oldPinForm.reset();
+      this.oldPinForm().reset({ oldPin: '' });
       this.step.set(2);
     } catch (error) {
       this.#clearSensitiveState();
@@ -365,14 +340,10 @@ export class ChangePinDialog {
           other: 'settings.changePin.genericError',
         }),
       );
-    } finally {
-      this.isSubmitting.set(false);
     }
   }
 
-  protected async onSubmitNewPin(): Promise<void> {
-    if (this.isSubmitting() || !this.newPinForm.valid) return;
-
+  async #changePin(): Promise<void> {
     if (!this.#salt || !this.#kdfIterations || !this.#oldClientKey) {
       this.errorMessage.set(
         this.#transloco.translate('settings.changePin.genericError'),
@@ -381,9 +352,8 @@ export class ChangePinDialog {
       return;
     }
 
-    const { newPin } = this.newPinForm.getRawValue();
+    const { newPin } = this.newPinForm().value();
 
-    this.isSubmitting.set(true);
     this.#dialogRef.disableClose = true;
     this.errorMessage.set('');
 
@@ -405,14 +375,13 @@ export class ChangePinDialog {
 
       this.#clientKeyService.setDirectKey(newClientKey, hasLocalKey);
 
-      this.newPinForm.reset();
+      this.newPinForm().reset({ newPin: '', confirmPin: '' });
       this.#clearSensitiveState();
       this.#dialogRef.close({ recoveryKey: response.recoveryKey });
     } catch (error) {
       this.#handlePinChangeError(error, newClientKey, hasLocalKey);
     } finally {
       this.#dialogRef.disableClose = false;
-      this.isSubmitting.set(false);
     }
   }
 
@@ -454,7 +423,7 @@ export class ChangePinDialog {
     this.#clearSensitiveState();
     this.step.set(1);
     if (code === API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED) {
-      this.oldPinForm.reset();
+      this.oldPinForm().reset({ oldPin: '' });
     } else {
       this.#logger.error('PIN change failed', error);
     }

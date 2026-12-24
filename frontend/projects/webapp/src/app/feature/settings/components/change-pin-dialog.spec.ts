@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
+import { submit } from '@angular/forms/signals';
 import { MatDialogRef } from '@angular/material/dialog';
 import { of, throwError } from 'rxjs';
 
@@ -74,33 +75,33 @@ describe('ChangePinDialog', () => {
 
   describe('Step 1 - Old PIN', () => {
     it('form invalid when empty', () => {
-      expect(component['oldPinForm'].valid).toBe(false);
+      expect(component['oldPinForm']().valid()).toBe(false);
     });
 
     it('form invalid when less than 4 digits', () => {
-      component['oldPinForm'].patchValue({ oldPin: '123' });
-      expect(component['oldPinForm'].valid).toBe(false);
+      component['oldPinForm']().value.set({ oldPin: '123' });
+      expect(component['oldPinForm']().valid()).toBe(false);
     });
 
     it('form valid when exactly 4 digits', () => {
-      component['oldPinForm'].patchValue({ oldPin: '1234' });
-      expect(component['oldPinForm'].valid).toBe(true);
+      component['oldPinForm']().value.set({ oldPin: '1234' });
+      expect(component['oldPinForm']().valid()).toBe(true);
     });
 
     it('form invalid when non-numeric', () => {
-      component['oldPinForm'].patchValue({ oldPin: 'abcdef' });
-      expect(component['oldPinForm'].valid).toBe(false);
+      component['oldPinForm']().value.set({ oldPin: 'abcdef' });
+      expect(component['oldPinForm']().valid()).toBe(false);
     });
 
     it('form invalid when more than 4 digits', () => {
-      component['oldPinForm'].patchValue({ oldPin: '123456' });
-      expect(component['oldPinForm'].valid).toBe(false);
+      component['oldPinForm']().value.set({ oldPin: '123456' });
+      expect(component['oldPinForm']().valid()).toBe(false);
     });
 
     it('transitions to step 2 after salt fetch and key validation', async () => {
-      component['oldPinForm'].patchValue({ oldPin: '1234' });
+      component['oldPinForm']().value.set({ oldPin: '1234' });
 
-      await component['onSubmitOldPin']();
+      await submit(component['oldPinForm']);
 
       expect(mockEncryptionApi.validateKey$).toHaveBeenCalled();
       expect(component['step']()).toBe(2);
@@ -110,9 +111,9 @@ describe('ChangePinDialog', () => {
       mockEncryptionApi.getSalt$.mockReturnValue(
         throwError(() => new Error('Network error')),
       );
-      component['oldPinForm'].patchValue({ oldPin: '1234' });
+      component['oldPinForm']().value.set({ oldPin: '1234' });
 
-      await component['onSubmitOldPin']();
+      await submit(component['oldPinForm']);
 
       expect(component['errorMessage']()).toBe(
         'Une erreur est survenue — réessaie plus tard',
@@ -132,9 +133,9 @@ describe('ChangePinDialog', () => {
             ),
         ),
       );
-      component['oldPinForm'].patchValue({ oldPin: '1234' });
+      component['oldPinForm']().value.set({ oldPin: '1234' });
 
-      await component['onSubmitOldPin']();
+      await submit(component['oldPinForm']);
 
       expect(component['errorMessage']()).toBe('Code PIN incorrect');
       expect(component['step']()).toBe(1);
@@ -146,9 +147,9 @@ describe('ChangePinDialog', () => {
           () => new ApiError('Too many requests', undefined, 429, undefined),
         ),
       );
-      component['oldPinForm'].patchValue({ oldPin: '1234' });
+      component['oldPinForm']().value.set({ oldPin: '1234' });
 
-      await component['onSubmitOldPin']();
+      await submit(component['oldPinForm']);
 
       expect(component['errorMessage']()).toBe(
         'Trop de tentatives — réessaie plus tard',
@@ -159,51 +160,51 @@ describe('ChangePinDialog', () => {
 
   describe('Step 2 - New PIN', () => {
     it('requires a matching confirmation before changing the encryption key', async () => {
-      component['oldPinForm'].patchValue({ oldPin: '1234' });
-      await component['onSubmitOldPin']();
-      component['newPinForm'].patchValue({ newPin: '4321' });
-      expect(component['isNewPinValid']()).toBe(false);
+      component['oldPinForm']().value.set({ oldPin: '1234' });
+      await submit(component['oldPinForm']);
+      component['newPinForm'].newPin().value.set('4321');
+      expect(component['newPinForm']().valid()).toBe(false);
 
-      component['newPinForm'].patchValue({ confirmPin: '4322' });
+      component['newPinForm'].confirmPin().value.set('4322');
       expect(
-        component['newPinForm'].controls.confirmPin.hasError('pinsMismatch'),
-      ).toBe(true);
-      await component['onSubmitNewPin']();
+        component['newPinForm'].confirmPin().getError('pinsMismatch'),
+      ).toBeDefined();
+      await submit(component['newPinForm']);
       expect(mockEncryptionApi.changePin$).not.toHaveBeenCalled();
 
-      component['newPinForm'].patchValue({ confirmPin: '4321' });
-      expect(component['isNewPinValid']()).toBe(true);
+      component['newPinForm'].confirmPin().value.set('4321');
+      expect(component['newPinForm']().valid()).toBe(true);
     });
 
     it('form valid when exactly 4 digits', () => {
-      component['newPinForm'].patchValue({
+      component['newPinForm']().value.set({
         newPin: '4321',
         confirmPin: '4321',
       });
-      expect(component['newPinForm'].valid).toBe(true);
+      expect(component['newPinForm']().valid()).toBe(true);
     });
 
     it('form invalid when more than 4 digits', () => {
-      component['newPinForm'].patchValue({
+      component['newPinForm']().value.set({
         newPin: '654321',
         confirmPin: '654321',
       });
-      expect(component['newPinForm'].valid).toBe(false);
+      expect(component['newPinForm']().valid()).toBe(false);
     });
   });
 
   describe('Successful PIN change', () => {
     beforeEach(async () => {
-      component['oldPinForm'].patchValue({ oldPin: '1234' });
-      await component['onSubmitOldPin']();
-      component['newPinForm'].patchValue({
+      component['oldPinForm']().value.set({ oldPin: '1234' });
+      await submit(component['oldPinForm']);
+      component['newPinForm']().value.set({
         newPin: '4321',
         confirmPin: '4321',
       });
     });
 
     it('calls changePin$ with derived keys', async () => {
-      await component['onSubmitNewPin']();
+      await submit(component['newPinForm']);
 
       expect(mockEncryptionApi.changePin$).toHaveBeenCalledWith(
         MOCK_OLD_CLIENT_KEY,
@@ -212,7 +213,7 @@ describe('ChangePinDialog', () => {
     });
 
     it('calls setDirectKey with new client key', async () => {
-      await component['onSubmitNewPin']();
+      await submit(component['newPinForm']);
 
       expect(mockClientKeyService.setDirectKey).toHaveBeenCalledWith(
         MOCK_NEW_CLIENT_KEY,
@@ -223,7 +224,7 @@ describe('ChangePinDialog', () => {
     it('calls setDirectKey with useLocalStorage true when local key exists', async () => {
       mockStorage.get.mockReturnValue('some-key');
 
-      await component['onSubmitNewPin']();
+      await submit(component['newPinForm']);
 
       expect(mockClientKeyService.setDirectKey).toHaveBeenCalledWith(
         MOCK_NEW_CLIENT_KEY,
@@ -232,7 +233,7 @@ describe('ChangePinDialog', () => {
     });
 
     it('closes dialog with recoveryKey result', async () => {
-      await component['onSubmitNewPin']();
+      await submit(component['newPinForm']);
 
       expect(mockDialogRef.close).toHaveBeenCalledWith({
         recoveryKey: 'recovery-key-123',
@@ -242,9 +243,9 @@ describe('ChangePinDialog', () => {
 
   describe('Error handling', () => {
     beforeEach(async () => {
-      component['oldPinForm'].patchValue({ oldPin: '1234' });
-      await component['onSubmitOldPin']();
-      component['newPinForm'].patchValue({
+      component['oldPinForm']().value.set({ oldPin: '1234' });
+      await submit(component['oldPinForm']);
+      component['newPinForm']().value.set({
         newPin: '4321',
         confirmPin: '4321',
       });
@@ -263,7 +264,7 @@ describe('ChangePinDialog', () => {
         ),
       );
 
-      await component['onSubmitNewPin']();
+      await submit(component['newPinForm']);
 
       expect(component['errorMessage']()).toBe('Code PIN actuel incorrect');
       expect(component['step']()).toBe(1);
@@ -277,7 +278,7 @@ describe('ChangePinDialog', () => {
         ),
       );
 
-      await component['onSubmitNewPin']();
+      await submit(component['newPinForm']);
 
       expect(component['errorMessage']()).toBe(
         "Le nouveau code PIN doit être différent de l'ancien",
@@ -291,7 +292,7 @@ describe('ChangePinDialog', () => {
         ),
       );
 
-      await component['onSubmitNewPin']();
+      await submit(component['newPinForm']);
 
       expect(component['errorMessage']()).toBe(
         'Trop de tentatives — réessaie plus tard',
@@ -311,7 +312,7 @@ describe('ChangePinDialog', () => {
         ),
       );
 
-      await component['onSubmitNewPin']();
+      await submit(component['newPinForm']);
 
       expect(mockClientKeyService.setDirectKey).toHaveBeenCalledWith(
         MOCK_NEW_CLIENT_KEY,
@@ -333,7 +334,7 @@ describe('ChangePinDialog', () => {
         ),
       );
 
-      await component['onSubmitNewPin']();
+      await submit(component['newPinForm']);
 
       expect(component['errorMessage']()).toBe(
         'Le changement de code a échoué : ton ancien code PIN reste actif, réessaie plus tard',
@@ -348,7 +349,7 @@ describe('ChangePinDialog', () => {
         throwError(() => new Error('Unknown')),
       );
 
-      await component['onSubmitNewPin']();
+      await submit(component['newPinForm']);
 
       expect(component['errorMessage']()).toBe(
         'Le changement de code PIN a échoué — réessaie plus tard',
@@ -359,20 +360,20 @@ describe('ChangePinDialog', () => {
 
   describe('Loading state', () => {
     it('prevents dismissing while the PIN change is pending, then restores dismissal on failure', async () => {
-      component['oldPinForm'].patchValue({ oldPin: '1234' });
-      await component['onSubmitOldPin']();
+      component['oldPinForm']().value.set({ oldPin: '1234' });
+      await submit(component['oldPinForm']);
       let rejectDerivation!: (reason: Error) => void;
       mockedDeriveClientKey.mockReturnValueOnce(
         new Promise<string>((_, reject) => {
           rejectDerivation = reject;
         }),
       );
-      component['newPinForm'].patchValue({
+      component['newPinForm']().value.set({
         newPin: '4321',
         confirmPin: '4321',
       });
 
-      const submission = component['onSubmitNewPin']();
+      const submission = submit(component['newPinForm']);
       expect(mockDialogRef.disableClose).toBe(true);
       rejectDerivation(new Error('Derivation failed'));
       await submission;
@@ -397,8 +398,8 @@ describe('ChangePinDialog', () => {
         blockingPromise.then(() => MOCK_OLD_CLIENT_KEY),
       );
 
-      component['oldPinForm'].patchValue({ oldPin: '1234' });
-      const submitPromise = component['onSubmitOldPin']();
+      component['oldPinForm']().value.set({ oldPin: '1234' });
+      const submitPromise = submit(component['oldPinForm']);
 
       expect(component['isSubmitting']()).toBe(true);
 
