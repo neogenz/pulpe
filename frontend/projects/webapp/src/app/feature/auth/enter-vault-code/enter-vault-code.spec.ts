@@ -8,7 +8,7 @@ import { provideAnimationsAsync } from '@angular/platform-browser/animations/asy
 import { provideRouter, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { ANALYTICS_EVENTS, API_ERROR_CODES } from 'pulpe-shared';
 
 import {
@@ -277,6 +277,14 @@ describe('EnterVaultCode', () => {
           ANALYTICS_EVENTS.PIN_ENTERED,
         ),
       );
+    });
+
+    it('should lock the field while the code is checked', async () => {
+      mockEncryptionApi.getSalt$.mockReturnValue(NEVER);
+      await triggerAutoSubmit();
+      await fixture.whenStable();
+
+      expect(getVaultCodeInput().disabled).toBe(true);
     });
 
     it('should reset isSubmitting after onSubmit completes', async () => {

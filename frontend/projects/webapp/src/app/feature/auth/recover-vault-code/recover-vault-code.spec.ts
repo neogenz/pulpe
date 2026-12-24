@@ -5,7 +5,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideRouter, Router } from '@angular/router';
 import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 
 import {
   ClientKeyService,
@@ -275,6 +275,16 @@ describe('RecoverVaultCode', () => {
       await vi.waitFor(() =>
         expect(navigateSpy).toHaveBeenCalledWith(['/', 'dashboard']),
       );
+    });
+
+    it('should lock the fields while the request runs', async () => {
+      mockEncryptionApi.getSalt$.mockReturnValue(NEVER);
+      await submitFormViaDom();
+      await fixture.whenStable();
+
+      expect(
+        fixture.nativeElement.querySelectorAll('input:enabled'),
+      ).toHaveLength(0);
     });
 
     it('should reset isSubmitting after onSubmit completes', async () => {
