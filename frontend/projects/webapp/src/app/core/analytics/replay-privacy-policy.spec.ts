@@ -59,8 +59,6 @@ const PUBLIC_VALUES: Record<string, string> = {
     'translation of an error code',
   'feature/budget/budget-details/transaction-import/transaction-import-dialog.ts error.params.message':
     'fixed maximum of operations',
-  'feature/budget/budget-details/ui/linked-deletion-choice-dialog.ts data.title':
-    'translation',
   'feature/budget/budget-list/plan-budgets/plan-budgets-dialog.ts message':
     'localized API error',
   'feature/complete-profile/complete-profile-page.ts suggestion.name':

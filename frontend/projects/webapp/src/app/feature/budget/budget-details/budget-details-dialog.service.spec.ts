@@ -7,6 +7,7 @@ import {
   createMockBudgetLine,
   createMockTransaction,
 } from '@app/testing/mock-factories';
+import { calculateBudgetLineConsumption } from '@core/budget';
 import { of } from 'rxjs';
 import type { TransactionUpdate } from 'pulpe-shared';
 import { describe, expect, it, vi } from 'vitest';
@@ -123,7 +124,6 @@ describe('BudgetDetailsDialogService', () => {
         BudgetDetailsDialogService,
       ).openCreateAllocatedTransactionDialog(
         createMockBudgetLine(),
-        false,
         { budgetMonth: 10, budgetYear: 2026, payDayOfMonth: 1 },
         vi.fn(),
         realization,
@@ -174,6 +174,42 @@ describe('BudgetDetailsDialogService', () => {
       expect(addConfig).toEqual(expect.objectContaining(expected));
       expect(editConfig).toEqual(expect.objectContaining(expected));
       expect(open.mock.calls[1][0]).toBe(EditBudgetLineDialog);
+    },
+  );
+
+  it.each([true, false])(
+    'opens the details, the entry and the months of a spread in a sheet only on a phone (handset: %s)',
+    async (handset) => {
+      const dialog = vi.fn(() => ({ afterClosed: () => of(undefined) }));
+      const sheet = vi.fn(() => ({ afterDismissed: () => of(undefined) }));
+      TestBed.configureTestingModule({
+        providers: [
+          ...provideTranslocoForTest(),
+          BudgetDetailsDialogService,
+          { provide: MatDialog, useValue: { open: dialog } },
+          { provide: MatBottomSheet, useValue: { open: sheet } },
+          {
+            provide: BreakpointObserver,
+            useValue: { isMatched: () => handset },
+          },
+        ],
+      });
+      const service = TestBed.inject(BudgetDetailsDialogService);
+      const budgetLine = createMockBudgetLine();
+
+      await service.openAllocatedTransactionsDialog({
+        budgetLine,
+        consumption: calculateBudgetLineConsumption(budgetLine, []),
+      });
+      await service.openCreateAllocatedTransactionDialog(
+        budgetLine,
+        { budgetMonth: 10, budgetYear: 2026, payDayOfMonth: 1 },
+        vi.fn(),
+      );
+      service.openSpreadOccurrences();
+
+      expect(sheet).toHaveBeenCalledTimes(handset ? 3 : 0);
+      expect(dialog).toHaveBeenCalledTimes(handset ? 0 : 3);
     },
   );
 });

@@ -21,6 +21,7 @@ import { Toasts } from '@core/toasts/toasts';
 import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { confirm } from '@ui/dialogs/confirmation-dialog';
 import { SearchBar } from '@ui/search-bar';
 import { StateCard } from '@ui/state-card/state-card';
 import {
@@ -290,15 +291,14 @@ import {
             <pulpe-budget-table
               [tableData]="budgetTableData()"
               [savingsGoalNameById]="store.savingsGoalNameById()"
-              [budgetPeriod]="budgetPeriod()"
-              (update)="handleUpdateBudgetLine($event)"
+              (edit)="startEditBudgetLine($event)"
               (delete)="handleDeleteItem($event)"
               (add)="openAddBudgetLineDialog()"
               (addTransaction)="openCreateAllocatedTransactionDialog($event)"
               (viewTransactions)="onViewTransactions($event)"
               (spread)="handleSpreadBudgetLine($event)"
               (spreadTransaction)="handleSpreadTransaction($event)"
-              (resetFromTemplate)="handleResetFromTemplate($event)"
+              (resetFromTemplate)="confirmResetFromTemplate($event)"
               (postpone)="handlePostponeItem($event)"
               (toggleCheck)="handleToggleCheck($event)"
               (toggleTransactionCheck)="handleToggleTransactionCheck($event)"
@@ -327,7 +327,7 @@ import {
             (addTransaction)="openCreateAllocatedTransactionDialog($event)"
             (spread)="handleSpreadBudgetLine($event)"
             (spreadTransaction)="handleSpreadTransaction($event)"
-            (resetFromTemplate)="onResetFromTemplateClick($event)"
+            (resetFromTemplate)="resetFromTemplate($event)"
             (postpone)="handlePostponeBudgetLine($event)"
             (postponeTransaction)="handlePostponeTransaction($event)"
             (toggleCheck)="handleToggleCheck($event)"
@@ -712,7 +712,7 @@ export class BudgetItemsContainer {
       .pipe(takeUntilDestroyed(this.#destroyRef))
       .subscribe(() => {
         this.store.setSpreadGroupId(spread.spreadGroupId);
-        this.#dialogService.openSpreadOccurrences(this.isMobile());
+        this.#dialogService.openSpreadOccurrences();
       });
   }
 
@@ -722,7 +722,6 @@ export class BudgetItemsContainer {
   }): Promise<void> {
     const result = await this.#dialogService.openAllocatedTransactionsDialog(
       event,
-      this.isMobile(),
       {
         onToggleTransactionCheck: (id) => this.handleToggleTransactionCheck(id),
       },
@@ -755,7 +754,6 @@ export class BudgetItemsContainer {
     const transaction =
       await this.#dialogService.openCreateAllocatedTransactionDialog(
         budgetLine,
-        this.isMobile(),
         {
           budgetMonth: budget.month,
           budgetYear: budget.year,
@@ -996,13 +994,21 @@ export class BudgetItemsContainer {
     }
   }
 
-  protected onResetFromTemplateClick(item: BudgetLineTableItem): void {
-    this.handleResetFromTemplate(item.data.id);
+  // Only the table asks first: a card, the phone and the side panel reset at once.
+  protected async confirmResetFromTemplate(
+    item: BudgetLineTableItem,
+  ): Promise<void> {
+    const confirmed = await confirm(this.#dialog, {
+      title: this.#transloco.translate('budget.resetFromTemplateTitle'),
+      message: this.#transloco.translate('budget.resetFromTemplateMessage'),
+      confirmText: this.#transloco.translate('budget.resetConfirm'),
+    });
+    if (confirmed) await this.resetFromTemplate(item);
   }
 
-  protected async handleResetFromTemplate(budgetLineId: string): Promise<void> {
+  protected async resetFromTemplate(item: BudgetLineTableItem): Promise<void> {
     const isReset = await this.#toasts.attempt(() =>
-      this.store.resetBudgetLineFromTemplate(budgetLineId),
+      this.store.resetBudgetLineFromTemplate(item.data.id),
     );
     if (!isReset) return;
     this.#toasts.show(this.#transloco.translate('budget.forecastReset'));
@@ -1251,30 +1257,10 @@ export class BudgetItemsContainer {
         ? { year: budget.year, month: budget.month }
         : offsetMonth({ year: budget.year, month: budget.month }, -1);
     const savingMonth = offsetMonth(incomeMonth, 1);
-    const incomeLabel = this.#formatMonthName(incomeMonth);
-    const savingLabel = this.#formatMonthName(savingMonth);
-    const amount =
-      this.#currencyPipe.transform(line.amount, this.currency()) ?? '';
-
     const scope = await this.#dialogService.openLinkedDeleteChoice({
-      title: this.#transloco.translate('budget.savingsWithdrawal.deleteTitle'),
-      message: this.#transloco.translate(
-        'budget.savingsWithdrawal.deleteMessage',
-        {
-          amount,
-          incomeMonth: incomeLabel,
-          savingMonth: savingLabel,
-        },
-      ),
-      deleteRepaymentLabel: this.#transloco.translate(
-        'budget.savingsWithdrawal.deleteRepayment',
-      ),
-      deletePairLabel: this.#transloco.translate(
-        'budget.savingsWithdrawal.deletePair',
-      ),
-      cancelLabel: this.#transloco.translate(
-        'budget.savingsWithdrawal.deleteCancel',
-      ),
+      amount: this.#currencyPipe.transform(line.amount, this.currency()) ?? '',
+      incomeMonth: this.#formatMonthName(incomeMonth),
+      savingMonth: this.#formatMonthName(savingMonth),
     });
     if (!scope) return;
 

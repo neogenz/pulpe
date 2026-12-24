@@ -1,26 +1,14 @@
 import { Component, inject, input, output } from '@angular/core';
-import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { firstValueFrom } from 'rxjs';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { MatBadgeModule } from '@angular/material/badge';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
-import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { Logger } from '@core/logging/logger';
-import {
-  ConfirmationDialog,
-  type ConfirmationDialogData,
-} from '@ui/dialogs/confirmation-dialog';
 import { FinancialKindDirective } from '@ui/financial-kind';
 import { RecurrenceLabelPipe } from '@ui/transaction-display';
-import {
-  type BudgetLine,
-  type BudgetLineUpdate,
-  type BudgetPeriod,
-  type Transaction,
-} from 'pulpe-shared';
+import { type BudgetLine, type Transaction } from 'pulpe-shared';
 import { Amount } from '@ui/amount/amount';
 import { UserSettingsStore } from '@core/user-settings';
 import { ActionsCell, BalanceCell, NameCell, RemainingCell } from './cells';
@@ -30,7 +18,6 @@ import {
   type TableRowItem,
   type TransactionTableItem,
 } from '../../view-models/table-items.view-model';
-import { BudgetDetailsDialogService } from '../../budget-details-dialog.service';
 
 /**
  * Table component for displaying budget lines in a mat-table.
@@ -209,12 +196,12 @@ import { BudgetDetailsDialogService } from '../../budget-details-dialog.service'
           <td mat-cell *matCellDef="let line">
             <pulpe-actions-cell
               [line]="line"
-              (edit)="startEdit($event)"
+              (edit)="edit.emit($event)"
               (delete)="delete.emit($event)"
               (addTransaction)="addTransaction.emit($event)"
               (spread)="spread.emit($event)"
               (spreadTransaction)="spreadTransaction.emit($event)"
-              (resetFromTemplate)="onResetFromTemplateClick($event)"
+              (resetFromTemplate)="resetFromTemplate.emit($event)"
               (postpone)="postpone.emit($event)"
               (toggleCheck)="toggleCheck.emit($event)"
               (toggleTransactionCheck)="toggleTransactionCheck.emit($event)"
@@ -316,27 +303,21 @@ import { BudgetDetailsDialogService } from '../../budget-details-dialog.service'
   `,
 })
 export class BudgetTable {
-  readonly #dialog = inject(MatDialog);
-  readonly #logger = inject(Logger);
-  readonly #transloco = inject(TranslocoService);
-  readonly #userSettings = inject(UserSettingsStore);
-  readonly #budgetDetailsDialogService = inject(BudgetDetailsDialogService);
-  protected readonly currency = this.#userSettings.currency;
+  protected readonly currency = inject(UserSettingsStore).currency;
 
   // Inputs
   readonly tableData = input.required<TableRowItem[]>();
   readonly savingsGoalNameById = input<ReadonlyMap<string, string>>(new Map());
-  readonly budgetPeriod = input.required<BudgetPeriod>();
 
   // Outputs
-  readonly update = output<BudgetLineUpdate>();
+  readonly edit = output<BudgetLineTableItem>();
   readonly delete = output<string>();
   readonly add = output<void>();
   readonly addTransaction = output<BudgetLine>();
   readonly viewTransactions = output<BudgetLineTableItem>();
   readonly spread = output<BudgetLineTableItem>();
   readonly spreadTransaction = output<Transaction>();
-  readonly resetFromTemplate = output<string>();
+  readonly resetFromTemplate = output<BudgetLineTableItem>();
   readonly postpone = output<string>();
   readonly toggleCheck = output<string>();
   readonly toggleTransactionCheck = output<string>();
@@ -379,49 +360,5 @@ export class BudgetTable {
       return;
     }
     this.viewTransactions.emit(row as BudgetLineTableItem);
-  }
-
-  startEdit(item: BudgetLineTableItem): void {
-    this.#openEditDialog(item);
-  }
-
-  async #openEditDialog(item: BudgetLineTableItem): Promise<void> {
-    try {
-      const result =
-        await this.#budgetDetailsDialogService.openEditBudgetLineDialog(
-          item.data,
-          this.budgetPeriod(),
-        );
-      if (result) this.update.emit(result);
-    } catch (error) {
-      this.#logger.error('Failed to open edit dialog', {
-        error,
-        itemId: item.data.id,
-      });
-    }
-  }
-
-  async onResetFromTemplateClick(line: BudgetLineTableItem): Promise<void> {
-    try {
-      const dialogRef = this.#dialog.open(ConfirmationDialog, {
-        data: {
-          title: this.#transloco.translate('budget.resetFromTemplateTitle'),
-          message: this.#transloco.translate('budget.resetFromTemplateMessage'),
-          confirmText: this.#transloco.translate('budget.resetConfirm'),
-          confirmColor: 'primary',
-        } satisfies ConfirmationDialogData,
-        width: '400px',
-      });
-
-      const confirmed = await firstValueFrom(dialogRef.afterClosed());
-      if (confirmed) {
-        this.resetFromTemplate.emit(line.data.id);
-      }
-    } catch (error) {
-      this.#logger.error('Failed to open reset confirmation dialog', {
-        error,
-        lineId: line.data.id,
-      });
-    }
   }
 }

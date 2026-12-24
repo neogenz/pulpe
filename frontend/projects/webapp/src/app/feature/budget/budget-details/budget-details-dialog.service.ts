@@ -33,7 +33,7 @@ import {
   LinkedDeletionChoiceDialog,
   type LinkedDeletionChoice,
   type LinkedDeletionChoiceDialogData,
-} from './ui/linked-deletion-choice-dialog';
+} from './budget-line/savings-withdrawal/linked-deletion-choice-dialog';
 import {
   AllocatedTransactionsDialog,
   type AllocatedTransactionsDialogData,
@@ -106,9 +106,13 @@ export class BudgetDetailsDialogService {
     });
   }
 
+  #isMobile(): boolean {
+    return this.#breakpoints.isMatched(Breakpoints.Handset);
+  }
+
   // Add and edit share one frame: full screen on a phone, 600px elsewhere.
   #lineFormLayout(): MatDialogConfig {
-    if (!this.#breakpoints.isMatched(Breakpoints.Handset)) {
+    if (!this.#isMobile()) {
       return { width: '600px', maxWidth: '90vw' };
     }
     return {
@@ -175,7 +179,6 @@ export class BudgetDetailsDialogService {
       budgetLine: BudgetLine;
       consumption: BudgetLineConsumption;
     },
-    isMobile: boolean,
     callbacks?: { onToggleTransactionCheck?: (id: string) => void },
   ): Promise<AllocatedTransactionsDialogResult | undefined> {
     const data: AllocatedTransactionsDialogData = {
@@ -184,7 +187,7 @@ export class BudgetDetailsDialogService {
       onToggleTransactionCheck: callbacks?.onToggleTransactionCheck,
     };
 
-    if (isMobile) {
+    if (this.#isMobile()) {
       const bottomSheetRef = this.#bottomSheet.open(
         AllocatedTransactionsBottomSheet,
         { data, injector: this.#injector },
@@ -205,7 +208,6 @@ export class BudgetDetailsDialogService {
 
   async openCreateAllocatedTransactionDialog(
     budgetLine: BudgetLine,
-    isMobile: boolean,
     budgetPeriod: {
       budgetMonth: number;
       budgetYear: number;
@@ -221,7 +223,7 @@ export class BudgetDetailsDialogService {
       withdrawalRealization,
     };
 
-    if (isMobile) {
+    if (this.#isMobile()) {
       const bottomSheetRef = this.#bottomSheet.open(
         CreateAllocatedTransactionBottomSheet,
         { data, injector: this.#injector },
@@ -303,8 +305,8 @@ export class BudgetDetailsDialogService {
     return firstValueFrom(dialogRef.afterClosed());
   }
 
-  openSpreadOccurrences(isMobile: boolean): void {
-    if (isMobile) {
+  openSpreadOccurrences(): void {
+    if (this.#isMobile()) {
       this.#bottomSheet.open(SpreadOccurrencesBottomSheet, {
         injector: this.#injector,
       });

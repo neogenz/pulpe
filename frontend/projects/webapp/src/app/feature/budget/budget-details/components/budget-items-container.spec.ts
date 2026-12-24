@@ -1,4 +1,7 @@
-import type { LinkedAssets } from '../view-models/budget-item-data-builder';
+import {
+  createBudgetLineTableItem,
+  type LinkedAssets,
+} from '../view-models/budget-item-data-builder';
 import { registerLocaleData } from '@angular/common';
 import localeDE from '@angular/common/locales/de-CH';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,6 +19,7 @@ import {
 } from '@angular/common/http/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog } from '@angular/material/dialog';
+import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import {
@@ -48,6 +52,7 @@ import {
   type TransactionUpdate,
 } from 'pulpe-shared';
 import { BudgetItemsContainer } from './budget-items-container';
+import { BudgetTable } from './budget-table/budget-table';
 import { BudgetTagFilter } from './budget-table/budget-tag-filter';
 import { BudgetDetailsDialogService } from '../budget-details-dialog.service';
 import { BudgetDetailsStore } from '../store/budget-details-store';
@@ -837,6 +842,51 @@ describe('BudgetItemsContainer — orchestration', () => {
   });
 });
 
+describe('BudgetItemsContainer — what the table asks for', () => {
+  const line = createMockBudgetLine({ id: 'line-1', templateLineId: 'model' });
+
+  const setupTable = (answer: boolean) => {
+    const mockStore = createMockStore();
+    const mockDialogService = createMockDialogService();
+    mockStore.filteredBudgetLines.set([line]);
+    const fixture = setupComponent(mockStore, mockDialogService, {
+      open: vi.fn(),
+    });
+    const ask = vi
+      .spyOn(TestBed.inject(MatDialog), 'open')
+      .mockReturnValue({ afterClosed: () => of(answer) } as never);
+    fixture.detectChanges();
+    const table = fixture.debugElement.query(By.directive(BudgetTable));
+    const [item] = fixture.componentInstance.budgetLineItems();
+    return { mockStore, mockDialogService, ask, table, item };
+  };
+
+  it.each([true, false])(
+    'resets a forecast only after « Réinitialiser » (answer: %s)',
+    async (answer) => {
+      const { mockStore, ask, table, item } = setupTable(answer);
+
+      table.triggerEventHandler('resetFromTemplate', item);
+      await vi.waitFor(() => expect(ask).toHaveBeenCalledOnce());
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect(mockStore.resetBudgetLineFromTemplate.mock.calls).toEqual(
+        answer ? [['line-1']] : [],
+      );
+    },
+  );
+
+  it('edits a forecast in the same dialog as the cards', () => {
+    const { mockDialogService, table, item } = setupTable(true);
+
+    table.triggerEventHandler('edit', item);
+
+    expect(
+      mockDialogService.openEditBudgetLineDialog,
+    ).toHaveBeenCalledExactlyOnceWith(line, expect.anything());
+  });
+});
+
 describe('BudgetItemsContainer — a refused gesture speaks for itself', () => {
   const LINE_ID = '55555555-5555-4555-8555-555555555555';
   const TX_ID = '66666666-6666-4666-8666-666666666666';
@@ -874,7 +924,13 @@ describe('BudgetItemsContainer — a refused gesture speaks for itself', () => {
       name: 'resetting a forecast from the template',
       mutation: () => mockStore.resetBudgetLineFromTemplate,
       arrange: () => undefined,
-      act: () => component['handleResetFromTemplate'](LINE_ID),
+      act: () =>
+        component['resetFromTemplate'](
+          createBudgetLineTableItem({
+            budgetLine: createMockBudgetLine({ id: LINE_ID }),
+            transactions: [],
+          }),
+        ),
       confirmation: 'Prévision réinitialisée depuis le modèle',
     },
     {
@@ -1183,7 +1239,7 @@ describe('BudgetItemsContainer — pointing an announced withdrawal (PUL-329 v2)
 
     expect(mockSnackBar.open).toHaveBeenCalled();
     expect(
-      mockDialogService.openCreateAllocatedTransactionDialog.mock.calls[0][4],
+      mockDialogService.openCreateAllocatedTransactionDialog.mock.calls[0][3],
     ).toEqual({
       goalId: GOAL_ID,
       goalName: "Fonds d'urgence",
@@ -1251,7 +1307,7 @@ describe('BudgetItemsContainer — pointing an announced withdrawal (PUL-329 v2)
     await component['openCreateAllocatedTransactionDialog'](orphan);
 
     expect(
-      mockDialogService.openCreateAllocatedTransactionDialog.mock.calls[0][4],
+      mockDialogService.openCreateAllocatedTransactionDialog.mock.calls[0][3],
     ).toBeNull();
   });
 
@@ -1260,7 +1316,6 @@ describe('BudgetItemsContainer — pointing an announced withdrawal (PUL-329 v2)
     mockDialogService.openCreateAllocatedTransactionDialog.mockImplementation(
       async (
         _line: unknown,
-        _isMobile: unknown,
         _period: unknown,
         submit: (tx: unknown) => Promise<void>,
       ) => submit(created).then(() => created),
@@ -1281,7 +1336,6 @@ describe('BudgetItemsContainer — pointing an announced withdrawal (PUL-329 v2)
     mockDialogService.openCreateAllocatedTransactionDialog.mockImplementation(
       async (
         _line: unknown,
-        _isMobile: unknown,
         _period: unknown,
         submit: (tx: unknown) => Promise<void>,
       ) => {

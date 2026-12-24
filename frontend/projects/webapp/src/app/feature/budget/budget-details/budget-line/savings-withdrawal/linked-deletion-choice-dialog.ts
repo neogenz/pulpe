@@ -5,37 +5,36 @@ import {
   MatDialogModule,
   MatDialogRef,
 } from '@angular/material/dialog';
+import { TranslocoPipe } from '@jsverse/transloco';
 import type { BudgetLineSavingsWithdrawalDeleteQuery } from 'pulpe-shared';
 
 export type LinkedDeletionChoice =
   BudgetLineSavingsWithdrawalDeleteQuery['scope'];
 
 export interface LinkedDeletionChoiceDialogData {
-  title: string;
-  message: string;
-  deleteRepaymentLabel: string;
-  deletePairLabel: string;
-  cancelLabel: string;
+  readonly amount: string;
+  readonly incomeMonth: string;
+  readonly savingMonth: string;
 }
 
 /**
  * PUL-292 (CA9) — three-way choice for deleting one half of a savings-withdrawal
  * couple. `ConfirmationDialog` is strictly binary, so this is a dedicated dialog
- * (never hijack its `cancelText`). Presentational: the caller passes pre-localized
- * labels and maps the returned scope to the store mutation.
+ * (never hijack its `cancelText`).
  */
 @Component({
   selector: 'pulpe-linked-deletion-choice-dialog',
   host: { 'data-testid': 'linked-deletion-choice-dialog' },
-  imports: [MatDialogModule, MatButtonModule],
+  imports: [MatDialogModule, MatButtonModule, TranslocoPipe],
   template: `
-    <h2 mat-dialog-title>{{ data.title }}</h2>
+    @let heading = 'budget.savingsWithdrawal.deleteTitle' | transloco;
+    <h2 mat-dialog-title>{{ heading }}</h2>
 
     <mat-dialog-content>
       <p
         class="ph-no-capture whitespace-pre-line text-body-large text-on-surface"
       >
-        {{ data.message }}
+        {{ 'budget.savingsWithdrawal.deleteMessage' | transloco: data }}
       </p>
     </mat-dialog-content>
 
@@ -46,7 +45,7 @@ export interface LinkedDeletionChoiceDialogData {
         (click)="chooseRepayment()"
         data-testid="linked-deletion-delete-repayment"
       >
-        {{ data.deleteRepaymentLabel }}
+        {{ 'budget.savingsWithdrawal.deleteRepayment' | transloco }}
       </button>
       <button
         matButton="filled"
@@ -54,10 +53,10 @@ export interface LinkedDeletionChoiceDialogData {
         (click)="choosePair()"
         data-testid="linked-deletion-delete-pair"
       >
-        {{ data.deletePairLabel }}
+        {{ 'budget.savingsWithdrawal.deletePair' | transloco }}
       </button>
       <button matButton (click)="cancel()" data-testid="linked-deletion-cancel">
-        {{ data.cancelLabel }}
+        {{ 'budget.savingsWithdrawal.deleteCancel' | transloco }}
       </button>
     </mat-dialog-actions>
   `,
