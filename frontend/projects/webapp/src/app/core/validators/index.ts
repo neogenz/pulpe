@@ -1,6 +1,8 @@
 export { createFieldsMatchValidator } from './fields-match.validator';
+export { fieldsMatch } from './fields-match';
 export {
   RECOVERY_KEY_PATTERN,
+  recoveryKeyRules,
   recoveryKeyValidators,
   formatRecoveryKeyInput,
 } from './recovery-key.validator';

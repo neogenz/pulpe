@@ -91,18 +91,17 @@ describe('ResetPassword', () => {
   }
 
   async function submitFormViaDom(): Promise<void> {
-    const formDE = fixture.debugElement.query(
-      (el) =>
-        el.nativeElement.getAttribute?.('data-testid') ===
-        'reset-password-form',
-    );
-    formDE.triggerEventHandler('ngSubmit');
+    fixture.nativeElement
+      .querySelector('[data-testid="reset-password-form"]')
+      .dispatchEvent(new Event('submit'));
     fixture.detectChanges();
     await fixture.whenStable();
   }
 
   function isSubmitDisabled(): boolean {
-    return !component['canSubmit']();
+    return fixture.nativeElement.querySelector(
+      '[data-testid="reset-password-submit-button"]',
+    ).disabled;
   }
 
   function getPasswordInputType(): string {

@@ -1,7 +1,13 @@
-import { Component, signal, inject, computed, effect } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, signal, inject, effect } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  disabled,
+  form,
+  FormField,
+  FormRoot,
+  minLength,
+  required,
+} from '@angular/forms/signals';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
@@ -14,13 +20,13 @@ import { Logger } from '@core/logging/logger';
 import { EntryHeader } from '@ui/entry-header';
 import { ErrorAlert } from '@ui/error-alert';
 import { LoadingButton } from '@ui/loading-button';
-import { createFieldsMatchValidator } from '@core/validators';
-import { resetPasswordFormSchema } from './reset-password-form.schema';
+import { fieldsMatch, touchedFieldErrors } from '@core/validators';
 
 @Component({
   selector: 'pulpe-reset-password',
   imports: [
-    ReactiveFormsModule,
+    FormField,
+    FormRoot,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
@@ -97,8 +103,7 @@ import { resetPasswordFormSchema } from './reset-password-form.schema';
         />
 
         <form
-          [formGroup]="form"
-          (ngSubmit)="onSubmit()"
+          [formRoot]="form"
           class="space-y-4"
           data-testid="reset-password-form"
         >
@@ -107,7 +112,7 @@ import { resetPasswordFormSchema } from './reset-password-form.schema';
             <input
               matInput
               [type]="isPasswordHidden() ? 'password' : 'text'"
-              formControlName="newPassword"
+              [formField]="form.newPassword"
               data-testid="new-password-input"
               (input)="clearError()"
               [placeholder]="'form.newPasswordPlaceholder' | transloco"
@@ -126,17 +131,12 @@ import { resetPasswordFormSchema } from './reset-password-form.schema';
               }}</mat-icon>
             </button>
             <mat-hint>{{ 'form.passwordMinLengthHint' | transloco }}</mat-hint>
-            @if (
-              form.get('newPassword')?.invalid &&
-              form.get('newPassword')?.touched
-            ) {
-              <mat-error>
-                @if (form.get('newPassword')?.hasError('required')) {
-                  {{ 'form.newPasswordRequired' | transloco }}
-                } @else if (form.get('newPassword')?.hasError('minlength')) {
-                  {{ 'form.passwordMinLength' | transloco }}
-                }
-              </mat-error>
+            @if (newPasswordErrors().required) {
+              <mat-error>{{
+                'form.newPasswordRequired' | transloco
+              }}</mat-error>
+            } @else if (newPasswordErrors().minLength) {
+              <mat-error>{{ 'form.passwordMinLength' | transloco }}</mat-error>
             }
           </mat-form-field>
 
@@ -145,7 +145,7 @@ import { resetPasswordFormSchema } from './reset-password-form.schema';
             <input
               matInput
               [type]="isConfirmPasswordHidden() ? 'password' : 'text'"
-              formControlName="confirmPassword"
+              [formField]="form.confirmPassword"
               data-testid="confirm-password-input"
               (input)="clearError()"
               [placeholder]="'form.confirmPasswordPlaceholder' | transloco"
@@ -163,27 +163,20 @@ import { resetPasswordFormSchema } from './reset-password-form.schema';
                 isConfirmPasswordHidden() ? 'visibility_off' : 'visibility'
               }}</mat-icon>
             </button>
-            @if (
-              form.get('confirmPassword')?.invalid &&
-              form.get('confirmPassword')?.touched
-            ) {
-              <mat-error>
-                @if (form.get('confirmPassword')?.hasError('required')) {
-                  {{ 'form.confirmPasswordRequired' | transloco }}
-                } @else if (
-                  form.get('confirmPassword')?.hasError('passwordsMismatch')
-                ) {
-                  {{ 'form.passwordsMismatch' | transloco }}
-                }
-              </mat-error>
+            @if (confirmPasswordErrors().required) {
+              <mat-error>{{
+                'form.confirmPasswordRequired' | transloco
+              }}</mat-error>
+            } @else if (confirmPasswordErrors().passwordsMismatch) {
+              <mat-error>{{ 'form.passwordsMismatch' | transloco }}</mat-error>
             }
           </mat-form-field>
 
           <pulpe-error-alert [message]="errorMessage()" />
 
           <pulpe-loading-button
-            [loading]="isSubmitting()"
-            [disabled]="!canSubmit()"
+            [loading]="form().submitting()"
+            [disabled]="!form().valid()"
             [loadingText]="'auth.resetPassword.submitting' | transloco"
             icon="lock_reset"
             testId="reset-password-submit-button"
@@ -200,13 +193,11 @@ import { resetPasswordFormSchema } from './reset-password-form.schema';
 export default class ResetPassword {
   readonly #authSession = inject(AuthSessionService);
   readonly #authStore = inject(AuthStore);
-  readonly #formBuilder = inject(FormBuilder);
   readonly #router = inject(Router);
   readonly #logger = inject(Logger);
   readonly #transloco = inject(TranslocoService);
 
   protected readonly ROUTES = ROUTES;
-  protected readonly isSubmitting = signal(false);
   protected readonly errorMessage = signal('');
   protected readonly isPasswordHidden = signal(true);
   protected readonly isConfirmPasswordHidden = signal(true);
@@ -214,30 +205,27 @@ export default class ResetPassword {
   protected readonly isSessionValid = this.#authStore.isAuthenticated;
   protected readonly isOAuthOnly = this.#authStore.isOAuthOnly;
 
-  protected readonly form = this.#formBuilder.nonNullable.group(
-    {
-      newPassword: [
-        '',
-        [Validators.required, Validators.minLength(PASSWORD_MIN_LENGTH)],
-      ],
-      confirmPassword: ['', [Validators.required]],
+  protected readonly form = form(
+    signal({ newPassword: '', confirmPassword: '' }),
+    (path) => {
+      required(path.newPassword);
+      minLength(path.newPassword, PASSWORD_MIN_LENGTH);
+      required(path.confirmPassword);
+      fieldsMatch(path.confirmPassword, path.newPassword, 'passwordsMismatch');
+      disabled(path, ({ state }) => state.submitting());
     },
-    {
-      validators: createFieldsMatchValidator(
-        'newPassword',
-        'confirmPassword',
-        'passwordsMismatch',
-      ),
-    },
+    { submission: { action: () => this.#resetPassword() } },
   );
-
-  readonly #formStatus = toSignal(this.form.statusChanges, {
-    initialValue: this.form.status,
-  });
-
-  protected readonly canSubmit = computed(() => {
-    return this.#formStatus() === 'VALID' && !this.isSubmitting();
-  });
+  protected readonly newPasswordErrors = touchedFieldErrors(
+    () => this.form.newPassword,
+    'required',
+    'minLength',
+  );
+  protected readonly confirmPasswordErrors = touchedFieldErrors(
+    () => this.form.confirmPassword,
+    'required',
+    'passwordsMismatch',
+  );
 
   constructor() {
     effect(() => {
@@ -253,26 +241,10 @@ export default class ResetPassword {
     this.errorMessage.set('');
   }
 
-  protected async onSubmit(): Promise<void> {
-    if (!this.form.valid) {
-      this.form.markAllAsTouched();
-      return;
-    }
-
-    const parsed = resetPasswordFormSchema.safeParse(this.form.getRawValue());
-    if (!parsed.success) {
-      this.form.markAllAsTouched();
-      this.errorMessage.set(
-        this.#transloco.translate('common.somethingWentWrong'),
-      );
-      return;
-    }
-
-    this.isSubmitting.set(true);
-    this.form.disable();
+  async #resetPassword(): Promise<void> {
     this.clearError();
 
-    const { newPassword } = parsed.data;
+    const { newPassword } = this.form().value();
 
     try {
       const passwordResult =
@@ -291,9 +263,6 @@ export default class ResetPassword {
       this.errorMessage.set(
         this.#transloco.translate('common.somethingWentWrong'),
       );
-    } finally {
-      this.form.enable();
-      this.isSubmitting.set(false);
     }
   }
 }

@@ -1,4 +1,11 @@
 import { type ValidatorFn, Validators } from '@angular/forms';
+import {
+  maxLength,
+  minLength,
+  pattern,
+  required,
+  type SchemaPath,
+} from '@angular/forms/signals';
 
 export const PASSWORD_MIN_LENGTH = 8;
 export const VAULT_CODE_LENGTH = 4;
@@ -9,6 +16,13 @@ export const VAULT_CODE_VALIDATORS: ValidatorFn[] = [
   Validators.maxLength(VAULT_CODE_LENGTH),
   Validators.pattern(/^\d+$/),
 ];
+
+export function vaultCodeRules(path: SchemaPath<string>): void {
+  required(path);
+  minLength(path, VAULT_CODE_LENGTH);
+  maxLength(path, VAULT_CODE_LENGTH);
+  pattern(path, /^\d+$/);
+}
 
 export const SCHEDULED_DELETION_PARAMS = {
   REASON: 'reason',

@@ -1,4 +1,5 @@
 import { Validators } from '@angular/forms';
+import { pattern, required, type SchemaPath } from '@angular/forms/signals';
 
 /**
  * Recovery key format: groups of 4 RFC4648 base32 chars separated by dashes.
@@ -14,6 +15,11 @@ export const recoveryKeyValidators = [
   Validators.required,
   Validators.pattern(RECOVERY_KEY_PATTERN),
 ];
+
+export function recoveryKeyRules(path: SchemaPath<string>): void {
+  required(path);
+  pattern(path, RECOVERY_KEY_PATTERN);
+}
 
 /**
  * Formats recovery key input: uppercase, groups of 4 chars separated by dashes
