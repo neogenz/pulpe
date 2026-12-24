@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ClsService } from 'nestjs-cls';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'node:crypto';
 import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import {
@@ -24,8 +24,8 @@ export class SupabaseDemoCredentialsAdapter {
 
   generateCredentials(): { email: string; password: string } {
     return {
-      email: `demo-${uuidv4()}@pulpe.app`,
-      password: uuidv4(),
+      email: `demo-${randomUUID()}@pulpe.app`,
+      password: randomUUID(),
     };
   }
 
