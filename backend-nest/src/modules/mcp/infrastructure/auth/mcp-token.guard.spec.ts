@@ -8,7 +8,7 @@ import { SupabaseService } from '@modules/supabase/supabase.service';
 import { ENCRYPTION_PORT } from '@modules/encryption/encryption.tokens';
 import { MCP_CONNECTION_REPOSITORY } from '../../mcp.tokens';
 import { ProtectedResourceMetadataController } from '../http/protected-resource-metadata.controller';
-import { McpTokenGuard } from './mcp-token.guard';
+import { McpTokenGuard, type McpRequest } from './mcp-token.guard';
 import { ListToolsUseCase } from '../../application/list-tools.use-case';
 import {
   CallToolUseCase,
@@ -48,7 +48,11 @@ describe('MCP token resource', () => {
                 auth: {
                   getUser: async () => ({
                     data: {
-                      user: { id: 'owner', email: 'owner@test.invalid' },
+                      user: {
+                        id: 'owner',
+                        email: 'owner@test.invalid',
+                        user_metadata: { currency: 'EUR' },
+                      },
                     },
                     error: null,
                   }),
@@ -84,8 +88,12 @@ describe('MCP token resource', () => {
           { setHeader: () => {} },
         ]);
         const decision = module.get(McpTokenGuard).canActivate(context);
-        if (accepted) await expect(decision).resolves.toBe(true);
-        else await expect(decision).rejects.toThrow('Unauthorized');
+        if (accepted) {
+          await expect(decision).resolves.toBe(true);
+          expect(
+            context.switchToHttp().getRequest<McpRequest>().user?.currency,
+          ).toBe('EUR');
+        } else await expect(decision).rejects.toThrow('Unauthorized');
         expect(
           new ProtectedResourceMetadataController(config).root().resource,
         ).toBe(RESOURCE);

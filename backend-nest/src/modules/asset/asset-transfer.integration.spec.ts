@@ -22,7 +22,6 @@ import type { CacheService } from '@modules/cache/cache.service';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
-import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
 import { SupabaseBudgetRepository } from '@modules/budget/infrastructure/persistence/supabase-budget.repository';
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { separatedSections } from '@modules/budget/domain/separated-sections';
@@ -299,22 +298,13 @@ beforeAll(async () => {
   assets = new SupabaseAssetRepository(provider, encryption, logger);
   budgets = new SupabaseBudgetRepository(provider, encryption);
   recalculation = new RecalculateBudgetBalancesUseCase(budgets, logger);
-  const settings = {
-    findSettings: async () => ({ currency: 'CHF' }),
-  } as unknown as UserRepositoryPort;
   const rates = { getRate: async () => 0.94 } as unknown as ExchangeRatePort;
   const cache = {
     invalidateForUser: async () => {},
   } as unknown as CacheService;
-  netWorth = new GetNetWorthUseCase(assets, settings, rates, logger);
-  assetHistory = new GetAssetHistoryUseCase(assets, settings, rates, logger);
-  createAsset = new CreateAssetUseCase(
-    assets,
-    settings,
-    recalculation,
-    cache,
-    logger,
-  );
+  netWorth = new GetNetWorthUseCase(assets, rates, logger);
+  assetHistory = new GetAssetHistoryUseCase(assets, rates, logger);
+  createAsset = new CreateAssetUseCase(assets, recalculation, cache, logger);
   removeAsset = new RemoveAssetUseCase(assets, cache, recalculation, logger);
   createTransfer = new CreateAssetTransferUseCase(assets, logger);
   updateTransfer = new UpdateAssetTransferUseCase(assets, logger);

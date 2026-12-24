@@ -102,11 +102,6 @@ const currencyStub = {
   overrideExchangeRate: async <T>(dto: T) => dto,
 } as unknown as CurrencyService;
 const userRepoStub = {
-  findSettings: async () => ({
-    payDayOfMonth: null,
-    currency: 'CHF' as const,
-    showCurrencySelector: false,
-  }),
   findDefaultAccountId: async () => null,
 } as unknown as UserRepositoryPort;
 
@@ -184,7 +179,7 @@ function buildSuite(client: SupabaseClient<Database>, id: string) {
       noopLogger,
     ),
     history: new GetSavingsGoalWithdrawalsUseCase(goalRepo),
-    options: new GetSavingsGoalWithdrawalOptionsUseCase(goalRepo, userRepoStub),
+    options: new GetSavingsGoalWithdrawalOptionsUseCase(goalRepo, noopLogger),
   };
 }
 

@@ -12,7 +12,6 @@ import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AssetCreate } from 'pulpe-shared';
 import type { CacheService } from '@modules/cache/cache.service';
 import type { BudgetRecalculationPort } from '@modules/budget/domain/ports/budget-recalculation.port';
-import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
 import type { AssetRepositoryPort } from '../domain/ports/asset-repository.port';
 import type { Asset } from '../domain/asset.entity';
 import { CreateAssetUseCase } from './create-asset.use-case';
@@ -30,7 +29,6 @@ function build(accounts: Asset[] = []) {
   const findBudgetId = mock(async (month: number, year: number) =>
     month === 11 && year === 2026 ? 'nov' : null,
   );
-  const findSettings = mock(async () => ({ currency: 'CHF' }));
   const recalculate = mock(async (budgetId: string) => {
     calls.push(`recalculate ${budgetId}`);
   });
@@ -40,7 +38,6 @@ function build(accounts: Asset[] = []) {
   const logger = { info: mock(() => undefined), warn: mock(() => undefined) };
   const useCase = new CreateAssetUseCase(
     { insertAsset, findAll, findBudgetId } as unknown as AssetRepositoryPort,
-    { findSettings } as unknown as UserRepositoryPort,
     { recalculate } as unknown as BudgetRecalculationPort,
     { invalidateForUser } as unknown as CacheService,
     logger as never,
@@ -51,7 +48,6 @@ function build(accounts: Asset[] = []) {
     insertAsset,
     findAll,
     findBudgetId,
-    findSettings,
     recalculate,
     invalidateForUser,
     logger,
@@ -60,7 +56,7 @@ function build(accounts: Asset[] = []) {
 
 describe('CreateAssetUseCase', () => {
   it('passes the separation choice to the repository', async () => {
-    const { useCase, insertAsset, findSettings } = build();
+    const { useCase, insertAsset } = build();
 
     await useCase.execute(
       {
@@ -78,7 +74,6 @@ describe('CreateAssetUseCase', () => {
     expect(insertAsset).toHaveBeenCalledWith(
       expect.objectContaining({ separatedFromBudget: true }),
     );
-    expect(findSettings).not.toHaveBeenCalled();
   });
 
   it('refuses a separated account followed by the comparison and creates nothing (PUL-391 CA1)', async () => {
@@ -242,11 +237,12 @@ describe('CreateAssetUseCase', () => {
         expect(insertAsset).not.toHaveBeenCalled();
       });
 
-      it('asks the answer in the currency of the user, read from the settings', async () => {
-        const { useCase, insertAsset, findSettings } = setup();
-        findSettings.mockImplementation(async () => ({ currency: 'EUR' }));
+      it('asks the answer in the currency of the signed-in user', async () => {
+        const { useCase, insertAsset } = setup();
 
-        await expect(useCase.execute(yes, user)).rejects.toMatchObject({
+        await expect(
+          useCase.execute(yes, { ...user, currency: 'EUR' }),
+        ).rejects.toMatchObject({
           code: ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION.code,
         });
         expect(insertAsset).not.toHaveBeenCalled();

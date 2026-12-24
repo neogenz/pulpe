@@ -51,6 +51,7 @@ export async function resolveRequestUser(
               firstName: user.user_metadata?.firstName,
               lastName: user.user_metadata?.lastName,
               payDayOfMonth: resolvePayDayOfMonth(user.user_metadata),
+              currency: user.user_metadata?.currency,
               accessToken: token,
             },
           };

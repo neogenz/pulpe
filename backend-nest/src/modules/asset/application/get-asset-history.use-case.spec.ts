@@ -10,7 +10,6 @@ import {
 import { Buffer } from 'node:buffer';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
 import type { AssetRepositoryPort } from '../domain/ports/asset-repository.port';
 import type { ExchangeRatePort } from '../domain/ports/exchange-rate.port';
 import type {
@@ -120,7 +119,6 @@ describe('GetAssetHistoryUseCase', () => {
     trace: jest.Mock;
   };
   let repo: AssetRepositoryPort;
-  let userRepo: UserRepositoryPort;
   let useCase: GetAssetHistoryUseCase;
 
   beforeEach(() => {
@@ -150,12 +148,8 @@ describe('GetAssetHistoryUseCase', () => {
       findTransfers,
       findMonthMovements,
     } as unknown as AssetRepositoryPort;
-    userRepo = {
-      findSettings: jest.fn(async () => ({ currency: 'CHF' })),
-    } as unknown as UserRepositoryPort;
     useCase = new GetAssetHistoryUseCase(
       repo,
-      userRepo,
       { getRate } as unknown as ExchangeRatePort,
       logger,
     );
@@ -167,7 +161,6 @@ describe('GetAssetHistoryUseCase', () => {
   it('CA2: the header is the Compte courant at 9 420, last entry 5 000 on 1 November, as on Mon patrimoine', async () => {
     const netWorth = await new GetNetWorthUseCase(
       repo,
-      userRepo,
       { getRate } as unknown as ExchangeRatePort,
       logger,
     ).execute(user);
@@ -259,6 +252,20 @@ describe('GetAssetHistoryUseCase', () => {
       code: ERROR_DEFINITIONS.ASSET_NOT_FOUND.code,
     });
     expect(findMovementsSince).not.toHaveBeenCalled();
+  });
+
+  it('converts into the currency of the signed-in account', async () => {
+    getRate.mockResolvedValue(1.05);
+
+    const { asset: header } = await useCase.execute(
+      COURANT_ID,
+      { limit: 30 },
+      { ...user, currency: 'EUR' },
+    );
+
+    expect(getRate).toHaveBeenCalledWith('CHF', 'EUR');
+    // 5 000 CHF × 1.05 + 4 420 € of budget movements.
+    expect(header.convertedValue).toBe(9_670.01);
   });
 
   it("CA14: a EUR asset shows its effects in euros at today's rate", async () => {

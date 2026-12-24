@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { SupabaseModule } from '@modules/supabase/supabase.module';
 import { EncryptionModule } from '@modules/encryption/encryption.module';
-import { UserModule } from '@modules/user/user.module';
 import { CurrencyModule } from '@modules/currency/currency.module';
 import { BudgetModule } from '@modules/budget/budget.module';
 import { AssetController } from './infrastructure/http/asset.controller';
@@ -27,16 +26,10 @@ import { UpdateAssetCategoryUseCase } from './application/update-asset-category.
 import { RemoveAssetCategoryUseCase } from './application/remove-asset-category.use-case';
 
 @Module({
-  // UserModule exports USER_REPOSITORY (base currency); CurrencyModule exports
-  // the FX service, reached only through the exchange-rate adapter; BudgetModule
-  // exports the recalculation and available-preview ports.
-  imports: [
-    SupabaseModule,
-    EncryptionModule,
-    UserModule,
-    CurrencyModule,
-    BudgetModule,
-  ],
+  // CurrencyModule exports the FX service, reached only through the
+  // exchange-rate adapter; BudgetModule exports the recalculation and
+  // available-preview ports.
+  imports: [SupabaseModule, EncryptionModule, CurrencyModule, BudgetModule],
   controllers: [AssetController, AssetCategoryController],
   providers: [
     GetNetWorthUseCase,

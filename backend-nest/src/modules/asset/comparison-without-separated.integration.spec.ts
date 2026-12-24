@@ -35,7 +35,6 @@ import type {
   SupabaseService,
 } from '@modules/supabase/supabase.service';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
-import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
 import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import { SupabaseBudgetRepository } from '@modules/budget/infrastructure/persistence/supabase-budget.repository';
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
@@ -325,22 +324,11 @@ beforeAll(async () => {
     encryption,
     logger,
   );
-  createAsset = new CreateAssetUseCase(
-    assets,
-    {
-      findSettings: async () => ({ currency: 'CHF' }),
-    } as unknown as UserRepositoryPort,
-    recalculation,
-    cache,
-    logger,
-  );
+  createAsset = new CreateAssetUseCase(assets, recalculation, cache, logger);
   update = new UpdateAssetUseCase(assets, cache, spy, logger);
   impact = new GetAssetBudgetImpactUseCase(assets, recalculation, logger);
   netWorth = new GetNetWorthUseCase(
     assets,
-    {
-      findSettings: async () => ({ currency: 'CHF' }),
-    } as unknown as UserRepositoryPort,
     { getRate: async () => 1 } as unknown as ExchangeRatePort,
     logger,
   );

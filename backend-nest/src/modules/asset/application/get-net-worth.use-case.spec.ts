@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, jest } from 'bun:test';
 import { Buffer } from 'node:buffer';
 import type { SupportedCurrency } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
 import type { AssetRepositoryPort } from '../domain/ports/asset-repository.port';
 import type { ExchangeRatePort } from '../domain/ports/exchange-rate.port';
 import type {
@@ -48,7 +47,6 @@ describe('GetNetWorthUseCase', () => {
   let findMovementsSince: ReturnType<typeof jest.fn>;
   let transfers: AssetTransfer[];
   let findTransfers: ReturnType<typeof jest.fn>;
-  let baseCurrency: SupportedCurrency;
   let getRate: ReturnType<typeof jest.fn>;
   let logger: {
     info: jest.Mock;
@@ -64,7 +62,6 @@ describe('GetNetWorthUseCase', () => {
     findMovementsSince = jest.fn(async () => movements);
     transfers = [];
     findTransfers = jest.fn(async () => transfers);
-    baseCurrency = 'CHF';
     getRate = jest.fn();
     logger = {
       info: jest.fn(),
@@ -78,21 +75,15 @@ describe('GetNetWorthUseCase', () => {
       findMovementsSince,
       findTransfers,
     } as unknown as AssetRepositoryPort;
-    const userRepo = {
-      findSettings: jest.fn(async () => ({ currency: baseCurrency })),
-    } as unknown as UserRepositoryPort;
     useCase = new GetNetWorthUseCase(
       repo,
-      userRepo,
       { getRate } as unknown as ExchangeRatePort,
       logger,
     );
   });
 
   it('returns zero totals in the user base currency for a user without assets', async () => {
-    baseCurrency = 'EUR';
-
-    const result = await useCase.execute(user);
+    const result = await useCase.execute({ ...user, currency: 'EUR' });
 
     expect(result.totals).toEqual({
       baseCurrency: 'EUR',
@@ -131,7 +122,6 @@ describe('GetNetWorthUseCase', () => {
   });
 
   it('asks for the rate once per foreign currency, in a EUR base', async () => {
-    baseCurrency = 'EUR';
     assets = [
       asset('a', 'CHF', 100),
       asset('b', 'CHF', 200),
@@ -139,7 +129,7 @@ describe('GetNetWorthUseCase', () => {
     ];
     getRate.mockResolvedValue(1.07);
 
-    const result = await useCase.execute(user);
+    const result = await useCase.execute({ ...user, currency: 'EUR' });
 
     expect(getRate).toHaveBeenCalledTimes(1);
     expect(getRate).toHaveBeenCalledWith('CHF', 'EUR');

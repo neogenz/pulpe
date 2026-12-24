@@ -30,7 +30,6 @@ import { CacheService } from '@modules/cache/cache.service';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
-import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
 import { SupabaseBudgetRepository } from '@modules/budget/infrastructure/persistence/supabase-budget.repository';
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { FindBudgetWithDetailsUseCase } from '@modules/budget/application/find-budget-with-details.use-case';
@@ -328,9 +327,6 @@ beforeAll(async () => {
   assets = new SupabaseAssetRepository(provider, encryption, logger);
   budgets = new SupabaseBudgetRepository(provider, encryption);
   recalculation = new RecalculateBudgetBalancesUseCase(budgets, logger);
-  const settings = {
-    findSettings: async () => ({ currency: 'CHF' }),
-  } as unknown as UserRepositoryPort;
   const rates = { getRate: async () => 1 } as unknown as ExchangeRatePort;
   const store = new Map<string, unknown>();
   const cache = new CacheService(
@@ -341,16 +337,10 @@ beforeAll(async () => {
     } as never,
     logger,
   );
-  netWorth = new GetNetWorthUseCase(assets, settings, rates, logger);
-  assetHistory = new GetAssetHistoryUseCase(assets, settings, rates, logger);
+  netWorth = new GetNetWorthUseCase(assets, rates, logger);
+  assetHistory = new GetAssetHistoryUseCase(assets, rates, logger);
   budgetDetails = new FindBudgetWithDetailsUseCase(budgets, cache, logger);
-  createAsset = new CreateAssetUseCase(
-    assets,
-    settings,
-    recalculation,
-    cache,
-    logger,
-  );
+  createAsset = new CreateAssetUseCase(assets, recalculation, cache, logger);
 
   await recalculation.recalculate(ids.november);
   setSystemTime(new Date('2026-11-12T10:00:00+01:00'));

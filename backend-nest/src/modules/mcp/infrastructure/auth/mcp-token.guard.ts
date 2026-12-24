@@ -118,6 +118,7 @@ export class McpTokenGuard implements CanActivate {
       accessToken: token,
       clientKey: connection.clientKey,
       payDayOfMonth: resolvePayDayOfMonth(user.user_metadata),
+      currency: user.user_metadata?.currency,
     };
     request.user = authenticatedUser;
     request.supabase = supabase;

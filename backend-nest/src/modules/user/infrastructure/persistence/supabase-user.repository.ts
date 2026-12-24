@@ -5,16 +5,12 @@ import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import { SupabaseService } from '@modules/supabase/supabase.service';
+import { accountCurrency } from '@common/utils/account-currency';
 import {
   fetchSideAccounts,
   type NamedSideAccount,
 } from '@common/utils/side-accounts';
-import {
-  type SupportedCurrency,
-  payDayOfMonthSchema,
-  supportedCurrencySchema,
-  supportedLocaleSchema,
-} from 'pulpe-shared';
+import { payDayOfMonthSchema, supportedLocaleSchema } from 'pulpe-shared';
 import type {
   UpdateUserProfileInput,
   UpdateUserSettingsInput,
@@ -22,8 +18,6 @@ import type {
   UserSettings,
 } from '../../domain/user.entity';
 import type { UserRepositoryPort } from '../../domain/ports/user-repository.port';
-
-const DEFAULT_CURRENCY: SupportedCurrency = 'CHF';
 
 interface SupabaseUserMetadata {
   firstName?: string;
@@ -411,22 +405,9 @@ export class SupabaseUserRepository implements UserRepositoryPort {
       ? (parsedPayDay.data ?? null)
       : null;
 
-    const rawCurrency = metadata?.currency;
-    const parsedCurrency = supportedCurrencySchema.safeParse(rawCurrency);
-    const currency = parsedCurrency.success
-      ? parsedCurrency.data
-      : DEFAULT_CURRENCY;
-
-    if (!parsedCurrency.success && rawCurrency !== undefined) {
-      this.logger.warn(
-        { rawCurrency },
-        'Invalid currency in user_metadata, falling back to default',
-      );
-    }
-
     return {
       payDayOfMonth,
-      currency,
+      currency: accountCurrency(metadata?.currency, this.logger),
       showCurrencySelector: metadata?.showCurrencySelector === true,
       ...(locale !== undefined && { locale }),
       defaultAccountId,

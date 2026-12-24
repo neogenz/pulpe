@@ -3,10 +3,7 @@ import type { SupportedCurrency } from 'pulpe-shared';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import {
-  USER_REPOSITORY,
-  type UserRepositoryPort,
-} from '@modules/user/domain/ports/user-repository.port';
+import { accountCurrency } from '@common/utils/account-currency';
 import {
   ASSET_REPOSITORY,
   type AssetRepositoryPort,
@@ -25,8 +22,6 @@ export class GetNetWorthUseCase {
   constructor(
     @Inject(ASSET_REPOSITORY)
     private readonly repo: AssetRepositoryPort,
-    @Inject(USER_REPOSITORY)
-    private readonly userRepo: UserRepositoryPort,
     @Inject(EXCHANGE_RATE_PORT)
     private readonly exchangeRates: ExchangeRatePort,
     @InjectPinoLogger(GetNetWorthUseCase.name)
@@ -34,12 +29,11 @@ export class GetNetWorthUseCase {
   ) {}
 
   async execute(user: AuthenticatedUser): Promise<NetWorth> {
-    const [categories, assets, settings] = await Promise.all([
+    const [categories, assets] = await Promise.all([
       this.repo.findAllCategories(),
       this.repo.findAllWithLatestValue(),
-      this.userRepo.findSettings(),
     ]);
-    const baseCurrency = settings.currency;
+    const baseCurrency = accountCurrency(user.currency, this.logger);
 
     const since = movementsSince(assets);
     const [movements, transfers] = since

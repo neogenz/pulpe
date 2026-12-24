@@ -306,7 +306,7 @@ describe('AuthGuard', () => {
 
     // The guard already loads user_metadata for every request. Carrying the pay
     // day here is what lets downstream code stop re-asking GoTrue for it.
-    it('should carry a clamped payDayOfMonth from the user metadata', async () => {
+    it('should carry a clamped payDayOfMonth and the raw currency from the user metadata', async () => {
       const mockRequest = {
         headers: {
           authorization: 'Bearer valid-token',
@@ -323,16 +323,15 @@ describe('AuthGuard', () => {
         .setMockData({
           id: MOCK_USER_ID,
           email: 'test@example.com',
-          user_metadata: { payDayOfMonth: 99 },
+          user_metadata: { payDayOfMonth: 99, currency: 'EUR' },
         })
         .setMockError(null);
 
       await authGuard.canActivate(mockContext);
 
       expect(
-        (mockRequest as typeof mockRequest & { user: AuthenticatedUser }).user
-          .payDayOfMonth,
-      ).toBe(PAY_DAY_MAX);
+        (mockRequest as typeof mockRequest & { user: AuthenticatedUser }).user,
+      ).toMatchObject({ payDayOfMonth: PAY_DAY_MAX, currency: 'EUR' });
     });
 
     it('should carry a null payDayOfMonth when the metadata holds none', async () => {

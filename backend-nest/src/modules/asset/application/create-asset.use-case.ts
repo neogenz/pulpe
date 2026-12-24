@@ -10,6 +10,7 @@ import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
+import { accountCurrency } from '@common/utils/account-currency';
 import { formatBusinessCalendarDate } from '@common/utils/business-calendar-date';
 import {
   assertFollowable,
@@ -22,10 +23,6 @@ import {
   type BudgetRecalculationPort,
 } from '@modules/budget/domain/ports/budget-recalculation.port';
 import {
-  USER_REPOSITORY,
-  type UserRepositoryPort,
-} from '@modules/user/domain/ports/user-repository.port';
-import {
   ASSET_REPOSITORY,
   type AssetRepositoryPort,
 } from '../domain/ports/asset-repository.port';
@@ -37,8 +34,6 @@ export class CreateAssetUseCase {
   constructor(
     @Inject(ASSET_REPOSITORY)
     private readonly repo: AssetRepositoryPort,
-    @Inject(USER_REPOSITORY)
-    private readonly userRepo: UserRepositoryPort,
     @Inject(BUDGET_RECALCULATION_PORT)
     private readonly budgetRecalculation: BudgetRecalculationPort,
     private readonly cacheService: CacheService,
@@ -100,11 +95,10 @@ export class CreateAssetUseCase {
     ) {
       return undefined;
     }
-    const { currency: baseCurrency } = await this.userRepo.findSettings();
     const asked = offersBudgetFunding({
       fundedFromAssetId: dto.fundedFromAssetId,
       currency: dto.currency,
-      baseCurrency,
+      baseCurrency: accountCurrency(user.currency, this.logger),
     });
     if (asked !== (dto.fundedFromBudget !== undefined)) {
       throw this.#refused(

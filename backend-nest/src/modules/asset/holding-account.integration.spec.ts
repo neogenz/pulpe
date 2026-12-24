@@ -21,7 +21,6 @@ import type { PrecomputedBudgetRecalculationPort } from '@modules/budget/domain/
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
-import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
 import { SupabaseAssetRepository } from './infrastructure/persistence/supabase-asset.repository';
 import { AssetMapper } from './infrastructure/mappers/asset.mapper';
 import type { ExchangeRatePort } from './domain/ports/exchange-rate.port';
@@ -192,9 +191,6 @@ beforeAll(async () => {
   );
   netWorth = new GetNetWorthUseCase(
     assets,
-    {
-      findSettings: async () => ({ currency: 'CHF' }),
-    } as unknown as UserRepositoryPort,
     { getRate: async () => 1 } as unknown as ExchangeRatePort,
     logger,
   );

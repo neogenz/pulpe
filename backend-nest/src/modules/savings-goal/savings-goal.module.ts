@@ -4,7 +4,6 @@ import { EncryptionModule } from '@modules/encryption/encryption.module';
 import { BudgetModule } from '@modules/budget/budget.module';
 import { BudgetLineModule } from '@modules/budget-line/budget-line.module';
 import { BudgetTemplateModule } from '@modules/budget-template/budget-template.module';
-import { UserModule } from '@modules/user/user.module';
 import { SavingsGoalController } from './infrastructure/http/savings-goal.controller';
 import { SupabaseSavingsGoalRepository } from './infrastructure/persistence/supabase-savings-goal.repository';
 import { SavingsGoalMapper } from './infrastructure/mappers/savings-goal.mapper';
@@ -38,7 +37,6 @@ import { SavingsGoalWithdrawalPolicyService } from './application/savings-goal-w
     BudgetModule,
     BudgetLineModule,
     BudgetTemplateModule,
-    UserModule,
   ],
   controllers: [SavingsGoalController],
   providers: [

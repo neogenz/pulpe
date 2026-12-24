@@ -33,7 +33,6 @@ import type {
   SupabaseService,
 } from '@modules/supabase/supabase.service';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
-import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
 import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import { SupabaseBudgetRepository } from '@modules/budget/infrastructure/persistence/supabase-budget.repository';
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
@@ -162,9 +161,6 @@ async function installedAppAvailable(budgetId: string) {
 async function history() {
   const useCase = new GetAssetHistoryUseCase(
     assets,
-    {
-      findSettings: async () => ({ currency: 'CHF' }),
-    } as unknown as UserRepositoryPort,
     { getRate: async () => 1 } as unknown as ExchangeRatePort,
     logger,
   );

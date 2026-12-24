@@ -4,16 +4,13 @@ import {
   getBudgetPeriodForDate,
   parseIsoDateLocal,
 } from 'pulpe-shared';
+import { accountCurrency } from '@common/utils/account-currency';
 import { formatBusinessCalendarDate } from '@common/utils/business-calendar-date';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import {
-  USER_REPOSITORY,
-  type UserRepositoryPort,
-} from '@modules/user/domain/ports/user-repository.port';
 import {
   ASSET_REPOSITORY,
   type AssetRepositoryPort,
@@ -40,8 +37,6 @@ export class GetAssetHistoryUseCase {
   constructor(
     @Inject(ASSET_REPOSITORY)
     private readonly repo: AssetRepositoryPort,
-    @Inject(USER_REPOSITORY)
-    private readonly userRepo: UserRepositoryPort,
     @Inject(EXCHANGE_RATE_PORT)
     private readonly exchangeRates: ExchangeRatePort,
     @InjectPinoLogger(GetAssetHistoryUseCase.name)
@@ -58,9 +53,8 @@ export class GetAssetHistoryUseCase {
     query: AssetHistoryQuery,
     user: AuthenticatedUser,
   ): Promise<AssetHistoryPage> {
-    const [assets, settings, snapshots] = await Promise.all([
+    const [assets, snapshots] = await Promise.all([
       this.repo.findAllWithLatestValue(),
-      this.userRepo.findSettings(),
       this.repo.findSnapshots(id),
     ]);
     const asset = assets.find(
@@ -74,7 +68,7 @@ export class GetAssetHistoryUseCase {
       );
     }
 
-    const baseCurrency = settings.currency;
+    const baseCurrency = accountCurrency(user.currency, this.logger);
     // The current budget, as `get_current_month` reads it: today in Zurich.
     const { month, year } = getBudgetPeriodForDate(
       parseIsoDateLocal(formatBusinessCalendarDate()),

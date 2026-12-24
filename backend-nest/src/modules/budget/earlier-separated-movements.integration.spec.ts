@@ -23,7 +23,6 @@ import type { CacheService } from '@modules/cache/cache.service';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
-import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
 import { SupabaseAssetRepository } from '@modules/asset/infrastructure/persistence/supabase-asset.repository';
 import type { ExchangeRatePort } from '@modules/asset/domain/ports/exchange-rate.port';
 import { GetNetWorthUseCase } from '@modules/asset/application/get-net-worth.use-case';
@@ -309,9 +308,6 @@ beforeAll(async () => {
   earlier = new ListEarlierSeparatedMovementsUseCase(budgets, logger);
   netWorth = new GetNetWorthUseCase(
     new SupabaseAssetRepository(provider, encryption, logger),
-    {
-      findSettings: async () => ({ currency: 'CHF' }),
-    } as unknown as UserRepositoryPort,
     { getRate: async () => 1 } as unknown as ExchangeRatePort,
     logger,
   );
