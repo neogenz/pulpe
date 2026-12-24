@@ -62,7 +62,7 @@ decision is routed, the workspace runs `build`, unit tests and `lint` with
   Android circularity graphs) and the critical audit as
   separate steps sharing the local Turbo cache, before uploading the build
   artifacts E2E consumes. There is no separate install prewarm job: every job
-  that needs Node declares its own install and pnpm cache.
+  that needs the packages installs them through `.github/actions/setup-workspace`.
 - `backend-db` is the single database runner, parallel to `workspace`: it
   starts local Supabase exactly once, runs every SQL suite with
   `ON_ERROR_STOP`, verifies the committed TypeScript types, then runs the Bun

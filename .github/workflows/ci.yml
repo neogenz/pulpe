@@ -19,10 +19,6 @@ permissions:
 
 # Variables globales
 env:
-  # Angular 22 requires >= 22.22.3 / 24.15.0 / 26. Vercel's 22.x image sits at
-  # 22.22.2, so the whole pipeline runs on 24 to match engines.node.
-  NODE_VERSION: "24.22.1"
-  PNPM_VERSION: "10.12.1"
   BUN_VERSION: "1.4.3"
 
   # CI-only npm/pnpm tweaks — mitigate NPM 429s, keep local .npmrc clean
@@ -92,20 +88,8 @@ jobs:
       - name: 📥 Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: 📦 Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: ${{ env.PNPM_VERSION }}
-
-      - name: 📦 Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: "pnpm"
-          cache-dependency-path: "**/pnpm-lock.yaml"
-
-      - name: 📥 Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: 📦 Setup workspace
+        uses: ./.github/actions/setup-workspace
 
       - name: 🔍 Run automation quality gates
         run: pnpm quality:automation
@@ -123,7 +107,7 @@ jobs:
       - name: 📦 Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: .nvmrc
 
       - name: 🛡️ Check migration contract
         run: node --test .github/scripts/migration-contract.test.cjs
@@ -155,17 +139,8 @@ jobs:
           # deux parents, assez pour diff HEAD^1..HEAD — l'effet exact de la PR.
           fetch-depth: 2
 
-      - name: 📦 Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: ${{ env.PNPM_VERSION }}
-
-      - name: 📦 Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: "pnpm"
-          cache-dependency-path: "**/pnpm-lock.yaml"
+      - name: 📦 Setup workspace
+        uses: ./.github/actions/setup-workspace
 
       - name: 📦 Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
@@ -174,9 +149,6 @@ jobs:
 
       - name: 🗄️ Setup Supabase CLI
         uses: ./.github/actions/setup-supabase-cli
-
-      - name: 📥 Install dependencies
-        run: pnpm install --frozen-lockfile
 
       # Les specs Bun importent `pulpe-shared`, qui résout vers shared/dist —
       # ce runner ne partage aucun artefact avec workspace, il le compile donc.
@@ -388,25 +360,13 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: 📦 Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: ${{ env.PNPM_VERSION }}
-
-      - name: 📦 Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: "pnpm"
-          cache-dependency-path: "**/pnpm-lock.yaml"
+      - name: 📦 Setup workspace
+        uses: ./.github/actions/setup-workspace
 
       - name: 📦 Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
-
-      - name: 📥 Install dependencies
-        run: pnpm install --frozen-lockfile
 
       - name: 🏗️ Build all projects
         env:
@@ -460,20 +420,8 @@ jobs:
       - name: 📥 Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: 📦 Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: ${{ env.PNPM_VERSION }}
-
-      - name: 📦 Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: "pnpm"
-          cache-dependency-path: "**/pnpm-lock.yaml"
-
-      - name: 📥 Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: 📦 Setup workspace
+        uses: ./.github/actions/setup-workspace
 
       - name: 📥 Download build artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8

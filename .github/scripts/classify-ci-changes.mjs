@@ -18,9 +18,8 @@ const ROUTES = [
   [".github/workflows/ci.yml", FULL],
   [".github/scripts/classify-ci-changes.", FULL],
   [".github/scripts/ci-security.test.mjs", FULL],
-  // Ces fichiers s'exécutent DANS les jobs runtime (setup-supabase-cli et
-  // start-supabase.sh dans backend-db) : l'unité automation ne les prouve que
-  // statiquement, seul un run complet exerce leur comportement.
+  // Ces fichiers s'exécutent DANS les jobs runtime : l'unité automation ne
+  // les prouve que statiquement, seul un run complet exerce leur comportement.
   [".github/actions/", FULL],
   [".github/scripts/start-supabase.sh", FULL],
   // Carries the product version that every package must share.
