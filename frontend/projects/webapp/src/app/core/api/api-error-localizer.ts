@@ -1,6 +1,6 @@
 import { Service, inject } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
-import type { ApiErrorCode } from 'pulpe-shared';
+import { DEFAULT_LOCALE, type ApiErrorCode } from 'pulpe-shared';
 import { isApiError } from './api-error';
 
 /** Keys of the texts one screen wants for a code or a status; `other` covers the rest. */
@@ -26,11 +26,8 @@ export class ApiErrorLocalizer {
     if (status === 429)
       return this.#transloco.translate('apiError.rateLimited');
 
-    const texts = this.#transloco.getTranslation(
-      this.#transloco.getActiveLang(),
-    );
-    return (
-      texts[`apiError.${code}`] ?? this.#transloco.translate('apiError.generic')
-    );
+    const key = `apiError.${code}`;
+    const hasText = key in this.#transloco.getTranslation(DEFAULT_LOCALE);
+    return this.#transloco.translate(hasText ? key : 'apiError.generic');
   }
 }

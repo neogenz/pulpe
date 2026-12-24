@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { TranslocoService } from '@jsverse/transloco';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { ApiErrorLocalizer } from './api-error-localizer';
 import { ApiError } from './api-error';
@@ -71,5 +72,20 @@ describe('ApiErrorLocalizer', () => {
         ERR_BUDGET_NOT_FOUND: 'apiError.ERR_BUDGET_NOT_FOUND',
       }),
     ).toBe('Modèle introuvable');
+  });
+
+  // The app falls back to French key by key: asking for the general text here
+  // would lose the precise one when the catalog of the language did not load.
+  it('asks for the text of a known code even when the language lacks it', () => {
+    TestBed.resetTestingModule().configureTestingModule({
+      providers: [provideTranslocoForTest({ de: {} })],
+    });
+    TestBed.inject(TranslocoService).setActiveLang('de');
+
+    expect(
+      TestBed.inject(ApiErrorLocalizer).localizeApiError(
+        refused('ERR_BUDGET_NOT_FOUND', 404),
+      ),
+    ).toBe('apiError.ERR_BUDGET_NOT_FOUND');
   });
 });
