@@ -1415,9 +1415,10 @@ describe('SupabaseBudgetRepository totals with a separated account (PUL-388)', (
       encryption(),
     );
 
-    const [october] = await repo.fetchHistoryData([
-      { id: 'oct', month: 10, year: 2026 },
-    ]);
+    const [october] = await repo.fetchHistoryData(
+      [{ id: 'oct', month: 10, year: 2026 }],
+      await repo.fetchSideAccounts('test'),
+    );
 
     expect(october.budgetLines.map((l) => l.id)).toEqual(['salaire']);
     expect(isClosedMonth(october, 1, new Date('2026-11-12T00:00:00Z'))).toBe(

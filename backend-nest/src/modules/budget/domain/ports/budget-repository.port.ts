@@ -41,7 +41,6 @@ export interface BudgetRepositoryPort {
 
   fetchBudgetById(id: string, userId: string): Promise<Budget>;
   validateBudgetExists(id: string): Promise<Budget>;
-  fetchBudgetUserId(id: string): Promise<string>;
 
   deleteBudget(id: string): Promise<void>;
   deleteBudgetsByIds(ids: string[]): Promise<boolean>;
@@ -117,6 +116,7 @@ export interface BudgetRepositoryPort {
    */
   fetchHistoryData(
     budgets: { id: string; month: number; year: number }[],
+    accounts: readonly NamedSideAccount[],
   ): Promise<HistoryMonth[]>;
 
   /**

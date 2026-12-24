@@ -29,7 +29,6 @@ describe('RecalculateBudgetBalancesUseCase', () => {
   let useCase: RecalculateBudgetBalancesUseCase;
   let mockRepo: {
     fetchBudgetDataForRecalc: ReturnType<typeof mock>;
-    fetchBudgetUserId: ReturnType<typeof mock>;
     fetchAllBudgetsForRollover: ReturnType<typeof mock>;
     persistEndingBalance: ReturnType<typeof mock>;
   };
@@ -45,7 +44,6 @@ describe('RecalculateBudgetBalancesUseCase', () => {
     // shifts the asserted value visibly (400 → 1200), instead of 0 hiding the bug.
     mockRepo = {
       fetchBudgetDataForRecalc: mock(() => Promise.resolve(MOCK_BUDGET_DATA)),
-      fetchBudgetUserId: mock(() => Promise.resolve(USER_ID)),
       fetchAllBudgetsForRollover: mock(() =>
         Promise.resolve([
           {

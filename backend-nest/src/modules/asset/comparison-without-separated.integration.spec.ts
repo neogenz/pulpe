@@ -133,7 +133,10 @@ async function november() {
     data.transactions,
     data.accounts,
   );
-  const { rollover } = await recalculation.getRollover(ids.november);
+  const { rollover } = BudgetFormulas.calculateRollover(
+    await budgets.fetchAllBudgetsForRollover(userId),
+    ids.november,
+  );
   return {
     available: BudgetFormulas.calculateAllMetrics(
       budgetLines,

@@ -6,6 +6,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { Buffer } from 'node:buffer';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { BudgetFormulas } from 'pulpe-shared';
 import {
   ensureSupabaseAvailable,
   IS_DEDICATED_INTEGRATION_RUN,
@@ -423,13 +424,14 @@ describe('separated accounts, server side (PUL-389)', () => {
       .select('ending_balance')
       .eq('id', ids.november)
       .single();
-    const rollover = await recalculation.getRollover(december);
+    const { rollover, previousBudgetId } = BudgetFormulas.calculateRollover(
+      await repo.fetchAllBudgetsForRollover(userId),
+      december,
+    );
 
     expect(data?.ending_balance).toBe('enc:6000');
-    expect(rollover).toEqual({
-      rollover: 6000,
-      previousBudgetId: ids.november,
-    });
+    expect(rollover).toBe(6000);
+    expect(previousBudgetId).toBe(ids.november);
   });
 
   it('keeps every occurrence of a smoothed separated Expense on its side (CA22)', async () => {
@@ -494,9 +496,10 @@ describe('separated accounts, server side (PUL-389)', () => {
     if (!env) return;
     const repo = new SupabaseBudgetRepository(provider(), encryption);
 
-    const [october] = await repo.fetchHistoryData([
-      { id: ids.october, month: 10, year: 2026 },
-    ]);
+    const [october] = await repo.fetchHistoryData(
+      [{ id: ids.october, month: 10, year: 2026 }],
+      await repo.fetchSideAccounts('test'),
+    );
     const tags = new SupabaseTagRepository(provider(), encryption);
     const contributions = await tags.findHistoryContributions(
       ids.tag,

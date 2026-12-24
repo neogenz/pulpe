@@ -121,7 +121,10 @@ async function november() {
     data.transactions,
     data.accounts,
   );
-  const { rollover } = await recalculation.getRollover(ids.november);
+  const { rollover } = BudgetFormulas.calculateRollover(
+    await budgets.fetchAllBudgetsForRollover(userId),
+    ids.november,
+  );
   return {
     available: BudgetFormulas.calculateAllMetrics(
       budgetLines,
@@ -340,12 +343,7 @@ beforeAll(async () => {
   );
   netWorth = new GetNetWorthUseCase(assets, settings, rates, logger);
   assetHistory = new GetAssetHistoryUseCase(assets, settings, rates, logger);
-  budgetDetails = new FindBudgetWithDetailsUseCase(
-    budgets,
-    cache,
-    recalculation,
-    logger,
-  );
+  budgetDetails = new FindBudgetWithDetailsUseCase(budgets, cache, logger);
   createAsset = new CreateAssetUseCase(
     assets,
     settings,

@@ -147,7 +147,10 @@ async function installedAppAvailable(budgetId: string) {
     data.transactions,
     data.accounts,
   );
-  const { rollover } = await recalculation.getRollover(budgetId);
+  const { rollover } = BudgetFormulas.calculateRollover(
+    await budgets.fetchAllBudgetsForRollover(userId),
+    budgetId,
+  );
   const metrics = BudgetFormulas.calculateAllMetrics(
     budgetLines,
     transactions,

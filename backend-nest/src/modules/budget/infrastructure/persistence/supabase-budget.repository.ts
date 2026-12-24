@@ -65,9 +65,9 @@ type TransactionRowWithTags = TransactionRow & {
   transaction_tag?: { tag_id: string }[];
 };
 
-// Read one after another, the 5 pages of an account of 4 800 movements took
-// longer than one read per month.
-const RECALC_PAGES_AT_ONCE = 4;
+// An account of 4 800 movements has 5 pages: read one after another, the budget
+// list and the month details wait 5 times.
+const PAGES_AT_ONCE = 4;
 
 interface RecalcRows {
   budgetLines: Pick<
@@ -226,25 +226,6 @@ export class SupabaseBudgetRepository
 
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
     return this.toEntity(data, dek);
-  }
-
-  async fetchBudgetUserId(id: string): Promise<string> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
-      .from('monthly_budget')
-      .select('user_id')
-      .eq('id', id)
-      .single();
-
-    if (error || !data?.user_id) {
-      throw this.budgetReadError(error, id, {
-        operation: 'fetchBudgetUserId',
-        entityId: id,
-        entityType: 'budget',
-      });
-    }
-
-    return data.user_id;
   }
 
   async validateBudgetExists(id: string): Promise<Budget> {
@@ -541,7 +522,6 @@ export class SupabaseBudgetRepository
           operation: 'fetchBudgetDataForRecalc',
           entityType: 'budgetLines',
         },
-        RECALC_PAGES_AT_ONCE,
       ),
       this.readPagedRows(
         budgetIds,
@@ -557,7 +537,6 @@ export class SupabaseBudgetRepository
           operation: 'fetchBudgetDataForRecalc',
           entityType: 'transactions',
         },
-        RECALC_PAGES_AT_ONCE,
       ),
       sideAccounts ?? this.fetchSideAccounts('fetchBudgetDataForRecalc'),
     ]);
@@ -1061,11 +1040,14 @@ export class SupabaseBudgetRepository
     return aggregatesMap;
   }
 
-  async #fetchHistoryRows(budgetIds: string[]) {
+  async #fetchHistoryRows(
+    budgetIds: string[],
+    accounts: readonly NamedSideAccount[],
+  ) {
     const supabase = this.supabaseProvider.client;
     // Paged for the same reason as `fetchBudgetAggregates`: the drift prior reads
     // every previous budget at once, so it crosses PostgREST's row cap first.
-    const [allLines, allTransactions, accounts] = await Promise.all([
+    const [allLines, allTransactions] = await Promise.all([
       this.readPagedRows(
         budgetIds,
         (ids, from, to) =>
@@ -1100,7 +1082,6 @@ export class SupabaseBudgetRepository
           entityType: 'transactions',
         },
       ),
-      this.fetchSideAccounts('fetchHistoryData'),
     ]);
     // A separated prévision left unchecked must not keep a past month open.
     const { budgetLines, transactions } = this.#keepBudgetSide(
@@ -1113,12 +1094,15 @@ export class SupabaseBudgetRepository
 
   async fetchHistoryData(
     budgets: { id: string; month: number; year: number }[],
+    accounts: readonly NamedSideAccount[],
   ): Promise<HistoryMonth[]> {
     if (budgets.length === 0) return [];
     const budgetIds = budgets.map((b) => b.id);
 
-    const { budgetLines, transactions } =
-      await this.#fetchHistoryRows(budgetIds);
+    const { budgetLines, transactions } = await this.#fetchHistoryRows(
+      budgetIds,
+      accounts,
+    );
 
     const hasEncryptedData =
       budgetLines.some((l) => l.amount) || transactions.some((t) => t.amount);
@@ -1372,9 +1356,8 @@ export class SupabaseBudgetRepository
       operation: string;
       entityType: string;
     },
-    nextPagesAtOnce?: number,
   ): Promise<T[]> {
-    return fetchRowsByParentIds(parentIds, fetchPage, nextPagesAtOnce).catch(
+    return fetchRowsByParentIds(parentIds, fetchPage, PAGES_AT_ONCE).catch(
       (error: unknown) => {
         throw new BusinessException(
           context.errorDef,

@@ -142,16 +142,4 @@ export class RecalculateBudgetBalancesUseCase
     ]);
     return { before, after };
   }
-
-  async getRollover(
-    budgetId: string,
-  ): Promise<{ rollover: number; previousBudgetId: string | null }> {
-    const userId = await this.repo.fetchBudgetUserId(budgetId);
-    const allBudgets = await this.repo.fetchAllBudgetsForRollover(userId);
-    const { rollover, previousBudgetId } = BudgetFormulas.calculateRollover(
-      allBudgets,
-      budgetId,
-    );
-    return { rollover, previousBudgetId };
-  }
 }
