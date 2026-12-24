@@ -1,4 +1,4 @@
-import { API_ERROR_CODES, errorResponseSchema } from "pulpe-shared";
+import { errorResponseSchema } from "pulpe-shared";
 import { ZodError } from "zod";
 
 export const CLIENT_ERROR_CODES = {
@@ -7,7 +7,7 @@ export const CLIENT_ERROR_CODES = {
   TIMEOUT: "TIMEOUT",
 } as const;
 
-export type ClientErrorCode =
+type ClientErrorCode =
   (typeof CLIENT_ERROR_CODES)[keyof typeof CLIENT_ERROR_CODES];
 
 /**
@@ -16,26 +16,9 @@ export type ClientErrorCode =
  */
 export const NO_HTTP_RESPONSE_STATUS = 0;
 
-/**
- * The backend describes its own failures, so its message is shown as-is, like
- * on web and iOS. These cover only the failures the server never sees, which
- * on web are worded by Transloco and have no equivalent here.
- */
-const CLIENT_ERROR_MESSAGES_FR = {
-  network: "Connexion impossible. Vérifie ta connexion et réessaie.",
-  timeout: "Le serveur met trop de temps à répondre. Réessaie dans un instant.",
-  invalidResponse: "Réponse inattendue du serveur. Réessaie dans un instant.",
-  unknown: "Une erreur est survenue. Réessaie dans un instant.",
-} as const;
+const UNKNOWN_FAILURE = "UNKNOWN_FAILURE";
 
-/** Codes whose server message is English plumbing, not copy written for the user. */
-const TECHNICAL_CODE_MESSAGES_FR: Partial<Record<string, string>> = {
-  [API_ERROR_CODES.ZOD_VALIDATION_FAILED]:
-    "Quelque chose ne colle pas. Vérifie ta saisie.",
-  // Nest's route-not-found answer ("Cannot GET …").
-  HTTP_404: CLIENT_ERROR_MESSAGES_FR.unknown,
-};
-
+/** The message is for logs only: screens translate from `code` and `status`. */
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -82,24 +65,18 @@ export function apiErrorFromResponse(
   requestId?: string,
 ): ApiError {
   const parsed = errorResponseSchema.safeParse(body);
-  if (parsed.success) {
-    const { code } = parsed.data;
-    return new ApiError(
-      (code && TECHNICAL_CODE_MESSAGES_FR[code]) ??
-        parsed.data.message ??
-        parsed.data.error,
-      code,
-      status,
-      parsed.data.details,
-      requestId,
-    );
-  }
-
-  const message =
-    typeof body === "string" && body.length > 0
-      ? body
-      : CLIENT_ERROR_MESSAGES_FR.unknown;
-  return new ApiError(message, undefined, status, body, requestId);
+  const { code, details } = parsed.success
+    ? parsed.data
+    : { code: undefined, details: body };
+  // Never the server's text: it can name the path and its ids, and an unhandled
+  // rejection sends the message to PostHog.
+  return new ApiError(
+    code ?? UNKNOWN_FAILURE,
+    code,
+    status,
+    details,
+    requestId,
+  );
 }
 
 /** Builds the error carried by a failure that never reached the server. */
@@ -109,41 +86,24 @@ export function normalizeApiError(
 ): ApiError {
   if (isApiError(error)) return error;
 
-  if (error instanceof ZodError) {
-    return new ApiError(
-      CLIENT_ERROR_MESSAGES_FR.invalidResponse,
-      CLIENT_ERROR_CODES.ZOD_PARSE_ERROR,
-      NO_HTTP_RESPONSE_STATUS,
-      error.issues,
-      requestId,
-    );
-  }
-
-  if (error instanceof Error && error.name === "AbortError") {
-    return new ApiError(
-      CLIENT_ERROR_MESSAGES_FR.timeout,
-      CLIENT_ERROR_CODES.TIMEOUT,
-      NO_HTTP_RESPONSE_STATUS,
-      undefined,
-      requestId,
-    );
-  }
-
-  if (error instanceof Error) {
-    return new ApiError(
-      CLIENT_ERROR_MESSAGES_FR.network,
-      CLIENT_ERROR_CODES.NETWORK_ERROR,
-      NO_HTTP_RESPONSE_STATUS,
-      error.message,
-      requestId,
-    );
-  }
-
+  const { code, details } = describeFailure(error);
   return new ApiError(
-    CLIENT_ERROR_MESSAGES_FR.unknown,
-    undefined,
+    code ?? UNKNOWN_FAILURE,
+    code,
     NO_HTTP_RESPONSE_STATUS,
-    error,
+    details,
     requestId,
   );
+}
+
+function describeFailure(error: unknown): {
+  code?: ClientErrorCode;
+  details?: unknown;
+} {
+  if (error instanceof ZodError) {
+    return { code: CLIENT_ERROR_CODES.ZOD_PARSE_ERROR, details: error.issues };
+  }
+  if (!(error instanceof Error)) return { details: error };
+  if (error.name === "AbortError") return { code: CLIENT_ERROR_CODES.TIMEOUT };
+  return { code: CLIENT_ERROR_CODES.NETWORK_ERROR, details: error.message };
 }

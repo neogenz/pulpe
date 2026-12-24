@@ -250,7 +250,7 @@ describe("ApiClient", () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
-  it("should word a request validation failure in French and keep its code", async () => {
+  it("should keep the code of a refused request, never the server text", async () => {
     const fetchFn = jest.fn().mockImplementation(
       jsonResponse(
         {
@@ -270,12 +270,12 @@ describe("ApiClient", () => {
     expect(isApiError(failure) && failure.code).toBe(
       API_ERROR_CODES.ZOD_VALIDATION_FAILED,
     );
-    expect(isApiError(failure) && failure.message).toContain(
-      "Vérifie ta saisie",
+    expect(isApiError(failure) && failure.message).toBe(
+      API_ERROR_CODES.ZOD_VALIDATION_FAILED,
     );
   });
 
-  it("should report an unreachable server in French", async () => {
+  it("should report an unreachable server as a network error", async () => {
     const fetchFn = jest
       .fn()
       .mockRejectedValue(new TypeError("Network failed"));
@@ -287,7 +287,6 @@ describe("ApiClient", () => {
     expect(isApiError(failure) && failure.code).toBe(
       CLIENT_ERROR_CODES.NETWORK_ERROR,
     );
-    expect(isApiError(failure) && failure.message).toContain("connexion");
   });
 
   it("should append query parameters", async () => {

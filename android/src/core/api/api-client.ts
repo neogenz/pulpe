@@ -6,7 +6,6 @@ import {
   apiErrorFromResponse,
   isTransientError,
   normalizeApiError,
-  NO_HTTP_RESPONSE_STATUS,
 } from "./api-error";
 
 /** Header carrying the vault client key. Injected once the vault is unlocked. */
@@ -251,7 +250,7 @@ export class ApiClient {
 
     if (response.status === HTTP_NO_CONTENT || rawBody.length === 0) {
       throw new ApiError(
-        "Le serveur a répondu sans contenu alors qu'une réponse était attendue.",
+        "EMPTY_RESPONSE_BODY",
         undefined,
         response.status,
         undefined,
@@ -318,5 +317,3 @@ export class ApiClient {
     }
   }
 }
-
-export { NO_HTTP_RESPONSE_STATUS };
