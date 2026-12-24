@@ -97,12 +97,16 @@ describe('dependency-cruiser rules', () => {
     );
     expect(stderr).toBe('');
     const { violations } = JSON.parse(stdout).summary as {
-      violations: { from: string; rule: { name: string } }[];
+      violations: { from: string; rule: { name: string; severity: string } }[];
     };
 
+    // Only an 'error' makes `lint:arch` fail: a rule at 'warn' lets the import in.
     const brokenBy = (file: string) =>
       violations
-        .filter(({ from }) => from === `src/${file}`)
+        .filter(
+          ({ from, rule }) =>
+            from === `src/${file}` && rule.severity === 'error',
+        )
         .map(({ rule }) => rule.name);
     expect(IMPORTS.map(([file]) => [file, brokenBy(file)])).toEqual(
       IMPORTS.map(([file, , broken]) => [file, broken]),

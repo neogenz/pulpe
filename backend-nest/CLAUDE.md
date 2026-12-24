@@ -1,6 +1,6 @@
 # CLAUDE.md - Backend (NestJS)
 
-3-layer Clean Architecture per module: `infrastructure → application → domain`.
+3-layer Clean Architecture per module: `domain/` imports no other layer, and a use case injects repositories and other modules' use cases by class but never imports an entry point ([ADR-0020](../docs/adr/0020-class-as-injection-token.md)).
 Full rationale in `docs/ARCHITECTURE.md`; the enforcing rules load automatically on `backend-nest/**/*.ts`.
 
 ## Commands
