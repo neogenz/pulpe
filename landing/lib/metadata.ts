@@ -30,7 +30,7 @@ export const APP_ICONS = {
  * d'origine : cette URL circule déjà dans des partages, et la renommer
  * remplacerait la vignette de chacun d'eux par un carré vide.
  *
- * `scripts/generate-og-image.ts` écrit ces fichiers ; le nom vient d'ici pour
+ * `scripts/generate-og-image.tsx` écrit ces fichiers ; le nom vient d'ici pour
  * que la balise et le PNG ne puissent pas désigner deux choses différentes.
  */
 export function socialPreviewFile(locale: Locale): string {

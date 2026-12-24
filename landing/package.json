@@ -23,7 +23,7 @@
     "format:check": "prettier --check \"{app,components,content,lib,scripts}/**/*.{ts,tsx,css}\" \"*.{ts,json}\"",
     "type-check": "tsc --noEmit",
     "check:links": "node scripts/check-links.js",
-    "generate:og": "npx tsx scripts/generate-og-image.ts",
+    "generate:og": "npx tsx scripts/generate-og-image.tsx",
     "create:release": "node scripts/create-release.js"
   },
   "dependencies": {
