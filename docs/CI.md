@@ -122,8 +122,9 @@ This runs package quality tasks through Turbo, checks automation formatting, and
 CI security, public-surface, and product-lexicon tests. Angular templates are compiled by the
 build job; `tsc` alone does not validate them.
 
-Lefthook runs a change-scoped variant before ordinary commits and skips it during merge and
-rebase. CI always runs the complete gate.
+Before an ordinary commit, Lefthook runs the quality tasks of the changed packages and their
+dependents, plus the public-surface and lexicon tests; a commit that touches `.github/` also
+runs `pnpm quality:automation`. It skips merges and rebases. CI always runs the complete gate.
 
 ## Observed cutover measurements
 
