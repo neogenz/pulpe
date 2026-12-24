@@ -8,12 +8,11 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { Router } from '@angular/router';
 import { calculateBudgetLineConsumption } from '@core/budget/budget-line-consumption';
 import { ROUTES } from '@core/routing';
-import { CURRENCY_METADATA, type Transaction } from 'pulpe-shared';
+import { type Transaction } from 'pulpe-shared';
 import { AppCurrencyPipe, FormatConversionPipe } from '@core/currency';
 import { TagStore } from '@core/tag';
 import { UserSettingsStore } from '@core/user-settings';
@@ -21,9 +20,9 @@ import { getDateDisplayFormats } from '@core/date/date-display-formats';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { CurrencyConversionBadge } from '@ui/currency-conversion-badge';
 import { OriginalAmountLine } from '@ui/original-amount-line';
-import { SpreadOccurrencesList } from '@ui/spread-occurrences-list';
 import { TagIndicator } from '@ui/tag-indicator';
 import { CheckRewardDirective } from '@ui/check-reward';
+import { SpreadOccurrencesSection } from '../../spread-occurrences/spread-occurrences-section';
 import { BudgetDetailsStore } from '../../store/budget-details-store';
 import { consumptionProgressMessage } from '../../view-models/budget-item-constants';
 import type {
@@ -40,13 +39,12 @@ import { Amount } from '@ui/amount/amount';
     MatDividerModule,
     MatIconModule,
     MatProgressBarModule,
-    MatProgressSpinnerModule,
     MatSlideToggleModule,
     AppCurrencyPipe,
     FormatConversionPipe,
     CurrencyConversionBadge,
     OriginalAmountLine,
-    SpreadOccurrencesList,
+    SpreadOccurrencesSection,
     TagIndicator,
     TranslocoPipe,
     CheckRewardDirective,
@@ -270,24 +268,7 @@ import { Amount } from '@ui/amount/amount';
             }}
           </h3>
         </div>
-        @if (store.isSpreadOccurrencesLoading()) {
-          <div class="flex justify-center py-4">
-            <mat-spinner diameter="28" />
-          </div>
-        } @else if (store.spreadOccurrencesError()) {
-          <p class="text-body-small text-on-surface-variant">
-            {{ 'budgetLine.spread.loadError' | transloco }}
-          </p>
-        } @else {
-          <pulpe-spread-occurrences-list
-            [occurrences]="spreadOccurrences()"
-            [tracker]="spreadTracker()"
-            [currency]="currency()"
-            [locale]="locale()"
-            [isCurrentPeriod]="isCurrentPeriod()"
-            density="compact"
-          />
-        }
+        <pulpe-spread-occurrences-section />
       }
 
       <!-- Action button -->
@@ -315,11 +296,6 @@ export class AllocatedTransactionsBottomSheet {
   readonly #router = inject(Router);
   protected readonly store = inject(BudgetDetailsStore);
   protected readonly currency = this.#userSettings.currency;
-  // Date locale (fr-CH / fr-FR) for spread month names — NOT numberLocale
-  // (de-CH), which would render the months in German ("Juni" instead of "juin").
-  protected readonly locale = computed(
-    () => CURRENCY_METADATA[this.currency()].locale,
-  );
   protected readonly shortDateFormat = computed(
     () => getDateDisplayFormats(this.currency()).shortDate,
   );
@@ -344,13 +320,6 @@ export class AllocatedTransactionsBottomSheet {
   protected readonly consumption = computed(() =>
     calculateBudgetLineConsumption(this.data.budgetLine, this.transactions()),
   );
-
-  // PUL-17 — spread occurrences/tracker derived once in the store (single source
-  // for every detail surface); thin aliases for the template. The caller
-  // (budget-items-container) sets the spreadGroupId on open so the resource loads.
-  protected readonly spreadOccurrences = this.store.spreadOccurrenceViewModels;
-  protected readonly spreadTracker = this.store.spreadTracker;
-  protected readonly isCurrentPeriod = this.store.isViewingCurrentPeriod;
 
   protected readonly consumptionPercentage = computed(() =>
     this.data.budgetLine.amount > 0

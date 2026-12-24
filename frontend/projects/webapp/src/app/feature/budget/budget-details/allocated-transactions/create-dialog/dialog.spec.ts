@@ -2,10 +2,15 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
+  MAT_BOTTOM_SHEET_DATA,
+  MatBottomSheetRef,
+} from '@angular/material/bottom-sheet';
+import {
   MatDialogRef,
   MAT_DIALOG_DATA,
   MatDialogModule,
 } from '@angular/material/dialog';
+import { By } from '@angular/platform-browser';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
@@ -20,10 +25,12 @@ import {
 } from 'pulpe-shared';
 import { ApiError } from '@core/api/api-error';
 import { of } from 'rxjs';
+import { CreateAllocatedTransactionBottomSheet } from './bottom-sheet';
+import { CreateAllocatedTransactionDialog } from './dialog';
 import {
-  CreateAllocatedTransactionDialog,
-  type CreateAllocatedTransactionDialogData,
-} from './dialog';
+  CreateAllocatedTransactionForm,
+  type CreateAllocatedTransactionData,
+} from './form';
 
 const TRANSACTION = {
   budgetId: '22222222-2222-4222-8222-222222222222',
@@ -33,14 +40,31 @@ const TRANSACTION = {
   kind: 'income',
 } as TransactionCreate;
 
-function configureDialog(
-  submit: CreateAllocatedTransactionDialogData['submit'],
-  withdrawalRealization: CreateAllocatedTransactionDialogData['withdrawalRealization'] = null,
+function setup(
+  container:
+    | typeof CreateAllocatedTransactionDialog
+    | typeof CreateAllocatedTransactionBottomSheet,
+  submit: CreateAllocatedTransactionData['submit'],
+  withdrawalRealization: CreateAllocatedTransactionData['withdrawalRealization'] = null,
 ) {
-  const dialogRef = { close: vi.fn() };
+  const close = vi.fn();
+  const data: CreateAllocatedTransactionData = {
+    budgetLine: {
+      id: TRANSACTION.budgetLineId,
+      budgetId: TRANSACTION.budgetId,
+      name: 'Apport cuisine',
+      amount: 500,
+      kind: 'income',
+    } as BudgetLine,
+    budgetMonth: 8,
+    budgetYear: 2026,
+    payDayOfMonth: null,
+    submit,
+    withdrawalRealization,
+  };
 
   TestBed.configureTestingModule({
-    imports: [CreateAllocatedTransactionDialog, MatDialogModule],
+    imports: [container, MatDialogModule],
     providers: [
       provideZonelessChangeDetection(),
       provideAnimationsAsync(),
@@ -59,41 +83,42 @@ function configureDialog(
             .mockReturnValue(of({ success: true, data: { confirmed: 3_600 } })),
         },
       },
-      { provide: MatDialogRef, useValue: dialogRef },
-      {
-        provide: MAT_DIALOG_DATA,
-        useValue: {
-          budgetLine: {
-            id: TRANSACTION.budgetLineId,
-            budgetId: TRANSACTION.budgetId,
-            name: 'Apport cuisine',
-            amount: 500,
-            kind: 'income',
-          } as BudgetLine,
-          budgetMonth: 8,
-          budgetYear: 2026,
-          payDayOfMonth: null,
-          submit,
-          withdrawalRealization,
-        } satisfies CreateAllocatedTransactionDialogData,
-      },
+      { provide: MatDialogRef, useValue: { close } },
+      { provide: MAT_DIALOG_DATA, useValue: data },
+      { provide: MatBottomSheetRef, useValue: { dismiss: close } },
+      { provide: MAT_BOTTOM_SHEET_DATA, useValue: data },
     ],
   });
 
-  // No fixture.detectChanges(): onCreated — the method under test — never reads
-  // the child form, so its inputs need not be bound.
-  const fixture = TestBed.createComponent(CreateAllocatedTransactionDialog);
-  return { fixture, component: fixture.componentInstance, dialogRef };
+  const fixture = TestBed.createComponent<
+    CreateAllocatedTransactionDialog | CreateAllocatedTransactionBottomSheet
+  >(container);
+  fixture.detectChanges();
+  const form = fixture.debugElement.query(
+    By.directive(CreateAllocatedTransactionForm),
+  ).componentInstance as CreateAllocatedTransactionForm;
+  const cancel = () =>
+    Array.from<HTMLButtonElement>(
+      fixture.nativeElement.querySelectorAll('button'),
+    ).find((button) => button.textContent?.trim() === 'Annuler')!;
+  const refusalText = () =>
+    fixture.nativeElement
+      .querySelector('[role="alert"][data-testid="transaction-submit-error"]')
+      ?.textContent.trim();
+  return { fixture, form, close, cancel, refusalText };
 }
 
 describe('CreateAllocatedTransactionDialog — the prefilled amount', () => {
   beforeEach(() => TestBed.resetTestingModule());
 
   const focusAmountTwice = (
-    realization: CreateAllocatedTransactionDialogData['withdrawalRealization'],
+    realization: CreateAllocatedTransactionData['withdrawalRealization'],
   ) => {
-    const { fixture } = configureDialog(vi.fn(), realization);
-    fixture.detectChanges();
+    const { fixture } = setup(
+      CreateAllocatedTransactionDialog,
+      vi.fn(),
+      realization,
+    );
     const amount: HTMLInputElement = fixture.nativeElement.querySelector(
       '[data-testid="amount-input-value"]',
     );
@@ -122,7 +147,10 @@ describe('CreateAllocatedTransactionDialog — the prefilled amount', () => {
 
 // PUL-329 v2 — realizing an announced withdrawal debits the goal, so the server
 // can refuse it. Closing on refusal would throw away everything the user typed.
-describe('CreateAllocatedTransactionDialog — a server refusal keeps the form open', () => {
+describe.each([
+  ['dialog', CreateAllocatedTransactionDialog],
+  ['bottom sheet', CreateAllocatedTransactionBottomSheet],
+] as const)('new allocated transaction, %s', (_, container) => {
   const refusal = new ApiError(
     'refused',
     API_ERROR_CODES.SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE,
@@ -133,49 +161,76 @@ describe('CreateAllocatedTransactionDialog — a server refusal keeps the form o
 
   it('stays open and shows the refusal reason', async () => {
     const submit = vi
-      .fn<CreateAllocatedTransactionDialogData['submit']>()
+      .fn<CreateAllocatedTransactionData['submit']>()
       .mockRejectedValue(refusal);
-    const { component, dialogRef } = configureDialog(submit);
+    const { fixture, form, close, cancel, refusalText } = setup(
+      container,
+      submit,
+    );
 
-    await component.onCreated(TRANSACTION);
+    await form.request.submit(TRANSACTION);
+    fixture.detectChanges();
 
     expect(submit).toHaveBeenCalledWith(TRANSACTION);
-    expect(dialogRef.close).not.toHaveBeenCalled();
-    expect(component['submitError']()).toBe(
+    expect(close).not.toHaveBeenCalled();
+    expect(refusalText()).toBe(
       "Cet objectif n'a pas assez d'argent pour ce montant — vérifie le disponible affiché",
     );
-    expect(component['isSubmitting']()).toBe(false);
+    expect(cancel().disabled).toBe(false);
   });
 
   it('closes with the transaction once the server accepts it', async () => {
-    const submit = vi
-      .fn<CreateAllocatedTransactionDialogData['submit']>()
-      .mockResolvedValue();
-    const { component, dialogRef } = configureDialog(submit);
+    const { fixture, form, close, refusalText } = setup(
+      container,
+      vi.fn().mockResolvedValue(undefined),
+    );
 
-    await component.onCreated(TRANSACTION);
+    await form.request.submit(TRANSACTION);
+    fixture.detectChanges();
 
-    expect(dialogRef.close).toHaveBeenCalledWith(TRANSACTION);
-    expect(component['submitError']()).toBeNull();
+    expect(close).toHaveBeenCalledExactlyOnceWith(TRANSACTION);
+    expect(refusalText()).toBeUndefined();
   });
 
-  it('drops a second submit arriving while one is already in flight', async () => {
-    let resolveSubmit!: () => void;
-    const submit = vi.fn<CreateAllocatedTransactionDialogData['submit']>(
-      () =>
-        new Promise<void>((resolve) => {
-          resolveSubmit = resolve;
-        }),
+  it('drops a second submit and locks « Annuler » while one is in flight', async () => {
+    let accept!: () => void;
+    const submit = vi.fn(
+      () => new Promise<void>((resolve) => (accept = resolve)),
     );
-    const { component } = configureDialog(submit);
+    const { fixture, form, cancel } = setup(container, submit);
+    form['model'].update((model) => ({
+      ...model,
+      name: 'Apport cuisine',
+      money: { ...model.money, amount: 500 },
+      transactionDate: new Date(2026, 7, 15),
+    }));
+    expect(form.canSubmit()).toBe(true);
 
-    const first = component.onCreated(TRANSACTION);
-    expect(component['isSubmitting']()).toBe(true);
+    const first = form.request.submit(TRANSACTION);
+    fixture.detectChanges();
+    expect(cancel().disabled).toBe(true);
+    expect(form.canSubmit()).toBe(false);
 
-    await component.onCreated(TRANSACTION);
+    await form.request.submit(TRANSACTION);
     expect(submit).toHaveBeenCalledTimes(1);
 
-    resolveSubmit();
+    accept();
     await first;
+  });
+
+  it('ends quietly when it was closed by hand before the answer', async () => {
+    let accept!: () => void;
+    const { fixture, form, close } = setup(
+      container,
+      () => new Promise<void>((resolve) => (accept = resolve)),
+    );
+
+    const sent = form.request.submit(TRANSACTION);
+    fixture.destroy();
+    accept();
+    await sent;
+
+    expect(close).not.toHaveBeenCalled();
+    expect(form.request.refusal()).toBeNull();
   });
 });

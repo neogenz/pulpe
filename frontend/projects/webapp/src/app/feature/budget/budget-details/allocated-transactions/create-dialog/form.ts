@@ -37,6 +37,7 @@ import { requiredText, touchedFieldErrors } from '@core/validators';
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
 import { SavingsGoalSourceLine } from '@ui/savings-goal-source/savings-goal-source-line';
+import { injectInPlaceSubmit } from '../../utils/in-place-submit';
 import { computeBudgetPeriodDateConstraints } from './budget-period-date-constraints';
 
 /**
@@ -52,12 +53,14 @@ export interface WithdrawalRealizationContext {
   remainingAmount: number;
 }
 
-export interface CreateAllocatedTransactionFormData {
+export interface CreateAllocatedTransactionData {
   budgetLine: BudgetLine;
   budgetMonth: number;
   budgetYear: number;
   payDayOfMonth: number | null;
   withdrawalRealization?: WithdrawalRealizationContext | null;
+  /** A refusal must throw: the box then shows why and keeps what was typed, otherwise it closes. */
+  submit: (transaction: TransactionCreate) => Promise<void>;
 }
 
 interface CreateAllocatedTransactionModel {
@@ -200,8 +203,13 @@ export class CreateAllocatedTransactionForm {
   readonly #settings = inject(UserSettingsStore);
   readonly #submitter = inject(AmountFormSubmitter);
 
-  readonly data = input.required<CreateAllocatedTransactionFormData>();
+  readonly data = input.required<CreateAllocatedTransactionData>();
+  /** The server accepted the movement. */
   readonly created = output<TransactionCreate>();
+  readonly request = injectInPlaceSubmit<TransactionCreate>(
+    (transaction) => this.data().submit(transaction),
+    (transaction) => this.created.emit(transaction),
+  );
 
   protected readonly currency = this.#settings.currency;
 
@@ -231,7 +239,7 @@ export class CreateAllocatedTransactionForm {
   // immutable per instance, so `previous?.value` always wins after the first build —
   // user edits are preserved across any incidental re-runs.
   protected readonly model = linkedSignal<
-    CreateAllocatedTransactionFormData,
+    CreateAllocatedTransactionData,
     CreateAllocatedTransactionModel
   >({
     source: this.data,
@@ -273,7 +281,9 @@ export class CreateAllocatedTransactionForm {
 
   readonly canSubmit = computed(
     () =>
-      this.transactionForm().valid() && !this.transactionForm().submitting(),
+      this.transactionForm().valid() &&
+      !this.transactionForm().submitting() &&
+      !this.request.isSending(),
   );
 
   protected readonly nameErrors = touchedFieldErrors(
@@ -305,7 +315,7 @@ export class CreateAllocatedTransactionForm {
         tagIds: m.tagIds,
         ...fx,
       }),
-      onSuccess: (value) => this.created.emit(value),
+      onSuccess: (value) => void this.request.submit(value),
     });
   }
 }

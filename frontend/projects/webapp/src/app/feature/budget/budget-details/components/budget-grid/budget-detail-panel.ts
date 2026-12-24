@@ -10,16 +10,11 @@ import {
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
 import { ROUTES } from '@core/routing';
-import {
-  CURRENCY_METADATA,
-  type BudgetLine,
-  type Transaction,
-} from 'pulpe-shared';
+import { type BudgetLine, type Transaction } from 'pulpe-shared';
 import { AppCurrencyPipe, FormatConversionPipe } from '@core/currency';
 import { Amount } from '@ui/amount/amount';
 import { TagStore } from '@core/tag';
@@ -30,7 +25,6 @@ import { OriginalAmountLine } from '@ui/original-amount-line';
 import { FinancialKindDirective } from '@ui/financial-kind';
 import { FinancialKindIndicator } from '@ui/financial-kind-indicator';
 import { TransactionLabelPipe } from '@ui/transaction-display';
-import { SpreadOccurrencesList } from '@ui/spread-occurrences-list';
 import { TagIndicator } from '@ui/tag-indicator';
 import { CheckRewardDirective } from '@ui/check-reward';
 import { SavingsGoalSourceLine } from '@ui/savings-goal-source/savings-goal-source-line';
@@ -38,6 +32,7 @@ import { createBudgetLineTableItem } from '../../view-models/budget-item-data-bu
 import { consumptionProgressMessage } from '../../view-models/budget-item-constants';
 import type { BudgetLineTableItem } from '../../view-models/table-items.view-model';
 import { SegmentedBudgetProgress } from '../segmented-budget-progress';
+import { SpreadOccurrencesSection } from '../../spread-occurrences/spread-occurrences-section';
 import { BudgetDetailsStore } from '../../store/budget-details-store';
 
 export interface BudgetDetailPanelData {
@@ -84,7 +79,6 @@ const DETAIL_SEGMENT_COUNT = 12;
     MatIconModule,
     MatDividerModule,
     MatMenuModule,
-    MatProgressSpinnerModule,
     MatSlideToggleModule,
     MatTooltipModule,
     AppCurrencyPipe,
@@ -97,7 +91,7 @@ const DETAIL_SEGMENT_COUNT = 12;
     TransactionLabelPipe,
     SegmentedBudgetProgress,
     FinancialKindIndicator,
-    SpreadOccurrencesList,
+    SpreadOccurrencesSection,
     TagIndicator,
     SavingsGoalSourceLine,
     CheckRewardDirective,
@@ -554,24 +548,7 @@ const DETAIL_SEGMENT_COUNT = 12;
                 }}
               </h3>
             </div>
-            @if (isSpreadLoading()) {
-              <div class="flex justify-center py-4">
-                <mat-spinner diameter="28" />
-              </div>
-            } @else if (spreadError()) {
-              <p class="text-body-small text-on-surface-variant">
-                {{ 'budgetLine.spread.loadError' | transloco }}
-              </p>
-            } @else {
-              <pulpe-spread-occurrences-list
-                [occurrences]="spreadOccurrences()"
-                [tracker]="spreadTracker()"
-                [currency]="currency()"
-                [locale]="locale()"
-                [isCurrentPeriod]="isCurrentPeriod()"
-                density="compact"
-              />
-            }
+            <pulpe-spread-occurrences-section />
           </div>
         }
       </div>
@@ -629,11 +606,6 @@ export class BudgetDetailPanel {
   readonly #userSettings = inject(UserSettingsStore);
   readonly #tagStore = inject(TagStore);
   protected readonly currency = this.#userSettings.currency;
-  // Date locale (fr-CH / fr-FR) for month names — NOT numberLocale (de-CH),
-  // which would render the spread months in German ("Juni" instead of "juin").
-  protected readonly locale = computed(
-    () => CURRENCY_METADATA[this.currency()].locale,
-  );
   protected readonly shortDateFormat = computed(
     () => getDateDisplayFormats(this.currency()).shortDate,
   );
@@ -700,14 +672,7 @@ export class BudgetDetailPanel {
     return this.#tagStore.resolveNames(tagIds);
   }
 
-  // PUL-17 — spread occurrences/tracker are derived once in the store (single
-  // source for every detail surface); these are thin protected aliases so the
-  // template can read them while #store stays private.
   protected readonly spreadOccurrences = this.#store.spreadOccurrenceViewModels;
-  protected readonly spreadTracker = this.#store.spreadTracker;
-  protected readonly isCurrentPeriod = this.#store.isViewingCurrentPeriod;
-  protected readonly isSpreadLoading = this.#store.isSpreadOccurrencesLoading;
-  protected readonly spreadError = this.#store.spreadOccurrencesError;
 
   // PUL-12 — the savings goal this envelope is linked to, resolved from the
   // store's id→name map. Null (renders nothing) when unlinked or name unloaded.

@@ -102,8 +102,8 @@ function configureDialog(submit: EditTransactionDialogData['submit']) {
     ],
   });
 
-  // No fixture.detectChanges(): onUpdateTransaction — the method under test
-  // — never reads editForm(), so the child form's inputs need not be bound.
+  // No fixture.detectChanges(): the request under test never reads editForm(),
+  // so the child form's inputs need not be bound.
   const fixture = TestBed.createComponent(EditTransactionDialog);
   return { component: fixture.componentInstance, dialogRef };
 }
@@ -123,14 +123,14 @@ describe('EditTransactionDialog — a server refusal keeps the form open (PUL-32
       .mockRejectedValue(refusal);
     const { component, dialogRef } = configureDialog(submit);
 
-    await component['onUpdateTransaction'](UPDATE);
+    await component['request'].submit(UPDATE);
 
     expect(submit).toHaveBeenCalledWith(UPDATE);
     expect(dialogRef.close).not.toHaveBeenCalled();
-    expect(component['submitError']()).toBe(
+    expect(component['request'].refusal()).toBe(
       "Cet objectif n'a pas assez d'argent pour ce montant — vérifie le disponible affiché",
     );
-    expect(component['isSubmitting']()).toBe(false);
+    expect(component['request'].isSending()).toBe(false);
   });
 
   it('closes with the update once the server accepts it', async () => {
@@ -139,11 +139,11 @@ describe('EditTransactionDialog — a server refusal keeps the form open (PUL-32
       .mockResolvedValue();
     const { component, dialogRef } = configureDialog(submit);
 
-    await component['onUpdateTransaction'](UPDATE);
+    await component['request'].submit(UPDATE);
 
     expect(dialogRef.close).toHaveBeenCalledWith(UPDATE);
-    expect(component['submitError']()).toBeNull();
-    expect(component['isSubmitting']()).toBe(false);
+    expect(component['request'].refusal()).toBeNull();
+    expect(component['request'].isSending()).toBe(false);
   });
 
   it('drops a second submit arriving while one is already in flight', async () => {
@@ -156,10 +156,10 @@ describe('EditTransactionDialog — a server refusal keeps the form open (PUL-32
     );
     const { component } = configureDialog(submit);
 
-    const first = component['onUpdateTransaction'](UPDATE);
-    expect(component['isSubmitting']()).toBe(true);
+    const first = component['request'].submit(UPDATE);
+    expect(component['request'].isSending()).toBe(true);
 
-    await component['onUpdateTransaction'](UPDATE);
+    await component['request'].submit(UPDATE);
     expect(submit).toHaveBeenCalledTimes(1);
 
     resolveSubmit();

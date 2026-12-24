@@ -1,14 +1,11 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { UserSettingsStore } from '@core/user-settings';
-import { SpreadOccurrencesList } from '@ui/spread-occurrences-list';
 import { BudgetDetailsStore } from '../store/budget-details-store';
-import { CURRENCY_METADATA } from 'pulpe-shared';
+import { SpreadOccurrencesSection } from './spread-occurrences-section';
 
 /**
  * PUL-17 Lot C — read-only cross-month view of a spread group's occurrences.
@@ -25,10 +22,9 @@ import { CURRENCY_METADATA } from 'pulpe-shared';
     MatButtonModule,
     MatDialogModule,
     MatIconModule,
-    MatProgressSpinnerModule,
     MatTooltipModule,
     TranslocoPipe,
-    SpreadOccurrencesList,
+    SpreadOccurrencesSection,
   ],
   template: `
     <div class="h-full flex flex-col bg-surface">
@@ -58,26 +54,7 @@ import { CURRENCY_METADATA } from 'pulpe-shared';
 
       <!-- Body -->
       <div class="flex-1 overflow-y-auto p-5">
-        @if (store.isSpreadOccurrencesLoading()) {
-          <div class="flex justify-center py-10">
-            <mat-spinner diameter="36" />
-          </div>
-        } @else if (store.spreadOccurrencesError()) {
-          <div class="text-center py-10 text-on-surface-variant">
-            <mat-icon class="mb-2 opacity-50">error_outline</mat-icon>
-            <p class="text-body-medium">
-              {{ 'budgetLine.spread.loadError' | transloco }}
-            </p>
-          </div>
-        } @else {
-          <pulpe-spread-occurrences-list
-            [occurrences]="occurrences()"
-            [tracker]="tracker()"
-            [currency]="currency()"
-            [locale]="locale()"
-            [isCurrentPeriod]="isCurrentPeriod()"
-          />
-        }
+        <pulpe-spread-occurrences-section placement="panel" />
       </div>
     </div>
   `,
@@ -90,19 +67,7 @@ import { CURRENCY_METADATA } from 'pulpe-shared';
 })
 export class SpreadOccurrencesPanel {
   readonly #dialogRef = inject(MatDialogRef<SpreadOccurrencesPanel>);
-  readonly #userSettings = inject(UserSettingsStore);
   protected readonly store = inject(BudgetDetailsStore);
-  protected readonly currency = this.#userSettings.currency;
-  // Date locale (fr-CH / fr-FR) for month names — NOT numberLocale (de-CH),
-  // which would render the spread months in German ("Juni" instead of "juin").
-  protected readonly locale = computed(
-    () => CURRENCY_METADATA[this.currency()].locale,
-  );
-
-  // PUL-17 — derived once in the store (single source for every detail surface).
-  protected readonly occurrences = this.store.spreadOccurrenceViewModels;
-  protected readonly tracker = this.store.spreadTracker;
-  protected readonly isCurrentPeriod = this.store.isViewingCurrentPeriod;
 
   protected close(): void {
     this.#dialogRef.close();

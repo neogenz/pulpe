@@ -15,7 +15,7 @@ import type { SupportedCurrency, TransactionCreate } from 'pulpe-shared';
 
 import {
   CreateAllocatedTransactionForm,
-  type CreateAllocatedTransactionFormData,
+  type CreateAllocatedTransactionData,
 } from './form';
 
 const TEST_BUDGET_LINE_ID = '11111111-1111-4111-8111-111111111111';
@@ -23,8 +23,8 @@ const TEST_BUDGET_ID = '22222222-2222-4222-8222-222222222222';
 const TEST_TAG_ID = '33333333-3333-4333-8333-333333333333';
 
 const createFormData = (
-  overrides: Partial<CreateAllocatedTransactionFormData['budgetLine']> = {},
-): CreateAllocatedTransactionFormData => ({
+  overrides: Partial<CreateAllocatedTransactionData['budgetLine']> = {},
+): CreateAllocatedTransactionData => ({
   budgetLine: {
     id: TEST_BUDGET_LINE_ID,
     budgetId: TEST_BUDGET_ID,
@@ -34,10 +34,11 @@ const createFormData = (
     frequency: 'monthly',
     savingsGoalId: null,
     ...overrides,
-  } as CreateAllocatedTransactionFormData['budgetLine'],
+  } as CreateAllocatedTransactionData['budgetLine'],
   budgetMonth: new Date().getMonth() + 1,
   budgetYear: new Date().getFullYear(),
   payDayOfMonth: null,
+  submit: () => Promise.resolve(),
 });
 
 interface SetupResult {
@@ -47,7 +48,7 @@ interface SetupResult {
 }
 
 const setupForm = (
-  data: CreateAllocatedTransactionFormData = createFormData(),
+  data: CreateAllocatedTransactionData = createFormData(),
   converter: { convertWithMetadata: ReturnType<typeof vi.fn> } = {
     convertWithMetadata: vi.fn().mockImplementation(async (amount: number) => ({
       convertedAmount: amount,
@@ -390,7 +391,7 @@ describe('CreateAllocatedTransactionForm', () => {
         ...createFormData(),
         budgetMonth: 1,
         budgetYear: 2020,
-      } as CreateAllocatedTransactionFormData);
+      } as CreateAllocatedTransactionData);
 
       expect(component['minDate']().getMonth()).toBe(0);
       expect(component['minDate']().getFullYear()).toBe(2020);
@@ -405,7 +406,7 @@ describe('CreateAllocatedTransactionForm', () => {
         budgetMonth: 7,
         budgetYear: 2025,
         payDayOfMonth: 25,
-      } as CreateAllocatedTransactionFormData);
+      } as CreateAllocatedTransactionData);
 
       expect(component['minDate']().getDate()).toBe(25);
       expect(component['maxDate']().getDate()).toBe(24);
@@ -540,7 +541,7 @@ describe('CreateAllocatedTransactionForm — realizing an announced withdrawal',
   const GOAL_ID = '44444444-4444-4444-8444-444444444444';
 
   const setupRealization = (
-    realization: CreateAllocatedTransactionFormData['withdrawalRealization'],
+    realization: CreateAllocatedTransactionData['withdrawalRealization'],
     confirmed = 3_600,
   ) => {
     const getProgress$ = vi

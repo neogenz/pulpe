@@ -43,9 +43,11 @@ import { AllocatedTransactionsBottomSheet } from './allocated-transactions/detai
 import {
   AMOUNT_FIELD_SELECTOR,
   CreateAllocatedTransactionDialog,
-  type CreateAllocatedTransactionDialogData,
 } from './allocated-transactions/create-dialog/dialog';
-import { type WithdrawalRealizationContext } from './allocated-transactions/create-dialog/form';
+import type {
+  CreateAllocatedTransactionData,
+  WithdrawalRealizationContext,
+} from './allocated-transactions/create-dialog/form';
 import { computeBudgetPeriodDateConstraints } from './allocated-transactions/create-dialog/budget-period-date-constraints';
 import { CreateAllocatedTransactionBottomSheet } from './allocated-transactions/create-dialog/bottom-sheet';
 import {
@@ -215,7 +217,7 @@ export class BudgetDetailsDialogService {
     submit: (transaction: TransactionCreate) => Promise<void>,
     withdrawalRealization?: WithdrawalRealizationContext | null,
   ): Promise<TransactionCreate | undefined> {
-    const data: CreateAllocatedTransactionDialogData = {
+    const data: CreateAllocatedTransactionData = {
       budgetLine,
       ...budgetPeriod,
       submit,
