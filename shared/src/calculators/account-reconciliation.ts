@@ -22,9 +22,8 @@ import type {
   SupportedCurrency,
   Transaction,
 } from '../../schemas.js';
-import { moneyDifference } from '../money.js';
+import { CENTS_PER_UNIT, moneyDifference, toCents, toUnits } from '../money.js';
 import { movementSide } from './account-sides.js';
-import { toCents, toUnits } from './account-value.js';
 import { BudgetFormulas } from './budget-formulas.js';
 import {
   movementEffect,
@@ -39,8 +38,6 @@ import {
 const ACCOUNT_AMOUNT_PATTERN = /^(-?)(\d{1,9})(?:[.,](\d{1,2}))?$/;
 // Pasted from a banking app, an overdraft often carries the typographic minus.
 const TYPOGRAPHIC_MINUS = /−/g;
-const CENTS_PER_UNIT = 100;
-
 export type AccountAmount =
   | { readonly status: 'blank' }
   | { readonly status: 'invalid' }
@@ -110,7 +107,7 @@ export function reconciliationVerdict(
   totalCents: number,
   realizedBalance: number,
 ): ReconciliationVerdict {
-  const gap = moneyDifference(totalCents / CENTS_PER_UNIT, realizedBalance);
+  const gap = moneyDifference(toUnits(totalCents), realizedBalance);
   if (gap === 0) return { kind: 'upToDate' };
   return gap > 0
     ? { kind: 'income', amount: gap }

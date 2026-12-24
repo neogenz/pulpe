@@ -1,4 +1,12 @@
-const CENTS_PER_UNIT = 100;
+export const CENTS_PER_UNIT = 100;
+
+export function toCents(amount: number): number {
+  return Math.round(amount * CENTS_PER_UNIT);
+}
+
+export function toUnits(cents: number): number {
+  return cents === 0 ? 0 : cents / CENTS_PER_UNIT;
+}
 
 /** Returns `left - right`, quantized to the nearest cent. */
 export function moneyDifference(left: number, right: number): number {

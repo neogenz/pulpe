@@ -1,7 +1,7 @@
 /**
  * BUDGET FORMULAS TESTS - Tests exhaustifs des calculs métier
  *
- * Validation des formules SPECS.md section 3 "Modèle de Calcul"
+ * Validation du modèle de calcul (docs/BUSINESS_RULES.md)
  * Tests appliqués côté frontend ET backend
  */
 

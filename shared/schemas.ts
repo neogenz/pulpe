@@ -17,7 +17,7 @@ export const PAY_DAY_MIN = 1;
 export const PAY_DAY_MAX = 31;
 
 /**
- * ENUMS - Types métier selon SPECS.md section 2
+ * ENUMS - Types métier. Les invariants transverses vivent dans docs/BUSINESS_RULES.md.
  */
 
 /**
@@ -33,12 +33,11 @@ export type TransactionRecurrence = z.infer<typeof transactionRecurrenceSchema>;
 /**
  * TRANSACTION KIND - Types de flux financiers
  *
- * Selon SPECS.md section 2 "Types de Flux Financiers":
  * - 'income' : Entrée d'argent dans le budget mensuel
  * - 'expense' : Sortie d'argent du budget (hors épargne)
  * - 'saving' : Épargne - traitée comme expense pour forcer la budgétisation
  *
- * Note importante SPECS: "Le saving est volontairement traité comme une expense
+ * Note : "Le saving est volontairement traité comme une expense
  * dans les calculs pour forcer l'utilisateur à 'budgéter' son épargne"
  */
 export const transactionKindSchema = z.enum(['income', 'expense', 'saving']);
@@ -123,13 +122,12 @@ export const exchangeRateWirePositive = exchangeRateWire.pipe(
 /**
  * BUDGET - Instance mensuelle d'un template
  *
- * Selon SPECS.md section 2 "Concepts Métier":
  * - **Budget** : Instance mensuelle créée à partir d'un template, modifiable indépendamment
  * - Contient les Budget Lines (prévisions) et les Transactions (réelles)
- * - **ending_balance** : Stocké en base, calculé selon la formule SPECS
+ * - **ending_balance** : Stocké en base, calculé par le backend
  * - Formule: ending_balance = (income + rollover) - (expenses + savings)
  *
- * Architecture de chaînage (SPECS section 3):
+ * Architecture de chaînage :
  * - Mois M+1 : rollover = ending_balance_from_M
  * - Premier mois : rollover = 0
  */
@@ -140,11 +138,11 @@ export const budgetSchema = z.object({
   description: z.string().max(500),
   userId: z.uuid().optional(),
   templateId: z.uuid(),
-  // ending_balance : STOCKÉ en base selon SPECS.md section 3
+  // ending_balance : STOCKÉ en base
   // Calculé par le backend, pas par le frontend
   endingBalance: z.coerce.number().nullable().optional(),
   // rollover : CALCULÉ par le backend, pas persisté en base
-  // Report du mois précédent selon formule SPECS rollover_M = ending_balance_M-1
+  // Report du mois précédent : rollover_M = ending_balance_M-1
   rollover: z.number().optional(),
   // remaining : CALCULÉ par le backend pour la liste des budgets
   // Formule: remaining = (totalIncome + rollover) - totalExpenses
@@ -972,7 +970,6 @@ export type BudgetDeletionImpact = z.infer<typeof budgetDeletionImpactSchema>;
 /**
  * BUDGET LINE - Ligne budgétaire planifiée
  *
- * Selon SPECS.md section 2 "Concepts Métier":
  * - **Budget Line** : Ligne de budget PLANIFIÉE (income, expense ou saving)
  * - Représente ce qui est prévu/attendu dans le budget (ex: salaire mensuel, loyer)
  * - S'oppose aux **Transactions** qui sont les opérations RÉELLES saisies
@@ -1514,17 +1511,6 @@ export type BudgetLineSavingsWithdrawalDeleteQuery = z.infer<
   typeof budgetLineSavingsWithdrawalDeleteQuerySchema
 >;
 
-/**
- * TRANSACTION - Opération réelle saisie par l'utilisateur
- *
- * Selon SPECS.md section 2 "Concepts Métier":
- * - **Transaction** : Opération RÉELLE saisie pour ajuster le budget par rapport au plan
- * - S'AJOUTE aux Budget Lines (ne les remplace pas) - voir RG-005
- * - Exemple: "Restaurant 45 CHF" vient s'ajouter aux dépenses prévues
- * - S'oppose aux **Budget Lines** qui sont les montants planifiés
- *
- * Formule SPECS: expenses = Σ(budget_lines) + Σ(transactions)
- */
 /**
  * TRANSACTION - Opération réelle saisie par l'utilisateur
  *
@@ -2988,7 +2974,7 @@ export const suggestionCreateSchema = z.strictObject({
 export type SuggestionCreate = z.infer<typeof suggestionCreateSchema>;
 
 // ============================================================================
-// MCP agent connector — consent page (OAuth 2.1 authorization on Supabase)
+// MCP agent connector — consent page (OAuth 2.1 authorization, issued by Pulpe)
 // ============================================================================
 
 /** What an agent may do with the vault. Stored on `mcp_connection`, never a JWT claim. */
@@ -2996,7 +2982,7 @@ export const mcpAccessModeSchema = z.enum(['read', 'read_write']);
 export type McpAccessMode = z.infer<typeof mcpAccessModeSchema>;
 
 /**
- * GET /mcp/consent/:authorizationId — the client as declared to Supabase, and
+ * GET /mcp/consent/:authorizationId — the client as it registered, and
  * the host its callback (code and data) goes to, read from the stored request.
  * `redirectHost` stays optional so a web build deployed before its API still
  * opens the consent page.

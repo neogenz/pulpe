@@ -17,7 +17,7 @@
  */
 
 import { BudgetFormulas } from './budget-formulas.js';
-import { moneyDifference } from '../money.js';
+import { moneyDifference, toCents, toUnits } from '../money.js';
 import {
   periodFromIndex,
   periodIndex,
@@ -41,8 +41,6 @@ import {
 
 export type SavingsPlanTimelineMonth = SavingsGoalPlanMonth;
 export type SavingsPlanLine = SavingsPlanTimelineMonth['lines'][number];
-
-const CENTS_PER_UNIT = 100;
 
 function toBudgetFormulaLine(line: LinkedSavingLine) {
   return {
@@ -678,7 +676,7 @@ export function allocateMonthAmountToLines(
     }));
   }
 
-  const totalCents = Math.round(openTarget * CENTS_PER_UNIT);
+  const totalCents = toCents(openTarget);
   const raw = openLines.map((line) => (line.amount / currentSum) * totalCents);
   const floors = raw.map((value) => Math.floor(value));
   let remainderCents = totalCents - floors.reduce((sum, v) => sum + v, 0);
@@ -695,6 +693,6 @@ export function allocateMonthAmountToLines(
 
   return openLines.map((line, index) => ({
     budgetLineId: line.budgetLineId,
-    amount: cents[index] / CENTS_PER_UNIT,
+    amount: toUnits(cents[index]),
   }));
 }

@@ -10,12 +10,10 @@
   "types": "./dist/esm/index.d.ts",
   "scripts": {
     "clean": "rm -rf dist",
-    "build": "pnpm run clean && pnpm run build:esm",
-    "build:esm": "tsc -p tsconfig.esm.json",
+    "build": "pnpm run clean && tsc -p tsconfig.esm.json",
     "watch": "tsc -p tsconfig.esm.json --watch",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage",
     "format": "prettier --write \"**/*.{ts,json}\"",
     "format:check": "prettier --check \"**/*.{ts,json}\"",
     "type-check": "tsc -p tsconfig.esm.json --noEmit",

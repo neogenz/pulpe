@@ -11,7 +11,6 @@
   "scripts": {
     "postinstall": "lefthook install",
     "dev": "turbo dev",
-    "dev:shared": "turbo dev --filter=pulpe-shared",
     "dev:frontend": "turbo start --filter=pulpe-frontend",
     "dev:backend": "turbo build --filter=pulpe-shared && cd backend-nest && bun run dev",
     "dev:android": "turbo dev --filter=pulpe-android",
@@ -50,7 +49,6 @@
     "deps:check:frontend": "madge --circular frontend/projects/webapp/src/app --extensions ts --ts-config frontend/projects/webapp/tsconfig.app.json",
     "deps:check:android": "madge --circular android/src --extensions ts,tsx --ts-config android/tsconfig.json",
     "shared:watch": "turbo watch --filter=pulpe-shared",
-    "shared:build": "turbo build --filter=pulpe-shared",
     "dev:frontend-only": "turbo dev --filter=pulpe-frontend",
     "dev:backend-only": "turbo build --filter=pulpe-shared && cd backend-nest && bun run dev",
     "changeset": "changeset",

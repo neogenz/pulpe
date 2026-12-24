@@ -1,7 +1,7 @@
 # CLAUDE.md - Shared
 
 ```bash
-pnpm run build       # clean + build:esm
+pnpm run build       # clean + tsc
 pnpm run test        # vitest run (test:watch for watch mode)
 ```
 

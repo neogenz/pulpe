@@ -1,21 +1,18 @@
 /**
  * @fileoverview BUDGET FORMULAS - Single Source of Truth pour les calculs métier
  *
- * Implémentation des formules SPECS.md section 3 "Modèle de Calcul"
+ * Modèle de calcul des budgets (invariants : docs/BUSINESS_RULES.md).
  * Fonctions pures, testables, réutilisables côté frontend ET backend
  *
  * MIROIR SWIFT : `ios/Pulpe/Domain/Formulas/BudgetFormulas.swift`. Toute modif
  * ici se fait aussi là-bas, tests inclus, même commit — rien ne casse le build
  * quand les deux divergent (voir `.claude/rules/00-architecture/formula-mirrors-ts-swift.md`).
  *
- * Formules SPECS (avec logique d'enveloppe):
+ * Formules (avec logique d'enveloppe):
  * - Pour chaque ligne: effective = max(line.amount, consumed_matching_txs)
  * - available_M = income_M + rollover_M
  * - ending_balance_M = available_M - expenses_M
  * - remaining_M = ending_balance_M
- *
- * NOTE: L'import utilise l'extension .js (pas .ts) - exigence ESM Node.js
- * Voir shared/README.md section "Résolution des Modules ESM"
  */
 
 import type { TransactionKind } from '../../schemas.js';
@@ -84,7 +81,7 @@ export interface TemplateTotals {
 }
 
 /**
- * Classe contenant toutes les formules métier selon SPECS
+ * Classe contenant toutes les formules métier
  * Toutes les méthodes sont statiques et pures (pas d'effets de bord)
  */
 export class BudgetFormulas {
@@ -305,7 +302,7 @@ export class BudgetFormulas {
 
   /**
    * Calcule le montant disponible total
-   * Formule SPECS: available_M = income_M + rollover_M
+   * Formule : available_M = income_M + rollover_M
    *
    * @param totalIncome - Revenus totaux calculés
    * @param rollover - Report du mois précédent (peut être négatif)
@@ -316,8 +313,8 @@ export class BudgetFormulas {
   }
 
   /**
-   * Calcule le ending balance selon les SPECS
-   * Formule SPECS: ending_balance_M = available_M - expenses_M
+   * Calcule le ending balance du mois
+   * Formule : ending_balance_M = available_M - expenses_M
    *
    * @param available - Montant disponible total
    * @param totalExpenses - Dépenses totales calculées

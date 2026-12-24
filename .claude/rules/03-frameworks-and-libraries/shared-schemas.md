@@ -83,6 +83,8 @@ exchangeRate: exchangeRateWire.nullable().optional(); // read path
 exchangeRate: exchangeRateWirePositive.optional(); // create path
 ```
 
+An amount that carries FX metadata spreads `...fxReadShape` or `...fxWriteShape` (currencies and rate) instead of repeating these fields.
+
 Defined as `z.union([z.number(), z.string().transform(...)])` — boolean + array inputs rejected at schema boundary. Tests: `shared/src/exchange-rate-coercion.spec.ts`.
 
 **Rule of thumb:** column stores multiplier/rate/ratio (FX, yield, coefficient) → narrow wire pattern. Column stores amount (validated downstream) → `z.coerce.number()` fine.
