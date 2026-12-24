@@ -8,34 +8,16 @@ Angular. La version installée et son API publique sont définies dans
 
 ```text
 Component → Store route-scoped → API singleton → ApiClient → HTTP
-                                  └─ DataCache
+                  └────→ MoneyCache
 ```
 
-- L'API de domaine possède le `DataCache`, afin qu'il survive à la navigation.
-- Le store possède les resources, les sélecteurs et les mutations de l'écran.
+- `MoneyCache` garde les mois, les modèles, les objectifs et les comptes : le serveur calcule
+  chacun à partir des autres, donc une écriture les périme tous d'un seul appel.
+- Une donnée dont rien d'autre ne dépend (tags, réglages, taux de change, connexions) garde son
+  propre `DataCache`, dans son API.
+- Une clé a une seule fonction de lecture, à côté de son API : deux écrans ne peuvent pas ranger
+  deux formes sous la même clé.
 - `ApiClient` reste l'unique frontière HTTP et valide les réponses avec Zod.
-
-```typescript
-@Service()
-export class OrdersApi {
-  readonly cache = new DataCache({
-    name: 'orders',
-    staleTime: 30_000,
-    expireTime: 300_000,
-  });
-}
-
-@Service({ autoProvided: false })
-export class OrdersStore {
-  readonly #api = inject(OrdersApi);
-
-  readonly orders = cachedResource({
-    cache: this.#api.cache,
-    cacheKey: ['orders', 'list'],
-    loader: () => this.#api.getAll$(),
-  });
-}
-```
 
 ## Fraîcheur
 
@@ -48,17 +30,13 @@ pas. `clear()` est réservé au vidage complet. Les clés suivent
 `['domain', 'scope', ...identifiers]`.
 
 Afficher un spinner uniquement pour `isInitialLoading()`. Une revalidation SWR conserve les
-données visibles.
+données visibles, sous la barre de chargement du haut de page.
 
-## Mutations
+## Écritures
 
-Utiliser `cachedMutation()` lorsque l'écriture et ses invalidations tiennent dans ce contrat.
-`mutate()` ne rejette pas : le résultat vaut `undefined` en cas d'erreur et le détail se lit
-dans le signal `error`. Une mise à jour optimiste doit restaurer ou recharger l'état en cas
-d'échec.
-
-Une invalidation transversale doit viser le préfixe réellement partagé. Ne pas recréer de
-service d'invalidation ou de signal de version autour de `DataCache`.
+Une écriture est une méthode `async` qui lève une erreur. Après l'accord du serveur, elle appelle
+`cache.written()`, ou `cache.checked()` pour un pointage. L'écran affiche le refus : dans un toast
+avec `toasts.attempt()`, dans le formulaire s'il est encore ouvert.
 
 ## Exceptions
 
@@ -66,6 +44,5 @@ Une resource Angular nue reste adaptée à une recherche ponctuelle ou à un flu
 pas survivre à la navigation. Un store de données métier persistant utilise le cache.
 
 Les règles d'édition détaillées vivent dans
-`.claude/rules/03-frameworks-and-libraries/angular-cache-swr.md` et
-`angular-store-pattern.md`; les définitions TypeScript installées de `ngx-ziflux` tranchent
-en cas de divergence.
+`.claude/rules/03-frameworks-and-libraries/angular-store-pattern.md`; les définitions
+TypeScript installées de `ngx-ziflux` tranchent en cas de divergence.

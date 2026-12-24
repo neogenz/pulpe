@@ -94,10 +94,12 @@ const adapter = TestBed.inject(DateAdapter);
 
 ## Never hand-roll a DataCache double
 
-`createMockDataCache()` in `core/testing/test-utils.ts` tracks the `ngx-ziflux` `DataCache`
-surface. A hand-rolled object compiles today and drifts on the next upgrade, so the spec goes
-green while the real cache has moved. `pnpm typecheck:spec` is the only gate that compiles
-spec files — plain `pnpm typecheck` will not see the break.
+Use the real cache (`TestBed.inject(MoneyCache)`) over a fake API that returns `of(...)`: a double
+never expires and never goes stale, so it hides exactly the bugs a cache brings. Assert what the
+user gets ("a second read asks the server again"), not that `invalidate` was called.
+
+`pnpm typecheck:spec` is the only gate that compiles spec files — plain `pnpm typecheck` will not
+see a break there.
 
 ## Specs read `shared/` as built, not as source
 
@@ -114,7 +116,7 @@ spec files — plain `pnpm typecheck` will not see the break.
 | Share mutable state between tests | Reset in `beforeEach` |
 | `vi.mock()` / `vi.spyOn()` on a `@core` module | An `InjectionToken` seam, provided in TestBed |
 | `TestBed.inject()` for a component-scoped provider | `fixture.debugElement.injector.get()` |
-| A hand-written `DataCache` mock | `createMockDataCache()` |
+| A `DataCache` double | The real `MoneyCache` over a fake API |
 | Magic strings/numbers | Constants or factory functions |
 | Comments explaining a test | A self-explanatory test name |
 | `any` in test code | Proper types |
