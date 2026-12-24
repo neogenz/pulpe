@@ -93,62 +93,26 @@ struct TransactionExistsResponse: Decodable, Sendable {
 
 struct TransactionCreate: Encodable {
     let budgetId: String
-    let budgetLineId: String?
     let name: String
     let amount: Decimal
     let kind: TransactionKind
-    let transactionDate: Date?
-    let category: String?
-    let checkedAt: Date?
-    let originalAmount: Decimal?
-    let originalCurrency: SupportedCurrency?
-    let targetCurrency: SupportedCurrency?
-    let exchangeRate: Decimal?
-    let tagIds: [String]?
+    var budgetLineId: String?
+    var transactionDate: Date?
+    var category: String?
+    var checkedAt: Date?
+    var originalAmount: Decimal?
+    var originalCurrency: SupportedCurrency?
+    var targetCurrency: SupportedCurrency?
+    var exchangeRate: Decimal?
+    var tagIds: [String]?
     /// Only ever set at creation (PUL-329). The origin is immutable afterwards,
     /// so `TransactionUpdate` deliberately has no counterpart.
-    let sourceSavingsGoalId: String?
+    var sourceSavingsGoalId: String?
     /// Tri-state (PUL-378): `.none` omits the key (the server applies the default account),
     /// `.some(nil)` sends `null` (« Aucun »), `.some(id)` sets it.
-    let accountId: String??
+    var accountId: String??
     /// Counterpart net-worth account of a free movement (PUL-396).
-    let assetId: String?
-
-    init(
-        budgetId: String,
-        name: String,
-        amount: Decimal,
-        kind: TransactionKind,
-        budgetLineId: String? = nil,
-        transactionDate: Date? = nil,
-        category: String? = nil,
-        checkedAt: Date? = nil,
-        originalAmount: Decimal? = nil,
-        originalCurrency: SupportedCurrency? = nil,
-        targetCurrency: SupportedCurrency? = nil,
-        exchangeRate: Decimal? = nil,
-        tagIds: [String]? = nil,
-        sourceSavingsGoalId: String? = nil,
-        accountId: String?? = nil,
-        assetId: String? = nil
-    ) {
-        self.budgetId = budgetId
-        self.budgetLineId = budgetLineId
-        self.name = name
-        self.amount = amount
-        self.kind = kind
-        self.transactionDate = transactionDate
-        self.category = category
-        self.checkedAt = checkedAt
-        self.originalAmount = originalAmount
-        self.originalCurrency = originalCurrency
-        self.targetCurrency = targetCurrency
-        self.exchangeRate = exchangeRate
-        self.tagIds = tagIds
-        self.sourceSavingsGoalId = sourceSavingsGoalId
-        self.accountId = accountId
-        self.assetId = assetId
-    }
+    var assetId: String?
 }
 
 struct TransactionUpdate: Encodable {

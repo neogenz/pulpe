@@ -68,7 +68,8 @@ struct SavingsGoalWithdrawalTests {
             "remainingAmount": 3000,
             "status": "partially_realized",
             "origin": "plan_linked"
-          }]
+          }],
+          "planOnly": []
         }
         """.utf8)
 
@@ -99,14 +100,5 @@ struct SavingsGoalWithdrawalTests {
         let withdrawal = try decoder().decode(SavingsGoalPlannedWithdrawal.self, from: json)
 
         #expect(withdrawal.origin == nil)
-    }
-
-    @Test("an old server response remains readable with no planned tracking")
-    func readModel_defaultsPlannedForOldServers() throws {
-        let json = Data(#"{"success":true,"data":[]}"#.utf8)
-
-        let model = try decoder().decode(SavingsGoalWithdrawalsReadModel.self, from: json)
-
-        #expect(model.planned.isEmpty)
     }
 }

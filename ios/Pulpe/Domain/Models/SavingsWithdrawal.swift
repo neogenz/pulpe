@@ -24,33 +24,11 @@ struct SavingsWithdrawalCreate: Encodable, Sendable {
     let amount: Decimal
     let incomeName: String
     let savingName: String
-    let groupId: String
-    let originalAmount: Decimal?
-    let originalCurrency: SupportedCurrency?
-    let targetCurrency: SupportedCurrency?
-    let exchangeRate: Decimal?
-
-    init(
-        budgetId: String,
-        amount: Decimal,
-        incomeName: String,
-        savingName: String,
-        groupId: String = UUID().uuidString.lowercased(),
-        originalAmount: Decimal? = nil,
-        originalCurrency: SupportedCurrency? = nil,
-        targetCurrency: SupportedCurrency? = nil,
-        exchangeRate: Decimal? = nil
-    ) {
-        self.budgetId = budgetId
-        self.amount = amount
-        self.incomeName = incomeName
-        self.savingName = savingName
-        self.groupId = groupId
-        self.originalAmount = originalAmount
-        self.originalCurrency = originalCurrency
-        self.targetCurrency = targetCurrency
-        self.exchangeRate = exchangeRate
-    }
+    var groupId = UUID().uuidString.lowercased()
+    var originalAmount: Decimal?
+    var originalCurrency: SupportedCurrency?
+    var targetCurrency: SupportedCurrency?
+    var exchangeRate: Decimal?
 }
 
 /// Scope of a grouped savings-withdrawal deletion (PUL-292, CA9) —

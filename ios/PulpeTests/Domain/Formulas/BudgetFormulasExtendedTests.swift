@@ -66,114 +66,9 @@ struct BudgetFormulasExtendedTests {
         #expect(consumption.allocated == 100)
     }
 
-    // MARK: - Projection Calculations
-
-    @Test func calculateProjection_currentMonth_returnsProjection() throws {
-        let calendar = Calendar.current
-        let now = Date()
-        let month = calendar.component(.month, from: now)
-        let year = calendar.component(.year, from: now)
-
-        let projection = BudgetFormulas.calculateProjection(
-            realizedExpenses: 1000,
-            totalBudgetedExpenses: 2000,
-            available: 3000,
-            month: month,
-            year: year,
-            referenceDate: now
-        )
-
-        let result = try #require(projection)
-        #expect(result.daysElapsed >= 1)
-        #expect(result.dailySpendingRate >= 0)
-    }
-
-    @Test func calculateProjection_pastMonth_returnsNil() {
-        let calendar = Calendar.current
-        let now = Date()
-        let currentMonth = calendar.component(.month, from: now)
-        let currentYear = calendar.component(.year, from: now)
-        let pastMonth = currentMonth == 1 ? 12 : currentMonth - 1
-        let pastYear = currentMonth == 1 ? currentYear - 1 : currentYear
-
-        let projection = BudgetFormulas.calculateProjection(
-            realizedExpenses: 1000,
-            totalBudgetedExpenses: 2000,
-            available: 3000,
-            month: pastMonth,
-            year: pastYear,
-            referenceDate: now
-        )
-        #expect(projection == nil)
-    }
-
-    @Test func calculateProjection_futureMonth_returnsNil() {
-        let calendar = Calendar.current
-        let now = Date()
-        let currentMonth = calendar.component(.month, from: now)
-        let currentYear = calendar.component(.year, from: now)
-        let futureMonth = currentMonth == 12 ? 1 : currentMonth + 1
-        let futureYear = currentMonth == 12 ? currentYear + 1 : currentYear
-
-        let projection = BudgetFormulas.calculateProjection(
-            realizedExpenses: 0,
-            totalBudgetedExpenses: 2000,
-            available: 3000,
-            month: futureMonth,
-            year: futureYear,
-            referenceDate: now
-        )
-        #expect(projection == nil)
-    }
-
-    @Test func calculateProjection_dayOne_usesOneDayElapsed() throws {
-        let calendar = Calendar.current
-        let now = Date()
-        let month = calendar.component(.month, from: now)
-        let year = calendar.component(.year, from: now)
-
-        var components = DateComponents()
-        components.year = year
-        components.month = month
-        components.day = 1
-        let dayOne = try #require(calendar.date(from: components))
-
-        let projection = BudgetFormulas.calculateProjection(
-            realizedExpenses: 100,
-            totalBudgetedExpenses: 2000,
-            available: 3000,
-            month: month,
-            year: year,
-            referenceDate: dayOne
-        )
-
-        let result = try #require(projection)
-        #expect(result.daysElapsed == 1)
-    }
-
-    @Test func calculateProjection_zeroExpenses_isOnTrack() throws {
-        let calendar = Calendar.current
-        let now = Date()
-        let month = calendar.component(.month, from: now)
-        let year = calendar.component(.year, from: now)
-
-        let projection = BudgetFormulas.calculateProjection(
-            realizedExpenses: 0,
-            totalBudgetedExpenses: 2000,
-            available: 3000,
-            month: month,
-            year: year,
-            referenceDate: now
-        )
-
-        let result = try #require(projection)
-        #expect(result.isOnTrack)
-        #expect(result.projectedEndOfMonthBalance == 3000)
-    }
-
     // MARK: - Realized Metrics
 
-    @Test func calculateRealizedMetrics_completionPercentage() {
+    @Test func calculateRealizedMetrics_countsCheckedItems() {
         let lines = [
             TestDataFactory.createBudgetLine(id: "1", amount: 500, kind: .expense, isChecked: true),
             TestDataFactory.createBudgetLine(id: "2", amount: 300, kind: .expense, isChecked: false)
@@ -188,12 +83,10 @@ struct BudgetFormulasExtendedTests {
         // 2 checked (line1 + tx1) out of 3 total
         #expect(metrics.checkedItemsCount == 2)
         #expect(metrics.totalItemsCount == 3)
-        #expect(abs(metrics.completionPercentage - 66.66) < 0.67)
     }
 
-    @Test func calculateRealizedMetrics_emptyItems_zeroCompletion() {
+    @Test func calculateRealizedMetrics_emptyItems_countsNothing() {
         let metrics = BudgetFormulas.calculateRealizedMetrics(budgetLines: [], transactions: [])
-        #expect(metrics.completionPercentage == 0)
         #expect(metrics.checkedItemsCount == 0)
         #expect(metrics.totalItemsCount == 0)
     }

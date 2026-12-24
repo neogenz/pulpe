@@ -28,27 +28,13 @@ extension UserSettings {
 
 /// Request body for PUT /users/settings
 struct UpdateUserSettings: Codable, Sendable {
-    let payDayOfMonth: Int?
-    let currency: SupportedCurrency?
-    let showCurrencySelector: Bool?
-    let locale: SupportedLocale?
-    /// Tri-state: `.none` omits the key, `.some(nil)` sends `null` (« Aucun »).
-    let defaultAccountId: String??
-
     /// Every field defaults to `nil` so the synthesized `Encodable` omits the keys the
     /// caller did not set — that is what keeps a PUT from resetting the preferences it
     /// was not asked to touch.
-    init(
-        payDayOfMonth: Int? = nil,
-        currency: SupportedCurrency? = nil,
-        showCurrencySelector: Bool? = nil,
-        locale: SupportedLocale? = nil,
-        defaultAccountId: String?? = nil
-    ) {
-        self.payDayOfMonth = payDayOfMonth
-        self.currency = currency
-        self.showCurrencySelector = showCurrencySelector
-        self.locale = locale
-        self.defaultAccountId = defaultAccountId
-    }
+    var payDayOfMonth: Int?
+    var currency: SupportedCurrency?
+    var showCurrencySelector: Bool?
+    var locale: SupportedLocale?
+    /// Tri-state: `.none` omits the key, `.some(nil)` sends `null` (« Aucun »).
+    var defaultAccountId: String??
 }

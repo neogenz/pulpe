@@ -31,54 +31,20 @@ enum SpreadAmountKind: String, Encodable, Sendable {
 struct BudgetLineSpreadCreate: Encodable, Sendable {
     let name: String
     let kind: TransactionKind
-    let savingsGoalId: String?
-    let assetId: String?
+    var savingsGoalId: String?
+    var assetId: String?
     /// Tri-state (PUL-378), see `TransactionCreate.accountId`.
-    let accountId: String??
-    let mode: SpreadAmountKind
+    var accountId: String??
+    var mode = SpreadAmountKind.perMonth
     let months: [SpreadMonthRef]
-    let perMonthAmount: Decimal?
-    let perMonthOriginalAmount: Decimal?
-    let totalAmount: Decimal?
-    let totalOriginalAmount: Decimal?
-    let originalCurrency: SupportedCurrency?
-    let targetCurrency: SupportedCurrency?
-    let exchangeRate: Decimal?
-    let spreadGroupId: String
-
-    init(
-        name: String,
-        kind: TransactionKind,
-        savingsGoalId: String? = nil,
-        assetId: String? = nil,
-        accountId: String?? = nil,
-        mode: SpreadAmountKind = .perMonth,
-        months: [SpreadMonthRef],
-        perMonthAmount: Decimal? = nil,
-        perMonthOriginalAmount: Decimal? = nil,
-        totalAmount: Decimal? = nil,
-        totalOriginalAmount: Decimal? = nil,
-        originalCurrency: SupportedCurrency? = nil,
-        targetCurrency: SupportedCurrency? = nil,
-        exchangeRate: Decimal? = nil,
-        spreadGroupId: String = UUID().uuidString.lowercased()
-    ) {
-        self.name = name
-        self.kind = kind
-        self.savingsGoalId = savingsGoalId
-        self.assetId = assetId
-        self.accountId = accountId
-        self.mode = mode
-        self.months = months
-        self.perMonthAmount = perMonthAmount
-        self.perMonthOriginalAmount = perMonthOriginalAmount
-        self.totalAmount = totalAmount
-        self.totalOriginalAmount = totalOriginalAmount
-        self.originalCurrency = originalCurrency
-        self.targetCurrency = targetCurrency
-        self.exchangeRate = exchangeRate
-        self.spreadGroupId = spreadGroupId
-    }
+    var perMonthAmount: Decimal?
+    var perMonthOriginalAmount: Decimal?
+    var totalAmount: Decimal?
+    var totalOriginalAmount: Decimal?
+    var originalCurrency: SupportedCurrency?
+    var targetCurrency: SupportedCurrency?
+    var exchangeRate: Decimal?
+    var spreadGroupId = UUID().uuidString.lowercased()
 }
 
 /// One target month for a total-preserving "lisser un existant" (PUL-17 v1.1).
