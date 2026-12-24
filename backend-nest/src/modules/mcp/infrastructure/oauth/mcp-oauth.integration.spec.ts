@@ -1055,15 +1055,25 @@ describe.skipIf(!IS_DEDICATED_INTEGRATION_RUN)(
           );
           const identity =
             kind === 'movement' ? { movementId: id } : { forecastId: id };
-          const path = `/api/v1/${kind === 'movement' ? 'transactions' : 'budget-lines'}/${id}`;
-          const read = async () =>
-            (
+          // A forecast has no read route of its own: it comes with its month.
+          const path =
+            kind === 'movement'
+              ? `/api/v1/transactions/${id}`
+              : `/api/v1/budgets/${owner.budgetId}/details`;
+          const read = async () => {
+            const { data } = (
               await request(app.getHttpServer())
                 .get(path)
                 .auth(owner.token, { type: 'bearer' })
                 .set('X-Client-Key', clientKey)
                 .expect(200)
-            ).body.data;
+            ).body;
+            return kind === 'movement'
+              ? data
+              : (data.budgetLines as BudgetLine[]).find(
+                  (line) => line.id === id,
+                )!;
+          };
           expect(await read()).toMatchObject({
             amount: 94,
             originalAmount: 100,
