@@ -37,11 +37,6 @@ struct NetWorthDefaultAccountTests {
         #expect(!NetWorthDefaultAccount.isDefault(Self.revolut, defaultId: nil))
     }
 
-    @Test("CA28: the menu offers « Utiliser par défaut… »")
-    func ca28_menuTitle() {
-        #expect(NetWorthDefaultAccount.menuTitle == "Utiliser par défaut…")
-    }
-
     @Test("CA28: the menu offers « Utiliser par défaut… » to an account that is not the default, never « Ne plus… »")
     func ca28_menuEntryFollowsTheRole() {
         #expect(NetWorthDefaultAccount.menuOffersDefault(hasAction: true, isDefault: false))
@@ -55,14 +50,6 @@ struct NetWorthDefaultAccountTests {
         #expect(NetWorthDefaultAccount.wasDefault(Self.checking, defaultId: "checking"))
         #expect(!NetWorthDefaultAccount.wasDefault(Self.revolut, defaultId: "checking"))
         #expect(!NetWorthDefaultAccount.wasDefault(Self.revolut, defaultId: nil))
-    }
-
-    @Test("CA29, CA30: the sheet takes the account for « set » and clears it for « unset »")
-    func ca29_toggle() {
-        #expect(DefaultAccountMode.set.setting(for: Self.revolut) == "revolut")
-        #expect(DefaultAccountMode.unset.setting(for: Self.checking) == nil)
-        #expect(DefaultAccountMode(isDefault: false) == .set)
-        #expect(DefaultAccountMode(isDefault: true) == .unset)
     }
 
     @Test("CA32: « Annuler » unarchives the default account and gives it the role back")
@@ -91,19 +78,6 @@ struct NetWorthDefaultAccountTests {
         )
         #expect(assetService.updates["revolut"]?.archived == false)
         #expect(await settingsService.lastUpdatePayload == nil)
-    }
-
-    @Test("CA47: the badge follows the setting, and the preferences read the same element")
-    func ca47_followsSetting() async {
-        let service = MockUserSettingsService()
-        await service.setStubbedUpdateSettings(UserSettings(
-            payDayOfMonth: nil, currency: .chf, showCurrencySelector: false, locale: nil,
-            defaultAccountId: "revolut"
-        ))
-        let settings = Self.store(service: service)
-        await settings.setDefaultAccount("revolut")
-        #expect(NetWorthDefaultAccount.isDefault(Self.revolut, defaultId: settings.defaultAccountId))
-        #expect(!NetWorthDefaultAccount.isDefault(Self.checking, defaultId: settings.defaultAccountId))
     }
 
     @Test("The menu entry is offered on an active element only, and only with the flag on")

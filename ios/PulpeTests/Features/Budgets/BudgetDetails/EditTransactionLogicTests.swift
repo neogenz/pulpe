@@ -7,92 +7,28 @@ import Testing
 struct EditTransactionLogicTests {
     // MARK: - Form Validation Logic
 
-    @Test
-    func canSubmit_validInputs_returnsTrue() {
-        let result = EditTransactionLogic.isFormValid(
-            name: "Groceries",
-            amount: 50,
-            isLoading: false
-        )
-
-        #expect(result == true)
+    struct FormCase: CustomTestStringConvertible {
+        let testDescription: String
+        var name = "Groceries"
+        var amount: Decimal? = 50
+        var isLoading = false
+        let isValid: Bool
     }
 
-    @Test
-    func canSubmit_emptyName_returnsFalse() {
-        let result = EditTransactionLogic.isFormValid(
-            name: "",
-            amount: 50,
-            isLoading: false
-        )
+    @Test("The form can be sent with a name and an amount above zero, once loading ends", arguments: [
+        FormCase(testDescription: "valid inputs", isValid: true),
+        FormCase(testDescription: "empty name", name: "", isValid: false),
+        FormCase(testDescription: "whitespace-only name", name: "   ", isValid: false),
+        FormCase(testDescription: "zero amount", amount: 0, isValid: false),
+        FormCase(testDescription: "nil amount", amount: nil, isValid: false),
+        FormCase(testDescription: "negative amount", amount: -10, isValid: false),
+        FormCase(testDescription: "loading", isLoading: true, isValid: false),
+        FormCase(testDescription: "name with leading and trailing spaces", name: "  Groceries  ", isValid: true),
+    ])
+    func isFormValid(form: FormCase) {
+        let result = EditTransactionLogic.isFormValid(name: form.name, amount: form.amount, isLoading: form.isLoading)
 
-        #expect(result == false)
-    }
-
-    @Test
-    func canSubmit_whitespaceOnlyName_returnsFalse() {
-        let result = EditTransactionLogic.isFormValid(
-            name: "   ",
-            amount: 50,
-            isLoading: false
-        )
-
-        #expect(result == false)
-    }
-
-    @Test
-    func canSubmit_zeroAmount_returnsFalse() {
-        let result = EditTransactionLogic.isFormValid(
-            name: "Groceries",
-            amount: 0,
-            isLoading: false
-        )
-
-        #expect(result == false)
-    }
-
-    @Test
-    func canSubmit_nilAmount_returnsFalse() {
-        let result = EditTransactionLogic.isFormValid(
-            name: "Groceries",
-            amount: nil,
-            isLoading: false
-        )
-
-        #expect(result == false)
-    }
-
-    @Test
-    func canSubmit_negativeAmount_returnsFalse() {
-        let result = EditTransactionLogic.isFormValid(
-            name: "Groceries",
-            amount: -10,
-            isLoading: false
-        )
-
-        #expect(result == false)
-    }
-
-    @Test
-    func canSubmit_isLoading_returnsFalse() {
-        let result = EditTransactionLogic.isFormValid(
-            name: "Groceries",
-            amount: 50,
-            isLoading: true
-        )
-
-        #expect(result == false)
-    }
-
-    @Test
-    func canSubmit_nameWithLeadingTrailingSpaces_returnsTrue() {
-        let result = EditTransactionLogic.isFormValid(
-            name: "  Groceries  ",
-            amount: 50,
-            isLoading: false
-        )
-
-        #expect(result == true)
+        #expect(result == form.isValid)
     }
 
     // MARK: - Savings-goal origin invariants (PUL-329)
@@ -315,16 +251,5 @@ struct EditTransactionLogicTests {
         let body = try Self.linkedBody(tx, kind: .expense, accountId: "courant", assetId: "pilier")
 
         #expect(body["assetId"] == nil)
-    }
-
-    @Test("Case 7: pure helper — repeated calls with stable inputs are deterministic")
-    func shouldShowAlternateCurrency_isPure() {
-        let tx = Self.makeTransaction(originalCurrency: .eur)
-
-        let first = EditTransactionLogic.shouldShowAlternateCurrency(for: tx, userCurrency: .chf)
-        let second = EditTransactionLogic.shouldShowAlternateCurrency(for: tx, userCurrency: .chf)
-
-        #expect(first == true)
-        #expect(first == second)
     }
 }

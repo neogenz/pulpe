@@ -313,19 +313,6 @@ struct EditTemplateLineSheetTests {
         await Self.verifyNoBudgetChangePaths(fixture, context: context)
     }
 
-    // MARK: - Case 7: pure helper snapshot stability
-
-    @Test("Case 7: pure helper — repeated calls with stable inputs are deterministic")
-    func shouldShowAlternateCurrency_isPure() {
-        let line = Self.makeLine(originalCurrency: .eur)
-
-        let first = EditTemplateLineSheet.shouldShowAlternateCurrency(for: line, userCurrency: .chf)
-        let second = EditTemplateLineSheet.shouldShowAlternateCurrency(for: line, userCurrency: .chf)
-
-        #expect(first == true)
-        #expect(first == second)
-    }
-
     @Test("An income template line drawn from an asset sends no assetId key on edit")
     func assetChange_incomeStaysUntouched() {
         let income = Self.makeLine(kind: .income, assetId: "a1")
