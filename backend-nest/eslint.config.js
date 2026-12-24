@@ -2,8 +2,6 @@
 const eslint = require('@eslint/js');
 const tseslint = require('typescript-eslint');
 const nestjsTyped = require('@darraghor/eslint-plugin-nestjs-typed');
-const prettier = require('eslint-plugin-prettier');
-const prettierConfig = require('eslint-config-prettier');
 const boundariesPlugin = require('eslint-plugin-boundaries');
 
 module.exports = tseslint.config(
@@ -19,11 +17,9 @@ module.exports = tseslint.config(
   },
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
-  prettierConfig,
   {
     files: ['src/**/*.ts'],
     plugins: {
-      prettier: prettier,
       boundaries: boundariesPlugin,
     },
     settings: {
@@ -55,9 +51,6 @@ module.exports = tseslint.config(
       ],
     },
     rules: {
-      // === PRETTIER INTEGRATION ===
-      'prettier/prettier': 'error',
-
       // === NESTJS SPECIFIC RULES ===
       // NestJS-typed plugin rules will be added later once we verify available rules
 
@@ -126,6 +119,8 @@ module.exports = tseslint.config(
       'prefer-template': 'error',
       'object-shorthand': 'error',
       'no-unused-private-class-members': 'off',
+      // Prettier breaks a line before `[` when a statement is too long.
+      'no-unexpected-multiline': 'off',
 
       // === NESTJS ARCHITECTURAL RULES ===
       '@typescript-eslint/explicit-function-return-type': 'off', // Trop strict pour les contrôleurs NestJS
