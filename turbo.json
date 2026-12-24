@@ -22,25 +22,14 @@
       "dependsOn": ["^build"]
     },
     "lint": {
-      "dependsOn": ["^build"],
-      "inputs": [
-        "src/**/*.{ts,tsx,js,jsx}",
-        "**/*.{ts,tsx,js,jsx}",
-        "eslint.config.{js,ts}"
-      ]
+      "dependsOn": ["^build"]
     },
     "lint:fix": {
       "dependsOn": ["^build"],
-      "cache": false,
-      "inputs": [
-        "src/**/*.{ts,tsx,js,jsx}",
-        "**/*.{ts,tsx,js,jsx}",
-        "eslint.config.{js,ts}"
-      ]
+      "cache": false
     },
     "test": {
       "dependsOn": ["^build"],
-      "outputs": [],
       "passThroughEnv": [
         "SUPABASE_URL",
         "SUPABASE_ANON_KEY",
@@ -56,30 +45,21 @@
     },
     "test:e2e": {
       "dependsOn": ["^build", "build"],
-      "outputs": ["playwright-report/**", "test-results/**", "e2e-results/**"]
+      "outputs": ["playwright-report/**", "test-results/**"]
     },
     "format": {
-      "outputs": [],
-      "inputs": ["**/*.{ts,tsx,js,jsx,json,md,yml,yaml}"]
+      "cache": false
     },
-    "format:check": {
-      "outputs": [],
-      "inputs": ["**/*.{ts,tsx,js,jsx,json,md,yml,yaml}"]
-    },
+    "format:check": {},
     "type-check": {
       "dependsOn": ["^build"],
-      "outputs": ["*.tsbuildinfo", "out-tsc/**"],
-      "inputs": ["**/*.{ts,tsx}", "tsconfig*.json"]
+      "outputs": ["*.tsbuildinfo", "out-tsc/**"]
     },
     "typecheck:spec": {
-      "dependsOn": ["^build"],
-      "outputs": [],
-      "inputs": ["**/*.{ts,tsx}", "tsconfig*.json"]
+      "dependsOn": ["^build"]
     },
     "typecheck:e2e": {
-      "dependsOn": ["^build"],
-      "outputs": [],
-      "inputs": ["**/*.{ts,tsx}", "tsconfig*.json"]
+      "dependsOn": ["^build"]
     },
     "quality": {
       "dependsOn": [
