@@ -33,8 +33,7 @@
     "format": "prettier --write \"./projects/**/*.{ts,html,scss,json}\"",
     "format:check": "prettier --list-different \"./projects/**/*.{ts,html,scss,json}\"",
     "lint": "ng lint",
-    "upload:sourcemaps": "node scripts/upload-sourcemaps.js",
-    "deps:circular": "madge --circular projects/webapp/src/app --extensions ts --ts-config projects/webapp/tsconfig.app.json"
+    "upload:sourcemaps": "node scripts/upload-sourcemaps.js"
   },
   "private": true,
   "dependencies": {

@@ -38,15 +38,15 @@
     "test:lexicon": "node --test .github/scripts/lexicon.test.mjs",
     "deps:check": "pnpm run deps:check:frontend && pnpm run deps:check:android",
     "deps:check:expo": "pnpm --dir android exec expo install --check",
-    "deps:check:frontend": "madge --circular frontend/projects/webapp/src/app --extensions ts --ts-config frontend/projects/webapp/tsconfig.app.json",
-    "deps:check:android": "madge --circular android/src --extensions ts,tsx --ts-config android/tsconfig.json",
+    "deps:check:frontend": "cd frontend/projects/webapp && depcruise -c ../../../.dependency-cruiser.cycles.cjs --ts-config tsconfig.app.json src/app",
+    "deps:check:android": "cd android && depcruise -c ../.dependency-cruiser.cycles.cjs --ts-config tsconfig.json src",
     "build:landing": "cd landing && pnpm build"
   },
   "devDependencies": {
     "@types/node": "^24.0.4",
     "bun": "1.4.3",
+    "dependency-cruiser": "^17.4.0",
     "lefthook": "^1.9.2",
-    "madge": "^8.0.0",
     "prettier": "^3.5.3",
     "turbo": "^2.9.14",
     "typescript": "~6.0.3"
