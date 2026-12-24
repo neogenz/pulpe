@@ -1,19 +1,15 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { AssetCategoryCreate } from 'pulpe-shared';
-import {
-  ASSET_REPOSITORY,
-  type AssetRepositoryPort,
-} from '../domain/ports/asset-repository.port';
+import { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { AssetCategory } from '../domain/asset.entity';
 
 @Injectable()
 export class CreateAssetCategoryUseCase {
   constructor(
-    @Inject(ASSET_REPOSITORY)
-    private readonly repo: AssetRepositoryPort,
+    private readonly repo: SupabaseAssetRepository,
     @InjectPinoLogger(CreateAssetCategoryUseCase.name)
     private readonly logger: InfoLogger,
   ) {}

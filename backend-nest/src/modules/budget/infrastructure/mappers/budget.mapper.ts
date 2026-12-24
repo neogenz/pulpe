@@ -22,11 +22,11 @@ import {
   mapTransactionToApi,
   mapTransactionsToApi,
 } from '@common/utils/transaction-api.mapper';
+import type { Transaction } from '@modules/transaction/domain/transaction.entity';
+import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
 import type {
   Budget,
   BudgetAggregates,
-  BudgetLineDecrypted,
-  TransactionDecrypted,
   BudgetWithRemaining,
   BudgetWithDetails,
   BudgetForExport,
@@ -84,19 +84,19 @@ export class BudgetMapper {
     return sparse;
   }
 
-  toBudgetLineApi(entity: BudgetLineDecrypted): BudgetLineApi {
+  toBudgetLineApi(entity: BudgetLine): BudgetLineApi {
     return mapBudgetLineToApi(entity);
   }
 
-  toBudgetLineApiList(entities: BudgetLineDecrypted[]): BudgetLineApi[] {
+  toBudgetLineApiList(entities: BudgetLine[]): BudgetLineApi[] {
     return mapBudgetLinesToApi(entities);
   }
 
-  toTransactionApi(entity: TransactionDecrypted): TransactionApi {
+  toTransactionApi(entity: Transaction): TransactionApi {
     return mapTransactionToApi(entity);
   }
 
-  toTransactionApiList(entities: TransactionDecrypted[]): TransactionApi[] {
+  toTransactionApiList(entities: Transaction[]): TransactionApi[] {
     return mapTransactionsToApi(entities);
   }
 

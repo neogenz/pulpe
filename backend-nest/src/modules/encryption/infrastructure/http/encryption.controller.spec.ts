@@ -15,28 +15,24 @@ const createMockUseCases = (overrides?: {
   recoverWithRecoveryKey?: ReturnType<typeof mock>;
   changePin?: ReturnType<typeof mock>;
 }) => ({
-  getVaultStatus: {
-    execute:
-      overrides?.getVaultStatus ??
-      mock(() =>
-        Promise.resolve({
-          pinCodeConfigured: false,
-          recoveryKeyConfigured: false,
-          vaultCodeConfigured: false,
-        }),
-      ),
-  },
-  getUserSalt: {
-    execute:
-      overrides?.getUserSalt ??
-      mock(() =>
-        Promise.resolve({
-          salt: 'test-salt',
-          kdfIterations: 600000,
-          hasRecoveryKey: false,
-        }),
-      ),
-  },
+  getVaultStatus:
+    overrides?.getVaultStatus ??
+    mock(() =>
+      Promise.resolve({
+        pinCodeConfigured: false,
+        recoveryKeyConfigured: false,
+        vaultCodeConfigured: false,
+      }),
+    ),
+  getUserSalt:
+    overrides?.getUserSalt ??
+    mock(() =>
+      Promise.resolve({
+        salt: 'test-salt',
+        kdfIterations: 600000,
+        hasRecoveryKey: false,
+      }),
+    ),
   validateUserKey: {
     execute: overrides?.validateUserKey ?? mock(() => Promise.resolve()),
   },
@@ -50,9 +46,8 @@ const createMockUseCases = (overrides?: {
       overrides?.regenerateRecoveryKey ??
       mock(() => Promise.resolve({ recoveryKey: 'XXXX-YYYY-ZZZZ-5678' })),
   },
-  verifyRecoveryKey: {
-    execute: overrides?.verifyRecoveryKey ?? mock(() => Promise.resolve()),
-  },
+  verifyRecoveryKey:
+    overrides?.verifyRecoveryKey ?? mock(() => Promise.resolve()),
   recoverWithRecoveryKey: {
     execute: overrides?.recoverWithRecoveryKey ?? mock(() => Promise.resolve()),
   },
@@ -78,12 +73,14 @@ const createMockUser = (): AuthenticatedUser => ({
 function setupController(overrides?: Parameters<typeof createMockUseCases>[0]) {
   const useCases = createMockUseCases(overrides);
   const controller = new EncryptionController(
-    useCases.getVaultStatus as any,
-    useCases.getUserSalt as any,
+    { getVaultStatus: useCases.getVaultStatus } as any,
+    {
+      getUserSalt: useCases.getUserSalt,
+      verifyRecoveryKey: useCases.verifyRecoveryKey,
+    } as any,
     useCases.validateUserKey as any,
     useCases.setupRecoveryKey as any,
     useCases.regenerateRecoveryKey as any,
-    useCases.verifyRecoveryKey as any,
     useCases.recoverWithRecoveryKey as any,
     useCases.changePin as any,
   );
@@ -92,7 +89,7 @@ function setupController(overrides?: Parameters<typeof createMockUseCases>[0]) {
 
 describe('EncryptionController', () => {
   describe('getVaultStatus', () => {
-    it('should delegate to GetVaultStatusUseCase with user id', async () => {
+    it('should read the vault status of the user', async () => {
       const user = createMockUser();
       const expected = {
         pinCodeConfigured: true,
@@ -107,13 +104,13 @@ describe('EncryptionController', () => {
       const result = await controller.getVaultStatus(user);
 
       expect(result).toEqual(expected);
-      expect(useCases.getVaultStatus.execute.mock.calls.length).toBe(1);
-      expect(useCases.getVaultStatus.execute.mock.calls[0][0]).toBe(user.id);
+      expect(useCases.getVaultStatus.mock.calls.length).toBe(1);
+      expect(useCases.getVaultStatus.mock.calls[0][0]).toBe(user.id);
     });
   });
 
   describe('getSalt', () => {
-    it('should delegate to GetUserSaltUseCase with user id', async () => {
+    it('should read the salt of the user', async () => {
       const user = createMockUser();
       const expected = {
         salt: 'generated-salt-abc123',
@@ -128,8 +125,8 @@ describe('EncryptionController', () => {
       const result = await controller.getSalt(user);
 
       expect(result).toEqual(expected);
-      expect(useCases.getUserSalt.execute.mock.calls.length).toBe(1);
-      expect(useCases.getUserSalt.execute.mock.calls[0][0]).toBe(user.id);
+      expect(useCases.getUserSalt.mock.calls.length).toBe(1);
+      expect(useCases.getUserSalt.mock.calls[0][0]).toBe(user.id);
     });
   });
 
@@ -399,7 +396,7 @@ describe('EncryptionController', () => {
   });
 
   describe('verifyRecoveryKey', () => {
-    it('should delegate to VerifyRecoveryKeyUseCase', async () => {
+    it('should verify the recovery key of the user', async () => {
       const user = createMockUser();
       const body = { recoveryKey: 'AAAA-BBBB-CCCC-DDDD' };
 
@@ -407,9 +404,9 @@ describe('EncryptionController', () => {
 
       await controller.verifyRecoveryKey(user, body);
 
-      expect(useCases.verifyRecoveryKey.execute.mock.calls.length).toBe(1);
-      expect(useCases.verifyRecoveryKey.execute.mock.calls[0][0]).toBe(user.id);
-      expect(useCases.verifyRecoveryKey.execute.mock.calls[0][1]).toBe(
+      expect(useCases.verifyRecoveryKey.mock.calls.length).toBe(1);
+      expect(useCases.verifyRecoveryKey.mock.calls[0][0]).toBe(user.id);
+      expect(useCases.verifyRecoveryKey.mock.calls[0][1]).toBe(
         body.recoveryKey,
       );
     });

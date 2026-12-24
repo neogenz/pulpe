@@ -1,10 +1,7 @@
 import { describe, it, expect, beforeEach, mock } from 'bun:test';
 import { FindAllBudgetsUseCase } from './find-all-budgets.use-case';
-import type {
-  BudgetDataForRecalc,
-  BudgetRepositoryPort,
-} from '../domain/ports/budget-repository.port';
-import type { Budget } from '../domain/budget.entity';
+import type { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
+import type { Budget, BudgetDataForRecalc } from '../domain/budget.entity';
 
 /**
  * Behaviour spec — locks the **persist-delta / read-time-rollover** contract.
@@ -17,10 +14,9 @@ import type { Budget } from '../domain/budget.entity';
  *
  * Why this matters:
  *
- *   - iOS year sums `endingBalance` across months (BudgetListView+YearComponents.swift:13).
- *     If `endingBalance` were stored as cumulative (rollover already added), every
+ *   - If `endingBalance` were stored as cumulative (rollover already added), every
  *     prior month's rollover would compound into the next, double-counting the carry.
- *   - The webapp Excel export (`excel-export.service.ts:103`) renders `endingBalance`
+ *   - The webapp Excel export (`excel-export.service.ts`) renders `endingBalance`
  *     verbatim as the month's final delta. Cumulative storage would mislead users.
  *   - The frontend re-derives `endingBalance` locally with rollover; the API must
  *     surface the same number via `remaining` to keep client and server aligned.
@@ -56,7 +52,6 @@ describe('FindAllBudgetsUseCase — persist-delta / read-time-rollover contract'
     fetchAllBudgets: ReturnType<typeof mock>;
     fetchBudgetsDataForRecalc: ReturnType<typeof mock>;
   };
-  let mockCache: { getOrSet: ReturnType<typeof mock> };
   let mockSparse: { execute: ReturnType<typeof mock> };
   let mockLogger: {
     info: ReturnType<typeof mock>;
@@ -101,10 +96,6 @@ describe('FindAllBudgetsUseCase — persist-delta / read-time-rollover contract'
       ),
     };
 
-    mockCache = {
-      getOrSet: mock((_userId, _key, _ttl, fn) => fn()),
-    };
-
     mockSparse = { execute: mock(() => Promise.resolve([])) };
 
     mockLogger = {
@@ -115,8 +106,7 @@ describe('FindAllBudgetsUseCase — persist-delta / read-time-rollover contract'
     };
 
     useCase = new FindAllBudgetsUseCase(
-      mockRepo as unknown as BudgetRepositoryPort,
-      mockCache as never,
+      mockRepo as unknown as SupabaseBudgetRepository,
       mockSparse as never,
       mockLogger as never,
     );
@@ -161,9 +151,7 @@ describe('FindAllBudgetsUseCase — persist-delta / read-time-rollover contract'
   });
 
   it('should preserve cross-month additivity — Σ persisted endingBalance = final cumulative remaining', async () => {
-    // iOS contract from `BudgetListView+YearComponents.swift:13`:
-    //   Sum of endingBalance per month = remaining - rollover, no double-count.
-    // Equivalently: the last month's `remaining` MUST equal the running sum of
+    // The last month's `remaining` MUST equal the running sum of
     // every month's persisted `endingBalance` (plus initial rollover, which is 0
     // here since Jan has no prior month).
     const result = await useCase.execute(fakeUser as never);
@@ -179,37 +167,5 @@ describe('FindAllBudgetsUseCase — persist-delta / read-time-rollover contract'
     )!.remaining;
 
     expect(totalPersistedDelta).toBe(lastMonthRemaining);
-  });
-
-  it('uses a distinct cache entry for each sparse page', async () => {
-    await useCase.execute(fakeUser as never, {
-      fields: 'month,year',
-      limit: 36,
-      offset: 0,
-    });
-    await useCase.execute(fakeUser as never, {
-      fields: 'month,year',
-      limit: 36,
-      offset: 36,
-    });
-
-    const keys = mockCache.getOrSet.mock.calls.map((call) => call[1]);
-    expect(keys[0]).not.toBe(keys[1]);
-    expect(String(keys[1]).endsWith(':month,year:36:36:')).toBe(true);
-  });
-
-  it('shares the first sparse page cache entry with an explicit zero offset', async () => {
-    await useCase.execute(fakeUser as never, {
-      fields: 'month,year',
-      limit: 36,
-    });
-    await useCase.execute(fakeUser as never, {
-      fields: 'month,year',
-      limit: 36,
-      offset: 0,
-    });
-
-    const keys = mockCache.getOrSet.mock.calls.map((call) => call[1]);
-    expect(keys[0]).toBe(keys[1]);
   });
 });

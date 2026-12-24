@@ -1,14 +1,10 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { CacheService } from '@modules/cache/cache.service';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import {
-  BUDGET_LINE_REPOSITORY,
-  type BudgetLineRepositoryPort,
-} from '../domain/ports/budget-line-repository.port';
+import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
 import type {
   BudgetLine,
   BudgetLineAccess,
@@ -17,9 +13,7 @@ import type {
 @Injectable()
 export class ToggleBudgetLineCheckUseCase {
   constructor(
-    @Inject(BUDGET_LINE_REPOSITORY)
-    private readonly repo: BudgetLineRepositoryPort,
-    private readonly cacheService: CacheService,
+    private readonly repo: SupabaseBudgetLineRepository,
     @InjectPinoLogger(ToggleBudgetLineCheckUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -28,8 +22,6 @@ export class ToggleBudgetLineCheckUseCase {
     const access = await this.repo.validateAccess(id, user.id);
     this.assertNotAFakeRealization(access, id, user.id);
     const entity = await this.repo.toggleCheckRpc(id);
-
-    await this.cacheService.invalidateForUser(user.id);
 
     this.logger.info(
       {

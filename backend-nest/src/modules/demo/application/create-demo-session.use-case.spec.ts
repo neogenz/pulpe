@@ -1,10 +1,10 @@
 import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, mock } from 'bun:test';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { BUDGET_RECALCULATION_PORT } from '../../budget/domain/ports/budget-recalculation.port';
-import { ENCRYPTION_PORT } from '../../encryption/encryption.tokens';
-import { DEMO_CREDENTIALS_PORT } from '../domain/ports/demo-credentials.port';
-import { DEMO_REPOSITORY } from '../domain/ports/demo-repository.port';
+import { SupabaseDemoCredentialsAdapter } from '../infrastructure/auth/supabase-demo-credentials.adapter';
+import { SupabaseDemoRepository } from '../infrastructure/persistence/supabase-demo.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { ENCRYPTION_PORT } from '../../encryption/domain/ports/encryption.port';
 import { CreateDemoSessionUseCase } from './create-demo-session.use-case';
 import { GenerateDemoDataUseCase } from './generate-demo-data.use-case';
 import { SupabaseService } from '../../supabase/supabase.service';
@@ -61,9 +61,9 @@ describe('CreateDemoSessionUseCase', () => {
             createAuthenticatedClient: mock(() => ({})),
           },
         },
-        { provide: DEMO_CREDENTIALS_PORT, useValue: mockCreds },
+        { provide: SupabaseDemoCredentialsAdapter, useValue: mockCreds },
         {
-          provide: DEMO_REPOSITORY,
+          provide: SupabaseDemoRepository,
           useValue: {
             insertTemplates: mock(async () => []),
             insertTemplateLines: mock(async () => []),
@@ -81,7 +81,7 @@ describe('CreateDemoSessionUseCase', () => {
           },
         },
         {
-          provide: BUDGET_RECALCULATION_PORT,
+          provide: RecalculateBudgetBalancesUseCase,
           useValue: { recalculate: async () => {} },
         },
         {

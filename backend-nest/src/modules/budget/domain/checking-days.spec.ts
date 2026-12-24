@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
+import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
 import { checkingDays } from './checking-days';
-import type { BudgetLineDecrypted } from './budget.entity';
 import type { HistoryMonth } from './drift-history';
 
 const line = {
@@ -9,7 +9,7 @@ const line = {
   kind: 'expense',
   recurrence: 'fixed',
   templateLineId: null,
-} as BudgetLineDecrypted;
+} as BudgetLine;
 const period = { month: 8, year: 2026 };
 const months = (count: number, day = 5): HistoryMonth[] =>
   Array.from({ length: count }, (_, i) => ({

@@ -17,8 +17,7 @@ import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-s
 import {
   ENCRYPTION_PORT,
   type EncryptionPort,
-} from '@modules/encryption/encryption.tokens';
-import type { AssetRepositoryPort } from '../../domain/ports/asset-repository.port';
+} from '@modules/encryption/domain/ports/encryption.port';
 import type {
   Asset,
   AssetCategory,
@@ -53,8 +52,9 @@ const POSTGRES_FOREIGN_KEY_VIOLATION = '23503';
 const POSTGRES_UNIQUE_VIOLATION = '23505';
 const POSTGREST_NO_ROWS = 'PGRST116';
 
+/** Assets, their categories and their dated snapshots. */
 @Injectable()
-export class SupabaseAssetRepository implements AssetRepositoryPort {
+export class SupabaseAssetRepository {
   constructor(
     private readonly supabaseProvider: AuthenticatedSupabaseProvider,
     @Inject(ENCRYPTION_PORT) private readonly encryption: EncryptionPort,
@@ -126,6 +126,7 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     return this.toCategory(data);
   }
 
+  /** Throws ASSET_CATEGORY_NOT_EMPTY while the category still holds an asset. */
   async deleteCategory(id: string): Promise<void> {
     const { data, error } = await this.supabaseProvider.client
       .from('asset_category')
@@ -159,10 +160,12 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     }
   }
 
+  /** Every asset, archived ones included, without any amount. */
   async findAll(): Promise<Asset[]> {
     return (await this.selectAssetRows()).map((row) => this.toAsset(row));
   }
 
+  /** Every asset with its latest snapshot decrypted. */
   async findAllWithLatestValue(): Promise<AssetWithValue[]> {
     const userId = this.supabaseProvider.user.id;
     const supabase = this.supabaseProvider.client;
@@ -203,6 +206,10 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     });
   }
 
+  /**
+   * What can move an asset strictly after `since`, amounts decrypted: every
+   * asset, or only `assetId` when given.
+   */
   async findMovementsSince(
     since: string,
     assetId?: string,
@@ -276,6 +283,12 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     return { lines, freeMovements };
   }
 
+  /**
+   * What the budget of `month`/`year` plans or holds for an asset, checked or
+   * not, amounts decrypted: its prévisions linked by `account_id` or `asset_id`
+   * with all their movements, and its free movements. Empty without a budget
+   * that month.
+   */
   async findMonthMovements(
     assetId: string,
     month: number,
@@ -358,6 +371,11 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     return { lines, freeMovements };
   }
 
+  /**
+   * The budget of each movement that follows the asset's side: its prévisions
+   * and its free movements, every month, no amount read. A real attached to a
+   * prévision and a template line are not listed.
+   */
   async findMovementBudgets(assetId: string): Promise<MovementBudget[]> {
     const supabase = this.supabaseProvider.client;
     const userId = this.supabaseProvider.user.id;
@@ -396,6 +414,7 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     }));
   }
 
+  /** Every entry of an asset, oldest first, decrypted; the last is its latest. */
   async findSnapshots(assetId: string): Promise<AssetSnapshot[]> {
     const supabase = this.supabaseProvider.client;
     const rows = await fetchAllPages((from, to) =>
@@ -423,6 +442,10 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     }));
   }
 
+  /**
+   * Writes the asset and its first snapshot together, and with `funding` its
+   * creation line at the same instant, or its Dépense in `funding.budgetId`.
+   */
   async insertAsset(input: AssetCreateInput): Promise<Asset> {
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
     const { funding } = input;
@@ -466,6 +489,7 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     return this.toAsset(data);
   }
 
+  /** The caller's budget of that month, `null` without one. */
   async findBudgetId(month: number, year: number): Promise<string | null> {
     const { data, error } = await this.supabaseProvider.client
       .from('monthly_budget')
@@ -522,6 +546,7 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     return this.toAsset(data);
   }
 
+  /** Also removes the transfers left with no account at all. */
   async delete(id: string): Promise<void> {
     const { data, error } = await this.supabaseProvider.client
       .from('asset')
@@ -558,6 +583,10 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     }
   }
 
+  /**
+   * Transfers, amounts decrypted: noted at or after `since`, or touching
+   * `assetId`, every one of them.
+   */
   async findTransfers(filter: {
     since?: string;
     assetId?: string;
@@ -583,6 +612,7 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     return rows.map((row) => this.toTransfer(row, dek));
   }
 
+  /** `null` when unknown or another user's. */
   async findTransfer(id: string): Promise<AssetTransfer | null> {
     const { data, error } = await this.supabaseProvider.client
       .from('asset_transfer')
@@ -599,6 +629,7 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     return this.toTransfer(data, dek);
   }
 
+  /** Without `transferredAt`, the database's now. */
   async insertTransfer(input: AssetTransferCreate): Promise<AssetTransfer> {
     const user = this.supabaseProvider.user;
     const dek = await this.encryption.getDekFor(user);
@@ -625,6 +656,7 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     return this.toTransfer(data, dek);
   }
 
+  /** `transferredAt: null` is now; a missing key keeps the stored value. */
   async updateTransfer(
     id: string,
     patch: AssetTransferUpdate,
@@ -693,6 +725,7 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
     }
   }
 
+  /** Writes every snapshot with one `recorded_at` and returns it. */
   async insertSnapshots(items: AssetSnapshotInput[]): Promise<string> {
     const user = this.supabaseProvider.user;
     const dek = await this.encryption.getDekFor(user);

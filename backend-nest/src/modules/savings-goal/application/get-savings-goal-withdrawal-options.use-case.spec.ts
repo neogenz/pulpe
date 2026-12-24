@@ -1,11 +1,10 @@
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
+import { getLoggerToken } from 'nestjs-pino';
 import { Buffer } from 'node:buffer';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { USER_REPOSITORY } from '@modules/user/domain/ports/user-repository.port';
-import type { UserSettings } from '@modules/user/domain/user.entity';
 import { GetSavingsGoalWithdrawalOptionsUseCase } from './get-savings-goal-withdrawal-options.use-case';
-import { SAVINGS_GOAL_REPOSITORY } from '../domain/ports/savings-goal-repository.port';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
 import type {
   SavingsGoal,
   SavingsGoalBalanceInputs,
@@ -16,14 +15,6 @@ const mockUser: AuthenticatedUser = {
   email: 'test@example.com',
   accessToken: 'token',
   clientKey: Buffer.from('key'),
-};
-
-const settings: UserSettings = {
-  payDayOfMonth: null,
-  currency: 'CHF',
-  showCurrencySelector: false,
-  defaultAccountId: null,
-  locale: 'fr',
 };
 
 function makeGoal(overrides: Partial<SavingsGoal>): SavingsGoal {
@@ -62,17 +53,20 @@ function makeInputs(
 describe('GetSavingsGoalWithdrawalOptionsUseCase', () => {
   let useCase: GetSavingsGoalWithdrawalOptionsUseCase;
   let mockRepo: { findAllBalanceInputs: ReturnType<typeof jest.fn> };
-  let mockUserRepo: { findSettings: ReturnType<typeof jest.fn> };
+  let warn: ReturnType<typeof jest.fn>;
 
   beforeEach(async () => {
     mockRepo = { findAllBalanceInputs: jest.fn().mockResolvedValue([]) };
-    mockUserRepo = { findSettings: jest.fn().mockResolvedValue(settings) };
+    warn = jest.fn();
 
     const module = await Test.createTestingModule({
       providers: [
         GetSavingsGoalWithdrawalOptionsUseCase,
-        { provide: SAVINGS_GOAL_REPOSITORY, useValue: mockRepo },
-        { provide: USER_REPOSITORY, useValue: mockUserRepo },
+        { provide: SupabaseSavingsGoalRepository, useValue: mockRepo },
+        {
+          provide: getLoggerToken(GetSavingsGoalWithdrawalOptionsUseCase.name),
+          useValue: { warn },
+        },
       ],
     }).compile();
 
@@ -95,6 +89,20 @@ describe('GetSavingsGoalWithdrawalOptionsUseCase', () => {
         currency: 'CHF',
       },
     ]);
+  });
+
+  it.each([
+    ['EUR', 'EUR', 0],
+    ['USD', 'CHF', 1],
+  ])('answers an account in %s in %s', async (stored, currency, warnings) => {
+    mockRepo.findAllBalanceInputs.mockResolvedValue([
+      makeInputs({ initialAmount: 100 }),
+    ]);
+
+    const [option] = await useCase.execute({ ...mockUser, currency: stored });
+
+    expect(option.currency).toBe(currency as 'CHF' | 'EUR');
+    expect(warn).toHaveBeenCalledTimes(warnings);
   });
 
   it('drops goals holding nothing — empty and fully withdrawn alike', async () => {

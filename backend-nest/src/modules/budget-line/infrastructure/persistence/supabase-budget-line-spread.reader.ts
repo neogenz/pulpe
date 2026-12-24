@@ -6,7 +6,7 @@ import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-s
 import {
   ENCRYPTION_PORT,
   type EncryptionPort,
-} from '@modules/encryption/encryption.tokens';
+} from '@modules/encryption/domain/ports/encryption.port';
 import type {
   BudgetLineRow,
   SpreadOccurrence,

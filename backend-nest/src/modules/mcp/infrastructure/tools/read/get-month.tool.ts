@@ -1,14 +1,9 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { budgetSchema } from 'pulpe-shared';
-import {
-  BUDGET_MONTH_READ_PORT,
-  type BudgetMonthReadPort,
-} from '@modules/budget/domain/ports/budget-month-read.port';
-import {
-  TAG_READ_PORT,
-  type TagReadPort,
-} from '@modules/tag/domain/ports/tag-read.port';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { ReadBudgetMonthUseCase } from '@modules/budget/application/read-budget-month.use-case';
+import { FindAllTagsUseCase } from '@modules/tag/application/find-all-tags.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 import { renderMonth, tagNames } from './month-report';
 
@@ -37,16 +32,14 @@ export class GetMonthTool implements McpTool<Args> {
   readonly inputSchema = inputSchema;
 
   constructor(
-    @Inject(BUDGET_MONTH_READ_PORT)
-    private readonly budgets: BudgetMonthReadPort,
-    @Inject(TAG_READ_PORT)
-    private readonly tags: TagReadPort,
+    private readonly budgets: ReadBudgetMonthUseCase,
+    private readonly findTags: FindAllTagsUseCase,
   ) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
     const [details, tags] = await Promise.all([
-      this.budgets.readMonth(args.month, args.year),
-      this.tags.list(),
+      this.budgets.readMonth(args.month, args.year, user),
+      this.findTags.execute(user),
     ]);
     if (!details) {
       return { text: `Aucun budget pour ${args.month}/${args.year}.` };

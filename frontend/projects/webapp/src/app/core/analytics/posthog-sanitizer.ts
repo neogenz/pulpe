@@ -293,7 +293,6 @@ const API_ROUTE_TEMPLATES: readonly RouteTemplate[] = [
   ['auth', 'validate'],
   ['currency', 'rate'],
   ['demo', 'session'],
-  ['demo', 'cleanup'],
   ['encryption', 'vault-status'],
   ['encryption', 'salt'],
   ['encryption', 'validate-key'],

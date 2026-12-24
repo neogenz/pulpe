@@ -8,7 +8,7 @@ import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-s
 import {
   ENCRYPTION_PORT,
   type EncryptionPort,
-} from '@modules/encryption/encryption.tokens';
+} from '@modules/encryption/domain/ports/encryption.port';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { mapCurrencyNonAmountMetadataToDb } from '@common/utils/currency-metadata.mapper';
 import { throwIfLineLinkRefused } from '@common/utils/line-link';
@@ -16,7 +16,6 @@ import { throwIfRetryableConflict } from '@common/utils/postgres-conflict';
 import * as tagLinks from '@common/utils/tag-links.util';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
-import type { BudgetLineRepositoryPort } from '../../domain/ports/budget-line-repository.port';
 import type {
   BudgetLine,
   BudgetLineAccess,
@@ -31,10 +30,12 @@ import type {
   SpreadDeleteSource,
   SpreadOccurrence,
   SpreadSourceLine,
-  TemplateLine,
   TransactionRow,
 } from '../../domain/budget-line.entity';
-import type { TemplateLineRow } from '@modules/budget-template/domain/budget-template.entity';
+import type {
+  TemplateLine,
+  TemplateLineRow,
+} from '@modules/budget-template/domain/budget-template.entity';
 import {
   createBudgetLineSpreadListSchema,
   SPREAD_GROUP_EXISTS_RPC_MESSAGE,
@@ -53,7 +54,7 @@ type BudgetLineRowWithTags = BudgetLineRow & {
 };
 
 @Injectable()
-export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
+export class SupabaseBudgetLineRepository {
   constructor(
     private readonly supabaseProvider: AuthenticatedSupabaseProvider,
     @Inject(ENCRYPTION_PORT) private readonly encryption: EncryptionPort,
@@ -133,12 +134,24 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
     };
   }
 
+  /**
+   * PUL-17 Lot C: all occurrences of a spread group across their months.
+   * Cross-budget read; RLS scopes to the caller. Empty when not found/owned.
+   */
   async findBySpreadGroupId(
     spreadGroupId: string,
   ): Promise<SpreadOccurrence[]> {
     return this.spreadReader.findOccurrences(spreadGroupId);
   }
 
+  /**
+   * PUL-17 idempotency: the raw `BudgetLine[]` of a spread group, in the SAME
+   * shape `createSpread` returns. Distinct from `findBySpreadGroupId` (which
+   * returns the heavier `SpreadOccurrence` read model with the transaction-sum
+   * join): the replay path only needs the lines to return them verbatim and to
+   * derive the touched budgets for the healing recalculation. RLS scopes to the
+   * caller; empty when not found/owned.
+   */
   async findBudgetLinesBySpreadGroupId(
     spreadGroupId: string,
   ): Promise<BudgetLine[]> {
@@ -168,6 +181,11 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
     return data.map((row) => this.toEntity(row, dek));
   }
 
+  /**
+   * PUL-17 v1.1: decrypted spread SOURCE (a budget_line + its budget's
+   * month/year M0). RLS scopes to the caller — throws NOT_FOUND for another
+   * user's line (IDOR guard before any fan-out).
+   */
   async findSpreadSource(id: string): Promise<SpreadSourceLine> {
     const supabase = this.supabaseProvider.client;
     const { data, error } = await supabase
@@ -331,6 +349,15 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
     });
   }
 
+  /**
+   * PUL-17: set-based atomic fan-out — inserts N `one_off` lines (one per
+   * `input`) sharing `spreadGroupId`, via the `create_budget_lines_spread` RPC.
+   *
+   * `source` (PUL-17 v1.1 Defect 2) lets the total-preserving spread-from flows
+   * fold the source deletion INTO the same all-or-nothing RPC transaction, so a
+   * fan-out failure leaves the source intact and nothing created (no double-count,
+   * no money loss, no duplicate-on-retry). The additive create flow omits it.
+   */
   async createSpread(
     spreadGroupId: string,
     inputs: BudgetLineCreateInput[],
@@ -456,6 +483,13 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
     };
   }
 
+  /**
+   * PUL-292: atomic insert of the savings-withdrawal PAIR (income on M, saving
+   * on M+1) sharing `groupId` — one multi-row statement, all-or-nothing under
+   * RLS. A replayed `groupId` violates the partial UNIQUE index
+   * `(savings_withdrawal_group_id, kind)` and throws the typed
+   * `SavingsWithdrawalPairExistsError` for the use case to REPLAY.
+   */
   async createSavingsWithdrawalPair(
     groupId: string,
     inputs: SavingsWithdrawalPairInputs,
@@ -514,6 +548,11 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
     );
   }
 
+  /**
+   * PUL-292: the raw lines of a savings-withdrawal group (0, 1 or 2 — the
+   * repayment may already be gone). RLS scopes to the caller; empty when not
+   * found/owned.
+   */
   async findBySavingsWithdrawalGroupId(groupId: string): Promise<BudgetLine[]> {
     const supabase = this.supabaseProvider.client;
     const { data, error } = await supabase
@@ -541,6 +580,11 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
     return data.map((row) => this.toEntity(row, dek));
   }
 
+  /**
+   * PUL-292: grouped deletion in ONE statement (atomic). `pair` removes both
+   * lines; `repayment` removes only the `saving` side, the income keeps its
+   * group id (the « pris sur ton épargne » badge stays true).
+   */
   async deleteSavingsWithdrawalGroup(
     groupId: string,
     scope: SavingsWithdrawalDeleteScope,
@@ -655,6 +699,11 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
     return this.toEntity(row, dek);
   }
 
+  /**
+   * Atomic, race-guarded move of an unchecked line to another budget (PUL-22).
+   * The guard (`budget_id = :source AND checked_at IS NULL`) lets a concurrent
+   * check/move win exactly once. Never round-trips `amount` (ciphertext kept).
+   */
   async postpone(
     id: string,
     sourceBudgetId: string,
@@ -743,7 +792,9 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
     }
   }
 
-  async fetchTemplateLineById(templateLineId: string): Promise<TemplateLine> {
+  async fetchTemplateLineById(
+    templateLineId: string,
+  ): Promise<Omit<TemplateLine, 'tagIds'>> {
     const supabase = this.supabaseProvider.client;
     const { data, error } = await supabase
       .from('template_line')
@@ -862,7 +913,10 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
     };
   }
 
-  private toTemplateLine(row: TemplateLineRow, dek: Buffer): TemplateLine {
+  private toTemplateLine(
+    row: TemplateLineRow,
+    dek: Buffer,
+  ): Omit<TemplateLine, 'tagIds'> {
     return {
       id: row.id,
       templateId: row.template_id,

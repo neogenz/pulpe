@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test';
 import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
-import type { EncryptionPort } from '@modules/encryption/encryption.tokens';
+import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { PlannedImport } from '../../domain/transaction-import.entity';

@@ -1,28 +1,24 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import { BudgetFormulas } from 'pulpe-shared';
 import type { NamedSideAccount } from '@common/utils/side-accounts';
-import {
-  BUDGET_REPOSITORY,
-  type BudgetRepositoryPort,
-} from '../domain/ports/budget-repository.port';
-import type {
-  PrecomputedBudgetRecalculationPort,
-  EndingBalanceResult,
-} from '../domain/ports/budget-recalculation.port';
-import type { BudgetAvailablePreviewPort } from '../domain/ports/budget-available-preview.port';
+import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
+import type { EndingBalanceResult } from '../domain/budget.entity';
 import { calculateEndingBalanceFromMetrics } from '../domain/budget.formulas';
 
+/** Recalculation split in two, for a write that must not fail halfway. */
+export type PrecomputedBudgetRecalculation = Pick<
+  RecalculateBudgetBalancesUseCase,
+  'computeEndingBalances' | 'persistEndingBalances'
+>;
+
 @Injectable()
-export class RecalculateBudgetBalancesUseCase
-  implements PrecomputedBudgetRecalculationPort, BudgetAvailablePreviewPort
-{
+export class RecalculateBudgetBalancesUseCase {
   constructor(
-    @Inject(BUDGET_REPOSITORY)
-    private readonly repo: BudgetRepositoryPort,
+    private readonly repo: SupabaseBudgetRepository,
     @InjectPinoLogger(RecalculateBudgetBalancesUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -39,6 +35,12 @@ export class RecalculateBudgetBalancesUseCase
     );
   }
 
+  /**
+   * The `ending_balance` of each budget once `sideAccounts` apply, written
+   * nowhere, so a failure leaves nothing behind. A budget holding an
+   * undecryptable amount is left out: `persistEndingBalances` keeps its
+   * stored result, as `recalculate` does.
+   */
   async computeEndingBalances(
     budgetIds: readonly string[],
     sideAccounts: readonly NamedSideAccount[],
@@ -101,6 +103,12 @@ export class RecalculateBudgetBalancesUseCase
     );
   }
 
+  /**
+   * « Disponible à dépenser » of `month`/`year` as stored now and once
+   * `sideAccounts` apply: the `ending_balance` of every budget of `budgetIds`
+   * and of that month is recomputed with them, the others stay as stored.
+   * Nothing is written. `null` without a budget that month.
+   */
   async previewAvailable(input: {
     userId: string;
     month: number;
@@ -141,17 +149,5 @@ export class RecalculateBudgetBalancesUseCase
       ),
     ]);
     return { before, after };
-  }
-
-  async getRollover(
-    budgetId: string,
-  ): Promise<{ rollover: number; previousBudgetId: string | null }> {
-    const userId = await this.repo.fetchBudgetUserId(budgetId);
-    const allBudgets = await this.repo.fetchAllBudgetsForRollover(userId);
-    const { rollover, previousBudgetId } = BudgetFormulas.calculateRollover(
-      allBudgets,
-      budgetId,
-    );
-    return { rollover, previousBudgetId };
   }
 }

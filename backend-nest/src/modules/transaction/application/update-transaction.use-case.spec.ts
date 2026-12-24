@@ -3,12 +3,11 @@ import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { Buffer } from 'node:buffer';
 import { UpdateTransactionUseCase } from './update-transaction.use-case';
-import { TRANSACTION_REPOSITORY } from '../domain/ports/transaction-repository.port';
-import { USER_REPOSITORY } from '@modules/user/domain/ports/user-repository.port';
-import { CacheService } from '@modules/cache/cache.service';
+import { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
+import { SavingsGoalWithdrawalPolicyService } from '@modules/savings-goal/application/savings-goal-withdrawal-policy.service';
 import { CurrencyService } from '@modules/currency/currency.service';
-import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
-import { SAVINGS_GOAL_WITHDRAWAL_POLICY } from '@modules/savings-goal/domain/ports/savings-goal-withdrawal-policy.port';
 import { BusinessException } from '@common/exceptions/business.exception';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { Transaction } from '../domain/transaction.entity';
@@ -46,7 +45,7 @@ const mockEntity: Transaction = {
 const CHANTIER_ID = '123e4567-e89b-42d3-a456-000000000007';
 const ARCHIVED_ID = '123e4567-e89b-42d3-a456-000000000008';
 
-describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => {
+describe('UpdateTransactionUseCase', () => {
   let useCase: UpdateTransactionUseCase;
   let mockRepo: {
     update: ReturnType<typeof jest.fn>;
@@ -55,7 +54,6 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
     fetchBudgetLineForAllocation: ReturnType<typeof jest.fn>;
   };
   let mockWithdrawalPolicy: { runAgainstBalance: ReturnType<typeof jest.fn> };
-  let mockCache: { invalidateForUser: ReturnType<typeof jest.fn> };
   let mockCurrency: { overrideExchangeRate: ReturnType<typeof jest.fn> };
   let mockBudget: { recalculate: ReturnType<typeof jest.fn> };
 
@@ -80,7 +78,6 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
         .fn()
         .mockImplementation((input) => input.write(7)),
     };
-    mockCache = { invalidateForUser: jest.fn().mockResolvedValue(undefined) };
     mockCurrency = {
       overrideExchangeRate: jest.fn().mockImplementation((dto) => dto),
     };
@@ -89,12 +86,11 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
     const module = await Test.createTestingModule({
       providers: [
         UpdateTransactionUseCase,
-        { provide: TRANSACTION_REPOSITORY, useValue: mockRepo },
-        { provide: CacheService, useValue: mockCache },
+        { provide: SupabaseTransactionRepository, useValue: mockRepo },
         { provide: CurrencyService, useValue: mockCurrency },
-        { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudget },
+        { provide: RecalculateBudgetBalancesUseCase, useValue: mockBudget },
         {
-          provide: USER_REPOSITORY,
+          provide: SupabaseUserRepository,
           useValue: {
             findSideAccounts: async () =>
               [
@@ -120,7 +116,7 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
           },
         },
         {
-          provide: SAVINGS_GOAL_WITHDRAWAL_POLICY,
+          provide: SavingsGoalWithdrawalPolicyService,
           useValue: mockWithdrawalPolicy,
         },
         {
@@ -140,21 +136,7 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
 
   const dto: TransactionUpdate = { amount: 75 };
 
-  it('should invalidate cache BEFORE recalc — proven by call order', async () => {
-    const callOrder: string[] = [];
-    mockCache.invalidateForUser.mockImplementationOnce(async () => {
-      callOrder.push('invalidate');
-    });
-    mockBudget.recalculate.mockImplementationOnce(async () => {
-      callOrder.push('recalculate');
-    });
-
-    await useCase.execute('txn-1', dto, mockUser);
-
-    expect(callOrder).toEqual(['invalidate', 'recalculate']);
-  });
-
-  it('should still invalidate cache when recalc throws (no stale 30s window)', async () => {
+  it('reports a recalculation that fails after the write', async () => {
     mockBudget.recalculate.mockRejectedValueOnce(new Error('DB unreachable'));
 
     try {
@@ -166,8 +148,6 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
         'ERR_TRANSACTION_UPDATE_FAILED',
       );
     }
-
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
 
   it('should override exchange rate before calling repo.update', async () => {
@@ -213,7 +193,6 @@ describe('UpdateTransactionUseCase — cache invalidation ordering (R1)', () => 
       repoError,
     );
     expect(mockBudget.recalculate).not.toHaveBeenCalled();
-    expect(mockCache.invalidateForUser).not.toHaveBeenCalled();
   });
 
   it('should return the updated entity from the repository', async () => {

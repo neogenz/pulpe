@@ -10,7 +10,7 @@ import {
 import type { AssetTransferUpdate } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { AssetRepositoryPort } from '../domain/ports/asset-repository.port';
+import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { Asset, AssetTransfer } from '../domain/asset.entity';
 import { UpdateAssetTransferUseCase } from './update-asset-transfer.use-case';
 
@@ -68,7 +68,11 @@ function setup(stored: AssetTransfer | null, accounts = ACCOUNTS) {
     }),
   );
   const useCase = new UpdateAssetTransferUseCase(
-    { findTransfer, findAll, updateTransfer } as unknown as AssetRepositoryPort,
+    {
+      findTransfer,
+      findAll,
+      updateTransfer,
+    } as unknown as SupabaseAssetRepository,
     { info: mock(() => undefined) } as never,
   );
   return {

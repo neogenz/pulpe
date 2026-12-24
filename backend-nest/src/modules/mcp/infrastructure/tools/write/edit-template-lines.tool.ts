@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import {
   budgetSchema,
@@ -9,11 +9,9 @@ import {
   transactionRecurrenceSchema,
   type TemplateLinesBulkOperations,
 } from 'pulpe-shared';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import {
-  BUDGET_TEMPLATE_WRITE_PORT,
-  type BudgetTemplateWritePort,
-} from '@modules/budget-template/domain/ports/budget-template-write.port';
+import { BulkTemplateLineOperationsUseCase } from '@modules/budget-template/application/bulk-template-line-operations.use-case';
 import { agentError } from '../../../domain/agent-error';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 import { ResolveCurrencyUseCase } from '../../../application/resolve-currency.use-case';
@@ -125,12 +123,11 @@ export class EditTemplateLinesTool implements McpTool<Args> {
   readonly inputSchema = inputSchema;
 
   constructor(
-    @Inject(BUDGET_TEMPLATE_WRITE_PORT)
-    private readonly templates: BudgetTemplateWritePort,
+    private readonly editLines: BulkTemplateLineOperationsUseCase,
     private readonly resolveCurrency: ResolveCurrencyUseCase,
   ) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
     const { templateId, scope, from, to } = args;
     const missing = this.#missingInput(args);
     if (missing) return missing;
@@ -155,9 +152,10 @@ export class EditTemplateLinesTool implements McpTool<Args> {
     }
 
     const ops = await this.#operations(args);
-    const result = await this.templates.editLines(
+    const result = await this.editLines.execute(
       templateId,
       ops,
+      user,
       scope === 'range' ? { from: from!, to: to! } : undefined,
     );
 

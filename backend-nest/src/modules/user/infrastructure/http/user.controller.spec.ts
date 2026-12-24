@@ -3,9 +3,9 @@ import { createMockAuthenticatedUser } from '@/test/test-mocks';
 import { UserController } from './user.controller';
 import type { GetUserProfileUseCase } from '../../application/get-user-profile.use-case';
 import type { UpdateUserProfileUseCase } from '../../application/update-user-profile.use-case';
-import type { GetUserSettingsUseCase } from '../../application/get-user-settings.use-case';
 import type { UpdateUserSettingsUseCase } from '../../application/update-user-settings.use-case';
 import type { ScheduleAccountDeletionUseCase } from '../../application/schedule-account-deletion.use-case';
+import type { SupabaseUserRepository } from '../persistence/supabase-user.repository';
 
 function buildController() {
   const getProfile = {
@@ -24,8 +24,8 @@ function buildController() {
       lastName: 'Doe',
     })),
   };
-  const getSettings = {
-    execute: mock(async () => ({
+  const users = {
+    findSettings: mock(async () => ({
       payDayOfMonth: 15,
       currency: 'EUR' as const,
       showCurrencySelector: true,
@@ -51,16 +51,15 @@ function buildController() {
   const controller = new UserController(
     getProfile as unknown as GetUserProfileUseCase,
     updateProfile as unknown as UpdateUserProfileUseCase,
-    getSettings as unknown as GetUserSettingsUseCase,
     updateSettings as unknown as UpdateUserSettingsUseCase,
     scheduleDeletion as unknown as ScheduleAccountDeletionUseCase,
+    users as unknown as SupabaseUserRepository,
   );
 
   return {
     controller,
     getProfile,
     updateProfile,
-    getSettings,
     updateSettings,
     scheduleDeletion,
   };

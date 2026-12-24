@@ -1,14 +1,12 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import {
   supportedCurrencySchema,
   transactionKindSchema,
   transactionRecurrenceSchema,
 } from 'pulpe-shared';
-import {
-  BUDGET_LINE_WRITE_PORT,
-  type BudgetLineWritePort,
-} from '@modules/budget-line/domain/ports/budget-line-write.port';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { CreateBudgetLineUseCase } from '@modules/budget-line/application/create-budget-line.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 import { ResolveCurrencyUseCase } from '../../../application/resolve-currency.use-case';
 import { askUser } from './elicitation';
@@ -57,12 +55,11 @@ export class AddForecastTool implements McpTool<Args> {
   readonly inputSchema = inputSchema;
 
   constructor(
-    @Inject(BUDGET_LINE_WRITE_PORT)
-    private readonly forecasts: BudgetLineWritePort,
+    private readonly createForecast: CreateBudgetLineUseCase,
     private readonly resolveCurrency: ResolveCurrencyUseCase,
   ) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
     // Monthly or one-off changes what the month looks like every month after
     // this one. Guessing it would quietly rewrite the user's plan.
     if (!args.recurrence) {
@@ -81,12 +78,10 @@ export class AddForecastTool implements McpTool<Args> {
 
     const { currency, recurrence, ...rest } = args;
     const money = await this.resolveCurrency.execute(args.amount, currency);
-    const created = await this.forecasts.create({
-      ...rest,
-      ...money,
-      recurrence,
-      isManuallyAdjusted: false,
-    });
+    const created = await this.createForecast.execute(
+      { ...rest, ...money, recurrence, isManuallyAdjusted: false },
+      user,
+    );
     return {
       text: `Prévision ajoutée (id ${created.id}) : ${created.name}, ${created.amount}, ${recurrence === 'fixed' ? 'Mensuel' : 'Ponctuel'}.`,
     };

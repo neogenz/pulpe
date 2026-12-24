@@ -14,16 +14,15 @@ import {
   ensureSupabaseAvailable,
   type SupabaseEnv,
 } from '@/test/local-supabase';
+import { doubleOf } from '@/test/test-mocks';
 import type { Database } from '@/types/database.types';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { InfoLogger } from '@common/logger';
-import type { BudgetLineSpreadPort } from '@modules/budget-line/domain/ports/budget-line-spread.port';
+import type { CreateBudgetLineSpreadUseCase } from '@modules/budget-line/application/create-budget-line-spread.use-case';
+import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { SupabaseBudgetRepository } from '@modules/budget/infrastructure/persistence/supabase-budget.repository';
-import type { BudgetRecalculationPort } from '@modules/budget/domain/ports/budget-recalculation.port';
 import { BulkTemplateLineOperationsUseCase } from '@modules/budget-template/application/bulk-template-line-operations.use-case';
-import { TemplateLinePropagationAdapter } from '@modules/budget-template/infrastructure/adapters/template-line-propagation.adapter';
 import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
-import type { CacheService } from '@modules/cache/cache.service';
 import { CurrencyService } from '@modules/currency/currency.service';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
@@ -135,32 +134,27 @@ function createUseCaseFor(user: {
         skippedMonths: [],
       };
     },
-  } as unknown as BudgetLineSpreadPort;
+  } as unknown as CreateBudgetLineSpreadUseCase;
   const recalculatedBudgetIds: string[] = [];
-  const recalculation = {
-    recalculate: async (budgetId: string) => {
+  const recalculation = doubleOf<RecalculateBudgetBalancesUseCase>({
+    recalculate: async (budgetId) => {
       recalculatedBudgetIds.push(budgetId);
     },
-  } as BudgetRecalculationPort;
-  const cache = {
-    invalidateForUser: async () => {},
-  } as unknown as CacheService;
+  });
   const bulkOperations = new BulkTemplateLineOperationsUseCase(
     templateRepo,
     new CurrencyService(noopLogger),
-    cache,
     recalculation,
     budgetRepo,
     noopLogger,
   );
-  const propagation = new TemplateLinePropagationAdapter(bulkOperations);
 
   return {
     useCase: new CreateSavingsGoalUseCase(
       savingsGoalRepo,
       spread,
       templateRepo,
-      propagation,
+      bulkOperations,
       noopLogger,
     ),
     authUser,

@@ -1,11 +1,8 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import {
-  BUDGET_TEMPLATE_REPOSITORY,
-  type BudgetTemplateRepositoryPort,
-} from '../domain/ports/budget-template-repository.port';
+import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
 import { BudgetTemplateInvariants } from '../domain/budget-template.invariants';
 import type {
   TemplateLine,
@@ -21,8 +18,7 @@ import type {
 @Injectable()
 export class DuplicateTemplateUseCase {
   constructor(
-    @Inject(BUDGET_TEMPLATE_REPOSITORY)
-    private readonly repo: BudgetTemplateRepositoryPort,
+    private readonly repo: SupabaseBudgetTemplateRepository,
     @InjectPinoLogger(DuplicateTemplateUseCase.name)
     private readonly logger: InfoLogger,
   ) {}

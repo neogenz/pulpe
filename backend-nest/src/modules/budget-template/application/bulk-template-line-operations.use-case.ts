@@ -2,7 +2,6 @@ import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
-import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
@@ -23,20 +22,11 @@ import {
   savingsGoalIdForKind,
   savingsGoalIdPatchForKind,
 } from '@common/utils/savings-goal-link';
-import { CacheService } from '@modules/cache/cache.service';
-import {
-  BUDGET_RECALCULATION_PORT,
-  type BudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
-import {
-  SAVINGS_GOAL_HORIZON_PORT,
-  type MaterializedBudgetPeriod,
-  type SavingsGoalHorizonPort,
-} from '@modules/budget/domain/ports/savings-goal-horizon.port';
-import {
-  BUDGET_TEMPLATE_REPOSITORY,
-  type BudgetTemplateRepositoryPort,
-} from '../domain/ports/budget-template-repository.port';
+import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { SupabaseBudgetRepository } from '@modules/budget/infrastructure/persistence/supabase-budget.repository';
+import { recalculateAfterCommit } from '@modules/budget/application/recalculate-after-commit';
+import type { MaterializedBudgetPeriod } from '@modules/budget/domain/budget.entity';
 import type {
   TemplateLineRpcUpdate,
   BulkTemplateLineOperationsResult,
@@ -51,14 +41,14 @@ const EMPTY_PROPAGATION_SUMMARY: TemplateLinesPropagationSummary = {
 @Injectable()
 export class BulkTemplateLineOperationsUseCase {
   constructor(
-    @Inject(BUDGET_TEMPLATE_REPOSITORY)
-    private readonly repo: BudgetTemplateRepositoryPort,
+    private readonly repo: SupabaseBudgetTemplateRepository,
     private readonly currencyService: CurrencyService,
-    private readonly cacheService: CacheService,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
-    @Inject(SAVINGS_GOAL_HORIZON_PORT)
-    private readonly savingsGoalHorizon: SavingsGoalHorizonPort,
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
+    @Inject(SupabaseBudgetRepository)
+    private readonly savingsGoalHorizon: Pick<
+      SupabaseBudgetRepository,
+      'periodsOutsideInterval'
+    >,
     @InjectPinoLogger(BulkTemplateLineOperationsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -135,36 +125,18 @@ export class BulkTemplateLineOperationsUseCase {
       repoResult.affectedBudgetIds,
     );
 
-    // Cache invalidation BEFORE recalc — if any recalc fails, the stale list
-    // cache won't be locked in across the affected budgets while DB rows
-    // already changed via the atomic RPC.
-    if (propagationSummary.affectedBudgetsCount > 0) {
-      await this.cacheService.invalidateForUser(user.id);
-    }
-
-    if (repoResult.affectedBudgetIds.length) {
-      try {
-        await Promise.all(
-          repoResult.affectedBudgetIds.map((id) =>
-            this.budgetRecalculation.recalculate(id),
-          ),
-        );
-      } catch (cause) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.TEMPLATE_UPDATE_FAILED,
-          { id: templateId },
-          {
-            operation: 'bulkTemplateLineOps.recalcAfterPropagation',
-            severity: 'critical',
-            partialFailure: true,
-            templateId,
-            affectedBudgetIds: repoResult.affectedBudgetIds,
-            userId: user.id,
-          },
-          { cause },
-        );
-      }
-    }
+    await recalculateAfterCommit(
+      this.budgetRecalculation,
+      repoResult.affectedBudgetIds,
+      ERROR_DEFINITIONS.TEMPLATE_UPDATE_FAILED,
+      {
+        operation: 'bulkTemplateLineOps.recalcAfterPropagation',
+        templateId,
+        affectedBudgetIds: repoResult.affectedBudgetIds,
+        userId: user.id,
+      },
+      { id: templateId },
+    );
 
     this.logBulkOperationsCompleted(
       templateId,

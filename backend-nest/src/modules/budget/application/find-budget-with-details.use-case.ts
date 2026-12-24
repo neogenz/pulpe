@@ -1,22 +1,18 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
+  BudgetFormulas,
   PAY_DAY_MIN,
   compareBudgetPeriods,
   getBudgetPeriodDates,
 } from 'pulpe-shared';
-import { CacheService } from '@modules/cache/cache.service';
-import {
-  BUDGET_REPOSITORY,
-  type BudgetRepositoryPort,
-} from '../domain/ports/budget-repository.port';
-import { RecalculateBudgetBalancesUseCase } from './recalculate-budget-balances.use-case';
+import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import type {
-  Budget,
-  BudgetLineDecrypted,
+  BudgetForRollover,
   BudgetWithDetails,
+  BudgetWithRelations,
 } from '../domain/budget.entity';
 import { driftHistory } from '../domain/drift-history';
 import { checkingDays } from '../domain/checking-days';
@@ -25,10 +21,7 @@ import { separatedSections } from '../domain/separated-sections';
 @Injectable()
 export class FindBudgetWithDetailsUseCase {
   constructor(
-    @Inject(BUDGET_REPOSITORY)
-    private readonly repo: BudgetRepositoryPort,
-    private readonly cacheService: CacheService,
-    private readonly recalculateUseCase: RecalculateBudgetBalancesUseCase,
+    private readonly repo: SupabaseBudgetRepository,
     @InjectPinoLogger(FindBudgetWithDetailsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -40,42 +33,34 @@ export class FindBudgetWithDetailsUseCase {
     budgetId: string,
     user: AuthenticatedUser,
   ): Promise<BudgetWithDetails> {
-    const clientKeyHash = user.clientKey.toString('hex').slice(0, 16);
-    const cacheKey = `budgets:detail:${clientKeyHash}:${budgetId}`;
-    return this.cacheService.getOrSet(user.id, cacheKey, 30_000, () =>
-      this.fetchBudgetWithDetails(budgetId, user),
-    );
-  }
-
-  private async fetchBudgetWithDetails(
-    budgetId: string,
-    user: AuthenticatedUser,
-  ): Promise<BudgetWithDetails> {
     const payDayOfMonth = user.payDayOfMonth ?? PAY_DAY_MIN;
-    const data = await this.repo.fetchBudgetData(budgetId);
-    const { budget } = data;
+    const [dataRead, budgetsRead] = await Promise.allSettled([
+      this.repo.fetchBudgetData(budgetId),
+      this.repo.fetchAllBudgetsForRollover(user.id),
+    ]);
+    // In this order: an unknown budget answers 404 even when the list also fails.
+    if (dataRead.status === 'rejected') throw dataRead.reason;
+    if (budgetsRead.status === 'rejected') throw budgetsRead.reason;
+    const data = dataRead.value;
+    const budgets = budgetsRead.value;
+
     const { budgetLines, transactions, separatedAccounts } = separatedSections(
       data.budgetLines,
       data.transactions,
       data.accounts,
     );
+    const { rollover, previousBudgetId } = BudgetFormulas.calculateRollover(
+      budgets,
+      budgetId,
+    );
 
-    let historyMs = 0;
-    const timedHistory = async () => {
-      const start = performance.now();
-      const result = await this.computeHistory(
-        budget,
-        budgetLines,
-        payDayOfMonth,
-      );
-      historyMs = performance.now() - start;
-      return result;
-    };
-
-    const [rolloverData, history] = await Promise.all([
-      this.recalculateUseCase.getRollover(budgetId),
-      timedHistory(),
-    ]);
+    const historyStart = performance.now();
+    const history = await this.computeHistory(
+      { ...data, budgetLines },
+      budgets,
+      payDayOfMonth,
+    );
+    const historyMs = performance.now() - historyStart;
 
     this.logger.info(
       {
@@ -89,12 +74,12 @@ export class FindBudgetWithDetailsUseCase {
     );
 
     return {
-      budget,
+      budget: data.budget,
       budgetLines,
       transactions,
       separatedAccounts,
-      rollover: rolloverData.rollover,
-      previousBudgetId: rolloverData.previousBudgetId,
+      rollover,
+      previousBudgetId,
       ...history,
     };
   }
@@ -112,8 +97,8 @@ export class FindBudgetWithDetailsUseCase {
    * closed one from the sample.
    */
   private async computeHistory(
-    budget: Budget,
-    lines: BudgetLineDecrypted[],
+    { budget, budgetLines, accounts }: BudgetWithRelations,
+    budgets: BudgetForRollover[],
     payDayOfMonth: number,
   ): Promise<Pick<BudgetWithDetails, 'history' | 'checkingDays'>> {
     const empty = { history: null, checkingDays: {} };
@@ -126,18 +111,15 @@ export class FindBudgetWithDetailsUseCase {
     const today = new Date(now);
     today.setHours(0, 0, 0, 0);
     if (today < startDate || today > endDate) return empty;
-    if (budget.userId === null) return empty;
 
     try {
-      const previous = (
-        await this.repo.fetchAllBudgetsForRollover(budget.userId)
-      )
+      const previous = budgets
         .filter((b) => compareBudgetPeriods(b, budget) < 0)
         .sort((a, b) => compareBudgetPeriods(b, a));
-      const months = await this.repo.fetchHistoryData(previous);
+      const months = await this.repo.fetchHistoryData(previous, accounts);
       return {
         history: driftHistory(months, payDayOfMonth, now),
-        checkingDays: checkingDays(lines, months, budget, payDayOfMonth),
+        checkingDays: checkingDays(budgetLines, months, budget, payDayOfMonth),
       };
     } catch (error) {
       this.logger.warn(

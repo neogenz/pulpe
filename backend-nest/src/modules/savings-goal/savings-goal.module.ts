@@ -1,18 +1,11 @@
 import { Module } from '@nestjs/common';
-import { SupabaseModule } from '@modules/supabase/supabase.module';
-import { EncryptionModule } from '@modules/encryption/encryption.module';
 import { BudgetModule } from '@modules/budget/budget.module';
 import { BudgetLineModule } from '@modules/budget-line/budget-line.module';
 import { BudgetTemplateModule } from '@modules/budget-template/budget-template.module';
-import { UserModule } from '@modules/user/user.module';
 import { SavingsGoalController } from './infrastructure/http/savings-goal.controller';
 import { SupabaseSavingsGoalRepository } from './infrastructure/persistence/supabase-savings-goal.repository';
 import { SavingsGoalMapper } from './infrastructure/mappers/savings-goal.mapper';
-import { SAVINGS_GOAL_REPOSITORY } from './domain/ports/savings-goal-repository.port';
-import { SAVINGS_GOAL_WITHDRAWAL_POLICY } from './domain/ports/savings-goal-withdrawal-policy.port';
 import { FindAllSavingsGoalsUseCase } from './application/find-all-savings-goals.use-case';
-import { ReadSavingsGoalsInProcessUseCase } from './application/read-savings-goals-in-process.use-case';
-import { SAVINGS_GOAL_READ_PORT } from './domain/ports/savings-goal-read.port';
 import { FindSavingsGoalUseCase } from './application/find-savings-goal.use-case';
 import { CreateSavingsGoalUseCase } from './application/create-savings-goal.use-case';
 import { UpdateSavingsGoalUseCase } from './application/update-savings-goal.use-case';
@@ -28,26 +21,10 @@ import { GetSavingsGoalWithdrawalsUseCase } from './application/get-savings-goal
 import { SavingsGoalWithdrawalPolicyService } from './application/savings-goal-withdrawal-policy.service';
 
 @Module({
-  // BudgetModule provides BUDGET_RECALCULATION_PORT (plan apply recalculates the
-  // touched budgets); BudgetLineModule provides BUDGET_LINE_SPREAD_PORT, which
-  // materializes a dated goal as bounded linked forecasts (PUL-316).
-  // CacheService is @Global — no import needed.
-  imports: [
-    SupabaseModule,
-    EncryptionModule,
-    BudgetModule,
-    BudgetLineModule,
-    BudgetTemplateModule,
-    UserModule,
-  ],
+  imports: [BudgetModule, BudgetLineModule, BudgetTemplateModule],
   controllers: [SavingsGoalController],
   providers: [
     FindAllSavingsGoalsUseCase,
-    ReadSavingsGoalsInProcessUseCase,
-    {
-      provide: SAVINGS_GOAL_READ_PORT,
-      useExisting: ReadSavingsGoalsInProcessUseCase,
-    },
     FindSavingsGoalUseCase,
     CreateSavingsGoalUseCase,
     UpdateSavingsGoalUseCase,
@@ -61,18 +38,13 @@ import { SavingsGoalWithdrawalPolicyService } from './application/savings-goal-w
     GetSavingsGoalWithdrawalOptionsUseCase,
     GetSavingsGoalWithdrawalsUseCase,
     SavingsGoalWithdrawalPolicyService,
-    {
-      provide: SAVINGS_GOAL_REPOSITORY,
-      useClass: SupabaseSavingsGoalRepository,
-    },
-    {
-      provide: SAVINGS_GOAL_WITHDRAWAL_POLICY,
-      useExisting: SavingsGoalWithdrawalPolicyService,
-    },
+    SupabaseSavingsGoalRepository,
     SavingsGoalMapper,
   ],
-  // La règle de solde des retraits reste la propriété de l'objectif ; le
-  // module transaction l'appelle par ce seul port (PUL-329).
-  exports: [SAVINGS_GOAL_WITHDRAWAL_POLICY, SAVINGS_GOAL_READ_PORT],
+  exports: [
+    FindAllSavingsGoalsUseCase,
+    GetSavingsGoalProgressUseCase,
+    SavingsGoalWithdrawalPolicyService,
+  ],
 })
 export class SavingsGoalModule {}

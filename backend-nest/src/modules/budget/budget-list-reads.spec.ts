@@ -10,8 +10,7 @@ import { createMockAuthenticatedUser } from '@/test/test-mocks';
 import { BusinessException } from '@common/exceptions/business.exception';
 import type { InfoLogger } from '@common/logger';
 import { POSTGREST_PAGE_SIZE } from '@common/utils/postgrest-pagination';
-import type { CacheService } from '@modules/cache/cache.service';
-import type { EncryptionPort } from '@modules/encryption/encryption.tokens';
+import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import { FindAllBudgetsUseCase } from './application/find-all-budgets.use-case';
 import { FindAllSparseBudgetsUseCase } from './application/find-all-sparse-budgets.use-case';
@@ -29,14 +28,6 @@ const UNREADABLE = 'enc:bad';
 const user = createMockAuthenticatedUser();
 const warn = mock((_context: Row, _message: string) => {});
 const logger = { info: () => {}, warn } as unknown as InfoLogger;
-const cache = {
-  getOrSet: (
-    _user: string,
-    _key: string,
-    _ttl: number,
-    fetcher: () => unknown,
-  ) => fetcher(),
-} as unknown as CacheService;
 
 const decryptAmount = (ciphertext: string) => {
   if (ciphertext === UNREADABLE) throw new Error('unable to authenticate data');
@@ -123,7 +114,6 @@ function fullListUseCase(): FindAllBudgetsUseCase {
   const repo = new SupabaseBudgetRepository(provider, encryption);
   return new FindAllBudgetsUseCase(
     repo,
-    cache,
     new FindAllSparseBudgetsUseCase(repo, logger),
     logger,
   );

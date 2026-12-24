@@ -20,7 +20,6 @@ import {
 } from '@config/throttler.config';
 
 // Modules
-import { AppCacheModule } from '@modules/cache/cache.module';
 import { AuthModule } from '@modules/auth/auth.module';
 import { BudgetLineModule } from '@modules/budget-line/budget-line.module';
 import { BudgetTemplateModule } from '@modules/budget-template/budget-template.module';
@@ -39,7 +38,6 @@ import { UserModule } from '@modules/user/user.module';
 import { AccountDeletionModule } from '@modules/account-deletion/account-deletion.module';
 import { AppVersionModule } from '@modules/app-version/app-version.module';
 import { WhatsNewModule } from '@modules/whats-new/whats-new.module';
-import { AllocationModule } from '@modules/allocation/allocation.module';
 import { FeedbackModule } from '@modules/feedback/feedback.module';
 import { SuggestionModule } from '@modules/suggestion/suggestion.module';
 import { McpModule } from '@modules/mcp/mcp.module';
@@ -333,7 +331,6 @@ export function createPinoLoggerConfig(configService: ConfigService) {
       },
     }),
     ScheduleModule.forRoot(),
-    AppCacheModule,
     SupabaseModule,
     EncryptionModule,
     AuthModule,
@@ -347,7 +344,6 @@ export function createPinoLoggerConfig(configService: ConfigService) {
     ReconciliationModule,
     TransactionModule,
     TransactionImportModule,
-    AllocationModule,
     CurrencyModule,
     UserModule,
     AccountDeletionModule,

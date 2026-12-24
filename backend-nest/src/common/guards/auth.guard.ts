@@ -20,7 +20,7 @@ import { ClsService } from 'nestjs-cls';
 import {
   ENCRYPTION_PORT,
   type EncryptionPort,
-} from '@modules/encryption/encryption.tokens';
+} from '@modules/encryption/domain/ports/encryption.port';
 import { ALLOW_VAULT_BOOTSTRAP } from '@common/decorators/allow-vault-bootstrap.decorator';
 import { bearerToken, resolveRequestUser } from './resolve-request-user';
 import { isAgentToken } from '@common/utils/agent-token';

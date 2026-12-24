@@ -1,16 +1,10 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { computeSavingsGoalProgress, moneyDifference } from 'pulpe-shared';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import {
-  SAVINGS_GOAL_REPOSITORY,
-  type SavingsGoalRepositoryPort,
-} from '../domain/ports/savings-goal-repository.port';
-import type {
-  SavingsGoalWithdrawalPolicyPort,
-  SavingsGoalWithdrawalWrite,
-} from '../domain/ports/savings-goal-withdrawal-policy.port';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import type { SavingsGoalWithdrawalWrite } from '../domain/savings-goal.entity';
 
 /** Un seul nouvel essai : au-delà, l'objectif est disputé, pas ralenti. */
 const MAX_ATTEMPTS = 2;
@@ -30,12 +24,16 @@ interface Balance {
  * quoi que ce soit a bougé entre la validation et l'écriture.
  */
 @Injectable()
-export class SavingsGoalWithdrawalPolicyService implements SavingsGoalWithdrawalPolicyPort {
-  constructor(
-    @Inject(SAVINGS_GOAL_REPOSITORY)
-    private readonly repo: SavingsGoalRepositoryPort,
-  ) {}
+export class SavingsGoalWithdrawalPolicyService {
+  constructor(private readonly repo: SupabaseSavingsGoalRepository) {}
 
+  /**
+   * Lit le solde, refuse un prélèvement qui le dépasse, puis exécute `write`
+   * avec la révision lue. Une révision devenue périmée — ou un conflit
+   * PostgreSQL rejouable — déclenche UNE relecture et un seul nouvel essai :
+   * le montant est revalidé contre le solde frais, donc un retrait concurrent
+   * qui a vidé le pot ressort en solde insuffisant, pas en conflit trompeur.
+   */
   async runAgainstBalance<T>(input: SavingsGoalWithdrawalWrite<T>): Promise<T> {
     for (let attempt = 1; ; attempt++) {
       const balance = await this.readBalance(input.goalId, input.user);

@@ -1,6 +1,6 @@
 # 0002 — Cross-module communication via ports and tokens
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-0020](0020-class-as-injection-token.md)
 **Date:** 2026-05-08
 **Deciders:** Pulpe team
 
@@ -12,7 +12,7 @@ We also want DI to be the only mechanism that wires modules — so test setups, 
 
 ## Decision
 
-Modules expose Symbol tokens + TypeScript interface (a "port") in their `domain/ports/` folder. Consuming modules import only the token + interface and inject through `@Inject(TOKEN)`. Direct imports of another module's `*.service.ts` or `*.repository.ts` from outside that module are forbidden by `dependency-cruiser` (warn level, will tighten).
+Modules expose Symbol tokens + TypeScript interface (a "port") in their `domain/ports/` folder. Consuming modules import only the token + interface and inject through `@Inject(TOKEN)`. Direct imports of another module's `*.service.ts` or `*.repository.ts` from outside that module are forbidden by `dependency-cruiser` (error level).
 
 Ports present when this ADR was accepted:
 
@@ -48,4 +48,4 @@ Ports present when this ADR was accepted:
 - `backend-nest/src/modules/budget-line/domain/ports/budget-line-repository.port.ts` — example
 - `backend-nest/src/modules/encryption/domain/ports/encryption.port.ts`
 - `backend-nest/.dependency-cruiser.cjs` — `no-cross-module-direct` rule
-- ADR-0001, ADR-0009
+- ADR-0001, ADR-0009, ADR-0020

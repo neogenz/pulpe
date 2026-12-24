@@ -2,7 +2,7 @@ import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { CreateTemplateLineUseCase } from './create-template-line.use-case';
-import { BUDGET_TEMPLATE_REPOSITORY } from '../domain/ports/budget-template-repository.port';
+import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
 import { CurrencyService } from '@modules/currency/currency.service';
 import type { TemplateLineCreateWithoutTemplateId } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
@@ -90,7 +90,7 @@ describe('CreateTemplateLineUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         CreateTemplateLineUseCase,
-        { provide: BUDGET_TEMPLATE_REPOSITORY, useValue: mockRepo },
+        { provide: SupabaseBudgetTemplateRepository, useValue: mockRepo },
         { provide: CurrencyService, useValue: mockCurrency },
         {
           provide: getLoggerToken(CreateTemplateLineUseCase.name),

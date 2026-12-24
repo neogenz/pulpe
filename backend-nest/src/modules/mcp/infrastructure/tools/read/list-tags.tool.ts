@@ -1,8 +1,6 @@
-import { Inject, Injectable } from '@nestjs/common';
-import {
-  TAG_READ_PORT,
-  type TagReadPort,
-} from '@modules/tag/domain/ports/tag-read.port';
+import { Injectable } from '@nestjs/common';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { FindAllTagsUseCase } from '@modules/tag/application/find-all-tags.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 
 @Injectable()
@@ -20,13 +18,13 @@ export class ListTagsTool implements McpTool {
   };
   readonly inputSchema = {};
 
-  constructor(
-    @Inject(TAG_READ_PORT)
-    private readonly tags: TagReadPort,
-  ) {}
+  constructor(private readonly findTags: FindAllTagsUseCase) {}
 
-  async execute(): Promise<McpToolResult> {
-    const tags = await this.tags.list();
+  async execute(
+    _args: unknown,
+    user: AuthenticatedUser,
+  ): Promise<McpToolResult> {
+    const tags = await this.findTags.execute(user);
     if (tags.length === 0) {
       return { text: 'Aucun tag.' };
     }

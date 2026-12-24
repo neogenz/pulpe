@@ -18,6 +18,7 @@
  * RUN_INTEGRATION_TESTS run, so that job never passes vacuously).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { doubleOf } from '@/test/test-mocks';
 import { Buffer } from 'node:buffer';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {
@@ -33,8 +34,7 @@ import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption
 import type { InfoLogger } from '@common/logger';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { BudgetRecalculationPort } from '@modules/budget/domain/ports/budget-recalculation.port';
-import type { CacheService } from '@modules/cache/cache.service';
+import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { SupabaseSavingsGoalRepository } from './infrastructure/persistence/supabase-savings-goal.repository';
 import { GetSavingsGoalProgressUseCase } from './application/get-savings-goal-progress.use-case';
 import { UpdateSavingsGoalUseCase } from './application/update-savings-goal.use-case';
@@ -120,8 +120,9 @@ function progressUseCaseFor(
     useCase: new GetSavingsGoalProgressUseCase(repo, templateRepo, noopLogger),
     updateUseCase: new UpdateSavingsGoalUseCase(
       repo,
-      { recalculate: async () => {} } as BudgetRecalculationPort,
-      { invalidateForUser: async () => {} } as unknown as CacheService,
+      doubleOf<RecalculateBudgetBalancesUseCase>({
+        recalculate: async () => {},
+      }),
       noopLogger,
     ),
     authUser,

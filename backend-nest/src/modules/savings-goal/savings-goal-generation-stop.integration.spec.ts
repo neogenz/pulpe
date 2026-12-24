@@ -10,6 +10,7 @@
  * Skips cleanly when local Supabase is unreachable.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { doubleOf } from '@/test/test-mocks';
 import { Buffer } from 'node:buffer';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {
@@ -19,8 +20,7 @@ import {
 import type { Database } from '@/types/database.types';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { InfoLogger } from '@common/logger';
-import type { BudgetRecalculationPort } from '@modules/budget/domain/ports/budget-recalculation.port';
-import type { CacheService } from '@modules/cache/cache.service';
+import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
@@ -90,8 +90,9 @@ function updateUseCaseFor(user: SeededGoal['user']): {
   return {
     useCase: new UpdateSavingsGoalUseCase(
       repo,
-      { recalculate: async () => {} } as BudgetRecalculationPort,
-      { invalidateForUser: async () => {} } as unknown as CacheService,
+      doubleOf<RecalculateBudgetBalancesUseCase>({
+        recalculate: async () => {},
+      }),
       logger,
     ),
     repo,

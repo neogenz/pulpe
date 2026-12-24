@@ -1,11 +1,8 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import {
-  TRANSACTION_REPOSITORY,
-  type TransactionRepositoryPort,
-} from '../domain/ports/transaction-repository.port';
+import { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
 
 /**
  * Whether the account has recorded anything yet (PUL-306). Clients use it to
@@ -15,8 +12,7 @@ import {
 @Injectable()
 export class HasTransactionsUseCase {
   constructor(
-    @Inject(TRANSACTION_REPOSITORY)
-    private readonly repo: TransactionRepositoryPort,
+    private readonly repo: SupabaseTransactionRepository,
     @InjectPinoLogger(HasTransactionsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}

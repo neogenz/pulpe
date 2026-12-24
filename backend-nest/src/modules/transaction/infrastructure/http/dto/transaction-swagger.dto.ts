@@ -1,5 +1,6 @@
 import { createZodDto } from 'nestjs-zod';
 import {
+  budgetLineSpreadResponseSchema,
   transactionCreateSchema,
   transactionUpdateSchema,
   transactionResponseSchema,
@@ -7,6 +8,7 @@ import {
   transactionExistsResponseSchema,
   transactionPostponeResponseSchema,
   transactionSearchResponseSchema,
+  transactionSpreadFromTxnCreateSchema,
 } from 'pulpe-shared';
 
 export class TransactionCreateDto extends createZodDto(
@@ -30,4 +32,12 @@ export class TransactionPostponeResponseDto extends createZodDto(
 
 export class TransactionSearchResponseDto extends createZodDto(
   transactionSearchResponseSchema,
+) {}
+
+export class TransactionSpreadCreateDto extends createZodDto(
+  transactionSpreadFromTxnCreateSchema,
+) {}
+
+export class TransactionSpreadResponseDto extends createZodDto(
+  budgetLineSpreadResponseSchema,
 ) {}

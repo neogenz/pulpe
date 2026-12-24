@@ -1,10 +1,8 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { tagCreateSchema } from 'pulpe-shared';
-import {
-  TAG_WRITE_PORT,
-  type TagWritePort,
-} from '@modules/tag/domain/ports/tag-write.port';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { UpdateTagUseCase } from '@modules/tag/application/update-tag.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 
 const inputSchema = {
@@ -29,13 +27,14 @@ export class RenameTagTool implements McpTool<Args> {
   };
   readonly inputSchema = inputSchema;
 
-  constructor(
-    @Inject(TAG_WRITE_PORT)
-    private readonly tags: TagWritePort,
-  ) {}
+  constructor(private readonly updateTag: UpdateTagUseCase) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
-    const tag = await this.tags.rename(args.tagId, args.name);
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
+    const tag = await this.updateTag.execute(
+      args.tagId,
+      { name: args.name },
+      user,
+    );
     return { text: `Tag renommé (id ${tag.id}) : « ${tag.name} ».` };
   }
 }

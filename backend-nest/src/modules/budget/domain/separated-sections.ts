@@ -5,11 +5,11 @@ import {
   type BudgetPeriod,
 } from 'pulpe-shared';
 import type { NamedSideAccount } from '@common/utils/side-accounts';
+import type { Transaction } from '@modules/transaction/domain/transaction.entity';
+import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
 import type {
-  BudgetLineDecrypted,
   EarlierSeparatedMonth,
   SeparatedAccountSection,
-  TransactionDecrypted,
 } from './budget.entity';
 
 /**
@@ -18,12 +18,12 @@ import type {
  * Without a separated account the budget side is the input, in its order.
  */
 export function separatedSections(
-  budgetLines: BudgetLineDecrypted[],
-  transactions: TransactionDecrypted[],
+  budgetLines: BudgetLine[],
+  transactions: Transaction[],
   accounts: readonly NamedSideAccount[],
 ): {
-  budgetLines: BudgetLineDecrypted[];
-  transactions: TransactionDecrypted[];
+  budgetLines: BudgetLine[];
+  transactions: Transaction[];
   separatedAccounts: SeparatedAccountSection[];
 } {
   const { budget, separated } = splitBySide(
@@ -52,8 +52,8 @@ export function separatedSections(
  */
 export function earlierSeparatedMonths(
   budgets: readonly (BudgetPeriod & { id: string })[],
-  budgetLines: BudgetLineDecrypted[],
-  transactions: TransactionDecrypted[],
+  budgetLines: BudgetLine[],
+  transactions: Transaction[],
   accounts: readonly NamedSideAccount[],
   before: BudgetPeriod,
 ): EarlierSeparatedMonth[] {

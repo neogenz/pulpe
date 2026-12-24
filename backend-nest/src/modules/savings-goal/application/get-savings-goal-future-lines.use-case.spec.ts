@@ -7,7 +7,7 @@ import {
   parseIsoDateLocal,
   periodIndex,
 } from 'pulpe-shared';
-import { SAVINGS_GOAL_REPOSITORY } from '../domain/ports/savings-goal-repository.port';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
 import { GetSavingsGoalFutureLinesUseCase } from './get-savings-goal-future-lines.use-case';
 
 const user: AuthenticatedUser = {
@@ -54,7 +54,7 @@ describe('GetSavingsGoalFutureLinesUseCase (PUL-285 CA5/CA9)', () => {
     const module = await Test.createTestingModule({
       providers: [
         GetSavingsGoalFutureLinesUseCase,
-        { provide: SAVINGS_GOAL_REPOSITORY, useValue: repo },
+        { provide: SupabaseSavingsGoalRepository, useValue: repo },
       ],
     }).compile();
     useCase = module.get(GetSavingsGoalFutureLinesUseCase);

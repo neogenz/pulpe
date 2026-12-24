@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import type { ConfigService } from '@nestjs/config';
-import type { LinearIssueInput } from '../../domain/ports/linear-issue.port';
+import type { LinearIssueInput } from '../../domain/suggestion.entity';
 import { HttpLinearIssueAdapter } from './http-linear-issue.adapter';
 
 const input: LinearIssueInput = {

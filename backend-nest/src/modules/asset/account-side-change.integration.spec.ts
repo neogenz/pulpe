@@ -26,14 +26,12 @@ import {
 import type { Database } from '@/types/database.types';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { InfoLogger } from '@common/logger';
-import type { CacheService } from '@modules/cache/cache.service';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type {
   AuthenticatedSupabaseClient,
   SupabaseService,
 } from '@modules/supabase/supabase.service';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
-import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
 import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import { SupabaseBudgetRepository } from '@modules/budget/infrastructure/persistence/supabase-budget.repository';
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
@@ -41,11 +39,11 @@ import { separatedSections } from '@modules/budget/domain/separated-sections';
 import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
 import { FindTemplateLinesUseCase } from '@modules/budget-template/application/find-template-lines.use-case';
 import { SupabaseAssetRepository } from './infrastructure/persistence/supabase-asset.repository';
-import type { ExchangeRatePort } from './domain/ports/exchange-rate.port';
 import { GetAssetHistoryUseCase } from './application/get-asset-history.use-case';
 import { GetAssetBudgetImpactUseCase } from './application/get-asset-budget-impact.use-case';
 import { UpdateAssetUseCase } from './application/update-asset.use-case';
 import { RemoveAssetUseCase } from './application/remove-asset.use-case';
+import { createMockCurrencyService } from '@/test/test-mocks';
 
 const PASSWORD = 'test-password-123';
 const encryption = {
@@ -147,7 +145,10 @@ async function installedAppAvailable(budgetId: string) {
     data.transactions,
     data.accounts,
   );
-  const { rollover } = await recalculation.getRollover(budgetId);
+  const { rollover } = BudgetFormulas.calculateRollover(
+    await budgets.fetchAllBudgetsForRollover(userId),
+    budgetId,
+  );
   const metrics = BudgetFormulas.calculateAllMetrics(
     budgetLines,
     transactions,
@@ -159,10 +160,7 @@ async function installedAppAvailable(budgetId: string) {
 async function history() {
   const useCase = new GetAssetHistoryUseCase(
     assets,
-    {
-      findSettings: async () => ({ currency: 'CHF' }),
-    } as unknown as UserRepositoryPort,
-    { getRate: async () => 1 } as unknown as ExchangeRatePort,
+    createMockCurrencyService(),
     logger,
   );
   const page = await useCase.execute(ids.chantier, { limit: 10 }, authUser);
@@ -354,12 +352,9 @@ beforeAll(async () => {
       await recalculation.persistEndingBalances(results);
     },
   };
-  const cache = {
-    invalidateForUser: async () => {},
-  } as unknown as CacheService;
   impact = new GetAssetBudgetImpactUseCase(assets, recalculation, logger);
-  update = new UpdateAssetUseCase(assets, cache, spy, logger);
-  remove = new RemoveAssetUseCase(assets, cache, spy, logger);
+  update = new UpdateAssetUseCase(assets, spy, logger);
+  remove = new RemoveAssetUseCase(assets, spy, logger);
 
   await recalculation.recalculate(ids.october);
   await recalculation.recalculate(ids.november);

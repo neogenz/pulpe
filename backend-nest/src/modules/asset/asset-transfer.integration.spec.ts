@@ -18,16 +18,13 @@ import {
 import type { Database } from '@/types/database.types';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { InfoLogger } from '@common/logger';
-import type { CacheService } from '@modules/cache/cache.service';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
-import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
 import { SupabaseBudgetRepository } from '@modules/budget/infrastructure/persistence/supabase-budget.repository';
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { separatedSections } from '@modules/budget/domain/separated-sections';
 import { SupabaseAssetRepository } from './infrastructure/persistence/supabase-asset.repository';
-import type { ExchangeRatePort } from './domain/ports/exchange-rate.port';
 import type { AssetHistoryEntry } from './domain/asset.entity';
 import { GetNetWorthUseCase } from './application/get-net-worth.use-case';
 import { GetAssetHistoryUseCase } from './application/get-asset-history.use-case';
@@ -36,6 +33,7 @@ import { RemoveAssetUseCase } from './application/remove-asset.use-case';
 import { CreateAssetTransferUseCase } from './application/create-asset-transfer.use-case';
 import { UpdateAssetTransferUseCase } from './application/update-asset-transfer.use-case';
 import { RemoveAssetTransferUseCase } from './application/remove-asset-transfer.use-case';
+import { createMockCurrencyService } from '@/test/test-mocks';
 
 const PASSWORD = 'test-password-123';
 const encryption = {
@@ -115,7 +113,10 @@ async function available(): Promise<number> {
     data.transactions,
     data.accounts,
   );
-  const { rollover } = await recalculation.getRollover(ids.november);
+  const { rollover } = BudgetFormulas.calculateRollover(
+    await budgets.fetchAllBudgetsForRollover(userId),
+    ids.november,
+  );
   return BudgetFormulas.calculateAllMetrics(budgetLines, transactions, rollover)
     .remaining;
 }
@@ -296,23 +297,11 @@ beforeAll(async () => {
   assets = new SupabaseAssetRepository(provider, encryption, logger);
   budgets = new SupabaseBudgetRepository(provider, encryption);
   recalculation = new RecalculateBudgetBalancesUseCase(budgets, logger);
-  const settings = {
-    findSettings: async () => ({ currency: 'CHF' }),
-  } as unknown as UserRepositoryPort;
-  const rates = { getRate: async () => 0.94 } as unknown as ExchangeRatePort;
-  const cache = {
-    invalidateForUser: async () => {},
-  } as unknown as CacheService;
-  netWorth = new GetNetWorthUseCase(assets, settings, rates, logger);
-  assetHistory = new GetAssetHistoryUseCase(assets, settings, rates, logger);
-  createAsset = new CreateAssetUseCase(
-    assets,
-    settings,
-    recalculation,
-    cache,
-    logger,
-  );
-  removeAsset = new RemoveAssetUseCase(assets, cache, recalculation, logger);
+  const rates = createMockCurrencyService(0.94);
+  netWorth = new GetNetWorthUseCase(assets, rates, logger);
+  assetHistory = new GetAssetHistoryUseCase(assets, rates, logger);
+  createAsset = new CreateAssetUseCase(assets, recalculation, logger);
+  removeAsset = new RemoveAssetUseCase(assets, recalculation, logger);
   createTransfer = new CreateAssetTransferUseCase(assets, logger);
   updateTransfer = new UpdateAssetTransferUseCase(assets, logger);
   removeTransfer = new RemoveAssetTransferUseCase(assets, logger);

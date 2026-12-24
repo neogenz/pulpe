@@ -1,27 +1,18 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   type AssetHistoryQuery,
   getBudgetPeriodForDate,
   parseIsoDateLocal,
 } from 'pulpe-shared';
+import { accountCurrency } from '@common/utils/account-currency';
 import { formatBusinessCalendarDate } from '@common/utils/business-calendar-date';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import {
-  USER_REPOSITORY,
-  type UserRepositoryPort,
-} from '@modules/user/domain/ports/user-repository.port';
-import {
-  ASSET_REPOSITORY,
-  type AssetRepositoryPort,
-} from '../domain/ports/asset-repository.port';
-import {
-  EXCHANGE_RATE_PORT,
-  type ExchangeRatePort,
-} from '../domain/ports/exchange-rate.port';
+import { CurrencyService } from '@modules/currency/currency.service';
+import { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import {
   assetHistory,
   computeNetWorth,
@@ -38,12 +29,8 @@ import type {
 @Injectable()
 export class GetAssetHistoryUseCase {
   constructor(
-    @Inject(ASSET_REPOSITORY)
-    private readonly repo: AssetRepositoryPort,
-    @Inject(USER_REPOSITORY)
-    private readonly userRepo: UserRepositoryPort,
-    @Inject(EXCHANGE_RATE_PORT)
-    private readonly exchangeRates: ExchangeRatePort,
+    private readonly repo: SupabaseAssetRepository,
+    private readonly currencyService: CurrencyService,
     @InjectPinoLogger(GetAssetHistoryUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -58,9 +45,8 @@ export class GetAssetHistoryUseCase {
     query: AssetHistoryQuery,
     user: AuthenticatedUser,
   ): Promise<AssetHistoryPage> {
-    const [assets, settings, snapshots] = await Promise.all([
+    const [assets, snapshots] = await Promise.all([
       this.repo.findAllWithLatestValue(),
-      this.userRepo.findSettings(),
       this.repo.findSnapshots(id),
     ]);
     const asset = assets.find(
@@ -74,7 +60,7 @@ export class GetAssetHistoryUseCase {
       );
     }
 
-    const baseCurrency = settings.currency;
+    const baseCurrency = accountCurrency(user.currency, this.logger);
     // The current budget, as `get_current_month` reads it: today in Zurich.
     const { month, year } = getBudgetPeriodForDate(
       parseIsoDateLocal(formatBusinessCalendarDate()),
@@ -151,7 +137,11 @@ export class GetAssetHistoryUseCase {
     user: AuthenticatedUser,
   ): Promise<number | undefined> {
     try {
-      return await this.exchangeRates.getRate(asset.currency, baseCurrency);
+      const { rate } = await this.currencyService.getRate(
+        asset.currency,
+        baseCurrency,
+      );
+      return rate;
     } catch (error) {
       // No rate: the value stays the last entry and the effects are null.
       this.logger.warn(

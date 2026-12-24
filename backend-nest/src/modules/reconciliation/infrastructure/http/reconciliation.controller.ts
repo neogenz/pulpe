@@ -2,7 +2,6 @@ import {
   Body,
   Controller,
   Get,
-  Inject,
   Param,
   ParseUUIDPipe,
   Put,
@@ -22,13 +21,14 @@ import type {
   ReconciliationStateResponse,
 } from 'pulpe-shared';
 import { AuthGuard } from '@common/guards/auth.guard';
+import {
+  User,
+  type AuthenticatedUser,
+} from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { ErrorResponseDto } from '@common/dto/response.dto';
-import {
-  BUDGET_MONTH_READ_PORT,
-  type BudgetMonthReadPort,
-} from '@modules/budget/domain/ports/budget-month-read.port';
+import { ReadBudgetMonthUseCase } from '@modules/budget/application/read-budget-month.use-case';
 import {
   ReconciliationContextResponseDto,
   ReconciliationStateResponseDto,
@@ -53,19 +53,16 @@ import {
   type: ErrorResponseDto,
 })
 export class ReconciliationController {
-  constructor(
-    @Inject(BUDGET_MONTH_READ_PORT)
-    private readonly budgets: BudgetMonthReadPort,
-  ) {}
+  constructor(private readonly budgets: ReadBudgetMonthUseCase) {}
 
   @Put('state')
   @ApiOperation({
-    summary: 'Enregistre l’état de la comparaison',
+    summary: 'Répond que la comparaison est terminée',
     description: 'Le corps est validé puis ignoré : rien n’est enregistré.',
   })
   @ApiResponse({
     status: 200,
-    description: 'État enregistré avec succès',
+    description: 'Comparaison toujours terminée',
     type: ReconciliationStateResponseDto,
   })
   updateState(
@@ -93,8 +90,9 @@ export class ReconciliationController {
   })
   async getContext(
     @Param('budgetId', ParseUUIDPipe) budgetId: string,
+    @User() user: AuthenticatedUser,
   ): Promise<ReconciliationContextResponse> {
-    if (!(await this.budgets.budgetExists(budgetId))) {
+    if (!(await this.budgets.budgetExists(budgetId, user))) {
       throw new BusinessException(
         ERROR_DEFINITIONS.RECONCILIATION_BUDGET_NOT_FOUND,
         { id: budgetId },

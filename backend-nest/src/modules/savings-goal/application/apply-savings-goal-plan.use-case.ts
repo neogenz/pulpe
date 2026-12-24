@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   allocateMonthAmountToLines,
   buildSavingsGoalTimeline,
@@ -18,19 +18,10 @@ import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { CacheService } from '@modules/cache/cache.service';
-import {
-  BUDGET_RECALCULATION_PORT,
-  type BudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
-import {
-  BUDGET_LINE_SPREAD_PORT,
-  type BudgetLineSpreadPort,
-} from '@modules/budget-line/domain/ports/budget-line-spread.port';
-import {
-  SAVINGS_GOAL_REPOSITORY,
-  type SavingsGoalRepositoryPort,
-} from '../domain/ports/savings-goal-repository.port';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { CreateBudgetLineSpreadUseCase } from '@modules/budget-line/application/create-budget-line-spread.use-case';
+import { recalculateAfterCommit } from '@modules/budget/application/recalculate-after-commit';
 import type {
   SavingsGoal,
   SavingsGoalPlanApplyResult,
@@ -70,13 +61,9 @@ interface PlanWithdrawalBalanceInput {
 @Injectable()
 export class ApplySavingsGoalPlanUseCase {
   constructor(
-    @Inject(SAVINGS_GOAL_REPOSITORY)
-    private readonly repo: SavingsGoalRepositoryPort,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
-    @Inject(BUDGET_LINE_SPREAD_PORT)
-    private readonly spread: BudgetLineSpreadPort,
-    private readonly cacheService: CacheService,
+    private readonly repo: SupabaseSavingsGoalRepository,
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
+    private readonly spread: CreateBudgetLineSpreadUseCase,
     @InjectPinoLogger(ApplySavingsGoalPlanUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -177,36 +164,31 @@ export class ApplySavingsGoalPlanUseCase {
       });
     }
 
-    let result: SavingsGoalPlanApplyResult;
-    try {
-      const lineAdjustments = [
-        ...dto.monthAdjustments,
-        ...this.allocateMissingMonths(
-          missing,
-          linkedForApply.lines,
-          id,
-          user.id,
-        ),
-      ];
-      result = await this.repo.applyPlan(
-        id,
-        lineAdjustments,
-        minPeriodIndex,
-        planWithdrawals,
-        expectedRevision,
-      );
-    } catch (error) {
-      if (missing.length > 0) {
-        await this.cacheService.invalidateForUser(user.id);
-      }
-      throw error;
-    }
+    const lineAdjustments = [
+      ...dto.monthAdjustments,
+      ...this.allocateMissingMonths(missing, linkedForApply.lines, id, user.id),
+    ];
+    const result = await this.repo.applyPlan(
+      id,
+      lineAdjustments,
+      minPeriodIndex,
+      planWithdrawals,
+      expectedRevision,
+    );
 
-    // Invalidate ONCE, post-RPC, pre-recalc: the plan touched budget lines.
-    await this.cacheService.invalidateForUser(user.id);
-
-    // Recalculate only the touched budgets (rollover is derived at read).
-    await this.recalculateAfterCommit(result.touchedBudgetIds, id, user.id);
+    // Only the touched budgets (rollover is derived at read). After a failure
+    // here, a retry of the whole apply writes the same values and recalculates.
+    await recalculateAfterCommit(
+      this.budgetRecalculation,
+      result.touchedBudgetIds,
+      ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_APPLY_FAILED,
+      {
+        operation: 'savingsGoal.planApply.recalcAfterCommit',
+        affectedBudgetIds: result.touchedBudgetIds,
+        savingsGoalId: id,
+        userId: user.id,
+      },
+    );
 
     this.logger.info(
       {
@@ -270,32 +252,25 @@ export class ApplySavingsGoalPlanUseCase {
     // no zero-amount fallback can ever reach a budget.
     const provisionKeys = new Set(periodsToProvision.map(this.periodKey));
 
-    try {
-      // No `spreadGroupId` on purpose: this flow is retry-safe by re-reading,
-      // not by replay. A retry re-derives `periodsToProvision` from freshly
-      // fetched linked lines, so a period the failed attempt already filled is
-      // simply no longer missing.
-      const result = await this.spread.fanOut(
-        {
-          name: goal.name,
-          kind: 'saving',
-          savingsGoalId: goal.id,
-          tranches: missing
-            .filter((adjustment) =>
-              provisionKeys.has(this.periodKey(adjustment)),
-            )
-            .map(({ year, month, amount }) => ({ year, month, amount })),
-        },
-        user,
-      );
-      if (result.skippedMonths.length > 0) {
-        this.throwMonthUnprovisionable(goal.id, user.id);
-      }
-      return result.createdBudgets.length;
-    } catch (error) {
-      await this.cacheService.invalidateForUser(user.id);
-      throw error;
+    // No `spreadGroupId` on purpose: this flow is retry-safe by re-reading,
+    // not by replay. A retry re-derives `periodsToProvision` from freshly
+    // fetched linked lines, so a period the failed attempt already filled is
+    // simply no longer missing.
+    const result = await this.spread.fanOut(
+      {
+        name: goal.name,
+        kind: 'saving',
+        savingsGoalId: goal.id,
+        tranches: missing
+          .filter((adjustment) => provisionKeys.has(this.periodKey(adjustment)))
+          .map(({ year, month, amount }) => ({ year, month, amount })),
+      },
+      user,
+    );
+    if (result.skippedMonths.length > 0) {
+      this.throwMonthUnprovisionable(goal.id, user.id);
     }
+    return result.createdBudgets.length;
   }
 
   private findPeriodsToProvision(
@@ -493,38 +468,5 @@ export class ApplySavingsGoalPlanUseCase {
         entityId: goalId,
       },
     );
-  }
-
-  /**
-   * The RPC already committed; a recalc failure leaves balances stale but the
-   * amounts written. Surface it as a critical partial failure — a retry of the
-   * whole apply re-writes the same values and re-recalculates (idempotent heal).
-   */
-  private async recalculateAfterCommit(
-    budgetIds: string[],
-    savingsGoalId: string,
-    userId: string,
-  ): Promise<void> {
-    try {
-      await Promise.all(
-        budgetIds.map((budgetId) =>
-          this.budgetRecalculation.recalculate(budgetId),
-        ),
-      );
-    } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_APPLY_FAILED,
-        undefined,
-        {
-          operation: 'savingsGoal.planApply.recalcAfterCommit',
-          severity: 'critical',
-          partialFailure: true,
-          affectedBudgetIds: budgetIds,
-          savingsGoalId,
-          userId,
-        },
-        { cause },
-      );
-    }
   }
 }

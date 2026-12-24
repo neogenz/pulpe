@@ -16,17 +16,15 @@ import {
 import type { Database } from '@/types/database.types';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { InfoLogger } from '@common/logger';
-import type { CacheService } from '@modules/cache/cache.service';
-import type { PrecomputedBudgetRecalculationPort } from '@modules/budget/domain/ports/budget-recalculation.port';
+import type { PrecomputedBudgetRecalculation } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
-import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
 import { SupabaseAssetRepository } from './infrastructure/persistence/supabase-asset.repository';
 import { AssetMapper } from './infrastructure/mappers/asset.mapper';
-import type { ExchangeRatePort } from './domain/ports/exchange-rate.port';
 import { GetNetWorthUseCase } from './application/get-net-worth.use-case';
 import { UpdateAssetUseCase } from './application/update-asset.use-case';
+import { createMockCurrencyService } from '@/test/test-mocks';
 
 const PASSWORD = 'test-password-123';
 const encryption = {
@@ -186,16 +184,12 @@ beforeAll(async () => {
   const assets = new SupabaseAssetRepository(provider, encryption, logger);
   update = new UpdateAssetUseCase(
     assets,
-    { invalidateForUser: async () => {} } as unknown as CacheService,
-    {} as PrecomputedBudgetRecalculationPort,
+    {} as PrecomputedBudgetRecalculation,
     logger,
   );
   netWorth = new GetNetWorthUseCase(
     assets,
-    {
-      findSettings: async () => ({ currency: 'CHF' }),
-    } as unknown as UserRepositoryPort,
-    { getRate: async () => 1 } as unknown as ExchangeRatePort,
+    createMockCurrencyService(),
     logger,
   );
 });

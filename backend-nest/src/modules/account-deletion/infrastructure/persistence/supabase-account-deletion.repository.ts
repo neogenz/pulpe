@@ -3,22 +3,29 @@ import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import { SupabaseService } from '@modules/supabase/supabase.service';
 import { fetchAllPages } from '@common/utils/postgrest-pagination';
-import type { AccountDeletionRepositoryPort } from '../../domain/ports/account-deletion-repository.port';
-import type { LinearIssueReference } from '../../domain/ports/linear-issue-deletion.port';
 import { AccountDeletionInvariants } from '../../domain/account-deletion.invariants';
-import type { ScheduledDeletionUser } from '../../domain/account-deletion.entity';
+import type {
+  ScheduledDeletionUser,
+  LinearIssueReference,
+} from '../../domain/account-deletion.entity';
 
 const PER_PAGE = 1000;
 const MAX_PAGES = 100;
 
 @Injectable()
-export class SupabaseAccountDeletionRepository implements AccountDeletionRepositoryPort {
+export class SupabaseAccountDeletionRepository {
   constructor(
     private readonly supabaseService: SupabaseService,
     @InjectPinoLogger(SupabaseAccountDeletionRepository.name)
     private readonly logger: InfoLogger,
   ) {}
 
+  /**
+   * List users whose grace period has expired (relative to `now`).
+   * Implementations are expected to scan all users via the admin API
+   * and filter those whose `app_metadata.scheduledDeletionAt + grace`
+   * has passed.
+   */
   async listExpiredScheduledUsers(now: Date): Promise<ScheduledDeletionUser[]> {
     const adminClient = this.supabaseService.getServiceRoleClient();
     const expiredUsers: ScheduledDeletionUser[] = [];
@@ -48,12 +55,18 @@ export class SupabaseAccountDeletionRepository implements AccountDeletionReposit
     return expiredUsers;
   }
 
+  /**
+   * Delete a single user by id via the admin API.
+   * Cascades related rows in `template`, `monthly_budget`, `transaction`,
+   * `savings_goal`, etc. via FK ON DELETE CASCADE.
+   */
   async deleteUser(userId: string): Promise<void> {
     const adminClient = this.supabaseService.getServiceRoleClient();
     const { error } = await adminClient.auth.admin.deleteUser(userId);
     if (error) throw error;
   }
 
+  /** One Linear issue per suggestion of the user, confirmed or not. */
   async listLinearIssues(userId: string): Promise<LinearIssueReference[]> {
     const client = this.supabaseService.getServiceRoleClient();
     const rows = await fetchAllPages((from, to) =>

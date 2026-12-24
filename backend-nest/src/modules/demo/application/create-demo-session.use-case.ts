@@ -1,19 +1,15 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import { SupabaseService } from '@modules/supabase/supabase.service';
 import type { DemoSessionResponse } from 'pulpe-shared';
-import {
-  DEMO_CREDENTIALS_PORT,
-  type DemoCredentialsPort,
-} from '../domain/ports/demo-credentials.port';
+import { SupabaseDemoCredentialsAdapter } from '../infrastructure/auth/supabase-demo-credentials.adapter';
 import { GenerateDemoDataUseCase } from './generate-demo-data.use-case';
 
 @Injectable()
 export class CreateDemoSessionUseCase {
   constructor(
-    @Inject(DEMO_CREDENTIALS_PORT)
-    private readonly creds: DemoCredentialsPort,
+    private readonly creds: SupabaseDemoCredentialsAdapter,
     private readonly generateDemoData: GenerateDemoDataUseCase,
     private readonly supabaseService: SupabaseService,
     @InjectPinoLogger(CreateDemoSessionUseCase.name)
@@ -25,7 +21,7 @@ export class CreateDemoSessionUseCase {
     const { userId } = await this.creds.createDemoUser(email, password);
 
     let session: Awaited<
-      ReturnType<DemoCredentialsPort['signInDemoUser']>
+      ReturnType<SupabaseDemoCredentialsAdapter['signInDemoUser']>
     >['session'];
 
     try {

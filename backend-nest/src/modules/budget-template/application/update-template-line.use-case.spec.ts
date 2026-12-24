@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { Buffer } from 'node:buffer';
 import { UpdateTemplateLineUseCase } from './update-template-line.use-case';
-import { BUDGET_TEMPLATE_REPOSITORY } from '../domain/ports/budget-template-repository.port';
+import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
 import { CurrencyService } from '@modules/currency/currency.service';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { TemplateLine } from '../domain/budget-template.entity';
@@ -82,7 +82,7 @@ describe('UpdateTemplateLineUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         UpdateTemplateLineUseCase,
-        { provide: BUDGET_TEMPLATE_REPOSITORY, useValue: mockRepo },
+        { provide: SupabaseBudgetTemplateRepository, useValue: mockRepo },
         { provide: CurrencyService, useValue: mockCurrency },
         {
           provide: getLoggerToken(UpdateTemplateLineUseCase.name),

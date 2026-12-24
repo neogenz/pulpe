@@ -1,9 +1,8 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { type BudgetLineCreate } from 'pulpe-shared';
-import { CacheService } from '@modules/cache/cache.service';
 import { CurrencyService } from '@modules/currency/currency.service';
 import { savingsGoalIdForKind } from '@common/utils/savings-goal-link';
 import { accountIdForCreate } from '@common/utils/asset-link';
@@ -11,18 +10,9 @@ import {
   assertAccountChoice,
   assertCounterpartChoice,
 } from '@common/utils/side-accounts';
-import {
-  USER_REPOSITORY,
-  type UserRepositoryPort,
-} from '@modules/user/domain/ports/user-repository.port';
-import {
-  BUDGET_RECALCULATION_PORT,
-  type BudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
-import {
-  BUDGET_LINE_REPOSITORY,
-  type BudgetLineRepositoryPort,
-} from '../domain/ports/budget-line-repository.port';
+import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import { BudgetLineInvariants } from '../domain/budget-line.invariants';
 import type {
   BudgetLine,
@@ -32,14 +22,10 @@ import type {
 @Injectable()
 export class CreateBudgetLineUseCase {
   constructor(
-    @Inject(BUDGET_LINE_REPOSITORY)
-    private readonly repo: BudgetLineRepositoryPort,
-    private readonly cacheService: CacheService,
+    private readonly repo: SupabaseBudgetLineRepository,
     private readonly currencyService: CurrencyService,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
-    @Inject(USER_REPOSITORY)
-    private readonly userRepo: UserRepositoryPort,
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
+    private readonly userRepo: SupabaseUserRepository,
     @InjectPinoLogger(CreateBudgetLineUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -97,9 +83,6 @@ export class CreateBudgetLineUseCase {
 
     const entity = await this.repo.insert(input);
 
-    // Cache invalidation BEFORE recalc — if recalc fails, the stale cached
-    // list won't be locked in as authoritative against the just-mutated row.
-    await this.cacheService.invalidateForUser(user.id);
     await this.budgetRecalculation.recalculate(entity.budgetId);
 
     this.logger.info(

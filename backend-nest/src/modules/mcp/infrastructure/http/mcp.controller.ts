@@ -2,7 +2,6 @@ import {
   All,
   Body,
   Controller,
-  Inject,
   Req,
   Res,
   UseGuards,
@@ -17,14 +16,11 @@ import {
 } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ZodRawShapeCompat } from '@modelcontextprotocol/sdk/server/zod-compat.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import {
-  USER_REPOSITORY,
-  type UserRepositoryPort,
-} from '@modules/user/domain/ports/user-repository.port';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
+import type { ActiveMcpConnection } from '../../domain/mcp-connection.entity';
 import { ListToolsUseCase } from '../../application/list-tools.use-case';
 import { CallToolUseCase } from '../../application/call-tool.use-case';
 import type { McpTool } from '../../domain/mcp-tool.entity';
-import type { ActiveMcpConnection } from '../../domain/ports/mcp-connection-repository.port';
 import { McpTokenGuard, type McpRequest } from '../auth/mcp-token.guard';
 import { describeToolError } from './describe-tool-error';
 
@@ -41,8 +37,7 @@ export class McpController {
     private readonly listTools: ListToolsUseCase,
     private readonly callTool: CallToolUseCase,
     private readonly cls: ClsService,
-    @Inject(USER_REPOSITORY)
-    private readonly users: UserRepositoryPort,
+    private readonly users: SupabaseUserRepository,
   ) {}
 
   @All()
@@ -52,7 +47,7 @@ export class McpController {
     @Body() body: unknown,
   ): Promise<void> {
     const connection = request.mcpConnection!;
-    const server = this.#buildServer(connection, request.user!.id);
+    const server = this.#buildServer(connection);
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
@@ -70,10 +65,10 @@ export class McpController {
     );
   }
 
-  #buildServer(connection: ActiveMcpConnection, userId: string): McpServer {
+  #buildServer(connection: ActiveMcpConnection): McpServer {
     const server = new McpServer({ name: 'pulpe', version: '1' });
     for (const tool of this.listTools.execute(connection.mode)) {
-      this.#register(server, connection, userId, tool);
+      this.#register(server, connection, tool);
     }
     return server;
   }
@@ -81,7 +76,6 @@ export class McpController {
   #register(
     server: McpServer,
     connection: ActiveMcpConnection,
-    userId: string,
     tool: McpTool,
   ): void {
     const callback: ToolCallback<ZodRawShapeCompat> = async (args) => {
@@ -90,7 +84,6 @@ export class McpController {
         const { currency } = await this.users.findSettings();
         const { text } = await this.callTool.execute(
           connection,
-          userId,
           tool.name,
           args,
         );

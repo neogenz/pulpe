@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { BudgetDeletionImpact } from 'pulpe-shared';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
@@ -6,11 +6,7 @@ import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { formatBusinessCalendarDate } from '@common/utils/business-calendar-date';
-import { CacheService } from '@modules/cache/cache.service';
-import {
-  BUDGET_REPOSITORY,
-  type BudgetRepositoryPort,
-} from '../domain/ports/budget-repository.port';
+import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import {
   assertDeletableMonth,
   hasDeletionLinks,
@@ -20,9 +16,7 @@ import {
 @Injectable()
 export class RemoveBudgetUseCase {
   constructor(
-    @Inject(BUDGET_REPOSITORY)
-    private readonly repo: BudgetRepositoryPort,
-    private readonly cacheService: CacheService,
+    private readonly repo: SupabaseBudgetRepository,
     @InjectPinoLogger(RemoveBudgetUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -56,8 +50,6 @@ export class RemoveBudgetUseCase {
     }
 
     await this.repo.deleteBudget(id);
-    await this.cacheService.invalidateForUser(user.id);
-
     this.logger.info(
       {
         budgetId: id,

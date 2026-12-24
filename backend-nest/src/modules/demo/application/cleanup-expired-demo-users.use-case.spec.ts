@@ -1,7 +1,7 @@
 import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, mock } from 'bun:test';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { DEMO_CREDENTIALS_PORT } from '../domain/ports/demo-credentials.port';
+import { SupabaseDemoCredentialsAdapter } from '../infrastructure/auth/supabase-demo-credentials.adapter';
 import { CleanupExpiredDemoUsersUseCase } from './cleanup-expired-demo-users.use-case';
 
 describe('CleanupExpiredDemoUsersUseCase', () => {
@@ -29,7 +29,7 @@ describe('CleanupExpiredDemoUsersUseCase', () => {
     module = await Test.createTestingModule({
       providers: [
         CleanupExpiredDemoUsersUseCase,
-        { provide: DEMO_CREDENTIALS_PORT, useValue: mockCreds },
+        { provide: SupabaseDemoCredentialsAdapter, useValue: mockCreds },
         {
           provide: getLoggerToken(CleanupExpiredDemoUsersUseCase.name),
           useValue: { info: mock(() => {}), warn: mock(() => {}) },
@@ -56,7 +56,6 @@ describe('CleanupExpiredDemoUsersUseCase', () => {
 
       expect(mockCreds.listExpiredDemoUsers).toHaveBeenCalledWith(
         expect.any(Date),
-        false,
       );
       expect(mockCreds.bulkDeleteUsers).toHaveBeenCalledWith([
         'user-1',

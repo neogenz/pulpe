@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
@@ -12,14 +12,8 @@ import {
   type LinkedSavingWithdrawal,
   type SavingsGoalProgressInput,
 } from 'pulpe-shared';
-import {
-  SAVINGS_GOAL_REPOSITORY,
-  type SavingsGoalRepositoryPort,
-} from '../domain/ports/savings-goal-repository.port';
-import {
-  BUDGET_TEMPLATE_REPOSITORY,
-  type BudgetTemplateRepositoryPort,
-} from '@modules/budget-template/domain/ports/budget-template-repository.port';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
 import type {
   SavingsGoal,
   SavingsGoalProgressComputation,
@@ -38,10 +32,8 @@ import type {
 @Injectable()
 export class GetSavingsGoalProgressUseCase {
   constructor(
-    @Inject(SAVINGS_GOAL_REPOSITORY)
-    private readonly repo: SavingsGoalRepositoryPort,
-    @Inject(BUDGET_TEMPLATE_REPOSITORY)
-    private readonly templateRepo: BudgetTemplateRepositoryPort,
+    private readonly repo: SupabaseSavingsGoalRepository,
+    private readonly templateRepo: SupabaseBudgetTemplateRepository,
     @InjectPinoLogger(GetSavingsGoalProgressUseCase.name)
     private readonly logger: InfoLogger,
   ) {}

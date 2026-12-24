@@ -3,7 +3,7 @@ import { Buffer } from 'node:buffer';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { AssetRepositoryPort } from '../domain/ports/asset-repository.port';
+import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { Asset } from '../domain/asset.entity';
 import { RecordAssetSnapshotsUseCase } from './record-asset-snapshots.use-case';
 
@@ -41,7 +41,7 @@ describe('RecordAssetSnapshotsUseCase', () => {
       insertSnapshots: jest.fn(async () => '2026-11-03T10:00:00.000Z'),
     };
     useCase = new RecordAssetSnapshotsUseCase(
-      repo as unknown as AssetRepositoryPort,
+      repo as unknown as SupabaseAssetRepository,
       { info: jest.fn(), debug: jest.fn(), warn: jest.fn(), trace: jest.fn() },
     );
   });

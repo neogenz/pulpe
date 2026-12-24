@@ -1,7 +1,7 @@
 import { splitTotalPreserving, type SupportedCurrency } from 'pulpe-shared';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { SpreadTranche } from './ports/budget-line-spread.port';
+import type { SpreadTranche } from './spread-fan-out.entity';
 
 const MONTHS_PER_YEAR = 12;
 

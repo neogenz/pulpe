@@ -1,4 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test';
+import { createMockAuthenticatedUser } from '@/test/test-mocks';
 import { API_ERROR_CODES } from 'pulpe-shared';
 import type {
   AdjustOverMonthsResult,
@@ -24,6 +25,8 @@ const done = (
     ...over,
   }) as AdjustOverMonthsResult;
 
+const user = createMockAuthenticatedUser();
+
 function setup(result: AdjustOverMonthsResult = done()) {
   const execute = mock(async (..._args: unknown[]) => result);
   return {
@@ -44,7 +47,10 @@ describe('AdjustOverMonthsTool', () => {
     const { tool, execute } = setup();
 
     asksUser(
-      await tool.execute({ target: 'forecast', id: ID, ...start, months: 2 }),
+      await tool.execute(
+        { target: 'forecast', id: ID, ...start, months: 2 },
+        user,
+      ),
     );
     expect(execute).not.toHaveBeenCalled();
   });
@@ -53,14 +59,17 @@ describe('AdjustOverMonthsTool', () => {
     const { tool, execute } = setup();
 
     asksUser(
-      await tool.execute({
-        target: 'forecast',
-        id: ID,
-        ...start,
-        name: 'Loyer',
-        currency: 'EUR',
-        months: 2,
-      }),
+      await tool.execute(
+        {
+          target: 'forecast',
+          id: ID,
+          ...start,
+          name: 'Loyer',
+          currency: 'EUR',
+          months: 2,
+        },
+        user,
+      ),
     );
     expect(execute).not.toHaveBeenCalled();
   });
@@ -68,13 +77,16 @@ describe('AdjustOverMonthsTool', () => {
   it('asks for the span when neither months nor until is given, or both', async () => {
     const { tool, execute } = setup();
 
-    asksUser(await tool.execute(base));
+    asksUser(await tool.execute(base, user));
     asksUser(
-      await tool.execute({
-        ...base,
-        months: 2,
-        until: { month: 5, year: 2027 },
-      }),
+      await tool.execute(
+        {
+          ...base,
+          months: 2,
+          until: { month: 5, year: 2027 },
+        },
+        user,
+      ),
     );
     expect(execute).not.toHaveBeenCalled();
   });
@@ -82,7 +94,7 @@ describe('AdjustOverMonthsTool', () => {
   it('turns until into a month count, the first month included', async () => {
     const { tool, execute } = setup();
 
-    await tool.execute({ ...base, until: { month: 6, year: 2027 } });
+    await tool.execute({ ...base, until: { month: 6, year: 2027 } }, user);
 
     expect(execute.mock.calls[0][0]).toMatchObject({
       from: start,
@@ -95,7 +107,7 @@ describe('AdjustOverMonthsTool', () => {
     const { tool, execute } = setup();
 
     const refuse = (until: { month: number; year: number }) =>
-      tool.execute({ ...base, until }).catch((e) => e);
+      tool.execute({ ...base, until }, user).catch((e) => e);
     const inverted = await refuse({ month: 2, year: 2027 });
     const tooWide = await refuse({ month: 3, year: 2028 });
 
@@ -111,7 +123,7 @@ describe('AdjustOverMonthsTool', () => {
   it('accepts an until exactly 12 months wide', async () => {
     const { tool, execute } = setup();
 
-    await tool.execute({ ...base, until: { month: 2, year: 2028 } });
+    await tool.execute({ ...base, until: { month: 2, year: 2028 } }, user);
 
     expect(execute.mock.calls[0][0]).toMatchObject({ count: 12 });
   });
@@ -130,7 +142,7 @@ describe('AdjustOverMonthsTool', () => {
       ],
     });
 
-    const result = await tool.execute({ ...base, months: 2 });
+    const result = await tool.execute({ ...base, months: 2 }, user);
 
     asksUser(result);
     expect(result.text).toContain('4/2027');
@@ -154,7 +166,7 @@ describe('AdjustOverMonthsTool', () => {
       }),
     );
 
-    const result = await tool.execute({ ...base, months: 6 });
+    const result = await tool.execute({ ...base, months: 6 }, user);
 
     expect(result.wrote).toBeUndefined();
     expect(result.text).toContain('Ajusté sur 2 mois : 3/2027, 4/2027.');
@@ -170,7 +182,7 @@ describe('AdjustOverMonthsTool', () => {
   it('words the manual-adjustment note for a single forecast', async () => {
     const { tool } = setup();
 
-    const result = await tool.execute({ ...base, months: 1 });
+    const result = await tool.execute({ ...base, months: 1 }, user);
 
     expect(result.text).toContain('Cette prévision est désormais ajustée');
   });
@@ -178,11 +190,14 @@ describe('AdjustOverMonthsTool', () => {
   it('keeps the manual-adjustment note for forecasts only', async () => {
     const { tool } = setup();
 
-    const result = await tool.execute({
-      ...base,
-      target: 'movement',
-      months: 1,
-    });
+    const result = await tool.execute(
+      {
+        ...base,
+        target: 'movement',
+        months: 1,
+      },
+      user,
+    );
 
     expect(result.text).not.toContain('ajustées à la main');
   });
@@ -192,7 +207,7 @@ describe('AdjustOverMonthsTool', () => {
       done({ updated: [], missingMonths: [{ month: 3, year: 2027 }] }),
     );
 
-    const result = await tool.execute({ ...base, months: 1 });
+    const result = await tool.execute({ ...base, months: 1 }, user);
 
     expect(result.wrote).toBe(false);
     expect(result.text).toContain('Aucun mois ajusté.');

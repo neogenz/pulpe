@@ -1,5 +1,6 @@
 import { expect } from 'bun:test';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import type { CurrencyService } from '@modules/currency/currency.service';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 
 export const MOCK_USER_ID = '550e8400-e29b-41d4-a716-446655440001';
@@ -50,6 +51,9 @@ export const createMockSupabaseClient = () => {
   };
 };
 
+/** A double of a class with private members: only the given members exist, each typed by the class. */
+export const doubleOf = <T>(members: Partial<T>): T => members as T;
+
 // Simple test helpers
 export const expectErrorThrown = async (
   promiseFunction: () => Promise<unknown>,
@@ -77,3 +81,18 @@ export const createMockPinoLogger = () => ({
   fatal: () => {},
   setContext: () => {},
 });
+
+export const createMockExchangeRate = (
+  rate: number,
+): Awaited<ReturnType<CurrencyService['getRate']>> => ({
+  base: 'EUR',
+  target: 'CHF',
+  rate,
+  date: '2026-01-01',
+});
+
+/** Answers the same rate for every pair of currencies. */
+export const createMockCurrencyService = (rate = 1): CurrencyService =>
+  doubleOf<CurrencyService>({
+    getRate: async () => createMockExchangeRate(rate),
+  });

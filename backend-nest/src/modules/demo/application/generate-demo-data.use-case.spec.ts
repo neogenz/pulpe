@@ -2,8 +2,8 @@ import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest, mock } from 'bun:test';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { ConfigModule } from '@nestjs/config';
-import { BUDGET_RECALCULATION_PORT } from '../../budget/domain/ports/budget-recalculation.port';
-import { DEMO_REPOSITORY } from '../domain/ports/demo-repository.port';
+import { SupabaseDemoRepository } from '../infrastructure/persistence/supabase-demo.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import type {
   DemoBudgetLineSeed,
   DemoBudgetSeed,
@@ -189,9 +189,9 @@ describe('GenerateDemoDataUseCase', () => {
       imports: [ConfigModule.forRoot({ isGlobal: true, load: [() => ({})] })],
       providers: [
         GenerateDemoDataUseCase,
-        { provide: DEMO_REPOSITORY, useValue: mockRepo },
+        { provide: SupabaseDemoRepository, useValue: mockRepo },
         {
-          provide: BUDGET_RECALCULATION_PORT,
+          provide: RecalculateBudgetBalancesUseCase,
           useValue: { recalculate: mock(async () => {}) },
         },
         {
@@ -229,9 +229,9 @@ describe('GenerateDemoDataUseCase', () => {
         imports: [ConfigModule.forRoot({ isGlobal: true, load: [() => ({})] })],
         providers: [
           GenerateDemoDataUseCase,
-          { provide: DEMO_REPOSITORY, useValue: buildMockRepo() },
+          { provide: SupabaseDemoRepository, useValue: buildMockRepo() },
           {
-            provide: BUDGET_RECALCULATION_PORT,
+            provide: RecalculateBudgetBalancesUseCase,
             useValue: { recalculate: mockRecalc },
           },
           {

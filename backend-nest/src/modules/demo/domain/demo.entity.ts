@@ -140,3 +140,15 @@ export interface DemoSeededSavingsGoal {
   id: string;
   name: string;
 }
+
+/**
+ * Mapping from a demo template kind to its persisted id. The repo uses this to
+ * load the canonical per-kind line specs from `infrastructure/persistence/demo-template-specs.ts`,
+ * encrypt amounts internally, and insert them.
+ */
+export interface DemoTemplateIds {
+  standardId: string;
+  vacationId: string;
+  savingsId: string;
+  holidayId: string;
+}

@@ -3,10 +3,9 @@ import { beforeEach, describe, expect, it, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { CacheService } from '@modules/cache/cache.service';
-import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { ApplySavingsGoalGenerationStopUseCase } from './apply-savings-goal-generation-stop.use-case';
-import { SAVINGS_GOAL_REPOSITORY } from '../domain/ports/savings-goal-repository.port';
 
 const mockUser: AuthenticatedUser = {
   id: 'user-1',
@@ -22,7 +21,6 @@ describe('ApplySavingsGoalGenerationStopUseCase', () => {
     applyGenerationStop: ReturnType<typeof jest.fn>;
   };
   let budgetRecalculation: { recalculate: ReturnType<typeof jest.fn> };
-  let cache: { invalidateForUser: ReturnType<typeof jest.fn> };
 
   beforeEach(async () => {
     repo = {
@@ -35,16 +33,15 @@ describe('ApplySavingsGoalGenerationStopUseCase', () => {
     budgetRecalculation = {
       recalculate: jest.fn().mockResolvedValue(undefined),
     };
-    cache = {
-      invalidateForUser: jest.fn().mockResolvedValue(undefined),
-    };
 
     const module = await Test.createTestingModule({
       providers: [
         ApplySavingsGoalGenerationStopUseCase,
-        { provide: SAVINGS_GOAL_REPOSITORY, useValue: repo },
-        { provide: BUDGET_RECALCULATION_PORT, useValue: budgetRecalculation },
-        { provide: CacheService, useValue: cache },
+        { provide: SupabaseSavingsGoalRepository, useValue: repo },
+        {
+          provide: RecalculateBudgetBalancesUseCase,
+          useValue: budgetRecalculation,
+        },
         {
           provide: getLoggerToken(ApplySavingsGoalGenerationStopUseCase.name),
           useValue: {
@@ -61,7 +58,7 @@ describe('ApplySavingsGoalGenerationStopUseCase', () => {
     useCase = module.get(ApplySavingsGoalGenerationStopUseCase);
   });
 
-  it('applies the decision, refreshes touched budgets, and invalidates the cache', async () => {
+  it('applies the decision and refreshes the touched budgets', async () => {
     const result = await useCase.execute(
       'goal-1',
       { mode: 'freeze', budgetLineIds: ['line-1'] },
@@ -70,7 +67,6 @@ describe('ApplySavingsGoalGenerationStopUseCase', () => {
 
     expect(result).toEqual({ affectedCount: 1 });
     expect(budgetRecalculation.recalculate).toHaveBeenCalledWith('budget-1');
-    expect(cache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
 
   it('distinguishes a committed decision when recalculation fails', async () => {
@@ -96,6 +92,5 @@ describe('ApplySavingsGoalGenerationStopUseCase', () => {
         'budget-1',
       ]);
     }
-    expect(cache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
 });

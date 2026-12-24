@@ -2,8 +2,10 @@ import { describe, expect, it, mock } from 'bun:test';
 import type { InfoLogger } from '@common/logger';
 import type { SuggestionCreate } from 'pulpe-shared';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { createMockPinoLogger } from '@/test/test-mocks';
-import type { LinearIssuePort } from '../domain/ports/linear-issue.port';
+import { createMockPinoLogger, doubleOf } from '@/test/test-mocks';
+import type { HttpLinearIssueAdapter } from '../infrastructure/linear/http-linear-issue.adapter';
+import type { SupabaseSuggestionRepository } from '../infrastructure/persistence/supabase-suggestion.repository';
+import type { HttpPostHogErrorReporterAdapter } from '../infrastructure/error-reporting/http-posthog-error-reporter.adapter';
 import { SubmitSuggestionUseCase } from './submit-suggestion.use-case';
 import {
   FakeErrorReporter,
@@ -20,15 +22,15 @@ const suggestion: SuggestionCreate = {
   screen: '/budget/2026-12',
 };
 
-function setup(linear: LinearIssuePort = new FakeLinearIssue()) {
+function setup(linear = new FakeLinearIssue()) {
   let now = new Date('2026-12-12T09:00:00Z');
   const repository = new InMemorySuggestionRepository(() => now);
   const logger = { ...createMockPinoLogger(), warn: mock(() => {}) };
   const errorReporter = new FakeErrorReporter();
   const useCase = new SubmitSuggestionUseCase(
-    repository,
-    linear,
-    errorReporter,
+    doubleOf<SupabaseSuggestionRepository>(repository),
+    doubleOf<HttpLinearIssueAdapter>(linear),
+    doubleOf<HttpPostHogErrorReporterAdapter>(errorReporter),
     () => now,
     logger as unknown as InfoLogger,
   );

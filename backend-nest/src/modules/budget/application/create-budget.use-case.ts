@@ -1,29 +1,20 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { type BudgetCreate } from 'pulpe-shared';
-import { CacheService } from '@modules/cache/cache.service';
-import {
-  BUDGET_REPOSITORY,
-  type BudgetRepositoryPort,
-} from '../domain/ports/budget-repository.port';
-import {
-  BUDGET_RECALCULATION_PORT,
-  type BudgetRecalculationPort,
-} from '../domain/ports/budget-recalculation.port';
+import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
+import { RecalculateBudgetBalancesUseCase } from './recalculate-budget-balances.use-case';
+import { recalculateAfterCommit } from './recalculate-after-commit';
 import type { Budget } from '../domain/budget.entity';
 
 @Injectable()
 export class CreateBudgetUseCase {
   constructor(
-    @Inject(BUDGET_REPOSITORY)
-    private readonly repo: BudgetRepositoryPort,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
-    private readonly cacheService: CacheService,
+    private readonly repo: SupabaseBudgetRepository,
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
     @InjectPinoLogger(CreateBudgetUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -46,28 +37,17 @@ export class CreateBudgetUseCase {
 
     const rpcResult = await this.executeBudgetCreationRpc(dto, user);
 
-    // Cache invalidation BEFORE recalc — if recalc fails, the stale list
-    // cache (without the new budget) won't survive the failed write while
-    // the budget already exists in DB via the atomic RPC.
-    await this.cacheService.invalidateForUser(user.id);
-
-    try {
-      await this.budgetRecalculation.recalculate(rpcResult.budget.id);
-    } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_CREATE_FAILED,
-        undefined,
-        {
-          operation: 'budget.create.recalcAfterRpc',
-          severity: 'critical',
-          partialFailure: true,
-          budgetId: rpcResult.budget.id,
-          userId: user.id,
-          templateId: dto.templateId,
-        },
-        { cause },
-      );
-    }
+    await recalculateAfterCommit(
+      this.budgetRecalculation,
+      [rpcResult.budget.id],
+      ERROR_DEFINITIONS.BUDGET_CREATE_FAILED,
+      {
+        operation: 'budget.create.recalcAfterRpc',
+        budgetId: rpcResult.budget.id,
+        userId: user.id,
+        templateId: dto.templateId,
+      },
+    );
 
     const budget = await this.repo.fetchBudgetById(
       rpcResult.budget.id,

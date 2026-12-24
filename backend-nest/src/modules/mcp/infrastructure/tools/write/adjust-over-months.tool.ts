@@ -6,6 +6,7 @@ import {
   supportedCurrencySchema,
   type BudgetPeriod,
 } from 'pulpe-shared';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { agentError } from '../../../domain/agent-error';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
@@ -89,7 +90,7 @@ export class AdjustOverMonthsTool implements McpTool<Args> {
 
   constructor(private readonly adjust: AdjustOverMonthsUseCase) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
     const question = this.#missingInput(args);
     if (question) return question;
 
@@ -112,16 +113,10 @@ export class AdjustOverMonthsTool implements McpTool<Args> {
       );
     }
 
-    const result = await this.adjust.execute({
-      target,
-      id,
-      from,
-      count,
-      name,
-      amount,
-      currency,
-      chosenIds,
-    });
+    const result = await this.adjust.execute(
+      { target, id, from, count, name, amount, currency, chosenIds },
+      user,
+    );
     return result.status === 'ambiguous'
       ? this.#askWhich(result)
       : this.#report(target, result);

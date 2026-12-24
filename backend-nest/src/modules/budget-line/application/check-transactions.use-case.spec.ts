@@ -3,8 +3,7 @@ import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { Buffer } from 'node:buffer';
 import { CheckTransactionsUseCase } from './check-transactions.use-case';
-import { BUDGET_LINE_REPOSITORY } from '../domain/ports/budget-line-repository.port';
-import { CacheService } from '@modules/cache/cache.service';
+import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { BudgetLineCheckedTransaction } from '../domain/budget-line.entity';
 
@@ -40,7 +39,6 @@ describe('CheckTransactionsUseCase', () => {
     validateAccess: ReturnType<typeof jest.fn>;
     checkUncheckedTransactionsRpc: ReturnType<typeof jest.fn>;
   };
-  let mockCache: { invalidateForUser: ReturnType<typeof jest.fn> };
   let callOrder: string[];
 
   beforeEach(async () => {
@@ -54,13 +52,11 @@ describe('CheckTransactionsUseCase', () => {
         return mockTransactions;
       }),
     };
-    mockCache = { invalidateForUser: jest.fn().mockResolvedValue(undefined) };
 
     const module = await Test.createTestingModule({
       providers: [
         CheckTransactionsUseCase,
-        { provide: BUDGET_LINE_REPOSITORY, useValue: mockRepo },
-        { provide: CacheService, useValue: mockCache },
+        { provide: SupabaseBudgetLineRepository, useValue: mockRepo },
         {
           provide: getLoggerToken(CheckTransactionsUseCase.name),
           useValue: {
@@ -85,7 +81,6 @@ describe('CheckTransactionsUseCase', () => {
       'validateAccess',
       'checkUncheckedTransactionsRpc',
     ]);
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
 
   it('should not call rpc when access validation fails', async () => {
@@ -96,6 +91,5 @@ describe('CheckTransactionsUseCase', () => {
     );
 
     expect(mockRepo.checkUncheckedTransactionsRpc).not.toHaveBeenCalled();
-    expect(mockCache.invalidateForUser).not.toHaveBeenCalled();
   });
 });

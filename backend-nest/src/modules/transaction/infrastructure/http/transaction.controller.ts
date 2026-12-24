@@ -27,6 +27,7 @@ import {
   TRANSACTION_SEARCH_QUERY_MAX_LENGTH,
   TRANSACTION_SEARCH_QUERY_MIN_LENGTH,
   transactionSearchQuerySchema,
+  type BudgetLineSpreadResponse,
   type TransactionSearchQuery,
   type TransactionResponse,
   type TransactionDeleteResponse,
@@ -39,6 +40,8 @@ import {
   User,
   type AuthenticatedUser,
 } from '@common/decorators/user.decorator';
+import { mapBudgetsToApi } from '@common/utils/budget-api.mapper';
+import { mapBudgetLinesToApi } from '@common/utils/budget-line-api.mapper';
 import {
   TransactionCreateDto,
   TransactionUpdateDto,
@@ -47,6 +50,8 @@ import {
   TransactionExistsResponseDto,
   TransactionPostponeResponseDto,
   TransactionSearchResponseDto,
+  TransactionSpreadCreateDto,
+  TransactionSpreadResponseDto,
 } from './dto/transaction-swagger.dto';
 import { ErrorResponseDto } from '@common/dto/response.dto';
 import { FindTransactionUseCase } from '../../application/find-transaction.use-case';
@@ -56,6 +61,7 @@ import { RemoveTransactionUseCase } from '../../application/remove-transaction.u
 import { ToggleTransactionCheckUseCase } from '../../application/toggle-transaction-check.use-case';
 import { SearchTransactionsUseCase } from '../../application/search-transactions.use-case';
 import { PostponeTransactionUseCase } from '../../application/postpone-transaction.use-case';
+import { SpreadTransactionFromTxnUseCase } from '../../application/spread-transaction-from-txn.use-case';
 import { HasTransactionsUseCase } from '../../application/has-transactions.use-case';
 import { TransactionMapper } from '../mappers/transaction.mapper';
 
@@ -87,6 +93,7 @@ export class TransactionController {
     private readonly toggleCheckUseCase: ToggleTransactionCheckUseCase,
     private readonly searchUseCase: SearchTransactionsUseCase,
     private readonly postponeUseCase: PostponeTransactionUseCase,
+    private readonly spreadUseCase: SpreadTransactionFromTxnUseCase,
     private readonly hasTransactionsUseCase: HasTransactionsUseCase,
     private readonly mapper: TransactionMapper,
   ) {}
@@ -158,7 +165,7 @@ export class TransactionController {
       tagIdsParam,
     );
     const results = await this.searchUseCase.execute(filters, user);
-    // The account is for in-process readers: the HTTP contract does not carry it.
+    // The account is for the MCP search: the HTTP contract does not carry it.
     return {
       success: true,
       data: results.map(({ accountId: _accountId, ...result }) => result),
@@ -265,6 +272,42 @@ export class TransactionController {
   ): Promise<TransactionResponse> {
     const entity = await this.toggleCheckUseCase.execute(id, user);
     return { success: true, data: this.mapper.toApi(entity) };
+  }
+
+  @Post(':id/spread')
+  @ApiOperation({
+    summary: 'Lisse une transaction libre existante sur plusieurs mois',
+    description:
+      "Redistribue le montant total d'un réel libre (non alloué) en N prévisions « Prévu » (one_off) de T/N (Σ = T) partageant un spread_group_id, une par mois choisi (mois courant inclus), puis SUPPRIME le réel source. Seul un réel libre non-revenu est éligible ; un réel alloué à une enveloppe dérive son lissage de sa ligne parente. Un mois cible sans budget ni template par défaut fait échouer toute l'opération.",
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Transaction libre lissée avec succès (source supprimée)',
+    type: TransactionSpreadResponseDto,
+  })
+  @ApiBadRequestResponse({
+    description: 'Invalid input data',
+    type: ErrorResponseDto,
+  })
+  @ApiNotFoundResponse({
+    description: 'Transaction source non trouvée',
+    type: ErrorResponseDto,
+  })
+  async spread(
+    @Param('id') id: string,
+    @Body() spreadDto: TransactionSpreadCreateDto,
+    @User() user: AuthenticatedUser,
+  ): Promise<BudgetLineSpreadResponse> {
+    const result = await this.spreadUseCase.execute(id, spreadDto, user);
+    return {
+      success: true,
+      data: {
+        spreadGroupId: result.spreadGroupId,
+        lines: mapBudgetLinesToApi(result.lines),
+        createdBudgets: mapBudgetsToApi(result.createdBudgets),
+        skippedMonths: result.skippedMonths,
+      },
+    };
   }
 
   @Post(':id/postpone')

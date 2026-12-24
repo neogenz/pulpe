@@ -3,9 +3,8 @@ import { beforeEach, describe, expect, it, jest } from 'bun:test';
 import { Buffer } from 'node:buffer';
 import { Test } from '@nestjs/testing';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
-import { CacheService } from '@modules/cache/cache.service';
-import { SAVINGS_GOAL_REPOSITORY } from '../domain/ports/savings-goal-repository.port';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { UpdateSavingsGoalUseCase } from './update-savings-goal.use-case';
 
 const user: AuthenticatedUser = {
@@ -41,7 +40,6 @@ describe('UpdateSavingsGoalUseCase', () => {
     reconcileTargetDate: ReturnType<typeof jest.fn>;
   };
   let recalculate: ReturnType<typeof jest.fn>;
-  let invalidateForUser: ReturnType<typeof jest.fn>;
 
   beforeEach(async () => {
     repo = {
@@ -55,19 +53,14 @@ describe('UpdateSavingsGoalUseCase', () => {
       }),
     };
     recalculate = jest.fn().mockResolvedValue(undefined);
-    invalidateForUser = jest.fn().mockResolvedValue(undefined);
 
     const module = await Test.createTestingModule({
       providers: [
         UpdateSavingsGoalUseCase,
-        { provide: SAVINGS_GOAL_REPOSITORY, useValue: repo },
+        { provide: SupabaseSavingsGoalRepository, useValue: repo },
         {
-          provide: BUDGET_RECALCULATION_PORT,
+          provide: RecalculateBudgetBalancesUseCase,
           useValue: { recalculate },
-        },
-        {
-          provide: CacheService,
-          useValue: { invalidateForUser },
         },
         {
           provide: getLoggerToken(UpdateSavingsGoalUseCase.name),
@@ -168,13 +161,6 @@ describe('UpdateSavingsGoalUseCase', () => {
       affectedLineIds: [lineId],
       touchedBudgetIds: ['budget-1'],
     });
-    const callOrder: string[] = [];
-    invalidateForUser.mockImplementation(async () => {
-      callOrder.push('invalidate');
-    });
-    recalculate.mockImplementation(async () => {
-      callOrder.push('recalculate');
-    });
 
     const result = await useCase.execute(
       'goal-1',
@@ -201,7 +187,7 @@ describe('UpdateSavingsGoalUseCase', () => {
       }),
     );
     expect(repo.update).not.toHaveBeenCalled();
-    expect(callOrder).toEqual(['invalidate', 'recalculate']);
+    expect(recalculate).toHaveBeenCalledWith('budget-1');
   });
 
   it.each([
@@ -259,7 +245,6 @@ describe('UpdateSavingsGoalUseCase', () => {
       reconciliation: { mode: 'freeze', budgetLineIds: [] },
       expectedTargetDate: '2030-05-15',
     });
-    expect(invalidateForUser).not.toHaveBeenCalled();
     expect(recalculate).not.toHaveBeenCalled();
   });
 
@@ -299,44 +284,5 @@ describe('UpdateSavingsGoalUseCase', () => {
         affectedBudgetIds: ['budget-1'],
       },
     });
-  });
-
-  it('reports cache invalidation failure as critical after the transaction committed', async () => {
-    const lineId = '11111111-2222-4333-8444-555555555555';
-    repo.findLinkedSavingLines.mockResolvedValue([
-      {
-        id: lineId,
-        amount: 500,
-        kind: 'saving',
-        checkedAt: null,
-        isManuallyAdjusted: false,
-        month: 4,
-        year: 2030,
-      },
-    ]);
-    repo.reconcileTargetDate.mockResolvedValue({
-      goal: { ...goal, targetDate: '2030-03-15' },
-      affectedLineIds: [lineId],
-      touchedBudgetIds: ['budget-1'],
-    });
-    invalidateForUser.mockRejectedValue(new Error('cache down'));
-
-    await expect(
-      useCase.execute(
-        'goal-1',
-        {
-          targetDate: '2030-03-15',
-          reconciliation: { mode: 'freeze', budgetLineIds: [lineId] },
-        },
-        user,
-      ),
-    ).rejects.toMatchObject({
-      code: 'ERR_SAVINGS_GOAL_RECONCILIATION_RECALCULATION_FAILED',
-      loggingContext: {
-        partialFailure: true,
-        affectedBudgetIds: ['budget-1'],
-      },
-    });
-    expect(recalculate).not.toHaveBeenCalled();
   });
 });

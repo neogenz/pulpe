@@ -5,7 +5,7 @@ import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.ser
 import {
   ENCRYPTION_PORT,
   type EncryptionPort,
-} from '@modules/encryption/encryption.tokens';
+} from '@modules/encryption/domain/ports/encryption.port';
 import type {
   DemoBudgetLineSeed,
   DemoBudgetSeed,
@@ -18,11 +18,8 @@ import type {
   DemoTemplateLineSeed,
   DemoTemplateSeed,
   DemoTransactionSeed,
-} from '../../domain/demo.entity';
-import type {
-  DemoRepositoryPort,
   DemoTemplateIds,
-} from '../../domain/ports/demo-repository.port';
+} from '../../domain/demo.entity';
 import type { Tables, TablesInsert } from '../../../../types/database.types';
 import {
   getHolidayMonthLines,
@@ -60,8 +57,13 @@ type SavingsGoalInsert = Omit<
 type TemplateLineRow = Tables<'template_line'>;
 type BudgetLineRow = Tables<'budget_line'>;
 
+/**
+ * Seeds the demo data. Amounts are encrypted with `DEMO_CLIENT_KEY_BUFFER`.
+ * Each method takes the client of the freshly created demo session, because the
+ * seed runs outside the request context (CLS).
+ */
 @Injectable()
-export class SupabaseDemoRepository implements DemoRepositoryPort {
+export class SupabaseDemoRepository {
   constructor(
     @Inject(ENCRYPTION_PORT) private readonly encryption: EncryptionPort,
   ) {}
@@ -87,6 +89,10 @@ export class SupabaseDemoRepository implements DemoRepositoryPort {
     );
   }
 
+  /**
+   * Insert the canonical 4-kind set of demo template lines. The repo owns the
+   * per-kind spec data and encrypts amounts internally.
+   */
   async insertCanonicalTemplateLines(
     templateIds: DemoTemplateIds,
     userId: string,
@@ -154,6 +160,10 @@ export class SupabaseDemoRepository implements DemoRepositoryPort {
     );
   }
 
+  /**
+   * Returns the inserted lines: their generated ids are what lets a seeded
+   * transaction point at the envelope it consumes.
+   */
   async insertBudgetLines(
     lines: DemoBudgetLineSeed[],
     userId: string,
@@ -301,6 +311,7 @@ export class SupabaseDemoRepository implements DemoRepositoryPort {
     }
   }
 
+  /** The repo encrypts `targetAmount` and `initialAmount` internally. */
   async insertSavingsGoals(
     goals: DemoSavingsGoalSeed[],
     userId: string,
@@ -339,6 +350,7 @@ export class SupabaseDemoRepository implements DemoRepositoryPort {
     );
   }
 
+  /** Points existing prévisions Épargne at the goal they feed. */
   async linkBudgetLinesToSavingsGoal(
     budgetLineIds: string[],
     savingsGoalId: string,
@@ -361,6 +373,11 @@ export class SupabaseDemoRepository implements DemoRepositoryPort {
     }
   }
 
+  /**
+   * Points the Mois Type's recurring lines at the goal they feed, so a budget
+   * generated later keeps the link (`SAVINGS.md` §3.2). Reserved for open-ended
+   * goals: §3.5 forbids a dated one from posing a recurrence there.
+   */
   async linkTemplateLinesToSavingsGoal(
     templateLineIds: string[],
     savingsGoalId: string,

@@ -1,20 +1,16 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BudgetFormulas, type ListBudgetsQuery } from 'pulpe-shared';
-import { CacheService } from '@modules/cache/cache.service';
-import {
-  BUDGET_REPOSITORY,
-  type BudgetDataForRecalc,
-  type BudgetRepositoryPort,
-} from '../domain/ports/budget-repository.port';
+import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import { FindAllSparseBudgetsUseCase } from './find-all-sparse-budgets.use-case';
 import { calculateEndingBalanceFromMetrics } from '../domain/budget.formulas';
 import type {
   Budget,
   BudgetWithRemaining,
   SparseBudgetItem,
+  BudgetDataForRecalc,
 } from '../domain/budget.entity';
 
 type RolloverInput = {
@@ -31,32 +27,13 @@ export type FindAllBudgetsResult =
 @Injectable()
 export class FindAllBudgetsUseCase {
   constructor(
-    @Inject(BUDGET_REPOSITORY)
-    private readonly repo: BudgetRepositoryPort,
-    private readonly cacheService: CacheService,
+    private readonly repo: SupabaseBudgetRepository,
     private readonly findAllSparseUseCase: FindAllSparseBudgetsUseCase,
     @InjectPinoLogger(FindAllBudgetsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
   async execute(
-    user: AuthenticatedUser,
-    query?: ListBudgetsQuery,
-  ): Promise<FindAllBudgetsResult> {
-    const keyParts = [
-      user.clientKey.toString('hex').slice(0, 16),
-      query?.fields ?? '',
-      query?.limit ?? '',
-      query?.offset ?? 0,
-      query?.year ?? '',
-    ].join(':');
-    const cacheKey = `budgets:list:${keyParts}`;
-    return this.cacheService.getOrSet(user.id, cacheKey, 30_000, () =>
-      this.fetchBudgetList(user, query),
-    );
-  }
-
-  private async fetchBudgetList(
     user: AuthenticatedUser,
     query?: ListBudgetsQuery,
   ): Promise<FindAllBudgetsResult> {

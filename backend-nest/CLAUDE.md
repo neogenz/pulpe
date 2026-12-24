@@ -1,6 +1,6 @@
 # CLAUDE.md - Backend (NestJS)
 
-3-layer Clean Architecture per module: `infrastructure → application → domain`.
+3-layer Clean Architecture per module: `domain/` imports no other layer, and a use case injects repositories and other modules' use cases by class but never imports an entry point ([ADR-0020](../docs/adr/0020-class-as-injection-token.md)).
 Full rationale in `docs/ARCHITECTURE.md`; the enforcing rules load automatically on `backend-nest/**/*.ts`.
 
 ## Commands
@@ -13,7 +13,7 @@ bun run quality                # type-check + lint + lint:arch (depcruise) + for
 bun run generate-types:local   # Generate types from local Supabase
 ```
 
-`lint:arch` is the gate that enforces the layer rule — a use case importing another module's service fails there, not in review.
+`lint:arch` is the gate that enforces the layer rule — a use case importing a controller, or another module's `infrastructure/`, fails there, not in review.
 
 ## Testing
 

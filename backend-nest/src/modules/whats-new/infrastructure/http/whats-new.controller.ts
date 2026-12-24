@@ -11,7 +11,7 @@ import {
 import { AuthGuard } from '@common/guards/auth.guard';
 import { ErrorResponseDto } from '@common/dto/response.dto';
 import { SUPPORTED_LOCALES, type WhatsNewResponse } from 'pulpe-shared';
-import { GetWhatsNewUseCase } from '../../application/get-whats-new.use-case';
+import { buildWhatsNewResponse } from '../../domain/whats-new-payload';
 import {
   WhatsNewQueryDto,
   WhatsNewResponseDto,
@@ -41,8 +41,6 @@ import {
   type: ErrorResponseDto,
 })
 export class WhatsNewController {
-  constructor(private readonly getWhatsNewUseCase: GetWhatsNewUseCase) {}
-
   @Get('ios')
   @ApiOperation({
     summary: "Get iOS release notes since the client's last-seen version",
@@ -67,7 +65,7 @@ export class WhatsNewController {
     type: WhatsNewResponseDto,
   })
   getIos(@Query() query: WhatsNewQueryDto): WhatsNewResponse {
-    return this.getWhatsNewUseCase.execute(query, 'ios');
+    return buildWhatsNewResponse(query, 'ios');
   }
 
   @Get('android')
@@ -87,6 +85,6 @@ export class WhatsNewController {
     type: WhatsNewResponseDto,
   })
   getAndroid(@Query() query: WhatsNewQueryDto): WhatsNewResponse {
-    return this.getWhatsNewUseCase.execute(query, 'android');
+    return buildWhatsNewResponse(query, 'android');
   }
 }

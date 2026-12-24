@@ -6,7 +6,7 @@ import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { SavingsGoalWithdrawalPolicyService } from './savings-goal-withdrawal-policy.service';
-import { SAVINGS_GOAL_REPOSITORY } from '../domain/ports/savings-goal-repository.port';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
 import type { SavingsGoal } from '../domain/savings-goal.entity';
 
 const GOAL_ID = 'goal-1';
@@ -70,7 +70,7 @@ describe('SavingsGoalWithdrawalPolicyService', () => {
     const module = await Test.createTestingModule({
       providers: [
         SavingsGoalWithdrawalPolicyService,
-        { provide: SAVINGS_GOAL_REPOSITORY, useValue: mockRepo },
+        { provide: SupabaseSavingsGoalRepository, useValue: mockRepo },
       ],
     }).compile();
 

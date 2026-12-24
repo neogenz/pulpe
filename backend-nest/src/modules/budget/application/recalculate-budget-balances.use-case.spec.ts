@@ -2,10 +2,8 @@ import { describe, it, expect, beforeEach, mock } from 'bun:test';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { RecalculateBudgetBalancesUseCase } from './recalculate-budget-balances.use-case';
-import type {
-  BudgetDataForRecalc,
-  BudgetRepositoryPort,
-} from '../domain/ports/budget-repository.port';
+import type { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
+import type { BudgetDataForRecalc } from '../domain/budget.entity';
 
 const BUDGET_ID = 'budget-current';
 const USER_ID = 'user-abc';
@@ -14,7 +12,7 @@ const USER_ID = 'user-abc';
  * Persisted `monthly_budget.ending_balance` is the CURRENT-MONTH DELTA only:
  * `income − expenses`. Rollover from prior months is added at READ time, so
  * storing it in the column would double-count the carry-over on every read.
- * iOS relies on the same contract.
+ * The web Excel export prints the column as is.
  */
 
 const MOCK_BUDGET_DATA: BudgetDataForRecalc = {
@@ -29,7 +27,6 @@ describe('RecalculateBudgetBalancesUseCase', () => {
   let useCase: RecalculateBudgetBalancesUseCase;
   let mockRepo: {
     fetchBudgetDataForRecalc: ReturnType<typeof mock>;
-    fetchBudgetUserId: ReturnType<typeof mock>;
     fetchAllBudgetsForRollover: ReturnType<typeof mock>;
     persistEndingBalance: ReturnType<typeof mock>;
   };
@@ -45,7 +42,6 @@ describe('RecalculateBudgetBalancesUseCase', () => {
     // shifts the asserted value visibly (400 → 1200), instead of 0 hiding the bug.
     mockRepo = {
       fetchBudgetDataForRecalc: mock(() => Promise.resolve(MOCK_BUDGET_DATA)),
-      fetchBudgetUserId: mock(() => Promise.resolve(USER_ID)),
       fetchAllBudgetsForRollover: mock(() =>
         Promise.resolve([
           {
@@ -73,7 +69,7 @@ describe('RecalculateBudgetBalancesUseCase', () => {
     };
 
     useCase = new RecalculateBudgetBalancesUseCase(
-      mockRepo as unknown as BudgetRepositoryPort,
+      mockRepo as unknown as SupabaseBudgetRepository,
       mockLogger as never,
     );
   });
@@ -114,7 +110,7 @@ describe('RecalculateBudgetBalancesUseCase', () => {
         ),
       );
       useCase = new RecalculateBudgetBalancesUseCase(
-        mockRepo as unknown as BudgetRepositoryPort,
+        mockRepo as unknown as SupabaseBudgetRepository,
         mockLogger as never,
       );
 
@@ -131,7 +127,7 @@ describe('RecalculateBudgetBalancesUseCase', () => {
       const dbError = new Error('connection reset');
       mockRepo.fetchBudgetDataForRecalc = mock(() => Promise.reject(dbError));
       useCase = new RecalculateBudgetBalancesUseCase(
-        mockRepo as unknown as BudgetRepositoryPort,
+        mockRepo as unknown as SupabaseBudgetRepository,
         mockLogger as never,
       );
 
