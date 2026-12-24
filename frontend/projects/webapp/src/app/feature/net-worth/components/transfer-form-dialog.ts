@@ -138,7 +138,6 @@ export type TransferFormDialogData = {
             [value]="amount()"
             (valueChange)="amount.set($event)"
             [currency]="currency()"
-            [autoFocus]="false"
             testId="transfer-amount-input"
           />
 

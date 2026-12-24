@@ -238,7 +238,6 @@ export interface AssetFormDialogData {
           [showCurrencySelector]="!isEdit()"
           (currencyChange)="setCurrency($event)"
           [hint]="lastValueHint()"
-          [autoFocus]="false"
           testId="asset-value-input"
         />
 

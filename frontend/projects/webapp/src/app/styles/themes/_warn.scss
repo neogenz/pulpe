@@ -5,8 +5,7 @@
 
 @use "@angular/material" as mat;
 
-// In mat-button and some other components, color="warn" is used to indicate urgent or error state.
-[color="warn"],
+// Put .warn-theme on a component to mark an urgent or error state.
 .warn-theme {
   @include mat.theme-overrides(
     (

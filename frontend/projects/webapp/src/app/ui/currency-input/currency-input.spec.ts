@@ -43,12 +43,10 @@ describe('CurrencyInput', () => {
 
     it('should have optional inputs defined', () => {
       expect(component.placeholder).toBeDefined();
-      expect(component.ariaDescribedBy).toBeDefined();
       expect(component.required).toBeDefined();
       expect(component.requiredError).toBeDefined();
       expect(component.testId).toBeDefined();
       expect(component.currency).toBeDefined();
-      expect(component.autoFocus).toBeDefined();
     });
   });
 
@@ -67,10 +65,6 @@ describe('CurrencyInput', () => {
 
     it('should have testId default to currency-input', () => {
       expect(component.testId()).toBe('currency-input');
-    });
-
-    it('should have autoFocus default to true', () => {
-      expect(component.autoFocus()).toBe(true);
     });
 
     it('should have value default to null', () => {
@@ -125,31 +119,6 @@ describe('CurrencyInput', () => {
       );
       expect(input?.hasAttribute('aria-label')).toBe(false);
       expect(floatingLabel?.textContent).toContain('Revenu');
-    });
-
-    it('should update hint text with the current currency', async () => {
-      setTestInput(component.currency, 'EUR');
-      setTestInput(component.ariaDescribedBy, 'hint-id');
-      TestBed.flushEffects();
-      fixture.detectChanges();
-      await fixture.whenStable();
-
-      const hint = fixture.nativeElement.querySelector('mat-hint');
-      expect(hint?.textContent).toContain('EUR');
-    });
-  });
-
-  describe('Transloco hint', () => {
-    it('mat-hint uses currency.inputHint transloco key with currency interpolation', async () => {
-      setTestInput(component.label, 'Montant');
-      setTestInput(component.currency, 'CHF');
-      setTestInput(component.ariaDescribedBy, 'hint-id');
-      TestBed.flushEffects();
-      fixture.detectChanges();
-      await fixture.whenStable();
-
-      const hint = fixture.nativeElement.querySelector('mat-hint');
-      expect(hint?.textContent?.trim()).toBe('Entre le montant en CHF');
     });
   });
 

@@ -20,7 +20,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { SearchBar } from '@ui/index';
+import { SearchBar } from '@ui/search-bar';
 import { StateCard } from '@ui/state-card/state-card';
 import {
   calculateAllEnrichedConsumptions,

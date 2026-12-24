@@ -24,6 +24,9 @@ export interface FinancialTotals {
   remaining: number;
 }
 
+/** Share of the available budget from which spending is flagged. */
+export const BUDGET_WARNING_THRESHOLD_PERCENT = 90;
+
 @Component({
   selector: 'pulpe-budget-financial-overview',
   imports: [
@@ -138,7 +141,6 @@ export class BudgetFinancialOverview {
 
   readonly totals = input.required<FinancialTotals>();
   readonly currency = input<SupportedCurrency>('CHF');
-  readonly warningThreshold = input(90);
   readonly rollover = input(0);
   readonly showSavingsAction = input(false);
   readonly coverWithSavings = output<void>();
@@ -153,7 +155,7 @@ export class BudgetFinancialOverview {
     const { remaining, income } = this.totals();
     if (income <= 0) return moneyDifference(remaining, 0) >= 0;
     const consumedPercent = ((income - remaining) / income) * 100;
-    return consumedPercent <= this.warningThreshold();
+    return consumedPercent <= BUDGET_WARNING_THRESHOLD_PERCENT;
   });
 
   readonly budgetState = computed<'comfortable' | 'warning' | 'deficit'>(() => {

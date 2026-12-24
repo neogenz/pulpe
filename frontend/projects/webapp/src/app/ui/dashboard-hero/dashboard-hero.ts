@@ -18,6 +18,7 @@ import {
 } from 'pulpe-shared';
 
 import { Amount, formatAmount, formatAmountNumber } from '@ui/amount/amount';
+import { BUDGET_WARNING_THRESHOLD_PERCENT } from '@ui/budget-financial-overview/budget-financial-overview';
 
 const FULL_BAR_PERCENT = 100;
 const MS_PER_DAY = 86_400_000;
@@ -613,7 +614,6 @@ export class DashboardHero {
     'within-plan',
   );
   readonly hasRecordedActivity = input(false);
-  readonly warningThreshold = input(90);
 
   readonly currency = input<SupportedCurrency>('CHF');
   protected readonly currencySymbol = computed(
@@ -832,7 +832,7 @@ export class DashboardHero {
     // true whether or not anything unplanned has happened. Nested inside one,
     // ten francs spent outside an envelope would trade the warning for "ton
     // rythme tient", above a bar still filled to 96%.
-    if (this.budgetConsumedPercentage() > this.warningThreshold())
+    if (this.budgetConsumedPercentage() > BUDGET_WARNING_THRESHOLD_PERCENT)
       return 'dashboard.status.almostSpent';
     if (this.paceStatus() === 'on-track') return 'dashboard.status.onTrack';
     // Three states, because the ledger has three: nothing recorded, everything

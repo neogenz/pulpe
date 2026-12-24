@@ -253,7 +253,6 @@ import { Amount } from '@ui/amount/amount';
                   <pulpe-currency-conversion-badge
                     [originalAmount]="tx.originalAmount"
                     [originalCurrency]="tx.originalCurrency"
-                    [exchangeRate]="tx.exchangeRate"
                     [tooltipText]="tx | formatConversion"
                   />
                 </div>

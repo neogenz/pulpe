@@ -1311,7 +1311,6 @@
     "convertedFromAriaLabel": "Umgerechnet aus {{ amount }}",
     "convertedFromTooltip": "Du hast {{ amount }} eingegeben · Kurs {{ rate }} festgehalten. Wir rechnen nicht neu, auch wenn der Kurs sich bewegt.",
     "convertedFromTooltipNoRate": "Du hast {{ amount }} eingegeben",
-    "inputHint": "Gib den Betrag in {{ currency }} ein",
     "rateFromDate": "Kurs vom {{ date }}",
     "rateFromDateAriaLabel": "Kurs vom {{ date }}, keine Verbindung",
     "fallbackTooltip": "Keine Verbindung — wir zeigen den zuletzt geholten Kurs",

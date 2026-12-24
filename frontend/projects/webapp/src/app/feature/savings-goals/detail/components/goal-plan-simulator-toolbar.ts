@@ -68,9 +68,7 @@ import { GoalPlanSimulatorStore } from '../services/goal-plan-simulator-store';
               [value]="sliderValue()"
               (valueChange)="onInputChange($event)"
               [currency]="currency()"
-              [autoFocus]="false"
               placeholder="0.00"
-              [showSuffix]="true"
               [errorId]="hasInputError() ? amountErrorId : undefined"
               testId="goal-plan-amount-input"
             />

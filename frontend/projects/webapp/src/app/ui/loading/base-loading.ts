@@ -6,7 +6,7 @@ import {
 } from '@angular/core';
 import { SpinnerComponent } from 'ngx-unicode-spinners';
 
-export type LoadingSize = 'small' | 'medium' | 'large';
+export type LoadingSize = 'medium' | 'large';
 
 @Component({
   selector: 'pulpe-base-loading',
@@ -50,8 +50,6 @@ export class BaseLoading {
 
   protected readonly spinnerFontSize = computed(() => {
     switch (this.size()) {
-      case 'small':
-        return '1.5rem';
       case 'medium':
         return '2rem';
       case 'large':

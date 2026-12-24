@@ -22,7 +22,7 @@ export const routes: Routes = [
         path: ROUTES.WELCOME,
         title: PAGE_TITLES.WELCOME,
         canActivate: [maintenanceGuard, publicGuard],
-        loadChildren: () => import('./feature/welcome'),
+        loadComponent: () => import('./feature/welcome/welcome-page'),
       },
       {
         path: ROUTES.LOGIN,
@@ -83,7 +83,7 @@ export const routes: Routes = [
   {
     path: ROUTES.MAINTENANCE,
     title: PAGE_TITLES.MAINTENANCE,
-    loadChildren: () => import('./feature/maintenance/maintenance.routes'),
+    loadComponent: () => import('./feature/maintenance/maintenance-page'),
   },
   {
     path: ROUTES.LEGAL,
@@ -105,9 +105,13 @@ export const routes: Routes = [
       {
         path: ROUTES.COMPLETE_PROFILE,
         title: PAGE_TITLES.COMPLETE_PROFILE,
-        data: { breadcrumb: 'pageTitle.completeProfile', icon: 'person_add' },
-        loadChildren: () =>
-          import('./feature/complete-profile/complete-profile.routes'),
+        data: {
+          breadcrumb: 'pageTitle.completeProfile',
+          icon: 'person_add',
+          focusMode: true,
+        },
+        loadComponent: () =>
+          import('./feature/complete-profile/complete-profile-page'),
       },
       {
         path: ROUTES.DASHBOARD,

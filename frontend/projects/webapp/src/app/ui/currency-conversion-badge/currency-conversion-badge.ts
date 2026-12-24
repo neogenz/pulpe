@@ -20,9 +20,7 @@ import { formatAmount } from '@ui/amount/amount';
     @if (isFallbackMode()) {
       <span
         class="badge badge-fallback"
-        [matTooltip]="
-          fallbackTooltipText() || ('currency.fallbackTooltip' | transloco)
-        "
+        [matTooltip]="'currency.fallbackTooltip' | transloco"
         matTooltipClass="whitespace-pre-line"
         matTooltipTouchGestures="on"
         [attr.aria-label]="
@@ -104,7 +102,6 @@ export class CurrencyConversionBadge {
 
   readonly originalAmount = input<number | null | undefined>(null);
   readonly originalCurrency = input<string | null | undefined>(null);
-  readonly exchangeRate = input<number | null | undefined>(null);
   readonly tooltipText = input<string>('');
 
   /**
@@ -114,7 +111,6 @@ export class CurrencyConversionBadge {
    * interface language.
    */
   readonly fallbackDate = input<string | null | undefined>(null);
-  readonly fallbackTooltipText = input<string>('');
 
   protected readonly isFallbackMode = computed(() => {
     const date = this.fallbackDate();

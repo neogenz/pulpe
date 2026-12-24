@@ -6,13 +6,12 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
-export type StateCardVariant = 'error' | 'empty' | 'loading';
+export type StateCardVariant = 'error' | 'empty';
 
 @Component({
   selector: 'pulpe-state-card',
-  imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule],
+  imports: [MatButtonModule, MatIconModule],
   template: `
     <div
       class="state-content mx-auto flex max-w-lg flex-col items-center text-center"
@@ -20,13 +19,7 @@ export type StateCardVariant = 'error' | 'empty' | 'loading';
       [class.compact]="compact()"
       [attr.data-testid]="testId()"
     >
-      @if (variant() === 'loading') {
-        <mat-progress-spinner
-          class="mb-4"
-          mode="indeterminate"
-          [diameter]="32"
-        />
-      } @else if (variant() === 'error') {
+      @if (variant() === 'error') {
         <mat-icon class="warn-theme mb-4" aria-hidden="true"
           >error_outline</mat-icon
         >

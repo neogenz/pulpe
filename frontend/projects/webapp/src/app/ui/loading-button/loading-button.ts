@@ -16,7 +16,6 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
   template: `
     <button
       [matButton]="variant()"
-      [color]="color()"
       [type]="type()"
       [attr.form]="form()"
       [class]="buttonClass()"
@@ -50,7 +49,6 @@ export class LoadingButton {
   readonly loading = input(false);
   readonly disabled = input(false);
   readonly variant = input<'filled' | 'outlined' | 'tonal' | ''>('filled');
-  readonly color = input<'primary' | 'accent' | 'warn'>('primary');
   readonly type = input<'button' | 'submit'>('submit');
   readonly loadingText = input.required<string>();
   readonly icon = input<string>();

@@ -114,7 +114,6 @@ export interface AllocatedTransactionsDialogResult {
               <pulpe-currency-conversion-badge
                 [originalAmount]="data.budgetLine.originalAmount"
                 [originalCurrency]="data.budgetLine.originalCurrency"
-                [exchangeRate]="data.budgetLine.exchangeRate"
                 [tooltipText]="data.budgetLine | formatConversion"
               />
             </div>
@@ -218,7 +217,6 @@ export interface AllocatedTransactionsDialogResult {
                   <pulpe-currency-conversion-badge
                     [originalAmount]="tx.originalAmount"
                     [originalCurrency]="tx.originalCurrency"
-                    [exchangeRate]="tx.exchangeRate"
                     [tooltipText]="tx | formatConversion"
                   />
                 </span>

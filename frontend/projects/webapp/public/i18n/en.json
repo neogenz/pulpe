@@ -1311,7 +1311,6 @@
     "convertedFromAriaLabel": "Converted from {{ amount }}",
     "convertedFromTooltip": "You typed {{ amount }} · rate {{ rate }} locked in. We don't work it out again, even if the rate moves.",
     "convertedFromTooltipNoRate": "You typed {{ amount }}",
-    "inputHint": "Type the amount in {{ currency }}",
     "rateFromDate": "Rate from {{ date }}",
     "rateFromDateAriaLabel": "Rate from {{ date }}, no connection",
     "fallbackTooltip": "No connection — showing the last rate fetched",

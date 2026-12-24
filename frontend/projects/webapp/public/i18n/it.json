@@ -1311,7 +1311,6 @@
     "convertedFromAriaLabel": "Convertito da {{ amount }}",
     "convertedFromTooltip": "Hai scritto {{ amount }} · tasso {{ rate }} bloccato. Non lo ricalcoliamo, anche se il tasso si muove.",
     "convertedFromTooltipNoRate": "Hai scritto {{ amount }}",
-    "inputHint": "Scrivi l'importo in {{ currency }}",
     "rateFromDate": "Tasso del {{ date }}",
     "rateFromDateAriaLabel": "Tasso del {{ date }}, connessione non disponibile",
     "fallbackTooltip": "Connessione non disponibile — mostriamo l'ultimo tasso recuperato",

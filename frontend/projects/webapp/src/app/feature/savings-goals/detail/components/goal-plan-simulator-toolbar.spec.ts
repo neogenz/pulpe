@@ -47,8 +47,6 @@ class StubCurrencyInput {
   @Input() label = '';
   @Input() value: number | null = null;
   @Input() currency = 'CHF';
-  @Input() autoFocus = true;
-  @Input() showSuffix = true;
   @Input() testId = 'currency-input';
   @Input() placeholder = '0.00';
   @Input() errorId?: string;

@@ -168,7 +168,7 @@ import { ErrorAlert } from '@ui/error-alert';
       </button>
       <pulpe-loading-button
         [fullWidth]="false"
-        color="warn"
+        class="warn-theme"
         type="button"
         testId="confirm-delete-account-button"
         [loading]="isSubmitting()"

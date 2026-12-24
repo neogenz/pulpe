@@ -27,10 +27,6 @@ describe('FinancialKindIndicator', () => {
     it('should create successfully', () => {
       expect(component).toBeTruthy();
     });
-
-    it('should default size to 12', () => {
-      expect(component.size()).toBe(12);
-    });
   });
 
   describe('Background color by kind', () => {
@@ -52,18 +48,8 @@ describe('FinancialKindIndicator', () => {
     }
   });
 
-  describe('Size input', () => {
-    it('should apply custom size to width and height', () => {
-      setTestInput(component.kind, 'income' as TransactionKind);
-      setTestInput(component.size, 24);
-      fixture.detectChanges();
-
-      const indicator: HTMLElement = fixture.nativeElement.querySelector('div');
-      expect(indicator.style.width).toBe('24px');
-      expect(indicator.style.height).toBe('24px');
-    });
-
-    it('should apply default size 12px when size is not provided', () => {
+  describe('Size', () => {
+    it('should render a 12px dot', () => {
       setTestInput(component.kind, 'expense' as TransactionKind);
       fixture.detectChanges();
 

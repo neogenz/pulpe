@@ -36,10 +36,6 @@ describe('LoadingButton', () => {
       expect(component.variant).toBeDefined();
     });
 
-    it('should have color input defined', () => {
-      expect(component.color).toBeDefined();
-    });
-
     it('should have type input defined', () => {
       expect(component.type).toBeDefined();
     });
@@ -72,10 +68,6 @@ describe('LoadingButton', () => {
 
     it('should have variant default to filled', () => {
       expect(component.variant()).toBe('filled');
-    });
-
-    it('should have color default to primary', () => {
-      expect(component.color()).toBe('primary');
     });
 
     it('should have type default to submit', () => {
