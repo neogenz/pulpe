@@ -3,7 +3,7 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { OAuthProviderButton } from './oauth-provider-button';
-import { AuthOAuthService } from '@core/auth';
+import { AuthOAuthService, type OAuthProvider } from '@core/auth';
 import { Logger } from '@core/logging/logger';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
@@ -12,10 +12,11 @@ describe('OAuthProviderButton', () => {
   let mockAuthOAuth: { signInWithOAuth: ReturnType<typeof vi.fn> };
   let mockLogger: { error: ReturnType<typeof vi.fn> };
 
-  function createComponent(): OAuthProviderButton {
+  function createFixture(provider: OAuthProvider = 'google') {
     const fixture = TestBed.createComponent(OAuthProviderButton);
+    fixture.componentRef.setInput('provider', provider);
     fixture.detectChanges();
-    return fixture.componentInstance;
+    return fixture;
   }
 
   beforeEach(async () => {
@@ -38,7 +39,7 @@ describe('OAuthProviderButton', () => {
       ],
     }).compileComponents();
 
-    component = createComponent();
+    component = createFixture().componentInstance;
   });
 
   describe('Component Structure', () => {
@@ -60,17 +61,30 @@ describe('OAuthProviderButton', () => {
     });
   });
 
-  // The vitest JIT env cannot bind signal inputs (registered only in AOT),
-  // so provider-derived behavior is asserted on the default; the apple
-  // variant is covered by the AOT build + Playwright visual verification.
-  describe('Provider-derived defaults', () => {
-    it('should derive the testId from the provider when not overridden', () => {
-      expect(component['resolvedTestId']()).toBe('google-oauth-button');
-    });
+  it.each([
+    ['google', 'Continuer avec Google'],
+    ['apple', 'Continuer avec Apple'],
+  ] as const)('shows the %s button', (provider, label) => {
+    const { nativeElement } = createFixture(provider);
 
-    it('should derive the label key from the provider', () => {
-      expect(component['labelKey']()).toBe('auth.continueWithGoogle');
-    });
+    const button = nativeElement.querySelector(
+      `[data-testid="${provider}-oauth-button"]`,
+    );
+    expect(button.textContent).toContain(label);
+    expect(
+      button.querySelector('mat-icon').getAttribute('data-mat-icon-name'),
+    ).toBe(provider);
+  });
+
+  it('does not leave for the provider while the parent freezes the button', async () => {
+    const fixture = createFixture();
+    fixture.componentRef.setInput('disabled', true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('button').disabled).toBe(true);
+    await fixture.componentInstance['signIn']();
+
+    expect(mockAuthOAuth.signInWithOAuth).not.toHaveBeenCalled();
   });
 
   describe('signIn - Success Path', () => {
@@ -87,7 +101,7 @@ describe('OAuthProviderButton', () => {
 
     it('should pass the supplied return URL to OAuth', async () => {
       mockAuthOAuth.signInWithOAuth.mockResolvedValue({ success: true });
-      const fixture = TestBed.createComponent(OAuthProviderButton);
+      const fixture = createFixture();
       fixture.componentRef.setInput(
         'returnUrl',
         '/mcp-consent?authorization_id=abc',
@@ -249,11 +263,5 @@ describe('OAuthProviderButton', () => {
 
       expect(loadingEmitSpy).toHaveBeenCalledWith(false);
     });
-
-    // Pas de test unitaire sur `disabled` : cet env vitest JIT n'applique pas
-    // les bindings d'input après la première instanciation du type (cf. le
-    // commentaire sur `provider` dans le composant) — ni `setInput` ni
-    // `inputBinding` n'atteignent le signal. Le binding `[disabled]` des
-    // parents est type-checké par le build AOT.
   });
 });

@@ -29,9 +29,7 @@ import { SIDE_SHEET_CONFIG } from '../../side-sheet-config';
 import { ListSettleDirective } from '@ui/list-settle';
 
 /** Groups items by financial kind into labeled categories using i18n keys. */
-export function groupByKind<T extends { data: { kind: string } }>(
-  items: T[],
-): { titleKey: string; icon: string; items: T[] }[] {
+function groupByKind(items: BudgetLineTableItem[]) {
   return [
     {
       titleKey: 'budgetLine.incomeGroups',
@@ -51,23 +49,7 @@ export function groupByKind<T extends { data: { kind: string } }>(
   ];
 }
 
-type BudgetDetailPanelLayout = Pick<
-  MatDialogConfig,
-  | 'panelClass'
-  | 'position'
-  | 'height'
-  | 'width'
-  | 'minHeight'
-  | 'minWidth'
-  | 'maxHeight'
-  | 'maxWidth'
-  | 'enterAnimationDuration'
-  | 'exitAnimationDuration'
->;
-
-export function budgetDetailPanelLayout(
-  isMobile: boolean,
-): BudgetDetailPanelLayout {
+function budgetDetailPanelLayout(isMobile: boolean): MatDialogConfig {
   if (isMobile) {
     return {
       panelClass: 'full-screen-dialog',

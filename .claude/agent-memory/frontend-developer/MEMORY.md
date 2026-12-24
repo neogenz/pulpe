@@ -14,8 +14,6 @@ this.control()().value.set(next);
 
 **Gotcha:** `tsc --noEmit` accepts `this.control().value()` (the `FieldTree<T>` type surface exposes `.value`), but at **runtime** the proxy only exposes `.value` on the invoked `FieldState`, so `this.control().value()` throws `TypeError: ...value is not a function`. Types will NOT catch this — only a rendered unit test will.
 
-Also: reading a **required** `control` input inside a `computed` that runs during view init throws NG0950. Wrap it in a `#safeControl` computed with a `try/catch` that returns `null` on `NG0950` (copied from `amount-input`), and derive `selectedIds`/etc. from `#safeControl()`.
-
 To test such a component, build the field via `TestBed.runInInjectionContext(() => form(model))` (signal-forms `form()` calls `inject()`), then `fixture.componentRef.setInput('control', testForm.someField)`.
 
 ## Index

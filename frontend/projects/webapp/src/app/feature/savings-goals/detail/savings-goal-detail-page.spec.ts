@@ -44,35 +44,8 @@ import { provideTranslocoForTest } from '../../../testing/transloco-testing';
 
 registerLocaleData(localeDE);
 
-// Stub the state containers so a required-input + transloco binding does not
-// throw NG0950 on the first synchronous change detection (project convention).
-@Component({
-  selector: 'pulpe-state-card',
-  template: '<div [attr.data-testid]="testId()"></div>',
-})
-class StubStateCard {
-  readonly variant = input<string>('error');
-  readonly title = input<string>('');
-  readonly message = input<string>('');
-  readonly actionLabel = input<string | null>(null);
-  readonly actionDisabled = input(false);
-  readonly testId = input('state-card');
-  readonly action = output<void>();
-}
-
-@Component({
-  selector: 'pulpe-base-loading',
-  template: '<div [attr.data-testid]="testId()"></div>',
-})
-class StubBaseLoading {
-  readonly message = input<string>('');
-  readonly size = input<string>('medium');
-  readonly testId = input<string>('loading-container');
-}
-
 // The plan sub-components have their own specs; stub them here so the page test
-// stays focused on page logic (view states, D-blocks, simulation plumbing) and
-// avoids the canvas / required-input+computed test friction (Angular #54039).
+// stays focused on page logic (view states, D-blocks, simulation plumbing).
 @Component({
   selector: 'pulpe-goal-projection-chart',
   template: '<div data-testid="stub-chart"></div>',
@@ -342,8 +315,6 @@ describe('SavingsGoalDetailPage', () => {
       .overrideComponent(SavingsGoalDetailPage, {
         remove: {
           imports: [
-            StateCard,
-            BaseLoading,
             GoalProjectionChart,
             GoalMonthTimeline,
             GoalPlanSimulatorToolbar,
@@ -352,8 +323,6 @@ describe('SavingsGoalDetailPage', () => {
         },
         add: {
           imports: [
-            StubStateCard,
-            StubBaseLoading,
             StubGoalProjectionChart,
             StubGoalMonthTimeline,
             StubGoalPlanSimulatorToolbar,
@@ -372,14 +341,6 @@ describe('SavingsGoalDetailPage', () => {
     return fixture.debugElement.query(By.css(`[data-testid="${testId}"]`));
   }
 
-  // The callout is stubbed — same isolation pattern as every other child
-  // above — so the preview button doesn't exist in the page's own DOM:
-  // simulate the child emitting its output instead of clicking through to
-  // it. (Not Angular #54039: probed and ruled out, see the notes on
-  // "offers a preview only for budgets that exist without a linked
-  // forecast" below — the actual cause is a signal input on a
-  // JIT-compiled child staying at its default under a parent template
-  // binding, unrelated to a classic `@Input()`.)
   async function clickDelete() {
     query('savings-goal-actions-button').nativeElement.click();
     await fixture.whenStable();
@@ -1080,29 +1041,10 @@ describe('SavingsGoalDetailPage', () => {
 
     fixture.detectChanges();
 
-    // The stub's bound `count` input can't be read here. Verified on a
-    // throwaway probe: a plain input(0) signal on a JIT-compiled child
-    // stays at its default when set via a parent's [prop]="expr", with or
-    // without .overrideComponent() on the host and with both a literal and
-    // a property-reference binding — so it is NOT .overrideComponent()
-    // recompiling the parent (both reproduce identically without it), and
-    // NOT Angular #54039 (that's about a *required* input + computed()
-    // evaluated before bindings apply; this child has neither). The same
-    // probe with a classic @Input() decorator in place of input() DOES
-    // receive the bound value, so the failure is specific to signal inputs
-    // under JIT compilation; the deeper Angular-internals cause is not
-    // identified beyond that. So the page-owned repairableMonths()
-    // filtering (hasBudget / isProvisionable / existing line) is asserted
-    // directly here, while the singular/plural wording driven by that count
-    // is covered separately by GoalPlanRepairCallout's own spec
-    // (goal-plan-repair-callout.spec.ts), which sets `count` directly via
-    // setTestInput instead of a parent template binding.
-    expect(component['repairableMonths']()).toHaveLength(1);
-    // The host itself still renders — the DOM-observable half of the
-    // guard (the page's `@if` lets the callout through when count > 0).
-    expect(
-      fixture.debugElement.query(By.directive(StubGoalPlanRepairCallout)),
-    ).toBeTruthy();
+    const callout = fixture.debugElement.query(
+      By.directive(StubGoalPlanRepairCallout),
+    );
+    expect(callout.componentInstance.count()).toBe(1);
   });
 
   it('does not offer recovery when every gap still lacks a budget', () => {
@@ -1582,9 +1524,7 @@ describe('SavingsGoalDetailPage', () => {
     expect(component['simulator'].hasChanges()).toBe(false);
     fixture.detectChanges();
     expect(query('goal-plan-adjust-button')).toBeNull();
-    expect(
-      fixture.debugElement.query(By.directive(StubBaseLoading)),
-    ).toBeTruthy();
+    expect(fixture.debugElement.query(By.directive(BaseLoading))).toBeTruthy();
     expect(snackBarOpen).toHaveBeenCalledWith(
       'Le plan a changé entre-temps. Actualisation en cours — relance la simulation.',
       'Fermer',
@@ -1712,18 +1652,14 @@ describe('SavingsGoalDetailPage', () => {
   it('shows the loading state while progress is loading', () => {
     isProgressLoadingSig.set(true);
     fixture.detectChanges();
-    expect(
-      fixture.debugElement.query(By.directive(StubBaseLoading)),
-    ).toBeTruthy();
+    expect(fixture.debugElement.query(By.directive(BaseLoading))).toBeTruthy();
   });
 
   it('shows the loading state while contributions are loading', () => {
     isContributionsLoadingSig.set(true);
     fixture.detectChanges();
 
-    expect(
-      fixture.debugElement.query(By.directive(StubBaseLoading)),
-    ).toBeTruthy();
+    expect(fixture.debugElement.query(By.directive(BaseLoading))).toBeTruthy();
     expect(query('savings-goal-plan')).toBeFalsy();
   });
 
@@ -1731,9 +1667,7 @@ describe('SavingsGoalDetailPage', () => {
     progressErrorSig.set(new Error('boom'));
     fixture.detectChanges();
     // Whole progress body is replaced — no header card, no bar.
-    expect(
-      fixture.debugElement.query(By.directive(StubStateCard)),
-    ).toBeTruthy();
+    expect(fixture.debugElement.query(By.directive(StateCard))).toBeTruthy();
     expect(query('savings-goal-progress-bar')).toBeFalsy();
     expect(query('edit-savings-goal-button')).toBeFalsy();
   });
@@ -1745,7 +1679,7 @@ describe('SavingsGoalDetailPage', () => {
 
     fixture.detectChanges();
 
-    const stateCard = fixture.debugElement.query(By.directive(StubStateCard));
+    const stateCard = fixture.debugElement.query(By.directive(StateCard));
     expect(stateCard.componentInstance.variant()).toBe('error');
   });
 
@@ -1753,7 +1687,7 @@ describe('SavingsGoalDetailPage', () => {
     listErrorSig.set(new Error('list failed'));
     fixture.detectChanges();
 
-    const errorCard = fixture.debugElement.query(By.directive(StubStateCard));
+    const errorCard = fixture.debugElement.query(By.directive(StateCard));
     errorCard.triggerEventHandler('action');
 
     expect(refresh).toHaveBeenCalledOnce();

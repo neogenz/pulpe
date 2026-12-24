@@ -21,7 +21,6 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { MAX_TAGS_PER_TRANSACTION, type Tag } from 'pulpe-shared';
 import { normalizeText } from '@core/normalize-text';
 import { TagStore } from '@core/tag';
-import { safeFieldTreeRead } from '@core/validators';
 
 type TagSuggestion =
   | { readonly type: 'existing'; readonly id: string; readonly name: string }
@@ -114,13 +113,7 @@ export class TagPicker {
 
   readonly #query = signal('');
 
-  readonly #safeControl = computed(() =>
-    safeFieldTreeRead(() => this.control()),
-  );
-
-  protected readonly selectedIds = computed(
-    () => this.#safeControl()?.().value() ?? [],
-  );
+  protected readonly selectedIds = computed(() => this.control()().value());
 
   protected readonly isAtMax = computed(
     () => this.selectedIds().length >= MAX_TAGS_PER_TRANSACTION,
@@ -184,7 +177,7 @@ export class TagPicker {
 
   protected removeTag(id: string): void {
     if (this.#destroyRef.destroyed) return;
-    this.#safeControl()?.().value.set(
+    this.control()().value.set(
       this.selectedIds().filter((tagId) => tagId !== id),
     );
   }
@@ -195,7 +188,7 @@ export class TagPicker {
     if (current.includes(id) || current.length >= MAX_TAGS_PER_TRANSACTION) {
       return;
     }
-    this.#safeControl()?.().value.set([...current, id]);
+    this.control()().value.set([...current, id]);
   }
 
   #resetInput(): void {

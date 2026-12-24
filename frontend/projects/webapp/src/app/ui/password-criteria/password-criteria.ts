@@ -13,9 +13,6 @@ export interface PasswordCriterion {
 export const PASSWORD_HAS_NUMBER = /\p{N}/u;
 export const PASSWORD_HAS_LETTER = /\p{L}/u;
 
-/// Pure et exportée : la checklist visuelle et ses tests partagent ce calcul —
-/// l'env vitest JIT ne liant pas les inputs après la première instanciation,
-/// la logique doit rester testable hors TestBed.
 export function passwordCriteria(
   value: string,
   minLength: number,

@@ -6,7 +6,6 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import type { SupportedCurrency } from 'pulpe-shared';
 
 import { UserSettingsStore } from '@core/user-settings';
-import { safeFieldTreeRead } from '@core/validators';
 import {
   injectLiveConversionPreview,
   type AmountFormSlice,
@@ -68,7 +67,7 @@ export type AmountInputMode = 'create' | 'edit';
           matTextSuffix
           [showSelector]="showSelector()"
           [disabled]="pickerDisabled()"
-          [currency]="currentInputCurrency() ?? displayCurrency()"
+          [currency]="currentInputCurrency()"
           (currencyChange)="setInputCurrency($event)"
         />
         @if (amountTouched() && amountErrorKey(); as key) {
@@ -99,12 +98,8 @@ export class AmountInput {
 
   protected readonly displayCurrency = this.#settings.currency;
 
-  readonly #safeControl = computed(() =>
-    safeFieldTreeRead(() => this.control()),
-  );
-
-  protected readonly amountValue = computed<number | null>(
-    () => this.#safeControl()?.amount().value() ?? null,
+  protected readonly amountValue = computed(() =>
+    this.control().amount().value(),
   );
 
   protected onAmountInput(event: Event): void {
@@ -119,8 +114,8 @@ export class AmountInput {
     this.control().amount().markAsTouched();
   }
 
-  protected readonly currentInputCurrency = computed<SupportedCurrency | null>(
-    () => this.#safeControl()?.inputCurrency().value() ?? null,
+  protected readonly currentInputCurrency = computed(() =>
+    this.control().inputCurrency().value(),
   );
 
   protected readonly showSelector = computed(() => {
@@ -140,16 +135,14 @@ export class AmountInput {
   );
 
   protected readonly amountErrorKey = computed(() => {
-    const tree = this.#safeControl();
-    if (!tree) return null;
-    const errors = tree.amount().errors();
+    const errors = this.control().amount().errors();
     if (errors.length === 0) return null;
     const first = errors[0];
     return typeof first.message === 'string' ? first.message : null;
   });
 
-  protected readonly amountTouched = computed(
-    () => this.#safeControl()?.amount().touched() ?? false,
+  protected readonly amountTouched = computed(() =>
+    this.control().amount().touched(),
   );
 
   protected setInputCurrency(next: SupportedCurrency): void {

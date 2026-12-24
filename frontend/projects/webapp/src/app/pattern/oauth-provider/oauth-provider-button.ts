@@ -85,10 +85,7 @@ export class OAuthProviderButton {
   readonly #transloco = inject(TranslocoService);
   readonly #logger = inject(Logger);
 
-  // Default instead of required: the vitest JIT env only registers signal
-  // inputs at first instantiation, so a required input NG0950s in child
-  // renders. AOT (real app) binds the actual provider either way.
-  readonly provider = input<OAuthProvider>('google');
+  readonly provider = input.required<OAuthProvider>();
   readonly buttonType = input<'filled' | 'outlined'>('outlined');
   readonly testId = input<string>('');
   readonly returnUrl = input<string>();
