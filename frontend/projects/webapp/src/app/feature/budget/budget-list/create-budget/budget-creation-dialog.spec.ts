@@ -9,7 +9,6 @@ import {
   type WritableSignal,
 } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import {
   MAT_DIALOG_DATA,
   MatDialog,
@@ -47,11 +46,10 @@ interface MatDialogMock extends Partial<MatDialog> {
  * Creates a valid budget form data object for testing
  */
 const createValidBudgetForm = (
-  overrides: Partial<Record<string, unknown>> = {},
+  overrides: Partial<{ monthYear: Date; description: string }> = {},
 ) => ({
   monthYear: new Date(2024, 5, 1), // June 2024
   description: 'Test budget',
-  templateId: '00000000-0000-4000-8000-000000000111',
   ...overrides,
 });
 
@@ -189,13 +187,11 @@ describe('CreateBudgetDialogComponent', () => {
         CreateBudgetDialogComponent,
         MockTemplatesList,
         NoopAnimationsModule,
-        ReactiveFormsModule,
       ],
       providers: [
         provideZonelessChangeDetection(),
         ...provideLocale(),
         ...provideTranslocoForTest(),
-        FormBuilder,
         { provide: MatDialogRef, useValue: mockDialogRef },
         { provide: MatSnackBar, useValue: mockSnackBar },
         { provide: MatDialog, useValue: mockDialog },
@@ -249,13 +245,11 @@ describe('CreateBudgetDialogComponent', () => {
           CreateBudgetDialogComponent,
           MockTemplatesList,
           NoopAnimationsModule,
-          ReactiveFormsModule,
         ],
         providers: [
           provideZonelessChangeDetection(),
           ...provideLocale(),
           ...provideTranslocoForTest(),
-          FormBuilder,
           { provide: MatDialogRef, useValue: mockDialogRef },
           { provide: MatSnackBar, useValue: mockSnackBar },
           { provide: MatDialog, useValue: mockDialog },
@@ -300,9 +294,7 @@ describe('CreateBudgetDialogComponent', () => {
     });
 
     it('should initialize form with current month/year', () => {
-      const monthYearControl = component.budgetForm.get('monthYear');
-      expect(monthYearControl).toBeTruthy();
-      expect(monthYearControl?.value).toBeInstanceOf(Date);
+      expect(component.budgetForm.monthYear().value()).toBeInstanceOf(Date);
     });
 
     it('should pre-fill the form when MAT_DIALOG_DATA contains month/year', async () => {
@@ -315,13 +307,11 @@ describe('CreateBudgetDialogComponent', () => {
           CreateBudgetDialogComponent,
           MockTemplatesList,
           NoopAnimationsModule,
-          ReactiveFormsModule,
         ],
         providers: [
           provideZonelessChangeDetection(),
           ...provideLocale(),
           ...provideTranslocoForTest(),
-          FormBuilder,
           { provide: MatDialogRef, useValue: mockDialogRef },
           { provide: MatSnackBar, useValue: mockSnackBar },
           { provide: MatDialog, useValue: mockDialog },
@@ -353,7 +343,7 @@ describe('CreateBudgetDialogComponent', () => {
       const c = f.componentInstance;
       f.detectChanges();
 
-      const initial = c.budgetForm.get('monthYear')?.value as Date;
+      const initial = c.budgetForm.monthYear().value();
       // Month is 0-indexed in JS Date; data.month is 1-indexed.
       expect(initial.getMonth()).toBe(4);
       expect(initial.getFullYear()).toBe(2026);
@@ -362,31 +352,17 @@ describe('CreateBudgetDialogComponent', () => {
     it('should fall back to current date when MAT_DIALOG_DATA is null', () => {
       // Existing beforeEach uses `useValue: {}` (no month/year) — the component
       // must gracefully fall back to the current month.
-      const initial = component.budgetForm.get('monthYear')?.value as Date;
+      const initial = component.budgetForm.monthYear().value();
       const today = new Date();
       expect(initial.getMonth()).toBe(today.getMonth());
       expect(initial.getFullYear()).toBe(today.getFullYear());
     });
 
-    it('should reactively track description length with computed signal', () => {
-      // Initially should be 0 for empty description
-      expect(component.descriptionLength()).toBe(0);
+    it('should count the characters of the description', async () => {
+      component.budgetForm.description().value.set('Test description');
+      await fixture.whenStable();
 
-      // Update the form control value
-      component.budgetForm.get('description')?.setValue('Test description');
-
-      // The computed signal should reactively update
-      expect(component.descriptionLength()).toBe(16); // 'Test description'.length
-
-      // Test with another value
-      component.budgetForm
-        .get('description')
-        ?.setValue('A longer test description for the budget');
-      expect(component.descriptionLength()).toBe(40); // Length of the new string
-
-      // Test with empty string
-      component.budgetForm.get('description')?.setValue('');
-      expect(component.descriptionLength()).toBe(0);
+      expect(fixture.nativeElement.textContent).toContain('16/100');
     });
 
     it('should initialize with empty template totals', () => {
@@ -422,10 +398,10 @@ describe('CreateBudgetDialogComponent', () => {
   describe('Budget Creation', () => {
     it('should not create budget if form is invalid', async () => {
       // Make form invalid
-      component.budgetForm.patchValue({
-        monthYear: undefined,
-        description: '',
-      });
+      component
+        .budgetForm()
+        .value.set(createValidBudgetForm({ description: 'a'.repeat(101) }));
+      mockTemplateStore.selectTemplate?.(mockTemplate.id);
 
       await component.onCreateBudget();
 
@@ -434,7 +410,7 @@ describe('CreateBudgetDialogComponent', () => {
 
     it('should not create budget if no template is selected', async () => {
       // Setup valid form but no template
-      component.budgetForm.patchValue(createValidBudgetForm());
+      component.budgetForm().value.set(createValidBudgetForm());
 
       // Mock no selected template through the service
       (
@@ -448,7 +424,7 @@ describe('CreateBudgetDialogComponent', () => {
 
     it('should handle budget creation flow correctly', async () => {
       // Setup valid form and template
-      component.budgetForm.patchValue(createValidBudgetForm());
+      component.budgetForm().value.set(createValidBudgetForm());
 
       // Setup template selection with mock
       mockTemplateStore.selectTemplate?.(mockTemplate.id);
@@ -467,10 +443,7 @@ describe('CreateBudgetDialogComponent', () => {
       // Dialog should close on success
       expect(mockDialogRef.close).toHaveBeenCalledWith({
         success: true,
-        data: expect.objectContaining({
-          description: 'Test budget',
-          templateId: '00000000-0000-4000-8000-000000000111',
-        }),
+        data: { monthYear: new Date(2024, 5, 1) },
       });
     });
   });
@@ -531,31 +504,15 @@ describe('CreateBudgetDialogComponent', () => {
 
       // Initial form value
       const initialDate = new Date(2024, 0, 1); // January 1, 2024
-      component.budgetForm.patchValue({ monthYear: initialDate });
+      component.budgetForm.monthYear().value.set(initialDate);
 
       component.onMonthSelected(testDate, mockDatePicker);
 
-      const resultDate = component.budgetForm.get('monthYear')?.value;
+      const resultDate = component.budgetForm.monthYear().value();
       expect(resultDate?.getFullYear()).toBe(2024);
       expect(resultDate?.getMonth()).toBe(11); // December (0-indexed)
       expect(resultDate?.getDate()).toBe(1); // Should be start of month
       expect(mockDatePicker.close).toHaveBeenCalled();
-      expect(component.budgetForm.get('monthYear')?.touched).toBe(true);
-    });
-
-    it('should handle month selection with null current value', () => {
-      const mockDatePicker = { close: vi.fn() };
-      const testDate = new Date(2024, 5, 10); // June 10, 2024
-
-      // Set form value to null
-      component.budgetForm.patchValue({ monthYear: undefined });
-
-      component.onMonthSelected(testDate, mockDatePicker);
-
-      const resultDate = component.budgetForm.get('monthYear')?.value;
-      expect(resultDate?.getFullYear()).toBe(2024);
-      expect(resultDate?.getMonth()).toBe(5); // June (0-indexed)
-      expect(resultDate?.getDate()).toBe(1); // Should be start of month
     });
   });
 
@@ -587,7 +544,7 @@ describe('CreateBudgetDialogComponent', () => {
   describe('Budget Creation Error Handling', () => {
     it('should handle budget creation API errors', async () => {
       // Setup valid form and template
-      component.budgetForm.patchValue(
+      component.budgetForm().value.set(
         createValidBudgetForm({
           description: 'Test budget with error',
         }),
@@ -597,7 +554,7 @@ describe('CreateBudgetDialogComponent', () => {
       mockTemplateStore.selectTemplate?.(mockTemplate.id);
 
       // Verify form is valid and template is selected
-      expect(component.budgetForm.valid).toBe(true);
+      expect(component.budgetForm().valid()).toBe(true);
       expect(mockTemplateStore.selectedTemplate!()).toBeTruthy();
 
       (
@@ -636,63 +593,15 @@ describe('CreateBudgetDialogComponent', () => {
       (
         mockTemplateStore.createBudget as ReturnType<typeof vi.fn>
       ).mockReturnValue(new Promise<void>((resolve) => (accept = resolve)));
-      component.budgetForm.patchValue(createValidBudgetForm());
+      component.budgetForm().value.set(createValidBudgetForm());
       mockTemplateStore.selectTemplate?.(mockTemplate.id);
 
       const creation = component.onCreateBudget();
-      expect(component['isSaving']()).toBe(true);
+      expect(component.budgetForm().submitting()).toBe(true);
 
       accept();
       await creation;
-      expect(component['isSaving']()).toBe(false);
-    });
-  });
-
-  describe('Form Validation Integration', () => {
-    it('should prevent budget creation when form is invalid', async () => {
-      // Make form invalid by clearing required fields (monthYear and templateId)
-      // Note: description is optional, so empty string is valid
-      component.budgetForm.patchValue({
-        monthYear: undefined,
-        description: '',
-      });
-
-      // Mark as touched to trigger validation
-      component.budgetForm.markAllAsTouched();
-
-      await component.onCreateBudget();
-
-      expect(mockTemplateStore.createBudget).not.toHaveBeenCalled();
-    });
-
-    it('should allow empty description (optional field)', () => {
-      component.budgetForm.patchValue({ description: '' });
-      component.budgetForm.get('description')?.markAsTouched();
-
-      expect(component.budgetForm.get('description')?.valid).toBe(true);
-      expect(component.budgetForm.get('description')?.errors).toBeNull();
-    });
-
-    it('should validate description length correctly', () => {
-      const longDescription = 'a'.repeat(101); // Over the 100 character limit
-
-      component.budgetForm.patchValue({ description: longDescription });
-      component.budgetForm.get('description')?.markAsTouched();
-
-      expect(component.budgetForm.get('description')?.invalid).toBe(true);
-      expect(
-        component.budgetForm.get('description')?.errors?.['maxlength'],
-      ).toBeTruthy();
-    });
-
-    it('should update description length computed signal', () => {
-      const testDescription = 'Test description for budget';
-
-      expect(component.descriptionLength()).toBe(0);
-
-      component.budgetForm.get('description')?.setValue(testDescription);
-
-      expect(component.descriptionLength()).toBe(testDescription.length);
+      expect(component.budgetForm().submitting()).toBe(false);
     });
   });
 });
