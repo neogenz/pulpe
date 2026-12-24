@@ -1866,7 +1866,6 @@
       "dialogTitle": "Add a planned item",
       "nameLabel": "Planned item name",
       "namePlaceholder": "E.g. Gym, Streaming...",
-      "nameMaxLength": "100 characters maximum",
       "amountLabel": "Amount",
       "amountRequired": "Type an amount",
       "amountMin": "The amount has to be over 0",

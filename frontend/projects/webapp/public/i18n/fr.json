@@ -1866,7 +1866,6 @@
       "dialogTitle": "Ajouter une prévision",
       "nameLabel": "Nom de la prévision",
       "namePlaceholder": "Ex: Salle de sport, Streaming...",
-      "nameMaxLength": "100 caractères maximum",
       "amountLabel": "Montant",
       "amountRequired": "Saisis un montant",
       "amountMin": "Le montant doit être supérieur à 0",

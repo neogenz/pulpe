@@ -1866,7 +1866,6 @@
       "dialogTitle": "Aggiungi una previsione",
       "nameLabel": "Nome della previsione",
       "namePlaceholder": "Es. Palestra, Streaming...",
-      "nameMaxLength": "Massimo 100 caratteri",
       "amountLabel": "Importo",
       "amountRequired": "Scrivi un importo",
       "amountMin": "L'importo deve essere maggiore di 0",

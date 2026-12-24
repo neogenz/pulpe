@@ -1866,7 +1866,6 @@
       "dialogTitle": "Planposten hinzufügen",
       "nameLabel": "Name des Planpostens",
       "namePlaceholder": "Z. B. Fitness, Streaming...",
-      "nameMaxLength": "Höchstens 100 Zeichen",
       "amountLabel": "Betrag",
       "amountRequired": "Gib einen Betrag ein",
       "amountMin": "Der Betrag muss über 0 liegen",
