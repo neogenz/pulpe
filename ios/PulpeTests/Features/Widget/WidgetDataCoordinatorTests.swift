@@ -3,31 +3,6 @@ import Foundation
 import Testing
 
 struct WidgetDataCacheTests {
-    private func makeCache(lastUpdated: Date) -> WidgetDataCache {
-        WidgetDataCache(currentMonth: nil, upcomingMonths: [], lastUpdated: lastUpdated)
-    }
-
-    // MARK: - Staleness
-
-    @Test("cache updated just now is not stale")
-    func recentCache_isNotStale() {
-        let cache = makeCache(lastUpdated: Date())
-        #expect(cache.isStale == false)
-    }
-
-    @Test("cache older than one hour is stale")
-    func oldCache_isStale() {
-        let oneHourAgo = Date().addingTimeInterval(-3601)
-        let cache = makeCache(lastUpdated: oneHourAgo)
-        #expect(cache.isStale == true)
-    }
-
-    @Test("cache updated 59 minutes ago is not stale")
-    func cacheJustUnderOneHour_isNotStale() {
-        let cache = makeCache(lastUpdated: Date().addingTimeInterval(-3599))
-        #expect(cache.isStale == false)
-    }
-
     // MARK: - Back-compat decoding
 
     private func encodedObject(_ value: some Encodable) throws -> [String: Any] {
@@ -174,7 +149,7 @@ struct WidgetDataCoordinatorTests {
     @Test("save succeeds and load returns saved cache")
     func saveAndLoad_roundtrip() {
         let coordinator = makeCoordinator()
-        let cache = WidgetDataCache.empty
+        let cache = WidgetDataCache(currentMonth: nil, upcomingMonths: [], lastUpdated: Date())
         let saved = coordinator.save(cache)
         #expect(saved == true)
 
@@ -192,7 +167,7 @@ struct WidgetDataCoordinatorTests {
     @Test("clear removes saved data")
     func clear_removesSavedData() {
         let coordinator = makeCoordinator()
-        coordinator.save(.empty)
+        coordinator.save(WidgetDataCache(currentMonth: nil, upcomingMonths: [], lastUpdated: Date()))
         coordinator.clear()
         #expect(coordinator.load() == nil)
     }

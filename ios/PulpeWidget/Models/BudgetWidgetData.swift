@@ -101,14 +101,6 @@ struct WidgetDataCache: Codable, Sendable {
         self.toPointCount = try container.decodeIfPresent(Int.self, forKey: .toPointCount) ?? 0
     }
 
-    static var empty: WidgetDataCache {
-        WidgetDataCache(currentMonth: nil, upcomingMonths: [], lastUpdated: Date())
-    }
-
-    var isStale: Bool {
-        Date().timeIntervalSince(lastUpdated) > 3600
-    }
-
     /// Whether `currentMonth`'s month/year still matches today's payDay-aware period.
     /// A cache with no `currentMonth` never matches — nothing to serve.
     func currentMonthMatches(_ date: Date) -> Bool {
