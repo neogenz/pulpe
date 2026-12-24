@@ -1,11 +1,8 @@
 import type { Guide } from "./guides";
 
-export const IT_COMPARISON_SLUG = "migliore-app-budget-svizzera";
-export const IT_TEMPLATE_SLUG = "modello-budget-excel-svizzera";
-
 export const IT_GUIDE_LIST = [
   {
-    slug: IT_TEMPLATE_SLUG,
+    slug: "modello-budget-excel-svizzera",
     translationKey: "excel-template",
     title: "Modello di budget Excel gratuito per la Svizzera (2027, 12 mesi)",
     description:
@@ -15,7 +12,7 @@ export const IT_GUIDE_LIST = [
     readingMinutes: 4,
   },
   {
-    slug: IT_COMPARISON_SLUG,
+    slug: "migliore-app-budget-svizzera",
     translationKey: "best-app",
     title: "Migliore app di budget in Svizzera: confronto 2027",
     description:

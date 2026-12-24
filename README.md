@@ -37,7 +37,7 @@ La stratégie produit et le vocabulaire de référence vivent dans [PRODUCT.md](
 | Web      | Angular 22, Signals, Material 22, Tailwind CSS v4 |
 | API      | NestJS 11, Bun, Supabase PostgreSQL/Auth/RLS      |
 | iOS      | SwiftUI, WidgetKit, iOS 18+                       |
-| Landing  | Next.js 16, React 19, static export               |
+| Landing  | Next.js 16, React 19, prerendered                 |
 | Partagé  | TypeScript 6, Zod 4                               |
 | Monorepo | pnpm, Turborepo                                   |
 

@@ -2,9 +2,7 @@ import type { Guide } from "./guides";
 
 export const DE_COMPARISON_SLUG = "beste-budget-app-schweiz";
 export const DE_PREMIUMS_SLUG = "krankenkassenpraemien-budgetieren";
-export const DE_NO_BANK_SLUG = "budget-app-ohne-bankverbindung";
 export const DE_TEMPLATE_SLUG = "budget-vorlage-excel-schweiz";
-export const DE_HOW_TO_SLUG = "budget-erstellen-schweiz";
 
 export const DE_GUIDE_LIST = [
   {
@@ -18,7 +16,7 @@ export const DE_GUIDE_LIST = [
     readingMinutes: 7,
   },
   {
-    slug: DE_HOW_TO_SLUG,
+    slug: "budget-erstellen-schweiz",
     translationKey: "how-to",
     title: "Budget erstellen in der Schweiz: Anleitung in 4 Schritten",
     description:
@@ -38,7 +36,7 @@ export const DE_GUIDE_LIST = [
     readingMinutes: 4,
   },
   {
-    slug: DE_NO_BANK_SLUG,
+    slug: "budget-app-ohne-bankverbindung",
     translationKey: "no-bank",
     title: "Budget-App ohne Bankverbindung: 6 Apps für die Schweiz (2027)",
     description:

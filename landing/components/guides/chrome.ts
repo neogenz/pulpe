@@ -1,4 +1,3 @@
-import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n";
 import {
   ADVICE_INDEX_ROUTE,
   ADVICE_LABEL_FR,
@@ -8,8 +7,7 @@ import {
   IT_ADVICE_SECTION_PATH,
 } from "@/lib/routes";
 
-export interface GuideChrome {
-  locale: Locale;
+interface GuideChrome {
   sectionPath: string;
   backLabel: string;
   publishedPrefix: string;
@@ -24,7 +22,6 @@ export interface GuideChrome {
 }
 
 export const FR_GUIDE_CHROME: GuideChrome = {
-  locale: DEFAULT_LOCALE,
   sectionPath: ADVICE_INDEX_ROUTE,
   backLabel: ADVICE_LABEL_FR,
   publishedPrefix: "Publié le",
@@ -39,7 +36,6 @@ export const FR_GUIDE_CHROME: GuideChrome = {
 };
 
 export const DE_GUIDE_CHROME: GuideChrome = {
-  locale: "de",
   sectionPath: DE_ADVICE_SECTION_PATH,
   backLabel: DE_ADVICE_LABEL,
   publishedPrefix: "Veröffentlicht am",
@@ -52,8 +48,7 @@ export const DE_GUIDE_CHROME: GuideChrome = {
   inLanguage: "de-CH",
 };
 
-export const IT_GUIDE_CHROME: GuideChrome = {
-  locale: "it",
+const IT_GUIDE_CHROME: GuideChrome = {
   sectionPath: IT_ADVICE_SECTION_PATH,
   backLabel: IT_ADVICE_LABEL,
   publishedPrefix: "Pubblicato il",

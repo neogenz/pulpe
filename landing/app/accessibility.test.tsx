@@ -269,6 +269,22 @@ describe("landing accessibility contracts", () => {
     }
   });
 
+  it("sends search engines the support answers the catalogue shows", async () => {
+    const html = await renderPage(<Support locale="fr" />);
+    const [, json] =
+      html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/) ??
+      [];
+    const { mainEntity } = JSON.parse(json) as {
+      mainEntity: { name: string; acceptedAnswer: { text: string } }[];
+    };
+
+    assert.equal(mainEntity.length, 9);
+    assert.deepEqual(
+      new Map(mainEntity.map((q) => [q.name, q.acceptedAnswer.text])),
+      new Map(supportFaq(frDict).map((e) => [e.question, answerText(e)])),
+    );
+  });
+
   it("limits native hero parallax to visitors who allow motion", () => {
     const pin = getDeclarations(".hero-pin");
     assert.match(pin, /width: 1px/);
@@ -532,6 +548,7 @@ describe("landing accessibility contracts", () => {
     const cookies = new Map([
       ["ph_test-landing-key_posthog", "legacy-identity"],
     ]);
+    const cookieWrites: string[] = [];
     const fakeDocument = {
       get cookie() {
         return [...cookies]
@@ -539,6 +556,7 @@ describe("landing accessibility contracts", () => {
           .join("; ");
       },
       set cookie(value: string) {
+        cookieWrites.push(value);
         const [pair, ...attributes] = value.split(";");
         const separator = pair.indexOf("=");
         const name = pair.slice(0, separator);
@@ -601,6 +619,10 @@ describe("landing accessibility contracts", () => {
       await fast.initPostHog("de", async () => ({ default: posthog }));
       await fast.trackCTAClick("commencer", "hero", "/signup");
 
+      assert.ok(
+        cookieWrites.some((write) => write.includes("Domain=.pulpe.app")),
+        "the legacy cross-subdomain cookie must be expired on its own domain",
+      );
       assert.equal(initOptions?.persistence_name, "pulpe_landing");
       assert.equal(initOptions?.cross_subdomain_cookie, false);
       assert.deepEqual(registrations[0]?.[0], {

@@ -74,8 +74,6 @@ describe("guide article layout contract", async () => {
       <p>Corps du guide, présent dans le HTML serveur.</p>
     </ArticleLayout>,
   );
-  // La page est un composant serveur asynchrone : elle s'appelle, elle ne se
-  // rend pas comme un élément.
   const pageHtml = await renderPage(
     <GuidePage locale="fr" slug="comment-faire-son-budget-en-suisse" />,
   );

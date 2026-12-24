@@ -27,9 +27,8 @@ const poppins = Poppins({
 
 // The header runs outside React because the application bundle can arrive
 // several seconds after first paint on mobile. A `useEffect` would leave the
-// navbar transparent and the menu inert in the meantime. Menu disclosure is
-// native (`<details>`); this script only supplies missing browser behavior and
-// sets the scroll attribute on `<html>` before hydration. It also flags an
+// navbar transparent in the meantime. Menu disclosure is native (`<details>`);
+// this script only supplies missing browser behavior and sets the scroll attribute on `<html>` before hydration. It also flags an
 // iPhone with `data-ios`, which points sign-up buttons at the App Store. iPads
 // stay on web sign-up: the app is iPhone-only, and iPadOS Safari reports itself
 // as a Mac anyway. Android gets `data-android`, which adapts the steps on
