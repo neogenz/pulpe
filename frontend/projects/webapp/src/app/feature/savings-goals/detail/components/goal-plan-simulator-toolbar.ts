@@ -1,5 +1,4 @@
 import { Component, inject, input, linkedSignal, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSliderModule } from '@angular/material/slider';
@@ -19,7 +18,6 @@ import { GoalPlanSimulatorStore } from '../services/goal-plan-simulator-store';
 @Component({
   selector: 'pulpe-goal-plan-simulator-toolbar',
   imports: [
-    FormsModule,
     MatButtonModule,
     MatIconModule,
     MatSliderModule,
@@ -46,10 +44,13 @@ import { GoalPlanSimulatorStore } from '../services/goal-plan-simulator-store';
             [max]="store.sliderMax()"
             [step]="STEP"
           >
+            <!-- (input) follows the drag; (valueChange) only fires on release, or when a press lands between two steps. -->
             <input
+              #thumb="matSliderThumb"
               matSliderThumb
-              [ngModel]="sliderValue()"
-              (ngModelChange)="onSliderChange($event)"
+              [value]="sliderValue()"
+              (input)="onSliderChange(thumb.value)"
+              (valueChange)="onSliderChange($event)"
               [attr.aria-label]="'savingsGoals.simulate.everyMonth' | transloco"
               data-testid="goal-plan-slider"
             />
