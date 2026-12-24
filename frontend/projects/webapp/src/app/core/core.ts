@@ -31,7 +31,7 @@ import { PulpeTitleStrategy } from './routing/title-strategy';
 import { AppVersionStore } from './app-version/app-version-store';
 import { ApplicationConfiguration } from './config/application-configuration';
 import { PostHogService } from './analytics/posthog';
-import { AnalyticsService } from './analytics/analytics';
+import { AnalyticsIdentitySync } from './analytics/analytics-identity-sync';
 import { provideGlobalErrorHandler } from './analytics/global-error-handler';
 import { Logger } from './logging/logger';
 import { provideSplashRemoval } from './lifecycle/splash-removal';
@@ -99,7 +99,7 @@ export function provideCore({ routes }: { routes: Routes }) {
       const applicationConfig = inject(ApplicationConfiguration);
       const postHogService = inject(PostHogService);
       const authSession = inject(AuthSessionService);
-      const analyticsService = inject(AnalyticsService);
+      const analyticsIdentitySync = inject(AnalyticsIdentitySync);
       const clientKeyService = inject(ClientKeyService);
       const resumeRefresh = inject(ResumeRefreshService);
       const appVersionStore = inject(AppVersionStore);
@@ -126,9 +126,9 @@ export function provideCore({ routes }: { routes: Routes }) {
         try {
           await postHogService.initialize();
           runInInjectionContext(injector, () => {
-            analyticsService.initializeAnalyticsTracking();
+            analyticsIdentitySync.initializeAnalyticsTracking();
             logger.debug('Analytics service ready', {
-              isActive: analyticsService.isActive(),
+              isActive: analyticsIdentitySync.isActive(),
             });
           });
         } catch (postHogError) {

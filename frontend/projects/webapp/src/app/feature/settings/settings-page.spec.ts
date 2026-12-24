@@ -27,7 +27,6 @@ import { AuthStore, OPEN_LOGIN_PAGE } from '@core/auth';
 import { ClientKeyService, EncryptionApi } from '@core/encryption';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { CurrencyConverterService } from '@core/currency';
-import { AnalyticsService } from '@core/analytics';
 import { ROUTES } from '@core/routing';
 
 import { ConfirmationDialog } from '@ui/dialogs/confirmation-dialog';
@@ -61,12 +60,6 @@ describe('SettingsPage', () => {
   let mockAuthStore: {
     isOAuthOnly: ReturnType<typeof signal<boolean>>;
     isDemo: ReturnType<typeof signal<boolean>>;
-  };
-  let mockAnalytics: {
-    captureEvent: ReturnType<typeof vi.fn>;
-    setPersonProperties: ReturnType<typeof vi.fn>;
-    diagnosticSharingEnabled: ReturnType<typeof signal<boolean>>;
-    setDiagnosticSharingEnabled: ReturnType<typeof vi.fn>;
   };
   let mockDialog: { open: ReturnType<typeof vi.fn> };
   let mockDialogRef: { afterClosed: () => Observable<boolean> };
@@ -117,13 +110,6 @@ describe('SettingsPage', () => {
       isDemo: signal(false),
     };
 
-    mockAnalytics = {
-      captureEvent: vi.fn(),
-      setPersonProperties: vi.fn(),
-      diagnosticSharingEnabled: signal(true),
-      setDiagnosticSharingEnabled: vi.fn(),
-    };
-
     mockRouter = {
       navigate: vi.fn().mockResolvedValue(true),
     };
@@ -154,7 +140,6 @@ describe('SettingsPage', () => {
         },
         { provide: AuthSessionService, useValue: mockAuthSession },
         { provide: AuthStore, useValue: mockAuthStore },
-        { provide: AnalyticsService, useValue: mockAnalytics },
         {
           provide: EncryptionApi,
           useValue: {
@@ -467,10 +452,10 @@ describe('SettingsPage', () => {
       expect(fixture.componentInstance.diagnosticSharingEnabled()).toBe(true);
     });
 
-    it('delegates changes to the analytics service', () => {
+    it('hands the choice to PostHog', () => {
       fixture.componentInstance.onDiagnosticSharingChange(false);
 
-      expect(mockAnalytics.setDiagnosticSharingEnabled).toHaveBeenCalledWith(
+      expect(mockPostHog.setDiagnosticSharingEnabled).toHaveBeenCalledWith(
         false,
       );
     });
@@ -534,7 +519,7 @@ describe('SettingsPage', () => {
       await saveSettings();
 
       expect(mockUserSettingsStore.updateSettings).not.toHaveBeenCalled();
-      expect(mockAnalytics.captureEvent).not.toHaveBeenCalled();
+      expect(mockPostHog.captureEvent).not.toHaveBeenCalled();
       expect(fixture.componentInstance.selectedCurrency()).toBe('CHF');
     });
 
@@ -551,11 +536,11 @@ describe('SettingsPage', () => {
         currency: 'CHF',
         showCurrencySelector: true,
       });
-      expect(mockAnalytics.captureEvent).toHaveBeenCalledWith(
+      expect(mockPostHog.captureEvent).toHaveBeenCalledWith(
         'currency_selector_toggled',
         { enabled: true },
       );
-      expect(mockAnalytics.captureEvent).toHaveBeenCalledTimes(1);
+      expect(mockPostHog.captureEvent).toHaveBeenCalledTimes(1);
       expect(fixture.componentInstance.selectedCurrency()).toBe('CHF');
     });
 
@@ -580,13 +565,7 @@ describe('SettingsPage', () => {
     it('should not capture any event when neither currency nor selector change', async () => {
       await saveSettings();
 
-      expect(mockAnalytics.captureEvent).not.toHaveBeenCalled();
-    });
-
-    it('should not refresh person properties when nothing currency-related changed', async () => {
-      await saveSettings();
-
-      expect(mockAnalytics.setPersonProperties).not.toHaveBeenCalled();
+      expect(mockPostHog.captureEvent).not.toHaveBeenCalled();
     });
 
     it('should capture currency_changed when currency changes', async () => {
@@ -594,14 +573,10 @@ describe('SettingsPage', () => {
 
       await saveSettings();
 
-      expect(mockAnalytics.captureEvent).toHaveBeenCalledWith(
+      expect(mockPostHog.captureEvent).toHaveBeenCalledWith(
         'currency_changed',
         { from: 'CHF', to: 'EUR' },
       );
-      expect(mockAnalytics.setPersonProperties).toHaveBeenCalledWith({
-        currency: 'EUR',
-        show_currency_selector: false,
-      });
     });
 
     it('should capture currency_selector_toggled when toggle changes', async () => {
@@ -609,14 +584,10 @@ describe('SettingsPage', () => {
 
       await saveSettings();
 
-      expect(mockAnalytics.captureEvent).toHaveBeenCalledWith(
+      expect(mockPostHog.captureEvent).toHaveBeenCalledWith(
         'currency_selector_toggled',
         { enabled: true },
       );
-      expect(mockAnalytics.setPersonProperties).toHaveBeenCalledWith({
-        currency: 'CHF',
-        show_currency_selector: true,
-      });
     });
 
     it('should capture both events when both currency and selector change', async () => {
@@ -625,15 +596,15 @@ describe('SettingsPage', () => {
 
       await saveSettings();
 
-      expect(mockAnalytics.captureEvent).toHaveBeenCalledWith(
+      expect(mockPostHog.captureEvent).toHaveBeenCalledWith(
         'currency_changed',
         { from: 'CHF', to: 'EUR' },
       );
-      expect(mockAnalytics.captureEvent).toHaveBeenCalledWith(
+      expect(mockPostHog.captureEvent).toHaveBeenCalledWith(
         'currency_selector_toggled',
         { enabled: true },
       );
-      expect(mockAnalytics.captureEvent).toHaveBeenCalledTimes(2);
+      expect(mockPostHog.captureEvent).toHaveBeenCalledTimes(2);
     });
 
     it('should not capture analytics when updateSettings rejects', async () => {
@@ -644,8 +615,7 @@ describe('SettingsPage', () => {
 
       await saveSettings();
 
-      expect(mockAnalytics.captureEvent).not.toHaveBeenCalled();
-      expect(mockAnalytics.setPersonProperties).not.toHaveBeenCalled();
+      expect(mockPostHog.captureEvent).not.toHaveBeenCalled();
     });
   });
 });

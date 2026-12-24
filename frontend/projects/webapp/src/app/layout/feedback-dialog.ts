@@ -12,7 +12,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { ANALYTICS_EVENTS } from 'pulpe-shared';
 
-import { AnalyticsService } from '@core/analytics';
+import { PostHogService } from '@core/analytics';
 import {
   FeedbackPrompt,
   type FeedbackDetails,
@@ -236,7 +236,7 @@ export interface FeedbackDialogData {
 export class FeedbackDialog {
   readonly #dialogRef = inject(MatDialogRef<FeedbackDialog>);
   readonly #feedbackPrompt = inject(FeedbackPrompt);
-  readonly #analytics = inject(AnalyticsService);
+  readonly #postHog = inject(PostHogService);
   readonly #snackBar = inject(MatSnackBar);
   readonly #transloco = inject(TranslocoService);
   readonly #properties = {
@@ -272,7 +272,7 @@ export class FeedbackDialog {
   protected readonly errorMessage = signal<string | null>(null);
 
   constructor() {
-    this.#analytics.captureEvent(
+    this.#postHog.captureEvent(
       ANALYTICS_EVENTS.FEEDBACK_VIEWED,
       this.#properties,
     );
@@ -282,7 +282,7 @@ export class FeedbackDialog {
     // the event. afterClosed completes on its own.
     this.#dialogRef.afterClosed().subscribe(() => {
       if (this.#isSubmitted) return;
-      this.#analytics.captureEvent(
+      this.#postHog.captureEvent(
         ANALYTICS_EVENTS.FEEDBACK_CANCELLED,
         this.#properties,
       );
@@ -325,7 +325,7 @@ export class FeedbackDialog {
     }
 
     this.#isSubmitted = true;
-    this.#analytics.captureEvent(ANALYTICS_EVENTS.FEEDBACK_SUBMITTED, {
+    this.#postHog.captureEvent(ANALYTICS_EVENTS.FEEDBACK_SUBMITTED, {
       ...this.#properties,
       rating,
       has_comment: this.comment().trim().length > 0,

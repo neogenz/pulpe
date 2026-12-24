@@ -15,7 +15,7 @@ import {
   type SuggestionCategory,
 } from 'pulpe-shared';
 
-import { AnalyticsService } from '@core/analytics';
+import { PostHogService } from '@core/analytics';
 import { ApiError } from '@core/api/api-error';
 import { SuggestionApi } from '@core/suggestion/suggestion-api';
 import { ErrorAlert } from '@ui/error-alert';
@@ -125,7 +125,7 @@ const MAX_MESSAGE_CODE_POINTS = 2000;
 export class SuggestionDialog {
   readonly #dialogRef = inject(MatDialogRef<SuggestionDialog>);
   readonly #api = inject(SuggestionApi);
-  readonly #analytics = inject(AnalyticsService);
+  readonly #postHog = inject(PostHogService);
   readonly #snackBar = inject(MatSnackBar);
   readonly #transloco = inject(TranslocoService);
   readonly #screen = inject<SuggestionDialogData>(MAT_DIALOG_DATA).screen;
@@ -192,7 +192,7 @@ export class SuggestionDialog {
       return;
     }
 
-    this.#analytics.captureEvent(
+    this.#postHog.captureEvent(
       ANALYTICS_EVENTS.SUGGESTION_SENT,
       category ? { category } : {},
     );

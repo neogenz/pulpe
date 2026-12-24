@@ -5,7 +5,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Subject } from 'rxjs';
 import { CURRENCY_METADATA, ANALYTICS_EVENTS } from 'pulpe-shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AnalyticsService } from '@core/analytics';
+import { PostHogService } from '@core/analytics';
 import { UserSettingsStore } from '@core/user-settings';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import {
@@ -60,7 +60,7 @@ describe('SeparatedGuideDialog', () => {
           useValue: { close, afterClosed: () => closed },
         },
         { provide: MAT_DIALOG_DATA, useValue: data },
-        { provide: AnalyticsService, useValue: { captureEvent } },
+        { provide: PostHogService, useValue: { captureEvent } },
         {
           provide: UserSettingsStore,
           useValue: { currency: signal(currency) },

@@ -6,7 +6,6 @@ import { provideAnimationsAsync } from '@angular/platform-browser/animations/asy
 import { ANALYTICS_EVENTS, API_ERROR_CODES } from 'pulpe-shared';
 import { describe, expect, it, vi } from 'vitest';
 
-import { AnalyticsService } from '@core/analytics';
 import { PostHogService } from '@core/analytics/posthog';
 import { ApiError } from '@core/api/api-error';
 import { AuthStore } from '@core/auth/auth-store';
@@ -31,7 +30,6 @@ async function setup(apiSend: () => Promise<void> = () => Promise.resolve()) {
       provideZonelessChangeDetection(),
       provideAnimationsAsync(),
       ...provideTranslocoForTest(),
-      AnalyticsService,
       { provide: PostHogService, useValue: posthog },
       { provide: AuthStore, useValue: {} },
       { provide: Logger, useValue: createMockLogger() },
@@ -173,7 +171,6 @@ describe('SuggestionDialog', () => {
     expect(posthog.captureEvent).toHaveBeenCalledWith(
       ANALYTICS_EVENTS.SUGGESTION_SENT,
       { category: 'idea' },
-      undefined,
     );
   });
 
@@ -186,7 +183,6 @@ describe('SuggestionDialog', () => {
     expect(posthog.captureEvent).toHaveBeenCalledWith(
       ANALYTICS_EVENTS.SUGGESTION_SENT,
       {},
-      undefined,
     );
   });
 

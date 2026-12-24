@@ -293,6 +293,17 @@ describe('PostHogService', () => {
     expect(posthog.capture).toHaveBeenCalledWith('$pageview');
   });
 
+  it('starts tracking once, however often it is asked to', async () => {
+    const posthog = (await import('posthog-js')).default;
+
+    await service.initialize();
+    service.enableTracking();
+    service.enableTracking();
+
+    expect(posthog.set_config).toHaveBeenCalledOnce();
+    expect(posthog.capture).toHaveBeenCalledOnce();
+  });
+
   it('waits for the initial NavigationEnd before capturing a cold-start pageview', async () => {
     const posthogModule = await import('posthog-js');
     const posthog = posthogModule.default;

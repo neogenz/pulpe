@@ -1,6 +1,6 @@
 import { inject, Service } from '@angular/core';
 import { ANALYTICS_EVENTS, type SupportedLocale } from 'pulpe-shared';
-import { AnalyticsService } from '../analytics/analytics';
+import { PostHogService } from '../analytics/posthog';
 import { AuthStore } from '../auth/auth-store';
 import { Logger } from '../logging/logger';
 import { PAGE_RELOAD } from '../page-reload';
@@ -21,7 +21,7 @@ export type LanguageChangeSurface = 'settings' | 'welcome';
  */
 @Service()
 export class LanguageService {
-  readonly #analytics = inject(AnalyticsService);
+  readonly #postHog = inject(PostHogService);
   readonly #authStore = inject(AuthStore);
   readonly #logger = inject(Logger);
   readonly #reload = inject(PAGE_RELOAD);
@@ -45,10 +45,10 @@ export class LanguageService {
     if (next === previous) return;
 
     this.#storage.set(STORAGE_KEYS.SETTINGS_LANGUAGE, next);
-    this.#analytics.setLocale(next);
+    this.#postHog.setLocale(next);
 
     // `send_instantly` because the reload below discards the batched queue.
-    this.#analytics.captureEvent(
+    this.#postHog.captureEvent(
       ANALYTICS_EVENTS.LANGUAGE_CHANGED,
       { from: previous, to: next, surface },
       { send_instantly: true },

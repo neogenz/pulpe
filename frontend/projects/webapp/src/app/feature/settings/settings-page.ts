@@ -39,13 +39,12 @@ import { CurrencyConverterWidget } from '@pattern/currency-converter-widget';
 import {
   API_ERROR_CODES,
   ANALYTICS_EVENTS,
-  ANALYTICS_PROPERTIES,
   CURRENCY_METADATA,
   PAY_DAY_MAX,
   type SupportedCurrency,
   type SupportedLocale,
 } from 'pulpe-shared';
-import { AnalyticsService } from '@core/analytics';
+import { PostHogService } from '@core/analytics';
 import { ChangePasswordDialog } from './components/change-password-dialog';
 import { ChangePinDialog } from './components/change-pin-dialog';
 import { DeleteAccountDialog } from './components/delete-account-dialog';
@@ -520,12 +519,12 @@ export default class SettingsPage {
   readonly #encryptionApi = inject(EncryptionApi);
   readonly #authStore = inject(AuthStore);
   readonly #transloco = inject(TranslocoService);
-  readonly #analytics = inject(AnalyticsService);
+  readonly #postHog = inject(PostHogService);
   readonly #settingsDialog = inject(SettingsDialogService);
   readonly #language = inject(LanguageService);
 
   protected readonly isDemo = this.#authStore.isDemo;
-  readonly diagnosticSharingEnabled = this.#analytics.diagnosticSharingEnabled;
+  readonly diagnosticSharingEnabled = this.#postHog.diagnosticSharingEnabled;
   protected readonly isOAuthOnly = this.#authStore.isOAuthOnly;
   protected readonly isSaving = signal(false);
   protected readonly isDeleting = signal(false);
@@ -584,7 +583,7 @@ export default class SettingsPage {
   }
 
   onDiagnosticSharingChange(enabled: boolean): void {
-    this.#analytics.setDiagnosticSharingEnabled(enabled);
+    this.#postHog.setDiagnosticSharingEnabled(enabled);
   }
 
   onCurrencyChange(value: SupportedCurrency): void {
@@ -699,26 +698,15 @@ export default class SettingsPage {
     const selectorChanged = previousSelector !== newSelector;
 
     if (currencyChanged) {
-      this.#analytics.captureEvent(ANALYTICS_EVENTS.CURRENCY_CHANGED, {
+      this.#postHog.captureEvent(ANALYTICS_EVENTS.CURRENCY_CHANGED, {
         from: previousCurrency,
         to: newCurrency,
       });
     }
 
     if (selectorChanged) {
-      this.#analytics.captureEvent(ANALYTICS_EVENTS.CURRENCY_SELECTOR_TOGGLED, {
+      this.#postHog.captureEvent(ANALYTICS_EVENTS.CURRENCY_SELECTOR_TOGGLED, {
         enabled: newSelector,
-      });
-    }
-
-    // The auth-store-driven `personPropertiesEffect` already mirrors store
-    // state to PostHog reactively. Only fire an explicit `$set` when a tracked
-    // value actually changed in this save — avoids redundant network calls
-    // when only `payDayOfMonth` was edited.
-    if (currencyChanged || selectorChanged) {
-      this.#analytics.setPersonProperties({
-        [ANALYTICS_PROPERTIES.CURRENCY]: newCurrency,
-        [ANALYTICS_PROPERTIES.SHOW_CURRENCY_SELECTOR]: newSelector,
       });
     }
   }

@@ -3,7 +3,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { CURRENCY_METADATA, ANALYTICS_EVENTS } from 'pulpe-shared';
-import { AnalyticsService } from '@core/analytics';
+import { PostHogService } from '@core/analytics';
 import { Amount, formatAmountNumber } from '@ui/amount/amount';
 import { UserSettingsStore } from '@core/user-settings';
 import { StepGuide } from '@ui/step-guide';
@@ -310,7 +310,7 @@ export class NetWorthIntroDialog {
       MatDialogRef,
     );
   readonly #data = inject<NetWorthIntroDialogData>(MAT_DIALOG_DATA);
-  readonly #analytics = inject(AnalyticsService);
+  readonly #postHog = inject(PostHogService);
   readonly #settings = inject(UserSettingsStore);
 
   protected readonly steps = INTRO_STEPS;
@@ -355,21 +355,18 @@ export class NetWorthIntroDialog {
 
   constructor() {
     const source = this.#data.source;
-    this.#analytics.captureEvent(ANALYTICS_EVENTS.NET_WORTH_INTRO_VIEWED, {
+    this.#postHog.captureEvent(ANALYTICS_EVENTS.NET_WORTH_INTRO_VIEWED, {
       source,
     });
     // afterClosed covers every way out (button, Escape, backdrop): exactly one end event.
     this.#dialogRef.afterClosed().subscribe((result) => {
       if (result === 'add' || result === 'close') {
-        this.#analytics.captureEvent(
-          ANALYTICS_EVENTS.NET_WORTH_INTRO_COMPLETED,
-          {
-            source,
-            action: result === 'add' ? 'add_asset' : 'close',
-          },
-        );
+        this.#postHog.captureEvent(ANALYTICS_EVENTS.NET_WORTH_INTRO_COMPLETED, {
+          source,
+          action: result === 'add' ? 'add_asset' : 'close',
+        });
       } else {
-        this.#analytics.captureEvent(ANALYTICS_EVENTS.NET_WORTH_INTRO_SKIPPED, {
+        this.#postHog.captureEvent(ANALYTICS_EVENTS.NET_WORTH_INTRO_SKIPPED, {
           source,
           step: this.step(),
         });

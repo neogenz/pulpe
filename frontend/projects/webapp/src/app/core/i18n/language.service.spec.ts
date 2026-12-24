@@ -2,7 +2,7 @@ import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ANALYTICS_EVENTS } from 'pulpe-shared';
-import { AnalyticsService } from '../analytics/analytics';
+import { PostHogService } from '../analytics/posthog';
 import { AuthStore } from '../auth/auth-store';
 import { Logger } from '../logging/logger';
 import { PAGE_RELOAD } from '../page-reload';
@@ -34,7 +34,7 @@ describe('LanguageService', () => {
       providers: [
         provideZonelessChangeDetection(),
         LanguageService,
-        { provide: AnalyticsService, useValue: analytics },
+        { provide: PostHogService, useValue: analytics },
         { provide: AuthStore, useValue: { isAuthenticated } },
         { provide: Logger, useValue: logger },
         { provide: PAGE_RELOAD, useValue: reload },

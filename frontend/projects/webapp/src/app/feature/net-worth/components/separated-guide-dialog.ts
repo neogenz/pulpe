@@ -4,7 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { CURRENCY_METADATA, ANALYTICS_EVENTS } from 'pulpe-shared';
 import { take } from 'rxjs';
-import { AnalyticsService } from '@core/analytics';
+import { PostHogService } from '@core/analytics';
 import { UserSettingsStore } from '@core/user-settings';
 import { StepGuide } from '@ui/step-guide';
 import {
@@ -318,7 +318,7 @@ export class SeparatedGuideDialog {
       MatDialogRef,
     );
   readonly #data = inject<SeparatedGuideDialogData>(MAT_DIALOG_DATA);
-  readonly #analytics = inject(AnalyticsService);
+  readonly #postHog = inject(PostHogService);
   readonly #currency = inject(UserSettingsStore).currency;
 
   protected readonly scenes = SEPARATED_GUIDE_SCENES;
@@ -359,7 +359,7 @@ export class SeparatedGuideDialog {
 
   constructor() {
     const { source } = this.#data;
-    this.#analytics.captureEvent(
+    this.#postHog.captureEvent(
       ANALYTICS_EVENTS.SEPARATED_ACCOUNT_GUIDE_VIEWED,
       { source },
     );
@@ -368,7 +368,7 @@ export class SeparatedGuideDialog {
       .afterClosed()
       .pipe(take(1))
       .subscribe((result) =>
-        this.#analytics.captureEvent(
+        this.#postHog.captureEvent(
           result === 'completed'
             ? ANALYTICS_EVENTS.SEPARATED_ACCOUNT_GUIDE_COMPLETED
             : ANALYTICS_EVENTS.SEPARATED_ACCOUNT_GUIDE_SKIPPED,
