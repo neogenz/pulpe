@@ -11,12 +11,8 @@ import {
 } from '@modules/encryption/encryption.tokens';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { mapCurrencyNonAmountMetadataToDb } from '@common/utils/currency-metadata.mapper';
-import { throwIfAssetLinkRefused } from '@common/utils/asset-link';
+import { throwIfLineLinkRefused } from '@common/utils/line-link';
 import { throwIfRetryableConflict } from '@common/utils/postgres-conflict';
-import {
-  isSavingsGoalLinkDenied,
-  isSavingsGoalLinkOutsideHorizon,
-} from '@common/utils/savings-goal-link';
 import * as tagLinks from '@common/utils/tag-links.util';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
@@ -304,29 +300,7 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
         );
       }
 
-      // enforce_asset_line_link trigger: foreign asset or wrong direction.
-      throwIfAssetLinkRefused(error, loggingContext);
-
-      // enforce_savings_goal_line_link trigger: deleted/foreign goal tagged.
-      if (isSavingsGoalLinkDenied(error)) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
-          undefined,
-          loggingContext,
-          { cause: error ?? undefined },
-        );
-      }
-
-      // Same trigger, horizon branch: the budget's period is past the goal's
-      // pay-day-aware deadline. Business rejection, not a server fault.
-      if (isSavingsGoalLinkOutsideHorizon(error)) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.SAVINGS_GOAL_LINE_OUTSIDE_HORIZON,
-          undefined,
-          loggingContext,
-          { cause: error },
-        );
-      }
+      throwIfLineLinkRefused(error, loggingContext);
 
       throw new BusinessException(
         ERROR_DEFINITIONS.BUDGET_LINE_CREATE_FAILED,
@@ -371,10 +345,12 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
     tagIds: string[],
     operation: string,
   ): Promise<void> {
-    await tagLinks.replaceTagLinks(this.supabaseProvider.client, {
-      rpcName: 'replace_budget_line_tags',
+    const rpc = this.supabaseProvider.client.rpc('replace_budget_line_tags', {
+      p_budget_line_id: budgetLineId,
+      p_tag_ids: tagIds,
+    });
+    await tagLinks.replaceTagLinks(rpc, {
       entityId: budgetLineId,
-      tagIds,
       operation,
       entityType: 'budget_line_tag',
       userId: this.supabaseProvider.user.id,
@@ -427,26 +403,10 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
     error: PostgrestError | null,
     spreadGroupId: string,
   ): never {
-    throwIfAssetLinkRefused(error, {
+    throwIfLineLinkRefused(error, {
       operation: 'createSpreadBudgetLines',
       entityType: 'budget_line',
     });
-    if (isSavingsGoalLinkOutsideHorizon(error)) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_LINE_OUTSIDE_HORIZON,
-        undefined,
-        { operation: 'createSpreadBudgetLines', entityType: 'budget_line' },
-        { cause: error ?? undefined },
-      );
-    }
-    if (isSavingsGoalLinkDenied(error)) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
-        undefined,
-        { operation: 'createSpreadBudgetLines', entityType: 'budget_line' },
-        { cause: error ?? undefined },
-      );
-    }
     if (error?.message?.includes(SPREAD_GROUP_EXISTS_RPC_MESSAGE)) {
       throw new SpreadGroupAlreadyExistsError(spreadGroupId);
     }
@@ -644,18 +604,22 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
     const updateRow = await this.toUpdateRow(patch, user);
 
     if (patch.tagIds !== undefined) {
-      const row = await tagLinks.updateTaggedEntity<BudgetLineRow>(supabase, {
-        rpcName: 'update_budget_line_with_tags',
-        entityId: id,
-        patch: updateRow,
-        tagIds: patch.tagIds,
-        operation: 'updateBudgetLine',
-        entityType: 'budget_line',
-        parentNotFoundMessage: 'Budget line not found',
-        notFoundErrorDef: ERROR_DEFINITIONS.BUDGET_LINE_NOT_FOUND,
-        fallbackErrorDef: ERROR_DEFINITIONS.BUDGET_LINE_UPDATE_FAILED,
-        duplicateErrorDef: ERROR_DEFINITIONS.BUDGET_LINE_ALREADY_EXISTS,
-      });
+      const row = await tagLinks.updateTaggedEntity(
+        supabase.rpc('update_budget_line_with_tags', {
+          p_budget_line_id: id,
+          p_patch: updateRow,
+          p_tag_ids: patch.tagIds,
+        }),
+        {
+          entityId: id,
+          operation: 'updateBudgetLine',
+          entityType: 'budget_line',
+          parentNotFoundMessage: 'Budget line not found',
+          notFoundErrorDef: ERROR_DEFINITIONS.BUDGET_LINE_NOT_FOUND,
+          fallbackErrorDef: ERROR_DEFINITIONS.BUDGET_LINE_UPDATE_FAILED,
+          duplicateErrorDef: ERROR_DEFINITIONS.BUDGET_LINE_ALREADY_EXISTS,
+        },
+      );
       const dek = await this.encryption.getDekFor(user);
       return { ...this.toEntity(row, dek), tagIds: patch.tagIds };
     }
@@ -704,28 +668,7 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
         );
       }
 
-      throwIfAssetLinkRefused(error, loggingContext);
-
-      // enforce_savings_goal_line_link trigger: deleted/foreign goal tagged.
-      if (isSavingsGoalLinkDenied(error)) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
-          undefined,
-          loggingContext,
-          { cause: error },
-        );
-      }
-
-      // Same trigger, horizon branch: re-tagging a line onto a goal whose
-      // deadline precedes its budget's period.
-      if (isSavingsGoalLinkOutsideHorizon(error)) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.SAVINGS_GOAL_LINE_OUTSIDE_HORIZON,
-          undefined,
-          loggingContext,
-          { cause: error },
-        );
-      }
+      throwIfLineLinkRefused(error, loggingContext);
 
       throw new BusinessException(
         ERROR_DEFINITIONS.BUDGET_LINE_UPDATE_FAILED,

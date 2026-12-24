@@ -18,8 +18,7 @@ import {
 } from '@modules/encryption/encryption.tokens';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { mapCurrencyNonAmountMetadataToDb } from '@common/utils/currency-metadata.mapper';
-import { throwIfAssetLinkRefused } from '@common/utils/asset-link';
-import { isSavingsGoalLinkDenied } from '@common/utils/savings-goal-link';
+import { throwIfLineLinkRefused } from '@common/utils/line-link';
 import { updateTaggedEntity } from '@common/utils/tag-links.util';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
@@ -389,17 +388,21 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
     const updateRow = await this.toTemplateLineUpdateRow(patch, user);
 
     if (patch.tagIds !== undefined) {
-      const row = await updateTaggedEntity<TemplateLineRow>(supabase, {
-        rpcName: 'update_template_line_with_tags',
-        entityId: lineId,
-        patch: updateRow,
-        tagIds: patch.tagIds,
-        operation: 'updateLine',
-        entityType: 'template_line',
-        parentNotFoundMessage: 'Template line not found',
-        notFoundErrorDef: ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND,
-        fallbackErrorDef: ERROR_DEFINITIONS.TEMPLATE_LINE_UPDATE_FAILED,
-      });
+      const row = await updateTaggedEntity(
+        supabase.rpc('update_template_line_with_tags', {
+          p_template_line_id: lineId,
+          p_patch: updateRow,
+          p_tag_ids: patch.tagIds,
+        }),
+        {
+          entityId: lineId,
+          operation: 'updateLine',
+          entityType: 'template_line',
+          parentNotFoundMessage: 'Template line not found',
+          notFoundErrorDef: ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND,
+          fallbackErrorDef: ERROR_DEFINITIONS.TEMPLATE_LINE_UPDATE_FAILED,
+        },
+      );
       const dek = await this.encryption.getDekFor(user);
       return { ...this.toTemplateLine(row, dek), tagIds: patch.tagIds };
     }
@@ -420,20 +423,10 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
     const { data, error } = await query;
 
     if (error || !data) {
-      // enforce_asset_line_link trigger: foreign asset or wrong direction.
-      throwIfAssetLinkRefused(error, {
+      throwIfLineLinkRefused(error, {
         operation: 'updateLine',
         entityId: lineId,
       });
-      // enforce_savings_goal_line_link trigger: deleted/foreign goal tagged.
-      if (isSavingsGoalLinkDenied(error)) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
-          undefined,
-          { operation: 'updateLine', entityId: lineId },
-          { cause: error ?? undefined },
-        );
-      }
       throw new BusinessException(
         ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND,
         { id: lineId },
@@ -580,8 +573,7 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
 
     if (error) {
       this.throwIfTemplateLimitExceeded(error);
-      this.throwIfSavingsGoalLinkDenied(error, 'createTemplateWithLines');
-      throwIfAssetLinkRefused(error, { operation: 'createTemplateWithLines' });
+      throwIfLineLinkRefused(error, { operation: 'createTemplateWithLines' });
       this.throwIfTagLinkDenied(error, 'createTemplateWithLines');
       if (error.code === '23503' || error.code === '42501') {
         throw new BusinessException(
@@ -617,25 +609,6 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
     }
   }
 
-  /**
-   * enforce_savings_goal_line_link trigger fires inside the SECURITY DEFINER
-   * RPCs too — a deleted/foreign goal tagged on a line is a business
-   * rejection (4xx), not a server fault.
-   */
-  private throwIfSavingsGoalLinkDenied(
-    error: unknown,
-    operation: string,
-  ): void {
-    if (isSavingsGoalLinkDenied(error)) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
-        undefined,
-        { operation },
-        { cause: error },
-      );
-    }
-  }
-
   private throwIfTagLinkDenied(error: unknown, operation: string): void {
     const { code, message } = (error ?? {}) as {
       code?: string;
@@ -656,8 +629,7 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
     taggedLineIds: string[],
     operation = 'bulkApplyTemplateLineOperations',
   ): never {
-    this.throwIfSavingsGoalLinkDenied(error, operation);
-    throwIfAssetLinkRefused(error, { operation });
+    throwIfLineLinkRefused(error, { operation });
     this.throwIfTagLinkDenied(error, operation);
 
     const loggingContext = {

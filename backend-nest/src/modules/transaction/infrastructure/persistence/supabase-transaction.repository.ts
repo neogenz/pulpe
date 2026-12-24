@@ -316,17 +316,21 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
     const updateRow = await this.toUpdateRow(patch, user);
 
     if (patch.tagIds !== undefined) {
-      const row = await updateTaggedEntity<TransactionRow>(supabase, {
-        rpcName: 'update_transaction_with_tags',
-        entityId: id,
-        patch: updateRow,
-        tagIds: patch.tagIds,
-        operation: 'updateTransaction',
-        entityType: 'transaction',
-        parentNotFoundMessage: 'Transaction not found',
-        notFoundErrorDef: ERROR_DEFINITIONS.TRANSACTION_NOT_FOUND,
-        fallbackErrorDef: ERROR_DEFINITIONS.TRANSACTION_UPDATE_FAILED,
-      });
+      const row = await updateTaggedEntity(
+        supabase.rpc('update_transaction_with_tags', {
+          p_transaction_id: id,
+          p_patch: updateRow,
+          p_tag_ids: patch.tagIds,
+        }),
+        {
+          entityId: id,
+          operation: 'updateTransaction',
+          entityType: 'transaction',
+          parentNotFoundMessage: 'Transaction not found',
+          notFoundErrorDef: ERROR_DEFINITIONS.TRANSACTION_NOT_FOUND,
+          fallbackErrorDef: ERROR_DEFINITIONS.TRANSACTION_UPDATE_FAILED,
+        },
+      );
       const dek = await this.encryption.getDekFor(user);
       return { ...this.toEntity(row, dek), tagIds: patch.tagIds };
     }
@@ -381,10 +385,12 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
     tagIds: string[],
     operation: string,
   ): Promise<void> {
-    await replaceTagLinksWithRpc(this.supabaseProvider.client, {
-      rpcName: 'replace_transaction_tags',
+    const rpc = this.supabaseProvider.client.rpc('replace_transaction_tags', {
+      p_transaction_id: transactionId,
+      p_tag_ids: tagIds,
+    });
+    await replaceTagLinksWithRpc(rpc, {
       entityId: transactionId,
-      tagIds,
       operation,
       entityType: 'transaction_tag',
       userId: this.supabaseProvider.user.id,
