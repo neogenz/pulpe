@@ -37,7 +37,6 @@ import {
   savingsGoalStatusSchema,
   suggestedMonthlyContribution,
   type SavingsGoal,
-  type SavingsGoalStatus,
 } from 'pulpe-shared';
 import { UserSettingsStore } from '@core/user-settings';
 import { touchedFieldErrors } from '@core/validators';
@@ -46,6 +45,7 @@ import {
   buildSavingsGoalUpdate,
   type SavingsGoalFormValue,
 } from './savings-goal-form-dialog.schema';
+import { SAVINGS_GOAL_STATUS_LABEL_KEYS } from '../savings-goal-status-label';
 
 export interface SavingsGoalFormDialogData {
   goal?: SavingsGoal;
@@ -301,7 +301,7 @@ function inputNumber(value: string): number | null {
             >
               @for (status of statusOptions; track status) {
                 <mat-option [value]="status">{{
-                  statusLabelKey(status) | transloco
+                  statusLabelKeys[status] | transloco
                 }}</mat-option>
               }
             </mat-select>
@@ -337,6 +337,7 @@ function inputNumber(value: string): number | null {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SavingsGoalFormDialog {
+  protected readonly statusLabelKeys = SAVINGS_GOAL_STATUS_LABEL_KEYS;
   readonly #dialogRef = inject(MatDialogRef<SavingsGoalFormDialog>);
   readonly #data = inject<SavingsGoalFormDialogData>(MAT_DIALOG_DATA);
   readonly #settings = inject(UserSettingsStore);
@@ -487,17 +488,6 @@ export class SavingsGoalFormDialog {
     'afterTarget',
   );
 
-  protected statusLabelKey(status: SavingsGoalStatus): string {
-    switch (status) {
-      case 'COMPLETED':
-        return 'savingsGoals.statusCompleted';
-      case 'PAUSED':
-        return 'savingsGoals.statusPaused';
-      default:
-        return 'savingsGoals.statusActive';
-    }
-  }
-
   protected onMonthlyContributionInput(event: Event): void {
     const raw = (event.target as HTMLInputElement).value;
     const parsed = Number(raw);
@@ -538,8 +528,9 @@ export class SavingsGoalFormDialog {
   handleSubmit(): void {
     if (!this.canSubmit()) return;
     const value = this.model();
-    const result = this.isEdit()
-      ? buildSavingsGoalUpdate(value, this.#data.goal)
+    const goal = this.#data.goal;
+    const result = goal
+      ? buildSavingsGoalUpdate(value, goal)
       : buildSavingsGoalCreate(
           value,
           this.decomposeEnabled() && this.hasRemainingToSave()

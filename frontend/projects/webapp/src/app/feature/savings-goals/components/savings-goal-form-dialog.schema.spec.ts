@@ -147,11 +147,19 @@ describe('buildSavingsGoalCreate', () => {
 });
 
 describe('buildSavingsGoalUpdate', () => {
+  const staleGoal = {
+    name: 'Ancien nom',
+    targetAmount: 1,
+    initialAmount: 1,
+    startDate: '2000-01-01',
+    targetDate: '1999-01-01',
+    status: 'PAUSED',
+  } as SavingsGoal;
+
   it('produces a SavingsGoalUpdate DTO (status change is valid)', () => {
-    // No `original` passed → every field is sent (see buildSavingsGoalUpdate
-    // JSDoc), initialAmount included.
+    // Every field differs from the original, so every field is sent.
     expect(
-      buildSavingsGoalUpdate({ ...baseValue, status: 'COMPLETED' }),
+      buildSavingsGoalUpdate({ ...baseValue, status: 'COMPLETED' }, staleGoal),
     ).toEqual({
       name: 'Vacances été',
       targetAmount: 3000,
@@ -164,7 +172,10 @@ describe('buildSavingsGoalUpdate', () => {
 
   it('accepts an explicit past target date on update (no refine — D1 "repousser la date")', () => {
     expect(
-      buildSavingsGoalUpdate({ ...baseValue, targetDate: PAST_DATE }),
+      buildSavingsGoalUpdate(
+        { ...baseValue, targetDate: PAST_DATE },
+        staleGoal,
+      ),
     ).toEqual({
       name: 'Vacances été',
       targetAmount: 3000,

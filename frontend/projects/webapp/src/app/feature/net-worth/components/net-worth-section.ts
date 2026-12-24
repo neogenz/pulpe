@@ -189,9 +189,9 @@ export class NetWorthSection {
   /** The archives and the overdrafts mix Types, so their rows name theirs. */
   readonly showCategory = input(false);
   readonly categoryNames = input<ReadonlyMap<string, string>>(new Map());
-  /** A write is in flight: the rows' quick actions wait for it. */
   readonly defaultAccountId = input<string | null>(null);
   readonly accounts = input<readonly Asset[]>([]);
+  /** A write is in flight: the rows' quick actions wait for it. */
   readonly busy = input(false);
   /** `null` keeps the card open for good (the archives already sit behind their own toggle). */
   readonly collapsed = input<boolean | null>(null);

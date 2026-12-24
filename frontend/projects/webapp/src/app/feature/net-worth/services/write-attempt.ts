@@ -6,8 +6,7 @@ import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 /**
  * Returns a runner for the page's writes: a refused write shows in a snackbar
  * instead of failing silently, and the runner resolves with whether it went
- * through. A function rather than a `NetWorthDialogService` method, since the
- * categories dialog that uses it is opened by that service.
+ * through.
  */
 export function injectWriteAttempt(): (
   write: () => Promise<void>,

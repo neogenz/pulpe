@@ -68,7 +68,6 @@ describe('AssetFormDialog', () => {
   function render(
     data: Omit<AssetFormDialogData, 'save'>,
     defaultAccountId: string | null = null,
-    netWorthEnabled = true,
     worth: Asset[] = TRANSFER_ASSETS,
   ): ComponentFixture<AssetFormDialog> {
     TestBed.configureTestingModule({
@@ -93,7 +92,7 @@ describe('AssetFormDialog', () => {
         {
           provide: PostHogService,
           useValue: {
-            isFeatureEnabled: vi.fn().mockReturnValue(netWorthEnabled),
+            isFeatureEnabled: vi.fn().mockReturnValue(true),
           },
         },
         {
@@ -807,17 +806,6 @@ describe('AssetFormDialog', () => {
 
       expect(guideOpenings()).toHaveLength(1);
     });
-
-    it('shows neither the toggle nor the link when the feature is off', () => {
-      const fixture = render(
-        { categories, assets: [asset], asset },
-        null,
-        false,
-      );
-
-      expect(byTestId(fixture, TOGGLE)).toBeNull();
-      expect(byTestId(fixture, 'separated-guide-link')).toBeNull();
-    });
   });
 
   describe('funded creation (PUL-393)', () => {
@@ -1190,20 +1178,9 @@ describe('AssetFormDialog', () => {
         },
       );
 
-      it('has neither the question nor the field with the feature off', () => {
-        const fixture = render(
-          { categories, assets: budgetAccounts },
-          null,
-          false,
-        );
-
-        expect(byTestId(fixture, 'asset-funded-from-budget')).toBeNull();
-        expect(byTestId(fixture, 'asset-holding-account-select')).toBeNull();
-      });
-
       it('does not ask for an account in another currency than the budget, and offers it its own accounts', async () => {
         const assets = [...budgetAccounts, LIVRET_EUR];
-        const fixture = render({ categories, assets }, null, true, assets);
+        const fixture = render({ categories, assets }, null, assets);
         fixture.componentInstance['setCurrency']('EUR');
         type(fixture, 'asset-name-input', 'Chantier Lyon');
         type(fixture, 'asset-value-input', '3000');
@@ -1252,12 +1229,10 @@ describe('AssetFormDialog', () => {
     async function openEdit(
       edited: Asset,
       assets: Asset[],
-      netWorthEnabled = true,
     ): Promise<ComponentFixture<AssetFormDialog>> {
       const fixture = render(
         { categories, assets, asset: edited },
         null,
-        netWorthEnabled,
         assets,
       );
       await settle();
@@ -1337,15 +1312,10 @@ describe('AssetFormDialog', () => {
     });
 
     it.each([
-      ['an account counted in the budget', COMPTE_PRO, true],
-      ['a separated debt', CARTE_PRO, true],
-      ['a separated account with the feature off', CHANTIER_DUPONT, false],
-    ])('has no field on %s', async (_label, edited, enabled) => {
-      const fixture = await openEdit(
-        edited,
-        [CHANTIER_DUPONT, ...BUDGET_SIDE],
-        enabled,
-      );
+      ['an account counted in the budget', COMPTE_PRO],
+      ['a separated debt', CARTE_PRO],
+    ])('has no field on %s', async (_label, edited) => {
+      const fixture = await openEdit(edited, [CHANTIER_DUPONT, ...BUDGET_SIDE]);
 
       expect(byTestId(fixture, 'asset-holding-account-select')).toBeNull();
       // The picker also checks the flag itself: the form must not even mount it.

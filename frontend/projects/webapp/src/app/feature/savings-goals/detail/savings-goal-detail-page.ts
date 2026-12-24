@@ -61,6 +61,7 @@ import { GoalProjectionChart } from './components/goal-projection-chart';
 import { GoalMonthTimeline } from './components/goal-month-timeline';
 import { GoalPlanSimulatorToolbar } from './components/goal-plan-simulator-toolbar';
 import { GoalPlanRepairCallout } from './components/goal-plan-repair-callout';
+import { SAVINGS_GOAL_STATUS_LABEL_KEYS } from '../savings-goal-status-label';
 
 type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
 
@@ -171,7 +172,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
                 class="!h-6 !text-label-small bg-surface-container"
                 data-testid="savings-goal-status-chip"
               >
-                {{ statusLabelKey(g.status) | transloco }}
+                {{ statusLabelKeys[g.status] | transloco }}
               </mat-chip>
               @if (g.startDate) {
                 <span
@@ -758,6 +759,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class SavingsGoalDetailPage {
+  protected readonly statusLabelKeys = SAVINGS_GOAL_STATUS_LABEL_KEYS;
   protected readonly store = inject(SavingsGoalStore);
   protected readonly simulator = inject(GoalPlanSimulatorStore);
   readonly #settings = inject(UserSettingsStore);
@@ -931,17 +933,6 @@ export default class SavingsGoalDetailPage {
         ),
       );
     inject(DestroyRef).onDestroy(() => this.#pageActionBar.clear());
-  }
-
-  protected statusLabelKey(status: SavingsGoalStatus): string {
-    switch (status) {
-      case 'COMPLETED':
-        return 'savingsGoals.statusCompleted';
-      case 'PAUSED':
-        return 'savingsGoals.statusPaused';
-      default:
-        return 'savingsGoals.statusActive';
-    }
   }
 
   goBack(): void {

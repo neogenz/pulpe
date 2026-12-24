@@ -558,7 +558,7 @@ export default class AssetDetailPage {
     );
   }
 
-  /** The real minus sign, as on the rows of « Mon patrimoine ». */
+  /** The typographic minus sign, not a hyphen. */
   #sign(value: number, withPlus: boolean): string {
     return value < 0 ? '−' : withPlus && value > 0 ? '+' : '';
   }

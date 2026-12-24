@@ -10,11 +10,12 @@ import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { type SavingsGoal, type SavingsGoalStatus } from 'pulpe-shared';
+import { type SavingsGoal } from 'pulpe-shared';
 import { getDateDisplayFormats } from '@core/date/date-display-formats';
 import { ROUTES } from '@core/routing';
 import { UserSettingsStore } from '@core/user-settings';
 import { Amount } from '@ui/amount/amount';
+import { SAVINGS_GOAL_STATUS_LABEL_KEYS } from '../savings-goal-status-label';
 
 @Component({
   selector: 'pulpe-savings-goal-card',
@@ -162,22 +163,11 @@ export class SavingsGoalCard {
     () => getDateDisplayFormats(this.currency()).shortDate,
   );
 
-  protected readonly statusLabelKey = computed(() =>
-    statusLabelKeyFor(this.goal().status),
+  protected readonly statusLabelKey = computed(
+    () => SAVINGS_GOAL_STATUS_LABEL_KEYS[this.goal().status],
   );
   protected readonly isActive = computed(() => this.goal().status === 'ACTIVE');
   protected readonly isCompleted = computed(
     () => this.goal().status === 'COMPLETED',
   );
-}
-
-function statusLabelKeyFor(status: SavingsGoalStatus): string {
-  switch (status) {
-    case 'COMPLETED':
-      return 'savingsGoals.statusCompleted';
-    case 'PAUSED':
-      return 'savingsGoals.statusPaused';
-    default:
-      return 'savingsGoals.statusActive';
-  }
 }

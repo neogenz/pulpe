@@ -30,7 +30,6 @@ import {
   accountsHeldOn,
   bankBalance,
   bankBreakdown,
-  FEATURE_FLAGS,
   isAccountOffered,
   toCents,
   transferEffect,
@@ -40,7 +39,6 @@ import {
   type AssetDirection,
   type SupportedCurrency,
 } from 'pulpe-shared';
-import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
 import { injectNetWorthResource } from '@core/asset/net-worth';
 import { AppCurrencyPipe } from '@core/currency';
@@ -293,48 +291,45 @@ export interface AssetFormDialogData {
           </dl>
         }
 
-        @if (isNetWorthEnabled) {
-          <div class="flex flex-col gap-1">
-            <mat-slide-toggle
-              [checked]="model().countedInBudget"
-              (change)="setCountedInBudget($event.checked)"
-              data-testid="asset-counted-in-budget-toggle"
+        <div class="flex flex-col gap-1">
+          <mat-slide-toggle
+            [checked]="model().countedInBudget"
+            (change)="setCountedInBudget($event.checked)"
+            data-testid="asset-counted-in-budget-toggle"
+          >
+            {{ 'netWorth.form.countedInBudget' | transloco }}
+          </mat-slide-toggle>
+          @if (!model().countedInBudget) {
+            <p
+              class="text-body-small text-on-surface-variant"
+              data-testid="asset-separated-hint"
             >
-              {{ 'netWorth.form.countedInBudget' | transloco }}
-            </mat-slide-toggle>
-            @if (!model().countedInBudget) {
-              <p
-                class="text-body-small text-on-surface-variant"
-                data-testid="asset-separated-hint"
-              >
-                {{ 'netWorth.form.separatedHint' | transloco }}
-              </p>
-            }
-            @if (losesDefault()) {
-              <p
-                class="ph-no-capture text-body-small text-on-surface-variant"
-                role="status"
-                data-testid="asset-default-lost-hint"
-              >
-                {{
-                  'netWorth.form.defaultLost'
-                    | transloco: { name: model().name }
-                }}
-              </p>
-            }
-            <button
-              matButton
-              type="button"
-              class="self-start"
-              (click)="openGuide('help')"
-              data-testid="separated-guide-link"
+              {{ 'netWorth.form.separatedHint' | transloco }}
+            </p>
+          }
+          @if (losesDefault()) {
+            <p
+              class="ph-no-capture text-body-small text-on-surface-variant"
+              role="status"
+              data-testid="asset-default-lost-hint"
             >
-              {{ 'netWorth.separatedGuide.help' | transloco }}
-            </button>
-          </div>
-        }
+              {{
+                'netWorth.form.defaultLost' | transloco: { name: model().name }
+              }}
+            </p>
+          }
+          <button
+            matButton
+            type="button"
+            class="self-start"
+            (click)="openGuide('help')"
+            data-testid="separated-guide-link"
+          >
+            {{ 'netWorth.separatedGuide.help' | transloco }}
+          </button>
+        </div>
 
-        @if (isNetWorthEnabled && !isEdit()) {
+        @if (!isEdit()) {
           <div class="flex flex-col gap-1">
             <pulpe-account-picker-field
               [value]="model().fundedFromAssetId"
@@ -463,9 +458,6 @@ export class AssetFormDialog {
   readonly #dialog = inject(MatDialog);
   readonly #storage = inject(StorageService);
   #isGuideOpen = false;
-  protected readonly isNetWorthEnabled = inject(
-    PostHogService,
-  ).isFeatureEnabled(FEATURE_FLAGS.NET_WORTH);
 
   protected readonly abs = Math.abs;
   protected readonly newCategoryPrefix = NEW_CATEGORY_PREFIX;
@@ -479,7 +471,7 @@ export class AssetFormDialog {
   protected readonly isSaving = signal(false);
   #checking = false;
 
-  readonly #netWorth = this.isNetWorthEnabled ? injectNetWorthResource() : null;
+  readonly #netWorth = injectNetWorthResource();
 
   protected readonly creationSourceRequest = computed(() =>
     creationSourceRequest(this.model()),
@@ -489,7 +481,7 @@ export class AssetFormDialog {
   protected readonly fundedFromSentence = computed(() => {
     const model = this.model();
     const { fundedFromAssetId } = model;
-    const worth = this.#netWorth?.value();
+    const worth = this.#netWorth.value();
     const amount = signedValue(model);
     if (
       fundedFromAssetId === null ||
@@ -529,9 +521,7 @@ export class AssetFormDialog {
   /** « Son argent est sur »: only on the form of an account of mine set apart from the budget. */
   protected readonly holdingRequest = computed(() => {
     const model = this.model();
-    return this.isNetWorthEnabled &&
-      model.direction === 'own' &&
-      !model.countedInBudget
+    return model.direction === 'own' && !model.countedInBudget
       ? holdingAccountRequest(model, this.asset())
       : null;
   });

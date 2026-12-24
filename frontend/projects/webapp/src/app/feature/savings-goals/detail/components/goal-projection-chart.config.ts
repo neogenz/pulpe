@@ -54,15 +54,6 @@ export function buildGoalProjectionChartOptions(
     plugins: {
       legend: {
         display: false,
-        position: 'top',
-        align: 'end',
-        labels: {
-          usePointStyle: true,
-          boxWidth: 8,
-          boxHeight: 8,
-          font: { family: CHART_FONT_FAMILY },
-          color: tickColor,
-        },
       },
       tooltip: {
         backgroundColor: tooltipBg,
