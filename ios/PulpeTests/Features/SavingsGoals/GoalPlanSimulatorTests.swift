@@ -251,11 +251,11 @@ extension GoalPlanSimulatorTests {
         // whole header (`swiftui-hit-areas.md`).
         #expect(resetButtonSource.contains(".expandedTapArea()"))
         #expect(rowSource.contains("ViewThatFits(in: .horizontal)"))
-        #expect(rowSource.contains("amountEditor(width: 104)"))
+        #expect(rowSource.contains("amountEditor(width: amountWidth)"))
         #expect(rowSource.contains("amountEditor(width: nil)"))
         #expect(rowSource.contains(".frame(maxWidth: width == nil ? .infinity : nil)"))
         #expect(!rowSource.contains("amountEditor(width: nil).frame(width: 88)"))
-        #expect(sheetSource.contains(".fixedSize()"))
+        #expect(sheetSource.contains(".fixedSize(horizontal: !viewModel.hasVariableMonthlyAmounts, vertical: true)"))
 
         let diffRowStart = try #require(recapSource.range(of: "private func diffRow"))
         let diffRowEnd = try #require(recapSource.range(

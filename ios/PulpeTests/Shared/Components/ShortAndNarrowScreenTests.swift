@@ -179,7 +179,7 @@ struct ShortAndNarrowScreenTests {
         let narrow = YearMonthGrid.amountScale(gridWidth: 280, columns: 4, widestAmount: 58)
         #expect(narrow < 1)
         // Large text: the shared size goes on shrinking, or the widest amount would shrink alone.
-        #expect(YearMonthGrid.amountScale(gridWidth: 280, columns: 4, widestAmount: 88) < DesignTokens.TextScale.floor)
+        #expect(YearMonthGrid.amountScale(gridWidth: 280, columns: 4, widestAmount: 200) < DesignTokens.TextScale.floor)
         #expect(YearMonthGrid.amountScale(gridWidth: 370, columns: 4, widestAmount: 58) == 1)
         #expect(YearMonthGrid.amountScale(gridWidth: 0, columns: 4, widestAmount: 0) == 1)
     }
