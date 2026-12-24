@@ -28,6 +28,7 @@ import {
 } from '@app/testing/mock-factories';
 import { setTestInput } from '@app/testing/signal-test-utils';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
+import { createBudgetLineTableItem } from '../../view-models/budget-item-data-builder';
 import type { BudgetLineTableItem } from '../../view-models/table-items.view-model';
 import { BudgetDetailsStore } from '../../store/budget-details-store';
 import {
@@ -64,17 +65,8 @@ async function setup(
     amount: 234,
     tagIds,
   });
-  const item: BudgetLineTableItem = {
-    data: budgetLine,
-    metadata: {
-      itemType: 'budget_line',
-      cumulativeBalance: 0,
-      kindIcon: 'payments',
-      allocationLabel: 'Ajouter une dépense',
-      displayName: budgetLine.name,
-      ...metadataOverrides,
-    },
-  };
+  const item = createBudgetLineTableItem({ budgetLine, transactions: [] });
+  Object.assign(item.metadata, metadataOverrides);
   const data: BudgetDetailPanelData = {
     item,
     onAddTransaction: vi.fn(),

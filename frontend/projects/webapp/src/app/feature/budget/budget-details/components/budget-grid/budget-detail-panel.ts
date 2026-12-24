@@ -39,10 +39,6 @@ import { consumptionProgressMessage } from '../../view-models/budget-item-consta
 import type { BudgetLineTableItem } from '../../view-models/table-items.view-model';
 import { SegmentedBudgetProgress } from '../segmented-budget-progress';
 import { BudgetDetailsStore } from '../../store/budget-details-store';
-import {
-  isPostponeUnavailableForRecurringLine,
-  isSpreadUnavailableForRecurringLine,
-} from '../budget-line-action-list';
 
 export interface BudgetDetailPanelData {
   item: BudgetLineTableItem;
@@ -218,7 +214,7 @@ const DETAIL_SEGMENT_COUNT = 12;
               [attr.data-testid]="'edit-' + envelope.data.id"
             >
               <mat-icon>edit</mat-icon>
-              {{ 'budget.modify' | transloco }}
+              {{ 'common.edit' | transloco }}
             </button>
 
             <button
@@ -253,7 +249,7 @@ const DETAIL_SEGMENT_COUNT = 12;
                       'budgetLine.spread.spreadAction' | transloco
                     }}</span>
                   </button>
-                } @else if (showSpreadUnavailable()) {
+                } @else if (envelope.metadata.isRecurringOutflow) {
                   <span
                     class="block"
                     [matTooltip]="
@@ -297,7 +293,7 @@ const DETAIL_SEGMENT_COUNT = 12;
                       <span>{{ 'budget.postpone' | transloco }}</span>
                     </button>
                   </span>
-                } @else if (showPostponeUnavailable()) {
+                } @else if (envelope.metadata.isRecurringOutflow) {
                   <span
                     class="block w-full"
                     [matTooltip]="
@@ -678,22 +674,13 @@ export class BudgetDetailPanel {
     });
   });
 
-  protected readonly showSpreadUnavailable = computed(() =>
-    isSpreadUnavailableForRecurringLine(this.envelopeItem()),
-  );
-
-  protected readonly showPostponeUnavailable = computed(() =>
-    isPostponeUnavailableForRecurringLine(this.envelopeItem()),
-  );
-
   protected readonly hasMoreBudgetLineActions = computed(() => {
     const { metadata } = this.envelopeItem();
     return !!(
       metadata.canSpread ||
       metadata.canResetFromTemplate ||
       metadata.showPostpone ||
-      this.showSpreadUnavailable() ||
-      this.showPostponeUnavailable()
+      metadata.isRecurringOutflow
     );
   });
 

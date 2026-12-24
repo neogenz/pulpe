@@ -1,30 +1,23 @@
 import { Component, computed, input, output } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import { MatDividerModule } from '@angular/material/divider';
-import { MatIconModule } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { CheckRewardDirective } from '@ui/check-reward';
-import type { Transaction } from 'pulpe-shared';
-import type { BudgetLine } from 'pulpe-shared';
+import type { BudgetLine, Transaction } from 'pulpe-shared';
 import type {
   BudgetLineTableItem,
   TransactionTableItem,
 } from '../../../view-models/table-items.view-model';
+import { BudgetActionMenu } from '../../budget-action-menu';
+import { TransactionActionMenu } from '../../transaction-action-menu';
 
 @Component({
   selector: 'pulpe-actions-cell',
   imports: [
     MatSlideToggleModule,
-    MatButtonModule,
-    MatIconModule,
-    MatMenuModule,
-    MatDividerModule,
-    MatTooltipModule,
     TranslocoPipe,
     CheckRewardDirective,
+    BudgetActionMenu,
+    TransactionActionMenu,
   ],
   template: `
     <div class="flex h-8 items-center justify-end gap-1">
@@ -46,7 +39,18 @@ import type {
             ) | transloco
           }}
         </mat-slide-toggle>
-      } @else if (line().metadata.itemType === 'transaction') {
+        <pulpe-budget-action-menu
+          [item]="budgetLineItem()"
+          triggerTestIdPrefix="actions-menu-"
+          buttonClass="h-8! w-8! p-1!"
+          (addTransaction)="addTransaction.emit($event)"
+          (edit)="edit.emit($event)"
+          (spread)="spread.emit($event)"
+          (resetFromTemplate)="resetFromTemplate.emit($event)"
+          (postpone)="postpone.emit($event)"
+          (delete)="delete.emit($event)"
+        />
+      } @else {
         <mat-slide-toggle
           [checked]="!!line().data.checkedAt"
           [pulpeCheckReward]="!!line().data.checkedAt"
@@ -61,144 +65,16 @@ import type {
             ) | transloco
           }}
         </mat-slide-toggle>
+        <pulpe-transaction-action-menu
+          [item]="transactionItem()"
+          [isTableRow]="true"
+          triggerTestIdPrefix="actions-menu-"
+          buttonClass="h-8! w-8! p-1!"
+          (spread)="spreadTransaction.emit($event)"
+          (postpone)="postpone.emit($event)"
+          (delete)="delete.emit($event)"
+        />
       }
-      <button
-        matIconButton
-        class="h-8! w-8! p-1!"
-        [matMenuTriggerFor]="rowActionMenu"
-        [attr.data-testid]="'actions-menu-' + line().data.id"
-      >
-        <mat-icon>more_vert</mat-icon>
-      </button>
-
-      <mat-menu #rowActionMenu="matMenu" xPosition="before">
-        <div
-          class="ph-no-capture px-4 py-2 text-label-medium text-on-surface-variant max-w-48 truncate"
-          [matTooltip]="line().data.name"
-          matTooltipClass="ph-no-capture"
-          matTooltipShowDelay="500"
-        >
-          {{ line().data.name }}
-        </div>
-        <mat-divider />
-        @if (line().metadata.itemType === 'budget_line') {
-          <button
-            mat-menu-item
-            (click)="addTransaction.emit(budgetLineData())"
-            [attr.data-testid]="'add-transaction-' + line().data.id"
-          >
-            <mat-icon matMenuItemIcon>add</mat-icon>
-            <span>{{ line().metadata.allocationLabel }}</span>
-          </button>
-          <button
-            mat-menu-item
-            (click)="edit.emit(asBudgetLineItem())"
-            [attr.data-testid]="'edit-' + line().data.id"
-          >
-            <mat-icon matMenuItemIcon>edit</mat-icon>
-            <span>{{ 'common.edit' | transloco }}</span>
-          </button>
-          @if (line().metadata.canSpread) {
-            <button
-              mat-menu-item
-              (click)="spread.emit(asBudgetLineItem())"
-              [attr.data-testid]="'spread-' + line().data.id"
-            >
-              <mat-icon matMenuItemIcon>calendar_month</mat-icon>
-              <span>{{ 'budgetLine.spread.spreadAction' | transloco }}</span>
-            </button>
-          } @else if (showSpreadUnavailable()) {
-            <!-- Tooltip lives on the wrapper: a disabled button emits no
-                 pointer events, so it couldn't trigger the tooltip itself. -->
-            <span
-              class="block"
-              [matTooltip]="
-                'budgetLine.spread.spreadUnavailableRecurrent' | transloco
-              "
-              matTooltipPosition="above"
-            >
-              <button
-                mat-menu-item
-                disabled
-                [attr.data-testid]="'spread-disabled-' + line().data.id"
-              >
-                <mat-icon matMenuItemIcon>calendar_month</mat-icon>
-                <span>{{ 'budgetLine.spread.spreadAction' | transloco }}</span>
-              </button>
-            </span>
-          }
-        }
-        @if (
-          line().metadata.itemType === 'transaction' &&
-          line().metadata.canSpread
-        ) {
-          <button
-            mat-menu-item
-            (click)="spreadTransaction.emit(asTransactionItem().data)"
-            [attr.data-testid]="'spread-tx-' + line().data.id"
-          >
-            <mat-icon matMenuItemIcon>calendar_month</mat-icon>
-            <span>{{ 'budgetLine.spread.spreadAction' | transloco }}</span>
-          </button>
-        }
-        @if (line().metadata.canResetFromTemplate) {
-          <button
-            mat-menu-item
-            (click)="resetFromTemplate.emit(asBudgetLineItem())"
-            [attr.data-testid]="'reset-from-template-' + line().data.id"
-          >
-            <mat-icon matMenuItemIcon>refresh</mat-icon>
-            <span>{{ 'budget.reset' | transloco }}</span>
-          </button>
-        }
-        @if (line().metadata.showPostpone) {
-          <!-- Tooltip wrapper: matTooltip is suppressed on disabled buttons -->
-          <span
-            class="block w-full"
-            [matTooltip]="
-              line().metadata.postponeDisabledReason
-                ? (line().metadata.postponeDisabledReason
-                  | transloco: { month: line().metadata.postponeTargetLabel })
-                : ''
-            "
-          >
-            <button
-              mat-menu-item
-              [disabled]="line().metadata.isPostponeDisabled"
-              (click)="postpone.emit(line().data.id)"
-              [attr.data-testid]="'postpone-' + line().data.id"
-            >
-              <mat-icon matMenuItemIcon>event_upcoming</mat-icon>
-              <span>{{ 'budget.postpone' | transloco }}</span>
-            </button>
-          </span>
-        } @else if (showPostponeUnavailableRecurrent()) {
-          <!-- Tooltip wrapper: matTooltip is suppressed on disabled buttons -->
-          <span
-            class="block w-full"
-            [matTooltip]="'budget.postponeUnavailableRecurrent' | transloco"
-            matTooltipPosition="above"
-          >
-            <button
-              mat-menu-item
-              disabled
-              [attr.data-testid]="'postpone-disabled-' + line().data.id"
-            >
-              <mat-icon matMenuItemIcon>event_upcoming</mat-icon>
-              <span>{{ 'budget.postpone' | transloco }}</span>
-            </button>
-          </span>
-        }
-        <button
-          mat-menu-item
-          (click)="delete.emit(line().data.id)"
-          [attr.data-testid]="'delete-' + line().data.id"
-          class="warn-theme"
-        >
-          <mat-icon matMenuItemIcon>delete</mat-icon>
-          <span>{{ 'common.delete' | transloco }}</span>
-        </button>
-      </mat-menu>
     </div>
   `,
 })
@@ -215,44 +91,10 @@ export class ActionsCell {
   readonly toggleCheck = output<string>();
   readonly toggleTransactionCheck = output<string>();
 
-  readonly asBudgetLineItem = computed(
+  protected readonly budgetLineItem = computed(
     () => this.line() as BudgetLineTableItem,
   );
-
-  readonly asTransactionItem = computed(
+  protected readonly transactionItem = computed(
     () => this.line() as TransactionTableItem,
   );
-
-  readonly budgetLineData = computed(() => this.line().data as BudgetLine);
-
-  // Recurrent (`fixed`) expense/saving lines are already laid down every month,
-  // so the "Lisser" action stays disabled with an explanation instead of
-  // vanishing. Income / already-spread / zero stay hidden (handled by canSpread).
-  readonly showSpreadUnavailable = computed(() => {
-    const item = this.line();
-    if (item.metadata.itemType !== 'budget_line' || item.metadata.canSpread) {
-      return false;
-    }
-    const data = item.data as BudgetLine;
-    return data.recurrence === 'fixed' && data.kind !== 'income';
-  });
-
-  // A recurrent (`fixed`) line is regenerated every month by its template, so
-  // postponing a single occurrence doesn't apply — but hiding the action
-  // outright leaves the user wondering where it went (same rationale as
-  // showSpreadUnavailable above). Income stays hidden too: the tooltip copy
-  // is expense-specific and recurring income has no "report" mental model.
-  // Transactions and other hidden budget-line cases (already has a
-  // transaction, spread occurrence) stay hidden.
-  readonly showPostponeUnavailableRecurrent = computed(() => {
-    const item = this.line();
-    if (
-      item.metadata.itemType !== 'budget_line' ||
-      item.metadata.showPostpone
-    ) {
-      return false;
-    }
-    const data = item.data as BudgetLine;
-    return data.recurrence === 'fixed' && data.kind !== 'income';
-  });
 }

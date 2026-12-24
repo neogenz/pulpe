@@ -666,7 +666,6 @@
     "noForecastYet": "No planned item yet",
     "startPlanning": "Start planning",
     "oneTimeTransaction": "Once only",
-    "modify": "Edit",
     "reset": "Reset",
     "searchPlaceholder": "Search by name...",
     "newForecast": "Plan {{ nature }}",
@@ -794,7 +793,7 @@
       "success": "That's sorted for this month."
     },
     "viewModeLabel": "Display mode",
-    "transactionActions": "Actions",
+    "rowActions": "Actions",
     "separatedAccount": {
       "badge": "Separate from budget",
       "notCounted": "Not counted in Available to spend",

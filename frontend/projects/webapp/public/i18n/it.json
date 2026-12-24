@@ -666,7 +666,6 @@
     "noForecastYet": "Ancora nessuna previsione",
     "startPlanning": "Inizia a pianificare",
     "oneTimeTransaction": "Una volta sola",
-    "modify": "Modifica",
     "reset": "Ripristina",
     "searchPlaceholder": "Cerca per nome...",
     "newForecast": "Prevedi {{ nature }}",
@@ -794,7 +793,7 @@
       "success": "Per questo mese è sistemato."
     },
     "viewModeLabel": "Modalità di visualizzazione",
-    "transactionActions": "Azioni",
+    "rowActions": "Azioni",
     "separatedAccount": {
       "badge": "Separato dal budget",
       "notCounted": "Non conta in Disponibile da spendere",

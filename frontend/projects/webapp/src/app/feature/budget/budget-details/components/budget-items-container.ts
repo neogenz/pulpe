@@ -320,8 +320,6 @@ import {
             [savingsGoalNameById]="store.savingsGoalNameById()"
             [transactionItems]="transactionItems"
             [isMobile]="isMobile()"
-            [hasNextMonthBudget]="store.hasNextMonthBudget()"
-            [nextMonthLabel]="store.nextMonthLabel()"
             (edit)="startEditBudgetLine($event)"
             (delete)="handleDeleteItem($event)"
             (deleteTransaction)="handleDeleteItem($event)"

@@ -66,6 +66,12 @@ export interface TableItem {
      */
     canSpread?: boolean;
     /**
+     * A recurring expense or saving comes back every month on its own, so its
+     * menu greys out « Lisser » and « Reporter » and says why. Recurring income
+     * shows neither: both explanations speak of an expense.
+     */
+    isRecurringOutflow?: boolean;
+    /**
      * PUL-292 — true quand cette ligne Revenu est la moitié « pris sur ton
      * épargne » d'une pioche (kind income + savingsWithdrawalGroupId). Rend le
      * badge.

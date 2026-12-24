@@ -666,7 +666,6 @@
     "noForecastYet": "Noch kein Planposten",
     "startPlanning": "Mit dem Planen anfangen",
     "oneTimeTransaction": "Nur einmal",
-    "modify": "Ändern",
     "reset": "Zurücksetzen",
     "searchPlaceholder": "Nach Name suchen...",
     "newForecast": "{{ nature }} planen",
@@ -794,7 +793,7 @@
       "success": "Für diesen Monat ist es geregelt."
     },
     "viewModeLabel": "Anzeigemodus",
-    "transactionActions": "Aktionen",
+    "rowActions": "Aktionen",
     "separatedAccount": {
       "badge": "Vom Budget getrennt",
       "notCounted": "Zählt nicht in „Verfügbar zum Ausgeben“",

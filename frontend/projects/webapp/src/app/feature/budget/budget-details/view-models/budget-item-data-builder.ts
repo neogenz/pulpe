@@ -305,6 +305,8 @@ function createBudgetLineViewModel(
         !budgetLine.spreadGroupId &&
         !budgetLine.savingsWithdrawalGroupId &&
         budgetLine.amount > 0,
+      isRecurringOutflow:
+        budgetLine.recurrence === 'fixed' && budgetLine.kind !== 'income',
       // PUL-292 — the two halves of a pioche both carry the group id; kind splits
       // them: income → the badged Revenu, saving → the M+1 « Remettre sur ton
       // épargne » repayment (its origin month is the viewed budget's month − 1).
