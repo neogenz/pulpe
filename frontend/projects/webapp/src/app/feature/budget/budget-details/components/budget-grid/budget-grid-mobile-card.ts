@@ -64,9 +64,6 @@ import { BudgetActionMenu } from '../budget-action-menu';
       [recurrence]="item().data.recurrence"
       [isStriked]="!!item().data.checkedAt"
       [dataTestId]="'envelope-card-' + item().data.id"
-      [class.ring-2]="isSelected()"
-      [class.ring-primary]="isSelected()"
-      [class.opacity-60]="item().metadata.isLoading"
       class="block cursor-pointer"
       role="button"
       tabindex="0"
@@ -326,7 +323,6 @@ export class BudgetGridMobileCard {
     this.#tagStore.resolveNames(this.item().data.tagIds),
   );
   readonly currency = input<SupportedCurrency>('CHF');
-  readonly isSelected = input<boolean>(false);
   /** Name of the linked savings goal, when this saving envelope targets one (PUL-12) */
   readonly linkedGoalName = input<string | undefined>(undefined);
 

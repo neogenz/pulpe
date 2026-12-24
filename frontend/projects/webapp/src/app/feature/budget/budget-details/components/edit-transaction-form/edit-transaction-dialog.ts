@@ -14,19 +14,15 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { TranslocoPipe } from '@jsverse/transloco';
-import {
-  EditTransactionForm,
-  type HideableField,
-} from './edit-transaction-form';
+import { EditTransactionForm } from './edit-transaction-form';
 import { MOVEMENT_EFFECT_BLOCK_ID } from '@app/pattern/movement-effect/movement-effect-block';
 import { type Transaction, type TransactionUpdate } from 'pulpe-shared';
 import { DialogScrollEdges } from '@ui/dialogs/dialog-scroll-edges';
 
 export interface EditTransactionDialogData {
   transaction: Transaction;
-  hiddenFields?: HideableField[];
-  minDate?: Date;
-  maxDate?: Date;
+  minDate: Date;
+  maxDate: Date;
   /**
    * PUL-329 QA fix — the dialog submits itself and awaits the verdict; it
    * closes only on `null` (success). A refusal (e.g. 422 insufficient
@@ -64,11 +60,9 @@ export interface EditTransactionDialogData {
         #editForm
         class="block pt-4"
         [transaction]="data.transaction"
-        [hiddenFields]="data.hiddenFields ?? []"
-        [minDateInput]="data.minDate"
-        [maxDateInput]="data.maxDate"
+        [minDate]="data.minDate"
+        [maxDate]="data.maxDate"
         (updateTransaction)="onUpdateTransaction($event)"
-        (cancelEdit)="closeDialog()"
         role="main"
         [attr.aria-label]="'transactionForm.editFormAriaLabel' | transloco"
       />

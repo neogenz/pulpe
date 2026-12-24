@@ -91,6 +91,8 @@ function configureDialog(submit: EditTransactionDialogData['submit']) {
         provide: MAT_DIALOG_DATA,
         useValue: {
           transaction: makeTransaction(),
+          minDate: new Date(2026, 0, 1),
+          maxDate: new Date(2026, 0, 31),
           submit,
         } satisfies EditTransactionDialogData,
       },

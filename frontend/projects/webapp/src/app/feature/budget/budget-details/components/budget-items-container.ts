@@ -54,11 +54,11 @@ import type {
   TransactionTableItem,
 } from '../view-models/table-items.view-model';
 import type { BudgetViewMode } from '../view-models/budget-view-mode';
-import { BudgetItemDataProvider } from '../view-models/budget-item-data-provider';
 import {
   collectPresentTagIds,
   filterTableRowsByTags,
 } from '../view-models/tag-filter.util';
+import { buildViewData } from '../view-models/budget-item-data-builder';
 import { BudgetViewToggle } from './budget-view-toggle';
 import { BudgetTableCheckedFilter } from './budget-table/budget-table-checked-filter';
 import { BudgetTagFilter } from './budget-table/budget-tag-filter';
@@ -111,7 +111,6 @@ import {
     BudgetTagFilter,
     StateCard,
   ],
-  providers: [BudgetItemDataProvider],
   template: `
     <div class="flex flex-col gap-4">
       <!-- Header and monthly checking status -->
@@ -291,7 +290,6 @@ import {
               [ngTemplateOutletContext]="{
                 lines: budgetLineItems(),
                 transactionItems: transactionItems(),
-                transactions: store.filteredTransactions(),
                 foldScope: 'shared',
               }"
             />
@@ -319,7 +317,6 @@ import {
           #gridTemplate
           let-lines="lines"
           let-transactionItems="transactionItems"
-          let-transactions="transactions"
           let-foldScope="foldScope"
         >
           <pulpe-budget-grid
@@ -328,7 +325,6 @@ import {
             [budgetLineItems]="lines"
             [savingsGoalNameById]="store.savingsGoalNameById()"
             [transactionItems]="transactionItems"
-            [transactions]="transactions"
             [isMobile]="isMobile()"
             [hasNextMonthBudget]="store.hasNextMonthBudget()"
             [nextMonthLabel]="store.nextMonthLabel()"
@@ -361,7 +357,6 @@ import {
               [ngTemplateOutletContext]="{
                 lines: row.lines,
                 transactionItems: row.transactionItems,
-                transactions: row.section.transactions,
                 foldScope: row.section.accountId,
               }"
             />
@@ -415,7 +410,6 @@ import {
 })
 export class BudgetItemsContainer {
   readonly #breakpointObserver = inject(BreakpointObserver);
-  readonly #budgetItemDataProvider = inject(BudgetItemDataProvider);
   readonly #dialogService = inject(BudgetDetailsDialogService);
   readonly #storageService = inject(StorageService);
   protected readonly store = inject(BudgetDetailsStore);
@@ -517,11 +511,10 @@ export class BudgetItemsContainer {
 
   // View Model with pre-computed values (before the tag filter)
   readonly #tableRows = computed(() =>
-    this.#budgetItemDataProvider.provideTableData({
+    buildViewData({
       budgetLines: this.store.filteredBudgetLines(),
       transactions: this.store.filteredTransactions(),
       openingBalance: this.store.previousMonthRollover(),
-      viewMode: this.viewMode(),
       searchText: this.store.searchText(),
       postpone: {
         hasNextMonthBudget: this.store.hasNextMonthBudget(),
@@ -555,7 +548,7 @@ export class BudgetItemsContainer {
   protected readonly separatedSectionRows = computed(() =>
     this.store.separatedSections().flatMap((section) => {
       const rows = filterTableRowsByTags(
-        this.#budgetItemDataProvider.provideTableData({
+        buildViewData({
           budgetLines: section.budgetLines,
           transactions: section.transactions,
           searchText: this.store.searchText(),

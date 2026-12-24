@@ -54,11 +54,6 @@ export interface TableItem {
     postponeDisabledReason?: string | null;
     /** Label of the target month for postpone tooltips/messages (e.g. "juillet") — PUL-22 */
     postponeTargetLabel?: string;
-    isLoading?: boolean;
-    /** Nom de l'enveloppe pour les transactions allouées (mode transactions) */
-    envelopeName?: string | null;
-    /** Transaction imbriquée sous une enveloppe (pour indentation visuelle) */
-    isNestedUnderEnvelope?: boolean;
     /** Noms des transactions allouées ayant matché la recherche (contexte visuel) */
     matchingTransactionNames?: string[];
     /** PUL-17 — true quand la ligne fait partie d'une dépense lissée (spreadGroupId non-null) */

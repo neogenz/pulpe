@@ -126,7 +126,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
   const waitForResourceStable = async (timeout = 1000): Promise<void> => {
     await vi.waitFor(
       () => {
-        expect(service.isLoading()).toBe(false);
+        expect(service.isInitialLoading()).toBe(false);
       },
       { timeout },
     );
@@ -1726,64 +1726,6 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
 
       // Checked income (5000) - checked expenses (1500) - checked transactions (200) + carry-over (500)
       expect(service.realizedBalance()).toBe(3800);
-    });
-
-    it('should calculate realized expenses based on checked items only', async () => {
-      const checkedExpense = createMockBudgetLine({
-        id: 'expense-checked',
-        budgetId: mockBudgetId,
-        name: 'Checked Expense',
-        amount: 1500,
-        kind: 'expense',
-        recurrence: 'fixed',
-        checkedAt: '2024-01-15T10:00:00Z',
-      });
-
-      const uncheckedExpense = createMockBudgetLine({
-        id: 'expense-unchecked',
-        budgetId: mockBudgetId,
-        name: 'Unchecked Expense',
-        amount: 500,
-        kind: 'expense',
-        recurrence: 'fixed',
-        checkedAt: null,
-      });
-
-      const checkedSaving = createMockBudgetLine({
-        id: 'saving-checked',
-        budgetId: mockBudgetId,
-        name: 'Checked Saving',
-        amount: 800,
-        kind: 'saving',
-        recurrence: 'fixed',
-        checkedAt: '2024-01-15T10:00:00Z',
-      });
-
-      const checkedTransaction = createMockTransaction({
-        id: 'tx-checked',
-        budgetId: mockBudgetId,
-        name: 'Checked Transaction',
-        amount: 200,
-        kind: 'expense',
-        checkedAt: '2024-01-15T10:00:00Z',
-      });
-
-      mockBudgetApi.getBudgetWithDetails$ = vi.fn().mockReturnValue(
-        of(
-          createMockBudgetDetailsResponse({
-            budget: { id: mockBudgetId },
-            budgetLines: [checkedExpense, uncheckedExpense, checkedSaving],
-            transactions: [checkedTransaction],
-          }),
-        ),
-      );
-
-      service.setBudgetId(mockBudgetId);
-      TestBed.tick();
-      await waitForResourceStable();
-
-      // Realized expenses: checked expense (1500) + checked saving (800) + checked transaction (200) = 2500
-      expect(service.realizedExpenses()).toBe(2500);
     });
 
     it('should count checked items accurately', async () => {

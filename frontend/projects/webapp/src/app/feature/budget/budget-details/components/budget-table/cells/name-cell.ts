@@ -43,20 +43,14 @@ import type {
   template: `
     <div class="flex items-start gap-2">
       <span class="flex h-8 shrink-0 items-center">
-        @if (line().metadata.isNestedUnderEnvelope) {
-          <mat-icon class="text-sm! text-outline shrink-0">
-            subdirectory_arrow_right
-          </mat-icon>
-        } @else {
-          <mat-icon
-            class="text-base! shrink-0"
-            [pulpeFinancialKind]="line().data.kind"
-            [matTooltip]="line().data.kind | transactionLabel"
-            matTooltipPosition="above"
-          >
-            {{ line().metadata.kindIcon }}
-          </mat-icon>
-        }
+        <mat-icon
+          class="text-base! shrink-0"
+          [pulpeFinancialKind]="line().data.kind"
+          [matTooltip]="line().data.kind | transactionLabel"
+          matTooltipPosition="above"
+        >
+          {{ line().metadata.kindIcon }}
+        </mat-icon>
       </span>
       <div class="flex min-w-0 flex-1 items-start gap-3">
         <div class="flex min-w-0 flex-1 flex-col">
@@ -81,14 +75,6 @@ import type {
               <pulpe-savings-withdrawal-badge />
             }
           </span>
-          @if (line().metadata.envelopeName) {
-            <span
-              class="flex items-center gap-1 text-label-small text-on-surface-variant ph-no-capture"
-            >
-              <mat-icon class="text-sm!">folder</mat-icon>
-              {{ line().metadata.envelopeName }}
-            </span>
-          }
           @if (line().metadata.savingsWithdrawalOriginLabel; as originLabel) {
             <span
               class="flex items-center gap-1 text-label-small text-on-surface-variant"

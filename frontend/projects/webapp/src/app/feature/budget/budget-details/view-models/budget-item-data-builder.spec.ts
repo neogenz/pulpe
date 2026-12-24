@@ -1,7 +1,5 @@
-import { describe, beforeEach, it, expect } from 'vitest';
-import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
-import { BudgetItemDataProvider } from './budget-item-data-provider';
+import { describe, it, expect } from 'vitest';
+import { buildViewData } from './budget-item-data-builder';
 import type { BudgetLine, Transaction } from 'pulpe-shared';
 import {
   createMockBudgetLine,
@@ -25,15 +23,19 @@ const filterDataItems = (
       item.metadata.itemType !== 'group_header',
   );
 
-describe('BudgetItemDataProvider', () => {
-  let service: BudgetItemDataProvider;
+describe('buildViewData', () => {
+  it('should give a movement its own row only outside any forecast', () => {
+    const rows = filterDataItems(
+      buildViewData({
+        budgetLines: [createMockBudgetLine({ id: 'line-1' })],
+        transactions: [
+          createMockTransaction({ id: 'free', budgetLineId: null }),
+          createMockTransaction({ id: 'allocated', budgetLineId: 'line-1' }),
+        ],
+      }),
+    );
 
-  beforeEach(() => {
-    TestBed.configureTestingModule({
-      providers: [BudgetItemDataProvider, provideZonelessChangeDetection()],
-    });
-
-    service = TestBed.inject(BudgetItemDataProvider);
+    expect(rows.map((row) => row.data.id)).toEqual(['line-1', 'free']);
   });
 
   describe('goal withdrawal realization', () => {
@@ -48,7 +50,7 @@ describe('BudgetItemDataProvider', () => {
     const pointedState = (amounts: number[], line = sourceLine) =>
       (
         filterDataItems(
-          service.provideTableData({
+          buildViewData({
             budgetLines: [line],
             transactions: amounts.map((amount) =>
               createMockTransaction({
@@ -105,7 +107,7 @@ describe('BudgetItemDataProvider', () => {
       ];
 
       // Act
-      const result = service.provideTableData({
+      const result = buildViewData({
         budgetLines,
         transactions,
       });
@@ -141,7 +143,7 @@ describe('BudgetItemDataProvider', () => {
         }),
       ];
 
-      const result = service.provideTableData({
+      const result = buildViewData({
         budgetLines,
         transactions: [],
       });
@@ -180,7 +182,7 @@ describe('BudgetItemDataProvider', () => {
         }),
       ];
 
-      const result = service.provideTableData({
+      const result = buildViewData({
         budgetLines,
         transactions: [],
       });
@@ -227,7 +229,7 @@ describe('BudgetItemDataProvider', () => {
         }),
       ];
 
-      const result = service.provideTableData({
+      const result = buildViewData({
         budgetLines,
         transactions,
       });
@@ -263,7 +265,7 @@ describe('BudgetItemDataProvider', () => {
       ];
 
       // Act
-      const result = service.provideTableData({
+      const result = buildViewData({
         budgetLines,
         transactions: [],
       });
@@ -305,7 +307,7 @@ describe('BudgetItemDataProvider', () => {
       ];
 
       // Act
-      const result = service.provideTableData({
+      const result = buildViewData({
         budgetLines,
         transactions: [],
       });
@@ -351,7 +353,7 @@ describe('BudgetItemDataProvider', () => {
       ];
 
       // Act
-      const result = service.provideTableData({
+      const result = buildViewData({
         budgetLines,
         transactions,
       });
@@ -391,7 +393,7 @@ describe('BudgetItemDataProvider', () => {
       ];
 
       // Act
-      const result = service.provideTableData({
+      const result = buildViewData({
         budgetLines,
         transactions: [],
       });
@@ -433,7 +435,7 @@ describe('BudgetItemDataProvider', () => {
       ];
 
       // Act
-      const result = service.provideTableData({
+      const result = buildViewData({
         budgetLines,
         transactions: [],
       });
@@ -475,7 +477,7 @@ describe('BudgetItemDataProvider', () => {
       ];
 
       // Act — pass openingBalance simulating a rollover from previous month
-      const result = service.provideTableData({
+      const result = buildViewData({
         budgetLines,
         transactions: [],
         openingBalance: 200,
@@ -495,7 +497,7 @@ describe('BudgetItemDataProvider', () => {
   describe('Edge Cases and Boundary Conditions', () => {
     it('should handle empty budgetLines and transactions', () => {
       // Arrange & Act
-      const result = service.provideTableData({
+      const result = buildViewData({
         budgetLines: [],
         transactions: [],
       });
@@ -523,7 +525,7 @@ describe('BudgetItemDataProvider', () => {
       ];
 
       // Act
-      const result = service.provideTableData({
+      const result = buildViewData({
         budgetLines: [],
         transactions,
       });
@@ -557,7 +559,7 @@ describe('BudgetItemDataProvider', () => {
       ];
 
       // Act
-      const result = service.provideTableData({
+      const result = buildViewData({
         budgetLines,
         transactions: [],
       });
@@ -598,7 +600,7 @@ describe('BudgetItemDataProvider', () => {
       ];
 
       // Act
-      const result = service.provideTableData({
+      const result = buildViewData({
         budgetLines,
         transactions,
       });
@@ -648,7 +650,7 @@ describe('BudgetItemDataProvider', () => {
         }),
       ];
 
-      const result = service.provideTableData({
+      const result = buildViewData({
         budgetLines,
         transactions: [],
       });

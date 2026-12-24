@@ -73,7 +73,6 @@ import type {
         class="h-8! w-8! p-1!"
         [matMenuTriggerFor]="rowActionMenu"
         [attr.data-testid]="'actions-menu-' + line().data.id"
-        [disabled]="line().metadata.isLoading"
       >
         <mat-icon>more_vert</mat-icon>
       </button>

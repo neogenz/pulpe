@@ -21,7 +21,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -33,7 +32,6 @@ import {
   FEATURE_FLAGS,
 } from 'pulpe-shared';
 import { transactionUpdateFromFormSchema } from './edit-transaction-form.schema';
-import { startOfMonth, endOfMonth } from 'date-fns';
 import {
   applyAmountValidators,
   type AmountFormSlice,
@@ -58,12 +56,9 @@ import { AccountPickerField } from '@app/pattern/account-picker/account-picker-f
 import { ExpenseSuggestion } from '@app/pattern/account-picker/expense-suggestion';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
 import { SavingsGoalSourceLine } from '@ui/savings-goal-source/savings-goal-source-line';
-import { TransactionLabelPipe } from '@ui/transaction-display';
 import { getDateDisplayFormats } from '@core/date/date-display-formats';
 import { formatLocalDate } from '@core/date/format-local-date';
 import { Logger } from '@core/logging/logger';
-
-export type HideableField = 'kind' | 'tags';
 
 interface EditTransactionModel {
   name: string;
@@ -86,11 +81,9 @@ interface DateOutOfRangeError {
   imports: [
     MatFormFieldModule,
     MatInputModule,
-    MatSelectModule,
     MatButtonModule,
     MatIconModule,
     MatDatepickerModule,
-    TransactionLabelPipe,
     TranslocoPipe,
     FormField,
     RouterLink,
@@ -173,31 +166,6 @@ interface DateOutOfRangeError {
         [originalCurrency]="originalCurrency()"
       />
 
-      <!-- Type Field -->
-      @if (!isFieldHidden('kind')) {
-        <mat-form-field class="w-full" subscriptSizing="dynamic">
-          <mat-label>{{ 'transactionForm.typeLabel' | transloco }}</mat-label>
-          <mat-select
-            [formField]="transactionForm.kind"
-            (selectionChange)="onKindChange($event.value)"
-            [attr.aria-label]="'transactionForm.typeLabel' | transloco"
-          >
-            <mat-option value="expense">
-              <mat-icon class="mr-2 icon-filled">remove_circle</mat-icon>
-              {{ 'expense' | transactionLabel }}
-            </mat-option>
-            <mat-option value="income">
-              <mat-icon class="mr-2 icon-filled">add_circle</mat-icon>
-              {{ 'income' | transactionLabel }}
-            </mat-option>
-            <mat-option value="saving">
-              <mat-icon class="mr-2 icon-filled">savings</mat-icon>
-              {{ 'saving' | transactionLabel }}
-            </mat-option>
-          </mat-select>
-        </mat-form-field>
-      }
-
       <!-- Date Field -->
       <mat-form-field class="w-full" subscriptSizing="dynamic">
         <mat-label>{{ 'transactionForm.dateLabel' | transloco }}</mat-label>
@@ -221,9 +189,7 @@ interface DateOutOfRangeError {
         ></mat-datepicker-toggle>
         <mat-datepicker #picker></mat-datepicker>
         <mat-hint id="date-hint">{{
-          minDateInput()
-            ? ('transactionForm.dateHintBudget' | transloco)
-            : ('transactionForm.dateHintMonth' | transloco)
+          'transactionForm.dateHintBudget' | transloco
         }}</mat-hint>
         @if (dateErrors().required) {
           <mat-error>
@@ -290,9 +256,7 @@ interface DateOutOfRangeError {
         />
       }
       <!-- Tags Field -->
-      @if (!isFieldHidden('tags')) {
-        <pulpe-tag-picker [control]="transactionForm.tagIds" />
-      }
+      <pulpe-tag-picker [control]="transactionForm.tagIds" />
     </form>
     @if (conversionError()) {
       <p role="alert" class="text-error text-body-small px-1 pt-2">
@@ -318,11 +282,9 @@ export class EditTransactionForm {
 
   readonly transaction = input.required<Transaction>();
 
-  readonly hiddenFields = input<HideableField[]>([]);
-  readonly minDateInput = input<Date>();
-  readonly maxDateInput = input<Date>();
+  readonly minDate = input.required<Date>();
+  readonly maxDate = input.required<Date>();
   readonly updateTransaction = output<TransactionUpdate>();
-  readonly cancelEdit = output<void>();
 
   readonly #isUpdating = signal(false);
   readonly isUpdating = this.#isUpdating.asReadonly();
@@ -337,13 +299,6 @@ export class EditTransactionForm {
 
   protected readonly dateSeparator = computed(
     () => getDateDisplayFormats(this.#settings.currency()).separator,
-  );
-
-  protected readonly minDate = computed(
-    () => this.minDateInput() ?? startOfMonth(new Date()),
-  );
-  protected readonly maxDate = computed(
-    () => this.maxDateInput() ?? endOfMonth(new Date()),
   );
 
   protected readonly originalCurrency = computed(
@@ -528,10 +483,6 @@ export class EditTransactionForm {
       outOfRange: rangeErr ?? null,
     };
   });
-
-  protected isFieldHidden(field: HideableField): boolean {
-    return this.hiddenFields().includes(field);
-  }
 
   async onSubmit(): Promise<void> {
     await runFormSubmit({

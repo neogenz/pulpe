@@ -111,9 +111,9 @@ describe('BudgetDetailsStore - Search Filtering', () => {
   const waitForResourceStable = async (timeout = 1000): Promise<void> => {
     const startTime = Date.now();
     while (Date.now() - startTime < timeout) {
-      if (!store.isLoading()) {
+      if (!store.isInitialLoading()) {
         await new Promise((resolve) => setTimeout(resolve, 10));
-        if (!store.isLoading()) return;
+        if (!store.isInitialLoading()) return;
       }
       await new Promise((resolve) => setTimeout(resolve, 10));
     }

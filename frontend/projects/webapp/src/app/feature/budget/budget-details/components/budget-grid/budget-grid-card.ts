@@ -75,9 +75,6 @@ import { CounterpartLine } from '../counterpart-line';
     <div
       class="budget-grid-card rounded-corner-large border border-outline-variant
              cursor-pointer h-full"
-      [class.ring-2]="isSelected()"
-      [class.ring-primary]="isSelected()"
-      [class.opacity-60]="item().metadata.isLoading"
       role="button"
       tabindex="0"
       (click)="cardClick.emit(item())"
@@ -311,7 +308,6 @@ export class BudgetGridCard {
   protected readonly consumptionProgressMessage = consumptionProgressMessage;
   readonly item = input.required<BudgetLineTableItem>();
   readonly currency = input<SupportedCurrency>('CHF');
-  readonly isSelected = input<boolean>(false);
   /** Name of the linked savings goal, when this saving envelope targets one (PUL-12) */
   readonly linkedGoalName = input<string | undefined>(undefined);
 

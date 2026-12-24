@@ -72,7 +72,6 @@ import {
 import { normalizeText } from '@core/normalize-text';
 import { TransactionApi } from '@core/transaction/transaction-api';
 import { offsetMonth } from '../budget-line/create/spread.utils';
-import { createInitialBudgetDetailsState } from './budget-details-state';
 import {
   buildSpreadOccurrenceViewModels,
   buildSpreadTracker,
@@ -235,7 +234,7 @@ export class BudgetDetailsStore {
   readonly #firstTransactionTracker = inject(FirstTransactionTracker);
 
   // ── 2. Internal state (private/writable) ──
-  readonly #state = createInitialBudgetDetailsState();
+  readonly #budgetId = signal<string | null>(null);
 
   // Mutex: prevents concurrent toggle mutations on the same item
   readonly #mutatingIds = new Set<string>();
@@ -303,7 +302,7 @@ export class BudgetDetailsStore {
     cache: this.#budgetApi.cache,
     cacheKey: (params) => ['budget', 'details', params.budgetId],
     params: () => {
-      const id = this.#state.budgetId();
+      const id = this.#budgetId();
       return id ? { budgetId: id } : undefined;
     },
     // The Observable is handed straight to the loader rather than awaited: only
@@ -426,11 +425,7 @@ export class BudgetDetailsStore {
   readonly budgetDetails = computed(
     () => this.#budgetDetailsResource.value() ?? null,
   );
-  readonly isLoading = computed(
-    () => this.#budgetDetailsResource.isLoading() && !this.budgetDetails(),
-  );
   readonly isInitialLoading = this.#budgetDetailsResource.isInitialLoading;
-  readonly hasValue = computed(() => this.budgetDetails() !== null);
   // The page renders this as a card that REPLACES the whole budget, so it means
   // one thing only: the budget could not be loaded. A refused mutation is not an
   // unloadable budget — it travels back through its own return value instead.
@@ -451,7 +446,7 @@ export class BudgetDetailsStore {
   );
 
   readonly #currentIndex = computed(() => {
-    const currentId = this.#state.budgetId();
+    const currentId = this.#budgetId();
     return this.#budgetsList().findIndex((b) => b.id === currentId);
   });
 
@@ -501,73 +496,42 @@ export class BudgetDetailsStore {
     return this.#monthFormatter.format(new Date(next.year, next.month - 1, 1));
   });
 
-  readonly displayBudgetLines = computed<BudgetLine[]>(() => {
-    const details = this.budgetDetails();
-    if (!details) return [];
-    return details.budgetLines;
-  });
+  readonly #budgetLines = computed<BudgetLine[]>(
+    () => this.budgetDetails()?.budgetLines ?? [],
+  );
 
   readonly previousMonthRollover = computed<number>(() => {
     const details = this.budgetDetails();
     return details?.rollover ?? 0;
   });
 
-  readonly previousMonthBudgetId = computed<string | null>(() => {
-    const details = this.budgetDetails();
-    return details?.previousBudgetId ?? null;
-  });
-
-  readonly realizedIncome = computed(() =>
-    BudgetFormulas.calculateRealizedIncome(
-      this.displayBudgetLines(),
-      this.budgetDetails()?.transactions ?? [],
-    ),
-  );
-
   readonly realizedBalance = computed<number>(() => {
     const details = this.budgetDetails();
     if (!details) return 0;
     return BudgetFormulas.calculateRealizedBalance(
-      this.displayBudgetLines(),
+      this.#budgetLines(),
       details.transactions,
       this.previousMonthRollover(),
     );
   });
 
-  readonly realizedExpenses = computed<number>(() => {
-    const details = this.budgetDetails();
-    if (!details) return 0;
-    return BudgetFormulas.calculateRealizedExpenses(
-      this.displayBudgetLines(),
-      details.transactions,
-    );
-  });
-
+  /** Envelope totals count a movement only under its forecast's kind, as the server does. */
   readonly financialTotals = computed(() => {
-    const lines = this.displayBudgetLines();
+    const lines = this.#budgetLines();
     const transactions = this.budgetDetails()?.transactions ?? [];
-    const rollover = this.previousMonthRollover();
-    const consumptionMap = calculateAllConsumptions(lines, transactions);
+    // Free movements weigh on `remaining` only, not on the three totals.
+    const allocated = transactions.filter((tx) => tx.budgetLineId);
 
-    // Free movements already count in transactionImpact below.
-    const income = BudgetFormulas.calculateTotalIncome(
-      lines,
-      transactions.filter((tx) => tx.budgetLineId),
-    );
-    const { expenses, savings } = this.#aggregatePlannedByKind(
-      lines,
-      consumptionMap,
-    );
-
-    const freeTransactions = transactions.filter((tx) => !tx.budgetLineId);
-    const transactionImpact = freeTransactions.reduce(
-      (sum, tx) => sum + (tx.kind === 'income' ? tx.amount : -tx.amount),
-      0,
-    );
-    const remaining =
-      income - expenses - savings + transactionImpact + rollover;
-
-    return { income, expenses, savings, remaining };
+    return {
+      income: BudgetFormulas.calculateTotalIncome(lines, allocated),
+      expenses: BudgetFormulas.calculateTotalExpenseOnly(lines, allocated),
+      savings: BudgetFormulas.calculateTotalSavings(lines, allocated),
+      remaining: BudgetFormulas.calculateAllMetrics(
+        lines,
+        transactions,
+        this.previousMonthRollover(),
+      ).remaining,
+    };
   });
 
   // PUL-292 — the viewed month is current OR future (payDay-aware). Never a
@@ -620,29 +584,6 @@ export class BudgetDetailsStore {
     );
   });
 
-  #aggregatePlannedByKind(
-    lines: BudgetLine[],
-    consumptionMap: Map<string, { consumed: number; transactionCount: number }>,
-  ): { expenses: number; savings: number } {
-    let expenses = 0;
-    let savings = 0;
-    lines.forEach((line) => {
-      const consumption = consumptionMap.get(line.id);
-      const effectiveAmount = consumption
-        ? Math.max(line.amount, consumption.consumed)
-        : line.amount;
-      switch (line.kind) {
-        case 'expense':
-          expenses += effectiveAmount;
-          break;
-        case 'saving':
-          savings += effectiveAmount;
-          break;
-      }
-    });
-    return { expenses, savings };
-  }
-
   // Separated accounts count too: « Tout est pointé » means every movement.
   readonly checkedItemsCount = computed<number>(() => {
     const details = this.budgetDetails();
@@ -664,12 +605,12 @@ export class BudgetDetailsStore {
   });
 
   readonly totalBudgetLinesCount = computed<number>(
-    () => this.displayBudgetLines().length,
+    () => this.#budgetLines().length,
   );
 
   readonly filteredBudgetLines = computed<BudgetLine[]>(() =>
     this.#filterLines(
-      this.displayBudgetLines(),
+      this.#budgetLines(),
       this.budgetDetails()?.transactions ?? [],
     ),
   );
@@ -809,7 +750,7 @@ export class BudgetDetailsStore {
   }
 
   setBudgetId(budgetId: string): void {
-    this.#state.budgetId.set(budgetId);
+    this.#budgetId.set(budgetId);
   }
 
   // ── 5. Mutations (async/await) ──
@@ -1097,6 +1038,12 @@ export class BudgetDetailsStore {
             line.id === data.id
               ? { ...line, ...data, updatedAt: new Date().toISOString() }
               : line,
+          ),
+          // The database moves a forecast's movements to its new kind.
+          transactions: details.transactions.map((tx) =>
+            data.kind && tx.budgetLineId === data.id
+              ? { ...tx, kind: data.kind }
+              : tx,
           ),
         }));
         return this.#rewindPoint(previous);

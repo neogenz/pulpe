@@ -25,7 +25,6 @@ import { CheckRewardDirective } from '@ui/check-reward';
 import { TransactionLabelPipe } from '@ui/transaction-display';
 import { StateCard } from '@ui/state-card/state-card';
 import type { BudgetLine, Transaction, SupportedCurrency } from 'pulpe-shared';
-import type { TransactionViewModel } from '../../view-models/transaction.view-model';
 import type { BudgetLineTableItem } from '../../view-models/table-items.view-model';
 import { TransactionActionMenu } from '../transaction-action-menu';
 import {
@@ -37,13 +36,6 @@ import { BudgetGridMobileCard } from './budget-grid-mobile-card';
 import { BudgetGridSection } from './budget-grid-section';
 import { SIDE_SHEET_CONFIG } from '../../side-sheet-config';
 import { ListSettleDirective } from '@ui/list-settle';
-
-/** Filters transactions not allocated to any budget line. */
-export function filterFreeTransactionItems<
-  T extends { data: { budgetLineId: string | null } },
->(items: T[]): T[] {
-  return items.filter((item) => !item.data.budgetLineId);
-}
 
 /** Groups items by financial kind into labeled categories using i18n keys. */
 export function groupByKind<T extends { data: { kind: string } }>(
@@ -176,9 +168,7 @@ export function budgetDetailPanelLayout(
       </div>
     } @else {
       <!-- Desktop Card Grid View -->
-      @if (
-        budgetLineItems().length === 0 && freeTransactionItems().length === 0
-      ) {
+      @if (budgetLineItems().length === 0 && transactionItems().length === 0) {
         <ng-container *ngTemplateOutlet="emptyState" />
       } @else {
         <div class="space-y-4">
@@ -213,15 +203,15 @@ export function budgetDetailPanelLayout(
             }
           }
 
-          @if (freeTransactionItems().length > 0) {
+          @if (transactionItems().length > 0) {
             <pulpe-budget-grid-section
               [title]="'budget.freeTransactions' | transloco"
               [foldKey]="foldScope() + ':budget.freeTransactions'"
               icon="receipt_long"
-              [itemCount]="freeTransactionItems().length"
+              [itemCount]="transactionItems().length"
               data-testid="free-transactions-section"
             >
-              @for (item of freeTransactionItems(); track item.data.id) {
+              @for (item of transactionItems(); track item.data.id) {
                 <ng-container
                   *ngTemplateOutlet="
                     desktopFreeTransactionCard;
@@ -260,7 +250,6 @@ export function budgetDetailPanelLayout(
       <mat-card
         appearance="outlined"
         class="mb-3 min-h-[120px] border-dashed bg-surface"
-        [class.opacity-60]="item.metadata.isLoading"
         [attr.data-testid]="'transaction-card-' + item.data.id"
       >
         <mat-card-content class="p-4">
@@ -359,7 +348,6 @@ export function budgetDetailPanelLayout(
         class="rounded-corner-large border border-dashed border-outline-variant p-5
                min-h-[120px] h-full flex flex-col bg-surface
                transition-opacity duration-(--pulpe-motion-fast) ease-standard"
-        [class.opacity-60]="item.metadata.isLoading"
         [attr.data-testid]="'transaction-card-' + item.data.id"
       >
         <!-- Header: Kind dot + name + menu -->
@@ -464,13 +452,8 @@ export class BudgetGrid {
   readonly budgetLineItems = input.required<BudgetLineTableItem[]>();
   /** Goal id → name for the linked-goal indicator on saving envelope tiles (PUL-12) */
   readonly savingsGoalNameById = input<Map<string, string>>(new Map());
-  readonly transactionItems = input.required<
-    {
-      data: Transaction;
-      metadata: { isLoading?: boolean; envelopeName?: string | null };
-    }[]
-  >();
-  readonly transactions = input.required<TransactionViewModel[]>();
+  /** Movements outside any forecast; the row builder already drops the others. */
+  readonly transactionItems = input.required<{ data: Transaction }[]>();
   readonly isMobile = input.required<boolean>();
   /** Separates the folded sections of the shared grid from those of each separated account. */
   readonly foldScope = input<string>('shared');
@@ -493,10 +476,6 @@ export class BudgetGrid {
   readonly postponeTransaction = output<string>();
   readonly toggleCheck = output<string>();
   readonly toggleTransactionCheck = output<string>();
-
-  protected readonly freeTransactionItems = computed(() =>
-    filterFreeTransactionItems(this.transactionItems()),
-  );
 
   protected readonly categories = computed(() =>
     groupByKind(this.budgetLineItems()),

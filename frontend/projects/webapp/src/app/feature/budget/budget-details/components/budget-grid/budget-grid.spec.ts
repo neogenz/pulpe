@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  budgetDetailPanelLayout,
-  filterFreeTransactionItems,
-  groupByKind,
-} from './budget-grid';
-import { createMockTransaction } from '../../../../../testing/mock-factories';
-import type { Transaction } from 'pulpe-shared';
+import { budgetDetailPanelLayout, groupByKind } from './budget-grid';
 import { AppCurrencyPipe } from '@core/currency';
 import {
   calculatePercentage,
@@ -19,18 +13,6 @@ import {
  * DOM-level assertions are validated through E2E tests. These unit tests cover
  * the component's pure logic via exported utility functions.
  */
-
-interface TransactionItem {
-  data: Transaction;
-  metadata: { isLoading?: boolean; envelopeName?: string | null };
-}
-
-function createTransactionItem(
-  overrides?: Parameters<typeof createMockTransaction>[0],
-  metadata: { isLoading?: boolean; envelopeName?: string | null } = {},
-): TransactionItem {
-  return { data: createMockTransaction(overrides), metadata };
-}
 
 describe('BudgetGrid', () => {
   describe('detail panel layout', () => {
@@ -53,46 +35,6 @@ describe('BudgetGrid', () => {
         enterAnimationDuration: '0ms',
         exitAnimationDuration: '160ms',
       });
-    });
-  });
-
-  describe('freeTransactionItems — AC1: "Hors enveloppes" section visibility', () => {
-    it('should return only transactions without budgetLineId', () => {
-      const items: TransactionItem[] = [
-        createTransactionItem({
-          id: 'free-tx-1',
-          budgetLineId: null,
-          kind: 'expense',
-          name: 'Café',
-          amount: 450,
-        }),
-        createTransactionItem({
-          id: 'alloc-tx-1',
-          budgetLineId: 'line-1',
-          kind: 'expense',
-          name: 'Loyer',
-          amount: 1500,
-        }),
-      ];
-
-      const result = filterFreeTransactionItems(items);
-
-      expect(result).toHaveLength(1);
-      expect(result[0].data.id).toBe('free-tx-1');
-      expect(result[0].data.budgetLineId).toBeNull();
-    });
-
-    it('should return empty when all transactions are allocated', () => {
-      const items: TransactionItem[] = [
-        createTransactionItem({ id: 'a1', budgetLineId: 'line-1' }),
-        createTransactionItem({ id: 'a2', budgetLineId: 'line-2' }),
-      ];
-
-      expect(filterFreeTransactionItems(items)).toHaveLength(0);
-    });
-
-    it('should return empty when no transactions exist', () => {
-      expect(filterFreeTransactionItems([])).toHaveLength(0);
     });
   });
 

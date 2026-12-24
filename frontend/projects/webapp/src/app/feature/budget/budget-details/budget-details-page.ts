@@ -6,7 +6,6 @@ import {
   input,
   computed,
   effect,
-  isDevMode,
 } from '@angular/core';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { formatLocalDate } from '@core/date/format-local-date';
@@ -14,12 +13,10 @@ import type { CheckTarget } from '@pattern/reconcile-accounts/reconcile-accounts
 import { ReconcileAccountsDialogService } from '@pattern/reconcile-accounts/reconcile-accounts-dialog.service';
 import { Router } from '@angular/router';
 import { v4 as uuidv4 } from 'uuid';
-import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { DatePipe } from '@angular/common';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LoadingIndicator } from '@core/loading/loading-indicator';
 import { BreadcrumbState } from '@core/shell/breadcrumb-state';
@@ -40,7 +37,6 @@ import {
   submitSpreadWithRetry,
 } from './utils/budget-details-snackbar.utils';
 import {
-  CURRENCY_METADATA,
   type BudgetDeletionImpact,
   formatBudgetPeriod,
   transactionCreateSchema,
@@ -51,11 +47,9 @@ import { UserSettingsStore } from '@core/user-settings';
 @Component({
   selector: 'pulpe-budget-details-page',
   imports: [
-    MatCardModule,
     MatIconModule,
     MatButtonModule,
     MatMenuModule,
-    DatePipe,
     TranslocoPipe,
     BudgetItemsContainer,
     BudgetFinancialOverview,
@@ -78,7 +72,6 @@ import { UserSettingsStore } from '@core/user-settings';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class BudgetDetailsPage {
-  protected readonly isDevMode = isDevMode();
   protected readonly store = inject(BudgetDetailsStore);
   protected readonly userSettingsStore = inject(UserSettingsStore);
   readonly #router = inject(Router);
@@ -92,9 +85,6 @@ export default class BudgetDetailsPage {
   readonly #breakpoints = inject(BreakpointObserver);
   #isDeletingMonth = false;
 
-  protected readonly dateLocale = computed(
-    () => CURRENCY_METADATA[this.userSettingsStore.currency()].locale,
-  );
   protected readonly dateFnsLocale = computed(() =>
     dateFnsLocaleFor(
       this.userSettingsStore.locale(),

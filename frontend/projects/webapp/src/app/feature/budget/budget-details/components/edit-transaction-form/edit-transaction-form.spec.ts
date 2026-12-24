@@ -33,6 +33,7 @@ import type {
   Transaction,
 } from 'pulpe-shared';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { endOfMonth, startOfMonth } from 'date-fns';
 
 const TAG_ID = '00000000-0000-4000-8000-0000000000f1';
 
@@ -78,37 +79,13 @@ describe('EditTransactionForm', () => {
       ],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(EditTransactionForm);
+    fixture = createForm();
     component = fixture.componentInstance;
     setTestInput(component.transaction, makeTransaction());
     fixture.detectChanges();
   });
 
-  describe('Component Structure', () => {
-    it('should have required properties defined', () => {
-      expect(component.transaction).toBeDefined();
-      expect(typeof component.transaction).toBe('function');
-
-      expect(component.updateTransaction).toBeDefined();
-      expect(typeof component.updateTransaction.emit).toBe('function');
-      expect(component.cancelEdit).toBeDefined();
-      expect(typeof component.cancelEdit.emit).toBe('function');
-
-      expect(component.isUpdating).toBeDefined();
-      expect(typeof component.isUpdating).toBe('function');
-      expect(component.isUpdating()).toBe(false);
-    });
-
-    it('should expose transactionForm signal-form', () => {
-      const tf = component['transactionForm'];
-      expect(tf).toBeDefined();
-      expect(tf.name).toBeDefined();
-      expect(tf.money).toBeDefined();
-      expect(tf.kind).toBeDefined();
-      expect(tf.transactionDate).toBeDefined();
-      expect(tf.tagIds).toBeDefined();
-    });
-
+  describe('Field Validators', () => {
     it('should have proper field validators', () => {
       component['model'].update((m) => ({ ...m, name: '' }));
       expect(
@@ -328,36 +305,12 @@ describe('EditTransactionForm', () => {
       fixture.detectChanges();
     });
 
-    it('should default to current month bounds', () => {
-      const now = new Date();
-      component['model'].update((m) => ({ ...m, transactionDate: now }));
-
-      expect(
-        component['transactionForm']
-          .transactionDate()
-          .errors()
-          .some((e) => e.kind === 'dateOutOfRange'),
-      ).toBe(false);
-    });
-
-    it('should reject dates outside current month when no custom bounds', () => {
-      const lastYear = new Date(new Date().getFullYear() - 1, 0, 15);
-      component['model'].update((m) => ({ ...m, transactionDate: lastYear }));
-
-      expect(
-        component['transactionForm']
-          .transactionDate()
-          .errors()
-          .some((e) => e.kind === 'dateOutOfRange'),
-      ).toBe(true);
-    });
-
     it('should validate against custom min/max when signal inputs are provided', () => {
       const customMin = new Date(2024, 0, 1);
       const customMax = new Date(2024, 0, 31);
 
-      setTestInput(component.minDateInput, customMin);
-      setTestInput(component.maxDateInput, customMax);
+      setTestInput(component.minDate, customMin);
+      setTestInput(component.maxDate, customMax);
 
       component['model'].update((m) => ({
         ...m,
@@ -383,8 +336,8 @@ describe('EditTransactionForm', () => {
     });
 
     it('should re-validate when bounds change (signal-forms tracks signals natively)', () => {
-      setTestInput(component.minDateInput, new Date(2024, 0, 1));
-      setTestInput(component.maxDateInput, new Date(2024, 0, 31));
+      setTestInput(component.minDate, new Date(2024, 0, 1));
+      setTestInput(component.maxDate, new Date(2024, 0, 31));
 
       component['model'].update((m) => ({
         ...m,
@@ -397,8 +350,8 @@ describe('EditTransactionForm', () => {
           .some((e) => e.kind === 'dateOutOfRange'),
       ).toBe(false);
 
-      setTestInput(component.minDateInput, new Date(2024, 1, 1));
-      setTestInput(component.maxDateInput, new Date(2024, 1, 29));
+      setTestInput(component.minDate, new Date(2024, 1, 1));
+      setTestInput(component.maxDate, new Date(2024, 1, 29));
 
       expect(
         component['transactionForm']
@@ -409,14 +362,8 @@ describe('EditTransactionForm', () => {
     });
   });
 
-  describe('hiddenFields', () => {
-    it('should default to empty array (no hidden fields)', () => {
-      expect(component.hiddenFields()).toEqual([]);
-      expect(component['isFieldHidden']('kind')).toBe(false);
-      expect(component['isFieldHidden']('tags')).toBe(false);
-    });
-
-    it('should still emit original values for hidden fields on submit', async () => {
+  describe('fields the form does not show', () => {
+    it('should send the original kind back on save', async () => {
       const converter = TestBed.inject(CurrencyConverterService) as unknown as {
         convertWithMetadata: ReturnType<typeof vi.fn>;
       };
@@ -458,6 +405,15 @@ interface SettingsMock {
 }
 interface ConverterMock {
   convertWithMetadata: ReturnType<typeof vi.fn>;
+}
+
+/** The dialog always gives the budget period; the current month stands for it here. */
+function createForm() {
+  const fixture = TestBed.createComponent(EditTransactionForm);
+  const now = new Date();
+  setTestInput(fixture.componentInstance.minDate, startOfMonth(now));
+  setTestInput(fixture.componentInstance.maxDate, endOfMonth(now));
+  return fixture;
 }
 
 function makeTransaction(overrides: Partial<Transaction> = {}): Transaction {
@@ -504,7 +460,7 @@ function configureForm({ userCurrency }: { userCurrency: SupportedCurrency }) {
     ],
   });
 
-  const fixture = TestBed.createComponent(EditTransactionForm);
+  const fixture = createForm();
   const component = fixture.componentInstance;
   return { fixture, component, converter, settings };
 }
@@ -785,7 +741,7 @@ describe('EditTransactionForm account field (PUL-378)', () => {
         },
       ],
     }).compileComponents();
-    const fixture = TestBed.createComponent(EditTransactionForm);
+    const fixture = createForm();
     setTestInput(fixture.componentInstance.transaction, transaction);
     fixture.detectChanges();
     await fixture.whenStable();

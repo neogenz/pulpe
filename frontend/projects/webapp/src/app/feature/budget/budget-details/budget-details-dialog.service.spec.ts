@@ -58,7 +58,8 @@ describe('BudgetDetailsDialogService', () => {
       expect.objectContaining({
         data: expect.objectContaining({
           transaction,
-          hiddenFields: ['kind'],
+          minDate: new Date(2026, 6, 1),
+          maxDate: new Date(2026, 6, 31, 23, 59, 59, 999),
           submit,
         }),
       }),

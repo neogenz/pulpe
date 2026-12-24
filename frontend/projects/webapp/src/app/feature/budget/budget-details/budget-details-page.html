@@ -155,59 +155,7 @@
     <mat-icon aria-hidden="true">add</mat-icon>
     {{ 'budget.addForecast' | transloco }}
   </button>
-
-  @if (isDevMode) {
-  <!-- Budget Info Card -->
-  <mat-card appearance="outlined">
-    <mat-card-header>
-      <div mat-card-avatar>
-        <div
-          class="flex justify-center items-center size-11 bg-primary-container rounded-full"
-        >
-          <mat-icon class="text-on-primary-container">calendar_month</mat-icon>
-        </div>
-      </div>
-      <mat-card-title>{{ 'budget.periodInfo' | transloco }}</mat-card-title>
-      <mat-card-subtitle
-        >{{ 'budget.periodDetails' | transloco }}</mat-card-subtitle
-      >
-    </mat-card-header>
-    <mat-card-content>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-        <div>
-          <div class="text-label-medium text-on-surface-variant">
-            {{ 'budget.period' | transloco }}
-          </div>
-          <p class="text-body-large">{{ displayName() }}</p>
-        </div>
-        <div>
-          <div class="text-label-medium text-on-surface-variant">
-            {{ 'budget.createdAt' | transloco }}
-          </div>
-          <p class="text-body-large">
-            {{ budget.createdAt | date: 'short' : undefined : dateLocale() }}
-          </p>
-        </div>
-        <div>
-          <div class="text-label-medium text-on-surface-variant">
-            {{ 'budget.lastModified' | transloco }}
-          </div>
-          <p class="text-body-large">
-            {{ budget.updatedAt | date: 'short' : undefined : dateLocale() }}
-          </p>
-        </div>
-        <div>
-          <div class="text-label-medium text-on-surface-variant">
-            {{ 'budget.budgetId' | transloco }}
-          </div>
-          <p class="text-body-small font-mono text-on-surface-variant">
-            {{ budget.id }}
-          </p>
-        </div>
-      </div>
-    </mat-card-content>
-  </mat-card>
-  } } @else {
+  } @else {
   <div class="flex justify-center items-center h-full">
     <p class="text-body-large">{{ 'budget.notFound' | transloco }}</p>
   </div>

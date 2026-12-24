@@ -239,12 +239,7 @@ import { BudgetDetailsDialogService } from '../../budget-details-dialog.service'
           *matRowDef="let row; columns: displayedColumns"
           class="hover:bg-surface-container-low transition-opacity"
           [class.cursor-pointer]="row.metadata?.itemType === 'budget_line'"
-          [class.opacity-50]="row.metadata?.isLoading"
-          [class.pointer-events-none]="row.metadata?.isLoading"
           [class.line-through]="row.data?.checkedAt"
-          [class.bg-surface-container-lowest]="
-            row.metadata?.isNestedUnderEnvelope
-          "
           [attr.data-testid]="'budget-line-' + row.metadata?.displayName"
           (click)="viewLineDetail(row, $event)"
         ></tr>
