@@ -75,7 +75,7 @@ final class SavingsGoalIntervalUITests: XCTestCase {
         let name = app.textFields["savingsGoalNameField"]
         XCTAssertTrue(name.waitForExistence(timeout: 10))
         name.tap()
-        name.typeText("Coussin de sécurité")
+        app.enter("Coussin de sécurité", in: name)
         app.buttons["keyboardDismissButton"].tap()
 
         let create = app.buttons["savingsGoalFormSubmit"]
@@ -129,7 +129,7 @@ final class SavingsGoalIntervalUITests: XCTestCase {
         let name = app.textFields["savingsGoalNameField"]
         XCTAssertTrue(name.waitForExistence(timeout: 10))
         name.tap()
-        name.typeText("Projet accessible")
+        app.enter("Projet accessible", in: name)
         app.buttons["keyboardDismissButton"].tap()
 
         let create = app.buttons["savingsGoalFormSubmit"]

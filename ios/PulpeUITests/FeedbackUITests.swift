@@ -48,11 +48,10 @@ final class FeedbackUITests: XCTestCase {
         let comment = app.textFields["feedbackComment"]
         let keyboard = try openKeyboard(on: comment)
         XCTAssertEqual(comment.label, "Commentaire facultatif")
-        // Before typing: `typeText` hides the on-screen keyboard, as a hardware one does.
+        app.enter("Clair 😀 et utile", in: comment)
+        // Closed before the audit, which would otherwise judge Apple's keyboard too.
         app.staticTexts["Commentaire facultatif"].press(forDuration: 0.05, thenDragTo: submit)
         XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5), app.debugDescription)
-        _ = try openKeyboard(on: comment)
-        comment.typeText("Clair 😀 et utile")
         XCTAssertEqual(comment.value as? String, "Clair 😀 et utile")
 
         scrollUntilHittable(submit)

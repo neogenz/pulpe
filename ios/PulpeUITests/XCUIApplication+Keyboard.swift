@@ -12,4 +12,11 @@ extension XCUIApplication {
         }
         throw XCTSkip("The keyboard stayed under the screen: is a hardware keyboard connected?")
     }
+
+    /// `typeText` sends the on-screen keyboard away, and iOS brings it back a second later: every
+    /// button moves meanwhile, and a touch aimed before its return lands on a key.
+    func enter(_ text: String, in field: XCUIElement) {
+        field.typeText(text)
+        _ = keyboards.firstMatch.wait(for: \.isHittable, toEqual: true, timeout: 5)
+    }
 }

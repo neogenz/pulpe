@@ -26,7 +26,7 @@ final class SuggestionUITests: XCTestCase {
         XCTAssertFalse(send.isEnabled)
         let field = app.textFields["suggestionMessage"]
         field.tap()
-        field.typeText("Comment exporter mes budgets ?")
+        app.enter("Comment exporter mes budgets ?", in: field)
         XCTAssertTrue(send.isEnabled)
         send.tap()
 
@@ -55,9 +55,7 @@ final class SuggestionUITests: XCTestCase {
         let field = app.textFields["suggestionMessage"]
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 10), app.debugDescription)
-        field.typeText("Clair 😀 et utile")
-        // `typeText` sends the keyboard away and iOS can bring it back: the button moves meanwhile.
-        _ = try app.openKeyboard(on: field)
+        app.enter("Clair 😀 et utile", in: field)
 
         app.buttons["suggestionSend"].tap()
         let error = app.descendants(matching: .any)["suggestionError"].firstMatch
