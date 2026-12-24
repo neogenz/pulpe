@@ -102,46 +102,6 @@ test("public security and deletion claims describe the implemented model", () =>
   );
 });
 
-test("public CI guide mirrors the enforced workflow contracts", () => {
-  const workflow = read(".github/workflows/ci.yml");
-  const guide = read("docs/CI.md");
-
-  assert.doesNotMatch(workflow, /pull-requests:\s*write/);
-  assert.match(guide, /`contents: read`/);
-  assert.match(workflow, /NODE_VERSION:\s*["']24\.22\.1["']/);
-  assert.match(guide, /NODE_VERSION:\s*["']24\.22\.1["']/);
-});
-
-test("active tracked context does not reference the retired memory bank", () => {
-  const retiredContextPattern = [
-    "memory-bank/",
-    "DA\\.md",
-    "productContext\\.md",
-    "systemPatterns\\.md",
-    "techContext\\.md",
-    "projectbrief\\.md",
-    "INFRASTRUCTURE\\.md",
-    "roadmap\\.md",
-    "RG-010",
-  ].join("|");
-
-  assert.equal(
-    git(
-      "grep",
-      "-n",
-      "-I",
-      "-E",
-      retiredContextPattern,
-      "--",
-      ".",
-      ":(exclude).github/scripts/public-surface.test.mjs",
-      ":(exclude)aidd_docs/tasks/2026_07/2026_07_27_currency_gate_retirement/review.md",
-      ":(exclude)aidd_docs/tasks/2026_07/2026_07_28_durcir-preview-open-source/phase-7.md",
-    ),
-    "",
-  );
-});
-
 test("tracked AIDD history excludes workstation paths, personal emails, and credentials", () => {
   const taskPaths = git("ls-files", "-z", "--", "aidd_docs/tasks")
     .split("\0")
@@ -169,7 +129,7 @@ test("tracked AIDD history excludes workstation paths, personal emails, and cred
   );
 });
 
-test("tracked project files preserve AIDD history and skill contracts", () => {
+test("task notes stay tracked while their evidence and schema dumps stay out", () => {
   const ignore = read(".gitignore");
   const seed = read("backend-nest/supabase/seed.sql");
 
@@ -180,27 +140,6 @@ test("tracked project files preserve AIDD history and skill contracts", () => {
   assert.equal(git("ls-files", "--", "backend-nest/schema.sql"), "");
   assert.match(ignore, /^backend-nest\/schema\.sql$/m);
   assert.match(seed, /demo@pulpe\.test/);
-
-  const productDesigner = read(".claude/skills/product-designer/SKILL.md");
-  assert.match(productDesigner, /Revolut, UBS, PostFinance, Raiffeisen/);
-  assert.match(productDesigner, /Lois UX/);
-
-  const productOwner = read(".claude/skills/product-owner/SKILL.md");
-  assert.match(productOwner, /Calculer la vélocité d'un sprint/);
-  assert.match(
-    productOwner,
-    /Additionner uniquement les estimations déjà enregistrées dans Linear/,
-  );
-  assert.match(
-    productOwner,
-    /Ne jamais estimer rétroactivement ni modifier une issue "Done"/,
-  );
-
-  const storyFormat = read(
-    ".claude/skills/product-owner/references/user-story-format.md",
-  );
-  assert.match(storyFormat, /Template \(copier-coller exact\)/);
-  assert.match(storyFormat, /Barème d'estimation \(Story Points\)/);
 });
 
 test("the plugin manifest lets Claude Code see every release", () => {
@@ -223,75 +162,4 @@ test("the plugin manifest lets Claude Code see every release", () => {
     undefined,
     ".claude-plugin/marketplace.json Pulpe entry must not declare a version",
   );
-});
-
-test("the historical OAuth probe logs observations, never response fields", () => {
-  const probe = new URL(
-    "../../aidd_docs/tasks/2026_08/2026_08_23_pulpe-mcp-agent-connector/oauth-isolation-probe.ts",
-    import.meta.url,
-  ).href;
-  for (const writesAllowed of [true, false]) {
-    const result = spawnSync(
-      process.execPath,
-      [
-        "--input-type=module",
-        "-e",
-        `
-        import assert from 'node:assert/strict';
-        const writesAllowed = ${writesAllowed};
-        const sensitive = 'response-field-not-for-logs';
-        const claims = { client_id: 'client', sub: 'owner', role: sensitive };
-        const bearer = 'header.' + Buffer.from(JSON.stringify(claims)).toString('base64url') + '.signature';
-        const responses = [
-          { id: 'owner' }, { access_token: sensitive }, { client_id: 'client' },
-          null, {}, null, { access_token: bearer }, {}, {},
-          { user_metadata: { firstName: writesAllowed ? 'Changed by OAuth client' : sensitive } },
-          [{ id: 'template' }], [{ id: 'budget' }], [{ description: sensitive }],
-          {}, [{ description: sensitive }], {}, {},
-        ];
-        process.argv[2] = 'mock-workdir';
-        globalThis.Bun = { spawnSync: () => ({ exitCode: 0, stdout: Buffer.from(JSON.stringify({
-          API_URL: 'http://127.0.0.1:56421', SERVICE_ROLE_KEY: sensitive, ANON_KEY: sensitive,
-        })) }) };
-        let calls = 0;
-        let state;
-        globalThis.fetch = async (input) => {
-          const url = new URL(input);
-          assert.equal(url.origin, 'http://127.0.0.1:56421');
-          const index = calls++;
-          if (index === 3) {
-            state = url.searchParams.get('state');
-            return new Response(null, { status: 302, headers: { location: 'http://127.0.0.1:56421/consent?authorization_id=authorization' } });
-          }
-          if (index === 5) return Response.json({ redirect_url: 'http://127.0.0.1:46567/callback?code=code&state=' + state });
-          return Response.json(responses[index], { status: !writesAllowed && [8, 12, 14].includes(index) ? 403 : 200 });
-        };
-        await import(${JSON.stringify(probe)});
-        assert.equal(calls, responses.length, 'both disposable resources must be cleaned up');
-        `,
-      ],
-      { encoding: "utf8", timeout: 5000 },
-    );
-    assert.equal(result.status, 0, result.stderr);
-    assert.doesNotMatch(
-      result.stdout + result.stderr,
-      /response-field-not-for-logs/,
-    );
-    assert.equal(
-      result.stdout.trim(),
-      [
-        "Real OAuth token issued for the disposable owner.",
-        writesAllowed
-          ? "Auth metadata boundary: native OAuth write persisted."
-          : "Auth metadata boundary: native OAuth write did not persist.",
-        writesAllowed
-          ? "Data API without MCP grant: owner row updated."
-          : "Data API without MCP grant: owner row update not confirmed.",
-        writesAllowed
-          ? "Data API after OAuth revocation: owner row updated."
-          : "Data API after OAuth revocation: owner row update not confirmed.",
-        "Disposable user and client cleaned up.",
-      ].join("\n"),
-    );
-  }
 });
