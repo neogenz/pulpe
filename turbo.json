@@ -104,6 +104,10 @@
         "format"
       ],
       "cache": false
+    },
+    "backend-nest#quality:fix": {
+      "dependsOn": ["^build"],
+      "cache": false
     }
   }
 }
