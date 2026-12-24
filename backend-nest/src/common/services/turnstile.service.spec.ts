@@ -144,14 +144,6 @@ describe('TurnstileService', () => {
         expect(fetchMock).not.toHaveBeenCalled();
       });
 
-      it('should return false if secret key is missing', async () => {
-        const module = await createTestingModule('production', '');
-        const serviceNoSecret = module.get<TurnstileService>(TurnstileService);
-        const result = await serviceNoSecret.verify('valid-token');
-        expect(result).toBe(false);
-        expect(fetchMock).not.toHaveBeenCalled();
-      });
-
       it('should call Cloudflare API with correct parameters', async () => {
         fetchMock.mockResolvedValueOnce({
           json: async () => ({ success: true, hostname: 'example.com' }),

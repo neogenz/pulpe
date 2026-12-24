@@ -482,7 +482,6 @@ describe('Environment Validation', () => {
         }),
       ).toEqual({
         mode: 'detailed',
-        debugRequested: true,
         productionLocked: false,
       });
       expect(
@@ -492,7 +491,6 @@ describe('Environment Validation', () => {
         }),
       ).toEqual({
         mode: 'detailed',
-        debugRequested: true,
         productionLocked: false,
       });
     });
@@ -512,7 +510,6 @@ describe('Environment Validation', () => {
       ]) {
         expect(resolveHttpLoggingDecision(config)).toEqual({
           mode: 'standard',
-          debugRequested: true,
           productionLocked: true,
         });
       }

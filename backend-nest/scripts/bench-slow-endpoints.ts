@@ -156,7 +156,6 @@ async function measureAtLatency(
       NODE_ENV: 'development', // as `bun run dev` sets it
       PORT: String(PORT),
       SUPABASE_SIMULATED_LATENCY_MS: String(latencyMs),
-      DELAY_MS: '0',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SEMVER_PATTERN, isVersionAtMost } from '@common/utils/semver-compare';
+import { SEMVER_PATTERN, compareSemver } from '@common/utils/semver-compare';
 
 const envSchema = z
   .object({
@@ -174,7 +174,7 @@ const envSchema = z
   })
   .refine(
     (env) =>
-      isVersionAtMost(env.MIN_ANDROID_VERSION, env.LATEST_ANDROID_VERSION),
+      compareSemver(env.MIN_ANDROID_VERSION, env.LATEST_ANDROID_VERSION) <= 0,
     {
       message: 'LATEST_ANDROID_VERSION must be >= MIN_ANDROID_VERSION',
       path: ['LATEST_ANDROID_VERSION'],
@@ -220,7 +220,6 @@ interface HttpLoggingEnvironment {
 
 export interface HttpLoggingDecision {
   readonly mode: 'standard' | 'detailed';
-  readonly debugRequested: boolean;
   readonly productionLocked: boolean;
 }
 
@@ -242,7 +241,6 @@ export function resolveHttpLoggingDecision(
       debugRequested && supportsDetailedLogs && !productionLocked
         ? 'detailed'
         : 'standard',
-    debugRequested,
     productionLocked: debugRequested && productionLocked,
   };
 }

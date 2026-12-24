@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
-import { SEMVER_PATTERN, isVersionAtMost } from '@common/utils/semver-compare';
+import { SEMVER_PATTERN, compareSemver } from '@common/utils/semver-compare';
 
 const APP_STORE_LOOKUP_URL = 'https://itunes.apple.com/lookup';
 // Apple answers the country-less lookup from a staler cache: on 2026-08-23 it still
@@ -64,7 +64,7 @@ export class IosVersionGateService implements OnApplicationBootstrap {
     const configuredMin = this.configService.get<string>('MIN_IOS_VERSION')!;
     const latestVersion = this.#resolveLatestVersion();
 
-    if (isVersionAtMost(configuredMin, latestVersion)) {
+    if (compareSemver(configuredMin, latestVersion) <= 0) {
       return { minVersion: configuredMin, latestVersion };
     }
 
@@ -77,7 +77,7 @@ export class IosVersionGateService implements OnApplicationBootstrap {
     if (!this.#publishedVersion) {
       return configured;
     }
-    return isVersionAtMost(this.#publishedVersion, configured)
+    return compareSemver(this.#publishedVersion, configured) <= 0
       ? configured
       : this.#publishedVersion;
   }

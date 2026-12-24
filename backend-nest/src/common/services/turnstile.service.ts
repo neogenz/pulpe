@@ -73,11 +73,6 @@ export class TurnstileService {
       return true;
     }
 
-    if (!this.secretKey) {
-      this.logger.warn({}, 'TURNSTILE_SECRET_KEY not configured');
-      return false;
-    }
-
     return this.verifyWithCloudflare(token, ip);
   }
 
