@@ -16,6 +16,15 @@
     "target": "ES2023",
     "module": "preserve",
     "moduleResolution": "bundler",
+    "paths": {
+      "@core/*": ["./projects/webapp/src/app/core/*"],
+      "@ui/*": ["./projects/webapp/src/app/ui/*"],
+      "@features/*": ["./projects/webapp/src/app/feature/*"],
+      "@env/*": ["./projects/webapp/src/environments/*"],
+      "@layout/*": ["./projects/webapp/src/app/layout/*"],
+      "@pattern/*": ["./projects/webapp/src/app/pattern/*"],
+      "@app/*": ["./projects/webapp/src/app/*"]
+    }
   },
   "angularCompilerOptions": {
     "enableI18nLegacyMessageIdFormat": false,
