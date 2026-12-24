@@ -21,6 +21,7 @@ import {
   formatDeletionDate,
   PASSWORD_MIN_LENGTH,
   SCHEDULED_DELETION_PARAMS,
+  SIGNED_OUT_REASON_KEYS,
 } from '@core/auth';
 import { OAuthProviderButton } from '@app/pattern/oauth-provider';
 import { ROUTES } from '@core/routing/routes-constants';
@@ -233,6 +234,12 @@ export default class Login {
         this.#transloco.translate('auth.scheduledDeletion', {
           date: formatDeletionDate(date, this.#locale),
         }),
+      );
+    } else if (reason && Object.hasOwn(SIGNED_OUT_REASON_KEYS, reason)) {
+      this.errorMessage.set(
+        this.#transloco.translate(
+          SIGNED_OUT_REASON_KEYS[reason as keyof typeof SIGNED_OUT_REASON_KEYS],
+        ),
       );
     }
 

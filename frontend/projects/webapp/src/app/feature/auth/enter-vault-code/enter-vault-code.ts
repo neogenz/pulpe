@@ -6,7 +6,6 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { Dialog } from '@angular/cdk/dialog';
-import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { SpinnerComponent } from 'ngx-unicode-spinners';
@@ -20,13 +19,12 @@ import {
   EncryptionApi,
 } from '@core/encryption';
 import { isApiError } from '@core/api/api-error';
-import { AuthSessionService } from '@core/auth/auth-session.service';
 import { VAULT_CODE_LENGTH, VAULT_CODE_VALIDATORS } from '@core/auth';
 import { ROUTES } from '@core/routing/routes-constants';
 import { Logger } from '@core/logging/logger';
 import { EntryHeader } from '@ui/entry-header';
 import { ErrorAlert } from '@ui/error-alert';
-import { LogoutDialog } from '@ui/dialogs/logout-dialog';
+import { LogoutFlow } from '@pattern/logout/logout-flow';
 import { PostHogService } from '@core/analytics';
 
 @Component({
@@ -166,8 +164,7 @@ export default class EnterVaultCode {
   readonly #clientKeyService = inject(ClientKeyService);
   readonly #encryptionApi = inject(EncryptionApi);
   readonly #deriveClientKey = inject(DERIVE_CLIENT_KEY);
-  readonly #authSession = inject(AuthSessionService);
-  readonly #dialog = inject(MatDialog);
+  readonly #logoutFlow = inject(LogoutFlow);
   readonly #formBuilder = inject(FormBuilder);
   readonly #router = inject(Router);
   readonly #logger = inject(Logger);
@@ -177,7 +174,7 @@ export default class EnterVaultCode {
   protected readonly ROUTES = ROUTES;
   protected readonly VAULT_CODE_LENGTH = VAULT_CODE_LENGTH;
   protected readonly isSubmitting = signal(false);
-  protected readonly isLoggingOut = signal(false);
+  protected readonly isLoggingOut = this.#logoutFlow.isRunning;
   protected readonly errorMessage = signal('');
   protected readonly isCodeHidden = signal(true);
 
@@ -268,20 +265,7 @@ export default class EnterVaultCode {
     }
   }
 
-  protected async onLogout(): Promise<void> {
-    if (this.isLoggingOut()) return;
-
-    this.isLoggingOut.set(true);
-    this.#dialog.open(LogoutDialog, { disableClose: true });
-
-    try {
-      await this.#authSession.signOut('vault_code');
-    } catch (error) {
-      this.#logger.error('Erreur lors de la déconnexion:', error);
-    } finally {
-      this.isLoggingOut.set(false);
-    }
-
-    window.location.href = '/' + ROUTES.LOGIN;
+  protected onLogout(): Promise<void> {
+    return this.#logoutFlow.run('vault_code');
   }
 }

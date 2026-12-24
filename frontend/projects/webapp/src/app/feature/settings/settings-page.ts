@@ -25,7 +25,7 @@ import { isApiError } from '@core/api/api-error';
 import { Logger } from '@core/logging/logger';
 import { UserSettingsStore } from '@core/user-settings';
 import { AuthSessionService } from '@core/auth/auth-session.service';
-import { AuthStore } from '@core/auth';
+import { AuthStore, OPEN_LOGIN_PAGE } from '@core/auth';
 import { ClientKeyService, EncryptionApi } from '@core/encryption';
 import { ROUTES } from '@core/routing/routes-constants';
 import {
@@ -515,6 +515,7 @@ export default class SettingsPage {
   readonly #dialog = inject(MatDialog);
   readonly #router = inject(Router);
   readonly #authSession = inject(AuthSessionService);
+  readonly #openLoginPage = inject(OPEN_LOGIN_PAGE);
   readonly #clientKeyService = inject(ClientKeyService);
   readonly #encryptionApi = inject(EncryptionApi);
   readonly #authStore = inject(AuthStore);
@@ -822,7 +823,7 @@ export default class SettingsPage {
         error,
       );
     }
-    await this.#router.navigate(['/', ROUTES.LOGIN]);
+    this.#openLoginPage();
   }
 
   async #generateAndShowRecoveryKey(): Promise<void> {

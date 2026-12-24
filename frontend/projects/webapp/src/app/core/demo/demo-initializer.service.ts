@@ -107,12 +107,4 @@ export class DemoInitializerService {
       this.#isInitializing.set(false);
     }
   }
-
-  /**
-   * Exit demo mode and sign out the user
-   */
-  async exitDemoMode(): Promise<void> {
-    await this.#authSession.signOut('demo_exit');
-    this.#logger.info('Demo mode exited and user signed out');
-  }
 }

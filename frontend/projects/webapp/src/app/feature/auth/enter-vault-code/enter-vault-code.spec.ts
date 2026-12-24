@@ -1,4 +1,8 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import {
+  provideZonelessChangeDetection,
+  signal,
+  type WritableSignal,
+} from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideRouter, Router } from '@angular/router';
@@ -14,10 +18,10 @@ import {
 } from '@core/encryption';
 import { ApiError } from '@core/api/api-error';
 import { Logger } from '@core/logging/logger';
-import { AuthSessionService } from '@core/auth/auth-session.service';
 import { PostHogService } from '@core/analytics/posthog';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
+import { LogoutFlow } from '@pattern/logout/logout-flow';
 import { LogoutDialog } from '@ui/dialogs/logout-dialog';
 
 import EnterVaultCode from './enter-vault-code';
@@ -37,6 +41,10 @@ describe('EnterVaultCode', () => {
     error: ReturnType<typeof vi.fn>;
   };
   let mockPostHogService: { captureEvent: ReturnType<typeof vi.fn> };
+  let logoutFlow: {
+    run: ReturnType<typeof vi.fn>;
+    isRunning: WritableSignal<boolean>;
+  };
   let navigateSpy: ReturnType<typeof vi.fn>;
   let deriveClientKeySpy: Mock;
 
@@ -65,6 +73,8 @@ describe('EnterVaultCode', () => {
       captureEvent: vi.fn(),
     };
 
+    logoutFlow = { run: vi.fn(), isRunning: signal(false) };
+
     await TestBed.configureTestingModule({
       imports: [EnterVaultCode],
       providers: [
@@ -77,6 +87,7 @@ describe('EnterVaultCode', () => {
         { provide: EncryptionApi, useValue: mockEncryptionApi },
         { provide: Logger, useValue: mockLogger },
         { provide: PostHogService, useValue: mockPostHogService },
+        { provide: LogoutFlow, useValue: logoutFlow },
       ],
     }).compileComponents();
 
@@ -450,55 +461,19 @@ describe('EnterVaultCode', () => {
     });
   });
 
-  describe('Logout Button', () => {
-    let mockAuthSession: {
-      signOut: ReturnType<typeof vi.fn>;
-    };
+  it('should sign out from the logout button, once', async () => {
+    const button = fixture.nativeElement.querySelector(
+      '[data-testid="vault-code-logout-button"]',
+    ) as HTMLButtonElement;
 
-    beforeEach(async () => {
-      mockAuthSession = {
-        signOut: vi.fn().mockResolvedValue(undefined),
-      };
+    button.click();
+    await fixture.whenStable();
 
-      await TestBed.resetTestingModule();
-      await TestBed.configureTestingModule({
-        imports: [EnterVaultCode],
-        providers: [
-          provideZonelessChangeDetection(),
-          provideAnimationsAsync(),
-          provideRouter([]),
-          ...provideTranslocoForTest(),
-          { provide: DERIVE_CLIENT_KEY, useValue: deriveClientKeySpy },
-          { provide: ClientKeyService, useValue: mockClientKeyService },
-          { provide: EncryptionApi, useValue: mockEncryptionApi },
-          { provide: AuthSessionService, useValue: mockAuthSession },
-          { provide: Logger, useValue: mockLogger },
-        ],
-      }).compileComponents();
+    expect(logoutFlow.run).toHaveBeenCalledExactlyOnceWith('vault_code');
 
-      const logoutFixture = TestBed.createComponent(EnterVaultCode);
-      logoutFixture.detectChanges();
-      await logoutFixture.whenStable();
-
-      component = logoutFixture.componentInstance;
-      fixture = logoutFixture;
-    });
-
-    it('should call authSession.signOut when logout button is clicked', async () => {
-      vi.spyOn(window, 'location', 'get').mockReturnValue({
-        ...window.location,
-        href: '/',
-      });
-
-      const logoutButton = fixture.nativeElement.querySelector(
-        '[data-testid="vault-code-logout-button"]',
-      ) as HTMLButtonElement;
-      logoutButton.click();
-      fixture.detectChanges();
-      await fixture.whenStable();
-
-      expect(mockAuthSession.signOut).toHaveBeenCalled();
-    });
+    logoutFlow.isRunning.set(true);
+    await fixture.whenStable();
+    expect(button.disabled).toBe(true);
   });
 
   describe('Navigation Links', () => {

@@ -28,6 +28,13 @@ export const AUTH_ERROR_KEYS = {
   USER_NOT_CONNECTED: 'auth.errors.userNotConnected',
 } as const;
 
+/** What `/login?reason=…` says after a sign-out the user did not ask for. */
+export const SIGNED_OUT_REASON_KEYS = {
+  session_expired: AUTH_ERROR_KEYS.SESSION_EXPIRED,
+  refresh_failed: AUTH_ERROR_KEYS.REFRESH_FAILED,
+  account_blocked: AUTH_ERROR_KEYS.ACCOUNT_BLOCKED,
+} as const;
+
 export function formatDeletionDate(
   scheduledDeletionAt: unknown,
   locale: string,

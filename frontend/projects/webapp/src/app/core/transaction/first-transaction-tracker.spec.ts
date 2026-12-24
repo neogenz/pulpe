@@ -100,43 +100,14 @@ describe('FirstTransactionTracker', () => {
   // An entry undone right away empties the account again on the server.
   it('should not ask again once this browser recorded an entry', async () => {
     const tracker = setup();
-    tracker.recordCreated('expense', 'add_button');
-    tracker.reset();
-    transactionApi.hasTransaction$.mockClear();
+    TestBed.inject(StorageService).set(
+      STORAGE_KEYS.FIRST_TRANSACTION_RECORDED,
+      true,
+    );
 
     await tracker.load();
 
     expect(transactionApi.hasTransaction$).not.toHaveBeenCalled();
     expect(tracker.isAwaitingFirstTransaction()).toBe(false);
-  });
-
-  it('should drop an answer that arrives after a reset', async () => {
-    const previousAccount = new Subject<boolean>();
-    transactionApi.hasTransaction$.mockReturnValueOnce(previousAccount);
-    const tracker = setup();
-    const staleLoad = tracker.load();
-
-    tracker.reset();
-    previousAccount.next(false);
-    previousAccount.complete();
-    await staleLoad;
-
-    expect(tracker.isAwaitingFirstTransaction()).toBe(false);
-    transactionApi.hasTransaction$.mockReturnValue(of(true));
-    await tracker.load();
-    expect(transactionApi.hasTransaction$).toHaveBeenCalledTimes(2);
-  });
-
-  it('should ask again for the next account after a reset', async () => {
-    const tracker = setup();
-    await tracker.load();
-    TestBed.inject(StorageService).remove(
-      STORAGE_KEYS.FIRST_TRANSACTION_RECORDED,
-    );
-
-    tracker.reset();
-    await tracker.load();
-
-    expect(transactionApi.hasTransaction$).toHaveBeenCalledTimes(2);
   });
 });

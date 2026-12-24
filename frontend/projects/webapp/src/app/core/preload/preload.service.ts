@@ -1,4 +1,4 @@
-import { effect, inject, Service, signal, untracked } from '@angular/core';
+import { effect, inject, Service, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { type Budget } from 'pulpe-shared';
 import { AuthStore } from '../auth/auth-store';
@@ -24,11 +24,7 @@ export class PreloadService {
   readonly #clientKeyService = inject(ClientKeyService);
   readonly #logger = inject(Logger);
 
-  readonly #hasPreloaded = signal(false);
-
-  reset(): void {
-    this.#hasPreloaded.set(false);
-  }
+  #hasPreloaded = false;
 
   constructor() {
     effect(() => {
@@ -37,13 +33,13 @@ export class PreloadService {
         this.#clientKeyService.hasClientKey();
 
       if (!isReady) return;
-      if (untracked(this.#hasPreloaded)) {
+      if (this.#hasPreloaded) {
         // A read refused with the old key stays in error until its cache is
         // invalidated. The savings goals and the assets follow the budgets.
         untracked(() => this.#budgetApi.cache.invalidate(['budget']));
         return;
       }
-      this.#hasPreloaded.set(true);
+      this.#hasPreloaded = true;
       untracked(() => this.#preloadCriticalData());
     });
   }

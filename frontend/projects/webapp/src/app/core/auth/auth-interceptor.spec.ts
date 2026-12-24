@@ -16,6 +16,7 @@ import { firstValueFrom } from 'rxjs';
 import { authInterceptor } from './auth-interceptor';
 import { AuthSessionService } from './auth-session.service';
 import { AuthStore } from './auth-store';
+import { OPEN_LOGIN_PAGE } from './open-login-page';
 import { ApplicationConfiguration } from '../config/application-configuration';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
@@ -33,6 +34,7 @@ describe('authInterceptor', () => {
     isAuthenticated: ReturnType<typeof vi.fn>;
     session: ReturnType<typeof signal>;
   };
+  let openLoginPage: ReturnType<typeof vi.fn>;
   let refreshResolvers: ((value: boolean) => void)[];
   const backendApiUrl = signal(BACKEND_URL);
 
@@ -60,6 +62,8 @@ describe('authInterceptor', () => {
       url: '/dashboard',
     };
 
+    openLoginPage = vi.fn();
+
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
@@ -70,6 +74,7 @@ describe('authInterceptor', () => {
         { provide: AuthStore, useValue: mockAuthStore },
         { provide: ApplicationConfiguration, useValue: { backendApiUrl } },
         { provide: Router, useValue: mockRouter },
+        { provide: OPEN_LOGIN_PAGE, useValue: openLoginPage },
       ],
     });
 
@@ -170,7 +175,7 @@ describe('authInterceptor', () => {
       expect(result1).toBeInstanceOf(Error);
       expect(result2).toBeInstanceOf(Error);
       expect(mockAuthSession.signOut).toHaveBeenCalled();
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/', 'login']);
+      expect(openLoginPage).toHaveBeenCalledWith({ reason: 'session_expired' });
     });
 
     it('should redirect to login when refresh returns false', async () => {
@@ -193,7 +198,7 @@ describe('authInterceptor', () => {
 
       expect(mockAuthSession.signOut).toHaveBeenCalledTimes(1);
       expect(mockAuthSession.signOut).toHaveBeenCalledWith('session_expired');
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/', 'login']);
+      expect(openLoginPage).toHaveBeenCalledWith({ reason: 'session_expired' });
       expect(result).toBeInstanceOf(Error);
     });
 
@@ -215,6 +220,7 @@ describe('authInterceptor', () => {
 
       expect(mockAuthSession.signOut).toHaveBeenCalledTimes(1);
       expect(mockAuthSession.signOut).toHaveBeenCalledWith('refresh_failed');
+      expect(openLoginPage).toHaveBeenCalledWith({ reason: 'refresh_failed' });
       expect(error).toBeInstanceOf(Error);
     });
   });
@@ -307,7 +313,7 @@ describe('authInterceptor', () => {
       const error = await result;
 
       expect(mockAuthSession.signOut).toHaveBeenCalledWith('account_blocked');
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/', 'login']);
+      expect(openLoginPage).toHaveBeenCalledWith({ reason: 'account_blocked' });
       expect(error).toBeInstanceOf(Error);
     });
 
@@ -328,7 +334,7 @@ describe('authInterceptor', () => {
       const error = await result;
 
       expect(mockAuthSession.signOut).toHaveBeenCalledWith('account_blocked');
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/', 'login']);
+      expect(openLoginPage).toHaveBeenCalledWith({ reason: 'account_blocked' });
       expect(error).toBeInstanceOf(Error);
     });
   });
@@ -399,9 +405,6 @@ describe('authInterceptor', () => {
       expect(error.status).toBe(500);
     });
 
-    // A sibling tab signing out globally leaves this tab with no session, so a
-    // 401 arrives with nothing to refresh. Letting it through stranded the user
-    // on a feature's error card whose only action re-issued the same 401.
     it('should redirect to login on 401 when user is not authenticated', async () => {
       mockAuthStore.isAuthenticated.mockReturnValue(false);
 
@@ -419,8 +422,6 @@ describe('authInterceptor', () => {
 
       expect(mockAuthSession.refreshSession).not.toHaveBeenCalled();
       expect(mockRouter.navigate).toHaveBeenCalledWith(['/', 'login']);
-      // Signing out is global in this app, so it would revoke the phone's
-      // session on the way out of a tab that is already signed out.
       expect(mockAuthSession.signOut).not.toHaveBeenCalled();
       expect(error.status).toBe(401);
     });

@@ -78,6 +78,17 @@ describe('Login', () => {
     });
   });
 
+  it.each([
+    ['session_expired', 'Ta session a expiré — reconnecte-toi'],
+    ['refresh_failed', 'Reconnexion impossible — réessaie'],
+    ['account_blocked', 'Ton compte est en cours de suppression.'],
+    ['toString', ''],
+  ])('should say why the account was signed out: %s', async (reason, text) => {
+    await setupComponent({ reason });
+
+    expect(component['errorMessage']()).toBe(text);
+  });
+
   describe('Scheduled deletion query params', () => {
     it('should set harmonized error message with Swiss date when reason=scheduled-deletion', async () => {
       await setupComponent({

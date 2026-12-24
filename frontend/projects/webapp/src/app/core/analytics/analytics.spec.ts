@@ -201,7 +201,7 @@ describe('User consent and tracking behavior', () => {
   });
 
   describe('when a user logs out', () => {
-    it('should stop tracking but leave PostHog reset to AuthCleanupService', () => {
+    it('should stop tracking but leave PostHog reset to the sign-out', () => {
       // Given: User is logged in and being tracked
       TestBed.runInInjectionContext(() => {
         analyticsService.initializeAnalyticsTracking();
@@ -229,7 +229,7 @@ describe('User consent and tracking behavior', () => {
       // Flush effects to trigger the auth state change handler
       TestBed.tick();
 
-      // Then: reset() remains owned by AuthCleanupService.performCleanup()
+      // Then: reset() remains owned by AuthSessionService
       // on explicit signOut; a passive anonymous tick must not mutate SDK state.
       expect(mockPostHogService.reset).not.toHaveBeenCalled();
     });

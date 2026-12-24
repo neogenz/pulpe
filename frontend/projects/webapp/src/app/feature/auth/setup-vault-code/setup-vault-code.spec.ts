@@ -1,4 +1,8 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import {
+  provideZonelessChangeDetection,
+  signal,
+  type WritableSignal,
+} from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
@@ -18,6 +22,7 @@ import { Logger } from '@core/logging/logger';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { ANALYTICS_EVENTS, API_ERROR_CODES } from 'pulpe-shared';
 
+import { LogoutFlow } from '@pattern/logout/logout-flow';
 import SetupVaultCode from './setup-vault-code';
 
 const apiError = (code: string, status = 400) =>
@@ -27,10 +32,12 @@ describe('SetupVaultCode', () => {
   let component: SetupVaultCode;
   let fixture: ComponentFixture<SetupVaultCode>;
   let mockUpdateUser: ReturnType<typeof vi.fn>;
-  let mockSignOut: ReturnType<typeof vi.fn>;
+  let logoutFlow: {
+    run: ReturnType<typeof vi.fn>;
+    isRunning: WritableSignal<boolean>;
+  };
   let mockAuthSessionService: {
     getClient: ReturnType<typeof vi.fn>;
-    signOut: ReturnType<typeof vi.fn>;
   };
   let mockClientKeyService: {
     setDirectKey: ReturnType<typeof vi.fn>;
@@ -56,12 +63,11 @@ describe('SetupVaultCode', () => {
     };
 
     mockUpdateUser = vi.fn().mockResolvedValue({ data: {}, error: null });
-    mockSignOut = vi.fn().mockResolvedValue(undefined);
+    logoutFlow = { run: vi.fn(), isRunning: signal(false) };
     mockAuthSessionService = {
       getClient: vi.fn().mockReturnValue({
         auth: { updateUser: mockUpdateUser },
       }),
-      signOut: mockSignOut,
     };
 
     mockClientKeyService = {
@@ -112,6 +118,7 @@ describe('SetupVaultCode', () => {
         { provide: MatDialog, useValue: mockDialog },
         { provide: Logger, useValue: mockLogger },
         { provide: PostHogService, useValue: mockPostHogService },
+        { provide: LogoutFlow, useValue: logoutFlow },
       ],
     }).compileComponents();
 
@@ -503,62 +510,18 @@ describe('SetupVaultCode', () => {
     });
   });
 
-  describe('onLogout', () => {
-    it('should not proceed if already logging out', async () => {
-      component['isLoggingOut'].set(true);
+  it('should sign out from the logout button, once', async () => {
+    await fixture.whenStable();
+    const button = fixture.nativeElement.querySelector(
+      '[data-testid="setup-vault-code-logout-button"]',
+    ) as HTMLButtonElement;
 
-      await component['onLogout']();
+    button.click();
 
-      expect(mockSignOut).not.toHaveBeenCalled();
-    });
+    expect(logoutFlow.run).toHaveBeenCalledExactlyOnceWith('vault_code');
 
-    it('should set isLoggingOut to true when starting logout', async () => {
-      const promise = component['onLogout']();
-
-      expect(component['isLoggingOut']()).toBe(true);
-
-      await promise;
-    });
-
-    it('should open LogoutDialog with disableClose', async () => {
-      await component['onLogout']();
-
-      expect(mockDialog.open).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({ disableClose: true }),
-      );
-    });
-
-    it('should call authSessionService.signOut', async () => {
-      await component['onLogout']();
-
-      expect(mockSignOut).toHaveBeenCalled();
-    });
-
-    it('should reset isLoggingOut on signOut success', async () => {
-      await component['onLogout']();
-
-      expect(component['isLoggingOut']()).toBe(false);
-    });
-
-    it('should reset isLoggingOut on signOut error', async () => {
-      mockSignOut.mockRejectedValue(new Error('Logout failed'));
-
-      await component['onLogout']();
-
-      expect(component['isLoggingOut']()).toBe(false);
-    });
-
-    it('should log error when signOut fails', async () => {
-      const error = new Error('Logout failed');
-      mockSignOut.mockRejectedValue(error);
-
-      await component['onLogout']();
-
-      expect(mockLogger.error).toHaveBeenCalledWith(
-        'Erreur lors de la déconnexion:',
-        error,
-      );
-    });
+    logoutFlow.isRunning.set(true);
+    await fixture.whenStable();
+    expect(button.disabled).toBe(true);
   });
 });

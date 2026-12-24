@@ -23,7 +23,7 @@ import {
   netWorthResponse,
 } from '@app/testing/net-worth-fixtures';
 import { AuthSessionService } from '@core/auth/auth-session.service';
-import { AuthStore } from '@core/auth';
+import { AuthStore, OPEN_LOGIN_PAGE } from '@core/auth';
 import { ClientKeyService, EncryptionApi } from '@core/encryption';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { CurrencyConverterService } from '@core/currency';
@@ -56,6 +56,8 @@ describe('SettingsPage', () => {
     warn: ReturnType<typeof vi.fn>;
   };
   let mockAuthSession: { signOut: ReturnType<typeof vi.fn> };
+  let clientKey: { clear: ReturnType<typeof vi.fn> };
+  let openLoginPage: ReturnType<typeof vi.fn>;
   let mockAuthStore: {
     isOAuthOnly: ReturnType<typeof signal<boolean>>;
     isDemo: ReturnType<typeof signal<boolean>>;
@@ -107,6 +109,9 @@ describe('SettingsPage', () => {
       signOut: vi.fn().mockResolvedValue(undefined),
     };
 
+    clientKey = { clear: vi.fn() };
+    openLoginPage = vi.fn();
+
     mockAuthStore = {
       isOAuthOnly: signal(false),
       isDemo: signal(false),
@@ -157,7 +162,8 @@ describe('SettingsPage', () => {
             verifyRecoveryKey$: vi.fn().mockReturnValue(of(undefined)),
           },
         },
-        { provide: ClientKeyService, useValue: { clear: vi.fn() } },
+        { provide: ClientKeyService, useValue: clientKey },
+        { provide: OPEN_LOGIN_PAGE, useValue: openLoginPage },
         {
           provide: CurrencyConverterService,
           useValue: { fetchRate: vi.fn(), convert: vi.fn() },
@@ -262,6 +268,16 @@ describe('SettingsPage', () => {
       fixture.nativeElement.querySelector('[data-testid="pay-day-select"]')
         .textContent,
     ).toContain('1er du mois');
+  });
+
+  it('should forget the PIN key, sign out, then open the login page once the account is deleted', async () => {
+    await clickDeleteAccount();
+
+    await vi.waitFor(() => expect(openLoginPage).toHaveBeenCalledOnce());
+    expect(clientKey.clear).toHaveBeenCalledOnce();
+    expect(mockAuthSession.signOut).toHaveBeenCalledExactlyOnceWith(
+      'scheduled_deletion',
+    );
   });
 
   describe('onDeleteAccount - ApiError handling', () => {

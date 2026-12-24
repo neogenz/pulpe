@@ -33,7 +33,7 @@ import {
   RecoveryKeyDialog,
   type RecoveryKeyDialogData,
 } from '@ui/dialogs/recovery-key-dialog';
-import { LogoutDialog } from '@ui/dialogs/logout-dialog';
+import { LogoutFlow } from '@pattern/logout/logout-flow';
 import { PostHogService } from '@core/analytics';
 import { setupVaultCodeFormSchema } from './setup-vault-code-form.schema';
 import { isApiError } from '@core/api/api-error';
@@ -229,6 +229,7 @@ import { ANALYTICS_EVENTS, API_ERROR_CODES } from 'pulpe-shared';
 export default class SetupVaultCode {
   readonly #authStore = inject(AuthStore);
   readonly #authSession = inject(AuthSessionService);
+  readonly #logoutFlow = inject(LogoutFlow);
   readonly #clientKeyService = inject(ClientKeyService);
   readonly #encryptionApi = inject(EncryptionApi);
   readonly #deriveClientKey = inject(DERIVE_CLIENT_KEY);
@@ -243,7 +244,7 @@ export default class SetupVaultCode {
   protected readonly ROUTES = ROUTES;
   protected readonly VAULT_CODE_LENGTH = VAULT_CODE_LENGTH;
   protected readonly isSubmitting = signal(false);
-  protected readonly isLoggingOut = signal(false);
+  protected readonly isLoggingOut = this.#logoutFlow.isRunning;
   protected readonly errorMessage = signal('');
   protected readonly isCodeHidden = signal(true);
   protected readonly isConfirmCodeHidden = signal(true);
@@ -377,20 +378,7 @@ export default class SetupVaultCode {
     await firstValueFrom(dialogRef.afterClosed());
   }
 
-  protected async onLogout(): Promise<void> {
-    if (this.isLoggingOut()) return;
-
-    this.isLoggingOut.set(true);
-    this.#dialog.open(LogoutDialog, { disableClose: true });
-
-    try {
-      await this.#authSession.signOut('vault_code');
-    } catch (error) {
-      this.#logger.error('Erreur lors de la déconnexion:', error);
-    } finally {
-      this.isLoggingOut.set(false);
-    }
-
-    window.location.href = '/' + ROUTES.LOGIN;
+  protected onLogout(): Promise<void> {
+    return this.#logoutFlow.run('vault_code');
   }
 }

@@ -37,16 +37,12 @@ import {
 } from '@angular/router';
 import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visibility.service';
 import { PostHogService } from '@core/analytics/posthog';
-import { AuthSessionService } from '@core/auth/auth-session.service';
 import { AuthStore } from '@core/auth/auth-store';
-import { ApplicationConfiguration } from '@core/config/application-configuration';
-import { DemoInitializerService } from '@core/demo/demo-initializer.service';
 import {
   FeedbackPrompt,
   WHATS_NEW_ANNOUNCING,
 } from '@core/feedback/feedback-prompt';
 import { LoadingIndicator } from '@core/loading/loading-indicator';
-import { Logger } from '@core/logging/logger';
 import {
   ProductTourService,
   type TourPageId,
@@ -57,8 +53,8 @@ import { ROUTES } from '@core/routing/routes-constants';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { FEATURE_FLAGS } from 'pulpe-shared';
 import { ZifluxDevtoolsComponent } from 'ngx-ziflux';
+import { LogoutFlow } from '@pattern/logout/logout-flow';
 import { PulpeBreadcrumb } from '@ui/breadcrumb/breadcrumb';
-import { LogoutDialog } from '@ui/dialogs/logout-dialog';
 import { of } from 'rxjs';
 import { delay, filter, map, switchMap } from 'rxjs/operators';
 import { AboutDialog } from './about-dialog';
@@ -785,9 +781,6 @@ export default class MainLayout {
   readonly #postHog = inject(PostHogService);
   readonly #router = inject(Router);
   readonly #authStore = inject(AuthStore);
-  readonly #authSession = inject(AuthSessionService);
-  readonly #applicationConfig = inject(ApplicationConfiguration);
-  readonly #demoInitializer = inject(DemoInitializerService);
   protected readonly breadcrumbState = inject(BreadcrumbState);
   protected readonly pageActionBar = inject(PageActionBar);
   protected readonly hasBreadcrumb = computed(
@@ -798,7 +791,6 @@ export default class MainLayout {
   private readonly mainContent =
     viewChild<ElementRef<HTMLElement>>('mainContent');
   readonly #destroyRef = inject(DestroyRef);
-  readonly #logger = inject(Logger);
   readonly #dialog = inject(MatDialog);
   readonly #productTourService = inject(ProductTourService);
   readonly #document = inject(DOCUMENT);
@@ -1029,9 +1021,8 @@ export default class MainLayout {
     { initialValue: false },
   );
 
-  // State for logout process
-  readonly #isLoggingOut = signal(false);
-  readonly isLoggingOut = this.#isLoggingOut.asReadonly();
+  readonly #logoutFlow = inject(LogoutFlow);
+  readonly isLoggingOut = this.#logoutFlow.isRunning;
 
   protected readonly amountsHidden = this.#amountsVisibility.amountsHidden;
 
@@ -1102,52 +1093,11 @@ export default class MainLayout {
     }
   }
 
-  protected async onLogout(): Promise<void> {
-    if (this.#isLoggingOut()) return;
-
-    this.#isLoggingOut.set(true);
-    this.#dialog.open(LogoutDialog, { disableClose: true });
-
-    try {
-      await this.#authSession.signOut('user_initiated');
-    } catch (error) {
-      if (!this.#applicationConfig.isProduction()) {
-        this.#logger.error('Erreur lors de la déconnexion:', error);
-      }
-    } finally {
-      // Reset flag in case redirect fails or flow changes in the future
-      this.#isLoggingOut.set(false);
-    }
-
-    this.#forceLogoutRedirect();
+  protected onLogout(): Promise<void> {
+    return this.#logoutFlow.run('user_initiated');
   }
 
-  /**
-   * Exit demo mode and redirect to login
-   */
-  protected async exitDemoMode(): Promise<void> {
-    if (this.#isLoggingOut()) return;
-
-    this.#isLoggingOut.set(true);
-    this.#dialog.open(LogoutDialog, { disableClose: true });
-
-    try {
-      await this.#demoInitializer.exitDemoMode();
-    } catch (error) {
-      if (!this.#applicationConfig.isProduction()) {
-        this.#logger.error('Failed to exit demo mode', { error });
-      }
-    }
-
-    this.#forceLogoutRedirect();
-  }
-
-  /**
-   * Force redirect to login page with full page reload.
-   * Clears all in-memory state (stores, signals, resources).
-   */
-  #forceLogoutRedirect(): void {
-    this.#logger.info('Forcing logout redirect to login page');
-    window.location.href = '/' + ROUTES.LOGIN;
+  protected exitDemoMode(): Promise<void> {
+    return this.#logoutFlow.run('demo_exit');
   }
 }

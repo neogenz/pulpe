@@ -106,9 +106,4 @@ export class UserSettingsStore {
   async deleteAccount(): Promise<void> {
     await this.#api.deleteAccount();
   }
-
-  reset(): void {
-    this.#api.cache.clear();
-    this.#settingsResource.set(null);
-  }
 }

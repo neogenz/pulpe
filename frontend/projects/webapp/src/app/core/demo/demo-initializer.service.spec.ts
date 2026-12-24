@@ -255,20 +255,4 @@ describe('DemoInitializerService', () => {
       expect(mockApi.post$).toHaveBeenCalledTimes(1);
     });
   });
-
-  describe('User exits demo mode', () => {
-    it('should sign out as a demo exit', async () => {
-      await service.exitDemoMode();
-
-      expect(mockAuthSessionService.signOut).toHaveBeenCalledWith('demo_exit');
-    });
-
-    it('should handle sign out errors gracefully', async () => {
-      mockAuthSessionService.signOut.mockRejectedValue(
-        new Error('Sign out failed'),
-      );
-
-      await expect(service.exitDemoMode()).rejects.toThrow('Sign out failed');
-    });
-  });
 });
