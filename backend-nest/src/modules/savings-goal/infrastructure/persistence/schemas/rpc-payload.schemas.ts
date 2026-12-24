@@ -1,8 +1,5 @@
 import { z } from 'zod';
-import {
-  exchangeRateWirePositive,
-  supportedCurrencySchema,
-} from 'pulpe-shared';
+import { supportedCurrencySchema } from 'pulpe-shared';
 
 // ----------------------------------------------------------------------------
 // apply_savings_goal_plan_with_destinations — JSONB item shapes (PUL-12 plan apply).
@@ -53,7 +50,7 @@ export const reconcileSavingsGoalTargetDatePatchSchema = z
     original_target_amount: z.string().min(1).nullable().optional(),
     original_currency: supportedCurrencySchema.nullable().optional(),
     target_currency: supportedCurrencySchema.nullable().optional(),
-    exchange_rate: exchangeRateWirePositive.nullable().optional(),
+    exchange_rate: z.number().positive().nullable().optional(),
     initial_amount: z.string().min(1).nullable().optional(),
   })
   .strict();

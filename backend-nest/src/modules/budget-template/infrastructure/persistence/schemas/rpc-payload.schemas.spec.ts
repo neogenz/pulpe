@@ -106,21 +106,6 @@ describe('createTemplateLineRpcPayloadSchema', () => {
     expect(() => createTemplateLineRpcPayloadSchema.parse(bad)).toThrow();
   });
 
-  it('should accept PostgREST string exchange_rate "1.05000000" (PUL-182)', () => {
-    const payload = {
-      ...monoBase,
-      original_amount: VALID_CIPHERTEXT,
-      original_currency: 'EUR' as const,
-      target_currency: 'CHF' as const,
-      exchange_rate: '1.05000000',
-    };
-
-    const result = createTemplateLineRpcPayloadSchema.parse(payload);
-
-    expect(result.exchange_rate).toBe(1.05);
-    expect(typeof result.exchange_rate).toBe('number');
-  });
-
   describe('non-numeric exchange_rate (PUL-114 hardening)', () => {
     const cases: ReadonlyArray<{ label: string; value: unknown }> = [
       { label: 'boolean true', value: true },
@@ -289,21 +274,6 @@ describe('applyTemplateLineOperationsItemSchema', () => {
     const result = applyTemplateLineOperationsItemSchema.parse(payload);
 
     expect(result.amount).toBeNull();
-  });
-
-  it('should accept PostgREST string exchange_rate "1.05000000" (PUL-182)', () => {
-    const payload = {
-      ...base,
-      original_amount: VALID_CIPHERTEXT,
-      original_currency: 'EUR' as const,
-      target_currency: 'CHF' as const,
-      exchange_rate: '1.05000000',
-    };
-
-    const result = applyTemplateLineOperationsItemSchema.parse(payload);
-
-    expect(result.exchange_rate).toBe(1.05);
-    expect(typeof result.exchange_rate).toBe('number');
   });
 
   describe('non-numeric exchange_rate (PUL-114 hardening)', () => {

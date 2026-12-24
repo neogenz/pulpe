@@ -57,37 +57,18 @@ export const budgetResponseSchema = z.object({
 });
 ```
 
-## Numeric Types from Supabase
+## Numbers
 
-Supabase return `numeric` columns as strings. Pick coercion by column role:
-
-### Standard amounts — `z.coerce.number()`
-
-Amount columns where malformed input fail elsewhere (encryption, domain checks):
+PostgREST returns a `numeric` column as a JSON number, and every client sends and reads numbers. Write `z.number()` in a body or a response:
 
 ```typescript
-// Supabase numeric(12,2) comes as string "1234.56"
-amount: z.coerce.number();
-target_amount: z.coerce.number();
-ending_balance: z.coerce.number();
+exchangeRate: z.number().nullable().optional(); // read path
+exchangeRate: z.number().positive().optional(); // create path
 ```
 
-### High-precision FX / sensitive numeric wire — narrow union (NEVER `z.coerce.number()`)
+`z.coerce.number()` apply JS `Number(...)` semantics: `true` coerce to `1`, `["1.2"]` coerce to `1.2`, `null` coerce to `0`. The first two pass `.positive()` + persist as valid financial values. Use it only for a query parameter, which is text. Amounts of older read schemas still coerce: leave them, do not copy them.
 
-For `exchange_rate` + columns where wire value must be exactly `string | number` (PUL-114). `z.coerce.number()` apply JS `Number(...)` semantics — `true` coerce to `1`, `["1.2"]` coerce to `1.2`. Both pass `.positive()` + persist as valid financial values.
-
-Use canonical helpers in `shared/schemas.ts`:
-
-```typescript
-exchangeRate: exchangeRateWire.nullable().optional(); // read path
-exchangeRate: exchangeRateWirePositive.optional(); // create path
-```
-
-An amount that carries FX metadata spreads `...fxReadShape` or `...fxWriteShape` (currencies and rate) instead of repeating these fields.
-
-Defined as `z.union([z.number(), z.string().transform(...)])` — boolean + array inputs rejected at schema boundary. Tests: `shared/src/exchange-rate-coercion.spec.ts`.
-
-**Rule of thumb:** column stores multiplier/rate/ratio (FX, yield, coefficient) → narrow wire pattern. Column stores amount (validated downstream) → `z.coerce.number()` fine.
+An amount that carries FX metadata spreads `...fxReadShape` or `...fxWriteShape` (currencies and rate) instead of repeating these fields. Tests: `shared/src/exchange-rate-coercion.spec.ts`.
 
 ## ESM Import Rule
 
@@ -133,8 +114,7 @@ Turborepo handle auto with `pnpm dev` or `pnpm build`.
 
 - **Always** use Zod 4 top-level validators (`z.uuid()`, not `z.string().uuid()`)
 - **Always** infer types with `z.infer<>` — never write manual TypeScript interfaces
-- **Always** use `z.coerce.number()` for amount columns (`amount`, `ending_balance`, `target_amount`)
-- **Never** use `z.coerce.number()` for `exchange_rate` or high-precision FX wire fields — use `exchangeRateWire` / `exchangeRateWirePositive` from `schemas.ts` (PUL-114)
+- **Always** use `z.number()` for a number in a body or a response, `exchange_rate` included; `z.coerce.number()` is for query parameters
 - **Always** use `.js` extension in imports (ESM requirement)
 - **Always** build shared before other packages after schema changes
 - **Always** add JSDoc comments for business rules on schemas

@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import {
-  exchangeRateWirePositive,
   supportedCurrencySchema,
   transactionKindSchema,
   transactionRecurrenceSchema,
@@ -31,7 +30,7 @@ export const createBudgetLineSpreadItemSchema = z
     original_amount: z.string().min(1).nullable(),
     original_currency: supportedCurrencySchema.nullable(),
     target_currency: supportedCurrencySchema.nullable(),
-    exchange_rate: exchangeRateWirePositive.nullable(),
+    exchange_rate: z.number().positive().nullable(),
   })
   .strict();
 

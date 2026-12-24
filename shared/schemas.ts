@@ -82,44 +82,6 @@ export const currencyRateResponseSchema = z.object({
 export type CurrencyRateResponse = z.infer<typeof currencyRateResponseSchema>;
 
 /**
- * DUAL-READ NUMERIC WIRE FORMAT — exchange_rate
- *
- * exchange_rate is NUMERIC(18,8) in Postgres; PostgREST emits it as a string
- * so full precision survives JSON (IEEE-754 would truncate beyond ~15 digits).
- * Clients write it as a number (frontend) or string (iOS during migration).
- *
- * The union narrowing (`number | string` only) prevents JS Number() semantics
- * from silently turning booleans (true → 1) or single-element arrays
- * ([1.2] → 1.2) into valid financial values — which z.coerce.number() would.
- * Infinity and -Infinity are rejected on both branches.
- */
-export const exchangeRateWire = z.union([
-  z.number().finite(),
-  z.string().transform((value, ctx) => {
-    if (value.trim() === '') {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'Exchange rate must not be empty',
-      });
-      return z.NEVER;
-    }
-    const parsed = Number(value);
-    if (!Number.isFinite(parsed)) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'Exchange rate must be a finite number',
-      });
-      return z.NEVER;
-    }
-    return parsed;
-  }),
-]);
-
-export const exchangeRateWirePositive = exchangeRateWire.pipe(
-  z.number().positive(),
-);
-
-/**
  * BUDGET - Instance mensuelle d'un template
  *
  * - **Budget** : Instance mensuelle créée à partir d'un template, modifiable indépendamment
@@ -248,14 +210,14 @@ export type BudgetGenerateResponse = z.infer<
 const fxReadShape = {
   originalCurrency: supportedCurrencySchema.nullable().optional(),
   targetCurrency: supportedCurrencySchema.nullable().optional(),
-  exchangeRate: exchangeRateWire.nullable().optional(),
+  exchangeRate: z.number().nullable().optional(),
 };
 
 /** FX metadata of an amount, as a request sends it. */
 const fxWriteShape = {
   originalCurrency: supportedCurrencySchema.optional(),
   targetCurrency: supportedCurrencySchema.optional(),
-  exchangeRate: exchangeRateWirePositive.optional(),
+  exchangeRate: z.number().positive().optional(),
 };
 
 export const MAX_TAGS_PER_TRANSACTION = 10;
@@ -286,7 +248,6 @@ export const savingsGoalSchema = z.object({
   userId: z.uuid(),
   name: z.string().min(1).max(100).trim(),
   startDate: z.iso.date().nullable().default(null),
-  // coerce: Supabase PostgREST returns numeric(12,2) columns as strings
   targetAmount: z.coerce.number().nonnegative().nullable(),
   targetDate: z.iso.date().nullable(), // ISO date (YYYY-MM-DD)
   status: savingsGoalStatusSchema,

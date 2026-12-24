@@ -1,8 +1,5 @@
 import { z } from 'zod';
-import {
-  exchangeRateWirePositive,
-  supportedCurrencySchema,
-} from 'pulpe-shared';
+import { supportedCurrencySchema } from 'pulpe-shared';
 
 // ----------------------------------------------------------------------------
 // create_savings_goal_withdrawal / update_savings_goal_withdrawal (PUL-329)
@@ -41,7 +38,7 @@ export const createSavingsGoalWithdrawalPayloadSchema = z
     original_amount: z.string().min(1).nullable(),
     original_currency: supportedCurrencySchema.nullable(),
     target_currency: supportedCurrencySchema.nullable(),
-    exchange_rate: exchangeRateWirePositive.nullable(),
+    exchange_rate: z.number().positive().nullable(),
     kind: z.literal('income'),
     transaction_date: z.iso.datetime({ offset: true }),
     checked_at: z.iso.datetime({ offset: true }).nullable(),
@@ -64,7 +61,7 @@ export const updateSavingsGoalWithdrawalPayloadSchema = z
     original_amount: z.string().min(1).nullable().optional(),
     original_currency: supportedCurrencySchema.nullable().optional(),
     target_currency: supportedCurrencySchema.nullable().optional(),
-    exchange_rate: exchangeRateWirePositive.nullable().optional(),
+    exchange_rate: z.number().positive().nullable().optional(),
     transaction_date: z.iso.datetime({ offset: true }).optional(),
     checked_at: z.iso.datetime({ offset: true }).nullable().optional(),
   })
