@@ -24,6 +24,7 @@ test("each surface runs exactly the units that can prove it", () => {
     [["aidd_docs/memory/testing.md"], ["automation"]],
     [["ios/Pulpe/Features/Home/HomeView.swift"], ["automation", "ios"]],
     [["ios/project.yml"], ["automation", "ios"]],
+    [[".github/scripts/run-xcode-tests.sh"], ["automation", "ios"]],
     [["frontend/projects/webapp/src/app/app.ts"], ["e2e", "workspace"]],
     [["backend-nest/src/main.ts"], ["backend_db", "workspace"]],
     [["landing/app/page.tsx"], ["workspace"]],

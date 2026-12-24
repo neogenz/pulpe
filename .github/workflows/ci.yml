@@ -537,70 +537,19 @@ jobs:
           ")
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
 
+      # PulpeLocal compile l'app et le widget puis exécute PulpeTests. Un runner
+      # lent passe jusqu'à 18 min sur la seule compilation.
       - name: 🧪 Run Unit Tests
         working-directory: ios
-        env:
-          NSUnbufferedIO: "YES"
         run: |
           # Swift Testing prints this total only once every test has run.
-          ALL_TESTS_RAN='Test run with [0-9]+ tests? in [0-9]+ suites?'
-
-          # Workaround: xcodebuild hangs after tests on Xcode 26+ (actions/runner-images#13143)
-          touch test-output.log
-          # PulpeLocal compile l'app et le widget puis exécute PulpeTests.
-          xcodebuild test \
-            -scheme PulpeLocal \
+          total='Test run with [0-9]+ tests? in [0-9]+ suites?'
+          bash ../.github/scripts/run-xcode-tests.sh test-output.log 1800 \
+            "$total (passed|failed)" \
+            "\*\* TEST SUCCEEDED \*\*|$total passed" \
+            -- -scheme PulpeLocal \
             -destination 'id=${{ steps.sim.outputs.udid }}' \
-            CODE_SIGNING_ALLOWED=NO \
-            -resultBundlePath TestResults \
-            -parallel-testing-enabled NO \
-            -collect-test-diagnostics never \
-            >> test-output.log 2>&1 &
-          XCODE_PID=$!
-
-          # Live filtered output
-          tail -f test-output.log | grep --line-buffered -E '(✔|✘|Test Case|passed|failed|error:|Suite|TEST SUCCEEDED|TEST FAILED)' &
-          TAIL_PID=$!
-
-          # Wait for test completion or timeout: a slow runner spends up to 18 min on the build alone.
-          LAST_SIZE=0
-          IDLE=0
-          while kill -0 $XCODE_PID 2>/dev/null && [ $SECONDS -lt 1800 ]; do
-            if grep -q '\*\* TEST SUCCEEDED \*\*\|\*\* TEST FAILED \*\*' test-output.log 2>/dev/null; then
-              echo "📋 Tests finished, cleaning up xcodebuild..."
-              sleep 5
-              break
-            fi
-
-            # Workaround: detect xcodebuild post-test hang (Xcode 26+ #13143).
-            # If log stops growing for 60s after the last test, treat as hang.
-            CURRENT_SIZE=$(wc -c < test-output.log 2>/dev/null || echo 0)
-            if [ "$CURRENT_SIZE" = "$LAST_SIZE" ]; then
-              IDLE=$((IDLE + 10))
-              if [ "$IDLE" -ge 60 ] && grep -Eq "$ALL_TESTS_RAN (passed|failed)" test-output.log; then
-                echo "📋 No log activity for ${IDLE}s after the last test — xcodebuild hung, proceeding"
-                break
-              fi
-            else
-              IDLE=0
-              LAST_SIZE=$CURRENT_SIZE
-            fi
-
-            sleep 10
-          done
-
-          kill $TAIL_PID 2>/dev/null || true
-          kill $XCODE_PID 2>/dev/null || true
-
-          if grep -q '\*\* TEST FAILED \*\*' test-output.log; then
-            echo "❌ Tests failed"
-            exit 1
-          elif grep -Eq "\*\* TEST SUCCEEDED \*\*|$ALL_TESTS_RAN passed" test-output.log; then
-            echo "✅ All tests passed"
-          else
-            echo "❌ The run stopped before its last test"
-            exit 1
-          fi
+            -resultBundlePath TestResults
 
       - name: 📋 Show failed tests (if any)
         if: failure()
@@ -611,42 +560,17 @@ jobs:
           echo "=== LAST 50 LINES ==="
           tail -50 test-output.log
 
+      # -only-testing on a name that matches nothing is a silent success, hence
+      # the proof that both tests ran.
       - name: 🧪 Run the smoke test
         working-directory: ios
-        env:
-          NSUnbufferedIO: "YES"
         run: |
-          # Same post-test hang guard as the unit job (actions/runner-images#13143).
-          touch smoke-output.log
-          xcodebuild test \
-            -scheme PulpeUITests \
+          bash ../.github/scripts/run-xcode-tests.sh smoke-output.log 960 "" \
+            'Executed 2 tests' '\*\* TEST SUCCEEDED \*\*' \
+            -- -scheme PulpeUITests \
             -destination 'id=${{ steps.sim.outputs.udid }}' \
             -only-testing:PulpeUITests/BudgetOpensFromListUITests \
-            -only-testing:PulpeUITests/ReconcileResumeAfterLockUITests \
-            CODE_SIGNING_ALLOWED=NO \
-            -parallel-testing-enabled NO \
-            -collect-test-diagnostics never \
-            >> smoke-output.log 2>&1 &
-          XCODE_PID=$!
-          ELAPSED=0
-          while kill -0 $XCODE_PID 2>/dev/null && [ $ELAPSED -lt 960 ]; do
-            if grep -q '\*\* TEST SUCCEEDED \*\*\|\*\* TEST FAILED \*\*' smoke-output.log; then
-              sleep 5
-              break
-            fi
-            sleep 10
-            ELAPSED=$((ELAPSED + 10))
-          done
-          kill $XCODE_PID 2>/dev/null || true
-
-          grep -E 'Test Case|Executed|error:|XCTAssert|TEST (SUCCEEDED|FAILED)' smoke-output.log || true
-          # -only-testing on a name that matches nothing is a silent success: demand both runs.
-          if ! grep -q 'Executed 2 tests' smoke-output.log; then
-            echo "❌ Expected exactly two executed tests"
-            tail -40 smoke-output.log
-            exit 1
-          fi
-          grep -q '\*\* TEST SUCCEEDED \*\*' smoke-output.log
+            -only-testing:PulpeUITests/ReconcileResumeAfterLockUITests
 
       - name: 📋 Show the tree on failure
         if: failure()

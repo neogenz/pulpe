@@ -29,6 +29,8 @@ const ROUTES = [
   // frontend, backend-nest and android all compile it.
   ["shared/", FULL],
 
+  // Only the iOS job runs it.
+  [".github/scripts/run-xcode-tests.sh", ["automation", "ios"]],
   [".github/", ["automation"]],
   // Plans, reviews and project memory: no package builds or ships them. The
   // automation unit's public-surface test is the only check that reads them.
