@@ -795,7 +795,7 @@
       "summary": "Fetch the authenticated user's budgeting and display preferences.",
       "tags": ["settings", "read"],
       "complexity": "simple",
-      "filePath": "backend-nest/src/modules/user/application/get-user-settings.use-case.ts"
+      "filePath": "backend-nest/src/modules/user/infrastructure/http/user.controller.ts"
     },
     {
       "id": "step:manage-user-profile-and-settings:validate-settings",
