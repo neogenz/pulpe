@@ -140,6 +140,7 @@ Turborepo handle auto with `pnpm dev` or `pnpm build`.
 - **Always** add JSDoc comments for business rules on schemas
 - **Never** import from frontend or backend (shared is dependency-free)
 - **Never** create duplicate type definitions — schema IS the type
+- A RESPONSE field that is optional only because of deploy order becomes required once production sends it (never a request field: installed apps omit it)
 
 ## Frontend form usage
 

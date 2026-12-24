@@ -16,11 +16,11 @@ export interface EnsureBudgetsResult {
  * Resolves a budgetId for each requested period, auto-creating the missing
  * `monthly_budget` rows from the user's default template (PUL-17 Lot A).
  *
- * Each creation is its OWN short transaction (idempotent — an existing period is
- * reused, never duplicated), intentionally kept OUTSIDE the spread fan-out's
- * atomic transaction so a fan-out rollback never discards already-created
- * budgets (`lock-short-transactions`). When `templateId` is null the missing
- * periods land in `skippedMonths` and receive no budget.
+ * All missing periods are created in one transaction (idempotent — an existing
+ * period is reused, never duplicated), kept OUTSIDE the spread fan-out's one so
+ * a fan-out rollback never discards already-created budgets
+ * (`lock-short-transactions`). When `templateId` is null the missing periods
+ * land in `skippedMonths` and receive no budget.
  */
 export interface BudgetProvisioningPort {
   ensureBudgetsForPeriods(

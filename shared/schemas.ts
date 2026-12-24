@@ -622,9 +622,6 @@ export const savingsGoalProgressSchema = z.object({
 });
 export type SavingsGoalProgress = z.infer<typeof savingsGoalProgressSchema>;
 
-/** Compatibilité des consommateurs existants du contrat d'application. */
-export const MAX_PLAN_ADJUSTMENTS = MAX_SAVINGS_GOAL_PLAN_PERIODS;
-
 /**
  * Requête d'application d'un plan simulé (`POST /savings-goals/:id/plan`,
  * docs/SAVINGS.md §10.4). `monthAdjustments` = budgets matérialisés ;
@@ -640,7 +637,7 @@ export const savingsGoalPlanApplySchema = z
           amount: z.number().nonnegative(),
         }),
       )
-      .max(MAX_PLAN_ADJUSTMENTS)
+      .max(MAX_SAVINGS_GOAL_PLAN_PERIODS)
       .default([]),
     missingMonthAdjustments: z
       .array(
@@ -657,7 +654,7 @@ export const savingsGoalPlanApplySchema = z
           amount: z.number().nonnegative(),
         }),
       )
-      .max(MAX_PLAN_ADJUSTMENTS)
+      .max(MAX_SAVINGS_GOAL_PLAN_PERIODS)
       .default([]),
     /**
      * Mouvements négatifs conservés dans l'objectif, sans budget. Le montant
@@ -674,7 +671,7 @@ export const savingsGoalPlanApplySchema = z
           destination: z.enum(['goal_only', 'linked_income']).optional(),
         }),
       )
-      .max(MAX_PLAN_ADJUSTMENTS)
+      .max(MAX_SAVINGS_GOAL_PLAN_PERIODS)
       .default([]),
   })
   .refine(
@@ -1241,18 +1238,8 @@ export const budgetLineSpreadCreateSchema = z
     totalOriginalAmount: z.number().positive().optional(),
     // FX figé (RG-009), partagé par les deux modes
     ...fxWriteShape,
-    /**
-     * Clé d'idempotence OPTIONNELLE (PUL-17). Le client génère un uuid v4 stable
-     * pour CETTE intention de lissage et le rejoue à l'identique sur un retry.
-     * Le serveur l'utilise comme `spread_group_id` : un second POST avec la même
-     * clé ne crée PAS un second groupe — il rejoue et renvoie les lignes déjà
-     * créées avec le statut de la création d'origine (201 ; un replay idempotent
-     * renvoie le résultat original, à la Stripe), après avoir re-tenté le recalcul
-     * (idempotent → soigne un solde laissé
-     * périmé par un premier recalcul échoué). Absente → le serveur génère la clé
-     * comme avant (rétro-compatible : iOS/web non cassés tant qu'ils ne l'adoptent
-     * pas). Champ additif, non-breaking.
-     */
+    // Idempotency key: replaying it returns the first group, with its 201,
+    // instead of creating a second one. Absent, the server generates it.
     spreadGroupId: z.uuid().optional(),
   })
   /**
@@ -2876,8 +2863,8 @@ export type WhatsNewQuery = z.infer<typeof whatsNewQuerySchema>;
  * FEEDBACK — Private in-app feedback
  *
  * Authenticated clients submit an overall rating and may add area ratings or
- * a short comment. Identity is always derived from the access token. iOS builds
- * that predate `platform` omit it and always send `iosVersion`.
+ * a short comment. Identity is always derived from the access token. iOS does not
+ * send `platform` here (hence the `'ios'` default) and always sends `iosVersion`.
  */
 export const feedbackRatingSchema = z.number().int().min(1).max(5);
 
@@ -2972,12 +2959,11 @@ export type McpAccessMode = z.infer<typeof mcpAccessModeSchema>;
 /**
  * GET /mcp/consent/:authorizationId — the client as it registered, and
  * the host its callback (code and data) goes to, read from the stored request.
- * `redirectHost` stays optional so a web build deployed before its API still
- * opens the consent page.
+ * The page shows where the consent sends the user, so the host is required.
  */
 export const mcpConsentDetailsResponseSchema = z.object({
   clientName: z.string(),
-  redirectHost: z.string().min(1).optional(),
+  redirectHost: z.string().min(1),
 });
 export type McpConsentDetailsResponse = z.infer<
   typeof mcpConsentDetailsResponseSchema

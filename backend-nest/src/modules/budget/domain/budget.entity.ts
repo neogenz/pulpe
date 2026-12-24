@@ -46,7 +46,7 @@ export interface BudgetForRollover {
 
 /**
  * Composite read result for a single budget plus its decrypted lines + transactions.
- * Used by `find-budget-with-details`, `export-all-budgets`, and `recalculate-budget-balances`.
+ * Used by `find-budget-with-details` and `export-all-budgets`.
  */
 export interface BudgetWithRelations {
   budget: Budget;
