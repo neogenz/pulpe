@@ -459,8 +459,6 @@ const fr = {
       "Toutes les nouveautés et corrections de Pulpe. Suis les mises à jour de l’app web, iOS et Android.",
     heading: "Nouveautés",
     intro: "Les dernières mises à jour de Pulpe.",
-    // Le corps des notes de version reste en français dans les quatre langues :
-    // `data/releases.json` est lu verbatim par un test de parité du backend.
     sections: {
       features: "Nouveautés",
       fixes: "Corrections",

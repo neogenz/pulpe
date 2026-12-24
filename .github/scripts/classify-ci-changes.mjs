@@ -28,6 +28,8 @@ const ROUTES = [
   ["ios/Pulpe/Domain/Formulas/", FULL],
   // frontend, backend-nest and android all compile it.
   ["shared/", FULL],
+  // backend-nest serves it to the phone apps, and `turbo --affected` would only test landing.
+  ["landing/data/releases.json", FULL],
 
   // Only the iOS job runs it.
   [".github/scripts/run-xcode-tests.sh", ["automation", "ios"]],

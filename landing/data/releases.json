@@ -2,6 +2,7 @@
   {
     "version": "0.67.0",
     "iosVersion": "1.14.2",
+    "iosSilence": "La 1.14.2 a déjà sa feuille de nouveautés avec la 0.66.0 ; la 0.67.0 n’y ajoute que des corrections d’accessibilité, et Mon patrimoine reste en alpha pour les testeurs",
     "date": "2026-11-26",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.67.0",
     "platforms": ["web", "ios", "android"],
@@ -116,29 +117,35 @@
       "features": [
         {
           "title": "« Comparer avec mes comptes » refait",
-          "description": "Un guide en trois écrans explique la comparaison, puis tu indiques pour chaque compte ce que tu as et ce que tu dois."
+          "description": "Un guide en trois écrans explique la comparaison, puis tu indiques pour chaque compte ce que tu as et ce que tu dois.",
+          "inApp": ["ios", "android"]
         },
         {
           "title": "Écart expliqué",
-          "description": "Quand tes comptes et Pulpe ne tombent pas juste, Pulpe te propose les mouvements qui l’expliquent, même ceux du mois dernier."
+          "description": "Quand tes comptes et Pulpe ne tombent pas juste, Pulpe te propose les mouvements qui l’expliquent, même ceux du mois dernier.",
+          "inApp": ["ios", "android"]
         },
         {
           "title": "« Le calcul » depuis l’Accueil",
-          "description": "Touche le montant de l’Accueil pour voir comment Pulpe l’obtient."
+          "description": "Touche le montant de l’Accueil pour voir comment Pulpe l’obtient.",
+          "inApp": ["android"]
         },
         {
           "title": "Recherche de prévision",
-          "description": "En notant une dépense, tape quelques lettres pour retrouver la bonne prévision."
+          "description": "En notant une dépense, tape quelques lettres pour retrouver la bonne prévision.",
+          "inApp": ["android"]
         }
       ],
       "fixes": [
         {
           "title": "« Le calcul » plus clair",
-          "description": "L’épargne apparaît par son nom, et le report indique le mois d’où il vient."
+          "description": "L’épargne apparaît par son nom, et le report indique le mois d’où il vient.",
+          "inApp": ["ios"]
         },
         {
           "title": "Phrase de l’Accueil",
-          "description": "Elle se base maintenant sur ce qu’il te reste à dépenser."
+          "description": "Elle se base maintenant sur ce qu’il te reste à dépenser.",
+          "inApp": ["ios"]
         },
         {
           "title": "Grand texte",
@@ -303,7 +310,8 @@
       "fixes": [
         {
           "title": "La barre d’onglets reste visible sur Android",
-          "description": "Un mois, un objectif ou un modèle s’ouvre dans l’onglet où tu l’as touché, sans cacher la barre du bas."
+          "description": "Un mois, un objectif ou un modèle s’ouvre dans l’onglet où tu l’as touché, sans cacher la barre du bas.",
+          "inApp": ["android"]
         }
       ],
       "technical": [
@@ -625,11 +633,13 @@
       "fixes": [
         {
           "title": "Le rapprochement propose de pointer avant d’ajuster",
-          "description": "Quand ta banque affiche un autre solde que Pulpe, le rapprochement propose d’abord de pointer les mouvements déjà passés sur ton compte, au lieu d’un ajustement qui les compterait deux fois."
+          "description": "Quand ta banque affiche un autre solde que Pulpe, le rapprochement propose d’abord de pointer les mouvements déjà passés sur ton compte, au lieu d’un ajustement qui les compterait deux fois.",
+          "inApp": ["ios", "android"]
         },
         {
           "title": "Saisie gardée pendant le rapprochement",
-          "description": "Sur iPhone, les soldes saisis dans « Comparer avec mes comptes » t’attendent quand tu reviens de ton app bancaire, même si Pulpe s’est verrouillée entre-temps."
+          "description": "Sur iPhone, les soldes saisis dans « Comparer avec mes comptes » t’attendent quand tu reviens de ton app bancaire, même si Pulpe s’est verrouillée entre-temps.",
+          "inApp": ["ios"]
         },
         {
           "title": "Boutons « Pointer » clairs au lecteur d’écran",
@@ -757,19 +767,23 @@
       "features": [
         {
           "title": "Pulpe fait peau neuve sur Android",
-          "description": "Un nouveau design, plus clair, sur tous les écrans."
+          "description": "Un nouveau design, plus clair, sur tous les écrans.",
+          "inApp": ["android"]
         },
         {
           "title": "Un récap chaque lundi",
-          "description": "Sur Android, active « Récap du lundi » dans les préférences pour recevoir un point sur ton mois."
+          "description": "Sur Android, active « Récap du lundi » dans les préférences pour recevoir un point sur ton mois.",
+          "inApp": ["android"]
         },
         {
           "title": "Saisie dans une autre devise",
-          "description": "Sur Android, active « Saisir dans une autre devise » dans les réglages pour noter une dépense faite à l’étranger."
+          "description": "Sur Android, active « Saisir dans une autre devise » dans les réglages pour noter une dépense faite à l’étranger.",
+          "inApp": ["android"]
         },
         {
           "title": "Tes connexions dans ton compte",
-          "description": "Sur Android, « Connexions » montre les assistants reliés à Pulpe et te laisse couper leur accès."
+          "description": "Sur Android, « Connexions » montre les assistants reliés à Pulpe et te laisse couper leur accès.",
+          "inApp": ["android"]
         }
       ],
       "fixes": [
@@ -948,23 +962,28 @@
       "features": [
         {
           "title": "Pulpe fait peau neuve sur iPhone",
-          "description": "Un nouveau design, plus clair, sur tous les écrans."
+          "description": "Un nouveau design, plus clair, sur tous les écrans.",
+          "inApp": ["ios"]
         },
         {
           "title": "Ce qu’il te reste à pointer, dès l’accueil",
-          "description": "Sur iPhone, l’accueil affiche tes prévisions à pointer ce mois."
+          "description": "Sur iPhone, l’accueil affiche tes prévisions à pointer ce mois.",
+          "inApp": ["ios"]
         },
         {
           "title": "Objectifs plus lisibles",
-          "description": "Sur iPhone, tu vois tout de suite où tu en es ce mois-ci."
+          "description": "Sur iPhone, tu vois tout de suite où tu en es ce mois-ci.",
+          "inApp": ["ios"]
         },
         {
           "title": "Le solde pointé à côté du reste à dépenser",
-          "description": "Sur iPhone et Android, le suivi du budget affiche les deux ensemble."
+          "description": "Sur iPhone et Android, le suivi du budget affiche les deux ensemble.",
+          "inApp": ["ios", "android"]
         },
         {
           "title": "Tags plus rapides à trouver",
-          "description": "Sur iPhone et Android, tape quelques lettres : seuls les tags qui correspondent restent affichés."
+          "description": "Sur iPhone et Android, tape quelques lettres : seuls les tags qui correspondent restent affichés.",
+          "inApp": ["android"]
         }
       ],
       "fixes": [
@@ -974,11 +993,13 @@
         },
         {
           "title": "Solde pointé au centime près",
-          "description": "Sur Android, il s’affiche avec ses centimes."
+          "description": "Sur Android, il s’affiche avec ses centimes.",
+          "inApp": ["android"]
         },
         {
           "title": "Tags au-dessus du clavier",
-          "description": "Sur Android, les tags proposés ne passent plus sous le clavier."
+          "description": "Sur Android, les tags proposés ne passent plus sous le clavier.",
+          "inApp": ["android"]
         }
       ],
       "technical": []
@@ -1112,6 +1133,7 @@
   {
     "version": "0.59.0",
     "iosVersion": "1.13.1",
+    "iosSilence": "La 1.13.1 ne change que la formulation de messages d’erreur rares (saisie refusée par le serveur, adresse inconnue), pour qu’ils restent dans la langue de l’app : rien qui mérite d’interrompre les utilisateurs au lancement",
     "date": "2026-11-02",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.59.0",
     "platforms": ["web", "ios", "android"],
@@ -1194,25 +1216,30 @@
       "features": [
         {
           "title": "Compare avec ta banque, quel que soit le mois",
-          "description": "« Rapprocher mes comptes » est maintenant disponible dans chaque mois, passé ou à venir, et plus seulement dans le mois en cours."
+          "description": "« Rapprocher mes comptes » est maintenant disponible dans chaque mois, passé ou à venir, et plus seulement dans le mois en cours.",
+          "inApp": ["ios", "android"]
         },
         {
           "title": "Le mois en cours en premier",
-          "description": "Dans ta liste de budgets, le mois en cours apparaît en premier, suivi des mois à venir ; les mois passés sont regroupés en bas."
+          "description": "Dans ta liste de budgets, le mois en cours apparaît en premier, suivi des mois à venir ; les mois passés sont regroupés en bas.",
+          "inApp": ["ios", "android"]
         },
         {
           "title": "Le filtre « Pointé » n’oublie plus rien",
-          "description": "Il affiche maintenant tous tes mouvements pointés, même ceux d’une prévision que tu n’as pas encore pointée en entier."
+          "description": "Il affiche maintenant tous tes mouvements pointés, même ceux d’une prévision que tu n’as pas encore pointée en entier.",
+          "inApp": ["ios", "android"]
         }
       ],
       "fixes": [
         {
           "title": "Montants plus lisibles",
-          "description": "1 960,50 au lieu de 1 960,5 : jamais une seule décimale."
+          "description": "1 960,50 au lieu de 1 960,5 : jamais une seule décimale.",
+          "inApp": ["android"]
         },
         {
           "title": "Toucher une prévision l’ouvre",
-          "description": "Elle ne se pointe plus par erreur."
+          "description": "Elle ne se pointe plus par erreur.",
+          "inApp": ["ios"]
         },
         {
           "title": "Mois sur iPhone Duo plié",
@@ -1353,7 +1380,8 @@
       "features": [
         {
           "title": "Pulpe s’adapte à l’iPhone Duo",
-          "description": "Ouvert, l’écran intérieur affiche tes mois, objectifs et modèles à côté de leur détail, et la page ouverte reste à l’écran quand tu plies ou déplies."
+          "description": "Ouvert, l’écran intérieur affiche tes mois, objectifs et modèles à côté de leur détail, et la page ouverte reste à l’écran quand tu plies ou déplies.",
+          "inApp": ["ios"]
         }
       ],
       "fixes": [],
@@ -1408,7 +1436,8 @@
       "features": [
         {
           "title": "Supprimer un mois à venir",
-          "description": "Depuis le détail d’un mois futur, tu peux supprimer son budget ; la confirmation indique ce qui part et les liens avec tes objectifs."
+          "description": "Depuis le détail d’un mois futur, tu peux supprimer son budget ; la confirmation indique ce qui part et les liens avec tes objectifs.",
+          "inApp": ["ios", "android"]
         },
         {
           "title": "Avis détaillés",
@@ -1422,7 +1451,8 @@
       "fixes": [
         {
           "title": "Mouvements rattachés",
-          "description": "Quand tu changes la nature d’une prévision, ses mouvements la suivent et restent comptés dans tes totaux."
+          "description": "Quand tu changes la nature d’une prévision, ses mouvements la suivent et restent comptés dans tes totaux.",
+          "inApp": ["ios", "android"]
         },
         {
           "title": "Noter un montant",
@@ -1438,7 +1468,8 @@
         },
         {
           "title": "Confirmation du code",
-          "description": "Sur Android, une erreur de confirmation conserve le code choisi et te permet de réessayer sans tout recommencer."
+          "description": "Sur Android, une erreur de confirmation conserve le code choisi et te permet de réessayer sans tout recommencer.",
+          "inApp": ["android"]
         }
       ],
       "technical": [
@@ -1657,7 +1688,8 @@
         },
         {
           "title": "« Cet argent vient de mon épargne »",
-          "description": "Sur un revenu, active cet interrupteur pour dire d’où vient l’argent : un retrait sur un objectif, ou une avance sur ton épargne que tu remettras le mois suivant."
+          "description": "Sur un revenu, active cet interrupteur pour dire d’où vient l’argent : un retrait sur un objectif, ou une avance sur ton épargne que tu remettras le mois suivant.",
+          "inApp": ["ios"]
         }
       ],
       "fixes": [
@@ -1776,7 +1808,8 @@
       "features": [
         {
           "title": "Pointer un retrait d’objectif en un clic",
-          "description": "Sur un revenu prévu depuis un objectif, active « Pointé » : le revenu est créé pour le montant restant, déjà pointé. Désactive-le pour l’annuler, l’argent retourne sur l’objectif."
+          "description": "Sur un revenu prévu depuis un objectif, active « Pointé » : le revenu est créé pour le montant restant, déjà pointé. Désactive-le pour l’annuler, l’argent retourne sur l’objectif.",
+          "inApp": ["ios"]
         }
       ],
       "fixes": [
@@ -1919,7 +1952,8 @@
       "features": [
         {
           "title": "Récap du lundi",
-          "description": "Chaque lundi matin, une notification te dit combien tu peux dépenser cette semaine et quelles prévisions t’attendent. À activer dans Préférences."
+          "description": "Chaque lundi matin, une notification te dit combien tu peux dépenser cette semaine et quelles prévisions t’attendent. À activer dans Préférences.",
+          "inApp": ["ios"]
         },
         {
           "title": "Ton avis",
@@ -2026,15 +2060,18 @@
       "features": [
         {
           "title": "Rapprocher mes comptes",
-          "description": "Compare le solde de tes comptes à ton solde pointé et ajuste l’écart en un geste."
+          "description": "Compare le solde de tes comptes à ton solde pointé et ajuste l’écart en un geste.",
+          "inApp": ["ios"]
         },
         {
           "title": "Bilan du mois",
-          "description": "À l’ouverture d’un nouveau mois, un bilan résume le mois terminé et le montant reporté."
+          "description": "À l’ouverture d’un nouveau mois, un bilan résume le mois terminé et le montant reporté.",
+          "inApp": ["ios"]
         },
         {
           "title": "Pointage priorisé",
-          "description": "L’accueil propose d’abord les prévisions que tu pointes d’habitude à cette période du mois."
+          "description": "L’accueil propose d’abord les prévisions que tu pointes d’habitude à cette période du mois.",
+          "inApp": ["ios"]
         },
         {
           "title": "Première dépense",
@@ -2056,7 +2093,8 @@
         },
         {
           "title": "Barre de navigation",
-          "description": "Le titre et les boutons restent lisibles quand tu fais défiler l’accueil, les budgets ou un objectif."
+          "description": "Le titre et les boutons restent lisibles quand tu fais défiler l’accueil, les budgets ou un objectif.",
+          "inApp": ["ios"]
         }
       ],
       "technical": [
@@ -2311,17 +2349,20 @@
         },
         {
           "title": "Planifier plusieurs mois",
-          "description": "Crée jusqu’à 36 budgets depuis un modèle, sans modifier les budgets existants."
+          "description": "Crée jusqu’à 36 budgets depuis un modèle, sans modifier les budgets existants.",
+          "inApp": ["ios", "android"]
         },
         {
           "title": "Budgets plus lisibles",
-          "description": "Les prévisions portent les libellés « Mensuel » ou « Ponctuel », et le détail du budget s’allège sur iPhone."
+          "description": "Les prévisions portent les libellés « Mensuel » ou « Ponctuel », et le détail du budget s’allège sur iPhone.",
+          "inApp": ["ios"]
         }
       ],
       "fixes": [
         {
           "title": "Navigation sur iPhone",
-          "description": "Revenir depuis un écran avec le clavier ouvert ne laisse plus d’espace vide."
+          "description": "Revenir depuis un écran avec le clavier ouvert ne laisse plus d’espace vide.",
+          "inApp": ["ios"]
         }
       ],
       "technical": []
@@ -2414,17 +2455,20 @@
       "features": [
         {
           "title": "Avis privé dans l’app",
-          "description": "Partage ton expérience en 30 secondes directement depuis Pulpe ; ton avis reste privé et n’est jamais publié sur l’App Store."
+          "description": "Partage ton expérience en 30 secondes directement depuis Pulpe ; ton avis reste privé et n’est jamais publié sur l’App Store.",
+          "inApp": ["ios"]
         },
         {
           "title": "Pointage plus intuitif",
-          "description": "Les ronds réagissent désormais avec une animation et un retour haptique, tandis que l’aide contextuelle réapparaît après la mise à jour."
+          "description": "Les ronds réagissent désormais avec une animation et un retour haptique, tandis que l’aide contextuelle réapparaît après la mise à jour.",
+          "inApp": ["ios"]
         }
       ],
       "fixes": [
         {
           "title": "Maintenance sans blocage",
-          "description": "Pulpe affiche correctement la maintenance au lieu de refuser un PIN valide et conserve Face ID activé."
+          "description": "Pulpe affiche correctement la maintenance au lieu de refuser un PIN valide et conserve Face ID activé.",
+          "inApp": ["ios"]
         },
         {
           "title": "Dernier jour du budget",
@@ -2521,11 +2565,13 @@
       "features": [
         {
           "title": "Un accueil repensé sur iOS",
-          "description": "L’accueil fait peau neuve : nouvelle en-tête illustrée, courbe du disponible à explorer du doigt et écrans harmonisés."
+          "description": "L’accueil fait peau neuve : nouvelle en-tête illustrée, courbe du disponible à explorer du doigt et écrans harmonisés.",
+          "inApp": ["ios"]
         },
         {
           "title": "Modifier une ligne depuis l’accueil",
-          "description": "Touche une dépense ou un revenu dans l’activité récente pour l’ouvrir, le modifier ou le supprimer."
+          "description": "Touche une dépense ou un revenu dans l’activité récente pour l’ouvrir, le modifier ou le supprimer.",
+          "inApp": ["ios"]
         }
       ],
       "fixes": [
@@ -2535,11 +2581,13 @@
         },
         {
           "title": "Prénom affiché correctement",
-          "description": "Le prénom apparaît désormais quelle que soit la méthode de connexion : e-mail, Apple ou Google."
+          "description": "Le prénom apparaît désormais quelle que soit la méthode de connexion : e-mail, Apple ou Google.",
+          "inApp": ["ios"]
         },
         {
           "title": "Soldes à jour dans la liste des budgets iOS",
-          "description": "Les soldes restent synchronisés après chaque modification."
+          "description": "Les soldes restent synchronisés après chaque modification.",
+          "inApp": ["ios"]
         }
       ],
       "technical": [
@@ -2674,11 +2722,13 @@
       "fixes": [
         {
           "title": "Réglage de langue harmonisé",
-          "description": "Sur iOS, le sélecteur de langue s’intègre désormais naturellement aux autres préférences."
+          "description": "Sur iOS, le sélecteur de langue s’intègre désormais naturellement aux autres préférences.",
+          "inApp": ["ios"]
         },
         {
           "title": "Connexion iOS plus fiable",
-          "description": "Un lancement en arrière-plan ne provoque plus de fausse déconnexion."
+          "description": "Un lancement en arrière-plan ne provoque plus de fausse déconnexion.",
+          "inApp": ["ios"]
         }
       ],
       "technical": [
@@ -2784,6 +2834,7 @@
   {
     "version": "0.45.1",
     "iosVersion": "1.4.1",
+    "iosSilence": "Hotfix 1.4.1 limité à la fluidité du scroll vertical de l’accueil : ne pas interrompre à nouveau les utilisateurs et conserver la feuille complète des nouveautés 1.4.0 pour ceux qui ne l’ont pas encore vue",
     "date": "2026-08-18",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.45.1",
     "platforms": ["ios"],
@@ -2846,11 +2897,13 @@
       "features": [
         {
           "title": "Pulpe dans quatre langues",
-          "description": "Utilise Pulpe en français, anglais, allemand ou italien sur le web, le site et l’app iOS."
+          "description": "Utilise Pulpe en français, anglais, allemand ou italien sur le web, le site et l’app iOS.",
+          "inApp": ["ios"]
         },
         {
           "title": "Objectifs plus lisibles sur iOS",
-          "description": "Le détail d’un objectif réunit une progression claire, une trajectoire simplifiée et un historique regroupé."
+          "description": "Le détail d’un objectif réunit une progression claire, une trajectoire simplifiée et un historique regroupé.",
+          "inApp": ["ios"]
         },
         {
           "title": "Conseils pour construire son budget",
@@ -2864,11 +2917,13 @@
       "fixes": [
         {
           "title": "Des montants exacts au centime",
-          "description": "Soldes, dépassements, objectifs et retraits restent cohérents jusque dans les petits écarts."
+          "description": "Soldes, dépassements, objectifs et retraits restent cohérents jusque dans les petits écarts.",
+          "inApp": ["ios"]
         },
         {
           "title": "Suppression des prévisions liées",
-          "description": "Sur iOS, le choix attendu apparaît désormais depuis le détail de la prévision."
+          "description": "Sur iOS, le choix attendu apparaît désormais depuis le détail de la prévision.",
+          "inApp": ["ios"]
         },
         {
           "title": "Connexion et préférences plus fiables",
@@ -3000,12 +3055,14 @@
     "changes": {
       "features": [
         {
-          "title": "Retraits depuis un objectif",
-          "description": "Un retrait peut être ajouté comme revenu dans le budget immédiatement ou planifié pour un mois futur"
+          "title": "Trajectoire mensuelle",
+          "description": "L’accueil distingue ce qui est réalisé de ce qui reste prévu et estime le solde de fin de mois",
+          "inApp": ["ios"]
         },
         {
-          "title": "Trajectoire mensuelle",
-          "description": "L’accueil distingue ce qui est réalisé de ce qui reste prévu et estime le solde de fin de mois"
+          "title": "Retraits depuis un objectif",
+          "description": "Un retrait peut être ajouté comme revenu dans le budget immédiatement ou planifié pour un mois futur",
+          "inApp": ["ios"]
         },
         {
           "title": "Pointages et ajouts annulables",
@@ -3013,7 +3070,8 @@
         },
         {
           "title": "Épargne lissée liée aux objectifs",
-          "description": "Une épargne répartie sur plusieurs mois conserve l’objectif qu’elle alimente"
+          "description": "Une épargne répartie sur plusieurs mois conserve l’objectif qu’elle alimente",
+          "inApp": ["ios"]
         },
         {
           "title": "Guide modèles et budgets",
@@ -3023,7 +3081,8 @@
       "fixes": [
         {
           "title": "Plans d’épargne complétés",
-          "description": "Pulpe repère les versements absents des budgets déjà créés et permet de les ajouter après vérification"
+          "description": "Pulpe repère les versements absents des budgets déjà créés et permet de les ajouter après vérification",
+          "inApp": ["ios"]
         },
         {
           "title": "Accueil aligné sur le réalisé",
@@ -3054,12 +3113,12 @@
         "changes": {
           "features": [
             {
-              "title": "Withdrawals from a goal",
-              "description": "A withdrawal can be added to the budget as income immediately or scheduled for a future month"
-            },
-            {
               "title": "Monthly trajectory",
               "description": "The home page separates completed activity from what is still planned and estimates the end-of-month balance"
+            },
+            {
+              "title": "Withdrawals from a goal",
+              "description": "A withdrawal can be added to the budget as income immediately or scheduled for a future month"
             },
             {
               "title": "Undo check-offs and additions",
@@ -3108,12 +3167,12 @@
         "changes": {
           "features": [
             {
-              "title": "Auszahlungen aus einem Ziel",
-              "description": "Eine Auszahlung kann sofort als Einnahme zum Budget hinzugefügt oder für einen späteren Monat geplant werden"
-            },
-            {
               "title": "Monatsverlauf",
               "description": "Die Startseite trennt erledigte Bewegungen von den noch geplanten und schätzt den Saldo zum Monatsende"
+            },
+            {
+              "title": "Auszahlungen aus einem Ziel",
+              "description": "Eine Auszahlung kann sofort als Einnahme zum Budget hinzugefügt oder für einen späteren Monat geplant werden"
             },
             {
               "title": "Abhaken und Hinzufügen rückgängig machen",
@@ -3162,12 +3221,12 @@
         "changes": {
           "features": [
             {
-              "title": "Prelievi da un obiettivo",
-              "description": "Un prelievo può essere aggiunto subito al budget come entrata o pianificato per un mese futuro"
-            },
-            {
               "title": "Andamento mensile",
               "description": "La pagina iniziale separa ciò che è già avvenuto da ciò che resta pianificato e stima il saldo di fine mese"
+            },
+            {
+              "title": "Prelievi da un obiettivo",
+              "description": "Un prelievo può essere aggiunto subito al budget come entrata o pianificato per un mese futuro"
             },
             {
               "title": "Spunte e aggiunte annullabili",
@@ -3262,6 +3321,7 @@
   {
     "version": "0.42.0",
     "iosVersion": "1.3.1",
+    "iosSilence": "Décision éditoriale : la seule correction iOS visible est le lien de réinitialisation du mot de passe qui ouvre désormais l’app, publiée sur le changelog public mais trop ponctuelle pour interrompre les utilisateurs au lancement ; le reste de la release est du durcissement invisible",
     "date": "2026-07-30",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.42.0",
     "platforms": ["web", "ios"],
@@ -3333,19 +3393,23 @@
       "features": [
         {
           "title": "Des objectifs plus flexibles",
-          "description": "Crée et adapte un objectif avec un début, une cible ou une échéance indépendamment optionnels"
+          "description": "Crée et adapte un objectif avec un début, une cible ou une échéance indépendamment optionnels",
+          "inApp": ["ios"]
         },
         {
           "title": "Une suppression maîtrisée",
-          "description": "Visualise l’impact avant de supprimer un objectif et choisis le sort de ses prévisions associées"
+          "description": "Visualise l’impact avant de supprimer un objectif et choisis le sort de ses prévisions associées",
+          "inApp": ["ios"]
         },
         {
           "title": "Les objectifs visibles dans le budget",
-          "description": "Les prévisions indiquent désormais l’objectif d’épargne auquel elles contribuent"
+          "description": "Les prévisions indiquent désormais l’objectif d’épargne auquel elles contribuent",
+          "inApp": ["ios"]
         },
         {
           "title": "Les étiquettes arrivent sur iOS",
-          "description": "Ajoute, crée et consulte tes étiquettes depuis les transactions et les prévisions"
+          "description": "Ajoute, crée et consulte tes étiquettes depuis les transactions et les prévisions",
+          "inApp": ["ios"]
         }
       ],
       "fixes": [
@@ -3375,17 +3439,20 @@
       "features": [
         {
           "title": "Une trajectoire plus lisible",
-          "description": "Le graphique distingue clairement l'épargne confirmée, la projection du plan et la cible"
+          "description": "Le graphique distingue clairement l'épargne confirmée, la projection du plan et la cible",
+          "inApp": ["ios"]
         }
       ],
       "fixes": [
         {
           "title": "Une projection fidèle au plan",
-          "description": "Le montant estimé à l'échéance part désormais de l'épargne confirmée et ajoute les versements encore prévus"
+          "description": "Le montant estimé à l'échéance part désormais de l'épargne confirmée et ajoute les versements encore prévus",
+          "inApp": ["ios"]
         },
         {
           "title": "Des simulations plus fiables",
-          "description": "Une simulation ne peut plus réduire un montant déjà confirmé"
+          "description": "Une simulation ne peut plus réduire un montant déjà confirmé",
+          "inApp": ["ios"]
         }
       ],
       "technical": []
@@ -3402,7 +3469,8 @@
       "fixes": [
         {
           "title": "Mensualités arrêtées à l'échéance",
-          "description": "La mensualité d'un objectif daté n'est plus ajoutée au Mois Type, où elle pouvait continuer à peser sur les budgets suivants"
+          "description": "La mensualité d'un objectif daté n'est plus ajoutée au Mois Type, où elle pouvait continuer à peser sur les budgets suivants",
+          "inApp": ["ios"]
         },
         {
           "title": "Menu et FAQ disponibles plus tôt",
@@ -3414,7 +3482,8 @@
         },
         {
           "title": "Écrans vides corrigés sur iOS",
-          "description": "Les pages sans budget, objectif ou modèle remplissent maintenant tout l'écran au lieu d'afficher une bande grise ; VoiceOver ignore aussi les icônes décoratives"
+          "description": "Les pages sans budget, objectif ou modèle remplissent maintenant tout l'écran au lieu d'afficher une bande grise ; VoiceOver ignore aussi les icônes décoratives",
+          "inApp": ["ios"]
         }
       ],
       "technical": []
@@ -3455,11 +3524,13 @@
       "features": [
         {
           "title": "Objectifs d'épargne",
-          "description": "Définis un objectif, suis sa progression prévue et confirmée, simule ton plan mensuel et visualise ta trajectoire"
+          "description": "Définis un objectif, suis sa progression prévue et confirmée, simule ton plan mensuel et visualise ta trajectoire",
+          "inApp": ["ios"]
         },
         {
           "title": "Tags",
-          "description": "Les étiquettes remplacent la catégorie en texte libre sur les transactions et les prévisions, avec un catalogue dans les réglages et un historique sur plusieurs mois"
+          "description": "Les étiquettes remplacent la catégorie en texte libre sur les transactions et les prévisions, avec un catalogue dans les réglages et un historique sur plusieurs mois",
+          "inApp": ["ios"]
         },
         {
           "title": "Filtres par tag",
@@ -3467,7 +3538,8 @@
         },
         {
           "title": "Retrait d'épargne",
-          "description": "Un parcours dédié pour piocher dans ton épargne quand le mois est serré, avec suppression groupée et relance tant que le mois reste en déficit"
+          "description": "Un parcours dédié pour piocher dans ton épargne quand le mois est serré, avec suppression groupée et relance tant que le mois reste en déficit",
+          "inApp": ["ios"]
         },
         {
           "title": "Connexion avec Apple",
@@ -3475,7 +3547,8 @@
         },
         {
           "title": "Nouvelle page d'accueil iOS",
-          "description": "Hiérarchie repensée autour du solde réel, fond adouci et objectifs d'épargne promus en onglet principal"
+          "description": "Hiérarchie repensée autour du solde réel, fond adouci et objectifs d'épargne promus en onglet principal",
+          "inApp": ["ios"]
         },
         {
           "title": "Rappels et widget d'écran verrouillé",
@@ -3546,21 +3619,25 @@
       "features": [
         {
           "title": "Lisser une dépense",
-          "description": "Répartis une grosse dépense sur plusieurs mois et vois exactement ce qu’il reste à provisionner"
+          "description": "Répartis une grosse dépense sur plusieurs mois et vois exactement ce qu’il reste à provisionner",
+          "inApp": ["ios"]
         },
         {
           "title": "Reporter une dépense",
-          "description": "Décale une dépense non pointée au mois suivant, en un geste"
+          "description": "Décale une dépense non pointée au mois suivant, en un geste",
+          "inApp": ["ios"]
         },
         {
           "title": "Gérer tes transactions",
-          "description": "Pointe, modifie ou supprime une transaction sans quitter ton budget"
+          "description": "Pointe, modifie ou supprime une transaction sans quitter ton budget",
+          "inApp": ["ios"]
         }
       ],
       "fixes": [
         {
           "title": "Plus fluide au quotidien",
-          "description": "Clavier, déverrouillage hors ligne et confidentialité au retour dans l’app sont plus fiables"
+          "description": "Clavier, déverrouillage hors ligne et confidentialité au retour dans l’app sont plus fiables",
+          "inApp": ["ios"]
         }
       ],
       "technical": [
@@ -3581,29 +3658,35 @@
       "features": [
         {
           "title": "Affichage adapté au pays",
-          "description": "Dates, montants et formats suivent automatiquement ta devise : suisse (CHF) ou français (€)"
+          "description": "Dates, montants et formats suivent automatiquement ta devise : suisse (CHF) ou français (€)",
+          "inApp": ["ios"]
         },
         {
           "title": "Textes localisés CH/FR",
-          "description": "Suggestions d'épargne et libellés adaptés au pays ; le hero de la landing détecte le pays du visiteur"
+          "description": "Suggestions d'épargne et libellés adaptés au pays ; le hero de la landing détecte le pays du visiteur",
+          "inApp": ["ios"]
         }
       ],
       "fixes": [
         {
           "title": "Connexion iOS plus stable",
-          "description": "Fin des déconnexions intempestives quasi quotidiennes et du bouton Face ID inactif"
+          "description": "Fin des déconnexions intempestives quasi quotidiennes et du bouton Face ID inactif",
+          "inApp": ["ios"]
         },
         {
           "title": "Détail du budget (iOS)",
-          "description": "Suppression, rechargements simultanés, recherche par montant et erreurs de pointage fiabilisés"
+          "description": "Suppression, rechargements simultanés, recherche par montant et erreurs de pointage fiabilisés",
+          "inApp": ["ios"]
         },
         {
           "title": "Solde annuel (iOS)",
-          "description": "Le potentiel de l'année s'appuie sur le solde de clôture cumulé"
+          "description": "Le potentiel de l'année s'appuie sur le solde de clôture cumulé",
+          "inApp": ["ios"]
         },
         {
           "title": "Onboarding",
-          "description": "Pied de page repositionné et nettoyage des modèles orphelins en cas d'échec de génération du budget"
+          "description": "Pied de page repositionné et nettoyage des modèles orphelins en cas d'échec de génération du budget",
+          "inApp": ["ios"]
         }
       ],
       "technical": [
@@ -3632,33 +3715,40 @@
       "features": [
         {
           "title": "Refonte du détail budget (iOS)",
-          "description": "Navigation mois par mois, hero épuré, regroupement intelligent des transactions et prévisions, sections filtrables"
+          "description": "Navigation mois par mois, hero épuré, regroupement intelligent des transactions et prévisions, sections filtrables",
+          "inApp": ["ios"]
         },
         {
           "title": "Mise à jour forcée",
-          "description": "Sortie obligatoire des versions obsolètes (iOS + webapp) via vérification serveur au démarrage"
+          "description": "Sortie obligatoire des versions obsolètes (iOS + webapp) via vérification serveur au démarrage",
+          "inApp": ["ios"]
         },
         {
           "title": "Astuce parité web (iOS)",
-          "description": "Repère contextuel dans la liste des modèles pour orienter vers la webapp"
+          "description": "Repère contextuel dans la liste des modèles pour orienter vers la webapp",
+          "inApp": ["ios"]
         },
         {
           "title": "Identifiant de corrélation",
-          "description": "X-Request-Id propagé entre webapp et backend pour faciliter le support"
+          "description": "X-Request-Id propagé entre webapp et backend pour faciliter le support",
+          "inApp": ["ios"]
         },
         {
           "title": "Effacement analytique (RGPD)",
-          "description": "Suppression automatique du profil PostHog lors de la suppression de compte"
+          "description": "Suppression automatique du profil PostHog lors de la suppression de compte",
+          "inApp": ["ios"]
         }
       ],
       "fixes": [
         {
           "title": "Barre d'onglets stable (iOS)",
-          "description": "Plus de saut visuel lors des navigations push/pop sur le détail budget"
+          "description": "Plus de saut visuel lors des navigations push/pop sur le détail budget",
+          "inApp": ["ios"]
         },
         {
           "title": "Durcissement sécurité (web + landing)",
-          "description": "Audit OWASP appliqué, retrait du 'unsafe-inline' dans la CSP, validation stricte des en-têtes X-Request-Id"
+          "description": "Audit OWASP appliqué, retrait du 'unsafe-inline' dans la CSP, validation stricte des en-têtes X-Request-Id",
+          "inApp": ["ios"]
         }
       ],
       "technical": [
@@ -3708,77 +3798,95 @@
       "features": [
         {
           "title": "Multi-devise EUR/CHF",
-          "description": "Gestion complète des devises avec taux de change, formatage localisé et conversion automatique (activable via feature flag)"
+          "description": "Gestion complète des devises avec taux de change, formatage localisé et conversion automatique (activable via feature flag)",
+          "inApp": ["ios"]
         },
         {
           "title": "Convertisseur de devises",
-          "description": "Nouveau widget dans les Réglages pour convertir entre devises avec taux à jour"
+          "description": "Nouveau widget dans les Réglages pour convertir entre devises avec taux à jour",
+          "inApp": ["ios"]
         },
         {
           "title": "Refonte des modèles de budget",
-          "description": "Page modèles harmonisée avec la vue détail du budget pour une expérience cohérente"
+          "description": "Page modèles harmonisée avec la vue détail du budget pour une expérience cohérente",
+          "inApp": ["ios"]
         },
         {
           "title": "Page d'accueil repensée",
-          "description": "Nouveau layout éditorial avec animations de transition entre vues"
+          "description": "Nouveau layout éditorial avec animations de transition entre vues",
+          "inApp": ["ios"]
         },
         {
           "title": "Devise sur iOS",
-          "description": "Formatage natif selon la locale et bascule de devise utilisateur"
+          "description": "Formatage natif selon la locale et bascule de devise utilisateur",
+          "inApp": ["ios"]
         },
         {
           "title": "Clavier amélioré sur iOS",
-          "description": "Barre d'outils de navigation entre champs pendant l'onboarding"
+          "description": "Barre d'outils de navigation entre champs pendant l'onboarding",
+          "inApp": ["ios"]
         },
         {
           "title": "Onboarding iOS plus accessible",
-          "description": "En-têtes de section et chips suggérées avec meilleurs contrastes et focus"
+          "description": "En-têtes de section et chips suggérées avec meilleurs contrastes et focus",
+          "inApp": ["ios"]
         },
         {
           "title": "Suivi analytique devise",
-          "description": "Tracking de l'adoption du sélecteur de devise"
+          "description": "Tracking de l'adoption du sélecteur de devise",
+          "inApp": ["ios"]
         }
       ],
       "fixes": [
         {
           "title": "Tableau de bord",
-          "description": "Résolution d'un problème de course sur le pointage des prévisions"
+          "description": "Résolution d'un problème de course sur le pointage des prévisions",
+          "inApp": ["ios"]
         },
         {
           "title": "Réinitialisation des réglages",
-          "description": "Nettoyage complet des données utilisateur au reset"
+          "description": "Nettoyage complet des données utilisateur au reset",
+          "inApp": ["ios"]
         },
         {
           "title": "Reprise iOS Safari",
-          "description": "Récupération fiable après mise en veille longue"
+          "description": "Récupération fiable après mise en veille longue",
+          "inApp": ["ios"]
         },
         {
           "title": "Erreurs en français",
-          "description": "Messages de validation Zod traduits côté client"
+          "description": "Messages de validation Zod traduits côté client",
+          "inApp": ["ios"]
         },
         {
           "title": "Séparateur décimal CHF",
-          "description": "Cohérence du point décimal sur tous les écrans"
+          "description": "Cohérence du point décimal sur tous les écrans",
+          "inApp": ["ios"]
         },
         {
           "title": "Limite onboarding",
-          "description": "Plafond de 50 transactions personnalisées dans l UI"
+          "description": "Plafond de 50 transactions personnalisées dans l UI",
+          "inApp": ["ios"]
         },
         {
           "title": "Déconnexion iOS",
-          "description": "Affichage des erreurs globales lors du sign out"
+          "description": "Affichage des erreurs globales lors du sign out",
+          "inApp": ["ios"]
         },
         {
           "title": "Devise onboarding iOS",
-          "description": "Persistance correcte de la devise après configuration du code PIN"
+          "description": "Persistance correcte de la devise après configuration du code PIN",
+          "inApp": ["ios"]
         },
         {
           "title": "Biométrie iOS",
-          "description": "Bonne modalité affichée (Touch ID / Optic ID) selon l'appareil"
+          "description": "Bonne modalité affichée (Touch ID / Optic ID) selon l'appareil",
+          "inApp": ["ios"]
         },
         {
           "title": "Sécurité backend",
-          "description": "Protection contre l'IDOR sur la création de modèles, préservation de la clé de récupération sur échec de rekey, métadonnées FX persistées correctement"
+          "description": "Protection contre l'IDOR sur la création de modèles, préservation de la clé de récupération sur échec de rekey, métadonnées FX persistées correctement",
+          "inApp": ["ios"]
         }
       ],
       "technical": [
@@ -3836,17 +3944,20 @@
       "features": [
         {
           "title": "Confirmation de sortie de l'onboarding",
-          "description": "Une boîte de dialogue demande confirmation avant de quitter le parcours d'inscription"
+          "description": "Une boîte de dialogue demande confirmation avant de quitter le parcours d'inscription",
+          "inApp": ["ios"]
         }
       ],
       "fixes": [
         {
           "title": "Récupération automatique du nom via Apple/Google",
-          "description": "Le nom est désormais pré-rempli depuis les identifiants Apple ou Google, évitant une saisie manuelle inutile"
+          "description": "Le nom est désormais pré-rempli depuis les identifiants Apple ou Google, évitant une saisie manuelle inutile",
+          "inApp": ["ios"]
         },
         {
           "title": "Champ nom masqué pour les inscriptions sociales",
-          "description": "Le champ nom est correctement masqué pour toutes les connexions sociales lorsque le nom a été capturé"
+          "description": "Le champ nom est correctement masqué pour toutes les connexions sociales lorsque le nom a été capturé",
+          "inApp": ["ios"]
         }
       ],
       "technical": []

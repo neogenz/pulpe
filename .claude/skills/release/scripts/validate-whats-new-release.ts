@@ -3,11 +3,10 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { isDeepStrictEqual } from "node:util";
 
 type Locale = "fr" | "en" | "de" | "it";
 type TranslatedLocale = Exclude<Locale, "fr">;
-type IosMode = "none" | "projection" | "silent" | "build" | "skip";
+type IosMode = "none" | "notes" | "silent" | "build" | "skip";
 type ChangeItem = { title: string; description: string };
 type Changes = {
   features: ChangeItem[];
@@ -22,22 +21,13 @@ type ReleaseCopy = {
 type Release = ReleaseCopy & {
   version: string;
   iosVersion?: string;
+  iosSilence?: string;
   date: string;
   githubUrl?: string;
   platforms: string[];
   translations?: Partial<Record<TranslatedLocale, ReleaseCopy>>;
 };
-type BackendProjection = {
-  version: string;
-  iosVersion?: string;
-  date: string;
-  platforms: string[];
-  changes: Changes;
-  translations?: Partial<
-    Record<TranslatedLocale, Pick<Changes, "features" | "fixes">>
-  >;
-};
-type SilentRelease = { version: string; reason: string };
+type SilentWebRelease = { version: string; reason: string };
 type WebRelease = {
   version: string;
   features: Record<Locale, readonly string[]>;
@@ -45,13 +35,7 @@ type WebRelease = {
 
 const locales: readonly Locale[] = ["fr", "en", "de", "it"];
 const translatedLocales: readonly TranslatedLocale[] = ["en", "de", "it"];
-const iosModes = new Set<IosMode>([
-  "none",
-  "projection",
-  "silent",
-  "build",
-  "skip",
-]);
+const iosModes = new Set<IosMode>(["none", "notes", "silent", "build", "skip"]);
 const semverPattern = /^\d+\.\d+\.\d+$/;
 
 function invariant(condition: unknown, message: string): asserts condition {
@@ -140,145 +124,25 @@ function validateTranslations(release: Release): void {
   }
 }
 
-function validateSubset(
-  projected: readonly ChangeItem[],
-  approved: readonly ChangeItem[],
-  path: string,
-): void {
-  const approvedKeys = new Set(approved.map(itemKey));
-  for (const item of projected) {
-    invariant(
-      approvedKeys.has(itemKey(item)),
-      `${path} note "${item.title}" is absent from the approved landing copy`,
-    );
-  }
-}
-
-function validateProjection(
-  projection: BackendProjection,
-  landing: Release,
-): void {
-  invariant(
-    projection.iosVersion ===
-      (projection.platforms.includes("ios") ? landing.iosVersion : undefined),
-    "Projection iOS version mismatch",
-  );
-  invariant(projection.date === landing.date, "Projection date mismatch");
-  invariant(
-    projection.platforms.length > 0 &&
-      projection.platforms.every((platform) =>
-        landing.platforms.includes(platform),
-      ),
-    "Projection platforms mismatch",
-  );
-  invariant(
-    projection.changes.technical.length === 0,
-    "Projection contains technical notes",
-  );
-
-  const noteCount =
-    projection.changes.features.length + projection.changes.fixes.length;
-  invariant(
-    noteCount >= 1 && noteCount <= 4,
-    "Projection must contain 1–4 notes",
-  );
-  validateSubset(
-    projection.changes.features,
-    landing.changes.features,
-    "projection.fr.features",
-  );
-  validateSubset(
-    projection.changes.fixes,
-    landing.changes.fixes,
-    "projection.fr.fixes",
-  );
-  invariant(
-    projection.translations !== undefined &&
-      sameValues(Object.keys(projection.translations), translatedLocales),
-    "Projection must contain exactly en, de, and it translations",
-  );
-
-  for (const locale of translatedLocales) {
-    const projected = projection.translations[locale];
-    const approved = landing.translations?.[locale];
-    invariant(projected && approved, `Projection misses ${locale}`);
-    for (const category of ["features", "fixes"] as const) {
-      const expected = projection.changes[category].map((item) => {
-        const index = landing.changes[category].findIndex(
-          (candidate) => itemKey(candidate) === itemKey(item),
-        );
-        return approved.changes[category][index];
-      });
-      invariant(
-        isDeepStrictEqual(projected[category], expected),
-        `Projection ${locale}.${category} does not match the selected French notes`,
-      );
-    }
-  }
-}
-
-function validateSilentRegistry(
-  silentReleases: readonly SilentRelease[],
-  projections: readonly BackendProjection[],
-): void {
-  const versions = new Set<string>();
-  for (const release of silentReleases) {
-    invariant(
-      semverPattern.test(release.version),
-      `Invalid silent iOS SemVer: ${release.version}`,
-    );
-    invariant(
-      release.reason.trim().length > 0,
-      `Silent iOS release ${release.version} has no reason`,
-    );
-    invariant(
-      !versions.has(release.version),
-      `Duplicate silent iOS release: ${release.version}`,
-    );
-    invariant(
-      !projections.some(
-        ({ version, platforms }) =>
-          version === release.version && platforms.includes("ios"),
-      ),
-      `iOS release ${release.version} is both projected and silent`,
-    );
-    versions.add(release.version);
-  }
-}
-
 function validateWebDecision(
   productVersion: string,
   landing: Release | undefined,
   latest: WebRelease,
-  skipped: readonly SilentRelease[],
+  silent: SilentWebRelease | null,
 ): void {
-  const skips = skipped.filter(({ version }) => version === productVersion);
   const isToast = latest.version === productVersion;
   invariant(
-    Number(isToast) + skips.length === 1,
-    `Webapp release ${productVersion} must have exactly one toast or silent entry`,
+    isToast ? silent === null : silent?.version === productVersion,
+    `Webapp release ${productVersion} must be either the toast or the silent release`,
+  );
+  invariant(
+    silent === null || silent.reason.trim().length > 0,
+    `Silent web release ${productVersion} has no reason`,
   );
   invariant(
     !isToast || landing?.platforms.includes("web"),
     `Webapp toast ${productVersion} has no web scope`,
   );
-
-  const skippedVersions = new Set<string>();
-  for (const release of skipped) {
-    invariant(
-      semverPattern.test(release.version),
-      `Invalid silent web SemVer: ${release.version}`,
-    );
-    invariant(
-      release.reason.trim().length > 0,
-      `Silent web release ${release.version} has no reason`,
-    );
-    invariant(
-      !skippedVersions.has(release.version),
-      `Duplicate silent web release: ${release.version}`,
-    );
-    skippedVersions.add(release.version);
-  }
 
   invariant(semverPattern.test(latest.version), "Invalid webapp toast SemVer");
   invariant(
@@ -304,12 +168,13 @@ async function main(): Promise<void> {
   const [productVersion, rawMode, iosVersion] = process.argv.slice(2);
   invariant(
     productVersion && rawMode,
-    "Usage: validate-whats-new-release.ts <product-version> <none|projection|silent|build|skip> [ios-version]",
+    "Usage: validate-whats-new-release.ts <product-version> <none|notes|silent|build|skip> [ios-version]",
   );
   invariant(semverPattern.test(productVersion), "Invalid product SemVer");
   invariant(iosModes.has(rawMode as IosMode), `Invalid iOS mode: ${rawMode}`);
   const mode = rawMode as IosMode;
-  if (mode === "projection" || mode === "silent" || mode === "build") {
+  const shipsIosVersion = mode === "notes" || mode === "silent";
+  if (shipsIosVersion || mode === "build") {
     invariant(
       iosVersion && semverPattern.test(iosVersion),
       "A valid iOS SemVer is required",
@@ -345,29 +210,6 @@ async function main(): Promise<void> {
     if (release.translations !== undefined) validateTranslations(release);
   }
 
-  const backendModule = await import(
-    pathToFileURL(
-      resolve(
-        root,
-        "backend-nest/src/modules/whats-new/domain/releases-data.ts",
-      ),
-    ).href
-  );
-  const projections = backendModule.RELEASES as BackendProjection[];
-  const projectionScopes = new Set<string>();
-  for (const projection of projections) {
-    for (const platform of projection.platforms) {
-      const scope = `${projection.version}:${platform}`;
-      invariant(
-        !projectionScopes.has(scope),
-        `Duplicate projection scope: ${scope}`,
-      );
-      projectionScopes.add(scope);
-    }
-  }
-  const silentIos = backendModule.SILENT_IOS_RELEASES as SilentRelease[];
-  validateSilentRegistry(silentIos, projections);
-
   const webModule = await import(
     pathToFileURL(
       resolve(
@@ -377,19 +219,11 @@ async function main(): Promise<void> {
     ).href
   );
   const latestWeb = webModule.LATEST_RELEASE as WebRelease;
-  const skippedWeb = webModule.SKIPPED_RELEASES as SilentRelease[];
+  const silentWeb = webModule.SILENT_RELEASE as SilentWebRelease | null;
 
   if (mode === "skip") {
     invariant(landingMatches.length === 0, "Skipped release leaked to landing");
-    invariant(
-      projections.every(({ version }) => version !== productVersion),
-      "Skipped release leaked to iOS feed",
-    );
-    invariant(
-      silentIos.every(({ version }) => version !== productVersion),
-      "Skipped release leaked to iOS silent registry",
-    );
-    validateWebDecision(productVersion, undefined, latestWeb, skippedWeb);
+    validateWebDecision(productVersion, undefined, latestWeb, silentWeb);
     console.log(`Validated What's New release ${productVersion}: skip`);
     return;
   }
@@ -402,54 +236,17 @@ async function main(): Promise<void> {
     "Landing GitHub URL mismatch",
   );
   validateTranslations(landingRelease);
-  validateWebDecision(productVersion, landingRelease, latestWeb, skippedWeb);
+  validateWebDecision(productVersion, landingRelease, latestWeb, silentWeb);
 
-  const projectionMatches = projections.filter(
-    ({ version }) => version === productVersion,
+  invariant(
+    landingRelease.iosVersion === (shipsIosVersion ? iosVersion : undefined),
+    `Landing iOS version does not match the ${mode} mode`,
   );
-  for (const projection of projectionMatches)
-    validateProjection(projection, landingRelease);
-  const iosProjectionMatches = projectionMatches.filter(({ platforms }) =>
-    platforms.includes("ios"),
+  invariant(
+    (landingRelease.iosSilence !== undefined) === (mode === "silent"),
+    `Landing iosSilence does not match the ${mode} mode`,
   );
-  const silentMatches = silentIos.filter(
-    ({ version }) => version === productVersion,
-  );
-  if (mode === "none" || mode === "build") {
-    invariant(
-      landingRelease.iosVersion === undefined,
-      `${mode} release must not publish iosVersion`,
-    );
-    invariant(
-      iosProjectionMatches.length === 0,
-      `${mode} release leaked to iOS feed`,
-    );
-    invariant(
-      silentMatches.length === 0,
-      `${mode} release leaked to iOS silent registry`,
-    );
-    if (mode === "build") {
-      const projectYml = await readFile(
-        resolve(root, "ios/project.yml"),
-        "utf8",
-      );
-      const marketingVersion = projectYml.match(
-        /MARKETING_VERSION:\s*["']?(\d+\.\d+\.\d+)/,
-      )?.[1];
-      invariant(
-        marketingVersion === iosVersion,
-        "Build-only release changed the iOS marketing version",
-      );
-    }
-  } else {
-    invariant(
-      landingRelease.platforms.includes("ios"),
-      "Landing release misses iOS scope",
-    );
-    invariant(
-      landingRelease.iosVersion === iosVersion,
-      "Landing iOS version mismatch",
-    );
+  if (mode !== "none") {
     const projectYml = await readFile(resolve(root, "ios/project.yml"), "utf8");
     const marketingVersion = projectYml.match(
       /MARKETING_VERSION:\s*["']?(\d+\.\d+\.\d+)/,
@@ -458,26 +255,6 @@ async function main(): Promise<void> {
       marketingVersion === iosVersion,
       "ios/project.yml version mismatch",
     );
-
-    if (mode === "silent") {
-      invariant(
-        iosProjectionMatches.length === 0,
-        "Silent release must have no iOS projection",
-      );
-      invariant(
-        silentMatches.length === 1,
-        "Silent release must have one motivated entry",
-      );
-    } else {
-      invariant(
-        iosProjectionMatches.length === 1,
-        "Expected one iOS projection",
-      );
-      invariant(
-        silentMatches.length === 0,
-        "Projected release leaked to iOS silent registry",
-      );
-    }
   }
 
   console.log(`Validated What's New release ${productVersion}: ${mode}`);

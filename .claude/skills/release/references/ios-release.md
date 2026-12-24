@@ -11,14 +11,14 @@ The releaser decides build-only vs. marketing-bump per release. Propose `build` 
 
 Before choosing, check in App Store Connect whether the current `MARKETING_VERSION` is already on sale. TestFlight refuses new builds for a version that is on sale, so that case needs at least a patch bump. A version that never went on sale (only internal builds) takes more builds, so `build` is enough to ship it to TestFlight.
 
-Resolve this decision before changelog data is written. A release with a marketing bump records that exact value as `iosVersion` in `landing/data/releases.json`. It must then choose exactly one persistent backend mode: a curated entry in `RELEASES` when at least one item qualifies for the iOS dialog, or a motivated entry in `SILENT_IOS_RELEASES` when none qualifies. A build-only release records no `iosVersion` and cannot trigger the one-shot what's-new dialog because the bundle marketing version did not change.
+Resolve this decision before changelog data is written. A release with a marketing bump records that exact value as `iosVersion` in `landing/data/releases.json`. It must then carry exactly one iOS decision in that entry: `"ios"` in the `inApp` of 1–4 items when at least one qualifies for the iOS dialog, or an `iosSilence` reason when none qualifies. A build-only release records no `iosVersion` and cannot trigger the one-shot what's-new dialog because the bundle marketing version did not change.
 
-| Mode         | iOS version           | Public changelog           | Persistent backend record                  |
-| ------------ | --------------------- | -------------------------- | ------------------------------------------ |
-| `projection` | Marketing bump        | Entry with `iosVersion`    | `RELEASES`: 1–4 curated items              |
-| `silent`     | Marketing bump        | Entry with `iosVersion`    | `SILENT_IOS_RELEASES`: one concrete reason |
-| `build`      | Build number only     | Entry without `iosVersion` | None                                       |
-| `skip`       | Approved iOS decision | None                       | None                                       |
+| Mode     | iOS version           | Entry in `landing/data/releases.json`                     |
+| -------- | --------------------- | --------------------------------------------------------- |
+| `notes`  | Marketing bump        | With `iosVersion` and 1–4 items whose `inApp` has `"ios"` |
+| `silent` | Marketing bump        | With `iosVersion` and `iosSilence`, one concrete reason   |
+| `build`  | Build number only     | Without `iosVersion`                                      |
+| `skip`   | Approved iOS decision | None                                                      |
 
 ## Curate iOS What's New
 
@@ -38,7 +38,7 @@ Exclude:
 - Cosmetic micro-fixes and vague rollups such as "Stabilité iOS".
 - Anything included only to avoid an empty dialog.
 
-Keep at most 4 items. Write a concrete benefit-led title and one short sentence; omit platform suffixes such as `(iOS)` and technical vocabulary. If no item qualifies, add the product version and a concrete curation reason to `SILENT_IOS_RELEASES` instead of adding a projection. The registry is the explicit release record; it does not make the app show a dialog.
+Keep at most 4 items. Write a concrete benefit-led title and one short sentence; omit platform suffixes such as `(iOS)` and technical vocabulary. If no item qualifies, write a concrete curation reason in `iosSilence` instead. That field is the explicit release record; it does not make the app show a dialog.
 
 ## When to bump iOS
 
@@ -91,10 +91,7 @@ variable is only an offline fallback and a manual override. Never schedule,
 apply, or report a pending `LATEST_IOS_VERSION` update, and never wait on App
 Store availability before finishing the release.
 
-Still verify the curated result matches the release:
-
-- If an iOS projection exists, verify the same `iosVersion` is present in `landing/data/releases.json` and `backend-nest/src/modules/whats-new/domain/releases-data.ts`. A mismatch means the release is not ready.
-- If no item qualified, verify `landing/data/releases.json` carries the new `iosVersion`, `SILENT_IOS_RELEASES` contains exactly one motivated entry for the product version, and no backend projection overlaps it. This intentional silence does not block the release.
+Still verify that the release's entry in `landing/data/releases.json` carries the new `iosVersion`, with either `inApp` items for `"ios"` or an `iosSilence` reason. A missing or different `iosVersion` means the release is not ready; an intentional silence does not block it.
 
 > **Never** touch `MIN_IOS_VERSION` from this skill. That value is a deliberate kill switch — only bumped when a release contains a breaking change or critical fix that must force users off old binaries. Always require explicit user confirmation before changing it. The served floor is clamped to the version available on the App Store, so an early bump waits for Apple instead of blocking users on a binary they cannot download — that safety net is not a licence to set it without confirmation.
 

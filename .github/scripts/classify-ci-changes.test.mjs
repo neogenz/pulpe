@@ -58,6 +58,7 @@ test("one file that needs every unit forces a full run and names itself", () => 
     "android/app.json",
     "ios/Pulpe/Domain/Formulas/BudgetFormulas.swift",
     "shared/src/calculators/budget.ts",
+    "landing/data/releases.json",
     "package.json",
     "pnpm-lock.yaml",
     "pnpm-workspace.yaml",

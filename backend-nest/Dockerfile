@@ -25,6 +25,7 @@ RUN pnpm run build
 # Build backend avec TypeScript classique (meilleure compatibilité NestJS)
 WORKDIR /app
 COPY backend-nest/ ./backend-nest/
+COPY landing/data/releases.json ./landing/data/
 WORKDIR /app/backend-nest
 RUN npx nest build
 
@@ -38,6 +39,8 @@ WORKDIR /app
 
 # Copier l'artifact minimal (sans devDependencies)
 COPY --from=deploy /prod/backend ./
+# dist/modules/whats-new/domain importe ce fichier cinq dossiers plus haut, donc hors de /app.
+COPY landing/data/releases.json /landing/data/
 
 # Configuration production
 ENV NODE_ENV=production

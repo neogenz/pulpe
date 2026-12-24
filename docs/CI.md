@@ -49,6 +49,7 @@ every PR.
 | `ios/**`                                                                                                     | Automation gates, iOS tests              |
 | `frontend/**`                                                                                                | Workspace (affected), E2E                |
 | `backend-nest/**`                                                                                            | Workspace (affected), Backend & Database |
+| `landing/data/releases.json` (the backend serves it to the phone apps)                                       | Full run (all units)                     |
 | `landing/**`, `android/**`                                                                                   | Workspace (affected)                     |
 | `shared/**`, `ios/Pulpe/Domain/Formulas/**`, `android/app.json`, release branches, self-edits, anything else | Full run (all units)                     |
 
