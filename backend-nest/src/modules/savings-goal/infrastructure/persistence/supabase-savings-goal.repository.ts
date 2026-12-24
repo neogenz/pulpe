@@ -1096,7 +1096,7 @@ export class SupabaseSavingsGoalRepository implements SavingsGoalRepositoryPort 
   }
 
   /**
-   * Maps an `apply_savings_goal_plan` RPC failure to the right business error.
+   * Maps an `apply_savings_goal_plan_with_destinations` RPC failure to the right business error.
    * Each branch matches an exact P0001 message the RPC RAISEs (named via a
    * constant in rpc-payload.schemas so the SQL↔TS coupling is greppable):
    * - ownership → SAVINGS_GOAL_NOT_FOUND (404, RLS-hiding idiom);

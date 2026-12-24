@@ -95,11 +95,6 @@ export class SavingsGoalMapper {
   }
 
   /**
-   * Contributions (PUL-12). Une par prévision Épargne liée, avec la période de
-   * son budget parent ; les transactions imbriquées passent par le mapper
-   * transaction commun (cœur camelCase + door-keepers FX).
-   */
-  /**
    * Candidates advisory à l'arrêt de génération (PUL-285 CA5) : conversion
    * entité (`LinkedSavingLine.id`) → DTO wire (`budgetLineId`).
    */
@@ -112,6 +107,11 @@ export class SavingsGoalMapper {
     }));
   }
 
+  /**
+   * Contributions (PUL-12). Une par prévision Épargne liée, avec la période de
+   * son budget parent ; les transactions imbriquées passent par le mapper
+   * transaction commun (cœur camelCase + door-keepers FX).
+   */
   toContributionsApi(
     contributions: SavingsGoalContribution[],
   ): SavingsGoalContributionApi[] {

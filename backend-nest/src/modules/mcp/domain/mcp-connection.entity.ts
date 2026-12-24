@@ -4,7 +4,7 @@ import type { AccessMode } from './access-mode';
 export interface NewMcpConnection {
   readonly userId: string;
   readonly clientId: string;
-  /** As declared by the client to Supabase, never typed by the user. */
+  /** As declared by the client at registration, never typed by the user. */
   readonly clientName: string;
   readonly mode: AccessMode;
   /** The user's vault key, wrapped with `MCP_WRAPPING_KEY` (base64). */

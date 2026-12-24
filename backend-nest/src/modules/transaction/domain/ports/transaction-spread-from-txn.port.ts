@@ -13,8 +13,7 @@ export const TRANSACTION_SPREAD_FROM_TXN_PORT = Symbol(
 /**
  * BudgetLine projection returned by the transaction spread-from flow.
  *
- * Kept local to the transaction port so this domain does not import the
- * budget-line domain only to describe a read result.
+ * A copy of the budget-line shape: change both.
  */
 export interface TransactionSpreadBudgetLine {
   id: string;
@@ -40,8 +39,7 @@ export interface TransactionSpreadBudgetLine {
 }
 
 /**
- * Mirrors the budget-line fan-out budget projection, but stays local to the
- * transaction port to avoid a domain-to-domain cross-module import.
+ * A copy of the budget-line `SpreadFanOutBudget` projection: change both.
  */
 export interface TransactionSpreadBudget {
   id: string;

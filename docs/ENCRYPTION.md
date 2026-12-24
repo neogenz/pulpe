@@ -75,7 +75,7 @@ Risque résiduel accepté : sans référence bancaire, le matériau de l'emprein
 Le mode démo utilise un `clientKey` déterministe (`DEMO_CLIENT_KEY_BUFFER`) pour emprunter le même chemin de code que les vrais utilisateurs. Ce n'est pas un secret — les données démo sont publiques.
 
 - **Frontend** : `DEMO_CLIENT_KEY` est défini dans `crypto.utils.ts` et injecté via `ClientKeyService.setDirectKey()` à l'activation du mode démo.
-- **Backend seed** : `DemoDataGeneratorService` bootstrap une DEK avec `DEMO_CLIENT_KEY_BUFFER` et chiffre tous les montants à l'insertion (même pipeline que les utilisateurs réels).
+- **Backend seed** : `GenerateDemoDataUseCase` et `SupabaseDemoRepository` bootstrappent une DEK avec `DEMO_CLIENT_KEY_BUFFER` et chiffrent tous les montants à l'insertion (même pipeline que les utilisateurs réels).
 - **Backend requêtes** : reçoit le clientKey via le header `X-Client-Key` comme n'importe quel utilisateur. La DEK est dérivée normalement.
 
 ## Flux requête typique
@@ -167,7 +167,7 @@ Recovery (code PIN oublié) :
   3. Nouveau clientKey dérivé du code PIN avec le **salt existant**
   4. Re-chiffrer toutes les données avec la nouvelle DEK
   5. `wrapped_dek` est mis à jour avec la même recovery key
-  6. Le frontend génère ensuite une **nouvelle** recovery key (setup-recovery) et l’affiche
+  6. Le frontend génère ensuite une **nouvelle** recovery key (regenerate-recovery) et l’affiche
 ```
 
 ### Reprise après le setup
@@ -273,7 +273,7 @@ Décision : pas d'AAD pour l'instant. Si elle est implémentée un jour, la conc
 
 ## Transport du client key via header HTTP (risque accepté)
 
-Le header `X-Client-Key` est envoyé sur tous les endpoints de données (budgets, transactions, templates) car le serveur a besoin de la clé client au moment de la requête pour dériver la DEK. Seuls 4 endpoints utilisent `@SkipClientKey()` (vault-status, salt, validate-key, recover).
+Le header `X-Client-Key` est envoyé sur tous les endpoints de données (budgets, transactions, templates) car le serveur a besoin de la clé client au moment de la requête pour dériver la DEK. Les endpoints marqués `@SkipClientKey()` ne l'exigent pas : `vault-status`, `salt`, `validate-key`, `recover`, `verify-recovery-key` et `change-pin` côté chiffrement, ainsi que le feedback, les suggestions, le consentement et les connexions MCP.
 
 Atténuations :
 
@@ -447,7 +447,7 @@ liaison ne sont pas financiers et restent en clair.
 | Fichier                                                      | Rôle                                                                                      |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
 | `encryption/infrastructure/crypto/aes-gcm.crypto-service.ts` | Dérivation DEK, chiffrement/déchiffrement AES-GCM, wrap/unwrap DEK, cache, re-chiffrement |
-| `encryption-key.repository.ts`                               | CRUD de la table `user_encryption_key` (salt, wrapped_dek)                                |
+| `supabase-encryption-key.repository.ts`                      | CRUD de la table `user_encryption_key` (salt, wrapped_dek)                                |
 | `encryption.controller.ts`                                   | Endpoints `/salt`, `/validate-key`, `/setup-recovery`, `/recover`, `/change-pin`          |
 | `client-key-cleanup.interceptor.ts`                          | Efface le clientKey de la mémoire après chaque requête                                    |
 | `auth.guard.ts`                                              | Extrait et valide le `X-Client-Key` du header                                             |
