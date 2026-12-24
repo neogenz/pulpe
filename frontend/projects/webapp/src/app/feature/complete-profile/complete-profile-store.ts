@@ -1,9 +1,4 @@
 import { Service, inject, signal, computed } from '@angular/core';
-import {
-  ProfileSetupService,
-  type ProfileData,
-  type OnboardingTransaction,
-} from '@core/complete-profile';
 import { BudgetApi } from '@core/budget';
 import { Logger } from '@core/logging/logger';
 import { PostHogService } from '@core/analytics/posthog';
@@ -16,7 +11,18 @@ import {
 } from '@core/storage';
 import { firstValueFrom } from 'rxjs';
 import { TranslocoService } from '@jsverse/transloco';
-import { ANALYTICS_EVENTS, type SupportedCurrency } from 'pulpe-shared';
+import {
+  ANALYTICS_EVENTS,
+  type BudgetTemplateCreateFromOnboarding,
+  type SupportedCurrency,
+} from 'pulpe-shared';
+import {
+  ProfileSetupError,
+  ProfileSetupService,
+} from './profile-setup.service';
+
+export type OnboardingTransaction =
+  BudgetTemplateCreateFromOnboarding['customTransactions'][number];
 
 /**
  * An onboarding suggestion chip. Carries a stable `id` independent of the
@@ -446,16 +452,17 @@ export class CompleteProfileStore {
     const state = this.#state();
     this.#patchState({ isLoading: true, error: null });
 
-    const profileData: ProfileData = {
-      firstName: state.firstName.trim(),
-      monthlyIncome: state.monthlyIncome as number,
-      housingCosts: state.housingCosts ?? undefined,
-      healthInsurance: state.healthInsurance ?? undefined,
-      phonePlan: state.phonePlan ?? undefined,
-      internetPlan: state.internetPlan ?? undefined,
-      transportCosts: state.transportCosts ?? undefined,
-      leasingCredit: state.leasingCredit ?? undefined,
-      payDayOfMonth: state.payDayOfMonth ?? undefined,
+    const template: BudgetTemplateCreateFromOnboarding = {
+      name: 'Mois Standard',
+      description: `Template personnel de ${state.firstName.trim()}`,
+      isDefault: true,
+      monthlyIncome: state.monthlyIncome ?? 0,
+      housingCosts: state.housingCosts ?? 0,
+      healthInsurance: state.healthInsurance ?? 0,
+      leasingCredit: state.leasingCredit ?? 0,
+      phonePlan: state.phonePlan ?? 0,
+      internetPlan: state.internetPlan ?? 0,
+      transportCosts: state.transportCosts ?? 0,
       // Strip the client-only `__suggestionId` tag before crossing the API
       // boundary — the Zod schema doesn't know about it and the backend
       // shouldn't either.
@@ -466,18 +473,10 @@ export class CompleteProfileStore {
       await this.#userSettingsStore.updateSettings({
         currency: state.currency,
       });
-      const result =
-        await this.#profileSetupService.createInitialBudget(profileData);
-
-      if (!result.success) {
-        this.#patchState({
-          isLoading: false,
-          error:
-            result.error ||
-            this.#transloco.translate('completeProfile.createBudgetError'),
-        });
-        return false;
-      }
+      await this.#profileSetupService.createInitialBudget(
+        template,
+        state.payDayOfMonth,
+      );
 
       if (state.payDayOfMonth !== null) {
         try {
@@ -511,7 +510,11 @@ export class CompleteProfileStore {
       this.#logger.error('Error submitting profile:', error);
       this.#patchState({
         isLoading: false,
-        error: this.#transloco.translate('completeProfile.unexpectedError'),
+        error: this.#transloco.translate(
+          error instanceof ProfileSetupError
+            ? error.messageKey
+            : 'completeProfile.unexpectedError',
+        ),
       });
       return false;
     }

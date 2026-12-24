@@ -1,13 +1,18 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { of, throwError } from 'rxjs';
+import type { BudgetTemplateCreateFromOnboarding } from 'pulpe-shared';
 import { ProfileSetupService } from './profile-setup.service';
-import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { ApiClient } from '@core/api/api-client';
 import { BudgetApi } from '@core/budget';
-import { PostHogService } from '@core/analytics/posthog';
 import { Logger } from '@core/logging/logger';
-import { provideTranslocoForTest } from '@app/testing/transloco-testing';
+
+const TEMPLATE: BudgetTemplateCreateFromOnboarding = {
+  name: 'Mois Standard',
+  isDefault: true,
+  monthlyIncome: 3000,
+  customTransactions: [],
+};
 
 describe('ProfileSetupService', () => {
   let service: ProfileSetupService;
@@ -20,7 +25,6 @@ describe('ProfileSetupService', () => {
     getAllBudgets$: ReturnType<typeof vi.fn>;
     cache: unknown;
   };
-  let mockPostHogService: { enableTracking: ReturnType<typeof vi.fn> };
   let mockLogger: {
     info: ReturnType<typeof vi.fn>;
     warn: ReturnType<typeof vi.fn>;
@@ -60,10 +64,6 @@ describe('ProfileSetupService', () => {
       },
     };
 
-    mockPostHogService = {
-      enableTracking: vi.fn(),
-    };
-
     mockLogger = {
       info: vi.fn(),
       warn: vi.fn(),
@@ -72,15 +72,9 @@ describe('ProfileSetupService', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        ...provideTranslocoForTest(),
         ProfileSetupService,
-        {
-          provide: ApplicationConfiguration,
-          useValue: { backendApiUrl: () => 'http://localhost:3000/api/v1' },
-        },
         { provide: ApiClient, useValue: mockApiClient },
         { provide: BudgetApi, useValue: mockBudgetApi },
-        { provide: PostHogService, useValue: mockPostHogService },
         { provide: Logger, useValue: mockLogger },
       ],
     });
@@ -88,81 +82,15 @@ describe('ProfileSetupService', () => {
     service = TestBed.inject(ProfileSetupService);
   });
 
-  it('should be created', () => {
-    expect(service).toBeTruthy();
-  });
+  it('sends the template as it is', async () => {
+    await service.createInitialBudget(TEMPLATE, null);
 
-  describe('createInitialBudget', () => {
-    it('should return error when firstName is missing', async () => {
-      const result = await service.createInitialBudget({
-        firstName: '',
-        monthlyIncome: 5000,
-      });
-
-      expect(result.success).toBe(false);
-      expect(result.error).toContain('prénom et ton revenu mensuel');
-    });
-
-    it('should return error when monthlyIncome is missing', async () => {
-      const result = await service.createInitialBudget({
-        firstName: 'John',
-        monthlyIncome: 0,
-      });
-
-      expect(result.success).toBe(false);
-      expect(result.error).toContain('prénom et ton revenu mensuel');
-    });
-
-    it('should return error when monthlyIncome is negative', async () => {
-      const result = await service.createInitialBudget({
-        firstName: 'John',
-        monthlyIncome: -100,
-      });
-
-      expect(result.success).toBe(false);
-      expect(result.error).toContain('prénom et ton revenu mensuel');
-    });
-
-    it('should pass customTransactions to template request', async () => {
-      const customTransactions = [
-        {
-          name: 'Salle de sport',
-          amount: 50,
-          type: 'expense' as const,
-          expenseType: 'fixed' as const,
-          isRecurring: true,
-        },
-      ];
-
-      const result = await service.createInitialBudget({
-        firstName: 'John',
-        monthlyIncome: 5000,
-        customTransactions,
-      });
-
-      expect(result.success).toBe(true);
-      expect(mockApiClient.post$).toHaveBeenCalledWith(
-        '/budget-templates/from-onboarding',
-        expect.objectContaining({ customTransactions }),
-        expect.anything(),
-        expect.anything(),
-      );
-    });
-
-    it('should default customTransactions to empty array when not provided', async () => {
-      const result = await service.createInitialBudget({
-        firstName: 'John',
-        monthlyIncome: 5000,
-      });
-
-      expect(result.success).toBe(true);
-      expect(mockApiClient.post$).toHaveBeenCalledWith(
-        '/budget-templates/from-onboarding',
-        expect.objectContaining({ customTransactions: [] }),
-        expect.anything(),
-        expect.anything(),
-      );
-    });
+    expect(mockApiClient.post$).toHaveBeenCalledWith(
+      '/budget-templates/from-onboarding',
+      TEMPLATE,
+      expect.anything(),
+      expect.anything(),
+    );
   });
 
   describe('budget period computation', () => {
@@ -174,13 +102,8 @@ describe('ProfileSetupService', () => {
       vi.useFakeTimers();
       vi.setSystemTime(new Date('2026-02-02'));
 
-      const result = await service.createInitialBudget({
-        firstName: 'Test',
-        monthlyIncome: 3000,
-        payDayOfMonth: 4,
-      });
+      await service.createInitialBudget(TEMPLATE, 4);
 
-      expect(result.success).toBe(true);
       expect(mockBudgetApi.generateBudgets$).toHaveBeenCalledWith(
         expect.objectContaining({
           startMonth: 1,
@@ -194,12 +117,8 @@ describe('ProfileSetupService', () => {
       vi.useFakeTimers();
       vi.setSystemTime(new Date('2026-02-15'));
 
-      const result = await service.createInitialBudget({
-        firstName: 'Test',
-        monthlyIncome: 3000,
-      });
+      await service.createInitialBudget(TEMPLATE, null);
 
-      expect(result.success).toBe(true);
       expect(mockBudgetApi.generateBudgets$).toHaveBeenCalledWith(
         expect.objectContaining({
           startMonth: 2,
@@ -210,12 +129,8 @@ describe('ProfileSetupService', () => {
     });
 
     it('should prefetch full budget list after create to align list amounts', async () => {
-      const result = await service.createInitialBudget({
-        firstName: 'Test',
-        monthlyIncome: 3000,
-      });
+      await service.createInitialBudget(TEMPLATE, null);
 
-      expect(result.success).toBe(true);
       expect(
         (mockBudgetApi.cache as { invalidate: ReturnType<typeof vi.fn> })
           .invalidate,
@@ -227,17 +142,23 @@ describe('ProfileSetupService', () => {
       ).toHaveBeenCalledWith(['budget', 'list'], expect.any(Function));
     });
 
+    it('should finish the setup when only the list prefetch fails', async () => {
+      (
+        mockBudgetApi.cache as { prefetch: ReturnType<typeof vi.fn> }
+      ).prefetch.mockRejectedValue(new Error('offline'));
+
+      await expect(
+        service.createInitialBudget(TEMPLATE, null),
+      ).resolves.toBeUndefined();
+      expect(mockLogger.warn).toHaveBeenCalledOnce();
+    });
+
     it('should request the current period and twelve future periods across a year boundary', async () => {
       vi.useFakeTimers();
       vi.setSystemTime(new Date('2026-01-02'));
 
-      const result = await service.createInitialBudget({
-        firstName: 'Test',
-        monthlyIncome: 3000,
-        payDayOfMonth: 4,
-      });
+      await service.createInitialBudget(TEMPLATE, 4);
 
-      expect(result.success).toBe(true);
       const request = mockBudgetApi.generateBudgets$.mock.calls[0]![0] as {
         startMonth: number;
         startYear: number;
@@ -261,12 +182,8 @@ describe('ProfileSetupService', () => {
     });
 
     it('should pass templateId from template creation response', async () => {
-      const result = await service.createInitialBudget({
-        firstName: 'Test',
-        monthlyIncome: 3000,
-      });
+      await service.createInitialBudget(TEMPLATE, null);
 
-      expect(result.success).toBe(true);
       expect(mockBudgetApi.generateBudgets$).toHaveBeenCalledWith(
         expect.objectContaining({ templateId: 'template-123' }),
       );
@@ -277,13 +194,11 @@ describe('ProfileSetupService', () => {
         throwError(() => new Error('budget generation failed')),
       );
 
-      const result = await service.createInitialBudget({
-        firstName: 'Test',
-        monthlyIncome: 3000,
+      await expect(
+        service.createInitialBudget(TEMPLATE, null),
+      ).rejects.toMatchObject({
+        messageKey: 'completeProfile.budgetGenerateError',
       });
-
-      expect(result.success).toBe(false);
-      expect(result.error).toBeDefined();
     });
 
     it('should return template error when template creation fails', async () => {
@@ -291,13 +206,12 @@ describe('ProfileSetupService', () => {
         throwError(() => new Error('template creation failed')),
       );
 
-      const result = await service.createInitialBudget({
-        firstName: 'Test',
-        monthlyIncome: 3000,
+      await expect(
+        service.createInitialBudget(TEMPLATE, null),
+      ).rejects.toMatchObject({
+        messageKey: 'completeProfile.templateCreateError',
       });
 
-      expect(result.success).toBe(false);
-      expect(result.error).toBeDefined();
       expect(mockBudgetApi.generateBudgets$).not.toHaveBeenCalled();
     });
   });
@@ -308,12 +222,12 @@ describe('ProfileSetupService', () => {
         throwError(() => new Error('budget generation failed')),
       );
 
-      const result = await service.createInitialBudget({
-        firstName: 'Test',
-        monthlyIncome: 3000,
+      await expect(
+        service.createInitialBudget(TEMPLATE, null),
+      ).rejects.toMatchObject({
+        messageKey: 'completeProfile.budgetGenerateError',
       });
 
-      expect(result.success).toBe(false);
       expect(mockApiClient.deleteVoid$).toHaveBeenCalledWith(
         '/budget-templates/template-123',
       );
@@ -327,22 +241,16 @@ describe('ProfileSetupService', () => {
         throwError(() => new Error('cleanup failed')),
       );
 
-      const result = await service.createInitialBudget({
-        firstName: 'Test',
-        monthlyIncome: 3000,
+      await expect(
+        service.createInitialBudget(TEMPLATE, null),
+      ).rejects.toMatchObject({
+        messageKey: 'completeProfile.budgetGenerateError',
       });
-
-      expect(result.success).toBe(false);
-      expect(result.error).toBeDefined();
     });
 
     it('should not delete the template when onboarding succeeds', async () => {
-      const result = await service.createInitialBudget({
-        firstName: 'Test',
-        monthlyIncome: 3000,
-      });
+      await service.createInitialBudget(TEMPLATE, null);
 
-      expect(result.success).toBe(true);
       expect(mockApiClient.deleteVoid$).not.toHaveBeenCalled();
     });
   });

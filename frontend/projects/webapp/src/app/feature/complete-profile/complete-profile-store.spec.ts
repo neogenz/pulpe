@@ -10,7 +10,10 @@ import {
 // Les noms des chips sont écrits en base, donc traduits. Ici la clé suffit :
 // la phrase française est gardée par le contrôle de parité des catalogues.
 const echoKey = (key: string) => key;
-import { ProfileSetupService } from '@core/complete-profile';
+import {
+  ProfileSetupError,
+  ProfileSetupService,
+} from './profile-setup.service';
 import { BudgetApi } from '@core/budget';
 import { Logger } from '@core/logging/logger';
 import { PostHogService } from '@core/analytics/posthog';
@@ -48,7 +51,7 @@ describe('CompleteProfileStore', () => {
     sessionStorage.clear();
 
     mockProfileSetupService = {
-      createInitialBudget: vi.fn(),
+      createInitialBudget: vi.fn().mockResolvedValue(undefined),
     };
 
     mockBudgetApi = {
@@ -184,9 +187,6 @@ describe('CompleteProfileStore', () => {
     });
 
     it('should clear the draft after successful profile creation', async () => {
-      mockProfileSetupService.createInitialBudget.mockResolvedValue({
-        success: true,
-      });
       store.updateFirstName('Jeanne');
       store.updateMonthlyIncome(4200);
       expect(sessionStorage.getItem(draftKey)).not.toBeNull();
@@ -427,9 +427,9 @@ describe('CompleteProfileStore', () => {
     });
 
     it('should set isLoading during submission', async () => {
-      let resolvePromise: (value: { success: true }) => void;
+      let resolvePromise: () => void;
       mockProfileSetupService.createInitialBudget.mockReturnValue(
-        new Promise((resolve) => {
+        new Promise<void>((resolve) => {
           resolvePromise = resolve;
         }),
       );
@@ -441,17 +441,13 @@ describe('CompleteProfileStore', () => {
 
       expect(store.isLoading()).toBe(true);
 
-      resolvePromise!({ success: true });
+      resolvePromise!();
       await submitPromise;
 
       expect(store.isLoading()).toBe(false);
     });
 
     it('should call profileSetupService when valid', async () => {
-      mockProfileSetupService.createInitialBudget.mockResolvedValue({
-        success: true,
-      });
-
       store.updateFirstName('John');
       store.updateMonthlyIncome(5000);
 
@@ -461,25 +457,25 @@ describe('CompleteProfileStore', () => {
       expect(mockUserSettingsStore.updateSettings).toHaveBeenCalledWith({
         currency: 'CHF',
       });
-      expect(mockProfileSetupService.createInitialBudget).toHaveBeenCalledWith({
-        firstName: 'John',
-        monthlyIncome: 5000,
-        housingCosts: undefined,
-        healthInsurance: undefined,
-        phonePlan: undefined,
-        internetPlan: undefined,
-        transportCosts: undefined,
-        leasingCredit: undefined,
-        payDayOfMonth: undefined,
-        customTransactions: [],
-      });
+      expect(mockProfileSetupService.createInitialBudget).toHaveBeenCalledWith(
+        {
+          name: 'Mois Standard',
+          description: 'Template personnel de John',
+          isDefault: true,
+          monthlyIncome: 5000,
+          housingCosts: 0,
+          healthInsurance: 0,
+          phonePlan: 0,
+          internetPlan: 0,
+          transportCosts: 0,
+          leasingCredit: 0,
+          customTransactions: [],
+        },
+        null,
+      );
     });
 
     it('should pass payDayOfMonth to createInitialBudget when set', async () => {
-      mockProfileSetupService.createInitialBudget.mockResolvedValue({
-        success: true,
-      });
-
       store.updateFirstName('John');
       store.updateMonthlyIncome(5000);
       store.updatePayDayOfMonth(4);
@@ -487,30 +483,40 @@ describe('CompleteProfileStore', () => {
       await store.submitProfile();
 
       expect(mockProfileSetupService.createInitialBudget).toHaveBeenCalledWith(
-        expect.objectContaining({ payDayOfMonth: 4 }),
+        expect.anything(),
+        4,
       );
     });
 
-    it('should return false when profileSetupService fails', async () => {
-      mockProfileSetupService.createInitialBudget.mockResolvedValue({
-        success: false,
-        error: 'API Error',
-      });
-
+    it.each([
+      [
+        'the template',
+        new ProfileSetupError('completeProfile.templateCreateError'),
+        'Erreur lors de la création de ton modèle de budget.',
+      ],
+      [
+        'the budgets',
+        new ProfileSetupError('completeProfile.budgetGenerateError'),
+        'La génération de tes budgets a échoué — réessaie',
+      ],
+      [
+        'something unexpected',
+        new Error('Network failure'),
+        "Quelque chose n'a pas fonctionné — réessaie",
+      ],
+    ])('should say what failed: %s', async (_, error, message) => {
+      mockProfileSetupService.createInitialBudget.mockRejectedValue(error);
       store.updateFirstName('John');
       store.updateMonthlyIncome(5000);
 
       const result = await store.submitProfile();
 
       expect(result).toBe(false);
-      expect(store.error()).toBe('API Error');
+      expect(store.error()).toBe(message);
+      expect(store.isLoading()).toBe(false);
     });
 
     it('should save payDayOfMonth when set', async () => {
-      mockProfileSetupService.createInitialBudget.mockResolvedValue({
-        success: true,
-      });
-
       store.updateFirstName('John');
       store.updateMonthlyIncome(5000);
       store.updatePayDayOfMonth(27);
@@ -530,9 +536,6 @@ describe('CompleteProfileStore', () => {
       mockUserSettingsStore.updateSettings
         .mockResolvedValueOnce({ payDayOfMonth: null })
         .mockRejectedValueOnce(new Error('Pay day API Error'));
-      mockProfileSetupService.createInitialBudget.mockResolvedValue({
-        success: true,
-      });
       store.updateFirstName('John');
       store.updateMonthlyIncome(5000);
       store.updatePayDayOfMonth(27);
@@ -554,10 +557,6 @@ describe('CompleteProfileStore', () => {
     });
 
     it('should only save currency when payDayOfMonth is null', async () => {
-      mockProfileSetupService.createInitialBudget.mockResolvedValue({
-        success: true,
-      });
-
       store.updateFirstName('John');
       store.updateMonthlyIncome(5000);
       // payDayOfMonth is null by default
@@ -588,14 +587,10 @@ describe('CompleteProfileStore', () => {
       expect(
         sessionStorage.getItem('pulpe-complete-profile-draft'),
       ).not.toBeNull();
-      expect(store.error()).not.toBeNull();
+      expect(store.error()).toBe("Quelque chose n'a pas fonctionné — réessaie");
     });
 
     it('should track first_budget_created event on success', async () => {
-      mockProfileSetupService.createInitialBudget.mockResolvedValue({
-        success: true,
-      });
-
       store.updateFirstName('John');
       store.updateMonthlyIncome(5000);
 
@@ -613,9 +608,6 @@ describe('CompleteProfileStore', () => {
     });
 
     it('should track first_budget_created with oauth method when OAuth metadata exists', async () => {
-      mockProfileSetupService.createInitialBudget.mockResolvedValue({
-        success: true,
-      });
       mockAuthOAuth.getOAuthUserMetadata.mockReturnValue({
         givenName: 'John',
       });
@@ -634,10 +626,6 @@ describe('CompleteProfileStore', () => {
     });
 
     it('should count optional charges correctly', async () => {
-      mockProfileSetupService.createInitialBudget.mockResolvedValue({
-        success: true,
-      });
-
       store.updateFirstName('John');
       store.updateMonthlyIncome(5000);
       store.updateHousingCosts(1000);
@@ -744,10 +732,6 @@ describe('CompleteProfileStore', () => {
     });
 
     it('should include customTransactions in submitProfile', async () => {
-      mockProfileSetupService.createInitialBudget.mockResolvedValue({
-        success: true,
-      });
-
       store.updateFirstName('John');
       store.updateMonthlyIncome(5000);
       store.addCustomTransaction(mockTransaction);
@@ -758,29 +742,11 @@ describe('CompleteProfileStore', () => {
         expect.objectContaining({
           customTransactions: [mockTransaction],
         }),
+        null,
       );
-    });
-
-    it('should handle unexpected exception from createInitialBudget', async () => {
-      mockProfileSetupService.createInitialBudget.mockRejectedValue(
-        new Error('Network failure'),
-      );
-
-      store.updateFirstName('John');
-      store.updateMonthlyIncome(5000);
-
-      const result = await store.submitProfile();
-
-      expect(result).toBe(false);
-      expect(store.error()).toBeDefined();
-      expect(store.isLoading()).toBe(false);
     });
 
     it('should track custom_transactions_count in PostHog event', async () => {
-      mockProfileSetupService.createInitialBudget.mockResolvedValue({
-        success: true,
-      });
-
       store.updateFirstName('John');
       store.updateMonthlyIncome(5000);
       store.addCustomTransaction(mockTransaction);
@@ -907,10 +873,6 @@ describe('CompleteProfileStore', () => {
       });
 
       it('should strip the client-only id and __suggestionId from the submitted payload', async () => {
-        mockProfileSetupService.createInitialBudget.mockResolvedValue({
-          success: true,
-        });
-
         store.updateFirstName('John');
         store.updateMonthlyIncome(5000);
         store.toggleSuggestion(suggestion);

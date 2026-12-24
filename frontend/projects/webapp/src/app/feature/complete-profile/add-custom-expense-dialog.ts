@@ -11,7 +11,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { TranslocoPipe } from '@jsverse/transloco';
-import type { OnboardingTransaction } from '@core/complete-profile';
+import type { OnboardingTransaction } from './complete-profile-store';
 import type { SupportedCurrency } from 'pulpe-shared';
 import { CurrencySuffix } from '@ui/currency-suffix';
 
