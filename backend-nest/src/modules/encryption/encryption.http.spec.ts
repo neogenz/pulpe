@@ -11,14 +11,13 @@ import request from 'supertest';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { PinoLogger } from 'nestjs-pino';
 import { EncryptionController } from './infrastructure/http/encryption.controller';
-import { GetVaultStatusUseCase } from './application/get-vault-status.use-case';
-import { GetUserSaltUseCase } from './application/get-user-salt.use-case';
 import { ValidateUserKeyUseCase } from './application/validate-user-key.use-case';
 import { SetupRecoveryKeyUseCase } from './application/setup-recovery-key.use-case';
 import { RegenerateRecoveryKeyUseCase } from './application/regenerate-recovery-key.use-case';
-import { VerifyRecoveryKeyUseCase } from './application/verify-recovery-key.use-case';
 import { RecoverWithRecoveryKeyUseCase } from './application/recover-with-recovery-key.use-case';
 import { ChangePinUseCase } from './application/change-pin.use-case';
+import { ENCRYPTION_KEY_REPOSITORY } from './domain/ports/encryption-key-repository.port';
+import { AesGcmCryptoService } from './infrastructure/crypto/aes-gcm.crypto-service';
 import { GlobalExceptionFilter } from '@common/filters/global-exception.filter';
 import { AuthGuard } from '@common/guards/auth.guard';
 import { BusinessException } from '@common/exceptions/business.exception';
@@ -44,8 +43,8 @@ class MockAuthGuard implements CanActivate {
 
 function createMockUseCases() {
   return {
-    getVaultStatus: {
-      execute: mock(() =>
+    encryptionKeys: {
+      getVaultStatus: mock(() =>
         Promise.resolve({
           pinCodeConfigured: true,
           recoveryKeyConfigured: false,
@@ -53,14 +52,15 @@ function createMockUseCases() {
         }),
       ),
     },
-    getUserSalt: {
-      execute: mock(() =>
+    crypto: {
+      getUserSalt: mock(() =>
         Promise.resolve({
           salt: 'aabb00ff',
           kdfIterations: 600000,
           hasRecoveryKey: false,
         }),
       ),
+      verifyRecoveryKey: mock(() => Promise.resolve()),
     },
     validateUserKey: {
       execute: mock(() => Promise.resolve()),
@@ -74,9 +74,6 @@ function createMockUseCases() {
       execute: mock(() =>
         Promise.resolve({ recoveryKey: 'AAAA-BBBB-CCCC-5678' }),
       ),
-    },
-    verifyRecoveryKey: {
-      execute: mock(() => Promise.resolve()),
     },
     recoverWithRecoveryKey: {
       execute: mock(() => Promise.resolve()),
@@ -115,15 +112,14 @@ beforeAll(async () => {
   const moduleRef = await Test.createTestingModule({
     controllers: [EncryptionController],
     providers: [
-      { provide: GetVaultStatusUseCase, useValue: mocks.getVaultStatus },
-      { provide: GetUserSaltUseCase, useValue: mocks.getUserSalt },
+      { provide: ENCRYPTION_KEY_REPOSITORY, useValue: mocks.encryptionKeys },
+      { provide: AesGcmCryptoService, useValue: mocks.crypto },
       { provide: ValidateUserKeyUseCase, useValue: mocks.validateUserKey },
       { provide: SetupRecoveryKeyUseCase, useValue: mocks.setupRecoveryKey },
       {
         provide: RegenerateRecoveryKeyUseCase,
         useValue: mocks.regenerateRecoveryKey,
       },
-      { provide: VerifyRecoveryKeyUseCase, useValue: mocks.verifyRecoveryKey },
       {
         provide: RecoverWithRecoveryKeyUseCase,
         useValue: mocks.recoverWithRecoveryKey,
@@ -404,7 +400,7 @@ describe('Encryption HTTP pipeline', () => {
         })
         .expect(204);
 
-      expect(mocks.verifyRecoveryKey.execute.mock.calls.length).toBeGreaterThan(
+      expect(mocks.crypto.verifyRecoveryKey.mock.calls.length).toBeGreaterThan(
         0,
       );
     });
@@ -419,7 +415,7 @@ describe('Encryption HTTP pipeline', () => {
     });
 
     it('returns 400 ERR_RECOVERY_KEY_INVALID when use case rejects', async () => {
-      mocks.verifyRecoveryKey.execute.mockImplementation(() => {
+      mocks.crypto.verifyRecoveryKey.mockImplementation(() => {
         throw new BusinessException(ERROR_DEFINITIONS.RECOVERY_KEY_INVALID);
       });
 
@@ -429,7 +425,7 @@ describe('Encryption HTTP pipeline', () => {
         .expect(400);
 
       expect(res.body.code).toBe('ERR_RECOVERY_KEY_INVALID');
-      mocks.verifyRecoveryKey.execute.mockImplementation(() =>
+      mocks.crypto.verifyRecoveryKey.mockImplementation(() =>
         Promise.resolve(),
       );
     });

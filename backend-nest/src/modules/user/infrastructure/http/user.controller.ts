@@ -23,9 +23,9 @@ import {
 } from './dto/user-profile.dto';
 import { GetUserProfileUseCase } from '../../application/get-user-profile.use-case';
 import { UpdateUserProfileUseCase } from '../../application/update-user-profile.use-case';
-import { GetUserSettingsUseCase } from '../../application/get-user-settings.use-case';
 import { UpdateUserSettingsUseCase } from '../../application/update-user-settings.use-case';
 import { ScheduleAccountDeletionUseCase } from '../../application/schedule-account-deletion.use-case';
+import { SupabaseUserRepository } from '../persistence/supabase-user.repository';
 
 @ApiTags('User')
 @ApiBearerAuth()
@@ -43,9 +43,9 @@ export class UserController {
   constructor(
     private readonly getProfileUseCase: GetUserProfileUseCase,
     private readonly updateProfileUseCase: UpdateUserProfileUseCase,
-    private readonly getSettingsUseCase: GetUserSettingsUseCase,
     private readonly updateSettingsUseCase: UpdateUserSettingsUseCase,
     private readonly scheduleAccountDeletionUseCase: ScheduleAccountDeletionUseCase,
+    private readonly users: SupabaseUserRepository,
   ) {}
 
   @Get('me')
@@ -100,7 +100,7 @@ export class UserController {
     type: UserSettingsResponseDto,
   })
   async getSettings(): Promise<UserSettingsResponseDto> {
-    const settings = await this.getSettingsUseCase.execute();
+    const settings = await this.users.findSettings();
     return { success: true as const, data: settings };
   }
 

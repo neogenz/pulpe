@@ -6,6 +6,7 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  Inject,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -41,14 +42,16 @@ import {
   EncryptionRecoverResponseDto,
   EncryptionChangePinResponseDto,
 } from './dto/encryption-swagger.dto';
-import { GetVaultStatusUseCase } from '../../application/get-vault-status.use-case';
-import { GetUserSaltUseCase } from '../../application/get-user-salt.use-case';
 import { ValidateUserKeyUseCase } from '../../application/validate-user-key.use-case';
 import { SetupRecoveryKeyUseCase } from '../../application/setup-recovery-key.use-case';
 import { RegenerateRecoveryKeyUseCase } from '../../application/regenerate-recovery-key.use-case';
-import { VerifyRecoveryKeyUseCase } from '../../application/verify-recovery-key.use-case';
 import { RecoverWithRecoveryKeyUseCase } from '../../application/recover-with-recovery-key.use-case';
 import { ChangePinUseCase } from '../../application/change-pin.use-case';
+import {
+  ENCRYPTION_KEY_REPOSITORY,
+  type EncryptionKeyRepositoryPort,
+} from '../../domain/ports/encryption-key-repository.port';
+import { AesGcmCryptoService } from '../crypto/aes-gcm.crypto-service';
 
 const CLIENT_KEY_LENGTH = 32;
 const HEX_KEY_REGEX = /^[0-9a-f]{64}$/i;
@@ -67,12 +70,12 @@ const HEX_KEY_REGEX = /^[0-9a-f]{64}$/i;
 })
 export class EncryptionController {
   constructor(
-    private readonly getVaultStatusUseCase: GetVaultStatusUseCase,
-    private readonly getUserSaltUseCase: GetUserSaltUseCase,
+    @Inject(ENCRYPTION_KEY_REPOSITORY)
+    private readonly encryptionKeys: EncryptionKeyRepositoryPort,
+    private readonly crypto: AesGcmCryptoService,
     private readonly validateUserKeyUseCase: ValidateUserKeyUseCase,
     private readonly setupRecoveryKeyUseCase: SetupRecoveryKeyUseCase,
     private readonly regenerateRecoveryKeyUseCase: RegenerateRecoveryKeyUseCase,
-    private readonly verifyRecoveryKeyUseCase: VerifyRecoveryKeyUseCase,
     private readonly recoverWithRecoveryKeyUseCase: RecoverWithRecoveryKeyUseCase,
     private readonly changePinUseCase: ChangePinUseCase,
   ) {}
@@ -90,7 +93,7 @@ export class EncryptionController {
     recoveryKeyConfigured: boolean;
     vaultCodeConfigured: boolean;
   }> {
-    return this.getVaultStatusUseCase.execute(user.id);
+    return this.encryptionKeys.getVaultStatus(user.id);
   }
 
   @SkipClientKey()
@@ -104,7 +107,7 @@ export class EncryptionController {
   async getSalt(
     @User() user: AuthenticatedUser,
   ): Promise<{ salt: string; kdfIterations: number; hasRecoveryKey: boolean }> {
-    return this.getUserSaltUseCase.execute(user.id);
+    return this.crypto.getUserSalt(user.id);
   }
 
   @SkipClientKey()
@@ -243,7 +246,7 @@ export class EncryptionController {
     @User() user: AuthenticatedUser,
     @Body() body: EncryptionVerifyRecoveryKeyRequestDto,
   ): Promise<void> {
-    await this.verifyRecoveryKeyUseCase.execute(user.id, body.recoveryKey);
+    await this.crypto.verifyRecoveryKey(user.id, body.recoveryKey);
   }
 
   /**

@@ -10,9 +10,6 @@ import { TagModule } from '@modules/tag/tag.module';
 import { ListToolsUseCase } from './application/list-tools.use-case';
 import { CallToolUseCase } from './application/call-tool.use-case';
 import { ApproveConnectionUseCase } from './application/approve-connection.use-case';
-import { DenyConnectionUseCase } from './application/deny-connection.use-case';
-import { ListActivityUseCase } from './application/list-activity.use-case';
-import { ListConnectionsUseCase } from './application/list-connections.use-case';
 import { McpTokenGuard } from './infrastructure/auth/mcp-token.guard';
 import { McpController } from './infrastructure/http/mcp.controller';
 import { McpConnectionsController } from './infrastructure/http/mcp-connections.controller';
@@ -108,9 +105,6 @@ const TOOLS = [
     AdjustOverMonthsUseCase,
     CallToolUseCase,
     ApproveConnectionUseCase,
-    DenyConnectionUseCase,
-    ListConnectionsUseCase,
-    ListActivityUseCase,
     McpTokenGuard,
     SupabaseMcpActivityRepository,
     McpActivityPurgeCron,

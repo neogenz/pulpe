@@ -1,6 +1,6 @@
 # 0003 — Use case = single `execute()` method
 
-**Status:** Accepted, except injection by token, superseded by [ADR-0020](0020-class-as-injection-token.md)
+**Status:** Accepted, except injection by token and the use case that only forwards a call, superseded by [ADR-0020](0020-class-as-injection-token.md)
 **Date:** 2026-05-08
 **Deciders:** Pulpe team
 

@@ -1,6 +1,6 @@
 # 0008 — Encryption service decomposition
 
-**Status:** Accepted, except the dependency-cruiser exception, obsolete since [ADR-0020](0020-class-as-injection-token.md)
+**Status:** Accepted, except the dependency-cruiser exception and the three use cases that only forwarded a call, gone since [ADR-0020](0020-class-as-injection-token.md)
 **Date:** 2026-05-08
 **Deciders:** Pulpe team
 

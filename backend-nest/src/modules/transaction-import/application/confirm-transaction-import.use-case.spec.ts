@@ -15,7 +15,6 @@ import type {
   PlannedImport,
 } from '../domain/transaction-import.entity';
 import { TransactionImportAnalyzer } from './transaction-import-analyzer';
-import { PreviewTransactionImportUseCase } from './preview-transaction-import.use-case';
 import { ConfirmTransactionImportUseCase } from './confirm-transaction-import.use-case';
 
 const sample = readFileSync(
@@ -115,7 +114,7 @@ function setup(
     repo,
     recalculation,
     inserted,
-    preview: new PreviewTransactionImportUseCase(analyzer),
+    analyzer,
     confirm: new ConfirmTransactionImportUseCase(
       analyzer,
       repository,
@@ -139,11 +138,11 @@ async function captureError(
   throw new Error('expected a BusinessException');
 }
 
-describe('PreviewTransactionImportUseCase', () => {
+describe('TransactionImportAnalyzer preview', () => {
   it('lists every recognised operation with what the import will do', async () => {
-    const { preview, repo } = setup();
+    const { analyzer, repo } = setup();
 
-    const result = await preview.execute(sample, BUDGET_ID);
+    const { preview: result } = await analyzer.analyze(sample, BUDGET_ID);
 
     expect(result.format).toBe('camt053');
     expect(result.currency).toBe('CHF');
@@ -196,9 +195,9 @@ describe('PreviewTransactionImportUseCase', () => {
   });
 
   it('suggests a Prévision per new operation and says why (CA4)', async () => {
-    const { preview } = setup();
+    const { analyzer } = setup();
 
-    const result = await preview.execute(sample, BUDGET_ID);
+    const { preview: result } = await analyzer.analyze(sample, BUDGET_ID);
 
     expect(result.budgetLines).toEqual(LINES);
     expect(result.operations.map((op) => op.suggestion)).toEqual([
@@ -221,10 +220,10 @@ describe('PreviewTransactionImportUseCase', () => {
       amount: 3000,
       separatedAccountName: 'Chantier Dupont',
     };
-    const { preview, repo } = setup();
+    const { analyzer, repo } = setup();
     repo.findAttachableLines.mockResolvedValue([...LINES, carreleur]);
 
-    const result = await preview.execute(sample, BUDGET_ID);
+    const { preview: result } = await analyzer.analyze(sample, BUDGET_ID);
 
     expect(result.budgetLines.at(-1)?.separatedAccountName).toBe(
       'Chantier Dupont',
@@ -232,9 +231,9 @@ describe('PreviewTransactionImportUseCase', () => {
   });
 
   it('marks what a previous import already created', async () => {
-    const { preview } = setup({ imported: ['20260325000123456'] });
+    const { analyzer } = setup({ imported: ['20260325000123456'] });
 
-    const result = await preview.execute(sample, BUDGET_ID);
+    const { preview: result } = await analyzer.analyze(sample, BUDGET_ID);
 
     expect(result.operations[0].status).toBe('already_imported');
     expect(result.operations[1].status).toBe('new');
@@ -253,9 +252,9 @@ describe('PreviewTransactionImportUseCase', () => {
     <Stmt><Acct><Id><IBAN>CH22</IBAN></Id></Acct>${entry}</Stmt>
   </BkToCstmrStmt>
 </Document>`;
-    const { preview } = setup({ imported: ['CH11\u001fref:SAME-REF'] });
+    const { analyzer } = setup({ imported: ['CH11\u001fref:SAME-REF'] });
 
-    const result = await preview.execute(twoAccounts, BUDGET_ID);
+    const { preview: result } = await analyzer.analyze(twoAccounts, BUDGET_ID);
 
     expect(result.operations.map((op) => op.status)).toEqual([
       'already_imported',
@@ -279,17 +278,20 @@ describe('PreviewTransactionImportUseCase', () => {
     ${credit('120.00', 'DETAIL-1')}${credit('80.00', 'DETAIL-2')}
   </Stmt></BkToCstmrStmt>
 </Document>`;
-    const { preview } = setup();
+    const { analyzer } = setup();
 
-    const result = await preview.execute(qrCredits, BUDGET_ID);
+    const { preview: result } = await analyzer.analyze(qrCredits, BUDGET_ID);
 
     expect(result.operations.map((op) => op.status)).toEqual(['new', 'new']);
   });
 
   it('flags an unknown format without guessing', async () => {
-    const { preview } = setup();
+    const { analyzer } = setup();
 
-    const result = await preview.execute('Date;Libellé;Montant\n', BUDGET_ID);
+    const { preview: result } = await analyzer.analyze(
+      'Date;Libellé;Montant\n',
+      BUDGET_ID,
+    );
 
     expect(result).toMatchObject({
       format: null,
@@ -299,17 +301,20 @@ describe('PreviewTransactionImportUseCase', () => {
   });
 
   it('flags a broken camt.053 as malformed', async () => {
-    const { preview } = setup();
+    const { analyzer } = setup();
 
-    const result = await preview.execute(sample.slice(0, 500), BUDGET_ID);
+    const { preview: result } = await analyzer.analyze(
+      sample.slice(0, 500),
+      BUDGET_ID,
+    );
 
     expect(result.errors).toEqual([{ code: 'malformed_file', position: null }]);
   });
 
   it('refuses a statement in another currency than the user’s', async () => {
-    const { preview } = setup({ currency: 'EUR' });
+    const { analyzer } = setup({ currency: 'EUR' });
 
-    const result = await preview.execute(sample, BUDGET_ID);
+    const { preview: result } = await analyzer.analyze(sample, BUDGET_ID);
 
     expect(result.errors).toEqual([
       { code: 'currency_mismatch', position: null },
@@ -473,7 +478,7 @@ describe('ConfirmTransactionImportUseCase', () => {
     );
     await ctx.confirm.execute(sample, BUDGET_ID, [], user);
 
-    const result = await ctx.preview.execute(sample, BUDGET_ID);
+    const { preview: result } = await ctx.analyzer.analyze(sample, BUDGET_ID);
 
     expect(result.operations[0].status).toBe('already_imported');
   });

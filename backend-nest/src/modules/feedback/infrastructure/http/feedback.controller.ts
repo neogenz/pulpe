@@ -25,8 +25,8 @@ import {
 import { SkipClientKey } from '@common/decorators/skip-client-key.decorator';
 import { ErrorResponseDto } from '@common/dto/response.dto';
 import type { FeedbackStatusResponse } from 'pulpe-shared';
-import { GetFeedbackStatusUseCase } from '../../application/get-feedback-status.use-case';
 import { SubmitFeedbackUseCase } from '../../application/submit-feedback.use-case';
+import { SupabaseFeedbackRepository } from '../persistence/supabase-feedback.repository';
 import {
   FeedbackCreateDto,
   FeedbackStatusResponseDto,
@@ -47,7 +47,7 @@ import {
 export class FeedbackController {
   constructor(
     private readonly submitFeedback: SubmitFeedbackUseCase,
-    private readonly getFeedbackStatus: GetFeedbackStatusUseCase,
+    private readonly repository: SupabaseFeedbackRepository,
   ) {}
 
   @Get('status')
@@ -60,7 +60,7 @@ export class FeedbackController {
     type: FeedbackStatusResponseDto,
   })
   async status(): Promise<FeedbackStatusResponse> {
-    return this.getFeedbackStatus.execute();
+    return { hasSubmitted: await this.repository.hasSubmitted() };
   }
 
   @Post()

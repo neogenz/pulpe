@@ -19,7 +19,6 @@ import {
   User,
 } from '@common/decorators/user.decorator';
 import { ApproveConnectionUseCase } from '../../application/approve-connection.use-case';
-import { DenyConnectionUseCase } from '../../application/deny-connection.use-case';
 import {
   OAUTH_AUTHORIZATION_PORT,
   type OAuthAuthorizationPort,
@@ -44,7 +43,6 @@ export class McpConsentController {
     @Inject(OAUTH_AUTHORIZATION_PORT)
     private readonly authorizations: OAuthAuthorizationPort,
     private readonly approveConnection: ApproveConnectionUseCase,
-    private readonly denyConnection: DenyConnectionUseCase,
   ) {}
 
   @SkipClientKey()
@@ -89,7 +87,7 @@ export class McpConsentController {
     @Param('authorizationId') authorizationId: string,
   ): Promise<McpConsentRedirectResponse> {
     return {
-      redirectUrl: await this.denyConnection.execute(authorizationId),
+      redirectUrl: await this.authorizations.deny(authorizationId),
     };
   }
 }

@@ -6,7 +6,6 @@ import { SupabaseTransactionImportRepository } from './infrastructure/persistenc
 import { Camt053Parser } from './infrastructure/parsers/camt053.parser';
 import { STATEMENT_PARSERS } from './domain/ports/statement-parser.port';
 import { TransactionImportAnalyzer } from './application/transaction-import-analyzer';
-import { PreviewTransactionImportUseCase } from './application/preview-transaction-import.use-case';
 import { ConfirmTransactionImportUseCase } from './application/confirm-transaction-import.use-case';
 
 /**
@@ -25,7 +24,6 @@ import { ConfirmTransactionImportUseCase } from './application/confirm-transacti
     },
     SupabaseTransactionImportRepository,
     TransactionImportAnalyzer,
-    PreviewTransactionImportUseCase,
     ConfirmTransactionImportUseCase,
   ],
 })

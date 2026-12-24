@@ -10,7 +10,6 @@ import { AuthGuard } from '@common/guards/auth.guard';
 import { SupabaseService } from '@modules/supabase/supabase.service';
 import { ENCRYPTION_PORT } from '@modules/encryption/domain/ports/encryption.port';
 import { createMockPinoLogger } from '@/test/test-mocks';
-import { GetWhatsNewUseCase } from '../../application/get-whats-new.use-case';
 import { WhatsNewController } from './whats-new.controller';
 
 const VALID_CLIENT_KEY = 'ab'.repeat(32);
@@ -32,7 +31,6 @@ beforeAll(async () => {
   const moduleRef = await Test.createTestingModule({
     controllers: [WhatsNewController],
     providers: [
-      GetWhatsNewUseCase,
       AuthGuard,
       { provide: SupabaseService, useValue: supabaseServiceStub },
       { provide: Reflector, useValue: { getAllAndOverride: () => false } },

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'bun:test';
 import { ApproveConnectionUseCase } from './approve-connection.use-case';
-import { DenyConnectionUseCase } from './deny-connection.use-case';
 import type { NewMcpConnection } from '../domain/mcp-connection.entity';
 import type { OAuthAuthorizationPort } from '../domain/ports/oauth-authorization.port';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
@@ -24,8 +23,7 @@ function harness(saveFails = false) {
       return 'https://chatgpt.com/cb?code=c&state=s';
     },
     deny: async () => {
-      calls.push('deny');
-      return 'https://chatgpt.com/cb?error=access_denied&state=s';
+      throw new Error('unused');
     },
     revokeGrant: async () => {},
   };
@@ -36,7 +34,6 @@ function harness(saveFails = false) {
     calls,
     saved,
     approve: new ApproveConnectionUseCase(authorizations, encryption),
-    deny: new DenyConnectionUseCase(authorizations),
   };
 }
 
@@ -70,14 +67,6 @@ describe('consent decision', () => {
     await expect(
       h.approve.execute({ authorizationId: 'auth-1', mode: 'read', user }),
     ).rejects.toThrow('db down');
-    expect(h.saved).toHaveLength(0);
-  });
-
-  it('deny stores nothing and returns the OAuth error redirect', async () => {
-    const h = harness();
-    const url = await h.deny.execute('auth-1');
-    expect(url).toContain('error=access_denied');
-    expect(h.calls).toEqual(['deny']);
     expect(h.saved).toHaveLength(0);
   });
 });
