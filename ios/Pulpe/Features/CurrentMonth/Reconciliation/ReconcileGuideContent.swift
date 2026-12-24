@@ -8,62 +8,23 @@ enum ReconcileGuideStep: Int, CaseIterable {
     var next: ReconcileGuideStep? { Self(rawValue: rawValue + 1) }
 }
 
-/// Where the guide was opened from, sent with every guide event.
-enum ReconcileGuideSource: String, Identifiable {
-    case auto, help
-
-    var id: String { rawValue }
-}
+/// Alias for the views the iOS redesign branch owns; to inline once it has merged.
+typealias ReconcileGuideSource = StepGuideSource
 
 /// How one opening of the guide ended.
-enum ReconcileGuideOutcome: Equatable {
+enum ReconcileGuideOutcome: StepGuideOutcome {
     /// « Comparer maintenant », the last scene's button.
     case completed
     /// Any other exit: « Passer », a swipe down, the sheet going away.
     case skipped
+
+    static let viewedEvent = AnalyticsEvent.accountReconciliationGuideViewed
 
     var event: AnalyticsEvent {
         switch self {
         case .completed: .accountReconciliationGuideCompleted
         case .skipped: .accountReconciliationGuideSkipped
         }
-    }
-
-    /// Contract in `ANALYTICS_EVENTS` (shared/src/feature-flags.ts): `source` only.
-    func properties(source: ReconcileGuideSource) -> [String: Any] {
-        ["source": source.rawValue]
-    }
-}
-
-/// One opening of the guide: emits `viewed` when it opens and exactly one end event, whichever
-/// of the final button and the view's disappearance reports first. `send` is the seam a test
-/// replaces to read the emissions.
-@MainActor
-struct ReconcileGuideSession {
-    typealias Send = @MainActor (AnalyticsEvent, [String: Any]) -> Void
-
-    let source: ReconcileGuideSource
-    private let send: Send
-    private var hasFinished = false
-
-    init(
-        source: ReconcileGuideSource,
-        send: @escaping Send = { AnalyticsService.shared.capture($0, properties: $1) }
-    ) {
-        self.source = source
-        self.send = send
-    }
-
-    func open() {
-        send(.accountReconciliationGuideViewed, ["source": source.rawValue])
-    }
-
-    /// Returns the outcome only for the first call of the opening.
-    mutating func finish(_ outcome: ReconcileGuideOutcome) -> ReconcileGuideOutcome? {
-        guard !hasFinished else { return nil }
-        hasFinished = true
-        send(outcome.event, outcome.properties(source: source))
-        return outcome
     }
 }
 

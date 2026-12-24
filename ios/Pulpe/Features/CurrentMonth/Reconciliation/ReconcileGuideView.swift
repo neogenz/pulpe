@@ -6,23 +6,20 @@ import SwiftUI
 ///
 /// `onFinish` fires once per opening with how it ended; the parent shows the form.
 struct ReconcileGuideView: View {
-    let source: ReconcileGuideSource
     let currency: SupportedCurrency
     let onFinish: (ReconcileGuideOutcome) -> Void
 
     @State private var stepIndex = 0
-    @State private var session: ReconcileGuideSession
+    @State private var session: StepGuideSession<ReconcileGuideOutcome>
 
     init(
-        source: ReconcileGuideSource,
+        source: StepGuideSource,
         currency: SupportedCurrency,
-        session: ReconcileGuideSession? = nil,
         onFinish: @escaping (ReconcileGuideOutcome) -> Void
     ) {
-        self.source = source
         self.currency = currency
         self.onFinish = onFinish
-        _session = State(initialValue: session ?? ReconcileGuideSession(source: source))
+        _session = State(initialValue: StepGuideSession(source: source))
     }
 
     var body: some View {
@@ -45,7 +42,7 @@ struct ReconcileGuideView: View {
             // Same corners as the form that follows: close left, one action right
             // From the replay, close returns to the form like « Passer »; from the first opening it closes the sheet
             ToolbarItem(placement: .cancellationAction) {
-                SheetCloseButton(action: source == .help ? { finish(.skipped) } : nil)
+                SheetCloseButton(action: session.source == .help ? { finish(.skipped) } : nil)
             }
         }
         // Opaque, so a scrolled page stays under « Passer » and the close button, never behind them.
@@ -60,7 +57,7 @@ struct ReconcileGuideView: View {
     private static func step(_ index: Int) -> ReconcileGuideStep { ReconcileGuideStep(rawValue: index) ?? .same }
 
     private func finish(_ outcome: ReconcileGuideOutcome) {
-        guard let outcome = session.finish(outcome) else { return }
+        guard session.finish(outcome) else { return }
         onFinish(outcome)
     }
 }
@@ -107,26 +104,11 @@ struct ReconcileGuideScene: View {
 
 // MARK: - Timeline
 
-/// Shared timing of the pages: one flag flips on appear, every element animates to its end
-/// state on its own beat. Reduce Motion shows the end state at once.
 struct ReconcileGuideTimeline: StepGuideTimeline {
     let isPlaying: Bool
     let reduceMotion: Bool
 
-    /// The last element of each scene enters on this beat, by step.
     static let lastBeats: [Double] = [3, 9, 8]
-
-    static func sceneDuration(step: Int) -> TimeInterval {
-        StepGuideNavigation.sceneDuration(lastBeat: lastBeats[step])
-    }
-
-    /// `true` once the element should show its end state.
-    var isSettled: Bool { isPlaying || reduceMotion }
-
-    func animation(at beat: Double) -> SwiftUI.Animation {
-        if reduceMotion { return .easeOut(duration: DesignTokens.Animation.fast) }
-        return DesignTokens.Animation.entranceSpring.delay(beat * DesignTokens.Animation.quickSnap)
-    }
 }
 
 #Preview {
