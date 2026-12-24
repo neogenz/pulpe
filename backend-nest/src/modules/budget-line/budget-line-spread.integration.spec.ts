@@ -13,7 +13,6 @@ import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.ser
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import { SupabaseBudgetLineRepository } from './infrastructure/persistence/supabase-budget-line.repository';
-import { SupabaseBudgetLineSpreadReader } from './infrastructure/persistence/supabase-budget-line-spread.reader';
 import { SpreadGroupAlreadyExistsError } from './domain/spread-group-conflict.error';
 import { SPREAD_GROUP_EXISTS_RPC_MESSAGE } from './infrastructure/persistence/schemas/rpc-payload.schemas';
 import type { BudgetLineCreateInput } from './domain/budget-line.entity';
@@ -162,7 +161,6 @@ describe('Spread idempotency guard — error-detection seam (local Supabase)', (
       providerStub,
       encryptionStub,
       {} as InfoLogger,
-      new SupabaseBudgetLineSpreadReader(providerStub, encryptionStub),
     );
 
     const retryInput: BudgetLineCreateInput = {
@@ -393,7 +391,6 @@ describe('Spread horizon guard — outside-target-date rejection (local Supabase
       providerStub,
       encryptionStub,
       {} as InfoLogger,
-      new SupabaseBudgetLineSpreadReader(providerStub, encryptionStub),
     );
 
     const buildInput = (budgetId: string): BudgetLineCreateInput => ({

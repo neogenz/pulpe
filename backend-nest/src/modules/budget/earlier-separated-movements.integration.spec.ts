@@ -27,7 +27,6 @@ import { GetNetWorthUseCase } from '@modules/asset/application/get-net-worth.use
 import { SupabaseTransactionRepository } from '@modules/transaction/infrastructure/persistence/supabase-transaction.repository';
 import { ToggleTransactionCheckUseCase } from '@modules/transaction/application/toggle-transaction-check.use-case';
 import { SupabaseBudgetLineRepository } from '@modules/budget-line/infrastructure/persistence/supabase-budget-line.repository';
-import { SupabaseBudgetLineSpreadReader } from '@modules/budget-line/infrastructure/persistence/supabase-budget-line-spread.reader';
 import { ToggleBudgetLineCheckUseCase } from '@modules/budget-line/application/toggle-budget-line-check.use-case';
 import { SupabaseBudgetRepository } from './infrastructure/persistence/supabase-budget.repository';
 import { ListEarlierSeparatedMovementsUseCase } from './application/list-earlier-separated-movements.use-case';
@@ -313,12 +312,7 @@ beforeAll(async () => {
     logger,
   );
   togglePrevision = new ToggleBudgetLineCheckUseCase(
-    new SupabaseBudgetLineRepository(
-      provider,
-      encryption,
-      logger,
-      new SupabaseBudgetLineSpreadReader(provider, encryption),
-    ),
+    new SupabaseBudgetLineRepository(provider, encryption, logger),
     logger,
   );
 });

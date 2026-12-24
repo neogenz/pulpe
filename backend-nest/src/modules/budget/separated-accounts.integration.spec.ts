@@ -35,7 +35,6 @@ import { SupabaseBudgetRepository } from './infrastructure/persistence/supabase-
 import { ExportAllBudgetsUseCase } from './application/export-all-budgets.use-case';
 import { RecalculateBudgetBalancesUseCase } from './application/recalculate-budget-balances.use-case';
 import { SupabaseBudgetLineRepository } from '@modules/budget-line/infrastructure/persistence/supabase-budget-line.repository';
-import { SupabaseBudgetLineSpreadReader } from '@modules/budget-line/infrastructure/persistence/supabase-budget-line-spread.reader';
 import { SupabaseTransactionRepository } from '@modules/transaction/infrastructure/persistence/supabase-transaction.repository';
 import { SearchTransactionsUseCase } from '@modules/transaction/application/search-transactions.use-case';
 import { SearchMovementsTool } from '@modules/mcp/infrastructure/tools/read/search-movements.tool';
@@ -490,7 +489,6 @@ describe('separated accounts, server side (PUL-389)', () => {
       providerStub,
       encryption,
       logger,
-      new SupabaseBudgetLineSpreadReader(providerStub, encryption),
     );
 
     await lines.createSpread(

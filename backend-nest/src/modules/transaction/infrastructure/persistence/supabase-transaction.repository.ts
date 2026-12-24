@@ -26,6 +26,7 @@ import {
   replaceTagLinks as replaceTagLinksWithRpc,
   updateTaggedEntity,
 } from '@common/utils/tag-links.util';
+import type { TransactionKind, TransactionRecurrence } from 'pulpe-shared';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type {
@@ -37,10 +38,9 @@ import type {
   TransactionUpdate,
   BudgetLineForAllocation,
   SpreadSourceTransaction,
-  TransactionSearchTransactionRow,
-  TransactionSearchBudgetLineRow,
   TransactionMutationContext,
   TransactionSearchCriteria,
+  TransactionSearchRow,
 } from '../../domain/transaction.entity';
 import {
   createSavingsGoalWithdrawalPayloadSchema,
@@ -51,34 +51,14 @@ import { mapWithdrawalRpcError } from './savings-goal-withdrawal-rpc.errors';
 /** Embed junction rows so every read maps to Transaction.tagIds in one query. */
 const TRANSACTION_WITH_TAGS_SELECT = '*, transaction_tag(tag_id)';
 
-// `all_tags` is a second, unfiltered embed: the `!inner` embed used to filter
-// by tag only returns the matched links, and a result must show all its tags.
-const SEARCH_TRANSACTION_FIELDS = `
-  id,
-  name,
-  amount,
-  kind,
-  transaction_date,
-  budget_id,
-  account_id,
-  line:budget_line_id (account_id),
-  budget:budget_id (
-    description,
-    month,
-    year
-  ),
-  all_tags:transaction_tag(tag_id)
-`;
+const SEARCH_LIMIT = 25;
+/** What the search reads of a movement and of a prévision alike. */
+const SEARCH_COLUMNS =
+  'id, name, amount, kind, budget_id, account_id, budget:budget_id (description, month, year)';
 
 type TransactionRowWithTags = TransactionRow & {
   transaction_tag?: { tag_id: string }[];
 };
-
-interface TransactionTagSearchOptions {
-  userId: string;
-  searchPattern?: string | null;
-  textTagIds?: string[];
-}
 
 @Injectable()
 export class SupabaseTransactionRepository {
@@ -708,140 +688,101 @@ export class SupabaseTransactionRepository {
     return data?.map((b) => b.id) ?? [];
   }
 
-  async fetchTransactionsByPattern(
-    criteria: TransactionSearchCriteria,
-  ): Promise<TransactionSearchTransactionRow[]> {
-    const matches = await this.queryTransactionMatches(criteria);
-    const data = [...new Map(matches.map((row) => [row.id, row])).values()]
+  /** The 25 newest movements found by their name or by the name of a tag. */
+  async searchTransactions({
+    userId,
+    searchPattern,
+    budgetIds,
+    tagIds,
+  }: TransactionSearchCriteria): Promise<TransactionSearchRow[]> {
+    if (!searchPattern && !tagIds.length) return [];
+
+    const search = (match: {
+      searchPattern?: string | null;
+      textTagIds?: string[];
+    }) =>
+      this.#search(
+        'transaction',
+        'transaction_date',
+        `${SEARCH_COLUMNS}, transaction_date, line:budget_line_id (account_id)`,
+        { budgetIds, tagIds, ...match },
+      );
+    const [nameMatches, textTagIds] = await Promise.all([
+      search({ searchPattern }),
+      searchPattern ? this.queryTagIdsByName(searchPattern, userId) : [],
+    ]);
+    const tagNameMatches = textTagIds.length
+      ? await search({ textTagIds })
+      : [];
+
+    const matches = [...nameMatches, ...tagNameMatches];
+    const newest = [...new Map(matches.map((row) => [row.id, row])).values()]
       .sort(
         (a, b) =>
-          new Date(b.transaction_date).getTime() -
-          new Date(a.transaction_date).getTime(),
+          new Date(b.transaction_date!).getTime() -
+          new Date(a.transaction_date!).getTime(),
       )
-      .slice(0, 25);
-
-    if (!data.length) return [];
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return data.map((row) => this.toSearchTransactionRow(row, dek));
+      .slice(0, SEARCH_LIMIT);
+    return this.#toSearchRows(newest);
   }
 
-  async fetchBudgetLinesByPattern(
-    criteria: TransactionSearchCriteria,
-  ): Promise<TransactionSearchBudgetLineRow[]> {
-    const data = criteria.tagIds.length
-      ? await this.queryBudgetLinesByTagIds(
-          criteria.tagIds,
-          criteria.budgetIds,
-          criteria.searchPattern,
-        )
-      : criteria.searchPattern
-        ? await this.queryBudgetLinesByPattern(
-            criteria.searchPattern,
-            criteria.budgetIds,
-          )
-        : [];
-
-    if (!data.length) return [];
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return data.map((row) => this.toSearchBudgetLineRow(row, dek));
-  }
-
-  private async queryTransactionMatches(
-    criteria: TransactionSearchCriteria,
-  ): Promise<RawSearchTransactionRow[]> {
-    if (!criteria.tagIds.length) {
-      return criteria.searchPattern
-        ? this.queryTransactionsByText(
-            criteria.searchPattern,
-            criteria.userId,
-            criteria.budgetIds,
-          )
-        : [];
-    }
-    if (!criteria.searchPattern) {
-      return this.queryTransactionsByTagIds(
-        criteria.tagIds,
-        criteria.budgetIds,
-        { userId: criteria.userId },
-      );
-    }
-    return this.queryTransactionsByTagsAndText(
-      criteria.tagIds,
-      criteria.searchPattern,
-      criteria.userId,
-      criteria.budgetIds,
+  /** The 25 last created prévisions found by their name. */
+  async searchBudgetLines({
+    searchPattern,
+    budgetIds,
+    tagIds,
+  }: TransactionSearchCriteria): Promise<TransactionSearchRow[]> {
+    if (!searchPattern && !tagIds.length) return [];
+    return this.#toSearchRows(
+      await this.#search(
+        'budget_line',
+        'created_at',
+        `${SEARCH_COLUMNS}, recurrence`,
+        { searchPattern, budgetIds, tagIds },
+      ),
     );
   }
 
-  private async queryTransactionsByTagsAndText(
-    tagIds: string[],
-    searchPattern: string,
-    userId: string,
-    budgetIds: string[] | null,
-  ): Promise<RawSearchTransactionRow[]> {
-    const [nameMatches, textTagIds] = await Promise.all([
-      this.queryTransactionsByTagIds(tagIds, budgetIds, {
-        userId,
-        searchPattern,
-      }),
-      this.queryTagIdsByName(searchPattern, userId),
-    ]);
-    if (!textTagIds.length) return nameMatches;
-
-    const tagNameMatches = await this.queryTransactionsByTagIds(
-      tagIds,
+  async #search(
+    table: 'transaction' | 'budget_line',
+    newestBy: 'transaction_date' | 'created_at',
+    columns: string,
+    {
+      searchPattern,
       budgetIds,
-      { userId, textTagIds },
-    );
-    return [...nameMatches, ...tagNameMatches];
-  }
-
-  private async queryTransactionsByText(
-    searchPattern: string,
-    userId: string,
-    budgetIds: string[] | null,
-  ): Promise<RawSearchTransactionRow[]> {
-    const [nameMatches, matchingTagIds] = await Promise.all([
-      this.queryTransactionsByName(searchPattern, budgetIds),
-      this.queryTagIdsByName(searchPattern, userId),
-    ]);
-    const tagMatches = matchingTagIds.length
-      ? await this.queryTransactionsByTagIds(matchingTagIds, budgetIds, {
-          userId,
-        })
-      : [];
-    return [
-      ...new Map(
-        [...nameMatches, ...tagMatches].map((row) => [row.id, row]),
-      ).values(),
-    ];
-  }
-
-  private async queryTransactionsByName(
-    searchPattern: string,
-    budgetIds: string[] | null,
-  ): Promise<RawSearchTransactionRow[]> {
-    const supabase = this.supabaseProvider.client;
-    let query = supabase
-      .from('transaction')
-      .select(SEARCH_TRANSACTION_FIELDS)
-      .filter('name', 'imatch', searchPattern);
-
-    if (budgetIds) {
-      query = query.in('budget_id', budgetIds);
-    }
+      tagIds,
+      textTagIds = [],
+    }: {
+      searchPattern?: string | null;
+      budgetIds: string[] | null;
+      tagIds: string[];
+      textTagIds?: string[];
+    },
+  ): Promise<RawSearchRow[]> {
+    // Aliased: a filter on the bare relation would cut `all_tags` to the
+    // matched links, and a result must show all its tags.
+    const links = `${table}_tag`;
+    const select: string = [
+      columns,
+      `all_tags:${links}(tag_id)`,
+      ...(tagIds.length ? [`selected_tags:${links}!inner(tag_id)`] : []),
+      ...(textTagIds.length ? [`text_tags:${links}!inner(tag_id)`] : []),
+    ].join(', ');
+    let query = this.supabaseProvider.client.from(table).select(select);
+    if (tagIds.length) query = query.in('selected_tags.tag_id', tagIds);
+    if (textTagIds.length) query = query.in('text_tags.tag_id', textTagIds);
+    if (searchPattern) query = query.filter('name', 'imatch', searchPattern);
+    if (budgetIds) query = query.in('budget_id', budgetIds);
 
     const { data, error } = await query
-      .order('transaction_date', { ascending: false })
-      .limit(25)
-      .overrideTypes<RawSearchTransactionRow[], { merge: false }>();
-
+      .order(newestBy, { ascending: false })
+      .limit(SEARCH_LIMIT)
+      .overrideTypes<RawSearchRow[], { merge: false }>();
     if (error) {
       throw queryFailed(ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED, error, {
-        operation: 'fetchTransactionsByPattern',
+        operation: `search.${table}`,
       });
     }
-
     return data ?? [];
   }
 
@@ -864,176 +805,28 @@ export class SupabaseTransactionRepository {
     return data?.map(({ id }) => id) ?? [];
   }
 
-  private async queryTransactionsByTagIds(
-    tagIds: string[],
-    budgetIds: string[] | null,
-    options: TransactionTagSearchOptions,
-  ): Promise<RawSearchTransactionRow[]> {
-    const hasTextTagFilter = Boolean(options.textTagIds?.length);
-    // Aliased: an unaliased filter path would also narrow `all_tags`.
-    const tagRelations = hasTextTagFilter
-      ? `
-        selected_tags:transaction_tag!inner(tag_id),
-        text_tags:transaction_tag!inner(tag_id)
-      `
-      : 'selected_tags:transaction_tag!inner(tag_id)';
-    const select: string = `${SEARCH_TRANSACTION_FIELDS}, ${tagRelations}`;
-    let query = this.supabaseProvider.client
-      .from('transaction')
-      .select(select)
-      .in('selected_tags.tag_id', tagIds);
-    if (options.textTagIds?.length) {
-      query = query.in('text_tags.tag_id', options.textTagIds);
-    }
-    if (options.searchPattern) {
-      query = query.filter('name', 'imatch', options.searchPattern);
-    }
-    if (budgetIds) {
-      query = query.in('budget_id', budgetIds);
-    }
-
-    const { data, error } = await query
-      .order('transaction_date', { ascending: false })
-      .limit(25)
-      .overrideTypes<RawSearchTransactionRow[], { merge: false }>();
-    if (error) {
-      throw queryFailed(ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED, error, {
-        operation: 'fetchTransactionsByTagIds',
-      });
-    }
-
-    return data ?? [];
-  }
-
-  private async queryBudgetLinesByPattern(
-    searchPattern: string,
-    budgetIds: string[] | null,
-  ): Promise<RawSearchBudgetLineRow[]> {
-    const supabase = this.supabaseProvider.client;
-    let query = supabase
-      .from('budget_line')
-      .select(
-        `
-        id,
-        name,
-        amount,
-        kind,
-        recurrence,
-        budget_id,
-        account_id,
-        budget:budget_id (
-          description,
-          month,
-          year
-        ),
-        all_tags:budget_line_tag(tag_id)
-      `,
-      )
-      .filter('name', 'imatch', searchPattern);
-
-    if (budgetIds) {
-      query = query.in('budget_id', budgetIds);
-    }
-
-    const { data, error } = await query
-      .order('created_at', { ascending: false })
-      .limit(25);
-
-    if (error) {
-      throw queryFailed(ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED, error, {
-        operation: 'fetchBudgetLinesByPattern',
-      });
-    }
-
-    return (data ?? []) as RawSearchBudgetLineRow[];
-  }
-
-  private async queryBudgetLinesByTagIds(
-    tagIds: string[],
-    budgetIds: string[] | null,
-    searchPattern?: string | null,
-  ): Promise<RawSearchBudgetLineRow[]> {
-    const supabase = this.supabaseProvider.client;
-    let query = supabase
-      .from('budget_line')
-      .select(
-        `
-        id,
-        name,
-        amount,
-        kind,
-        recurrence,
-        budget_id,
-        account_id,
-        budget:budget_id (
-          description,
-          month,
-          year
-        ),
-        selected_tags:budget_line_tag!inner(tag_id), all_tags:budget_line_tag(tag_id)
-      `,
-      )
-      .in('selected_tags.tag_id', tagIds);
-    if (searchPattern) {
-      query = query.filter('name', 'imatch', searchPattern);
-    }
-    if (budgetIds) {
-      query = query.in('budget_id', budgetIds);
-    }
-
-    const { data, error } = await query
-      .order('created_at', { ascending: false })
-      .limit(25);
-    if (error) {
-      throw queryFailed(ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED, error, {
-        operation: 'fetchBudgetLinesByTagIds',
-      });
-    }
-
-    return (data ?? []) as RawSearchBudgetLineRow[];
-  }
-
   private toEntity(row: TransactionRowWithTags, dek: Buffer): Transaction {
     return toTransaction(this.encryption.decryptRowAmountFields(row, dek));
   }
 
-  private toSearchTransactionRow(
-    row: RawSearchTransactionRow,
-    dek: Buffer,
-  ): TransactionSearchTransactionRow {
-    return {
+  async #toSearchRows(rows: RawSearchRow[]): Promise<TransactionSearchRow[]> {
+    if (!rows.length) return [];
+    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
+    return rows.map((row) => ({
       id: row.id,
       name: row.name,
       amount: row.amount
         ? this.encryption.tryDecryptAmount(row.amount, dek, 0)
         : 0,
       kind: row.kind,
-      transactionDate: row.transaction_date,
+      transactionDate: row.transaction_date ?? null,
+      recurrence: row.recurrence ?? null,
       budgetId: row.budget_id,
       // An allocated movement follows its forecast's account, as in the month view.
       accountId: row.line ? row.line.account_id : row.account_id,
-      budget: row.budget as TransactionSearchTransactionRow['budget'],
+      budget: row.budget,
       tagIds: (row.all_tags ?? []).map((link) => link.tag_id),
-    };
-  }
-
-  private toSearchBudgetLineRow(
-    row: RawSearchBudgetLineRow,
-    dek: Buffer,
-  ): TransactionSearchBudgetLineRow {
-    return {
-      id: row.id,
-      name: row.name,
-      amount: row.amount
-        ? this.encryption.tryDecryptAmount(row.amount, dek, 0)
-        : 0,
-      kind: row.kind,
-      recurrence: row.recurrence,
-      budgetId: row.budget_id,
-      accountId: row.account_id,
-      budget: row.budget as TransactionSearchBudgetLineRow['budget'],
-      tagIds: (row.all_tags ?? []).map((link) => link.tag_id),
-    };
+    }));
   }
 
   private toInsertRow(
@@ -1079,27 +872,18 @@ export class SupabaseTransactionRepository {
   }
 }
 
-interface RawSearchTransactionRow {
+interface RawSearchRow {
   id: string;
   name: string;
   amount: string | null;
-  kind: string;
-  transaction_date: string;
+  kind: TransactionKind;
   budget_id: string;
   account_id: string | null;
-  line: { account_id: string | null } | null;
-  budget: unknown;
+  budget: TransactionSearchRow['budget'];
   all_tags?: { tag_id: string }[];
-}
-
-interface RawSearchBudgetLineRow {
-  id: string;
-  name: string;
-  amount: string | null;
-  kind: string;
-  recurrence: 'fixed' | 'one_off';
-  budget_id: string;
-  account_id: string | null;
-  budget: unknown;
-  all_tags?: { tag_id: string }[];
+  /** On a movement only. */
+  transaction_date?: string;
+  line?: { account_id: string | null } | null;
+  /** On a prévision only. */
+  recurrence?: TransactionRecurrence;
 }

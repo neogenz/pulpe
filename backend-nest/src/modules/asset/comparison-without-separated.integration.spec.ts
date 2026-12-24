@@ -340,7 +340,7 @@ beforeAll(async () => {
   );
   toggleTransaction = new ToggleTransactionCheckUseCase(transactions, logger);
   toggleLine = new ToggleBudgetLineCheckUseCase(
-    new SupabaseBudgetLineRepository(provider, encryption, logger, {} as never),
+    new SupabaseBudgetLineRepository(provider, encryption, logger),
     logger,
   );
   recordSnapshots = new RecordAssetSnapshotsUseCase(assets, logger);

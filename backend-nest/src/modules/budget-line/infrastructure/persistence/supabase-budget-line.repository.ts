@@ -10,7 +10,7 @@ import {
   ENCRYPTION_PORT,
   type EncryptionPort,
 } from '@modules/encryption/domain/ports/encryption.port';
-import { fxOrNull } from '@common/utils/currency-metadata.mapper';
+import { fxFromRow, fxOrNull } from '@common/utils/currency-metadata.mapper';
 import { definedOnly, encryptMoneyColumns } from '@common/utils/row-encoders';
 import { throwIfLineWriteRefused } from '@common/utils/line-link';
 import { parseRpcPayload } from '@common/utils/rpc-payload';
@@ -46,7 +46,6 @@ import {
 } from './schemas/rpc-payload.schemas';
 import { SpreadGroupAlreadyExistsError } from '../../domain/spread-group-conflict.error';
 import { SavingsWithdrawalPairExistsError } from '../../domain/savings-withdrawal-conflict.error';
-import { SupabaseBudgetLineSpreadReader } from './supabase-budget-line-spread.reader';
 
 /** Embed junction rows so every read maps to BudgetLine.tagIds in one query. */
 const BUDGET_LINE_WITH_TAGS_SELECT = '*, budget_line_tag(tag_id)';
@@ -62,7 +61,6 @@ export class SupabaseBudgetLineRepository {
     @Inject(ENCRYPTION_PORT) private readonly encryption: EncryptionPort,
     @InjectPinoLogger(SupabaseBudgetLineRepository.name)
     private readonly logger: InfoLogger,
-    private readonly spreadReader: SupabaseBudgetLineSpreadReader,
   ) {}
 
   async findById(id: string): Promise<BudgetLine> {
@@ -132,7 +130,41 @@ export class SupabaseBudgetLineRepository {
   async findBySpreadGroupId(
     spreadGroupId: string,
   ): Promise<SpreadOccurrence[]> {
-    return this.spreadReader.findOccurrences(spreadGroupId);
+    const { data, error } = await this.supabaseProvider.client
+      .from('budget_line')
+      .select('*, monthly_budget!inner(month, year), transaction(amount)')
+      .eq('spread_group_id', spreadGroupId);
+
+    if (error) {
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_LINE_FETCH_FAILED, error, {
+        operation: 'findBySpreadGroupId',
+        entityId: spreadGroupId,
+      });
+    }
+
+    if (!data?.length) return [];
+    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
+    return data.map((row) => {
+      const line = this.encryption.decryptRowAmountFields(row, dek);
+      return {
+        budgetLineId: line.id,
+        budgetId: line.budget_id,
+        month: row.monthly_budget.month,
+        year: row.monthly_budget.year,
+        name: line.name,
+        amount: line.amount,
+        consumed: row.transaction.reduce(
+          (sum, { amount }) =>
+            sum +
+            (amount ? this.encryption.tryDecryptAmount(amount, dek, 0) : 0),
+          0,
+        ),
+        transactionCount: row.transaction.length,
+        kind: line.kind,
+        checkedAt: line.checked_at,
+        ...fxFromRow(line),
+      };
+    });
   }
 
   /**

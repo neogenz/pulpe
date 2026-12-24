@@ -798,7 +798,7 @@ describe('SupabaseTransactionRepository', () => {
     });
   });
 
-  describe('fetchTransactionsByPattern', () => {
+  describe('searchTransactions', () => {
     const searchRow = (id: string, date: string) => ({
       id,
       name: `Transaction ${id}`,
@@ -825,6 +825,70 @@ describe('SupabaseTransactionRepository', () => {
       query.limit.mockReturnValue(query);
       return query;
     }
+
+    it('reads nothing without a text nor a tag', async () => {
+      const from = jest.fn();
+      repo = new SupabaseTransactionRepository(
+        createMockProvider(from),
+        createMockEncryption(),
+        createMockLogger(),
+      );
+      const criteria = {
+        userId: 'user-1',
+        searchPattern: null,
+        budgetIds: ['budget-1'],
+        tagIds: [],
+      };
+
+      expect(await repo.searchTransactions(criteria)).toEqual([]);
+      expect(await repo.searchBudgetLines(criteria)).toEqual([]);
+      expect(from).not.toHaveBeenCalled();
+    });
+
+    it('keeps the 25 newest of both text matches, on the account of their forecast', async () => {
+      const day = (i: number) => `2026-07-${String(i).padStart(2, '0')}`;
+      const byName = transactionQuery(
+        Array.from({ length: 25 }, (_, i) => ({
+          ...searchRow(`name-${i}`, day(i + 1)),
+          account_id: 'own-account',
+          line: null,
+        })),
+      );
+      const byTag = transactionQuery([
+        {
+          ...searchRow('tag', day(26)),
+          account_id: 'own-account',
+          line: { account_id: 'forecast-account' },
+        },
+      ]);
+      const answers = [byName, byTag];
+      const tagQuery = {
+        eq: () => tagQuery,
+        filter: async () => ({ data: [{ id: 'tag-groceries' }], error: null }),
+      };
+      repo = new SupabaseTransactionRepository(
+        createMockProvider((table) =>
+          table === 'tag' ? { select: () => tagQuery } : answers.shift(),
+        ),
+        createMockEncryption(),
+        createMockLogger(),
+      );
+
+      const result = await repo.searchTransactions({
+        userId: 'user-1',
+        searchPattern: '***=courses',
+        budgetIds: null,
+        tagIds: [],
+      });
+
+      expect(byName.limit).toHaveBeenCalledWith(25);
+      expect(result).toHaveLength(25);
+      expect(result.slice(0, 2)).toMatchObject([
+        { id: 'tag', accountId: 'forecast-account' },
+        { id: 'name-24', accountId: 'own-account' },
+      ]);
+      expect(result.map(({ id }) => id)).not.toContain('name-0');
+    });
 
     it('returns transactions whose tag name matches even when their own name does not', async () => {
       const byName = transactionQuery([]);
@@ -854,7 +918,7 @@ describe('SupabaseTransactionRepository', () => {
         createMockLogger(),
       );
 
-      const result = await repo.fetchTransactionsByPattern({
+      const result = await repo.searchTransactions({
         userId: 'user-1',
         searchPattern: '***=courses',
         budgetIds: null,
@@ -863,7 +927,7 @@ describe('SupabaseTransactionRepository', () => {
 
       expect(result.map(({ id }) => id)).toEqual(['txn-tagged']);
       expect(result[0]?.tagIds).toEqual([]);
-      expect(byTag.in).toHaveBeenCalledWith('selected_tags.tag_id', [
+      expect(byTag.in).toHaveBeenCalledWith('text_tags.tag_id', [
         'tag-groceries',
       ]);
     });
@@ -900,7 +964,7 @@ describe('SupabaseTransactionRepository', () => {
         createMockLogger(),
       );
 
-      const result = await repo.fetchTransactionsByPattern({
+      const result = await repo.searchTransactions({
         userId: 'user-1',
         searchPattern: '***=courses',
         budgetIds: ['budget-1', 'budget-2'],
@@ -946,7 +1010,7 @@ describe('SupabaseTransactionRepository', () => {
         createMockLogger(),
       );
 
-      const result = await repo.fetchTransactionsByPattern({
+      const result = await repo.searchTransactions({
         userId: 'user-1',
         searchPattern: '***=courses',
         budgetIds: null,
@@ -995,7 +1059,7 @@ describe('SupabaseTransactionRepository', () => {
         createMockLogger(),
       );
 
-      const result = await repo.fetchTransactionsByPattern({
+      const result = await repo.searchTransactions({
         userId: 'user-1',
         searchPattern: '***=courses',
         budgetIds: null,
@@ -1012,7 +1076,7 @@ describe('SupabaseTransactionRepository', () => {
     });
   });
 
-  describe('fetchBudgetLinesByPattern', () => {
+  describe('searchBudgetLines', () => {
     const searchRow = (id: string) => ({
       id,
       name: `Budget line ${id}`,
@@ -1029,12 +1093,14 @@ describe('SupabaseTransactionRepository', () => {
         filter: jest.fn(),
         in: jest.fn(),
         order: jest.fn(),
-        limit: jest.fn().mockResolvedValue({ data, error: null }),
+        limit: jest.fn(),
+        overrideTypes: jest.fn().mockResolvedValue({ data, error: null }),
       };
       query.select.mockReturnValue(query);
       query.filter.mockReturnValue(query);
       query.in.mockReturnValue(query);
       query.order.mockReturnValue(query);
+      query.limit.mockReturnValue(query);
       return query;
     }
 
@@ -1052,7 +1118,7 @@ describe('SupabaseTransactionRepository', () => {
         createMockLogger(),
       );
 
-      const result = await repo.fetchBudgetLinesByPattern({
+      const result = await repo.searchBudgetLines({
         userId: 'user-1',
         searchPattern: '***=courses',
         budgetIds: ['budget-1'],
@@ -1084,7 +1150,7 @@ describe('SupabaseTransactionRepository', () => {
         createMockLogger(),
       );
 
-      const result = await repo.fetchBudgetLinesByPattern({
+      const result = await repo.searchBudgetLines({
         userId: 'user-1',
         searchPattern: '***=courses',
         budgetIds: null,

@@ -1,14 +1,12 @@
 import { describe, it, expect, jest } from 'bun:test';
 import { Buffer } from 'node:buffer';
 import { SupabaseBudgetLineRepository } from './supabase-budget-line.repository';
-import { SupabaseBudgetLineSpreadReader } from './supabase-budget-line-spread.reader';
 import {
   SPREAD_GROUP_EXISTS_RPC_MESSAGE,
   SPREAD_SOURCE_UNAVAILABLE_RPC_MESSAGE,
 } from './schemas/rpc-payload.schemas';
 import { SpreadGroupAlreadyExistsError } from '../../domain/spread-group-conflict.error';
 import { BusinessException } from '@common/exceptions/business.exception';
-import type { SpreadOccurrence } from 'pulpe-shared';
 import type {
   BudgetLine,
   BudgetLineRow,
@@ -118,24 +116,12 @@ function createMockLogger(): InfoLogger {
   } as unknown as InfoLogger;
 }
 
-function createMockSpreadReader(): SupabaseBudgetLineSpreadReader {
-  return {
-    findOccurrences: jest.fn().mockResolvedValue([]),
-  } as unknown as SupabaseBudgetLineSpreadReader;
-}
-
 function createRepository(
   provider: AuthenticatedSupabaseProvider,
   encryption: EncryptionPort,
   logger: InfoLogger,
-  spreadReader = createMockSpreadReader(),
 ): SupabaseBudgetLineRepository {
-  return new SupabaseBudgetLineRepository(
-    provider,
-    encryption,
-    logger,
-    spreadReader,
-  );
+  return new SupabaseBudgetLineRepository(provider, encryption, logger);
 }
 
 describe('SupabaseBudgetLineRepository', () => {
@@ -1169,25 +1155,51 @@ describe('SupabaseBudgetLineRepository', () => {
   });
 
   describe('findBySpreadGroupId', () => {
-    it('delegates spread occurrence reads to the dedicated reader', async () => {
-      const occurrences = [
-        { budgetLineId: 'line-1' },
-      ] as unknown as SpreadOccurrence[];
-      const findOccurrences = jest.fn().mockResolvedValue(occurrences);
-      const spreadReader = {
-        findOccurrences,
-      } as unknown as SupabaseBudgetLineSpreadReader;
-      repo = createRepository(
-        createMockProvider(() => ({})),
-        createMockEncryption(),
+    const repositoryReading = (rows: unknown[], encryption: EncryptionPort) =>
+      createRepository(
+        createMockProvider(() => ({
+          select: () => ({ eq: async () => ({ data: rows, error: null }) }),
+        })),
+        encryption,
         createMockLogger(),
-        spreadReader,
       );
 
-      const result = await repo.findBySpreadGroupId('grp-1');
+    it('attaches the consumed amount and the number of movements to each occurrence', async () => {
+      const encryption = createMockEncryption();
+      (encryption.tryDecryptAmount as jest.Mock).mockImplementation(
+        (amount: string, _dek: Buffer, fallback: number) =>
+          Number(amount) || fallback,
+      );
+      const occurrence = (id: string, month: number, amounts: unknown[]) => ({
+        ...mockRow,
+        id,
+        monthly_budget: { month, year: 2026 },
+        transaction: amounts.map((amount) => ({ amount })),
+      });
 
-      expect(result).toBe(occurrences);
-      expect(findOccurrences).toHaveBeenCalledWith('grp-1');
+      const result = await repositoryReading(
+        [
+          occurrence('line-1', 5, ['30', '50']),
+          occurrence('line-2', 6, []),
+          occurrence('line-3', 7, ['20', null, 'unreadable']),
+        ],
+        encryption,
+      ).findBySpreadGroupId('grp-1');
+
+      expect(result).toMatchObject([
+        { budgetLineId: 'line-1', month: 5, consumed: 80, transactionCount: 2 },
+        { budgetLineId: 'line-2', month: 6, consumed: 0, transactionCount: 0 },
+        { budgetLineId: 'line-3', month: 7, consumed: 20, transactionCount: 3 },
+      ]);
+    });
+
+    it('answers an empty group without reading the key', async () => {
+      const encryption = createMockEncryption();
+
+      expect(
+        await repositoryReading([], encryption).findBySpreadGroupId('empty'),
+      ).toEqual([]);
+      expect(encryption.getDekFor).not.toHaveBeenCalled();
     });
   });
 });

@@ -3,6 +3,7 @@ import type {
   Transaction as TransactionApi,
   TransactionCreate,
   TransactionKind,
+  TransactionRecurrence,
   TransactionUpdate as TransactionUpdateApi,
 } from 'pulpe-shared';
 import type { ClearableFx } from '@common/utils/currency-metadata.mapper';
@@ -97,28 +98,16 @@ export interface BudgetLineForAllocation {
   sourceSavingsGoalName: string | null;
 }
 
-/**
- * Decrypted search result row (transaction or budget_line). Repo decrypts amount
- * before returning so use cases receive plain numbers.
- */
-export interface TransactionSearchTransactionRow {
+/** A movement or a prévision found by the search, with the month it belongs to. */
+export interface TransactionSearchRow {
   id: string;
   name: string;
   amount: number;
-  kind: string;
-  transactionDate: string;
-  budgetId: string;
-  accountId: string | null;
-  budget: { description: string; month: number; year: number } | null;
-  tagIds: string[];
-}
-
-export interface TransactionSearchBudgetLineRow {
-  id: string;
-  name: string;
-  amount: number;
-  kind: string;
-  recurrence: 'fixed' | 'one_off';
+  kind: TransactionKind;
+  /** `null` for a prévision. */
+  transactionDate: string | null;
+  /** `null` for a movement. */
+  recurrence: TransactionRecurrence | null;
   budgetId: string;
   accountId: string | null;
   budget: { description: string; month: number; year: number } | null;

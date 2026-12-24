@@ -47,7 +47,6 @@ import { SupabaseBudgetRepository } from '@modules/budget/infrastructure/persist
 import { EnsureBudgetsForPeriodsUseCase } from '@modules/budget/application/ensure-budgets-for-periods.use-case';
 import { CreateBudgetLineSpreadUseCase } from '@modules/budget-line/application/create-budget-line-spread.use-case';
 import { SupabaseBudgetLineRepository } from '@modules/budget-line/infrastructure/persistence/supabase-budget-line.repository';
-import { SupabaseBudgetLineSpreadReader } from '@modules/budget-line/infrastructure/persistence/supabase-budget-line-spread.reader';
 
 const PASSWORD = 'test-password-123';
 
@@ -173,12 +172,7 @@ function applyPlanUseCaseFor(
   });
   const spread = useRealSpread
     ? new CreateBudgetLineSpreadUseCase(
-        new SupabaseBudgetLineRepository(
-          provider,
-          encryptionStub,
-          noopLogger,
-          new SupabaseBudgetLineSpreadReader(provider, encryptionStub),
-        ),
+        new SupabaseBudgetLineRepository(provider, encryptionStub, noopLogger),
         new EnsureBudgetsForPeriodsUseCase(
           new SupabaseBudgetRepository(provider, encryptionStub),
           noopLogger,

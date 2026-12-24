@@ -2,16 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import {
-  type TransactionSearchResult,
-  type TransactionKind,
-  type TransactionSearchQuery,
+import type {
+  TransactionSearchResult,
+  TransactionSearchQuery,
 } from 'pulpe-shared';
 import { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
-import type {
-  TransactionSearchTransactionRow,
-  TransactionSearchBudgetLineRow,
-} from '../domain/transaction.entity';
+import type { TransactionSearchRow } from '../domain/transaction.entity';
 
 const MONTHS = [
   'Janvier',
@@ -63,13 +59,13 @@ export class SearchTransactionsUseCase {
       tagIds: filters.tagIds ?? [],
     };
     const [transactions, budgetLines] = await Promise.all([
-      this.repo.fetchTransactionsByPattern(criteria),
-      this.repo.fetchBudgetLinesByPattern(criteria),
+      this.repo.searchTransactions(criteria),
+      this.repo.searchBudgetLines(criteria),
     ]);
 
     const allResults = [
-      ...transactions.map((t) => this.mapTransactionToResult(t)),
-      ...budgetLines.map((bl) => this.mapBudgetLineToResult(bl)),
+      ...transactions.map((row) => this.toHit(row, 'transaction')),
+      ...budgetLines.map((row) => this.toHit(row, 'budget_line')),
     ].sort((a, b) => b.year - a.year || b.month - a.month);
 
     this.logger.info(
@@ -91,45 +87,18 @@ export class SearchTransactionsUseCase {
     return `***=${query}`;
   }
 
-  private mapTransactionToResult(
-    t: TransactionSearchTransactionRow,
+  private toHit(
+    { budget, ...row }: TransactionSearchRow,
+    itemType: TransactionSearchHit['itemType'],
   ): TransactionSearchHit {
+    const month = budget?.month ?? 1;
     return {
-      id: t.id,
-      itemType: 'transaction' as const,
-      name: t.name,
-      amount: t.amount,
-      kind: t.kind as TransactionKind,
-      recurrence: null,
-      transactionDate: t.transactionDate,
-      budgetId: t.budgetId,
-      budgetName: t.budget?.description ?? '',
-      year: t.budget?.year ?? new Date().getFullYear(),
-      month: t.budget?.month ?? 1,
-      monthLabel: MONTHS[(t.budget?.month ?? 1) - 1] ?? '',
-      tagIds: t.tagIds,
-      accountId: t.accountId,
-    };
-  }
-
-  private mapBudgetLineToResult(
-    bl: TransactionSearchBudgetLineRow,
-  ): TransactionSearchHit {
-    return {
-      id: bl.id,
-      itemType: 'budget_line' as const,
-      name: bl.name,
-      amount: bl.amount,
-      kind: bl.kind as TransactionKind,
-      recurrence: bl.recurrence,
-      transactionDate: null,
-      budgetId: bl.budgetId,
-      budgetName: bl.budget?.description ?? '',
-      year: bl.budget?.year ?? new Date().getFullYear(),
-      month: bl.budget?.month ?? 1,
-      monthLabel: MONTHS[(bl.budget?.month ?? 1) - 1] ?? '',
-      tagIds: bl.tagIds,
-      accountId: bl.accountId,
+      ...row,
+      itemType,
+      budgetName: budget?.description ?? '',
+      year: budget?.year ?? new Date().getFullYear(),
+      month,
+      monthLabel: MONTHS[month - 1] ?? '',
     };
   }
 }
