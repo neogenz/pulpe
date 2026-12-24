@@ -132,8 +132,8 @@ the plural mechanism:
 
 - **NEVER** hardcode strings in templates or TS files — always use transloco keys
 - **NEVER** hardcode a locale — inject `LOCALE_ID`, per *Dates and Plurals* above
-- **ALWAYS** add a new key to all four catalogs, `fr.json` first — a key present only in
-  `fr.json` renders the French text inside the German app, in production, silently
+- **ALWAYS** add a new key to all four catalogs, `fr.json` first — `catalog-parity.spec.ts`
+  fails on a key that one of them lacks
 - Four catalogs (`fr`, `en`, `de`, `it`); `fr.json` is the source and the fallback
 - Keys must be camelCase and descriptive
 - Group by domain, not by component
