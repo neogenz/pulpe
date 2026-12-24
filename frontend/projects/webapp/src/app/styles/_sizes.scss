@@ -5,7 +5,7 @@
 
 @use "@angular/material" as mat;
 
-$densities: 1, 2, 3, 4, 5;
+$densities: 1;
 
 // Density is a utility that is used to set the density of the components.
 @mixin sizes() {

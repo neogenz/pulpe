@@ -62,7 +62,6 @@ Tailwind v4 `@theme inline` map Tailwind tokens to Material system variables:
 
   /* Typography → Material typescale */
   --font-sans: var(--mat-sys-body-large-font), sans-serif;
-  --font-display: var(--mat-sys-display-large-font), sans-serif;
 
   /* Border radius → Material shape */
   --radius-corner-small: var(--mat-sys-corner-small);
@@ -127,7 +126,7 @@ Rules:
 
 Use `mat.*-overrides()` SCSS mixins in global `styles/*.scss` files. **NEVER** use `::ng-deep`.
 A component-specific override targets a `pulpe-`-prefixed class the component sets on itself
-(`.pulpe-kind-tag`, `.pulpe-reconcile-dialog`): global selectors are unscoped, and a bare
+(`.pulpe-filter-chips`, `.pulpe-reconcile-dialog`): global selectors are unscoped, and a bare
 `.template-card` would also restyle `budget-templates`' own card.
 
 ```scss
@@ -145,15 +144,6 @@ html {
   @include mat.tabs-overrides((
     active-indicator-shape: 3px 3px 0 0,
     active-indicator-height: 3px,
-  ));
-}
-
-// Stepper: transparent container, themed icons
-.complete-profile-stepper {
-  @include mat.stepper-overrides((
-    container-color: transparent,
-    header-edit-state-icon-background-color: var(--mat-sys-primary),
-    header-done-state-icon-background-color: var(--mat-sys-primary),
   ));
 }
 
@@ -208,16 +198,12 @@ Component folder names: `autocomplete`, `badge`, `bottom-sheet`, `button`, `butt
 
 ## Density System
 
-Use CSS classes `.density-N` (N = 1 to 5) apply Material density:
+`.density-1` applies Material density -1, generated in `styles/_sizes.scss`:
 
 ```html
-<!-- Compact form field -->
-<div class="density-2">
-  <mat-form-field>...</mat-form-field>
-</div>
+<!-- Compact form -->
+<form class="density-1">...</form>
 ```
-
-Generated in `styles/_sizes.scss` via `mat.theme((density: -N))`.
 
 ## Dark Theme
 

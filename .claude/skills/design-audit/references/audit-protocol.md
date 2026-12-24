@@ -75,7 +75,7 @@ Review every target screen against these 15 dimensions. Miss nothing.
 - Can anything be removed without losing meaning?
 - Are there redundant elements saying the same thing twice?
 - Is every element earning its place on screen?
-- Material density classes available: `.density-1` through `.density-5`.
+- One Material density class is available: `.density-1`.
 
 ### 14. Responsiveness
 - Does the screen work at mobile (375px), tablet (768px), and desktop (1024px+)?

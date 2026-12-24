@@ -8,8 +8,7 @@
 // As per [Material Design guidelines](https://m3.material.io/components/tabs/specs),
 // primary tabs should have a 3px height and a 3px 3px 0 0 shape.
 
-[fitInkBarToContent],
-[ng-reflect-fit-ink-bar-to-content="true"] {
+[fitInkBarToContent] {
   > .mat-mdc-tab-header {
     @include mat.tabs-overrides(
       (
