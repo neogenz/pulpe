@@ -7,6 +7,8 @@ import { TranslocoService } from '@jsverse/transloco';
 import { type BudgetTemplateCreate } from 'pulpe-shared';
 import { BudgetTemplatesStore } from '../services/budget-templates-store';
 import { CreateTemplateForm } from './components/create-template-form';
+import { isApiError } from '@core/api/api-error';
+import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { Logger } from '@core/logging/logger';
 import { ROUTES } from '@core/routing';
 
@@ -33,9 +35,10 @@ import { ROUTES } from '@core/routing';
       <div class="max-w-2xl">
         <pulpe-create-template-form
           [isCreating]="isCreatingTemplate()"
-          [templateCount]="templateCount()"
+          [templateCount]="store.templateCount()"
+          [maxTemplates]="store.MAX_TEMPLATES"
           [existingTemplateNames]="existingTemplateNames()"
-          [defaultTemplateName]="defaultTemplateName()"
+          [defaultTemplateName]="store.defaultBudgetTemplate()?.name ?? null"
           (addTemplate)="onAddTemplate($event)"
           (cancelForm)="navigateBack()"
           data-testid="add-template-form"
@@ -52,37 +55,27 @@ import { ROUTES } from '@core/routing';
 })
 export default class CreateTemplatePage {
   readonly #router = inject(Router);
-  readonly #store = inject(BudgetTemplatesStore);
+  protected readonly store = inject(BudgetTemplatesStore);
   readonly #toasts = inject(Toasts);
   readonly #logger = inject(Logger);
+  readonly #apiErrorLocalizer = inject(ApiErrorLocalizer);
   readonly #transloco = inject(TranslocoService);
 
   protected readonly backLabel =
     this.#transloco.translate('template.backLabel');
   protected readonly pageTitle = this.#transloco.translate('template.newTitle');
 
-  // Local state
   readonly isCreatingTemplate = signal(false);
 
-  // Computed values to pass to child form (smart/dumb pattern)
-  // These are computed ONCE from state and passed as stable inputs
-  readonly templateCount = computed(() => this.#store.templateCount());
   readonly existingTemplateNames = computed(
-    () =>
-      this.#store.budgetTemplates
-        .value()
-        ?.filter((t) => !t.id.startsWith('temp-'))
-        .map((t) => t.name.toLowerCase()) ?? [],
-  );
-  readonly defaultTemplateName = computed(
-    () => this.#store.defaultBudgetTemplate()?.name ?? null,
+    () => this.store.budgetTemplates.value()?.map(({ name }) => name) ?? [],
   );
 
   async onAddTemplate(template: BudgetTemplateCreate) {
     this.isCreatingTemplate.set(true);
 
     try {
-      const response = await this.#store.addTemplate(template);
+      const response = await this.store.addTemplate(template);
 
       // Show success message
       this.#toasts.show(this.#transloco.translate('template.createSuccess'), {
@@ -92,22 +85,12 @@ export default class CreateTemplatePage {
       // Navigate to the details page of the newly created template
       // Note: We keep isCreating=true during navigation to prevent UI flicker.
       // The component will be destroyed when navigation completes.
-      if (response?.template.id) {
-        // Pass POST response as router state for SWR (instant display)
-        await this.#router.navigate(
-          ['/', ROUTES.BUDGET_TEMPLATES, 'details', response.template.id],
-          {
-            state: {
-              initialData: {
-                template: response.template,
-                transactions: response.lines,
-              },
-            },
-          },
-        );
-      } else {
-        await this.#router.navigate(['/', ROUTES.BUDGET_TEMPLATES]);
-      }
+      await this.#router.navigate([
+        '/',
+        ROUTES.BUDGET_TEMPLATES,
+        'details',
+        response.template.id,
+      ]);
     } catch (error) {
       // Only reset isCreating on error (user stays on page to retry)
       this.isCreatingTemplate.set(false);
@@ -122,23 +105,10 @@ export default class CreateTemplatePage {
   #handleError(error: unknown): void {
     this.#logger.error('Erreur lors de la création du template:', error);
 
-    this.#toasts.error(this.#getErrorMessage(error));
-  }
-
-  #getErrorMessage(error: unknown): string {
-    if (error instanceof Error) {
-      if (
-        error.message.includes('network') ||
-        error.message.includes('fetch')
-      ) {
-        return this.#transloco.translate('template.createNetworkError');
-      }
-      if (error.message.includes('validation')) {
-        return this.#transloco.translate('template.createValidationError');
-      }
-      return error.message;
-    }
-
-    return this.#transloco.translate('template.createGenericError');
+    this.#toasts.error(
+      isApiError(error)
+        ? this.#apiErrorLocalizer.localizeApiError(error)
+        : this.#transloco.translate('template.createGenericError'),
+    );
   }
 }

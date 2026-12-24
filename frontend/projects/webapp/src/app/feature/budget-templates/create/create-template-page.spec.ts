@@ -57,9 +57,11 @@ describe('CreateTemplatePage', () => {
       CreateTemplatePage,
     ).componentInstance.onAddTemplate({} as never);
 
-    expect(navigate).toHaveBeenCalledWith(
-      ['/', 'budget-templates', 'details', 'tpl-1'],
-      expect.anything(),
-    );
+    expect(navigate).toHaveBeenCalledWith([
+      '/',
+      'budget-templates',
+      'details',
+      'tpl-1',
+    ]);
   });
 });
