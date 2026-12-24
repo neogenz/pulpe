@@ -14,7 +14,6 @@
     "watch": "tsc -p tsconfig.esm.json --watch",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage",
     "format": "prettier --write \"**/*.{ts,json}\"",
     "format:check": "prettier --check \"**/*.{ts,json}\"",
     "type-check": "tsc -p tsconfig.esm.json --noEmit",
@@ -31,8 +30,6 @@
   },
   "devDependencies": {
     "@types/node": "^24.13.3",
-    "@vitest/coverage-v8": "^4.1.12",
-    "@vitest/ui": "^4.1.12",
     "vitest": "^4.1.12"
   }
 }

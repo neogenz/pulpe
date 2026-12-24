@@ -1,7 +1,6 @@
 // @ts-check
 const eslint = require('@eslint/js');
 const tseslint = require('typescript-eslint');
-const nestjsTyped = require('@darraghor/eslint-plugin-nestjs-typed');
 const boundariesPlugin = require('eslint-plugin-boundaries');
 
 module.exports = tseslint.config(
@@ -51,9 +50,6 @@ module.exports = tseslint.config(
       ],
     },
     rules: {
-      // === NESTJS SPECIFIC RULES ===
-      // NestJS-typed plugin rules will be added later once we verify available rules
-
       // === TYPESCRIPT BASIC RULES ===
       '@typescript-eslint/no-explicit-any': 'warn',
       '@typescript-eslint/no-unused-vars': [

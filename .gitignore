@@ -58,7 +58,6 @@ Thumbs.db
 
 # Logs
 *.log
-frontend/deps/
 
 # Turborepo
 .turbo/
