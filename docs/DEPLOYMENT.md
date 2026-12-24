@@ -182,11 +182,18 @@ RAILWAY_DOCKERFILE_PATH=backend-nest/Dockerfile
 PORT=3000
 SUPABASE_URL=https://[PROJECT_REF].supabase.co
 SUPABASE_ANON_KEY=[ANON_KEY]
-SUPABASE_SERVICE_ROLE_KEY=[SERVICE_ROLE_KEY]  # REQUIRED in production/preview
+SUPABASE_SERVICE_ROLE_KEY=[SERVICE_ROLE_KEY]
+TURNSTILE_SECRET_KEY=[TURNSTILE_SECRET_KEY]
+ENCRYPTION_MASTER_KEY=[64_HEX_CHARACTERS]
+MCP_WRAPPING_KEY=[64_HEX_CHARACTERS]  # preview and production, or whenever MCP is configured
 CORS_ORIGIN=https://app.pulpe.app
 ```
 
-> **SUPABASE_SERVICE_ROLE_KEY is mandatory** in production/preview for automatic demo user cleanup. The application **will not start** without this variable.
+The three `SUPABASE_*` variables, `TURNSTILE_SECRET_KEY`, `ENCRYPTION_MASTER_KEY` and `MCP_WRAPPING_KEY` are mandatory: the application **will not start** without them.
+
+> **Rebuilding an existing environment: reuse its `ENCRYPTION_MASTER_KEY` and `MCP_WRAPPING_KEY`.** With a new master key, the amounts already stored can no longer be read; with a new wrapping key, the assistants already connected lose access. Only a new environment generates its own, one per variable: `openssl rand -hex 32`.
+
+`MCP_RESOURCE_URL` and `MCP_CONSENT_URL` default to localhost. To enable MCP, set both to the public HTTPS addresses of that environment (backend `/mcp`, web app `/mcp-consent`).
 
 Initial bootstrap only: `railway link`, `railway up --detach`, then
 `railway domain`. Normal production releases always use the event-driven flow
@@ -227,9 +234,9 @@ POSTHOG_HOST=https://eu.i.posthog.com            # Sourcemaps upload (CI, direct
 1. **Add New Project**: connect the same GitHub repo
 2. **Root Directory**: `landing`
 3. **Framework Preset**: Next.js
-4. **Build Command**: `cd .. && pnpm build:shared && cd landing && pnpm build`
-5. **Output Directory**: leave default (Next.js manages it)
-6. **Install Command**: `cd .. && pnpm install --frozen-lockfile --filter=pulpe-landing --filter=pulpe-shared --ignore-scripts`
+4. **Output Directory**: leave default (Next.js manages it)
+
+The build and install commands come from [`landing/vercel.json`](../landing/vercel.json).
 
 Environment variables:
 
@@ -256,7 +263,7 @@ Other variables inherit from production values.
 
 ### Local development
 
-Create a `.env.local` in `frontend/` to override values without modifying code:
+Create a `.env` in `frontend/` to override values without modifying code:
 
 ```env
 PUBLIC_SUPABASE_URL=http://localhost:54321
