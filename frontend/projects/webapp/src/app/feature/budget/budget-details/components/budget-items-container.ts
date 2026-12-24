@@ -48,7 +48,7 @@ import { map } from 'rxjs/operators';
 import { BudgetGrid } from './budget-grid';
 import { BudgetTable } from './budget-table/budget-table';
 import { SeparatedAccountSection } from './separated-account-section';
-import { offsetMonth } from '../budget-line/create/spread.utils';
+import { offsetMonth } from '../budget-line/spread.utils';
 import type {
   BudgetLineTableItem,
   TransactionTableItem,

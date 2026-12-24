@@ -71,7 +71,7 @@ import { catchError, firstValueFrom, map, throwError } from 'rxjs';
 import { v4 as uuidv4 } from 'uuid';
 import { normalizeText } from '@core/normalize-text';
 import { TransactionApi } from '@core/transaction/transaction-api';
-import { offsetMonth } from '../budget-line/create/spread.utils';
+import { offsetMonth } from '../budget-line/spread.utils';
 import {
   buildSpreadOccurrenceViewModels,
   buildSpreadTracker,

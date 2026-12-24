@@ -27,7 +27,7 @@ import { dateFnsLocaleFor } from '@core/locale';
 import { UserSettingsStore } from '@core/user-settings';
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
 
-import { offsetMonth } from '../create/spread.utils';
+import { offsetMonth } from '../spread.utils';
 import { Amount, AMOUNT_SLOT } from '@ui/amount/amount';
 
 export interface SavingsWithdrawalDialogData {

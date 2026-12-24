@@ -1,3 +1,5 @@
+import type { BudgetPeriod } from 'pulpe-shared';
+
 /**
  * Pure helpers for the "Lisser sur plusieurs mois" (PUL-17) entry flow.
  *
@@ -6,14 +8,9 @@
  * helpers own the range → months → selection mapping.
  */
 
-export interface SpreadMonth {
-  readonly year: number;
-  readonly month: number;
-}
-
 export const MAX_SPREAD_MONTHS = 36;
 
-export function monthKey({ year, month }: SpreadMonth): string {
+export function monthKey({ year, month }: BudgetPeriod): string {
   return `${year}-${month}`;
 }
 
@@ -22,7 +19,7 @@ export function monthKey({ year, month }: SpreadMonth): string {
  * to a `<mat-select>` option, so it is structurally `${year}-${month}` — no
  * NaN/format guard needed (the value is never user/URL/storage input).
  */
-export function parseMonthKey(key: string): SpreadMonth {
+export function parseMonthKey(key: string): BudgetPeriod {
   const [year, month] = key.split('-').map(Number);
   return { year, month };
 }
@@ -32,7 +29,7 @@ export function parseMonthKey(key: string): SpreadMonth {
  * Returns a negative/zero value when `end` precedes `start` so callers can
  * surface a `fin < début` validation error.
  */
-export function monthSpan(start: SpreadMonth, end: SpreadMonth): number {
+export function monthSpan(start: BudgetPeriod, end: BudgetPeriod): number {
   return (end.year - start.year) * 12 + (end.month - start.month) + 1;
 }
 
@@ -41,13 +38,13 @@ export function monthSpan(start: SpreadMonth, end: SpreadMonth): number {
  * Returns an empty array when `end` precedes `start`.
  */
 export function enumerateMonths(
-  start: SpreadMonth,
-  end: SpreadMonth,
-): SpreadMonth[] {
+  start: BudgetPeriod,
+  end: BudgetPeriod,
+): BudgetPeriod[] {
   const span = monthSpan(start, end);
   if (span < 1) return [];
 
-  const months: SpreadMonth[] = [];
+  const months: BudgetPeriod[] = [];
   let year = start.year;
   let month = start.month;
   for (let i = 0; i < span; i++) {
@@ -67,9 +64,9 @@ export function enumerateMonths(
  * pre-filled window they can then trim.
  */
 export function defaultSpreadEnd(
-  start: SpreadMonth,
+  start: BudgetPeriod,
   horizonMonths = 6,
-): SpreadMonth {
+): BudgetPeriod {
   return offsetMonth(start, Math.min(horizonMonths, MAX_SPREAD_MONTHS) - 1);
 }
 
@@ -78,7 +75,10 @@ export function defaultSpreadEnd(
  * source for spread month arithmetic — used by {@link defaultSpreadEnd} and the
  * from-existing dialog, so a calendar fix lands in exactly one place.
  */
-export function offsetMonth(period: SpreadMonth, offset: number): SpreadMonth {
+export function offsetMonth(
+  period: BudgetPeriod,
+  offset: number,
+): BudgetPeriod {
   const zeroBased = period.month - 1 + offset;
   return {
     year: period.year + Math.floor(zeroBased / 12),

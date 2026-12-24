@@ -45,7 +45,6 @@ import {
 } from '@core/currency';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
-import { dateFnsLocaleFor } from '@core/locale';
 import { requiredText, touchedFieldErrors } from '@core/validators';
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
@@ -61,7 +60,6 @@ import {
   TransactionIconPipe,
   TransactionLabelPipe,
 } from '@ui/transaction-display';
-import { formatDate } from 'date-fns';
 
 import {
   injectBaseAmount,
@@ -71,16 +69,9 @@ import {
   MovementEffectBlock,
 } from '@app/pattern/movement-effect/movement-effect-block';
 import { BudgetDetailsStore } from '../../store/budget-details-store';
-import {
-  defaultSpreadEnd,
-  enumerateMonths,
-  MAX_SPREAD_MONTHS,
-  monthKey,
-  monthSpan,
-  offsetMonth,
-  parseMonthKey,
-  type SpreadMonth,
-} from './spread.utils';
+import { SpreadMonthChips } from '../spread-month-chips';
+import { injectSpreadMonths } from '../spread-months';
+import { MAX_SPREAD_MONTHS, monthKey } from '../spread.utils';
 import type { AddBudgetLineDialogResult } from './dialog-result';
 import { Amount } from '@ui/amount/amount';
 
@@ -133,6 +124,7 @@ interface AddBudgetLineModel {
     TransactionLabelPipe,
     FormField,
     AmountInput,
+    SpreadMonthChips,
     TagPicker,
     SavingsGoalPickerField,
     ExpenseSuggestion,
@@ -385,11 +377,11 @@ interface AddBudgetLineModel {
                     'budget.spreadFromLabel' | transloco
                   }}</mat-label>
                   <mat-select
-                    [value]="startKey()"
-                    (selectionChange)="setStart($event.value)"
+                    [value]="spreadMonths.startKey()"
+                    (selectionChange)="spreadMonths.setStart($event.value)"
                     data-testid="spread-from"
                   >
-                    @for (m of monthOptions(); track m.key) {
+                    @for (m of spreadMonths.options(); track m.key) {
                       <mat-option [value]="m.key">{{ m.label }}</mat-option>
                     }
                   </mat-select>
@@ -404,11 +396,11 @@ interface AddBudgetLineModel {
                     'budget.spreadToLabel' | transloco
                   }}</mat-label>
                   <mat-select
-                    [value]="endKey()"
-                    (selectionChange)="setEnd($event.value)"
+                    [value]="spreadMonths.endKey()"
+                    (selectionChange)="spreadMonths.setEnd($event.value)"
                     data-testid="spread-to"
                   >
-                    @for (m of monthOptions(); track m.key) {
+                    @for (m of spreadMonths.options(); track m.key) {
                       <mat-option [value]="m.key">{{ m.label }}</mat-option>
                     }
                   </mat-select>
@@ -419,27 +411,11 @@ interface AddBudgetLineModel {
                 {{ 'budget.spreadHelp' | transloco }}
               </p>
 
-              @if (rangeMonths().length > 0) {
-                <div
-                  role="group"
-                  [attr.aria-label]="'budget.spreadMonthsLabel' | transloco"
-                  class="flex flex-wrap gap-2"
-                  data-testid="spread-months-grid"
-                >
-                  @for (m of rangeMonths(); track m.key) {
-                    <button
-                      type="button"
-                      class="spread-month-chip"
-                      [class.is-selected]="isSelected(m.key)"
-                      [attr.aria-pressed]="isSelected(m.key)"
-                      (click)="toggleMonth(m.key)"
-                      [attr.data-testid]="'spread-month-' + m.key"
-                    >
-                      {{ m.shortLabel }}
-                    </button>
-                  }
-                </div>
-              }
+              <pulpe-spread-month-chips
+                testIdPrefix="spread"
+                [months]="spreadMonths.chips()"
+                (toggled)="spreadMonths.toggle($event)"
+              />
 
               @if (spreadError(); as errorKey) {
                 <p
@@ -548,41 +524,6 @@ interface AddBudgetLineModel {
         {{ 'common.add' | transloco }}
       </button>
     </mat-dialog-actions>
-  `,
-  styles: `
-    .spread-month-chip {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 4.5rem;
-      min-height: 2.75rem;
-      padding: 0.375rem 0.75rem;
-      border-radius: var(--mat-sys-corner-full);
-      border: 1px solid var(--mat-sys-outline);
-      color: var(--mat-sys-on-surface-variant);
-      font: var(--mat-sys-label-large);
-      cursor: pointer;
-      transition:
-        background-color 150ms var(--pulpe-ease-standard),
-        color 150ms var(--pulpe-ease-standard),
-        border-color 150ms var(--pulpe-ease-standard);
-
-      &.is-selected {
-        background-color: var(--mat-sys-primary);
-        border-color: var(--mat-sys-primary);
-        color: var(--mat-sys-on-primary);
-        text-decoration: none;
-      }
-
-      &:not(.is-selected) {
-        text-decoration: line-through;
-      }
-
-      &:focus-visible {
-        outline: 2px solid var(--mat-sys-primary);
-        outline-offset: 2px;
-      }
-    }
   `,
 })
 export class AddBudgetLineDialog {
@@ -707,21 +648,14 @@ export class AddBudgetLineDialog {
     () => this.model().money,
   );
 
-  readonly #start = signal<SpreadMonth>({
+  protected readonly spreadMonths = injectSpreadMonths({
     year: this.#data.budgetYear,
     month: this.#data.budgetMonth,
   });
-  readonly #end = signal<SpreadMonth>(
-    defaultSpreadEnd({
-      year: this.#data.budgetYear,
-      month: this.#data.budgetMonth,
-    }),
+  protected readonly selectedMonths = this.spreadMonths.selected;
+  protected readonly selectedCount = computed(
+    () => this.selectedMonths().length,
   );
-  // Months explicitly deselected by the user (a month not in this set is selected).
-  readonly #deselected = signal<ReadonlySet<string>>(new Set());
-
-  protected readonly startKey = computed(() => monthKey(this.#start()));
-  protected readonly endKey = computed(() => monthKey(this.#end()));
 
   // Spread is offered for expense/saving only — revenu lissé is out of scope (V1).
   protected readonly isSpreadAvailable = computed(
@@ -734,39 +668,6 @@ export class AddBudgetLineDialog {
       ? 'budget.spreadAmountTotalLabel'
       : 'budget.spreadAmountPerMonthLabel';
   });
-
-  readonly #dateFnsLocale = computed(() =>
-    dateFnsLocaleFor(this.#settings.locale(), this.#settings.currency()),
-  );
-
-  // 36-month horizon from the start budget month for the De/À pickers.
-  protected readonly monthOptions = computed(() => {
-    const base = { year: this.#data.budgetYear, month: this.#data.budgetMonth };
-    const last = offsetMonth(base, MAX_SPREAD_MONTHS - 1);
-    return enumerateMonths(base, last).map((m) => ({
-      key: monthKey(m),
-      label: this.#formatMonth(m, 'MMMM yyyy'),
-      shortLabel: this.#formatMonth(m, 'MMM yy'),
-    }));
-  });
-
-  protected readonly rangeMonths = computed(() =>
-    enumerateMonths(this.#start(), this.#end()).map((m) => ({
-      key: monthKey(m),
-      shortLabel: this.#formatMonth(m, 'MMM yy'),
-    })),
-  );
-
-  protected readonly selectedMonths = computed<SpreadMonth[]>(() => {
-    const deselected = this.#deselected();
-    return enumerateMonths(this.#start(), this.#end()).filter(
-      (m) => !deselected.has(monthKey(m)),
-    );
-  });
-
-  protected readonly selectedCount = computed(
-    () => this.selectedMonths().length,
-  );
 
   // The period a created line lands in — bounds which savings goals it can link.
   // A spread fans the line out over `selectedMonths()`, and the server refuses
@@ -803,22 +704,18 @@ export class AddBudgetLineDialog {
     const tranches = splitTotalPreserving(total, months.length);
     return months.map((m, index) => ({
       key: monthKey(m),
-      label: this.#formatMonth(m, 'MMMM yyyy'),
+      label: this.spreadMonths.format(m, 'MMMM yyyy'),
       amount: tranches[index],
     }));
   });
 
   protected readonly spreadError = computed<string | null>(() => {
-    const span = monthSpan(this.#start(), this.#end());
+    const span = this.spreadMonths.span();
     if (span < 1) return 'budget.spreadErrorEndBeforeStart';
     if (span > MAX_SPREAD_MONTHS) return 'budget.spreadErrorTooManyMonths';
     if (this.selectedCount() === 0) return 'budget.spreadErrorNoMonths';
     return null;
   });
-
-  protected isSelected(key: string): boolean {
-    return !this.#deselected().has(key);
-  }
 
   protected setMode(mode: EntryMode): void {
     this.#mode.set(mode);
@@ -863,26 +760,6 @@ export class AddBudgetLineDialog {
 
   protected setAmountMode(mode: AmountMode): void {
     this.#amountMode.set(mode);
-  }
-
-  protected setStart(key: string): void {
-    this.#start.set(parseMonthKey(key));
-  }
-
-  protected setEnd(key: string): void {
-    this.#end.set(parseMonthKey(key));
-  }
-
-  protected toggleMonth(key: string): void {
-    this.#deselected.update((current) => {
-      const next = new Set(current);
-      if (next.has(key)) {
-        next.delete(key);
-      } else {
-        next.add(key);
-      }
-      return next;
-    });
   }
 
   protected readonly conversionError = signal(false);
@@ -1019,11 +896,5 @@ export class AddBudgetLineDialog {
 
   protected cancel(): void {
     this.#dialogRef.close();
-  }
-
-  #formatMonth(period: SpreadMonth, pattern: string): string {
-    return formatDate(new Date(period.year, period.month - 1, 1), pattern, {
-      locale: this.#dateFnsLocale(),
-    });
   }
 }

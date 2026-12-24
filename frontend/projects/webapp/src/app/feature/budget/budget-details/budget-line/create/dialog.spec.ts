@@ -369,7 +369,7 @@ describe('AddBudgetLineDialog', () => {
         money: { amount: 4000, inputCurrency: 'CHF' },
       }));
       component['setMode']('spread');
-      component['setEnd']('2026-8');
+      component['spreadMonths'].setEnd('2026-8');
 
       const amounts = component['breakdownRows']().map((row) => row.amount);
 
