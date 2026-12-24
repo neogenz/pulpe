@@ -226,7 +226,7 @@ function TemplateRow({
       }
       trailing={
         summary === undefined ? undefined : (
-          <View style={styles.available}>
+          <>
             <Amount
               size="row"
               tone={summary.available < 0 ? "overBudget" : "neutral"}
@@ -239,7 +239,7 @@ function TemplateRow({
             >
               {t("templates.list.available")}
             </Text>
-          </View>
+          </>
         )
       }
       hasChevron
@@ -256,7 +256,6 @@ const styles = StyleSheet.create({
     gap: SPACING.lg,
     paddingBottom: FAB_CLEARANCE,
   },
-  available: { alignItems: "flex-end" },
   facts: {
     flexDirection: "row",
     flexWrap: "wrap",

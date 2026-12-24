@@ -124,7 +124,11 @@ function RecoveryKeyStep({
           <EntryDisc icon="key-outline" />
           <Text
             accessibilityRole="header"
-            style={[BRAND_TYPE.pinTitle, { color: theme.colors.onSurface }]}
+            style={[
+              BRAND_TYPE.pinTitle,
+              styles.title,
+              { color: theme.colors.onSurface },
+            ]}
           >
             {t("vault.recovery.title")}
           </Text>
@@ -344,6 +348,7 @@ const styles = StyleSheet.create({
     gap: SPACING.sm + SPACING.xs,
     paddingHorizontal: SPACING.xs,
   },
+  title: { textAlign: "center" },
   subtitle: { fontSize: 15, lineHeight: 21, textAlign: "center" },
   field: { gap: SPACING.xs + SPACING.xxs },
   actions: {

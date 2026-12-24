@@ -341,6 +341,17 @@ describe("the account part of the block (PUL-409)", () => {
     );
   });
 
+  // The test window reports a font scale of 2.
+  it("puts an account's figures under its name at a large text size", async () => {
+    const view = await renderBlock([line]);
+    const row = view.getByTestId(`impact-account-${DUPONT}`);
+
+    expect(row).not.toHaveStyle({ flexDirection: "row" });
+    expect(within(row).getByText("→").parent).toHaveStyle({
+      flexWrap: "wrap",
+    });
+  });
+
   it("lines the balances up in columns, each as wide as its widest figure", async () => {
     const view = await renderBlock([
       line,

@@ -85,9 +85,10 @@ it("asks nothing when the new key could not be made: one button, no refusal", as
 it("shrinks the title instead of breaking German's long word mid-word", async () => {
   const view = await renderNotice();
 
-  expect(view.getByText("vault.notice.title").props.adjustsFontSizeToFit).toBe(
-    true,
-  );
+  const title = view.getByText("vault.notice.title");
+  expect(title.props.adjustsFontSizeToFit).toBe(true);
+  // On two lines there: centred like the text under it.
+  expect(StyleSheet.flatten(title.props.style).textAlign).toBe("center");
 });
 
 it("takes the key back off the clipboard after two minutes", async () => {

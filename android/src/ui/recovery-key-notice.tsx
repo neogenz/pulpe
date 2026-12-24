@@ -139,7 +139,11 @@ function MintedKeyDialog({ recoveryKey }: { recoveryKey: string }) {
           adjustsFontSizeToFit
           numberOfLines={2}
           minimumFontScale={0.7}
-          style={[BRAND_TYPE.keyTitle, { color: theme.colors.onSurface }]}
+          style={[
+            BRAND_TYPE.keyTitle,
+            styles.title,
+            { color: theme.colors.onSurface },
+          ]}
         >
           {t("vault.notice.title")}
         </Text>
@@ -225,6 +229,7 @@ const styles = StyleSheet.create({
     gap: SPACING.sm + SPACING.xs,
     paddingTop: SPACING.xs,
   },
+  title: { textAlign: "center" },
   body: { fontSize: 15, lineHeight: 21, textAlign: "center" },
   keyCard: {
     alignItems: "center",

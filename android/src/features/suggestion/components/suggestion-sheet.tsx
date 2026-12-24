@@ -110,7 +110,11 @@ export function SuggestionSheet({
         <EntryDisc icon="lightbulb-on-outline" />
         <Text
           accessibilityRole="header"
-          style={[BRAND_TYPE.sheetHeading, { color: theme.colors.onSurface }]}
+          style={[
+            BRAND_TYPE.sheetHeading,
+            styles.title,
+            { color: theme.colors.onSurface },
+          ]}
         >
           {t("settings.suggestion.title")}
         </Text>
@@ -154,6 +158,7 @@ export function SuggestionSheet({
 
 const styles = StyleSheet.create({
   intro: { alignItems: "center", gap: SPACING.sm + 2, paddingTop: SPACING.sm },
+  title: { textAlign: "center" },
   introText: { fontSize: 15, lineHeight: 21, textAlign: "center" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: SPACING.sm },
 });

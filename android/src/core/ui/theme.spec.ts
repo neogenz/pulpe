@@ -1,3 +1,5 @@
+import type { TextStyle } from "react-native";
+
 import { contrast } from "@/core/testing/contrast";
 
 import {
@@ -149,6 +151,20 @@ describe("the line of a Poppins role", () => {
       .map(([role]) => role);
 
     expect(cut).toEqual([]);
+  });
+
+  it("pulls its letters no closer than the boards at the largest system text", () => {
+    const boards: Record<string, TextStyle> = brandTypeAt(1);
+    const closer = Object.entries<TextStyle>(brandTypeAt(2))
+      .filter(
+        ([role, { fontSize = 0, letterSpacing = 0 }]) =>
+          // Under 8 sp the setting is a plain doubling.
+          (letterSpacing * 2) / enlarged(fontSize) <
+          (boards[role]?.letterSpacing ?? 0) / fontSize,
+      )
+      .map(([role]) => role);
+
+    expect(closer).toEqual([]);
   });
 
   it("holds the comma and the apostrophe of a figure", () => {

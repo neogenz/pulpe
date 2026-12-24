@@ -5,7 +5,7 @@ import {
   type SavingsGoalStatus,
   type SupportedCurrency,
 } from "pulpe-shared";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
@@ -13,6 +13,7 @@ import { formatAmount } from "@/core/ui/amount-format";
 import { HeroAmount } from "@/core/ui/hero-amount";
 import { useHeroColors } from "@/core/ui/scheme-colors";
 import {
+  ACCESSIBLE_FONT_SCALE,
   BRAND_TYPE,
   ICON_SIZE,
   SCREEN_PADDING,
@@ -52,6 +53,8 @@ export function GoalProgressCard({
   const presentation = goalHero(progress, status, { t, locale, currency });
   const hasNote = presentation.monthsLeft !== null;
   const symbol = CURRENCY_METADATA[currency].symbol;
+  // Beside the link, a long caption in large text would break inside its figures.
+  const stacks = useWindowDimensions().fontScale >= ACCESSIBLE_FONT_SCALE;
 
   return (
     <View style={[styles.hero, hasNote && styles.heroWithNote]}>
@@ -68,7 +71,7 @@ export function GoalProgressCard({
         accessibilityLabel={`${t("goals.progress.saved")} ${formatAmount(progress.confirmed, currency)} ${symbol}`}
       />
 
-      <View style={styles.captionRow}>
+      <View style={[styles.captionRow, stacks && styles.stackedCaptionRow]}>
         <Text
           variant="bodyLarge"
           style={[styles.caption, { color: hero.support }]}
@@ -79,7 +82,7 @@ export function GoalProgressCard({
           <Pressable
             onPress={onAdjustPlan}
             android_ripple={{ color: hero.tile }}
-            style={styles.link}
+            style={[styles.link, stacks && styles.stackedLink]}
             accessibilityRole="link"
             testID="goal-adjust-plan"
           >
@@ -168,6 +171,7 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
     marginTop: -SPACING.xs,
   },
+  stackedCaptionRow: { flexWrap: "wrap", rowGap: 0 },
   caption: { flexShrink: 1 },
   // A link owes the finger the same floor every other control keeps.
   link: {
@@ -176,11 +180,15 @@ const styles = StyleSheet.create({
     minHeight: TOUCH_TARGET,
     paddingLeft: SPACING.sm,
   },
+  // Its words line up with the caption above; the ripple keeps its margin.
+  stackedLink: { marginLeft: -SPACING.sm },
   bar: { gap: SPACING.xs },
   barLine: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
+    columnGap: SPACING.sm,
   },
   percent: { fontSize: 13, lineHeight: 18, fontWeight: "600" },
   line: { fontSize: 13, lineHeight: 18 },

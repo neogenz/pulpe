@@ -303,6 +303,9 @@ export function SpreadFormSection({
                 </Text>
                 {share !== undefined && (
                   <Text
+                    // Shrinks rather than breaking the number, as in the grid of Budgets.
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
                     style={[
                       BRAND_TYPE.gridFigure,
                       TABULAR_DIGITS,
@@ -361,8 +364,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 1,
+    paddingHorizontal: SPACING.xxs,
     overflow: "hidden",
   },
-  cellMonth: { fontSize: 13, fontWeight: "600" },
+  cellMonth: { fontSize: 13, fontWeight: "600", textAlign: "center" },
   cellAmount: { fontSize: 15, lineHeight: 20 },
 });

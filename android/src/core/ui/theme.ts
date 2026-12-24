@@ -517,6 +517,16 @@ export function wordLine(lineHeight: number): number | undefined {
 }
 
 /**
+ * How far the letters of a role are pulled together. From Android 14 on, the
+ * largest text setting doubles this small number but barely grows a 60 pt
+ * figure: left as it is, « 11 » merges into one shape. Divided by the setting,
+ * it stays the pull the boards draw. Read at launch, like `wordLine`.
+ */
+export function tracking(letterSpacing: number): number {
+  return letterSpacing / Math.max(PixelRatio.getFontScale(), 1);
+}
+
+/**
  * The brand roles MD3's scale has no slot for, each measured on the validated
  * boards (computed style, not by eye). Poppins carries titles and figures;
  * everything else stays on the system face. Line heights run about 1.2 times
@@ -534,69 +544,69 @@ export const BRAND_TYPE = {
     fontFamily: DISPLAY_FAMILY.extraBold,
     fontSize: 26,
     lineHeight: wordLine(33),
-    letterSpacing: -0.5,
+    letterSpacing: tracking(-0.5),
   },
   /** « Une dernière chose »: the title of the screen that closes the onboarding. */
   handoffTitle: {
     fontFamily: DISPLAY_FAMILY.bold,
     fontSize: 34,
     lineHeight: wordLine(43),
-    letterSpacing: -0.9,
+    letterSpacing: tracking(-0.9),
   },
   /** A tab's or a settings screen's large title. */
   pageTitle: {
     fontFamily: DISPLAY_FAMILY.extraBold,
     fontSize: 34,
     lineHeight: wordLine(43),
-    letterSpacing: -1.4,
+    letterSpacing: tracking(-1.4),
   },
   /** « À faire », « Revenus »: the name of a section above its card. */
   sectionTitle: {
     fontFamily: DISPLAY_FAMILY.bold,
     fontSize: 21,
     lineHeight: wordLine(28),
-    letterSpacing: -0.5,
+    letterSpacing: tracking(-0.5),
   },
   /** The title a sheet opens on: « Ton avis sur Pulpe ». */
   sheetHeading: {
     fontFamily: DISPLAY_FAMILY.bold,
     fontSize: 24,
     lineHeight: wordLine(31),
-    letterSpacing: -0.3,
+    letterSpacing: tracking(-0.3),
   },
   /** The title of a full-screen state: « Mise à jour requise », « Connexion impossible ». */
   statusTitle: {
     fontFamily: DISPLAY_FAMILY.extraBold,
     fontSize: 28,
     lineHeight: wordLine(36),
-    letterSpacing: -0.6,
+    letterSpacing: tracking(-0.6),
   },
   /** The title of an empty-state card. */
   emptyTitle: {
     fontFamily: DISPLAY_FAMILY.bold,
     fontSize: 20,
     lineHeight: wordLine(27),
-    letterSpacing: -0.3,
+    letterSpacing: tracking(-0.3),
   },
   /** The title of a top bar or a sheet. */
   barTitle: {
     fontFamily: DISPLAY_FAMILY.semiBold,
     fontSize: 17,
     lineHeight: wordLine(22),
-    letterSpacing: -0.2,
+    letterSpacing: tracking(-0.2),
   },
   /** A month's figure, its cents and its currency. */
   monthFigure: {
     fontFamily: DISPLAY_FAMILY.extraBold,
     fontSize: 60,
     lineHeight: 72,
-    letterSpacing: -2.8,
+    letterSpacing: tracking(-2.8),
   },
   monthCents: {
     fontFamily: DISPLAY_FAMILY.extraBold,
     fontSize: 32,
     lineHeight: 40,
-    letterSpacing: -1.2,
+    letterSpacing: tracking(-1.2),
   },
   monthCurrency: {
     fontFamily: DISPLAY_FAMILY.bold,
@@ -608,13 +618,13 @@ export const BRAND_TYPE = {
     fontFamily: DISPLAY_FAMILY.extraBold,
     fontSize: 78,
     lineHeight: 94,
-    letterSpacing: -3.1,
+    letterSpacing: tracking(-3.1),
   },
   homeCents: {
     fontFamily: DISPLAY_FAMILY.extraBold,
     fontSize: 40,
     lineHeight: 48,
-    letterSpacing: -1.6,
+    letterSpacing: tracking(-1.6),
   },
   homeCurrency: {
     fontFamily: DISPLAY_FAMILY.bold,
@@ -626,13 +636,13 @@ export const BRAND_TYPE = {
     fontFamily: DISPLAY_FAMILY.extraBold,
     fontSize: 36,
     lineHeight: 44,
-    letterSpacing: -1.2,
+    letterSpacing: tracking(-1.2),
   },
   balanceCents: {
     fontFamily: DISPLAY_FAMILY.extraBold,
     fontSize: 20,
     lineHeight: 28,
-    letterSpacing: -0.8,
+    letterSpacing: tracking(-0.8),
   },
   balanceCurrency: {
     fontFamily: DISPLAY_FAMILY.bold,
@@ -644,21 +654,21 @@ export const BRAND_TYPE = {
     fontFamily: DISPLAY_FAMILY.extraBold,
     fontSize: 30,
     lineHeight: 36,
-    letterSpacing: -1.4,
+    letterSpacing: tracking(-1.4),
   },
   /** The big amount typed in a sheet, as the boards' `.hero-num`. */
   entryAmount: {
     fontFamily: DISPLAY_FAMILY.extraBold,
     fontSize: 52,
     lineHeight: 62,
-    letterSpacing: -2.6,
+    letterSpacing: tracking(-2.6),
   },
   /** Its cents, 0.56 of the figure. */
   entryCents: {
     fontFamily: DISPLAY_FAMILY.extraBold,
     fontSize: 29,
     lineHeight: 34,
-    letterSpacing: -1.2,
+    letterSpacing: tracking(-1.2),
   },
   /** Its currency, 0.42 of the figure. */
   entryCurrency: {
@@ -671,7 +681,7 @@ export const BRAND_TYPE = {
     fontFamily: DISPLAY_FAMILY.extraBold,
     fontSize: 36,
     lineHeight: 44,
-    letterSpacing: -1.6,
+    letterSpacing: tracking(-1.6),
   },
   /** « avant → après » of an impact block. */
   impactFigure: {
@@ -684,7 +694,7 @@ export const BRAND_TYPE = {
     fontFamily: DISPLAY_FAMILY.semiBold,
     fontSize: 17,
     lineHeight: 24,
-    letterSpacing: -0.3,
+    letterSpacing: tracking(-0.3),
   },
   /** A ledger row's amount, the one figure the row exists for. */
   rowAmount: {
@@ -709,21 +719,21 @@ export const BRAND_TYPE = {
     fontFamily: DISPLAY_FAMILY.semiBold,
     fontSize: 20,
     lineHeight: wordLine(28),
-    letterSpacing: -0.4,
+    letterSpacing: tracking(-0.4),
   },
   /** A figure inside a recessed block: « 400 », « juil. 2027 ». */
   midFigure: {
     fontFamily: DISPLAY_FAMILY.extraBold,
     fontSize: 22,
     lineHeight: wordLine(28),
-    letterSpacing: -0.5,
+    letterSpacing: tracking(-0.5),
   },
   /** The title of the goals introduction. */
   introTitle: {
     fontFamily: DISPLAY_FAMILY.bold,
     fontSize: 30,
     lineHeight: wordLine(38),
-    letterSpacing: -0.3,
+    letterSpacing: tracking(-0.3),
   },
   /** The amount set aside in the sentence that opens the goals tab. */
   totalMark: {
@@ -742,14 +752,14 @@ export const BRAND_TYPE = {
     fontFamily: DISPLAY_FAMILY.semiBold,
     fontSize: 16,
     lineHeight: 22,
-    letterSpacing: -0.3,
+    letterSpacing: tracking(-0.3),
   },
   /** A figure inside a sentence of a card: « 530.77 par mois ». */
   bodyFigure: {
     fontFamily: DISPLAY_FAMILY.semiBold,
     fontSize: 15,
     lineHeight: 22,
-    letterSpacing: -0.3,
+    letterSpacing: tracking(-0.3),
   },
   /** A figure in a legend or under a gauge. */
   legendFigure: {
@@ -768,28 +778,28 @@ export const BRAND_TYPE = {
     fontFamily: DISPLAY_FAMILY.extraBold,
     fontSize: 36,
     lineHeight: wordLine(46),
-    letterSpacing: -0.6,
+    letterSpacing: tracking(-0.6),
   },
   /** The name of the app beside its leaf. */
   brandName: {
     fontFamily: DISPLAY_FAMILY.extraBold,
     fontSize: 20,
     lineHeight: wordLine(27),
-    letterSpacing: -0.4,
+    letterSpacing: tracking(-0.4),
   },
   /** « Content de te revoir » on the header of the sign-in. */
   signInTitle: {
     fontFamily: DISPLAY_FAMILY.extraBold,
     fontSize: 30,
     lineHeight: wordLine(38),
-    letterSpacing: -0.6,
+    letterSpacing: tracking(-0.6),
   },
   /** The figure at the centre of the welcome ring. */
   ringFigure: {
     fontFamily: DISPLAY_FAMILY.extraBold,
     fontSize: 34,
     lineHeight: 36,
-    letterSpacing: -1,
+    letterSpacing: tracking(-1),
   },
   /** The figure on a sticker of the welcome. */
   stickerFigure: {
@@ -802,21 +812,21 @@ export const BRAND_TYPE = {
     fontFamily: DISPLAY_FAMILY.bold,
     fontSize: 28,
     lineHeight: wordLine(36),
-    letterSpacing: -0.3,
+    letterSpacing: tracking(-0.3),
   },
   /** The title of a screen that says one thing: « Ce lien n'est plus valable ». */
   noticeTitle: {
     fontFamily: DISPLAY_FAMILY.bold,
     fontSize: 24,
     lineHeight: wordLine(31),
-    letterSpacing: -0.3,
+    letterSpacing: tracking(-0.3),
   },
   /** « Ta clé de récupération ». */
   keyTitle: {
     fontFamily: DISPLAY_FAMILY.bold,
     fontSize: 26,
     lineHeight: wordLine(33),
-    letterSpacing: -0.3,
+    letterSpacing: tracking(-0.3),
   },
   /** A digit of the code pad. */
   pinKey: {

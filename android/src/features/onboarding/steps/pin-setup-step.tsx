@@ -56,6 +56,7 @@ export function PinSetupStep() {
               color: theme.colors.onSurfaceVariant,
               fontSize: 13,
               lineHeight: 18,
+              textAlign: "center",
             }}
           >
             {t("vault.setup.next")}

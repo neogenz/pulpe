@@ -70,26 +70,23 @@ export function NetWorthAllocation({
           accessible
           accessibilityLabel={`${entry.name}, ${formatCurrency(entry.total, baseCurrency)}, ${Math.round(entry.share * 100)} %`}
         >
-          <View
-            style={[
-              styles.dot,
-              {
-                backgroundColor: inkAt(index),
-              },
-            ]}
-          />
-          <Text variant="bodyMedium" style={styles.name}>
-            {entry.name}
-          </Text>
-          <Amount size="meta">
-            {formatCurrency(entry.total, baseCurrency)}
-          </Amount>
-          <Text
-            variant="bodySmall"
-            style={[styles.percent, { color: theme.colors.onSurfaceVariant }]}
-          >
-            {Math.round(entry.share * 100)} %
-          </Text>
+          <View style={styles.label}>
+            <View style={[styles.dot, { backgroundColor: inkAt(index) }]} />
+            <Text variant="bodyMedium" style={styles.name}>
+              {entry.name}
+            </Text>
+          </View>
+          <View style={styles.figures}>
+            <Amount size="meta">
+              {formatCurrency(entry.total, baseCurrency)}
+            </Amount>
+            <Text
+              variant="bodySmall"
+              style={[styles.percent, { color: theme.colors.onSurfaceVariant }]}
+            >
+              {Math.round(entry.share * 100)} %
+            </Text>
+          </View>
         </View>
       ))}
     </View>
@@ -106,8 +103,27 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     gap: 2,
   },
-  legendRow: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
+  // Large text puts the figures under the name rather than breaking either.
+  legendRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: SPACING.sm,
+  },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  name: { flex: 1 },
-  percent: { width: 56, textAlign: "right", fontVariant: ["tabular-nums"] },
+  // It grows but never shrinks, or Yoga would size it at 0 and never wrap the row.
+  label: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.sm,
+    flexGrow: 1,
+  },
+  name: { flexShrink: 1 },
+  figures: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.sm,
+    marginLeft: "auto",
+  },
+  percent: { minWidth: 56, textAlign: "right", fontVariant: ["tabular-nums"] },
 });

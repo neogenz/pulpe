@@ -187,7 +187,11 @@ export function FeedbackSheet({
         <EntryDisc icon="message-outline" />
         <Text
           accessibilityRole="header"
-          style={[BRAND_TYPE.sheetHeading, { color: theme.colors.onSurface }]}
+          style={[
+            BRAND_TYPE.sheetHeading,
+            styles.title,
+            { color: theme.colors.onSurface },
+          ]}
         >
           {t("settings.feedback.title")}
         </Text>
@@ -304,6 +308,7 @@ export function FeedbackSheet({
 
 const styles = StyleSheet.create({
   intro: { alignItems: "center", gap: SPACING.sm + 2, paddingTop: SPACING.sm },
+  title: { textAlign: "center" },
   privacy: { flexDirection: "row", alignItems: "center", gap: SPACING.sm - 2 },
   privacyText: { fontSize: 15, lineHeight: 21 },
   card: {

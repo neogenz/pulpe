@@ -82,6 +82,18 @@ it("signs a deficit in ochre and never highlights it", async () => {
   ).toBeNull();
 });
 
+it("shrinks a figure too long for the row instead of pushing its currency off the screen", async () => {
+  const view = await render(
+    <HeroAmount value={-986654.32} currency="CHF" size="home" />,
+  );
+  const styleOf = (text: string | RegExp) =>
+    StyleSheet.flatten(view.getByText(text).props.style);
+
+  expect(view.getByText(/^−986/).props.adjustsFontSizeToFit).toBe(true);
+  expect(styleOf(/^−986/).flexShrink).toBe(1);
+  expect(styleOf("CHF").flexShrink).toBeUndefined();
+});
+
 it("shows the mask, and no cents, while amounts are hidden", async () => {
   toggleAmountVisibility();
   try {

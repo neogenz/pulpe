@@ -23,7 +23,15 @@ import {
 } from "./money";
 import { FieldBlock, useFieldAutoFocus } from "./keyboard-scroll";
 import { useV2Colors } from "./scheme-colors";
-import { BRAND_TYPE, LEGEND_LABEL, RADIUS, SHEET, SPACING } from "./theme";
+import {
+  ACCESSIBLE_FONT_SCALE,
+  BRAND_TYPE,
+  LEGEND_LABEL,
+  RADIUS,
+  SHEET,
+  SPACING,
+  tracking,
+} from "./theme";
 
 export function amountFieldAccessibilityLabel(
   t: typeof translate,
@@ -42,9 +50,10 @@ const CHARACTER_EM = 0.62;
 const CURRENCY_RESERVE = 64;
 /** The smallest the big figure shrinks to before it would stop being the headline. */
 const MINIMUM_FIGURE_SIZE = 28;
+/** The narrowest a row's figure gets, empty or not: room for the finger. */
+const MINIMUM_ROW_FIGURE = 80;
 /** The cents are drawn at this share of the francs, as on the boards. */
 const CENTS_SCALE = 0.56;
-const HERO_HIT_SLOP = { top: 24, bottom: 24, left: 48, right: 48 };
 
 /**
  * The size the big figure is drawn at so that « 123456.78 » and its currency
@@ -80,7 +89,7 @@ function heroFigure(
         <NativeText
           style={{
             fontSize: Math.round(size * centsScale),
-            letterSpacing: -0.04 * size * centsScale,
+            letterSpacing: tracking(-0.04 * size * centsScale),
           }}
         >
           {text.slice(point)}
@@ -153,7 +162,12 @@ export function AmountField({
     ? BRAND_TYPE.monthCents.fontSize / BRAND_TYPE.monthFigure.fontSize
     : CENTS_SCALE;
   const isInline = variant === "inline";
+  // Beside its label, a large figure would hide its first digits: it goes under it.
+  const stacks = fontScale >= ACCESSIBLE_FONT_SCALE;
   const shownText = groupThousands(text);
+  const rowText = isInline ? shownText : text;
+  const rowFigureWidth =
+    rowText.length * CHARACTER_EM * BRAND_TYPE.rowEntry.fontSize * fontScale;
   const zero = placeholder ?? "0";
   const isEmpty = shownText === "";
   const figureSize = heroFigureSize(
@@ -162,6 +176,13 @@ export function AmountField({
     fontScale,
     figureRole.fontSize,
   );
+  // Line and tracking shrink with the figure, or its digits would overlap.
+  const figureShare = figureSize / figureRole.fontSize;
+  const figureStyle = {
+    fontSize: figureSize,
+    lineHeight: Math.round(figureRole.lineHeight * figureShare),
+    letterSpacing: figureRole.letterSpacing * figureShare,
+  };
   const symbol = CURRENCY_METADATA[currency].symbol;
   const shownError =
     error !== undefined && (isTouched || (parseAmount(text) ?? 0) >= 1)
@@ -173,7 +194,7 @@ export function AmountField({
       {...focus}
       // A hero figure is drawn in two sizes, which only text children can do;
       // a native field cannot take both a value and children.
-      value={isHero ? undefined : isInline ? shownText : text}
+      value={isHero ? undefined : rowText}
       onChangeText={(typed) => {
         const next = amountCharacters(typed);
         const accepted = exceedsCents(next) ? text : next;
@@ -197,23 +218,20 @@ export function AmountField({
       selectionColor={theme.colors.primary}
       accessibilityLabel={amountFieldAccessibilityLabel(t, label, currency)}
       testID={isHero ? "amount-field-hero" : undefined}
-      // An empty figure is a thin caret: the finger gets the whole line.
-      hitSlop={isHero ? HERO_HIT_SLOP : undefined}
       style={[
         isHero
           ? [
               figureRole,
-              {
-                fontSize: figureSize,
-                lineHeight: Math.round(
-                  (figureSize * figureRole.lineHeight) / figureRole.fontSize,
-                ),
-              },
+              figureStyle,
               styles.heroInput,
               isEmpty ? styles.overZero : styles.inLine,
               figureWidth !== null && { width: Math.ceil(figureWidth) + 2 },
             ]
-          : [BRAND_TYPE.rowEntry, styles.rowInput],
+          : [
+              BRAND_TYPE.rowEntry,
+              styles.rowInput,
+              { minWidth: Math.max(MINIMUM_ROW_FIGURE, rowFigureWidth) },
+            ],
         { color: theme.colors.onSurface },
       ]}
     >
@@ -227,6 +245,7 @@ export function AmountField({
         <View
           style={[
             styles.row,
+            stacks && styles.stackedRow,
             !isInline && {
               backgroundColor: theme.colors.surface,
               borderColor: theme.colors.outlineVariant,
@@ -238,7 +257,7 @@ export function AmountField({
         >
           <Text
             variant="bodyLarge"
-            style={styles.rowLabel}
+            style={stacks ? styles.stackedLabel : styles.rowLabel}
             importantForAccessibility="no"
           >
             {label}
@@ -280,12 +299,7 @@ export function AmountField({
           }
           style={[
             figureRole,
-            {
-              fontSize: figureSize,
-              lineHeight: Math.round(
-                (figureSize * figureRole.lineHeight) / figureRole.fontSize,
-              ),
-            },
+            figureStyle,
             isEmpty ? [styles.inLine, { color: v2.ink3 }] : styles.figureProbe,
           ]}
         >
@@ -293,6 +307,9 @@ export function AmountField({
         </NativeText>
         {input}
         <Text
+          // An empty figure is a narrow target: the finger may land here instead.
+          onPress={() => focus.ref.current?.focus()}
+          accessible={false}
           style={[
             currencyRole,
             styles.currency,
@@ -304,7 +321,13 @@ export function AmountField({
         </Text>
       </View>
       {caption !== undefined && (
-        <Text style={[LEGEND_LABEL, { color: theme.colors.onSurfaceVariant }]}>
+        <Text
+          style={[
+            LEGEND_LABEL,
+            styles.caption,
+            { color: theme.colors.onSurfaceVariant },
+          ]}
+        >
           {caption}
         </Text>
       )}
@@ -318,6 +341,7 @@ export function AmountField({
 const styles = StyleSheet.create({
   rowBlock: { gap: 0 },
   hero: { alignItems: "center", gap: SPACING.xxs },
+  caption: { textAlign: "center" },
   display: { alignItems: "flex-start" },
   figureLine: { flexDirection: "row", alignItems: "baseline" },
   // No frame, no padding: the caret and the figure are the whole field.
@@ -335,10 +359,11 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
     minHeight: SHEET.rowHeight,
   },
+  stackedRow: { flexWrap: "wrap", rowGap: 0, paddingTop: SPACING.sm },
   rowLabel: { flexShrink: 1 },
+  stackedLabel: { width: "100%" },
   rowInput: {
     flex: 1,
-    minWidth: 80,
     textAlign: "right",
     padding: 0,
     margin: 0,

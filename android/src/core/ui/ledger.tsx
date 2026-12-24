@@ -4,6 +4,7 @@ import {
   Pressable,
   type StyleProp,
   StyleSheet,
+  useWindowDimensions,
   View,
   type ViewStyle,
 } from "react-native";
@@ -16,7 +17,14 @@ import {
   useFinancialColors,
   useV2Colors,
 } from "@/core/ui/scheme-colors";
-import { EMPHASIS, ICON_SIZE, RADIUS, ROW, SPACING } from "@/core/ui/theme";
+import {
+  ACCESSIBLE_FONT_SCALE,
+  EMPHASIS,
+  ICON_SIZE,
+  RADIUS,
+  ROW,
+  SPACING,
+} from "@/core/ui/theme";
 
 /** Between the disc, the text and the amount. */
 const ROW_GAP = SPACING.sm + SPACING.xs;
@@ -120,6 +128,13 @@ export function LedgerRow({
   const ripple = useRipple();
   const v2 = useV2Colors();
   const financial = useFinancialColors();
+  // Side by side, a large text breaks the words and the amount: the amount goes under them.
+  const stacks = useWindowDimensions().fontScale >= ACCESSIBLE_FONT_SCALE;
+  const amount = trailing !== undefined && (
+    <View style={stacks ? styles.stackedTrailing : styles.trailing}>
+      {trailing}
+    </View>
+  );
 
   const body = (
     <>
@@ -127,7 +142,7 @@ export function LedgerRow({
       <View style={styles.text}>
         <Text
           variant="titleMedium"
-          numberOfLines={wrapsTitle ? undefined : 1}
+          numberOfLines={wrapsTitle || stacks ? undefined : 1}
           style={{
             color: isDestructive
               ? financial.destructive
@@ -140,7 +155,7 @@ export function LedgerRow({
         {typeof subtitle === "string" ? (
           <Text
             variant="bodyMedium"
-            numberOfLines={2}
+            numberOfLines={stacks ? undefined : 2}
             style={{ color: theme.colors.onSurfaceVariant }}
           >
             {subtitle}
@@ -148,10 +163,9 @@ export function LedgerRow({
         ) : (
           subtitle
         )}
+        {stacks && amount}
       </View>
-      {trailing !== undefined && (
-        <View style={styles.trailing}>{trailing}</View>
-      )}
+      {!stacks && amount}
       {hasChevron && (
         <MaterialCommunityIcons
           name="chevron-right"
@@ -219,6 +233,7 @@ const styles = StyleSheet.create({
   leading: { width: ROW.disc, alignItems: "center" },
   text: { flex: 1, gap: SPACING.xxs },
   trailing: { alignItems: "flex-end", flexShrink: 0, maxWidth: "45%" },
+  stackedTrailing: { alignItems: "flex-start" },
   // Pulled into the row's padding: the mark ends where the amounts above it end.
   chevron: { marginRight: -SPACING.xs, marginLeft: -SPACING.sm },
   pending: { opacity: EMPHASIS.pending },

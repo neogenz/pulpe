@@ -222,7 +222,8 @@ const styles = StyleSheet.create({
   // Baseline alignment is lost inside the highlight's host view, so the currency
   // sits on the figure's baseline by a margin from the line box's bottom.
   row: { flexDirection: "row", alignItems: "flex-end", flexShrink: 1 },
-  figure: { includeFontPadding: false },
+  // The figure gives way, not its currency: a long one would push both off the screen.
+  figure: { includeFontPadding: false, flexShrink: 1 },
   currency: { marginLeft: 10 },
   noted: { alignSelf: "flex-start", maxWidth: "100%" },
   // From the figure's top upwards: a larger text size grows away from the figure.

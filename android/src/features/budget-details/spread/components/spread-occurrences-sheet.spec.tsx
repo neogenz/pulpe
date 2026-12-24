@@ -35,8 +35,8 @@ function mockOccurrence(month: number, checkedAt: string | null) {
   };
 }
 
-it("lets a checked month say it is checked without swallowing its amount", async () => {
-  const view = await render(
+const open = () =>
+  render(
     <PaperProvider>
       <SpreadOccurrencesSheet
         isVisible
@@ -49,9 +49,23 @@ it("lets a checked month say it is checked without swallowing its amount", async
     </PaperProvider>,
   );
 
+it("lets a checked month say it is checked without swallowing its amount", async () => {
+  const view = await open();
+
   const checked = view.getAllByLabelText("budgets.detail.filters.checked");
   expect(checked).toHaveLength(1);
   // The label sits on the mark alone: the month and the amount stay readable.
   expect(within(checked[0]).queryByText(/300/)).toBeNull();
   expect(view.getAllByText(/300/).length).toBeGreaterThanOrEqual(2);
+});
+
+it("lets the amounts go under their label rather than off the sheet at a large text size", async () => {
+  const view = await open();
+
+  expect(view.getByText(/^janvier/).parent?.parent).toHaveStyle({
+    flexWrap: "wrap",
+  });
+  expect(view.getByText("budgets.actions.spread.progress").parent).toHaveStyle({
+    flexWrap: "wrap",
+  });
 });

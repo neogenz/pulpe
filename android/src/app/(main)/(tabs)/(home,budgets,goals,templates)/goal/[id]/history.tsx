@@ -228,9 +228,10 @@ const styles = StyleSheet.create({
   account: { borderRadius: RADIUS.card, padding: SPACING.md, gap: SPACING.sm },
   accountLine: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: SPACING.md,
+    columnGap: SPACING.md,
   },
   group: { gap: SPACING.sm },
 });

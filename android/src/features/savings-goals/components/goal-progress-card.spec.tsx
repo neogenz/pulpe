@@ -1,5 +1,6 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import type { SavingsGoalProgress } from "pulpe-shared";
+import { StyleSheet } from "react-native";
 
 import { GoalProgressCard } from "./goal-progress-card";
 
@@ -10,6 +11,16 @@ jest.mock("@/core/i18n/locale-store", () => ({
       options === undefined ? key : `${key} ${JSON.stringify(options)}`,
   }),
 }));
+
+let mockFontScale = 1;
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: () => ({ fontScale: mockFontScale, width: 411, height: 914 }),
+}));
+
+afterEach(() => {
+  mockFontScale = 1;
+});
 
 const progress: SavingsGoalProgress = {
   goalId: "2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f",
@@ -51,6 +62,35 @@ it("says the percent, the pace and the months still to run", async () => {
   expect(view.getByText(/goals\.hero\.captionTarget/)).toBeTruthy();
   expect(view.getByText(/goals\.hero\.monthsLeft/)).toBeTruthy();
 });
+
+it("lets the pace go under the percent rather than run into it at a large text size", async () => {
+  const view = await render(
+    <GoalProgressCard progress={progress} status="ACTIVE" currency="CHF" />,
+  );
+
+  expect(view.getByText("25 %").parent).toHaveStyle({ flexWrap: "wrap" });
+});
+
+it.each([
+  { fontScale: 1, flexWrap: undefined },
+  { fontScale: 1.5, flexWrap: "wrap" },
+])(
+  "lets the link go under the caption only at a large text size ($fontScale)",
+  async ({ fontScale, flexWrap }) => {
+    mockFontScale = fontScale;
+    const view = await render(
+      <GoalProgressCard
+        progress={progress}
+        status="ACTIVE"
+        currency="CHF"
+        onAdjustPlan={jest.fn()}
+      />,
+    );
+    const row = view.getByText(/goals\.hero\.captionTarget/).parent;
+
+    expect(StyleSheet.flatten(row?.props.style).flexWrap).toBe(flexWrap);
+  },
+);
 
 it("offers to adjust the plan only where it can be adjusted", async () => {
   const onAdjustPlan = jest.fn();

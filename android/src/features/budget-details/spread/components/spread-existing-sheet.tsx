@@ -140,7 +140,7 @@ export function SpreadExistingSheet({
       <View style={styles.hero}>
         <Text
           variant="labelLarge"
-          style={{ color: theme.colors.onSurfaceVariant }}
+          style={[styles.caption, { color: theme.colors.onSurfaceVariant }]}
         >
           {`${line.name} · ${t("vocabulary.recurrence.one_off").toLocaleLowerCase(locale)}`}
         </Text>

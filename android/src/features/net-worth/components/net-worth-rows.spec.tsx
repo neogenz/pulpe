@@ -59,7 +59,7 @@ jest.mock("@/core/ui/menu", () => {
     );
   }
   Menu.Item = MenuItem;
-  return { Menu };
+  return { ...jest.requireActual("@/core/ui/menu"), Menu };
 });
 let mockFontScale = 1;
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({

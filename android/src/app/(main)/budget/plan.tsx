@@ -201,7 +201,12 @@ export default function PlanBudgetsScreen() {
           >
             {t("budgets.plan.loadErrorTitle")}
           </Text>
-          <Text style={{ color: theme.colors.onSurfaceVariant }}>
+          <Text
+            style={[
+              styles.centeredHint,
+              { color: theme.colors.onSurfaceVariant },
+            ]}
+          >
             {t("budgets.plan.loadErrorHint")}
           </Text>
           <ActionButton
@@ -223,7 +228,12 @@ export default function PlanBudgetsScreen() {
           >
             {t("budgets.plan.noTemplatesTitle")}
           </Text>
-          <Text style={{ color: theme.colors.onSurfaceVariant }}>
+          <Text
+            style={[
+              styles.centeredHint,
+              { color: theme.colors.onSurfaceVariant },
+            ]}
+          >
             {t("budgets.plan.noTemplatesHint")}
           </Text>
           <ActionButton onPress={() => router.dismissTo("/templates")}>
@@ -505,7 +515,8 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     gap: SPACING.sm,
   },
-  centeredTitle: { fontSize: 16, fontWeight: "600" },
+  centeredTitle: { fontSize: 16, fontWeight: "600", textAlign: "center" },
+  centeredHint: { textAlign: "center" },
   content: {
     paddingHorizontal: SHEET.gutter,
     paddingTop: SPACING.sm + SPACING.xs,
@@ -515,7 +526,9 @@ const styles = StyleSheet.create({
   block: { gap: SPACING.sm },
   between: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
+    columnGap: SPACING.sm,
     paddingHorizontal: SPACING.xs,
   },
   chosen: { fontWeight: "600" },

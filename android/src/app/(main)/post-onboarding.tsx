@@ -1,7 +1,7 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Stack, useRouter } from "expo-router";
 import type { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -42,7 +42,7 @@ export default function PostOnboardingScreen() {
       {/* A handoff, not a destination: it has one CTA and no way back. */}
       <Stack.Screen options={{ gestureEnabled: false }} />
 
-      <View style={styles.body}>
+      <ScrollView contentContainerStyle={styles.body}>
         <View style={styles.intro}>
           <Text
             accessibilityRole="header"
@@ -97,7 +97,7 @@ export default function PostOnboardingScreen() {
             }
           />
         </View>
-      </View>
+      </ScrollView>
 
       <View style={styles.actions}>
         <ActionButton onPress={enterApp}>
@@ -157,7 +157,7 @@ function RitualStep({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  body: { flex: 1, paddingHorizontal: SPACING.lg, paddingTop: SPACING.sm },
+  body: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.sm },
   intro: { gap: SPACING.sm - 2 },
   subtitle: { fontSize: 16, lineHeight: 22 },
   steps: { marginTop: SPACING.lg - 2 },

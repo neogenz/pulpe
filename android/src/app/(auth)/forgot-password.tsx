@@ -126,7 +126,11 @@ function SentConfirmation({ address }: { address: string }) {
       <EntryDisc icon="email-outline" />
       <Text
         accessibilityRole="header"
-        style={[BRAND_TYPE.sectionTitle, { color: theme.colors.onSurface }]}
+        style={[
+          BRAND_TYPE.sectionTitle,
+          styles.title,
+          { color: theme.colors.onSurface },
+        ]}
       >
         {t("auth.forgot.sentTitle")}
       </Text>
@@ -162,6 +166,7 @@ const styles = StyleSheet.create({
     paddingTop: SPACING.md,
     paddingHorizontal: SPACING.sm,
   },
+  title: { textAlign: "center" },
   sentBody: { fontSize: 15, lineHeight: 21, textAlign: "center" },
   strong: { fontWeight: "600" },
   centred: { textAlign: "center" },

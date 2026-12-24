@@ -48,6 +48,15 @@ it("shows each month with the exact share the server will write", async () => {
   expect(view.getByText("janv. 27")).toBeTruthy();
 });
 
+it("shrinks a long share rather than break its number in its cell", async () => {
+  const { view } = await renderSection({ amount: 123406.8 });
+
+  expect(view.getAllByText("41’135.60")[0]?.props).toMatchObject({
+    numberOfLines: 1,
+    adjustsFontSizeToFit: true,
+  });
+});
+
 it("takes a month out of the window and shares the total again over the rest", async () => {
   const { onToggleMonth, view } = await renderSection({}, ["2026-12"]);
 

@@ -89,7 +89,13 @@ const styles = StyleSheet.create({
     paddingTop: SPACING.xs,
     gap: SPACING.xs,
   },
-  sides: { flexDirection: "row", gap: SPACING.xl, paddingTop: SPACING.sm },
+  sides: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: SPACING.xl,
+    rowGap: SPACING.xs,
+    paddingTop: SPACING.sm,
+  },
   side: { gap: SPACING.xxs },
   notes: { gap: SPACING.sm, paddingTop: SPACING.sm },
 });

@@ -143,7 +143,10 @@ export function NewGoalTile({ onPress }: { onPress: () => void }) {
           importantForAccessibility="no"
         />
       </View>
-      <Text variant="titleSmall" style={{ color: theme.colors.primary }}>
+      <Text
+        variant="titleSmall"
+        style={[styles.newLabel, { color: theme.colors.primary }]}
+      >
         {t("goals.list.newGoal")}
       </Text>
     </Pressable>
@@ -207,6 +210,7 @@ const styles = StyleSheet.create({
     gap: SPACING.sm + SPACING.xxs,
     borderWidth: 1.5,
   },
+  newLabel: { textAlign: "center" },
   plus: {
     width: 40,
     height: 40,

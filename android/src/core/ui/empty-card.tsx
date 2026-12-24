@@ -53,7 +53,7 @@ export function EmptyCard({
       </View>
       <Text
         accessibilityRole="header"
-        style={[BRAND_TYPE.emptyTitle, { color: hero.ink }]}
+        style={[BRAND_TYPE.emptyTitle, styles.centered, { color: hero.ink }]}
       >
         {title}
       </Text>

@@ -1,6 +1,6 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import type { ComponentProps } from "react";
-import { StyleSheet } from "react-native";
+import { StyleSheet, TextInput } from "react-native";
 import { PaperProvider } from "react-native-paper";
 
 import { i18n, translate } from "@/core/i18n/i18n";
@@ -11,6 +11,17 @@ import {
   heroFigureSize,
 } from "./amount-field";
 import { BRAND_TYPE, V2_COLORS } from "./theme";
+
+let mockFontScale = 2;
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: () => ({
+    fontScale: mockFontScale,
+    height: 800,
+    scale: 3,
+    width: 360,
+  }),
+}));
 
 it.each([
   ["fr", "Montant, en Franc suisse", "Montant, en Euro"],
@@ -55,6 +66,7 @@ describe("the amount without a frame", () => {
   };
 
   beforeEach(() => {
+    mockFontScale = 2;
     i18n.locale = "fr";
   });
 
@@ -90,6 +102,18 @@ describe("the amount without a frame", () => {
     );
     expect(field.props.keyboardType).toBe("decimal-pad");
     expect(view.queryByText("CHF")).toBeTruthy();
+  });
+
+  it("opens the keyboard from the currency too, not only from the figure", async () => {
+    const focus = jest
+      .spyOn(TextInput.prototype as unknown as { focus: () => void }, "focus")
+      .mockImplementation(() => undefined);
+    const { view } = await renderField({ variant: "hero" });
+
+    await fireEvent.press(view.getByText("CHF"));
+
+    expect(focus).toHaveBeenCalledTimes(1);
+    focus.mockRestore();
   });
 
   it("shows the refusal once the figure was typed in or left, not before", async () => {
@@ -159,6 +183,28 @@ describe("the amount without a frame", () => {
     expect(view.getByText("Saisis un montant")).toBeTruthy();
   });
 
+  it("gives a row's figure the room of all its digits, the label wrapping first", async () => {
+    mockFontScale = 1.3;
+    const { view } = await renderField({ label: "Valeur", amount: 987654.32 });
+    const field = StyleSheet.flatten(
+      view.getByLabelText(/^Valeur, /).props.style,
+    );
+    // Nine characters of Poppins SemiBold 17 at 1.3 are 119 dp wide.
+    expect(field.minWidth).toBeGreaterThan(119);
+    expect(StyleSheet.flatten(view.getByText("Valeur").props.style)).toEqual(
+      expect.objectContaining({ flexShrink: 1 }),
+    );
+  });
+
+  it("puts a row's figure under its label at a large text size", async () => {
+    const { view } = await renderField({ label: "Valeur", amount: 987654.32 });
+
+    const label = view.getByText("Valeur");
+
+    expect(label).toHaveStyle({ width: "100%" });
+    expect(label.parent).toHaveStyle({ flexWrap: "wrap" });
+  });
+
   it("puts the caption under the figure and the label at the left of a row", async () => {
     const hero = await renderField({ variant: "hero", caption: "par mois" });
     expect(hero.view.getByText("par mois")).toBeTruthy();
@@ -199,6 +245,31 @@ describe("the month's size of figure", () => {
     expect(cents.props.children).toBe(".50");
     expect(cents.props.style.fontSize).toBe(BRAND_TYPE.monthCents.fontSize);
   });
+});
+
+it("pulls the digits together in proportion to the figure it draws", async () => {
+  const view = await render(
+    <PaperProvider>
+      <AmountField
+        label="Montant"
+        amount={1234567.89}
+        currency="CHF"
+        variant="hero"
+        onChange={jest.fn()}
+      />
+    </PaperProvider>,
+  );
+  const field = view.getByTestId("amount-field-hero");
+  await fireEvent(field.parent?.parent as never, "layout", {
+    nativeEvent: { layout: { width: 350 } },
+  });
+
+  const { fontSize, letterSpacing } = StyleSheet.flatten(field.props.style);
+  const drawn = BRAND_TYPE.entryAmount;
+  expect(fontSize).toBeLessThan(drawn.fontSize);
+  expect(letterSpacing / fontSize).toBeCloseTo(
+    drawn.letterSpacing / drawn.fontSize,
+  );
 });
 
 describe("heroFigureSize", () => {

@@ -100,7 +100,8 @@ it("adds up starting amount, payments and withdrawals to what is put aside", asy
   expect(await screen.findByText("Billets")).toBeTruthy();
   expect(screen.getByText("goals.history.start")).toBeTruthy();
   expect(screen.getByText("300")).toBeTruthy();
-  expect(screen.getByText("+900")).toBeTruthy();
+  // Beside a long label in large text, the figure goes under it instead of off the screen.
+  expect(screen.getByText("+900").parent).toHaveStyle({ flexWrap: "wrap" });
   expect(screen.getByText(/^[-−]200$/)).toBeTruthy();
   expect(screen.getByText(/^1’000\sCHF$/)).toBeTruthy();
   expect(

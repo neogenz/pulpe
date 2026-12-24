@@ -5,7 +5,12 @@ import {
   type TransactionKind,
 } from "pulpe-shared";
 import { useState } from "react";
-import { type LayoutChangeEvent, StyleSheet, View } from "react-native";
+import {
+  type LayoutChangeEvent,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { Divider, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
@@ -14,6 +19,7 @@ import { ConfirmAlert } from "@/core/ui/confirm-alert";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { formatEntryDate } from "@/features/net-worth/net-worth-sections";
 import {
+  ACCESSIBLE_FONT_SCALE,
   BRAND_TYPE,
   ICON_SIZE,
   LEGEND_LABEL,
@@ -151,6 +157,8 @@ export function ImpactBlock({
     );
   };
   const figureVariant = hasLabelTitle ? "titleMedium" : "bodyMedium";
+  // Side by side, a large text leaves the name a few letters.
+  const stacks = useWindowDimensions().fontScale >= ACCESSIBLE_FONT_SCALE;
 
   return (
     <View
@@ -290,9 +298,9 @@ export function ImpactBlock({
           <View
             key={`${account.accountId}-${signature}`}
             testID={`impact-account-${account.accountId}`}
-            style={styles.accountRow}
+            style={stacks ? styles.accountStacked : styles.accountRow}
           >
-            <View style={styles.accountName}>
+            <View style={!stacks && styles.accountName}>
               <Text variant="bodyMedium">{account.label}</Text>
               {variation(account) !== null && (
                 <Text
@@ -306,7 +314,7 @@ export function ImpactBlock({
                 </Text>
               )}
             </View>
-            <View style={styles.accountFigures}>
+            <View style={stacks ? styles.figures : styles.accountFigures}>
               <Text
                 variant="bodyMedium"
                 onLayout={widen("before")}
@@ -527,7 +535,12 @@ const styles = StyleSheet.create({
   },
   verdict: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
   verdictText: { flex: 1 },
-  figures: { flexDirection: "row", alignItems: "baseline", gap: SPACING.xs },
+  figures: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    columnGap: SPACING.xs,
+  },
   // Lined up under the sentence, past the trend icon.
   underVerdict: { marginStart: ICON_SIZE.md + SPACING.sm },
   divider: { marginVertical: SPACING.xs },
@@ -539,6 +552,7 @@ const styles = StyleSheet.create({
   },
   // Shrinks first: a long name wraps instead of pushing the figures off screen.
   accountName: { flex: 1, flexShrink: 1 },
+  accountStacked: { gap: SPACING.xxs },
   accountFigures: {
     flexDirection: "row",
     alignItems: "baseline",

@@ -13,7 +13,7 @@ import { queryClient } from "@/core/query/query-client";
 import { Amount } from "@/core/ui/amount";
 import { formatCurrency } from "@/core/ui/amount-format";
 import { LedgerCard } from "@/core/ui/ledger";
-import { Menu } from "@/core/ui/menu";
+import { Menu, MenuHintItem } from "@/core/ui/menu";
 import { useRipple } from "@/core/ui/ripple";
 import { useFinancialColors } from "@/core/ui/scheme-colors";
 import { StateChip } from "@/core/ui/state-chip";
@@ -187,12 +187,15 @@ function AssetRow({
   const isArchived = asset.archivedAt !== null;
   // Side by side, a large text leaves the name a few letters and cuts the value.
   const stacksValue = useWindowDimensions().fontScale >= ACCESSIBLE_FONT_SCALE;
-  // Paper keeps a menu 8dp off each screen edge and spends 60dp of an entry on padding and icon:
-  // any wider, the sentence under « Archiver » runs past the menu on a phone.
+  // Paper keeps a menu 8dp off each screen edge and spends 60dp of an entry on padding and icon.
   const wideMenuItem = {
     maxWidth: Math.min(400, useWindowDimensions().width - 76),
   };
   const hintMenuItem = [wideMenuItem, styles.hintMenuItem];
+  const toggleArchive = () => {
+    setMenuVisible(false);
+    actions.toggleArchive(asset);
+  };
 
   const updated = entryCaption(asset, locale, t, categoryName);
   // A followed account says where its balance comes from, in the same breath.
@@ -375,37 +378,28 @@ function AssetRow({
                 }}
               />
             )}
-          <Menu.Item
-            leadingIcon={
-              isArchived ? "archive-arrow-up-outline" : "archive-outline"
-            }
-            style={hintMenuItem}
-            contentStyle={wideMenuItem}
-            title={
-              isArchived ? (
-                t("netWorth.unarchive")
-              ) : (
-                <MenuTitle
-                  title={t("netWorth.archive")}
-                  hint={t("netWorth.account.archiveHint")}
-                />
-              )
-            }
-            onPress={() => {
-              setMenuVisible(false);
-              actions.toggleArchive(asset);
-            }}
-          />
-          <Menu.Item
+          {isArchived ? (
+            <Menu.Item
+              leadingIcon="archive-arrow-up-outline"
+              style={wideMenuItem}
+              contentStyle={wideMenuItem}
+              title={t("netWorth.unarchive")}
+              onPress={toggleArchive}
+            />
+          ) : (
+            <MenuHintItem
+              leadingIcon="archive-outline"
+              title={t("netWorth.archive")}
+              hint={t("netWorth.account.archiveHint")}
+              style={hintMenuItem}
+              onPress={toggleArchive}
+            />
+          )}
+          <MenuHintItem
             leadingIcon="delete-outline"
+            title={t("common.delete")}
+            hint={t("netWorth.account.deleteHint")}
             style={hintMenuItem}
-            contentStyle={wideMenuItem}
-            title={
-              <MenuTitle
-                title={t("common.delete")}
-                hint={t("netWorth.account.deleteHint")}
-              />
-            }
             onPress={() => {
               setMenuVisible(false);
               actions.remove(asset);
@@ -417,25 +411,8 @@ function AssetRow({
   );
 }
 
-/** A menu entry and, under it, what it does. */
-function MenuTitle({ title, hint }: { title: string; hint: string }) {
-  const theme = useTheme();
-  return (
-    <View>
-      <Text variant="bodyLarge">{title}</Text>
-      <Text
-        variant="bodySmall"
-        style={{ color: theme.colors.onSurfaceVariant }}
-      >
-        {hint}
-      </Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  // Paper sets every entry to 48dp: a sentence under the title needs the entry to grow.
-  hintMenuItem: { height: "auto", minHeight: 48, paddingVertical: SPACING.sm },
+  hintMenuItem: { paddingVertical: SPACING.sm },
   // A 48dp target around the chip, 28dp at normal text size, without making the name's line taller.
   defaultBadge: {
     minHeight: TOUCH_TARGET,

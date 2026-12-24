@@ -1,10 +1,9 @@
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet } from "react-native";
 import { Divider, IconButton, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { Menu } from "@/core/ui/menu";
-import { useV2Colors } from "@/core/ui/scheme-colors";
+import { Menu, MenuHintItem } from "@/core/ui/menu";
 import { RADIUS, TOUCH_TARGET, TOUCH_BOX } from "@/core/ui/theme";
 
 import type { KindFilter } from "../budget-details-selectors";
@@ -42,7 +41,6 @@ export function MonthMenu({
   onDelete,
 }: MonthMenuProps) {
   const theme = useTheme();
-  const v2 = useV2Colors();
   const { t } = useTranslation();
   const [isVisible, setVisible] = useState(false);
 
@@ -121,30 +119,23 @@ export function MonthMenu({
         contentStyle={styles.itemContent}
       />
       <Divider style={styles.divider} />
-      <Menu.Item
-        title={
-          canDelete ? (
-            t("budgets.detail.deleteMonth.action")
-          ) : (
-            <View>
-              <Text
-                variant="bodyLarge"
-                style={{ color: theme.colors.onSurfaceDisabled }}
-              >
-                {t("budgets.detail.deleteMonth.action")}
-              </Text>
-              <Text variant="bodySmall" style={{ color: v2.ink3 }}>
-                {t("budgets.detail.deleteMonth.onlyUpcoming")}
-              </Text>
-            </View>
-          )
-        }
-        trailingIcon="trash-can-outline"
-        disabled={!canDelete}
-        onPress={choose(onDelete)}
-        style={styles.item}
-        contentStyle={styles.itemContent}
-      />
+      {canDelete ? (
+        <Menu.Item
+          title={t("budgets.detail.deleteMonth.action")}
+          trailingIcon="trash-can-outline"
+          onPress={choose(onDelete)}
+          style={styles.item}
+          contentStyle={styles.itemContent}
+        />
+      ) : (
+        <MenuHintItem
+          title={t("budgets.detail.deleteMonth.action")}
+          hint={t("budgets.detail.deleteMonth.onlyUpcoming")}
+          trailingIcon="trash-can-outline"
+          disabled
+          onPress={choose(onDelete)}
+        />
+      )}
     </Menu>
   );
 }

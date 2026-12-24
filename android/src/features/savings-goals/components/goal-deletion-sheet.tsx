@@ -156,7 +156,7 @@ export function GoalDeletionSheet({
           />
           <Text
             variant="bodyMedium"
-            style={{ color: theme.colors.onSurfaceVariant }}
+            style={[styles.loading, { color: theme.colors.onSurfaceVariant }]}
           >
             {t("goals.deletion.impactLoading")}
           </Text>
@@ -468,6 +468,7 @@ function ImpactRow({
 
 const styles = StyleSheet.create({
   centered: { alignItems: "center", gap: SPACING.sm, padding: SPACING.lg },
+  loading: { textAlign: "center" },
   summary: { flexDirection: "row", gap: SPACING.sm },
   summaryCard: {
     flex: 1,

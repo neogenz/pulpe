@@ -141,7 +141,7 @@ it("keeps « Supprimer ce mois » disabled, with its reason, when the month cann
   expect(
     view.getByText("budgets.detail.deleteMonth.onlyUpcoming"),
   ).toBeTruthy();
-  const entry = view.getByRole("button", {
+  const entry = view.getByRole("menuitem", {
     name: /budgets\.detail\.deleteMonth\.action/,
   });
   expect(entry).toBeDisabled();

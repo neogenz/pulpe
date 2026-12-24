@@ -1,5 +1,9 @@
 import type { ReactNode } from "react";
-import type { StyleProp, TextStyle } from "react-native";
+import {
+  type StyleProp,
+  type TextStyle,
+  useWindowDimensions,
+} from "react-native";
 import { Text, useTheme } from "react-native-paper";
 
 import { BRAND_TYPE, TABULAR_DIGITS } from "@/core/ui/theme";
@@ -82,15 +86,21 @@ export function Amount({
   // into, and — because Android turns the ellipsis off while autosizing — runs
   // straight out of its card. Whoever places a hero owes it a bounded width.
   const isHero = size === "hero";
+  // In enlarged text, the narrow column of a list would break the number itself,
+  // « +1’234.5 / 0 CHF »: the row shrinks too. Never at the default size, where
+  // Android's fitting trims a few percent off a figure that already fits.
+  const isEnlarged = useWindowDimensions().fontScale > 1;
+  const shrinks =
+    isHero || (size === "row" && isEnlarged && (numberOfLines ?? 1) === 1);
   const role = SIZES[size];
 
   return (
     <Text
       variant={typeof role === "string" ? role : undefined}
       accessibilityLabel={accessibilityLabel}
-      numberOfLines={isHero ? 1 : numberOfLines}
+      numberOfLines={shrinks ? 1 : numberOfLines}
       maxFontSizeMultiplier={maxFontSizeMultiplier}
-      adjustsFontSizeToFit={isHero}
+      adjustsFontSizeToFit={shrinks}
       minimumFontScale={isHero ? HERO_MINIMUM_SCALE : undefined}
       style={[
         TABULAR_DIGITS,
