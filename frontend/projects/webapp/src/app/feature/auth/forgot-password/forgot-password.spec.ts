@@ -1,5 +1,6 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { submit } from '@angular/forms/signals';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideRouter } from '@angular/router';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -44,7 +45,7 @@ describe('ForgotPassword', () => {
   });
 
   function fillValidForm(): void {
-    component['form'].patchValue({
+    component['form']().value.set({
       email: 'test@example.com',
     });
   }
@@ -54,13 +55,7 @@ describe('ForgotPassword', () => {
       expect(component).toBeTruthy();
     });
 
-    it('should have form defined', () => {
-      expect(component['form']).toBeDefined();
-      expect(component['form'].get('email')).toBeDefined();
-    });
-
     it('should have signal properties defined', () => {
-      expect(component['isSubmitting']).toBeDefined();
       expect(component['errorMessage']).toBeDefined();
       expect(component['isSuccess']).toBeDefined();
     });
@@ -68,7 +63,7 @@ describe('ForgotPassword', () => {
 
   describe('Default Values', () => {
     it('should have isSubmitting false by default', () => {
-      expect(component['isSubmitting']()).toBe(false);
+      expect(component['form']().submitting()).toBe(false);
     });
 
     it('should have errorMessage empty by default', () => {
@@ -81,19 +76,19 @@ describe('ForgotPassword', () => {
   });
 
   describe('Form Validation', () => {
-    it('should require email', () => {
-      const emailControl = component['form'].get('email');
-      emailControl?.setValue('');
-      expect(emailControl?.hasError('required')).toBe(true);
-    });
+    it.each([
+      ['', ['required']],
+      ['invalid-email', ['email']],
+      ['valid@email.com', []],
+    ])('should check the address "%s"', (address, errors) => {
+      component['form'].email().value.set(address);
 
-    it('should validate email format', () => {
-      const emailControl = component['form'].get('email');
-      emailControl?.setValue('invalid-email');
-      expect(emailControl?.hasError('email')).toBe(true);
-
-      emailControl?.setValue('valid@email.com');
-      expect(emailControl?.hasError('email')).toBe(false);
+      expect(
+        component['form']
+          .email()
+          .errors()
+          .map((error) => error.kind),
+      ).toEqual(errors);
     });
   });
 
@@ -107,19 +102,14 @@ describe('ForgotPassword', () => {
 
   describe('onSubmit - Invalid Form', () => {
     it('should not submit when form is invalid', async () => {
-      await component['onSubmit']();
+      await submit(component['form']);
       expect(mockAuthSession.resetPasswordForEmail).not.toHaveBeenCalled();
     });
 
     it('should mark form as touched when invalid', async () => {
-      const markAllAsTouchedSpy = vi.spyOn(
-        component['form'],
-        'markAllAsTouched',
-      );
+      await submit(component['form']);
 
-      await component['onSubmit']();
-
-      expect(markAllAsTouchedSpy).toHaveBeenCalled();
+      expect(component['emailErrors']().required).toBe(true);
     });
   });
 
@@ -133,8 +123,8 @@ describe('ForgotPassword', () => {
         success: true,
       });
 
-      const promise = component['onSubmit']();
-      expect(component['isSubmitting']()).toBe(true);
+      const promise = submit(component['form']);
+      expect(component['form']().submitting()).toBe(true);
 
       await promise;
     });
@@ -145,7 +135,7 @@ describe('ForgotPassword', () => {
         success: true,
       });
 
-      await component['onSubmit']();
+      await submit(component['form']);
 
       expect(component['errorMessage']()).toBe('');
     });
@@ -155,7 +145,7 @@ describe('ForgotPassword', () => {
         success: true,
       });
 
-      await component['onSubmit']();
+      await submit(component['form']);
 
       expect(mockAuthSession.resetPasswordForEmail).toHaveBeenCalledWith(
         'test@example.com',
@@ -167,7 +157,7 @@ describe('ForgotPassword', () => {
         success: true,
       });
 
-      await component['onSubmit']();
+      await submit(component['form']);
 
       expect(component['isSuccess']()).toBe(true);
     });
@@ -177,9 +167,9 @@ describe('ForgotPassword', () => {
         success: true,
       });
 
-      await component['onSubmit']();
+      await submit(component['form']);
 
-      expect(component['isSubmitting']()).toBe(false);
+      expect(component['form']().submitting()).toBe(false);
     });
   });
 
@@ -194,7 +184,7 @@ describe('ForgotPassword', () => {
         error: 'Email not found',
       });
 
-      await component['onSubmit']();
+      await submit(component['form']);
 
       expect(component['errorMessage']()).toBe('Email not found');
     });
@@ -204,7 +194,7 @@ describe('ForgotPassword', () => {
         success: false,
       });
 
-      await component['onSubmit']();
+      await submit(component['form']);
 
       expect(component['errorMessage']()).toBe(
         "L'envoi a échoué — réessaie dans quelques instants",
@@ -216,9 +206,9 @@ describe('ForgotPassword', () => {
         success: false,
       });
 
-      await component['onSubmit']();
+      await submit(component['form']);
 
-      expect(component['isSubmitting']()).toBe(false);
+      expect(component['form']().submitting()).toBe(false);
     });
   });
 
@@ -232,7 +222,7 @@ describe('ForgotPassword', () => {
         new Error('Network error'),
       );
 
-      await component['onSubmit']();
+      await submit(component['form']);
 
       expect(component['errorMessage']()).toBe(
         "Quelque chose n'a pas fonctionné — réessaie",
@@ -243,7 +233,7 @@ describe('ForgotPassword', () => {
       const error = new Error('Network error');
       mockAuthSession.resetPasswordForEmail.mockRejectedValue(error);
 
-      await component['onSubmit']();
+      await submit(component['form']);
 
       expect(mockLogger.error).toHaveBeenCalledWith(
         'Error sending reset email:',
@@ -256,9 +246,9 @@ describe('ForgotPassword', () => {
         new Error('Network error'),
       );
 
-      await component['onSubmit']();
+      await submit(component['form']);
 
-      expect(component['isSubmitting']()).toBe(false);
+      expect(component['form']().submitting()).toBe(false);
     });
   });
 });
