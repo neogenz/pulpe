@@ -1,5 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { form, FormField, FormRoot, submit } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -9,15 +9,17 @@ import { LoadingButton } from '@ui/loading-button/loading-button';
 import { firstValueFrom } from 'rxjs';
 
 import { TranslocoService, TranslocoPipe } from '@jsverse/transloco';
-import { VAULT_CODE_LENGTH, VAULT_CODE_VALIDATORS } from '@core/auth';
+import { VAULT_CODE_LENGTH, vaultCodeRules } from '@core/auth';
 import { DERIVE_CLIENT_KEY, EncryptionApi } from '@core/encryption';
 import { Logger } from '@core/logging/logger';
+import { touchedFieldErrors } from '@core/validators';
 import { ErrorAlert } from '@ui/error-alert';
 
 @Component({
   selector: 'pulpe-regenerate-recovery-key-dialog',
   imports: [
-    ReactiveFormsModule,
+    FormField,
+    FormRoot,
     MatButtonModule,
     MatDialogModule,
     MatFormFieldModule,
@@ -50,7 +52,7 @@ import { ErrorAlert } from '@ui/error-alert';
         data-testid="regenerate-key-error"
       />
 
-      <form [formGroup]="verificationForm" (ngSubmit)="onSubmit()">
+      <form [formRoot]="verificationForm">
         <mat-form-field
           appearance="outline"
           class="w-full mb-2"
@@ -61,8 +63,7 @@ import { ErrorAlert } from '@ui/error-alert';
             matInput
             [type]="isVaultCodeHidden() ? 'password' : 'text'"
             inputmode="numeric"
-            [attr.maxlength]="VAULT_CODE_LENGTH"
-            formControlName="vaultCode"
+            [formField]="verificationForm.vaultCode"
             data-testid="verify-vault-code-input"
           />
           <mat-icon matPrefix>lock</mat-icon>
@@ -78,17 +79,16 @@ import { ErrorAlert } from '@ui/error-alert';
               isVaultCodeHidden() ? 'visibility_off' : 'visibility'
             }}</mat-icon>
           </button>
-          @if (verificationForm.get('vaultCode')?.hasError('required')) {
+          @if (vaultCodeErrors().required) {
             <mat-error>{{ 'settings.pinCodeRequired' | transloco }}</mat-error>
           } @else if (
-            verificationForm.get('vaultCode')?.hasError('minlength') ||
-            verificationForm.get('vaultCode')?.hasError('maxlength')
+            vaultCodeErrors().minLength || vaultCodeErrors().maxLength
           ) {
             <mat-error>{{
               'settings.pinCodeLength'
                 | transloco: { length: VAULT_CODE_LENGTH }
             }}</mat-error>
-          } @else if (verificationForm.get('vaultCode')?.hasError('pattern')) {
+          } @else if (vaultCodeErrors().pattern) {
             <mat-error>{{
               'settings.pinCodeDigitsOnly' | transloco
             }}</mat-error>
@@ -105,10 +105,10 @@ import { ErrorAlert } from '@ui/error-alert';
         [fullWidth]="false"
         type="button"
         testId="submit-regenerate-button"
-        [loading]="isSubmitting()"
-        [disabled]="!verificationForm.valid"
+        [loading]="verificationForm().submitting()"
+        [disabled]="!verificationForm().valid()"
         [loadingText]="'common.loading' | transloco"
-        (click)="onSubmit()"
+        (click)="confirm()"
       >
         {{ 'settings.regenerateKeySubmit' | transloco }}
       </pulpe-loading-button>
@@ -126,24 +126,29 @@ export class RegenerateRecoveryKeyDialog {
     'settings.showPinCode',
   );
 
-  protected readonly isSubmitting = signal(false);
   protected readonly errorMessage = signal('');
   protected readonly isVaultCodeHidden = signal(true);
   protected readonly VAULT_CODE_LENGTH = VAULT_CODE_LENGTH;
 
-  protected readonly verificationForm = new FormGroup({
-    vaultCode: new FormControl('', {
-      nonNullable: true,
-      validators: VAULT_CODE_VALIDATORS,
-    }),
-  });
+  protected readonly verificationForm = form(
+    signal({ vaultCode: '' }),
+    (path) => vaultCodeRules(path.vaultCode),
+    { submission: { action: () => this.#verifyVaultCode() } },
+  );
+  protected readonly vaultCodeErrors = touchedFieldErrors(
+    () => this.verificationForm.vaultCode,
+    'required',
+    'minLength',
+    'maxLength',
+    'pattern',
+  );
 
-  protected async onSubmit(): Promise<void> {
-    if (this.isSubmitting() || !this.verificationForm.valid) return;
+  protected confirm(): Promise<boolean> {
+    return submit(this.verificationForm);
+  }
 
-    const { vaultCode } = this.verificationForm.getRawValue();
-
-    this.isSubmitting.set(true);
+  async #verifyVaultCode(): Promise<void> {
+    const { vaultCode } = this.verificationForm().value();
     this.errorMessage.set('');
 
     try {
@@ -161,8 +166,6 @@ export class RegenerateRecoveryKeyDialog {
     } catch (error) {
       this.#logger.error('Recovery key verification failed', error);
       this.errorMessage.set(this.#transloco.translate('settings.pinIncorrect'));
-    } finally {
-      this.isSubmitting.set(false);
     }
   }
 }

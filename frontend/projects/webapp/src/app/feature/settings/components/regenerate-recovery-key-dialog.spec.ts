@@ -47,29 +47,24 @@ describe('RegenerateRecoveryKeyDialog', () => {
   });
 
   it('should have invalid form when empty', () => {
-    expect(component['verificationForm'].valid).toBe(false);
-  });
-
-  it('should expose vaultCode field for verification', () => {
-    expect(component['verificationForm'].get('vaultCode')).toBeTruthy();
-    expect(component['verificationForm'].get('password')).toBeNull();
+    expect(component['verificationForm']().valid()).toBe(false);
   });
 
   it('should have valid form when all fields filled', () => {
-    component['verificationForm'].patchValue({
+    component['verificationForm']().value.set({
       vaultCode: '1234',
     });
-    expect(component['verificationForm'].valid).toBe(true);
+    expect(component['verificationForm']().valid()).toBe(true);
   });
 
   it('should reject non-numeric vaultCode', () => {
-    component['verificationForm'].patchValue({
+    component['verificationForm']().value.set({
       vaultCode: 'abcd',
     });
-    expect(component['verificationForm'].valid).toBe(false);
+    expect(component['verificationForm']().valid()).toBe(false);
     expect(
-      component['verificationForm'].get('vaultCode')?.hasError('pattern'),
-    ).toBe(true);
+      component['verificationForm'].vaultCode().getError('pattern'),
+    ).toBeDefined();
   });
 
   it('should show error when password verification fails', async () => {
@@ -81,11 +76,11 @@ describe('RegenerateRecoveryKeyDialog', () => {
       throwError(() => new Error('Invalid key')),
     );
 
-    component['verificationForm'].patchValue({
+    component['verificationForm']().value.set({
       vaultCode: '9999',
     });
 
-    await component['onSubmit']();
+    await component['confirm']();
 
     expect(component['errorMessage']()).toBe('Code PIN incorrect');
     expect(mockDialogRef.close).not.toHaveBeenCalled();
@@ -98,24 +93,25 @@ describe('RegenerateRecoveryKeyDialog', () => {
     deriveClientKeyMock.mockResolvedValue('test-client-key-hex');
     mockEncryptionApi.validateKey$.mockReturnValue(of(undefined));
 
-    component['verificationForm'].patchValue({
+    component['verificationForm']().value.set({
       vaultCode: '1234',
     });
 
-    await component['onSubmit']();
+    await component['confirm']();
 
     expect(mockDialogRef.close).toHaveBeenCalledWith(true);
   });
 
-  it('should not submit when already submitting', async () => {
-    component['isSubmitting'].set(true);
-
-    component['verificationForm'].patchValue({
+  it('should verify once when confirmed twice', async () => {
+    mockEncryptionApi.getSalt$.mockReturnValue(
+      throwError(() => new Error('Network error')),
+    );
+    component['verificationForm']().value.set({
       vaultCode: '1234',
     });
 
-    await component['onSubmit']();
+    await Promise.all([component['confirm'](), component['confirm']()]);
 
-    expect(mockEncryptionApi.getSalt$).not.toHaveBeenCalled();
+    expect(mockEncryptionApi.getSalt$).toHaveBeenCalledOnce();
   });
 });
