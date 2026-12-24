@@ -21,7 +21,7 @@ describe('GetCurrentMonthTool business timezone', () => {
       setSystemTime(new Date(instant));
       const budgets = {
         readMonth: mock(async () => null),
-        readBudget: async () => null,
+        budgetExists: async () => false,
         listMonths: async () => [],
       } satisfies BudgetMonthReadPort;
       const tags = { list: async () => [] } satisfies TagReadPort;

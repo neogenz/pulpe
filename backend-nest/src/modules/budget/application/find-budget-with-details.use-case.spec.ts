@@ -160,14 +160,6 @@ describe('FindBudgetWithDetailsUseCase — drift history', () => {
     expect(result.history).toBeNull();
   });
 
-  it('reads without history when fresh', async () => {
-    const result = await useCase.execute('cur', USER, { fresh: true });
-
-    expect(result.history).toBeUndefined();
-    expect(repo.fetchAllBudgetsForRollover).not.toHaveBeenCalled();
-    expect(result.previousBudgetId).toBe('jul');
-  });
-
   it('gates the history on the pay day of the authenticated user', async () => {
     // Before the calendar month of August, inside its period for a pay day of 25.
     useCase.now = () => new Date('2026-07-28T00:00:00Z');

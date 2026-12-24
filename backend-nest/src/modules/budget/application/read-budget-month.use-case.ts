@@ -42,17 +42,16 @@ export class ReadBudgetMonthUseCase implements BudgetMonthReadPort {
     return this.findWithDetails.execute(budgetId, this.session.user);
   }
 
-  async readBudget(id: string): Promise<BudgetWithDetails | null> {
+  async budgetExists(id: string): Promise<boolean> {
     try {
-      return await this.findWithDetails.execute(id, this.session.user, {
-        fresh: true,
-      });
+      await this.repo.fetchBudgetById(id, this.session.user.id);
+      return true;
     } catch (error) {
       if (
         error instanceof BusinessException &&
         error.code === ERROR_DEFINITIONS.BUDGET_NOT_FOUND.code
       )
-        return null;
+        return false;
       throw error;
     }
   }

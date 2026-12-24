@@ -218,89 +218,15 @@ describe('Reconciliation E2E (local Supabase)', () => {
         .set('Authorization', `Bearer ${accessToken}`)
         .set('X-Client-Key', CLIENT_KEY_HEX)
         .expect(200);
-      expect(res.body.data.startingAmount).toBe(0);
-      expect(res.body.data.hasCompletedComparison).toBe(true);
+      // iOS 1.14.2 requires every key.
+      expect(res.body.data).toEqual({
+        startingAmount: 0,
+        hasCompletedComparison: true,
+        priorCorrection: 0,
+        priorItems: [],
+      });
     } finally {
       await adminClient.from('monthly_budget').delete().eq('id', budgetId);
-      await adminClient.from('template').delete().eq('id', templateId);
-    }
-  }, 30_000);
-
-  it('GET never counts what previous budgets left unchecked', async () => {
-    if (!hasSupabase) return;
-
-    const templateId = randomUUID();
-    const periods = [8, 9, 10, 11].map((month) => ({
-      id: randomUUID(),
-      month,
-    }));
-    const [august, september, october, november] = periods.map((p) => p.id);
-    const call = (method: 'get' | 'post', url: string) =>
-      request(app.getHttpServer())
-        [method](url)
-        .set('Authorization', `Bearer ${accessToken}`)
-        .set('X-Client-Key', CLIENT_KEY_HEX);
-    const addMovement = (
-      budgetId: string,
-      name: string,
-      kind: 'income' | 'expense',
-      amount: number,
-      checked: boolean,
-    ) =>
-      call('post', '/api/v1/transactions')
-        .send({
-          budgetId,
-          name,
-          kind,
-          amount,
-          checkedAt: checked ? new Date().toISOString() : null,
-        })
-        .expect(201);
-
-    await adminClient
-      .from('template')
-      .insert({ id: templateId, user_id: userId, name: 'reconciliation e2e' });
-    await adminClient.from('monthly_budget').insert(
-      periods.map(({ id, month }) => ({
-        id,
-        user_id: userId,
-        month,
-        year: 2030,
-        description: 'reconciliation e2e',
-        template_id: templateId,
-      })),
-    );
-
-    try {
-      await addMovement(october!, 'Salaire', 'income', 1800, true);
-      await addMovement(october!, 'Carte', 'expense', 800, false);
-      await addMovement(september!, 'Salaire', 'income', 500, true);
-      await addMovement(september!, 'Pharmacie', 'expense', 40, false);
-      await addMovement(august!, 'Vieux', 'expense', 5, false);
-
-      const res = await call(
-        'get',
-        `/api/v1/reconciliation/${november}`,
-      ).expect(200);
-
-      // Still sent for iOS 1.14.2, which requires both keys.
-      expect(res.body.data.priorCorrection).toBe(0);
-      expect(res.body.data.priorItems).toEqual([]);
-    } finally {
-      await adminClient
-        .from('transaction')
-        .delete()
-        .in(
-          'budget_id',
-          periods.map((p) => p.id),
-        );
-      await adminClient
-        .from('monthly_budget')
-        .delete()
-        .in(
-          'id',
-          periods.map((p) => p.id),
-        );
       await adminClient.from('template').delete().eq('id', templateId);
     }
   }, 30_000);

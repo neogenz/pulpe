@@ -500,11 +500,6 @@ export const ERROR_DEFINITIONS = {
         : 'Budget not found',
     httpStatus: HttpStatus.NOT_FOUND,
   },
-  RECONCILIATION_UPDATE_FAILED: {
-    code: API_ERROR_CODES.RECONCILIATION_UPDATE_FAILED,
-    message: () => 'Failed to update the reconciliation state',
-    httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
-  },
 
   // Budget Line Errors
   BUDGET_LINE_NOT_FOUND: {

@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Inject,
   Param,
   ParseUUIDPipe,
   Put,
@@ -21,19 +22,24 @@ import type {
   ReconciliationStateResponse,
 } from 'pulpe-shared';
 import { AuthGuard } from '@common/guards/auth.guard';
-import {
-  User,
-  type AuthenticatedUser,
-} from '@common/decorators/user.decorator';
+import { BusinessException } from '@common/exceptions/business.exception';
+import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { ErrorResponseDto } from '@common/dto/response.dto';
-import { GetReconciliationContextUseCase } from '../../application/get-reconciliation-context.use-case';
-import { UpdateReconciliationStateUseCase } from '../../application/update-reconciliation-state.use-case';
+import {
+  BUDGET_MONTH_READ_PORT,
+  type BudgetMonthReadPort,
+} from '@modules/budget/domain/ports/budget-month-read.port';
 import {
   ReconciliationContextResponseDto,
   ReconciliationStateResponseDto,
   UpdateReconciliationStateDto,
 } from './dto/reconciliation-swagger.dto';
 
+/**
+ * Both routes answer constants: nothing from before Pulpe or from previous months
+ * counts any more. Only iOS 1.14.2 built from v0.66.0 still calls them and
+ * requires every key; delete once MIN_IOS_VERSION >= 1.14.3.
+ */
 @ApiTags('Reconciliation')
 @ApiBearerAuth()
 @Controller({ path: 'reconciliation', version: '1' })
@@ -48,27 +54,28 @@ import {
 })
 export class ReconciliationController {
   constructor(
-    private readonly getContextUseCase: GetReconciliationContextUseCase,
-    private readonly updateStateUseCase: UpdateReconciliationStateUseCase,
+    @Inject(BUDGET_MONTH_READ_PORT)
+    private readonly budgets: BudgetMonthReadPort,
   ) {}
 
   @Put('state')
   @ApiOperation({
     summary: 'Enregistre l’état de la comparaison',
-    description:
-      'Le montant de départ et/ou la fin d’une comparaison. Un champ absent reste inchangé.',
+    description: 'Le corps est validé puis ignoré : rien n’est enregistré.',
   })
   @ApiResponse({
     status: 200,
     description: 'État enregistré avec succès',
     type: ReconciliationStateResponseDto,
   })
-  async updateState(
-    @Body() dto: UpdateReconciliationStateDto,
-    @User() user: AuthenticatedUser,
-  ): Promise<ReconciliationStateResponse> {
-    const data = await this.updateStateUseCase.execute(dto, user);
-    return { success: true, data };
+  updateState(
+    @Body() _dto: UpdateReconciliationStateDto,
+  ): ReconciliationStateResponse {
+    // Always completed, or that build still asks about the gap before Pulpe.
+    return {
+      success: true,
+      data: { startingAmount: 0, hasCompletedComparison: true },
+    };
   }
 
   @Get(':budgetId')
@@ -87,9 +94,20 @@ export class ReconciliationController {
   async getContext(
     @Param('budgetId', ParseUUIDPipe) budgetId: string,
   ): Promise<ReconciliationContextResponse> {
+    if (!(await this.budgets.budgetExists(budgetId))) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.RECONCILIATION_BUDGET_NOT_FOUND,
+        { id: budgetId },
+      );
+    }
     return {
       success: true,
-      data: await this.getContextUseCase.execute(budgetId),
+      data: {
+        startingAmount: 0,
+        hasCompletedComparison: true,
+        priorCorrection: 0,
+        priorItems: [],
+      },
     };
   }
 }
