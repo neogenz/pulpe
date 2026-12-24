@@ -103,15 +103,15 @@ Mix Tailwind utilities + Material components:
 
 ```html
 <!-- Layout with Tailwind, form with Material -->
-<form class="flex flex-col gap-6 min-w-0 px-1">
+<form [formRoot]="lineForm" class="flex flex-col gap-6 min-w-0 px-1">
   <mat-form-field subscriptSizing="dynamic" class="w-full">
     <mat-label>Nom</mat-label>
-    <input matInput formControlName="name" />
+    <input matInput [formField]="lineForm.name" />
   </mat-form-field>
 
   <div class="flex gap-2">
-    <button matButton="outlined" (click)="cancel()">Annuler</button>
-    <button matButton="filled" (click)="save()">Enregistrer</button>
+    <button type="button" matButton="outlined" (click)="cancel()">Annuler</button>
+    <button type="submit" matButton="filled">Enregistrer</button>
   </div>
 </form>
 ```
