@@ -58,12 +58,11 @@ const decodeEnc = (cipher: string | null, fallback: number): number =>
 
 // Full stub: read decrypts `enc:N`, write encrypts N → `enc:N` (stored as-is).
 const encryptionStub = {
+  ensureUserDEK: async () => Buffer.alloc(32),
+  encryptAmount: (amount: number) => `enc:${amount}`,
   getDekFor: async () => Buffer.alloc(32),
   tryDecryptAmount: (cipher: string | null, _dek: Buffer, fallback: number) =>
     decodeEnc(cipher, fallback),
-  prepareAmountData: async (amount: number) => ({ amount: `enc:${amount}` }),
-  encryptOptionalAmount: async (amount: number | null | undefined) =>
-    amount == null ? null : `enc:${amount}`,
   decryptRowAmountFields: (
     row: { amount: string | null; original_amount: string | null },
     _dek: Buffer,

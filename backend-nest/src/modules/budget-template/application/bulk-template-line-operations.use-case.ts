@@ -18,18 +18,16 @@ import {
   assertCounterpartChoice,
 } from '@common/utils/side-accounts';
 import { assetIdPatchForKind } from '@common/utils/asset-link';
-import {
-  savingsGoalIdForKind,
-  savingsGoalIdPatchForKind,
-} from '@common/utils/savings-goal-link';
+import { linkPatchForKind } from '@common/utils/line-link';
 import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { SupabaseBudgetRepository } from '@modules/budget/infrastructure/persistence/supabase-budget.repository';
 import { recalculateAfterCommit } from '@modules/budget/application/recalculate-after-commit';
 import type { MaterializedBudgetPeriod } from '@modules/budget/domain/budget.entity';
-import type {
-  TemplateLineRpcUpdate,
-  BulkTemplateLineOperationsResult,
+import {
+  toTemplateLineCreateInput,
+  type BulkTemplateLineOperationsResult,
+  type TemplateLineRpcUpdate,
 } from '../domain/budget-template.entity';
 
 const EMPTY_PROPAGATION_SUMMARY: TemplateLinesPropagationSummary = {
@@ -291,15 +289,7 @@ export class BulkTemplateLineOperationsUseCase {
         return {
           id,
           ...overridden,
-          savingsGoalId: savingsGoalIdPatchForKind(
-            overridden.kind ?? currentKindByLineId.get(id),
-            overridden.savingsGoalId,
-          ),
-          assetId: assetIdPatchForKind(
-            overridden.kind,
-            currentKindByLineId.get(id),
-            overridden.assetId,
-          ),
+          ...linkPatchForKind(overridden, currentKindByLineId.get(id)),
         };
       }),
     );
@@ -336,8 +326,7 @@ export class BulkTemplateLineOperationsUseCase {
 
     return overridden.map((line) => ({
       id: randomUUID(),
-      ...line,
-      savingsGoalId: savingsGoalIdForKind(line.kind, line.savingsGoalId),
+      ...toTemplateLineCreateInput(line),
     }));
   }
 

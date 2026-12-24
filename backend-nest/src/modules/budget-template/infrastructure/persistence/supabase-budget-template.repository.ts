@@ -14,24 +14,21 @@ import {
   ENCRYPTION_PORT,
   type EncryptionPort,
 } from '@modules/encryption/domain/ports/encryption.port';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { mapCurrencyNonAmountMetadataToDb } from '@common/utils/currency-metadata.mapper';
+import { definedOnly, encryptMoneyColumns } from '@common/utils/row-encoders';
 import { toTemplateLine } from '@common/utils/row-decoders';
 import { throwIfLineLinkRefused } from '@common/utils/line-link';
 import { updateTaggedEntity } from '@common/utils/tag-links.util';
+import type { BudgetTemplateUpdate } from 'pulpe-shared';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type {
   BudgetTemplate,
-  BudgetTemplateUpdatePatch,
   BulkTemplateLineOperationsInput,
   CreateTemplateWithLinesInput,
   MonthlyBudgetRow,
   TemplateLine,
   TemplateLineCreateInput,
-  TemplateLineInsert,
   TemplateLineRow,
-  TemplateLineRpcInput,
   TemplateLineRpcUpdate,
   TemplateLineUpdatePatch,
   TemplateRow,
@@ -163,19 +160,18 @@ export class SupabaseBudgetTemplateRepository {
 
   async update(
     id: string,
-    patch: BudgetTemplateUpdatePatch,
+    patch: BudgetTemplateUpdate,
   ): Promise<BudgetTemplate> {
     const supabase = this.supabaseProvider.client;
-    const updateData: Partial<TemplateRow> = {};
-    if (patch.name !== undefined) updateData.name = patch.name;
-    if (patch.description !== undefined) {
-      updateData.description = patch.description ?? null;
-    }
-    if (patch.isDefault !== undefined) updateData.is_default = patch.isDefault;
-
     const { data: result, error } = await supabase
       .from('template')
-      .update(updateData)
+      .update(
+        definedOnly({
+          name: patch.name,
+          description: patch.description,
+          is_default: patch.isDefault,
+        }),
+      )
       .eq('id', id)
       .select()
       .single();
@@ -240,32 +236,20 @@ export class SupabaseBudgetTemplateRepository {
     return data.map((row) => this.toEntity(row, dek));
   }
 
-  async insertLine(input: TemplateLineCreateInput): Promise<TemplateLine> {
+  async insertLine({
+    templateId,
+    ...input
+  }: TemplateLineCreateInput & {
+    templateId: string;
+  }): Promise<TemplateLine> {
     const lineId = randomUUID();
     const { createdLines } = await this.bulkApplyTemplateLineOperations(
       {
-        templateId: input.templateId,
+        templateId,
         budgetIds: [],
         deleteIds: [],
         updatedLines: [],
-        createdLines: [
-          {
-            id: lineId,
-            savingsGoalId: input.savingsGoalId ?? null,
-            assetId: input.assetId ?? null,
-            accountId: input.accountId ?? null,
-            name: input.name,
-            amount: input.amount,
-            originalAmount: input.originalAmount ?? null,
-            originalCurrency: input.originalCurrency ?? null,
-            targetCurrency: input.targetCurrency ?? null,
-            exchangeRate: input.exchangeRate ?? null,
-            kind: input.kind,
-            recurrence: input.recurrence,
-            description: input.description,
-            tagIds: input.tagIds ?? [],
-          },
-        ],
+        createdLines: [{ ...input, id: lineId }],
       },
       'insertLine',
     );
@@ -311,7 +295,7 @@ export class SupabaseBudgetTemplateRepository {
   ): Promise<TemplateLine> {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
-    const updateRow = await this.toTemplateLineUpdateRow(patch, user);
+    const updateRow = await this.toLineColumns(patch);
 
     if (patch.tagIds !== undefined) {
       const row = await updateTaggedEntity(
@@ -453,12 +437,15 @@ export class SupabaseBudgetTemplateRepository {
     input: CreateTemplateWithLinesInput,
   ): Promise<BudgetTemplate> {
     const supabase = this.supabaseProvider.client;
-    const user = this.supabaseProvider.user;
 
-    const rpcLines = await this.encryptLinesForCreateRpc(input.lines, user);
     const validated = parseRpcPayload(
       createTemplateLinesRpcPayloadSchema,
-      rpcLines,
+      await Promise.all(
+        input.lines.map(async (line) => ({
+          ...(await this.toLineColumns(line)),
+          tag_ids: line.tagIds ?? [],
+        })),
+      ),
       ERROR_DEFINITIONS.TEMPLATE_CREATE_FAILED,
       { operation: 'createTemplateWithLines' },
       INVALID_RPC_PAYLOAD,
@@ -539,14 +526,7 @@ export class SupabaseBudgetTemplateRepository {
     operation = 'bulkApplyTemplateLineOperations',
   ): Promise<BulkTemplateLineOperationsRepoResult> {
     const supabase = this.supabaseProvider.client;
-    const user = this.supabaseProvider.user;
 
-    const updatedLinesRpc = input.updatedLines.length
-      ? await this.encryptLinesForApplyRpc(input.updatedLines, user)
-      : [];
-    const createdLinesRpc = input.createdLines.length
-      ? await this.encryptLinesForApplyRpc(input.createdLines, user)
-      : [];
     const payloadErrorDefinition =
       operation === 'insertLine'
         ? ERROR_DEFINITIONS.TEMPLATE_CREATE_FAILED
@@ -554,14 +534,14 @@ export class SupabaseBudgetTemplateRepository {
 
     const updatedLinesPayload = parseRpcPayload(
       applyTemplateLineOperationsListSchema,
-      updatedLinesRpc,
+      await this.toApplyRpcLines(input.updatedLines),
       payloadErrorDefinition,
       { operation: `${operation}.updated` },
       INVALID_RPC_PAYLOAD,
     );
     const createdLinesPayload = parseRpcPayload(
       applyTemplateLineOperationsListSchema,
-      createdLinesRpc,
+      await this.toApplyRpcLines(input.createdLines),
       payloadErrorDefinition,
       { operation: `${operation}.created` },
       INVALID_RPC_PAYLOAD,
@@ -658,138 +638,33 @@ export class SupabaseBudgetTemplateRepository {
     return toTemplateLine(this.encryption.decryptRowAmountFields(row, dek));
   }
 
-  private async toTemplateLineUpdateRow(
-    patch: TemplateLineUpdatePatch,
-    user: AuthenticatedUser,
-  ): Promise<Partial<TemplateLineInsert>> {
-    const updateData: Partial<TemplateLineInsert> = {};
-    if (patch.name !== undefined) updateData.name = patch.name;
-    if (patch.savingsGoalId !== undefined) {
-      updateData.savings_goal_id = patch.savingsGoalId;
-    }
-    if (patch.assetId !== undefined) updateData.asset_id = patch.assetId;
-    if (patch.accountId !== undefined) {
-      updateData.account_id = patch.accountId;
-    }
-    if (patch.kind !== undefined) updateData.kind = patch.kind;
-    if (patch.recurrence !== undefined)
-      updateData.recurrence = patch.recurrence;
-    if (patch.description !== undefined) {
-      updateData.description = patch.description;
-    }
-
-    if (patch.amount !== undefined) {
-      const { amount } = await this.encryption.prepareAmountData(
-        patch.amount,
-        user.id,
-        user.clientKey,
-      );
-      updateData.amount = amount;
-    }
-
-    if (patch.originalAmount !== undefined) {
-      updateData.original_amount = await this.encryption.encryptOptionalAmount(
-        patch.originalAmount,
-        user.id,
-        user.clientKey,
-      );
-    }
-
-    Object.assign(
-      updateData,
-      mapCurrencyNonAmountMetadataToDb({
-        originalCurrency: patch.originalCurrency,
-        targetCurrency: patch.targetCurrency,
-        exchangeRate: patch.exchangeRate,
-      }),
-    );
-
-    return updateData;
-  }
-
-  private async encryptLinesForCreateRpc(
-    lines: TemplateLineRpcInput[],
-    user: AuthenticatedUser,
-  ): Promise<unknown[]> {
-    if (!lines.length) return [];
-    const amounts = lines.map((line) => line.amount);
-    const [preparedAmounts, encryptedOriginalAmounts] = await Promise.all([
-      this.encryption.prepareAmountsData(amounts, user.id, user.clientKey),
-      Promise.all(
-        lines.map((line) =>
-          this.encryption.encryptOptionalAmount(
-            line.originalAmount,
-            user.id,
-            user.clientKey,
-          ),
-        ),
-      ),
-    ]);
-
-    return lines.map((line, index) => ({
-      name: line.name,
-      amount: preparedAmounts[index].amount,
-      kind: line.kind,
-      recurrence: line.recurrence,
-      savings_goal_id: line.savingsGoalId ?? null,
-      asset_id: line.assetId ?? null,
-      account_id: line.accountId ?? null,
-      tag_ids: line.tagIds ?? [],
-      description: line.description,
-      original_amount: encryptedOriginalAmounts[index],
-      original_currency: line.originalCurrency ?? null,
-      target_currency: line.targetCurrency ?? null,
-      exchange_rate: line.exchangeRate,
-    }));
-  }
-
-  private async encryptLinesForApplyRpc(
-    lines: TemplateLineRpcUpdate[],
-    user: AuthenticatedUser,
-  ): Promise<unknown[]> {
-    if (!lines.length) return [];
-    const dek = await this.encryption.ensureUserDEK(user.id, user.clientKey);
-
+  private toApplyRpcLines(lines: TemplateLineRpcUpdate[]) {
     return Promise.all(
-      lines.map(async (line) => {
-        const payload: Record<string, unknown> = { id: line.id };
-
-        if (line.name !== undefined) payload.name = line.name;
-        if (line.amount !== undefined) {
-          payload.amount = this.encryption.encryptAmount(line.amount, dek);
-        }
-        if (line.kind !== undefined) payload.kind = line.kind;
-        if (line.recurrence !== undefined) payload.recurrence = line.recurrence;
-        if (line.excludedBudgetIds !== undefined) {
-          payload.excluded_budget_ids = line.excludedBudgetIds;
-        }
-        if (line.savingsGoalId !== undefined) {
-          payload.savings_goal_id = line.savingsGoalId;
-        }
-        if (line.assetId !== undefined) payload.asset_id = line.assetId;
-        if (line.accountId !== undefined) payload.account_id = line.accountId;
-        if (line.originalAmount !== undefined) {
-          payload.original_amount = await this.encryption.encryptOptionalAmount(
-            line.originalAmount,
-            user.id,
-            user.clientKey,
-          );
-        }
-        if (line.originalCurrency !== undefined) {
-          payload.original_currency = line.originalCurrency;
-        }
-        if (line.targetCurrency !== undefined) {
-          payload.target_currency = line.targetCurrency;
-        }
-        if (line.exchangeRate !== undefined) {
-          payload.exchange_rate = line.exchangeRate;
-        }
-        if (line.description !== undefined) {
-          payload.description = line.description;
-        }
-
-        return payload;
-      }),
+      lines.map(async (line) => ({
+        id: line.id,
+        ...definedOnly({ excluded_budget_ids: line.excludedBudgetIds }),
+        ...(await this.toLineColumns(line)),
+      })),
     );
+  }
+
+  /** Only the columns the line names: an absent one is left as it is by an update. */
+  private async toLineColumns(line: TemplateLineUpdatePatch) {
+    return {
+      ...definedOnly({
+        name: line.name,
+        kind: line.kind,
+        recurrence: line.recurrence,
+        description: line.description,
+        savings_goal_id: line.savingsGoalId,
+        asset_id: line.assetId,
+        account_id: line.accountId,
+      }),
+      ...(await encryptMoneyColumns(
+        this.encryption,
+        line,
+        this.supabaseProvider.user,
+      )),
+    };
   }
 }

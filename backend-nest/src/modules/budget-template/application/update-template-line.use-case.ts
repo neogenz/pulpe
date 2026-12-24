@@ -7,12 +7,11 @@ import {
   templateLineUpdateSchema,
 } from 'pulpe-shared';
 import { CurrencyService } from '@modules/currency/currency.service';
-import { assetIdPatchForKind } from '@common/utils/asset-link';
 import {
   assertAccountChoice,
   assertCounterpartChoice,
 } from '@common/utils/side-accounts';
-import { savingsGoalIdPatchForKind } from '@common/utils/savings-goal-link';
+import { linkPatchForKind } from '@common/utils/line-link';
 import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
 import type { TemplateLine } from '../domain/budget-template.entity';
 
@@ -44,50 +43,26 @@ export class UpdateTemplateLineUseCase {
       { operation: 'updateTemplateLine', entityId: lineId },
     );
 
-    const assetId = assetIdPatchForKind(
-      validated.kind,
-      currentLine.kind,
-      validated.assetId,
-    );
+    const patch = {
+      ...validated,
+      ...linkPatchForKind(validated, currentLine.kind),
+    };
     await assertCounterpartChoice(
       () => this.repo.findSideAccounts(),
       {
-        kind: validated.kind ?? currentLine.kind,
+        kind: patch.kind ?? currentLine.kind,
         accountId:
-          validated.accountId === undefined
-            ? (currentLine.accountId ?? null)
-            : validated.accountId,
+          patch.accountId === undefined
+            ? currentLine.accountId
+            : patch.accountId,
         assetId:
-          assetId === undefined ? (currentLine.assetId ?? null) : assetId,
+          patch.assetId === undefined ? currentLine.assetId : patch.assetId,
       },
       currentLine,
       { operation: 'updateTemplateLine', entityId: lineId },
     );
 
-    const effectiveKind =
-      validated.kind ??
-      (validated.savingsGoalId !== undefined ? currentLine.kind : undefined);
-
-    const line = await this.repo.updateLine(lineId, {
-      savingsGoalId: savingsGoalIdPatchForKind(
-        effectiveKind,
-        validated.savingsGoalId,
-      ),
-      // Absent key keeps the asset; a kind change without a new one clears it.
-      assetId,
-      // Absent key keeps the account (CA26), whatever the kind.
-      accountId: validated.accountId,
-      name: validated.name,
-      amount: validated.amount,
-      originalAmount: validated.originalAmount,
-      originalCurrency: validated.originalCurrency,
-      targetCurrency: validated.targetCurrency,
-      exchangeRate: validated.exchangeRate,
-      kind: validated.kind,
-      recurrence: validated.recurrence,
-      description: validated.description,
-      tagIds: validated.tagIds,
-    });
+    const line = await this.repo.updateLine(lineId, patch);
 
     this.logger.info(
       {

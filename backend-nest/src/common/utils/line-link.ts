@@ -1,3 +1,4 @@
+import type { TransactionKind } from 'pulpe-shared';
 import {
   ERROR_DEFINITIONS,
   type ErrorDefinition,
@@ -6,12 +7,38 @@ import {
   queryFailed,
   type LoggingContext,
 } from '@common/exceptions/query-failed';
-import { throwIfAssetLinkRefused } from './asset-link';
+import { assetIdPatchForKind, throwIfAssetLinkRefused } from './asset-link';
 import { throwIfRetryableConflict } from './postgres-conflict';
+import { definedOnly } from './row-encoders';
 import {
   isSavingsGoalLinkDenied,
   isSavingsGoalLinkOutsideHorizon,
+  savingsGoalIdPatchForKind,
 } from './savings-goal-link';
+
+interface LinkFields {
+  kind?: TransactionKind;
+  savingsGoalId?: string | null;
+  assetId?: string | null;
+}
+
+/**
+ * The goal and the asset of a patched line, to spread over what the client sent:
+ * a kind change clears the link it no longer allows, an absent key keeps it.
+ */
+export function linkPatchForKind(
+  patch: LinkFields,
+  currentKind: TransactionKind | undefined,
+): Pick<LinkFields, 'savingsGoalId' | 'assetId'> {
+  return definedOnly({
+    savingsGoalId: savingsGoalIdPatchForKind(
+      patch.kind ??
+        (patch.savingsGoalId === undefined ? undefined : currentKind),
+      patch.savingsGoalId,
+    ),
+    assetId: assetIdPatchForKind(patch.kind, currentKind, patch.assetId),
+  });
+}
 
 /**
  * Called by every write of a budget or template line: the database refusing its

@@ -26,10 +26,6 @@ export const applySavingsGoalPlanLineListSchema = z.array(
   applySavingsGoalPlanLineSchema,
 );
 
-export type ApplySavingsGoalPlanLine = z.infer<
-  typeof applySavingsGoalPlanLineSchema
->;
-
 export const applySavingsGoalPlanWithdrawalSchema = z
   .object({
     month: z.number().int().min(1).max(12),
@@ -43,10 +39,6 @@ export const applySavingsGoalPlanWithdrawalSchema = z
 export const applySavingsGoalPlanWithdrawalListSchema = z.array(
   applySavingsGoalPlanWithdrawalSchema,
 );
-
-export type ApplySavingsGoalPlanWithdrawal = z.infer<
-  typeof applySavingsGoalPlanWithdrawalSchema
->;
 
 // reconcile_savings_goal_target_date (PUL-313) — le repository chiffre tous
 // les montants avant de franchir la frontière RPC. `target_date` est requis :

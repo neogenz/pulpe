@@ -106,13 +106,6 @@ function createMockEncryption(): EncryptionPort {
       amount: 1200,
       original_amount: null,
     })),
-    prepareAmountData: jest
-      .fn()
-      .mockResolvedValue({ amount: 'encrypted-1200' }),
-    prepareAmountsData: jest
-      .fn()
-      .mockResolvedValue([{ amount: 'encrypted-1200' }]),
-    encryptOptionalAmount: jest.fn().mockResolvedValue(null),
   } as unknown as EncryptionPort;
 }
 
@@ -302,10 +295,13 @@ describe('SupabaseBudgetLineRepository', () => {
       });
 
       expect(result).toEqual(expectedEntity);
-      expect(encryption.prepareAmountData).toHaveBeenCalledWith(
-        1200,
+      expect(encryption.ensureUserDEK).toHaveBeenCalledWith(
         mockUser.id,
         mockUser.clientKey,
+      );
+      expect(encryption.encryptAmount).toHaveBeenCalledWith(
+        1200,
+        Buffer.from('dek'),
       );
     });
 

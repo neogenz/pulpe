@@ -94,13 +94,6 @@ function createMockEncryption(): EncryptionPort {
               : null,
         }),
       ),
-    prepareAmountData: jest.fn(),
-    prepareAmountsData: jest.fn(),
-    encryptOptionalAmount: jest
-      .fn()
-      .mockImplementation((amount: number | null | undefined) =>
-        Promise.resolve(amount == null ? null : `enc:${amount}`),
-      ),
   } as unknown as EncryptionPort;
 }
 
@@ -1419,9 +1412,6 @@ describe('SupabaseSavingsGoalRepository', () => {
         },
       } as AuthenticatedSupabaseProvider;
       const encryption = createMockEncryption();
-      encryption.prepareAmountData = jest
-        .fn()
-        .mockResolvedValue({ amount: 'enc:123' });
       const repo = new SupabaseSavingsGoalRepository(provider, encryption);
       const lineId = '123e4567-e89b-12d3-a456-426614174000';
 
@@ -1470,11 +1460,6 @@ describe('SupabaseSavingsGoalRepository', () => {
         },
       } as AuthenticatedSupabaseProvider;
       const encryption = createMockEncryption();
-      encryption.prepareAmountData = jest
-        .fn()
-        .mockImplementation((amount: number) =>
-          Promise.resolve({ amount: `enc:${amount}` }),
-        );
       const repo = new SupabaseSavingsGoalRepository(provider, encryption);
 
       const result = await repo.applyPlan(
@@ -1488,10 +1473,13 @@ describe('SupabaseSavingsGoalRepository', () => {
         11,
       );
 
-      expect(encryption.prepareAmountData).toHaveBeenCalledWith(
-        4_500,
+      expect(encryption.ensureUserDEK).toHaveBeenCalledWith(
         mockUser.id,
         mockUser.clientKey,
+      );
+      expect(encryption.encryptAmount).toHaveBeenCalledWith(
+        4_500,
+        Buffer.from('dek'),
       );
       expect(result).toEqual({
         updatedLines: [],
@@ -1539,9 +1527,6 @@ describe('SupabaseSavingsGoalRepository', () => {
         },
       } as AuthenticatedSupabaseProvider;
       const encryption = createMockEncryption();
-      encryption.prepareAmountData = jest
-        .fn()
-        .mockResolvedValue({ amount: 'enc:4500' });
       const repo = new SupabaseSavingsGoalRepository(provider, encryption);
 
       const result = await repo.applyPlan(
@@ -2064,9 +2049,6 @@ describe('SupabaseSavingsGoalRepository', () => {
         },
       } as AuthenticatedSupabaseProvider;
       const encryption = createMockEncryption();
-      encryption.prepareAmountData = jest
-        .fn()
-        .mockResolvedValue({ amount: 'enc:123' });
       return new SupabaseSavingsGoalRepository(provider, encryption);
     };
 

@@ -3,10 +3,9 @@ import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { type BudgetLineUpdate } from 'pulpe-shared';
-import type { ClearableFx } from '@common/utils/currency-metadata.mapper';
 import { CurrencyService } from '@modules/currency/currency.service';
-import { assetIdPatchForKind } from '@common/utils/asset-link';
-import { savingsGoalIdPatchForKind } from '@common/utils/savings-goal-link';
+import { linkPatchForKind } from '@common/utils/line-link';
+import { definedOnly } from '@common/utils/row-encoders';
 import {
   assertAccountChoice,
   assertCounterpartChoice,
@@ -15,25 +14,7 @@ import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supa
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import { BudgetLineInvariants } from '../domain/budget-line.invariants';
-import type {
-  BudgetLine,
-  BudgetLineUpdatePatch,
-} from '../domain/budget-line.entity';
-
-/**
- * Absent keys keep the asset and the account (CA26). A kind change without a
- * new asset clears it; the account has no direction rule and stays.
- */
-function linkPatch(
-  dto: ClearableFx<BudgetLineUpdate>,
-  lineKind: BudgetLine['kind'],
-): BudgetLineUpdatePatch {
-  const patch: BudgetLineUpdatePatch = {};
-  const ruledAssetId = assetIdPatchForKind(dto.kind, lineKind, dto.assetId);
-  if (ruledAssetId !== undefined) patch.assetId = ruledAssetId;
-  if (dto.accountId !== undefined) patch.accountId = dto.accountId;
-  return patch;
-}
+import type { BudgetLine } from '../domain/budget-line.entity';
 
 @Injectable()
 export class UpdateBudgetLineUseCase {
@@ -53,19 +34,18 @@ export class UpdateBudgetLineUseCase {
   ): Promise<BudgetLine> {
     BudgetLineInvariants.validateUpdate(dto);
 
-    const withRate = await this.currencyService.overrideExchangeRate(dto);
+    // An assistant tool can send a key left undefined: merged below, it would hide the stored value.
+    const { id: _id, ...fields } = definedOnly(
+      await this.currencyService.overrideExchangeRate(dto),
+    );
     const current = await this.repo.findById(id);
     await assertAccountChoice(
       () => this.userRepo.findSideAccounts(),
-      withRate.accountId,
+      fields.accountId,
       current.accountId,
       { operation: 'budgetLine.update', entityId: id },
     );
-    const currentKind =
-      withRate.kind === undefined && typeof withRate.savingsGoalId === 'string'
-        ? current.kind
-        : undefined;
-    const patch = this.buildPatch(withRate, current.kind, currentKind);
+    const patch = { ...fields, ...linkPatchForKind(fields, current.kind) };
     const merged = { ...current, ...patch };
     BudgetLineInvariants.validateMergedUpdate(merged);
     await assertCounterpartChoice(
@@ -89,46 +69,5 @@ export class UpdateBudgetLineUseCase {
     );
 
     return entity;
-  }
-
-  private buildPatch(
-    dto: ClearableFx<BudgetLineUpdate>,
-    lineKind: BudgetLine['kind'],
-    currentKind?: BudgetLine['kind'],
-  ): BudgetLineUpdatePatch {
-    const patch: BudgetLineUpdatePatch = linkPatch(dto, lineKind);
-    if (dto.name !== undefined) patch.name = dto.name;
-    if (dto.amount !== undefined) patch.amount = dto.amount;
-    if (dto.originalAmount !== undefined)
-      patch.originalAmount = dto.originalAmount;
-    if (dto.originalCurrency !== undefined) {
-      patch.originalCurrency = dto.originalCurrency;
-    }
-    if (dto.targetCurrency !== undefined) {
-      patch.targetCurrency = dto.targetCurrency;
-    }
-    if (dto.exchangeRate !== undefined) patch.exchangeRate = dto.exchangeRate;
-    if (dto.kind !== undefined) patch.kind = dto.kind;
-    if (dto.recurrence !== undefined) patch.recurrence = dto.recurrence;
-    if (dto.templateLineId !== undefined) {
-      patch.templateLineId = dto.templateLineId;
-    }
-    // CA11: kind moved off 'saving' clears the link, even when savingsGoalId
-    // isn't in the patch (savingsGoalIdPatchForKind returns null in that case).
-    const ruledSavingsGoalId = savingsGoalIdPatchForKind(
-      dto.kind ?? currentKind,
-      dto.savingsGoalId,
-    );
-    if (ruledSavingsGoalId !== undefined) {
-      patch.savingsGoalId = ruledSavingsGoalId;
-    }
-    if (dto.tagIds !== undefined) patch.tagIds = dto.tagIds;
-    if (dto.isManuallyAdjusted !== undefined) {
-      patch.isManuallyAdjusted = dto.isManuallyAdjusted;
-    }
-    // `checkedAt` n'entre pas par ici : le schéma de mise à jour ne l'accepte
-    // plus. Pointer passe par `toggle-check`, qui refuse de pointer un retrait
-    // planifié.
-    return patch;
   }
 }

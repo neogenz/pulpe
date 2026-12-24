@@ -52,30 +52,12 @@ export interface EncryptionPort {
     original_amount: number | null;
   };
 
-  /** Encrypt amount + return DB shape `{ amount: ciphertext }` for inserts. */
-  prepareAmountData(
-    amount: number,
-    userId: string,
-    clientKey: Buffer,
-  ): Promise<{ amount: string }>;
-  /** Encrypt multiple amounts at once (batch). */
-  prepareAmountsData(
-    amounts: number[],
-    userId: string,
-    clientKey: Buffer,
-  ): Promise<{ amount: string }[]>;
   /**
    * Deterministic keyed fingerprints (HMAC-SHA256, hex), one per material.
    * Per-user server key: never reversible to the material, stable across PIN
    * changes, different for two users holding the same material.
    */
   fingerprints(userId: string, materials: readonly string[]): string[];
-  /** Encrypt optional amount; null/undefined input → null output. */
-  encryptOptionalAmount(
-    amount: number | null | undefined,
-    userId: string,
-    clientKey: Buffer,
-  ): Promise<string | null>;
 }
 
 export const ENCRYPTION_PORT = Symbol('ENCRYPTION_PORT');

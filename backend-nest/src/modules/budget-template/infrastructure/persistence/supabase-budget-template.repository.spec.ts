@@ -1,6 +1,7 @@
 import { describe, it, expect, jest } from 'bun:test';
 import { Buffer } from 'node:buffer';
 import { SupabaseBudgetTemplateRepository } from './supabase-budget-template.repository';
+import { fxOrNull } from '@common/utils/currency-metadata.mapper';
 import { BusinessException } from '@common/exceptions/business.exception';
 import type {
   TemplateLineRow,
@@ -87,13 +88,6 @@ function createMockEncryption(): EncryptionPort {
       amount: 5000,
       original_amount: null,
     })),
-    prepareAmountData: jest
-      .fn()
-      .mockResolvedValue({ amount: VALID_CIPHERTEXT }),
-    prepareAmountsData: jest
-      .fn()
-      .mockResolvedValue([{ amount: VALID_CIPHERTEXT }]),
-    encryptOptionalAmount: jest.fn().mockResolvedValue(null),
   } as unknown as EncryptionPort;
 }
 
@@ -189,6 +183,7 @@ describe('SupabaseBudgetTemplateRepository', () => {
           templateId: 'template-1',
           name: 'Loyer',
           amount: 1200,
+          ...fxOrNull({}),
           kind: 'expense',
           recurrence: 'fixed',
           description: '',
@@ -237,6 +232,7 @@ describe('SupabaseBudgetTemplateRepository', () => {
           templateId: 'template-1',
           name: 'Loyer',
           amount: 1200,
+          ...fxOrNull({}),
           kind: 'expense',
           recurrence: 'fixed',
           description: '',
@@ -369,10 +365,13 @@ describe('SupabaseBudgetTemplateRepository', () => {
       });
 
       expect(result.id).toBe('template-1');
-      expect(encryption.prepareAmountsData).toHaveBeenCalledWith(
-        [5000],
+      expect(encryption.ensureUserDEK).toHaveBeenCalledWith(
         mockUser.id,
         mockUser.clientKey,
+      );
+      expect(encryption.encryptAmount).toHaveBeenCalledWith(
+        5000,
+        Buffer.from('dek'),
       );
       expect(rpc).toHaveBeenCalledWith(
         'create_template_with_lines',
@@ -400,10 +399,8 @@ describe('SupabaseBudgetTemplateRepository', () => {
         rpc as unknown as jest.Mock,
       );
       const encryption = createMockEncryption();
-      // Force prepareAmountsData to return an empty string — schema rejects empty amount
-      (encryption.prepareAmountsData as jest.Mock).mockResolvedValue([
-        { amount: '' },
-      ]);
+      // The schema refuses an empty ciphertext.
+      (encryption.encryptAmount as jest.Mock).mockReturnValue('');
       const repo = new SupabaseBudgetTemplateRepository(
         provider,
         encryption,

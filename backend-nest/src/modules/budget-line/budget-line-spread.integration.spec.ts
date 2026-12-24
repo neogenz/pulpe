@@ -154,11 +154,8 @@ describe('Spread idempotency guard — error-detection seam (local Supabase)', (
 
     // The guard fires before any amount is read, so encryption is irrelevant here.
     const encryptionStub = {
-      prepareAmountData: async (amount: number) => ({
-        amount: `enc-${amount}`,
-      }),
-      encryptOptionalAmount: async (amount: number | null | undefined) =>
-        amount == null ? null : `enc-${amount}`,
+      ensureUserDEK: async () => Buffer.alloc(32),
+      encryptAmount: (amount: number) => `enc-${amount}`,
     } as unknown as EncryptionPort;
 
     const repository = new SupabaseBudgetLineRepository(
@@ -388,11 +385,8 @@ describe('Spread horizon guard — outside-target-date rejection (local Supabase
 
     // The guard fires before any amount is read, so encryption is irrelevant here.
     const encryptionStub = {
-      prepareAmountData: async (amount: number) => ({
-        amount: `enc-${amount}`,
-      }),
-      encryptOptionalAmount: async (amount: number | null | undefined) =>
-        amount == null ? null : `enc-${amount}`,
+      ensureUserDEK: async () => Buffer.alloc(32),
+      encryptAmount: (amount: number) => `enc-${amount}`,
     } as unknown as EncryptionPort;
 
     const repository = new SupabaseBudgetLineRepository(

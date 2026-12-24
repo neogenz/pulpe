@@ -4,21 +4,18 @@ import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
   type BudgetTemplateCreate,
-  type TemplateLineCreateWithoutTemplateId,
   budgetTemplateCreateSchema,
 } from 'pulpe-shared';
-import type { ClearableFx } from '@common/utils/currency-metadata.mapper';
 import { CurrencyService } from '@modules/currency/currency.service';
 import {
   assertAccountChoice,
   assertCounterpartChoice,
 } from '@common/utils/side-accounts';
-import { savingsGoalIdForKind } from '@common/utils/savings-goal-link';
 import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
 import { BudgetTemplateInvariants } from '../domain/budget-template.invariants';
-import type {
-  TemplateLineRpcInput,
-  TemplateWithLines,
+import {
+  toTemplateLineCreateInput,
+  type TemplateWithLines,
 } from '../domain/budget-template.entity';
 
 @Injectable()
@@ -84,7 +81,7 @@ export class CreateTemplateUseCase {
       name: validated.name,
       description: validated.description,
       isDefault: validated.isDefault ?? false,
-      lines: overriddenLines.map((line) => this.toRpcInput(line)),
+      lines: overriddenLines.map(toTemplateLineCreateInput),
     });
 
     const lines = await this.repo.findLinesByTemplateId(template.id);
@@ -100,25 +97,5 @@ export class CreateTemplateUseCase {
     );
 
     return { template, lines };
-  }
-
-  private toRpcInput(
-    line: ClearableFx<TemplateLineCreateWithoutTemplateId>,
-  ): TemplateLineRpcInput {
-    return {
-      savingsGoalId: savingsGoalIdForKind(line.kind, line.savingsGoalId),
-      assetId: line.assetId,
-      accountId: line.accountId,
-      tagIds: line.tagIds ?? [],
-      name: line.name,
-      amount: line.amount,
-      kind: line.kind,
-      recurrence: line.recurrence,
-      description: line.description ?? '',
-      originalAmount: line.originalAmount ?? null,
-      originalCurrency: line.originalCurrency ?? null,
-      targetCurrency: line.targetCurrency ?? null,
-      exchangeRate: line.exchangeRate ?? null,
-    };
   }
 }

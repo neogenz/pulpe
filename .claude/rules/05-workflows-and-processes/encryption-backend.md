@@ -51,7 +51,7 @@ Each column stores AES-256-GCM ciphertext encoded in base64, or `null`.
 
 ## Write Rule
 
-All financial amounts MUST be encrypted via `ENCRYPTION_PORT` before writing to the database. Repositories inject `EncryptionPort` and call `prepareAmountData(amount, userId, clientKey)`, which returns `{ amount: encryptedCiphertext }`.
+All financial amounts MUST be encrypted via `ENCRYPTION_PORT` before writing to the database. Repositories inject `EncryptionPort` and write through `src/common/utils/row-encoders.ts`: `encryptMoneyColumns(encryption, input, user)` for a line or a movement (both amounts and the currency columns), `encryptAmounts(encryption, { column: amount }, user)` for other columns. `null` clears a column, `undefined` leaves it out. To encrypt a list, call `ensureUserDEK` once, then `encryptAmount` on each amount without awaiting in between.
 
 Demo mode uses `DEMO_CLIENT_KEY_BUFFER` — same encryption pipeline as real users.
 
@@ -90,7 +90,7 @@ export class SupabaseBudgetLineRepository {
   async findBySavingsWithdrawalGroupId(groupId: string): Promise<BudgetLine[]> {
     const { data } = await this.supabaseProvider.client
       .from('budget_line').select('*').eq('savings_withdrawal_group_id', groupId);
-    const dek = await this.getDek();
+    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
     return data.map(row => this.toEntity(row, dek));  // returns plain-number entities
   }
 }
@@ -101,12 +101,15 @@ export class SupabaseBudgetLineRepository {
 ```typescript
 async insert(input: BudgetLineCreateInput): Promise<BudgetLine> {
   const user = this.supabaseProvider.user;
-  const { amount: encryptedAmount } = await this.encryption.prepareAmountData(
-    input.amount, user.id, user.clientKey,
-  );
   const { data } = await this.supabaseProvider.client.from('budget_line')
-    .insert({ ...this.toRow(input), amount: encryptedAmount }).select().single();
-  const dek = await this.getDek();
+    .insert({
+      budget_id: input.budgetId,
+      name: input.name,
+      // …the other columns, listed by hand
+      ...(await encryptMoneyColumns(this.encryption, input, user)),
+    })
+    .select().single();
+  const dek = await this.encryption.getDekFor(user);
   return this.toEntity(data, dek);
 }
 ```

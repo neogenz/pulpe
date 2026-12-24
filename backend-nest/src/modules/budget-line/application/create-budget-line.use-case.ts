@@ -14,10 +14,7 @@ import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supa
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import { BudgetLineInvariants } from '../domain/budget-line.invariants';
-import type {
-  BudgetLine,
-  BudgetLineCreateInput,
-} from '../domain/budget-line.entity';
+import type { BudgetLine } from '../domain/budget-line.entity';
 
 @Injectable()
 export class CreateBudgetLineUseCase {
@@ -54,34 +51,19 @@ export class CreateBudgetLineUseCase {
       null,
       { operation: 'budgetLine.create' },
     );
-    const input: BudgetLineCreateInput = {
-      ...(withRate.id ? { id: withRate.id } : {}),
-      budgetId: withRate.budgetId!,
-      templateLineId: withRate.templateLineId ?? null,
+
+    const entity = await this.repo.insert({
+      ...withRate,
       savingsGoalId: savingsGoalIdForKind(
         withRate.kind,
         withRate.savingsGoalId,
       ),
-      assetId: withRate.assetId ?? null,
       accountId,
-      sourceSavingsGoalId: withRate.sourceSavingsGoalId ?? null,
-      name: withRate.name,
-      amount: withRate.amount,
-      originalAmount: withRate.originalAmount ?? null,
-      originalCurrency: withRate.originalCurrency ?? null,
-      targetCurrency: withRate.targetCurrency ?? null,
-      exchangeRate: withRate.exchangeRate ?? null,
-      kind: withRate.kind,
-      recurrence: withRate.recurrence,
-      tagIds: withRate.tagIds,
-      isManuallyAdjusted: withRate.isManuallyAdjusted ?? false,
       // The client only says "checked"; the server clock dates it, so the
       // patrimoine cutoff (checked after my last entry) never compares a
       // skewed device clock.
       checkedAt: withRate.checkedAt ? new Date().toISOString() : null,
-    };
-
-    const entity = await this.repo.insert(input);
+    });
 
     await this.budgetRecalculation.recalculate(entity.budgetId);
 

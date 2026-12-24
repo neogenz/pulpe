@@ -193,30 +193,6 @@ export class AesGcmCryptoService {
     };
   }
 
-  async prepareAmountData(
-    amount: number,
-    userId: string,
-    clientKey: Buffer,
-  ): Promise<{ amount: string }> {
-    const dek = await this.ensureUserDEK(userId, clientKey);
-    const encrypted = this.encryptAmount(amount, dek);
-    return { amount: encrypted };
-  }
-
-  async encryptOptionalAmount(
-    amount: number | null | undefined,
-    userId: string,
-    clientKey: Buffer,
-  ): Promise<string | null> {
-    if (amount == null) return null;
-    const { amount: encrypted } = await this.prepareAmountData(
-      amount,
-      userId,
-      clientKey,
-    );
-    return encrypted;
-  }
-
   /**
    * Keyed fingerprints (HMAC-SHA256, hex) for one user. The key derives from
    * the master key alone, not from the DEK: a PIN change rekeys every amount
@@ -239,17 +215,6 @@ export class AesGcmCryptoService {
     } finally {
       key.fill(0);
     }
-  }
-
-  async prepareAmountsData(
-    amounts: number[],
-    userId: string,
-    clientKey: Buffer,
-  ): Promise<Array<{ amount: string }>> {
-    const dek = await this.ensureUserDEK(userId, clientKey);
-    return amounts.map((amount) => ({
-      amount: this.encryptAmount(amount, dek),
-    }));
   }
 
   async ensureUserDEK(userId: string, clientKey: Buffer): Promise<Buffer> {

@@ -143,18 +143,14 @@ export class SupabaseTransactionImportRepository {
     if (planned.length === 0) return;
     const user = this.supabaseProvider.user;
 
-    const encrypted = await this.encryption.prepareAmountsData(
-      planned.map((entry) => entry.amount),
-      user.id,
-      user.clientKey,
-    );
-    const rows: TransactionInsert[] = planned.map((entry, index) => ({
+    const dek = await this.encryption.ensureUserDEK(user.id, user.clientKey);
+    const rows: TransactionInsert[] = planned.map((entry) => ({
       budget_id: budgetId,
       budget_line_id: entry.budgetLineId,
       // CA4: an attached Réel follows its Prévision's account, stores none.
       account_id: entry.budgetLineId === null ? defaultAccountId : null,
       name: entry.name,
-      amount: encrypted[index].amount,
+      amount: this.encryption.encryptAmount(entry.amount, dek),
       kind: entry.kind,
       transaction_date: toTransactionDate(entry.date),
       checked_at: entry.checkedAt,

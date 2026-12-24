@@ -72,21 +72,11 @@ export class CreateTransactionUseCase {
     }
 
     const input: TransactionCreateInput = {
-      id: withRate.id,
-      budgetId: withRate.budgetId,
-      budgetLineId: withRate.budgetLineId ?? null,
+      ...withRate,
       // CA4: an allocated movement follows its prévision's account, never the
       // default one, and carries no counterpart of its own.
       accountId,
       assetId,
-      name: withRate.name,
-      amount: withRate.amount,
-      originalAmount: withRate.originalAmount ?? null,
-      originalCurrency: withRate.originalCurrency ?? null,
-      targetCurrency: withRate.targetCurrency ?? null,
-      exchangeRate: withRate.exchangeRate ?? null,
-      kind: withRate.kind,
-      tagIds: withRate.tagIds,
       transactionDate: withRate.transactionDate || new Date().toISOString(),
       checkedAt:
         allocatedLine?.sourceSavingsGoalId != null

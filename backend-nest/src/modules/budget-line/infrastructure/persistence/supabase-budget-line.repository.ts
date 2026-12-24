@@ -11,7 +11,8 @@ import {
   type EncryptionPort,
 } from '@modules/encryption/domain/ports/encryption.port';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { mapCurrencyNonAmountMetadataToDb } from '@common/utils/currency-metadata.mapper';
+import { fxOrNull } from '@common/utils/currency-metadata.mapper';
+import { definedOnly, encryptMoneyColumns } from '@common/utils/row-encoders';
 import { throwIfLineWriteRefused } from '@common/utils/line-link';
 import { parseRpcPayload } from '@common/utils/rpc-payload';
 import { throwIfRetryableConflict } from '@common/utils/postgres-conflict';
@@ -43,7 +44,6 @@ import {
   createBudgetLineSpreadListSchema,
   SPREAD_GROUP_EXISTS_RPC_MESSAGE,
   SPREAD_SOURCE_UNAVAILABLE_RPC_MESSAGE,
-  type CreateBudgetLineSpreadItem,
 } from './schemas/rpc-payload.schemas';
 import { SpreadGroupAlreadyExistsError } from '../../domain/spread-group-conflict.error';
 import { SavingsWithdrawalPairExistsError } from '../../domain/savings-withdrawal-conflict.error';
@@ -373,31 +373,20 @@ export class SupabaseBudgetLineRepository {
   private async toSpreadRpcLine(
     input: BudgetLineCreateInput,
     user: AuthenticatedUser,
-  ): Promise<CreateBudgetLineSpreadItem> {
-    const { amount } = await this.encryption.prepareAmountData(
-      input.amount,
-      user.id,
-      user.clientKey,
-    );
-    const originalAmount = await this.encryption.encryptOptionalAmount(
-      input.originalAmount,
-      user.id,
-      user.clientKey,
-    );
-
+  ) {
     return {
       budget_id: input.budgetId,
       name: input.name,
-      amount,
       kind: input.kind,
       recurrence: input.recurrence,
       savings_goal_id: input.savingsGoalId ?? null,
       asset_id: input.assetId ?? null,
       account_id: input.accountId ?? null,
-      original_amount: originalAmount,
-      original_currency: input.originalCurrency ?? null,
-      target_currency: input.targetCurrency ?? null,
-      exchange_rate: input.exchangeRate ?? null,
+      ...(await encryptMoneyColumns(
+        this.encryption,
+        { amount: input.amount, ...fxOrNull(input) },
+        user,
+      )),
     };
   }
 
@@ -761,18 +750,6 @@ export class SupabaseBudgetLineRepository {
     input: BudgetLineCreateInput,
     user: AuthenticatedUser,
   ): Promise<BudgetLineInsert> {
-    const { amount: encryptedAmount } = await this.encryption.prepareAmountData(
-      input.amount,
-      user.id,
-      user.clientKey,
-    );
-
-    const encryptedOriginalAmount = await this.encryption.encryptOptionalAmount(
-      input.originalAmount,
-      user.id,
-      user.clientKey,
-    );
-
     return {
       ...(input.id ? { id: input.id } : {}),
       budget_id: input.budgetId,
@@ -784,17 +761,15 @@ export class SupabaseBudgetLineRepository {
       // le pose depuis la ligne d'objectif qu'il lit déjà pour valider le tenant.
       source_savings_goal_id: input.sourceSavingsGoalId ?? null,
       name: input.name,
-      amount: encryptedAmount,
-      original_amount: encryptedOriginalAmount,
-      ...mapCurrencyNonAmountMetadataToDb({
-        originalCurrency: input.originalCurrency,
-        targetCurrency: input.targetCurrency,
-        exchangeRate: input.exchangeRate,
-      }),
       kind: input.kind,
       recurrence: input.recurrence,
       is_manually_adjusted: input.isManuallyAdjusted ?? false,
       checked_at: input.checkedAt ?? null,
+      ...(await encryptMoneyColumns(
+        this.encryption,
+        { amount: input.amount, ...fxOrNull(input) },
+        user,
+      )),
     };
   }
 
@@ -802,64 +777,22 @@ export class SupabaseBudgetLineRepository {
     patch: BudgetLineUpdatePatch,
     user: AuthenticatedUser,
   ): Promise<BudgetLineUpdate> {
-    const updateData: BudgetLineUpdate = this.buildScalarUpdates(patch);
-
-    if (patch.amount !== undefined) {
-      const { amount } = await this.encryption.prepareAmountData(
-        patch.amount,
-        user.id,
-        user.clientKey,
-      );
-      updateData.amount = amount;
-    }
-
-    if (patch.originalAmount !== undefined) {
-      updateData.original_amount = await this.encryption.encryptOptionalAmount(
-        patch.originalAmount,
-        user.id,
-        user.clientKey,
-      );
-    }
-
-    Object.assign(
-      updateData,
-      mapCurrencyNonAmountMetadataToDb({
-        originalCurrency: patch.originalCurrency,
-        targetCurrency: patch.targetCurrency,
-        exchangeRate: patch.exchangeRate,
+    const row: BudgetLineUpdate = {
+      ...definedOnly({
+        name: patch.name,
+        kind: patch.kind,
+        recurrence: patch.recurrence,
+        template_line_id: patch.templateLineId,
+        savings_goal_id: patch.savingsGoalId,
+        asset_id: patch.assetId,
+        account_id: patch.accountId,
+        is_manually_adjusted: patch.isManuallyAdjusted,
       }),
-    );
-
-    if (Object.keys(updateData).length || patch.tagIds !== undefined) {
-      updateData.updated_at = new Date().toISOString();
+      ...(await encryptMoneyColumns(this.encryption, patch, user)),
+    };
+    if (Object.keys(row).length || patch.tagIds !== undefined) {
+      row.updated_at = new Date().toISOString();
     }
-    return updateData;
-  }
-
-  private buildScalarUpdates(patch: BudgetLineUpdatePatch): BudgetLineUpdate {
-    const updateData: BudgetLineUpdate = {};
-    if (patch.name !== undefined) updateData.name = patch.name;
-    if (patch.kind !== undefined) updateData.kind = patch.kind;
-    if (patch.recurrence !== undefined)
-      updateData.recurrence = patch.recurrence;
-    if (patch.templateLineId !== undefined) {
-      updateData.template_line_id = patch.templateLineId;
-    }
-    if (patch.savingsGoalId !== undefined) {
-      updateData.savings_goal_id = patch.savingsGoalId;
-    }
-    if (patch.assetId !== undefined) {
-      updateData.asset_id = patch.assetId;
-    }
-    if (patch.accountId !== undefined) {
-      updateData.account_id = patch.accountId;
-    }
-    if (patch.isManuallyAdjusted !== undefined) {
-      updateData.is_manually_adjusted = patch.isManuallyAdjusted;
-    }
-    if (patch.checkedAt !== undefined) {
-      updateData.checked_at = patch.checkedAt;
-    }
-    return updateData;
+    return row;
   }
 }

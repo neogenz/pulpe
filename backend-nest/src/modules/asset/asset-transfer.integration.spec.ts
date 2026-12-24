@@ -43,9 +43,6 @@ const encryption = {
   decryptAmount: (ciphertext: string) => Number(ciphertext.slice(4)),
   tryDecryptAmount: (ciphertext: string | null) =>
     ciphertext ? Number(ciphertext.slice(4)) : 0,
-  prepareAmountData: async (amount: number) => ({ amount: `enc:${amount}` }),
-  encryptOptionalAmount: async (amount: number | null | undefined) =>
-    amount == null ? null : `enc:${amount}`,
   decryptRowAmountFields: <T extends Record<string, unknown>>(row: T) => ({
     ...row,
     amount: Number(String(row.amount).slice(4)),

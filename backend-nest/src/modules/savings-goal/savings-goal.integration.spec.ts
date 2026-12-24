@@ -48,11 +48,6 @@ const encryptionStub = {
   ensureUserDEK: async () => Buffer.alloc(32),
   getDekFor: async () => Buffer.alloc(32),
   encryptAmount: (amount: number) => `enc:${amount}`,
-  encryptOptionalAmount: async (amount: number | null | undefined) =>
-    amount == null ? null : `enc:${amount}`,
-  prepareAmountData: async (amount: number) => ({ amount: `enc:${amount}` }),
-  prepareAmountsData: async (amounts: number[]) =>
-    amounts.map((amount) => ({ amount: `enc:${amount}` })),
   tryDecryptAmount: (
     cipher: string | null,
     _dek: Buffer,

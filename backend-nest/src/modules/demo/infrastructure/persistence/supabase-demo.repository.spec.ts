@@ -23,10 +23,6 @@ function buildMockEncryption(): EncryptionPort {
     },
     decryptRowAmountFields: (row: unknown) =>
       ({ ...(row as object), amount: 0, original_amount: null }) as unknown,
-    prepareAmountData: async (n: number) => ({ amount: `enc-${n}` }),
-    prepareAmountsData: async (amounts: number[]) =>
-      amounts.map((n) => ({ amount: `enc-${n}` })),
-    encryptOptionalAmount: async () => null,
   } as unknown as EncryptionPort;
 }
 

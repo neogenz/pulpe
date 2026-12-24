@@ -1,10 +1,11 @@
 import type {
   BudgetLine as BudgetLineApi,
+  BudgetLineCreate,
+  BudgetLineUpdate as BudgetLineUpdateApi,
   BudgetPeriod,
-  SupportedCurrency,
 } from 'pulpe-shared';
+import type { ClearableFx } from '@common/utils/currency-metadata.mapper';
 import type {
-  Database,
   Tables,
   TablesInsert,
   TablesUpdate,
@@ -13,10 +14,6 @@ import type {
 export type BudgetLineRow = Tables<'budget_line'>;
 export type BudgetLineInsert = TablesInsert<'budget_line'>;
 export type BudgetLineUpdate = TablesUpdate<'budget_line'>;
-
-type TransactionKind = Database['public']['Enums']['transaction_kind'];
-type TransactionRecurrence =
-  Database['public']['Enums']['transaction_recurrence'];
 
 /**
  * The API shape itself, decrypted by the repository: controllers send it as is.
@@ -79,55 +76,12 @@ export interface SavingsWithdrawalPairInputs {
  */
 export type SavingsWithdrawalDeleteScope = 'pair' | 'repayment';
 
-/**
- * Repo write input for inserts. Plain numbers — repo encrypts internally.
- */
-export interface BudgetLineCreateInput {
-  id?: string;
-  budgetId: string;
-  templateLineId?: string | null;
-  savingsGoalId?: string | null;
-  assetId?: string | null;
-  accountId?: string | null;
-  /**
-   * Objectif source d'un retrait planifié. Seul l'identifiant est écrit : le
-   * nom instantané est posé par le trigger qui valide déjà le tenant, donc les
-   * deux ne peuvent pas diverger.
-   */
-  sourceSavingsGoalId?: string | null;
-  name: string;
-  amount: number;
-  originalAmount?: number | null;
-  originalCurrency?: SupportedCurrency | null;
-  targetCurrency?: SupportedCurrency | null;
-  exchangeRate?: number | null;
-  kind: TransactionKind;
-  recurrence: TransactionRecurrence;
-  tagIds?: string[];
-  isManuallyAdjusted?: boolean;
-  checkedAt?: string | null;
-}
+/** The API's own create shape, plain amounts: the repository encrypts them. */
+export type BudgetLineCreateInput = ClearableFx<
+  Omit<BudgetLineCreate, 'isManuallyAdjusted'>
+> & { isManuallyAdjusted?: boolean };
 
-/**
- * Repo write patch for partial updates. Plain numbers — repo encrypts internally.
- *
- * Currency metadata fields use `undefined` to mean "do not touch", `null` to mean "clear".
- */
-export interface BudgetLineUpdatePatch {
-  name?: string;
-  amount?: number;
-  originalAmount?: number | null;
-  originalCurrency?: SupportedCurrency | null;
-  targetCurrency?: SupportedCurrency | null;
-  exchangeRate?: number | null;
-  kind?: TransactionKind;
-  recurrence?: TransactionRecurrence;
-  templateLineId?: string | null;
-  savingsGoalId?: string | null;
-  assetId?: string | null;
-  accountId?: string | null;
-  /** présent = remplace l'ensemble des tags ; absent = ne touche pas */
-  tagIds?: string[];
-  isManuallyAdjusted?: boolean;
-  checkedAt?: string | null;
-}
+/** An absent key leaves the column alone, null clears it. */
+export type BudgetLineUpdatePatch = ClearableFx<
+  Omit<BudgetLineUpdateApi, 'id'>
+>;

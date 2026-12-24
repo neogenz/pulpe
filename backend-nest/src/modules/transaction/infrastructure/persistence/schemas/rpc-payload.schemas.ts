@@ -48,10 +48,6 @@ export const createSavingsGoalWithdrawalPayloadSchema = z
   })
   .strict();
 
-export type CreateSavingsGoalWithdrawalPayload = z.infer<
-  typeof createSavingsGoalWithdrawalPayloadSchema
->;
-
 /**
  * Patch partiel : `jsonb_populate_record` part de la ligne existante, donc une
  * clé absente laisse la valeur en place. `budget_line_id` reste hors du patch :
@@ -73,7 +69,3 @@ export const updateSavingsGoalWithdrawalPayloadSchema = z
     checked_at: z.iso.datetime({ offset: true }).nullable().optional(),
   })
   .strict();
-
-export type UpdateSavingsGoalWithdrawalPayload = z.infer<
-  typeof updateSavingsGoalWithdrawalPayloadSchema
->;

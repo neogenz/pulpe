@@ -29,9 +29,8 @@ function setup(insertError: { code: string } | null = null) {
   const insert = mock(async (_rows: unknown[]) => ({ error: insertError }));
   const client = { from: mock(() => ({ insert })) };
   const encryption = {
-    prepareAmountsData: mock(async (amounts: number[]) =>
-      amounts.map((amount) => ({ amount: `enc(${amount})` })),
-    ),
+    ensureUserDEK: mock(async () => Buffer.from('dek')),
+    encryptAmount: mock((amount: number) => `enc(${amount})`),
     fingerprints: mock(() => []),
   };
   const repo = new SupabaseTransactionImportRepository(
@@ -62,8 +61,7 @@ describe('SupabaseTransactionImportRepository.insertAll', () => {
       COMPTE_COURANT_ID,
     );
 
-    expect(encryption.prepareAmountsData).toHaveBeenCalledWith(
-      [12.5, 5200],
+    expect(encryption.ensureUserDEK).toHaveBeenCalledWith(
       'user-1',
       user.clientKey,
     );

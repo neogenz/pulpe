@@ -1,10 +1,12 @@
 import type {
   BudgetPeriod,
-  SupportedCurrency,
   Transaction as TransactionApi,
+  TransactionCreate,
+  TransactionKind,
+  TransactionUpdate as TransactionUpdateApi,
 } from 'pulpe-shared';
+import type { ClearableFx } from '@common/utils/currency-metadata.mapper';
 import type {
-  Database,
   Tables,
   TablesInsert,
   TablesUpdate,
@@ -13,8 +15,6 @@ import type {
 export type TransactionRow = Tables<'transaction'>;
 export type TransactionInsert = TablesInsert<'transaction'>;
 export type TransactionUpdate = TablesUpdate<'transaction'>;
-
-type TransactionKind = Database['public']['Enums']['transaction_kind'];
 
 /**
  * The API shape itself, decrypted by the repository: controllers send it as is.
@@ -42,25 +42,11 @@ export type SpreadSourceTransaction = Omit<Transaction, 'tagIds'> &
     userId: string;
   };
 
-/**
- * Repo write input for inserts. Plain numbers — repo encrypts internally.
- */
-export interface TransactionCreateInput {
-  id?: string;
-  budgetId: string;
-  budgetLineId?: string | null;
-  accountId?: string | null;
-  assetId?: string | null;
-  name: string;
-  amount: number;
-  originalAmount?: number | null;
-  originalCurrency?: SupportedCurrency | null;
-  targetCurrency?: SupportedCurrency | null;
-  exchangeRate?: number | null;
-  kind: TransactionKind;
-  tagIds?: string[];
+/** The API's own create shape once the server has dated and linked the movement; the repository encrypts the amounts. */
+export type TransactionCreateInput = ClearableFx<
+  Omit<TransactionCreate, 'transactionDate' | 'sourceSavingsGoalId'>
+> & {
   transactionDate: string;
-  checkedAt?: string | null;
   /**
    * Objectif d'épargne d'origine (PUL-329). Présent = l'insertion passe par la
    * RPC atomique qui prélève le stock, pas par l'INSERT ordinaire. Le nom
@@ -68,28 +54,10 @@ export interface TransactionCreateInput {
    * nom fourni par l'appelant serait déjà périmé.
    */
   sourceSavingsGoalId?: string | null;
-}
+};
 
-/**
- * Repo write patch for partial updates. Plain numbers — repo encrypts internally.
- *
- * Currency metadata fields use `undefined` to mean "do not touch", `null` to mean "clear".
- */
-export interface TransactionUpdatePatch {
-  accountId?: string | null;
-  assetId?: string | null;
-  name?: string;
-  amount?: number;
-  originalAmount?: number | null;
-  originalCurrency?: SupportedCurrency | null;
-  targetCurrency?: SupportedCurrency | null;
-  exchangeRate?: number | null;
-  kind?: TransactionKind;
-  /** présent = remplace l'ensemble des tags ; absent = ne touche pas */
-  tagIds?: string[];
-  transactionDate?: string;
-  checkedAt?: string | null;
-}
+/** An absent key leaves the column alone, null clears it. */
+export type TransactionUpdatePatch = ClearableFx<TransactionUpdateApi>;
 
 /**
  * L'état d'une transaction juste avant qu'on l'édite ou la supprime (PUL-329).

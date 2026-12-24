@@ -96,30 +96,12 @@ export class UpdateTransactionUseCase {
 
     await this.#assertAccountChoice(id, dto.accountId, context);
 
-    const withRate = await this.currencyService.overrideExchangeRate(dto);
-
+    const { accountId, assetId, ...fields } =
+      await this.currencyService.overrideExchangeRate(dto);
     const patch: TransactionUpdatePatch = {
-      ...accountPatch(withRate.accountId, context),
-      ...assetPatch(withRate, context),
-      ...(withRate.amount !== undefined && { amount: withRate.amount }),
-      ...(withRate.name !== undefined && { name: withRate.name }),
-      ...(withRate.kind !== undefined && { kind: withRate.kind }),
-      ...(withRate.transactionDate !== undefined && {
-        transactionDate: withRate.transactionDate,
-      }),
-      ...(withRate.tagIds !== undefined && { tagIds: withRate.tagIds }),
-      ...(withRate.originalAmount !== undefined && {
-        originalAmount: withRate.originalAmount,
-      }),
-      ...(withRate.originalCurrency !== undefined && {
-        originalCurrency: withRate.originalCurrency,
-      }),
-      ...(withRate.targetCurrency !== undefined && {
-        targetCurrency: withRate.targetCurrency,
-      }),
-      ...(withRate.exchangeRate !== undefined && {
-        exchangeRate: withRate.exchangeRate,
-      }),
+      ...fields,
+      ...accountPatch(accountId, context),
+      ...assetPatch({ kind: fields.kind, assetId }, context),
     };
 
     if (

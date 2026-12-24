@@ -150,11 +150,8 @@ describe('Savings withdrawal pair — constraint seams (local Supabase)', () => 
     // The seams under test never depend on real crypto: amounts are opaque
     // ciphertexts to Postgres, and decryption is stubbed to a constant.
     const encryptionStub = {
-      prepareAmountData: async (amount: number) => ({
-        amount: `enc-${amount}`,
-      }),
-      encryptOptionalAmount: async (amount: number | null | undefined) =>
-        amount == null ? null : `enc-${amount}`,
+      ensureUserDEK: async () => Buffer.alloc(32),
+      encryptAmount: (amount: number) => `enc-${amount}`,
       getDekFor: async () => Buffer.alloc(32),
       decryptRowAmountFields: (row: Record<string, unknown>) => ({
         ...row,

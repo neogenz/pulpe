@@ -75,6 +75,7 @@ function updateUseCaseFor(user: SeededGoal['user']): {
     },
   } as unknown as AuthenticatedSupabaseProvider;
   const encryption = {
+    ensureUserDEK: async () => Buffer.alloc(32),
     getDekFor: async () => Buffer.alloc(32),
     tryDecryptAmount: (
       ciphertext: string | null,

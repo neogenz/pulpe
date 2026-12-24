@@ -14,7 +14,8 @@ import {
   type EncryptionPort,
 } from '@modules/encryption/domain/ports/encryption.port';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { mapCurrencyNonAmountMetadataToDb } from '@common/utils/currency-metadata.mapper';
+import { fxOrNull } from '@common/utils/currency-metadata.mapper';
+import { definedOnly, encryptMoneyColumns } from '@common/utils/row-encoders';
 import {
   toTransaction,
   toTransactionWithoutTags,
@@ -42,14 +43,11 @@ import type {
   TransactionMutationContext,
   TransactionSearchCriteria,
 } from '../../domain/transaction.entity';
-import type { Database } from '../../../../types/database.types';
 import {
   createSavingsGoalWithdrawalPayloadSchema,
   updateSavingsGoalWithdrawalPayloadSchema,
 } from './schemas/rpc-payload.schemas';
 import { mapWithdrawalRpcError } from './savings-goal-withdrawal-rpc.errors';
-
-type TransactionKind = Database['public']['Enums']['transaction_kind'];
 
 /** Embed junction rows so every read maps to Transaction.tagIds in one query. */
 const TRANSACTION_WITH_TAGS_SELECT = '*, transaction_tag(tag_id)';
@@ -518,24 +516,14 @@ export class SupabaseTransactionRepository {
     expectedRevision: number,
   ): Promise<Transaction> {
     const user = this.supabaseProvider.user;
-    const insertRow = await this.toInsertRow(input, user);
+    // The RPC takes no counterpart account, and its strict payload refuses the key.
+    const { asset_id: _assetId, ...insertRow } = await this.toInsertRow(
+      input,
+      user,
+    );
     const payload = parseRpcPayload(
       createSavingsGoalWithdrawalPayloadSchema,
-      {
-        ...(insertRow.id ? { id: insertRow.id } : {}),
-        budget_id: insertRow.budget_id,
-        budget_line_id: insertRow.budget_line_id ?? null,
-        account_id: insertRow.account_id ?? null,
-        name: insertRow.name,
-        amount: insertRow.amount,
-        original_amount: insertRow.original_amount ?? null,
-        original_currency: insertRow.original_currency ?? null,
-        target_currency: insertRow.target_currency ?? null,
-        exchange_rate: insertRow.exchange_rate ?? null,
-        kind: insertRow.kind,
-        transaction_date: insertRow.transaction_date,
-        checked_at: insertRow.checked_at ?? null,
-      },
+      insertRow,
       ERROR_DEFINITIONS.TRANSACTION_CREATE_FAILED,
       { operation: 'createSavingsGoalWithdrawal' },
     );
@@ -1037,18 +1025,6 @@ export class SupabaseTransactionRepository {
     input: TransactionCreateInput,
     user: AuthenticatedUser,
   ): Promise<TransactionInsert> {
-    const { amount: encryptedAmount } = await this.encryption.prepareAmountData(
-      input.amount,
-      user.id,
-      user.clientKey,
-    );
-
-    const encryptedOriginalAmount = await this.encryption.encryptOptionalAmount(
-      input.originalAmount,
-      user.id,
-      user.clientKey,
-    );
-
     return {
       ...(input.id ? { id: input.id } : {}),
       budget_id: input.budgetId,
@@ -1056,16 +1032,14 @@ export class SupabaseTransactionRepository {
       account_id: input.accountId ?? null,
       asset_id: input.assetId ?? null,
       name: input.name,
-      amount: encryptedAmount,
-      original_amount: encryptedOriginalAmount,
-      kind: input.kind as TransactionKind,
+      kind: input.kind,
       transaction_date: input.transactionDate,
       checked_at: input.checkedAt ?? null,
-      ...mapCurrencyNonAmountMetadataToDb({
-        originalCurrency: input.originalCurrency,
-        targetCurrency: input.targetCurrency,
-        exchangeRate: input.exchangeRate,
-      }),
+      ...(await encryptMoneyColumns(
+        this.encryption,
+        { amount: input.amount, ...fxOrNull(input) },
+        user,
+      )),
     };
   }
 
@@ -1073,51 +1047,20 @@ export class SupabaseTransactionRepository {
     patch: TransactionUpdatePatch,
     user: AuthenticatedUser,
   ): Promise<TransactionUpdate> {
-    const updateData: TransactionUpdate = this.buildScalarUpdates(patch);
-
-    if (patch.amount !== undefined) {
-      const { amount } = await this.encryption.prepareAmountData(
-        patch.amount,
-        user.id,
-        user.clientKey,
-      );
-      updateData.amount = amount;
-    }
-
-    if (patch.originalAmount !== undefined) {
-      updateData.original_amount = await this.encryption.encryptOptionalAmount(
-        patch.originalAmount,
-        user.id,
-        user.clientKey,
-      );
-    }
-
-    Object.assign(
-      updateData,
-      mapCurrencyNonAmountMetadataToDb({
-        originalCurrency: patch.originalCurrency,
-        targetCurrency: patch.targetCurrency,
-        exchangeRate: patch.exchangeRate,
+    const row: TransactionUpdate = {
+      ...definedOnly({
+        name: patch.name,
+        account_id: patch.accountId,
+        asset_id: patch.assetId,
+        kind: patch.kind,
+        transaction_date: patch.transactionDate,
       }),
-    );
-
-    if (Object.keys(updateData).length || patch.tagIds !== undefined) {
-      updateData.updated_at = new Date().toISOString();
+      ...(await encryptMoneyColumns(this.encryption, patch, user)),
+    };
+    if (Object.keys(row).length || patch.tagIds !== undefined) {
+      row.updated_at = new Date().toISOString();
     }
-    return updateData;
-  }
-
-  private buildScalarUpdates(patch: TransactionUpdatePatch): TransactionUpdate {
-    const updateData: TransactionUpdate = {};
-    if (patch.name !== undefined) updateData.name = patch.name;
-    if (patch.accountId !== undefined) updateData.account_id = patch.accountId;
-    if (patch.assetId !== undefined) updateData.asset_id = patch.assetId;
-    if (patch.kind !== undefined)
-      updateData.kind = patch.kind as TransactionKind;
-    if (patch.transactionDate !== undefined)
-      updateData.transaction_date = patch.transactionDate;
-    if (patch.checkedAt !== undefined) updateData.checked_at = patch.checkedAt;
-    return updateData;
+    return row;
   }
 }
 

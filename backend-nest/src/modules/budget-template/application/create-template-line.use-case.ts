@@ -11,9 +11,11 @@ import {
   assertAccountChoice,
   assertCounterpartChoice,
 } from '@common/utils/side-accounts';
-import { savingsGoalIdForKind } from '@common/utils/savings-goal-link';
 import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
-import type { TemplateLine } from '../domain/budget-template.entity';
+import {
+  toTemplateLineCreateInput,
+  type TemplateLine,
+} from '../domain/budget-template.entity';
 
 @Injectable()
 export class CreateTemplateLineUseCase {
@@ -56,22 +58,7 @@ export class CreateTemplateLineUseCase {
 
     const line = await this.repo.insertLine({
       templateId,
-      savingsGoalId: savingsGoalIdForKind(
-        validated.kind,
-        validated.savingsGoalId,
-      ),
-      assetId: validated.assetId,
-      accountId: validated.accountId,
-      name: validated.name,
-      amount: validated.amount,
-      originalAmount: validated.originalAmount,
-      originalCurrency: validated.originalCurrency,
-      targetCurrency: validated.targetCurrency,
-      exchangeRate: validated.exchangeRate,
-      kind: validated.kind,
-      recurrence: validated.recurrence,
-      description: validated.description,
-      tagIds: validated.tagIds,
+      ...toTemplateLineCreateInput(validated),
     });
 
     this.logger.info(

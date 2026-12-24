@@ -67,9 +67,6 @@ const encryptionStub = {
   getDekFor: async () => Buffer.alloc(32),
   getUserDEK: async () => Buffer.alloc(32),
   encryptAmount: (amount: number) => encrypt(amount),
-  prepareAmountData: async (amount: number) => ({ amount: encrypt(amount) }),
-  encryptOptionalAmount: async (amount: number | null | undefined) =>
-    amount == null ? null : encrypt(amount),
   decryptAmount: (cipher: string) => {
     if (!cipher.startsWith(CIPHER_PREFIX)) throw new Error('bad ciphertext');
     return Number(cipher.slice(CIPHER_PREFIX.length));

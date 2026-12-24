@@ -52,9 +52,6 @@ function createMockEncryption(): EncryptionPort {
       amount: 50,
       original_amount: null,
     })),
-    prepareAmountData: jest.fn().mockResolvedValue({ amount: 'encrypted' }),
-    prepareAmountsData: jest.fn().mockResolvedValue([{ amount: 'encrypted' }]),
-    encryptOptionalAmount: jest.fn().mockResolvedValue(null),
   } as unknown as EncryptionPort;
 }
 

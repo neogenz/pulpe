@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
-import { fxOrNull } from '@common/utils/currency-metadata.mapper';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
 import { BudgetTemplateInvariants } from '../domain/budget-template.invariants';
-import type { TemplateWithLines } from '../domain/budget-template.entity';
+import {
+  toTemplateLineCreateInput,
+  type TemplateWithLines,
+} from '../domain/budget-template.entity';
 
 /**
  * Copies a template and every line, tags included, under a new name. The copy
@@ -45,7 +47,7 @@ export class DuplicateTemplateUseCase {
           createdAt: _createdAt,
           updatedAt: _updatedAt,
           ...line
-        }) => ({ ...line, ...fxOrNull(line) }),
+        }) => toTemplateLineCreateInput(line),
       ),
     });
     const lines = await this.repo.findLinesByTemplateId(template.id);

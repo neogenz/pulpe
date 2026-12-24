@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { throwIfLineWriteRefused } from './line-link';
+import { linkPatchForKind, throwIfLineWriteRefused } from './line-link';
 
 const answerTo = (
   error: unknown,
@@ -63,4 +63,29 @@ describe('throwIfLineWriteRefused', () => {
       expect(answerTo(error, duplicate)).toBe('left to the caller');
     },
   );
+});
+
+describe('linkPatchForKind', () => {
+  it('names no link when the patch changes neither the kind nor a link', () => {
+    expect(linkPatchForKind({}, 'expense')).toStrictEqual({});
+  });
+
+  it('keeps the links the client set on a line that may carry them', () => {
+    const links = { savingsGoalId: 'goal-1', assetId: 'asset-1' };
+
+    expect(linkPatchForKind(links, 'saving')).toStrictEqual(links);
+  });
+
+  it('clears both links when the line stops being a saving', () => {
+    expect(linkPatchForKind({ kind: 'expense' }, 'saving')).toStrictEqual({
+      savingsGoalId: null,
+      assetId: null,
+    });
+  });
+
+  it('refuses a goal on a line that is not a saving', () => {
+    expect(
+      linkPatchForKind({ savingsGoalId: 'goal-1' }, 'income'),
+    ).toStrictEqual({ savingsGoalId: null });
+  });
 });

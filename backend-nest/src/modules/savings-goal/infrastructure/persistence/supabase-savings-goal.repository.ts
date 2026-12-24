@@ -37,9 +37,9 @@ import {
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
   fxOrNull,
-  mapCurrencyNonAmountMetadataToDb,
   parseCurrency,
 } from '@common/utils/currency-metadata.mapper';
+import { definedOnly, encryptAmounts } from '@common/utils/row-encoders';
 import {
   toBudgetLineWithoutTags,
   toTransaction,
@@ -71,8 +71,6 @@ import {
   reconcileSavingsGoalTargetDateResponseSchema,
   savingsGoalDeletionImpactRpcSchema,
   savingsGoalDeletionResultRpcSchema,
-  type ApplySavingsGoalPlanLine,
-  type ApplySavingsGoalPlanWithdrawal,
   type SavingsGoalDeletionImpactRpc,
 } from './schemas/rpc-payload.schemas';
 
@@ -740,21 +738,30 @@ export class SupabaseSavingsGoalRepository {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
 
-    const lineUpdates = await Promise.all(
-      monthAdjustments.map((adjustment) =>
-        this.toPlanRpcLine(adjustment, user),
-      ),
+    const encryptionKey = await this.encryption.ensureUserDEK(
+      user.id,
+      user.clientKey,
+    );
+    const lineUpdates = monthAdjustments.map(({ budgetLineId, amount }) => ({
+      budget_line_id: budgetLineId,
+      amount: this.encryption.encryptAmount(amount, encryptionKey),
+    }));
+    const planWithdrawalUpdates = planWithdrawalAdjustments.map(
+      ({ month, year, amount, destination }) => ({
+        month,
+        year,
+        amount:
+          amount === 0
+            ? null
+            : this.encryption.encryptAmount(-amount, encryptionKey),
+        destination: destination ?? 'goal_only',
+      }),
     );
     const linePayload = parseRpcPayload(
       applySavingsGoalPlanLineListSchema,
       lineUpdates,
       ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_APPLY_FAILED,
       { operation: 'applySavingsGoalPlan' },
-    );
-    const planWithdrawalUpdates = await Promise.all(
-      planWithdrawalAdjustments.map((adjustment) =>
-        this.toPlanWithdrawalRpcItem(adjustment, user),
-      ),
     );
     const planWithdrawalPayload = parseRpcPayload(
       applySavingsGoalPlanWithdrawalListSchema,
@@ -902,43 +909,6 @@ export class SupabaseSavingsGoalRepository {
       error?.message?.includes(message),
     );
     return queryFailed(refusal ? raised[refusal] : fallback, error, context);
-  }
-
-  private async toPlanRpcLine(
-    adjustment: SavingsGoalPlanMonthAdjustment,
-    user: AuthenticatedUser,
-  ): Promise<ApplySavingsGoalPlanLine> {
-    const { amount } = await this.encryption.prepareAmountData(
-      adjustment.amount,
-      user.id,
-      user.clientKey,
-    );
-    return { budget_line_id: adjustment.budgetLineId, amount };
-  }
-
-  private async toPlanWithdrawalRpcItem(
-    adjustment: SavingsGoalPlanWithdrawalAdjustment,
-    user: AuthenticatedUser,
-  ): Promise<ApplySavingsGoalPlanWithdrawal> {
-    if (adjustment.amount === 0) {
-      return {
-        month: adjustment.month,
-        year: adjustment.year,
-        amount: null,
-        destination: adjustment.destination ?? 'goal_only',
-      };
-    }
-    const { amount } = await this.encryption.prepareAmountData(
-      -adjustment.amount,
-      user.id,
-      user.clientKey,
-    );
-    return {
-      month: adjustment.month,
-      year: adjustment.year,
-      amount,
-      destination: adjustment.destination ?? 'goal_only',
-    };
   }
 
   /** This route has always answered null FX fields and no savings source key. */
@@ -1273,36 +1243,24 @@ export class SupabaseSavingsGoalRepository {
     input: SavingsGoalCreateInput,
     user: AuthenticatedUser,
   ): Promise<SavingsGoalInsert> {
-    const targetAmount = await this.encryption.encryptOptionalAmount(
-      input.targetAmount,
-      user.id,
-      user.clientKey,
-    );
-    const originalTargetAmount = await this.encryption.encryptOptionalAmount(
-      input.originalTargetAmount,
-      user.id,
-      user.clientKey,
-    );
-    const initialAmount = await this.encryption.encryptOptionalAmount(
-      input.initialAmount,
-      user.id,
-      user.clientKey,
-    );
-
     return {
       user_id: user.id,
       name: input.name,
       start_date: input.startDate ?? null,
-      target_amount: targetAmount,
-      original_target_amount: originalTargetAmount,
-      initial_amount: initialAmount,
       target_date: input.targetDate ?? null,
       status: input.status,
-      ...mapCurrencyNonAmountMetadataToDb({
-        originalCurrency: input.originalCurrency,
-        targetCurrency: input.targetCurrency,
-        exchangeRate: input.exchangeRate,
-      }),
+      original_currency: input.originalCurrency,
+      target_currency: input.targetCurrency,
+      exchange_rate: input.exchangeRate,
+      ...(await encryptAmounts(
+        this.encryption,
+        {
+          target_amount: input.targetAmount ?? null,
+          original_target_amount: input.originalTargetAmount ?? null,
+          initial_amount: input.initialAmount ?? null,
+        },
+        user,
+      )),
     };
   }
 
@@ -1310,59 +1268,35 @@ export class SupabaseSavingsGoalRepository {
     patch: SavingsGoalUpdatePatch,
     user: AuthenticatedUser,
   ): Promise<Partial<SavingsGoalInsert>> {
-    const updateData: Partial<SavingsGoalInsert> = {};
-    if (patch.name !== undefined) updateData.name = patch.name;
-    if (patch.startDate !== undefined) updateData.start_date = patch.startDate;
-    if (patch.targetDate !== undefined)
-      updateData.target_date = patch.targetDate;
-    if (patch.status !== undefined) updateData.status = patch.status;
-
-    if (patch.targetAmount !== undefined) {
-      const dek = await this.encryption.ensureUserDEK(user.id, user.clientKey);
-      updateData.target_amount =
-        patch.targetAmount == null
-          ? null
-          : this.encryption.encryptAmount(patch.targetAmount, dek);
-    }
-
-    if (
-      patch.targetAmount !== null &&
-      patch.originalTargetAmount !== undefined
-    ) {
-      updateData.original_target_amount =
-        await this.encryption.encryptOptionalAmount(
-          patch.originalTargetAmount,
-          user.id,
-          user.clientKey,
-        );
-    }
-
-    if (patch.initialAmount !== undefined) {
-      updateData.initial_amount = await this.encryption.encryptOptionalAmount(
-        patch.initialAmount,
-        user.id,
-        user.clientKey,
-      );
-    }
-
-    if (patch.targetAmount === null) {
-      Object.assign(updateData, {
-        original_target_amount: null,
-        original_currency: null,
-        target_currency: null,
-        exchange_rate: null,
-      });
-    } else {
-      Object.assign(
-        updateData,
-        mapCurrencyNonAmountMetadataToDb({
-          originalCurrency: patch.originalCurrency,
-          targetCurrency: patch.targetCurrency,
-          exchangeRate: patch.exchangeRate,
-        }),
-      );
-    }
-
-    return updateData;
+    // A goal without a target keeps no trace of the currency it was typed in.
+    const fx =
+      patch.targetAmount === null
+        ? {
+            originalTargetAmount: null,
+            originalCurrency: null,
+            targetCurrency: null,
+            exchangeRate: null,
+          }
+        : patch;
+    return {
+      ...definedOnly({
+        name: patch.name,
+        start_date: patch.startDate,
+        target_date: patch.targetDate,
+        status: patch.status,
+        original_currency: fx.originalCurrency,
+        target_currency: fx.targetCurrency,
+        exchange_rate: fx.exchangeRate,
+      }),
+      ...(await encryptAmounts(
+        this.encryption,
+        {
+          target_amount: patch.targetAmount,
+          original_target_amount: fx.originalTargetAmount,
+          initial_amount: patch.initialAmount,
+        },
+        user,
+      )),
+    };
   }
 }

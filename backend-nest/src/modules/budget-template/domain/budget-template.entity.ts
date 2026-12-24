@@ -1,26 +1,23 @@
 import type {
   BudgetTemplate,
-  SupportedCurrency,
   TemplateLine as TemplateLineApi,
+  TemplateLineCreateWithoutTemplateId,
   TemplateLinesPropagationSummary,
+  TemplateLineUpdate,
 } from 'pulpe-shared';
-import type {
-  Database,
-  Tables,
-  TablesInsert,
-} from '../../../types/database.types';
+import {
+  type ClearableFx,
+  type Fx,
+  fxOrNull,
+} from '@common/utils/currency-metadata.mapper';
+import { savingsGoalIdForKind } from '@common/utils/savings-goal-link';
+import type { Tables } from '../../../types/database.types';
 
 export type TemplateRow = Tables<'template'>;
 
 export type TemplateLineRow = Tables<'template_line'>;
-export type TemplateLineInsert = TablesInsert<'template_line'>;
 
 export type MonthlyBudgetRow = Tables<'monthly_budget'>;
-
-export type TransactionKindEnum =
-  Database['public']['Enums']['transaction_kind'];
-export type TransactionRecurrenceEnum =
-  Database['public']['Enums']['transaction_recurrence'];
 
 export type { BudgetTemplate };
 
@@ -32,56 +29,31 @@ export type TemplateLine = TemplateLineApi &
   Required<Pick<TemplateLineApi, 'accountId' | 'tagIds'>>;
 
 /**
- * Repo write patch for partial template updates.
+ * A new line in plain amounts, the repository encrypts them. The four FX fields
+ * are required: the strict `create_template_with_lines` payload refuses a
+ * missing key.
  */
-export interface BudgetTemplateUpdatePatch {
-  name?: string;
-  description?: string | null;
-  isDefault?: boolean;
+export type TemplateLineCreateInput = Omit<
+  TemplateLineCreateWithoutTemplateId,
+  keyof Fx
+> &
+  Required<Fx>;
+
+/** A goal only lives on a saving line; what the client left out is stored as null. */
+export function toTemplateLineCreateInput(
+  line: ClearableFx<TemplateLineCreateWithoutTemplateId>,
+): TemplateLineCreateInput {
+  return {
+    ...line,
+    ...fxOrNull(line),
+    savingsGoalId: savingsGoalIdForKind(line.kind, line.savingsGoalId),
+    assetId: line.assetId ?? null,
+    accountId: line.accountId ?? null,
+  };
 }
 
-/**
- * Repo write input for individual template line inserts. Plain numbers — repo encrypts internally.
- */
-export interface TemplateLineCreateInput {
-  templateId: string;
-  savingsGoalId?: string | null;
-  assetId?: string | null;
-  accountId?: string | null;
-  name: string;
-  amount: number;
-  originalAmount?: number | null;
-  originalCurrency?: SupportedCurrency | null;
-  targetCurrency?: SupportedCurrency | null;
-  exchangeRate?: number | null;
-  kind: TransactionKindEnum;
-  recurrence: TransactionRecurrenceEnum;
-  description: string;
-  /** PUL-18 — tags to attach to the line. Absent/empty = no tags. */
-  tagIds?: string[];
-}
-
-/**
- * Repo write patch for partial template-line updates. Plain numbers — repo encrypts internally.
- *
- * Currency metadata fields use `undefined` to mean "do not touch", `null` to mean "clear".
- */
-export interface TemplateLineUpdatePatch {
-  name?: string;
-  amount?: number;
-  savingsGoalId?: string | null;
-  assetId?: string | null;
-  accountId?: string | null;
-  originalAmount?: number | null;
-  originalCurrency?: SupportedCurrency | null;
-  targetCurrency?: SupportedCurrency | null;
-  exchangeRate?: number | null;
-  kind?: TransactionKindEnum;
-  recurrence?: TransactionRecurrenceEnum;
-  description?: string;
-  /** PUL-18 — present replaces the line's exact tag set; absent leaves tags untouched. */
-  tagIds?: string[];
-}
+/** An absent key leaves the column alone, null clears it. Present `tagIds` replace the whole set. */
+export type TemplateLineUpdatePatch = ClearableFx<TemplateLineUpdate>;
 
 /**
  * Input shape for `create_template_with_lines` RPC orchestration. Plain numbers —
@@ -92,64 +64,15 @@ export interface CreateTemplateWithLinesInput {
   name: string;
   description: string | undefined;
   isDefault: boolean;
-  lines: TemplateLineRpcInput[];
+  lines: TemplateLineCreateInput[];
 }
 
-/**
- * Plain-number line shape used for both `create_template_with_lines` payloads and
- * `apply_template_line_operations` create payloads. Repo encrypts amounts internally.
- */
-export interface TemplateLineRpcInput {
-  savingsGoalId?: string | null;
-  assetId?: string | null;
-  accountId?: string | null;
-  name: string;
-  amount: number;
-  originalAmount: number | null;
-  originalCurrency: SupportedCurrency | null;
-  targetCurrency: SupportedCurrency | null;
-  exchangeRate: number | null;
-  kind: TransactionKindEnum;
-  recurrence: TransactionRecurrenceEnum;
-  description: string;
-  /** PUL-18 — tags written atomically with the template and its lines. */
-  tagIds?: string[];
-}
-
-/**
- * Plain-number patch shape for `apply_template_line_operations` updated_lines.
- * Repo encrypts amounts internally and validates the Zod RPC payload before
- * calling the RPC.
- *
- * `null` semantics: only FX-pair fields (`originalAmount`, `originalCurrency`,
- * `targetCurrency`, `exchangeRate`) accept `null` — used when caller wants to
- * clear an existing FX conversion. Core fields (`name`, `amount`, `description`,
- * `kind`, `recurrence`) reject `null` because the wire schema
- * (`templateLineUpdateSchema`) is `.optional()` only — `undefined` means
- * "preserve existing", and clearing makes no business sense for these.
- */
-export interface TemplateLineRpcUpdate {
+/** One line of `apply_template_line_operations`: a created line carries every field, an updated one what changes. */
+export type TemplateLineRpcUpdate = TemplateLineUpdatePatch & {
   id: string;
   /** Budget occurrences skipped when this line is first propagated. */
   excludedBudgetIds?: string[];
-  name?: string;
-  amount?: number;
-  savingsGoalId?: string | null;
-  assetId?: string | null;
-  accountId?: string | null;
-  originalAmount?: number | null;
-  originalCurrency?: SupportedCurrency | null;
-  targetCurrency?: SupportedCurrency | null;
-  exchangeRate?: number | null;
-  kind?: TransactionKindEnum;
-  recurrence?: TransactionRecurrenceEnum;
-  description?: string;
-  /**
-   * PUL-18 — tags stay outside the scalar JSONB and travel as dedicated pairs
-   * in the same atomic wrapper. Present replaces the set; absent preserves it.
-   */
-  tagIds?: string[];
-}
+};
 
 /**
  * Bulk operations input for the atomic scalar + tag wrapper. Both updated and
