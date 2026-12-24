@@ -32,6 +32,7 @@ env:
 - tapOn: "Prénom.*"
 - inputText: "Maestro"
 - hideKeyboard
+- assertVisible: "Maestro"
 - tapOn: "Continuer"
 
 # 3. registration

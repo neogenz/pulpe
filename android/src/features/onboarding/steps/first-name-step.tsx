@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   StyleSheet,
+  Text,
   TextInput,
   useWindowDimensions,
   View,
@@ -10,7 +11,7 @@ import { useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { heroFigureSize } from "@/core/ui/amount-field";
-import { HandNote } from "@/core/ui/hand-marks";
+import { HandArrow, HandNote } from "@/core/ui/hand-marks";
 import { useV2Colors } from "@/core/ui/scheme-colors";
 import { BRAND_TYPE, SPACING } from "@/core/ui/theme";
 
@@ -25,7 +26,9 @@ import {
 const NAME_MAX_LENGTH = 50;
 /** Room the hand note takes beside the name, which the name must leave free. */
 const NOTE_RESERVE = 96;
-const NOTE_GAP = SPACING.sm;
+/** From the name to the arrow, then from there to the words, as on the board. */
+const NOTE_GAP = 10;
+const WORDS_INSET = 25;
 
 export function FirstNameStep({ onExit }: { onExit: () => void }) {
   const theme = useTheme();
@@ -38,7 +41,13 @@ export function FirstNameStep({ onExit }: { onExit: () => void }) {
   const [nameWidth, setNameWidth] = useState(0);
   // The note is longer in English than in French: the name leaves the width it measures.
   const [noteWidth, setNoteWidth] = useState(0);
-  const reserve = Math.max(NOTE_RESERVE, noteWidth + NOTE_GAP);
+  // Not in enlarged text: the note takes half the row there, and the name would
+  // shrink nearly to the size of its words.
+  const reserve =
+    fontScale > 1 ? 0 : Math.max(NOTE_RESERVE, noteWidth + NOTE_GAP);
+  // A name too long to leave the note its room keeps the row, as on iOS. Until the
+  // name is measured, the note would show on top of its first letter.
+  const showsNote = nameWidth > 0 && nameWidth + NOTE_GAP + noteWidth <= room;
 
   const figure = BRAND_TYPE.monthFigure;
   const placeholder = t("onboarding.firstName.placeholder");
@@ -52,6 +61,15 @@ export function FirstNameStep({ onExit }: { onExit: () => void }) {
       figure.fontSize,
     ),
   );
+
+  // No line height, which cuts an accent in a field. Never the role's own undone
+  // with `undefined`: Android reads that as 0, and what is typed disappears.
+  const nameStyle = {
+    fontFamily: figure.fontFamily,
+    fontSize: size,
+    letterSpacing: (figure.letterSpacing * size) / figure.fontSize,
+    color: theme.colors.onSurface,
+  };
 
   return (
     <StepScaffold
@@ -72,9 +90,6 @@ export function FirstNameStep({ onExit }: { onExit: () => void }) {
         <TextInput
           value={state.firstName}
           onChangeText={(firstName) => updateAnswers({ firstName })}
-          onLayout={(event: LayoutChangeEvent) =>
-            setNameWidth(event.nativeEvent.layout.width)
-          }
           placeholder={placeholder}
           placeholderTextColor={v2.ink3}
           cursorColor={theme.colors.primary}
@@ -85,26 +100,38 @@ export function FirstNameStep({ onExit }: { onExit: () => void }) {
           returnKeyType="done"
           maxLength={NAME_MAX_LENGTH}
           accessibilityLabel={t("onboarding.firstName.accessibility")}
-          style={[
-            figure,
-            {
-              fontSize: size,
-              // Any line shorter than the font's own cuts an accent in a field.
-              lineHeight: undefined,
-              color: theme.colors.onSurface,
-            },
-            styles.input,
-            { maxWidth: Math.max(room - reserve, 0) || undefined },
-          ]}
+          style={[nameStyle, styles.input]}
         />
+        {/* Android sizes a field from the text it held one key earlier: the name
+            lost its first letter as it grew back, and the note stood too far from
+            it. So the field fills the row, and this copy says where the name ends. */}
+        <Text
+          testID="first-name-probe"
+          numberOfLines={1}
+          importantForAccessibility="no-hide-descendants"
+          onLayout={(event: LayoutChangeEvent) =>
+            setNameWidth(event.nativeEvent.layout.width)
+          }
+          style={[nameStyle, styles.probe]}
+        >
+          {state.firstName}
+        </Text>
         {state.firstName.trim() !== "" && (
           <View
-            style={[styles.note, { left: nameWidth + NOTE_GAP }]}
+            pointerEvents="none"
+            style={[
+              styles.note,
+              // Off screen, not unmounted: its width decides whether it fits.
+              { left: showsNote ? nameWidth + NOTE_GAP : -10000 },
+            ]}
             onLayout={(event: LayoutChangeEvent) =>
               setNoteWidth(event.nativeEvent.layout.width)
             }
           >
-            <HandNote hasArrow>{t("onboarding.firstName.note")}</HandNote>
+            <View style={styles.words}>
+              <HandNote>{t("onboarding.firstName.note")}</HandNote>
+            </View>
+            <HandArrow />
           </View>
         )}
       </View>
@@ -114,8 +141,19 @@ export function FirstNameStep({ onExit }: { onExit: () => void }) {
 
 const styles = StyleSheet.create({
   // Four more than the fields' gutter: the name lines up with the question.
-  name: { marginLeft: SPACING.xs, minHeight: 90 },
-  input: { alignSelf: "flex-start", minWidth: 40, padding: 0, margin: 0 },
-  // The arrow leans in from the right and ends on the name's last letter.
-  note: { position: "absolute", top: -SPACING.sm },
+  name: { marginLeft: SPACING.xs },
+  // As tall as the largest name: one that steps down keeps the same middle,
+  // where the arrow ends.
+  input: {
+    minHeight: 90,
+    textAlignVertical: "center",
+    includeFontPadding: false,
+    padding: 0,
+    margin: 0,
+  },
+  probe: { position: "absolute", left: -10000 },
+  // The arrow opens the note, so that it ends on the name's last letter however
+  // long the words are. Held by the bottom: larger words grow away from the name.
+  note: { position: "absolute", bottom: 30 },
+  words: { marginLeft: WORDS_INSET, marginBottom: 3 },
 });
