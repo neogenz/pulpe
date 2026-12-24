@@ -1,8 +1,3 @@
 export { PostHogService } from './posthog';
 export { featureFlagGuard } from './feature-flag.guard';
 export { provideGlobalErrorHandler } from './global-error-handler';
-export {
-  sanitizeEventPayload,
-  sanitizeUrl,
-  sanitizeRecord,
-} from './posthog-sanitizer';

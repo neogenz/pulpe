@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import { ROUTES } from '@core/routing/routes-constants';
+import type { CaptureResult } from 'posthog-js';
+
 import {
   sanitizeRecord,
   sanitizeUrl,
   sanitizeEventPayload,
-} from '@core/analytics';
-import { ROUTES } from '@core/routing/routes-constants';
-import type { CaptureResult } from 'posthog-js';
+} from './posthog-sanitizer';
 
 const ID = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
 

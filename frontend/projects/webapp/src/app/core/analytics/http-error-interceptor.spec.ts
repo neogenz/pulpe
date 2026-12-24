@@ -14,8 +14,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { REQUEST_ID_HEADER } from 'pulpe-shared';
 
 import { PostHogService } from './posthog';
-import { ApplicationConfiguration } from '../config/application-configuration';
-import { Logger } from '../logging/logger';
 import { httpErrorInterceptor } from './http-error-interceptor';
 import { sanitizeEventPayload } from './posthog-sanitizer';
 import type { CaptureResult } from 'posthog-js';
@@ -36,11 +34,6 @@ describe('httpErrorInterceptor', () => {
         provideHttpClient(withInterceptors([httpErrorInterceptor])),
         provideHttpClientTesting(),
         { provide: PostHogService, useValue: { captureException } },
-        { provide: Logger, useValue: { debug: vi.fn(), warn: vi.fn() } },
-        {
-          provide: ApplicationConfiguration,
-          useValue: { isDevelopment: () => false },
-        },
       ],
     });
 
@@ -81,7 +74,7 @@ describe('httpErrorInterceptor', () => {
       string,
       unknown
     >;
-    expect(context).not.toHaveProperty('request_id');
+    expect(context['request_id']).toBeUndefined();
   });
 
   it('should not capture 401 errors (handled by authInterceptor)', () => {
@@ -127,6 +120,29 @@ describe('httpErrorInterceptor', () => {
     expect(context['httpStatus']).toBe(404);
   });
 
+  it.each([
+    [
+      'the maintenance answer, which has a code but no error name',
+      { statusCode: 503, code: 'MAINTENANCE', message: 'En maintenance' },
+      'HTTP:503:MAINTENANCE',
+    ],
+    ['a page sent by a proxy', '<html>Bad gateway</html>', 'HTTP:503'],
+    [
+      'a sentence where a code is expected',
+      { success: false, error: 'Budget Vacances introuvable' },
+      'HTTP:503',
+    ],
+  ])('names the exception after %s', (_, body, expected) => {
+    let rethrown: unknown;
+    http.get(url).subscribe({ error: (error) => (rethrown = error) });
+    httpTesting
+      .expectOne(url)
+      .flush(body, { status: 503, statusText: 'Unavailable' });
+
+    expect(captureException.mock.calls[0][0].name).toBe(expected);
+    expect(rethrown).toMatchObject({ status: 503, error: body });
+  });
+
   it('should send only stable HTTP diagnostics through the PostHog sanitizer', () => {
     const sentinel = 'PRIVATE_SEARCH_SENTINEL';
     const requestId = 'request-123';
@@ -141,7 +157,10 @@ describe('httpErrorInterceptor', () => {
         error: 'BusinessException',
         message: sentinel,
         context: { cause: sentinel },
-        path: `/api/test?q=${sentinel}`,
+        success: false,
+        statusCode: 500,
+        method: 'GET',
+        path: `/api/v1/tags?q=${sentinel}`,
       },
       { status: 500, statusText: sentinel },
     );
@@ -169,8 +188,9 @@ describe('httpErrorInterceptor', () => {
     expect(sanitized?.properties).toMatchObject({
       httpStatus: 500,
       backendErrorCode: 'ERR_SEARCH_FAILED',
+      backendPath: '/api/v1/tags',
       request_id: requestId,
-      httpUrl: 'http://localhost:3000/',
+      httpUrl: 'http://localhost:3000',
     });
     const exception = (
       sanitized?.properties?.['$exception_list'] as Record<string, unknown>[]
