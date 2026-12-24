@@ -112,9 +112,11 @@ describe('SupabaseBudgetTemplateRepository', () => {
       const provider = createMockProvider(() => ({
         select: () => ({
           eq: () => ({
-            single: jest
-              .fn()
-              .mockResolvedValue({ data: mockTemplateRow, error: null }),
+            eq: () => ({
+              single: jest
+                .fn()
+                .mockResolvedValue({ data: mockTemplateRow, error: null }),
+            }),
           }),
         }),
       }));
@@ -135,9 +137,11 @@ describe('SupabaseBudgetTemplateRepository', () => {
       const provider = createMockProvider(() => ({
         select: () => ({
           eq: () => ({
-            single: jest.fn().mockResolvedValue({
-              data: null,
-              error: { message: 'Not found' },
+            eq: () => ({
+              single: jest.fn().mockResolvedValue({
+                data: null,
+                error: { message: 'Not found' },
+              }),
             }),
           }),
         }),
@@ -149,30 +153,6 @@ describe('SupabaseBudgetTemplateRepository', () => {
       );
 
       await expect(repo.validateAccess('missing', 'user-1')).rejects.toThrow(
-        BusinessException,
-      );
-    });
-  });
-
-  describe('validateAccess', () => {
-    it('should throw TEMPLATE_ACCESS_FORBIDDEN when user_id mismatches', async () => {
-      const provider = createMockProvider(() => ({
-        select: () => ({
-          eq: () => ({
-            single: jest.fn().mockResolvedValue({
-              data: { ...mockTemplateRow, user_id: 'other-user' },
-              error: null,
-            }),
-          }),
-        }),
-      }));
-      const repo = new SupabaseBudgetTemplateRepository(
-        provider,
-        createMockEncryption(),
-        createMockLogger(),
-      );
-
-      await expect(repo.validateAccess('template-1', 'user-1')).rejects.toThrow(
         BusinessException,
       );
     });

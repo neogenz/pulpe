@@ -79,22 +79,18 @@ export class SupabaseBudgetTemplateRepository {
     return (data ?? []).map((row) => this.toTemplateEntity(row));
   }
 
+  /** Someone else's template is not found, like a missing one. */
   async validateAccess(id: string, userId: string): Promise<BudgetTemplate> {
     const supabase = this.supabaseProvider.client;
     const { data, error } = await supabase
       .from('template')
       .select('*')
       .eq('id', id)
+      .eq('user_id', userId)
       .single();
 
     if (error || !data) {
       throw new BusinessException(ERROR_DEFINITIONS.TEMPLATE_NOT_FOUND, {
-        id,
-      });
-    }
-
-    if (data.user_id !== userId) {
-      throw new BusinessException(ERROR_DEFINITIONS.TEMPLATE_ACCESS_FORBIDDEN, {
         id,
       });
     }
@@ -283,14 +279,14 @@ export class SupabaseBudgetTemplateRepository {
     );
   }
 
-  async findLineById(
-    lineId: string,
-  ): Promise<{ line: TemplateLine; templateUserId: string | null }> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
+  /** Someone else's line is not found, like a missing one. */
+  async findLineById(lineId: string): Promise<TemplateLine> {
+    const { client, user } = this.supabaseProvider;
+    const { data, error } = await client
       .from('template_line')
       .select('*, template!inner(user_id), template_line_tag(tag_id)')
       .eq('id', lineId)
+      .eq('template.user_id', user.id)
       .single();
 
     if (error || !data) {
@@ -299,47 +295,7 @@ export class SupabaseBudgetTemplateRepository {
       });
     }
 
-    const row = data as TemplateLineRowWithTags & {
-      template: { user_id: string | null };
-    };
-
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return {
-      line: this.toTemplateLine(row, dek),
-      templateUserId: row.template.user_id,
-    };
-  }
-
-  async validateLineAccess(
-    lineId: string,
-    userId: string,
-  ): Promise<TemplateLine> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
-      .from('template_line')
-      .select('*, template!inner(user_id), template_line_tag(tag_id)')
-      .eq('id', lineId)
-      .single();
-
-    if (error || !data) {
-      throw new BusinessException(ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND, {
-        id: lineId,
-      });
-    }
-
-    const row = data as TemplateLineRowWithTags & {
-      template: { user_id: string | null };
-    };
-
-    if (row.template.user_id !== userId) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TEMPLATE_LINE_ACCESS_FORBIDDEN,
-        { id: lineId },
-      );
-    }
-
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return this.toTemplateLine(row, dek);
+    return this.toTemplateLine(data, await this.encryption.getDekFor(user));
   }
 
   async updateLine(

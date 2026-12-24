@@ -19,7 +19,7 @@ export class DeleteTemplateLineUseCase {
   ): Promise<TemplateLineDeleteResponse> {
     const startTime = Date.now();
 
-    await this.repo.validateLineAccess(lineId, user.id);
+    await this.repo.findLineById(lineId);
     await this.repo.deleteLine(lineId);
 
     this.logger.info(

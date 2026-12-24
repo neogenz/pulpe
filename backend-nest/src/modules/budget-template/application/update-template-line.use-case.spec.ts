@@ -38,7 +38,7 @@ const templateLine: TemplateLine = {
 describe('UpdateTemplateLineUseCase', () => {
   let useCase: UpdateTemplateLineUseCase;
   let mockRepo: {
-    validateLineAccess: ReturnType<typeof jest.fn>;
+    findLineById: ReturnType<typeof jest.fn>;
     updateLine: ReturnType<typeof jest.fn>;
     findSideAccounts: ReturnType<typeof jest.fn>;
   };
@@ -46,7 +46,7 @@ describe('UpdateTemplateLineUseCase', () => {
 
   beforeEach(async () => {
     mockRepo = {
-      validateLineAccess: jest.fn().mockResolvedValue(templateLine),
+      findLineById: jest.fn().mockResolvedValue(templateLine),
       updateLine: jest.fn().mockResolvedValue(templateLine),
       findSideAccounts: jest.fn().mockResolvedValue([
         {
@@ -187,7 +187,7 @@ describe('UpdateTemplateLineUseCase', () => {
       ).rejects.toMatchObject({ code: 'ERR_BUSINESS_RULE_VIOLATION' });
       expect(mockRepo.updateLine).not.toHaveBeenCalled();
 
-      mockRepo.validateLineAccess.mockResolvedValue({
+      mockRepo.findLineById.mockResolvedValue({
         ...templateLine,
         accountId: archivedId,
       });
@@ -228,7 +228,7 @@ describe('UpdateTemplateLineUseCase', () => {
 
     it('accepts « Aucun » with a counterpart that only « Aucun » offers', async () => {
       const chantierId = '8a0f6c80-1234-4e5f-89ab-777777777777';
-      mockRepo.validateLineAccess.mockResolvedValue({
+      mockRepo.findLineById.mockResolvedValue({
         ...templateLine,
         kind: 'expense',
         accountId: chantierId,
@@ -244,7 +244,7 @@ describe('UpdateTemplateLineUseCase', () => {
     });
 
     it('keeps a stored choice the list no longer offers, without reading any account', async () => {
-      mockRepo.validateLineAccess.mockResolvedValue({
+      mockRepo.findLineById.mockResolvedValue({
         ...templateLine,
         kind: 'expense',
         assetId: livretId,

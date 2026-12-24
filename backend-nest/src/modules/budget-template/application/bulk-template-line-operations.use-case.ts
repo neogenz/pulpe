@@ -322,9 +322,7 @@ export class BulkTemplateLineOperationsUseCase {
       linkUpdates.map((line) => this.repo.findLineById(line.id)),
     );
 
-    return new Map(
-      currentLines.map(({ line }) => [line.id, line.kind] as const),
-    );
+    return new Map(currentLines.map((line) => [line.id, line.kind] as const));
   }
 
   private async toRpcCreates(

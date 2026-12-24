@@ -235,22 +235,6 @@ export const ERROR_DEFINITIONS = {
         : 'Failed to update template line',
     httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
   },
-  TEMPLATE_ACCESS_FORBIDDEN: {
-    code: API_ERROR_CODES.TEMPLATE_ACCESS_FORBIDDEN,
-    message: (details?: Record<string, unknown>) =>
-      details?.id
-        ? `Access forbidden to template with ID '${details.id}'`
-        : 'Access forbidden to template',
-    httpStatus: HttpStatus.FORBIDDEN,
-  },
-  TEMPLATE_LINE_ACCESS_FORBIDDEN: {
-    code: API_ERROR_CODES.TEMPLATE_LINE_ACCESS_FORBIDDEN,
-    message: (details?: Record<string, unknown>) =>
-      details?.id
-        ? `Access forbidden to template line with ID '${details.id}'`
-        : 'Access forbidden to template line',
-    httpStatus: HttpStatus.FORBIDDEN,
-  },
   TEMPLATE_LINE_FETCH_FAILED: {
     code: API_ERROR_CODES.TEMPLATE_LINE_FETCH_FAILED,
     message: () => 'Failed to fetch template line',

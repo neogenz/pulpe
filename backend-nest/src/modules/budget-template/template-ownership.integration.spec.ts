@@ -1,0 +1,100 @@
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { Buffer } from 'node:buffer';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import {
+  ensureSupabaseAvailable,
+  type SupabaseEnv,
+} from '@/test/local-supabase';
+import type { InfoLogger } from '@common/logger';
+import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
+import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
+import type { Database } from '@/types/database.types';
+import { SupabaseBudgetTemplateRepository } from './infrastructure/persistence/supabase-budget-template.repository';
+
+let env: SupabaseEnv | null = null;
+let admin: SupabaseClient<Database>;
+const userIds: string[] = [];
+
+async function makeUser() {
+  const credentials = {
+    email: `tpl-owner-${crypto.randomUUID()}@test.local`,
+    password: 'test-password-123',
+  };
+  const { data, error } = await admin.auth.admin.createUser({
+    ...credentials,
+    email_confirm: true,
+  });
+  if (error) throw error;
+  userIds.push(data.user.id);
+  const client = createClient<Database>(env!.apiUrl, env!.anonKey);
+  const signIn = await client.auth.signInWithPassword(credentials);
+  if (signIn.error) throw signIn.error;
+  return { id: data.user.id, client };
+}
+
+const repositoryOf = (userId: string, client: SupabaseClient<Database>) =>
+  new SupabaseBudgetTemplateRepository(
+    {
+      client,
+      user: { id: userId },
+    } as unknown as AuthenticatedSupabaseProvider,
+    {
+      getDekFor: async () => Buffer.alloc(32),
+      tryDecryptAmount: () => 10,
+    } as unknown as EncryptionPort,
+    {} as InfoLogger,
+  );
+
+beforeAll(async () => {
+  env = await ensureSupabaseAvailable().catch(() => null);
+  if (env) admin = createClient<Database>(env.apiUrl, env.serviceRoleKey);
+});
+
+afterAll(async () => {
+  for (const id of userIds) await admin.auth.admin.deleteUser(id);
+});
+
+describe('a template and its lines belong to one user', () => {
+  it('answers "not found" to anyone else', async () => {
+    if (!env) return;
+    const [owner, other] = [await makeUser(), await makeUser()];
+    const template = await owner.client
+      .from('template')
+      .insert({ user_id: owner.id, name: 'Mois', description: '' })
+      .select('id')
+      .single();
+    const templateId = template.data!.id;
+    const line = await owner.client
+      .from('template_line')
+      .insert({
+        template_id: templateId,
+        name: 'Loyer',
+        amount: 'enc',
+        kind: 'expense',
+        recurrence: 'fixed',
+        description: '',
+      })
+      .select('id')
+      .single();
+    const lineId = line.data!.id;
+
+    const own = repositoryOf(owner.id, owner.client);
+    expect((await own.validateAccess(templateId, owner.id)).id).toBe(
+      templateId,
+    );
+    expect((await own.findLineById(lineId)).id).toBe(lineId);
+
+    // The service role skips row level security: only the owner filter of the
+    // query is left to refuse.
+    for (const client of [other.client, admin]) {
+      const foreign = repositoryOf(other.id, client);
+      await expect(
+        foreign.validateAccess(templateId, other.id),
+      ).rejects.toMatchObject({ code: 'ERR_TEMPLATE_NOT_FOUND', status: 404 });
+      await expect(foreign.findLineById(lineId)).rejects.toMatchObject({
+        code: 'ERR_TEMPLATE_LINE_NOT_FOUND',
+        status: 404,
+      });
+    }
+  });
+});

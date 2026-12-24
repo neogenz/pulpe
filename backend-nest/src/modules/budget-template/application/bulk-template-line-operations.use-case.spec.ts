@@ -62,10 +62,11 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       validateLinesExist: jest
         .fn()
         .mockResolvedValue(['a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d']),
-      findLineById: jest.fn().mockResolvedValue({
-        line: makeTemplateLine('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'),
-        templateUserId: mockUser.id,
-      }),
+      findLineById: jest
+        .fn()
+        .mockResolvedValue(
+          makeTemplateLine('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'),
+        ),
       updateLine: jest
         .fn()
         .mockResolvedValue(

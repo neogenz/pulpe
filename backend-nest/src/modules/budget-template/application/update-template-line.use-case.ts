@@ -32,7 +32,7 @@ export class UpdateTemplateLineUseCase {
   ): Promise<TemplateLine> {
     const startTime = Date.now();
 
-    const currentLine = await this.repo.validateLineAccess(lineId, user.id);
+    const currentLine = await this.repo.findLineById(lineId);
     let validated = templateLineUpdateSchema.parse(updateDto);
     validated = await this.currencyService.overrideExchangeRate(validated);
 
