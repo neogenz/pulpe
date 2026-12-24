@@ -155,12 +155,12 @@ describe('CreateAllocatedTransactionForm', () => {
       );
     });
 
-    it('should not emit when form is invalid', async () => {
+    it('should not emit for a blank name', async () => {
       const { component, createdSpy } = setupForm();
       component['model'].update((m) => ({
         ...m,
-        name: '',
-        money: { ...m.money, amount: null },
+        name: '   ',
+        money: { ...m.money, amount: 20 },
       }));
 
       await component.submit();

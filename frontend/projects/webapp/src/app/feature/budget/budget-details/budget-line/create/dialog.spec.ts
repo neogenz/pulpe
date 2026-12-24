@@ -166,31 +166,50 @@ describe('AddBudgetLineDialog', () => {
       });
     });
 
-    it('should include selected tag ids in the single-line payload', async () => {
+    it('should send the whole saving, with its goal and its tags', async () => {
       const { component, dialogRef } = configureDialog();
       component['model'].update((m) => ({
         ...m,
-        name: 'Loyer',
-        kind: 'expense',
+        name: 'Vacances',
+        kind: 'saving',
         recurrence: 'fixed',
         tagIds: [TAG_ID],
+        savingsGoalId: SAVINGS_GOAL_ID,
         money: { amount: 1200, inputCurrency: 'CHF' },
       }));
 
       await component['handleSubmit']();
 
-      expect(dialogRef.close).toHaveBeenCalledWith({
+      expect(dialogRef.close.mock.calls[0][0]).toEqual({
         mode: 'single',
-        value: expect.objectContaining({ tagIds: [TAG_ID] }),
+        value: {
+          budgetId: '00000000-0000-4000-8000-000000000123',
+          name: 'Vacances',
+          amount: 1200,
+          kind: 'saving',
+          recurrence: 'fixed',
+          isManuallyAdjusted: true,
+          checkedAt: null,
+          tagIds: [TAG_ID],
+          savingsGoalId: SAVINGS_GOAL_ID,
+        },
       });
     });
 
-    it('should not close when form is invalid', async () => {
+    it.each([
+      ['blank name', { name: '   ' }],
+      ['too long name', { name: 'a'.repeat(101) }],
+      [
+        'negative amount',
+        { money: { amount: -5, inputCurrency: 'CHF' as const } },
+      ],
+    ])('should not close on a %s', async (_case, change) => {
       const { component, dialogRef } = configureDialog();
       component['model'].update((m) => ({
         ...m,
-        name: '',
-        money: { ...m.money, amount: null },
+        name: 'Loyer',
+        money: { amount: 1200, inputCurrency: 'CHF' },
+        ...change,
       }));
 
       await component['handleSubmit']();

@@ -249,17 +249,54 @@ describe('EditTransactionForm', () => {
       expect(component.isUpdating()).toBe(false);
     });
 
-    it('should not submit when form is invalid', async () => {
+    it('should send the whole edited transaction', async () => {
+      const converter = TestBed.inject(CurrencyConverterService) as unknown as {
+        convertWithMetadata: ReturnType<typeof vi.fn>;
+      };
+      converter.convertWithMetadata.mockResolvedValue({
+        convertedAmount: 100,
+        metadata: null,
+      });
+      setTestInput(component.minDate, new Date(2024, 0, 1));
+      setTestInput(component.maxDate, new Date(2024, 0, 31));
+      fixture.detectChanges();
       component['model'].update((m) => ({
         ...m,
-        name: '',
-        money: { ...m.money, amount: null },
+        name: '  Consultation  ',
+        money: { ...m.money, amount: 100 },
+        kind: 'income',
+        transactionDate: new Date(2024, 0, 15),
+        tagIds: [TAG_ID],
       }));
+      const sent = vi.fn<(update: TransactionUpdate) => void>();
+      component.updateTransaction.subscribe(sent);
 
-      const initialLoadingState = component.isUpdating();
       await component.onSubmit();
 
-      expect(component.isUpdating()).toBe(initialLoadingState);
+      expect(sent.mock.calls).toEqual([
+        [
+          {
+            name: 'Consultation',
+            amount: 100,
+            kind: 'income',
+            transactionDate: expect.stringMatching(/^2024-01-15T00:00:00/),
+            tagIds: [TAG_ID],
+          },
+        ],
+      ]);
+    });
+
+    it.each([
+      ['blank', '   '],
+      ['too long', 'a'.repeat(101)],
+    ])('should send nothing for a %s name', async (_case, name) => {
+      component['model'].update((m) => ({ ...m, name }));
+      const sent = vi.fn<(update: TransactionUpdate) => void>();
+      component.updateTransaction.subscribe(sent);
+
+      await component.onSubmit();
+
+      expect(sent).not.toHaveBeenCalled();
     });
 
     it('should not submit when already updating', async () => {
@@ -356,41 +393,6 @@ describe('EditTransactionForm', () => {
           .errors()
           .some((e) => e.kind === 'dateOutOfRange'),
       ).toBe(true);
-    });
-  });
-
-  describe('fields the form does not show', () => {
-    it('should send the original kind back on save', async () => {
-      const converter = TestBed.inject(CurrencyConverterService) as unknown as {
-        convertWithMetadata: ReturnType<typeof vi.fn>;
-      };
-      converter.convertWithMetadata.mockResolvedValue({
-        convertedAmount: 100,
-        metadata: null,
-      });
-
-      setTestInput(component.transaction, makeTransaction({ amount: 10 }));
-      fixture.detectChanges();
-
-      component['model'].update((m) => ({
-        ...m,
-        name: 'Test',
-        money: { ...m.money, amount: 100 },
-        kind: 'expense',
-        transactionDate: new Date(),
-        tagIds: [TAG_ID],
-      }));
-
-      let emittedData: TransactionUpdate | undefined;
-      component.updateTransaction.subscribe((data) => {
-        emittedData = data;
-      });
-
-      await component.onSubmit();
-
-      expect(emittedData).toBeDefined();
-      expect(emittedData!.kind).toBe('expense');
-      expect(emittedData!.tagIds).toEqual([TAG_ID]);
     });
   });
 });

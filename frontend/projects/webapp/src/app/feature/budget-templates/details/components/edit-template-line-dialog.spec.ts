@@ -57,6 +57,7 @@ const baseLine: TemplateLine = {
   updatedAt: '2026-01-01T00:00:00Z',
 };
 
+const SAVINGS_GOAL_ID = '00000000-0000-4000-8000-0000000000f2';
 const ASSET_ID = '00000000-0000-4000-8000-0000000000f3';
 
 interface SetupOptions {
@@ -191,8 +192,10 @@ describe('EditTemplateLineDialog', () => {
   });
 
   describe('Submit', () => {
-    it('should close with form values when valid', async () => {
-      const { component, dialogRef, converter } = setup({ line: baseLine });
+    it('should send the whole edited line', async () => {
+      const { component, dialogRef, converter } = setup({
+        line: { ...baseLine, kind: 'saving', savingsGoalId: SAVINGS_GOAL_ID },
+      });
       converter.convertWithMetadata.mockResolvedValue({
         convertedAmount: 1600,
         metadata: null,
@@ -205,20 +208,25 @@ describe('EditTemplateLineDialog', () => {
 
       await component.handleSubmit();
 
-      expect(dialogRef.close).toHaveBeenCalledOnce();
-      const closeArg = dialogRef.close.mock.calls[0][0] as TemplateLineDraft;
-      expect(closeArg.name).toBe('Loyer Updated');
-      expect(closeArg.amount).toBe(1600);
-      expect(closeArg.kind).toBe('expense');
+      expect(dialogRef.close.mock.calls).toEqual([
+        [
+          {
+            name: 'Loyer Updated',
+            amount: 1600,
+            kind: 'saving',
+            tagIds: [],
+            savingsGoalId: SAVINGS_GOAL_ID,
+          },
+        ],
+      ]);
     });
 
-    it('should NOT close when form is invalid', async () => {
-      const { component, dialogRef } = setup();
-      component['model'].update((m) => ({
-        ...m,
-        name: '',
-        money: { ...m.money, amount: 0 },
-      }));
+    it.each([
+      ['blank', '   '],
+      ['too long', 'a'.repeat(101)],
+    ])('should not close on a %s name', async (_case, name) => {
+      const { component, dialogRef } = setup({ line: baseLine });
+      component['model'].update((m) => ({ ...m, name }));
 
       await component.handleSubmit();
 

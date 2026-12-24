@@ -116,6 +116,21 @@ describe('SavingsWithdrawalDialog', () => {
     });
   });
 
+  it.each([
+    ['negative amount', { amount: -5, source: 'Livret' }],
+    ['too long source', { amount: 100, source: 'a'.repeat(101) }],
+  ])('does not close on a %s', async (_case, { amount, source }) => {
+    const { component, close } = createDialog('CHF');
+    component['model'].set({
+      money: { amount, inputCurrency: 'CHF' },
+      source,
+    });
+
+    await component['confirm']();
+
+    expect(close).not.toHaveBeenCalled();
+  });
+
   it('masks the amount alone in the deficit button', () => {
     createDialog('CHF');
     const fixture = TestBed.createComponent(SavingsWithdrawalDialog);
