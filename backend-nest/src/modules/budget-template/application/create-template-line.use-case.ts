@@ -32,8 +32,9 @@ export class CreateTemplateLineUseCase {
     const startTime = Date.now();
 
     await this.repo.validateAccess(templateId, user.id);
-    let validated = templateLineCreateWithoutTemplateIdSchema.parse(createDto);
-    validated = await this.currencyService.overrideExchangeRate(validated);
+    const validated = await this.currencyService.overrideExchangeRate(
+      templateLineCreateWithoutTemplateIdSchema.parse(createDto),
+    );
 
     await assertAccountChoice(
       () => this.repo.findSideAccounts(),

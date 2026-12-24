@@ -3,6 +3,7 @@ import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { type BudgetLineUpdate } from 'pulpe-shared';
+import type { ClearableFx } from '@common/utils/currency-metadata.mapper';
 import { CurrencyService } from '@modules/currency/currency.service';
 import { assetIdPatchForKind } from '@common/utils/asset-link';
 import { savingsGoalIdPatchForKind } from '@common/utils/savings-goal-link';
@@ -24,7 +25,7 @@ import type {
  * new asset clears it; the account has no direction rule and stays.
  */
 function linkPatch(
-  dto: BudgetLineUpdate,
+  dto: ClearableFx<BudgetLineUpdate>,
   lineKind: BudgetLine['kind'],
 ): BudgetLineUpdatePatch {
   const patch: BudgetLineUpdatePatch = {};
@@ -91,7 +92,7 @@ export class UpdateBudgetLineUseCase {
   }
 
   private buildPatch(
-    dto: BudgetLineUpdate,
+    dto: ClearableFx<BudgetLineUpdate>,
     lineKind: BudgetLine['kind'],
     currentKind?: BudgetLine['kind'],
   ): BudgetLineUpdatePatch {

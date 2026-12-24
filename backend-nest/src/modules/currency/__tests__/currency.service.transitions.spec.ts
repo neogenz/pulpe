@@ -1,17 +1,11 @@
 import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, afterEach, spyOn } from 'bun:test';
 import { Test } from '@nestjs/testing';
+import type { Fx } from '@common/utils/currency-metadata.mapper';
 import { CurrencyService } from '../currency.service';
 import { createMockPinoLogger } from '../../../test/test-mocks';
 
-type FxDto = {
-  amount?: number;
-  name?: string;
-  originalAmount?: number | null;
-  originalCurrency?: string | null;
-  targetCurrency?: string;
-  exchangeRate?: number | null;
-};
+type FxDto = Fx & { amount?: number; name?: string };
 
 const FX_RATE = 0.94;
 
@@ -164,8 +158,7 @@ describe('CurrencyService — FX transitions (S3-F1)', () => {
   // EUR→CHF). Client PATCHes ONLY targetCurrency to match the existing original
   // currency (e.g. user collapses cross-currency line into same-currency by
   // changing the budget display currency). overrideExchangeRate receives only
-  // { targetCurrency } so #buildMissingPairFx is taken with touchesSourceFx=false
-  // and previously emitted ONLY targetCurrency. The repository UPDATE then left
+  // { targetCurrency } and previously emitted ONLY targetCurrency. The repository UPDATE then left
   // original_amount/original_currency/exchange_rate untouched in DB, producing
   // a row where original_currency == target_currency, which violates the
   // fx_metadata_coherent CHECK (state 3 requires original_currency <> target_currency).

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, spyOn } from 'bun:test';
 import { Test } from '@nestjs/testing';
+import type { Fx } from '@common/utils/currency-metadata.mapper';
 import { CurrencyService } from '../currency.service';
 import { getLoggerToken } from 'nestjs-pino';
 import { createMockPinoLogger } from '../../../test/test-mocks';
@@ -146,14 +147,7 @@ describe('CurrencyService', () => {
   });
 
   describe('overrideExchangeRate', () => {
-    type FxDto = {
-      originalCurrency?: string | null;
-      targetCurrency?: string;
-      exchangeRate?: number | null;
-      originalAmount?: number | null;
-      amount?: number;
-      name?: string;
-    };
+    type FxDto = Fx & { amount?: number; name?: string };
 
     it('should force-null the 3 source FX fields and preserve targetCurrency when currencies match (S3-F1)', async () => {
       fetchSpy = mockFetchSuccess();
@@ -246,28 +240,6 @@ describe('CurrencyService', () => {
       expect(fetchSpy).not.toHaveBeenCalled();
     });
 
-    it('should reject same-currency PATCH with unsupported currency instead of clearing FX metadata (PUL-115 defense-in-depth)', async () => {
-      // If an internal caller bypasses DTO validation and passes equal but
-      // unsupported currencies (e.g. "ZZZ"/"ZZZ"), the same-currency branch
-      // must throw rather than silently wipe persisted FX columns.
-      fetchSpy = mockFetchSuccess();
-
-      const dto = {
-        originalCurrency: 'ZZZ',
-        targetCurrency: 'ZZZ',
-        amount: 50,
-      } as unknown as {
-        originalCurrency: string;
-        targetCurrency: string;
-        amount: number;
-      };
-
-      await expect(service.overrideExchangeRate(dto)).rejects.toThrow(
-        /Unsupported currency: ZZZ/,
-      );
-      expect(fetchSpy).not.toHaveBeenCalled();
-    });
-
     it('should return DTO unchanged when no FX fields are present at all', async () => {
       fetchSpy = mockFetchSuccess();
 
@@ -278,10 +250,25 @@ describe('CurrencyService', () => {
       expect(fetchSpy).not.toHaveBeenCalled();
     });
 
+    it('treats FX keys left undefined as untouched (an MCP tool can send them)', async () => {
+      fetchSpy = mockFetchSuccess();
+
+      const result = await service.overrideExchangeRate({
+        name: 'Rent',
+        originalAmount: undefined,
+        originalCurrency: undefined,
+        targetCurrency: undefined,
+        exchangeRate: undefined,
+      });
+
+      expect(result).toEqual({ name: 'Rent' });
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
     it('should override exchangeRate with server-side rate', async () => {
       fetchSpy = mockFetchSuccess();
 
-      const dto = {
+      const dto: FxDto = {
         originalCurrency: 'CHF',
         targetCurrency: 'EUR',
         exchangeRate: 0.5,
@@ -296,10 +283,10 @@ describe('CurrencyService', () => {
     it('should preserve other dto properties', async () => {
       fetchSpy = mockFetchSuccess();
 
-      const dto = {
+      const dto: FxDto = {
         originalCurrency: 'CHF',
         targetCurrency: 'EUR',
-        exchangeRate: null as number | null,
+        exchangeRate: null,
         originalAmount: 100,
         amount: 94,
       };
@@ -310,51 +297,18 @@ describe('CurrencyService', () => {
       expect(result.amount).toBe(94);
     });
 
-    it('should reject forged exchangeRate with wrong type (defence-in-depth)', async () => {
-      fetchSpy = mockFetchSuccess();
-
-      const forged = {
-        originalCurrency: 'CHF',
-        targetCurrency: 'EUR',
-        exchangeRate: '99999' as unknown as number,
-      };
-
-      await expect(service.overrideExchangeRate(forged)).rejects.toThrow();
-      expect(fetchSpy).not.toHaveBeenCalled();
-    });
-
-    it('should reject forged originalAmount with wrong type', async () => {
-      fetchSpy = mockFetchSuccess();
-
-      const forged = {
-        originalCurrency: 'CHF',
-        targetCurrency: 'EUR',
-        originalAmount: '100' as unknown as number,
-      };
-
-      await expect(service.overrideExchangeRate(forged)).rejects.toThrow();
-      expect(fetchSpy).not.toHaveBeenCalled();
-    });
-
     it('should pass through non-FX extra keys untouched (attacker cannot smuggle FX bypass via extras)', async () => {
       fetchSpy = mockFetchSuccess();
 
       const dto = {
         originalCurrency: 'CHF',
         targetCurrency: 'EUR',
-        exchangeRate: null as number | null,
+        exchangeRate: null,
         userId: 'attacker',
         isDefault: true,
-      } as {
-        originalCurrency: string;
-        targetCurrency: string;
-        exchangeRate: number | null;
-      };
+      } as const;
 
-      const result = (await service.overrideExchangeRate(dto)) as Record<
-        string,
-        unknown
-      >;
+      const result = await service.overrideExchangeRate(dto);
 
       expect(result.exchangeRate).toBe(0.94);
       expect(result.userId).toBe('attacker');

@@ -33,8 +33,9 @@ export class UpdateTemplateLineUseCase {
     const startTime = Date.now();
 
     const currentLine = await this.repo.findLineById(lineId);
-    let validated = templateLineUpdateSchema.parse(updateDto);
-    validated = await this.currencyService.overrideExchangeRate(validated);
+    const validated = await this.currencyService.overrideExchangeRate(
+      templateLineUpdateSchema.parse(updateDto),
+    );
 
     await assertAccountChoice(
       () => this.repo.findSideAccounts(),

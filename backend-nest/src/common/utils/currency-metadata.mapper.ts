@@ -2,12 +2,15 @@ import { type SupportedCurrency, supportedCurrencySchema } from 'pulpe-shared';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
 
-interface Fx {
+export interface Fx {
   originalAmount?: number | null;
   originalCurrency?: SupportedCurrency | null;
   targetCurrency?: SupportedCurrency | null;
   exchangeRate?: number | null;
 }
+
+/** A write in which null clears an FX field; the API types only let a client leave it out. */
+export type ClearableFx<T> = Omit<T, keyof Fx> & Fx;
 
 export function parseCurrency(
   value: string | null | undefined,

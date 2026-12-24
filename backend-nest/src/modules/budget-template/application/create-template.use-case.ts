@@ -7,6 +7,7 @@ import {
   type TemplateLineCreateWithoutTemplateId,
   budgetTemplateCreateSchema,
 } from 'pulpe-shared';
+import type { ClearableFx } from '@common/utils/currency-metadata.mapper';
 import { CurrencyService } from '@modules/currency/currency.service';
 import {
   assertAccountChoice,
@@ -102,7 +103,7 @@ export class CreateTemplateUseCase {
   }
 
   private toRpcInput(
-    line: TemplateLineCreateWithoutTemplateId,
+    line: ClearableFx<TemplateLineCreateWithoutTemplateId>,
   ): TemplateLineRpcInput {
     return {
       savingsGoalId: savingsGoalIdForKind(line.kind, line.savingsGoalId),
