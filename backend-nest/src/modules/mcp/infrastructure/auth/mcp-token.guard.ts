@@ -14,8 +14,10 @@ import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { resolvePayDayOfMonth } from '@common/utils/pay-day';
-import { SupabaseService } from '@modules/supabase/supabase.service';
-import type { SupabaseClient } from '@/types/supabase-helpers';
+import {
+  SupabaseService,
+  type AuthenticatedSupabaseClient,
+} from '@modules/supabase/supabase.service';
 import {
   ENCRYPTION_PORT,
   type EncryptionPort,
@@ -35,7 +37,7 @@ export function protectedResourceMetadataUrl(resourceUrl: string): string {
 export interface McpRequest extends Request {
   auth?: AuthInfo;
   user?: AuthenticatedUser;
-  supabase?: SupabaseClient;
+  supabase?: AuthenticatedSupabaseClient;
   mcpConnection?: ActiveMcpConnection;
 }
 
@@ -136,7 +138,7 @@ export class McpTokenGuard implements CanActivate {
     user: User,
     token: string,
     connection: ActiveMcpConnection,
-    supabase: SupabaseClient,
+    supabase: AuthenticatedSupabaseClient,
   ): void {
     const authenticatedUser: AuthenticatedUser = {
       id: user.id,

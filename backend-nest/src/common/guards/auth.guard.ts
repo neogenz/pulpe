@@ -10,9 +10,11 @@ import type { InfoLogger } from '@common/logger';
 import { Request } from 'express';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { SupabaseService } from '@modules/supabase/supabase.service';
+import {
+  SupabaseService,
+  type AuthenticatedSupabaseClient,
+} from '@modules/supabase/supabase.service';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { SupabaseClient } from '@/types/supabase-helpers';
 import { SKIP_CLIENT_KEY } from '@common/decorators/skip-client-key.decorator';
 import { ClsService } from 'nestjs-cls';
 import {
@@ -27,7 +29,7 @@ const SAFE_HTTP_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 interface AuthRequest extends Request {
   user?: AuthenticatedUser;
-  supabase?: SupabaseClient;
+  supabase?: AuthenticatedSupabaseClient;
 }
 
 @Injectable()
@@ -65,7 +67,7 @@ export class AuthGuard implements CanActivate {
     }
 
     let authenticatedUser: AuthenticatedUser;
-    let supabase: SupabaseClient;
+    let supabase: AuthenticatedSupabaseClient;
     try {
       supabase = this.supabaseService.createAuthenticatedClient(accessToken);
       const resolved = await resolveRequestUser(request, this.supabaseService);
@@ -104,7 +106,7 @@ export class AuthGuard implements CanActivate {
   async #finishAuthentication(
     request: AuthRequest,
     user: AuthenticatedUser,
-    supabase: SupabaseClient,
+    supabase: AuthenticatedSupabaseClient,
     skipClientKey: boolean,
     allowVaultBootstrap: boolean,
   ): Promise<boolean> {

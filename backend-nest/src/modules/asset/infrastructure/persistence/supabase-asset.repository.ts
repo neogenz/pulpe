@@ -39,9 +39,9 @@ import type {
   MovementBudget,
   MovementLine,
 } from '../../domain/asset.entity';
-import type { Database } from '../../../../types/database.types';
+import type { Database, Tables } from '../../../../types/database.types';
 
-type AssetTransferRow = Database['public']['Tables']['asset_transfer']['Row'];
+type AssetTransferRow = Tables<'asset_transfer'>;
 type ListedMovement =
   Database['public']['Functions']['list_asset_movements_for']['Returns'][number];
 /** The generated type says every column is set; a row only fills those of its `movement`. */

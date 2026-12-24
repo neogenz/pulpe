@@ -28,11 +28,10 @@ such as encryption-key management and account deletion; never use it for ordinar
 ### Generated Types
 
 ```typescript
-import type { Database } from '../../types/database.types';
+import type { Tables, TablesInsert } from '../../types/database.types';
 
-// Helper types from supabase-helpers.ts
-type BudgetRow = Database['public']['Tables']['monthly_budget']['Row'];
-type BudgetInsert = Database['public']['Tables']['monthly_budget']['Insert'];
+type BudgetRow = Tables<'monthly_budget'>;
+type BudgetInsert = TablesInsert<'monthly_budget'>;
 ```
 
 ### After Schema Changes

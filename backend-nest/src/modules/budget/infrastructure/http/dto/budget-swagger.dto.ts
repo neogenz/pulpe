@@ -5,7 +5,6 @@ import {
   budgetGenerateSchema,
   budgetGenerateResponseSchema,
   budgetResponseSchema,
-  budgetListResponseSchema,
   budgetDeleteResponseSchema,
   budgetDeleteQuerySchema,
   budgetDeletionImpactResponseSchema,
@@ -22,9 +21,6 @@ export class BudgetGenerateResponseDto extends createZodDto(
   budgetGenerateResponseSchema,
 ) {}
 export class BudgetResponseDto extends createZodDto(budgetResponseSchema) {}
-export class BudgetListResponseDto extends createZodDto(
-  budgetListResponseSchema,
-) {}
 export class BudgetDeleteResponseDto extends createZodDto(
   budgetDeleteResponseSchema,
 ) {}

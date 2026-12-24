@@ -32,9 +32,7 @@ Each domain in `src/modules/[domain]/`:
 │   │   └── schemas/               # Zod for RPC JSONB params
 │   └── mappers/
 │       └── [domain].mapper.ts
-├── [domain].module.ts
-├── [domain].tokens.ts
-└── index.ts
+└── [domain].module.ts
 ```
 
 ## Layer Responsibilities

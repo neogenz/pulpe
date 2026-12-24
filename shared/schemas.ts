@@ -2538,11 +2538,6 @@ export const userProfileResponseSchema = z.object({
   success: z.literal(true),
   user: userProfileSchema,
 });
-export const publicInfoResponseSchema = z.object({
-  success: z.literal(true),
-  message: z.string(),
-  authenticated: z.boolean(),
-});
 export const deleteAccountResponseSchema = z.object({
   success: z.literal(true),
   message: z.string(),

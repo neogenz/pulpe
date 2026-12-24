@@ -1,14 +1,17 @@
 import type { NamedSideAccount } from '@common/utils/side-accounts';
 import type { DriftHistory } from './drift-history';
-import type { Database } from '../../../types/database.types';
+import type {
+  Database,
+  Tables,
+  TablesInsert,
+  TablesUpdate,
+} from '../../../types/database.types';
 
-export type BudgetRow = Database['public']['Tables']['monthly_budget']['Row'];
-export type BudgetInsert =
-  Database['public']['Tables']['monthly_budget']['Insert'];
-export type BudgetUpdate =
-  Database['public']['Tables']['monthly_budget']['Update'];
-export type BudgetLineRow = Database['public']['Tables']['budget_line']['Row'];
-export type TransactionRow = Database['public']['Tables']['transaction']['Row'];
+export type BudgetRow = Tables<'monthly_budget'>;
+export type BudgetInsert = TablesInsert<'monthly_budget'>;
+export type BudgetUpdate = TablesUpdate<'monthly_budget'>;
+export type BudgetLineRow = Tables<'budget_line'>;
+export type TransactionRow = Tables<'transaction'>;
 
 type TransactionKind = Database['public']['Enums']['transaction_kind'];
 type TransactionRecurrence =

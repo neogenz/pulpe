@@ -7,10 +7,9 @@ import type {
   ReconciliationStatePatch,
   StoredReconciliationState,
 } from '../../domain/reconciliation-state.entity';
-import type { Database } from '../../../../types/database.types';
+import type { TablesInsert } from '../../../../types/database.types';
 
-type ReconciliationInsert =
-  Database['public']['Tables']['user_reconciliation']['Insert'];
+type ReconciliationInsert = TablesInsert<'user_reconciliation'>;
 
 @Injectable()
 export class SupabaseReconciliationStateRepository implements ReconciliationStateRepositoryPort {

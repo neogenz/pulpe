@@ -12,7 +12,7 @@ import {
   IS_DEDICATED_INTEGRATION_RUN,
   type SupabaseEnv,
 } from '@/test/local-supabase';
-import type { Database } from '@/types/database.types';
+import type { Database, TablesInsert } from '@/types/database.types';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { InfoLogger } from '@common/logger';
 import {
@@ -166,9 +166,7 @@ afterAll(async () => {
 
 const now = () => new Date().toISOString();
 
-type Line = Partial<
-  Omit<Database['public']['Tables']['budget_line']['Insert'], 'amount'>
-> & {
+type Line = Partial<Omit<TablesInsert<'budget_line'>, 'amount'>> & {
   name: string;
   amount: number;
   kind: 'income' | 'expense' | 'saving';

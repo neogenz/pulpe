@@ -5,7 +5,7 @@ import type {
   SupportedCurrency,
   TransactionKind,
 } from 'pulpe-shared';
-import type { Database } from '../../../types/database.types';
+import type { Tables } from '../../../types/database.types';
 
 // The value rules and the movements they read live in `pulpe-shared`, where
 // the effect of a movement reads them too.
@@ -17,9 +17,8 @@ export type {
   MovementLine,
 } from 'pulpe-shared';
 
-export type AssetRow = Database['public']['Tables']['asset']['Row'];
-export type AssetCategoryRow =
-  Database['public']['Tables']['asset_category']['Row'];
+export type AssetRow = Tables<'asset'>;
+export type AssetCategoryRow = Tables<'asset_category'>;
 
 export interface AssetCategory {
   id: string;

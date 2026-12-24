@@ -51,9 +51,9 @@ import type {
 } from '../../domain/ports/savings-goal-horizon.port';
 import {
   extractGeneratedBudgetIds,
-  validateCreateBudgetResponse,
-  validateCreateBudgetsResponse,
-  validateGenerateBudgetsResponse,
+  createBudgetFromTemplateResponseSchema,
+  createBudgetsFromTemplateResponseSchema,
+  generateBudgetsFromTemplateResponseSchema,
 } from '../../schemas/rpc-responses.schema';
 
 export type { BudgetAggregates };
@@ -720,7 +720,7 @@ export class SupabaseBudgetRepository
     }
 
     try {
-      const { budgets } = validateCreateBudgetsResponse(data);
+      const { budgets } = createBudgetsFromTemplateResponseSchema.parse(data);
       const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
       return budgets.map((budget) => this.toEntity(budget as BudgetRow, dek));
     } catch (err) {
@@ -755,7 +755,7 @@ export class SupabaseBudgetRepository
     }
 
     try {
-      const validated = validateCreateBudgetResponse(data);
+      const validated = createBudgetFromTemplateResponseSchema.parse(data);
       return {
         budget: validated.budget as BudgetRow,
         budget_lines_created: validated.budget_lines_created,
@@ -808,7 +808,7 @@ export class SupabaseBudgetRepository
 
     const createdBudgetIds = extractGeneratedBudgetIds(data);
     try {
-      const result = validateGenerateBudgetsResponse(data);
+      const result = generateBudgetsFromTemplateResponseSchema.parse(data);
       return {
         createdBudgetIds: result.created_budget_ids,
         skippedMonths: result.skipped_months,

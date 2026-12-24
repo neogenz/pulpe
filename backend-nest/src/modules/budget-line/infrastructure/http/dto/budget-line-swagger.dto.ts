@@ -6,7 +6,6 @@ import {
   budgetLineListResponseSchema,
   budgetLineDeleteResponseSchema,
   budgetLinePostponeResponseSchema,
-  transactionListResponseSchema,
 } from 'pulpe-shared';
 
 // DTOs pour la documentation Swagger basés sur les schémas Zod partagés
@@ -23,7 +22,4 @@ export class BudgetLineDeleteResponseDto extends createZodDto(
 ) {}
 export class BudgetLinePostponeResponseDto extends createZodDto(
   budgetLinePostponeResponseSchema,
-) {}
-export class TransactionListResponseDto extends createZodDto(
-  transactionListResponseSchema,
 ) {}

@@ -7,7 +7,6 @@ import {
   transactionDeleteResponseSchema,
   transactionExistsResponseSchema,
   transactionPostponeResponseSchema,
-  transactionSearchQuerySchema,
   transactionSearchResponseSchema,
 } from 'pulpe-shared';
 
@@ -33,9 +32,6 @@ export class TransactionPostponeResponseDto extends createZodDto(
   transactionPostponeResponseSchema,
 ) {}
 
-export class TransactionSearchQueryDto extends createZodDto(
-  transactionSearchQuerySchema,
-) {}
 export class TransactionSearchResponseDto extends createZodDto(
   transactionSearchResponseSchema,
 ) {}

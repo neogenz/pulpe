@@ -50,9 +50,7 @@ backend-nest/src/modules/<domain>/
 │   │   └── schemas/                    # Zod schemas for RPC JSONB params
 │   └── mappers/
 │       └── <domain>.mapper.ts          # Entity <-> API DTO (called by controllers)
-├── <domain>.module.ts
-├── <domain>.tokens.ts                  # Public token re-exports
-└── index.ts
+└── <domain>.module.ts
 ```
 
 ## Layer rules
