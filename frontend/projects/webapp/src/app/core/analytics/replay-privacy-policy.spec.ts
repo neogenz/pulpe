@@ -97,6 +97,8 @@ const PUBLIC_VALUES: Record<string, string> = {
     'count and month',
   'feature/savings-goals/detail/savings-goal-detail-page.ts verdict':
     'sentence with a month, no amount',
+  'feature/settings/components/delete-account-dialog.ts error.message':
+    'localized sign-in error',
   'feature/settings/connections/connection-setup.ts c.name':
     'name of an AI app from the built-in list',
   'feature/settings/connections/connection-setup.ts current.name':
