@@ -5,7 +5,6 @@ import { of, Subject, throwError } from 'rxjs';
 import type { AssetHistoryResponse } from 'pulpe-shared';
 import { ApiError } from '@core/api/api-error';
 import { AssetApi } from '@core/asset/asset-api';
-import { createMockDataCache } from '@core/testing';
 import {
   HISTORY_ACCOUNT,
   HISTORY_ENTRIES,
@@ -18,7 +17,6 @@ const CURSOR_1 = 'cursor-1';
 const CURSOR_2 = 'cursor-2';
 
 describe('AssetHistoryStore', () => {
-  const cache = createMockDataCache();
   const getHistory$ = vi.fn();
   let store: AssetHistoryStore;
 
@@ -28,14 +26,13 @@ describe('AssetHistoryStore', () => {
       .map((entry) => (entry.type === 'movement' ? entry.name : entry.value));
 
   beforeEach(() => {
-    cache.get.mockReturnValue(null);
     getHistory$.mockReset();
 
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
         AssetHistoryStore,
-        { provide: AssetApi, useValue: { cache, getHistory$ } },
+        { provide: AssetApi, useValue: { getHistory$ } },
       ],
     });
     store = TestBed.inject(AssetHistoryStore);

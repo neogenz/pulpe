@@ -12,6 +12,7 @@ import {
   placeBySide,
   type BudgetLineConsumption,
 } from '@core/budget';
+import { MONEY_KEYS, MoneyCache } from '@core/cache/money-cache';
 import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Logger } from '@core/logging/logger';
@@ -35,7 +36,6 @@ import {
 import { isApiError } from '@core/api/api-error';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { TranslocoService } from '@jsverse/transloco';
-import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
 import { FirstTransactionTracker } from '@core/transaction';
 import { TransactionApi } from '@core/transaction/transaction-api';
 import {
@@ -57,18 +57,6 @@ const MS_PER_DAY = 86_400_000;
 // printing it charges the user for recording, which this product cannot afford.
 const PACE_TOLERANCE_FLOOR_PERCENT = 5;
 const PACE_TOLERANCE_START_PERCENT = 25;
-
-const DASHBOARD_INVALIDATION_KEYS: string[][] = [
-  ['budget', 'list'],
-  ['budget', 'details'],
-  ['budget', 'dashboard'],
-  ['budget', 'history'],
-];
-
-const CHECK_INVALIDATION_KEYS: string[][] = [
-  ['budget', 'dashboard'],
-  ['budget', 'details'],
-];
 
 const WITHDRAWAL_ERROR_CODES = new Set<string>([
   API_ERROR_CODES.SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE,
@@ -112,7 +100,7 @@ export class DashboardStore {
   // ── 1. Dependencies ──
   readonly #budgetApi = inject(BudgetApi);
   readonly #transactionApi = inject(TransactionApi);
-  readonly #savingsGoalApi = inject(SavingsGoalApi);
+  readonly #cache = inject(MoneyCache);
   readonly #userSettingsStore = inject(UserSettingsStore);
   readonly #logger = inject(Logger);
   readonly #apiErrorLocalizer = inject(ApiErrorLocalizer);
@@ -154,7 +142,7 @@ export class DashboardStore {
     DashboardData,
     { month: string; year: string }
   >({
-    cache: this.#budgetApi.cache,
+    cache: this.#cache,
     cacheKey: (params) => ['budget', 'dashboard', params.month, params.year],
     params: () => {
       // "Pas encore prête" plutôt qu'une supposition : sans jour de paie la
@@ -178,7 +166,7 @@ export class DashboardStore {
   });
 
   readonly #historyResource = cachedResource<HistoryDataPoint[], object>({
-    cache: this.#budgetApi.cache,
+    cache: this.#cache,
     cacheKey: ['budget', 'history'],
     loader: () => this.#budgetApi.getHistoryData$(),
   });
@@ -726,8 +714,8 @@ export class DashboardStore {
       { data: Transaction },
       DashboardData | null
     >({
-      cache: this.#budgetApi.cache,
-      invalidateKeys: () => DASHBOARD_INVALIDATION_KEYS,
+      cache: this.#cache,
+      invalidateKeys: () => MONEY_KEYS,
       mutationFn: (data) => this.#transactionApi.create$(data),
       onSuccess: (response) => {
         // Only into the month it was written to: the page can load another one
@@ -745,7 +733,7 @@ export class DashboardStore {
         // du choix ne vaut plus rien : la prochaine ouverture du formulaire doit
         // relire les options, jamais réafficher le disponible périmé.
         if (isApiError(error) && WITHDRAWAL_ERROR_CODES.has(error.code ?? '')) {
-          this.#savingsGoalApi.cache.invalidate(['savings-goals']);
+          this.#cache.invalidate(['savings-goals']);
         }
       },
     });
@@ -806,9 +794,7 @@ export class DashboardStore {
 
     try {
       await firstValueFrom(this.#transactionApi.remove$(transactionId));
-      for (const key of DASHBOARD_INVALIDATION_KEYS) {
-        this.#budgetApi.cache.invalidate(key);
-      }
+      this.#cache.written();
       return null;
     } catch (error: unknown) {
       // Appended rather than spliced back at its index: `recentTransactions`
@@ -911,9 +897,7 @@ export class DashboardStore {
       await (row === 'budgetLine'
         ? firstValueFrom(this.#budgetApi.toggleBudgetLineCheck$(id))
         : firstValueFrom(this.#transactionApi.toggleCheck$(id)));
-      for (const key of CHECK_INVALIDATION_KEYS) {
-        this.#budgetApi.cache.invalidate(key);
-      }
+      this.#cache.checked();
       return null;
     } catch (error: unknown) {
       patch(rollbackCheckedAt);

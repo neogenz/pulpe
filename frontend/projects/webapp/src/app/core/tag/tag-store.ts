@@ -12,8 +12,7 @@ import { TagApi } from '@core/tag/tag-api';
 import { Logger } from '@core/logging/logger';
 import { isApiError } from '@core/api/api-error';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
-import { BudgetApi } from '@core/budget';
-import { BudgetTemplatesApi } from '@core/budget-template';
+import { MoneyCache } from '@core/cache/money-cache';
 
 /**
  * Shared store for user-owned tags (PUL-18). Tags are cross-feature metadata
@@ -25,8 +24,7 @@ export class TagStore {
   readonly #tagApi = inject(TagApi);
   readonly #logger = inject(Logger);
   readonly #errorLocalizer = inject(ApiErrorLocalizer);
-  readonly #budgetApi = inject(BudgetApi);
-  readonly #budgetTemplatesApi = inject(BudgetTemplatesApi);
+  readonly #moneyCache = inject(MoneyCache);
 
   readonly tags = cachedResource({
     cache: this.#tagApi.cache,
@@ -134,8 +132,7 @@ export class TagStore {
     // Cached lines still carry the id and would send it back on their next
     // edit, which the server refuses. Not in `onSuccess`: it is skipped when a
     // later deletion starts before this one answers.
-    this.#budgetApi.cache.invalidate(['budget']);
-    this.#budgetTemplatesApi.cache.invalidate(['templates']);
+    this.#moneyCache.written();
     return null;
   }
 

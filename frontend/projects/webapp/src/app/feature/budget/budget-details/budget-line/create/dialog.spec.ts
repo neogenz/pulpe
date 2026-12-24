@@ -14,7 +14,6 @@ import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
 import { CurrencyConverterService } from '@core/currency';
-import { createMockDataCache } from '@core/testing';
 import { UserSettingsStore } from '@core/user-settings';
 import { TagStore } from '@core/tag';
 import { By } from '@angular/platform-browser';
@@ -433,7 +432,6 @@ describe('AddBudgetLineDialog', () => {
         {
           provide: AssetApi,
           useValue: {
-            cache: createMockDataCache(),
             getNetWorth$: () => new Subject(),
           },
         },
@@ -559,7 +557,6 @@ describe('AddBudgetLineDialog', () => {
         {
           provide: AssetApi,
           useValue: {
-            cache: createMockDataCache(),
             getNetWorth$: () => of(netWorthResponse(TICKET_ASSETS)),
           },
         },
@@ -712,7 +709,6 @@ describe('AddBudgetLineDialog', () => {
           {
             provide: AssetApi,
             useValue: {
-              cache: createMockDataCache(),
               getNetWorth$: () => of(netWorthResponse(assets)),
             },
           },
@@ -795,7 +791,6 @@ describe('AddBudgetLineDialog', () => {
           {
             provide: AssetApi,
             useValue: {
-              cache: createMockDataCache(),
               getNetWorth$: () => of(netWorthResponse([CREDIT_AUTO])),
             },
           },
@@ -1213,7 +1208,6 @@ describe('AddBudgetLineDialog', () => {
           {
             provide: AssetApi,
             useValue: {
-              cache: createMockDataCache(),
               getNetWorth$: () =>
                 of({
                   success: true,

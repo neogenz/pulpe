@@ -1,8 +1,9 @@
 import { inject, Service, signal, computed } from '@angular/core';
-import { firstValueFrom, map } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { cachedResource } from 'ngx-ziflux';
 import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
-import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
+import { MoneyCache } from '@core/cache/money-cache';
+import { injectSavingsGoalListResource } from '@core/savings-goal/savings-goal-resources';
 import {
   type BudgetTemplateResponse,
   type TemplateLine,
@@ -19,7 +20,6 @@ export interface BudgetTemplateDetailViewModel {
 @Service({ autoProvided: false })
 export class TemplateDetailsStore {
   readonly #budgetTemplatesApi = inject(BudgetTemplatesApi);
-  readonly #savingsGoalApi = inject(SavingsGoalApi);
 
   readonly #templateId = signal<string | null>(null);
 
@@ -27,7 +27,7 @@ export class TemplateDetailsStore {
     BudgetTemplateDetailViewModel,
     { templateId: string }
   >({
-    cache: this.#budgetTemplatesApi.cache,
+    cache: inject(MoneyCache),
     cacheKey: (params) => ['templates', 'details', params.templateId],
     params: () => {
       const id = this.#templateId();
@@ -51,14 +51,7 @@ export class TemplateDetailsStore {
     },
   });
 
-  readonly #savingsGoalsResource = cachedResource({
-    cache: this.#savingsGoalApi.cache,
-    cacheKey: ['savings-goals', 'list'],
-    loader: () =>
-      this.#savingsGoalApi
-        .getAll$()
-        .pipe(map((response) => response.data ?? [])),
-  });
+  readonly #savingsGoalsResource = injectSavingsGoalListResource();
 
   readonly templateDetails = computed(
     () => this.#templateDetailsResource.value() ?? null,

@@ -13,20 +13,13 @@ import {
 } from 'pulpe-shared';
 import { SavingsGoalStore } from './savings-goals-store';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
-import { BudgetApi } from '@core/budget/budget-api';
-import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
+import { MoneyCache } from '@core/cache/money-cache';
 import { ApiClient } from '@core/api/api-client';
 import { ApiError } from '@core/api/api-error';
 import { AuthStore } from '@core/auth/auth-store';
 import { ClientKeyService } from '@core/encryption';
 import { Logger } from '@core/logging/logger';
 import { PreloadService } from '@core/preload/preload.service';
-import { createMockDataCache } from '@core/testing';
-
-const mockCache = createMockDataCache();
-
-const mockBudgetCache = { invalidate: vi.fn() };
-const mockTemplateCache = { invalidate: vi.fn() };
 
 function makeGoal(overrides: Partial<SavingsGoal> = {}): SavingsGoal {
   return {
@@ -113,6 +106,9 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 describe('SavingsGoalStore', () => {
   let store: SavingsGoalStore;
   let mockApi: Partial<SavingsGoalApi>;
+  /** Whether the write aged what it can change, here the list of months. */
+  const areMonthsAged = () =>
+    TestBed.inject(MoneyCache).get(['budget', 'list'])?.fresh === false;
 
   const goals: SavingsGoal[] = [
     makeGoal({ id: 'goal-1', name: 'Vacances', status: 'ACTIVE' }),
@@ -120,15 +116,6 @@ describe('SavingsGoalStore', () => {
   ];
 
   beforeEach(() => {
-    mockCache.get.mockReturnValue(null);
-    mockCache.set.mockClear();
-    mockCache.invalidate.mockClear();
-    mockBudgetCache.invalidate.mockClear();
-    mockTemplateCache.invalidate.mockClear();
-    mockCache.deduplicate.mockImplementation(
-      (_key: string[], fn: () => Promise<unknown>) => fn(),
-    );
-
     mockApi = {
       getAll$: vi.fn().mockReturnValue(of({ data: goals, success: true })),
       getProgress$: vi
@@ -155,7 +142,6 @@ describe('SavingsGoalStore', () => {
           success: true,
         }),
       ),
-      cache: mockCache as unknown as SavingsGoalApi['cache'],
     };
 
     TestBed.configureTestingModule({
@@ -163,14 +149,10 @@ describe('SavingsGoalStore', () => {
         provideZonelessChangeDetection(),
         SavingsGoalStore,
         { provide: SavingsGoalApi, useValue: mockApi },
-        { provide: BudgetApi, useValue: { cache: mockBudgetCache } },
-        {
-          provide: BudgetTemplatesApi,
-          useValue: { cache: mockTemplateCache },
-        },
       ],
     });
 
+    TestBed.inject(MoneyCache).set(['budget', 'list'], []);
     store = TestBed.inject(SavingsGoalStore);
   });
 
@@ -246,9 +228,7 @@ describe('SavingsGoalStore', () => {
       }),
     ).rejects.toThrow();
 
-    expect(mockCache.invalidate).toHaveBeenCalledWith(['savings-goals']);
-    expect(mockBudgetCache.invalidate).toHaveBeenCalledWith(['budget']);
-    expect(mockTemplateCache.invalidate).toHaveBeenCalledWith(['templates']);
+    expect(areMonthsAged()).toBe(true);
   });
 
   it('editGoal updates a goal (status change) and persists the result', async () => {
@@ -321,8 +301,7 @@ describe('SavingsGoalStore', () => {
     await promise;
 
     expect(mockApi.update$).toHaveBeenCalledWith('goal-1', updates);
-    expect(mockCache.invalidate).toHaveBeenCalledWith(['savings-goals']);
-    expect(mockBudgetCache.invalidate).toHaveBeenCalledWith(['budget']);
+    expect(areMonthsAged()).toBe(true);
   });
 
   it('loads a deadline preview without replacing the status-stop cache', async () => {
@@ -343,10 +322,13 @@ describe('SavingsGoalStore', () => {
       'goal-1',
       '2027-07-24',
     );
-    expect(mockCache.set).not.toHaveBeenCalledWith(
-      ['savings-goals', 'future-lines', 'goal-1'],
-      expect.anything(),
-    );
+    expect(
+      TestBed.inject(MoneyCache).get([
+        'savings-goals',
+        'future-lines',
+        'goal-1',
+      ]),
+    ).toBeNull();
   });
 
   it('invalidates committed reconciliation data after recalculation fails', async () => {
@@ -375,8 +357,7 @@ describe('SavingsGoalStore', () => {
     ).rejects.toThrow();
 
     expect(mockApi.update$).toHaveBeenCalledOnce();
-    expect(mockCache.invalidate).toHaveBeenCalledWith(['savings-goals']);
-    expect(mockBudgetCache.invalidate).toHaveBeenCalledWith(['budget']);
+    expect(areMonthsAged()).toBe(true);
   });
 
   it('editGoal rolls back the optimistic change on error', async () => {
@@ -420,9 +401,7 @@ describe('SavingsGoalStore', () => {
     );
     expect(store.goals().some((goal) => goal.id === 'goal-2')).toBe(false);
     expect(store.selectedGoal()).toBeNull();
-    expect(mockCache.invalidate).toHaveBeenCalledWith(['savings-goals']);
-    expect(mockBudgetCache.invalidate).toHaveBeenCalledWith(['budget']);
-    expect(mockTemplateCache.invalidate).toHaveBeenCalledWith(['templates']);
+    expect(areMonthsAged()).toBe(true);
   });
 
   it('deleteGoal preserves the goal when the displayed impact changed', async () => {
@@ -448,8 +427,7 @@ describe('SavingsGoalStore', () => {
 
     expect(store.goals().some((goal) => goal.id === 'goal-2')).toBe(true);
     expect(store.selectedGoal()?.id).toBe('goal-2');
-    expect(mockBudgetCache.invalidate).not.toHaveBeenCalled();
-    expect(mockTemplateCache.invalidate).not.toHaveBeenCalled();
+    expect(areMonthsAged()).toBe(false);
   });
 
   it('deleteGoal settles an already absent goal as a terminal success', async () => {
@@ -475,12 +453,7 @@ describe('SavingsGoalStore', () => {
 
     expect(store.goals().some((goal) => goal.id === 'goal-2')).toBe(false);
     expect(store.selectedGoal()).toBeNull();
-    expect(mockCache.invalidate).toHaveBeenCalledOnce();
-    expect(mockCache.invalidate).toHaveBeenCalledWith(['savings-goals']);
-    expect(mockBudgetCache.invalidate).toHaveBeenCalledOnce();
-    expect(mockBudgetCache.invalidate).toHaveBeenCalledWith(['budget']);
-    expect(mockTemplateCache.invalidate).toHaveBeenCalledOnce();
-    expect(mockTemplateCache.invalidate).toHaveBeenCalledWith(['templates']);
+    expect(areMonthsAged()).toBe(true);
   });
 
   it('deleteGoal settles a committed deletion when recalculation fails', async () => {
@@ -506,9 +479,7 @@ describe('SavingsGoalStore', () => {
 
     expect(store.goals().some((goal) => goal.id === 'goal-2')).toBe(false);
     expect(store.selectedGoal()).toBeNull();
-    expect(mockCache.invalidate).toHaveBeenCalledWith(['savings-goals']);
-    expect(mockBudgetCache.invalidate).toHaveBeenCalledWith(['budget']);
-    expect(mockTemplateCache.invalidate).toHaveBeenCalledWith(['templates']);
+    expect(areMonthsAged()).toBe(true);
   });
 
   it('applyPlan invalidates budget and goal caches after success', async () => {
@@ -517,8 +488,7 @@ describe('SavingsGoalStore', () => {
       missingMonthAdjustments: [{ month: 8, year: 2026, amount: 1000 }],
     });
 
-    expect(mockBudgetCache.invalidate).toHaveBeenCalledWith(['budget']);
-    expect(mockCache.invalidate).toHaveBeenCalledWith(['savings-goals']);
+    expect(areMonthsAged()).toBe(true);
   });
 
   it('applyPlan invalidates budget and goal caches after partial failure', async () => {
@@ -533,8 +503,7 @@ describe('SavingsGoalStore', () => {
       }),
     ).rejects.toThrow('apply failed');
 
-    expect(mockBudgetCache.invalidate).toHaveBeenCalledWith(['budget']);
-    expect(mockCache.invalidate).toHaveBeenCalledWith(['savings-goals']);
+    expect(areMonthsAged()).toBe(true);
   });
 
   it('refresh reloads the resource', async () => {

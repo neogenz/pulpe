@@ -46,12 +46,10 @@ describe('BudgetApi', () => {
     });
 
     const service = TestBed.inject(BudgetApi);
-    const cacheSetSpy = vi.spyOn(service.cache, 'set');
 
     return {
       service,
       httpTesting: TestBed.inject(HttpTestingController),
-      cacheSetSpy,
     };
   }
 
@@ -129,20 +127,6 @@ describe('BudgetApi', () => {
       req.flush({ hasBudget: true });
 
       expect(await resultPromise).toBe(true);
-    });
-
-    it('should not write to cache', async () => {
-      const { service, httpTesting, cacheSetSpy } = createTestBed();
-
-      const resultPromise = firstValueFrom(service.checkBudgetExists$());
-
-      const req = httpTesting.expectOne(
-        'http://localhost:3000/api/v1/budgets/exists',
-      );
-      req.flush({ hasBudget: true });
-
-      await resultPromise;
-      expect(cacheSetSpy).not.toHaveBeenCalled();
     });
   });
 
@@ -250,76 +234,72 @@ describe('BudgetApi', () => {
   });
 
   describe('getAllBudgets$', () => {
-    it('should return sorted budgets without writing to cache', async () => {
-      const { service, httpTesting, cacheSetSpy } = createTestBed();
+    it('should return the months from the oldest to the newest', async () => {
+      const { service, httpTesting } = createTestBed();
+      const budget = (month: number, year: number) => ({
+        id: `550e8400-e29b-41d4-a716-4466554400${month + 10}`,
+        month,
+        year,
+        description: '',
+        templateId: '550e8400-e29b-41d4-a716-446655440001',
+        createdAt: '2024-01-01T00:00:00+00:00',
+        updatedAt: '2024-01-01T00:00:00+00:00',
+      });
 
       const resultPromise = firstValueFrom(service.getAllBudgets$());
 
-      const req = httpTesting.expectOne('http://localhost:3000/api/v1/budgets');
-      req.flush({
+      httpTesting.expectOne('http://localhost:3000/api/v1/budgets').flush({
         success: true,
-        data: [
-          {
-            id: '550e8400-e29b-41d4-a716-446655440000',
-            month: 1,
-            year: 2024,
-            description: 'Budget Janvier',
-            templateId: '550e8400-e29b-41d4-a716-446655440001',
-            createdAt: '2024-01-01T00:00:00+00:00',
-            updatedAt: '2024-01-01T00:00:00+00:00',
-          },
-        ],
+        data: [budget(2, 2025), budget(1, 2025), budget(12, 2024)],
       });
 
-      const budgets = await resultPromise;
-      expect(budgets).toHaveLength(1);
-      expect(cacheSetSpy).not.toHaveBeenCalled();
+      expect(
+        (await resultPromise).map(({ month, year }) => [month, year]),
+      ).toEqual([
+        [12, 2024],
+        [1, 2025],
+        [2, 2025],
+      ]);
     });
   });
 
-  describe('getCachedBudgetExists', () => {
-    it('should return null when list cache is empty', () => {
-      const { service } = createTestBed();
+  describe('getBudgetWithDetails$', () => {
+    it('should put the month and its movements in one object, checking days included', async () => {
+      const { service, httpTesting } = createTestBed();
+      const id = '550e8400-e29b-41d4-a716-446655440000';
+      const budget = {
+        id,
+        month: 1,
+        year: 2025,
+        description: '',
+        templateId: '550e8400-e29b-41d4-a716-446655440001',
+        createdAt: '2024-01-01T00:00:00+00:00',
+        updatedAt: '2024-01-01T00:00:00+00:00',
+      };
+      const checkingDays = { [BUDGET_LINE_DATA.id]: 12 };
 
-      expect(service.getCachedBudgetExists()).toBeNull();
-    });
+      const resultPromise = firstValueFrom(service.getBudgetWithDetails$(id));
 
-    it('should return true when list has budgets (fresh)', () => {
-      const { service } = createTestBed();
-      const cacheGetSpy = vi.spyOn(service.cache, 'get').mockReturnValue({
-        data: [{ id: 'b1' }],
-        fresh: true,
-      });
+      httpTesting
+        .expectOne(`http://localhost:3000/api/v1/budgets/${id}/details`)
+        .flush({
+          success: true,
+          data: {
+            budget,
+            budgetLines: [BUDGET_LINE_DATA],
+            transactions: [],
+            separatedAccounts: [],
+            history: null,
+            checkingDays,
+          },
+        });
 
-      const result = service.getCachedBudgetExists();
-
-      expect(cacheGetSpy).toHaveBeenCalledWith(['budget', 'list']);
-      expect(result).toEqual({ data: true, fresh: true });
-    });
-
-    it('should return false when list is empty (fresh)', () => {
-      const { service } = createTestBed();
-      vi.spyOn(service.cache, 'get').mockReturnValue({
-        data: [],
-        fresh: true,
-      });
-
-      expect(service.getCachedBudgetExists()).toEqual({
-        data: false,
-        fresh: true,
-      });
-    });
-
-    it('should return true with stale flag when list has budgets (stale)', () => {
-      const { service } = createTestBed();
-      vi.spyOn(service.cache, 'get').mockReturnValue({
-        data: [{ id: 'b1' }],
-        fresh: false,
-      });
-
-      expect(service.getCachedBudgetExists()).toEqual({
-        data: true,
-        fresh: false,
+      expect(await resultPromise).toMatchObject({
+        id,
+        budgetLines: [{ id: BUDGET_LINE_DATA.id }],
+        transactions: [],
+        separatedAccounts: [],
+        checkingDays,
       });
     });
   });

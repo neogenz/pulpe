@@ -20,17 +20,16 @@ import { ApplicationConfiguration } from '@core/config/application-configuration
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
 import {
-  createMockBudgetDetailsResponse,
+  createMockBudgetDetails,
   createMockBudgetLine,
 } from '../../../../testing/mock-factories';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import { createMockDataCache } from '@core/testing';
 
 const mockBudgetId = 'budget-savings-withdrawal-test';
 
 // A far-future month in deficit (one expense, no income) so both the "current or
 // future" gate and the "available < 0" gate hold regardless of the run date.
-const mockBudgetDetailsResponse = createMockBudgetDetailsResponse({
+const mockBudgetDetails = createMockBudgetDetails({
   budget: { id: mockBudgetId, month: 6, year: 2099 },
   budgetLines: [
     createMockBudgetLine({
@@ -48,7 +47,7 @@ const mockBudgetDetailsResponse = createMockBudgetDetailsResponse({
 // on `remaining`: every amount below is picked so the subtraction leaves IEEE
 // noise, the very thing the chip used to leak into the amount input.
 const detailsWithDeficitFrom = (income: number, expense: number) =>
-  createMockBudgetDetailsResponse({
+  createMockBudgetDetails({
     budget: { id: mockBudgetId, month: 6, year: 2099 },
     budgetLines: [
       createMockBudgetLine({
@@ -114,16 +113,14 @@ describe('BudgetDetailsStore — savings withdrawal (PUL-292)', () => {
   // Swaps the loaded budget, then waits for the store to leave the default
   // fixture's deficit of 1000 behind.
   const reloadWith = async (
-    response: ReturnType<typeof detailsWithDeficitFrom>,
+    month: ReturnType<typeof detailsWithDeficitFrom>,
   ): Promise<void> => {
     vi.mocked(TestBed.inject(BudgetApi).getBudgetWithDetails$).mockReturnValue(
-      of(response),
+      of(month),
     );
     store.reloadBudgetDetails();
     await waitFor(() => store.savingsWithdrawalDeficit() !== 1000);
   };
-
-  const makeCache = () => createMockDataCache();
 
   beforeEach(async () => {
     localStorage.clear();
@@ -143,18 +140,16 @@ describe('BudgetDetailsStore — savings withdrawal (PUL-292)', () => {
           useValue: {
             getBudgetWithDetails$: vi
               .fn()
-              .mockReturnValue(of(mockBudgetDetailsResponse)),
+              .mockReturnValue(of(mockBudgetDetails)),
             getAllBudgets$: vi.fn().mockReturnValue(of([])),
             createSavingsWithdrawal$,
             deleteSavingsWithdrawal$,
-            cache: makeCache(),
           },
         },
         {
           provide: SavingsGoalApi,
           useValue: {
             getAll$: vi.fn().mockReturnValue(of({ success: true, data: [] })),
-            cache: makeCache(),
           },
         },
         { provide: Logger, useValue: { error: vi.fn(), warn: vi.fn() } },
@@ -261,7 +256,7 @@ describe('BudgetDetailsStore — savings withdrawal (PUL-292)', () => {
     });
 
     it('shows the action again when a pioche exists and the month is back in deficit', async () => {
-      const detailsWithExistingWithdrawal = createMockBudgetDetailsResponse({
+      const detailsWithExistingWithdrawal = createMockBudgetDetails({
         budget: { id: mockBudgetId, month: 6, year: 2099 },
         budgetLines: [
           createMockBudgetLine({

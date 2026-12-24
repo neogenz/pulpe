@@ -13,7 +13,6 @@ import { createMockTagStore } from '@app/testing/tag-store.mock';
 import { CurrencyConverterService } from '@core/currency';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
 import { TagStore } from '@core/tag';
-import { createMockDataCache } from '@core/testing';
 import { UserSettingsStore } from '@core/user-settings';
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
@@ -96,14 +95,13 @@ function configureForm({
       {
         provide: AssetApi,
         useValue: {
-          cache: createMockDataCache(),
           getNetWorth$: () => of(netWorthResponse(assets)),
         },
       },
       { provide: TagStore, useValue: createMockTagStore() },
       {
         provide: SavingsGoalApi,
-        useValue: { cache: createMockDataCache(), getWithdrawalOptions$ },
+        useValue: { getWithdrawalOptions$ },
       },
     ],
   });

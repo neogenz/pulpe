@@ -6,27 +6,21 @@ import {
   type TemplateUsageResponse,
 } from 'pulpe-shared';
 import { firstValueFrom, map } from 'rxjs';
-import { cachedResource, cachedMutation } from 'ngx-ziflux';
-import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
+import { cachedMutation } from 'ngx-ziflux';
+import {
+  BudgetTemplatesApi,
+  injectTemplateListResource,
+} from '@core/budget-template';
+import { MONEY_KEYS, MoneyCache } from '@core/cache/money-cache';
 
 @Service({ autoProvided: false })
 export class BudgetTemplatesStore {
   readonly #budgetTemplatesApi = inject(BudgetTemplatesApi);
+  readonly #cache = inject(MoneyCache);
 
   readonly MAX_TEMPLATES = 5;
 
-  readonly budgetTemplates = cachedResource({
-    cache: this.#budgetTemplatesApi.cache,
-    cacheKey: ['templates', 'list'],
-    loader: () =>
-      this.#budgetTemplatesApi
-        .getAll$()
-        .pipe(
-          map((response) =>
-            Array.isArray(response.data) ? response.data : [],
-          ),
-        ),
-  });
+  readonly budgetTemplates = injectTemplateListResource();
   readonly #selectedTemplateId = signal<string | null>(null);
   readonly selectedTemplate = computed(() => {
     const id = this.#selectedTemplateId();
@@ -53,11 +47,8 @@ export class BudgetTemplatesStore {
     void,
     BudgetTemplate[]
   >({
-    cache: this.#budgetTemplatesApi.cache,
-    invalidateKeys: (id) => [
-      ['templates', 'list'],
-      ['templates', 'details', id],
-    ],
+    cache: this.#cache,
+    invalidateKeys: () => MONEY_KEYS,
     mutationFn: (id) =>
       this.#budgetTemplatesApi.delete$(id).pipe(map(() => void 0 as void)),
     onMutate: (id) => {
@@ -81,22 +72,19 @@ export class BudgetTemplatesStore {
     BudgetTemplateCreateResponse,
     void
   >({
-    cache: this.#budgetTemplatesApi.cache,
+    cache: this.#cache,
     mutationFn: (template) => this.#budgetTemplatesApi.create$(template),
-    invalidateKeys: () => [['templates']],
+    invalidateKeys: () => MONEY_KEYS,
     onSuccess: (response) => {
       if (response.data.template) {
         this.budgetTemplates.update((data) => [
           ...(data ?? []),
           response.data.template!,
         ]);
-        this.#budgetTemplatesApi.cache.set(
-          ['templates', 'details', response.data.template.id],
-          {
-            template: response.data.template,
-            transactions: response.data.lines ?? [],
-          },
-        );
+        this.#cache.set(['templates', 'details', response.data.template.id], {
+          template: response.data.template,
+          transactions: response.data.lines ?? [],
+        });
       }
     },
   });
@@ -117,17 +105,14 @@ export class BudgetTemplatesStore {
   // served: an invalidated or aged usage count waits for the server.
   async checkUsage(templateId: string): Promise<TemplateUsageResponse['data']> {
     const cacheKey: string[] = ['templates', 'usage', templateId];
-    const cached =
-      this.#budgetTemplatesApi.cache.get<TemplateUsageResponse['data']>(
-        cacheKey,
-      );
+    const cached = this.#cache.get<TemplateUsageResponse['data']>(cacheKey);
     if (cached?.fresh) return cached.data;
 
-    return this.#budgetTemplatesApi.cache.deduplicate(cacheKey, async () => {
+    return this.#cache.deduplicate(cacheKey, async () => {
       const response = await firstValueFrom(
         this.#budgetTemplatesApi.checkUsage$(templateId),
       );
-      this.#budgetTemplatesApi.cache.set(cacheKey, response.data);
+      this.#cache.set(cacheKey, response.data);
       return response.data;
     });
   }

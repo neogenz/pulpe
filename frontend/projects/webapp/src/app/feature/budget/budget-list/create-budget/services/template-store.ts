@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { map } from 'rxjs/operators';
-import { cachedMutation, cachedResource } from 'ngx-ziflux';
+import { cachedMutation } from 'ngx-ziflux';
 import {
   type BudgetCreate,
   type BudgetGenerate,
@@ -19,7 +19,11 @@ import {
   type Budget,
 } from 'pulpe-shared';
 import { BudgetApi } from '@core/budget/budget-api';
-import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
+import {
+  BudgetTemplatesApi,
+  injectTemplateListResource,
+} from '@core/budget-template';
+import { MONEY_KEYS, MoneyCache } from '@core/cache/money-cache';
 import { Logger } from '@core/logging/logger';
 
 export interface TemplateTotals {
@@ -33,20 +37,10 @@ export interface TemplateTotals {
 export class TemplateStore {
   readonly #budgetApi = inject(BudgetApi);
   readonly #budgetTemplatesApi = inject(BudgetTemplatesApi);
+  readonly #cache = inject(MoneyCache);
   readonly #logger = inject(Logger);
 
-  readonly #templatesResource = cachedResource({
-    cache: this.#budgetTemplatesApi.cache,
-    cacheKey: ['templates', 'list'],
-    loader: () =>
-      this.#budgetTemplatesApi
-        .getAll$()
-        .pipe(
-          map((response) =>
-            Array.isArray(response.data) ? response.data : [],
-          ),
-        ),
-  });
+  readonly #templatesResource = injectTemplateListResource();
 
   readonly #selectedId = linkedSignal<string | null>(() => {
     const all = this.templates();
@@ -94,22 +88,19 @@ export class TemplateStore {
   }
 
   async loadTemplateLines(templateId: string): Promise<TemplateLine[]> {
-    const cached = this.#budgetTemplatesApi.cache.get<TemplateLine[]>([
+    const cached = this.#cache.get<TemplateLine[]>([
       'templates',
       'lines',
       templateId,
     ]);
-    if (cached) return cached.data;
+    if (cached?.fresh) return cached.data;
 
     const lines = await firstValueFrom(
       this.#budgetTemplatesApi
         .getTemplateTransactions$(templateId)
         .pipe(map((r) => r.data ?? [])),
     );
-    this.#budgetTemplatesApi.cache.set(
-      ['templates', 'lines', templateId],
-      lines,
-    );
+    this.#cache.set(['templates', 'lines', templateId], lines);
     return lines;
   }
 
@@ -152,10 +143,9 @@ export class TemplateStore {
   }
 
   readonly #createBudgetMutation = cachedMutation<BudgetCreate, Budget>({
-    cache: this.#budgetApi.cache,
-    invalidateKeys: () => [['budget']],
+    cache: this.#cache,
+    invalidateKeys: () => MONEY_KEYS,
     mutationFn: (data) => this.#budgetApi.createBudget$(data),
-    onSuccess: () => this.#invalidateTemplateUsage(),
   });
 
   readonly isCreatingBudget = this.#createBudgetMutation.isPending;
@@ -169,10 +159,9 @@ export class TemplateStore {
     BudgetGenerate,
     BudgetGenerateResponse
   >({
-    cache: this.#budgetApi.cache,
-    invalidateKeys: () => [['budget']],
+    cache: this.#cache,
+    invalidateKeys: () => MONEY_KEYS,
     mutationFn: (data) => this.#budgetApi.generateBudgets$(data),
-    onSuccess: () => this.#invalidateTemplateUsage(),
   });
 
   readonly isGeneratingBudgets = this.#generateBudgetsMutation.isPending;
@@ -182,13 +171,6 @@ export class TemplateStore {
     data: BudgetGenerate,
   ): Promise<BudgetGenerateResponse | undefined> {
     return this.#generateBudgetsMutation.mutate(data);
-  }
-
-  // A new budget changes its template's usage count, which gates template
-  // deletion and propagation. `invalidateKeys` only reaches the budget cache,
-  // so the templates cache is marked by hand.
-  #invalidateTemplateUsage(): void {
-    this.#budgetTemplatesApi.cache.invalidate(['templates', 'usage']);
   }
 
   #calculateTotals(lines: TemplateLine[]): TemplateTotals {

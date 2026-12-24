@@ -8,10 +8,12 @@ import {
   inject,
   LOCALE_ID,
   Injector,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
   type ElementRef,
+  type ResourceStatus,
   type Signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -46,7 +48,8 @@ import { filter, firstValueFrom, merge } from 'rxjs';
 import { PostHogService } from '@core/analytics/posthog';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { AssetApi } from '@core/asset/asset-api';
-import { readNetWorth } from '@core/asset/net-worth';
+import { injectNetWorthResource } from '@core/asset/net-worth';
+import { MoneyCache } from '@core/cache/money-cache';
 import { BudgetApi } from '@core/budget/budget-api';
 import { StorageService } from '@core/storage';
 import { UserSettingsStore } from '@core/user-settings';
@@ -193,6 +196,7 @@ export class ReconcileAccountsDialog {
   readonly #postHog = inject(PostHogService);
   readonly #assetApi = inject(AssetApi);
   readonly #budgetApi = inject(BudgetApi);
+  readonly #cache = inject(MoneyCache);
   readonly #transactionApi = inject(TransactionApi);
   readonly #storage = inject(StorageService);
   readonly #toasts = inject(Toasts);
@@ -219,7 +223,17 @@ export class ReconcileAccountsDialog {
   readonly #items = this.data.netWorth?.items ?? [];
   readonly #followed = this.#items.filter((asset) => asset.inPulpe);
   // Read again after each pointing or choice: a separated account's value moves with it.
-  readonly #separated = signal(this.data.netWorth?.separated ?? []);
+  readonly #netWorth = this.data.netWorth?.separated.length
+    ? injectNetWorthResource()
+    : null;
+  // The last list read stays while the next one loads or fails.
+  readonly #separated = linkedSignal<NetWorth | undefined, readonly Asset[]>({
+    source: () => this.#netWorth?.value(),
+    computation: (netWorth, previous) =>
+      netWorth
+        ? toReconcileNetWorth(netWorth, this.data.currency()).separated
+        : (previous?.value ?? this.data.netWorth?.separated ?? []),
+  });
   // One-off: never stored. A balance starting to be compared (a row counts once
   // its amount is valid) chooses the accounts held on it, one leaving drops
   // them; « Choisir » and « Oui, le retirer » stick in between.
@@ -259,7 +273,7 @@ export class ReconcileAccountsDialog {
     return this.#items.filter((asset) => !saving.has(asset.id));
   });
   readonly #writeLinks = cachedMutation<AccountLinkPlan, true>({
-    cache: this.#assetApi.cache,
+    cache: this.#cache,
     invalidateKeys: () => [['assets']],
     mutationFn: async (plan) => {
       for (const [ids, inPulpe] of [
@@ -273,7 +287,7 @@ export class ReconcileAccountsDialog {
       return true as const;
     },
     // A write that stopped halfway still changed « Mon patrimoine ».
-    onError: () => this.#assetApi.cache.invalidate(['assets']),
+    onError: () => this.#cache.invalidate(['assets']),
   });
 
   protected readonly summary = computed(() => summarizeRows(this.accounts()));
@@ -329,22 +343,29 @@ export class ReconcileAccountsDialog {
   });
 
   // One check at a time: the gap and the suggestions move with each one.
-  protected readonly checkingId = signal<string | null>(null);
+  readonly #isChecking = signal(false);
   // The write is out: every exit waits for it, so nothing the user typed can
   // disappear behind a write that lands anyway.
   protected readonly isRecording = signal(false);
-  // The last re-read of the separated accounts' values failed: the gap may be off.
-  readonly #isReadFailed = signal(false);
+  // The last re-read of the separated accounts' values failed: the gap may be off
+  // until another one succeeds.
+  readonly #isReadFailed = linkedSignal<ResourceStatus | undefined, boolean>({
+    source: () => this.#netWorth?.status(),
+    computation: (status, previous) =>
+      status === 'error' ||
+      (status !== 'resolved' && (previous?.value ?? false)),
+  });
   // A failure only matters while an account is chosen: un-choosing hides it,
   // choosing again re-reads.
   protected readonly isSeparatedStale = computed(
     () => this.#isReadFailed() && this.chosen().length > 0,
   );
   // A re-read of the separated accounts is out: a second write or read would race it.
-  readonly #isReading = signal(false);
-  #lastReadId = 0;
   protected readonly isBusy = computed(
-    () => this.isRecording() || this.checkingId() !== null || this.#isReading(),
+    () =>
+      this.isRecording() ||
+      this.#isChecking() ||
+      (this.#netWorth?.isLoading() ?? false),
   );
   // A comparison was completed in this dialog: the accounts it ends with are
   // followed once, as it ends, with the rows as they are then.
@@ -392,7 +413,7 @@ export class ReconcileAccountsDialog {
           ...gained,
         ]);
         // Un-choosing, or a balance holding an account already chosen, moves no value: only a newly chosen one is read.
-        if (gained.length > 0) void this.#readSeparated();
+        if (gained.length > 0) this.#netWorth?.reload();
       });
     });
 
@@ -538,7 +559,7 @@ export class ReconcileAccountsDialog {
     const view = this.comparison();
     if (!view || this.isBusy()) return;
     this.#isOnList.set(true);
-    this.checkingId.set(row.id);
+    this.#isChecking.set(true);
     const isFirstTouch = !this.#touched().some(
       (entry) => entry.row.id === row.id,
     );
@@ -579,10 +600,8 @@ export class ReconcileAccountsDialog {
           touched.filter((entry) => entry.row.id !== row.id),
         );
       }
-      if (row.month !== null && !isApplied) return;
-      await this.#readSeparated();
     } finally {
-      this.checkingId.set(null);
+      this.#isChecking.set(false);
     }
   }
 
@@ -613,12 +632,7 @@ export class ReconcileAccountsDialog {
           : entry,
       ),
     );
-    for (const key of [
-      ['budget', 'dashboard'],
-      ['budget', 'details'],
-    ]) {
-      this.#budgetApi.cache.invalidate(key);
-    }
+    this.#cache.checked();
     this.#earlier.update((months) =>
       months.map((month) => ({
         ...month,
@@ -649,40 +663,15 @@ export class ReconcileAccountsDialog {
   }
 
   // « Oui, le retirer »: its money is on the compared account, so it is taken out like a chosen one.
-  protected async takeGapMatch(id: string): Promise<void> {
+  protected takeGapMatch(id: string): void {
     if (this.isBusy() || this.#chosenIds().includes(id)) return;
     this.#isOnList.set(false);
     this.#chosenIds.update((ids) => [...ids, id]);
-    await this.#readSeparated();
+    this.#netWorth?.reload();
   }
 
-  // The separated accounts' values after a pointing or choosing: a pointing can move one, chosen or not,
-  // so the deduction and « Oui, le retirer » follow it. A failed read keeps the old values but blocks
-  // « Noter l'écart » once one is chosen: it would count the pointed movement a second time on the bank account.
-  async #readSeparated(): Promise<void> {
-    if (this.#separated().length === 0) return;
-    // Two reads can overlap: only the last one started may answer.
-    const read = ++this.#lastReadId;
-    const isLatest = () => read === this.#lastReadId;
-    this.#isReading.set(true);
-    try {
-      const separated = toReconcileNetWorth(
-        await readNetWorth(this.#assetApi),
-        this.data.currency(),
-      ).separated;
-      if (!isLatest()) return;
-      this.#separated.set(separated);
-      this.#isReadFailed.set(false);
-    } catch {
-      if (isLatest()) this.#isReadFailed.set(true);
-    } finally {
-      if (isLatest()) this.#isReading.set(false);
-    }
-  }
-
-  protected async retryReadSeparated(): Promise<void> {
-    if (this.isBusy()) return;
-    await this.#readSeparated();
+  protected retryReadSeparated(): void {
+    if (!this.isBusy()) this.#netWorth?.reload();
   }
 
   protected async chooseSeparated(): Promise<void> {
@@ -706,7 +695,7 @@ export class ReconcileAccountsDialog {
     if (!ids) return;
     this.#chosenIds.set(ids);
     // The gap deducts the chosen accounts as they stand now.
-    if (ids.length > 0) await this.#readSeparated();
+    if (ids.length > 0) this.#netWorth?.reload();
   }
 
   // Both leave with the button that had the focus: the heading takes it.

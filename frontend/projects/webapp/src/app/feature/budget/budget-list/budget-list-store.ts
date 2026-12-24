@@ -7,14 +7,13 @@ import {
   LOCALE_ID,
   signal,
 } from '@angular/core';
-import { BudgetApi } from '@core/budget/budget-api';
+import { BudgetApi, injectBudgetListResource } from '@core/budget';
 import { UserSettingsStore } from '@core/user-settings';
 import {
   type Budget,
   type BudgetExportResponse,
   getBudgetPeriodForDate,
 } from 'pulpe-shared';
-import { cachedResource } from 'ngx-ziflux';
 import { firstValueFrom } from 'rxjs';
 import {
   type BudgetPlaceholder,
@@ -36,11 +35,7 @@ export class BudgetListStore {
   readonly #locale = inject(LOCALE_ID);
   readonly #lastSelectedYear = inject(LAST_SELECTED_YEAR);
 
-  readonly budgets = cachedResource({
-    cache: this.#budgetApi.cache,
-    cacheKey: ['budget', 'list'],
-    loader: () => this.#budgetApi.getAllBudgets$(),
-  });
+  readonly budgets = injectBudgetListResource();
 
   readonly plannedYears = computed(() => {
     const months = this.budgets.value() ?? [];

@@ -9,7 +9,6 @@ import type {
   TemplateLinesPropagationSummary,
   BudgetTemplate,
 } from 'pulpe-shared';
-import { BudgetApi } from '@core/budget/budget-api';
 import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
 import { Logger } from '@core/logging/logger';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
@@ -20,7 +19,7 @@ import {
 import { TemplateDetailsStore } from './template-details-store';
 import { PostHogService } from '@core/analytics/posthog';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
-import { createMockDataCache, type MockDataCache } from '@core/testing';
+import { MoneyCache } from '@core/cache/money-cache';
 
 const TEMPLATE_ID = 'template-1';
 
@@ -93,9 +92,7 @@ describe('TemplateLineStore', () => {
   >;
   let templatesApiMock: {
     bulkOperationsTemplateLines$: ReturnType<typeof vi.fn>;
-    cache: MockDataCache;
   };
-  let budgetApiMock: { cache: { invalidate: ReturnType<typeof vi.fn> } };
   let detailsStoreMock: {
     template: () => BudgetTemplate | null;
     templateLines: () => TemplateLine[];
@@ -127,11 +124,6 @@ describe('TemplateLineStore', () => {
 
     templatesApiMock = {
       bulkOperationsTemplateLines$: vi.fn(),
-      cache: createMockDataCache(),
-    };
-
-    budgetApiMock = {
-      cache: { invalidate: vi.fn() },
     };
 
     detailsStoreMock = {
@@ -154,7 +146,6 @@ describe('TemplateLineStore', () => {
           provide: BudgetTemplatesApi,
           useValue: templatesApiMock as unknown as BudgetTemplatesApi,
         },
-        { provide: BudgetApi, useValue: budgetApiMock },
         {
           provide: PostHogService,
           useValue: {
@@ -201,10 +192,11 @@ describe('TemplateLineStore', () => {
       );
       expect(lines.every((line) => !line.id.startsWith('temp-'))).toBe(true);
       expect(response?.data.created[0]?.id).toBe('line-new');
-      expect(budgetApiMock.cache.invalidate).not.toHaveBeenCalled();
     });
 
-    it('should forward propagateToBudgets=true and invalidate budget cache on propagation', async () => {
+    it('should forward propagateToBudgets=true and age the months it reached', async () => {
+      const cache = TestBed.inject(MoneyCache);
+      cache.set(['budget', 'list'], []);
       templatesApiMock.bulkOperationsTemplateLines$.mockReturnValue(
         of(
           createBulkResponse({
@@ -223,7 +215,7 @@ describe('TemplateLineStore', () => {
       const [, payload] =
         templatesApiMock.bulkOperationsTemplateLines$.mock.calls[0];
       expect(payload.propagateToBudgets).toBe(true);
-      expect(budgetApiMock.cache.invalidate).toHaveBeenCalledWith(['budget']);
+      expect(cache.get(['budget', 'list'])?.fresh).toBe(false);
     });
 
     it('should send assetId only when the input carries one', async () => {

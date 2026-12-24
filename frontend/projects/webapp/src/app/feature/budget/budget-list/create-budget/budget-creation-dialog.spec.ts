@@ -205,7 +205,6 @@ describe('CreateBudgetDialogComponent', () => {
         {
           provide: BudgetTemplatesApi,
           useValue: {
-            cache: { get: vi.fn(), set: vi.fn(), invalidate: vi.fn() },
             getAll$: vi.fn().mockReturnValue(of({ data: [], success: true })),
             getTemplateTransactions$: vi
               .fn()
@@ -266,7 +265,6 @@ describe('CreateBudgetDialogComponent', () => {
           {
             provide: BudgetTemplatesApi,
             useValue: {
-              cache: { get: vi.fn(), set: vi.fn(), invalidate: vi.fn() },
               getAll$: vi.fn().mockReturnValue(of({ data: [], success: true })),
               getTemplateTransactions$: vi
                 .fn()
@@ -333,7 +331,6 @@ describe('CreateBudgetDialogComponent', () => {
           {
             provide: BudgetTemplatesApi,
             useValue: {
-              cache: { get: vi.fn(), set: vi.fn(), invalidate: vi.fn() },
               getAll$: vi.fn().mockReturnValue(of({ data: [], success: true })),
               getTemplateTransactions$: vi
                 .fn()

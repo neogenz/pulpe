@@ -6,14 +6,12 @@ import { DashboardStore, DASHBOARD_NOW } from './dashboard-store';
 import { BudgetApi } from '@core/budget';
 import { TransactionApi } from '@core/transaction/transaction-api';
 import { AssetApi } from '@core/asset/asset-api';
-import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
 import { UserSettingsStore } from '@core/user-settings';
 import { Logger } from '@core/logging/logger';
 import { PostHogService } from '@core/analytics/posthog';
 import { FirstTransactionTracker } from '@core/transaction';
 import { ApiError } from '@core/api/api-error';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
-import { createMockDataCache } from '@core/testing';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { TranslocoService } from '@jsverse/transloco';
 import type { Budget, BudgetLine, Transaction } from 'pulpe-shared';
@@ -77,23 +75,6 @@ function createMockTransaction(overrides: Partial<Transaction>): Transaction {
 
 // ── Mock setup ──
 function createMocks() {
-  // Real in-flight deduplication, so the specs exercise the shared-promise path.
-  // `_fetch` delegates to `deduplicate`, so overriding it here is enough.
-  const cache = createMockDataCache();
-  const inflight = new Map<string, Promise<unknown>>();
-  cache.deduplicate.mockImplementation(
-    (key: string[], fn: () => Promise<unknown>) => {
-      const k = Array.isArray(key) ? key.join('|') : String(key);
-      const existing = inflight.get(k);
-      if (existing) return existing;
-      const p = Promise.resolve()
-        .then(() => fn())
-        .finally(() => inflight.delete(k));
-      inflight.set(k, p);
-      return p;
-    },
-  );
-
   return {
     budgetApi: {
       getDashboardData$: vi
@@ -103,15 +84,11 @@ function createMocks() {
         ),
       getHistoryData$: vi.fn().mockReturnValue(of([])),
       toggleBudgetLineCheck$: vi.fn(),
-      cache,
     },
     transactionApi: {
       create$: vi.fn(),
       remove$: vi.fn(),
       toggleCheck$: vi.fn(),
-    },
-    savingsGoalApi: {
-      cache: createMockDataCache(),
     },
     logger: {
       error: vi.fn(),
@@ -130,7 +107,6 @@ function createMocks() {
       reload: vi.fn(),
     },
     assetApi: {
-      cache: createMockDataCache(),
       getNetWorth$: vi.fn().mockReturnValue(NEVER),
     },
     postHogService: {
@@ -154,7 +130,6 @@ function setup(mocks = createMocks(), now: Date = FIXED_DATE) {
       { provide: BudgetApi, useValue: mocks.budgetApi },
       { provide: TransactionApi, useValue: mocks.transactionApi },
       { provide: AssetApi, useValue: mocks.assetApi },
-      { provide: SavingsGoalApi, useValue: mocks.savingsGoalApi },
       { provide: UserSettingsStore, useValue: mocks.userSettingsStore },
       { provide: Logger, useValue: mocks.logger },
       { provide: PostHogService, useValue: mocks.postHogService },
@@ -2541,7 +2516,6 @@ describe('DashboardStore - Upcoming Budgets Data', () => {
         ...provideTranslocoForTest(),
         { provide: BudgetApi, useValue: mocks.budgetApi },
         { provide: TransactionApi, useValue: mocks.transactionApi },
-        { provide: SavingsGoalApi, useValue: mocks.savingsGoalApi },
         { provide: UserSettingsStore, useValue: mocks.userSettingsStore },
         { provide: Logger, useValue: mocks.logger },
         { provide: PostHogService, useValue: mocks.postHogService },

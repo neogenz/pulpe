@@ -7,7 +7,6 @@ import {
   budgetDeleteResponseSchema,
   type BudgetDeletionImpact,
   budgetDeletionImpactResponseSchema,
-  type BudgetDetailsResponse,
   type EarlierSeparatedMonth,
   earlierSeparatedMovementsResponseSchema,
   budgetDetailsResponseSchema,
@@ -56,41 +55,19 @@ import {
 import { type Observable, of } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';
 import { ApiClient } from '../api/api-client';
-import { DataCache } from 'ngx-ziflux';
 
 /** `budgetLines` and `transactions` are the budget side; the rest sits in `separatedAccounts`. */
 export type BudgetDetailsViewModel = {
   transactions: Transaction[];
   budgetLines: BudgetLine[];
   separatedAccounts: SeparatedAccountMovements[];
+  /** Day each monthly forecast is usually checked, by line id; absent on older servers. */
+  checkingDays?: Record<string, number>;
 } & Budget;
-
-/** The only shape cached under `['budget', 'details', id]`: every loader of that key maps through here. */
-export function toBudgetDetailsViewModel({
-  data,
-}: BudgetDetailsResponse): BudgetDetailsViewModel {
-  return {
-    ...data.budget,
-    budgetLines: data.budgetLines,
-    transactions: data.transactions,
-    separatedAccounts: data.separatedAccounts,
-  };
-}
 
 @Service()
 export class BudgetApi {
   readonly #api = inject(ApiClient);
-  readonly cache = new DataCache({
-    staleTime: 30_000,
-    expireTime: 600_000,
-    name: 'budgets',
-  });
-
-  getCachedBudgetExists(): { data: boolean; fresh: boolean } | null {
-    const listCache = this.cache.get<Budget[]>(['budget', 'list']);
-    if (!listCache) return null;
-    return { data: listCache.data.length > 0, fresh: listCache.fresh };
-  }
 
   createBudget$(templateData: BudgetCreate): Observable<Budget> {
     return this.#api
@@ -125,11 +102,18 @@ export class BudgetApi {
       .pipe(map((response) => response.hasBudget));
   }
 
-  getBudgetWithDetails$(budgetId: string): Observable<BudgetDetailsResponse> {
-    return this.#api.get$(
-      `/budgets/${budgetId}/details`,
-      budgetDetailsResponseSchema,
-    );
+  getBudgetWithDetails$(budgetId: string): Observable<BudgetDetailsViewModel> {
+    return this.#api
+      .get$(`/budgets/${budgetId}/details`, budgetDetailsResponseSchema)
+      .pipe(
+        map(({ data }) => ({
+          ...data.budget,
+          budgetLines: data.budgetLines,
+          transactions: data.transactions,
+          separatedAccounts: data.separatedAccounts,
+          checkingDays: data.checkingDays,
+        })),
+      );
   }
 
   /** What is left to point on the separated accounts in the months before this one. */
@@ -208,13 +192,7 @@ export class BudgetApi {
         }
 
         return this.getBudgetWithDetails$(budget.id).pipe(
-          map((response) => ({
-            budget: response.data.budget,
-            transactions: response.data.transactions,
-            budgetLines: response.data.budgetLines,
-            separatedAccounts: response.data.separatedAccounts,
-            checkingDays: response.data.checkingDays,
-          })),
+          map((details) => ({ budget, ...details })),
         );
       }),
     );

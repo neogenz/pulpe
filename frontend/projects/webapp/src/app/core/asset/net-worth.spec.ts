@@ -13,7 +13,7 @@ import {
 import type { NetWorth } from 'pulpe-shared';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import { PostHogService } from '@core/analytics/posthog';
-import { BudgetApi } from '@core/budget/budget-api';
+import { MoneyCache } from '@core/cache/money-cache';
 import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { AssetApi } from './asset-api';
 import { injectNetWorthResource, readNetWorth } from './net-worth';
@@ -111,25 +111,41 @@ describe('the shared net-worth read', () => {
     expect(page.value()?.totals.net).toBe(20_000);
   });
 
-  it('joins the page re-read after a pointing: one GET /assets, with the new values', async () => {
+  it('answers every reader with one GET /assets after a pointing', async () => {
     const page = TestBed.runInInjectionContext(() => injectNetWorthResource());
+    const dialog = TestBed.runInInjectionContext(() =>
+      injectNetWorthResource(),
+    );
     TestBed.tick();
     httpTesting
       .expectOne(ASSETS_URL)
       .flush({ success: true, data: netWorthOf(20_000) });
     await TestBed.inject(ApplicationRef).whenStable();
-    expect(page.value()?.totals.net).toBe(20_000);
 
-    // A pointing writes to the budget; the page re-reads on the next tick.
-    TestBed.inject(BudgetApi).cache.invalidate(['budget', 'details']);
-    const read = readNetWorth(TestBed.inject(AssetApi));
+    TestBed.inject(MoneyCache).checked();
     TestBed.tick();
 
-    const requests = httpTesting.match(ASSETS_URL);
-    expect(requests).toHaveLength(1);
-    requests[0].flush({ success: true, data: netWorthOf(17_000) });
-    expect((await read).totals.net).toBe(17_000);
+    httpTesting
+      .expectOne(ASSETS_URL)
+      .flush({ success: true, data: netWorthOf(17_000) });
     await TestBed.inject(ApplicationRef).whenStable();
+    expect(page.value()?.totals.net).toBe(17_000);
+    expect(dialog.value()?.totals.net).toBe(17_000);
+  });
+
+  it('asks the server on a direct read, and shows its answer without a second request', async () => {
+    const cache = TestBed.inject(MoneyCache);
+    cache.set(['assets', 'net-worth'], netWorthOf(20_000));
+    const page = TestBed.runInInjectionContext(() => injectNetWorthResource());
+    TestBed.tick();
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    const read = readNetWorth(TestBed.inject(AssetApi), cache);
+    httpTesting
+      .expectOne(ASSETS_URL)
+      .flush({ success: true, data: netWorthOf(17_000) });
+    await read;
+
     expect(page.value()?.totals.net).toBe(17_000);
   });
 });

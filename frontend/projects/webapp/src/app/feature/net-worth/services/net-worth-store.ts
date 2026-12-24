@@ -19,7 +19,7 @@ import {
   type CategoryChoice,
 } from '@core/asset/asset-category';
 import { injectNetWorthResource } from '@core/asset/net-worth';
-import { BudgetApi } from '@core/budget';
+import { MONEY_KEYS, MoneyCache } from '@core/cache/money-cache';
 import { TransactionApi } from '@core/transaction/transaction-api';
 
 export interface AssetCreateRequest {
@@ -53,7 +53,7 @@ export type TransferWrite =
 @Service({ autoProvided: false })
 export class NetWorthStore {
   readonly #api = inject(AssetApi);
-  readonly #budgetApi = inject(BudgetApi);
+  readonly #cache = inject(MoneyCache);
   readonly #transactionApi = inject(TransactionApi);
 
   readonly netWorth = injectNetWorthResource();
@@ -76,13 +76,13 @@ export class NetWorthStore {
   readonly isEmpty = computed(() => this.assets().length === 0);
 
   readonly #write = cachedMutation<() => Promise<unknown>, true>({
-    cache: this.#api.cache,
-    invalidateKeys: () => [['assets']],
+    cache: this.#cache,
+    invalidateKeys: () => MONEY_KEYS,
     mutationFn: async (run) => {
       await run();
       return true as const;
     },
-    onError: () => this.#api.cache.invalidate(['assets']),
+    onError: () => this.#cache.written(),
   });
 
   /** True while a write is in flight; a second one is not written meanwhile. */
@@ -159,7 +159,6 @@ export class NetWorthStore {
           throw error;
         }
       }
-      this.#budgetApi.cache.invalidate(['budget']);
     }, true);
   }
 

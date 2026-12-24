@@ -6,17 +6,12 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { TagStore } from './tag-store';
 import { TagApi } from './tag-api';
 import { Logger } from '@core/logging/logger';
+import { DataCache } from 'ngx-ziflux';
 import type { Tag } from 'pulpe-shared';
-import { createMockDataCache } from '@core/testing';
 import { ApiClient } from '@core/api/api-client';
 import { ApiError } from '@core/api/api-error';
-import { BudgetApi } from '@core/budget';
-import { BudgetTemplatesApi } from '@core/budget-template';
+import { MoneyCache } from '@core/cache/money-cache';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-
-const mockCache = createMockDataCache();
-const budgetCache = createMockDataCache();
-const templatesCache = createMockDataCache();
 
 const duplicate = () =>
   throwError(
@@ -40,6 +35,17 @@ const mockTags: Tag[] = [
   },
 ];
 
+/** A cached budget and a cached template, whose lines may carry a tag id. */
+const cacheMoney = () => {
+  const cache = TestBed.inject(MoneyCache);
+  const keys = [
+    ['budget', 'details', 'b1'],
+    ['templates', 'details', 't1'],
+  ];
+  for (const key of keys) cache.set(key, {});
+  return () => keys.map((key) => cache.get(key)?.fresh);
+};
+
 const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
 
 describe('TagStore', () => {
@@ -47,28 +53,11 @@ describe('TagStore', () => {
   let mockApi: Partial<TagApi>;
 
   beforeEach(() => {
-    mockCache.version.set(0);
-    mockCache._dataVersion.set(0);
-    mockCache.get.mockReturnValue(null);
-    mockCache.set.mockClear();
-    budgetCache.invalidate.mockClear();
-    templatesCache.invalidate.mockClear();
-    mockCache.invalidate.mockClear();
-    mockCache.clear.mockReset();
-    mockCache.clear.mockImplementation(() => {
-      mockCache.version.update((version) => version + 1);
-      mockCache._dataVersion.update((version) => version + 1);
-    });
-    mockCache.deduplicate.mockImplementation(
-      (_key: string[], fn: () => Promise<unknown>) => fn(),
-    );
-
     mockApi = {
       getAll$: vi.fn().mockReturnValue(of({ data: mockTags, success: true })),
       create$: vi.fn(),
       update$: vi.fn(),
       delete$: vi.fn(),
-      cache: mockCache as unknown as TagApi['cache'],
     };
 
     TestBed.configureTestingModule({
@@ -76,9 +65,10 @@ describe('TagStore', () => {
         provideZonelessChangeDetection(),
         ...provideTranslocoForTest(),
         TagStore,
-        { provide: TagApi, useValue: mockApi },
-        { provide: BudgetApi, useValue: { cache: budgetCache } },
-        { provide: BudgetTemplatesApi, useValue: { cache: templatesCache } },
+        {
+          provide: TagApi,
+          useFactory: () => Object.assign(mockApi, { cache: new DataCache() }),
+        },
         { provide: Logger, useValue: { error: vi.fn() } },
       ],
     });
@@ -114,7 +104,7 @@ describe('TagStore', () => {
         of({ data: nextSessionTags, success: true }),
       );
 
-      mockCache.clear();
+      mockApi.cache?.clear();
       await settle();
 
       expect(mockApi.getAll$).toHaveBeenCalledTimes(2);
@@ -204,13 +194,13 @@ describe('TagStore', () => {
     it('should drop the tag and the caches that still carry its id', async () => {
       vi.mocked(mockApi.delete$!).mockReturnValue(deleted);
       await settle();
+      const areFresh = cacheMoney();
 
       const failure = await store.deleteTag('tag-1');
 
       expect(failure).toBeNull();
       expect(store.tags.value()).toEqual([mockTags[1]]);
-      expect(budgetCache.invalidate).toHaveBeenCalledWith(['budget']);
-      expect(templatesCache.invalidate).toHaveBeenCalledWith(['templates']);
+      expect(areFresh()).toEqual([false, false]);
     });
 
     it('should return the reason and keep everything when refused', async () => {
@@ -218,18 +208,18 @@ describe('TagStore', () => {
         throwError(() => new Error('boom')),
       );
       await settle();
+      const areFresh = cacheMoney();
 
       const failure = await store.deleteTag('tag-1');
 
       expect(failure).toBeTruthy();
       expect(store.tags.value()).toEqual(mockTags);
-      expect(budgetCache.invalidate).not.toHaveBeenCalled();
-      expect(templatesCache.invalidate).not.toHaveBeenCalled();
+      expect(areFresh()).toEqual([true, true]);
     });
   });
 });
 
-describe('TagStore over the real tags cache', () => {
+describe('TagStore with a list loaded a while ago', () => {
   const TEN_MINUTES_MS = 10 * 60 * 1000;
 
   let store: TagStore;
@@ -241,8 +231,6 @@ describe('TagStore over the real tags cache', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     serverTags = mockTags;
     deleteRequest.mockReset();
-    budgetCache.invalidate.mockClear();
-    templatesCache.invalidate.mockClear();
 
     TestBed.configureTestingModule({
       providers: [
@@ -256,8 +244,6 @@ describe('TagStore over the real tags cache', () => {
             patch$: renameRequest,
           },
         },
-        { provide: BudgetApi, useValue: { cache: budgetCache } },
-        { provide: BudgetTemplatesApi, useValue: { cache: templatesCache } },
         { provide: Logger, useValue: { error: vi.fn() } },
       ],
     });
@@ -309,6 +295,7 @@ describe('TagStore over the real tags cache', () => {
     const second = new Subject<{ success: true; message: string }>();
     deleteRequest.mockReturnValueOnce(first).mockReturnValueOnce(second);
 
+    const areFresh = cacheMoney();
     const firstDeletion = store.deleteTag('tag-1');
     const secondDeletion = store.deleteTag('tag-2');
     serverTags = [mockTags[1]];
@@ -319,7 +306,6 @@ describe('TagStore over the real tags cache', () => {
     expect(await secondDeletion).toBeTruthy();
     await settle();
     expect(store.tags.value()).toEqual([mockTags[1]]);
-    expect(budgetCache.invalidate).toHaveBeenCalledWith(['budget']);
-    expect(templatesCache.invalidate).toHaveBeenCalledWith(['templates']);
+    expect(areFresh()).toEqual([false, false]);
   });
 });

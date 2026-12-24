@@ -20,13 +20,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { cachedResource } from 'ngx-ziflux';
-import { map } from 'rxjs';
-import {
-  type BudgetLine,
-  type SavingsGoalProgress,
-  type TransactionCreate,
-} from 'pulpe-shared';
+import { type BudgetLine, type TransactionCreate } from 'pulpe-shared';
 
 import { transactionCreateFromFormSchema } from '../../components/edit-transaction-form';
 import { formatLocalDate } from '@core/date/format-local-date';
@@ -39,7 +33,7 @@ import {
   runFormSubmit,
   StaleRateNotifier,
 } from '@core/currency';
-import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
+import { injectSavingsGoalProgressResource } from '@core/savings-goal/savings-goal-resources';
 import { UserSettingsStore } from '@core/user-settings';
 import { touchedFieldErrors } from '@core/validators';
 import { Logger } from '@core/logging/logger';
@@ -210,7 +204,6 @@ export class CreateAllocatedTransactionForm {
   readonly #converter = inject(CurrencyConverterService);
   readonly #logger = inject(Logger);
   readonly #staleRateNotifier = inject(StaleRateNotifier);
-  readonly #savingsGoalApi = inject(SavingsGoalApi);
 
   readonly data = input.required<CreateAllocatedTransactionFormData>();
   readonly created = output<TransactionCreate>();
@@ -219,19 +212,9 @@ export class CreateAllocatedTransactionForm {
 
   // PUL-329 v2 — le solde confirmé plafonne ce qu'on peut sortir : il partage la
   // clé de cache du reste de l'app, que toute écriture budgétaire périme déjà.
-  readonly #goalProgressResource = cachedResource<
-    SavingsGoalProgress,
-    { goalId: string }
-  >({
-    cache: this.#savingsGoalApi.cache,
-    cacheKey: (params) => ['savings-goals', 'progress', params.goalId],
-    params: () => {
-      const goalId = this.data().withdrawalRealization?.goalId;
-      return goalId ? { goalId } : undefined;
-    },
-    loader: ({ params }) =>
-      this.#savingsGoalApi.getProgress$(params.goalId).pipe(map((r) => r.data)),
-  });
+  readonly #goalProgressResource = injectSavingsGoalProgressResource(
+    () => this.data().withdrawalRealization?.goalId,
+  );
 
   protected readonly confirmedBalance = computed(
     () => this.#goalProgressResource.value()?.confirmed ?? null,

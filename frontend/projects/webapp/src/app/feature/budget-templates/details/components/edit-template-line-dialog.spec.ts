@@ -22,7 +22,6 @@ import { UserSettingsStore } from '@core/user-settings';
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
 import { CurrencyConverterService } from '@core/currency';
-import { createMockDataCache } from '@core/testing';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import type { TemplateLine } from 'pulpe-shared';
 import { TemplateDetailsStore } from '../services/template-details-store';
@@ -527,7 +526,6 @@ describe('EditTemplateLineDialog — asset link', () => {
       {
         provide: AssetApi,
         useValue: {
-          cache: createMockDataCache(),
           getNetWorth$: () => new Subject(),
         },
       },
@@ -591,7 +589,6 @@ describe('EditTemplateLineDialog — account field (PUL-378)', () => {
       {
         provide: AssetApi,
         useValue: {
-          cache: createMockDataCache(),
           getNetWorth$: () => of(netWorthResponse(TICKET_ASSETS)),
         },
       },
@@ -697,7 +694,6 @@ describe('EditTemplateLineDialog — counterpart account (PUL-392)', () => {
         {
           provide: AssetApi,
           useValue: {
-            cache: createMockDataCache(),
             getNetWorth$: () => of(netWorthResponse(assets)),
           },
         },
@@ -812,7 +808,6 @@ describe('EditTemplateLineDialog — movement effect (PUL-389)', () => {
         {
           provide: AssetApi,
           useValue: {
-            cache: createMockDataCache(),
             getNetWorth$: () =>
               of(netWorthResponse([...TICKET_ASSETS, CHANTIER_DUPONT])),
           },

@@ -7,10 +7,7 @@ import { TemplateDetailsStore } from './template-details-store';
 import { type BudgetTemplateDetailViewModel } from './template-details-store';
 import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
-import { createMockDataCache } from '@core/testing';
-
-const mockCache = createMockDataCache();
-const mockSavingsGoalCache = createMockDataCache();
+import { MoneyCache } from '@core/cache/money-cache';
 
 describe('TemplateDetailsStore', () => {
   let store: TemplateDetailsStore;
@@ -63,14 +60,6 @@ describe('TemplateDetailsStore', () => {
   ];
 
   beforeEach(() => {
-    mockCache.get.mockReturnValue(null);
-    mockCache.set.mockClear();
-    mockCache.invalidate.mockClear();
-    mockSavingsGoalCache.get.mockReturnValue(null);
-    mockSavingsGoalCache.set.mockClear();
-    mockSavingsGoalCache.invalidate.mockClear();
-    mockSavingsGoalCache._dataVersion.set(0);
-
     mockApi = {
       getById$: vi
         .fn()
@@ -82,7 +71,6 @@ describe('TemplateDetailsStore', () => {
           success: true,
         }),
       ),
-      cache: mockCache as unknown as BudgetTemplatesApi['cache'],
     };
     mockSavingsGoalApi = {
       getAll$: vi.fn().mockReturnValue(
@@ -91,7 +79,6 @@ describe('TemplateDetailsStore', () => {
           success: true,
         }),
       ),
-      cache: mockSavingsGoalCache as unknown as SavingsGoalApi['cache'],
     };
 
     TestBed.configureTestingModule({
@@ -226,19 +213,11 @@ describe('TemplateDetailsStore', () => {
       expect(store.savingsGoalNameById()).toEqual(
         new Map([['goal-1', 'Vacances']]),
       );
-      expect(mockSavingsGoalCache.get).toHaveBeenCalledWith(
-        ['savings-goals', 'list'],
-        undefined,
-      );
     });
 
     it('does not request goals again when the shared cache is warm', async () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
       (mockSavingsGoalApi.getAll$ as ReturnType<typeof vi.fn>).mockClear();
-      mockSavingsGoalCache.get.mockReturnValue({
-        data: mockGoals,
-        fresh: true,
-      });
 
       const warmStore = TestBed.runInInjectionContext(
         () => new TemplateDetailsStore(),
@@ -252,12 +231,11 @@ describe('TemplateDetailsStore', () => {
     it('reacts to a cached rename without an extra request', async () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(mockSavingsGoalApi.getAll$).toHaveBeenCalledOnce();
-      mockSavingsGoalCache.get.mockReturnValue({
-        data: [{ ...mockGoals[0], name: 'Voyage au Japon' }],
-        fresh: true,
-      });
 
-      mockSavingsGoalCache._dataVersion.update((version) => version + 1);
+      TestBed.inject(MoneyCache).set(
+        ['savings-goals', 'list'],
+        [{ ...mockGoals[0], name: 'Voyage au Japon' }],
+      );
       await Promise.resolve();
 
       expect(store.savingsGoalNameById().get('goal-1')).toBe('Voyage au Japon');

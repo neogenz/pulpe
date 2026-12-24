@@ -24,7 +24,7 @@ import { Logger } from '@core/logging/logger';
 import { UserSettingsStore } from '@core/user-settings';
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
-import { createMockDataCache } from '@core/testing';
+import { MoneyCache } from '@core/cache/money-cache';
 import { AccountPickerField } from '@app/pattern/account-picker/account-picker-field';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import {
@@ -135,7 +135,6 @@ describe('SettingsPage', () => {
         {
           provide: AssetApi,
           useValue: {
-            cache: createMockDataCache(),
             getNetWorth$: () => of(netWorthResponse(netWorthAssets)),
           },
         },
@@ -378,6 +377,7 @@ describe('SettingsPage', () => {
 
     it('CA28: is absent without an active item', async () => {
       netWorthAssets = [];
+      TestBed.inject(MoneyCache).written();
       await render();
 
       expect(accountSelect()).toBeNull();
@@ -645,7 +645,7 @@ describe('SettingsPage left with the browser Back button', () => {
           },
         },
         { provide: PostHogService, useValue: createMockPostHogService() },
-        { provide: AssetApi, useValue: { cache: createMockDataCache() } },
+        { provide: AssetApi, useValue: {} },
         { provide: Logger, useValue: { error: vi.fn(), warn: vi.fn() } },
         { provide: AuthSessionService, useValue: {} },
         {

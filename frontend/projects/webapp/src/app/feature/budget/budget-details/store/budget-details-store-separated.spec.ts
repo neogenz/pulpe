@@ -11,10 +11,9 @@ import { Logger } from '@core/logging/logger';
 import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
-import { createMockDataCache } from '@core/testing';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import {
-  createMockBudgetDetailsResponse,
+  createMockBudgetDetails,
   createMockBudgetLine,
   createMockTransaction,
 } from '@app/testing/mock-factories';
@@ -65,7 +64,7 @@ const acompte = createMockTransaction({
   checkedAt: '2026-11-12T09:00:00.000Z',
 });
 
-const response = createMockBudgetDetailsResponse({
+const response = createMockBudgetDetails({
   budget: { id: BUDGET },
   budgetLines: [salaire],
   transactions: [],
@@ -101,14 +100,12 @@ describe('BudgetDetailsStore - separated accounts', () => {
             getAllBudgets$: vi.fn().mockReturnValue(of([])),
             toggleBudgetLineCheck$,
             deleteBudgetLine$,
-            cache: createMockDataCache(),
           },
         },
         {
           provide: SavingsGoalApi,
           useValue: {
             getAll$: vi.fn().mockReturnValue(of({ success: true, data: [] })),
-            cache: createMockDataCache(),
           },
         },
         { provide: Logger, useValue: { error: vi.fn() } },
@@ -229,7 +226,7 @@ describe('BudgetDetailsStore - separated accounts', () => {
       accountId: null,
     });
     await createStore(
-      createMockBudgetDetailsResponse({
+      createMockBudgetDetails({
         budget: { id: BUDGET },
         budgetLines: [salaire],
         transactions: [],
@@ -282,7 +279,7 @@ describe('BudgetDetailsStore - separated accounts', () => {
     });
 
     await createStore(
-      createMockBudgetDetailsResponse({
+      createMockBudgetDetails({
         budget: { id: BUDGET },
         budgetLines: [salaire, courses],
         transactions: [
@@ -300,7 +297,7 @@ describe('BudgetDetailsStore - separated accounts', () => {
 
   it('counts a Salaire received above its prévision at what was received', async () => {
     await createStore(
-      createMockBudgetDetailsResponse({
+      createMockBudgetDetails({
         budget: { id: BUDGET },
         budgetLines: [salaire],
         transactions: [

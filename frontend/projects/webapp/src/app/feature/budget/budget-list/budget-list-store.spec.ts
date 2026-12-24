@@ -6,9 +6,6 @@ import { BudgetListStore } from './budget-list-store';
 import { BudgetApi } from '@core/budget/budget-api';
 import { UserSettingsStore } from '@core/user-settings';
 import { createMockBudget } from '@app/testing/mock-factories';
-import { createMockDataCache } from '@core/testing';
-
-const mockCache = createMockDataCache();
 
 const mockUserSettingsStore = {
   payDayOfMonth: signal<number | null>(25),
@@ -20,12 +17,10 @@ describe('BudgetListStore', () => {
 
   beforeEach(() => {
     mockUserSettingsStore.payDayOfMonth.set(25);
-    mockCache.get.mockReturnValue(null);
 
     budgetApiMock = {
       getAllBudgets$: vi.fn().mockReturnValue(of([])),
       exportAllBudgets$: vi.fn(),
-      cache: mockCache as unknown as BudgetApi['cache'],
     };
 
     TestBed.configureTestingModule({

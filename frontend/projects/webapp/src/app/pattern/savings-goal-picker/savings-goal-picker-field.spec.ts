@@ -11,9 +11,6 @@ import { UserSettingsStore } from '@core/user-settings';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { setTestInput } from '@app/testing/signal-test-utils';
 import { SavingsGoalPickerField } from './savings-goal-picker-field';
-import { createMockDataCache } from '@core/testing';
-
-const mockCache = createMockDataCache();
 
 const goal = {
   id: 'goal-1',
@@ -53,13 +50,6 @@ describe('SavingsGoalPickerField', () => {
     getWithdrawalOptions$.mockReset();
     getProgress$.mockReset();
     payDayOfMonth.set(1);
-    mockCache.get.mockReturnValue(null);
-    mockCache.set.mockClear();
-    mockCache.invalidate.mockClear();
-    mockCache.deduplicate.mockImplementation(
-      (_key: string[], fn: () => Promise<unknown>) => fn(),
-    );
-
     await TestBed.configureTestingModule({
       imports: [SavingsGoalPickerField],
       providers: [
@@ -69,7 +59,6 @@ describe('SavingsGoalPickerField', () => {
         {
           provide: SavingsGoalApi,
           useValue: {
-            cache: mockCache,
             getAll$,
             getWithdrawalOptions$,
             getProgress$,

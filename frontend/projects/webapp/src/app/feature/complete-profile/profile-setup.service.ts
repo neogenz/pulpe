@@ -7,7 +7,8 @@ import {
   getBudgetPeriodForDate,
 } from 'pulpe-shared';
 import { ApiClient } from '@core/api/api-client';
-import { BudgetApi } from '@core/budget';
+import { BUDGET_LIST_KEY, BudgetApi } from '@core/budget';
+import { MoneyCache } from '@core/cache/money-cache';
 import { Logger } from '@core/logging/logger';
 
 // Current budget period plus the twelve periods shown by the projection.
@@ -24,6 +25,7 @@ export class ProfileSetupError extends Error {
 export class ProfileSetupService {
   readonly #api = inject(ApiClient);
   readonly #budgetApi = inject(BudgetApi);
+  readonly #cache = inject(MoneyCache);
   readonly #logger = inject(Logger);
 
   async createInitialBudget(
@@ -33,9 +35,9 @@ export class ProfileSetupService {
     const templateId = await this.#createTemplate(template);
     await this.#generateBudgets(templateId, payDayOfMonth);
 
-    this.#budgetApi.cache.invalidate(['budget']);
-    await this.#budgetApi.cache
-      .prefetch(['budget', 'list'], () =>
+    this.#cache.written();
+    await this.#cache
+      .prefetch(BUDGET_LIST_KEY, () =>
         firstValueFrom(this.#budgetApi.getAllBudgets$()),
       )
       .catch((error: unknown) => {

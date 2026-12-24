@@ -1,8 +1,10 @@
 import { inject } from '@angular/core';
 import { type CanActivateFn, Router } from '@angular/router';
-import { BudgetApi } from '@core/budget';
+import { BUDGET_LIST_KEY, BudgetApi } from '@core/budget';
+import { MoneyCache } from '@core/cache/money-cache';
 import { Logger } from '@core/logging/logger';
 import { ROUTES } from '@core/routing/routes-constants';
+import type { Budget } from 'pulpe-shared';
 import { firstValueFrom } from 'rxjs';
 
 export const hasBudgetGuard: CanActivateFn = async () => {
@@ -13,12 +15,11 @@ export const hasBudgetGuard: CanActivateFn = async () => {
   const redirectToCompleteProfile = () =>
     router.createUrlTree(['/', ROUTES.COMPLETE_PROFILE]);
 
-  const cached = budgetApi.getCachedBudgetExists();
+  const cached = inject(MoneyCache).get<Budget[]>(BUDGET_LIST_KEY);
 
   // Trust fresh data always; trust stale true (budgets don't disappear); revalidate stale false
-  if (cached !== null && (cached.fresh || cached.data)) {
-    return cached.data ? true : redirectToCompleteProfile();
-  }
+  if (cached?.data.length) return true;
+  if (cached?.fresh) return redirectToCompleteProfile();
 
   try {
     const hasBudget = await firstValueFrom(budgetApi.checkBudgetExists$());

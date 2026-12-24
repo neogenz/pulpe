@@ -21,8 +21,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { formatDate, isSameDay, startOfDay } from 'date-fns';
-import { cachedResource } from 'ngx-ziflux';
-import { map } from 'rxjs';
 import {
   getBudgetPeriodForDate,
   isAccountOffered,
@@ -42,7 +40,10 @@ import {
   type TransferItem,
 } from 'pulpe-shared';
 import { injectNetWorthResource } from '@core/asset/net-worth';
-import { BudgetApi, toBudgetDetailsViewModel } from '@core/budget';
+import {
+  injectBudgetDetailsResource,
+  injectBudgetListResource,
+} from '@core/budget';
 import {
   CurrencyConverterService,
   injectLiveConversionPreview,
@@ -419,7 +420,6 @@ export class TransferFormDialog {
   readonly #dialogRef = inject(MatDialogRef<TransferFormDialog>);
   readonly #data = inject<TransferFormDialogData>(MAT_DIALOG_DATA);
   readonly #netWorth = injectNetWorthResource();
-  readonly #budgetApi = inject(BudgetApi);
   readonly #settings = inject(UserSettingsStore);
   readonly #converter = inject(CurrencyConverterService);
   readonly #staleRateNotifier = inject(StaleRateNotifier);
@@ -578,12 +578,9 @@ export class TransferFormDialog {
     });
   });
 
-  readonly #budgetsResource = cachedResource({
-    cache: this.#budgetApi.cache,
-    cacheKey: ['budget', 'list'],
-    params: () => (this.isCrossSide() ? {} : undefined),
-    loader: () => this.#budgetApi.getAllBudgets$(),
-  });
+  readonly #budgetsResource = injectBudgetListResource(() =>
+    this.isCrossSide(),
+  );
 
   protected readonly targetBudget = computed(() => {
     if (!this.isCrossSide()) return null;
@@ -614,18 +611,9 @@ export class TransferFormDialog {
     this.#budgetsResource.reload();
   }
 
-  readonly #targetBudgetDetails = cachedResource({
-    cache: this.#budgetApi.cache,
-    cacheKey: ({ id }: { id: string }) => ['budget', 'details', id],
-    params: () => {
-      const budget = this.targetBudget();
-      return this.isCrossSide() && budget ? { id: budget.id } : undefined;
-    },
-    loader: ({ params }) =>
-      this.#budgetApi
-        .getBudgetWithDetails$(params.id)
-        .pipe(map(toBudgetDetailsViewModel)),
-  });
+  readonly #targetBudgetDetails = injectBudgetDetailsResource(
+    () => this.targetBudget()?.id,
+  );
 
   readonly #fxPreview = injectLiveConversionPreview(
     computed(() => (this.isCrossSide() ? this.amount() : null)),

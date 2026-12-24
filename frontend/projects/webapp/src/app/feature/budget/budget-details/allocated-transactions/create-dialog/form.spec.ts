@@ -8,7 +8,6 @@ import { setTestInput } from '@app/testing/signal-test-utils';
 import { of } from 'rxjs';
 import { CurrencyConverterService } from '@core/currency';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
-import { createMockDataCache } from '@core/testing';
 import { UserSettingsStore } from '@core/user-settings';
 import { TagStore } from '@core/tag';
 import { createMockTagStore } from '@app/testing/tag-store.mock';
@@ -569,7 +568,7 @@ describe('CreateAllocatedTransactionForm — realizing an announced withdrawal',
         { provide: TagStore, useValue: createMockTagStore() },
         {
           provide: SavingsGoalApi,
-          useValue: { cache: createMockDataCache(), getProgress$ },
+          useValue: { getProgress$ },
         },
       ],
     });

@@ -18,15 +18,14 @@ import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
 import {
   createMockBudgetLine,
-  createMockBudgetDetailsResponse,
+  createMockBudgetDetails,
   createMockTransaction,
 } from '../../../../testing/mock-factories';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import { createMockDataCache } from '@core/testing';
 
 const mockBudgetId = 'budget-search-test';
 
-const mockBudgetDetailsResponse = createMockBudgetDetailsResponse({
+const mockBudgetDetails = createMockBudgetDetails({
   budget: { id: mockBudgetId },
   budgetLines: [
     createMockBudgetLine({
@@ -134,16 +133,14 @@ describe('BudgetDetailsStore - Search Filtering', () => {
           useValue: {
             getBudgetWithDetails$: vi
               .fn()
-              .mockReturnValue(of(mockBudgetDetailsResponse)),
+              .mockReturnValue(of(mockBudgetDetails)),
             getAllBudgets$: vi.fn().mockReturnValue(of([])),
-            cache: createMockDataCache(),
           },
         },
         {
           provide: SavingsGoalApi,
           useValue: {
             getAll$: vi.fn().mockReturnValue(of({ success: true, data: [] })),
-            cache: createMockDataCache(),
           },
         },
         { provide: Logger, useValue: { error: vi.fn() } },
@@ -324,7 +321,7 @@ describe('BudgetDetailsStore - Search Filtering', () => {
         sourceSavingsGoalId: 'goal-1',
         sourceSavingsGoalName: 'Voyage',
       });
-      const response = createMockBudgetDetailsResponse({
+      const response = createMockBudgetDetails({
         budget: { id: mockBudgetId },
         budgetLines: [fullLine, partialLine],
         transactions: [

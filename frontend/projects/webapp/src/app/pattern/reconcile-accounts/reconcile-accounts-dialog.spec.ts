@@ -23,12 +23,13 @@ import { PostHogService } from '@core/analytics/posthog';
 import { ApiError } from '@core/api/api-error';
 import { AssetApi } from '@core/asset/asset-api';
 import { BudgetApi } from '@core/budget/budget-api';
+import { MoneyCache } from '@core/cache/money-cache';
 import { TransactionApi } from '@core/transaction/transaction-api';
 import { STORAGE_KEYS } from '@core/storage';
-import { createMockDataCache } from '@core/testing';
 import { UserSettingsStore } from '@core/user-settings';
 import {
   ReconcileAccountsDialog,
+  type CheckTarget,
   type RealizedPosition,
   type ReconcileAccountsDialogData,
   type ReconcileLedger,
@@ -104,6 +105,22 @@ const withSeparated = (ledger: SpecLedger): ReconcileLedger => ({
   ...ledger,
 });
 
+const netWorthResponse = (assets: Asset[]) => ({
+  success: true as const,
+  data: {
+    totals: {
+      baseCurrency: 'CHF' as const,
+      gross: 0,
+      debts: 0,
+      net: 0,
+      incomplete: false,
+    },
+    categories: [],
+    assets,
+    rates: {},
+  },
+});
+
 async function setup(
   options: {
     realized?: RealizedPosition;
@@ -153,18 +170,24 @@ async function setup(
     backdropClick: () => backdropClick,
     keydownEvents: () => keydownEvents,
   };
-  const postHog = { captureEvent: vi.fn() };
+  const postHog = { captureEvent: vi.fn(), isFeatureEnabled: () => true };
   const realized = signal<RealizedPosition | null>(
     options.realized ?? REALIZED,
   );
   const ledger = signal<ReconcileLedger | null>(
     withSeparated(options.ledger ?? { budgetLines: [], transactions: [] }),
   );
+  // The page ages the accounts once its check is in.
+  const settledByPage = (toggle?: ReconcileAccountsDialogData['checkItem']) =>
+    vi.fn(async (target: CheckTarget) => {
+      await toggle?.(target);
+      TestBed.inject(MoneyCache).checked();
+    });
   const data: ReconcileAccountsDialogData = {
     realized,
     ledger,
-    checkItem: options.checkItem ?? vi.fn().mockResolvedValue(undefined),
-    uncheckItem: options.uncheckItem ?? vi.fn().mockResolvedValue(undefined),
+    checkItem: settledByPage(options.checkItem),
+    uncheckItem: settledByPage(options.uncheckItem),
     currency: signal('CHF'),
     budgetId: BUDGET_ID,
     period: { month: 11, year: 2026 },
@@ -180,27 +203,12 @@ async function setup(
     showGuide: options.showGuide ?? false,
   };
   const assetApi = {
-    cache: createMockDataCache(),
     syncWithBudget: vi.fn(),
     update$: vi.fn(() => of({ success: true as const, data: UBS })),
     create$: vi.fn(() => of({ success: true as const, data: UBS })),
     createCategory$: vi.fn(),
     getNetWorth$: vi.fn(() =>
-      of({
-        success: true as const,
-        data: {
-          totals: {
-            baseCurrency: 'CHF' as const,
-            gross: 0,
-            debts: 0,
-            net: 0,
-            incomplete: false,
-          },
-          categories: [],
-          assets: options.reread?.() ?? options.separated ?? [],
-          rates: {},
-        },
-      }),
+      of(netWorthResponse(options.reread?.() ?? options.separated ?? [])),
     ),
     recordSnapshots$: vi.fn(
       options.recordSnapshots ??
@@ -212,7 +220,6 @@ async function setup(
     ),
   };
   const budgetApi = {
-    cache: createMockDataCache(),
     earlierSeparatedMovements$: vi.fn(() => {
       const { earlier } = options;
       if (earlier === 'error') return throwError(() => new Error('refused'));
@@ -258,16 +265,22 @@ async function setup(
       },
     ],
   });
+  // What the opening read leaves behind.
+  TestBed.inject(MoneyCache).set(
+    ['assets', 'net-worth'],
+    netWorthResponse(options.separated ?? []).data,
+  );
   const fixture = TestBed.createComponent(ReconcileAccountsDialog);
   fixture.detectChanges();
   await fixture.whenStable();
   const host = fixture.nativeElement as HTMLElement;
 
-  // A macrotask first, so a settled write has run its continuation.
+  // Macrotasks and not whenStable(), which waits for a read a test holds back.
   const render = async () => {
     await new Promise((settle) => setTimeout(settle));
     fixture.detectChanges();
-    await fixture.whenStable();
+    await new Promise((settle) => setTimeout(settle));
+    fixture.detectChanges();
   };
   const byTestId = <T extends HTMLElement = HTMLElement>(id: string) =>
     host.querySelector<T>(`[data-testid="${id}"]`);
@@ -2503,57 +2516,35 @@ describe('ReconcileAccountsDialog', () => {
         expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(1);
       });
 
-      it('should keep the values of the last read when an earlier one answers after it', async () => {
-        const HELD_COMMUN = { ...COMMUN, holdingAccountId: POSTFINANCE.id };
+      it('should serve a second balance from the read already out', async () => {
         const view = await setup({
           accounts: [PRO, POSTFINANCE],
-          separated: [CHANTIER, HELD_COMMUN],
+          separated: [
+            CHANTIER,
+            { ...COMMUN, holdingAccountId: POSTFINANCE.id },
+          ],
           realized: pointed,
         });
-        const answer = (assets: Asset[]) => ({
-          success: true as const,
-          data: {
-            totals: {
-              baseCurrency: 'CHF' as const,
-              gross: 0,
-              debts: 0,
-              net: 0,
-              incomplete: false,
-            },
-            categories: [],
-            assets,
-            rates: {},
-          },
-        });
-        const first = new Subject<ReturnType<typeof answer>>();
-        const second = new Subject<ReturnType<typeof answer>>();
-        view.assetApi.getNetWorth$
-          .mockImplementationOnce(
-            () =>
-              first as unknown as ReturnType<typeof view.assetApi.getNetWorth$>,
-          )
-          .mockImplementationOnce(
-            () =>
-              second as unknown as ReturnType<
-                typeof view.assetApi.getNetWorth$
-              >,
-          );
+        const read = new Subject<ReturnType<typeof netWorthResponse>>();
+        view.assetApi.getNetWorth$.mockReturnValueOnce(read);
 
         await view.type(view.allByTestId('reconcile-amount-input')[0], '25000');
         await view.type(view.allByTestId('reconcile-amount-input')[1], '3000');
-        second.next(
-          answer([
+        read.next(
+          netWorthResponse([
             { ...CHANTIER, latestValue: 17_000 },
-            { ...HELD_COMMUN, latestValue: 2_000 },
+            {
+              ...COMMUN,
+              holdingAccountId: POSTFINANCE.id,
+              latestValue: 2_000,
+            },
           ]),
         );
-        second.complete();
-        await view.fixture.whenStable();
-        first.next(answer([{ ...CHANTIER, latestValue: 20_000 }, HELD_COMMUN]));
-        first.complete();
-        await view.fixture.whenStable();
+        read.complete();
+        await view.render();
         await view.click(view.byTestId('reconcile-next-button'));
 
+        expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(1);
         expect(text(view, 'reconcile-deduction')).toContain('17’000');
       });
 
@@ -2879,6 +2870,7 @@ describe('ReconcileAccountsDialog', () => {
           return of({ success: true as const });
         });
         await compare(view, '22000');
+        const checked = vi.spyOn(TestBed.inject(MoneyCache), 'checked');
 
         await view.click(view.allByTestId('reconcile-suggestion')[0]);
 
@@ -2886,10 +2878,7 @@ describe('ReconcileAccountsDialog', () => {
           'tx-carreleur',
         );
         expect(view.data.checkItem).not.toHaveBeenCalled();
-        expect(view.budgetApi.cache.invalidate).toHaveBeenCalledWith([
-          'budget',
-          'details',
-        ]);
+        expect(checked).toHaveBeenCalledOnce();
         expect(view.budgetApi.earlierSeparatedMovements$).toHaveBeenCalledTimes(
           2,
         );

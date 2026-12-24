@@ -161,12 +161,8 @@ export function createMockRolloverBudgetLine(
   };
 }
 
-/**
- * Creates a complete mock BudgetDetails response structure
- * @param overrides Properties to override in the response
- * @returns Complete BudgetDetailsResponse structure
- */
-export function createMockBudgetDetailsResponse(overrides?: {
+/** One month as `BudgetApi.getBudgetWithDetails$` returns it. */
+export function createMockBudgetDetails(overrides?: {
   budget?: Partial<Budget>;
   budgetLines?: BudgetLine[];
   transactions?: Transaction[];
@@ -201,13 +197,9 @@ export function createMockBudgetDetailsResponse(overrides?: {
   ];
 
   return {
-    success: true as const,
-    data: {
-      budget,
-      budgetLines,
-      transactions,
-      history: null,
-      separatedAccounts: overrides?.separatedAccounts ?? [],
-    },
+    ...budget,
+    budgetLines,
+    transactions,
+    separatedAccounts: overrides?.separatedAccounts ?? [],
   };
 }

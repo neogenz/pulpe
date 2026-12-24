@@ -5,26 +5,23 @@ import { FEATURE_FLAGS, keptCounterpart, type NetWorth } from 'pulpe-shared';
 
 import { PostHogService } from '@core/analytics/posthog';
 
-import { AssetApi, NET_WORTH_CACHE_KEY } from './asset-api';
+import { MoneyCache } from '../cache/money-cache';
+import { AssetApi } from './asset-api';
 
-/** The payload every `NET_WORTH_CACHE_KEY` reader stores. */
-export function loadNetWorth(api: AssetApi): Observable<NetWorth> {
+const NET_WORTH_KEY = ['assets', 'net-worth'];
+
+function loadNetWorth(api: AssetApi): Observable<NetWorth> {
   return api.getNetWorth$().pipe(map((response) => response.data));
 }
 
-/**
- * After a pointing the open page re-reads the accounts too: going through the
- * cache joins that read instead of sending `GET /assets` twice.
- */
-export function readNetWorth(api: AssetApi): Promise<NetWorth> {
-  api.syncWithBudget();
-  const cached = api.cache.get<NetWorth>(NET_WORTH_CACHE_KEY);
-  if (cached?.fresh) return Promise.resolve(cached.data);
-  return api.cache.deduplicate(NET_WORTH_CACHE_KEY, async () => {
-    const netWorth = await firstValueFrom(loadNetWorth(api));
-    api.cache.set(NET_WORTH_CACHE_KEY, netWorth);
-    return netWorth;
-  });
+/** Asks the server whatever the cache holds, and shows the answer to every reader of `injectNetWorthResource`. */
+export async function readNetWorth(
+  api: AssetApi,
+  cache: MoneyCache,
+): Promise<NetWorth> {
+  const netWorth = await firstValueFrom(loadNetWorth(api));
+  cache.set(NET_WORTH_KEY, netWorth);
+  return netWorth;
 }
 
 /**
@@ -40,8 +37,8 @@ export function injectNetWorthResource() {
     postHog.isFeatureEnabled(FEATURE_FLAGS.NET_WORTH),
   );
   return cachedResource({
-    cache: api.cache,
-    cacheKey: NET_WORTH_CACHE_KEY,
+    cache: inject(MoneyCache),
+    cacheKey: NET_WORTH_KEY,
     params: () => (isEnabled() ? {} : undefined),
     loader: () => loadNetWorth(api),
   });

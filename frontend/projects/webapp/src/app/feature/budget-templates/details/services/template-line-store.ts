@@ -1,6 +1,6 @@
 import { Service, inject } from '@angular/core';
 import { cachedMutation } from 'ngx-ziflux';
-import { BudgetApi } from '@core/budget/budget-api';
+import { MONEY_KEYS, MoneyCache } from '@core/cache/money-cache';
 import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
 import { Logger } from '@core/logging/logger';
 import { injectNetWorthResource } from '@core/asset/net-worth';
@@ -11,7 +11,6 @@ import {
   type TemplateLineCreateWithoutTemplateId,
   type TemplateLineUpdateWithId,
   type TemplateLinesBulkOperationsResponse,
-  type TemplateLinesPropagationSummary,
   type TransactionKind,
   type SupportedCurrency,
 } from 'pulpe-shared';
@@ -45,7 +44,7 @@ type BulkMutationResult = TemplateLinesBulkOperationsResponse;
 
 @Service({ autoProvided: false })
 export class TemplateLineStore {
-  readonly #budgetApi = inject(BudgetApi);
+  readonly #cache = inject(MoneyCache);
   readonly #budgetTemplatesApi = inject(BudgetTemplatesApi);
   readonly #templateDetailsStore = inject(TemplateDetailsStore);
   readonly #logger = inject(Logger);
@@ -62,8 +61,8 @@ export class TemplateLineStore {
     BulkMutationResult,
     void
   >({
-    cache: this.#budgetTemplatesApi.cache,
-    invalidateKeys: () => [['templates']],
+    cache: this.#cache,
+    invalidateKeys: () => MONEY_KEYS,
     mutationFn: ({ templateId, payload, propagateToBudgets }) =>
       this.#budgetTemplatesApi.bulkOperationsTemplateLines$(templateId, {
         create: [payload],
@@ -78,7 +77,6 @@ export class TemplateLineStore {
       const created = response.data.created[0];
       if (!created) return;
       this.#place(tempId, created);
-      this.#invalidateBudgetsIfPropagated(response.data.propagation);
     },
     onError: (err) => {
       this.#logger.error('Error creating template line:', err);
@@ -95,8 +93,8 @@ export class TemplateLineStore {
     BulkMutationResult,
     void
   >({
-    cache: this.#budgetTemplatesApi.cache,
-    invalidateKeys: () => [['templates']],
+    cache: this.#cache,
+    invalidateKeys: () => MONEY_KEYS,
     mutationFn: ({ templateId, payload, propagateToBudgets }) =>
       this.#budgetTemplatesApi.bulkOperationsTemplateLines$(templateId, {
         create: [],
@@ -119,7 +117,6 @@ export class TemplateLineStore {
       );
       if (!updated) return;
       this.#place(updated.id, updated);
-      this.#invalidateBudgetsIfPropagated(response.data.propagation);
     },
     onError: (err) => {
       this.#logger.error('Error updating template line:', err);
@@ -136,8 +133,8 @@ export class TemplateLineStore {
     BulkMutationResult,
     void
   >({
-    cache: this.#budgetTemplatesApi.cache,
-    invalidateKeys: () => [['templates']],
+    cache: this.#cache,
+    invalidateKeys: () => MONEY_KEYS,
     mutationFn: ({ templateId, lineId, propagateToBudgets }) =>
       this.#budgetTemplatesApi.bulkOperationsTemplateLines$(templateId, {
         create: [],
@@ -147,9 +144,6 @@ export class TemplateLineStore {
       }),
     onMutate: ({ lineId }) => {
       this.#place(lineId, null);
-    },
-    onSuccess: (response) => {
-      this.#invalidateBudgetsIfPropagated(response.data.propagation);
     },
     onError: (err) => {
       this.#logger.error('Error deleting template line:', err);
@@ -205,14 +199,6 @@ export class TemplateLineStore {
       lineId,
       propagateToBudgets: propagate,
     });
-  }
-
-  #invalidateBudgetsIfPropagated(
-    propagation: TemplateLinesPropagationSummary | null,
-  ): void {
-    if (propagation?.mode === 'propagate') {
-      this.#budgetApi.cache.invalidate(['budget']);
-    }
   }
 
   #allLines(): TemplateLine[] {

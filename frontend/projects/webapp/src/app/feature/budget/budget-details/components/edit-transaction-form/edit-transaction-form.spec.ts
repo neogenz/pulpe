@@ -13,7 +13,6 @@ import { CurrencyConverterService } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
-import { createMockDataCache } from '@core/testing';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import {
   CHANTIER_DUPONT,
@@ -729,7 +728,6 @@ describe('EditTransactionForm account field (PUL-378)', () => {
         {
           provide: AssetApi,
           useValue: {
-            cache: createMockDataCache(),
             getNetWorth$: () => of(netWorthResponse(assets)),
           },
         },

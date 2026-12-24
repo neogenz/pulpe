@@ -1,11 +1,11 @@
 import { inject, Service } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { FEATURE_FLAGS, type SupportedCurrency } from 'pulpe-shared';
-import { firstValueFrom } from 'rxjs';
 
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
-import { loadNetWorth } from '@core/asset/net-worth';
+import { readNetWorth } from '@core/asset/net-worth';
+import { MoneyCache } from '@core/cache/money-cache';
 import { STORAGE_KEYS, StorageService } from '@core/storage';
 import {
   ReconcileAccountsDialog,
@@ -18,6 +18,7 @@ import {
 export class ReconcileAccountsDialogService {
   readonly #dialog = inject(MatDialog);
   readonly #assetApi = inject(AssetApi);
+  readonly #cache = inject(MoneyCache);
   readonly #postHog = inject(PostHogService);
   readonly #storage = inject(StorageService);
   #isOpening = false;
@@ -83,7 +84,7 @@ export class ReconcileAccountsDialogService {
   ): Promise<ReconcileNetWorth | null> {
     try {
       return toReconcileNetWorth(
-        await firstValueFrom(loadNetWorth(this.#assetApi)),
+        await readNetWorth(this.#assetApi, this.#cache),
         currency,
       );
     } catch {

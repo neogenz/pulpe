@@ -30,6 +30,8 @@ import { BudgetDetailsDialogService } from './budget-details-dialog.service';
 import { BudgetItemsContainer } from './components/budget-items-container';
 import { createMockBudget } from '../../../testing/mock-factories';
 import { PostHogService } from '@core/analytics/posthog';
+import { of } from 'rxjs';
+import { netWorthResponse } from '@app/testing/net-worth-fixtures';
 import { AssetApi } from '@core/asset/asset-api';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 
@@ -229,10 +231,9 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
             isFeatureEnabled: vi.fn().mockReturnValue(isNetWorthEnabled),
           },
         },
-        // Flag on, the reconciliation reads the net worth first: nothing to read here.
         {
           provide: AssetApi,
-          useValue: { cache: { get: () => ({ fresh: true, data: null }) } },
+          useValue: { getNetWorth$: () => of(netWorthResponse([])) },
         },
         { provide: Router, useValue: router },
         { provide: MatSnackBar, useValue: snackBar },

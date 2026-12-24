@@ -13,9 +13,7 @@ import { StorageService } from '../storage/storage.service';
 import { AuthStore } from '../auth/auth-store';
 import { ClientKeyService } from '../encryption/client-key.service';
 import type { UserSettings } from 'pulpe-shared';
-import { createMockDataCache } from '@core/testing';
-
-const mockCache = createMockDataCache();
+import { DataCache } from 'ngx-ziflux';
 
 describe('UserSettingsStore', () => {
   let store: UserSettingsStore;
@@ -30,9 +28,6 @@ describe('UserSettingsStore', () => {
 
   beforeEach(() => {
     localStorage.clear();
-    mockCache.get.mockReturnValue(null);
-    mockCache.set.mockClear();
-    mockCache.clear.mockClear();
 
     mockApi = {
       getSettings$: vi
@@ -40,14 +35,16 @@ describe('UserSettingsStore', () => {
         .mockReturnValue(of({ data: mockSettings, success: true })),
       updateSettings$: vi.fn(),
       deleteAccount: vi.fn(),
-      cache: mockCache as unknown as UserSettingsApi['cache'],
     };
 
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
         UserSettingsStore,
-        { provide: UserSettingsApi, useValue: mockApi },
+        {
+          provide: UserSettingsApi,
+          useFactory: () => Object.assign(mockApi, { cache: new DataCache() }),
+        },
         {
           provide: AuthStore,
           useValue: { isAuthenticated: signal(true) },
@@ -248,8 +245,6 @@ describe('UserSettingsStore', () => {
 describe('UserSettingsStore — loading conditions', () => {
   beforeEach(() => {
     localStorage.clear();
-    mockCache.get.mockReturnValue(null);
-    mockCache.set.mockClear();
   });
 
   it('should fall back to the persisted currency snapshot while settings are not loaded', () => {
@@ -259,7 +254,10 @@ describe('UserSettingsStore — loading conditions', () => {
         UserSettingsStore,
         {
           provide: UserSettingsApi,
-          useValue: { getSettings$: vi.fn(), cache: mockCache },
+          useFactory: () => ({
+            getSettings$: vi.fn(),
+            cache: new DataCache(),
+          }),
         },
         {
           provide: StorageService,
@@ -294,7 +292,10 @@ describe('UserSettingsStore — loading conditions', () => {
         UserSettingsStore,
         {
           provide: UserSettingsApi,
-          useValue: { getSettings$: vi.fn(), cache: mockCache },
+          useFactory: () => ({
+            getSettings$: vi.fn(),
+            cache: new DataCache(),
+          }),
         },
         {
           provide: StorageService,
@@ -331,7 +332,7 @@ describe('UserSettingsStore — loading conditions', () => {
         UserSettingsStore,
         {
           provide: UserSettingsApi,
-          useValue: {
+          useFactory: () => ({
             getSettings$: vi.fn().mockReturnValue(
               of({
                 success: true,
@@ -343,8 +344,8 @@ describe('UserSettingsStore — loading conditions', () => {
                 } satisfies UserSettings,
               }),
             ),
-            cache: mockCache,
-          },
+            cache: new DataCache(),
+          }),
         },
         {
           provide: StorageService,
@@ -374,7 +375,7 @@ describe('UserSettingsStore — loading conditions', () => {
         UserSettingsStore,
         {
           provide: UserSettingsApi,
-          useValue: {
+          useFactory: () => ({
             getSettings$: vi.fn().mockReturnValue(
               of({
                 success: true,
@@ -385,8 +386,8 @@ describe('UserSettingsStore — loading conditions', () => {
                 } satisfies UserSettings,
               }),
             ),
-            cache: mockCache,
-          },
+            cache: new DataCache(),
+          }),
         },
         {
           provide: StorageService,
@@ -424,7 +425,10 @@ describe('UserSettingsStore — loading conditions', () => {
         UserSettingsStore,
         {
           provide: UserSettingsApi,
-          useValue: { getSettings$: getSettingsSpy, cache: mockCache },
+          useFactory: () => ({
+            getSettings$: getSettingsSpy,
+            cache: new DataCache(),
+          }),
         },
         {
           provide: AuthStore,
@@ -453,7 +457,10 @@ describe('UserSettingsStore — loading conditions', () => {
         UserSettingsStore,
         {
           provide: UserSettingsApi,
-          useValue: { getSettings$: getSettingsSpy, cache: mockCache },
+          useFactory: () => ({
+            getSettings$: getSettingsSpy,
+            cache: new DataCache(),
+          }),
         },
         {
           provide: AuthStore,

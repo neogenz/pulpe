@@ -11,7 +11,6 @@ import { provideNativeDateAdapter } from '@angular/material/core';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { CurrencyConverterService } from '@core/currency';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
-import { createMockDataCache } from '@core/testing';
 import { TagStore } from '@core/tag';
 import { createMockTagStore } from '@app/testing/tag-store.mock';
 import type { BudgetLine, TransactionCreate } from 'pulpe-shared';
@@ -50,7 +49,6 @@ function configureDialog(
       {
         provide: SavingsGoalApi,
         useValue: {
-          cache: createMockDataCache(),
           getProgress$: vi
             .fn()
             .mockReturnValue(of({ success: true, data: { confirmed: 3_600 } })),

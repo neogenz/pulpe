@@ -863,7 +863,6 @@ export class ReconcileCompareStep {
   readonly oweTotal = input<number | null>(null);
   /** How many balances were typed: « sur ce compte » for one, « sur un de ces comptes » for several. */
   readonly balanceRows = input(1);
-  readonly checkingId = input<string | null>(null);
   readonly isBusy = input(false);
 
   readonly check = output<SuggestionRow>();

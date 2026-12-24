@@ -12,7 +12,6 @@ import {
 } from '@angular/material/dialog';
 import { NEVER, of, Subject, throwError } from 'rxjs';
 import { AssetApi } from '@core/asset/asset-api';
-import { createMockDataCache } from '@core/testing';
 import {
   buildAsset,
   CARTE_PRO,
@@ -84,7 +83,6 @@ describe('AssetFormDialog', () => {
           provide: AssetApi,
           useValue: {
             budgetImpact$,
-            cache: createMockDataCache(),
             getNetWorth$: vi.fn().mockReturnValue(of(netWorthResponse(worth))),
           },
         },

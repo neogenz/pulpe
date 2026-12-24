@@ -6,11 +6,7 @@ import { TemplateStore } from './template-store';
 import { BudgetApi } from '@core/budget/budget-api';
 import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
 import { Logger } from '@core/logging/logger';
-import { createMockDataCache } from '@core/testing';
-
-const mockCache = createMockDataCache();
-
-const mockBudgetCache = createMockDataCache();
+import { MoneyCache } from '@core/cache/money-cache';
 
 describe('TemplateStore', () => {
   let store: TemplateStore;
@@ -68,11 +64,6 @@ describe('TemplateStore', () => {
   ];
 
   beforeEach(() => {
-    mockCache.get.mockReturnValue(undefined);
-    mockCache.set.mockClear();
-    mockCache.invalidate.mockClear();
-    mockBudgetCache.invalidate.mockClear();
-
     budgetApiMock = {
       createBudget$: vi.fn().mockReturnValue(
         of({
@@ -86,7 +77,6 @@ describe('TemplateStore', () => {
           data: { budgets: [], skippedMonths: [{ month: 2, year: 2026 }] },
         }),
       ),
-      cache: mockBudgetCache as unknown as BudgetApi['cache'],
     };
 
     budgetTemplatesApiMock = {
@@ -96,7 +86,6 @@ describe('TemplateStore', () => {
       getTemplateTransactions$: vi
         .fn()
         .mockReturnValue(of({ data: mockTemplateLines, success: true })),
-      cache: mockCache as unknown as BudgetTemplatesApi['cache'],
     };
 
     TestBed.configureTestingModule({
@@ -114,6 +103,16 @@ describe('TemplateStore', () => {
 
     store = TestBed.inject(TemplateStore);
   });
+
+  function cacheMonthsAndUsage(): () => boolean {
+    const cache = TestBed.inject(MoneyCache);
+    const keys = [
+      ['budget', 'list'],
+      ['templates', 'usage', 'template1'],
+    ];
+    for (const key of keys) cache.set(key, {});
+    return () => keys.every((key) => !cache.get(key)?.fresh);
+  }
 
   it('should create', () => {
     expect(store).toBeTruthy();
@@ -167,14 +166,16 @@ describe('TemplateStore', () => {
       expect(
         budgetTemplatesApiMock.getTemplateTransactions$,
       ).toHaveBeenCalledWith('template1');
-      expect(mockCache.set).toHaveBeenCalledWith(
-        ['templates', 'lines', 'template1'],
-        mockTemplateLines,
-      );
+      expect(
+        TestBed.inject(MoneyCache).get(['templates', 'lines', 'template1']),
+      ).toEqual({ data: mockTemplateLines, fresh: true });
     });
 
     it('should return cached lines without API call', async () => {
-      mockCache.get.mockReturnValue({ data: mockTemplateLines });
+      TestBed.inject(MoneyCache).set(
+        ['templates', 'lines', 'template1'],
+        mockTemplateLines,
+      );
 
       const lines = await store.loadTemplateLines('template1');
 
@@ -182,6 +183,16 @@ describe('TemplateStore', () => {
       expect(
         budgetTemplatesApiMock.getTemplateTransactions$,
       ).not.toHaveBeenCalled();
+    });
+
+    it('should ask again for lines a write has aged', async () => {
+      const cache = TestBed.inject(MoneyCache);
+      cache.set(['templates', 'lines', 'template1'], []);
+      cache.written();
+
+      expect(await store.loadTemplateLines('template1')).toEqual(
+        mockTemplateLines,
+      );
     });
   });
 
@@ -199,7 +210,6 @@ describe('TemplateStore', () => {
     it('should skip already loaded templates', async () => {
       await store.loadTemplateTotals(['template1']);
       vi.clearAllMocks();
-      mockCache.get.mockReturnValue(undefined);
 
       await store.loadTemplateTotals(['template1', 'template2']);
 
@@ -213,7 +223,8 @@ describe('TemplateStore', () => {
   });
 
   describe('budget creation', () => {
-    it('should create a budget and invalidate budget cache', async () => {
+    it('should create a budget and age the months and the usage of its template', async () => {
+      const areAged = cacheMonthsAndUsage();
       const budgetData = {
         month: 3,
         year: 2026,
@@ -225,11 +236,11 @@ describe('TemplateStore', () => {
 
       expect(result).toBeDefined();
       expect(budgetApiMock.createBudget$).toHaveBeenCalledWith(budgetData);
-      expect(mockBudgetCache.invalidate).toHaveBeenCalledWith(['budget']);
-      expect(mockCache.invalidate).toHaveBeenCalledWith(['templates', 'usage']);
+      expect(areAged()).toBe(true);
     });
 
     it('should return undefined on error', async () => {
+      const areAged = cacheMonthsAndUsage();
       budgetApiMock.createBudget$ = vi.fn().mockReturnValue(
         of(null).pipe(
           switchMap(() => {
@@ -247,12 +258,13 @@ describe('TemplateStore', () => {
 
       expect(result).toBeUndefined();
       expect(store.createBudgetError()).toBeDefined();
-      expect(mockCache.invalidate).not.toHaveBeenCalled();
+      expect(areAged()).toBe(false);
     });
   });
 
   describe('budget planning', () => {
-    it('should generate budgets and invalidate budget cache', async () => {
+    it('should generate budgets and age the months and the usage of their template', async () => {
+      const areAged = cacheMonthsAndUsage();
       const data = {
         startMonth: 1,
         startYear: 2026,
@@ -264,8 +276,7 @@ describe('TemplateStore', () => {
 
       expect(result?.data.skippedMonths).toHaveLength(1);
       expect(budgetApiMock.generateBudgets$).toHaveBeenCalledWith(data);
-      expect(mockBudgetCache.invalidate).toHaveBeenCalledWith(['budget']);
-      expect(mockCache.invalidate).toHaveBeenCalledWith(['templates', 'usage']);
+      expect(areAged()).toBe(true);
     });
   });
 

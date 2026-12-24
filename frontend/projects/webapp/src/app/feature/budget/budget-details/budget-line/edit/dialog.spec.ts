@@ -29,7 +29,6 @@ import { PostHogService } from '@core/analytics/posthog';
 import { BudgetDetailsStore } from '../../store/budget-details-store';
 import { AssetApi } from '@core/asset/asset-api';
 import { CurrencyConverterService } from '@core/currency';
-import { createMockDataCache } from '@core/testing';
 import { UserSettingsStore } from '@core/user-settings';
 import { TagStore } from '@core/tag';
 import { createMockTagStore } from '@app/testing/tag-store.mock';
@@ -298,7 +297,6 @@ describe('EditBudgetLineDialog — asset link', () => {
       {
         provide: AssetApi,
         useValue: {
-          cache: createMockDataCache(),
           getNetWorth$: () => new Subject(),
         },
       },
@@ -410,7 +408,6 @@ describe('EditBudgetLineDialog — income drawn from an asset', () => {
         {
           provide: AssetApi,
           useValue: {
-            cache: createMockDataCache(),
             getNetWorth$: () =>
               of({
                 success: true,
@@ -518,7 +515,6 @@ describe('EditBudgetLineDialog — account field (PUL-378)', () => {
       {
         provide: AssetApi,
         useValue: {
-          cache: createMockDataCache(),
           getNetWorth$: () => of(netWorthResponse(TICKET_ASSETS)),
         },
       },
@@ -596,7 +592,6 @@ describe('EditBudgetLineDialog — counterpart account (PUL-392)', () => {
         {
           provide: AssetApi,
           useValue: {
-            cache: createMockDataCache(),
             getNetWorth$: () => of(netWorthResponse(assets)),
           },
         },
@@ -759,7 +754,6 @@ describe('EditBudgetLineDialog — movement effect (PUL-389)', () => {
         {
           provide: AssetApi,
           useValue: {
-            cache: createMockDataCache(),
             getNetWorth$: () =>
               of(
                 netWorthResponse([

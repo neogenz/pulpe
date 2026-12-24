@@ -10,8 +10,6 @@ import { firstValueFrom } from 'rxjs';
 import type { NetWorth } from 'pulpe-shared';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import { PostHogService } from '@core/analytics/posthog';
-import { BudgetApi } from '@core/budget/budget-api';
-import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
 import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { AssetApi } from './asset-api';
 
@@ -124,36 +122,6 @@ describe('AssetApi', () => {
     expect((await response).data.name).toBe('Cash');
   });
 
-  it.each([true, false, undefined])(
-    'create$ with fundedFromBudget %s marks the budget stale only for « Oui »',
-    async (fundedFromBudget) => {
-      const budgets = TestBed.inject(BudgetApi).cache;
-      const before = budgets.version();
-      const response = firstValueFrom(
-        api.create$({
-          name: 'Chantier Martin',
-          categoryId: CATEGORY_ID,
-          currency: 'CHF',
-          direction: 'own',
-          inPulpe: false,
-          separatedFromBudget: true,
-          value: 3000,
-          ...(fundedFromBudget !== undefined && { fundedFromBudget }),
-        }),
-      );
-      httpTesting
-        .expectOne(`${BASE_URL}/assets`)
-        .flush({ success: true, data: netWorth.assets[0] });
-      await response;
-
-      if (fundedFromBudget === true) {
-        expect(budgets.version()).toBeGreaterThan(before);
-      } else {
-        expect(budgets.version()).toBe(before);
-      }
-    },
-  );
-
   it('update$ PATCHes only the given fields', async () => {
     const response = firstValueFrom(api.update$(ASSET_ID, { archived: true }));
 
@@ -163,35 +131,6 @@ describe('AssetApi', () => {
     req.flush({ success: true, data: netWorth.assets[0] });
 
     await response;
-  });
-
-  it('update$ marks budgets and templates stale only when the side or the name changes', async () => {
-    const budgets = TestBed.inject(BudgetApi).cache;
-    const templates = TestBed.inject(BudgetTemplatesApi).cache;
-    const patch = async (updates: {
-      name?: string;
-      archived?: boolean;
-      separatedFromBudget?: boolean;
-    }) => {
-      const response = firstValueFrom(api.update$(ASSET_ID, updates));
-      httpTesting
-        .expectOne(`${BASE_URL}/assets/${ASSET_ID}`)
-        .flush({ success: true, data: netWorth.assets[0] });
-      await response;
-    };
-
-    const before = [budgets.version(), templates.version()];
-    await patch({ archived: true });
-    expect([budgets.version(), templates.version()]).toEqual(before);
-
-    await patch({ name: 'UBS Pro' });
-    expect(budgets.version()).toBeGreaterThan(before[0]);
-    expect(templates.version()).toBeGreaterThan(before[1]);
-
-    const afterRename = [budgets.version(), templates.version()];
-    await patch({ separatedFromBudget: true });
-    expect(budgets.version()).toBeGreaterThan(afterRename[0]);
-    expect(templates.version()).toBeGreaterThan(afterRename[1]);
   });
 
   it('budgetImpact$ GETs the dry run with the setting about to be saved', async () => {
@@ -242,24 +181,6 @@ describe('AssetApi', () => {
     req.flush({ success: true, message: 'deleted' });
 
     expect((await response).success).toBe(true);
-  });
-
-  it('delete$ marks budgets and templates stale, since their links to it are gone', async () => {
-    const budgetVersion = TestBed.inject(BudgetApi).cache.version();
-    const templatesVersion = TestBed.inject(BudgetTemplatesApi).cache.version();
-    const response = firstValueFrom(api.delete$(ASSET_ID));
-
-    httpTesting
-      .expectOne(`${BASE_URL}/assets/${ASSET_ID}`)
-      .flush({ success: true, message: 'deleted' });
-    await response;
-
-    expect(TestBed.inject(BudgetApi).cache.version()).toBeGreaterThan(
-      budgetVersion,
-    );
-    expect(TestBed.inject(BudgetTemplatesApi).cache.version()).toBeGreaterThan(
-      templatesVersion,
-    );
   });
 
   it('manages categories under /asset-categories', async () => {
@@ -328,9 +249,7 @@ describe('AssetApi', () => {
       expect((await response).data.amount).toBe(700);
     });
 
-    it('deleteTransfer$ DELETEs it and leaves the budget cache alone', async () => {
-      const budgetCache = TestBed.inject(BudgetApi).cache;
-      budgetCache.set(['budget', 'details', 'x'], {});
+    it('deleteTransfer$ DELETEs it', async () => {
       const response = firstValueFrom(api.deleteTransfer$(TRANSFER_ID));
       const req = httpTesting.expectOne(
         `${BASE_URL}/assets/transfers/${TRANSFER_ID}`,
@@ -338,17 +257,6 @@ describe('AssetApi', () => {
       expect(req.request.method).toBe('DELETE');
       req.flush({ success: true, message: 'deleted' });
       await response;
-      expect(budgetCache.get(['budget', 'details', 'x'])?.fresh).toBe(true);
     });
-  });
-
-  // Checking a prévision from the budget moves the asset's value (CA12).
-  it('marks the asset cache stale when the budget cache version changes', () => {
-    api.cache.set(['assets', 'net-worth'], netWorth);
-
-    TestBed.inject(BudgetApi).cache.invalidate(['budget', 'details']);
-    TestBed.flushEffects();
-
-    expect(api.cache.get(['assets', 'net-worth'])?.fresh).toBe(false);
   });
 });

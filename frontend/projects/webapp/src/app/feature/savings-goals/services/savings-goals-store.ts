@@ -20,22 +20,19 @@ import {
 import { firstValueFrom, map } from 'rxjs';
 import { cachedResource, cachedMutation } from 'ngx-ziflux';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
-import { BudgetApi } from '@core/budget/budget-api';
-import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
+import { MONEY_KEYS, MoneyCache } from '@core/cache/money-cache';
+import {
+  injectSavingsGoalListResource,
+  injectSavingsGoalProgressResource,
+} from '@core/savings-goal/savings-goal-resources';
 import { isApiError } from '@core/api/api-error';
 
 @Service({ autoProvided: false })
 export class SavingsGoalStore {
   readonly #api = inject(SavingsGoalApi);
-  readonly #budgetApi = inject(BudgetApi);
-  readonly #budgetTemplatesApi = inject(BudgetTemplatesApi);
+  readonly #cache = inject(MoneyCache);
 
-  readonly savingsGoals = cachedResource({
-    cache: this.#api.cache,
-    cacheKey: ['savings-goals', 'list'],
-    loader: () =>
-      this.#api.getAll$().pipe(map((response) => response.data ?? [])),
-  });
+  readonly savingsGoals = injectSavingsGoalListResource();
 
   readonly goals = computed<SavingsGoal[]>(
     () => this.savingsGoals.value() ?? [],
@@ -54,19 +51,9 @@ export class SavingsGoalStore {
     return this.goals().find((goal) => goal.id === id) ?? null;
   });
 
-  readonly #progressResource = cachedResource<
-    SavingsGoalProgress,
-    { goalId: string }
-  >({
-    cache: this.#api.cache,
-    cacheKey: (params) => ['savings-goals', 'progress', params.goalId],
-    params: () => {
-      const id = this.#selectedGoalId();
-      return id ? { goalId: id } : undefined;
-    },
-    loader: ({ params }) =>
-      this.#api.getProgress$(params.goalId).pipe(map((res) => res.data)),
-  });
+  readonly #progressResource = injectSavingsGoalProgressResource(
+    this.#selectedGoalId,
+  );
 
   readonly progress = computed<SavingsGoalProgress | null>(
     () => this.#progressResource.value() ?? null,
@@ -79,7 +66,7 @@ export class SavingsGoalStore {
     SavingsGoalContribution[],
     { goalId: string }
   >({
-    cache: this.#api.cache,
+    cache: this.#cache,
     cacheKey: (params) => ['savings-goals', 'contributions', params.goalId],
     params: () => {
       const id = this.#selectedGoalId();
@@ -102,7 +89,7 @@ export class SavingsGoalStore {
     SavingsGoalWithdrawalsResponse,
     { goalId: string }
   >({
-    cache: this.#api.cache,
+    cache: this.#cache,
     cacheKey: (params) => ['savings-goals', 'withdrawals', params.goalId],
     params: () => {
       const id = this.#selectedGoalId();
@@ -140,22 +127,14 @@ export class SavingsGoalStore {
     SavingsGoal,
     void
   >({
-    cache: this.#api.cache,
-    invalidateKeys: () => [['savings-goals']],
+    cache: this.#cache,
+    invalidateKeys: () => MONEY_KEYS,
     mutationFn: (goal) =>
       this.#api.create$(goal).pipe(map((response) => response.data)),
     onMutate: () => {
       // Server assigns the id — no stable optimistic entry to insert. The
       // awaited mutate() return value settles the cache; latest-wins gotcha
       // means we never rely on onSuccess to push state.
-    },
-    onSuccess: (_result, input) => {
-      // Auto-décomposition (PUL-285/PUL-316) : le serveur a posé des
-      // budget_lines one_off liées dans les budgets existants de l'horizon.
-      if (input.monthlyContribution != null) {
-        this.#budgetApi.cache.invalidate(['budget']);
-        this.#budgetTemplatesApi.cache.invalidate(['templates']);
-      }
     },
     onError: (error) => {
       if (
@@ -165,9 +144,7 @@ export class SavingsGoalStore {
       ) {
         return;
       }
-      this.#api.cache.invalidate(['savings-goals']);
-      this.#budgetApi.cache.invalidate(['budget']);
-      this.#budgetTemplatesApi.cache.invalidate(['templates']);
+      this.#cache.written();
     },
   });
 
@@ -176,16 +153,8 @@ export class SavingsGoalStore {
     SavingsGoal,
     SavingsGoal[]
   >({
-    cache: this.#api.cache,
-    invalidateKeys: ({ id, updates }) =>
-      updates.reconciliation
-        ? [['savings-goals']]
-        : [
-            ['savings-goals', 'list'],
-            // A status change (COMPLETED / ACTIVE) shifts the derived
-            // progression, so refetch its distinct cache key.
-            ['savings-goals', 'progress', id],
-          ],
+    cache: this.#cache,
+    invalidateKeys: () => MONEY_KEYS,
     mutationFn: ({ id, updates }) =>
       this.#api.update$(id, updates).pipe(map((response) => response.data)),
     onMutate: ({ id, updates }) => {
@@ -199,11 +168,6 @@ export class SavingsGoalStore {
       );
       return previous;
     },
-    onSuccess: (_result, { updates }) => {
-      if (updates.reconciliation) {
-        this.#budgetApi.cache.invalidate(['budget']);
-      }
-    },
     onError: (error, { updates }, previous) => {
       if (previous) this.savingsGoals.set(previous);
       if (
@@ -212,8 +176,7 @@ export class SavingsGoalStore {
         error.code ===
           API_ERROR_CODES.SAVINGS_GOAL_RECONCILIATION_RECALCULATION_FAILED
       ) {
-        this.#api.cache.invalidate(['savings-goals']);
-        this.#budgetApi.cache.invalidate(['budget']);
+        this.#cache.written();
       }
     },
   });
@@ -224,7 +187,7 @@ export class SavingsGoalStore {
     SavingsGoalFutureLine[],
     { goalId: string }
   >({
-    cache: this.#api.cache,
+    cache: this.#cache,
     cacheKey: (params) => ['savings-goals', 'future-lines', params.goalId],
     params: () => {
       const goal = this.selectedGoal();
@@ -247,21 +210,17 @@ export class SavingsGoalStore {
     { affectedCount: number },
     void
   >({
-    cache: this.#api.cache,
-    invalidateKeys: () => [['savings-goals']],
+    cache: this.#cache,
+    invalidateKeys: () => MONEY_KEYS,
     mutationFn: ({ goalId, decision }) =>
       this.#api
         .applyGenerationStop$(goalId, decision)
         .pipe(map((response) => response.data)),
-    onSuccess: () => {
-      this.#budgetApi.cache.invalidate(['budget']);
-    },
     onError: () => {
       // Un 409/422 signifie que les candidates ont drifté (pointage, cycle) —
       // la RPC est atomique (rien d'écrit) mais les caches de lecture sont
       // périmés : même règle « succès ET erreur » que #applyPlanMutation.
-      this.#budgetApi.cache.invalidate(['budget']);
-      this.#api.cache.invalidate(['savings-goals']);
+      this.#cache.written();
     },
   });
 
@@ -280,7 +239,7 @@ export class SavingsGoalStore {
         .pipe(map((res) => res.data ?? [])),
     );
     if (targetDate === undefined) {
-      this.#api.cache.set(['savings-goals', 'future-lines', goalId], lines);
+      this.#cache.set(['savings-goals', 'future-lines', goalId], lines);
     }
     return lines;
   }
@@ -311,17 +270,13 @@ export class SavingsGoalStore {
     SavingsGoalPlanApplyResponse['data'],
     void
   >({
-    cache: this.#api.cache,
-    invalidateKeys: () => [['savings-goals']],
+    cache: this.#cache,
+    invalidateKeys: () => MONEY_KEYS,
     mutationFn: ({ goalId, plan }) =>
       this.#api.applyPlan$(goalId, plan).pipe(map((response) => response.data)),
-    onSuccess: () => {
-      this.#budgetApi.cache.invalidate(['budget']);
-    },
     onError: () => {
       // Provisioning may have committed before the final amount RPC failed.
-      this.#budgetApi.cache.invalidate(['budget']);
-      this.#api.cache.invalidate(['savings-goals']);
+      this.#cache.written();
     },
   });
 
@@ -417,8 +372,6 @@ export class SavingsGoalStore {
     this.savingsGoals.update((data) =>
       (data ?? []).filter((goal) => goal.id !== id),
     );
-    this.#api.cache.invalidate(['savings-goals']);
-    this.#budgetApi.cache.invalidate(['budget']);
-    this.#budgetTemplatesApi.cache.invalidate(['templates']);
+    this.#cache.written();
   }
 }

@@ -7,12 +7,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
-import type {
-  Asset,
-  AssetHistoryTransfer,
-  Budget,
-  BudgetDetailsResponse,
-} from 'pulpe-shared';
+import type { Asset, AssetHistoryTransfer, Budget } from 'pulpe-shared';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
@@ -30,9 +25,9 @@ import {
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
-import { BudgetApi, toBudgetDetailsViewModel } from '@core/budget';
+import { BudgetApi, type BudgetDetailsViewModel } from '@core/budget';
 import { CurrencyConverterService, StaleRateNotifier } from '@core/currency';
-import { createMockDataCache } from '@core/testing';
+import { MoneyCache } from '@core/cache/money-cache';
 import { UserSettingsStore } from '@core/user-settings';
 import {
   TransferFormDialog,
@@ -57,32 +52,28 @@ const NOVEMBER_BUDGET: Budget = {
   updatedAt: NOW.toISOString(),
 };
 
-const NOVEMBER_DETAILS: BudgetDetailsResponse = {
-  success: true,
-  data: {
-    budget: NOVEMBER_BUDGET,
-    budgetLines: [
-      {
-        id: 'line-income',
-        budgetId: NOVEMBER_BUDGET_ID,
-        templateLineId: null,
-        savingsGoalId: null,
-        name: 'Salaire',
-        amount: 6_000,
-        kind: 'income',
-        recurrence: 'fixed',
-        isManuallyAdjusted: false,
-        checkedAt: null,
-        accountId: COMPTE_COURANT.id,
-        assetId: null,
-        createdAt: NOW.toISOString(),
-        updatedAt: NOW.toISOString(),
-      },
-    ],
-    transactions: [],
-    separatedAccounts: [],
-    history: null,
-  },
+const NOVEMBER_DETAILS: BudgetDetailsViewModel = {
+  ...NOVEMBER_BUDGET,
+  budgetLines: [
+    {
+      id: 'line-income',
+      budgetId: NOVEMBER_BUDGET_ID,
+      templateLineId: null,
+      savingsGoalId: null,
+      name: 'Salaire',
+      amount: 6_000,
+      kind: 'income',
+      recurrence: 'fixed',
+      isManuallyAdjusted: false,
+      checkedAt: null,
+      accountId: COMPTE_COURANT.id,
+      assetId: null,
+      createdAt: NOW.toISOString(),
+      updatedAt: NOW.toISOString(),
+    },
+  ],
+  transactions: [],
+  separatedAccounts: [],
 };
 
 const TWO_BUDGET_CHF_ACCOUNTS = [COMPTE_COURANT, REVOLUT_TRANSFER];
@@ -111,7 +102,6 @@ describe('TransferFormDialog', () => {
   const notifyStaleRate = vi.fn();
   const postHog = createMockPostHogService();
   const payDayOfMonth = signal(1);
-  let budgetCache = createMockDataCache();
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -144,7 +134,6 @@ describe('TransferFormDialog', () => {
     notifyStaleRate.mockReset();
     postHog.isFeatureEnabled.mockReturnValue(true);
     payDayOfMonth.set(1);
-    budgetCache = createMockDataCache();
   });
 
   afterEach(() => vi.useRealTimers());
@@ -175,12 +164,11 @@ describe('TransferFormDialog', () => {
         { provide: PostHogService, useValue: postHog },
         {
           provide: AssetApi,
-          useValue: { cache: createMockDataCache(), getNetWorth$ },
+          useValue: { getNetWorth$ },
         },
         {
           provide: BudgetApi,
           useValue: {
-            cache: budgetCache,
             getAllBudgets$,
             getBudgetWithDetails$,
           },
@@ -710,13 +698,12 @@ describe('TransferFormDialog', () => {
       expect(isDisabled(submit(fixture))).toBe(true);
     });
 
-    it('previews the target month from the budget page cache entry, the same shape every reader of that key stores', async () => {
-      budgetCache.get.mockImplementation((key: string[]) =>
-        key[1] === 'details'
-          ? { data: toBudgetDetailsViewModel(NOVEMBER_DETAILS), fresh: true }
-          : null,
-      );
+    it('previews the target month from the entry the budget page cached', async () => {
       const fixture = await render({ fromId: COMPTE_COURANT.id });
+      TestBed.inject(MoneyCache).set(
+        ['budget', 'details', NOVEMBER_BUDGET_ID],
+        NOVEMBER_DETAILS,
+      );
       await pick(fixture, 'to', CHANTIER_DUPONT.id);
       await type(fixture, 'transfer-amount-input', '4500');
 

@@ -25,16 +25,10 @@ import {
   templateUsageResponseSchema,
 } from 'pulpe-shared';
 import { ApiClient } from '@core/api/api-client';
-import { DataCache } from 'ngx-ziflux';
 
 @Service()
 export class BudgetTemplatesApi {
   readonly #api = inject(ApiClient);
-  readonly cache = new DataCache({
-    name: 'templates',
-    staleTime: 30_000,
-    expireTime: 300_000,
-  });
 
   getAll$(): Observable<BudgetTemplateListResponse> {
     return this.#api.get$(

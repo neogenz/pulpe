@@ -18,8 +18,7 @@ import {
 import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetApi } from '@core/asset/asset-api';
-import { assetHistoryKey } from '@core/asset/asset-history';
-import { createMockDataCache } from '@core/testing/test-utils';
+import { MoneyCache } from '@core/cache/money-cache';
 import { type AssetRowEvent, NetWorthAssetRow } from './net-worth-asset-row';
 
 const asset: Asset = {
@@ -79,14 +78,14 @@ describe('NetWorthAssetRow', () => {
       ?.textContent?.replace(/\s+/g, ' ')
       .trim() ?? null;
 
-  const cache = createMockDataCache();
+  const getHistory$ = vi.fn(() => of({ data: {} }));
   const openButton = () =>
     fixture.nativeElement.querySelector(
       '[data-testid="asset-row-open-button"]',
     ) as HTMLButtonElement | null;
 
   beforeEach(() => {
-    vi.mocked(cache.prefetch).mockClear();
+    getHistory$.mockClear();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [HostComponent],
@@ -94,7 +93,7 @@ describe('NetWorthAssetRow', () => {
         provideZonelessChangeDetection(),
         {
           provide: AssetApi,
-          useValue: { cache, getHistory$: () => of({ data: {} }) },
+          useValue: { getHistory$ },
         },
         ...provideTranslocoForTest(),
         { provide: LOCALE_ID, useValue: 'fr-FR' },
@@ -473,23 +472,23 @@ describe('NetWorthAssetRow', () => {
     });
   });
 
-  it('should prefetch the detail on pointer enter and on focus', () => {
+  it('should prefetch the detail on pointer enter and on focus', async () => {
     render();
 
     openButton()!.dispatchEvent(new Event('pointerenter'));
-    openButton()!.dispatchEvent(new Event('focus'));
+    expect(getHistory$).toHaveBeenCalledExactlyOnceWith(asset.id);
+    await new Promise((resolve) => setTimeout(resolve));
 
-    expect(cache.prefetch).toHaveBeenCalledTimes(2);
-    expect(cache.prefetch).toHaveBeenCalledWith(
-      assetHistoryKey(asset.id),
-      expect.any(Function),
-    );
+    // A history read a moment ago is not asked for again.
+    TestBed.inject(MoneyCache).written();
+    openButton()!.dispatchEvent(new Event('focus'));
+    expect(getHistory$).toHaveBeenCalledTimes(2);
   });
 
   it('should offer no prefetch trigger on an archived row', () => {
     render({ archivedAt: new Date().toISOString() });
 
     expect(openButton()).toBeNull();
-    expect(cache.prefetch).not.toHaveBeenCalled();
+    expect(getHistory$).not.toHaveBeenCalled();
   });
 });

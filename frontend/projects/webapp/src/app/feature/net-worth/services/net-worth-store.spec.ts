@@ -6,9 +6,8 @@ import { API_ERROR_CODES, type Asset, type NetWorth } from 'pulpe-shared';
 import { PostHogService } from '@core/analytics/posthog';
 import { ApiError } from '@core/api/api-error';
 import { AssetApi } from '@core/asset/asset-api';
-import { BudgetApi } from '@core/budget';
 import { TransactionApi } from '@core/transaction/transaction-api';
-import { createMockDataCache } from '@core/testing';
+import { MoneyCache } from '@core/cache/money-cache';
 import { NetWorthStore, type TransferWrite } from './net-worth-store';
 
 const CHECKING = '11111111-1111-4111-8111-111111111111';
@@ -57,19 +56,18 @@ const netWorth: NetWorth = {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
 describe('NetWorthStore', () => {
-  const cache = createMockDataCache();
-  const budgetCache = createMockDataCache();
+  /** Whether the accounts, the months and the templates have all to be read again. */
+  const areAged = () =>
+    [
+      ['assets', 'net-worth'],
+      ['budget', 'list'],
+      ['templates', 'list'],
+    ].every((key) => TestBed.inject(MoneyCache).get(key)?.fresh === false);
   let api: Record<string, ReturnType<typeof vi.fn>>;
   let transactionApi: { create$: ReturnType<typeof vi.fn> };
   let store: NetWorthStore;
 
   beforeEach(() => {
-    cache.get.mockReturnValue(null);
-    cache.set.mockClear();
-    cache.invalidate.mockClear();
-    budgetCache.get.mockReturnValue(null);
-    budgetCache.set.mockClear();
-    budgetCache.invalidate.mockClear();
     transactionApi = {
       create$: vi.fn().mockReturnValue(of({ success: true, data: {} })),
     };
@@ -109,8 +107,7 @@ describe('NetWorthStore', () => {
       providers: [
         provideZonelessChangeDetection(),
         NetWorthStore,
-        { provide: AssetApi, useValue: { ...api, cache } },
-        { provide: BudgetApi, useValue: { cache: budgetCache } },
+        { provide: AssetApi, useValue: api },
         { provide: TransactionApi, useValue: transactionApi },
         {
           provide: PostHogService,
@@ -118,6 +115,10 @@ describe('NetWorthStore', () => {
         },
       ],
     });
+    const cache = TestBed.inject(MoneyCache);
+    cache.set(['assets', 'net-worth'], netWorth);
+    cache.set(['budget', 'list'], []);
+    cache.set(['templates', 'list'], []);
     store = TestBed.inject(NetWorthStore);
   });
 
@@ -134,6 +135,7 @@ describe('NetWorthStore', () => {
   });
 
   it('is empty without assets', async () => {
+    TestBed.inject(MoneyCache).written();
     api['getNetWorth$'].mockReturnValue(
       of({
         success: true,
@@ -162,7 +164,7 @@ describe('NetWorthStore', () => {
     expect(api['create$']).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Cash', categoryId: CHECKING }),
     );
-    expect(cache.invalidate).toHaveBeenCalledWith(['assets']);
+    expect(areAged()).toBe(true);
   });
 
   it('creates a starter category once, then the asset inside it', async () => {
@@ -205,7 +207,7 @@ describe('NetWorthStore', () => {
     ).rejects.toThrow('boom');
 
     expect(api['createCategory$']).toHaveBeenCalledTimes(1);
-    expect(cache.invalidate).toHaveBeenCalledWith(['assets']);
+    expect(areAged()).toBe(true);
   });
 
   it('patches the name and the resolved Type, without a snapshot, when the value is unchanged', async () => {
@@ -344,17 +346,17 @@ describe('NetWorthStore', () => {
     expect(api['deleteTransfer$']).not.toHaveBeenCalled();
   });
 
-  it('refreshes the accounts and every history after a transfer (invalidation by the [assets] prefix)', async () => {
+  it('refreshes the accounts and every history after a transfer', async () => {
     await store.addTransfer({
       fromAssetId: ASSET_ID,
       toAssetId: CHECKING,
       amount: 600,
     });
 
-    expect(cache.invalidate).toHaveBeenCalledWith(['assets']);
+    expect(areAged()).toBe(true);
   });
 
-  it('writes a cross-side transfer as a transaction and invalidates both [budget] and [assets]', async () => {
+  it('writes a cross-side transfer as a transaction and ages the months and the accounts', async () => {
     const transaction = {
       budgetId: CHECKING,
       name: 'Virement vers 3ème pilier',
@@ -369,8 +371,7 @@ describe('NetWorthStore', () => {
     await store.saveTransfer({ kind: 'createCrossSide', transaction });
 
     expect(transactionApi.create$).toHaveBeenCalledWith(transaction);
-    expect(budgetCache.invalidate).toHaveBeenCalledWith(['budget']);
-    expect(cache.invalidate).toHaveBeenCalledWith(['assets']);
+    expect(areAged()).toBe(true);
   });
 
   const crossSide = {
@@ -399,8 +400,7 @@ describe('NetWorthStore', () => {
     await expect(
       store.saveTransfer({ kind: 'createCrossSide', transaction: crossSide }),
     ).resolves.toBeUndefined();
-    expect(budgetCache.invalidate).toHaveBeenCalledWith(['budget']);
-    expect(cache.invalidate).toHaveBeenCalledWith(['assets']);
+    expect(areAged()).toBe(true);
   });
 
   it('still refuses a cross-side transfer the server rejects for another reason', async () => {

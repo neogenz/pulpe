@@ -28,7 +28,6 @@ import { TemplateDetailsStore } from './services/template-details-store';
 import { TemplateLineStore } from './services/template-line-store';
 import { Logger } from '@core/logging/logger';
 import { PulpeTitleStrategy } from '@core/routing/title-strategy';
-import { BudgetApi } from '@core/budget/budget-api';
 import { TransactionLabelPipe } from '@ui/transaction-display';
 import { UserSettingsStore } from '@core/user-settings';
 import { BaseLoading } from '@ui/loading';
@@ -241,7 +240,6 @@ const mockLogger = {
   warn: vi.fn(),
   error: vi.fn(),
 };
-const mockBudgetApi = { cache: { invalidate: vi.fn() } };
 const mockRoute = {
   snapshot: {
     paramMap: {
@@ -274,7 +272,6 @@ describe('TemplateDetail', () => {
         },
         { provide: PulpeTitleStrategy, useValue: mockTitleStrategy },
         { provide: Logger, useValue: mockLogger },
-        { provide: BudgetApi, useValue: mockBudgetApi },
         {
           provide: UserSettingsStore,
           useValue: { currency: signal(currency) },

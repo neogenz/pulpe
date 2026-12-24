@@ -16,8 +16,7 @@ import { DestroyRef, inject, Service } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthSessionService } from '@core/auth/auth-session.service';
 import { AuthStore } from '@core/auth/auth-store';
-import { BudgetApi } from '@core/budget/budget-api';
-import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
+import { MoneyCache } from '@core/cache/money-cache';
 import { Logger } from '@core/logging/logger';
 import { PAGE_RELOAD } from '@core/page-reload';
 import { ROUTES } from '@core/routing/routes-constants';
@@ -52,8 +51,7 @@ export class ResumeRefreshService {
   readonly #router = inject(Router);
   readonly #authStore = inject(AuthStore);
   readonly #authSession = inject(AuthSessionService);
-  readonly #budgetApi = inject(BudgetApi);
-  readonly #budgetTemplatesApi = inject(BudgetTemplatesApi);
+  readonly #cache = inject(MoneyCache);
   readonly #userSettingsStore = inject(UserSettingsStore);
   readonly #logger = inject(Logger);
   readonly #reload = inject(PAGE_RELOAD);
@@ -144,9 +142,8 @@ export class ResumeRefreshService {
         return;
       }
 
-      this.#budgetApi.cache.invalidate(['budget']);
-      this.#budgetTemplatesApi.cache.invalidate(['templates']);
-      // Eager refetch rather than an invalidation like the two above: settings
+      this.#cache.written();
+      // Eager refetch rather than an invalidation like the one above: settings
       // are already painted on resume, so stale currency and pay-day formatting
       // would stay on screen until the next read.
       this.#userSettingsStore.reload();

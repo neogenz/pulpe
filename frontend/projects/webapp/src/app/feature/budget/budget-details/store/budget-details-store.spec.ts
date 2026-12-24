@@ -16,17 +16,16 @@ import { BudgetDetailsStore } from './budget-details-store';
 import { TransactionImportApi } from '../transaction-import/transaction-import-api';
 import { BudgetApi } from '@core/budget/budget-api';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
-import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
+import { MoneyCache } from '@core/cache/money-cache';
 import { ApiError } from '@core/api/api-error';
 import { Logger } from '@core/logging/logger';
 import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
-import { createMockDataCache } from '@core/testing';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import {
   createMockBudget,
-  createMockBudgetDetailsResponse,
+  createMockBudgetDetails,
 } from '../../../../testing/mock-factories';
 
 /**
@@ -556,17 +555,6 @@ describe('BudgetDetailsStore — delete a future month (PUL-361)', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(options.today);
 
-    // One log across the caches: the order of the calls is what is asserted.
-    const calls: string[] = [];
-    const budgetCache = createMockDataCache();
-    const savingsGoalCache = createMockDataCache();
-    const templatesCache = createMockDataCache();
-    for (const cache of [budgetCache, savingsGoalCache, templatesCache]) {
-      cache.invalidate.mockImplementation((key: string[]) => {
-        calls.push(key.join('.'));
-      });
-    }
-
     const otherBudget = createMockBudget({
       id: OTHER_ID,
       month: 1,
@@ -580,7 +568,7 @@ describe('BudgetDetailsStore — delete a future month (PUL-361)', () => {
     const budgetApi = {
       getBudgetWithDetails$: vi.fn().mockReturnValue(
         of(
-          createMockBudgetDetailsResponse({
+          createMockBudgetDetails({
             budget: viewedBudget,
             budgetLines: [],
             transactions: [],
@@ -592,7 +580,6 @@ describe('BudgetDetailsStore — delete a future month (PUL-361)', () => {
       deleteBudget$: vi
         .fn()
         .mockReturnValue(of({ success: true, message: 'Budget deleted' })),
-      cache: budgetCache,
     };
     const logger = { error: vi.fn(), warn: vi.fn() };
 
@@ -609,10 +596,8 @@ describe('BudgetDetailsStore — delete a future month (PUL-361)', () => {
           provide: SavingsGoalApi,
           useValue: {
             getAll$: vi.fn().mockReturnValue(of({ success: true, data: [] })),
-            cache: savingsGoalCache,
           },
         },
-        { provide: BudgetTemplatesApi, useValue: { cache: templatesCache } },
         { provide: Logger, useValue: logger },
         {
           provide: UserSettingsStore,
@@ -648,10 +633,7 @@ describe('BudgetDetailsStore — delete a future month (PUL-361)', () => {
     return {
       store,
       budgetApi,
-      budgetCache,
-      savingsGoalCache,
-      templatesCache,
-      calls,
+      cache: TestBed.inject(MoneyCache),
       logger,
     };
   };
@@ -705,14 +687,12 @@ describe('BudgetDetailsStore — delete a future month (PUL-361)', () => {
             useValue: {
               getBudgetWithDetails$: vi.fn(),
               getAllBudgets$: vi.fn().mockReturnValue(of([])),
-              cache: createMockDataCache(),
             },
           },
           {
             provide: SavingsGoalApi,
             useValue: {
               getAll$: vi.fn().mockReturnValue(of({ success: true, data: [] })),
-              cache: createMockDataCache(),
             },
           },
           { provide: Logger, useValue: { error: vi.fn(), warn: vi.fn() } },
@@ -780,6 +760,8 @@ describe('BudgetDetailsStore — delete a future month (PUL-361)', () => {
   });
 
   describe('deleteMonth', () => {
+    const listedIds = (cache: MoneyCache) =>
+      cache.get<{ id: string }[]>(['budget', 'list'])?.data.map(({ id }) => id);
     const FUTURE = {
       today: OCT_20_2026,
       payDay: 1,
@@ -806,8 +788,7 @@ describe('BudgetDetailsStore — delete a future month (PUL-361)', () => {
     );
 
     it('should delete the month it is given, not the one now viewed', async () => {
-      const { store, budgetApi, budgetCache } = await setup(FUTURE);
-      budgetCache.set.mockClear(); // drop the write of the initial load
+      const { store, budgetApi, cache } = await setup(FUTURE);
       store.setBudgetId(OTHER_ID);
 
       await store.deleteMonth(
@@ -817,57 +798,35 @@ describe('BudgetDetailsStore — delete a future month (PUL-361)', () => {
       );
 
       expect(budgetApi.deleteBudget$).toHaveBeenCalledWith(VIEWED_ID, false);
-      const list = budgetCache.set.mock.calls.find(
-        ([key]) => key.join('.') === 'budget.list',
-      )?.[1] as { id: string }[];
-      expect(list.map((budget) => budget.id)).toEqual([OTHER_ID]);
+      expect(listedIds(cache)).toEqual([OTHER_ID]);
     });
 
     it('should leave the page before invalidating anything', async () => {
-      const { store, calls } = await setup(FUTURE);
+      const { store, cache } = await setup(FUTURE);
+      const goals = ['savings-goals', 'list'];
+      const wasFreshWhenLeaving = vi.fn();
 
       await store.deleteMonth(VIEWED_ID, false, async () => {
-        calls.push('leave');
+        wasFreshWhenLeaving(cache.get(goals)?.fresh);
       });
 
-      expect(calls).toEqual([
-        'leave',
-        'budget.details',
-        'budget.list',
-        'budget.dashboard',
-        'budget.history',
-        'budget.spread',
-        'savings-goals',
-        'templates.usage',
-      ]);
+      expect(wasFreshWhenLeaving).toHaveBeenCalledExactlyOnceWith(true);
+      expect(cache.get(goals)?.fresh).toBe(false);
     });
 
     it('should write the month out of the cached list before leaving', async () => {
-      const { store, budgetCache } = await setup(FUTURE);
-      budgetCache.set.mockClear(); // drop the write of the initial load
-      let listWhenLeaving: unknown;
+      const { store, cache } = await setup(FUTURE);
+      let idsWhenLeaving: unknown;
 
       await store.deleteMonth(VIEWED_ID, false, async () => {
-        listWhenLeaving = budgetCache.set.mock.calls.find(
-          ([key]) => key.join('.') === 'budget.list',
-        )?.[1];
+        idsWhenLeaving = listedIds(cache);
       });
 
-      expect(
-        (listWhenLeaving as { id: string }[]).map((budget) => budget.id),
-      ).toEqual([OTHER_ID]);
+      expect(idsWhenLeaving).toEqual([OTHER_ID]);
     });
 
     it('should neither leave nor invalidate when the server refuses', async () => {
-      const {
-        store,
-        budgetApi,
-        budgetCache,
-        savingsGoalCache,
-        templatesCache,
-        logger,
-      } = await setup(FUTURE);
-      budgetCache.set.mockClear(); // drop the write of the initial load
+      const { store, budgetApi, cache, logger } = await setup(FUTURE);
       budgetApi.deleteBudget$.mockReturnValue(
         throwError(
           () =>
@@ -885,10 +844,8 @@ describe('BudgetDetailsStore — delete a future month (PUL-361)', () => {
 
       expect(isDeleted).toBe(false);
       expect(leave).not.toHaveBeenCalled();
-      expect(budgetCache.invalidate).not.toHaveBeenCalled();
-      expect(savingsGoalCache.invalidate).not.toHaveBeenCalled();
-      expect(templatesCache.invalidate).not.toHaveBeenCalled();
-      expect(budgetCache.set).not.toHaveBeenCalled();
+      expect(cache.get(['savings-goals', 'list'])?.fresh).toBe(true);
+      expect(listedIds(cache)).toEqual([OTHER_ID, VIEWED_ID]);
       // A 409 is an expected refusal, not a failure worth reporting.
       expect(logger.error).not.toHaveBeenCalled();
     });

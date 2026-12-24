@@ -20,9 +20,8 @@ import { Logger } from '@core/logging/logger';
 import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
-import { createMockBudgetDetailsResponse } from '../../../../testing/mock-factories';
+import { createMockBudgetDetails } from '../../../../testing/mock-factories';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import { createMockDataCache } from '@core/testing';
 
 /**
  * Integration: the réalisé tracker exposed by the store, the single source every
@@ -33,7 +32,7 @@ import { createMockDataCache } from '@core/testing';
  */
 const mockBudgetId = 'budget-spread-test';
 
-const mockBudgetDetailsResponse = createMockBudgetDetailsResponse({
+const mockBudgetDetails = createMockBudgetDetails({
   budget: { id: mockBudgetId, month: 6, year: 2026 },
   budgetLines: [],
   transactions: [],
@@ -139,7 +138,7 @@ describe('BudgetDetailsStore — spread réalisé tracker', () => {
           useValue: {
             getBudgetWithDetails$: vi
               .fn()
-              .mockReturnValue(of(mockBudgetDetailsResponse)),
+              .mockReturnValue(of(mockBudgetDetails)),
             getAllBudgets$: vi.fn().mockReturnValue(of([])),
             getSpreadOccurrences$: vi
               .fn()
@@ -147,14 +146,12 @@ describe('BudgetDetailsStore — spread réalisé tracker', () => {
             createBudgetLineSpread$: vi
               .fn()
               .mockReturnValue(throwError(() => recalcError)),
-            cache: createMockDataCache(),
           },
         },
         {
           provide: SavingsGoalApi,
           useValue: {
             getAll$: vi.fn().mockReturnValue(of({ success: true, data: [] })),
-            cache: createMockDataCache(),
           },
         },
         { provide: Logger, useValue: { error: vi.fn() } },

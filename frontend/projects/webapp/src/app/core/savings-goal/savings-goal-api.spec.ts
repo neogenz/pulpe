@@ -14,7 +14,6 @@ import type {
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import { PostHogService } from '@core/analytics/posthog';
 import { ApplicationConfiguration } from '@core/config/application-configuration';
-import { BudgetApi } from '@core/budget/budget-api';
 import { SavingsGoalApi } from './savings-goal-api';
 
 const mockApplicationConfig = {
@@ -330,33 +329,5 @@ describe('SavingsGoalApi', () => {
     expect(response.data[0].budgetId).toBe(
       'c2c15b83-9975-4534-a6be-30a19f2f1389',
     );
-  });
-
-  // Bug repro: a transaction pointée on a goal-linked line invalidates the
-  // budget cache, but the goal progress cache stayed FRESH — the detail page
-  // kept serving the pre-mutation confirmed amount for up to staleTime.
-  it('invalidates derived goal data without refetching the goal list after a budget mutation', () => {
-    const budgetApi = TestBed.inject(BudgetApi);
-    const listKey = ['savings-goals', 'list'];
-    const progressKey = ['savings-goals', 'progress', GOAL_ID];
-    const contributionsKey = ['savings-goals', 'contributions', GOAL_ID];
-    const withdrawalsKey = ['savings-goals', 'withdrawals', GOAL_ID];
-    const optionsKey = ['savings-goals', 'withdrawal-options'];
-    service.cache.set(listKey, []);
-    service.cache.set(progressKey, makeProgress());
-    service.cache.set(contributionsKey, []);
-    service.cache.set(withdrawalsKey, []);
-    service.cache.set(optionsKey, []);
-
-    budgetApi.cache.invalidate(['budget', 'details']);
-    TestBed.flushEffects();
-
-    expect(service.cache.get(listKey)?.fresh).toBe(true);
-    expect(service.cache.get<SavingsGoalProgress>(progressKey)?.fresh).toBe(
-      false,
-    );
-    expect(service.cache.get(contributionsKey)?.fresh).toBe(false);
-    expect(service.cache.get(withdrawalsKey)?.fresh).toBe(false);
-    expect(service.cache.get(optionsKey)?.fresh).toBe(false);
   });
 });

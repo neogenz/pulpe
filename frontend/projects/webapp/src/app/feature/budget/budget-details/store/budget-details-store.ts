@@ -10,15 +10,18 @@ import {
 import { TranslocoService } from '@jsverse/transloco';
 import { cachedMutation, cachedResource } from 'ngx-ziflux';
 import {
+  BudgetApi,
+  budgetDetailsKey,
   calculateAllConsumptions,
   flattenSections,
+  injectBudgetDetailsResource,
+  injectBudgetListResource,
   isLineEffectivelyChecked,
   placeBySide,
 } from '@core/budget';
+import { MONEY_KEYS, MoneyCache } from '@core/cache/money-cache';
 import { injectNetWorthResource } from '@core/asset/net-worth';
-import { BudgetApi, toBudgetDetailsViewModel } from '@core/budget/budget-api';
-import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
-import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
+import { injectSavingsGoalListResource } from '@core/savings-goal/savings-goal-resources';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { isApiError, isTransientStatus } from '@core/api/api-error';
 import { Logger } from '@core/logging/logger';
@@ -194,24 +197,13 @@ const WITHDRAWAL_ERROR_CODES = new Set<string>([
 
 const JUST_CHECKED_LISTED_MS = 600;
 
-const BUDGET_DETAIL_INVALIDATION_KEYS: string[][] = [
-  ['budget', 'details'],
-  ['budget', 'list'],
-  ['budget', 'dashboard'],
-  ['budget', 'history'],
-  // PUL-17 — a spread write fans out across N months (cross-budget). Invalidate
-  // the whole budget tree so every touched month + auto-created budget refreshes.
-  ['budget', 'spread'],
-];
-
 @Service({ autoProvided: false })
 export class BudgetDetailsStore {
   // ── 1. Dependencies ──
   readonly #apiErrorLocalizer = inject(ApiErrorLocalizer);
   readonly #budgetApi = inject(BudgetApi);
   readonly #transactionApi = inject(TransactionApi);
-  readonly #savingsGoalApi = inject(SavingsGoalApi);
-  readonly #budgetTemplatesApi = inject(BudgetTemplatesApi);
+  readonly #cache = inject(MoneyCache);
   readonly #transactionImportApi = inject(TransactionImportApi);
   readonly #logger = inject(Logger);
   readonly #storage = inject(StorageService);
@@ -280,43 +272,13 @@ export class BudgetDetailsStore {
       .map((asset) => [asset.id, asset.name]),
   );
 
-  readonly #budgetDetailsResource = cachedResource<
-    BudgetDetailsViewModel,
-    { budgetId: string }
-  >({
-    cache: this.#budgetApi.cache,
-    cacheKey: (params) => ['budget', 'details', params.budgetId],
-    params: () => {
-      const id = this.#budgetId();
-      return id ? { budgetId: id } : undefined;
-    },
-    // The Observable is handed straight to the loader rather than awaited: only
-    // that form lets the resource unsubscribe on `abortSignal`, so switching
-    // budgets cancels the request for the one being left instead of letting it
-    // run to completion.
-    loader: ({ params }) =>
-      this.#budgetApi
-        .getBudgetWithDetails$(params.budgetId)
-        .pipe(map(toBudgetDetailsViewModel)),
-  });
+  readonly #budgetDetailsResource = injectBudgetDetailsResource(this.#budgetId);
 
-  readonly #allBudgetsResource = cachedResource({
-    cache: this.#budgetApi.cache,
-    cacheKey: ['budget', 'list'],
-    loader: () => this.#budgetApi.getAllBudgets$(),
-  });
+  readonly #allBudgetsResource = injectBudgetListResource();
 
   // PUL-12 — savings-goal names, so a saving envelope linked to a goal can show
-  // and link to it across the detail surfaces. Shares SavingsGoalApi's cache
-  // (['savings-goals','list']) → the list is fetched once for the whole app.
-  readonly #savingsGoalsResource = cachedResource({
-    cache: this.#savingsGoalApi.cache,
-    cacheKey: ['savings-goals', 'list'],
-    loader: () =>
-      this.#savingsGoalApi
-        .getAll$()
-        .pipe(map((response) => response.data ?? [])),
-  });
+  // and link to it across the detail surfaces.
+  readonly #savingsGoalsResource = injectSavingsGoalListResource();
 
   // PUL-17 Lot C — cross-month occurrences of a spread group. Suspended (idle)
   // until a `spreadGroupId` is set when the user opens the occurrences panel.
@@ -325,7 +287,7 @@ export class BudgetDetailsStore {
     SpreadOccurrence[],
     { spreadGroupId: string }
   >({
-    cache: this.#budgetApi.cache,
+    cache: this.#cache,
     cacheKey: (params) => ['budget', 'spread', params.spreadGroupId],
     params: () => {
       const id = this.#spreadGroupId();
@@ -774,8 +736,8 @@ export class BudgetDetailsStore {
       { data: BudgetLine },
       RewindPoint | null
     >({
-      cache: this.#budgetApi.cache,
-      invalidateKeys: () => BUDGET_DETAIL_INVALIDATION_KEYS,
+      cache: this.#cache,
+      invalidateKeys: () => MONEY_KEYS,
       mutationFn: (budgetLine) => this.#budgetApi.createBudgetLine$(budgetLine),
       onMutate: (budgetLine) => {
         const previous = this.budgetDetails();
@@ -825,8 +787,8 @@ export class BudgetDetailsStore {
   // cross-budget invalidation to refetch every touched month.
   readonly #createBudgetLineSpreadMutation = (fail: FailSink) =>
     cachedMutation<BudgetLineSpreadCreate, BudgetLineSpreadResponse, void>({
-      cache: this.#budgetApi.cache,
-      invalidateKeys: () => BUDGET_DETAIL_INVALIDATION_KEYS,
+      cache: this.#cache,
+      invalidateKeys: () => MONEY_KEYS,
       mutationFn: (data) => this.#budgetApi.createBudgetLineSpread$(data),
       onSuccess: () => this.#onFinancialMutationSuccess(),
       onError: (error) => this.#handleSpreadError(fail, error),
@@ -852,8 +814,8 @@ export class BudgetDetailsStore {
       BudgetLineSavingsWithdrawalResponse,
       void
     >({
-      cache: this.#budgetApi.cache,
-      invalidateKeys: () => BUDGET_DETAIL_INVALIDATION_KEYS,
+      cache: this.#cache,
+      invalidateKeys: () => MONEY_KEYS,
       mutationFn: (data) => this.#budgetApi.createSavingsWithdrawal$(data),
       onSuccess: () => this.#onFinancialMutationSuccess(),
       onError: (error) => this.#handleSavingsWithdrawalError(fail, error),
@@ -884,8 +846,8 @@ export class BudgetDetailsStore {
   ): Promise<TransactionImportOutcome> {
     const failure: { error?: unknown } = {};
     const mutation = cachedMutation<File, TransactionImportResponse, void>({
-      cache: this.#budgetApi.cache,
-      invalidateKeys: () => BUDGET_DETAIL_INVALIDATION_KEYS,
+      cache: this.#cache,
+      invalidateKeys: () => MONEY_KEYS,
       mutationFn: (statement) =>
         this.#transactionImportApi.import$(budgetId, statement, decisions),
       onSuccess: () => this.#onFinancialMutationSuccess(),
@@ -908,9 +870,7 @@ export class BudgetDetailsStore {
     const message = this.#apiErrorLocalizer.localizeApiError(error);
     const code = isApiError(error) ? (error.code ?? null) : null;
     if (isImportRecalculationFailure(error)) {
-      for (const key of BUDGET_DETAIL_INVALIDATION_KEYS) {
-        this.#budgetApi.cache.invalidate(key);
-      }
+      this.#cache.written();
       return { status: 'importedWithWarning', warning: message };
     }
     return { status: 'failed', message, code };
@@ -925,8 +885,8 @@ export class BudgetDetailsStore {
       BudgetLineDeleteResponse,
       void
     >({
-      cache: this.#budgetApi.cache,
-      invalidateKeys: () => BUDGET_DETAIL_INVALIDATION_KEYS,
+      cache: this.#cache,
+      invalidateKeys: () => MONEY_KEYS,
       mutationFn: ({ groupId, scope }) =>
         this.#budgetApi.deleteSavingsWithdrawal$(groupId, scope),
       onSuccess: () => this.#onFinancialMutationSuccess(),
@@ -960,8 +920,8 @@ export class BudgetDetailsStore {
       BudgetLineSpreadResponse,
       void
     >({
-      cache: this.#budgetApi.cache,
-      invalidateKeys: () => BUDGET_DETAIL_INVALIDATION_KEYS,
+      cache: this.#cache,
+      invalidateKeys: () => MONEY_KEYS,
       mutationFn: ({ id, periods }) =>
         this.#budgetApi.spreadExistingBudgetLine$(id, periods),
       onSuccess: (response) => {
@@ -988,8 +948,8 @@ export class BudgetDetailsStore {
       BudgetLineSpreadResponse,
       void
     >({
-      cache: this.#budgetApi.cache,
-      invalidateKeys: () => BUDGET_DETAIL_INVALIDATION_KEYS,
+      cache: this.#cache,
+      invalidateKeys: () => MONEY_KEYS,
       mutationFn: ({ id, periods }) =>
         this.#budgetApi.spreadExistingTransaction$(id, periods),
       onSuccess: (response) => {
@@ -1012,8 +972,8 @@ export class BudgetDetailsStore {
 
   readonly #updateBudgetLineMutation = (fail: FailSink) =>
     cachedMutation<BudgetLineUpdate, { data: BudgetLine }, RewindPoint | null>({
-      cache: this.#budgetApi.cache,
-      invalidateKeys: () => BUDGET_DETAIL_INVALIDATION_KEYS,
+      cache: this.#cache,
+      invalidateKeys: () => MONEY_KEYS,
       mutationFn: (data) => this.#budgetApi.updateBudgetLine$(data.id, data),
       onMutate: (data) => {
         const previous = this.budgetDetails();
@@ -1064,8 +1024,8 @@ export class BudgetDetailsStore {
       { data: Transaction },
       RewindPoint | null
     >({
-      cache: this.#budgetApi.cache,
-      invalidateKeys: () => BUDGET_DETAIL_INVALIDATION_KEYS,
+      cache: this.#cache,
+      invalidateKeys: () => MONEY_KEYS,
       mutationFn: ({ id, data }) => this.#transactionApi.update$(id, data),
       onMutate: ({ id, data }) => {
         const previous = this.budgetDetails();
@@ -1101,8 +1061,8 @@ export class BudgetDetailsStore {
 
   readonly #deleteBudgetLineMutation = (fail: FailSink) =>
     cachedMutation<string, void, RewindPoint | null>({
-      cache: this.#budgetApi.cache,
-      invalidateKeys: () => BUDGET_DETAIL_INVALIDATION_KEYS,
+      cache: this.#cache,
+      invalidateKeys: () => MONEY_KEYS,
       mutationFn: (id) =>
         this.#budgetApi.deleteBudgetLine$(id).pipe(map(() => void 0 as void)),
       onMutate: (id) => {
@@ -1142,8 +1102,8 @@ export class BudgetDetailsStore {
 
   readonly #deleteTransactionMutation = (fail: FailSink) =>
     cachedMutation<string, void, RewindPoint | null>({
-      cache: this.#budgetApi.cache,
-      invalidateKeys: () => BUDGET_DETAIL_INVALIDATION_KEYS,
+      cache: this.#cache,
+      invalidateKeys: () => MONEY_KEYS,
       mutationFn: (id) =>
         this.#transactionApi.remove$(id).pipe(map(() => void 0 as void)),
       onMutate: (id) => {
@@ -1177,17 +1137,17 @@ export class BudgetDetailsStore {
       { data: Transaction },
       RewindPoint | null
     >({
-      cache: this.#budgetApi.cache,
-      invalidateKeys: () => BUDGET_DETAIL_INVALIDATION_KEYS,
+      cache: this.#cache,
+      invalidateKeys: () => MONEY_KEYS,
       mutationFn: (data) =>
         this.#transactionApi.create$(data).pipe(
           // A lost response or failed recalculation can follow a committed insert.
           catchError((error) =>
             this.#budgetApi.getBudgetWithDetails$(data.budgetId).pipe(
-              map((response) => {
-                const written = flattenSections(
-                  response.data,
-                ).transactions.find((tx) => tx.id === data.id);
+              map((month) => {
+                const written = flattenSections(month).transactions.find(
+                  (tx) => tx.id === data.id,
+                );
                 if (
                   !written ||
                   written.name !== data.name ||
@@ -1245,7 +1205,7 @@ export class BudgetDetailsStore {
         // périme le solde affiché, qu'il faut relire avant la prochaine saisie.
         fail(this.#apiErrorLocalizer.localizeApiError(error));
         if (isApiError(error) && WITHDRAWAL_ERROR_CODES.has(error.code ?? '')) {
-          this.#savingsGoalApi.cache.invalidate(['savings-goals']);
+          this.#cache.invalidate(['savings-goals']);
         }
         this.reloadBudgetDetails();
         this.#logUnexpectedFailure(
@@ -1269,8 +1229,8 @@ export class BudgetDetailsStore {
 
   readonly #resetBudgetLineMutation = (fail: FailSink) =>
     cachedMutation<string, { data: BudgetLine }, void>({
-      cache: this.#budgetApi.cache,
-      invalidateKeys: () => BUDGET_DETAIL_INVALIDATION_KEYS,
+      cache: this.#cache,
+      invalidateKeys: () => MONEY_KEYS,
       mutationFn: (id) => this.#budgetApi.resetBudgetLineFromTemplate$(id),
       onSuccess: (response, id) => {
         this.#updateDetails((details) => ({
@@ -1307,8 +1267,8 @@ export class BudgetDetailsStore {
 
   readonly #postponeBudgetLineMutation = (fail: FailSink) =>
     cachedMutation<string, BudgetLinePostponeResponse, RewindPoint | null>({
-      cache: this.#budgetApi.cache,
-      invalidateKeys: () => BUDGET_DETAIL_INVALIDATION_KEYS,
+      cache: this.#cache,
+      invalidateKeys: () => MONEY_KEYS,
       mutationFn: (id) => this.#budgetApi.postponeBudgetLine$(id),
       // Optimistically remove the line — it moved to next month's budget.
       onMutate: (id) => {
@@ -1340,8 +1300,8 @@ export class BudgetDetailsStore {
 
   readonly #postponeTransactionMutation = (fail: FailSink) =>
     cachedMutation<string, TransactionPostponeResponse, RewindPoint | null>({
-      cache: this.#budgetApi.cache,
-      invalidateKeys: () => BUDGET_DETAIL_INVALIDATION_KEYS,
+      cache: this.#cache,
+      invalidateKeys: () => MONEY_KEYS,
       mutationFn: (id) => this.#transactionApi.postpone$(id),
       // Optimistically remove the transaction — it moved to next month's budget.
       onMutate: (id) => {
@@ -1373,8 +1333,8 @@ export class BudgetDetailsStore {
 
   readonly #toggleCheckMutation = (fail: FailSink) =>
     cachedMutation<string, { data: BudgetLine }, RewindPoint | null>({
-      cache: this.#budgetApi.cache,
-      invalidateKeys: () => BUDGET_DETAIL_INVALIDATION_KEYS,
+      cache: this.#cache,
+      invalidateKeys: () => MONEY_KEYS,
       mutationFn: (id) => this.#budgetApi.toggleBudgetLineCheck$(id),
       onMutate: (id) => {
         const details = this.ledger();
@@ -1432,8 +1392,8 @@ export class BudgetDetailsStore {
 
   readonly #toggleTransactionCheckMutation = (fail: FailSink) =>
     cachedMutation<string, { data: Transaction }, RewindPoint | null>({
-      cache: this.#budgetApi.cache,
-      invalidateKeys: () => BUDGET_DETAIL_INVALIDATION_KEYS,
+      cache: this.#cache,
+      invalidateKeys: () => MONEY_KEYS,
       mutationFn: (id) => this.#transactionApi.toggleCheck$(id),
       onMutate: (id) => {
         const details = this.ledger();
@@ -1486,8 +1446,8 @@ export class BudgetDetailsStore {
 
   readonly #checkAllAllocatedMutation = (fail: FailSink) =>
     cachedMutation<string, TransactionListResponse, RewindPoint | null>({
-      cache: this.#budgetApi.cache,
-      invalidateKeys: () => BUDGET_DETAIL_INVALIDATION_KEYS,
+      cache: this.#cache,
+      invalidateKeys: () => MONEY_KEYS,
       mutationFn: (budgetLineId) =>
         this.#budgetApi.checkBudgetLineTransactions$(budgetLineId),
       onMutate: (budgetLineId) => {
@@ -1603,12 +1563,7 @@ export class BudgetDetailsStore {
     try {
       await leave();
     } finally {
-      for (const key of BUDGET_DETAIL_INVALIDATION_KEYS) {
-        this.#budgetApi.cache.invalidate(key);
-      }
-      this.#savingsGoalApi.cache.invalidate(['savings-goals']);
-      // The usage count gates deleting or propagating the template.
-      this.#budgetTemplatesApi.cache.invalidate(['templates', 'usage']);
+      this.#cache.written();
     }
     return true;
   }
@@ -1736,11 +1691,9 @@ export class BudgetDetailsStore {
   #prefetchAdjacentBudgets(prevId: string | null, nextId: string | null): void {
     const ids = [prevId, nextId].filter((id): id is string => id !== null);
     for (const id of ids) {
-      this.#budgetApi.cache
-        .prefetch(['budget', 'details', id], async () =>
-          toBudgetDetailsViewModel(
-            await firstValueFrom(this.#budgetApi.getBudgetWithDetails$(id)),
-          ),
+      this.#cache
+        .prefetch(budgetDetailsKey(id), () =>
+          firstValueFrom(this.#budgetApi.getBudgetWithDetails$(id)),
         )
         .catch((error) => {
           this.#logger.warn(

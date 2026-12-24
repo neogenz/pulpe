@@ -12,7 +12,6 @@ import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@core/api/api-error';
 import { AssetApi } from '@core/asset/asset-api';
-import { createMockDataCache } from '@core/testing';
 import { UserSettingsStore } from '@core/user-settings';
 import {
   buildAsset,
@@ -107,7 +106,7 @@ describe('AssetDetailPage', () => {
         { provide: LOCALE_ID, useValue: 'fr-FR' },
         {
           provide: AssetApi,
-          useValue: { cache: createMockDataCache(), getHistory$ },
+          useValue: { getHistory$ },
         },
         { provide: NetWorthStore, useValue: netWorth },
         { provide: UserSettingsStore, useValue: settings },

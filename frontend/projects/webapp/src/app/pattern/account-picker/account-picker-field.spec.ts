@@ -9,7 +9,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetApi } from '@core/asset/asset-api';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
-import { createMockDataCache } from '@core/testing';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import {
@@ -51,7 +50,7 @@ describe('AccountPickerField', () => {
         { provide: PostHogService, useValue: postHog },
         {
           provide: AssetApi,
-          useValue: { cache: createMockDataCache(), getNetWorth$ },
+          useValue: { getNetWorth$ },
         },
       ],
     }).compileComponents();
@@ -422,7 +421,7 @@ describe('AccountPickerField transfer lists (PUL-393)', () => {
         { provide: PostHogService, useValue: postHog },
         {
           provide: AssetApi,
-          useValue: { cache: createMockDataCache(), getNetWorth$ },
+          useValue: { getNetWorth$ },
         },
       ],
     }).compileComponents();

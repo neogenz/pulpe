@@ -6,13 +6,10 @@ import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { BudgetTemplatesStore } from './budget-templates-store';
 import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
 import type { BudgetTemplate, BudgetTemplateCreate } from 'pulpe-shared';
-import { createMockDataCache } from '@core/testing';
-import { DataCache } from 'ngx-ziflux';
+import { MoneyCache } from '@core/cache/money-cache';
 import { BudgetApi } from '@core/budget/budget-api';
 import { Logger } from '@core/logging/logger';
 import { TemplateStore } from '@app/feature/budget/budget-list/create-budget/services/template-store';
-
-const mockCache = createMockDataCache();
 
 describe('BudgetTemplatesStore', () => {
   let store: BudgetTemplatesStore;
@@ -38,13 +35,6 @@ describe('BudgetTemplatesStore', () => {
   ];
 
   beforeEach(() => {
-    mockCache.get.mockReturnValue(null);
-    mockCache.set.mockClear();
-    mockCache.invalidate.mockClear();
-    mockCache.deduplicate.mockImplementation(
-      (_key: string[], fn: () => Promise<unknown>) => fn(),
-    );
-
     mockApi = {
       getAll$: vi
         .fn()
@@ -53,7 +43,6 @@ describe('BudgetTemplatesStore', () => {
       update$: vi.fn(),
       delete$: vi.fn(),
       checkUsage$: vi.fn(),
-      cache: mockCache as unknown as BudgetTemplatesApi['cache'],
     };
 
     TestBed.configureTestingModule({
@@ -360,10 +349,13 @@ describe('BudgetTemplatesStore', () => {
         lines: [],
       });
 
-      expect(mockCache.set).toHaveBeenCalledWith(
-        ['templates', 'details', createdTemplate.id],
-        { template: createdTemplate, transactions: lines },
-      );
+      expect(
+        TestBed.inject(MoneyCache).get([
+          'templates',
+          'details',
+          createdTemplate.id,
+        ])?.data,
+      ).toEqual({ template: createdTemplate, transactions: lines });
     });
 
     it('should not modify state on creation failure', async () => {
@@ -454,10 +446,9 @@ describe('BudgetTemplatesStore', () => {
 
       expect(result).toEqual(usageData);
       expect(mockApi.checkUsage$).toHaveBeenCalledTimes(1);
-      expect(mockCache.set).toHaveBeenCalledWith(
-        ['templates', 'usage', 'template-1'],
-        usageData,
-      );
+      expect(
+        TestBed.inject(MoneyCache).get(['templates', 'usage', 'template-1']),
+      ).toEqual({ data: usageData, fresh: true });
     });
 
     it('should return fresh cached data without calling the API', async () => {
@@ -466,7 +457,10 @@ describe('BudgetTemplatesStore', () => {
         budgetCount: 0,
         budgets: [],
       };
-      mockCache.get.mockReturnValue({ data: usageData, fresh: true });
+      TestBed.inject(MoneyCache).set(
+        ['templates', 'usage', 'template-1'],
+        usageData,
+      );
       mockApi.checkUsage$ = vi.fn();
 
       const result = await store.checkUsage('template-1');
@@ -484,7 +478,9 @@ describe('BudgetTemplatesStore', () => {
           { id: 'budget-1', month: 4, year: 2026, description: 'April' },
         ],
       };
-      mockCache.get.mockReturnValue({ data: staleData, fresh: false });
+      const cache = TestBed.inject(MoneyCache);
+      cache.set(['templates', 'usage', 'template-1'], staleData);
+      cache.written();
       mockApi.checkUsage$ = vi
         .fn()
         .mockReturnValue(of({ success: true, data: freshData }));
@@ -557,11 +553,6 @@ describe('BudgetTemplatesStore usage after budget creation', () => {
               .fn()
               .mockReturnValue(of({ success: true, data: [] })),
             checkUsage$,
-            cache: new DataCache({
-              name: 'templates',
-              staleTime: 30_000,
-              expireTime: 300_000,
-            }),
           }),
         },
         {
@@ -570,7 +561,6 @@ describe('BudgetTemplatesStore usage after budget creation', () => {
             createBudget$: vi
               .fn()
               .mockReturnValue(of({ budget: { id: 'budget-1' } })),
-            cache: createMockDataCache(),
           },
         },
         {

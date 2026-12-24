@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { firstValueFrom, map, type Observable } from 'rxjs';
 import type { AssetHistory } from 'pulpe-shared';
+import { MoneyCache } from '../cache/money-cache';
 import { AssetApi } from './asset-api';
 
 export const assetHistoryKey = (id: string): string[] => [
@@ -23,10 +24,11 @@ export const loadAssetHistory$ = (
  */
 export function injectAssetHistoryPrefetch(): (id: string) => void {
   const api = inject(AssetApi);
+  const cache = inject(MoneyCache);
   return (id) => {
     const key = assetHistoryKey(id);
-    if (api.cache.get(key)?.fresh) return;
-    api.cache
+    if (cache.get(key)?.fresh) return;
+    cache
       .prefetch(key, () => firstValueFrom(loadAssetHistory$(api, id)))
       .catch(() => undefined);
   };
