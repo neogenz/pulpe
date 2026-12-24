@@ -18,31 +18,17 @@ import {
   ApiUnauthorizedResponse,
   ApiInternalServerErrorResponse,
 } from '@nestjs/swagger';
-import {
-  type SavingsGoalResponse,
-  type SavingsGoalListResponse,
-  type SavingsGoalDeleteResponse,
-  type SavingsGoalProgressResponse,
-  type SavingsGoalContributionsResponse,
-  type SavingsGoalPlanApplyResponse,
-  type SavingsGoalFutureLinesResponse,
-  type SavingsGoalGenerationStopResponse,
-  type SavingsGoalDeletionImpactResponse,
-  type SavingsGoalWithdrawalOptionsResponse,
-  type SavingsGoalWithdrawalsResponse,
-} from 'pulpe-shared';
 import { AuthGuard } from '@common/guards/auth.guard';
 import {
   User,
   type AuthenticatedUser,
 } from '@common/decorators/user.decorator';
-import { ErrorResponseDto } from '@common/dto/response.dto';
+import { DeleteResponseDto, ErrorResponseDto } from '@common/dto/response.dto';
 import {
   SavingsGoalCreateDto,
   SavingsGoalUpdateDto,
   SavingsGoalResponseDto,
   SavingsGoalListResponseDto,
-  SavingsGoalDeleteResponseDto,
   SavingsGoalProgressResponseDto,
   SavingsGoalContributionsResponseDto,
   SavingsGoalPlanApplyDto,
@@ -112,7 +98,7 @@ export class SavingsGoalController {
   })
   async findAll(
     @User() user: AuthenticatedUser,
-  ): Promise<SavingsGoalListResponse> {
+  ): Promise<SavingsGoalListResponseDto> {
     const entities = await this.findAllUseCase.execute(user);
     return { success: true, data: entities };
   }
@@ -127,7 +113,7 @@ export class SavingsGoalController {
   async create(
     @Body() createDto: SavingsGoalCreateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<SavingsGoalResponse> {
+  ): Promise<SavingsGoalResponseDto> {
     const entity = await this.createUseCase.execute(createDto, user);
     return { success: true, data: entity };
   }
@@ -146,7 +132,7 @@ export class SavingsGoalController {
   })
   async withdrawalOptions(
     @User() user: AuthenticatedUser,
-  ): Promise<SavingsGoalWithdrawalOptionsResponse> {
+  ): Promise<SavingsGoalWithdrawalOptionsResponseDto> {
     const options = await this.withdrawalOptionsUseCase.execute(user);
     return { success: true, data: options };
   }
@@ -163,7 +149,7 @@ export class SavingsGoalController {
   })
   async withdrawals(
     @Param('id') id: string,
-  ): Promise<SavingsGoalWithdrawalsResponse> {
+  ): Promise<SavingsGoalWithdrawalsResponseDto> {
     const readModel = await this.withdrawalsUseCase.execute(id);
     return {
       success: true,
@@ -186,7 +172,7 @@ export class SavingsGoalController {
   async progress(
     @Param('id') id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<SavingsGoalProgressResponse> {
+  ): Promise<SavingsGoalProgressResponseDto> {
     const computation = await this.progressUseCase.execute(id, user);
     return { success: true, data: toProgressApi(computation) };
   }
@@ -204,7 +190,7 @@ export class SavingsGoalController {
   async contributions(
     @Param('id') id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<SavingsGoalContributionsResponse> {
+  ): Promise<SavingsGoalContributionsResponseDto> {
     const contributions = await this.contributionsUseCase.execute(id, user);
     return { success: true, data: contributions };
   }
@@ -223,7 +209,7 @@ export class SavingsGoalController {
     @Param('id') id: string,
     @Body() applyDto: SavingsGoalPlanApplyDto,
     @User() user: AuthenticatedUser,
-  ): Promise<SavingsGoalPlanApplyResponse> {
+  ): Promise<SavingsGoalPlanApplyResponseDto> {
     const result = await this.applyPlanUseCase.execute(id, applyDto, user);
     return {
       success: true,
@@ -253,7 +239,7 @@ export class SavingsGoalController {
     @Param('id') id: string,
     @Query() query: SavingsGoalFutureLinesQueryDto,
     @User() user: AuthenticatedUser,
-  ): Promise<SavingsGoalFutureLinesResponse> {
+  ): Promise<SavingsGoalFutureLinesResponseDto> {
     const lines = await this.futureLinesUseCase.execute(
       id,
       user,
@@ -276,7 +262,7 @@ export class SavingsGoalController {
     @Param('id') id: string,
     @Body() stopDto: SavingsGoalGenerationStopDto,
     @User() user: AuthenticatedUser,
-  ): Promise<SavingsGoalGenerationStopResponse> {
+  ): Promise<SavingsGoalGenerationStopResponseDto> {
     const result = await this.generationStopUseCase.execute(id, stopDto, user);
     return { success: true, data: result };
   }
@@ -294,7 +280,7 @@ export class SavingsGoalController {
   async deletionImpact(
     @Param('id') id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<SavingsGoalDeletionImpactResponse> {
+  ): Promise<SavingsGoalDeletionImpactResponseDto> {
     const impact = await this.deletionImpactUseCase.execute(id, user);
     return { success: true, data: impact };
   }
@@ -307,13 +293,13 @@ export class SavingsGoalController {
   @ApiResponse({
     status: 201,
     description: 'Objectif supprimé avec succès',
-    type: SavingsGoalDeleteResponseDto,
+    type: DeleteResponseDto,
   })
   async removeWithImpact(
     @Param('id') id: string,
     @Body() command: SavingsGoalDeletionCommandDto,
     @User() user: AuthenticatedUser,
-  ): Promise<SavingsGoalDeleteResponse> {
+  ): Promise<DeleteResponseDto> {
     await this.removeUseCase.execute(id, user, command);
     return { success: true, message: 'Savings goal deleted successfully' };
   }
@@ -328,7 +314,7 @@ export class SavingsGoalController {
   async findOne(
     @Param('id') id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<SavingsGoalResponse> {
+  ): Promise<SavingsGoalResponseDto> {
     const entity = await this.findOneUseCase.execute(id, user);
     return { success: true, data: entity };
   }
@@ -346,7 +332,7 @@ export class SavingsGoalController {
     @Param('id') id: string,
     @Body() updateDto: SavingsGoalUpdateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<SavingsGoalResponse> {
+  ): Promise<SavingsGoalResponseDto> {
     const entity = await this.updateUseCase.execute(id, updateDto, user);
     return { success: true, data: entity };
   }
@@ -358,12 +344,12 @@ export class SavingsGoalController {
   @ApiResponse({
     status: 200,
     description: 'Objectif supprimé avec succès',
-    type: SavingsGoalDeleteResponseDto,
+    type: DeleteResponseDto,
   })
   async remove(
     @Param('id') id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<SavingsGoalDeleteResponse> {
+  ): Promise<DeleteResponseDto> {
     await this.removeUseCase.execute(id, user);
     return { success: true, message: 'Savings goal deleted successfully' };
   }

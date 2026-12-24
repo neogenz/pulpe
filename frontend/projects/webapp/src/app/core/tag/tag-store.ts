@@ -3,9 +3,9 @@ import {
   API_ERROR_CODES,
   type Tag,
   type TagCreate,
-  type TagDeleteResponse,
   type TagListResponse,
   type TagResponse,
+  type DeleteResponse,
 } from 'pulpe-shared';
 import { TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom, map } from 'rxjs';
@@ -86,16 +86,14 @@ export class TagStore {
     },
   });
 
-  readonly #deleteTagMutation = cachedMutation<string, TagDeleteResponse, void>(
-    {
-      cache: this.#tagApi.cache,
-      mutationFn: (id) => this.#tagApi.delete$(id),
-      invalidateKeys: () => [['tags']],
-      onSuccess: (_response, id) => {
-        this.tags.update((tags) => (tags ?? []).filter((tag) => tag.id !== id));
-      },
+  readonly #deleteTagMutation = cachedMutation<string, DeleteResponse, void>({
+    cache: this.#tagApi.cache,
+    mutationFn: (id) => this.#tagApi.delete$(id),
+    invalidateKeys: () => [['tags']],
+    onSuccess: (_response, id) => {
+      this.tags.update((tags) => (tags ?? []).filter((tag) => tag.id !== id));
     },
-  );
+  });
 
   /**
    * Loads tags on demand for non-reactive consumers (e.g. Excel export) that

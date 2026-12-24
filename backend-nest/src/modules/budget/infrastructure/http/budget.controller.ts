@@ -25,14 +25,7 @@ import {
 } from '@nestjs/swagger';
 import {
   type BudgetListResponse,
-  type BudgetResponse,
-  type BudgetDeleteResponse,
-  type BudgetDeletionImpactResponse,
-  type BudgetDetailsResponse,
-  type BudgetGenerateResponse,
-  type BudgetSparseListResponse,
   type BudgetExportResponse,
-  type EarlierSeparatedMovementsResponse,
   type ListBudgetsQuery,
 } from 'pulpe-shared';
 import { AuthGuard } from '@common/guards/auth.guard';
@@ -40,13 +33,12 @@ import {
   User,
   type AuthenticatedUser,
 } from '@common/decorators/user.decorator';
-import { ErrorResponseDto } from '@common/dto/response.dto';
+import { DeleteResponseDto, ErrorResponseDto } from '@common/dto/response.dto';
 import {
   BudgetCreateDto,
   BudgetGenerateDto,
   BudgetGenerateResponseDto,
   BudgetResponseDto,
-  BudgetDeleteResponseDto,
   BudgetDeleteQueryDto,
   BudgetDeletionImpactResponseDto,
   BudgetDetailsResponseDto,
@@ -140,7 +132,7 @@ export class BudgetController {
   async findAll(
     @Query() query: ListBudgetsQueryDto,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetListResponse | BudgetSparseListResponse> {
+  ): Promise<BudgetListResponse | BudgetSparseListResponseDto> {
     const result = await this.findAllBudgetsUseCase.execute(
       user,
       query as ListBudgetsQuery,
@@ -176,7 +168,7 @@ export class BudgetController {
   async create(
     @Body() createBudgetDto: BudgetCreateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetResponse> {
+  ): Promise<BudgetResponseDto> {
     const entity = await this.createBudgetUseCase.execute(
       createBudgetDto,
       user,
@@ -200,7 +192,7 @@ export class BudgetController {
   async generate(
     @Body() dto: BudgetGenerateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetGenerateResponse> {
+  ): Promise<BudgetGenerateResponseDto> {
     const result = await this.generateBudgetsUseCase.execute(dto, user);
     return {
       success: true,
@@ -266,7 +258,7 @@ export class BudgetController {
   async findOne(
     @Param('id', ParseUUIDPipe) id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetResponse> {
+  ): Promise<BudgetResponseDto> {
     const entity = await this.findBudgetUseCase.execute(id, user);
     return { success: true, data: entity };
   }
@@ -289,7 +281,7 @@ export class BudgetController {
   async findOneWithDetails(
     @Param('id', ParseUUIDPipe) id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetDetailsResponse> {
+  ): Promise<BudgetDetailsResponseDto> {
     const composite = await this.findBudgetWithDetailsUseCase.execute(id, user);
     return toBudgetDetailsResponse(composite);
   }
@@ -312,7 +304,7 @@ export class BudgetController {
   async listEarlierSeparatedMovements(
     @Param('id', ParseUUIDPipe) id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<EarlierSeparatedMovementsResponse> {
+  ): Promise<EarlierSeparatedMovementsResponseDto> {
     const months = await this.listEarlierSeparatedMovementsUseCase.execute(
       id,
       user,
@@ -343,7 +335,7 @@ export class BudgetController {
   async deletionImpact(
     @Param('id', ParseUUIDPipe) id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetDeletionImpactResponse> {
+  ): Promise<BudgetDeletionImpactResponseDto> {
     return {
       success: true,
       data: await this.getBudgetDeletionImpactUseCase.execute(id, user),
@@ -359,7 +351,7 @@ export class BudgetController {
   @ApiResponse({
     status: 200,
     description: 'Budget deleted successfully',
-    type: BudgetDeleteResponseDto,
+    type: DeleteResponseDto,
   })
   @ApiQuery({
     name: 'confirmLinks',
@@ -381,7 +373,7 @@ export class BudgetController {
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: BudgetDeleteQueryDto,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetDeleteResponse> {
+  ): Promise<DeleteResponseDto> {
     await this.removeBudgetUseCase.execute(
       id,
       user,

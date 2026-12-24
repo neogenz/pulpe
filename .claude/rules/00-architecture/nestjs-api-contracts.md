@@ -17,10 +17,10 @@ shared/schemas.ts → createZodDto (nestjs-zod) → Controller @Body() dto
 ```
 
 1. **Define schemas** in `shared/schemas.ts` (single source of truth)
-2. **Export** the schema and its inferred type from `shared/schemas.ts`; `shared/index.ts` re-exports whole modules (`export *`)
+2. **Export** the schema from `shared/schemas.ts`, and its inferred type for a request; `shared/index.ts` re-exports whole modules (`export *`)
 3. **Create DTO class** in `backend-nest/src/modules/[domain]/infrastructure/http/dto/[domain]-swagger.dto.ts`
 4. **Use DTO** in controller with `@Body() dto: MyRequestDto`
-5. **Add response type** to `@ApiResponse({ type: MyResponseDto })`
+5. **Name the response DTO twice**: in `@ApiResponse({ type: MyResponseDto })` and in the return type `Promise<MyResponseDto>`. Nothing checks a response at run time, so the return type is the only check of what the controller answers
 
 ## Schema Naming Convention
 
@@ -31,8 +31,9 @@ export type EncryptionChangePinRequest = z.infer<typeof encryptionChangePinReque
 
 // Response: [domain][Action]ResponseSchema
 export const encryptionChangePinResponseSchema = z.object({ ... });
-export type EncryptionChangePinResponse = z.infer<typeof encryptionChangePinResponseSchema>;
 ```
+
+A response gets no `XResponse` type by default: controllers use the DTO class, and the web and Android `ApiClient` infer the type from the schema they are given. Add one only when code outside a controller names the envelope (a mapper, a use case, a store, a fixture).
 
 ## DTO Naming Convention
 
@@ -44,12 +45,14 @@ export class EncryptionChangePinRequestDto extends createZodDto(encryptionChange
 export class EncryptionChangePinResponseDto extends createZodDto(encryptionChangePinResponseSchema) {}
 ```
 
+A deletion answers `DeleteResponseDto` (`common/dto/response.dto.ts`), whatever the domain.
+
 ## Controller Usage
 
 ```typescript
 // CORRECT — Zod DTO with Swagger type
 @ApiResponse({ status: 200, type: ChangePinResponseDto })
-async changePin(@Body() body: ChangePinRequestDto): Promise<ChangePinResponse> { ... }
+async changePin(@Body() body: ChangePinRequestDto): Promise<ChangePinResponseDto> { ... }
 
 // WRONG — inline type, no validation, no Swagger schema
 async changePin(@Body() body: { oldKey: string; newKey: string }): Promise<{ success: boolean }> { ... }
@@ -58,11 +61,11 @@ async changePin(@Body() body: { oldKey: string; newKey: string }): Promise<{ suc
 ## Checklist for New Endpoints
 
 - [ ] Schema defined in `shared/schemas.ts`
-- [ ] Schema + type exported from `shared/schemas.ts`
+- [ ] Schema exported from `shared/schemas.ts`
 - [ ] `shared` rebuilt (`pnpm build:shared`)
 - [ ] DTO class in `modules/[domain]/infrastructure/http/dto/[domain]-swagger.dto.ts`
 - [ ] Controller uses DTO class for `@Body()`
-- [ ] `@ApiResponse` includes `type: ResponseDto`
+- [ ] `@ApiResponse` includes `type: ResponseDto`, and the method returns `Promise<ResponseDto>`
 
 ## Why
 

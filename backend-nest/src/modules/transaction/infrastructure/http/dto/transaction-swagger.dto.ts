@@ -4,7 +4,6 @@ import {
   transactionCreateSchema,
   transactionUpdateSchema,
   transactionResponseSchema,
-  transactionDeleteResponseSchema,
   transactionExistsResponseSchema,
   transactionPostponeResponseSchema,
   transactionSearchResponseSchema,
@@ -19,9 +18,6 @@ export class TransactionUpdateDto extends createZodDto(
 ) {}
 export class TransactionResponseDto extends createZodDto(
   transactionResponseSchema,
-) {}
-export class TransactionDeleteResponseDto extends createZodDto(
-  transactionDeleteResponseSchema,
 ) {}
 export class TransactionExistsResponseDto extends createZodDto(
   transactionExistsResponseSchema,

@@ -34,7 +34,6 @@ import {
   type BudgetDeletionImpact,
   type BudgetLine,
   type BudgetLineCreate,
-  type BudgetLineDeleteResponse,
   type BudgetLinePostponeResponse,
   type BudgetLineSavingsWithdrawalCreate,
   type BudgetLineSavingsWithdrawalDeleteQuery,
@@ -57,6 +56,7 @@ import {
   compareBudgetPeriods,
   getBudgetPeriodForDate,
   moneyDifference,
+  type DeleteResponse,
 } from 'pulpe-shared';
 import type {
   SpreadOccurrenceViewModel,
@@ -996,7 +996,7 @@ export class BudgetDetailsStore {
         groupId: string;
         scope: BudgetLineSavingsWithdrawalDeleteQuery['scope'];
       },
-      BudgetLineDeleteResponse,
+      DeleteResponse,
       void
     >({
       cache: this.#budgetApi.cache,

@@ -16,10 +16,6 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import type {
-  ReconciliationContextResponse,
-  ReconciliationStateResponse,
-} from 'pulpe-shared';
 import { AuthGuard } from '@common/guards/auth.guard';
 import {
   User,
@@ -67,7 +63,7 @@ export class ReconciliationController {
   })
   updateState(
     @Body() _dto: UpdateReconciliationStateDto,
-  ): ReconciliationStateResponse {
+  ): ReconciliationStateResponseDto {
     // Always completed, or that build still asks about the gap before Pulpe.
     return {
       success: true,
@@ -91,7 +87,7 @@ export class ReconciliationController {
   async getContext(
     @Param('budgetId', ParseUUIDPipe) budgetId: string,
     @User() user: AuthenticatedUser,
-  ): Promise<ReconciliationContextResponse> {
+  ): Promise<ReconciliationContextResponseDto> {
     if (!(await this.budgets.budgetExists(budgetId, user))) {
       throw new BusinessException(
         ERROR_DEFINITIONS.RECONCILIATION_BUDGET_NOT_FOUND,

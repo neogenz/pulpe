@@ -5,13 +5,11 @@ import {
   budgetTemplateUpdateSchema,
   budgetTemplateResponseSchema,
   budgetTemplateListResponseSchema,
-  budgetTemplateDeleteResponseSchema,
   budgetTemplateCreateResponseSchema,
   templateLineCreateWithoutTemplateIdSchema,
   templateLineUpdateSchema,
   templateLineResponseSchema,
   templateLinesResponseSchema,
-  templateLineDeleteResponseSchema,
   templateLinesBulkOperationsSchema,
   templateLinesBulkOperationsResponseSchema,
   templateUsageResponseSchema,
@@ -33,9 +31,6 @@ export class BudgetTemplateResponseDto extends createZodDto(
 export class BudgetTemplateListResponseDto extends createZodDto(
   budgetTemplateListResponseSchema,
 ) {}
-export class BudgetTemplateDeleteResponseDto extends createZodDto(
-  budgetTemplateDeleteResponseSchema,
-) {}
 export class BudgetTemplateCreateResponseDto extends createZodDto(
   budgetTemplateCreateResponseSchema,
 ) {}
@@ -52,9 +47,6 @@ export class TemplateLineResponseDto extends createZodDto(
 ) {}
 export class TemplateLinesResponseDto extends createZodDto(
   templateLinesResponseSchema,
-) {}
-export class TemplateLineDeleteResponseDto extends createZodDto(
-  templateLineDeleteResponseSchema,
 ) {}
 
 // Template Line Bulk Operations DTOs (Create/Update/Delete)

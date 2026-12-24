@@ -26,7 +26,6 @@ import {
   SupabaseClient,
   type AuthenticatedUser,
 } from '@common/decorators/user.decorator';
-import type { EncryptionChangePinResponse } from 'pulpe-shared';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import { ErrorResponseDto } from '@common/dto/response.dto';
 import { BusinessException } from '@common/exceptions/business.exception';
@@ -88,11 +87,9 @@ export class EncryptionController {
     description: 'Vault code configuration status',
     type: EncryptionVaultStatusResponseDto,
   })
-  async getVaultStatus(@User() user: AuthenticatedUser): Promise<{
-    pinCodeConfigured: boolean;
-    recoveryKeyConfigured: boolean;
-    vaultCodeConfigured: boolean;
-  }> {
+  async getVaultStatus(
+    @User() user: AuthenticatedUser,
+  ): Promise<EncryptionVaultStatusResponseDto> {
     return this.encryptionKeys.getVaultStatus(user.id);
   }
 
@@ -106,7 +103,7 @@ export class EncryptionController {
   })
   async getSalt(
     @User() user: AuthenticatedUser,
-  ): Promise<{ salt: string; kdfIterations: number; hasRecoveryKey: boolean }> {
+  ): Promise<EncryptionSaltResponseDto> {
     return this.crypto.getUserSalt(user.id);
   }
 
@@ -154,7 +151,7 @@ export class EncryptionController {
   async setupRecovery(
     @User() user: AuthenticatedUser,
     @SupabaseClient() supabase: AuthenticatedSupabaseClient,
-  ): Promise<{ recoveryKey: string }> {
+  ): Promise<EncryptionSetupRecoveryResponseDto> {
     return this.setupRecoveryKeyUseCase.execute(
       user.id,
       user.clientKey,
@@ -177,7 +174,7 @@ export class EncryptionController {
   })
   async regenerateRecovery(
     @User() user: AuthenticatedUser,
-  ): Promise<{ recoveryKey: string }> {
+  ): Promise<EncryptionSetupRecoveryResponseDto> {
     return this.regenerateRecoveryKeyUseCase.execute(user.id, user.clientKey);
   }
 
@@ -202,7 +199,7 @@ export class EncryptionController {
     @User() user: AuthenticatedUser,
     @SupabaseClient() supabase: AuthenticatedSupabaseClient,
     @Body() body: EncryptionRecoverRequestDto,
-  ): Promise<{ success: boolean }> {
+  ): Promise<EncryptionRecoverResponseDto> {
     if (!body.recoveryKey?.trim()) {
       throw new BusinessException(ERROR_DEFINITIONS.RECOVERY_KEY_INVALID);
     }
@@ -272,7 +269,7 @@ export class EncryptionController {
     @User() user: AuthenticatedUser,
     @SupabaseClient() supabase: AuthenticatedSupabaseClient,
     @Body() body: EncryptionChangePinRequestDto,
-  ): Promise<EncryptionChangePinResponse> {
+  ): Promise<EncryptionChangePinResponseDto> {
     let oldKeyBuffer: Buffer | undefined;
     let newKeyBuffer: Buffer | undefined;
 

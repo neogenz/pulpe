@@ -18,18 +18,12 @@ import {
   ApiUnauthorizedResponse,
   ApiInternalServerErrorResponse,
 } from '@nestjs/swagger';
-import {
-  type TagResponse,
-  type TagListResponse,
-  type TagDeleteResponse,
-  type TagHistoryResponse,
-} from 'pulpe-shared';
 import { AuthGuard } from '@common/guards/auth.guard';
 import {
   User,
   type AuthenticatedUser,
 } from '@common/decorators/user.decorator';
-import { ErrorResponseDto } from '@common/dto/response.dto';
+import { DeleteResponseDto, ErrorResponseDto } from '@common/dto/response.dto';
 import {
   TagCreateDto,
   TagUpdateDto,
@@ -37,7 +31,6 @@ import {
   TagListResponseDto,
   TagHistoryQueryDto,
   TagHistoryResponseDto,
-  TagDeleteResponseDto,
 } from './dto/tag-swagger.dto';
 import { FindAllTagsUseCase } from '../../application/find-all-tags.use-case';
 import { CreateTagUseCase } from '../../application/create-tag.use-case';
@@ -73,7 +66,7 @@ export class TagController {
     description: 'Tags récupérés avec succès',
     type: TagListResponseDto,
   })
-  async findAll(@User() user: AuthenticatedUser): Promise<TagListResponse> {
+  async findAll(@User() user: AuthenticatedUser): Promise<TagListResponseDto> {
     const entities = await this.findAllUseCase.execute(user);
     return { success: true, data: entities };
   }
@@ -88,7 +81,7 @@ export class TagController {
   async create(
     @Body() createDto: TagCreateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<TagResponse> {
+  ): Promise<TagResponseDto> {
     const entity = await this.createUseCase.execute(createDto, user);
     return { success: true, data: entity };
   }
@@ -107,7 +100,7 @@ export class TagController {
     @Param('id') id: string,
     @Query() query: TagHistoryQueryDto,
     @User() user: AuthenticatedUser,
-  ): Promise<TagHistoryResponse> {
+  ): Promise<TagHistoryResponseDto> {
     const history = await this.historyUseCase.execute(id, query, user);
     return { success: true, data: history };
   }
@@ -123,7 +116,7 @@ export class TagController {
     @Param('id') id: string,
     @Body() updateDto: TagUpdateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<TagResponse> {
+  ): Promise<TagResponseDto> {
     const entity = await this.updateUseCase.execute(id, updateDto, user);
     return { success: true, data: entity };
   }
@@ -133,12 +126,12 @@ export class TagController {
   @ApiResponse({
     status: 200,
     description: 'Tag supprimé avec succès',
-    type: TagDeleteResponseDto,
+    type: DeleteResponseDto,
   })
   async remove(
     @Param('id') id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<TagDeleteResponse> {
+  ): Promise<DeleteResponseDto> {
     await this.removeUseCase.execute(id, user);
     return { success: true, message: 'Tag deleted successfully' };
   }

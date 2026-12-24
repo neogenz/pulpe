@@ -10,10 +10,6 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type {
-  McpActivityListResponse,
-  McpConnectionListResponse,
-} from 'pulpe-shared';
 import { AuthGuard } from '@common/guards/auth.guard';
 import { SkipClientKey } from '@common/decorators/skip-client-key.decorator';
 import {
@@ -50,7 +46,7 @@ export class McpConnectionsController {
   @ApiResponse({ status: 200, type: McpConnectionListResponseDto })
   async list(
     @User() user: AuthenticatedUser,
-  ): Promise<McpConnectionListResponse> {
+  ): Promise<McpConnectionListResponseDto> {
     return { success: true, data: await this.connections.listActive(user.id) };
   }
 
@@ -61,7 +57,7 @@ export class McpConnectionsController {
     @User() user: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: McpActivityQueryDto,
-  ): Promise<McpActivityListResponse> {
+  ): Promise<McpActivityListResponseDto> {
     return {
       success: true,
       data: await this.activities.listByConnection(user.id, id, query),

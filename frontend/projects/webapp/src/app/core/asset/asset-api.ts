@@ -1,36 +1,28 @@
 import { effect, inject, Service, untracked } from '@angular/core';
-import { type Observable, tap } from 'rxjs';
+import { tap } from 'rxjs';
 import {
-  type AssetBudgetImpactResponse,
   assetBudgetImpactResponseSchema,
   type AssetCategoryCreate,
   assetCategoryCreateSchema,
-  type AssetCategoryResponse,
   assetCategoryResponseSchema,
   type AssetCategoryUpdate,
   assetCategoryUpdateSchema,
   type AssetCreate,
   assetCreateSchema,
-  type AssetDeleteResponse,
-  assetDeleteResponseSchema,
-  type AssetHistoryResponse,
   assetHistoryResponseSchema,
-  type AssetResponse,
   assetResponseSchema,
   type AssetTransferCreate,
   assetTransferCreateSchema,
-  type AssetTransferResponse,
   assetTransferResponseSchema,
   type AssetTransferUpdate,
   assetTransferUpdateSchema,
   type AssetSnapshotsCreate,
   assetSnapshotsCreateSchema,
-  type AssetSnapshotsResponse,
   assetSnapshotsResponseSchema,
   type AssetUpdate,
   assetUpdateSchema,
-  type NetWorthResponse,
   netWorthResponseSchema,
+  deleteResponseSchema,
 } from 'pulpe-shared';
 import { ApiClient } from '@core/api/api-client';
 import { BudgetApi } from '@core/budget/budget-api';
@@ -85,7 +77,7 @@ export class AssetApi {
     this.cache.clear();
   }
 
-  getNetWorth$(): Observable<NetWorthResponse> {
+  getNetWorth$() {
     return this.#api.get$('/assets', netWorthResponseSchema);
   }
 
@@ -94,7 +86,7 @@ export class AssetApi {
    * Cache it under `['assets', …]`: every write that moves a value already
    * invalidates that prefix.
    */
-  getHistory$(id: string, cursor?: string): Observable<AssetHistoryResponse> {
+  getHistory$(id: string, cursor?: string) {
     const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
     return this.#api.get$(
       `/assets/${id}/history${query}`,
@@ -102,7 +94,7 @@ export class AssetApi {
     );
   }
 
-  create$(asset: AssetCreate): Observable<AssetResponse> {
+  create$(asset: AssetCreate) {
     return this.#api
       .post$('/assets', asset, assetResponseSchema, assetCreateSchema)
       .pipe(
@@ -116,17 +108,14 @@ export class AssetApi {
   }
 
   /** The figures to announce before the setting is saved; never cached. */
-  budgetImpact$(
-    id: string,
-    separatedFromBudget: boolean,
-  ): Observable<AssetBudgetImpactResponse> {
+  budgetImpact$(id: string, separatedFromBudget: boolean) {
     return this.#api.get$(
       `/assets/${id}/budget-impact?separatedFromBudget=${separatedFromBudget}`,
       assetBudgetImpactResponseSchema,
     );
   }
 
-  update$(id: string, updates: AssetUpdate): Observable<AssetResponse> {
+  update$(id: string, updates: AssetUpdate) {
     return this.#api
       .patch$(`/assets/${id}`, updates, assetResponseSchema, assetUpdateSchema)
       .pipe(
@@ -144,10 +133,10 @@ export class AssetApi {
       );
   }
 
-  delete$(id: string): Observable<AssetDeleteResponse> {
+  delete$(id: string) {
     // The server unlinks the prévisions that pointed at it: cached budgets and
     // templates would otherwise send the deleted id back on their next edit.
-    return this.#api.delete$(`/assets/${id}`, assetDeleteResponseSchema).pipe(
+    return this.#api.delete$(`/assets/${id}`, deleteResponseSchema).pipe(
       tap(() => {
         this.#budgetApi.cache.invalidate(['budget']);
         this.#templatesApi.cache.invalidate(['templates']);
@@ -156,9 +145,7 @@ export class AssetApi {
   }
 
   /** A transfer moves no budget figure: only the asset cache is stale, which the store invalidates. */
-  createTransfer$(
-    transfer: AssetTransferCreate,
-  ): Observable<AssetTransferResponse> {
+  createTransfer$(transfer: AssetTransferCreate) {
     return this.#api.post$(
       '/assets/transfers',
       transfer,
@@ -167,10 +154,7 @@ export class AssetApi {
     );
   }
 
-  updateTransfer$(
-    id: string,
-    updates: AssetTransferUpdate,
-  ): Observable<AssetTransferResponse> {
+  updateTransfer$(id: string, updates: AssetTransferUpdate) {
     return this.#api.patch$(
       `/assets/transfers/${id}`,
       updates,
@@ -179,16 +163,11 @@ export class AssetApi {
     );
   }
 
-  deleteTransfer$(id: string): Observable<AssetDeleteResponse> {
-    return this.#api.delete$(
-      `/assets/transfers/${id}`,
-      assetDeleteResponseSchema,
-    );
+  deleteTransfer$(id: string) {
+    return this.#api.delete$(`/assets/transfers/${id}`, deleteResponseSchema);
   }
 
-  recordSnapshots$(
-    snapshots: AssetSnapshotsCreate,
-  ): Observable<AssetSnapshotsResponse> {
+  recordSnapshots$(snapshots: AssetSnapshotsCreate) {
     return this.#api.post$(
       '/assets/snapshots',
       snapshots,
@@ -197,9 +176,7 @@ export class AssetApi {
     );
   }
 
-  createCategory$(
-    category: AssetCategoryCreate,
-  ): Observable<AssetCategoryResponse> {
+  createCategory$(category: AssetCategoryCreate) {
     return this.#api.post$(
       '/asset-categories',
       category,
@@ -208,10 +185,7 @@ export class AssetApi {
     );
   }
 
-  updateCategory$(
-    id: string,
-    category: AssetCategoryUpdate,
-  ): Observable<AssetCategoryResponse> {
+  updateCategory$(id: string, category: AssetCategoryUpdate) {
     return this.#api.patch$(
       `/asset-categories/${id}`,
       category,

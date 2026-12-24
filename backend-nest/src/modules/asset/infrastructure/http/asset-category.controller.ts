@@ -16,21 +16,16 @@ import {
   ApiUnauthorizedResponse,
   ApiInternalServerErrorResponse,
 } from '@nestjs/swagger';
-import {
-  type AssetCategoryResponse,
-  type AssetCategoryDeleteResponse,
-} from 'pulpe-shared';
 import { AuthGuard } from '@common/guards/auth.guard';
 import {
   User,
   type AuthenticatedUser,
 } from '@common/decorators/user.decorator';
-import { ErrorResponseDto } from '@common/dto/response.dto';
+import { DeleteResponseDto, ErrorResponseDto } from '@common/dto/response.dto';
 import {
   AssetCategoryCreateDto,
   AssetCategoryUpdateDto,
   AssetCategoryResponseDto,
-  AssetCategoryDeleteResponseDto,
 } from './dto/asset-swagger.dto';
 import { CreateAssetCategoryUseCase } from '../../application/create-asset-category.use-case';
 import { UpdateAssetCategoryUseCase } from '../../application/update-asset-category.use-case';
@@ -67,7 +62,7 @@ export class AssetCategoryController {
   async create(
     @Body() createDto: AssetCategoryCreateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<AssetCategoryResponse> {
+  ): Promise<AssetCategoryResponseDto> {
     const entity = await this.createUseCase.execute(createDto, user);
     return { success: true, data: entity };
   }
@@ -83,7 +78,7 @@ export class AssetCategoryController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateDto: AssetCategoryUpdateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<AssetCategoryResponse> {
+  ): Promise<AssetCategoryResponseDto> {
     const entity = await this.updateUseCase.execute(id, updateDto, user);
     return { success: true, data: entity };
   }
@@ -96,12 +91,12 @@ export class AssetCategoryController {
   @ApiResponse({
     status: 200,
     description: 'Catégorie supprimée avec succès',
-    type: AssetCategoryDeleteResponseDto,
+    type: DeleteResponseDto,
   })
   async remove(
     @Param('id', ParseUUIDPipe) id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<AssetCategoryDeleteResponse> {
+  ): Promise<DeleteResponseDto> {
     await this.removeUseCase.execute(id, user);
     return { success: true, message: 'Asset category deleted successfully' };
   }

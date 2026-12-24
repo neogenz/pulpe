@@ -10,7 +10,6 @@ import {
 } from '@nestjs/swagger';
 import { AuthGuard } from '@common/guards/auth.guard';
 import { ErrorResponseDto } from '@common/dto/response.dto';
-import type { CurrencyRateResponse } from 'pulpe-shared';
 import {
   CurrencyRateQueryDto,
   CurrencyRateResponseDto,
@@ -46,7 +45,7 @@ export class CurrencyController {
   })
   async getRate(
     @Query() query: CurrencyRateQueryDto,
-  ): Promise<CurrencyRateResponse> {
+  ): Promise<CurrencyRateResponseDto> {
     const data = await this.currencyService.getRate(query.base, query.target);
     return { success: true, data };
   }

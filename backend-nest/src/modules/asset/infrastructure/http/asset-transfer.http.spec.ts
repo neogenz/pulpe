@@ -11,7 +11,7 @@ import request from 'supertest';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { PinoLogger } from 'nestjs-pino';
 import {
-  assetDeleteResponseSchema,
+  deleteResponseSchema,
   assetTransferResponseSchema,
 } from 'pulpe-shared';
 import { AssetController } from './asset.controller';
@@ -185,7 +185,7 @@ describe('/api/v1/assets/transfers (PUL-393)', () => {
       .delete(`/api/v1/assets/transfers/${TRANSFER_ID}`)
       .expect(200);
 
-    expect(assetDeleteResponseSchema.parse(res.body).success).toBe(true);
+    expect(deleteResponseSchema.parse(res.body).success).toBe(true);
     expect(remove.execute).toHaveBeenCalledWith(TRANSFER_ID, expect.anything());
   });
 

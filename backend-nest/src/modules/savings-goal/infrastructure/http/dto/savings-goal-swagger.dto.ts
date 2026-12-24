@@ -4,7 +4,6 @@ import {
   savingsGoalUpdateSchema,
   savingsGoalResponseSchema,
   savingsGoalListResponseSchema,
-  savingsGoalDeleteResponseSchema,
   savingsGoalProgressResponseSchema,
   savingsGoalContributionsResponseSchema,
   savingsGoalPlanApplySchema,
@@ -31,9 +30,6 @@ export class SavingsGoalResponseDto extends createZodDto(
 ) {}
 export class SavingsGoalListResponseDto extends createZodDto(
   savingsGoalListResponseSchema,
-) {}
-export class SavingsGoalDeleteResponseDto extends createZodDto(
-  savingsGoalDeleteResponseSchema,
 ) {}
 export class SavingsGoalProgressResponseDto extends createZodDto(
   savingsGoalProgressResponseSchema,

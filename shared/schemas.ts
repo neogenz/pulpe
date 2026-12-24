@@ -736,9 +736,6 @@ export type SavingsGoalWithdrawalOption = z.infer<
 export const savingsGoalWithdrawalOptionsResponseSchema = createListResponse(
   savingsGoalWithdrawalOptionSchema,
 );
-export type SavingsGoalWithdrawalOptionsResponse = z.infer<
-  typeof savingsGoalWithdrawalOptionsResponseSchema
->;
 
 /**
  * Une sortie d'argent, transportée POSITIVE : le signe négatif est une décision
@@ -1367,9 +1364,6 @@ export type SpreadOccurrence = z.infer<typeof spreadOccurrenceSchema>;
 export const spreadOccurrencesResponseSchema = createListResponse(
   spreadOccurrenceSchema,
 );
-export type SpreadOccurrencesResponse = z.infer<
-  typeof spreadOccurrencesResponseSchema
->;
 
 /**
  * PIOCHE DANS L'ÉPARGNE (PUL-292) — `POST /budget-lines/savings-withdrawal`.
@@ -1658,9 +1652,6 @@ export type TransactionSearchResult = z.infer<
 export const transactionExistsResponseSchema = z.object({
   hasTransaction: z.boolean(),
 });
-export type TransactionExistsResponse = z.infer<
-  typeof transactionExistsResponseSchema
->;
 
 export const transactionSearchResponseSchema = createListResponse(
   transactionSearchResultSchema,
@@ -1835,9 +1826,6 @@ export type TransactionImportPreview = z.infer<
 export const transactionImportPreviewResponseSchema = createSuccessResponse(
   transactionImportPreviewSchema,
 );
-export type TransactionImportPreviewResponse = z.infer<
-  typeof transactionImportPreviewResponseSchema
->;
 
 export const transactionImportResultSchema = z.object({
   createdCount: z.number().int().nonnegative(),
@@ -2082,7 +2070,6 @@ export type DeleteResponse = z.infer<typeof deleteResponseSchema>;
 
 // Specific response schemas for strict validation
 export const budgetResponseSchema = createSuccessResponse(budgetSchema);
-export type BudgetResponse = z.infer<typeof budgetResponseSchema>;
 
 export const budgetListResponseSchema = createListResponse(budgetSchema);
 export type BudgetListResponse = z.infer<typeof budgetListResponseSchema>;
@@ -2090,8 +2077,6 @@ export type BudgetListResponse = z.infer<typeof budgetListResponseSchema>;
 export const budgetExistsResponseSchema = z.object({
   hasBudget: z.boolean(),
 });
-export const budgetDeleteResponseSchema = deleteResponseSchema;
-export type BudgetDeleteResponse = z.infer<typeof budgetDeleteResponseSchema>;
 
 // Plain enum, not z.stringbool: a codec through createZodDto is untested here.
 export const budgetDeleteQuerySchema = z.strictObject({
@@ -2146,9 +2131,6 @@ export type EarlierSeparatedMonth = z.infer<typeof earlierSeparatedMonthSchema>;
 export const earlierSeparatedMovementsResponseSchema = createSuccessResponse(
   z.array(earlierSeparatedMonthSchema),
 );
-export type EarlierSeparatedMovementsResponse = z.infer<
-  typeof earlierSeparatedMovementsResponseSchema
->;
 
 /**
  * Une section par compte séparé ayant un mouvement ce mois (archivé compris),
@@ -2272,22 +2254,9 @@ export type BudgetSparse = z.infer<typeof budgetSparseSchema>;
 // Response wrapper for sparse budget list
 export const budgetSparseListResponseSchema =
   createListResponse(budgetSparseSchema);
-export type BudgetSparseListResponse = z.infer<
-  typeof budgetSparseListResponseSchema
->;
 
-// Transaction response schemas for operation-specific types
 export const transactionResponseSchema =
   createSuccessResponse(transactionSchema);
-export type TransactionCreateResponse = z.infer<
-  typeof transactionResponseSchema
->;
-export type TransactionUpdateResponse = z.infer<
-  typeof transactionResponseSchema
->;
-export type TransactionFindOneResponse = z.infer<
-  typeof transactionResponseSchema
->;
 
 export const transactionListResponseSchema =
   createListResponse(transactionSchema);
@@ -2310,11 +2279,6 @@ export type TransactionPostponeResponse = z.infer<
   typeof transactionPostponeResponseSchema
 >;
 
-export const transactionDeleteResponseSchema = deleteResponseSchema;
-export type TransactionDeleteResponse = z.infer<
-  typeof transactionDeleteResponseSchema
->;
-
 // Budget template response schemas
 export const budgetTemplateResponseSchema =
   createSuccessResponse(budgetTemplateSchema);
@@ -2326,11 +2290,6 @@ export const budgetTemplateListResponseSchema =
   createListResponse(budgetTemplateSchema);
 export type BudgetTemplateListResponse = z.infer<
   typeof budgetTemplateListResponseSchema
->;
-
-export const budgetTemplateDeleteResponseSchema = deleteResponseSchema;
-export type BudgetTemplateDeleteResponse = z.infer<
-  typeof budgetTemplateDeleteResponseSchema
 >;
 
 // Response schema for template creation that includes created lines
@@ -2364,7 +2323,6 @@ export type TemplateUsageResponse = z.infer<typeof templateUsageResponseSchema>;
 // Template line response schemas
 export const templateLineResponseSchema =
   createSuccessResponse(templateLineSchema);
-export type TemplateLineResponse = z.infer<typeof templateLineResponseSchema>;
 
 export const templateLineListResponseSchema =
   createListResponse(templateLineSchema);
@@ -2391,18 +2349,6 @@ export const templateLinesResponseSchema =
   templateLineListResponseSchema.extend({
     separatedAccounts: z.array(separatedTemplateLinesSchema).default([]),
   });
-export type TemplateLinesResponse = z.infer<typeof templateLinesResponseSchema>;
-
-export const templateLineDeleteResponseSchema = deleteResponseSchema;
-export type TemplateLineDeleteResponse = z.infer<
-  typeof templateLineDeleteResponseSchema
->;
-
-// Generic transaction response type - prefer operation-specific types above
-export type TransactionResponse = {
-  success: true;
-  data?: Transaction | Transaction[];
-};
 
 // User schemas
 /**
@@ -2480,7 +2426,6 @@ export type UserSettings = z.infer<typeof userSettingsSchema>;
 
 export const userSettingsResponseSchema =
   createSuccessResponse(userSettingsSchema);
-export type UserSettingsResponse = z.infer<typeof userSettingsResponseSchema>;
 
 export const userProfileResponseSchema = z.object({
   success: z.literal(true),
@@ -2500,28 +2445,14 @@ export type SavingsGoalResponse = z.infer<typeof savingsGoalResponseSchema>;
 
 export const savingsGoalListResponseSchema =
   createListResponse(savingsGoalSchema);
-export type SavingsGoalListResponse = z.infer<
-  typeof savingsGoalListResponseSchema
->;
-
-export const savingsGoalDeleteResponseSchema = deleteResponseSchema;
-export type SavingsGoalDeleteResponse = z.infer<
-  typeof savingsGoalDeleteResponseSchema
->;
 
 export const savingsGoalDeletionImpactResponseSchema = createSuccessResponse(
   savingsGoalDeletionImpactSchema,
 );
-export type SavingsGoalDeletionImpactResponse = z.infer<
-  typeof savingsGoalDeletionImpactResponseSchema
->;
 
 export const budgetDeletionImpactResponseSchema = createSuccessResponse(
   budgetDeletionImpactSchema,
 );
-export type BudgetDeletionImpactResponse = z.infer<
-  typeof budgetDeletionImpactResponseSchema
->;
 
 // Tag response schemas (PUL-18)
 export const tagResponseSchema = createSuccessResponse(tagSchema);
@@ -2533,15 +2464,9 @@ export type TagListResponse = z.infer<typeof tagListResponseSchema>;
 export const tagHistoryResponseSchema = createSuccessResponse(tagHistorySchema);
 export type TagHistoryResponse = z.infer<typeof tagHistoryResponseSchema>;
 
-export const tagDeleteResponseSchema = deleteResponseSchema;
-export type TagDeleteResponse = z.infer<typeof tagDeleteResponseSchema>;
-
 export const savingsGoalProgressResponseSchema = createSuccessResponse(
   savingsGoalProgressSchema,
 );
-export type SavingsGoalProgressResponse = z.infer<
-  typeof savingsGoalProgressResponseSchema
->;
 
 /**
  * Contribution d'un objectif (PUL-12) : une prévision Épargne liée, avec la
@@ -2565,9 +2490,6 @@ export type SavingsGoalContribution = z.infer<
 export const savingsGoalContributionsResponseSchema = createListResponse(
   savingsGoalContributionSchema,
 );
-export type SavingsGoalContributionsResponse = z.infer<
-  typeof savingsGoalContributionsResponseSchema
->;
 
 /**
  * Réponse d'application d'un plan (`POST /savings-goals/:id/plan`) : les
@@ -2585,27 +2507,16 @@ export type SavingsGoalPlanApplyResponse = z.infer<
 export const savingsGoalFutureLinesResponseSchema = createListResponse(
   savingsGoalFutureLineSchema,
 );
-export type SavingsGoalFutureLinesResponse = z.infer<
-  typeof savingsGoalFutureLinesResponseSchema
->;
 
 export const savingsGoalGenerationStopResponseSchema = createSuccessResponse(
   z.object({
     affectedCount: z.number().int().nonnegative(),
   }),
 );
-export type SavingsGoalGenerationStopResponse = z.infer<
-  typeof savingsGoalGenerationStopResponseSchema
->;
 
 // Budget Line response schemas
 export const budgetLineResponseSchema = createSuccessResponse(budgetLineSchema);
 export type BudgetLineResponse = z.infer<typeof budgetLineResponseSchema>;
-
-export const budgetLineDeleteResponseSchema = deleteResponseSchema;
-export type BudgetLineDeleteResponse = z.infer<
-  typeof budgetLineDeleteResponseSchema
->;
 
 /**
  * Response for `POST /budget-lines/:id/postpone` (PUL-22). Carries the
@@ -2862,9 +2773,6 @@ export type FeedbackCreate = z.infer<typeof feedbackCreateSchema>;
 export const feedbackStatusResponseSchema = z.object({
   hasSubmitted: z.boolean(),
 });
-export type FeedbackStatusResponse = z.infer<
-  typeof feedbackStatusResponseSchema
->;
 
 /**
  * SUGGESTION — free-text message to the maker (idea, problem or question)
@@ -2918,9 +2826,6 @@ export const mcpConsentDetailsResponseSchema = z.object({
   clientName: z.string(),
   redirectHost: z.string().min(1),
 });
-export type McpConsentDetailsResponse = z.infer<
-  typeof mcpConsentDetailsResponseSchema
->;
 
 /** POST /mcp/consent/:authorizationId/approve */
 export const mcpConsentApproveRequestSchema = z.strictObject({
@@ -2930,9 +2835,6 @@ export const mcpConsentApproveRequestSchema = z.strictObject({
 export const mcpConsentRedirectResponseSchema = z.object({
   redirectUrl: z.url(),
 });
-export type McpConsentRedirectResponse = z.infer<
-  typeof mcpConsentRedirectResponseSchema
->;
 
 /** One agent connection as shown in Settings > Connexions */
 export const mcpConnectionSchema = z.object({
@@ -2946,9 +2848,6 @@ export type McpConnection = z.infer<typeof mcpConnectionSchema>;
 /** GET /mcp/connections */
 export const mcpConnectionListResponseSchema =
   createListResponse(mcpConnectionSchema);
-export type McpConnectionListResponse = z.infer<
-  typeof mcpConnectionListResponseSchema
->;
 
 /** One write gesture of an agent: the tool called, never the content. */
 export const mcpActivitySchema = z.object({
@@ -2964,9 +2863,6 @@ export const mcpActivityQuerySchema = z.object({
 });
 export const mcpActivityListResponseSchema =
   createListResponse(mcpActivitySchema);
-export type McpActivityListResponse = z.infer<
-  typeof mcpActivityListResponseSchema
->;
 
 // ---------------------------------------------------------------------------
 // Net worth: « Mon patrimoine » (PUL-366)
@@ -3165,7 +3061,6 @@ export type AssetTransferUpdate = z.infer<typeof assetTransferUpdateSchema>;
 
 export const assetTransferResponseSchema =
   createSuccessResponse(assetTransferSchema);
-export type AssetTransferResponse = z.infer<typeof assetTransferResponseSchema>;
 
 /**
  * Ce qu'une ligne d'historique doit pour se nommer dans chaque app, pour le
@@ -3190,21 +3085,13 @@ export const assetCategoryUpdateSchema = assetCategoryCreateSchema;
 export type AssetCategoryUpdate = z.infer<typeof assetCategoryUpdateSchema>;
 
 export const netWorthResponseSchema = createSuccessResponse(netWorthSchema);
-export type NetWorthResponse = z.infer<typeof netWorthResponseSchema>;
 
 export const assetResponseSchema = createSuccessResponse(assetRecordSchema);
-export type AssetResponse = z.infer<typeof assetResponseSchema>;
-
-export const assetDeleteResponseSchema = deleteResponseSchema;
-export type AssetDeleteResponse = z.infer<typeof assetDeleteResponseSchema>;
 
 /** `recordedAt` est partagée par toutes les photos du lot. */
 export const assetSnapshotsResponseSchema = createSuccessResponse(
   z.object({ recordedAt: z.iso.datetime({ offset: true }) }),
 );
-export type AssetSnapshotsResponse = z.infer<
-  typeof assetSnapshotsResponseSchema
->;
 
 /**
  * GET /v1/assets/:id/history : une page de l'historique, du plus récent au
@@ -3250,9 +3137,6 @@ export type AssetBudgetImpact = z.infer<typeof assetBudgetImpactSchema>;
 export const assetBudgetImpactResponseSchema = createSuccessResponse(
   assetBudgetImpactSchema,
 );
-export type AssetBudgetImpactResponse = z.infer<
-  typeof assetBudgetImpactResponseSchema
->;
 
 /**
  * Une entrée de l'historique, montants dans la devise de l'élément.
@@ -3321,12 +3205,6 @@ export type AssetHistoryResponse = z.infer<typeof assetHistoryResponseSchema>;
 export const assetCategoryResponseSchema = createSuccessResponse(
   assetCategoryRecordSchema,
 );
-export type AssetCategoryResponse = z.infer<typeof assetCategoryResponseSchema>;
-
-export const assetCategoryDeleteResponseSchema = deleteResponseSchema;
-export type AssetCategoryDeleteResponse = z.infer<
-  typeof assetCategoryDeleteResponseSchema
->;
 
 // « Comparer avec mes comptes »
 
@@ -3360,9 +3238,6 @@ export type ReconciliationContext = z.infer<typeof reconciliationContextSchema>;
 export const reconciliationContextResponseSchema = createSuccessResponse(
   reconciliationContextSchema,
 );
-export type ReconciliationContextResponse = z.infer<
-  typeof reconciliationContextResponseSchema
->;
 
 const MAX_RECONCILIATION_AMOUNT = 999_999_999.99;
 
@@ -3386,6 +3261,3 @@ export type UpdateReconciliationState = z.infer<
 export const reconciliationStateResponseSchema = createSuccessResponse(
   reconciliationStateSchema,
 );
-export type ReconciliationStateResponse = z.infer<
-  typeof reconciliationStateResponseSchema
->;

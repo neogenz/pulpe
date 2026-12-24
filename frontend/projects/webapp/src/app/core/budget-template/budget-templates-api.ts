@@ -1,28 +1,20 @@
 import { inject, Service } from '@angular/core';
-import { type Observable } from 'rxjs';
 import {
   type BudgetTemplateCreate,
   budgetTemplateCreateSchema,
   type BudgetTemplateCreateFromOnboarding,
   budgetTemplateCreateFromOnboardingSchema,
-  type BudgetTemplateCreateResponse,
-  type BudgetTemplateListResponse,
-  type BudgetTemplateResponse,
-  type BudgetTemplateDeleteResponse,
   type BudgetTemplateUpdate,
   budgetTemplateUpdateSchema,
-  type TemplateLinesResponse,
   type TemplateLinesBulkOperations,
   templateLinesBulkOperationsSchema,
-  type TemplateLinesBulkOperationsResponse,
-  type TemplateUsageResponse,
   budgetTemplateListResponseSchema,
   budgetTemplateResponseSchema,
   budgetTemplateCreateResponseSchema,
-  budgetTemplateDeleteResponseSchema,
   templateLinesResponseSchema,
   templateLinesBulkOperationsResponseSchema,
   templateUsageResponseSchema,
+  deleteResponseSchema,
 } from 'pulpe-shared';
 import { ApiClient } from '@core/api/api-client';
 import { DataCache } from 'ngx-ziflux';
@@ -40,23 +32,21 @@ export class BudgetTemplatesApi {
     this.cache.clear();
   }
 
-  getAll$(): Observable<BudgetTemplateListResponse> {
+  getAll$() {
     return this.#api.get$(
       '/budget-templates',
       budgetTemplateListResponseSchema,
     );
   }
 
-  getById$(id: string): Observable<BudgetTemplateResponse> {
+  getById$(id: string) {
     return this.#api.get$(
       `/budget-templates/${id}`,
       budgetTemplateResponseSchema,
     );
   }
 
-  create$(
-    template: BudgetTemplateCreate,
-  ): Observable<BudgetTemplateCreateResponse> {
+  create$(template: BudgetTemplateCreate) {
     return this.#api.post$(
       '/budget-templates',
       template,
@@ -65,9 +55,7 @@ export class BudgetTemplatesApi {
     );
   }
 
-  createFromOnboarding$(
-    onboardingData: BudgetTemplateCreateFromOnboarding,
-  ): Observable<BudgetTemplateCreateResponse> {
+  createFromOnboarding$(onboardingData: BudgetTemplateCreateFromOnboarding) {
     return this.#api.post$(
       '/budget-templates/from-onboarding',
       onboardingData,
@@ -76,10 +64,7 @@ export class BudgetTemplatesApi {
     );
   }
 
-  update$(
-    id: string,
-    updates: BudgetTemplateUpdate,
-  ): Observable<BudgetTemplateResponse> {
+  update$(id: string, updates: BudgetTemplateUpdate) {
     return this.#api.patch$(
       `/budget-templates/${id}`,
       updates,
@@ -88,9 +73,7 @@ export class BudgetTemplatesApi {
     );
   }
 
-  getTemplateTransactions$(
-    templateId: string,
-  ): Observable<TemplateLinesResponse> {
+  getTemplateTransactions$(templateId: string) {
     return this.#api.get$(
       `/budget-templates/${templateId}/lines`,
       templateLinesResponseSchema,
@@ -100,7 +83,7 @@ export class BudgetTemplatesApi {
   bulkOperationsTemplateLines$(
     templateId: string,
     bulkOperations: TemplateLinesBulkOperations,
-  ): Observable<TemplateLinesBulkOperationsResponse> {
+  ) {
     return this.#api.post$(
       `/budget-templates/${templateId}/lines/bulk-operations`,
       bulkOperations,
@@ -109,14 +92,11 @@ export class BudgetTemplatesApi {
     );
   }
 
-  delete$(id: string): Observable<BudgetTemplateDeleteResponse> {
-    return this.#api.delete$(
-      `/budget-templates/${id}`,
-      budgetTemplateDeleteResponseSchema,
-    );
+  delete$(id: string) {
+    return this.#api.delete$(`/budget-templates/${id}`, deleteResponseSchema);
   }
 
-  checkUsage$(id: string): Observable<TemplateUsageResponse> {
+  checkUsage$(id: string) {
     return this.#api.get$(
       `/budget-templates/${id}/usage`,
       templateUsageResponseSchema,

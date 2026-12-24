@@ -22,15 +22,6 @@ import {
   ApiUnauthorizedResponse,
   ApiInternalServerErrorResponse,
 } from '@nestjs/swagger';
-import {
-  type BudgetLineResponse,
-  type BudgetLineDeleteResponse,
-  type BudgetLinePostponeResponse,
-  type BudgetLineSavingsWithdrawalResponse,
-  type BudgetLineSpreadResponse,
-  type SpreadOccurrencesResponse,
-  type TransactionListResponse,
-} from 'pulpe-shared';
 import { AuthGuard } from '@common/guards/auth.guard';
 import {
   User,
@@ -40,7 +31,6 @@ import {
   BudgetLineCreateDto,
   BudgetLineUpdateDto,
   BudgetLineResponseDto,
-  BudgetLineDeleteResponseDto,
   BudgetLinePostponeResponseDto,
   TransactionListResponseDto,
 } from './dto/budget-line-swagger.dto';
@@ -55,7 +45,7 @@ import {
   BudgetLineSavingsWithdrawalDeleteQueryDto,
   BudgetLineSavingsWithdrawalResponseDto,
 } from './dto/savings-withdrawal-swagger.dto';
-import { ErrorResponseDto } from '@common/dto/response.dto';
+import { DeleteResponseDto, ErrorResponseDto } from '@common/dto/response.dto';
 import { CreateBudgetLineUseCase } from '../../application/create-budget-line.use-case';
 import { CreateBudgetLineSpreadUseCase } from '../../application/create-budget-line-spread.use-case';
 import { CreateSavingsWithdrawalUseCase } from '../../application/create-savings-withdrawal.use-case';
@@ -108,7 +98,7 @@ export class BudgetLineController {
   async create(
     @Body() createBudgetLineDto: BudgetLineCreateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetLineResponse> {
+  ): Promise<BudgetLineResponseDto> {
     const entity = await this.createUseCase.execute(createBudgetLineDto, user);
     return { success: true, data: entity };
   }
@@ -132,7 +122,7 @@ export class BudgetLineController {
   async createSpread(
     @Body() createSpreadDto: BudgetLineSpreadCreateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetLineSpreadResponse> {
+  ): Promise<BudgetLineSpreadResponseDto> {
     const result = await this.createSpreadUseCase.execute(
       createSpreadDto,
       user,
@@ -159,7 +149,7 @@ export class BudgetLineController {
   async findSpreadOccurrences(
     @Param('spreadGroupId') spreadGroupId: string,
     @User() user: AuthenticatedUser,
-  ): Promise<SpreadOccurrencesResponse> {
+  ): Promise<SpreadOccurrencesResponseDto> {
     const occurrences = await this.findSpreadOccurrencesUseCase.execute(
       spreadGroupId,
       user,
@@ -191,7 +181,7 @@ export class BudgetLineController {
   async createSavingsWithdrawal(
     @Body() createDto: BudgetLineSavingsWithdrawalCreateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetLineSavingsWithdrawalResponse> {
+  ): Promise<BudgetLineSavingsWithdrawalResponseDto> {
     const result = await this.createSavingsWithdrawalUseCase.execute(
       createDto,
       user,
@@ -211,7 +201,7 @@ export class BudgetLineController {
   @ApiResponse({
     status: 200,
     description: 'Couple supprimé avec succès',
-    type: BudgetLineDeleteResponseDto,
+    type: DeleteResponseDto,
   })
   @ApiNotFoundResponse({
     description: 'Groupe non trouvé',
@@ -221,7 +211,7 @@ export class BudgetLineController {
     @Param('groupId') groupId: string,
     @Query() query: BudgetLineSavingsWithdrawalDeleteQueryDto,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetLineDeleteResponse> {
+  ): Promise<DeleteResponseDto> {
     await this.deleteSavingsWithdrawalUseCase.execute(
       groupId,
       query.scope,
@@ -258,7 +248,7 @@ export class BudgetLineController {
     @Param('id') id: string,
     @Body() spreadFromLineDto: BudgetLineSpreadFromLineCreateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetLineSpreadResponse> {
+  ): Promise<BudgetLineSpreadResponseDto> {
     const result = await this.spreadFromLineUseCase.execute(
       id,
       spreadFromLineDto,
@@ -291,7 +281,7 @@ export class BudgetLineController {
     @Param('id') id: string,
     @Body() updateBudgetLineDto: BudgetLineUpdateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetLineResponse> {
+  ): Promise<BudgetLineResponseDto> {
     const entity = await this.updateUseCase.execute(
       id,
       updateBudgetLineDto,
@@ -322,7 +312,7 @@ export class BudgetLineController {
   async resetFromTemplate(
     @Param('id') id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetLineResponse> {
+  ): Promise<BudgetLineResponseDto> {
     const entity = await this.resetFromTemplateUseCase.execute(id, user);
     return { success: true, data: entity };
   }
@@ -345,7 +335,7 @@ export class BudgetLineController {
   async toggleCheck(
     @Param('id') id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetLineResponse> {
+  ): Promise<BudgetLineResponseDto> {
     const entity = await this.toggleCheckUseCase.execute(id, user);
     return { success: true, data: entity };
   }
@@ -367,7 +357,7 @@ export class BudgetLineController {
   async checkTransactions(
     @Param('id') id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<TransactionListResponse> {
+  ): Promise<TransactionListResponseDto> {
     const transactions = await this.checkTransactionsUseCase.execute(id, user);
     return { success: true, data: transactions };
   }
@@ -395,7 +385,7 @@ export class BudgetLineController {
   async postpone(
     @Param('id') id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetLinePostponeResponse> {
+  ): Promise<BudgetLinePostponeResponseDto> {
     const { entity, sourceBudgetId, targetBudgetId } =
       await this.postponeUseCase.execute(id, user);
     return {
@@ -409,7 +399,7 @@ export class BudgetLineController {
   @ApiResponse({
     status: 200,
     description: 'Ligne budgétaire supprimée avec succès',
-    type: BudgetLineDeleteResponseDto,
+    type: DeleteResponseDto,
   })
   @ApiNotFoundResponse({
     description: 'Budget line not found',
@@ -418,7 +408,7 @@ export class BudgetLineController {
   async remove(
     @Param('id') id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetLineDeleteResponse> {
+  ): Promise<DeleteResponseDto> {
     await this.removeUseCase.execute(id, user);
     return { success: true, message: 'Budget line deleted successfully' };
   }

@@ -3,8 +3,6 @@ import {
   type Budget,
   type BudgetCreate,
   budgetCreateSchema,
-  type BudgetDeleteResponse,
-  budgetDeleteResponseSchema,
   type BudgetDeletionImpact,
   budgetDeletionImpactResponseSchema,
   type BudgetDetailsResponse,
@@ -12,10 +10,8 @@ import {
   earlierSeparatedMovementsResponseSchema,
   budgetDetailsResponseSchema,
   budgetExistsResponseSchema,
-  type BudgetExportResponse,
   budgetExportResponseSchema,
   type BudgetGenerate,
-  type BudgetGenerateResponse,
   budgetGenerateSchema,
   budgetGenerateResponseSchema,
   budgetListResponseSchema,
@@ -27,21 +23,14 @@ import {
   budgetLineCreateSchema,
   type BudgetLineUpdate,
   budgetLineUpdateSchema,
-  type BudgetLineResponse,
   budgetLineResponseSchema,
-  type BudgetLineDeleteResponse,
-  budgetLineDeleteResponseSchema,
   type BudgetLineSavingsWithdrawalCreate,
   budgetLineSavingsWithdrawalCreateSchema,
-  type BudgetLineSavingsWithdrawalResponse,
   budgetLineSavingsWithdrawalResponseSchema,
   type BudgetLineSavingsWithdrawalDeleteQuery,
-  type BudgetLinePostponeResponse,
   budgetLinePostponeResponseSchema,
-  type TransactionPostponeResponse,
   type BudgetLineSpreadCreate,
   budgetLineSpreadCreateSchema,
-  type BudgetLineSpreadResponse,
   budgetLineSpreadResponseSchema,
   type BudgetLineSpreadFromLineCreate,
   budgetLineSpreadFromLineCreateSchema,
@@ -52,11 +41,9 @@ import {
   spreadOccurrencesResponseSchema,
   type Transaction,
   type TransactionCreate,
-  type TransactionCreateResponse,
   type TransactionUpdate,
-  type TransactionUpdateResponse,
-  type TransactionListResponse,
   transactionListResponseSchema,
+  deleteResponseSchema,
 } from 'pulpe-shared';
 import { type Observable, of } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';
@@ -115,7 +102,7 @@ export class BudgetApi {
       .pipe(map((response) => ({ budget: response.data })));
   }
 
-  generateBudgets$(data: BudgetGenerate): Observable<BudgetGenerateResponse> {
+  generateBudgets$(data: BudgetGenerate) {
     return this.#api.post$(
       '/budgets/generate',
       data,
@@ -142,7 +129,7 @@ export class BudgetApi {
       .pipe(map((response) => response.hasBudget));
   }
 
-  getBudgetWithDetails$(budgetId: string): Observable<BudgetDetailsResponse> {
+  getBudgetWithDetails$(budgetId: string) {
     return this.#api.get$(
       `/budgets/${budgetId}/details`,
       budgetDetailsResponseSchema,
@@ -175,13 +162,10 @@ export class BudgetApi {
    * `confirmLinks` is the second half of the handshake: the server refuses a
    * linked month (409) until the caller says it read the impact.
    */
-  deleteBudget$(
-    budgetId: string,
-    confirmLinks: boolean,
-  ): Observable<BudgetDeleteResponse> {
+  deleteBudget$(budgetId: string, confirmLinks: boolean) {
     return this.#api.delete$(
       `/budgets/${budgetId}?confirmLinks=${confirmLinks}`,
-      budgetDeleteResponseSchema,
+      deleteResponseSchema,
     );
   }
 
@@ -271,11 +255,11 @@ export class BudgetApi {
       );
   }
 
-  exportAllBudgets$(): Observable<BudgetExportResponse> {
+  exportAllBudgets$() {
     return this.#api.get$('/budgets/export', budgetExportResponseSchema);
   }
 
-  createBudgetLine$(data: BudgetLineCreate): Observable<BudgetLineResponse> {
+  createBudgetLine$(data: BudgetLineCreate) {
     return this.#api.post$(
       '/budget-lines',
       data,
@@ -284,9 +268,7 @@ export class BudgetApi {
     );
   }
 
-  createBudgetLineSpread$(
-    data: BudgetLineSpreadCreate,
-  ): Observable<BudgetLineSpreadResponse> {
+  createBudgetLineSpread$(data: BudgetLineSpreadCreate) {
     return this.#api.post$(
       '/budget-lines/spread',
       data,
@@ -301,10 +283,7 @@ export class BudgetApi {
    * `T/N` per period, fans out, then DELETES the source. Same fan-out response
    * shape as the additive create (`budgetLineSpreadResponseSchema`).
    */
-  spreadExistingBudgetLine$(
-    id: string,
-    periods: SpreadFromExistingPeriod[],
-  ): Observable<BudgetLineSpreadResponse> {
+  spreadExistingBudgetLine$(id: string, periods: SpreadFromExistingPeriod[]) {
     return this.#api.post$(
       `/budget-lines/${id}/spread`,
       { periods } satisfies BudgetLineSpreadFromLineCreate,
@@ -318,10 +297,7 @@ export class BudgetApi {
    * transaction. The réel is DELETED and replaced by the smoothed plan (M0
    * drops to `T/N`). Same fan-out response shape as the prévision path.
    */
-  spreadExistingTransaction$(
-    id: string,
-    periods: SpreadFromExistingPeriod[],
-  ): Observable<BudgetLineSpreadResponse> {
+  spreadExistingTransaction$(id: string, periods: SpreadFromExistingPeriod[]) {
     return this.#api.post$(
       `/transactions/${id}/spread`,
       { periods } satisfies TransactionSpreadFromTxnCreate,
@@ -339,10 +315,7 @@ export class BudgetApi {
       .pipe(map((response) => response.data));
   }
 
-  updateBudgetLine$(
-    id: string,
-    data: BudgetLineUpdate,
-  ): Observable<BudgetLineResponse> {
+  updateBudgetLine$(id: string, data: BudgetLineUpdate) {
     return this.#api.patch$(
       `/budget-lines/${id}`,
       data,
@@ -351,11 +324,8 @@ export class BudgetApi {
     );
   }
 
-  deleteBudgetLine$(id: string): Observable<BudgetLineDeleteResponse> {
-    return this.#api.delete$(
-      `/budget-lines/${id}`,
-      budgetLineDeleteResponseSchema,
-    );
+  deleteBudgetLine$(id: string) {
+    return this.#api.delete$(`/budget-lines/${id}`, deleteResponseSchema);
   }
 
   /**
@@ -364,9 +334,7 @@ export class BudgetApi {
    * ("Remettre sur ton épargne"). Single frozen FX quad + idempotency `groupId`
    * (mirrors the additive spread create).
    */
-  createSavingsWithdrawal$(
-    data: BudgetLineSavingsWithdrawalCreate,
-  ): Observable<BudgetLineSavingsWithdrawalResponse> {
+  createSavingsWithdrawal$(data: BudgetLineSavingsWithdrawalCreate) {
     return this.#api.post$(
       '/budget-lines/savings-withdrawal',
       data,
@@ -383,14 +351,14 @@ export class BudgetApi {
   deleteSavingsWithdrawal$(
     groupId: string,
     scope: BudgetLineSavingsWithdrawalDeleteQuery['scope'],
-  ): Observable<BudgetLineDeleteResponse> {
+  ) {
     return this.#api.delete$(
       `/budget-lines/savings-withdrawal/${groupId}?scope=${scope}`,
-      budgetLineDeleteResponseSchema,
+      deleteResponseSchema,
     );
   }
 
-  resetBudgetLineFromTemplate$(id: string): Observable<BudgetLineResponse> {
+  resetBudgetLineFromTemplate$(id: string) {
     return this.#api.post$(
       `/budget-lines/${id}/reset-from-template`,
       {},
@@ -398,7 +366,7 @@ export class BudgetApi {
     );
   }
 
-  postponeBudgetLine$(id: string): Observable<BudgetLinePostponeResponse> {
+  postponeBudgetLine$(id: string) {
     return this.#api.post$(
       `/budget-lines/${id}/postpone`,
       {},
@@ -406,7 +374,7 @@ export class BudgetApi {
     );
   }
 
-  toggleBudgetLineCheck$(budgetLineId: string): Observable<BudgetLineResponse> {
+  toggleBudgetLineCheck$(budgetLineId: string) {
     return this.#api.post$(
       `/budget-lines/${budgetLineId}/toggle-check`,
       {},
@@ -414,9 +382,7 @@ export class BudgetApi {
     );
   }
 
-  checkBudgetLineTransactions$(
-    budgetLineId: string,
-  ): Observable<TransactionListResponse> {
+  checkBudgetLineTransactions$(budgetLineId: string) {
     return this.#api.post$(
       `/budget-lines/${budgetLineId}/check-transactions`,
       {},
@@ -424,16 +390,11 @@ export class BudgetApi {
     );
   }
 
-  createTransaction$(
-    data: TransactionCreate,
-  ): Observable<TransactionCreateResponse> {
+  createTransaction$(data: TransactionCreate) {
     return this.#transactionApi.create$(data);
   }
 
-  updateTransaction$(
-    id: string,
-    data: TransactionUpdate,
-  ): Observable<TransactionUpdateResponse> {
+  updateTransaction$(id: string, data: TransactionUpdate) {
     return this.#transactionApi.update$(id, data);
   }
 
@@ -441,11 +402,11 @@ export class BudgetApi {
     return this.#transactionApi.remove$(id);
   }
 
-  toggleTransactionCheck$(id: string): Observable<TransactionUpdateResponse> {
+  toggleTransactionCheck$(id: string) {
     return this.#transactionApi.toggleCheck$(id);
   }
 
-  postponeTransaction$(id: string): Observable<TransactionPostponeResponse> {
+  postponeTransaction$(id: string) {
     return this.#transactionApi.postpone$(id);
   }
 }

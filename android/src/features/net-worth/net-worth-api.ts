@@ -7,7 +7,6 @@ import {
   assetCategoryUpdateSchema,
   type AssetCreate,
   assetCreateSchema,
-  assetDeleteResponseSchema,
   type AssetBudgetImpact,
   assetBudgetImpactResponseSchema,
   type AssetHistory,
@@ -27,6 +26,7 @@ import {
   assetUpdateSchema,
   type NetWorth,
   netWorthResponseSchema,
+  deleteResponseSchema,
 } from "pulpe-shared";
 
 import { api } from "@/core/api/api";
@@ -86,7 +86,7 @@ export function updateAsset(input: {
 }
 
 export function deleteAsset(assetId: string): Promise<unknown> {
-  return api.delete(ENDPOINTS.asset(assetId), assetDeleteResponseSchema);
+  return api.delete(ENDPOINTS.asset(assetId), deleteResponseSchema);
 }
 
 export function recordAssetSnapshots(
@@ -124,7 +124,7 @@ export function updateTransfer(input: {
 }
 
 export function deleteTransfer(id: string): Promise<unknown> {
-  return api.delete(ENDPOINTS.assetTransfer(id), assetDeleteResponseSchema);
+  return api.delete(ENDPOINTS.assetTransfer(id), deleteResponseSchema);
 }
 
 export function createAssetCategory(

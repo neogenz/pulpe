@@ -21,17 +21,6 @@ import {
   ApiInternalServerErrorResponse,
   ApiCreatedResponse,
 } from '@nestjs/swagger';
-import {
-  type BudgetTemplateListResponse,
-  type BudgetTemplateResponse,
-  type BudgetTemplateCreateResponse,
-  type BudgetTemplateDeleteResponse,
-  type TemplateLinesResponse,
-  type TemplateLineResponse,
-  type TemplateLineDeleteResponse,
-  type TemplateLinesBulkOperationsResponse,
-  type TemplateUsageResponse,
-} from 'pulpe-shared';
 import { AuthGuard } from '@common/guards/auth.guard';
 import {
   User,
@@ -44,17 +33,15 @@ import {
   BudgetTemplateListResponseDto,
   BudgetTemplateResponseDto,
   BudgetTemplateCreateResponseDto,
-  BudgetTemplateDeleteResponseDto,
   TemplateLineCreateDto,
   TemplateLineUpdateDto,
   TemplateLinesResponseDto,
   TemplateLineResponseDto,
-  TemplateLineDeleteResponseDto,
   TemplateLinesBulkOperationsDto,
   TemplateLinesBulkOperationsResponseDto,
   TemplateUsageResponseDto,
 } from './dto/budget-template-swagger.dto';
-import { ErrorResponseDto } from '@common/dto/response.dto';
+import { DeleteResponseDto, ErrorResponseDto } from '@common/dto/response.dto';
 import { FindAllTemplatesUseCase } from '../../application/find-all-templates.use-case';
 import { FindTemplateUseCase } from '../../application/find-template.use-case';
 import { CreateTemplateUseCase } from '../../application/create-template.use-case';
@@ -111,7 +98,7 @@ export class BudgetTemplateController {
   })
   async findAll(
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetTemplateListResponse> {
+  ): Promise<BudgetTemplateListResponseDto> {
     const templates = await this.findAllTemplatesUseCase.execute(user);
     return { success: true, data: templates };
   }
@@ -132,7 +119,7 @@ export class BudgetTemplateController {
   async create(
     @Body() createTemplateDto: BudgetTemplateCreateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetTemplateCreateResponse> {
+  ): Promise<BudgetTemplateCreateResponseDto> {
     const composite = await this.createTemplateUseCase.execute(
       createTemplateDto,
       user,
@@ -158,7 +145,7 @@ export class BudgetTemplateController {
   async createFromOnboarding(
     @Body() onboardingData: BudgetTemplateCreateFromOnboardingDto,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetTemplateCreateResponse> {
+  ): Promise<BudgetTemplateCreateResponseDto> {
     const composite = await this.createTemplateFromOnboardingUseCase.execute(
       onboardingData,
       user,
@@ -184,7 +171,7 @@ export class BudgetTemplateController {
   async checkUsage(
     @Param('id', ParseUUIDPipe) id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<TemplateUsageResponse> {
+  ): Promise<TemplateUsageResponseDto> {
     const usage = await this.checkTemplateUsageUseCase.execute(id, user);
     return { success: true, data: usage };
   }
@@ -207,7 +194,7 @@ export class BudgetTemplateController {
   async findOne(
     @Param('id', ParseUUIDPipe) id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetTemplateResponse> {
+  ): Promise<BudgetTemplateResponseDto> {
     const template = await this.findTemplateUseCase.execute(id, user);
     return { success: true, data: template };
   }
@@ -234,7 +221,7 @@ export class BudgetTemplateController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateTemplateDto: BudgetTemplateUpdateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetTemplateResponse> {
+  ): Promise<BudgetTemplateResponseDto> {
     const template = await this.updateTemplateUseCase.execute(
       id,
       updateTemplateDto,
@@ -261,7 +248,7 @@ export class BudgetTemplateController {
   async findTemplateLines(
     @Param('id', ParseUUIDPipe) id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<TemplateLinesResponse> {
+  ): Promise<TemplateLinesResponseDto> {
     const { lines, separatedAccounts } =
       await this.findTemplateLinesUseCase.execute(id, user);
     return { success: true, data: lines, separatedAccounts };
@@ -290,7 +277,7 @@ export class BudgetTemplateController {
     @Param('id', ParseUUIDPipe) templateId: string,
     @Body() bulkOperationsDto: TemplateLinesBulkOperationsDto,
     @User() user: AuthenticatedUser,
-  ): Promise<TemplateLinesBulkOperationsResponse> {
+  ): Promise<TemplateLinesBulkOperationsResponseDto> {
     const result = await this.bulkTemplateLineOperationsUseCase.execute(
       templateId,
       bulkOperationsDto,
@@ -328,7 +315,7 @@ export class BudgetTemplateController {
     @Param('id', ParseUUIDPipe) templateId: string,
     @Body() createLineDto: TemplateLineCreateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<TemplateLineResponse> {
+  ): Promise<TemplateLineResponseDto> {
     const line = await this.createTemplateLineUseCase.execute(
       templateId,
       createLineDto,
@@ -355,7 +342,7 @@ export class BudgetTemplateController {
     @Param('templateId', ParseUUIDPipe) templateId: string,
     @Param('lineId', ParseUUIDPipe) lineId: string,
     @User() user: AuthenticatedUser,
-  ): Promise<TemplateLineResponse> {
+  ): Promise<TemplateLineResponseDto> {
     const line = await this.findTemplateLineUseCase.execute(lineId, user);
     return { success: true, data: line };
   }
@@ -383,7 +370,7 @@ export class BudgetTemplateController {
     @Param('lineId', ParseUUIDPipe) lineId: string,
     @Body() updateLineDto: TemplateLineUpdateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<TemplateLineResponse> {
+  ): Promise<TemplateLineResponseDto> {
     const line = await this.updateTemplateLineUseCase.execute(
       lineId,
       updateLineDto,
@@ -400,7 +387,7 @@ export class BudgetTemplateController {
   @ApiResponse({
     status: 200,
     description: 'Template line deleted successfully',
-    type: TemplateLineDeleteResponseDto,
+    type: DeleteResponseDto,
   })
   @ApiNotFoundResponse({
     description: 'Template line not found',
@@ -410,7 +397,7 @@ export class BudgetTemplateController {
     @Param('templateId', ParseUUIDPipe) templateId: string,
     @Param('lineId', ParseUUIDPipe) lineId: string,
     @User() user: AuthenticatedUser,
-  ): Promise<TemplateLineDeleteResponse> {
+  ): Promise<DeleteResponseDto> {
     return this.deleteTemplateLineUseCase.execute(lineId, user);
   }
 
@@ -423,7 +410,7 @@ export class BudgetTemplateController {
   @ApiResponse({
     status: 200,
     description: 'Budget template deleted successfully',
-    type: BudgetTemplateDeleteResponseDto,
+    type: DeleteResponseDto,
   })
   @ApiBadRequestResponse({
     description: 'Template is being used in one or more budgets',
@@ -436,7 +423,7 @@ export class BudgetTemplateController {
   async remove(
     @Param('id', ParseUUIDPipe) id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetTemplateDeleteResponse> {
+  ): Promise<DeleteResponseDto> {
     return this.removeTemplateUseCase.execute(id, user);
   }
 }

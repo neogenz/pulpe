@@ -6,10 +6,10 @@ import type { Session } from '@supabase/supabase-js';
 import {
   API_ERROR_CODES,
   type SavingsGoal,
-  type SavingsGoalDeleteResponse,
   type SavingsGoalDeletionCommand,
   type SavingsGoalDeletionImpact,
   type SavingsGoalProgress,
+  type DeleteResponse,
 } from 'pulpe-shared';
 import { SavingsGoalStore } from './savings-goals-store';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
@@ -399,7 +399,7 @@ describe('SavingsGoalStore', () => {
   });
 
   it('deleteGoal keeps the goal until the deletion commits', async () => {
-    const response = new Subject<SavingsGoalDeleteResponse>();
+    const response = new Subject<DeleteResponse>();
     mockApi.applyDeletion$ = vi.fn().mockReturnValue(response);
     await settle();
     store.setSelectedGoalId('goal-2');

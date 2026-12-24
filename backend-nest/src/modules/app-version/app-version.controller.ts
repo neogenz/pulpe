@@ -7,7 +7,6 @@ import {
   ApiInternalServerErrorResponse,
 } from '@nestjs/swagger';
 import { ErrorResponseDto } from '@common/dto/response.dto';
-import type { AppVersionResponse } from 'pulpe-shared';
 import { buildAppVersionResponse } from './app-version-payload';
 import { IosVersionGateService } from './ios-version-gate.service';
 import { AppVersionResponseDto } from './dto/app-version-swagger.dto';
@@ -52,7 +51,7 @@ export class AppVersionController {
     description: 'Version requirements per platform',
     type: AppVersionResponseDto,
   })
-  getVersion(): AppVersionResponse {
+  getVersion(): AppVersionResponseDto {
     return buildAppVersionResponse(
       this.configService,
       this.iosVersionGate.resolve(),

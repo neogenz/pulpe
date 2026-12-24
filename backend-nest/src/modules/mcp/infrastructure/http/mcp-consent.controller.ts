@@ -8,10 +8,6 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type {
-  McpConsentDetailsResponse,
-  McpConsentRedirectResponse,
-} from 'pulpe-shared';
 import { AuthGuard } from '@common/guards/auth.guard';
 import { SkipClientKey } from '@common/decorators/skip-client-key.decorator';
 import {
@@ -53,7 +49,7 @@ export class McpConsentController {
   @ApiResponse({ status: 200, type: McpConsentDetailsResponseDto })
   async getDetails(
     @Param('authorizationId') authorizationId: string,
-  ): Promise<McpConsentDetailsResponse> {
+  ): Promise<McpConsentDetailsResponseDto> {
     const { clientName, redirectHost } =
       await this.authorizations.getDetails(authorizationId);
     return { clientName, redirectHost };
@@ -66,7 +62,7 @@ export class McpConsentController {
     @User() user: AuthenticatedUser,
     @Param('authorizationId') authorizationId: string,
     @Body() body: McpConsentApproveRequestDto,
-  ): Promise<McpConsentRedirectResponse> {
+  ): Promise<McpConsentRedirectResponseDto> {
     try {
       const redirectUrl = await this.approveConnection.execute({
         authorizationId,
@@ -85,7 +81,7 @@ export class McpConsentController {
   @ApiResponse({ status: 201, type: McpConsentRedirectResponseDto })
   async deny(
     @Param('authorizationId') authorizationId: string,
-  ): Promise<McpConsentRedirectResponse> {
+  ): Promise<McpConsentRedirectResponseDto> {
     return {
       redirectUrl: await this.authorizations.deny(authorizationId),
     };

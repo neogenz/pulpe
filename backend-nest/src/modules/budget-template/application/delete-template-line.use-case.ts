@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { TemplateLineDeleteResponse } from 'pulpe-shared';
+import type { DeleteResponse } from 'pulpe-shared';
 import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
 
 @Injectable()
@@ -16,7 +16,7 @@ export class DeleteTemplateLineUseCase {
   async execute(
     lineId: string,
     user: AuthenticatedUser,
-  ): Promise<TemplateLineDeleteResponse> {
+  ): Promise<DeleteResponse> {
     const startTime = Date.now();
 
     await this.repo.findLineById(lineId);

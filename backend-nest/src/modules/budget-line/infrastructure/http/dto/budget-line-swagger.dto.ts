@@ -3,7 +3,6 @@ import {
   budgetLineCreateSchema,
   budgetLineUpdateSchema,
   budgetLineResponseSchema,
-  budgetLineDeleteResponseSchema,
   budgetLinePostponeResponseSchema,
   transactionListResponseSchema,
 } from 'pulpe-shared';
@@ -13,9 +12,6 @@ export class BudgetLineCreateDto extends createZodDto(budgetLineCreateSchema) {}
 export class BudgetLineUpdateDto extends createZodDto(budgetLineUpdateSchema) {}
 export class BudgetLineResponseDto extends createZodDto(
   budgetLineResponseSchema,
-) {}
-export class BudgetLineDeleteResponseDto extends createZodDto(
-  budgetLineDeleteResponseSchema,
 ) {}
 export class BudgetLinePostponeResponseDto extends createZodDto(
   budgetLinePostponeResponseSchema,

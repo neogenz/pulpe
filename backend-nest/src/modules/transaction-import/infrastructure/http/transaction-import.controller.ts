@@ -23,11 +23,7 @@ import {
   ApiUnauthorizedResponse,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
-import {
-  TRANSACTION_IMPORT_MAX_FILE_BYTES,
-  type TransactionImportPreviewResponse,
-  type TransactionImportResponse,
-} from 'pulpe-shared';
+import { TRANSACTION_IMPORT_MAX_FILE_BYTES } from 'pulpe-shared';
 import { AuthGuard } from '@common/guards/auth.guard';
 import {
   type AuthenticatedUser,
@@ -113,7 +109,7 @@ export class TransactionImportController {
   async preview(
     @UploadedFile() file: UploadedBankFile | undefined,
     @Body() body: TransactionImportRequestDto,
-  ): Promise<TransactionImportPreviewResponse> {
+  ): Promise<TransactionImportPreviewResponseDto> {
     const { preview } = await this.analyzer.analyze(
       decodeFile(file),
       body.budgetId,
@@ -143,7 +139,7 @@ export class TransactionImportController {
     @UploadedFile() file: UploadedBankFile | undefined,
     @Body() body: TransactionImportConfirmRequestDto,
     @User() user: AuthenticatedUser,
-  ): Promise<TransactionImportResponse> {
+  ): Promise<TransactionImportResponseDto> {
     const data = await this.confirmUseCase.execute(
       decodeFile(file),
       body.budgetId,

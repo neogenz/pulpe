@@ -3,13 +3,8 @@ import { HttpParams } from '@angular/common/http';
 import {
   ANALYTICS_EVENTS,
   type TransactionCreate,
-  type TransactionCreateResponse,
-  type TransactionFindOneResponse,
-  type TransactionPostponeResponse,
   type TransactionSearchQuery,
-  type TransactionSearchResponse,
   type TransactionUpdate,
-  type TransactionUpdateResponse,
   transactionCreateSchema,
   transactionExistsResponseSchema,
   transactionPostponeResponseSchema,
@@ -26,9 +21,7 @@ export class TransactionApi {
   readonly #api = inject(ApiClient);
   readonly #postHog = inject(PostHogService);
 
-  create$(
-    transaction: TransactionCreate,
-  ): Observable<TransactionCreateResponse> {
+  create$(transaction: TransactionCreate) {
     return this.#api
       .post$(
         '/transactions',
@@ -51,14 +44,11 @@ export class TransactionApi {
       .pipe(map((response) => response.hasTransaction));
   }
 
-  findOne$(id: string): Observable<TransactionFindOneResponse> {
+  findOne$(id: string) {
     return this.#api.get$(`/transactions/${id}`, transactionResponseSchema);
   }
 
-  update$(
-    id: string,
-    transaction: TransactionUpdate,
-  ): Observable<TransactionUpdateResponse> {
+  update$(id: string, transaction: TransactionUpdate) {
     return this.#api.patch$(
       `/transactions/${id}`,
       transaction,
@@ -71,7 +61,7 @@ export class TransactionApi {
     return this.#api.deleteVoid$(`/transactions/${id}`);
   }
 
-  toggleCheck$(id: string): Observable<TransactionUpdateResponse> {
+  toggleCheck$(id: string) {
     return this.#api.post$(
       `/transactions/${id}/toggle-check`,
       {},
@@ -79,7 +69,7 @@ export class TransactionApi {
     );
   }
 
-  postpone$(id: string): Observable<TransactionPostponeResponse> {
+  postpone$(id: string) {
     return this.#api.post$(
       `/transactions/${id}/postpone`,
       {},
@@ -87,9 +77,7 @@ export class TransactionApi {
     );
   }
 
-  search$(
-    filters: TransactionSearchQuery,
-  ): Observable<TransactionSearchResponse> {
+  search$(filters: TransactionSearchQuery) {
     let params = new HttpParams();
     if (filters.q) params = params.set('q', filters.q);
     for (const year of filters.years ?? []) {

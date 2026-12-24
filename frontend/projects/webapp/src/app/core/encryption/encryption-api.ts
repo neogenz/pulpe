@@ -1,10 +1,6 @@
 import { Service, inject } from '@angular/core';
 import { type Observable } from 'rxjs';
 import {
-  type EncryptionSaltResponse,
-  type EncryptionSetupRecoveryResponse,
-  type EncryptionRecoverResponse,
-  type EncryptionChangePinResponse,
   type EncryptionValidateKeyRequest,
   type EncryptionVerifyRecoveryKeyRequest,
   encryptionSaltResponseSchema,
@@ -22,7 +18,7 @@ import { ApiClient } from '@core/api/api-client';
 export class EncryptionApi {
   readonly #api = inject(ApiClient);
 
-  getSalt$(): Observable<EncryptionSaltResponse> {
+  getSalt$() {
     return this.#api.get$('/encryption/salt', encryptionSaltResponseSchema);
   }
 
@@ -46,7 +42,7 @@ export class EncryptionApi {
     );
   }
 
-  setupRecoveryKey$(): Observable<EncryptionSetupRecoveryResponse> {
+  setupRecoveryKey$() {
     return this.#api.post$(
       '/encryption/setup-recovery',
       {},
@@ -54,7 +50,7 @@ export class EncryptionApi {
     );
   }
 
-  regenerateRecoveryKey$(): Observable<EncryptionSetupRecoveryResponse> {
+  regenerateRecoveryKey$() {
     return this.#api.post$(
       '/encryption/regenerate-recovery',
       {},
@@ -62,10 +58,7 @@ export class EncryptionApi {
     );
   }
 
-  recover$(
-    recoveryKey: string,
-    newClientKeyHex: string,
-  ): Observable<EncryptionRecoverResponse> {
+  recover$(recoveryKey: string, newClientKeyHex: string) {
     return this.#api.post$(
       '/encryption/recover',
       { recoveryKey, newClientKey: newClientKeyHex },
@@ -74,10 +67,7 @@ export class EncryptionApi {
     );
   }
 
-  changePin$(
-    oldClientKey: string,
-    newClientKey: string,
-  ): Observable<EncryptionChangePinResponse> {
+  changePin$(oldClientKey: string, newClientKey: string) {
     return this.#api.post$(
       '/encryption/change-pin',
       { oldClientKey, newClientKey },

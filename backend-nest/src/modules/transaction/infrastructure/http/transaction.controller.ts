@@ -27,13 +27,7 @@ import {
   TRANSACTION_SEARCH_QUERY_MAX_LENGTH,
   TRANSACTION_SEARCH_QUERY_MIN_LENGTH,
   transactionSearchQuerySchema,
-  type BudgetLineSpreadResponse,
   type TransactionSearchQuery,
-  type TransactionResponse,
-  type TransactionDeleteResponse,
-  type TransactionPostponeResponse,
-  type TransactionSearchResponse,
-  type TransactionExistsResponse,
 } from 'pulpe-shared';
 import { AuthGuard } from '@common/guards/auth.guard';
 import {
@@ -44,14 +38,13 @@ import {
   TransactionCreateDto,
   TransactionUpdateDto,
   TransactionResponseDto,
-  TransactionDeleteResponseDto,
   TransactionExistsResponseDto,
   TransactionPostponeResponseDto,
   TransactionSearchResponseDto,
   TransactionSpreadCreateDto,
   TransactionSpreadResponseDto,
 } from './dto/transaction-swagger.dto';
-import { ErrorResponseDto } from '@common/dto/response.dto';
+import { DeleteResponseDto, ErrorResponseDto } from '@common/dto/response.dto';
 import { FindTransactionUseCase } from '../../application/find-transaction.use-case';
 import { CreateTransactionUseCase } from '../../application/create-transaction.use-case';
 import { UpdateTransactionUseCase } from '../../application/update-transaction.use-case';
@@ -108,7 +101,7 @@ export class TransactionController {
   })
   async checkTransactionExists(
     @User() user: AuthenticatedUser,
-  ): Promise<TransactionExistsResponse> {
+  ): Promise<TransactionExistsResponseDto> {
     const hasTransaction = await this.hasTransactionsUseCase.execute(user);
     return { hasTransaction };
   }
@@ -154,7 +147,7 @@ export class TransactionController {
     @Query('years') yearsParam: string | string[] | undefined,
     @Query('tagIds') tagIdsParam: unknown,
     @User() user: AuthenticatedUser,
-  ): Promise<TransactionSearchResponse> {
+  ): Promise<TransactionSearchResponseDto> {
     const filters = this.parseSearchFilters(
       queryParam,
       yearsParam,
@@ -178,7 +171,7 @@ export class TransactionController {
   async create(
     @Body() createTransactionDto: TransactionCreateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<TransactionResponse> {
+  ): Promise<TransactionResponseDto> {
     const entity = await this.createUseCase.execute(createTransactionDto, user);
     return { success: true, data: entity };
   }
@@ -193,7 +186,7 @@ export class TransactionController {
   async findOne(
     @Param('id') id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<TransactionResponse> {
+  ): Promise<TransactionResponseDto> {
     const entity = await this.findOneUseCase.execute(id, user);
     return { success: true, data: entity };
   }
@@ -219,7 +212,7 @@ export class TransactionController {
     @Param('id') id: string,
     @Body() updateTransactionDto: TransactionUpdateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<TransactionResponse> {
+  ): Promise<TransactionResponseDto> {
     const entity = await this.updateUseCase.execute(
       id,
       updateTransactionDto,
@@ -233,7 +226,7 @@ export class TransactionController {
   @ApiResponse({
     status: 200,
     description: 'Transaction supprimée avec succès',
-    type: TransactionDeleteResponseDto,
+    type: DeleteResponseDto,
   })
   @ApiNotFoundResponse({
     description: 'Transaction not found',
@@ -242,7 +235,7 @@ export class TransactionController {
   async remove(
     @Param('id') id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<TransactionDeleteResponse> {
+  ): Promise<DeleteResponseDto> {
     await this.removeUseCase.execute(id, user);
     return { success: true, message: 'Transaction deleted successfully' };
   }
@@ -265,7 +258,7 @@ export class TransactionController {
   async toggleCheck(
     @Param('id') id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<TransactionResponse> {
+  ): Promise<TransactionResponseDto> {
     const entity = await this.toggleCheckUseCase.execute(id, user);
     return { success: true, data: entity };
   }
@@ -293,7 +286,7 @@ export class TransactionController {
     @Param('id') id: string,
     @Body() spreadDto: TransactionSpreadCreateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<BudgetLineSpreadResponse> {
+  ): Promise<TransactionSpreadResponseDto> {
     const result = await this.spreadUseCase.execute(id, spreadDto, user);
     return {
       success: true,
@@ -324,7 +317,7 @@ export class TransactionController {
   async postpone(
     @Param('id') id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<TransactionPostponeResponse> {
+  ): Promise<TransactionPostponeResponseDto> {
     const { entity, sourceBudgetId, targetBudgetId } =
       await this.postponeUseCase.execute(id, user);
     return {

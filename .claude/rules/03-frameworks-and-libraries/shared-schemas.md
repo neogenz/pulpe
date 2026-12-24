@@ -50,11 +50,8 @@ export type BudgetCreate = z.infer<typeof budgetCreateSchema>;
 export const budgetUpdateSchema = budgetCreateSchema.partial();
 export type BudgetUpdate = z.infer<typeof budgetUpdateSchema>;
 
-// Response wrapper
-export const budgetResponseSchema = z.object({
-  success: z.literal(true),
-  data: budgetSchema,
-});
+// Response wrapper: a schema, no `BudgetResponse` type unless code reads the envelope by name
+export const budgetResponseSchema = createSuccessResponse(budgetSchema);
 ```
 
 ## Numbers
@@ -96,10 +93,12 @@ async create(@Body() dto: BudgetCreateDto) { ... }
 ## Frontend Usage (ApiClient)
 
 ```typescript
-import { budgetSchema, type Budget } from "pulpe-shared";
+import { budgetResponseSchema } from "pulpe-shared";
 
-// ApiClient validates responses with Zod schema
-this.apiClient.get<Budget>("/budgets/123", budgetSchema);
+// ApiClient validates the response and infers its type from the schema: no annotation to repeat
+getBudget$(id: string) {
+  return this.#api.get$(`/budgets/${id}`, budgetResponseSchema);
+}
 ```
 
 ## Build Order

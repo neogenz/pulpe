@@ -7,10 +7,8 @@ import {
   assetCategoryUpdateSchema,
   netWorthResponseSchema,
   assetResponseSchema,
-  assetDeleteResponseSchema,
   assetSnapshotsResponseSchema,
   assetCategoryResponseSchema,
-  assetCategoryDeleteResponseSchema,
   assetBudgetImpactQuerySchema,
   assetBudgetImpactResponseSchema,
   assetHistoryQuerySchema,
@@ -34,17 +32,11 @@ export class AssetCategoryUpdateDto extends createZodDto(
 ) {}
 export class NetWorthResponseDto extends createZodDto(netWorthResponseSchema) {}
 export class AssetResponseDto extends createZodDto(assetResponseSchema) {}
-export class AssetDeleteResponseDto extends createZodDto(
-  assetDeleteResponseSchema,
-) {}
 export class AssetSnapshotsResponseDto extends createZodDto(
   assetSnapshotsResponseSchema,
 ) {}
 export class AssetCategoryResponseDto extends createZodDto(
   assetCategoryResponseSchema,
-) {}
-export class AssetCategoryDeleteResponseDto extends createZodDto(
-  assetCategoryDeleteResponseSchema,
 ) {}
 export class AssetHistoryQueryDto extends createZodDto(
   assetHistoryQuerySchema,

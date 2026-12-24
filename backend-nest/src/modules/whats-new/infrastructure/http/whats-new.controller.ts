@@ -10,7 +10,7 @@ import {
 } from '@nestjs/swagger';
 import { AuthGuard } from '@common/guards/auth.guard';
 import { ErrorResponseDto } from '@common/dto/response.dto';
-import { SUPPORTED_LOCALES, type WhatsNewResponse } from 'pulpe-shared';
+import { SUPPORTED_LOCALES } from 'pulpe-shared';
 import { buildWhatsNewResponse } from '../../domain/whats-new-payload';
 import {
   WhatsNewQueryDto,
@@ -64,7 +64,7 @@ export class WhatsNewController {
     description: 'Aggregated iOS release notes',
     type: WhatsNewResponseDto,
   })
-  getIos(@Query() query: WhatsNewQueryDto): WhatsNewResponse {
+  getIos(@Query() query: WhatsNewQueryDto): WhatsNewResponseDto {
     return buildWhatsNewResponse(query, 'ios');
   }
 
@@ -84,7 +84,7 @@ export class WhatsNewController {
     description: 'Aggregated Android release notes',
     type: WhatsNewResponseDto,
   })
-  getAndroid(@Query() query: WhatsNewQueryDto): WhatsNewResponse {
+  getAndroid(@Query() query: WhatsNewQueryDto): WhatsNewResponseDto {
     return buildWhatsNewResponse(query, 'android');
   }
 }

@@ -22,28 +22,18 @@ import {
   ApiUnauthorizedResponse,
   ApiInternalServerErrorResponse,
 } from '@nestjs/swagger';
-import {
-  type NetWorthResponse,
-  type AssetResponse,
-  type AssetDeleteResponse,
-  type AssetSnapshotsResponse,
-  type AssetHistoryResponse,
-  type AssetBudgetImpactResponse,
-  type AssetTransferResponse,
-} from 'pulpe-shared';
 import { AuthGuard } from '@common/guards/auth.guard';
 import {
   User,
   type AuthenticatedUser,
 } from '@common/decorators/user.decorator';
-import { ErrorResponseDto } from '@common/dto/response.dto';
+import { DeleteResponseDto, ErrorResponseDto } from '@common/dto/response.dto';
 import {
   AssetCreateDto,
   AssetUpdateDto,
   AssetSnapshotsCreateDto,
   NetWorthResponseDto,
   AssetResponseDto,
-  AssetDeleteResponseDto,
   AssetSnapshotsResponseDto,
   AssetHistoryQueryDto,
   AssetHistoryResponseDto,
@@ -106,7 +96,7 @@ export class AssetController {
   })
   async getNetWorth(
     @User() user: AuthenticatedUser,
-  ): Promise<NetWorthResponse> {
+  ): Promise<NetWorthResponseDto> {
     const netWorth = await this.getNetWorthUseCase.execute(user);
     return { success: true, data: toNetWorthApi(netWorth) };
   }
@@ -129,7 +119,7 @@ export class AssetController {
   async createTransfer(
     @Body() createDto: AssetTransferCreateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<AssetTransferResponse> {
+  ): Promise<AssetTransferResponseDto> {
     const data = await this.createTransferUseCase.execute(createDto, user);
     return { success: true, data };
   }
@@ -157,7 +147,7 @@ export class AssetController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateDto: AssetTransferUpdateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<AssetTransferResponse> {
+  ): Promise<AssetTransferResponseDto> {
     const data = await this.updateTransferUseCase.execute(id, updateDto, user);
     return { success: true, data };
   }
@@ -167,7 +157,7 @@ export class AssetController {
   @ApiResponse({
     status: 200,
     description: 'Virement supprimé avec succès',
-    type: AssetDeleteResponseDto,
+    type: DeleteResponseDto,
   })
   @ApiNotFoundResponse({
     description: 'Virement introuvable',
@@ -176,7 +166,7 @@ export class AssetController {
   async removeTransfer(
     @Param('id', ParseUUIDPipe) id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<AssetDeleteResponse> {
+  ): Promise<DeleteResponseDto> {
     await this.removeTransferUseCase.execute(id, user);
     return { success: true, message: 'Asset transfer deleted successfully' };
   }
@@ -204,7 +194,7 @@ export class AssetController {
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: AssetHistoryQueryDto,
     @User() user: AuthenticatedUser,
-  ): Promise<AssetHistoryResponse> {
+  ): Promise<AssetHistoryResponseDto> {
     const page = await this.getHistoryUseCase.execute(id, query, user);
     return { success: true, data: { ...page, asset: toAssetApi(page.asset) } };
   }
@@ -232,7 +222,7 @@ export class AssetController {
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: AssetBudgetImpactQueryDto,
     @User() user: AuthenticatedUser,
-  ): Promise<AssetBudgetImpactResponse> {
+  ): Promise<AssetBudgetImpactResponseDto> {
     const data = await this.budgetImpactUseCase.execute(
       id,
       query.separatedFromBudget === 'true',
@@ -255,7 +245,7 @@ export class AssetController {
   async create(
     @Body() createDto: AssetCreateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<AssetResponse> {
+  ): Promise<AssetResponseDto> {
     const entity = await this.createUseCase.execute(createDto, user);
     return { success: true, data: entity };
   }
@@ -274,7 +264,7 @@ export class AssetController {
   async recordSnapshots(
     @Body() snapshotsDto: AssetSnapshotsCreateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<AssetSnapshotsResponse> {
+  ): Promise<AssetSnapshotsResponseDto> {
     const recordedAt = await this.recordSnapshotsUseCase.execute(
       snapshotsDto,
       user,
@@ -301,7 +291,7 @@ export class AssetController {
   })
   async dismissSuggestion(
     @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<AssetResponse> {
+  ): Promise<AssetResponseDto> {
     const entity = await this.dismissSuggestionUseCase.execute(id);
     return { success: true, data: entity };
   }
@@ -321,7 +311,7 @@ export class AssetController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateDto: AssetUpdateDto,
     @User() user: AuthenticatedUser,
-  ): Promise<AssetResponse> {
+  ): Promise<AssetResponseDto> {
     const entity = await this.updateUseCase.execute(id, updateDto, user);
     return { success: true, data: entity };
   }
@@ -335,12 +325,12 @@ export class AssetController {
   @ApiResponse({
     status: 200,
     description: 'Avoir supprimé avec succès',
-    type: AssetDeleteResponseDto,
+    type: DeleteResponseDto,
   })
   async remove(
     @Param('id', ParseUUIDPipe) id: string,
     @User() user: AuthenticatedUser,
-  ): Promise<AssetDeleteResponse> {
+  ): Promise<DeleteResponseDto> {
     await this.removeUseCase.execute(id, user);
     return { success: true, message: 'Asset deleted successfully' };
   }
