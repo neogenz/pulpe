@@ -15,7 +15,11 @@ final class FeedbackUITests: XCTestCase {
     func testFormRemainsAccessibleAtAccessibilityDynamicType() throws {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-\(Self.scenario)", "-AppleLanguages", "(fr)"]
+        // The sheet takes the phone's own text size, not the one the harness forces on the page.
+        app.launchArguments = [
+            "-\(Self.scenario)", "-AppleLanguages", "(fr)",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL",
+        ]
         app.launchEnvironment["UITEST_SCENARIO"] = Self.scenario
         app.launchEnvironment["UITEST_FEEDBACK"] = "1"
         app.launchEnvironment["UITEST_DYNAMIC_TYPE"] = "accessibility3"
@@ -57,6 +61,8 @@ final class FeedbackUITests: XCTestCase {
         scrollUntilHittable(submit)
         XCTAssertFalse(submit.isEnabled)
 
+        // The drag sent the form back to its top, and the audit only judges what is on screen.
+        scrollUntilHittable(comment)
         try app.performAccessibilityAudit(for: [
             .dynamicType,
             .hitRegion,

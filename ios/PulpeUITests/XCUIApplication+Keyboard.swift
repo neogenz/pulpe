@@ -14,7 +14,7 @@ extension XCUIApplication {
     }
 
     /// `typeText` sends the on-screen keyboard away, and iOS brings it back a second later: every
-    /// button moves meanwhile, and a touch aimed before its return lands on a key.
+    /// button moves meanwhile, and a touch aimed before its return lands on the keyboard.
     func enter(_ text: String, in field: XCUIElement) {
         field.typeText(text)
         _ = keyboards.firstMatch.wait(for: \.isHittable, toEqual: true, timeout: 5)
