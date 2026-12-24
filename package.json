@@ -20,7 +20,6 @@
     "build:frontend": "turbo build --filter=pulpe-frontend",
     "test": "turbo test",
     "test:watch": "turbo test:watch",
-    "test:unit": "turbo test",
     "test:e2e": "turbo test:e2e",
     "lint": "turbo lint",
     "lint:fix": "turbo lint:fix",

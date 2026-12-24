@@ -140,7 +140,7 @@ jobs:
             git fetch origin "refs/tags/v$product_version:refs/tags/v$product_version"
             test "$(git cat-file -t "refs/tags/v$product_version")" = tag
             test "$(git rev-parse "refs/tags/v$product_version^{commit}")" = "$SOURCE_SHA"
-            node ../.github/scripts/validate-app-store-release.mjs --file app-store-release.json --product-version "$product_version" --marketing-version "$EXPECTED_MARKETING_VERSION" --build-number "$BUILD_NUMBER" >/dev/null
+            node ../.github/scripts/validate-app-store-release.mjs --file app-store-release.json --product-version "$product_version" --marketing-version "$EXPECTED_MARKETING_VERSION" --build-number "$BUILD_NUMBER"
           else
             test "$GITHUB_EVENT_NAME" = workflow_dispatch
             test "$GITHUB_REF" = refs/heads/main
@@ -167,12 +167,7 @@ jobs:
             exit 1
           fi
 
-          {
-            echo "branch=$expected_branch"
-            echo "marketing_version=$actual_marketing_version"
-            echo "provenance_channel=$CHANNEL"
-            echo "provenance_branch=$GITHUB_REF_NAME"
-          } >> "$GITHUB_OUTPUT"
+          echo "branch=$expected_branch" >> "$GITHUB_OUTPUT"
 
       # A release is called by the staging run itself; an internal build must find it.
       - name: Require a staging proof of the source SHA from the last 14 days
@@ -239,7 +234,6 @@ jobs:
             exit 1
           fi
           echo "state=$state" >> "$GITHUB_OUTPUT"
-          echo "ASC_INITIAL_STATE=$state" >> "$GITHUB_ENV"
           if [ "$state" = invalid ]; then
             echo "::error::App Store Connect reports this exact build as invalid"
             exit 1
@@ -283,15 +277,13 @@ jobs:
         if: steps.asc.outputs.state != 'not_found'
         env:
           GH_TOKEN: ${{ github.token }}
-          PROVENANCE_CHANNEL: ${{ steps.release.outputs.provenance_channel }}
-          PROVENANCE_BRANCH: ${{ steps.release.outputs.provenance_branch }}
         run: |
           node ../.github/scripts/resolve-ios-distribution-intent.mjs \
             --sha "$SOURCE_SHA" \
             --marketing-version "$EXPECTED_MARKETING_VERSION" \
             --build-number "$BUILD_NUMBER" \
-            --channel "$PROVENANCE_CHANNEL" \
-            --automation-branch "$PROVENANCE_BRANCH" \
+            --channel "$CHANNEL" \
+            --automation-branch "$GITHUB_REF_NAME" \
             >/dev/null
       - name: Poll App Store build processing
         if: steps.asc.outputs.state == 'processing'
@@ -604,35 +596,10 @@ jobs:
           set -euo pipefail
           upload_options="$RUNNER_TEMP/UploadOptions.plist"
           upload_path="$RUNNER_TEMP/upload"
-          cat > "$upload_options" <<PLIST
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>destination</key>
-            <string>upload</string>
-            <key>manageAppVersionAndBuildNumber</key>
-            <false/>
-            <key>method</key>
-            <string>app-store-connect</string>
-            <key>provisioningProfiles</key>
-            <dict>
-              <key>app.pulpe.ios</key>
-              <string>Pulpe App Store CI</string>
-              <key>app.pulpe.ios.widget</key>
-              <string>Pulpe Widget App Store CI</string>
-            </dict>
-            <key>signingCertificate</key>
-            <string>Apple Distribution</string>
-            <key>signingStyle</key>
-            <string>manual</string>
-            <key>teamID</key>
-            <string>${APPLE_TEAM_ID}</string>
-            <key>uploadSymbols</key>
-            <true/>
-          </dict>
-          </plist>
-          PLIST
+          cp "$RUNNER_TEMP/ExportOptions.plist" "$upload_options"
+          /usr/libexec/PlistBuddy -c 'Set :destination upload' "$upload_options"
+          plutil -lint "$upload_options"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :destination' "$upload_options")" = upload
 
           xcodebuild -exportArchive \
             -archivePath "$ARCHIVE_PATH" \
@@ -654,15 +621,6 @@ jobs:
           done
           echo "::error::Uploaded App Store build processing timed out"
           exit 1
-      - name: Create iOS distribution proof
-        run: |
-          python3 -c 'import json,os; json.dump({"repository":os.environ["GITHUB_REPOSITORY"],"source_sha":os.environ["SOURCE_SHA"],"marketing_version":os.environ["EXPECTED_MARKETING_VERSION"],"build_number":os.environ["BUILD_NUMBER"],"channel":os.environ["CHANNEL"],"state":"valid","uploaded":os.environ["ASC_INITIAL_STATE"]=="not_found","run_id":int(os.environ["GITHUB_RUN_ID"]),"run_attempt":int(os.environ["GITHUB_RUN_ATTEMPT"])},open(os.environ["RUNNER_TEMP"]+"/ios-distribution-proof.json","w"))'
-      - name: Upload iOS distribution proof
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: ios-distribution-proof-${{ inputs.marketing_version }}-${{ inputs.build_number }}-${{ inputs.source_sha }}
-          path: ${{ runner.temp }}/ios-distribution-proof.json
-          retention-days: 30
       - name: Create PostHog release
         if: github.event_name == 'push'
         continue-on-error: true
@@ -718,7 +676,6 @@ jobs:
       - name: Distribution summary
         env:
           DISTRIBUTION_BRANCH: ${{ steps.release.outputs.branch }}
-          DISTRIBUTION_MARKETING_VERSION: ${{ steps.release.outputs.marketing_version }}
         run: |
           {
             echo "### iOS distribution valid"
@@ -726,7 +683,7 @@ jobs:
             echo "- Channel: \`$CHANNEL\`"
             echo "- Source: \`$SOURCE_SHA\`"
             echo "- Branch: \`$DISTRIBUTION_BRANCH\`"
-            echo "- Marketing version: \`$DISTRIBUTION_MARKETING_VERSION\`"
+            echo "- Marketing version: \`$EXPECTED_MARKETING_VERSION\`"
             echo "- Build: \`$BUILD_NUMBER\`"
             echo "- Scheme: \`PulpeProd\`"
             echo ""
@@ -763,7 +720,6 @@ jobs:
             "$RUNNER_TEMP/pulpe-widget-app-store.plist" \
             "$RUNNER_TEMP/original-keychains.txt" \
             "$RUNNER_TEMP/ios-distribution-intent.json" \
-            "$RUNNER_TEMP/ios-distribution-proof.json" \
             "$RUNNER_TEMP/asc"
           rm -rf \
             "$RUNNER_TEMP/Pulpe.xcarchive" \

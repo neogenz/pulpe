@@ -29,14 +29,7 @@
       "cache": false
     },
     "test": {
-      "dependsOn": ["^build"],
-      "passThroughEnv": [
-        "SUPABASE_URL",
-        "SUPABASE_ANON_KEY",
-        "SUPABASE_SERVICE_ROLE_KEY",
-        "TURNSTILE_SECRET_KEY",
-        "ENCRYPTION_MASTER_KEY"
-      ]
+      "dependsOn": ["^build"]
     },
     "test:watch": {
       "cache": false,

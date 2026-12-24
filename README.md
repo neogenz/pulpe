@@ -11,7 +11,7 @@ Planification budgétaire personnelle pour la Suisse, sur le web et iOS, et sur 
 [![Angular](https://img.shields.io/badge/Angular-22.0-dd0031?logo=angular&logoColor=white)](https://angular.dev)
 [![NestJS](https://img.shields.io/badge/NestJS-11.1-e0234e?logo=nestjs&logoColor=white)](https://nestjs.com)
 [![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3ecf8e?logo=supabase&logoColor=white)](https://supabase.com)
-[![Bun](https://img.shields.io/badge/Bun-1.2-f9f1e1?logo=bun&logoColor=black)](https://bun.sh)
+[![Bun](https://img.shields.io/badge/Bun-f9f1e1?logo=bun&logoColor=black)](https://bun.sh)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-v4-06b6d4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
 [![Zod](https://img.shields.io/badge/Zod-4-3068b7?logo=zod&logoColor=white)](https://zod.dev)
@@ -44,7 +44,7 @@ La stratégie produit et le vocabulaire de référence vivent dans [PRODUCT.md](
 
 ## Démarrage local
 
-Prérequis : Node.js 24, pnpm 10, Bun 1.2, Docker et la CLI Supabase.
+Prérequis : Node.js 24, pnpm 10, Bun, Docker et la CLI Supabase.
 
 ```bash
 pnpm install

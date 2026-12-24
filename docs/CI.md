@@ -6,10 +6,11 @@ staging proof and the release path reuse that immutable evidence instead of rebu
 the same tree.
 
 The token is read-only (`contents: read` is the only workflow permission), Node comes
-from `.nvmrc` and the Supabase CLI version from `backend-nest/package.json`. E2E
-failures are diagnosed through the native Playwright reporters — GitHub
-annotations, JUnit and blob — plus the report and test-results artifacts uploaded
-on every outcome; no job writes checks or PR comments.
+from `.nvmrc`, the Bun version from the root `package.json` and the Supabase CLI
+version from `backend-nest/package.json`. E2E failures are diagnosed through the
+native Playwright reporters — GitHub annotations, JUnit and blob — plus the report
+and test-results artifacts uploaded on every outcome; no job writes checks or PR
+comments.
 
 ## Required jobs
 
@@ -36,7 +37,7 @@ flowchart LR
 in `.github/scripts/classify-ci-changes.mjs`. Any error or unknown surface
 degrades to a full run with its reason, and `✅ CI Success` accepts a skipped
 unit only when the decision explicitly declares it not required — the decision
-is recorded in `ci-evidence.json` under `routing`. `on.pull_request` keeps no
+is printed in the log of the classify job. `on.pull_request` keeps no
 `paths` filter, so the required check exists (and can never hang Pending) on
 every PR.
 
@@ -62,9 +63,10 @@ decision is routed, the workspace runs `build` and unit tests with
   then build, unit tests, the root quality gate (types, lint and format of every
   package, repository security and vocabulary tests), `deps:check` (the frontend and
   Android circularity graphs) and the critical audit as
-  separate steps sharing the local Turbo cache, before uploading the build
-  artifacts E2E consumes. There is no separate install prewarm job: every job
-  that needs the packages installs them through `.github/actions/setup-workspace`.
+  separate steps sharing the local Turbo cache. There is no separate install prewarm job:
+  every job that needs the packages installs them through
+  `.github/actions/setup-workspace`, and the jobs that import `pulpe-shared` build it
+  themselves.
 - `backend-db` is the single database runner, parallel to `workspace`: it
   starts local Supabase exactly once, runs every SQL suite with
   `ON_ERROR_STOP`, verifies the committed TypeScript types, then runs the Bun

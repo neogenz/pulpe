@@ -8,7 +8,7 @@ import { defineConfig } from 'vitest/config';
  *
  * Vitest defaults a test to 5 s. That was comfortable while the specs ran
  * through JIT, but they now compile ahead of time and instantiate components for
- * real, and `pnpm test:unit` runs four packages' suites at once. A spec that
+ * real, and `pnpm test` runs four packages' suites at once. A spec that
  * rebuilds the TestBed around a heavy component then lands near the limit and
  * fails on timing rather than on behaviour.
  */

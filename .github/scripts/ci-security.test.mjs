@@ -261,11 +261,9 @@ const runTestedTreeRecord = ({ mainMoved = false, apiFails = false } = {}) => {
         BASE_SHA: "0".repeat(40),
         HEAD_REF: "fix/fixture",
         HEAD_SHA: head,
-        MERGE_SHA: merge,
         PR_NUMBER: "1",
         RUN_ID: "2",
         RUN_ATTEMPT: "1",
-        ROUTING: '{"decision":"full"}',
         FIXTURE_MAIN_SHA: currentMain,
         FIXTURE_API_FAILS: String(apiFails),
       },
@@ -298,7 +296,6 @@ test("tested-tree proof records the actual merge parent, not stale PR metadata",
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.evidence.base_sha, result.base);
   assert.equal(result.evidence.head_sha, result.head);
-  assert.equal(result.evidence.merge_sha, result.merge);
   assert.equal(result.evidence.tree_sha, result.tree);
 });
 
