@@ -65,6 +65,7 @@ describe('StaleRateNotifier', () => {
     expect(snackBarOpen).toHaveBeenCalledWith(
       'common.staleFxRate',
       'common.close',
+      {},
     );
   });
 

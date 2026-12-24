@@ -1,6 +1,6 @@
 import { Service, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { Toasts } from '@core/toasts/toasts';
 import { TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 import type {
@@ -19,7 +19,7 @@ type TemplateUsageBudgets = TemplateUsageResponse['data']['budgets'];
 @Service({ autoProvided: false })
 export class BudgetTemplatesDialogService {
   readonly #dialog = inject(MatDialog);
-  readonly #snackBar = inject(MatSnackBar);
+  readonly #toasts = inject(Toasts);
   readonly #transloco = inject(TranslocoService);
 
   async openDeleteConfirmation(templateName: string): Promise<boolean> {
@@ -73,32 +73,24 @@ export class BudgetTemplatesDialogService {
   }
 
   notifyTemplateDeleted(): void {
-    this.#snackBar.open(
-      this.#transloco.translate('template.deleted'),
-      undefined,
-      { duration: 3000 },
-    );
+    this.#toasts.show(this.#transloco.translate('template.deleted'), {
+      action: null,
+      duration: 3000,
+    });
   }
 
   notifyTemplateDeleteError(): void {
-    this.#snackBar.open(
-      this.#transloco.translate('template.deleteCheckError'),
-      this.#transloco.translate('common.close'),
-    );
+    this.#toasts.show(this.#transloco.translate('template.deleteCheckError'));
   }
 
   notifyVerificationError(): void {
-    this.#snackBar.open(
+    this.#toasts.show(
       this.#transloco.translate('template.verificationCheckError'),
-      this.#transloco.translate('common.close'),
     );
   }
 
   notifyMutationError(): void {
-    this.#snackBar.open(
-      this.#transloco.translate('template.saveError'),
-      this.#transloco.translate('common.close'),
-    );
+    this.#toasts.show(this.#transloco.translate('template.saveError'));
   }
 
   notifyMutationSuccess(
@@ -106,7 +98,7 @@ export class BudgetTemplatesDialogService {
     propagation: TemplateLinesPropagationSummary | null,
   ): void {
     const message = this.#buildSuccessMessage(baseKey, propagation);
-    this.#snackBar.open(message, undefined, { duration: 4000 });
+    this.#toasts.show(message, { action: null, duration: 4000 });
   }
 
   #buildSuccessMessage(

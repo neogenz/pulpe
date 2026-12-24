@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { Toasts } from '@core/toasts/toasts';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 import type { McpConnection } from 'pulpe-shared';
@@ -105,7 +105,7 @@ import { ConnectionSetup } from './connection-setup';
 export default class Connections {
   protected readonly store = inject(ConnectionsStore);
   readonly #dialog = inject(MatDialog);
-  readonly #snackBar = inject(MatSnackBar);
+  readonly #toasts = inject(Toasts);
   readonly #transloco = inject(TranslocoService);
 
   protected readonly loadActivity = (connectionId: string, limit: number) =>
@@ -130,13 +130,12 @@ export default class Connections {
     if ((await firstValueFrom(dialogRef.afterClosed())) !== true) return;
 
     const failure = await this.store.revoke(connection.id);
-    this.#snackBar.open(
+    this.#toasts.show(
       this.#transloco.translate(
         failure ?? 'settings.connections.revokeSuccess',
         { client: connection.clientName },
       ),
-      undefined,
-      { duration: 4000 },
+      { action: null, duration: 4000 },
     );
   }
 }

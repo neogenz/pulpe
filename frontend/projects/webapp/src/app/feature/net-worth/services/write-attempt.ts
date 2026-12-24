@@ -1,7 +1,5 @@
 import { inject } from '@angular/core';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { TranslocoService } from '@jsverse/transloco';
-import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
+import { Toasts } from '@core/toasts/toasts';
 
 /**
  * Returns a runner for the page's writes: a refused write shows in a snackbar
@@ -11,18 +9,13 @@ import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 export function injectWriteAttempt(): (
   write: () => Promise<void>,
 ) => Promise<boolean> {
-  const snackBar = inject(MatSnackBar);
-  const transloco = inject(TranslocoService);
-  const errorLocalizer = inject(ApiErrorLocalizer);
+  const toasts = inject(Toasts);
   return async (write) => {
     try {
       await write();
       return true;
     } catch (error) {
-      const message = errorLocalizer.localizeApiError(error);
-      snackBar.open(message, transloco.translate('common.close'), {
-        panelClass: ['pulpe-snackbar-error'],
-      });
+      toasts.error(error);
       return false;
     }
   };

@@ -8,7 +8,7 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { Toasts } from '@core/toasts/toasts';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { ANALYTICS_EVENTS } from 'pulpe-shared';
 
@@ -237,7 +237,7 @@ export class FeedbackDialog {
   readonly #dialogRef = inject(MatDialogRef<FeedbackDialog>);
   readonly #feedbackPrompt = inject(FeedbackPrompt);
   readonly #postHog = inject(PostHogService);
-  readonly #snackBar = inject(MatSnackBar);
+  readonly #toasts = inject(Toasts);
   readonly #transloco = inject(TranslocoService);
   readonly #properties = {
     source: 'automatic',
@@ -334,7 +334,8 @@ export class FeedbackDialog {
       ),
     });
     this.#dialogRef.close();
-    this.#snackBar.open(this.#transloco.translate('feedback.thanks'), 'OK', {
+    this.#toasts.show(this.#transloco.translate('feedback.thanks'), {
+      action: 'OK',
       duration: 4000,
     });
   }

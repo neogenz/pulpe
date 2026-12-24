@@ -5,7 +5,7 @@ import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { LoadingButton } from '@ui/loading-button/loading-button';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { Toasts } from '@core/toasts/toasts';
 import { firstValueFrom } from 'rxjs';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
@@ -105,7 +105,7 @@ export class VerifyRecoveryKeyDialog {
   readonly #encryptionApi = inject(EncryptionApi);
   readonly #apiErrorLocalizer = inject(ApiErrorLocalizer);
   readonly #transloco = inject(TranslocoService);
-  readonly #snackBar = inject(MatSnackBar);
+  readonly #toasts = inject(Toasts);
 
   protected readonly verifyRecoveryForm = new FormGroup({
     recoveryKey: new FormControl('', {
@@ -139,12 +139,9 @@ export class VerifyRecoveryKeyDialog {
 
     try {
       await firstValueFrom(this.#encryptionApi.verifyRecoveryKey$(recoveryKey));
-      this.#snackBar.open(
+      this.#toasts.show(
         this.#transloco.translate('settings.verifyRecoveryKeySuccess'),
-        'OK',
-        {
-          duration: 4000,
-        },
+        { action: 'OK', duration: 4000 },
       );
       this.#dialogRef.close(true);
     } catch (error) {

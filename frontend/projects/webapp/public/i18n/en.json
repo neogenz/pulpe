@@ -1008,7 +1008,6 @@
     "undoPartialFailure": "{{ count }} undos failed — those lines stay saved",
     "undoError": "Can't undo — the planned item stays checked",
     "undoTransactionError": "Can't undo — the line stays saved",
-    "close": "Close",
     "historyTitle": "History",
     "historySubtitle": "Income, expenses and savings — the current month isn't over",
     "historyEmptyTitle": "No history yet",

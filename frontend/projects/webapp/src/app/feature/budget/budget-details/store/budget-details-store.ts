@@ -911,7 +911,7 @@ export class BudgetDetailsStore {
       for (const key of BUDGET_DETAIL_INVALIDATION_KEYS) {
         this.#budgetApi.cache.invalidate(key);
       }
-      return { status: 'importedWithWarning', message };
+      return { status: 'importedWithWarning', warning: message };
     }
     return { status: 'failed', message, code };
   }

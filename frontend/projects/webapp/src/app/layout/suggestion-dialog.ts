@@ -7,7 +7,7 @@ import {
 } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { Toasts } from '@core/toasts/toasts';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   ANALYTICS_EVENTS,
@@ -126,7 +126,7 @@ export class SuggestionDialog {
   readonly #dialogRef = inject(MatDialogRef<SuggestionDialog>);
   readonly #api = inject(SuggestionApi);
   readonly #postHog = inject(PostHogService);
-  readonly #snackBar = inject(MatSnackBar);
+  readonly #toasts = inject(Toasts);
   readonly #transloco = inject(TranslocoService);
   readonly #screen = inject<SuggestionDialogData>(MAT_DIALOG_DATA).screen;
 
@@ -197,11 +197,9 @@ export class SuggestionDialog {
       category ? { category } : {},
     );
     this.#dialogRef.close();
-    this.#snackBar.open(
-      this.#transloco.translate('suggestion.sent'),
-      this.#transloco.translate('common.close'),
-      { duration: 6000 },
-    );
+    this.#toasts.show(this.#transloco.translate('suggestion.sent'), {
+      duration: 6000,
+    });
   }
 
   #errorKey(error: unknown): string {

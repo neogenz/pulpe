@@ -274,6 +274,7 @@ describe('SettingsPage', () => {
       expect(mockSnackBar.open).toHaveBeenCalledWith(
         'Erreur réseau — vérifie ta connexion',
         'OK',
+        {},
       );
     });
 
@@ -285,6 +286,7 @@ describe('SettingsPage', () => {
       expect(mockSnackBar.open).toHaveBeenCalledWith(
         'Ton compte est déjà programmé pour suppression',
         'OK',
+        {},
       );
     });
 
@@ -296,6 +298,7 @@ describe('SettingsPage', () => {
       expect(mockSnackBar.open).toHaveBeenCalledWith(
         'La suppression a échoué — réessaie plus tard',
         'OK',
+        {},
       );
     });
   });

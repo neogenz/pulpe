@@ -1,4 +1,4 @@
-import type { MatSnackBar } from '@angular/material/snack-bar';
+import type { Toasts } from '@core/toasts/toasts';
 import type { TranslocoService } from '@jsverse/transloco';
 import type {
   BudgetLine,
@@ -65,26 +65,27 @@ export async function submitSpreadWithRetry(
   create: (
     value: BudgetLineSpreadCreate,
   ) => Promise<MutationOutcome<BudgetLineSpreadResponse['data']>>,
-  snackBar: MatSnackBar,
+  toasts: Toasts,
   transloco: TranslocoService,
 ): Promise<void> {
   const outcome = await create(value);
   if (outcome.data) {
-    snackBar.open(
-      computeSpreadSnackbarMessage(outcome.data, transloco),
-      transloco.translate('common.close'),
-    );
+    toasts.show(computeSpreadSnackbarMessage(outcome.data, transloco));
     return;
   }
 
-  const ref = snackBar.open(
+  const ref = toasts.show(
     outcome.error ?? transloco.translate('budgetLine.spread.error'),
-    transloco.translate(outcome.retryable ? 'common.retry' : 'common.close'),
-    { duration: 8000 },
+    {
+      action: transloco.translate(
+        outcome.retryable ? 'common.retry' : 'common.close',
+      ),
+      duration: 8000,
+    },
   );
   if (!outcome.retryable) return;
   ref.onAction().subscribe(() => {
-    void submitSpreadWithRetry(value, create, snackBar, transloco);
+    void submitSpreadWithRetry(value, create, toasts, transloco);
   });
 }
 
@@ -120,26 +121,27 @@ export async function submitSavingsWithdrawalWithRetry(
   create: (
     value: BudgetLineSavingsWithdrawalCreate,
   ) => Promise<MutationOutcome<BudgetLineSavingsWithdrawalResponse['data']>>,
-  snackBar: MatSnackBar,
+  toasts: Toasts,
   transloco: TranslocoService,
 ): Promise<void> {
   const outcome = await create(value);
   if (outcome.data) {
-    snackBar.open(
-      transloco.translate('budget.savingsWithdrawal.success'),
-      transloco.translate('common.close'),
-    );
+    toasts.show(transloco.translate('budget.savingsWithdrawal.success'));
     return;
   }
 
-  const ref = snackBar.open(
+  const ref = toasts.show(
     outcome.error ?? transloco.translate('budget.savingsWithdrawal.error'),
-    transloco.translate(outcome.retryable ? 'common.retry' : 'common.close'),
-    { duration: 8000 },
+    {
+      action: transloco.translate(
+        outcome.retryable ? 'common.retry' : 'common.close',
+      ),
+      duration: 8000,
+    },
   );
   if (!outcome.retryable) return;
   ref.onAction().subscribe(() => {
-    void submitSavingsWithdrawalWithRetry(value, create, snackBar, transloco);
+    void submitSavingsWithdrawalWithRetry(value, create, toasts, transloco);
   });
 }
 
@@ -187,19 +189,5 @@ export function computeTransactionSnackbarMessage(
 
   return transloco.translate('budget.snackbar.transactionChecked', {
     amount: formatAppCurrency(Math.abs(transaction.amount), currency),
-  });
-}
-
-/**
- * A refused mutation surfaces here, never on the page-level error signal: the
- * budget stays on screen and the server's own reason is what the user reads.
- */
-export function openMutationErrorSnackbar(
-  message: string,
-  snackBar: MatSnackBar,
-  transloco: TranslocoService,
-): void {
-  snackBar.open(message, transloco.translate('common.close'), {
-    panelClass: ['pulpe-snackbar-error'],
   });
 }

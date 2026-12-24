@@ -1008,7 +1008,6 @@
     "undoPartialFailure": "{{ count }} konnten nicht rückgängig gemacht werden — diese Zeilen bleiben gespeichert",
     "undoError": "Rückgängig geht nicht — der Planposten bleibt abgehakt",
     "undoTransactionError": "Rückgängig geht nicht — die Zeile bleibt gespeichert",
-    "close": "Schliessen",
     "historyTitle": "Verlauf",
     "historySubtitle": "Einnahmen, Ausgaben und Sparen — der laufende Monat ist noch nicht zu Ende",
     "historyEmptyTitle": "Noch kein Verlauf",

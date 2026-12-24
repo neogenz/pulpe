@@ -12,14 +12,13 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { Toasts } from '@core/toasts/toasts';
 import { MAT_DATE_FORMATS } from '@angular/material/core';
 import { startOfMonth, setMonth, setYear } from 'date-fns';
 import { TemplatesList } from './templates-list';
 import { type TemplateViewModel } from './template-view-model';
 import { TemplateDetailsDialog } from './template-details-dialog';
 import { TemplateStore } from './services/template-store';
-import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   getDateDisplayFormats,
@@ -188,8 +187,7 @@ export class CreateBudgetDialogComponent {
   readonly #dialogRef = inject(MatDialogRef<CreateBudgetDialogComponent>);
   readonly #formBuilder = inject(FormBuilder);
   readonly #dialog = inject(MatDialog);
-  readonly #snackBar = inject(MatSnackBar);
-  readonly #apiErrorLocalizer = inject(ApiErrorLocalizer);
+  readonly #toasts = inject(Toasts);
   readonly #transloco = inject(TranslocoService);
   readonly #userSettingsStore = inject(UserSettingsStore);
   protected readonly templateStore = inject(TemplateStore);
@@ -311,25 +309,13 @@ export class CreateBudgetDialogComponent {
     if (result !== undefined) {
       this.#dialogRef.close({ success: true, data: formData });
 
-      this.#snackBar.open(
-        this.#transloco.translate('budget.created'),
-        this.#transloco.translate('common.close'),
-        {
-          panelClass: ['!bg-primary', '!text-on-primary'],
-        },
-      );
+      this.#toasts.show(this.#transloco.translate('budget.created'), {
+        panelClass: ['!bg-primary', '!text-on-primary'],
+      });
     } else {
-      const error = this.templateStore.createBudgetError();
-      const errorMessage = this.#apiErrorLocalizer.localizeApiError(error);
-
-      this.#snackBar.open(
-        errorMessage,
-        this.#transloco.translate('common.close'),
-        {
-          duration: 8000,
-          panelClass: ['pulpe-snackbar-error'],
-        },
-      );
+      this.#toasts.error(this.templateStore.createBudgetError(), {
+        duration: 8000,
+      });
     }
   }
 }

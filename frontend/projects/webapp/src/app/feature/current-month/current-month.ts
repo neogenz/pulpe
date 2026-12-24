@@ -13,7 +13,7 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { TOP_TOAST, Toasts } from '@core/toasts/toasts';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
@@ -581,7 +581,7 @@ export default class Dashboard {
   readonly #destroyRef = inject(DestroyRef);
   readonly #addTransactionDialog = inject(AddTransactionDialogService);
   readonly #router = inject(Router);
-  readonly #snackBar = inject(MatSnackBar);
+  readonly #toasts = inject(Toasts);
   readonly #transloco = inject(TranslocoService);
   readonly #storage = inject(StorageService);
   readonly #dialog = inject(MatDialog);
@@ -852,24 +852,22 @@ export default class Dashboard {
     this.#undoableActions = [...this.#undoableActions, action];
     const actions = this.#undoableActions;
 
-    const ref = this.#snackBar.open(
-      this.#undoWindowMessage(actions),
+    const ref = this.#toasts.show(this.#undoWindowMessage(actions), {
       // The action reverts everything in the window, and a bare "Annuler"
-      // beside "2 prévisions pointées" reads as undoing the tap that opened
-      // the toast. A user correcting their second tap lost their first, and
-      // had to find it again in a list they may have to scroll or leave the
-      // page to reach. The label says its scope once there is more than one.
-      actions.length === 1
-        ? this.#transloco.translate('common.undo')
-        : this.#transloco.translate('currentMonth.undoAll', {
-            count: actions.length,
-          }),
-      {
-        duration: UNDO_WINDOW_MS,
-        politeness: 'polite',
-        panelClass: NAMED_TOAST_PANEL_CLASS,
-      },
-    );
+      action:
+        // beside "2 prévisions pointées" reads as undoing the tap that opened
+        // the toast. A user correcting their second tap lost their first, and
+        // had to find it again in a list they may have to scroll or leave the
+        // page to reach. The label says its scope once there is more than one.
+        actions.length === 1
+          ? this.#transloco.translate('common.undo')
+          : this.#transloco.translate('currentMonth.undoAll', {
+              count: actions.length,
+            }),
+      duration: UNDO_WINDOW_MS,
+      politeness: 'polite',
+      panelClass: NAMED_TOAST_PANEL_CLASS,
+    });
     ref.onAction().subscribe(() => {
       this.#closeUndoWindow();
       void this.#undoActions(actions);
@@ -994,15 +992,9 @@ export default class Dashboard {
   // have the server refuse the next, and the first was silently unreversible.
   // Settling rather than merely closing is what retires the glossaries, because
   // at that point the check really is a fact.
-  #notify(message: string, verticalPosition?: 'top' | 'bottom'): void {
+  #notify(message: string, options?: typeof TOP_TOAST): void {
     this.#settleUndoWindow();
-    this.#snackBar.open(
-      message,
-      this.#transloco.translate('currentMonth.close'),
-      verticalPosition === 'top'
-        ? { verticalPosition, panelClass: 'pulpe-snackbar-top' }
-        : {},
-    );
+    this.#toasts.show(message, options);
   }
 
   // The month is the one loaded when it opens. A refresh of that month moves
@@ -1038,13 +1030,13 @@ export default class Dashboard {
             ? this.store.checkTransaction(id)
             : this.store.checkBudgetLine(id));
           // Top, so the toast stays clear of the full-height dialog's actions.
-          if (refusal) this.#notify(refusal, 'top');
+          if (refusal) this.#notify(refusal, TOP_TOAST);
         },
         uncheckItem: async ({ source, id }) => {
           const refusal = await (source === 'transaction'
             ? this.store.uncheckTransaction(id)
             : this.store.uncheckBudgetLine(id));
-          if (refusal) this.#notify(refusal, 'top');
+          if (refusal) this.#notify(refusal, TOP_TOAST);
         },
         currency: this.currency,
         budgetId,
@@ -1068,7 +1060,7 @@ export default class Dashboard {
     if (this.store.dashboardData()?.budget?.id !== budgetId) {
       this.#notify(
         this.#transloco.translate('currentMonth.addTransactionNoBudget'),
-        'top',
+        TOP_TOAST,
       );
       return false;
     }
@@ -1085,7 +1077,7 @@ export default class Dashboard {
     );
     if ('reason' in outcome) {
       // Keep the retry and Back actions reachable inside the full-height dialog.
-      this.#notify(outcome.reason, 'top');
+      this.#notify(outcome.reason, TOP_TOAST);
       return false;
     }
     this.#firstTransactionTracker.recordCreated(

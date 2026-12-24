@@ -13,7 +13,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, type MatDialogConfig } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { Toasts } from '@core/toasts/toasts';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router, Scroll } from '@angular/router';
@@ -218,7 +218,7 @@ export default class BudgetListPage {
   readonly #dialog = inject(MatDialog);
   readonly #router = inject(Router);
   readonly #breakpointObserver = inject(BreakpointObserver);
-  readonly #snackBar = inject(MatSnackBar);
+  readonly #toasts = inject(Toasts);
   readonly #logger = inject(Logger);
   readonly #loadingIndicator = inject(LoadingIndicator);
   readonly #excelExportService = inject(ExcelExportService);
@@ -374,13 +374,9 @@ export default class BudgetListPage {
         : []),
     ];
 
-    this.#snackBar.open(
-      messages.join(' · '),
-      this.#transloco.translate('common.close'),
-      {
-        panelClass: ['!bg-primary', '!text-on-primary'],
-      },
-    );
+    this.#toasts.show(messages.join(' · '), {
+      panelClass: ['!bg-primary', '!text-on-primary'],
+    });
   }
 
   onTabChange(selectedIndex: number): void {
@@ -441,17 +437,12 @@ export default class BudgetListPage {
     try {
       const data = await this.state.exportAllBudgets();
       await options.download(data);
-      this.#snackBar.open(
-        this.#transloco.translate(options.successKey),
-        this.#transloco.translate('common.close'),
-        { duration: 3000 },
-      );
+      this.#toasts.show(this.#transloco.translate(options.successKey), {
+        duration: 3000,
+      });
     } catch (error) {
       this.#logger.error('Export failed', error);
-      this.#snackBar.open(
-        this.#transloco.translate(options.errorKey),
-        this.#transloco.translate('common.close'),
-      );
+      this.#toasts.show(this.#transloco.translate(options.errorKey));
     } finally {
       options.isLoadingSignal.set(false);
       this.#loadingIndicator.setLoading(false);

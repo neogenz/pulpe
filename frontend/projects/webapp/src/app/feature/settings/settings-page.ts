@@ -17,7 +17,7 @@ import {
   type MatSelectChange,
   MatSelectModule,
 } from '@angular/material/select';
-import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { Toasts } from '@core/toasts/toasts';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { TranslocoService, TranslocoPipe } from '@jsverse/transloco';
@@ -66,7 +66,6 @@ import { SettingsDialogService } from './settings-dialog.service';
     LoadingButton,
     MatSelectModule,
     MatSlideToggleModule,
-    MatSnackBarModule,
     LanguageSelector,
     TranslocoPipe,
   ],
@@ -510,7 +509,7 @@ import { SettingsDialogService } from './settings-dialog.service';
 export default class SettingsPage {
   readonly #logger = inject(Logger);
   readonly #userSettingsStore = inject(UserSettingsStore);
-  readonly #snackBar = inject(MatSnackBar);
+  readonly #toasts = inject(Toasts);
   readonly #dialog = inject(MatDialog);
   readonly #router = inject(Router);
   readonly #authSession = inject(AuthSessionService);
@@ -610,7 +609,8 @@ export default class SettingsPage {
   }
 
   #notifySaved(messageKey: string, duration: number): void {
-    this.#snackBar.open(this.#transloco.translate(messageKey), 'OK', {
+    this.#toasts.show(this.#transloco.translate(messageKey), {
+      action: 'OK',
       duration,
     });
   }
@@ -667,15 +667,12 @@ export default class SettingsPage {
               symbol: CURRENCY_METADATA[newCurrency].symbol,
             })
           : this.#transloco.translate('settings.saveSuccess');
-      this.#snackBar.open(saveMessage, 'OK', {
-        duration: 3000,
-      });
+      this.#toasts.show(saveMessage, { action: 'OK', duration: 3000 });
     } catch (error) {
       this.#logger.error('Failed to save settings', error);
-      this.#snackBar.open(
-        this.#transloco.translate('settings.saveError'),
-        'OK',
-      );
+      this.#toasts.show(this.#transloco.translate('settings.saveError'), {
+        action: 'OK',
+      });
     } finally {
       this.isSaving.set(false);
     }
@@ -720,13 +717,10 @@ export default class SettingsPage {
     const changed = await firstValueFrom(dialogRef.afterClosed());
     if (!changed) return;
 
-    this.#snackBar.open(
-      this.#transloco.translate('settings.passwordChanged'),
-      'OK',
-      {
-        duration: 3000,
-      },
-    );
+    this.#toasts.show(this.#transloco.translate('settings.passwordChanged'), {
+      action: 'OK',
+      duration: 3000,
+    });
   }
 
   async onChangePin(): Promise<void> {
@@ -753,16 +747,13 @@ export default class SettingsPage {
       await firstValueFrom(recoveryRef.afterClosed());
     }
 
-    this.#snackBar.open(
+    this.#toasts.show(
       this.#transloco.translate(
         result.recoveryKey
           ? 'settings.pinChanged'
           : 'settings.pinChangedNoRecovery',
       ),
-      'OK',
-      {
-        duration: result.recoveryKey ? 3000 : 6000,
-      },
+      { action: 'OK', duration: result.recoveryKey ? 3000 : 6000 },
     );
   }
 
@@ -803,7 +794,7 @@ export default class SettingsPage {
           'settings.alreadyScheduledForDeletion',
         other: 'settings.deleteError',
       });
-      this.#snackBar.open(message, 'OK');
+      this.#toasts.show(message, { action: 'OK' });
       return;
     }
 
@@ -840,19 +831,16 @@ export default class SettingsPage {
 
       const confirmed = await firstValueFrom(dialogRef.afterClosed());
       if (confirmed) {
-        this.#snackBar.open(
+        this.#toasts.show(
           this.#transloco.translate('settings.newRecoveryKeySaved'),
-          'OK',
-          {
-            duration: 3000,
-          },
+          { action: 'OK', duration: 3000 },
         );
       }
     } catch (error) {
       this.#logger.error('Failed to generate recovery key', error);
-      this.#snackBar.open(
+      this.#toasts.show(
         this.#transloco.translate('settings.generateKeyError'),
-        'OK',
+        { action: 'OK' },
       );
     } finally {
       this.isGeneratingRecoveryKey.set(false);

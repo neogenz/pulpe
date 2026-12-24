@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Subject } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
-import type { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslocoService } from '@jsverse/transloco';
 import type {
   BudgetLine,
   BudgetLineSpreadCreate,
   Transaction,
 } from 'pulpe-shared';
+import type { Toasts } from '@core/toasts/toasts';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import {
   computeEnvelopeSnackbarMessage,
@@ -292,36 +292,35 @@ describe('submitSpreadWithRetry', () => {
 
   it('submits once and shows the occurrences toast on success', async () => {
     const transloco = createMockTransloco();
-    const open = vi
+    const show = vi
       .fn()
       .mockReturnValue({ onAction: () => new Subject<void>() });
-    const snackBar = { open } as unknown as MatSnackBar;
+    const toasts = { show } as unknown as Toasts;
     const create = vi.fn().mockResolvedValue({
       data: { lines: [{}], createdBudgets: [], skippedMonths: [] },
     });
 
-    await submitSpreadWithRetry(spreadValue, create, snackBar, transloco);
+    await submitSpreadWithRetry(spreadValue, create, toasts, transloco);
 
     expect(create).toHaveBeenCalledTimes(1);
     expect(create).toHaveBeenCalledWith(spreadValue);
-    expect(open).toHaveBeenCalledTimes(1);
+    expect(show).toHaveBeenCalledTimes(1);
   });
 
   it('offers a retry that re-submits the SAME DTO (same spreadGroupId) on failure', async () => {
     const transloco = createMockTransloco();
     const action$ = new Subject<void>();
-    const open = vi.fn().mockReturnValue({ onAction: () => action$ });
-    const snackBar = { open } as unknown as MatSnackBar;
+    const show = vi.fn().mockReturnValue({ onAction: () => action$ });
+    const toasts = { show } as unknown as Toasts;
     const create = vi.fn().mockResolvedValue({ retryable: true });
 
-    await submitSpreadWithRetry(spreadValue, create, snackBar, transloco);
+    await submitSpreadWithRetry(spreadValue, create, toasts, transloco);
 
     expect(create).toHaveBeenCalledTimes(1);
-    expect(open).toHaveBeenLastCalledWith(
-      'budgetLine.spread.error',
-      'common.retry',
-      expect.objectContaining({ duration: 8000 }),
-    );
+    expect(show).toHaveBeenLastCalledWith('budgetLine.spread.error', {
+      action: 'common.retry',
+      duration: 8000,
+    });
 
     // User taps "Réessayer" → the SAME value (hence the same spreadGroupId) is
     // resubmitted, so the server replays instead of creating a duplicate.
@@ -336,19 +335,18 @@ describe('submitSpreadWithRetry', () => {
   it('carries the server motive and closes instead of retrying a refusal', async () => {
     const transloco = createMockTransloco();
     const action$ = new Subject<void>();
-    const open = vi.fn().mockReturnValue({ onAction: () => action$ });
-    const snackBar = { open } as unknown as MatSnackBar;
+    const show = vi.fn().mockReturnValue({ onAction: () => action$ });
+    const toasts = { show } as unknown as Toasts;
     const create = vi.fn().mockResolvedValue({
       error: "Cette épargne dépasse l'horizon de ton objectif",
       retryable: false,
     });
 
-    await submitSpreadWithRetry(spreadValue, create, snackBar, transloco);
+    await submitSpreadWithRetry(spreadValue, create, toasts, transloco);
 
-    expect(open).toHaveBeenLastCalledWith(
+    expect(show).toHaveBeenLastCalledWith(
       "Cette épargne dépasse l'horizon de ton objectif",
-      'common.close',
-      expect.objectContaining({ duration: 8000 }),
+      { action: 'common.close', duration: 8000 },
     );
 
     action$.next();

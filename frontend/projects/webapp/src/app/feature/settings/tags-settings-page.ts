@@ -3,7 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { Toasts } from '@core/toasts/toasts';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { type Tag } from 'pulpe-shared';
 import { TagStore } from '@core/tag';
@@ -154,7 +154,7 @@ export default class TagsSettingsPage {
   protected readonly store = inject(TagStore);
   readonly #dialog = inject(MatDialog);
   readonly #dialogs = inject(SettingsDialogService);
-  readonly #snackBar = inject(MatSnackBar);
+  readonly #toasts = inject(Toasts);
   readonly #transloco = inject(TranslocoService);
 
   protected readonly tagCount = computed(
@@ -183,12 +183,14 @@ export default class TagsSettingsPage {
     if (!(await this.#dialogs.confirmTagDeletion(tag.name))) return;
 
     const failure = await this.store.deleteTag(tag.id);
-    this.#snackBar.open(
-      failure ?? this.#transloco.translate('settings.tags.deleteSuccess'),
-      this.#transloco.translate('common.close'),
+    if (failure) {
+      this.#toasts.error(failure, { duration: 4000 });
+      return;
+    }
+    this.#toasts.show(
+      this.#transloco.translate('settings.tags.deleteSuccess'),
       {
         duration: 4000,
-        panelClass: failure ? ['pulpe-snackbar-error'] : [],
       },
     );
   }

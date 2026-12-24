@@ -214,7 +214,7 @@ describe('TransactionImportDialog', () => {
   it('should close with the warning when the Réels exist but balances lag', async () => {
     const outcome: TransactionImportOutcome = {
       status: 'importedWithWarning',
-      message: 'recharge la page',
+      warning: 'recharge la page',
     };
     importTransactions.mockResolvedValue(outcome);
     await component.selectFile(statementFile());

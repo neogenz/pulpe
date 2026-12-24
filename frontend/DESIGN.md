@@ -188,7 +188,7 @@ Le mouvement est un jeton, pas une valeur locale. Les durées sont `--pulpe-moti
 
 - **Listes :** une ligne qui apparaît ou disparaît sur place utilise `animate.enter` / `animate.leave` avec `pulpe-item-enter` et `pulpe-item-leave`. `pulpe-item-collapse` (carte qui replie sa hauteur à la sortie) et `pulpe-item-expand` (entrée) font glisser les voisines ; `pulpe-list-settling` coupe ces animations pendant le premier rendu d'une liste.
 - **Pages :** le changement de route est un fondu enchaîné par View Transition, limité au contenu : `pulpe-page` pour `main[data-testid="page-content"]` et `pulpe-entry` pour la carte d'entrée. L'ancienne page sort avant que la nouvelle ne monte, sans superposition ; la toolbar et la navigation restent immobiles.
-- **Snackbar d'erreur :** `pulpe-snackbar-error` colore le snackbar avec les jetons `error-container` via `mat.snack-bar-overrides`.
+- **Snackbar d'erreur :** `Toasts.error()` pose `pulpe-snackbar-error`, qui colore le snackbar avec les jetons `error-container` via `mat.snack-bar-overrides`.
 
 ### Named Rules
 

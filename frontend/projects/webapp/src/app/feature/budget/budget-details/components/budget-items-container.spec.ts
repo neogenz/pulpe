@@ -746,6 +746,7 @@ describe('BudgetItemsContainer — orchestration', () => {
     expect(mockSnackBar.open).toHaveBeenCalledWith(
       expect.stringContaining('septembre 2026'),
       expect.anything(),
+      {},
     );
   });
 });
@@ -952,6 +953,7 @@ describe('BudgetItemsContainer — editing a transaction (PUL-329)', () => {
     expect(mockSnackBar.open).toHaveBeenCalledWith(
       'Modification enregistrée',
       'Fermer',
+      {},
     );
   });
 

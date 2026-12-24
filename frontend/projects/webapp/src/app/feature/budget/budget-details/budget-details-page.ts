@@ -15,7 +15,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { TOP_TOAST, Toasts } from '@core/toasts/toasts';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { trackLoading } from '@core/loading/loading-indicator';
 import { BreadcrumbState } from '@core/shell/breadcrumb-state';
@@ -30,7 +30,6 @@ import { BudgetItemsContainer } from './components/budget-items-container';
 import { BudgetDetailsDialogService } from './budget-details-dialog.service';
 import { TransactionImportApi } from './transaction-import/transaction-import-api';
 import {
-  openMutationErrorSnackbar,
   spreadCreateEcho,
   submitSavingsWithdrawalWithRetry,
   submitSpreadWithRetry,
@@ -76,7 +75,7 @@ export default class BudgetDetailsPage {
   readonly #breadcrumbState = inject(BreadcrumbState);
   readonly #destroyRef = inject(DestroyRef);
   readonly #dialogService = inject(BudgetDetailsDialogService);
-  readonly #snackBar = inject(MatSnackBar);
+  readonly #toasts = inject(Toasts);
   readonly #transloco = inject(TranslocoService);
   readonly #reconcileAccountsDialog = inject(ReconcileAccountsDialogService);
   readonly #breakpoints = inject(BreakpointObserver);
@@ -148,11 +147,7 @@ export default class BudgetDetailsPage {
         ? this.store.toggleTransactionCheck(id)
         : this.store.toggleCheck(id));
       if (outcome.status === 'failed') {
-        openMutationErrorSnackbar(
-          outcome.reason,
-          this.#snackBar,
-          this.#transloco,
-        );
+        this.#toasts.error(outcome.reason);
       }
     };
     void this.#reconcileAccountsDialog.open(
@@ -194,10 +189,9 @@ export default class BudgetDetailsPage {
               checkedAt: now.toISOString(),
             }),
           );
-          this.#snackBar.open(
+          this.#toasts.show(
             error ?? this.#transloco.translate('budget.transactionAdded'),
-            this.#transloco.translate('common.close'),
-            { verticalPosition: 'top', panelClass: 'pulpe-snackbar-top' },
+            TOP_TOAST,
           );
           return error === null;
         },
@@ -251,11 +245,9 @@ export default class BudgetDetailsPage {
         this.#notifyMonthDeleteError();
         return;
       }
-      this.#snackBar.open(
-        this.#transloco.translate('budget.monthDeleted'),
-        this.#transloco.translate('common.close'),
-        { duration: 3000 },
-      );
+      this.#toasts.show(this.#transloco.translate('budget.monthDeleted'), {
+        duration: 3000,
+      });
     } finally {
       this.#isDeletingMonth = false;
     }
@@ -284,11 +276,7 @@ export default class BudgetDetailsPage {
   }
 
   #notifyMonthDeleteError(): void {
-    openMutationErrorSnackbar(
-      this.#transloco.translate('budget.monthDeleteError'),
-      this.#snackBar,
-      this.#transloco,
-    );
+    this.#toasts.error(this.#transloco.translate('budget.monthDeleteError'));
   }
 
   protected async openAddBudgetLineDialog(): Promise<void> {
@@ -312,7 +300,7 @@ export default class BudgetDetailsPage {
               currency: this.userSettingsStore.currency(),
             },
           ),
-        this.#snackBar,
+        this.#toasts,
         this.#transloco,
       );
     } else if (result.mode === 'savingsWithdrawal') {
@@ -320,7 +308,7 @@ export default class BudgetDetailsPage {
     } else {
       const error = await this.store.createBudgetLine(result.value);
       if (error) {
-        openMutationErrorSnackbar(error, this.#snackBar, this.#transloco);
+        this.#toasts.error(error);
       }
     }
   }
@@ -350,7 +338,7 @@ export default class BudgetDetailsPage {
     await submitSavingsWithdrawalWithRetry(
       dto,
       (value) => this.store.createSavingsWithdrawal(value),
-      this.#snackBar,
+      this.#toasts,
       this.#transloco,
     );
   }

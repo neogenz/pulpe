@@ -13,11 +13,11 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { Toasts } from '@core/toasts/toasts';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { getMonthYearDateFormats } from '@core/date/date-display-formats';
 import { UserSettingsStore } from '@core/user-settings';
-import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 import {
   BUDGET_MAX_YEAR,
   BUDGET_MIN_YEAR,
@@ -197,9 +197,8 @@ export class PlanBudgetsDialog {
       MatDialogRef,
     );
   readonly #dialog = inject(MatDialog);
-  readonly #snackBar = inject(MatSnackBar);
+  readonly #toasts = inject(Toasts);
   readonly #apiErrorLocalizer = inject(ApiErrorLocalizer);
-  readonly #transloco = inject(TranslocoService);
   readonly #userSettings = inject(UserSettingsStore);
   protected readonly templateStore = inject(TemplateStore);
   protected readonly currency = this.#userSettings.currency;
@@ -289,11 +288,7 @@ export class PlanBudgetsDialog {
         autoFocus: 'first-tabbable',
       });
     } catch (error) {
-      this.#snackBar.open(
-        this.#apiErrorLocalizer.localizeApiError(error),
-        this.#transloco.translate('common.close'),
-        { duration: 8000, panelClass: ['pulpe-snackbar-error'] },
-      );
+      this.#toasts.error(error, { duration: 8000 });
     }
   }
 

@@ -1,12 +1,12 @@
 import { inject, Service } from '@angular/core';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { Toasts } from '@core/toasts/toasts';
 import { TranslocoService } from '@jsverse/transloco';
 
 import type { SubmitWithConversionOutcome } from './submit-with-conversion';
 
 @Service()
 export class StaleRateNotifier {
-  readonly #snackBar = inject(MatSnackBar);
+  readonly #toasts = inject(Toasts);
   readonly #transloco = inject(TranslocoService);
 
   notify(
@@ -14,9 +14,8 @@ export class StaleRateNotifier {
   ): void {
     if (!outcome.rateInfo?.fromFallback) return;
     const date = outcome.rateInfo.cachedDate ?? '';
-    this.#snackBar.open(
+    this.#toasts.show(
       this.#transloco.translate('common.staleFxRate', { date }),
-      this.#transloco.translate('common.close'),
     );
   }
 }

@@ -23,7 +23,7 @@ import {
 } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { TOP_TOAST, Toasts } from '@core/toasts/toasts';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { cachedMutation } from 'ngx-ziflux';
 import {
@@ -195,7 +195,7 @@ export class ReconcileAccountsDialog {
   readonly #budgetApi = inject(BudgetApi);
   readonly #transactionApi = inject(TransactionApi);
   readonly #storage = inject(StorageService);
-  readonly #snackBar = inject(MatSnackBar);
+  readonly #toasts = inject(Toasts);
   readonly #apiErrorLocalizer = inject(ApiErrorLocalizer);
   readonly #transloco = inject(TranslocoService);
   readonly #userSettings = inject(UserSettingsStore);
@@ -600,11 +600,9 @@ export class ReconcileAccountsDialog {
         await firstValueFrom(this.#transactionApi.toggleCheck$(id));
       }
     } catch (error: unknown) {
-      this.#snackBar.open(
+      this.#toasts.show(
         this.#apiErrorLocalizer.localizeApiError(error),
-        this.#transloco.translate('currentMonth.close'),
-        // Top, so the toast stays clear of the full-height dialog's actions.
-        { verticalPosition: 'top', panelClass: 'pulpe-snackbar-top' },
+        TOP_TOAST,
       );
       return false;
     }
@@ -830,9 +828,8 @@ export class ReconcileAccountsDialog {
       this.#followed.map((asset) => asset.id),
     );
     if (isEmptyPlan(plan) || (await this.#writeLinks.mutate(plan))) return;
-    this.#snackBar.open(
+    this.#toasts.show(
       this.#transloco.translate('currentMonth.reconcile.balancesNotSaved'),
-      this.#transloco.translate('common.close'),
     );
   }
 

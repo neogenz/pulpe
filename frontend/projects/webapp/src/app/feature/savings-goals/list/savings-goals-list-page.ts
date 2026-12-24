@@ -1,9 +1,8 @@
 import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
+import { Toasts } from '@core/toasts/toasts';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { BaseLoading } from '@ui/loading';
 import { StateCard } from '@ui/state-card/state-card';
 import { SavingsGoalStore } from '../services/savings-goals-store';
@@ -110,9 +109,7 @@ import { ListSettleDirective } from '@ui/list-settle';
 export default class SavingsGoalsListPage {
   protected readonly store = inject(SavingsGoalStore);
   readonly #dialogs = inject(SavingsGoalsDialogService);
-  readonly #snackBar = inject(MatSnackBar);
-  readonly #transloco = inject(TranslocoService);
-  readonly #errorLocalizer = inject(ApiErrorLocalizer);
+  readonly #toasts = inject(Toasts);
 
   constructor() {
     this.store.refresh();
@@ -124,14 +121,7 @@ export default class SavingsGoalsListPage {
     try {
       await this.store.addGoal(result);
     } catch (error) {
-      this.#showError(error);
+      this.#toasts.error(error);
     }
-  }
-
-  #showError(error: unknown): void {
-    const message = this.#errorLocalizer.localizeApiError(error);
-    this.#snackBar.open(message, this.#transloco.translate('common.close'), {
-      panelClass: ['pulpe-snackbar-error'],
-    });
   }
 }

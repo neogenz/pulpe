@@ -1008,7 +1008,6 @@
     "undoPartialFailure": "{{ count }} annullamenti non sono riusciti — queste righe restano salvate",
     "undoError": "Non riesco ad annullare — la previsione resta spuntata",
     "undoTransactionError": "Non riesco ad annullare — la riga resta salvata",
-    "close": "Chiudi",
     "historyTitle": "Storico",
     "historySubtitle": "Entrate, spese e risparmio — il mese in corso non è finito",
     "historyEmptyTitle": "Ancora nessuno storico",

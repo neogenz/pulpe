@@ -13,7 +13,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { Toasts } from '@core/toasts/toasts';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom, map } from 'rxjs';
@@ -408,7 +408,7 @@ export default class NetWorthPage {
   readonly #router = inject(Router);
   readonly #route = inject(ActivatedRoute);
   readonly #settings = inject(UserSettingsStore);
-  readonly #snackBar = inject(MatSnackBar);
+  readonly #toasts = inject(Toasts);
   readonly #transloco = inject(TranslocoService);
   protected readonly defaultAccountId = this.#settings.defaultAccountId;
   readonly #attempt = injectWriteAttempt();
@@ -599,13 +599,13 @@ export default class NetWorthPage {
     );
     this.#settings.reload();
     if (!isArchived) return;
-    this.#snackBar
-      .open(
+    this.#toasts
+      .show(
         this.#transloco.translate('netWorth.archivedNotice', {
           name: asset.name,
         }),
-        this.#transloco.translate('common.undo'),
         {
+          action: this.#transloco.translate('common.undo'),
           duration: ARCHIVE_UNDO_MS,
           panelClass: ['ph-no-capture', 'amounts-visible'],
         },

@@ -1008,7 +1008,6 @@
     "undoPartialFailure": "{{ count }} annulations ont échoué — ces lignes restent enregistrées",
     "undoError": "Impossible d'annuler — la prévision reste pointée",
     "undoTransactionError": "Impossible d'annuler — la ligne reste enregistrée",
-    "close": "Fermer",
     "historyTitle": "Historique",
     "historySubtitle": "Revenus, dépenses et épargne — le mois en cours n'est pas fini",
     "historyEmptyTitle": "Pas encore d'historique",

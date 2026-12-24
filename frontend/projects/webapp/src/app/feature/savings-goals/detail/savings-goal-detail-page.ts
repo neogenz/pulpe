@@ -22,7 +22,7 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { Toasts } from '@core/toasts/toasts';
 import { Router } from '@angular/router';
 import { debounceTime, firstValueFrom } from 'rxjs';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
@@ -40,7 +40,6 @@ import {
 } from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
 import { isApiError } from '@core/api/api-error';
-import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { getDateDisplayFormats } from '@core/date/date-display-formats';
 import { ROUTES } from '@core/routing';
 import { UserSettingsStore } from '@core/user-settings';
@@ -765,10 +764,9 @@ export default class SavingsGoalDetailPage {
   readonly #dialog = inject(MatDialog);
   readonly #injector = inject(Injector);
   readonly #router = inject(Router);
-  readonly #snackBar = inject(MatSnackBar);
+  readonly #toasts = inject(Toasts);
   readonly #transloco = inject(TranslocoService);
   readonly #currencyPipe = inject(AppCurrencyPipe);
-  readonly #errorLocalizer = inject(ApiErrorLocalizer);
   protected readonly locale = inject(LOCALE_ID);
   readonly #pageActionBar = inject(PageActionBar);
 
@@ -986,7 +984,7 @@ export default class SavingsGoalDetailPage {
     try {
       lines = await this.store.fetchFutureLines(goalId, targetDate);
     } catch (error) {
-      this.#showLocalizedApiError(error);
+      this.#toasts.error(error);
       return false;
     }
 
@@ -1021,7 +1019,7 @@ export default class SavingsGoalDetailPage {
             error.code ===
               API_ERROR_CODES.SAVINGS_GOAL_RECONCILIATION_REQUIRED);
         if (isApiError(error) && (patch.reconciliation || retryable)) {
-          this.#showLocalizedApiError(error);
+          this.#toasts.error(error);
         } else {
           this.#showError(error);
         }
@@ -1030,7 +1028,7 @@ export default class SavingsGoalDetailPage {
         try {
           lines = await this.store.fetchFutureLines(goalId, targetDate);
         } catch (previewError) {
-          this.#showLocalizedApiError(previewError);
+          this.#toasts.error(previewError);
           return false;
         }
         // The server no longer asks for a decision. Never reinterpret that as
@@ -1054,7 +1052,7 @@ export default class SavingsGoalDetailPage {
         this.goBack();
         return;
       } catch (error) {
-        this.#showLocalizedApiError(error);
+        this.#toasts.error(error);
         if (!isApiError(error)) return;
         if (
           error.code ===
@@ -1128,7 +1126,7 @@ export default class SavingsGoalDetailPage {
     try {
       lines = await this.store.fetchFutureLines(goalId);
     } catch (error) {
-      this.#showLocalizedApiError(error);
+      this.#toasts.error(error);
       return;
     }
     if (lines.length === 0) return;
@@ -1154,17 +1152,16 @@ export default class SavingsGoalDetailPage {
         mode: decision,
         budgetLineIds: lines.map((line) => line.budgetLineId),
       });
-      this.#snackBar.open(
+      this.#toasts.show(
         this.#transloco.translate(
           decision === 'freeze'
             ? 'savingsGoals.generationStop.successFreeze'
             : 'savingsGoals.generationStop.successRemove',
           { count: affectedCount },
         ),
-        this.#transloco.translate('common.close'),
       );
     } catch (error) {
-      this.#showLocalizedApiError(error);
+      this.#toasts.error(error);
     }
   }
 
@@ -1264,7 +1261,7 @@ export default class SavingsGoalDetailPage {
     try {
       await this.simulator.apply(decision === true ? [] : decision);
       this.#timelineExpanded.set(false);
-      this.#openSnackBar(
+      this.#toasts.error(
         this.#transloco.translate('savingsGoals.simulate.applySuccess'),
       );
     } catch (error) {
@@ -1277,7 +1274,7 @@ export default class SavingsGoalDetailPage {
         this.store.reloadProgress();
         this.store.reloadWithdrawals();
       }
-      this.#showLocalizedApiError(error);
+      this.#toasts.error(error);
     } finally {
       this.#isApplying.set(false);
     }
@@ -1325,11 +1322,11 @@ export default class SavingsGoalDetailPage {
           amount: change.after,
         })),
       });
-      this.#openSnackBar(
+      this.#toasts.error(
         this.#transloco.translate('savingsGoals.simulate.applySuccess'),
       );
     } catch (error) {
-      this.#showLocalizedApiError(error);
+      this.#toasts.error(error);
     } finally {
       this.#isApplying.set(false);
     }
@@ -1342,13 +1339,8 @@ export default class SavingsGoalDetailPage {
     }).format(new Date(year, month - 1, 1));
   }
 
-  #showLocalizedApiError(error: unknown): void {
-    // Domain error codes are localized centrally in ApiErrorLocalizer.
-    this.#openSnackBar(this.#errorLocalizer.localizeApiError(error));
-  }
-
   #showStatusError(): void {
-    this.#openSnackBar(
+    this.#toasts.error(
       this.#transloco.translate('savingsGoals.detail.statusChangeError'),
     );
   }
@@ -1358,13 +1350,7 @@ export default class SavingsGoalDetailPage {
       error instanceof Error
         ? error.message
         : this.#transloco.translate('common.error');
-    this.#openSnackBar(message);
-  }
-
-  #openSnackBar(message: string): void {
-    this.#snackBar.open(message, this.#transloco.translate('common.close'), {
-      panelClass: ['pulpe-snackbar-error'],
-    });
+    this.#toasts.error(message);
   }
 }
 

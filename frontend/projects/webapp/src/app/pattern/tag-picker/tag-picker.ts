@@ -16,7 +16,7 @@ import {
   type MatAutocompleteSelectedEvent,
 } from '@angular/material/autocomplete';
 import { MatIconModule } from '@angular/material/icon';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { Toasts } from '@core/toasts/toasts';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { MAX_TAGS_PER_TRANSACTION } from 'pulpe-shared';
 import { normalizeText } from '@core/normalize-text';
@@ -105,7 +105,7 @@ export class TagPicker {
   readonly control = input.required<FieldTree<string[]>>();
 
   readonly #tagStore = inject(TagStore);
-  readonly #snackBar = inject(MatSnackBar);
+  readonly #toasts = inject(Toasts);
   readonly #transloco = inject(TranslocoService);
   readonly #destroyRef = inject(DestroyRef);
 
@@ -174,11 +174,9 @@ export class TagPicker {
     if (created) {
       this.#attach(created.id);
     } else {
-      this.#snackBar.open(
-        this.#transloco.translate('tagPicker.createError'),
-        this.#transloco.translate('common.close'),
-        { duration: 4000 },
-      );
+      this.#toasts.show(this.#transloco.translate('tagPicker.createError'), {
+        duration: 4000,
+      });
     }
   }
 

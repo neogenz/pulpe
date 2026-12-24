@@ -9,7 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { Toasts } from '@core/toasts/toasts';
 import { firstValueFrom } from 'rxjs';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { API_ERROR_CODES } from 'pulpe-shared';
@@ -49,7 +49,6 @@ export const SUPPORT_URL = 'https://pulpe.app/support';
     MatIconModule,
     MatCheckboxModule,
     MatProgressSpinnerModule,
-    MatSnackBarModule,
     RouterLink,
     EntryHeader,
     ErrorAlert,
@@ -284,7 +283,7 @@ export default class RecoverVaultCode {
   readonly #formBuilder = inject(FormBuilder);
   readonly #router = inject(Router);
   readonly #dialog = inject(MatDialog);
-  readonly #snackBar = inject(MatSnackBar);
+  readonly #toasts = inject(Toasts);
   readonly #logger = inject(Logger);
   readonly #transloco = inject(TranslocoService);
   readonly #errorLocalizer = inject(ApiErrorLocalizer);
@@ -441,12 +440,11 @@ export default class RecoverVaultCode {
         'Recovery key setup failed after vault code recovery — user can generate later from settings',
         error,
       );
-      this.#snackBar.open(
+      this.#toasts.show(
         this.#transloco.translate(
           'auth.recoverVaultCode.recoveryKeyGenerationFailed',
         ),
-        'OK',
-        { duration: 8000, horizontalPosition: 'center' },
+        { action: 'OK', duration: 8000, horizontalPosition: 'center' },
       );
     }
   }

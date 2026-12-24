@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { Toasts } from '@core/toasts/toasts';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoService } from '@jsverse/transloco';
@@ -10,25 +10,10 @@ import { CreateTemplateForm } from './components/create-template-form';
 import { Logger } from '@core/logging/logger';
 import { ROUTES } from '@core/routing';
 
-// Constants
-const SNACKBAR_CONFIG = {
-  SUCCESS: {
-    duration: 3000,
-  },
-  ERROR: {
-    panelClass: ['pulpe-snackbar-error'] as string[],
-  },
-};
-
 @Component({
   selector: 'pulpe-create-template-page',
 
-  imports: [
-    MatButtonModule,
-    MatIconModule,
-    MatSnackBarModule,
-    CreateTemplateForm,
-  ],
+  imports: [MatButtonModule, MatIconModule, CreateTemplateForm],
   template: `
     <div class="flex flex-col gap-4 h-full" data-testid="create-template-page">
       <header class="flex items-center gap-4" data-testid="page-header">
@@ -68,7 +53,7 @@ const SNACKBAR_CONFIG = {
 export default class CreateTemplatePage {
   readonly #router = inject(Router);
   readonly #store = inject(BudgetTemplatesStore);
-  readonly #snackBar = inject(MatSnackBar);
+  readonly #toasts = inject(Toasts);
   readonly #logger = inject(Logger);
   readonly #transloco = inject(TranslocoService);
 
@@ -100,11 +85,9 @@ export default class CreateTemplatePage {
       const response = await this.#store.addTemplate(template);
 
       // Show success message
-      this.#snackBar.open(
-        this.#transloco.translate('template.createSuccess'),
-        this.#transloco.translate('common.close'),
-        SNACKBAR_CONFIG.SUCCESS,
-      );
+      this.#toasts.show(this.#transloco.translate('template.createSuccess'), {
+        duration: 3000,
+      });
 
       // Navigate to the details page of the newly created template
       // Note: We keep isCreating=true during navigation to prevent UI flicker.
@@ -139,12 +122,7 @@ export default class CreateTemplatePage {
   #handleError(error: unknown): void {
     this.#logger.error('Erreur lors de la création du template:', error);
 
-    const errorMessage = this.#getErrorMessage(error);
-    this.#snackBar.open(
-      errorMessage,
-      this.#transloco.translate('common.close'),
-      SNACKBAR_CONFIG.ERROR,
-    );
+    this.#toasts.error(this.#getErrorMessage(error));
   }
 
   #getErrorMessage(error: unknown): string {

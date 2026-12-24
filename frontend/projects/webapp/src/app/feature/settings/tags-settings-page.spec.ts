@@ -267,11 +267,11 @@ describe('TagsSettingsPage', () => {
   });
 
   it.each([
-    [null, 'Tag supprimé', []],
-    ['refused', 'refused', ['pulpe-snackbar-error']],
+    [null, 'Tag supprimé', {}],
+    ['refused', 'refused', { panelClass: ['pulpe-snackbar-error'] }],
   ])(
     'deletes after confirmation and reports %s',
-    async (failure, message, panelClass) => {
+    async (failure, message, look) => {
       const { fixture } = await render('resolved', tags);
       dialogs.confirmTagDeletion.mockResolvedValue(true);
       store.deleteTag.mockResolvedValue(failure);
@@ -281,7 +281,7 @@ describe('TagsSettingsPage', () => {
       expect(store.deleteTag).toHaveBeenCalledWith('tag-1');
       expect(snackBar.open).toHaveBeenCalledWith(message, 'Fermer', {
         duration: 4000,
-        panelClass,
+        ...look,
       });
     },
   );

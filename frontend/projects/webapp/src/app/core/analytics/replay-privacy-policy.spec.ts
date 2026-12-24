@@ -123,6 +123,7 @@ const PUBLIC_VALUES: Record<string, string> = {
 };
 
 const PUBLIC_SNACKBARS: Record<string, string> = {
+  'core/toasts/toasts.ts message': 'each caller is read on its own',
   'feature/budget-templates/budget-templates-dialog.service.ts message':
     'translation with a count of budgets',
   'feature/current-month/current-month.ts message':
@@ -130,19 +131,14 @@ const PUBLIC_SNACKBARS: Record<string, string> = {
   'feature/settings/settings-page.ts saveMessage':
     'translation with a currency symbol',
   'feature/settings/settings-page.ts message': 'localized API error',
-  'feature/net-worth/services/write-attempt.ts message': 'localized API error',
   'feature/savings-goals/detail/savings-goal-detail-page.ts message':
     'error message, holds no user data',
-  'feature/savings-goals/list/savings-goals-list-page.ts message':
-    'localized API error',
   'feature/settings/connections/connections.ts clientName':
     'name of the connected app',
   'feature/budget/budget-details/components/budget-items-container.ts computeSpreadSnackbarMessage':
     'counts of months',
   'feature/budget/budget-details/utils/budget-details-snackbar.utils.ts computeSpreadSnackbarMessage':
     'counts of months',
-  'feature/budget/budget-details/utils/budget-details-snackbar.utils.ts message':
-    'localized API error',
 };
 
 // `ng test` runs from the frontend project root.
@@ -304,7 +300,7 @@ function parseComponents(): Component[] {
   return SOURCES.flatMap(({ path, source }) => {
     const templates = path.endsWith('.html')
       ? [source]
-      : [...source.matchAll(/\btemplate:\s*(?:`([^`]*)`|'([^']*)')/g)].map(
+      : [...source.matchAll(/\btemplate:\s+(?:`([^`]*)`|'([^']*)')/g)].map(
           (match) => match[1] ?? match[2],
         );
     return templates.map((template) => {
@@ -412,11 +408,13 @@ function findRecordedPrivateValues(components: Component[]): Set<string> {
   return findings;
 }
 
-/** Every `path identifier` passed to a snackbar whose panel replay records. */
+/** Every `path identifier` passed to a toast whose panel replay records. */
 function findRecordedSnackbars(): Set<string> {
   const findings = new Set<string>();
   for (const { path, source } of SOURCES) {
-    for (const { index } of source.matchAll(/snackBar\s*\.open\(/gi)) {
+    for (const { index } of source.matchAll(
+      /(?:snackBar\s*\.open|toasts\s*\.(?:show|error))\(/gi,
+    )) {
       const call = source.slice(index, source.indexOf(');', index));
       if (/ph-no-capture|NAMED_TOAST_PANEL_CLASS/.test(call)) continue;
       const code = call.replace(/'[^']*'/g, '');
