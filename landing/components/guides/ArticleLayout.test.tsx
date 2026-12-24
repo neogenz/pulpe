@@ -1,40 +1,21 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { describe, it, mock } from "node:test";
-import React from "react";
+import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { prerender } from "react-dom/static";
 import { getDictionary } from "../../content/dictionary";
 import { DEFAULT_LOCALE } from "../../lib/i18n";
 import { socialPreviewImage } from "../../lib/metadata";
-import { DE_GUIDE_CHROME, FR_GUIDE_CHROME } from "./chrome";
-import { DE_COMPARISON_SLUG, DE_GUIDES, DE_PREMIUMS_SLUG } from "./guides.de";
-import { GUIDES, guideMetadata, type Guide } from "./guides";
-import { IT_GUIDES } from "./guides.it";
+import { renderPage } from "../../lib/testing";
+import { GUIDE_CHROMES } from "./chrome";
+import { DE_COMPARISON_SLUG, DE_PREMIUMS_SLUG } from "./guides.de";
+import { GUIDES_BY_LOCALE, guideMetadata, type Guide } from "./guides";
 import { SourcedFigures } from "./SourcedFigures";
 import sitemap from "../../app/sitemap";
 
-Object.assign(globalThis, { React });
-
-// Under tsx, the default static next/image import yields the module object
-// instead of the component (esbuild interop), breaking Header and Footer
-// rendering. This mock replaces only that module; everything else renders.
-const nextImageMock = {
-  cache: false,
-  exports: {
-    default: (props: Record<string, unknown>) =>
-      React.createElement("img", { src: props.src, alt: props.alt }),
-  },
-};
-mock.module("next/image", nextImageMock);
 const { ArticleLayout } = await import("./ArticleLayout");
 const { GuidePage, guidePageMetadata } = await import("./GuidePage");
 const { generateMetadata: guidesIndexMetadata } =
   await import("../../app/(fr)/conseils-budget/page");
-async function renderPage(element: React.ReactElement) {
-  const { prelude } = await prerender(element);
-  return new Response(prelude).text();
-}
 
 const dict = await getDictionary(DEFAULT_LOCALE);
 
@@ -78,8 +59,7 @@ describe("guide article layout contract", async () => {
     <GuidePage locale="fr" slug="comment-faire-son-budget-en-suisse" />,
   );
 
-  it("renders exactly one h1 and the server-side content", () => {
-    assert.equal(html.match(/<h1[\s>]/g)?.length, 1);
+  it("renders the server-side content", () => {
     assert.ok(html.includes("Corps du guide, présent dans le HTML serveur."));
     assert.ok(html.includes('class="guide-prose'));
   });
@@ -226,10 +206,11 @@ describe("guide article layout contract", async () => {
   });
 
   it("keeps the German slugs apart from the French ones", () => {
-    assert.ok(DE_GUIDES.length > 0);
-    const frenchSlugs = new Set(GUIDES.map((entry) => entry.slug));
+    const { fr, de } = GUIDES_BY_LOCALE;
+    assert.ok(de.length > 0);
+    const frenchSlugs = new Set(fr.map((entry) => entry.slug));
     const germanSlugs = new Set<string>();
-    for (const entry of DE_GUIDES) {
+    for (const entry of de) {
       assert.ok(!frenchSlugs.has(entry.slug), entry.slug);
       assert.ok(!germanSlugs.has(entry.slug), entry.slug);
       germanSlugs.add(entry.slug);
@@ -246,10 +227,9 @@ describe("guide article layout contract", async () => {
     const article = graph.find((node) => node["@type"] === "Article");
     assert.ok(article, "Article node is missing from the JSON-LD graph");
     assert.equal(article.inLanguage, "de-CH");
-    assert.equal(typeof article.url, "string");
-    assert.ok(
-      String(article.url).includes("/de/budget-ratgeber/"),
-      String(article.url),
+    assert.equal(
+      article.url,
+      `https://pulpe.app/de/budget-ratgeber/${guide.slug}`,
     );
     assert.ok(!html.includes("Publié le"));
     assert.ok(!html.includes("Conseils budget"));
@@ -260,15 +240,16 @@ describe("guide article layout contract", async () => {
     assert.ok(html.includes("Budget kostenlos erstellen"));
     assert.ok(html.includes("Budget erstellen"));
     assert.doesNotMatch(html, /Transaktion/);
+    const chrome = GUIDE_CHROMES.de;
     const chromeCopy = [
-      DE_GUIDE_CHROME.backLabel,
-      DE_GUIDE_CHROME.publishedPrefix,
-      DE_GUIDE_CHROME.updatedPrefix,
-      DE_GUIDE_CHROME.faqHeading,
-      DE_GUIDE_CHROME.relatedHeading,
-      DE_GUIDE_CHROME.ctaLead,
-      DE_GUIDE_CHROME.ctaButton,
-      DE_GUIDE_CHROME.readingTime(6),
+      chrome.backLabel,
+      chrome.publishedPrefix,
+      chrome.updatedPrefix,
+      chrome.faqHeading,
+      chrome.relatedHeading,
+      chrome.ctaLead,
+      chrome.ctaButton,
+      chrome.readingTime(6),
     ].join(" ");
     assert.doesNotMatch(chromeCopy, /\bSie\b/);
     assert.doesNotMatch(chromeCopy, /Transaktion/);
@@ -280,8 +261,6 @@ describe("German budget comparison page", async () => {
     <GuidePage locale="de" slug="beste-budget-app-schweiz" />,
   );
   const articleHtml = pageHtml.match(/<article[\s\S]*<\/article>/)?.[0];
-  const graph = extractJsonLd(pageHtml)["@graph"];
-  const articleLd = graph.find((node) => node["@type"] === "Article");
 
   it("keeps a de-CH canonical and lists only the real translations", async () => {
     const metadata = await guidePageMetadata("de", "beste-budget-app-schweiz");
@@ -295,10 +274,11 @@ describe("German budget comparison page", async () => {
       it: "/it/guida-budget/migliore-app-budget-svizzera",
       "x-default": "/conseils-budget/meilleure-app-budget-suisse",
     });
+    assert.equal(metadata.openGraph?.locale, "de_CH");
+    assert.deepEqual(metadata.openGraph?.alternateLocale, []);
   });
 
   it("answers with Budget-App Schweiz, a Sprachen column, and a Pulpe limit", () => {
-    assert.equal(pageHtml.match(/<h1[\s>]/g)?.length, 1);
     assert.match(
       pageHtml,
       /<h1[^>]*>[\s\S]*Budget-App[\s\S]*Schweiz[\s\S]*<\/h1>/,
@@ -316,15 +296,6 @@ describe("German budget comparison page", async () => {
     assert.ok(!pageHtml.includes("Publié le"));
     assert.match(pageHtml, /krankenkassenpraemien-budgetieren/);
   });
-
-  it("emits Article JSON-LD in de-CH", () => {
-    assert.ok(articleLd, "Article node is missing from the JSON-LD graph");
-    assert.equal(articleLd.inLanguage, "de-CH");
-    assert.equal(
-      articleLd.url,
-      "https://pulpe.app/de/budget-ratgeber/beste-budget-app-schweiz",
-    );
-  });
 });
 
 describe("German health-premiums guide", async () => {
@@ -332,8 +303,6 @@ describe("German health-premiums guide", async () => {
     <GuidePage locale="de" slug="krankenkassenpraemien-budgetieren" />,
   );
   const articleHtml = pageHtml.match(/<article[\s\S]*<\/article>/)?.[0];
-  const graph = extractJsonLd(pageHtml)["@graph"];
-  const articleLd = graph.find((node) => node["@type"] === "Article");
 
   it("cites BAG 2027 figures next to the BAG communiqué", () => {
     assert.ok(articleHtml, "the page must render an <article>");
@@ -355,12 +324,7 @@ describe("German health-premiums guide", async () => {
     assert.match(articleHtml, /\b[Dd]u\b|\bdein/);
   });
 
-  it("keeps de-CH chrome, links the comparison, and omits French hreflang", async () => {
-    assert.equal(pageHtml.match(/<h1[\s>]/g)?.length, 1);
-    assert.ok(articleLd, "Article node is missing from the JSON-LD graph");
-    assert.equal(articleLd.inLanguage, "de-CH");
-    assert.ok(!pageHtml.includes("Publié le"));
-    assert.ok(!pageHtml.includes("Conseils budget"));
+  it("links the comparison and omits French hreflang", async () => {
     assert.match(pageHtml, /\/de\/budget-ratgeber\/beste-budget-app-schweiz/);
     const metadata = await guidePageMetadata(
       "de",
@@ -440,8 +404,8 @@ describe("French health-premiums guide", async () => {
       .map((match) => match[1])
       .filter(
         (heading) =>
-          heading !== FR_GUIDE_CHROME.relatedHeading &&
-          heading !== FR_GUIDE_CHROME.faqHeading,
+          heading !== GUIDE_CHROMES.fr.relatedHeading &&
+          heading !== GUIDE_CHROMES.fr.faqHeading,
       );
     assert.ok(headings.length >= 5);
     for (const heading of headings) {
@@ -462,7 +426,7 @@ describe("French health-premiums guide", async () => {
     assert.ok(cta, "the CTA block is missing");
     assert.match(cta, /prévisions/);
     assert.match(cta, /lisse/);
-    assert.doesNotMatch(cta, new RegExp(FR_GUIDE_CHROME.ctaButton));
+    assert.doesNotMatch(cta, new RegExp(GUIDE_CHROMES.fr.ctaButton));
   });
 });
 

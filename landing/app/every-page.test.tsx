@@ -1,21 +1,11 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { describe, it, mock } from "node:test";
+import { describe, it } from "node:test";
 import type { Metadata } from "next";
-import React, { type ReactElement } from "react";
-import { prerender } from "react-dom/static";
+import type { ReactElement } from "react";
 import { PREFIXED_LOCALES } from "../lib/i18n";
+import { renderPage } from "../lib/testing";
 import sitemap from "./sitemap";
-
-Object.assign(globalThis, { React });
-const nextImageMock = {
-  cache: false,
-  exports: {
-    default: ({ src, alt }: Record<string, unknown>) =>
-      React.createElement("img", { src, alt }),
-  },
-};
-mock.module("next/image", nextImageMock);
 
 type Params = Record<string, string>;
 type PageModule = {
@@ -43,10 +33,9 @@ async function renderEveryPage() {
     for (const variant of variants) {
       const props = { params: Promise.resolve(variant as Params) };
       try {
-        const { prelude } = await prerender(await page.default(props));
         pages.push({
           name: `${file} ${Object.values(variant).join(" ")}`.trim(),
-          html: await new Response(prelude).text(),
+          html: await renderPage(await page.default(props)),
           metadata:
             page.metadata ?? (await page.generateMetadata?.(props)) ?? {},
         });
@@ -78,6 +67,21 @@ describe("every landing page", () => {
       const main = /<main\b[^>]*>/.exec(html)?.[0] ?? "";
       assert.match(main, / id="main-content"/, name);
       assert.match(main, / tabindex="-1"/, name);
+    }
+  });
+
+  it("opens every outline with its only h1 and never skips a level", () => {
+    for (const { name, html } of pages) {
+      const levels = [...html.matchAll(/<h([1-6])\b/g)].map(([, level]) =>
+        Number(level),
+      );
+      assert.equal(levels.indexOf(1), 0, `${name}: opens with ${levels[0]}`);
+      assert.equal(levels.lastIndexOf(1), 0, `${name}: more than one h1`);
+      assert.ok(levels.includes(2), `${name}: no h2`);
+      levels.reduce((previous, level) => {
+        assert.ok(level <= previous + 1, `${name}: h${previous} to h${level}`);
+        return level;
+      });
     }
   });
 

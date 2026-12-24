@@ -3,29 +3,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it, mock } from "node:test";
 import { NextRequest } from "next/server";
-import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { prerender } from "react-dom/static";
 import proxy from "../proxy";
 import sitemap from "./sitemap";
 import fr from "../content/dictionaries/fr";
 import { homeMetadata } from "../components/pages/metadata";
 import { ABOUT_ROUTE, PRIVACY_ROUTE, SITE_URL } from "../lib/routes";
-
-const nextFontMock = {
-  cache: false,
-  exports: { Poppins: () => ({ variable: "font-poppins" }) },
-};
-mock.module("next/font/google", nextFontMock);
-
-const nextImageMock = {
-  cache: false,
-  exports: {
-    default: (props: Record<string, unknown>) =>
-      React.createElement("img", { src: props.src, alt: props.alt }),
-  },
-};
-mock.module("next/image", nextImageMock);
+import { renderPage } from "../lib/testing";
 
 const { buildJsonLd, RootDocument } =
   await import("../components/RootDocument");
@@ -56,11 +40,6 @@ const markdownFetch = mock.method(
   async () => new Response(markdown),
 );
 
-async function renderPage(element: React.ReactElement) {
-  const { prelude } = await prerender(element);
-  return new Response(prelude).text();
-}
-
 function request(path: string, accept?: string, method = "GET") {
   return new NextRequest(`https://pulpe.app${path}`, {
     method,
@@ -73,19 +52,6 @@ function visibleText(markup: string) {
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-}
-
-function assertTrustPage(markup: string) {
-  assert.equal(markup.match(/<h1\b/g)?.length, 1);
-  assert.ok(visibleText(markup).length > 500);
-
-  const levels = [...markup.matchAll(/<h([1-6])\b/g)].map((match) =>
-    Number(match[1]),
-  );
-  assert.equal(levels[0], 1);
-  for (let index = 1; index < levels.length; index += 1) {
-    assert.ok(levels[index] - levels[index - 1] <= 1);
-  }
 }
 
 describe("agent representation negotiation", () => {
@@ -302,19 +268,9 @@ describe("agent discovery files", () => {
 });
 
 describe("homepage raw HTML", () => {
-  it("keeps useful content and an ordered heading outline without JavaScript", async () => {
+  it("keeps useful content without JavaScript", async () => {
     const markup = await renderPage(<LandingPage />);
-
     assert.ok(visibleText(markup).length > 500);
-    assert.equal(markup.match(/<h1\b/g)?.length, 1);
-
-    const levels = [...markup.matchAll(/<h([1-6])\b/g)].map((match) =>
-      Number(match[1]),
-    );
-    assert.ok(levels.includes(2));
-    for (let index = 1; index < levels.length; index += 1) {
-      assert.ok(levels[index] - levels[index - 1] <= 1);
-    }
   });
 });
 
@@ -323,8 +279,8 @@ describe("trust anchors", () => {
     const about = await renderPage(<AboutPage />);
     const privacy = await renderPage(<PrivacyPage />);
 
-    assertTrustPage(about);
-    assertTrustPage(privacy);
+    assert.ok(visibleText(about).length > 500);
+    assert.ok(visibleText(privacy).length > 500);
     assert.match(about, /https:\/\/github\.com\/neogenz\/pulpe/);
     assert.match(about, /code source peut être consulté publiquement/);
     assert.doesNotMatch(about, /licence MIT|héberger lui-même/i);
