@@ -2,10 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import {
-  type BudgetTemplateCreate,
-  budgetTemplateCreateSchema,
-} from 'pulpe-shared';
+import type { BudgetTemplateCreate } from 'pulpe-shared';
+import { assertNameNotBlank } from '@common/utils/required-name';
 import { CurrencyService } from '@modules/currency/currency.service';
 import {
   assertAccountChoice,
@@ -28,24 +26,23 @@ export class CreateTemplateUseCase {
   ) {}
 
   async execute(
-    createDto: BudgetTemplateCreate,
+    dto: BudgetTemplateCreate,
     user: AuthenticatedUser,
   ): Promise<TemplateWithLines> {
     const startTime = Date.now();
 
-    const validated = budgetTemplateCreateSchema.parse(createDto);
+    assertNameNotBlank(dto.name);
+    dto.lines.forEach((line) => BudgetTemplateInvariants.validateLine(line));
 
     const count = await this.repo.countForUser(user.id);
     BudgetTemplateInvariants.validateTemplateLimit(count);
 
     if (
-      validated.lines.some(
-        (line) => line.accountId != null || line.assetId != null,
-      )
+      dto.lines.some((line) => line.accountId != null || line.assetId != null)
     ) {
       const accounts = await this.repo.findSideAccounts();
       const context = { operation: 'create' };
-      for (const line of validated.lines) {
+      for (const line of dto.lines) {
         await assertAccountChoice(
           async () => accounts,
           line.accountId,
@@ -66,21 +63,19 @@ export class CreateTemplateUseCase {
     }
 
     const overriddenLines = await Promise.all(
-      validated.lines.map((line) =>
-        this.currencyService.overrideExchangeRate(line),
-      ),
+      dto.lines.map((line) => this.currencyService.overrideExchangeRate(line)),
     );
 
     // After every check and rate fetch: a refused template must not unset the current default.
-    if (validated.isDefault) {
+    if (dto.isDefault) {
       await this.repo.resetDefaultTemplates(user.id, null);
     }
 
     const template = await this.repo.createTemplateWithLines({
       userId: user.id,
-      name: validated.name,
-      description: validated.description,
-      isDefault: validated.isDefault ?? false,
+      name: dto.name,
+      description: dto.description,
+      isDefault: dto.isDefault,
       lines: overriddenLines.map(toTemplateLineCreateInput),
     });
 

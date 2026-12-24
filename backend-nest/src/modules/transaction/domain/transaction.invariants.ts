@@ -1,63 +1,32 @@
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type {
-  TransactionCreate,
-  TransactionKind,
-  TransactionUpdate,
-} from 'pulpe-shared';
+import { assertNameNotBlank } from '@common/utils/required-name';
+import type { TransactionKind, TransactionUpdate } from 'pulpe-shared';
 import type { SpreadSourceTransaction } from './transaction.entity';
 
 export const TRANSACTION_CONSTANTS = {
   MAX_AMOUNT: 1000000,
-  NAME_MAX_LENGTH: 100,
 } as const;
 
 export class TransactionInvariants {
-  static validateCreate(dto: TransactionCreate): void {
-    if (!dto.budgetId) {
-      throw new BusinessException(ERROR_DEFINITIONS.REQUIRED_DATA_MISSING, {
-        fields: ['budgetId'],
-      });
-    }
-
-    if (!dto.amount || dto.amount <= 0) {
+  /** A tiny amount an assistant tool converts can round to 0, and the shared schema has no maximum. */
+  static validateAmountAndName({
+    amount,
+    name,
+  }: Pick<TransactionUpdate, 'amount' | 'name'>): void {
+    if (amount !== undefined && amount <= 0) {
       throw new BusinessException(
         ERROR_DEFINITIONS.TRANSACTION_VALIDATION_FAILED,
         { reason: 'Amount must be greater than 0' },
       );
     }
-
-    if (dto.amount > TRANSACTION_CONSTANTS.MAX_AMOUNT) {
+    if (amount !== undefined && amount > TRANSACTION_CONSTANTS.MAX_AMOUNT) {
       throw new BusinessException(
         ERROR_DEFINITIONS.TRANSACTION_VALIDATION_FAILED,
         { reason: `Amount cannot exceed ${TRANSACTION_CONSTANTS.MAX_AMOUNT}` },
       );
     }
-
-    if (!dto.name || dto.name.trim().length === 0) {
-      throw new BusinessException(ERROR_DEFINITIONS.REQUIRED_DATA_MISSING, {
-        fields: ['name'],
-      });
-    }
-
-    if (dto.name.length > TRANSACTION_CONSTANTS.NAME_MAX_LENGTH) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_VALIDATION_FAILED,
-        {
-          reason: `Name cannot exceed ${TRANSACTION_CONSTANTS.NAME_MAX_LENGTH} characters`,
-        },
-      );
-    }
-
-    if (dto.sourceSavingsGoalId != null && dto.assetId != null) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_WITHDRAWAL_TRANSACTION_INVALID,
-        {
-          reason:
-            'a savings-goal withdrawal cannot also carry a counterpart account',
-        },
-      );
-    }
+    assertNameNotBlank(name);
   }
 
   /**
@@ -147,41 +116,6 @@ export class TransactionInvariants {
           lineKind,
         },
       );
-    }
-  }
-
-  static validateUpdate(dto: TransactionUpdate): void {
-    if (dto.amount !== undefined) {
-      if (dto.amount <= 0) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.TRANSACTION_VALIDATION_FAILED,
-          { reason: 'Amount must be greater than 0' },
-        );
-      }
-      if (dto.amount > TRANSACTION_CONSTANTS.MAX_AMOUNT) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.TRANSACTION_VALIDATION_FAILED,
-          {
-            reason: `Amount cannot exceed ${TRANSACTION_CONSTANTS.MAX_AMOUNT}`,
-          },
-        );
-      }
-    }
-
-    if (dto.name !== undefined) {
-      if (dto.name.trim().length === 0) {
-        throw new BusinessException(ERROR_DEFINITIONS.REQUIRED_DATA_MISSING, {
-          fields: ['name'],
-        });
-      }
-      if (dto.name.length > TRANSACTION_CONSTANTS.NAME_MAX_LENGTH) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.TRANSACTION_VALIDATION_FAILED,
-          {
-            reason: `Name cannot exceed ${TRANSACTION_CONSTANTS.NAME_MAX_LENGTH} characters`,
-          },
-        );
-      }
     }
   }
 }

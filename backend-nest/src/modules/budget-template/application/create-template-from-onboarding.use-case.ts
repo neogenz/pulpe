@@ -8,7 +8,6 @@ import {
   type BudgetTemplateCreateFromOnboarding,
   type SupportedLocale,
   type TemplateLineCreateWithoutTemplateId,
-  budgetTemplateCreateFromOnboardingSchema,
 } from 'pulpe-shared';
 import type { TemplateWithLines } from '../domain/budget-template.entity';
 import { CreateTemplateUseCase } from './create-template.use-case';
@@ -92,15 +91,11 @@ export class CreateTemplateFromOnboardingUseCase {
   ): Promise<TemplateWithLines> {
     const startTime = Date.now();
 
-    const validated =
-      budgetTemplateCreateFromOnboardingSchema.parse(onboardingData);
-
-    const lines = this.buildOnboardingTemplateLines(validated);
     const templateCreateDto: BudgetTemplateCreate = {
-      name: validated.name || 'Mois Standard',
-      description: validated.description,
-      isDefault: validated.isDefault,
-      lines,
+      name: onboardingData.name,
+      description: onboardingData.description,
+      isDefault: onboardingData.isDefault,
+      lines: this.buildOnboardingTemplateLines(onboardingData),
     };
 
     this.logger.info(
@@ -116,13 +111,13 @@ export class CreateTemplateFromOnboardingUseCase {
   }
 
   private buildOnboardingTemplateLines(
-    validated: BudgetTemplateCreateFromOnboarding,
+    onboardingData: BudgetTemplateCreateFromOnboarding,
   ): TemplateLineCreateWithoutTemplateId[] {
     const lines: TemplateLineCreateWithoutTemplateId[] = [];
-    const copy = ONBOARDING_LINE_COPY[validated.locale ?? DEFAULT_LOCALE];
+    const copy = ONBOARDING_LINE_COPY[onboardingData.locale ?? DEFAULT_LOCALE];
 
     for (const mapping of ONBOARDING_FIELD_MAPPINGS) {
-      const amount = validated[mapping.field] ?? 0;
+      const amount = onboardingData[mapping.field] ?? 0;
       if (amount > 0) {
         const [name, description] = copy[mapping.field];
         lines.push({
@@ -135,16 +130,14 @@ export class CreateTemplateFromOnboardingUseCase {
       }
     }
 
-    if (validated.customTransactions) {
-      lines.push(
-        ...validated.customTransactions.map((t) => ({
-          name: t.name,
-          amount: t.amount,
-          kind: t.type,
-          recurrence: t.expenseType,
-          description: t.description || '',
-        })),
-      );
+    for (const custom of onboardingData.customTransactions) {
+      lines.push({
+        name: custom.name,
+        amount: custom.amount,
+        kind: custom.type,
+        recurrence: custom.expenseType,
+        description: custom.description ?? '',
+      });
     }
 
     return lines;

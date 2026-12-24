@@ -73,6 +73,14 @@ describe('transactionCreateSchema source link', () => {
     expect(result.success).toBe(false);
   });
 
+  it('should reject a source goal together with a counterpart account', () => {
+    const result = transactionCreateSchema.safeParse(
+      buildCreatePayload({ sourceSavingsGoalId: GOAL_ID, assetId: BUDGET_ID }),
+    );
+
+    expect(result.success).toBe(false);
+  });
+
   it('should reject a non-positive amount on a linked income', () => {
     const result = transactionCreateSchema.safeParse(
       buildCreatePayload({ amount: 0, sourceSavingsGoalId: GOAL_ID }),

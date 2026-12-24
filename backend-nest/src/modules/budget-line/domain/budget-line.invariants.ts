@@ -1,20 +1,10 @@
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { BudgetLineCreate, BudgetLineUpdate } from 'pulpe-shared';
+import { assertNameNotBlank } from '@common/utils/required-name';
 import type { BudgetLine, SpreadSourceLine } from './budget-line.entity';
 
-interface PlannedWithdrawalCandidate {
-  kind: BudgetLine['kind'];
-  recurrence: BudgetLine['recurrence'];
-  checkedAt?: string | null;
-  savingsGoalId?: string | null;
-  sourceSavingsGoalId?: string | null;
-}
-
 /** `null` quand la prévision source est valide, sinon la règle enfreinte. */
-function plannedWithdrawalRejection(
-  dto: PlannedWithdrawalCandidate,
-): string | null {
+function plannedWithdrawalRejection(dto: BudgetLine): string | null {
   if (dto.kind !== 'income') {
     return 'only an income can be drawn from a savings goal';
   }
@@ -31,71 +21,23 @@ function plannedWithdrawalRejection(
 }
 
 export class BudgetLineInvariants {
-  static validateCreate(dto: BudgetLineCreate): void {
-    if (!dto.budgetId) {
-      throw new BusinessException(ERROR_DEFINITIONS.REQUIRED_DATA_MISSING, {
-        fields: ['budgetId'],
-      });
-    }
-
-    if (dto.amount === undefined || dto.amount === null || dto.amount < 0) {
+  /** The body was valid on its own; the line it produces must be valid too. */
+  static validateMergedUpdate(line: BudgetLine): void {
+    if (line.amount < 0) {
       throw new BusinessException(
         ERROR_DEFINITIONS.BUDGET_LINE_VALIDATION_FAILED,
         { reason: 'Amount must be greater than or equal to 0' },
       );
     }
+    assertNameNotBlank(line.name);
 
-    if (!dto.name || dto.name.trim().length === 0) {
-      throw new BusinessException(ERROR_DEFINITIONS.REQUIRED_DATA_MISSING, {
-        fields: ['name'],
-      });
-    }
-
-    this.validatePlannedWithdrawal(dto);
-  }
-
-  /**
-   * Le contrat Zod porte déjà ces règles, mais les outils MCP appellent le cas
-   * d'usage sans passer par lui — et une prévision source mal formée fausserait la
-   * projection de l'objectif jusqu'à ce que quelqu'un la remarque. Le domaine
-   * les rejoue donc pour son propre compte.
-   */
-  private static validatePlannedWithdrawal(
-    dto: PlannedWithdrawalCandidate,
-  ): void {
-    if (!dto.sourceSavingsGoalId) return;
-
-    const reason = plannedWithdrawalRejection(dto);
+    if (!line.sourceSavingsGoalId) return;
+    const reason = plannedWithdrawalRejection(line);
     if (!reason) return;
-
     throw new BusinessException(
       ERROR_DEFINITIONS.SAVINGS_GOAL_WITHDRAWAL_TRANSACTION_INVALID,
       { reason },
     );
-  }
-
-  static validateUpdate(dto: BudgetLineUpdate): void {
-    if (dto.amount !== undefined && dto.amount < 0) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_LINE_VALIDATION_FAILED,
-        { reason: 'Amount must be greater than or equal to 0' },
-      );
-    }
-
-    if (dto.name !== undefined && dto.name.trim().length === 0) {
-      throw new BusinessException(ERROR_DEFINITIONS.REQUIRED_DATA_MISSING, {
-        fields: ['name'],
-      });
-    }
-  }
-
-  static validateMergedUpdate(entity: BudgetLine): void {
-    this.validateUpdate({
-      id: entity.id,
-      amount: entity.amount,
-      name: entity.name,
-    });
-    this.validatePlannedWithdrawal(entity);
   }
 
   static validateTemplateLineIdExists(templateLineId: string | null): void {
@@ -141,7 +83,7 @@ export class BudgetLineInvariants {
       );
     }
 
-    // A 0 € line is a valid budget_line (validateCreate accepts amount >= 0) but
+    // A line of 0 exists (a tiny amount an assistant tool converts rounds to 0) but
     // splitTotalPreserving rejects a non-positive total with a raw Error → reject
     // here with a clean 400 instead of letting it surface as a 500.
     if (source.amount <= 0) {

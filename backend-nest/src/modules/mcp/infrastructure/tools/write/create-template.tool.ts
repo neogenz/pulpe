@@ -1,17 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
+import { budgetTemplateCreateSchema } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { CreateTemplateUseCase } from '@modules/budget-template/application/create-template.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 
 const inputSchema = {
-  name: z.string().min(1).max(100).describe('Nom du modèle'),
-  description: z
-    .string()
-    .min(1)
-    .max(500)
-    .optional()
-    .describe('Description libre du modèle, facultative'),
+  name: budgetTemplateCreateSchema.shape.name.describe('Nom du modèle'),
+  description: budgetTemplateCreateSchema.shape.description.describe(
+    'Description libre du modèle, facultative',
+  ),
   isDefault: z
     .boolean()
     .optional()

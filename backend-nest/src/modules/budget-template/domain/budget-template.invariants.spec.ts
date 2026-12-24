@@ -29,6 +29,21 @@ describe('BudgetTemplateInvariants', () => {
     });
   });
 
+  describe('validateLine', () => {
+    it.each([
+      ['a converted amount rounded to 0', { name: 'Loyer', amount: 0 }],
+      ['a name of spaces, trimmed to an empty string', { name: '', amount: 1 }],
+    ])('refuses %s', (_label, line) => {
+      expect(() => BudgetTemplateInvariants.validateLine(line)).toThrow(
+        BusinessException,
+      );
+    });
+
+    it('accepts a patch that names neither', () => {
+      expect(() => BudgetTemplateInvariants.validateLine({})).not.toThrow();
+    });
+  });
+
   describe('validateTemplateNotUsed', () => {
     it('should throw when template is used in at least one budget', () => {
       expect(() =>

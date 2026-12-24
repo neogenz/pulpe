@@ -5,6 +5,7 @@ import {
   MAX_TAGS_PER_TRANSACTION,
   periodIndex,
   supportedCurrencySchema,
+  templateLineCreateWithoutTemplateIdSchema,
   transactionKindSchema,
   transactionRecurrenceSchema,
   type TemplateLinesBulkOperations,
@@ -19,6 +20,8 @@ import { askUser } from './elicitation';
 
 // 50 per list keeps the total under the shared schema's 200-operation refine.
 const MAX_ITEMS = 50;
+
+const lineName = templateLineCreateWithoutTemplateIdSchema.shape.name;
 
 const period = z.object({
   month: budgetSchema.shape.month.describe('Mois, 1 pour janvier'),
@@ -48,7 +51,7 @@ const inputSchema = {
   create: z
     .array(
       z.object({
-        name: z.string().min(1).max(100).describe('Intitulé de la prévision'),
+        name: lineName.describe('Intitulé de la prévision'),
         amount: z
           .number()
           .positive()
@@ -76,7 +79,7 @@ const inputSchema = {
     .array(
       z.object({
         id: z.uuid().describe('Prévision du modèle, voir get_template'),
-        name: z.string().min(1).max(100).optional().describe('Nouvel intitulé'),
+        name: lineName.optional().describe('Nouvel intitulé'),
         amount: z
           .number()
           .positive()

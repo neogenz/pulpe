@@ -145,19 +145,6 @@ describe('CreateTransactionUseCase', () => {
     expect(mockBudget.recalculate).toHaveBeenCalledTimes(1);
   });
 
-  it('should throw when budgetId is missing', async () => {
-    const dto = {
-      name: 'Restaurant',
-      amount: 50,
-      kind: 'expense',
-    } as TransactionCreate;
-
-    await expect(useCase.execute(dto, mockUser)).rejects.toThrow(
-      BusinessException,
-    );
-    expect(mockRepo.insert).not.toHaveBeenCalled();
-  });
-
   it('should throw when amount is zero', async () => {
     const dto: TransactionCreate = {
       budgetId: '123e4567-e89b-12d3-a456-426614174001',
@@ -728,25 +715,6 @@ describe('CreateTransactionUseCase', () => {
         accountId: null,
         assetId: null,
       });
-    });
-
-    it('refuses sourceSavingsGoalId combined with assetId', async () => {
-      await expect(
-        useCase.execute(
-          {
-            budgetId: '123e4567-e89b-12d3-a456-426614174001',
-            name: 'Retrait',
-            amount: 500,
-            kind: 'income',
-            sourceSavingsGoalId: '123e4567-e89b-42d3-a456-000000000099',
-            assetId: CHANTIER_ID,
-          },
-          mockUser,
-        ),
-      ).rejects.toMatchObject({
-        code: 'ERR_SAVINGS_GOAL_WITHDRAWAL_TRANSACTION_INVALID',
-      });
-      expect(mockRepo.insert).not.toHaveBeenCalled();
     });
 
     it('refuses an unoffered counterpart (same account or budget own on expense)', async () => {

@@ -98,17 +98,9 @@ describe('CreateTemplateFromOnboardingUseCase', () => {
     },
   );
 
-  it('defaults omitted locale to French and rejects unsupported locales', async () => {
+  it('defaults omitted locale to French', async () => {
     await useCase.execute({ ...BASE, monthlyIncome: 1 }, USER);
     expect(execute.mock.calls[0]![0].lines[0].name).toBe('Salaire');
-
-    await expect(
-      useCase.execute(
-        { ...BASE, monthlyIncome: 1, locale: 'es' } as never,
-        USER,
-      ),
-    ).rejects.toThrow();
-    expect(execute).toHaveBeenCalledTimes(1);
   });
 
   it('preserves validated custom transaction domain values', async () => {

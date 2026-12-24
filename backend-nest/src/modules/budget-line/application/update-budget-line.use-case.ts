@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { assertNameNotBlank } from '@common/utils/required-name';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
@@ -32,7 +33,7 @@ export class UpdateBudgetLineUseCase {
     dto: BudgetLineUpdate,
     user: AuthenticatedUser,
   ): Promise<BudgetLine> {
-    BudgetLineInvariants.validateUpdate(dto);
+    assertNameNotBlank(dto.name);
 
     // An assistant tool can send a key left undefined: merged below, it would hide the stored value.
     const { id: _id, ...fields } = definedOnly(

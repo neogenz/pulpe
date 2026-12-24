@@ -85,7 +85,7 @@ export class UpdateTransactionUseCase {
     dto: TransactionUpdate,
     user: AuthenticatedUser,
   ): Promise<Transaction> {
-    TransactionInvariants.validateUpdate(dto);
+    TransactionInvariants.validateAmountAndName(dto);
 
     const context = await this.repo.findMutationContext(id);
     if (context?.sourceSavingsGoalId || context?.sourceSavingsGoalName) {

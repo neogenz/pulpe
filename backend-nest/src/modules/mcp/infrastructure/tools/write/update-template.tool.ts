@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
+import { budgetTemplateUpdateSchema } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { UpdateTemplateUseCase } from '@modules/budget-template/application/update-template.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
@@ -7,8 +8,10 @@ import { askUser } from './elicitation';
 
 const inputSchema = {
   templateId: z.uuid().describe('Modèle à modifier'),
-  name: z.string().min(1).max(100).optional().describe('Nouveau nom'),
-  description: z.string().max(500).optional().describe('Nouvelle description'),
+  name: budgetTemplateUpdateSchema.shape.name.describe('Nouveau nom'),
+  description: budgetTemplateUpdateSchema.shape.description.describe(
+    'Nouvelle description',
+  ),
   isDefault: z
     .boolean()
     .optional()

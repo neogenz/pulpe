@@ -294,20 +294,6 @@ describe('CreateBudgetLineUseCase', () => {
     expect(stamped).toBeLessThanOrEqual(Date.now());
   });
 
-  it('should throw when budgetId is missing', async () => {
-    const dto = {
-      name: 'Loyer',
-      amount: 1200,
-      kind: 'expense',
-      recurrence: 'fixed',
-    } as BudgetLineCreate;
-
-    await expect(useCase.execute(dto, mockUser)).rejects.toThrow(
-      BusinessException,
-    );
-    expect(mockRepo.insert).not.toHaveBeenCalled();
-  });
-
   it('should throw BUDGET_LINE_ALREADY_EXISTS on 23505 insert error', async () => {
     const dto: BudgetLineCreate = {
       budgetId: '123e4567-e89b-12d3-a456-426614174001',

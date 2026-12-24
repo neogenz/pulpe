@@ -118,7 +118,7 @@ async insert(input: BudgetLineCreateInput): Promise<BudgetLine> {
 
 ```typescript
 async execute(input: BudgetLineCreate, user: AuthenticatedUser): Promise<BudgetLine> {
-  BudgetLineInvariants.validateCreate(input);
+  assertNameNotBlank(input.name);
   const entity = await this.repo.insert(input);  // plain numbers in, decrypted entity out
   await this.budgetRecalculation.recalculate(entity.budgetId);
   return entity;

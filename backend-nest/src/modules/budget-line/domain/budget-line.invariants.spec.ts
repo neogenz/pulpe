@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'bun:test';
 import { BudgetLineInvariants } from './budget-line.invariants';
 import { BusinessException } from '@common/exceptions/business.exception';
-import type { BudgetLineCreate, BudgetLineUpdate } from 'pulpe-shared';
 import type { BudgetLine, SpreadSourceLine } from './budget-line.entity';
 
 const spreadSourceLine = (
@@ -31,167 +30,6 @@ const spreadSourceLine = (
 });
 
 describe('BudgetLineInvariants', () => {
-  describe('validateCreate', () => {
-    it('should throw when budgetId is missing', () => {
-      const dto = {
-        name: 'Test',
-        amount: 100,
-        kind: 'expense',
-        recurrence: 'fixed',
-      } as BudgetLineCreate;
-
-      expect(() => BudgetLineInvariants.validateCreate(dto)).toThrow(
-        BusinessException,
-      );
-    });
-
-    it('should throw when amount is negative', () => {
-      const dto = {
-        budgetId: 'budget-1',
-        name: 'Test',
-        amount: -1,
-        kind: 'expense',
-        recurrence: 'fixed',
-      } as BudgetLineCreate;
-
-      expect(() => BudgetLineInvariants.validateCreate(dto)).toThrow(
-        BusinessException,
-      );
-    });
-
-    it('should accept amount of zero', () => {
-      const dto = {
-        budgetId: 'budget-1',
-        name: 'Test',
-        amount: 0,
-        kind: 'expense',
-        recurrence: 'fixed',
-      } as BudgetLineCreate;
-
-      expect(() => BudgetLineInvariants.validateCreate(dto)).not.toThrow();
-    });
-
-    it('should throw when amount is missing', () => {
-      const dto = {
-        budgetId: 'budget-1',
-        name: 'Test',
-        kind: 'expense',
-        recurrence: 'fixed',
-      } as unknown as BudgetLineCreate;
-
-      expect(() => BudgetLineInvariants.validateCreate(dto)).toThrow(
-        BusinessException,
-      );
-    });
-
-    it('should throw when name is empty', () => {
-      const dto = {
-        budgetId: 'budget-1',
-        name: '   ',
-        amount: 100,
-        kind: 'expense',
-        recurrence: 'fixed',
-      } as BudgetLineCreate;
-
-      expect(() => BudgetLineInvariants.validateCreate(dto)).toThrow(
-        BusinessException,
-      );
-    });
-
-    it('should not throw for valid create data', () => {
-      const dto = {
-        budgetId: 'budget-1',
-        name: 'Loyer',
-        amount: 1200,
-        kind: 'expense',
-        recurrence: 'fixed',
-      } as BudgetLineCreate;
-
-      expect(() => BudgetLineInvariants.validateCreate(dto)).not.toThrow();
-    });
-  });
-
-  // Le domaine rejoue les gardes du schéma parce que l'API reçoit aussi des
-  // appels directs. Un retrait planifié est un revenu ponctuel encore à venir :
-  // chaque état fermé ici est un état où le montant serait compté deux fois ou
-  // n'aurait pas de sens comptable.
-  describe('validateCreate — planned savings-goal withdrawal', () => {
-    const plannedWithdrawal = (
-      overrides: Partial<BudgetLineCreate> = {},
-    ): BudgetLineCreate =>
-      ({
-        budgetId: 'budget-1',
-        name: 'Retrait vacances',
-        amount: 500,
-        kind: 'income',
-        recurrence: 'one_off',
-        sourceSavingsGoalId: 'goal-1',
-        ...overrides,
-      }) as BudgetLineCreate;
-
-    it('should accept an unchecked one-off income drawn from a goal', () => {
-      expect(() =>
-        BudgetLineInvariants.validateCreate(plannedWithdrawal()),
-      ).not.toThrow();
-    });
-
-    it.each([
-      ['an expense', { kind: 'expense' }],
-      ['a saving', { kind: 'saving' }],
-      ['a recurring line', { recurrence: 'fixed' }],
-      ['an already-checked line', { checkedAt: '2026-08-01T00:00:00.000Z' }],
-      ['a contribution to another goal', { savingsGoalId: 'goal-2' }],
-    ])('should reject %s as a source line', (_label, overrides) => {
-      expect(() =>
-        BudgetLineInvariants.validateCreate(
-          plannedWithdrawal(overrides as Partial<BudgetLineCreate>),
-        ),
-      ).toThrow(BusinessException);
-    });
-
-    it('should leave an ordinary line untouched by the source rules', () => {
-      expect(() =>
-        BudgetLineInvariants.validateCreate({
-          budgetId: 'budget-1',
-          name: 'Salaire',
-          amount: 4000,
-          kind: 'income',
-          recurrence: 'fixed',
-        } as BudgetLineCreate),
-      ).not.toThrow();
-    });
-  });
-
-  describe('validateUpdate', () => {
-    it('should throw when amount is negative', () => {
-      const dto = { amount: -10 } as BudgetLineUpdate;
-
-      expect(() => BudgetLineInvariants.validateUpdate(dto)).toThrow(
-        BusinessException,
-      );
-    });
-
-    it('should throw when name is empty string', () => {
-      const dto = { name: '' } as BudgetLineUpdate;
-
-      expect(() => BudgetLineInvariants.validateUpdate(dto)).toThrow(
-        BusinessException,
-      );
-    });
-
-    it('should not throw when amount is zero', () => {
-      const dto = { amount: 0 } as BudgetLineUpdate;
-
-      expect(() => BudgetLineInvariants.validateUpdate(dto)).not.toThrow();
-    });
-
-    it('should not throw for valid partial update', () => {
-      const dto = { name: 'Nouveau nom', amount: 500 } as BudgetLineUpdate;
-
-      expect(() => BudgetLineInvariants.validateUpdate(dto)).not.toThrow();
-    });
-  });
-
   describe('validateMergedUpdate', () => {
     const plannedWithdrawal = (overrides: Partial<BudgetLine> = {}) => ({
       id: 'line-1',
@@ -220,12 +58,33 @@ describe('BudgetLineInvariants', () => {
       ...overrides,
     });
 
-    it('should reject a merged planned withdrawal with a structural change', () => {
+    // Chaque état fermé ici est un état où le montant serait compté deux fois
+    // ou n'aurait pas de sens comptable.
+    it.each<[string, Partial<BudgetLine>]>([
+      ['an expense', { kind: 'expense' }],
+      ['a saving', { kind: 'saving' }],
+      ['a recurring line', { recurrence: 'fixed' }],
+      ['an already-checked line', { checkedAt: '2026-08-01T00:00:00.000Z' }],
+      ['a contribution to another goal', { savingsGoalId: 'goal-2' }],
+      ['a negative amount', { amount: -1 }],
+      ['an empty name', { name: '' }],
+    ])('should reject %s as a planned withdrawal', (_label, overrides) => {
+      expect(() =>
+        BudgetLineInvariants.validateMergedUpdate(plannedWithdrawal(overrides)),
+      ).toThrow(BusinessException);
+    });
+
+    it('should leave a recurring income without a source goal alone', () => {
       expect(() =>
         BudgetLineInvariants.validateMergedUpdate(
-          plannedWithdrawal({ recurrence: 'fixed' }),
+          plannedWithdrawal({
+            sourceSavingsGoalId: null,
+            sourceSavingsGoalName: null,
+            recurrence: 'fixed',
+            amount: 0,
+          }),
         ),
-      ).toThrow(BusinessException);
+      ).not.toThrow();
     });
 
     it('should accept a merged planned withdrawal metadata change', () => {

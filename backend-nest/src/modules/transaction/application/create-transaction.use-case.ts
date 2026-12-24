@@ -39,7 +39,7 @@ export class CreateTransactionUseCase {
     dto: TransactionCreate,
     user: AuthenticatedUser,
   ): Promise<Transaction> {
-    TransactionInvariants.validateCreate(dto);
+    TransactionInvariants.validateAmountAndName(dto);
 
     const withRate = await this.currencyService.overrideExchangeRate(dto);
 

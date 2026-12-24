@@ -4,6 +4,7 @@ import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { type BudgetLineCreate } from 'pulpe-shared';
 import { CurrencyService } from '@modules/currency/currency.service';
+import { assertNameNotBlank } from '@common/utils/required-name';
 import { savingsGoalIdForKind } from '@common/utils/savings-goal-link';
 import { accountIdForCreate } from '@common/utils/asset-link';
 import {
@@ -13,7 +14,6 @@ import {
 import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
-import { BudgetLineInvariants } from '../domain/budget-line.invariants';
 import type { BudgetLine } from '../domain/budget-line.entity';
 
 @Injectable()
@@ -31,7 +31,7 @@ export class CreateBudgetLineUseCase {
     dto: BudgetLineCreate,
     user: AuthenticatedUser,
   ): Promise<BudgetLine> {
-    BudgetLineInvariants.validateCreate(dto);
+    assertNameNotBlank(dto.name);
 
     const withRate = await this.currencyService.overrideExchangeRate(dto);
     await assertAccountChoice(

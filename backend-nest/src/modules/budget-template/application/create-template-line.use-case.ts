@@ -2,16 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import {
-  type TemplateLineCreateWithoutTemplateId,
-  templateLineCreateWithoutTemplateIdSchema,
-} from 'pulpe-shared';
+import type { TemplateLineCreateWithoutTemplateId } from 'pulpe-shared';
 import { CurrencyService } from '@modules/currency/currency.service';
 import {
   assertAccountChoice,
   assertCounterpartChoice,
 } from '@common/utils/side-accounts';
 import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
+import { BudgetTemplateInvariants } from '../domain/budget-template.invariants';
 import {
   toTemplateLineCreateInput,
   type TemplateLine,
@@ -28,19 +26,18 @@ export class CreateTemplateLineUseCase {
 
   async execute(
     templateId: string,
-    createDto: TemplateLineCreateWithoutTemplateId,
+    dto: TemplateLineCreateWithoutTemplateId,
     user: AuthenticatedUser,
   ): Promise<TemplateLine> {
     const startTime = Date.now();
 
     await this.repo.validateAccess(templateId, user.id);
-    const validated = await this.currencyService.overrideExchangeRate(
-      templateLineCreateWithoutTemplateIdSchema.parse(createDto),
-    );
+    BudgetTemplateInvariants.validateLine(dto);
+    const converted = await this.currencyService.overrideExchangeRate(dto);
 
     await assertAccountChoice(
       () => this.repo.findSideAccounts(),
-      validated.accountId,
+      converted.accountId,
       null,
       { operation: 'createTemplateLine' },
     );
@@ -48,9 +45,9 @@ export class CreateTemplateLineUseCase {
     await assertCounterpartChoice(
       () => this.repo.findSideAccounts(),
       {
-        kind: validated.kind,
-        accountId: validated.accountId ?? null,
-        assetId: validated.assetId ?? null,
+        kind: converted.kind,
+        accountId: converted.accountId ?? null,
+        assetId: converted.assetId ?? null,
       },
       null,
       { operation: 'createTemplateLine' },
@@ -58,7 +55,7 @@ export class CreateTemplateLineUseCase {
 
     const line = await this.repo.insertLine({
       templateId,
-      ...toTemplateLineCreateInput(validated),
+      ...toTemplateLineCreateInput(converted),
     });
 
     this.logger.info(

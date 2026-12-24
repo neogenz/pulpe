@@ -10,7 +10,6 @@ import {
   periodIndex,
   type TemplateLinesBulkOperations,
   type TemplateLinesPropagationSummary,
-  templateLinesBulkOperationsSchema,
 } from 'pulpe-shared';
 import { CurrencyService } from '@modules/currency/currency.service';
 import {
@@ -24,6 +23,7 @@ import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/re
 import { SupabaseBudgetRepository } from '@modules/budget/infrastructure/persistence/supabase-budget.repository';
 import { recalculateAfterCommit } from '@modules/budget/application/recalculate-after-commit';
 import type { MaterializedBudgetPeriod } from '@modules/budget/domain/budget.entity';
+import { BudgetTemplateInvariants } from '../domain/budget-template.invariants';
 import {
   toTemplateLineCreateInput,
   type BulkTemplateLineOperationsResult,
@@ -53,7 +53,7 @@ export class BulkTemplateLineOperationsUseCase {
 
   async execute(
     templateId: string,
-    bulkOperationsDto: TemplateLinesBulkOperations,
+    dto: TemplateLinesBulkOperations,
     user: Pick<AuthenticatedUser, 'id' | 'payDayOfMonth'>,
     range?: { from: BudgetPeriod; to: BudgetPeriod },
   ): Promise<BulkTemplateLineOperationsResult> {
@@ -61,11 +61,10 @@ export class BulkTemplateLineOperationsUseCase {
 
     await this.repo.validateAccess(templateId, user.id);
 
-    const validated =
-      templateLinesBulkOperationsSchema.parse(bulkOperationsDto);
-    const deleteIds = validated.delete ?? [];
-    const rawUpdates = validated.update ?? [];
-    const rawCreates = validated.create ?? [];
+    const { delete: deleteIds, update: rawUpdates, create: rawCreates } = dto;
+    [...rawUpdates, ...rawCreates].forEach((line) =>
+      BudgetTemplateInvariants.validateLine(line),
+    );
 
     if (deleteIds.length) {
       await this.repo.validateLinesExist(templateId, deleteIds);
@@ -83,7 +82,7 @@ export class BulkTemplateLineOperationsUseCase {
     let updatedLines = await this.toRpcUpdates(rawUpdates);
     let createdLines = await this.toRpcCreates(rawCreates);
 
-    const propagationBudgets = validated.propagateToBudgets
+    const propagationBudgets = dto.propagateToBudgets
       ? await this.fetchPropagationBudgets(
           templateId,
           user.id,
@@ -114,7 +113,7 @@ export class BulkTemplateLineOperationsUseCase {
       : { affectedBudgetIds: [], updatedLines: [], createdLines: [] };
 
     const propagationSummary = this.buildPropagationSummary(
-      validated.propagateToBudgets,
+      dto.propagateToBudgets,
       repoResult.affectedBudgetIds,
     );
 
@@ -133,7 +132,7 @@ export class BulkTemplateLineOperationsUseCase {
     this.logBulkOperationsCompleted(
       templateId,
       user,
-      validated,
+      dto,
       deleteIds.length,
       propagationSummary,
       Date.now() - startTime,
@@ -352,7 +351,7 @@ export class BulkTemplateLineOperationsUseCase {
   private logBulkOperationsCompleted(
     templateId: string,
     user: Pick<AuthenticatedUser, 'id'>,
-    validated: TemplateLinesBulkOperations,
+    dto: TemplateLinesBulkOperations,
     deletedCount: number,
     propagationSummary: TemplateLinesPropagationSummary,
     duration: number,
@@ -363,11 +362,11 @@ export class BulkTemplateLineOperationsUseCase {
         userId: user.id,
         entityId: templateId,
         operationCount: {
-          create: validated.create?.length || 0,
-          update: validated.update?.length || 0,
+          create: dto.create.length,
+          update: dto.update.length,
           delete: deletedCount,
         },
-        propagateToBudgets: validated.propagateToBudgets,
+        propagateToBudgets: dto.propagateToBudgets,
         propagationImpact: {
           mode: propagationSummary.mode,
           affectedBudgetsCount: propagationSummary.affectedBudgetsCount,
