@@ -1053,8 +1053,7 @@ Après inscription :
 **Workflow** : Être authentifié > Ouvrir le sélecteur d'apps (app switcher)
 
 **Critères** :
-- Un écran opaque avec le logo Pulpe recouvre le contenu sensible
-- Aucun montant financier n'est visible dans l'aperçu de l'app switcher
+- Un voile flou recouvre l'écran : les formes se devinent, aucun montant ne se lit dans l'aperçu de l'app switcher
 - L'écran disparaît quand l'app revient au premier plan
 - Activé quand `scenePhase != .active` ET (`authenticated` OU `needsPinEntry`)
 
@@ -1369,7 +1368,7 @@ Ce qui est **perdu** :
 | Face ID opt-in explicite | Alerte avec choix "Activer" / "Plus tard" | Pas d'activation silencieuse |
 | Face ID prompt unique | `LAContext` pré-authentifié réutilisé pour lire tokens + clé | Pas de double prompt |
 | Fallback Face ID → PIN | Automatique sur cancel/échec Face ID | L'utilisateur n'est jamais bloqué |
-| Privacy shield (app switcher) | `PrivacyShieldOverlay` opaque avec logo Pulpe | Aucun contenu sensible visible dans le multitâche |
+| Privacy shield (app switcher) | `PrivacyShieldOverlay` : voile flou, sans logo ni texte | Aucun montant lisible dans le multitâche, même à la plus grande taille de texte |
 | Keychain protection niveau | `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` | Pas de sync iCloud, accessible uniquement appareil déverrouillé |
 | Biometric SecAccessControl | `.biometryCurrentSet` | Invalidé si les biométries de l'appareil changent |
 | Dérivation de clé | PBKDF2-SHA256, 600 000 itérations minimum | Conforme aux standards crypto modernes |
