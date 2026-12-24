@@ -26,7 +26,6 @@ import { BudgetLineModule } from '@modules/budget-line/budget-line.module';
 import { BudgetTemplateModule } from '@modules/budget-template/budget-template.module';
 import { BudgetModule } from '@modules/budget/budget.module';
 import { SavingsGoalModule } from '@modules/savings-goal/savings-goal.module';
-import { DebugModule } from '@modules/debug/debug.module';
 import { DemoModule } from '@modules/demo/demo.module';
 import { EncryptionModule } from '@modules/encryption/encryption.module';
 import { SupabaseModule } from '@modules/supabase/supabase.module';
@@ -357,8 +356,6 @@ export function createPinoLoggerConfig(configService: ConfigService) {
     FeedbackModule,
     SuggestionModule,
     McpModule,
-    // Only include DebugModule in non-production-like environments
-    ...(!isProductionLike() ? [DebugModule] : []),
   ],
   providers: [
     {

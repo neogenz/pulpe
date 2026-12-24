@@ -307,9 +307,6 @@ const API_ROUTE_TEMPLATES: readonly RouteTemplate[] = [
   ['users', 'settings'],
   ['users', 'account'],
   ['whats-new', 'ios'],
-  ['debug', 'test-service-error'],
-  ['debug', 'test-log-levels'],
-  ['debug', 'test-error', ':type'],
 
   // Static collection and action routes precede overlapping dynamic routes.
   ['budget-templates'],

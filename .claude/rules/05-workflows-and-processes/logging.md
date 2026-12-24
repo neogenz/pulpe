@@ -20,7 +20,7 @@ absent from it, so on a class typed `InfoLogger` they do not compile. Why they a
 `error-handling-backend.md`, which owns the throw-instead-of-log policy.
 
 Infrastructure is the exception and injects the full `PinoLogger`: `GlobalExceptionFilter` — the only
-caller of `error()` in the codebase — plus the guards, the middleware and `DebugController`.
+caller of `error()` in the codebase — plus the guards and the middleware.
 
 ## Log Levels
 
