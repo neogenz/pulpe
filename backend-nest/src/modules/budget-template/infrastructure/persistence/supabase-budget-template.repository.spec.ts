@@ -507,6 +507,66 @@ describe('SupabaseBudgetTemplateRepository', () => {
     });
   });
 
+  describe('writes of several lines', () => {
+    const line = {
+      name: 'Loyer',
+      amount: 1200,
+      originalAmount: 1000,
+      originalCurrency: 'EUR',
+      targetCurrency: 'CHF',
+      exchangeRate: 1.2,
+      kind: 'expense',
+      recurrence: 'fixed',
+      description: '',
+    } as const;
+
+    function createRepo() {
+      const encryption = createMockEncryption();
+      const rpc = jest
+        .fn()
+        .mockResolvedValue({ data: mockTemplateRow, error: null });
+      const from = () => ({
+        select: () => ({ in: async () => ({ data: [], error: null }) }),
+      });
+      const repo = new SupabaseBudgetTemplateRepository(
+        createMockProvider(from, rpc),
+        encryption,
+        createMockLogger(),
+      );
+      return { repo, encryption };
+    }
+
+    it('checks the key once when a template is created', async () => {
+      const { repo, encryption } = createRepo();
+
+      await repo.createTemplateWithLines({
+        userId: 'user-1',
+        name: 'My Template',
+        description: undefined,
+        isDefault: false,
+        lines: [line, line, line],
+      });
+
+      expect(encryption.encryptAmount).toHaveBeenCalledTimes(6);
+      expect(encryption.ensureUserDEK).toHaveBeenCalledTimes(1);
+    });
+
+    it('checks the key once when lines are updated and created together', async () => {
+      const { repo, encryption } = createRepo();
+
+      await repo.bulkApplyTemplateLineOperations({
+        templateId: 'template-1',
+        budgetIds: [],
+        deleteIds: [],
+        updatedLines: [{ ...line, id: LINE_ONE_ID }],
+        createdLines: [{ ...line, id: LINE_TWO_ID }],
+      });
+
+      expect(encryption.encryptAmount).toHaveBeenCalledTimes(4);
+      expect(encryption.ensureUserDEK).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('resetDefaultTemplates', () => {
     it('should resolve when update succeeds', async () => {
       const finalThenable = {

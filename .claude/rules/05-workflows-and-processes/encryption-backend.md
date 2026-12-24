@@ -51,7 +51,7 @@ Each column stores AES-256-GCM ciphertext encoded in base64, or `null`.
 
 ## Write Rule
 
-All financial amounts MUST be encrypted via `ENCRYPTION_PORT` before writing to the database. Repositories inject `EncryptionPort` and write through `src/common/utils/row-encoders.ts`: `encryptMoneyColumns(encryption, input, user)` for a line or a movement (both amounts and the currency columns), `encryptAmounts(encryption, { column: amount }, user)` for other columns. `null` clears a column, `undefined` leaves it out. To encrypt a list, call `ensureUserDEK` once, then `encryptAmount` on each amount without awaiting in between.
+All financial amounts MUST be encrypted via `ENCRYPTION_PORT` before writing to the database. Repositories inject `EncryptionPort` and write through `src/common/utils/row-encoders.ts`: `encryptMoneyColumns(encryption, input, dek)` for a line or a movement (both amounts and the currency columns), `encryptAmounts(encryption, { column: amount }, dek)` for other columns. `null` clears a column, `undefined` leaves it out. Call `ensureUserDEK` once per write, a list included, then encrypt every amount without awaiting in between.
 
 Demo mode uses `DEMO_CLIENT_KEY_BUFFER` — same encryption pipeline as real users.
 
@@ -101,12 +101,13 @@ export class SupabaseBudgetLineRepository {
 ```typescript
 async insert(input: BudgetLineCreateInput): Promise<BudgetLine> {
   const user = this.supabaseProvider.user;
+  const encryptionKey = await this.encryption.ensureUserDEK(user.id, user.clientKey);
   const { data } = await this.supabaseProvider.client.from('budget_line')
     .insert({
       budget_id: input.budgetId,
       name: input.name,
       // …the other columns, listed by hand
-      ...(await encryptMoneyColumns(this.encryption, input, user)),
+      ...encryptMoneyColumns(this.encryption, input, encryptionKey),
     })
     .select().single();
   const dek = await this.encryption.getDekFor(user);

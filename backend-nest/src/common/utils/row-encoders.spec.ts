@@ -2,16 +2,15 @@ import { describe, expect, it } from 'bun:test';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import { definedOnly, encryptMoneyColumns } from './row-encoders';
 
-const user = { id: 'user-1', clientKey: Buffer.alloc(32, 1) };
+const dek = Buffer.from('key of user-1');
 const encryption = {
-  ensureUserDEK: async () => Buffer.from('key of user-1'),
-  encryptAmount: (amount: number, dek: Buffer) => `${amount} with ${dek}`,
+  encryptAmount: (amount: number, key: Buffer) => `${amount} with ${key}`,
 } as unknown as EncryptionPort;
 
 describe('encryptMoneyColumns', () => {
-  it('encrypts both amounts with the key of the user and names the currency columns', async () => {
+  it('encrypts both amounts with the key of the user and names the currency columns', () => {
     expect(
-      await encryptMoneyColumns(
+      encryptMoneyColumns(
         encryption,
         {
           amount: 95,
@@ -20,7 +19,7 @@ describe('encryptMoneyColumns', () => {
           targetCurrency: 'CHF',
           exchangeRate: 0.95,
         },
-        user,
+        dek,
       ),
     ).toStrictEqual({
       amount: '95 with key of user-1',
@@ -31,20 +30,20 @@ describe('encryptMoneyColumns', () => {
     });
   });
 
-  it('clears with null and names no column the patch left out', async () => {
+  it('clears with null and names no column the patch left out', () => {
     expect(
-      await encryptMoneyColumns(
+      encryptMoneyColumns(
         encryption,
         { amount: undefined, originalAmount: null, exchangeRate: null },
-        user,
+        dek,
       ),
     ).toStrictEqual({ original_amount: null, exchange_rate: null });
   });
 
-  it('encrypts a zero instead of storing nothing', async () => {
-    expect(
-      await encryptMoneyColumns(encryption, { amount: 0 }, user),
-    ).toStrictEqual({ amount: '0 with key of user-1' });
+  it('encrypts a zero instead of storing nothing', () => {
+    expect(encryptMoneyColumns(encryption, { amount: 0 }, dek)).toStrictEqual({
+      amount: '0 with key of user-1',
+    });
   });
 });
 

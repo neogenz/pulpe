@@ -1,4 +1,4 @@
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import type { Buffer } from 'node:buffer';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import type { Fx } from './currency-metadata.mapper';
 
@@ -10,14 +10,13 @@ export function definedOnly<T extends object>(fields: T): Partial<T> {
 }
 
 /** null stays null and an undefined amount stays out, so a patch can clear a column or leave it alone. */
-export async function encryptAmounts<
+export function encryptAmounts<
   T extends Record<string, number | null | undefined>,
 >(
   encryption: EncryptionPort,
   amounts: T,
-  user: Pick<AuthenticatedUser, 'id' | 'clientKey'>,
-): Promise<Partial<Record<keyof T, string | null>>> {
-  const dek = await encryption.ensureUserDEK(user.id, user.clientKey);
+  dek: Buffer,
+): Partial<Record<keyof T, string | null>> {
   return Object.fromEntries(
     Object.entries(definedOnly(amounts)).map(([column, amount]) => [
       column,
@@ -27,17 +26,17 @@ export async function encryptAmounts<
 }
 
 /** The money columns of a line or a movement, for an insert as for a patch. */
-export async function encryptMoneyColumns(
+export function encryptMoneyColumns(
   encryption: EncryptionPort,
   money: Fx & { amount?: number },
-  user: Pick<AuthenticatedUser, 'id' | 'clientKey'>,
+  dek: Buffer,
 ) {
   return {
-    ...(await encryptAmounts(
+    ...encryptAmounts(
       encryption,
       { amount: money.amount, original_amount: money.originalAmount },
-      user,
-    )),
+      dek,
+    ),
     ...definedOnly({
       original_currency: money.originalCurrency,
       target_currency: money.targetCurrency,

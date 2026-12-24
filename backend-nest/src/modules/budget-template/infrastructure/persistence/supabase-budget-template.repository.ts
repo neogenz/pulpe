@@ -295,7 +295,11 @@ export class SupabaseBudgetTemplateRepository {
   ): Promise<TemplateLine> {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
-    const updateRow = await this.toLineColumns(patch);
+    const encryptionKey = await this.encryption.ensureUserDEK(
+      user.id,
+      user.clientKey,
+    );
+    const updateRow = this.toLineColumns(patch, encryptionKey);
 
     if (patch.tagIds !== undefined) {
       const row = await updateTaggedEntity(
@@ -437,15 +441,18 @@ export class SupabaseBudgetTemplateRepository {
     input: CreateTemplateWithLinesInput,
   ): Promise<BudgetTemplate> {
     const supabase = this.supabaseProvider.client;
+    const user = this.supabaseProvider.user;
 
+    const encryptionKey = await this.encryption.ensureUserDEK(
+      user.id,
+      user.clientKey,
+    );
     const validated = parseRpcPayload(
       createTemplateLinesRpcPayloadSchema,
-      await Promise.all(
-        input.lines.map(async (line) => ({
-          ...(await this.toLineColumns(line)),
-          tag_ids: line.tagIds ?? [],
-        })),
-      ),
+      input.lines.map((line) => ({
+        ...this.toLineColumns(line, encryptionKey),
+        tag_ids: line.tagIds ?? [],
+      })),
       ERROR_DEFINITIONS.TEMPLATE_CREATE_FAILED,
       { operation: 'createTemplateWithLines' },
       INVALID_RPC_PAYLOAD,
@@ -526,22 +533,27 @@ export class SupabaseBudgetTemplateRepository {
     operation = 'bulkApplyTemplateLineOperations',
   ): Promise<BulkTemplateLineOperationsRepoResult> {
     const supabase = this.supabaseProvider.client;
+    const user = this.supabaseProvider.user;
 
     const payloadErrorDefinition =
       operation === 'insertLine'
         ? ERROR_DEFINITIONS.TEMPLATE_CREATE_FAILED
         : ERROR_DEFINITIONS.TEMPLATE_UPDATE_FAILED;
 
+    const encryptionKey = await this.encryption.ensureUserDEK(
+      user.id,
+      user.clientKey,
+    );
     const updatedLinesPayload = parseRpcPayload(
       applyTemplateLineOperationsListSchema,
-      await this.toApplyRpcLines(input.updatedLines),
+      this.toApplyRpcLines(input.updatedLines, encryptionKey),
       payloadErrorDefinition,
       { operation: `${operation}.updated` },
       INVALID_RPC_PAYLOAD,
     );
     const createdLinesPayload = parseRpcPayload(
       applyTemplateLineOperationsListSchema,
-      await this.toApplyRpcLines(input.createdLines),
+      this.toApplyRpcLines(input.createdLines, encryptionKey),
       payloadErrorDefinition,
       { operation: `${operation}.created` },
       INVALID_RPC_PAYLOAD,
@@ -607,7 +619,7 @@ export class SupabaseBudgetTemplateRepository {
       );
     }
 
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
+    const dek = await this.encryption.getDekFor(user);
     const byId = new Map<string, TemplateLine>(
       rows.map((row) => [row.id, this.toEntity(row, dek)]),
     );
@@ -638,18 +650,16 @@ export class SupabaseBudgetTemplateRepository {
     return toTemplateLine(this.encryption.decryptRowAmountFields(row, dek));
   }
 
-  private toApplyRpcLines(lines: TemplateLineRpcUpdate[]) {
-    return Promise.all(
-      lines.map(async (line) => ({
-        id: line.id,
-        ...definedOnly({ excluded_budget_ids: line.excludedBudgetIds }),
-        ...(await this.toLineColumns(line)),
-      })),
-    );
+  private toApplyRpcLines(lines: TemplateLineRpcUpdate[], dek: Buffer) {
+    return lines.map((line) => ({
+      id: line.id,
+      ...definedOnly({ excluded_budget_ids: line.excludedBudgetIds }),
+      ...this.toLineColumns(line, dek),
+    }));
   }
 
   /** Only the columns the line names: an absent one is left as it is by an update. */
-  private async toLineColumns(line: TemplateLineUpdatePatch) {
+  private toLineColumns(line: TemplateLineUpdatePatch, dek: Buffer) {
     return {
       ...definedOnly({
         name: line.name,
@@ -660,11 +670,7 @@ export class SupabaseBudgetTemplateRepository {
         asset_id: line.assetId,
         account_id: line.accountId,
       }),
-      ...(await encryptMoneyColumns(
-        this.encryption,
-        line,
-        this.supabaseProvider.user,
-      )),
+      ...encryptMoneyColumns(this.encryption, line, dek),
     };
   }
 }

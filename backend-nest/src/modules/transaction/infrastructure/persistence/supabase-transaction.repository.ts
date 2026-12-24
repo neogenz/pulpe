@@ -13,7 +13,6 @@ import {
   ENCRYPTION_PORT,
   type EncryptionPort,
 } from '@modules/encryption/domain/ports/encryption.port';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { fxOrNull } from '@common/utils/currency-metadata.mapper';
 import { definedOnly, encryptMoneyColumns } from '@common/utils/row-encoders';
 import {
@@ -169,7 +168,11 @@ export class SupabaseTransactionRepository {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
 
-    const insertRow = await this.toInsertRow(input, user);
+    const encryptionKey = await this.encryption.ensureUserDEK(
+      user.id,
+      user.clientKey,
+    );
+    const insertRow = this.toInsertRow(input, encryptionKey);
 
     const { data: row, error } = await supabase
       .from('transaction')
@@ -235,7 +238,11 @@ export class SupabaseTransactionRepository {
   ): Promise<Transaction> {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
-    const updateRow = await this.toUpdateRow(patch, user);
+    const encryptionKey = await this.encryption.ensureUserDEK(
+      user.id,
+      user.clientKey,
+    );
+    const updateRow = this.toUpdateRow(patch, encryptionKey);
 
     if (patch.tagIds !== undefined) {
       const row = await updateTaggedEntity(
@@ -516,10 +523,14 @@ export class SupabaseTransactionRepository {
     expectedRevision: number,
   ): Promise<Transaction> {
     const user = this.supabaseProvider.user;
+    const encryptionKey = await this.encryption.ensureUserDEK(
+      user.id,
+      user.clientKey,
+    );
     // The RPC takes no counterpart account, and its strict payload refuses the key.
-    const { asset_id: _assetId, ...insertRow } = await this.toInsertRow(
+    const { asset_id: _assetId, ...insertRow } = this.toInsertRow(
       input,
-      user,
+      encryptionKey,
     );
     const payload = parseRpcPayload(
       createSavingsGoalWithdrawalPayloadSchema,
@@ -560,7 +571,11 @@ export class SupabaseTransactionRepository {
     expectedRevision: number,
   ): Promise<Transaction> {
     const user = this.supabaseProvider.user;
-    const updateRow = await this.toUpdateRow(patch, user);
+    const encryptionKey = await this.encryption.ensureUserDEK(
+      user.id,
+      user.clientKey,
+    );
+    const updateRow = this.toUpdateRow(patch, encryptionKey);
     // `updated_at` belongs to the RPC, which stamps it under the lock. Feeding
     // it through the patch would let a client-side clock decide the ordering
     // the revision guard depends on.
@@ -1021,10 +1036,10 @@ export class SupabaseTransactionRepository {
     };
   }
 
-  private async toInsertRow(
+  private toInsertRow(
     input: TransactionCreateInput,
-    user: AuthenticatedUser,
-  ): Promise<TransactionInsert> {
+    dek: Buffer,
+  ): TransactionInsert {
     return {
       ...(input.id ? { id: input.id } : {}),
       budget_id: input.budgetId,
@@ -1035,18 +1050,18 @@ export class SupabaseTransactionRepository {
       kind: input.kind,
       transaction_date: input.transactionDate,
       checked_at: input.checkedAt ?? null,
-      ...(await encryptMoneyColumns(
+      ...encryptMoneyColumns(
         this.encryption,
         { amount: input.amount, ...fxOrNull(input) },
-        user,
-      )),
+        dek,
+      ),
     };
   }
 
-  private async toUpdateRow(
+  private toUpdateRow(
     patch: TransactionUpdatePatch,
-    user: AuthenticatedUser,
-  ): Promise<TransactionUpdate> {
+    dek: Buffer,
+  ): TransactionUpdate {
     const row: TransactionUpdate = {
       ...definedOnly({
         name: patch.name,
@@ -1055,7 +1070,7 @@ export class SupabaseTransactionRepository {
         kind: patch.kind,
         transaction_date: patch.transactionDate,
       }),
-      ...(await encryptMoneyColumns(this.encryption, patch, user)),
+      ...encryptMoneyColumns(this.encryption, patch, dek),
     };
     if (Object.keys(row).length || patch.tagIds !== undefined) {
       row.updated_at = new Date().toISOString();

@@ -10,7 +10,6 @@ import {
   ENCRYPTION_PORT,
   type EncryptionPort,
 } from '@modules/encryption/domain/ports/encryption.port';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { fxOrNull } from '@common/utils/currency-metadata.mapper';
 import { definedOnly, encryptMoneyColumns } from '@common/utils/row-encoders';
 import { throwIfLineWriteRefused } from '@common/utils/line-link';
@@ -225,7 +224,11 @@ export class SupabaseBudgetLineRepository {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
 
-    const insertRow = await this.toInsertRow(input, user);
+    const encryptionKey = await this.encryption.ensureUserDEK(
+      user.id,
+      user.clientKey,
+    );
+    const insertRow = this.toInsertRow(input, encryptionKey);
 
     const { data: row, error } = await supabase
       .from('budget_line')
@@ -311,8 +314,12 @@ export class SupabaseBudgetLineRepository {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
 
-    const rpcLines = await Promise.all(
-      inputs.map((input) => this.toSpreadRpcLine(input, user)),
+    const encryptionKey = await this.encryption.ensureUserDEK(
+      user.id,
+      user.clientKey,
+    );
+    const rpcLines = inputs.map((input) =>
+      this.toSpreadRpcLine(input, encryptionKey),
     );
     const payload = parseRpcPayload(
       createBudgetLineSpreadListSchema,
@@ -370,10 +377,7 @@ export class SupabaseBudgetLineRepository {
     });
   }
 
-  private async toSpreadRpcLine(
-    input: BudgetLineCreateInput,
-    user: AuthenticatedUser,
-  ) {
+  private toSpreadRpcLine(input: BudgetLineCreateInput, dek: Buffer) {
     return {
       budget_id: input.budgetId,
       name: input.name,
@@ -382,11 +386,11 @@ export class SupabaseBudgetLineRepository {
       savings_goal_id: input.savingsGoalId ?? null,
       asset_id: input.assetId ?? null,
       account_id: input.accountId ?? null,
-      ...(await encryptMoneyColumns(
+      ...encryptMoneyColumns(
         this.encryption,
         { amount: input.amount, ...fxOrNull(input) },
-        user,
-      )),
+        dek,
+      ),
     };
   }
 
@@ -404,12 +408,12 @@ export class SupabaseBudgetLineRepository {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
 
-    const [incomeRow, savingRow] = await Promise.all([
-      this.toInsertRow(inputs.income, user),
-      this.toInsertRow(inputs.saving, user),
-    ]);
-    const rows = [incomeRow, savingRow].map((row) => ({
-      ...row,
+    const encryptionKey = await this.encryption.ensureUserDEK(
+      user.id,
+      user.clientKey,
+    );
+    const rows = [inputs.income, inputs.saving].map((input) => ({
+      ...this.toInsertRow(input, encryptionKey),
       savings_withdrawal_group_id: groupId,
     }));
 
@@ -504,7 +508,11 @@ export class SupabaseBudgetLineRepository {
   async update(id: string, patch: BudgetLineUpdatePatch): Promise<BudgetLine> {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
-    const updateRow = await this.toUpdateRow(patch, user);
+    const encryptionKey = await this.encryption.ensureUserDEK(
+      user.id,
+      user.clientKey,
+    );
+    const updateRow = this.toUpdateRow(patch, encryptionKey);
 
     if (patch.tagIds !== undefined) {
       const row = await tagLinks.updateTaggedEntity(
@@ -746,10 +754,10 @@ export class SupabaseBudgetLineRepository {
     return toBudgetLine(this.encryption.decryptRowAmountFields(row, dek));
   }
 
-  private async toInsertRow(
+  private toInsertRow(
     input: BudgetLineCreateInput,
-    user: AuthenticatedUser,
-  ): Promise<BudgetLineInsert> {
+    dek: Buffer,
+  ): BudgetLineInsert {
     return {
       ...(input.id ? { id: input.id } : {}),
       budget_id: input.budgetId,
@@ -765,18 +773,18 @@ export class SupabaseBudgetLineRepository {
       recurrence: input.recurrence,
       is_manually_adjusted: input.isManuallyAdjusted ?? false,
       checked_at: input.checkedAt ?? null,
-      ...(await encryptMoneyColumns(
+      ...encryptMoneyColumns(
         this.encryption,
         { amount: input.amount, ...fxOrNull(input) },
-        user,
-      )),
+        dek,
+      ),
     };
   }
 
-  private async toUpdateRow(
+  private toUpdateRow(
     patch: BudgetLineUpdatePatch,
-    user: AuthenticatedUser,
-  ): Promise<BudgetLineUpdate> {
+    dek: Buffer,
+  ): BudgetLineUpdate {
     const row: BudgetLineUpdate = {
       ...definedOnly({
         name: patch.name,
@@ -788,7 +796,7 @@ export class SupabaseBudgetLineRepository {
         account_id: patch.accountId,
         is_manually_adjusted: patch.isManuallyAdjusted,
       }),
-      ...(await encryptMoneyColumns(this.encryption, patch, user)),
+      ...encryptMoneyColumns(this.encryption, patch, dek),
     };
     if (Object.keys(row).length || patch.tagIds !== undefined) {
       row.updated_at = new Date().toISOString();

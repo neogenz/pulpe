@@ -34,7 +34,6 @@ import {
   ENCRYPTION_PORT,
   type EncryptionPort,
 } from '@modules/encryption/domain/ports/encryption.port';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
   fxOrNull,
   parseCurrency,
@@ -282,7 +281,11 @@ export class SupabaseSavingsGoalRepository {
   async insert(input: SavingsGoalCreateInput): Promise<SavingsGoal> {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
-    const row = await this.toInsertRow(input, user);
+    const encryptionKey = await this.encryption.ensureUserDEK(
+      user.id,
+      user.clientKey,
+    );
+    const row = this.toInsertRow(input, user.id, encryptionKey);
 
     const { data, error } = await supabase
       .from('savings_goal')
@@ -306,7 +309,11 @@ export class SupabaseSavingsGoalRepository {
   ): Promise<SavingsGoal> {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
-    const updateRow = await this.toUpdateRow(patch, user);
+    const encryptionKey = await this.encryption.ensureUserDEK(
+      user.id,
+      user.clientKey,
+    );
+    const updateRow = this.toUpdateRow(patch, encryptionKey);
 
     const { data, error } = await supabase
       .from('savings_goal')
@@ -839,7 +846,11 @@ export class SupabaseSavingsGoalRepository {
     command: SavingsGoalTargetDateReconciliationCommand,
   ): Promise<SavingsGoalTargetDateReconciliationResult> {
     const user = this.supabaseProvider.user;
-    const encryptedPatch = await this.toUpdateRow(command.patch, user);
+    const encryptionKey = await this.encryption.ensureUserDEK(
+      user.id,
+      user.clientKey,
+    );
+    const encryptedPatch = this.toUpdateRow(command.patch, encryptionKey);
     const patchPayload = parseRpcPayload(
       reconcileSavingsGoalTargetDatePatchSchema,
       encryptedPatch,
@@ -1239,12 +1250,13 @@ export class SupabaseSavingsGoalRepository {
     };
   }
 
-  private async toInsertRow(
+  private toInsertRow(
     input: SavingsGoalCreateInput,
-    user: AuthenticatedUser,
-  ): Promise<SavingsGoalInsert> {
+    userId: string,
+    dek: Buffer,
+  ): SavingsGoalInsert {
     return {
-      user_id: user.id,
+      user_id: userId,
       name: input.name,
       start_date: input.startDate ?? null,
       target_date: input.targetDate ?? null,
@@ -1252,22 +1264,22 @@ export class SupabaseSavingsGoalRepository {
       original_currency: input.originalCurrency,
       target_currency: input.targetCurrency,
       exchange_rate: input.exchangeRate,
-      ...(await encryptAmounts(
+      ...encryptAmounts(
         this.encryption,
         {
           target_amount: input.targetAmount ?? null,
           original_target_amount: input.originalTargetAmount ?? null,
           initial_amount: input.initialAmount ?? null,
         },
-        user,
-      )),
+        dek,
+      ),
     };
   }
 
-  private async toUpdateRow(
+  private toUpdateRow(
     patch: SavingsGoalUpdatePatch,
-    user: AuthenticatedUser,
-  ): Promise<Partial<SavingsGoalInsert>> {
+    dek: Buffer,
+  ): Partial<SavingsGoalInsert> {
     // A goal without a target keeps no trace of the currency it was typed in.
     const fx =
       patch.targetAmount === null
@@ -1288,15 +1300,15 @@ export class SupabaseSavingsGoalRepository {
         target_currency: fx.targetCurrency,
         exchange_rate: fx.exchangeRate,
       }),
-      ...(await encryptAmounts(
+      ...encryptAmounts(
         this.encryption,
         {
           target_amount: patch.targetAmount,
           original_target_amount: fx.originalTargetAmount,
           initial_amount: patch.initialAmount,
         },
-        user,
-      )),
+        dek,
+      ),
     };
   }
 }
