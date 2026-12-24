@@ -95,8 +95,7 @@ export class AndroidBetaInvite {
     inject(DOCUMENT).defaultView?.navigator.userAgent ?? '',
   );
   readonly #isDismissed = signal(
-    this.#storage.get<boolean>(STORAGE_KEYS.ANDROID_BETA_INVITE_DISMISSED) ??
-      false,
+    this.#storage.get(STORAGE_KEYS.ANDROID_BETA_INVITE_DISMISSED) ?? false,
   );
 
   protected readonly groupUrl = TESTER_GROUP_URL;

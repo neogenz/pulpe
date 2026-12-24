@@ -6,7 +6,6 @@ import { PreloadService } from './preload.service';
 import { AuthStore } from '../auth/auth-store';
 import { BudgetApi } from '../budget/budget-api';
 import { ClientKeyService } from '../encryption/client-key.service';
-import { DemoModeService } from '../demo/demo-mode.service';
 import { Logger } from '../logging/logger';
 
 const mockLogger = {
@@ -19,11 +18,9 @@ const mockLogger = {
 function setup({
   authenticated = true,
   hasClientKey = true,
-  isDemoMode = false,
 }: {
   authenticated?: boolean;
   hasClientKey?: boolean;
-  isDemoMode?: boolean;
 } = {}) {
   const mockBudgetApi = {
     getAllBudgets$: vi.fn().mockReturnValue(of([])),
@@ -50,10 +47,6 @@ function setup({
         provide: ClientKeyService,
         useValue: { hasClientKey: signal(hasClientKey) },
       },
-      {
-        provide: DemoModeService,
-        useValue: { isDemoMode: () => isDemoMode },
-      },
       { provide: BudgetApi, useValue: mockBudgetApi },
       { provide: Logger, useValue: mockLogger },
     ],
@@ -71,19 +64,6 @@ describe('PreloadService', () => {
 
   it('should preload budgets when authenticated with client key', async () => {
     const { mockBudgetApi } = setup();
-
-    await TestBed.flushEffects();
-
-    await vi.waitFor(() => {
-      expect(mockBudgetApi.getAllBudgets$).toHaveBeenCalled();
-    });
-  });
-
-  it('should preload in demo mode even without client key', async () => {
-    const { mockBudgetApi } = setup({
-      hasClientKey: false,
-      isDemoMode: true,
-    });
 
     await TestBed.flushEffects();
 

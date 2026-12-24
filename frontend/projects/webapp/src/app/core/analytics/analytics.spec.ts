@@ -11,7 +11,6 @@ import { AnalyticsService } from './analytics';
 import { PostHogService } from './posthog';
 import { AuthStore } from '../auth/auth-store';
 import { Logger } from '../logging/logger';
-import { DemoModeService } from '../demo/demo-mode.service';
 import { UserSettingsStore } from '../user-settings/user-settings-store';
 import {
   createMockPostHogService,
@@ -55,6 +54,7 @@ interface MockAuthState {
   session: unknown;
   isLoading: boolean;
   isAuthenticated: boolean;
+  isDemo?: boolean;
 }
 
 describe('User consent and tracking behavior', () => {
@@ -82,10 +82,7 @@ describe('User consent and tracking behavior', () => {
       isAuthenticated: computed(() => mockAuthState().isAuthenticated),
       isLoading: computed(() => mockAuthState().isLoading),
       isEarlyAdopter: signal(false),
-    };
-
-    const mockDemoModeService = {
-      isDemoMode: signal(false),
+      isDemo: computed(() => mockAuthState().isDemo === true),
     };
 
     mockUserSettingsStore = createMockUserSettingsStore();
@@ -97,7 +94,6 @@ describe('User consent and tracking behavior', () => {
         { provide: PostHogService, useValue: mockPostHogService },
         { provide: AuthStore, useValue: mockAuthStore },
         { provide: Logger, useValue: mockLogger },
-        { provide: DemoModeService, useValue: mockDemoModeService },
         { provide: UserSettingsStore, useValue: mockUserSettingsStore },
       ],
     });
@@ -599,10 +595,7 @@ describe('captureEvent', () => {
       isAuthenticated: computed(() => mockAuthState().isAuthenticated),
       isLoading: computed(() => mockAuthState().isLoading),
       isEarlyAdopter: signal(false),
-    };
-
-    const mockDemoModeService = {
-      isDemoMode: signal(false),
+      isDemo: computed(() => mockAuthState().isDemo === true),
     };
 
     TestBed.configureTestingModule({
@@ -612,7 +605,6 @@ describe('captureEvent', () => {
         { provide: PostHogService, useValue: mockPostHogService },
         { provide: AuthStore, useValue: mockAuthStore },
         { provide: Logger, useValue: createMockLogger() },
-        { provide: DemoModeService, useValue: mockDemoModeService },
         {
           provide: UserSettingsStore,
           useValue: createMockUserSettingsStore(),
@@ -682,7 +674,6 @@ describe('Demo mode tracking', () => {
   let analyticsService: AnalyticsService;
   let mockAuthState: WritableSignal<MockAuthState>;
   let mockPostHogService: ReturnType<typeof createMockPostHogService>;
-  let mockDemoModeService: { isDemoMode: WritableSignal<boolean> };
 
   beforeEach(() => {
     // Create mock auth state signal
@@ -697,17 +688,13 @@ describe('Demo mode tracking', () => {
     mockPostHogService = createMockPostHogService();
     const mockLogger = createMockLogger();
 
-    // Mock DemoModeService
-    mockDemoModeService = {
-      isDemoMode: signal(false),
-    };
-
     // Mock AuthStore
     const mockAuthStore = {
       user: computed(() => mockAuthState().user),
       isAuthenticated: computed(() => mockAuthState().isAuthenticated),
       isLoading: computed(() => mockAuthState().isLoading),
       isEarlyAdopter: signal(false),
+      isDemo: computed(() => mockAuthState().isDemo === true),
     };
 
     TestBed.configureTestingModule({
@@ -717,7 +704,6 @@ describe('Demo mode tracking', () => {
         { provide: PostHogService, useValue: mockPostHogService },
         { provide: AuthStore, useValue: mockAuthStore },
         { provide: Logger, useValue: mockLogger },
-        { provide: DemoModeService, useValue: mockDemoModeService },
         {
           provide: UserSettingsStore,
           useValue: createMockUserSettingsStore(),
@@ -730,10 +716,7 @@ describe('Demo mode tracking', () => {
 
   describe('User uses demo mode', () => {
     it('should identify demo users with is_demo flag', () => {
-      // GIVEN: Demo mode is active
-      mockDemoModeService.isDemoMode.set(true);
-
-      // AND: Analytics is initialized
+      // GIVEN: Analytics is initialized
       TestBed.runInInjectionContext(() => {
         analyticsService.initializeAnalyticsTracking();
       });
@@ -744,6 +727,7 @@ describe('Demo mode tracking', () => {
         session: { access_token: 'token', refresh_token: 'refresh' },
         isLoading: false,
         isAuthenticated: true,
+        isDemo: true,
       });
 
       TestBed.tick();
@@ -759,10 +743,7 @@ describe('Demo mode tracking', () => {
     });
 
     it('should NOT add is_demo flag for regular users', () => {
-      // GIVEN: Demo mode is OFF
-      mockDemoModeService.isDemoMode.set(false);
-
-      // AND: Analytics is initialized
+      // GIVEN: Analytics is initialized
       TestBed.runInInjectionContext(() => {
         analyticsService.initializeAnalyticsTracking();
       });
@@ -786,48 +767,8 @@ describe('Demo mode tracking', () => {
   });
 
   describe('User switches from demo to regular mode', () => {
-    it('should clear demo flag when user exits demo mode', () => {
-      // GIVEN: User was in demo mode
-      mockDemoModeService.isDemoMode.set(true);
-
-      TestBed.runInInjectionContext(() => {
-        analyticsService.initializeAnalyticsTracking();
-      });
-
-      mockAuthState.set({
-        user: { id: 'demo-user', email: 'demo@pulpe.app' },
-        session: { access_token: 'token', refresh_token: 'refresh' },
-        isLoading: false,
-        isAuthenticated: true,
-      });
-
-      TestBed.tick();
-      expect(mockPostHogService.identify).toHaveBeenCalledWith('demo-user', {
-        ...expectedIdentifyProperties('demo-user', 'demo@pulpe.app'),
-        is_demo: true,
-      });
-
-      // WHEN: User exits demo mode and logs out
-      mockDemoModeService.isDemoMode.set(false);
-      mockAuthState.set({
-        user: null,
-        session: null,
-        isLoading: false,
-        isAuthenticated: false,
-      });
-
-      TestBed.tick();
-
-      // THEN: AnalyticsService must NOT call reset() on anonymous tick.
-      // Resetting here would destroy the cross-domain distinct_id and the
-      // registered super properties. reset() lives in AuthCleanupService.
-      expect(mockPostHogService.reset).not.toHaveBeenCalled();
-    });
-
     it('should identify regular user without demo flag after demo logout', () => {
       // GIVEN: User was in demo mode and logged out
-      mockDemoModeService.isDemoMode.set(true);
-
       TestBed.runInInjectionContext(() => {
         analyticsService.initializeAnalyticsTracking();
       });
@@ -837,12 +778,12 @@ describe('Demo mode tracking', () => {
         session: { access_token: 'token', refresh_token: 'refresh' },
         isLoading: false,
         isAuthenticated: true,
+        isDemo: true,
       });
 
       TestBed.tick();
 
       // User logs out
-      mockDemoModeService.isDemoMode.set(false);
       mockAuthState.set({
         user: null,
         session: null,
@@ -868,38 +809,6 @@ describe('Demo mode tracking', () => {
         'real-user',
         expectedIdentifyProperties('real-user', 'real@example.com'),
       );
-    });
-  });
-
-  describe('Demo mode state changes', () => {
-    it('should re-identify user when demo mode changes while authenticated', () => {
-      // GIVEN: Regular user is authenticated
-      mockDemoModeService.isDemoMode.set(false);
-
-      TestBed.runInInjectionContext(() => {
-        analyticsService.initializeAnalyticsTracking();
-      });
-
-      mockAuthState.set({
-        user: { id: 'user-123', email: 'user@example.com' },
-        session: { access_token: 'token', refresh_token: 'refresh' },
-        isLoading: false,
-        isAuthenticated: true,
-      });
-
-      TestBed.tick();
-      mockPostHogService.identify.mockClear();
-
-      // WHEN: Demo mode is activated (edge case: shouldn't normally happen)
-      mockDemoModeService.isDemoMode.set(true);
-
-      TestBed.tick();
-
-      // THEN: User is re-identified with demo flag
-      expect(mockPostHogService.identify).toHaveBeenCalledWith('user-123', {
-        ...expectedIdentifyProperties('user-123', 'user@example.com'),
-        is_demo: true,
-      });
     });
   });
 });

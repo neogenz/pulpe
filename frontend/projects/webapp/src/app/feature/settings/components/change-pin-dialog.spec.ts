@@ -24,7 +24,7 @@ describe('ChangePinDialog', () => {
     validateKey$: Mock;
   };
   let mockClientKeyService: { setDirectKey: Mock };
-  let mockStorage: { getString: Mock };
+  let mockStorage: { get: Mock };
   let mockLogger: { error: Mock };
 
   beforeEach(() => {
@@ -41,7 +41,7 @@ describe('ChangePinDialog', () => {
       validateKey$: vi.fn().mockReturnValue(of(undefined)),
     };
     mockClientKeyService = { setDirectKey: vi.fn() };
-    mockStorage = { getString: vi.fn().mockReturnValue(null) };
+    mockStorage = { get: vi.fn().mockReturnValue(null) };
     mockLogger = { error: vi.fn() };
 
     mockedDeriveClientKey = vi
@@ -221,7 +221,7 @@ describe('ChangePinDialog', () => {
     });
 
     it('calls setDirectKey with useLocalStorage true when local key exists', async () => {
-      mockStorage.getString.mockReturnValue('some-key');
+      mockStorage.get.mockReturnValue('some-key');
 
       await component['onSubmitNewPin']();
 

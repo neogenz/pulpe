@@ -670,9 +670,7 @@ describe('AssetFormDialog', () => {
       fixture.detectChanges();
     };
     const isSeen = () =>
-      TestBed.inject(StorageService).get<boolean>(
-        STORAGE_KEYS.SEPARATED_GUIDE_SEEN,
-      );
+      TestBed.inject(StorageService).get(STORAGE_KEYS.SEPARATED_GUIDE_SEEN);
     const guideOpenings = () =>
       openDialog.mock.calls.filter(([view]) => view === SeparatedGuideDialog);
 

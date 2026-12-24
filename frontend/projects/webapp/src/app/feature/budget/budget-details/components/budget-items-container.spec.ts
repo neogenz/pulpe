@@ -31,7 +31,7 @@ import {
   createMockPostHogService,
 } from '@app/testing/mock-posthog';
 import { PostHogService } from '@core/analytics/posthog';
-import { StorageService } from '@core/storage';
+import { STORAGE_KEYS, StorageService } from '@core/storage';
 import { TagStore } from '@core/tag';
 import { Logger } from '@core/logging/logger';
 import { UserSettingsStore } from '@core/user-settings';
@@ -53,9 +53,8 @@ import { BudgetDetailsStore } from '../store/budget-details-store';
 registerLocaleData(localeDE);
 
 const mockStorageService = {
-  getString: () => 'table',
-  setString: () => undefined,
-  get: () => null,
+  get: (key: string) =>
+    key === STORAGE_KEYS.BUDGET_DESKTOP_VIEW ? 'table' : null,
   set: () => undefined,
   remove: () => undefined,
 };
@@ -1342,9 +1341,8 @@ describe('BudgetItemsContainer — PATCH transaction body contract', () => {
     mockDialogService = createMockDialogService();
 
     const envelopesStorageMock = {
-      getString: () => 'envelopes',
-      setString: () => undefined,
-      get: () => null,
+      get: (key: string) =>
+        key === STORAGE_KEYS.BUDGET_DESKTOP_VIEW ? 'envelopes' : null,
       set: () => undefined,
       remove: () => undefined,
     };

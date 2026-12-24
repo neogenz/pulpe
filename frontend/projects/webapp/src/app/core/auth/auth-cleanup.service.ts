@@ -9,7 +9,6 @@ import { TagApi } from '@core/tag/tag-api';
 import { McpApi } from '@core/mcp/mcp-api';
 import { FirstTransactionTracker } from '@core/transaction/first-transaction-tracker';
 
-import { DemoModeService } from '../demo/demo-mode.service';
 import { PreloadService } from '../preload/preload.service';
 import { PostHogService } from '../analytics/posthog';
 import { StorageService } from '../storage';
@@ -26,7 +25,6 @@ export class AuthCleanupService {
   readonly #tagApi = inject(TagApi);
   readonly #mcpApi = inject(McpApi);
   readonly #firstTransactionTracker = inject(FirstTransactionTracker);
-  readonly #demoModeService = inject(DemoModeService);
   readonly #preloadService = inject(PreloadService);
   readonly #postHogService = inject(PostHogService);
   readonly #storageService = inject(StorageService);
@@ -37,10 +35,6 @@ export class AuthCleanupService {
     this.#safeCleanup(
       () => this.#clientKeyService.clearPreservingDeviceTrust(),
       'client key',
-    );
-    this.#safeCleanup(
-      () => this.#demoModeService.deactivateDemoMode(),
-      'demo mode',
     );
     this.#safeCleanup(() => this.#budgetApi.cache.clear(), 'budget data cache');
     this.#safeCleanup(

@@ -27,7 +27,6 @@ import { UserSettingsStore } from '@core/user-settings';
 import { AuthSessionService } from '@core/auth/auth-session.service';
 import { AuthStore } from '@core/auth';
 import { ClientKeyService, EncryptionApi } from '@core/encryption';
-import { DemoModeService } from '@core/demo/demo-mode.service';
 import { ROUTES } from '@core/routing/routes-constants';
 import {
   RecoveryKeyDialog,
@@ -331,7 +330,7 @@ import { SettingsDialogService } from './settings-dialog.service';
       <mat-divider class="my-8!"></mat-divider>
 
       <!-- ═══ Section: Sécurité ═══ -->
-      @if (!isDemoMode()) {
+      @if (!isDemo()) {
         <section class="grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
           <div>
             <h2 class="text-title-large mb-2">
@@ -459,7 +458,7 @@ import { SettingsDialogService } from './settings-dialog.service';
       <mat-divider class="my-8!"></mat-divider>
 
       <!-- ═══ Section: Compte ═══ -->
-      @if (!isDemoMode()) {
+      @if (!isDemo()) {
         <section
           class="grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8 pb-12"
         >
@@ -517,7 +516,6 @@ export default class SettingsPage {
   readonly #router = inject(Router);
   readonly #authSession = inject(AuthSessionService);
   readonly #clientKeyService = inject(ClientKeyService);
-  readonly #demoMode = inject(DemoModeService);
   readonly #encryptionApi = inject(EncryptionApi);
   readonly #authStore = inject(AuthStore);
   readonly #transloco = inject(TranslocoService);
@@ -525,7 +523,7 @@ export default class SettingsPage {
   readonly #settingsDialog = inject(SettingsDialogService);
   readonly #language = inject(LanguageService);
 
-  readonly isDemoMode = this.#demoMode.isDemoMode;
+  protected readonly isDemo = this.#authStore.isDemo;
   readonly diagnosticSharingEnabled = this.#analytics.diagnosticSharingEnabled;
   protected readonly isOAuthOnly = this.#authStore.isOAuthOnly;
   protected readonly isSaving = signal(false);

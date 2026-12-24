@@ -954,8 +954,7 @@ describe('PostHogService — Angular Router bootstrap', () => {
           provide: StorageService,
           useValue: {
             get: vi.fn(() => null),
-            getString: vi.fn(() => null),
-            setString: vi.fn(),
+            set: vi.fn(),
             remove: vi.fn(),
           },
         },

@@ -33,7 +33,6 @@ import MainLayout from './main-layout';
 import { AuthStore } from '../core/auth/auth-store';
 import { AuthSessionService } from '../core/auth/auth-session.service';
 import { ApplicationConfiguration } from '../core/config/application-configuration';
-import { DemoModeService } from '../core/demo/demo-mode.service';
 import { DemoInitializerService } from '../core/demo/demo-initializer.service';
 import { LoadingIndicator } from '../core/loading/loading-indicator';
 import { Logger } from '../core/logging/logger';
@@ -116,6 +115,7 @@ interface MockAuthStore {
   isAuthenticated: Signal<boolean>;
   isEarlyAdopter: Signal<boolean>;
   isOAuthOnly: Signal<boolean>;
+  isDemo: Signal<boolean>;
 }
 
 describe('MainLayout', () => {
@@ -186,6 +186,7 @@ describe('MainLayout', () => {
       isAuthenticated: signal(true),
       isEarlyAdopter: signal(false),
       isOAuthOnly: signal(false),
+      isDemo: signal(false),
     };
     mockAuthSessionService = {
       signOut: vi.fn().mockResolvedValue(undefined),
@@ -259,10 +260,6 @@ describe('MainLayout', () => {
         {
           provide: ApplicationConfiguration,
           useValue: { isProduction: vi.fn().mockReturnValue(false) },
-        },
-        {
-          provide: DemoModeService,
-          useValue: { isDemoMode: signal(false) },
         },
         {
           provide: DemoInitializerService,

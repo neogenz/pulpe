@@ -11,7 +11,6 @@ import { ANALYTICS_PROPERTIES, type AnalyticsEventName } from 'pulpe-shared';
 import { AuthStore } from '../auth/auth-store';
 import { PostHogService } from './posthog';
 import { Logger } from '../logging/logger';
-import { DemoModeService } from '../demo/demo-mode.service';
 import { UserSettingsStore } from '../user-settings/user-settings-store';
 import type { CaptureOptions, Properties } from 'posthog-js';
 
@@ -32,7 +31,6 @@ export class AnalyticsService implements OnDestroy {
   readonly #authStore = inject(AuthStore);
   readonly #postHogService = inject(PostHogService);
   readonly #logger = inject(Logger);
-  readonly #demoModeService = inject(DemoModeService);
   readonly #userSettingsStore = inject(UserSettingsStore);
 
   // Track if we've already enabled tracking for the current session
@@ -90,7 +88,7 @@ export class AnalyticsService implements OnDestroy {
           // they are heavier signal deps that
           // would otherwise re-fire identify on every settings tick or PostHog
           // `flagsVersion` bump (feedback loop with this same identify call).
-          const isDemoMode = this.#demoModeService.isDemoMode();
+          const isDemo = this.#authStore.isDemo();
           const userMetadata = user.user_metadata as
             | Record<string, unknown>
             | undefined;
@@ -108,7 +106,7 @@ export class AnalyticsService implements OnDestroy {
               this.#authStore.isEarlyAdopter(),
             ...(userEmail && { [ANALYTICS_PROPERTIES.EMAIL]: userEmail }),
             ...(firstName && { [ANALYTICS_PROPERTIES.NAME]: firstName }),
-            ...(isDemoMode && { is_demo: true }),
+            ...(isDemo && { is_demo: true }),
           };
 
           this.#postHogService.identify(user.id, identifyProperties);
@@ -116,7 +114,7 @@ export class AnalyticsService implements OnDestroy {
           this.#postHogService.capturePendingSignupCompleted();
           this.#logger.debug('User identified for analytics', {
             userId: user.id,
-            isDemoMode,
+            isDemo,
           });
         } else if (!active || (!isAuthenticated && !isLoading)) {
           // Identity reset belongs to explicit logout or the local opt-out.

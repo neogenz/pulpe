@@ -12,7 +12,6 @@ import { TagApi } from '@core/tag/tag-api';
 import { McpApi } from '@core/mcp/mcp-api';
 import { FirstTransactionTracker } from '@core/transaction/first-transaction-tracker';
 import { ClientKeyService } from '@core/encryption';
-import { DemoModeService } from '../demo/demo-mode.service';
 import { PreloadService } from '../preload/preload.service';
 import { PostHogService } from '../analytics/posthog';
 import { StorageService } from '../storage';
@@ -31,7 +30,6 @@ describe('AuthCleanupService', () => {
   let mockMcpApi: { cache: { clear: ReturnType<typeof vi.fn> } };
   let mockFirstTransactionTracker: { reset: ReturnType<typeof vi.fn> };
   let mockClientKey: Partial<ClientKeyService>;
-  let mockDemoMode: Partial<DemoModeService>;
   let mockPreload: Partial<PreloadService>;
   let mockPostHog: Partial<PostHogService>;
   let mockStorage: Partial<StorageService>;
@@ -57,7 +55,6 @@ describe('AuthCleanupService', () => {
       clear: vi.fn(),
       clearPreservingDeviceTrust: vi.fn(),
     };
-    mockDemoMode = { deactivateDemoMode: vi.fn() };
     mockPreload = { reset: vi.fn() };
     mockPostHog = { reset: vi.fn() };
     mockStorage = { clearAllUserData: vi.fn() };
@@ -80,7 +77,6 @@ describe('AuthCleanupService', () => {
           useValue: mockFirstTransactionTracker,
         },
         { provide: ClientKeyService, useValue: mockClientKey },
-        { provide: DemoModeService, useValue: mockDemoMode },
         { provide: PreloadService, useValue: mockPreload },
         { provide: PostHogService, useValue: mockPostHog },
         { provide: StorageService, useValue: mockStorage },
@@ -107,7 +103,6 @@ describe('AuthCleanupService', () => {
     service.performCleanup();
 
     expect(mockClientKey.clearPreservingDeviceTrust).toHaveBeenCalled();
-    expect(mockDemoMode.deactivateDemoMode).toHaveBeenCalled();
     expect(mockBudgetApi.cache.clear).toHaveBeenCalled();
     expect(mockBudgetTemplatesApi.cache.clear).toHaveBeenCalled();
     expect(mockSavingsGoalApi.cache.clear).toHaveBeenCalled();
@@ -139,7 +134,6 @@ describe('AuthCleanupService', () => {
 
       service.performCleanup();
 
-      expect(mockDemoMode.deactivateDemoMode).toHaveBeenCalled();
       expect(mockPreload.reset).toHaveBeenCalled();
       expect(mockUserSettings.reset).toHaveBeenCalled();
       expect(mockPostHog.reset).toHaveBeenCalled();
@@ -154,7 +148,6 @@ describe('AuthCleanupService', () => {
       service.performCleanup();
 
       expect(mockClientKey.clearPreservingDeviceTrust).toHaveBeenCalled();
-      expect(mockDemoMode.deactivateDemoMode).toHaveBeenCalled();
       expect(mockPreload.reset).toHaveBeenCalled();
       expect(mockUserSettings.reset).toHaveBeenCalled();
       expect(mockPostHog.reset).toHaveBeenCalled();
@@ -190,7 +183,6 @@ describe('AuthCleanupService', () => {
       service.performCleanup();
 
       expect(mockClientKey.clearPreservingDeviceTrust).toHaveBeenCalled();
-      expect(mockDemoMode.deactivateDemoMode).toHaveBeenCalled();
       expect(mockPreload.reset).toHaveBeenCalled();
       expect(mockUserSettings.reset).toHaveBeenCalled();
       expect(mockPostHog.reset).toHaveBeenCalled();

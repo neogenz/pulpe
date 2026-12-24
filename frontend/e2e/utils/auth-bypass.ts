@@ -5,19 +5,6 @@ import { MOCK_API_RESPONSES } from '../mocks/api-responses';
 import { LATEST_RELEASE } from '../../projects/webapp/src/app/layout/whats-new/whats-new-releases';
 
 /**
- * Tour IDs that match the ProductTourService.
- * We define them here to avoid importing Angular code into Playwright.
- */
-const TOUR_IDS = [
-  'intro',
-  'dashboard',
-  'budget-list',
-  'budget-details',
-  'templates-list',
-  'savings-goals',
-] as const;
-
-/**
  * Shared utility for E2E auth bypass setup
  * Consolidates the auth bypass logic used in both setup and fixtures
  */
@@ -53,6 +40,18 @@ export async function setupAuthBypass(
       if (config.vaultCodeConfigured !== undefined) {
         userMetadata['vaultCodeConfigured'] = config.vaultCodeConfigured;
       }
+      if (config.isDemo) {
+        userMetadata['is_demo'] = true;
+        // DEMO_CLIENT_KEY, which the app sets when a demo starts
+        sessionStorage.setItem(
+          'pulpe-vault-client-key-session',
+          JSON.stringify({
+            version: 1,
+            data: '0123456789abcdef'.repeat(4),
+            updatedAt: new Date().toISOString(),
+          }),
+        );
+      }
 
       const mockUser = {
         id: config.USER.ID,
@@ -87,18 +86,15 @@ export async function setupAuthBypass(
         isAuthenticated: true,
       };
 
-      // Disable product tours in E2E tests by marking them as already seen
-      // Key format matches ProductTourService: pulpe-tour-{tourId} (device-scoped)
-      // Uses versioned storage format matching StorageService
-      // Value 'true' matches ProductTourService.hasSeenIntro() check
-      for (const tourId of config.tourIds) {
-        const entry = {
+      // The first-run tour opens by itself and would cover the page
+      localStorage.setItem(
+        'pulpe-tour-intro',
+        JSON.stringify({
           version: 1,
           data: 'true',
           updatedAt: new Date().toISOString(),
-        };
-        localStorage.setItem(`pulpe-tour-${tourId}`, JSON.stringify(entry));
-      }
+        }),
+      );
 
       // The « Mon patrimoine » explainer opens by itself once and would cover the page
       localStorage.setItem(
@@ -123,27 +119,12 @@ export async function setupAuthBypass(
     },
     {
       ...TEST_CONFIG,
-      tourIds: TOUR_IDS,
       provider,
       vaultCodeConfigured,
+      isDemo,
       appVersion: LATEST_RELEASE.version,
     },
   );
-
-  // As DemoModeService stores it
-  if (isDemo) {
-    await page.addInitScript(() => {
-      const updatedAt = new Date().toISOString();
-      localStorage.setItem(
-        'pulpe-demo-mode',
-        JSON.stringify({ version: 2, data: true, updatedAt }),
-      );
-      localStorage.setItem(
-        'pulpe-demo-user-email',
-        JSON.stringify({ version: 1, data: 'demo@e2e.test', updatedAt }),
-      );
-    });
-  }
 
   // Setup API mocks if requested
   if (includeApiMocks) {

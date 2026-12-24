@@ -34,7 +34,6 @@ import { PostHogService } from './analytics/posthog';
 import { AnalyticsService } from './analytics/analytics';
 import { provideGlobalErrorHandler } from './analytics/global-error-handler';
 import { Logger } from './logging/logger';
-import { StorageMigrationRunnerService } from './storage/storage-migration-runner.service';
 import { provideSplashRemoval } from './lifecycle/splash-removal';
 import { ClientKeyService } from './encryption/client-key.service';
 import { PreloadService } from './preload/preload.service';
@@ -101,7 +100,6 @@ export function provideCore({ routes }: { routes: Routes }) {
       const postHogService = inject(PostHogService);
       const authSession = inject(AuthSessionService);
       const analyticsService = inject(AnalyticsService);
-      const storageMigrationRunner = inject(StorageMigrationRunnerService);
       const clientKeyService = inject(ClientKeyService);
       const resumeRefresh = inject(ResumeRefreshService);
       const appVersionStore = inject(AppVersionStore);
@@ -114,10 +112,7 @@ export function provideCore({ routes }: { routes: Routes }) {
       inject(ThemeService);
       resumeRefresh.initialize();
 
-      // 0. Run storage migrations first (before any data is read)
-      storageMigrationRunner.runMigrations();
-
-      // 0b. Restore client encryption key from sessionStorage (if available)
+      // 0. Restore client encryption key from sessionStorage (if available)
       clientKeyService.initialize();
 
       // 1. Charger la configuration d'abord (requise par PostHog et Auth)

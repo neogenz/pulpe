@@ -845,9 +845,7 @@ describe('NetWorthPage', () => {
         isEmpty: false,
       });
       expect(
-        TestBed.inject(StorageService).get<boolean>(
-          STORAGE_KEYS.NET_WORTH_INTRO_SEEN,
-        ),
+        TestBed.inject(StorageService).get(STORAGE_KEYS.NET_WORTH_INTRO_SEEN),
       ).toBe(true);
 
       render({ ...populated });

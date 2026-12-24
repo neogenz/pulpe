@@ -31,6 +31,11 @@ export class AuthStore {
     () => !!this.user()?.app_metadata?.[ANALYTICS_PROPERTIES.EARLY_ADOPTER],
   );
 
+  /** The backend marks every demo user at creation. */
+  readonly isDemo = computed(
+    () => this.user()?.user_metadata?.['is_demo'] === true,
+  );
+
   readonly isOAuthOnly = computed(() => {
     const user = this.user();
     if (!user) return false;

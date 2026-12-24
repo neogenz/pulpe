@@ -279,9 +279,7 @@ export class PostHogService implements OnDestroy {
       globalThis as { __E2E_POSTHOG_FLAGS__?: Record<string, boolean> }
     ).__E2E_POSTHOG_FLAGS__;
     const devOverride =
-      this.#storageService.get<Record<string, boolean>>(
-        STORAGE_KEYS.DEV_FEATURE_FLAGS,
-      ) ?? undefined;
+      this.#storageService.get(STORAGE_KEYS.DEV_FEATURE_FLAGS) ?? undefined;
     if (!e2eOverride && !devOverride) {
       return undefined;
     }
@@ -526,18 +524,14 @@ export class PostHogService implements OnDestroy {
    * Store the pending OAuth signup method for cross-redirect tracking.
    */
   setPendingSignupMethod(method: string): void {
-    this.#storageService.setString(
-      STORAGE_KEYS.PENDING_SIGNUP_METHOD,
-      method,
-      'session',
-    );
+    this.#storageService.set(STORAGE_KEYS.PENDING_SIGNUP_METHOD, method);
   }
 
   /**
    * Clear the pending OAuth signup method (cancelled/failed flow or email signup).
    */
   clearPendingSignupMethod(): void {
-    this.#storageService.remove(STORAGE_KEYS.PENDING_SIGNUP_METHOD, 'session');
+    this.#storageService.remove(STORAGE_KEYS.PENDING_SIGNUP_METHOD);
   }
 
   /**
@@ -547,10 +541,7 @@ export class PostHogService implements OnDestroy {
   capturePendingSignupCompleted(): void {
     if (!this.#canCapture()) return;
 
-    const method = this.#storageService.getString(
-      STORAGE_KEYS.PENDING_SIGNUP_METHOD,
-      'session',
-    );
+    const method = this.#storageService.get(STORAGE_KEYS.PENDING_SIGNUP_METHOD);
     if (!method) return;
 
     this.clearPendingSignupMethod();

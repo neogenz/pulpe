@@ -143,9 +143,7 @@ export class WhatsNewToast {
 
   /** True only on the first load that shows this version's toast. */
   #recordFirstShowing(): boolean {
-    const shown = this.#storageService.get<string>(
-      STORAGE_KEYS.WHATS_NEW_SHOWN,
-    );
+    const shown = this.#storageService.get(STORAGE_KEYS.WHATS_NEW_SHOWN);
     if (shown === this.version) return false;
     this.#storageService.set(STORAGE_KEYS.WHATS_NEW_SHOWN, this.version);
     return true;
@@ -153,7 +151,7 @@ export class WhatsNewToast {
 
   #shouldShow(): boolean {
     if (LATEST_RELEASE.version !== this.version) return false;
-    const dismissed = this.#storageService.get<string>(
+    const dismissed = this.#storageService.get(
       STORAGE_KEYS.WHATS_NEW_DISMISSED,
     );
     return dismissed !== this.version;

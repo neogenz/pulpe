@@ -652,7 +652,7 @@ export class AssetFormDialog {
     });
     if (
       !countedInBudget &&
-      !this.#storage.get<boolean>(STORAGE_KEYS.SEPARATED_GUIDE_SEEN)
+      !this.#storage.get(STORAGE_KEYS.SEPARATED_GUIDE_SEEN)
     ) {
       void this.openGuide('auto');
     }

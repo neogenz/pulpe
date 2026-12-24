@@ -240,7 +240,7 @@ export class BudgetDetailsStore {
   readonly #mutatingIds = new Set<string>();
 
   readonly #isShowingOnlyUnchecked = signal<boolean>(
-    this.#storage.get<boolean>(STORAGE_KEYS.BUDGET_SHOW_ONLY_UNCHECKED) ?? true,
+    this.#storage.get(STORAGE_KEYS.BUDGET_SHOW_ONLY_UNCHECKED) ?? true,
   );
   readonly isShowingOnlyUnchecked = this.#isShowingOnlyUnchecked.asReadonly();
 

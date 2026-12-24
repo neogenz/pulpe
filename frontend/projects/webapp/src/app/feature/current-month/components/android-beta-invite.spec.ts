@@ -83,7 +83,7 @@ describe('AndroidBetaInvite', () => {
 
     expect(find('android-beta-invite-section')).toBeNull();
     expect(
-      TestBed.inject(StorageService).get<boolean>(
+      TestBed.inject(StorageService).get(
         STORAGE_KEYS.ANDROID_BETA_INVITE_DISMISSED,
       ),
     ).toBe(true);

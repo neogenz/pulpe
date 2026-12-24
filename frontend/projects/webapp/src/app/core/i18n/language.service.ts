@@ -44,7 +44,7 @@ export class LanguageService {
     const previous = this.#userSettings.locale();
     if (next === previous) return;
 
-    this.#storage.setString(STORAGE_KEYS.SETTINGS_LANGUAGE, next);
+    this.#storage.set(STORAGE_KEYS.SETTINGS_LANGUAGE, next);
     this.#analytics.setLocale(next);
 
     // `send_instantly` because the reload below discards the batched queue.

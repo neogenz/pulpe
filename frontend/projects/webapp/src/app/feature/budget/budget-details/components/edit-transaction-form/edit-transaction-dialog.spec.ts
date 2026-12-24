@@ -27,9 +27,7 @@ interface DialogRefMock {
 
 const mockStorageService: Partial<StorageService> = {
   get: () => null,
-  getString: () => null,
   set: vi.fn(),
-  setString: vi.fn(),
   remove: vi.fn(),
 };
 

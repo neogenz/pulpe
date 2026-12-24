@@ -45,9 +45,7 @@ export class ReconcileAccountsDialogService {
       if (data.realized() === null) return;
       // Seen from the moment it shows, whatever the exit: closing, skipping or
       // finishing it must never bring it back by itself.
-      const showGuide = !this.#storage.get<boolean>(
-        STORAGE_KEYS.RECONCILE_GUIDE_SEEN,
-      );
+      const showGuide = !this.#storage.get(STORAGE_KEYS.RECONCILE_GUIDE_SEEN);
       if (showGuide) this.#storage.set(STORAGE_KEYS.RECONCILE_GUIDE_SEEN, true);
       this.#dialog.open<ReconcileAccountsDialog, ReconcileAccountsDialogData>(
         ReconcileAccountsDialog,

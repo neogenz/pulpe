@@ -389,9 +389,8 @@ export class ChangePinDialog {
     this.errorMessage.set('');
 
     let newClientKey: string | undefined;
-    const hasLocalKey = !!this.#storage.getString(
+    const hasLocalKey = !!this.#storage.get(
       STORAGE_KEYS.VAULT_CLIENT_KEY_LOCAL,
-      'local',
     );
 
     try {

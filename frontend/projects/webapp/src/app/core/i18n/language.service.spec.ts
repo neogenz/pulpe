@@ -17,7 +17,7 @@ describe('LanguageService', () => {
   const analytics = { captureEvent: vi.fn(), setLocale: vi.fn() };
   const logger = { error: vi.fn() };
   const reload = vi.fn();
-  const storage = { setString: vi.fn() };
+  const storage = { set: vi.fn() };
   const userSettings = {
     locale: locale.asReadonly(),
     updateSettings: vi.fn(),
@@ -49,7 +49,7 @@ describe('LanguageService', () => {
   it('does nothing when the locale is unchanged', async () => {
     await service.change('fr', 'settings');
 
-    expect(storage.setString).not.toHaveBeenCalled();
+    expect(storage.set).not.toHaveBeenCalled();
     expect(analytics.captureEvent).not.toHaveBeenCalled();
     expect(userSettings.updateSettings).not.toHaveBeenCalled();
     expect(reload).not.toHaveBeenCalled();
@@ -58,7 +58,7 @@ describe('LanguageService', () => {
   it('stores and tracks an anonymous language change before reloading', async () => {
     await service.change('de', 'welcome');
 
-    expect(storage.setString).toHaveBeenCalledWith(
+    expect(storage.set).toHaveBeenCalledWith(
       STORAGE_KEYS.SETTINGS_LANGUAGE,
       'de',
     );
@@ -99,7 +99,7 @@ describe('LanguageService', () => {
 
     await service.change('it', 'settings');
 
-    expect(storage.setString).toHaveBeenCalledWith(
+    expect(storage.set).toHaveBeenCalledWith(
       STORAGE_KEYS.SETTINGS_LANGUAGE,
       'it',
     );

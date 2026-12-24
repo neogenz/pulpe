@@ -370,7 +370,6 @@ import {
             matButton
             (click)="openAddBudgetLineDialog()"
             data-testid="budget-items-add-line-button"
-            data-tour="add-budget-line"
             class="gap-2 !h-11 !rounded-full !px-6"
           >
             <mat-icon>add</mat-icon>
@@ -603,15 +602,13 @@ export class BudgetItemsContainer {
       const mode = this.viewMode();
       const mobile = this.isMobile();
       if (!mobile) {
-        this.#storageService.setString(STORAGE_KEYS.BUDGET_DESKTOP_VIEW, mode);
+        this.#storageService.set(STORAGE_KEYS.BUDGET_DESKTOP_VIEW, mode);
       }
     });
   }
 
   #getInitialViewMode(): BudgetViewMode {
-    const stored = this.#storageService.getString(
-      STORAGE_KEYS.BUDGET_DESKTOP_VIEW,
-    );
+    const stored = this.#storageService.get(STORAGE_KEYS.BUDGET_DESKTOP_VIEW);
     if (stored === 'table') {
       return 'table';
     }

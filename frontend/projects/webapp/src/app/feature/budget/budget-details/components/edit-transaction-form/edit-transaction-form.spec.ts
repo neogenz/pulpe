@@ -39,9 +39,7 @@ const TAG_ID = '00000000-0000-4000-8000-0000000000f1';
 
 const mockStorageService: Partial<StorageService> = {
   get: () => null,
-  getString: () => null,
   set: vi.fn(),
-  setString: vi.fn(),
   remove: vi.fn(),
 };
 

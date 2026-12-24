@@ -4,7 +4,6 @@ import { type UserSettings, type UpdateUserSettings } from 'pulpe-shared';
 import { firstValueFrom, map } from 'rxjs';
 import { AuthStore } from '../auth/auth-store';
 import { ClientKeyService } from '../encryption/client-key.service';
-import { DemoModeService } from '../demo/demo-mode.service';
 import { STORAGE_KEYS } from '../storage/storage-keys';
 import { StorageService } from '../storage/storage.service';
 import { readPersistedCurrency } from './currency-snapshot';
@@ -16,7 +15,6 @@ export class UserSettingsStore {
   readonly #api = inject(UserSettingsApi);
   readonly #authStore = inject(AuthStore);
   readonly #clientKey = inject(ClientKeyService);
-  readonly #demoMode = inject(DemoModeService);
   readonly #storage = inject(StorageService);
   readonly #settingsResource = cachedResource<
     UserSettings | null,
@@ -26,8 +24,7 @@ export class UserSettingsStore {
     cacheKey: ['settings', 'user'],
     params: () => {
       const isReady =
-        this.#authStore.isAuthenticated() &&
-        (this.#clientKey.hasClientKey() || this.#demoMode.isDemoMode());
+        this.#authStore.isAuthenticated() && this.#clientKey.hasClientKey();
       return isReady ? { isReady } : undefined;
     },
     loader: () =>
@@ -73,7 +70,7 @@ export class UserSettingsStore {
     effect(() => {
       const currency = this.settings()?.currency;
       if (currency) {
-        this.#storage.setString(STORAGE_KEYS.SETTINGS_CURRENCY, currency);
+        this.#storage.set(STORAGE_KEYS.SETTINGS_CURRENCY, currency);
       }
     });
 
@@ -87,7 +84,7 @@ export class UserSettingsStore {
     effect(() => {
       const locale = this.settings()?.locale;
       if (locale) {
-        this.#storage.setString(STORAGE_KEYS.SETTINGS_LANGUAGE, locale);
+        this.#storage.set(STORAGE_KEYS.SETTINGS_LANGUAGE, locale);
       }
     });
   }

@@ -181,18 +181,13 @@ export class ResumeRefreshService {
   // Per-tab cooldown via sessionStorage — fresh tab = no cooldown (correct for new sessions).
   #shouldReload(): boolean {
     const lastReload = Number(
-      this.#storage.getString(STORAGE_KEYS.PAGE_RELOAD_COOLDOWN, 'session') ??
-        0,
+      this.#storage.get(STORAGE_KEYS.PAGE_RELOAD_COOLDOWN) ?? 0,
     );
     if (!Number.isFinite(lastReload) || lastReload <= 0) return true;
     return Date.now() - lastReload >= PAGE_RELOAD_COOLDOWN_MS;
   }
 
   #markReload(): void {
-    this.#storage.setString(
-      STORAGE_KEYS.PAGE_RELOAD_COOLDOWN,
-      String(Date.now()),
-      'session',
-    );
+    this.#storage.set(STORAGE_KEYS.PAGE_RELOAD_COOLDOWN, String(Date.now()));
   }
 }

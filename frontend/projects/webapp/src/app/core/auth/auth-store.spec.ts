@@ -69,6 +69,21 @@ describe('AuthStore', () => {
     expect(store.isLoading()).toBe(false);
   });
 
+  it.each([
+    [{ is_demo: true }, true],
+    [{ is_demo: 'true' }, false],
+    [{}, false],
+  ])('should read the demo flag from the session, %o', (metadata, isDemo) => {
+    applyAuthenticated({
+      ...mockSession,
+      user: { ...mockSession.user, user_metadata: metadata },
+    });
+    expect(store.isDemo()).toBe(isDemo);
+
+    applyUnauthenticated();
+    expect(store.isDemo()).toBe(false);
+  });
+
   it('should compute isAuthenticated false in booting phase', () => {
     expect(store.isAuthenticated()).toBe(false);
   });

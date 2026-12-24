@@ -18,7 +18,6 @@ import { isE2EMode, type E2EWindow } from './e2e-window';
 import { SUPABASE_CLIENT_FACTORY } from './supabase-client-factory';
 import { ROUTES } from '@core/routing/routes-constants';
 import { PostHogService } from '../analytics/posthog';
-import { DemoModeService } from '../demo/demo-mode.service';
 
 export type SignOutSource =
   | 'user_initiated'
@@ -49,7 +48,6 @@ export class AuthSessionService {
   readonly #createSupabaseClient = inject(SUPABASE_CLIENT_FACTORY);
   readonly #cleanup = inject(AuthCleanupService);
   readonly #postHog = inject(PostHogService);
-  readonly #demoMode = inject(DemoModeService);
   readonly #transloco = inject(TranslocoService);
   readonly #destroyRef = inject(DestroyRef);
 
@@ -364,13 +362,6 @@ export class AuthSessionService {
   }
 
   #updateAuthStateFromSession(session: Session | null): void {
-    if (
-      this.#demoMode.isDemoMode() &&
-      session?.user.email !== this.#demoMode.demoUserEmail()
-    ) {
-      this.#demoMode.deactivateDemoMode();
-    }
-
     this.#authStore.set(
       session
         ? { phase: 'authenticated', session }

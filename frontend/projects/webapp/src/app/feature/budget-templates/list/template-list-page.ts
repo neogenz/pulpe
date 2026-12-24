@@ -40,7 +40,6 @@ import { LoadingIndicator } from '@core/loading/loading-indicator';
             <p
               class="text-body-medium text-on-surface-variant mt-1"
               data-testid="template-counter"
-              data-tour="template-counter"
             >
               {{
                 'template.counter'

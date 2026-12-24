@@ -534,10 +534,7 @@ export class CompleteProfileStore {
 
   #restoreDraft(): CompleteProfileState {
     const fallback = createInitialState(this.#userSettingsStore.currency());
-    const stored = this.#storage.get<CompleteProfileDraft>(
-      STORAGE_KEYS.COMPLETE_PROFILE_DRAFT,
-      'session',
-    );
+    const stored = this.#storage.get(STORAGE_KEYS.COMPLETE_PROFILE_DRAFT);
 
     if (!stored) {
       // Also clears malformed JSON: StorageService returns null for it.
@@ -567,11 +564,11 @@ export class CompleteProfileStore {
       payDayOfMonth: state.payDayOfMonth,
       customTransactions: state.customTransactions,
     };
-    this.#storage.set(STORAGE_KEYS.COMPLETE_PROFILE_DRAFT, draft, 'session');
+    this.#storage.set(STORAGE_KEYS.COMPLETE_PROFILE_DRAFT, draft);
   }
 
   #clearDraft(): void {
-    this.#storage.remove(STORAGE_KEYS.COMPLETE_PROFILE_DRAFT, 'session');
+    this.#storage.remove(STORAGE_KEYS.COMPLETE_PROFILE_DRAFT);
   }
 
   #determineSignupMethod(): 'oauth' | 'email' {

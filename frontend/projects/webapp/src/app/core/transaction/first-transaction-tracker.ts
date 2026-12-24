@@ -39,7 +39,7 @@ export class FirstTransactionTracker {
   /** Asks once per session; an entry recorded from this browser already answers. */
   load(): Promise<void> {
     if (this.#hasTransaction() !== undefined) return Promise.resolve();
-    if (this.#storage.get<boolean>(STORAGE_KEYS.FIRST_TRANSACTION_RECORDED)) {
+    if (this.#storage.get(STORAGE_KEYS.FIRST_TRANSACTION_RECORDED)) {
       this.#hasTransaction.set(true);
       return Promise.resolve();
     }

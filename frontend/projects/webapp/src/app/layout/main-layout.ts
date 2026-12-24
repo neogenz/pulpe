@@ -41,7 +41,6 @@ import { AuthSessionService } from '@core/auth/auth-session.service';
 import { AuthStore } from '@core/auth/auth-store';
 import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { DemoInitializerService } from '@core/demo/demo-initializer.service';
-import { DemoModeService } from '@core/demo/demo-mode.service';
 import {
   FeedbackPrompt,
   WHATS_NEW_ANNOUNCING,
@@ -223,7 +222,7 @@ interface NavigationItem {
           [class.overflow-hidden]="!isHandset()"
           [class.flex-1]="isHandset()"
           [class.p-2]="!isHandset()"
-          [class.pt-0]="!isHandset() && !isDemoMode()"
+          [class.pt-0]="!isHandset() && !isDemo()"
           [class.rounded-panel]="!isHandset()"
         >
           <!-- The bar itself could never say this. It carried an aria-label, but
@@ -247,7 +246,7 @@ interface NavigationItem {
             </div>
           }
           <!-- Demo Mode Banner -->
-          @if (isDemoMode()) {
+          @if (isDemo()) {
             <div
               [class.-mx-2]="!isHandset()"
               [class.-mt-2]="!isHandset()"
@@ -447,7 +446,7 @@ interface NavigationItem {
                 <mat-icon matMenuItemIcon>settings</mat-icon>
                 <span>{{ 'navigation.settings' | transloco }}</span>
               </a>
-              @if (!isDemoMode()) {
+              @if (!isDemo()) {
                 <button
                   mat-menu-item
                   (click)="openSuggestionDialog()"
@@ -534,7 +533,6 @@ interface NavigationItem {
             [class.md:p-8]="!isHandset()"
             [class.p-4]="isHandset()"
             data-testid="page-content"
-            data-tour="page-content"
           >
             <div #scrollSentinel class="h-0" aria-hidden="true"></div>
             <div class="container mx-auto">
@@ -789,7 +787,6 @@ export default class MainLayout {
   readonly #authStore = inject(AuthStore);
   readonly #authSession = inject(AuthSessionService);
   readonly #applicationConfig = inject(ApplicationConfiguration);
-  readonly #demoModeService = inject(DemoModeService);
   readonly #demoInitializer = inject(DemoInitializerService);
   protected readonly breadcrumbState = inject(BreadcrumbState);
   protected readonly pageActionBar = inject(PageActionBar);
@@ -811,14 +808,14 @@ export default class MainLayout {
   protected readonly loadingIndicator = inject(LoadingIndicator);
   // Display "Mode Démo" for demo users, otherwise show email
   protected readonly userEmail = computed(() => {
-    if (this.#demoModeService.isDemoMode()) {
+    if (this.isDemo()) {
       return 'demo@gmail.com';
     }
     return this.#authStore.user()?.email;
   });
   protected readonly avatarLoadFailed = signal(false);
   protected readonly userAvatarUrl = computed(() => {
-    if (this.isDemoMode() || this.avatarLoadFailed()) return undefined;
+    if (this.isDemo() || this.avatarLoadFailed()) return undefined;
 
     const metadata = this.#authStore.user()?.user_metadata;
     const avatarUrl = metadata?.['avatar_url'] ?? metadata?.['picture'];
@@ -831,6 +828,7 @@ export default class MainLayout {
   );
 
   protected readonly isEarlyAdopter = this.#authStore.isEarlyAdopter;
+  protected readonly isDemo = this.#authStore.isDemo;
 
   // Route to settings page
   protected readonly settingsRoute = `/${ROUTES.SETTINGS}`;
@@ -1123,11 +1121,6 @@ export default class MainLayout {
 
     this.#forceLogoutRedirect();
   }
-
-  /**
-   * Reactive signal for demo mode state
-   */
-  protected readonly isDemoMode = this.#demoModeService.isDemoMode;
 
   /**
    * Exit demo mode and redirect to login

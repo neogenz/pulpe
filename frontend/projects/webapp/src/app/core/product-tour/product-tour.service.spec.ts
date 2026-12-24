@@ -2,11 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { Component, provideZonelessChangeDetection } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import {
-  DRIVER_FACTORY,
-  ProductTourService,
-  type TourPageId,
-} from './product-tour.service';
+import { DRIVER_FACTORY, ProductTourService } from './product-tour.service';
 import { AuthStore } from '@core/auth';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import type { Config, DriveStep, Driver, DriverHook } from 'driver.js';
@@ -16,8 +12,6 @@ const driverInstance = {
   setSteps: vi.fn(),
   drive: vi.fn(),
   destroy: vi.fn(),
-  isLastStep: vi.fn(),
-  moveNext: vi.fn(),
   refresh: vi.fn(),
   isActive: vi.fn(),
 };
@@ -27,31 +21,12 @@ const driverMocks = {
   instance: driverInstance,
 };
 
-/**
- * Generate a tour storage key for testing.
- * Mirrors the internal logic of ProductTourService.
- */
-function getTourKey(tourId: string): string {
-  return `pulpe-tour-${tourId}`;
-}
-
-/**
- * Helper to set a versioned storage value for tests.
- */
-function setVersionedValue(key: string, value: string): void {
-  const entry = {
-    version: 1,
-    data: value,
-    updatedAt: new Date().toISOString(),
-  };
-  localStorage.setItem(key, JSON.stringify(entry));
-}
-
-function getStoredTourState(tourId: string): string | null {
-  const raw = localStorage.getItem(getTourKey(tourId));
-  if (!raw) return null;
-
-  return JSON.parse(raw).data as string;
+/** What the browser holds once the intro was seen, 'true' unless an older version wrote it. */
+function markIntroSeen(data = 'true'): void {
+  localStorage.setItem(
+    'pulpe-tour-intro',
+    JSON.stringify({ version: 1, data, updatedAt: '' }),
+  );
 }
 
 function getDriverConfig(): Config {
@@ -119,101 +94,19 @@ describe('ProductTourService', () => {
       expect(service.hasSeenIntro()).toBe(false);
     });
 
-    it('should return true when intro has been seen', () => {
-      setVersionedValue(getTourKey('intro'), 'true');
-
-      expect(service.hasSeenIntro()).toBe(true);
-    });
-
-    it.each(['completed', 'dismissed'])(
+    it.each(['true', 'completed', 'dismissed'])(
       'should treat %s as a seen intro',
       (state) => {
-        setVersionedValue(getTourKey('intro'), state);
+        markIntroSeen(state);
 
         expect(service.hasSeenIntro()).toBe(true);
       },
     );
 
     it('should return false for unknown values', () => {
-      setVersionedValue(getTourKey('intro'), 'false');
+      markIntroSeen('false');
 
       expect(service.hasSeenIntro()).toBe(false);
-    });
-  });
-
-  describe('hasSeenPageTour', () => {
-    const testCases: TourPageId[] = [
-      'dashboard',
-      'budget-list',
-      'budget-details',
-      'templates-list',
-      'savings-goals',
-    ];
-
-    testCases.forEach((pageId) => {
-      it(`should return false when ${pageId} tour has not been seen`, () => {
-        expect(service.hasSeenPageTour(pageId)).toBe(false);
-      });
-
-      it(`should return true when ${pageId} tour has been seen`, () => {
-        setVersionedValue(getTourKey(pageId), 'true');
-
-        expect(service.hasSeenPageTour(pageId)).toBe(true);
-      });
-    });
-  });
-
-  describe('resetAllTours', () => {
-    it('should clear all tour keys from localStorage', () => {
-      // GIVEN: All tours have been seen
-      const tourIds = [
-        'intro',
-        'dashboard',
-        'budget-list',
-        'budget-details',
-        'templates-list',
-        'savings-goals',
-      ];
-      tourIds.forEach((tourId) => {
-        setVersionedValue(getTourKey(tourId), 'true');
-      });
-
-      expect(service.hasSeenIntro()).toBe(true);
-      expect(service.hasSeenPageTour('dashboard')).toBe(true);
-
-      // WHEN: Reset all tours
-      service.resetAllTours();
-
-      // THEN: All tour states are cleared
-      expect(service.hasSeenIntro()).toBe(false);
-      expect(service.hasSeenPageTour('dashboard')).toBe(false);
-      expect(service.hasSeenPageTour('budget-list')).toBe(false);
-      expect(service.hasSeenPageTour('budget-details')).toBe(false);
-      expect(service.hasSeenPageTour('templates-list')).toBe(false);
-      expect(service.hasSeenPageTour('savings-goals')).toBe(false);
-    });
-
-    it('should handle being called when no tours have been seen', () => {
-      // WHEN: Reset is called with no tours seen
-      service.resetAllTours();
-
-      // THEN: No error occurs
-      expect(service.hasSeenIntro()).toBe(false);
-    });
-  });
-
-  describe('device-scoped storage keys', () => {
-    it('should store tour state with device-scoped key', () => {
-      // GIVEN: Tour has not been seen
-      expect(service.hasSeenIntro()).toBe(false);
-
-      // WHEN: Tour is completed (simulated by setting localStorage)
-      setVersionedValue(getTourKey('intro'), 'true');
-
-      // THEN: Tour is marked as seen with device-scoped key
-      expect(service.hasSeenIntro()).toBe(true);
-      const stored = JSON.parse(localStorage.getItem('pulpe-tour-intro')!);
-      expect(stored.data).toBe('true');
     });
   });
 
@@ -230,14 +123,6 @@ describe('ProductTourService', () => {
   });
 
   describe('behavior when not authenticated', () => {
-    it('should still return tour state from device storage', () => {
-      setVersionedValue(getTourKey('intro'), 'true');
-      mockCurrentUser = null;
-
-      // Tours are device-scoped, so state is still readable
-      expect(service.hasSeenIntro()).toBe(true);
-    });
-
     it('should not start tour when not ready', () => {
       mockCurrentUser = null;
 
@@ -252,7 +137,7 @@ describe('ProductTourService', () => {
     });
 
     it('should prevent concurrent tours (second call is ignored)', () => {
-      setVersionedValue(getTourKey('intro'), 'true');
+      markIntroSeen();
       const hero = document.createElement('div');
       hero.dataset['tour'] = 'dashboard-hero';
       document.body.append(hero);
@@ -264,7 +149,7 @@ describe('ProductTourService', () => {
     });
 
     it('waits for the first page target and removes missing later targets', async () => {
-      setVersionedValue(getTourKey('intro'), 'true');
+      markIntroSeen();
 
       service.startPageTour('dashboard');
 
@@ -288,19 +173,17 @@ describe('ProductTourService', () => {
       ).toBe(true);
     });
 
-    it('does not start or mark a tour after the target timeout', () => {
+    it('does not start a tour after the target timeout', () => {
       vi.useFakeTimers();
 
       service.startPageTour('dashboard');
       vi.advanceTimersByTime(10_000);
 
       expect(driverMocks.factory).not.toHaveBeenCalled();
-      expect(service.hasSeenIntro()).toBe(false);
-      expect(service.hasSeenPageTour('dashboard')).toBe(false);
     });
 
     it('replaces a pending tour with the latest page request', async () => {
-      setVersionedValue(getTourKey('intro'), 'true');
+      markIntroSeen();
 
       service.startPageTour('dashboard');
       service.startPageTour('budget-list');
@@ -320,7 +203,7 @@ describe('ProductTourService', () => {
     });
 
     it('does not start a pending tour after cancellation', async () => {
-      setVersionedValue(getTourKey('intro'), 'true');
+      markIntroSeen();
 
       service.startPageTour('dashboard');
       service.cancelActiveTour();
@@ -331,13 +214,11 @@ describe('ProductTourService', () => {
       await Promise.resolve();
 
       expect(driverMocks.factory).not.toHaveBeenCalled();
-      expect(service.hasSeenPageTour('dashboard')).toBe(false);
     });
 
-    it('keeps only the template list and add action', () => {
+    it('shows the template list, then the add action', () => {
       document.body.innerHTML = `
         <div data-tour="templates-list"></div>
-        <button data-tour="template-counter"></button>
         <button data-tour="create-template"></button>
       `;
 
@@ -365,7 +246,7 @@ describe('ProductTourService', () => {
 
     it('disables animation when reduced motion is preferred', () => {
       vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true }));
-      setVersionedValue(getTourKey('intro'), 'true');
+      markIntroSeen();
       document.body.innerHTML = `
         <div data-tour="dashboard-hero"></div>
         <div data-tour="dashboard-lists"></div>
@@ -454,42 +335,24 @@ describe('ProductTourService', () => {
       ]);
     });
 
-    it('does not relaunch after the user dismissed it', () => {
-      setVersionedValue(getTourKey('intro'), 'dismissed');
-
+    it('runs once per device, however it ended', () => {
       service.startFirstRunTour();
+      expect(service.hasSeenIntro()).toBe(false);
 
-      expect(driverMocks.factory).not.toHaveBeenCalled();
-    });
+      callDriverHook(getDriverConfig().onDestroyed, {});
 
-    it('stores dismissal separately from completion', () => {
-      service.startFirstRunTour();
-
-      const config = getDriverConfig();
-      const steps = driverMocks.instance.setSteps.mock.calls[0]![0];
-      callDriverHook(config.onDestroyed, steps[0]);
-
-      expect(getStoredTourState('intro')).toBe('dismissed');
-      expect(service.hasSeenIntro()).toBe(true);
       expect(service.isActive()).toBe(false);
+      expect(service.hasSeenIntro()).toBe(true);
+
+      service.startFirstRunTour();
+      expect(driverMocks.factory).toHaveBeenCalledOnce();
     });
 
-    it('marks completion only after advancing from the last step', () => {
-      service.startFirstRunTour();
+    it('is not spent by the help of a page', () => {
+      service.startPageTour('dashboard');
+      callDriverHook(getDriverConfig().onDestroyed, {});
 
-      const config = getDriverConfig();
-      const steps = driverMocks.instance.setSteps.mock.calls[0]![0];
-
-      driverMocks.instance.isLastStep.mockReturnValue(false);
-      callDriverHook(config.onNextClick, steps[0]);
-      expect(driverMocks.instance.moveNext).toHaveBeenCalledOnce();
-      expect(getStoredTourState('intro')).toBeNull();
-
-      driverMocks.instance.isLastStep.mockReturnValue(true);
-      callDriverHook(config.onNextClick, steps.at(-1));
-
-      expect(driverMocks.instance.destroy).toHaveBeenCalledOnce();
-      expect(getStoredTourState('intro')).toBe('completed');
+      expect(service.hasSeenIntro()).toBe(false);
     });
   });
 

@@ -185,7 +185,6 @@ import { StateCard } from '@ui/state-card/state-card';
           fitInkBarToContent
           [selectedIndex]="state.selectedYearIndex()"
           (selectedIndexChange)="onTabChange($event)"
-          data-tour="year-tabs"
         >
           @for (
             budgetsOfYear of state.calendarYears();

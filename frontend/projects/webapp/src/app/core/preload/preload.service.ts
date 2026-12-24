@@ -4,7 +4,6 @@ import { type Budget } from 'pulpe-shared';
 import { AuthStore } from '../auth/auth-store';
 import { BudgetApi, toBudgetDetailsViewModel } from '../budget/budget-api';
 import { ClientKeyService } from '../encryption/client-key.service';
-import { DemoModeService } from '../demo/demo-mode.service';
 import { Logger } from '../logging/logger';
 
 /**
@@ -23,7 +22,6 @@ export class PreloadService {
   readonly #authStore = inject(AuthStore);
   readonly #budgetApi = inject(BudgetApi);
   readonly #clientKeyService = inject(ClientKeyService);
-  readonly #demoMode = inject(DemoModeService);
   readonly #logger = inject(Logger);
 
   readonly #hasPreloaded = signal(false);
@@ -36,7 +34,7 @@ export class PreloadService {
     effect(() => {
       const isReady =
         this.#authStore.isAuthenticated() &&
-        (this.#clientKeyService.hasClientKey() || this.#demoMode.isDemoMode());
+        this.#clientKeyService.hasClientKey();
 
       if (!isReady) return;
       if (untracked(this.#hasPreloaded)) {

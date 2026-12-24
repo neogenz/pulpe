@@ -3,14 +3,10 @@ import { DOCUMENT } from '@angular/common';
 import { inject, InjectionToken, Service } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthStore } from '@core/auth/auth-store';
-import { StorageService, type StorageKey } from '@core/storage';
+import { STORAGE_KEYS, StorageService } from '@core/storage';
 import { TranslocoService } from '@jsverse/transloco';
 import { driver, type Config, type Driver, type DriveStep } from 'driver.js';
-import {
-  createProductTourSteps,
-  type TourId,
-  type TourPageId,
-} from './product-tour.steps';
+import { createProductTourSteps, type TourPageId } from './product-tour.steps';
 
 /**
  * The driver.js entry point, reached through DI so a spec can hand back a double.
@@ -32,27 +28,10 @@ const SCROLL_CONTAINER_SELECTORS = [
   '[data-testid="main-content"] > div',
 ] as const;
 
-const DRIVER_ACTIVE_ELEMENT_CLASS = 'driver-active-element';
-const DRIVER_BODY_CLASSES = [
-  'driver-active',
-  'driver-fade',
-  'driver-simple',
-] as const;
-
 export type { TourPageId } from './product-tour.steps';
-type TourState = 'completed' | 'dismissed';
 
 export const TOUR_START_DELAY = 500;
 const TOUR_TARGET_TIMEOUT = 10_000;
-
-const TOUR_IDS = {
-  intro: 'intro',
-  dashboard: 'dashboard',
-  'budget-list': 'budget-list',
-  'budget-details': 'budget-details',
-  'templates-list': 'templates-list',
-  'savings-goals': 'savings-goals',
-} as const;
 
 @Service()
 export class ProductTourService {
@@ -85,38 +64,14 @@ export class ProductTourService {
     return !!this.#authStore.user()?.id;
   }
 
-  #getTourKey(tourId: TourId): StorageKey {
-    return `pulpe-tour-${tourId}`;
-  }
-
   hasSeenIntro(): boolean {
-    return this.#hasSeenTour(TOUR_IDS.intro);
+    const state = this.#storageService.get(STORAGE_KEYS.TOUR_INTRO);
+    // Earlier versions told a finished tour from a dismissed one.
+    return state === 'true' || state === 'completed' || state === 'dismissed';
   }
 
   isActive(): boolean {
     return this.#activeDriver !== null;
-  }
-
-  hasSeenPageTour(pageId: TourPageId): boolean {
-    return this.#hasSeenTour(TOUR_IDS[pageId]);
-  }
-
-  #hasSeenTour(tourId: TourId): boolean {
-    const state = this.#storageService.getString(this.#getTourKey(tourId));
-    return state === 'true' || state === 'completed' || state === 'dismissed';
-  }
-
-  #markTour(tourId: TourId, state: TourState): void {
-    this.#storageService.setString(this.#getTourKey(tourId), state);
-  }
-
-  resetAllTours(): void {
-    this.#storageService.remove(this.#getTourKey(TOUR_IDS.intro));
-    this.#storageService.remove(this.#getTourKey(TOUR_IDS.dashboard));
-    this.#storageService.remove(this.#getTourKey(TOUR_IDS['budget-list']));
-    this.#storageService.remove(this.#getTourKey(TOUR_IDS['budget-details']));
-    this.#storageService.remove(this.#getTourKey(TOUR_IDS['templates-list']));
-    this.#storageService.remove(this.#getTourKey(TOUR_IDS['savings-goals']));
   }
 
   cancelActiveTour(): void {
@@ -133,22 +88,6 @@ export class ProductTourService {
     this.#pendingTour.observer.disconnect();
     this.#document.defaultView?.clearTimeout(this.#pendingTour.timeoutId);
     this.#pendingTour = null;
-  }
-
-  #cleanupDriverArtifacts(): void {
-    setTimeout(() => {
-      this.#removeDriverClasses();
-      this.#restoreScrollPositions();
-    }, 0);
-  }
-
-  #removeDriverClasses(): void {
-    this.#document
-      .querySelectorAll(`.${DRIVER_ACTIVE_ELEMENT_CLASS}`)
-      .forEach((el) => {
-        el.classList.remove(DRIVER_ACTIVE_ELEMENT_CLASS);
-      });
-    this.#document.body.classList.remove(...DRIVER_BODY_CLASSES);
   }
 
   #rememberScrollPositions(): void {
@@ -173,7 +112,7 @@ export class ProductTourService {
       return;
     }
 
-    this.#prepareTour(TOUR_IDS.intro, this.#steps.intro);
+    this.#prepareTour(this.#steps.intro);
   }
 
   startPageTour(pageId: TourPageId, focusTarget?: HTMLElement): void {
@@ -181,11 +120,10 @@ export class ProductTourService {
       return;
     }
 
-    this.#prepareTour(TOUR_IDS[pageId], this.#steps[pageId], focusTarget);
+    this.#prepareTour(this.#steps[pageId], focusTarget);
   }
 
   #prepareTour(
-    tourId: TourId,
     steps: DriveStep[],
     focusTarget: Element | null = this.#document.activeElement,
   ): void {
@@ -206,7 +144,7 @@ export class ProductTourService {
         if (!this.#document.querySelector(firstPageTarget)) return;
 
         this.#cancelPendingTour();
-        this.#startTour(tourId, steps, focusTarget);
+        this.#startTour(steps, focusTarget);
       });
       const timeoutId = view.setTimeout(
         () => this.#cancelPendingTour(),
@@ -218,14 +156,10 @@ export class ProductTourService {
       return;
     }
 
-    this.#startTour(tourId, steps, focusTarget);
+    this.#startTour(steps, focusTarget);
   }
 
-  #startTour(
-    tourId: TourId,
-    steps: DriveStep[],
-    focusTarget: Element | null,
-  ): void {
+  #startTour(steps: DriveStep[], focusTarget: Element | null): void {
     const availableSteps = steps.filter(
       (step) =>
         typeof step.element !== 'string' ||
@@ -236,7 +170,6 @@ export class ProductTourService {
     const tourDriver = this.#driver();
     this.#activeDriver = tourDriver;
     this.#rememberScrollPositions();
-    let completed = false;
 
     // A refresh during a step change would pin the new popover to the previous target.
     let isChangingStep = false;
@@ -303,20 +236,13 @@ export class ProductTourService {
         isChangingStep = false;
         tourDriver.refresh();
       },
-      onNextClick: (_element, _step, { driver: currentDriver }) => {
-        if (currentDriver.isLastStep()) {
-          completed = true;
-          currentDriver.destroy();
-          return;
-        }
-
-        currentDriver.moveNext();
-      },
       onDestroyed: () => {
         stopFollowing();
         this.#activeDriver = null;
-        this.#cleanupDriverArtifacts();
-        this.#markTour(tourId, completed ? 'completed' : 'dismissed');
+        setTimeout(() => this.#restoreScrollPositions());
+        if (steps === this.#steps.intro) {
+          this.#storageService.set(STORAGE_KEYS.TOUR_INTRO, 'true');
+        }
         if (focusTarget instanceof HTMLElement && focusTarget.isConnected) {
           focusTarget.focus();
         }

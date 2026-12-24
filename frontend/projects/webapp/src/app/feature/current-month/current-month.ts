@@ -595,8 +595,7 @@ export default class Dashboard {
   // at the rule. Unfolding is remembered, so a planning session pays for it once
   // rather than every month.
   readonly #outlookExpanded = signal(
-    this.#storage.get<boolean>(STORAGE_KEYS.DASHBOARD_OUTLOOK_EXPANDED) ??
-      false,
+    this.#storage.get(STORAGE_KEYS.DASHBOARD_OUTLOOK_EXPANDED) ?? false,
   );
   protected readonly isOutlookExpanded = this.#outlookExpanded.asReadonly();
 
@@ -615,7 +614,7 @@ export default class Dashboard {
   // One closed month at a time: the key moves forward with the calendar, so a
   // recap dismissed in October cannot hide November's.
   readonly #seenMonthRecap = signal(
-    this.#storage.get<string>(STORAGE_KEYS.DASHBOARD_MONTH_RECAP_SEEN),
+    this.#storage.get(STORAGE_KEYS.DASHBOARD_MONTH_RECAP_SEEN),
   );
   protected readonly monthRecap = computed(() => {
     const recap = this.store.previousMonthRecap();
@@ -663,8 +662,7 @@ export default class Dashboard {
   // both — the user who has pointed a line has been taught what pointing is,
   // and what leaves "engagé" when they do it.
   readonly #pointingLearned = signal(
-    this.#storage.get<boolean>(STORAGE_KEYS.DASHBOARD_POINTING_LEARNED) ??
-      false,
+    this.#storage.get(STORAGE_KEYS.DASHBOARD_POINTING_LEARNED) ?? false,
   );
   protected readonly showPointingHints = computed(
     () => !this.#pointingLearned(),

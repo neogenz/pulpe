@@ -21,22 +21,16 @@ export class ClientKeyService {
   initialize(): void {
     // Try session storage first (per-tab, but can be stale in multi-tab scenarios:
     // user changes vault code in tab A, tab B still has the old key)
-    const sessionKey = this.#storage.getString(
-      STORAGE_KEYS.VAULT_CLIENT_KEY_SESSION,
-      'session',
-    );
-    if (sessionKey && isValidClientKeyHex(sessionKey)) {
+    const sessionKey = this.#storage.get(STORAGE_KEYS.VAULT_CLIENT_KEY_SESSION);
+    if (sessionKey) {
       this.#clientKeyHex.set(sessionKey);
       this.#needsServerValidation.set(!this.#isValidationCacheValid());
       return;
     }
 
     // Fall back to local storage ("remember device" — may be stale after vault code change on another device)
-    const localKey = this.#storage.getString(
-      STORAGE_KEYS.VAULT_CLIENT_KEY_LOCAL,
-      'local',
-    );
-    if (localKey && isValidClientKeyHex(localKey)) {
+    const localKey = this.#storage.get(STORAGE_KEYS.VAULT_CLIENT_KEY_LOCAL);
+    if (localKey) {
       this.#clientKeyHex.set(localKey);
       this.#needsServerValidation.set(!this.#isValidationCacheValid());
     }
@@ -44,11 +38,7 @@ export class ClientKeyService {
 
   markValidated(): void {
     this.#needsServerValidation.set(false);
-    this.#storage.set<number>(
-      STORAGE_KEYS.VAULT_KEY_VALIDATED_AT,
-      Date.now(),
-      'session',
-    );
+    this.#storage.set(STORAGE_KEYS.VAULT_KEY_VALIDATED_AT, Date.now());
   }
 
   setDirectKey(keyHex: string, useLocalStorage = false): void {
@@ -58,13 +48,13 @@ export class ClientKeyService {
   clearPreservingDeviceTrust(): void {
     this.#clientKeyHex.set(null);
     this.#needsServerValidation.set(false);
-    this.#storage.remove(STORAGE_KEYS.VAULT_CLIENT_KEY_SESSION, 'session');
-    this.#storage.remove(STORAGE_KEYS.VAULT_KEY_VALIDATED_AT, 'session');
+    this.#storage.remove(STORAGE_KEYS.VAULT_CLIENT_KEY_SESSION);
+    this.#storage.remove(STORAGE_KEYS.VAULT_KEY_VALIDATED_AT);
   }
 
   clear(): void {
     this.clearPreservingDeviceTrust();
-    this.#storage.remove(STORAGE_KEYS.VAULT_CLIENT_KEY_LOCAL, 'local');
+    this.#storage.remove(STORAGE_KEYS.VAULT_CLIENT_KEY_LOCAL);
   }
 
   #setAndPersist(keyHex: string, useLocalStorage: boolean): void {
@@ -76,29 +66,18 @@ export class ClientKeyService {
   }
 
   #isValidationCacheValid(): boolean {
-    const validatedAt = this.#storage.get<number>(
-      STORAGE_KEYS.VAULT_KEY_VALIDATED_AT,
-      'session',
-    );
+    const validatedAt = this.#storage.get(STORAGE_KEYS.VAULT_KEY_VALIDATED_AT);
     if (validatedAt === null) return false;
     return Date.now() - validatedAt < VALIDATION_CACHE_DURATION_MS;
   }
 
   #persist(keyHex: string, useLocalStorage: boolean): void {
     if (useLocalStorage) {
-      this.#storage.setString(
-        STORAGE_KEYS.VAULT_CLIENT_KEY_LOCAL,
-        keyHex,
-        'local',
-      );
-      this.#storage.remove(STORAGE_KEYS.VAULT_CLIENT_KEY_SESSION, 'session');
+      this.#storage.set(STORAGE_KEYS.VAULT_CLIENT_KEY_LOCAL, keyHex);
+      this.#storage.remove(STORAGE_KEYS.VAULT_CLIENT_KEY_SESSION);
     } else {
-      this.#storage.setString(
-        STORAGE_KEYS.VAULT_CLIENT_KEY_SESSION,
-        keyHex,
-        'session',
-      );
-      this.#storage.remove(STORAGE_KEYS.VAULT_CLIENT_KEY_LOCAL, 'local');
+      this.#storage.set(STORAGE_KEYS.VAULT_CLIENT_KEY_SESSION, keyHex);
+      this.#storage.remove(STORAGE_KEYS.VAULT_CLIENT_KEY_LOCAL);
     }
   }
 }

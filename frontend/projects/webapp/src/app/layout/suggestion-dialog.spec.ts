@@ -10,7 +10,6 @@ import { AnalyticsService } from '@core/analytics';
 import { PostHogService } from '@core/analytics/posthog';
 import { ApiError } from '@core/api/api-error';
 import { AuthStore } from '@core/auth/auth-store';
-import { DemoModeService } from '@core/demo/demo-mode.service';
 import { Logger } from '@core/logging/logger';
 import { SuggestionApi } from '@core/suggestion/suggestion-api';
 import { UserSettingsStore } from '@core/user-settings/user-settings-store';
@@ -36,7 +35,6 @@ async function setup(apiSend: () => Promise<void> = () => Promise.resolve()) {
       { provide: PostHogService, useValue: posthog },
       { provide: AuthStore, useValue: {} },
       { provide: Logger, useValue: createMockLogger() },
-      { provide: DemoModeService, useValue: { isDemoMode: signal(false) } },
       { provide: UserSettingsStore, useValue: { settings: signal(null) } },
       { provide: MatDialogRef, useValue: dialogRef },
       { provide: MAT_DIALOG_DATA, useValue: { screen: '/budget/2026-12' } },

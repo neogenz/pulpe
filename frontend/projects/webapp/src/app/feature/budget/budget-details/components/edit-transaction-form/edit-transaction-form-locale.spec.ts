@@ -42,9 +42,7 @@ function makeStorageServiceMock(
       key === STORAGE_KEYS.SETTINGS_CURRENCY
         ? (currency as unknown as T)
         : null,
-    getString: () => null,
     set: vi.fn(),
-    setString: vi.fn(),
     remove: vi.fn(),
   };
 }

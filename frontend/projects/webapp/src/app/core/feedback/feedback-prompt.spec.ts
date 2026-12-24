@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ApiClient } from '@core/api/api-client';
 import { AuthStore } from '@core/auth/auth-store';
-import { DemoModeService } from '@core/demo/demo-mode.service';
 import { StorageService } from '@core/storage/storage.service';
 import { STORAGE_KEYS } from '@core/storage/storage-keys';
 import type { FeedbackPromptState } from '@core/storage/storage-schemas';
@@ -51,7 +50,7 @@ describe('FeedbackPrompt.claimAutomaticPrompt', () => {
   function setup(options: {
     status: () => Observable<{ hasSubmitted: boolean }>;
     activeDayCount?: number;
-    isDemoMode?: boolean;
+    isDemo?: boolean;
   }) {
     const stored = new Map<string, unknown>();
     stored.set(STORAGE_KEYS.FEEDBACK_PROMPT, {
@@ -62,10 +61,12 @@ describe('FeedbackPrompt.claimAutomaticPrompt', () => {
       providers: [
         provideZonelessChangeDetection(),
         { provide: ApiClient, useValue: { get$ } },
-        { provide: AuthStore, useValue: { user: signal({ id: USER_ID }) } },
         {
-          provide: DemoModeService,
-          useValue: { isDemoMode: signal(options.isDemoMode ?? false) },
+          provide: AuthStore,
+          useValue: {
+            user: signal({ id: USER_ID }),
+            isDemo: signal(options.isDemo ?? false),
+          },
         },
         {
           provide: StorageService,
@@ -168,7 +169,7 @@ describe('FeedbackPrompt.claimAutomaticPrompt', () => {
   it('should never ask the server in demo mode or before it is due', async () => {
     const demo = setup({
       status: () => of({ hasSubmitted: false }),
-      isDemoMode: true,
+      isDemo: true,
     });
     expect(await demo.prompt.claimAutomaticPrompt(() => true)).toBeNull();
     expect(demo.get$).not.toHaveBeenCalled();

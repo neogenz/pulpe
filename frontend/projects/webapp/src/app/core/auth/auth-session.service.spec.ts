@@ -27,7 +27,6 @@ import { AuthCleanupService } from './auth-cleanup.service';
 import { SUPABASE_CLIENT_FACTORY } from './supabase-client-factory';
 import { PostHogService } from '../analytics/posthog';
 import { ROUTES } from '@core/routing/routes-constants';
-import { DemoModeService } from '../demo/demo-mode.service';
 import {
   createMockSupabaseClient,
   type MockSupabaseClient,
@@ -61,11 +60,6 @@ describe('AuthSessionService', () => {
   let mockSupabaseClient: MockSupabaseClient;
   let mockCleanup: { performCleanup: Mock };
   let mockPostHog: { captureEvent: Mock };
-  let mockDemoMode: {
-    isDemoMode: Mock;
-    demoUserEmail: Mock;
-    deactivateDemoMode: Mock;
-  };
   let mockRouter: { navigate: Mock };
   let mockUserSignal: ReturnType<typeof signal<User | null>>;
 
@@ -124,11 +118,6 @@ describe('AuthSessionService', () => {
 
     mockCleanup = { performCleanup: vi.fn() };
     mockPostHog = { captureEvent: vi.fn() };
-    mockDemoMode = {
-      isDemoMode: vi.fn().mockReturnValue(false),
-      demoUserEmail: vi.fn().mockReturnValue(null),
-      deactivateDemoMode: vi.fn(),
-    };
     mockRouter = { navigate: vi.fn() };
     mockSupabaseClient = createMockSupabaseClient();
 
@@ -143,7 +132,6 @@ describe('AuthSessionService', () => {
         { provide: AuthErrorLocalizer, useValue: mockErrorLocalizer },
         { provide: AuthCleanupService, useValue: mockCleanup },
         { provide: PostHogService, useValue: mockPostHog },
-        { provide: DemoModeService, useValue: mockDemoMode },
         { provide: Router, useValue: mockRouter },
         {
           provide: SUPABASE_CLIENT_FACTORY,
@@ -201,41 +189,7 @@ describe('AuthSessionService', () => {
     expect(mockSupabaseClient.auth.onAuthStateChange).toHaveBeenCalled();
   });
 
-  it('should clear stale demo mode when restoring a real session', async () => {
-    mockDemoMode.isDemoMode.mockReturnValue(true);
-    mockDemoMode.demoUserEmail.mockReturnValue('demo@pulpe.app');
-    mockSupabaseClient.auth.getSession.mockResolvedValue({
-      data: { session: mockSession },
-      error: null,
-    });
-    mockSupabaseClient.auth.onAuthStateChange.mockReturnValue({
-      data: { subscription: { unsubscribe: vi.fn() } },
-    });
-
-    await service.initializeAuthState();
-
-    expect(mockDemoMode.deactivateDemoMode).toHaveBeenCalledOnce();
-  });
-
-  it('should keep demo mode when restoring its matching session', async () => {
-    mockDemoMode.isDemoMode.mockReturnValue(true);
-    mockDemoMode.demoUserEmail.mockReturnValue(mockSession.user.email);
-    mockSupabaseClient.auth.getSession.mockResolvedValue({
-      data: { session: mockSession },
-      error: null,
-    });
-    mockSupabaseClient.auth.onAuthStateChange.mockReturnValue({
-      data: { subscription: { unsubscribe: vi.fn() } },
-    });
-
-    await service.initializeAuthState();
-
-    expect(mockDemoMode.deactivateDemoMode).not.toHaveBeenCalled();
-  });
-
-  it('should clear demo mode when no session is restored', async () => {
-    mockDemoMode.isDemoMode.mockReturnValue(true);
-    mockDemoMode.demoUserEmail.mockReturnValue('demo@pulpe.app');
+  it('should start signed out when no session is restored', async () => {
     mockSupabaseClient.auth.getSession.mockResolvedValue({
       data: { session: null },
       error: null,
@@ -246,7 +200,6 @@ describe('AuthSessionService', () => {
 
     await service.initializeAuthState();
 
-    expect(mockDemoMode.deactivateDemoMode).toHaveBeenCalledOnce();
     expect(mockAuthStore.set).toHaveBeenCalledWith({
       phase: 'unauthenticated',
     });

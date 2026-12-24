@@ -12,7 +12,6 @@ import { STORAGE_KEYS } from '../storage/storage-keys';
 import { StorageService } from '../storage/storage.service';
 import { AuthStore } from '../auth/auth-store';
 import { ClientKeyService } from '../encryption/client-key.service';
-import { DemoModeService } from '../demo/demo-mode.service';
 import type { UserSettings } from 'pulpe-shared';
 import { createMockDataCache } from '@core/testing';
 
@@ -56,10 +55,6 @@ describe('UserSettingsStore', () => {
         {
           provide: ClientKeyService,
           useValue: { hasClientKey: signal(true) },
-        },
-        {
-          provide: DemoModeService,
-          useValue: { isDemoMode: signal(false) },
         },
       ],
     });
@@ -303,7 +298,7 @@ describe('UserSettingsStore — loading conditions', () => {
             get: vi.fn((key: string) =>
               key === STORAGE_KEYS.SETTINGS_CURRENCY ? 'EUR' : null,
             ),
-            setString: vi.fn(),
+            set: vi.fn(),
           },
         },
         {
@@ -313,10 +308,6 @@ describe('UserSettingsStore — loading conditions', () => {
         {
           provide: ClientKeyService,
           useValue: { hasClientKey: signal(false) },
-        },
-        {
-          provide: DemoModeService,
-          useValue: { isDemoMode: signal(false) },
         },
       ],
     });
@@ -342,7 +333,7 @@ describe('UserSettingsStore — loading conditions', () => {
             get: vi.fn((key: string) =>
               key === STORAGE_KEYS.SETTINGS_LANGUAGE ? 'de' : null,
             ),
-            setString: vi.fn(),
+            set: vi.fn(),
           },
         },
         { provide: AuthStore, useValue: { isAuthenticated: signal(false) } },
@@ -350,7 +341,6 @@ describe('UserSettingsStore — loading conditions', () => {
           provide: ClientKeyService,
           useValue: { hasClientKey: signal(false) },
         },
-        { provide: DemoModeService, useValue: { isDemoMode: signal(false) } },
       ],
     });
 
@@ -364,7 +354,7 @@ describe('UserSettingsStore — loading conditions', () => {
   });
 
   it('should write the language snapshot once server settings arrive', async () => {
-    const setString = vi.fn();
+    const set = vi.fn();
 
     TestBed.configureTestingModule({
       providers: [
@@ -389,14 +379,13 @@ describe('UserSettingsStore — loading conditions', () => {
         },
         {
           provide: StorageService,
-          useValue: { get: vi.fn(() => null), setString },
+          useValue: { get: vi.fn(() => null), set },
         },
         { provide: AuthStore, useValue: { isAuthenticated: signal(true) } },
         {
           provide: ClientKeyService,
           useValue: { hasClientKey: signal(true) },
         },
-        { provide: DemoModeService, useValue: { isDemoMode: signal(false) } },
       ],
     });
 
@@ -404,14 +393,11 @@ describe('UserSettingsStore — loading conditions', () => {
     await TestBed.inject(ApplicationRef).whenStable();
 
     expect(store.locale()).toBe('it');
-    expect(setString).toHaveBeenCalledWith(
-      STORAGE_KEYS.SETTINGS_LANGUAGE,
-      'it',
-    );
+    expect(set).toHaveBeenCalledWith(STORAGE_KEYS.SETTINGS_LANGUAGE, 'it');
   });
 
   it('should keep the startup language when the server has no preference', async () => {
-    const setString = vi.fn();
+    const set = vi.fn();
 
     TestBed.configureTestingModule({
       providers: [
@@ -439,7 +425,7 @@ describe('UserSettingsStore — loading conditions', () => {
             get: vi.fn((key: string) =>
               key === STORAGE_KEYS.SETTINGS_LANGUAGE ? 'de' : null,
             ),
-            setString,
+            set,
           },
         },
         { provide: AuthStore, useValue: { isAuthenticated: signal(true) } },
@@ -447,7 +433,6 @@ describe('UserSettingsStore — loading conditions', () => {
           provide: ClientKeyService,
           useValue: { hasClientKey: signal(true) },
         },
-        { provide: DemoModeService, useValue: { isDemoMode: signal(false) } },
       ],
     });
 
@@ -455,7 +440,7 @@ describe('UserSettingsStore — loading conditions', () => {
     await TestBed.inject(ApplicationRef).whenStable();
 
     expect(store.locale()).toBe('de');
-    expect(setString).not.toHaveBeenCalledWith(
+    expect(set).not.toHaveBeenCalledWith(
       STORAGE_KEYS.SETTINGS_LANGUAGE,
       expect.anything(),
     );
@@ -479,10 +464,6 @@ describe('UserSettingsStore — loading conditions', () => {
         {
           provide: ClientKeyService,
           useValue: { hasClientKey: signal(true) },
-        },
-        {
-          provide: DemoModeService,
-          useValue: { isDemoMode: signal(false) },
         },
       ],
     });
@@ -513,10 +494,6 @@ describe('UserSettingsStore — loading conditions', () => {
           provide: ClientKeyService,
           useValue: { hasClientKey: signal(false) },
         },
-        {
-          provide: DemoModeService,
-          useValue: { isDemoMode: signal(false) },
-        },
       ],
     });
 
@@ -525,48 +502,5 @@ describe('UserSettingsStore — loading conditions', () => {
 
     expect(store.settings()).toBeUndefined();
     expect(getSettingsSpy).not.toHaveBeenCalled();
-  });
-
-  it('should load in demo mode even without client key', async () => {
-    const demoSettings: UserSettings = {
-      payDayOfMonth: 25,
-      currency: 'CHF',
-      showCurrencySelector: false,
-      locale: 'fr',
-    };
-
-    TestBed.configureTestingModule({
-      providers: [
-        provideZonelessChangeDetection(),
-        UserSettingsStore,
-        {
-          provide: UserSettingsApi,
-          useValue: {
-            getSettings$: vi
-              .fn()
-              .mockReturnValue(of({ data: demoSettings, success: true })),
-            cache: mockCache,
-          },
-        },
-        {
-          provide: AuthStore,
-          useValue: { isAuthenticated: signal(true) },
-        },
-        {
-          provide: ClientKeyService,
-          useValue: { hasClientKey: signal(false) },
-        },
-        {
-          provide: DemoModeService,
-          useValue: { isDemoMode: signal(true) },
-        },
-      ],
-    });
-
-    const store = TestBed.inject(UserSettingsStore);
-
-    await vi.waitFor(() => {
-      expect(store.settings()).toEqual(demoSettings);
-    });
   });
 });

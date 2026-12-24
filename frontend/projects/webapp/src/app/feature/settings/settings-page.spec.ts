@@ -25,7 +25,6 @@ import {
 import { AuthSessionService } from '@core/auth/auth-session.service';
 import { AuthStore } from '@core/auth';
 import { ClientKeyService, EncryptionApi } from '@core/encryption';
-import { DemoModeService } from '@core/demo/demo-mode.service';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { CurrencyConverterService } from '@core/currency';
 import { AnalyticsService } from '@core/analytics';
@@ -57,7 +56,10 @@ describe('SettingsPage', () => {
     warn: ReturnType<typeof vi.fn>;
   };
   let mockAuthSession: { signOut: ReturnType<typeof vi.fn> };
-  let mockAuthStore: { isOAuthOnly: ReturnType<typeof signal<boolean>> };
+  let mockAuthStore: {
+    isOAuthOnly: ReturnType<typeof signal<boolean>>;
+    isDemo: ReturnType<typeof signal<boolean>>;
+  };
   let mockAnalytics: {
     captureEvent: ReturnType<typeof vi.fn>;
     setPersonProperties: ReturnType<typeof vi.fn>;
@@ -107,6 +109,7 @@ describe('SettingsPage', () => {
 
     mockAuthStore = {
       isOAuthOnly: signal(false),
+      isDemo: signal(false),
     };
 
     mockAnalytics = {
@@ -154,7 +157,6 @@ describe('SettingsPage', () => {
             verifyRecoveryKey$: vi.fn().mockReturnValue(of(undefined)),
           },
         },
-        { provide: DemoModeService, useValue: { isDemoMode: signal(false) } },
         { provide: ClientKeyService, useValue: { clear: vi.fn() } },
         {
           provide: CurrencyConverterService,

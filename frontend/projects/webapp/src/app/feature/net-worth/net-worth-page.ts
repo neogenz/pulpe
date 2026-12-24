@@ -426,9 +426,7 @@ export default class NetWorthPage {
   readonly #loadingIndicator = inject(LoadingIndicator);
   // Per device: a folded Type stays folded on the next visit.
   protected readonly collapsedTypeIds = signal<ReadonlySet<string>>(
-    new Set(
-      this.#storage.get<string[]>(STORAGE_KEYS.NET_WORTH_COLLAPSED_TYPES) ?? [],
-    ),
+    new Set(this.#storage.get(STORAGE_KEYS.NET_WORTH_COLLAPSED_TYPES) ?? []),
   );
 
   protected toggleType(key: string): void {
@@ -464,8 +462,7 @@ export default class NetWorthPage {
     effect(() => {
       if (!this.isSettled()) return;
       untracked(() => {
-        if (this.#storage.get<boolean>(STORAGE_KEYS.NET_WORTH_INTRO_SEEN))
-          return;
+        if (this.#storage.get(STORAGE_KEYS.NET_WORTH_INTRO_SEEN)) return;
         void this.openIntro('auto');
       });
     });

@@ -14,7 +14,6 @@ import { Logger } from '@core/logging/logger';
 import { AuthSessionService } from '@core/auth/auth-session.service';
 import { ClientKeyService } from '@core/encryption/client-key.service';
 import { DEMO_CLIENT_KEY } from '@core/encryption/crypto.utils';
-import { DemoModeService } from './demo-mode.service';
 
 /**
  * Service responsible for initializing demo mode
@@ -29,20 +28,13 @@ export class DemoInitializerService {
   readonly #logger = inject(Logger);
   readonly #authSession = inject(AuthSessionService);
   readonly #clientKeyService = inject(ClientKeyService);
-  readonly #demoModeService = inject(DemoModeService);
   readonly #transloco = inject(TranslocoService);
 
   readonly #isInitializing = signal(false);
   readonly isInitializing = this.#isInitializing.asReadonly();
 
   /**
-   * Start a demo session
-   *
-   * Process:
-   * 1. Call backend /api/v1/demo/session endpoint with Turnstile token
-   * 2. Store returned JWT session in Supabase client
-   * 3. Set demo mode flag in localStorage
-   * 4. Redirect to dashboard
+   * Start a demo session, then open the dashboard.
    *
    * @param turnstileToken - Cloudflare Turnstile response token for anti-bot verification
    */
@@ -75,21 +67,19 @@ export class DemoInitializerService {
         email: session.user.email,
       });
 
-      // Set the session using AuthSessionService (centralized session management)
+      // Before the session: preload and settings start as soon as it is set.
+      this.#clientKeyService.setDirectKey(DEMO_CLIENT_KEY);
       const sessionResult = await this.#authSession.setSession({
         access_token: session.access_token,
         refresh_token: session.refresh_token,
       });
 
       if (!sessionResult.success) {
+        this.#clientKeyService.clear();
         throw new Error(
           sessionResult.error || 'Failed to set authentication session',
         );
       }
-
-      // Activate demo mode (manages localStorage via reactive signals)
-      this.#demoModeService.activateDemoMode(session.user.email);
-      this.#clientKeyService.setDirectKey(DEMO_CLIENT_KEY);
 
       this.#logger.info('Demo mode activated successfully');
 
@@ -122,7 +112,6 @@ export class DemoInitializerService {
    * Exit demo mode and sign out the user
    */
   async exitDemoMode(): Promise<void> {
-    this.#demoModeService.deactivateDemoMode();
     await this.#authSession.signOut('demo_exit');
     this.#logger.info('Demo mode exited and user signed out');
   }

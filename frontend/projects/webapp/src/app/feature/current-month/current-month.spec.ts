@@ -553,7 +553,7 @@ describe('Dashboard (TestBed)', () => {
 
       expect(component['isOutlookExpanded']()).toBe(true);
       expect(
-        TestBed.inject(StorageService).get<boolean>(
+        TestBed.inject(StorageService).get(
           STORAGE_KEYS.DASHBOARD_OUTLOOK_EXPANDED,
         ),
       ).toBe(true);
@@ -567,9 +567,7 @@ describe('Dashboard (TestBed)', () => {
       component['syncOutlookExpanded'](false);
 
       expect(component['isOutlookExpanded']()).toBe(false);
-      expect(
-        storage.get<boolean>(STORAGE_KEYS.DASHBOARD_OUTLOOK_EXPANDED),
-      ).toBe(false);
+      expect(storage.get(STORAGE_KEYS.DASHBOARD_OUTLOOK_EXPANDED)).toBe(false);
     });
   });
 
@@ -760,7 +758,7 @@ describe('Dashboard (TestBed)', () => {
 
       expect(component['monthRecap']()).toBeNull();
       expect(
-        TestBed.inject(StorageService).get<string>(
+        TestBed.inject(StorageService).get(
           STORAGE_KEYS.DASHBOARD_MONTH_RECAP_SEEN,
         ),
       ).toBe('2026-03');

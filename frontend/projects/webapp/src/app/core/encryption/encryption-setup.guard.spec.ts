@@ -11,7 +11,6 @@ import { encryptionSetupGuard } from './encryption-setup.guard';
 import { ClientKeyService } from './client-key.service';
 import { EncryptionApi } from './encryption-api';
 import { AuthStore } from '@core/auth/auth-store';
-import { DemoModeService } from '@core/demo/demo-mode.service';
 import { ApiError } from '@core/api/api-error';
 import { ROUTES } from '@core/routing/routes-constants';
 
@@ -28,9 +27,7 @@ describe('encryptionSetupGuard', () => {
   };
   let mockAuthStore: {
     user: ReturnType<typeof vi.fn>;
-  };
-  let mockDemoModeService: {
-    isDemoMode: ReturnType<typeof vi.fn>;
+    isDemo: ReturnType<typeof vi.fn>;
   };
   let mockEncryptionApi: {
     validateKey$: ReturnType<typeof vi.fn>;
@@ -52,10 +49,7 @@ describe('encryptionSetupGuard', () => {
 
     mockAuthStore = {
       user: vi.fn(),
-    };
-
-    mockDemoModeService = {
-      isDemoMode: vi.fn().mockReturnValue(false),
+      isDemo: vi.fn().mockReturnValue(false),
     };
 
     mockEncryptionApi = {
@@ -74,7 +68,6 @@ describe('encryptionSetupGuard', () => {
       providers: [
         { provide: ClientKeyService, useValue: mockClientKeyService },
         { provide: AuthStore, useValue: mockAuthStore },
-        { provide: DemoModeService, useValue: mockDemoModeService },
         { provide: EncryptionApi, useValue: mockEncryptionApi },
         { provide: Router, useValue: mockRouter },
       ],
@@ -97,7 +90,7 @@ describe('encryptionSetupGuard', () => {
 
   describe('demo mode', () => {
     it('should allow navigation without any checks', async () => {
-      mockDemoModeService.isDemoMode.mockReturnValue(true);
+      mockAuthStore.isDemo.mockReturnValue(true);
       mockClientKeyService.hasClientKey.mockReturnValue(false);
       mockAuthStore.user.mockReturnValue({ user_metadata: {} });
 
