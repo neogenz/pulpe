@@ -7,7 +7,7 @@ import {
   writeFileSync,
   rmSync,
 } from "node:fs";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -204,32 +204,31 @@ test("Supabase CLI version stays aligned across CI, local tooling, and docs", ()
   );
 });
 
+// Never let Git fixtures inherit the invoking checkout or hook context.
+const env = Object.fromEntries(
+  Object.entries(process.env).filter(
+    ([key]) => !key.startsWith("GIT_") && !key.startsWith("LEFTHOOK"),
+  ),
+);
+const initRepository = (directory) => {
+  const git = (...args) =>
+    execFileSync("git", ["-c", "core.hooksPath=/dev/null", ...args], {
+      cwd: directory,
+      env,
+      encoding: "utf8",
+      stdio: "pipe",
+    }).trim();
+  git("init", "--initial-branch=main");
+  git("config", "user.name", "CI fixture");
+  git("config", "user.email", "ci-fixture@example.invalid");
+  git("commit", "--allow-empty", "-m", "base");
+  return git;
+};
+
 const runTestedTreeRecord = ({ mainMoved = false, apiFails = false } = {}) => {
   const directory = mkdtempSync(join(tmpdir(), "ci-tested-tree-"));
-  // Never let Git fixtures inherit the invoking checkout or hook context.
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(
-      ([key]) => !key.startsWith("GIT_") && !key.startsWith("LEFTHOOK"),
-    ),
-  );
-  const git = (...args) => {
-    const result = spawnSync(
-      "git",
-      ["-c", "core.hooksPath=/dev/null", ...args],
-      {
-        cwd: directory,
-        env,
-        encoding: "utf8",
-      },
-    );
-    assert.equal(result.status, 0, result.stderr);
-    return result.stdout.trim();
-  };
   try {
-    git("init", "--initial-branch=main");
-    git("config", "user.name", "CI fixture");
-    git("config", "user.email", "ci-fixture@example.invalid");
-    git("commit", "--allow-empty", "-m", "base");
+    const git = initRepository(directory);
     const base = git("rev-parse", "HEAD");
     git("checkout", "-b", "fix/fixture");
     git("commit", "--allow-empty", "-m", "candidate");
@@ -312,6 +311,72 @@ test("CI refuses tested-tree proof when the main lookup fails", () => {
   const result = runTestedTreeRecord({ apiFails: true });
   assert.notEqual(result.status, 0, "API failure must not authorize proof");
   assert.equal(result.evidence, null);
+});
+
+test("production starts only from the last published release", () => {
+  const start = production.indexOf("          tag=$(gh api");
+  const script = production
+    .slice(start, production.indexOf("\n          {\n", start))
+    .replace(/^ {10}/gm, "");
+  const mock = String.raw`
+set -euo pipefail
+gh() {
+  case "$*" in
+    *"/releases/latest "*) printf '%s\n' "$LATEST"; [ -n "$LATEST" ] ;;
+    *"/branches/production "*) echo "$PRODUCTION" ;;
+    *) exit 90 ;;
+  esac
+}
+`;
+  const authorize = ({
+    latest = "v1.2.3",
+    publish = (git) => git("tag", "-a", "v1.2.3", "-m", "v1.2.3", "main~"),
+    production = "main~",
+  } = {}) => {
+    const directory = mkdtempSync(join(tmpdir(), "ci-release-anchor-"));
+    try {
+      const git = initRepository(directory);
+      git("commit", "--allow-empty", "-m", "candidate");
+      publish(git);
+      const { status } = spawnSync("bash", ["-c", mock + script], {
+        cwd: directory,
+        env: {
+          ...env,
+          GITHUB_REPOSITORY: "fixture/repo",
+          GITHUB_SHA: git("rev-parse", "main"),
+          LATEST: latest,
+          PRODUCTION: git("rev-parse", production),
+        },
+      });
+      return status === 0;
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  };
+
+  assert.equal(authorize(), true);
+  for (const [name, options] of Object.entries({
+    "no published release": { latest: "" },
+    "a release that is not a version": { latest: "nightly" },
+    "a missing tag": { publish: () => {} },
+    "a lightweight tag": { publish: (git) => git("tag", "v1.2.3", "main~") },
+    "a tag object written for another version": {
+      publish: (git) => {
+        git("tag", "-a", "v9.9.9", "-m", "v9.9.9", "main~");
+        git("update-ref", "refs/tags/v1.2.3", "refs/tags/v9.9.9");
+      },
+    },
+    "a release outside main": {
+      production: "v1.2.3^{commit}",
+      publish: (git) => {
+        git("switch", "--detach", "main~");
+        git("commit", "--allow-empty", "-m", "side");
+        git("tag", "-a", "v1.2.3", "-m", "v1.2.3");
+      },
+    },
+    "a production branch on another commit": { production: "main" },
+  }))
+    assert.equal(authorize(options), false, name);
 });
 
 test("production replays the migration contract, then the dry run, then applies", () => {

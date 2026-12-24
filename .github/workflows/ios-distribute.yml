@@ -83,8 +83,6 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Internal uses the existing exact staging proof; release uses the caller DAG.
-          proof_branch="main"
           case "$CHANNEL" in
             internal)
               expected_branch="main"
@@ -171,7 +169,6 @@ jobs:
 
           {
             echo "branch=$expected_branch"
-            echo "proof_branch=$proof_branch"
             echo "scheme=$scheme"
             echo "configuration=$configuration"
             echo "marketing_version=$actual_marketing_version"
@@ -179,25 +176,21 @@ jobs:
             echo "provenance_branch=$GITHUB_REF_NAME"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Require immutable deployment proof for source SHA
+      # A release is called by the staging run itself; an internal build must find it.
+      - name: Require a staging proof of the source SHA from the last 14 days
         if: inputs.channel == 'internal'
         env:
           GH_TOKEN: ${{ github.token }}
-          PROOF_BRANCH: ${{ steps.release.outputs.proof_branch }}
         run: |
           set -euo pipefail
-          proof_workflow=staging-proof.yml
-          proof_event=push
-          proof_job="✅ Staging Ready (shadow)"
-          proof_artifact="staging-proof-{sha}-run-{run_id}-attempt-{attempt}"
-          node ../.github/scripts/resolve-workflow-proof.mjs \
-            --workflow "$proof_workflow" \
-            --event "$proof_event" \
-            --branch "$PROOF_BRANCH" \
-            --sha "$SOURCE_SHA" \
-            --job "$proof_job" \
-            --artifact-template "$proof_artifact" \
-            >/dev/null
+          proof=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow staging-proof.yml \
+            --branch main --event push --commit "$SOURCE_SHA" --status success \
+            --created ">=$(date -u -v-14d +%Y-%m-%dT%H:%M:%SZ)" \
+            --json databaseId --jq '.[0].databaseId // empty')
+          if [ -z "$proof" ]; then
+            echo "::error::No successful staging proof of $SOURCE_SHA in the last 14 days"
+            exit 1
+          fi
 
       - name: Setup Ruby
         # The App Store status queries below run .github/scripts/app-store-build-status.rb,

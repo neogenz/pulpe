@@ -39,7 +39,7 @@ test("path classes cover automation, iOS, packages, and fail closed elsewhere", 
     "github",
   );
   assert.equal(
-    classifyPath(".github/scripts/resolve-workflow-proof.mjs").kind,
+    classifyPath(".github/scripts/release-approval.mjs").kind,
     "github",
   );
   assert.equal(

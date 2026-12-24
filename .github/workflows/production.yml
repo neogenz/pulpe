@@ -90,8 +90,11 @@ jobs:
           # main — est aussi la base des migrations : la production sert son
           # schéma, et les migrations arrivent sur main par les PR de
           # features, pas par la PR de préparation.
-          published_main=$(node .github/scripts/resolve-workflow-proof.mjs --published-main "$GITHUB_SHA")
-          anchor_sha=$(jq -r .sha <<< "$published_main")
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(git for-each-ref --format='%(objecttype) %(tag)' "refs/tags/$tag")" = "tag $tag"
+          anchor_sha=$(git rev-parse "refs/tags/$tag^{commit}")
+          git merge-base --is-ancestor "$anchor_sha" "$GITHUB_SHA"
           test "$(gh api "repos/$GITHUB_REPOSITORY/branches/production" --jq .commit.sha)" = "$anchor_sha"
 
           {
