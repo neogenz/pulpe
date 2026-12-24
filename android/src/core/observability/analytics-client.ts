@@ -5,9 +5,11 @@ import {
   sanitizeProperties,
   type AnalyticsProperties,
 } from "./analytics-properties";
+import { isDiagnosticSharingEnabled } from "./diagnostics-consent";
 
-// A leaf on purpose: the session store reports its own logout, and
-// `analytics.ts` reads the session store, so the emitter cannot live there.
+// A leaf on purpose: the session store reports its own logout, the API client
+// its failures, and `analytics.ts` reads the session store, so the emitters
+// cannot live there.
 let client: PostHog | null = null;
 
 export function setAnalyticsClient(next: PostHog): void {
@@ -32,4 +34,13 @@ export function captureEvent(
   properties: AnalyticsProperties = {},
 ): void {
   void client?.capture(event, sanitizeProperties(properties));
+}
+
+/** Captures a handled incident without bypassing the diagnostics preference. */
+export function captureException(
+  error: Error,
+  properties: AnalyticsProperties = {},
+): void {
+  if (!isDiagnosticSharingEnabled()) return;
+  client?.captureException(error, sanitizeProperties(properties));
 }
