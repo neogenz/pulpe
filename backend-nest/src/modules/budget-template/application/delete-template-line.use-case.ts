@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { TemplateLineDeleteResponse } from 'pulpe-shared';
 import {
@@ -12,7 +13,7 @@ export class DeleteTemplateLineUseCase {
   constructor(
     @Inject(BUDGET_TEMPLATE_REPOSITORY)
     private readonly repo: BudgetTemplateRepositoryPort,
-    @InjectInfoLogger(DeleteTemplateLineUseCase.name)
+    @InjectPinoLogger(DeleteTemplateLineUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type {
   PostHogDeletionResult,
   PostHogPersonDeletionPort,
@@ -27,7 +28,7 @@ export class HttpPostHogPersonDeletionAdapter implements PostHogPersonDeletionPo
   readonly #config: { apiKey: string; projectId: string; host: string } | null;
 
   constructor(
-    @InjectInfoLogger(HttpPostHogPersonDeletionAdapter.name)
+    @InjectPinoLogger(HttpPostHogPersonDeletionAdapter.name)
     private readonly logger: InfoLogger,
     configService: ConfigService,
   ) {

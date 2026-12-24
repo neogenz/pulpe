@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { createInfoLoggerProvider } from '@common/logger';
 import { SupabaseModule } from '@modules/supabase/supabase.module';
 import { SubmitSuggestionUseCase } from './application/submit-suggestion.use-case';
 import { CLOCK, type Clock } from './domain/ports/clock.port';
@@ -20,8 +19,6 @@ import { SupabaseSuggestionRepository } from './infrastructure/persistence/supab
     { provide: LINEAR_ISSUE_PORT, useClass: HttpLinearIssueAdapter },
     { provide: ERROR_REPORTER, useClass: HttpPostHogErrorReporterAdapter },
     { provide: CLOCK, useValue: (() => new Date()) satisfies Clock },
-    createInfoLoggerProvider(HttpPostHogErrorReporterAdapter.name),
-    createInfoLoggerProvider(SubmitSuggestionUseCase.name),
   ],
 })
 export class SuggestionModule {}

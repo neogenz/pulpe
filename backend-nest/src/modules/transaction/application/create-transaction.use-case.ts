@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { type TransactionCreate, type TransactionKind } from 'pulpe-shared';
 import { CacheService } from '@modules/cache/cache.service';
@@ -47,7 +48,7 @@ export class CreateTransactionUseCase {
     private readonly withdrawalPolicy: SavingsGoalWithdrawalPolicyPort,
     @Inject(USER_REPOSITORY)
     private readonly userRepo: UserRepositoryPort,
-    @InjectInfoLogger(CreateTransactionUseCase.name)
+    @InjectPinoLogger(CreateTransactionUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, mock } from 'bun:test';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { BUDGET_RECALCULATION_PORT } from '../../budget/domain/ports/budget-recalculation.port';
@@ -84,11 +85,11 @@ describe('CreateDemoSessionUseCase', () => {
           useValue: { recalculate: async () => {} },
         },
         {
-          provide: `INFO_LOGGER:${CreateDemoSessionUseCase.name}`,
+          provide: getLoggerToken(CreateDemoSessionUseCase.name),
           useValue: { info: mock(() => {}), warn: mock(() => {}) },
         },
         {
-          provide: `INFO_LOGGER:${GenerateDemoDataUseCase.name}`,
+          provide: getLoggerToken(GenerateDemoDataUseCase.name),
           useValue: { info: mock(() => {}), warn: mock(() => {}) },
         },
       ],

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { SupabaseService } from '@modules/supabase/supabase.service';
 import type {
   McpActivity,
@@ -17,7 +18,7 @@ const MAX_PAGE = 100;
 export class SupabaseMcpActivityRepository implements McpActivityRepositoryPort {
   constructor(
     private readonly supabaseService: SupabaseService,
-    @InjectInfoLogger(SupabaseMcpActivityRepository.name)
+    @InjectPinoLogger(SupabaseMcpActivityRepository.name)
     private readonly logger: InfoLogger,
   ) {}
 

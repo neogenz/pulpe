@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { type TagCreate } from 'pulpe-shared';
 import {
@@ -13,7 +14,7 @@ export class CreateTagUseCase {
   constructor(
     @Inject(TAG_REPOSITORY)
     private readonly repo: TagRepositoryPort,
-    @InjectInfoLogger(CreateTagUseCase.name)
+    @InjectPinoLogger(CreateTagUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

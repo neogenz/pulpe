@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { createInfoLoggerProvider } from '@common/logger';
 import { BudgetModule } from '@modules/budget/budget.module';
 import { SupabaseModule } from '@modules/supabase/supabase.module';
 import { RECONCILIATION_STATE_REPOSITORY } from './reconciliation.tokens';
@@ -18,7 +17,6 @@ import { UpdateReconciliationStateUseCase } from './application/update-reconcili
       provide: RECONCILIATION_STATE_REPOSITORY,
       useClass: SupabaseReconciliationStateRepository,
     },
-    createInfoLoggerProvider(UpdateReconciliationStateUseCase.name),
   ],
 })
 export class ReconciliationModule {}

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
   buildSavingsGoalTimeline,
@@ -41,7 +42,7 @@ export class GetSavingsGoalProgressUseCase {
     private readonly repo: SavingsGoalRepositoryPort,
     @Inject(BUDGET_TEMPLATE_REPOSITORY)
     private readonly templateRepo: BudgetTemplateRepositoryPort,
-    @InjectInfoLogger(GetSavingsGoalProgressUseCase.name)
+    @InjectPinoLogger(GetSavingsGoalProgressUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, expect, it, mock } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { SupabaseService } from '@modules/supabase/supabase.service';
@@ -13,7 +14,7 @@ describe('MCP activity recording', () => {
         providers: [
           SupabaseMcpActivityRepository,
           {
-            provide: `INFO_LOGGER:${SupabaseMcpActivityRepository.name}`,
+            provide: getLoggerToken(SupabaseMcpActivityRepository.name),
             useValue: { warn },
           },
           {

@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { Buffer } from 'node:buffer';
@@ -77,7 +78,7 @@ describe('ToggleBudgetLineCheckUseCase', () => {
         { provide: BUDGET_LINE_REPOSITORY, useValue: mockRepo },
         { provide: CacheService, useValue: mockCache },
         {
-          provide: `INFO_LOGGER:${ToggleBudgetLineCheckUseCase.name}`,
+          provide: getLoggerToken(ToggleBudgetLineCheckUseCase.name),
           useValue: {
             info: () => {},
             debug: () => {},

@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { CreateBudgetUseCase } from './create-budget.use-case';
@@ -58,7 +59,7 @@ describe('CreateBudgetUseCase — cache invalidation ordering (R1)', () => {
         { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudgetRecalc },
         { provide: CacheService, useValue: mockCache },
         {
-          provide: `INFO_LOGGER:${CreateBudgetUseCase.name}`,
+          provide: getLoggerToken(CreateBudgetUseCase.name),
           useValue: {
             info: () => {},
             debug: () => {},

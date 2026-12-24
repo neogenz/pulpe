@@ -79,7 +79,7 @@ export class CreateBudgetLineUseCase {
     private readonly repo: BudgetLineRepositoryPort,
     @Inject(BUDGET_RECALCULATION_PORT)
     private readonly budgetRecalculation: BudgetRecalculationPort,
-    @InjectInfoLogger(CreateBudgetLineUseCase.name)
+    @InjectPinoLogger(CreateBudgetLineUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -113,7 +113,7 @@ The Supabase implementation lives in `infrastructure/persistence/supabase-<domai
 
 ## Module registration
 
-Every class using `@InjectInfoLogger` MUST have a matching `createInfoLoggerProvider` entry, otherwise NestJS throws at startup.
+`@InjectPinoLogger(X.name)` is all it takes: `nestjs-pino` registers the provider itself, so modules declare nothing.
 
 ```typescript
 @Module({
@@ -121,8 +121,6 @@ Every class using `@InjectInfoLogger` MUST have a matching `createInfoLoggerProv
   providers: [
     CreateBudgetLineUseCase,
     { provide: BUDGET_LINE_REPOSITORY, useClass: SupabaseBudgetLineRepository },
-    createInfoLoggerProvider(CreateBudgetLineUseCase.name),
-    createInfoLoggerProvider(BudgetLineController.name),
   ],
   controllers: [BudgetLineController],
   exports: [BUDGET_LINE_REPOSITORY],
@@ -141,7 +139,7 @@ The authenticated Supabase client is read lazily from CLS by `AuthenticatedSupab
 5. Write use cases in `application/` (one verb per file, single `execute()`). Throw `BusinessException` with `ERROR_DEFINITIONS` on invariant failures. See [ADR-0005](../../docs/adr/0005-error-handling-business-exception.md).
 6. Add controller(s) in `infrastructure/http/`. Use `createZodDto()` from shared schemas for request DTOs. Map entities to API DTOs with mappers in `infrastructure/mappers/`.
 7. If a controller calls an RPC with JSONB ciphertexts, add a strict Zod schema in `infrastructure/persistence/schemas/`. See [ADR-0007](../../docs/adr/0007-zod-rpc-payload-schemas.md).
-8. Wire the module: import `ClsModule`, register use cases, repository binding, `createInfoLoggerProvider` for every `@InjectInfoLogger` consumer, export ports that other modules need.
+8. Wire the module: import `ClsModule`, register use cases, repository binding, export ports that other modules need.
 9. Run `bun run quality` and `bun run lint:arch`. Both must pass.
 
 ## Common layer
@@ -154,7 +152,7 @@ backend-nest/src/common/
 ├── filters/         # GlobalExceptionFilter — only place logger.error is called
 ├── exceptions/      # BusinessException
 ├── constants/       # ERROR_DEFINITIONS
-├── logger/          # InfoLogger, InjectInfoLogger, createInfoLoggerProvider
+├── logger.ts        # InfoLogger type
 └── pipes/           # ZodValidationPipe
 ```
 

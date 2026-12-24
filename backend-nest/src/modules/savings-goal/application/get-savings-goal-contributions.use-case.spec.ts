@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { Buffer } from 'node:buffer';
@@ -61,7 +62,7 @@ describe('GetSavingsGoalContributionsUseCase', () => {
         GetSavingsGoalContributionsUseCase,
         { provide: SAVINGS_GOAL_REPOSITORY, useValue: mockRepo },
         {
-          provide: `INFO_LOGGER:${GetSavingsGoalContributionsUseCase.name}`,
+          provide: getLoggerToken(GetSavingsGoalContributionsUseCase.name),
           useValue: {
             info: () => {},
             debug: () => {},

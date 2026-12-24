@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, expect, it } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
@@ -47,7 +48,7 @@ describe('MCP token claims', () => {
           McpTokenGuard,
           { provide: ConfigService, useValue: config },
           {
-            provide: `INFO_LOGGER:${McpTokenGuard.name}`,
+            provide: getLoggerToken(McpTokenGuard.name),
             useValue: { warn: () => {} },
           },
           { provide: ClsService, useValue: { isActive: () => false } },

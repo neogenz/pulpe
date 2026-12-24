@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
   DEFAULT_LOCALE,
@@ -81,7 +82,7 @@ const ONBOARDING_LINE_COPY: Record<SupportedLocale, LineCopy> = {
 export class CreateTemplateFromOnboardingUseCase {
   constructor(
     private readonly createTemplateUseCase: CreateTemplateUseCase,
-    @InjectInfoLogger(CreateTemplateFromOnboardingUseCase.name)
+    @InjectPinoLogger(CreateTemplateFromOnboardingUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

@@ -3,7 +3,8 @@ import type {
   ReconciliationState,
   UpdateReconciliationState,
 } from 'pulpe-shared';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
   RECONCILIATION_STATE_REPOSITORY,
@@ -15,7 +16,7 @@ export class UpdateReconciliationStateUseCase {
   constructor(
     @Inject(RECONCILIATION_STATE_REPOSITORY)
     private readonly repo: ReconciliationStateRepositoryPort,
-    @InjectInfoLogger(UpdateReconciliationStateUseCase.name)
+    @InjectPinoLogger(UpdateReconciliationStateUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

@@ -10,7 +10,8 @@ import type { Request, Response } from 'express';
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
 import type { User } from '@supabase/supabase-js';
 import { ClsService } from 'nestjs-cls';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { resolvePayDayOfMonth } from '@common/utils/pay-day';
 import { SupabaseService } from '@modules/supabase/supabase.service';
@@ -72,7 +73,7 @@ export class McpTokenGuard implements CanActivate {
   readonly #resourceUrl: string;
 
   constructor(
-    @InjectInfoLogger(McpTokenGuard.name)
+    @InjectPinoLogger(McpTokenGuard.name)
     private readonly logger: InfoLogger,
     private readonly supabaseService: SupabaseService,
     private readonly cls: ClsService,

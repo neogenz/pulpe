@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
@@ -95,7 +96,7 @@ export class CreateBudgetLineSpreadUseCase implements BudgetLineSpreadPort {
     private readonly cacheService: CacheService,
     @Inject(USER_REPOSITORY)
     private readonly userRepo: UserRepositoryPort,
-    @InjectInfoLogger(CreateBudgetLineSpreadUseCase.name)
+    @InjectPinoLogger(CreateBudgetLineSpreadUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

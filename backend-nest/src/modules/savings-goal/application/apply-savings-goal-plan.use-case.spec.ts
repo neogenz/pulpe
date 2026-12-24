@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { beforeEach, describe, expect, it, jest } from 'bun:test';
 import { Buffer } from 'node:buffer';
 import { Test } from '@nestjs/testing';
@@ -95,7 +96,7 @@ describe('ApplySavingsGoalPlanUseCase provisioning', () => {
         { provide: BUDGET_RECALCULATION_PORT, useValue: recalculation },
         { provide: CacheService, useValue: cache },
         {
-          provide: `INFO_LOGGER:${ApplySavingsGoalPlanUseCase.name}`,
+          provide: getLoggerToken(ApplySavingsGoalPlanUseCase.name),
           useValue: logger,
         },
       ],

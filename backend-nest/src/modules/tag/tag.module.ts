@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { SupabaseModule } from '@modules/supabase/supabase.module';
-import { createInfoLoggerProvider } from '@common/logger';
 import { TagController } from './infrastructure/http/tag.controller';
 import { SupabaseTagRepository } from './infrastructure/persistence/supabase-tag.repository';
 import { TagMapper } from './infrastructure/mappers/tag.mapper';
@@ -35,13 +34,6 @@ import { WriteTagsInProcessUseCase } from './application/write-tags-in-process.u
       useClass: SupabaseTagRepository,
     },
     TagMapper,
-    createInfoLoggerProvider(TagController.name),
-    createInfoLoggerProvider(FindAllTagsUseCase.name),
-    createInfoLoggerProvider(FindTagUseCase.name),
-    createInfoLoggerProvider(CreateTagUseCase.name),
-    createInfoLoggerProvider(UpdateTagUseCase.name),
-    createInfoLoggerProvider(RemoveTagUseCase.name),
-    createInfoLoggerProvider(GetTagHistoryUseCase.name),
   ],
   exports: [TAG_READ_PORT, TAG_WRITE_PORT],
 })

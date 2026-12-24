@@ -3,7 +3,6 @@ import { SupabaseModule } from '@modules/supabase/supabase.module';
 import { BudgetModule } from '@modules/budget/budget.module';
 import { BudgetTemplateModule } from '@modules/budget-template/budget-template.module';
 import { EncryptionModule } from '@modules/encryption/encryption.module';
-import { createInfoLoggerProvider } from '@common/logger';
 import { DevOnlyGuard } from '@common/guards/dev-only.guard';
 import { DemoController } from './infrastructure/http/demo.controller';
 import { SupabaseDemoRepository } from './infrastructure/persistence/supabase-demo.repository';
@@ -36,12 +35,6 @@ import { DEMO_REPOSITORY } from './domain/ports/demo-repository.port';
       useClass: SupabaseDemoCredentialsAdapter,
     },
     { provide: DEMO_REPOSITORY, useClass: SupabaseDemoRepository },
-    createInfoLoggerProvider(DemoController.name),
-    createInfoLoggerProvider(CreateDemoSessionUseCase.name),
-    createInfoLoggerProvider(GenerateDemoDataUseCase.name),
-    createInfoLoggerProvider(CleanupExpiredDemoUsersUseCase.name),
-    createInfoLoggerProvider(CleanupDemoUsersByAgeUseCase.name),
-    createInfoLoggerProvider(SupabaseDemoCredentialsAdapter.name),
   ],
   exports: [CreateDemoSessionUseCase, CleanupDemoUsersByAgeUseCase],
 })

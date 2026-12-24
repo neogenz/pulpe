@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { formatBusinessCalendarDate } from '@common/utils/business-calendar-date';
 import { parseCurrency } from '@common/utils/currency-metadata.mapper';
 import { type SupportedCurrency } from 'pulpe-shared';
@@ -52,7 +53,7 @@ export class CurrencyService {
   >();
 
   constructor(
-    @InjectInfoLogger(CurrencyService.name)
+    @InjectPinoLogger(CurrencyService.name)
     private readonly logger: InfoLogger,
   ) {}
 

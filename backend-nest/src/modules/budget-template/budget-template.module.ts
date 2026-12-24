@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { createInfoLoggerProvider } from '@common/logger';
 import { BudgetTemplateController } from './infrastructure/http/budget-template.controller';
 import { BudgetModule } from '@modules/budget/budget.module';
 import { CurrencyModule } from '@modules/currency/currency.module';
@@ -64,21 +63,6 @@ import { BulkTemplateLineOperationsUseCase } from './application/bulk-template-l
       provide: TEMPLATE_LINE_PROPAGATION_PORT,
       useClass: TemplateLinePropagationAdapter,
     },
-    createInfoLoggerProvider(SupabaseBudgetTemplateRepository.name),
-    createInfoLoggerProvider(FindAllTemplatesUseCase.name),
-    createInfoLoggerProvider(FindTemplateUseCase.name),
-    createInfoLoggerProvider(CreateTemplateUseCase.name),
-    createInfoLoggerProvider(CreateTemplateFromOnboardingUseCase.name),
-    createInfoLoggerProvider(UpdateTemplateUseCase.name),
-    createInfoLoggerProvider(RemoveTemplateUseCase.name),
-    createInfoLoggerProvider(CheckTemplateUsageUseCase.name),
-    createInfoLoggerProvider(FindTemplateLinesUseCase.name),
-    createInfoLoggerProvider(FindTemplateLineUseCase.name),
-    createInfoLoggerProvider(CreateTemplateLineUseCase.name),
-    createInfoLoggerProvider(UpdateTemplateLineUseCase.name),
-    createInfoLoggerProvider(DeleteTemplateLineUseCase.name),
-    createInfoLoggerProvider(BulkTemplateLineOperationsUseCase.name),
-    createInfoLoggerProvider(DuplicateTemplateUseCase.name),
   ],
   exports: [
     BUDGET_TEMPLATE_REPOSITORY,

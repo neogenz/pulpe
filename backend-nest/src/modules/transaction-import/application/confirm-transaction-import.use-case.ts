@@ -6,7 +6,8 @@ import type {
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { CacheService } from '@modules/cache/cache.service';
 import {
   USER_REPOSITORY,
@@ -43,7 +44,7 @@ export class ConfirmTransactionImportUseCase {
     private readonly budgetRecalculation: BudgetRecalculationPort,
     @Inject(USER_REPOSITORY)
     private readonly userRepo: UserRepositoryPort,
-    @InjectInfoLogger(ConfirmTransactionImportUseCase.name)
+    @InjectPinoLogger(ConfirmTransactionImportUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

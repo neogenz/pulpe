@@ -80,34 +80,19 @@ BUDGET_NOT_FOUND: {
 ### Injection
 
 ```typescript
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 
 @Injectable()
 export class MyService {
   constructor(
-    @InjectInfoLogger(MyService.name)
+    @InjectPinoLogger(MyService.name)
     private readonly logger: InfoLogger,
   ) {}
 }
 ```
 
-### Module Setup
-
-**MANDATORY:** Every class using `@InjectInfoLogger` — service or controller — need `createInfoLoggerProvider` entry. Missing one = NestJS DI error at runtime.
-
-```typescript
-import { createInfoLoggerProvider } from '@common/logger';
-
-@Module({
-  controllers: [MyController],
-  providers: [
-    MyService,
-    createInfoLoggerProvider(MyService.name),      // required — service uses @InjectInfoLogger
-    createInfoLoggerProvider(MyController.name),   // required — controller uses @InjectInfoLogger
-  ],
-})
-export class MyModule {}
-```
+`@InjectPinoLogger(X.name)` is all it takes: `nestjs-pino` registers the provider itself, so modules declare nothing.
 
 ## Correct Patterns
 

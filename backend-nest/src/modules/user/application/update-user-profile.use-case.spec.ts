@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, mock } from 'bun:test';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { createMockAuthenticatedUser } from '@/test/test-mocks';
@@ -22,7 +23,7 @@ describe('UpdateUserProfileUseCase', () => {
         UpdateUserProfileUseCase,
         { provide: USER_REPOSITORY, useValue: mockRepo },
         {
-          provide: `INFO_LOGGER:${UpdateUserProfileUseCase.name}`,
+          provide: getLoggerToken(UpdateUserProfileUseCase.name),
           useValue: mockLogger,
         },
       ],

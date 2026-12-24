@@ -10,7 +10,8 @@ import {
 } from 'node:crypto';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { sanitizeLogTechnicalValue } from '@common/utils/log-anonymization';
 import {
   POSTGREST_FILTER_CHUNK_SIZE,
@@ -63,7 +64,7 @@ export class AesGcmCryptoService {
   readonly #repository: SupabaseEncryptionKeyRepository;
 
   constructor(
-    @InjectInfoLogger(AesGcmCryptoService.name)
+    @InjectPinoLogger(AesGcmCryptoService.name)
     private readonly logger: InfoLogger,
     configService: ConfigService,
     repository: SupabaseEncryptionKeyRepository,

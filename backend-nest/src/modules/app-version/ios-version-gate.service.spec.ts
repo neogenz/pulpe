@@ -1,7 +1,7 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, afterEach, jest } from 'bun:test';
 import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { INFO_LOGGER_TOKEN } from '@common/logger/info-logger.provider';
 import { IosVersionGateService } from './ios-version-gate.service';
 
 const BASE_ENV = {
@@ -38,7 +38,7 @@ describe('IosVersionGateService', () => {
           useValue: { get: (key: string) => env[key] },
         },
         {
-          provide: `${INFO_LOGGER_TOKEN}:${IosVersionGateService.name}`,
+          provide: getLoggerToken(IosVersionGateService.name),
           useValue: {
             info: jest.fn(),
             warn: jest.fn(),

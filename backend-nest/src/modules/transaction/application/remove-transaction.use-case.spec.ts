@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { RemoveTransactionUseCase } from './remove-transaction.use-case';
@@ -58,7 +59,7 @@ describe('RemoveTransactionUseCase — cache invalidation ordering (R1)', () => 
           useValue: mockWithdrawalPolicy,
         },
         {
-          provide: `INFO_LOGGER:${RemoveTransactionUseCase.name}`,
+          provide: getLoggerToken(RemoveTransactionUseCase.name),
           useValue: {
             info: () => {},
             debug: () => {},

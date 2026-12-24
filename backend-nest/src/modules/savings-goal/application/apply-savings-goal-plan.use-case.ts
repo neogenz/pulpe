@@ -13,7 +13,8 @@ import {
   type LinkedSavingWithdrawal,
   type SavingsGoalPlanApply,
 } from 'pulpe-shared';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
@@ -76,7 +77,7 @@ export class ApplySavingsGoalPlanUseCase {
     @Inject(BUDGET_LINE_SPREAD_PORT)
     private readonly spread: BudgetLineSpreadPort,
     private readonly cacheService: CacheService,
-    @InjectInfoLogger(ApplySavingsGoalPlanUseCase.name)
+    @InjectPinoLogger(ApplySavingsGoalPlanUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

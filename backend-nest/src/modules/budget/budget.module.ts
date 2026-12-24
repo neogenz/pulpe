@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { EncryptionModule } from '@modules/encryption/encryption.module';
-import { createInfoLoggerProvider } from '@common/logger';
 import { BudgetController } from './infrastructure/http/budget.controller';
 import { SupabaseBudgetRepository } from './infrastructure/persistence/supabase-budget.repository';
 import { BudgetMapper } from './infrastructure/mappers/budget.mapper';
@@ -83,21 +82,6 @@ import { WriteBudgetsInProcessUseCase } from './application/write-budgets-in-pro
     { provide: BUDGET_MONTH_READ_PORT, useExisting: ReadBudgetMonthUseCase },
     { provide: BUDGET_WRITE_PORT, useExisting: WriteBudgetsInProcessUseCase },
     BudgetMapper,
-    createInfoLoggerProvider(BudgetController.name),
-    createInfoLoggerProvider(HasBudgetsUseCase.name),
-    createInfoLoggerProvider(FindAllBudgetsUseCase.name),
-    createInfoLoggerProvider(FindAllSparseBudgetsUseCase.name),
-    createInfoLoggerProvider(ExportAllBudgetsUseCase.name),
-    createInfoLoggerProvider(CreateBudgetUseCase.name),
-    createInfoLoggerProvider(GenerateBudgetsUseCase.name),
-    createInfoLoggerProvider(FindBudgetUseCase.name),
-    createInfoLoggerProvider(FindBudgetWithDetailsUseCase.name),
-    createInfoLoggerProvider(ListEarlierSeparatedMovementsUseCase.name),
-    createInfoLoggerProvider(UpdateBudgetUseCase.name),
-    createInfoLoggerProvider(RemoveBudgetUseCase.name),
-    createInfoLoggerProvider(RecalculateBudgetBalancesUseCase.name),
-    createInfoLoggerProvider(EnsureBudgetsForPeriodsUseCase.name),
-    createInfoLoggerProvider(SupabaseBudgetRepository.name),
   ],
   exports: [
     BUDGET_RECALCULATION_PORT,

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import {
   ACCOUNT_DELETION_REPOSITORY,
   type AccountDeletionRepositoryPort,
@@ -54,7 +55,7 @@ export class CleanupExpiredDeletionsUseCase {
     private readonly posthog: PostHogPersonDeletionPort,
     @Inject(LINEAR_ISSUE_DELETION_PORT)
     private readonly linear: LinearIssueDeletionPort,
-    @InjectInfoLogger(CleanupExpiredDeletionsUseCase.name)
+    @InjectPinoLogger(CleanupExpiredDeletionsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

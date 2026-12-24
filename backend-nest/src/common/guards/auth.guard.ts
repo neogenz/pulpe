@@ -5,7 +5,8 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { Request } from 'express';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
@@ -33,7 +34,7 @@ interface RequestWithCache extends Request {
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
-    @InjectInfoLogger(AuthGuard.name)
+    @InjectPinoLogger(AuthGuard.name)
     private readonly logger: InfoLogger,
     private readonly supabaseService: SupabaseService,
     private readonly reflector: Reflector,

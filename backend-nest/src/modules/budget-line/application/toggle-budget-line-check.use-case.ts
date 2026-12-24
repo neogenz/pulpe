@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { CacheService } from '@modules/cache/cache.service';
 import { BusinessException } from '@common/exceptions/business.exception';
@@ -19,7 +20,7 @@ export class ToggleBudgetLineCheckUseCase {
     @Inject(BUDGET_LINE_REPOSITORY)
     private readonly repo: BudgetLineRepositoryPort,
     private readonly cacheService: CacheService,
-    @InjectInfoLogger(ToggleBudgetLineCheckUseCase.name)
+    @InjectPinoLogger(ToggleBudgetLineCheckUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

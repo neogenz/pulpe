@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { Buffer } from 'node:buffer';
@@ -24,7 +25,7 @@ describe('HasTransactionsUseCase', () => {
         HasTransactionsUseCase,
         { provide: TRANSACTION_REPOSITORY, useValue: mockRepo },
         {
-          provide: `INFO_LOGGER:${HasTransactionsUseCase.name}`,
+          provide: getLoggerToken(HasTransactionsUseCase.name),
           useValue: { info() {}, debug() {}, warn() {}, trace() {} },
         },
       ],

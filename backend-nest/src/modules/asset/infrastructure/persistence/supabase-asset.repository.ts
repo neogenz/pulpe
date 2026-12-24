@@ -11,7 +11,8 @@ import {
   type ErrorDefinition,
 } from '@common/constants/error-definitions';
 import { fetchAllPages } from '@common/utils/postgrest-pagination';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import {
   ENCRYPTION_PORT,
@@ -57,7 +58,7 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
   constructor(
     private readonly supabaseProvider: AuthenticatedSupabaseProvider,
     @Inject(ENCRYPTION_PORT) private readonly encryption: EncryptionPort,
-    @InjectInfoLogger(SupabaseAssetRepository.name)
+    @InjectPinoLogger(SupabaseAssetRepository.name)
     private readonly logger: InfoLogger,
   ) {}
 

@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { createInfoLoggerProvider } from '@common/logger';
 import { SupabaseModule } from '@modules/supabase/supabase.module';
 import { EncryptionModule } from '@modules/encryption/encryption.module';
 import { UserModule } from '@modules/user/user.module';
@@ -57,20 +56,6 @@ import { RemoveAssetCategoryUseCase } from './application/remove-asset-category.
     { provide: ASSET_REPOSITORY, useClass: SupabaseAssetRepository },
     { provide: EXCHANGE_RATE_PORT, useClass: CurrencyExchangeRateAdapter },
     AssetMapper,
-    createInfoLoggerProvider(GetNetWorthUseCase.name),
-    createInfoLoggerProvider(GetAssetHistoryUseCase.name),
-    createInfoLoggerProvider(GetAssetBudgetImpactUseCase.name),
-    createInfoLoggerProvider(CreateAssetUseCase.name),
-    createInfoLoggerProvider(UpdateAssetUseCase.name),
-    createInfoLoggerProvider(RemoveAssetUseCase.name),
-    createInfoLoggerProvider(RecordAssetSnapshotsUseCase.name),
-    createInfoLoggerProvider(CreateAssetTransferUseCase.name),
-    createInfoLoggerProvider(UpdateAssetTransferUseCase.name),
-    createInfoLoggerProvider(RemoveAssetTransferUseCase.name),
-    createInfoLoggerProvider(CreateAssetCategoryUseCase.name),
-    createInfoLoggerProvider(UpdateAssetCategoryUseCase.name),
-    createInfoLoggerProvider(RemoveAssetCategoryUseCase.name),
-    createInfoLoggerProvider(SupabaseAssetRepository.name),
   ],
 })
 export class AssetModule {}

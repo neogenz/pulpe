@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, spyOn } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { CurrencyService } from '../currency.service';
-import { INFO_LOGGER_TOKEN } from '@common/logger';
+import { getLoggerToken } from 'nestjs-pino';
 import { createMockPinoLogger } from '../../../test/test-mocks';
 
 const FRANKFURTER_RESPONSE = {
@@ -39,7 +39,7 @@ describe('CurrencyService', () => {
       providers: [
         CurrencyService,
         {
-          provide: `${INFO_LOGGER_TOKEN}:${CurrencyService.name}`,
+          provide: getLoggerToken(CurrencyService.name),
           useValue: mockLogger,
         },
       ],

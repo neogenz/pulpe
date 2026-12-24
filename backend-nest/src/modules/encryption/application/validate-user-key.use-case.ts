@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { AesGcmCryptoService } from '../infrastructure/crypto/aes-gcm.crypto-service';
@@ -8,7 +9,7 @@ import { AesGcmCryptoService } from '../infrastructure/crypto/aes-gcm.crypto-ser
 export class ValidateUserKeyUseCase {
   constructor(
     private readonly cryptoService: AesGcmCryptoService,
-    @InjectInfoLogger(ValidateUserKeyUseCase.name)
+    @InjectPinoLogger(ValidateUserKeyUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

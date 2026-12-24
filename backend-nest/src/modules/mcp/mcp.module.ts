@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { createInfoLoggerProvider } from '@common/logger';
 import { BudgetModule } from '@modules/budget/budget.module';
 import { BudgetLineModule } from '@modules/budget-line/budget-line.module';
 import { CurrencyModule } from '@modules/currency/currency.module';
@@ -125,8 +124,6 @@ const TOOLS = [
       useFactory: (...tools: unknown[]) => tools,
       inject: TOOLS,
     },
-    createInfoLoggerProvider(McpTokenGuard.name),
-    createInfoLoggerProvider(SupabaseMcpActivityRepository.name),
   ],
 })
 export class McpModule {}

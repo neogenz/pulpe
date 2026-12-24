@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
   getBudgetPeriodForDate,
@@ -32,7 +33,7 @@ export class UpdateSavingsGoalUseCase {
     @Inject(BUDGET_RECALCULATION_PORT)
     private readonly budgetRecalculation: BudgetRecalculationPort,
     private readonly cacheService: CacheService,
-    @InjectInfoLogger(UpdateSavingsGoalUseCase.name)
+    @InjectPinoLogger(UpdateSavingsGoalUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

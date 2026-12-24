@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, afterEach, mock } from 'bun:test';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
@@ -185,7 +186,7 @@ describe('SupabaseUserRepository', () => {
           useValue: { getServiceRoleClient: mock(() => ({})) },
         },
         {
-          provide: `INFO_LOGGER:${SupabaseUserRepository.name}`,
+          provide: getLoggerToken(SupabaseUserRepository.name),
           useValue: mockLogger,
         },
       ],

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
@@ -46,7 +47,7 @@ export class SupabaseUserRepository implements UserRepositoryPort {
   constructor(
     private readonly authenticatedProvider: AuthenticatedSupabaseProvider,
     private readonly supabaseService: SupabaseService,
-    @InjectInfoLogger(SupabaseUserRepository.name)
+    @InjectPinoLogger(SupabaseUserRepository.name)
     private readonly logger: InfoLogger,
   ) {}
 

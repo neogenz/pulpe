@@ -10,7 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { ZodValidationPipe } from 'nestjs-zod';
-import { PinoLogger } from 'nestjs-pino';
+import { getLoggerToken, PinoLogger } from 'nestjs-pino';
 import { EncryptionController } from './infrastructure/http/encryption.controller';
 import { GetVaultStatusUseCase } from './application/get-vault-status.use-case';
 import { GetUserSaltUseCase } from './application/get-user-salt.use-case';
@@ -28,7 +28,6 @@ import { CacheService } from '@modules/cache/cache.service';
 import { REVOKE_AGENT_CONNECTIONS_PORT } from '@modules/mcp/domain/ports/revoke-agent-connections.port';
 import { GlobalExceptionFilter } from '@common/filters/global-exception.filter';
 import { AuthGuard } from '@common/guards/auth.guard';
-import { createInfoLoggerProvider } from '@common/logger';
 
 const VALID_HEX_KEY = 'ab'.repeat(32);
 const MOCK_USER_ID = 'user-repo-error-test-fixture';
@@ -190,13 +189,18 @@ async function bootstrapApp(
         useFactory: () => new GlobalExceptionFilter(mockLogger as PinoLogger),
       },
       { provide: PinoLogger, useValue: mockLogger },
+      ...[
+        AesGcmCryptoService,
+        ValidateUserKeyUseCase,
+        SetupRecoveryKeyUseCase,
+        RegenerateRecoveryKeyUseCase,
+        RecoverWithRecoveryKeyUseCase,
+        ChangePinUseCase,
+      ].map(({ name }) => ({
+        provide: getLoggerToken(name),
+        useValue: mockLogger,
+      })),
       Reflector,
-      createInfoLoggerProvider(AesGcmCryptoService.name),
-      createInfoLoggerProvider(ValidateUserKeyUseCase.name),
-      createInfoLoggerProvider(SetupRecoveryKeyUseCase.name),
-      createInfoLoggerProvider(RegenerateRecoveryKeyUseCase.name),
-      createInfoLoggerProvider(RecoverWithRecoveryKeyUseCase.name),
-      createInfoLoggerProvider(ChangePinUseCase.name),
     ],
   })
     .overrideGuard(AuthGuard)

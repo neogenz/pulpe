@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ClsService } from 'nestjs-cls';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { v4 as uuidv4 } from 'uuid';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
@@ -18,7 +19,7 @@ export class SupabaseDemoCredentialsAdapter implements DemoCredentialsPort {
   constructor(
     private readonly supabaseService: SupabaseService,
     private readonly cls: ClsService,
-    @InjectInfoLogger(SupabaseDemoCredentialsAdapter.name)
+    @InjectPinoLogger(SupabaseDemoCredentialsAdapter.name)
     private readonly logger: InfoLogger,
   ) {}
 

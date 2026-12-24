@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import { AesGcmCryptoService } from '../infrastructure/crypto/aes-gcm.crypto-service';
 
@@ -7,7 +8,7 @@ import { AesGcmCryptoService } from '../infrastructure/crypto/aes-gcm.crypto-ser
 export class SetupRecoveryKeyUseCase {
   constructor(
     private readonly cryptoService: AesGcmCryptoService,
-    @InjectInfoLogger(SetupRecoveryKeyUseCase.name)
+    @InjectPinoLogger(SetupRecoveryKeyUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

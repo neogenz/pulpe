@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, mock } from 'bun:test';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { ACCOUNT_DELETION_REPOSITORY } from '../domain/ports/account-deletion-repository.port';
@@ -63,7 +64,7 @@ describe('CleanupExpiredDeletionsUseCase', () => {
         { provide: POSTHOG_PERSON_DELETION_PORT, useValue: mockPosthog },
         { provide: LINEAR_ISSUE_DELETION_PORT, useValue: mockLinear },
         {
-          provide: `INFO_LOGGER:${CleanupExpiredDeletionsUseCase.name}`,
+          provide: getLoggerToken(CleanupExpiredDeletionsUseCase.name),
           useValue: mockLogger,
         },
       ],

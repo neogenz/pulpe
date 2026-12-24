@@ -1,7 +1,8 @@
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { SEMVER_PATTERN, isVersionAtMost } from '@common/utils/semver-compare';
 
 const APP_STORE_LOOKUP_URL = 'https://itunes.apple.com/lookup';
@@ -49,7 +50,7 @@ export class IosVersionGateService implements OnApplicationBootstrap {
 
   constructor(
     private readonly configService: ConfigService,
-    @InjectInfoLogger(IosVersionGateService.name)
+    @InjectPinoLogger(IosVersionGateService.name)
     private readonly logger: InfoLogger,
   ) {}
 

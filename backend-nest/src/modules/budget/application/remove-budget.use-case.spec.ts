@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import {
   afterEach,
   beforeEach,
@@ -105,7 +106,7 @@ describe('RemoveBudgetUseCase', () => {
         { provide: BUDGET_REPOSITORY, useValue: mockRepo },
         { provide: CacheService, useValue: mockCache },
         {
-          provide: `INFO_LOGGER:${RemoveBudgetUseCase.name}`,
+          provide: getLoggerToken(RemoveBudgetUseCase.name),
           useValue: mockLogger,
         },
       ],

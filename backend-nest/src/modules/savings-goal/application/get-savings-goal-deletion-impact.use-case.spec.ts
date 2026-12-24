@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { beforeEach, describe, expect, it, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
@@ -54,7 +55,7 @@ describe('GetSavingsGoalDeletionImpactUseCase', () => {
         GetSavingsGoalDeletionImpactUseCase,
         { provide: SAVINGS_GOAL_REPOSITORY, useValue: repo },
         {
-          provide: `INFO_LOGGER:${GetSavingsGoalDeletionImpactUseCase.name}`,
+          provide: getLoggerToken(GetSavingsGoalDeletionImpactUseCase.name),
           useValue: {
             info: () => {},
             debug: () => {},

@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AssetTransferCreate } from 'pulpe-shared';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { assertTransferAccounts } from '@common/utils/side-accounts';
 import {
@@ -16,7 +17,7 @@ export class CreateAssetTransferUseCase {
   constructor(
     @Inject(ASSET_REPOSITORY)
     private readonly repo: AssetRepositoryPort,
-    @InjectInfoLogger(CreateAssetTransferUseCase.name)
+    @InjectPinoLogger(CreateAssetTransferUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

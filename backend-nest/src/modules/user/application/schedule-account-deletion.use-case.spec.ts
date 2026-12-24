@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, mock } from 'bun:test';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { createMockAuthenticatedUser } from '@/test/test-mocks';
@@ -43,7 +44,7 @@ describe('ScheduleAccountDeletionUseCase', () => {
         { provide: ENCRYPTION_PORT, useValue: mockEncryption },
         { provide: REVOKE_AGENT_CONNECTIONS_PORT, useValue: mockRevoke },
         {
-          provide: `INFO_LOGGER:${ScheduleAccountDeletionUseCase.name}`,
+          provide: getLoggerToken(ScheduleAccountDeletionUseCase.name),
           useValue: mockLogger,
         },
       ],

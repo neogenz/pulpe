@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, mock } from 'bun:test';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { type ExecutionContext } from '@nestjs/common';
@@ -77,7 +78,7 @@ describe('AuthGuard', () => {
           useValue: mockReflector,
         },
         {
-          provide: `INFO_LOGGER:${AuthGuard.name}`,
+          provide: getLoggerToken(AuthGuard.name),
           useValue: mockPinoLogger,
         },
         {
@@ -433,7 +434,7 @@ describe('AuthGuard', () => {
             useValue: { get: () => undefined, getAllAndOverride: () => false },
           },
           {
-            provide: `INFO_LOGGER:${AuthGuard.name}`,
+            provide: getLoggerToken(AuthGuard.name),
             useValue: {
               error: () => {},
               debug: () => {},

@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { beforeEach, describe, expect, it, jest } from 'bun:test';
 import { Buffer } from 'node:buffer';
 import { Test } from '@nestjs/testing';
@@ -69,7 +70,7 @@ describe('UpdateSavingsGoalUseCase', () => {
           useValue: { invalidateForUser },
         },
         {
-          provide: `INFO_LOGGER:${UpdateSavingsGoalUseCase.name}`,
+          provide: getLoggerToken(UpdateSavingsGoalUseCase.name),
           useValue: { info: jest.fn() },
         },
       ],

@@ -21,7 +21,8 @@ import { mapCurrencyNonAmountMetadataToDb } from '@common/utils/currency-metadat
 import { throwIfAssetLinkRefused } from '@common/utils/asset-link';
 import { isSavingsGoalLinkDenied } from '@common/utils/savings-goal-link';
 import { updateTaggedEntity } from '@common/utils/tag-links.util';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type {
   BudgetTemplate,
   BudgetTemplateUpdatePatch,
@@ -61,7 +62,7 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
   constructor(
     private readonly supabaseProvider: AuthenticatedSupabaseProvider,
     @Inject(ENCRYPTION_PORT) private readonly encryption: EncryptionPort,
-    @InjectInfoLogger(SupabaseBudgetTemplateRepository.name)
+    @InjectPinoLogger(SupabaseBudgetTemplateRepository.name)
     private readonly logger: InfoLogger,
   ) {}
 

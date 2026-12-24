@@ -3,7 +3,8 @@ import type {
   TransactionImportError,
   TransactionImportPreview,
 } from 'pulpe-shared';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import {
   USER_REPOSITORY,
   type UserRepositoryPort,
@@ -54,7 +55,7 @@ export class TransactionImportAnalyzer {
     private readonly repo: TransactionImportRepositoryPort,
     @Inject(USER_REPOSITORY)
     private readonly users: UserRepositoryPort,
-    @InjectInfoLogger(TransactionImportAnalyzer.name)
+    @InjectPinoLogger(TransactionImportAnalyzer.name)
     private readonly logger: InfoLogger,
   ) {}
 

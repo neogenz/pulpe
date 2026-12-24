@@ -18,7 +18,8 @@ import {
   isSavingsGoalLinkOutsideHorizon,
 } from '@common/utils/savings-goal-link';
 import * as tagLinks from '@common/utils/tag-links.util';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { BudgetLineRepositoryPort } from '../../domain/ports/budget-line-repository.port';
 import type {
   BudgetLine,
@@ -60,7 +61,7 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
   constructor(
     private readonly supabaseProvider: AuthenticatedSupabaseProvider,
     @Inject(ENCRYPTION_PORT) private readonly encryption: EncryptionPort,
-    @InjectInfoLogger(SupabaseBudgetLineRepository.name)
+    @InjectPinoLogger(SupabaseBudgetLineRepository.name)
     private readonly logger: InfoLogger,
     private readonly spreadReader: SupabaseBudgetLineSpreadReader,
   ) {}

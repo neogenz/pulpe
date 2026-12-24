@@ -15,7 +15,7 @@ paths:
 ## Logger Surface
 
 Services inject `InfoLogger` — `Pick<PinoLogger, 'info' | 'debug' | 'warn' | 'trace'>`, defined in
-`backend-nest/src/common/logger/info-logger.interface.ts`. `error()` and `fatal()` are deliberately
+`backend-nest/src/common/logger.ts`. `error()` and `fatal()` are deliberately
 absent from it, so on a class typed `InfoLogger` they do not compile. Why they are absent belongs to
 `error-handling-backend.md`, which owns the throw-instead-of-log policy.
 

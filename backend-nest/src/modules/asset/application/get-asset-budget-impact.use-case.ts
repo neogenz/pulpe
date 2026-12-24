@@ -5,7 +5,8 @@ import {
   parseIsoDateLocal,
 } from 'pulpe-shared';
 import { formatBusinessCalendarDate } from '@common/utils/business-calendar-date';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
@@ -25,7 +26,7 @@ export class GetAssetBudgetImpactUseCase {
     private readonly repo: AssetRepositoryPort,
     @Inject(BUDGET_AVAILABLE_PREVIEW_PORT)
     private readonly preview: BudgetAvailablePreviewPort,
-    @InjectInfoLogger(GetAssetBudgetImpactUseCase.name)
+    @InjectPinoLogger(GetAssetBudgetImpactUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

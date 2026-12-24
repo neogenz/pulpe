@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
   savingsGoalPeriods,
@@ -38,7 +39,7 @@ export class CreateSavingsGoalUseCase {
     private readonly templateRepo: BudgetTemplateRepositoryPort,
     @Inject(TEMPLATE_LINE_PROPAGATION_PORT)
     private readonly templateLinePropagation: TemplateLinePropagationPort,
-    @InjectInfoLogger(CreateSavingsGoalUseCase.name)
+    @InjectPinoLogger(CreateSavingsGoalUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

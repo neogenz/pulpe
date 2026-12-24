@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { BudgetFormulas } from 'pulpe-shared';
 import type { NamedSideAccount } from '@common/utils/side-accounts';
 import {
@@ -22,7 +23,7 @@ export class RecalculateBudgetBalancesUseCase
   constructor(
     @Inject(BUDGET_REPOSITORY)
     private readonly repo: BudgetRepositoryPort,
-    @InjectInfoLogger(RecalculateBudgetBalancesUseCase.name)
+    @InjectPinoLogger(RecalculateBudgetBalancesUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

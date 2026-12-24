@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { BusinessException } from '@common/exceptions/business.exception';
@@ -141,7 +142,7 @@ describe('CreateSavingsWithdrawalUseCase', () => {
         { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudget },
         { provide: CacheService, useValue: mockCache },
         {
-          provide: `INFO_LOGGER:${CreateSavingsWithdrawalUseCase.name}`,
+          provide: getLoggerToken(CreateSavingsWithdrawalUseCase.name),
           useValue: {
             error: () => {},
             warn: () => {},

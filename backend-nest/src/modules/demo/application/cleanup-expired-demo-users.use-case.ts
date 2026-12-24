@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import {
   DEMO_CREDENTIALS_PORT,
   type DemoCredentialsPort,
@@ -11,7 +12,7 @@ export class CleanupExpiredDemoUsersUseCase {
   constructor(
     @Inject(DEMO_CREDENTIALS_PORT)
     private readonly creds: DemoCredentialsPort,
-    @InjectInfoLogger(CleanupExpiredDemoUsersUseCase.name)
+    @InjectPinoLogger(CleanupExpiredDemoUsersUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

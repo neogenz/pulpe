@@ -5,7 +5,6 @@ import { CurrencyModule } from '@modules/currency/currency.module';
 import { EncryptionModule } from '@modules/encryption/encryption.module';
 import { SavingsGoalModule } from '@modules/savings-goal/savings-goal.module';
 import { UserModule } from '@modules/user/user.module';
-import { createInfoLoggerProvider } from '@common/logger';
 import { TransactionController } from './infrastructure/http/transaction.controller';
 import { SupabaseTransactionRepository } from './infrastructure/persistence/supabase-transaction.repository';
 import { TransactionMapper } from './infrastructure/mappers/transaction.mapper';
@@ -72,19 +71,6 @@ import { HasTransactionsUseCase } from './application/has-transactions.use-case'
       useExisting: WriteTransactionsInProcessUseCase,
     },
     TransactionMapper,
-    createInfoLoggerProvider(TransactionController.name),
-    createInfoLoggerProvider(SupabaseTransactionRepository.name),
-    createInfoLoggerProvider(FindTransactionUseCase.name),
-    createInfoLoggerProvider(FindTransactionsByBudgetUseCase.name),
-    createInfoLoggerProvider(FindTransactionsByBudgetLineUseCase.name),
-    createInfoLoggerProvider(CreateTransactionUseCase.name),
-    createInfoLoggerProvider(UpdateTransactionUseCase.name),
-    createInfoLoggerProvider(RemoveTransactionUseCase.name),
-    createInfoLoggerProvider(ToggleTransactionCheckUseCase.name),
-    createInfoLoggerProvider(SearchTransactionsUseCase.name),
-    createInfoLoggerProvider(PostponeTransactionUseCase.name),
-    createInfoLoggerProvider(SpreadTransactionFromTxnUseCase.name),
-    createInfoLoggerProvider(HasTransactionsUseCase.name),
   ],
   exports: [
     TRANSACTION_SPREAD_FROM_TXN_PORT,

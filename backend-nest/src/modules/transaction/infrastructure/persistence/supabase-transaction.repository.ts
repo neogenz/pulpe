@@ -18,7 +18,8 @@ import {
   replaceTagLinks as replaceTagLinksWithRpc,
   updateTaggedEntity,
 } from '@common/utils/tag-links.util';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type {
   TransactionRepositoryPort,
   TransactionSearchCriteria,
@@ -82,7 +83,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
   constructor(
     private readonly supabaseProvider: AuthenticatedSupabaseProvider,
     @Inject(ENCRYPTION_PORT) private readonly encryption: EncryptionPort,
-    @InjectInfoLogger(SupabaseTransactionRepository.name)
+    @InjectPinoLogger(SupabaseTransactionRepository.name)
     private readonly logger: InfoLogger,
   ) {}
 

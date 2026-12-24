@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
@@ -47,7 +48,7 @@ export class SpreadTransactionFromTxnUseCase implements TransactionSpreadFromTxn
     @Inject(BUDGET_LINE_SPREAD_PORT)
     private readonly spread: BudgetLineSpreadPort,
     private readonly cacheService: CacheService,
-    @InjectInfoLogger(SpreadTransactionFromTxnUseCase.name)
+    @InjectPinoLogger(SpreadTransactionFromTxnUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

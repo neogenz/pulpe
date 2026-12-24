@@ -4,7 +4,8 @@ import type { SuggestionCreate } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { CLOCK, type Clock } from '../domain/ports/clock.port';
 import {
   ERROR_REPORTER,
@@ -37,7 +38,7 @@ export class SubmitSuggestionUseCase {
     private readonly errorReporter: ErrorReporterPort,
     @Inject(CLOCK)
     private readonly clock: Clock,
-    @InjectInfoLogger(SubmitSuggestionUseCase.name)
+    @InjectPinoLogger(SubmitSuggestionUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

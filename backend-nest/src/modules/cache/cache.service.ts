@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CACHE_MANAGER, Cache } from '@nestjs/cache-manager';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 
 const MAX_TRACKED_KEYS_PER_USER = 50;
 
@@ -10,7 +11,7 @@ export class CacheService {
 
   constructor(
     @Inject(CACHE_MANAGER) private readonly cache: Cache,
-    @InjectInfoLogger(CacheService.name) private readonly logger: InfoLogger,
+    @InjectPinoLogger(CacheService.name) private readonly logger: InfoLogger,
   ) {}
 
   async getOrSet<T>(
