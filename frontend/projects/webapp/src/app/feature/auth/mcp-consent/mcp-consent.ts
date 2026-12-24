@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { form, FormField, FormRoot } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -10,7 +10,7 @@ import { SpinnerComponent } from 'ngx-unicode-spinners';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { API_ERROR_CODES } from 'pulpe-shared';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
-import { VAULT_CODE_LENGTH, VAULT_CODE_VALIDATORS } from '@core/auth';
+import { vaultCodeRules } from '@core/auth';
 import { Logger } from '@core/logging/logger';
 import { ROUTES } from '@core/routing/routes-constants';
 import { EntryHeader } from '@ui/entry-header';
@@ -27,7 +27,8 @@ import { McpConsentStore } from './mcp-consent-store';
 @Component({
   selector: 'pulpe-mcp-consent',
   imports: [
-    ReactiveFormsModule,
+    FormField,
+    FormRoot,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
@@ -78,7 +79,7 @@ import { McpConsentStore } from './mcp-consent-store';
           }
         </div>
 
-        <form [formGroup]="form" (ngSubmit)="onApprove()" class="space-y-6">
+        <form [formRoot]="form" class="space-y-6">
           <mat-radio-group
             class="flex flex-col gap-2"
             [value]="store.mode()"
@@ -140,8 +141,7 @@ import { McpConsentStore } from './mcp-consent-store';
               type="password"
               inputmode="numeric"
               autocomplete="off"
-              [attr.maxlength]="VAULT_CODE_LENGTH"
-              formControlName="vaultCode"
+              [formField]="form.vaultCode"
               data-testid="mcp-consent-pin"
               (input)="errorMessage.set('')"
             />
@@ -166,7 +166,7 @@ import { McpConsentStore } from './mcp-consent-store';
             <button
               matButton="filled"
               type="submit"
-              [disabled]="isSubmitting() || form.invalid"
+              [disabled]="isSubmitting() || form().invalid()"
               data-testid="mcp-consent-approve"
             >
               @if (isSubmitting()) {
@@ -203,13 +203,11 @@ import { McpConsentStore } from './mcp-consent-store';
 export default class McpConsent {
   protected readonly store = inject(McpConsentStore);
   readonly #route = inject(ActivatedRoute);
-  readonly #formBuilder = inject(FormBuilder);
   readonly #transloco = inject(TranslocoService);
   readonly #errorLocalizer = inject(ApiErrorLocalizer);
   readonly #logger = inject(Logger);
 
   protected readonly ROUTES = ROUTES;
-  protected readonly VAULT_CODE_LENGTH = VAULT_CODE_LENGTH;
   protected readonly warnings = [
     {
       icon: 'swap_horiz',
@@ -237,9 +235,11 @@ export default class McpConsent {
   protected readonly isSubmitting = signal(false);
   protected readonly errorMessage = signal('');
 
-  protected readonly form = this.#formBuilder.nonNullable.group({
-    vaultCode: ['', VAULT_CODE_VALIDATORS],
-  });
+  protected readonly form = form(
+    signal({ vaultCode: '' }),
+    (path) => vaultCodeRules(path.vaultCode),
+    { submission: { action: () => this.#approve() } },
+  );
 
   constructor() {
     const authorizationId =
@@ -253,11 +253,9 @@ export default class McpConsent {
     this.store.load(authorizationId).catch((error) => this.#fail(error));
   }
 
-  protected async onApprove(): Promise<void> {
-    if (this.isSubmitting() || this.form.invalid) return;
-    await this.#decide(() =>
-      this.store.approve(this.form.getRawValue().vaultCode),
-    );
+  async #approve(): Promise<void> {
+    if (this.isSubmitting()) return;
+    await this.#decide(() => this.store.approve(this.form.vaultCode().value()));
   }
 
   protected async onDeny(): Promise<void> {
@@ -274,7 +272,7 @@ export default class McpConsent {
       window.location.assign(await decision());
     } catch (error) {
       this.#fail(error);
-      this.form.controls.vaultCode.setValue('');
+      this.form.vaultCode().value.set('');
       this.isSubmitting.set(false);
     }
   }

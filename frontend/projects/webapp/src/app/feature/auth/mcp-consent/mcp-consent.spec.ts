@@ -143,12 +143,15 @@ describe('McpConsent', () => {
     const assign = vi.fn();
     vi.stubGlobal('location', { ...window.location, assign });
 
-    const component = fixture.componentInstance as unknown as {
-      form: { setValue: (v: { vaultCode: string }) => void };
-      onApprove: () => Promise<void>;
-    };
-    component.form.setValue({ vaultCode: '1234' });
-    await component.onApprove();
+    const pin = fixture.nativeElement.querySelector(
+      '[data-testid="mcp-consent-pin"]',
+    ) as HTMLInputElement;
+    pin.value = '1234';
+    pin.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    fixture.nativeElement
+      .querySelector('[data-testid="mcp-consent-approve"]')
+      .click();
     await fixture.whenStable();
 
     expect(store.approve).toHaveBeenCalledWith('1234');
