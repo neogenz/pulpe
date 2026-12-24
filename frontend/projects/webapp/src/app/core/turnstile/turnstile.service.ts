@@ -24,7 +24,7 @@ export class TurnstileService {
 
   readonly isProcessing = this.#isProcessing.asReadonly();
   readonly shouldRender = this.#shouldRender.asReadonly();
-  readonly siteKey = computed(() => this.#config.turnstile().siteKey);
+  readonly siteKey = this.#config.turnstileSiteKey;
   readonly shouldUseTurnstile = computed(() => !this.#config.isLocal());
 
   startVerification(

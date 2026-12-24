@@ -99,7 +99,6 @@ describe('PostHogService', () => {
     environmentSignal = signal('test');
 
     const mockAppConfig = {
-      postHog: postHogSignal,
       environment: environmentSignal,
       supabaseUrl: signal('https://test.supabase.co'),
       supabaseAnonKey: signal('test-key'),
@@ -938,7 +937,6 @@ describe('PostHogService — Angular Router bootstrap', () => {
         {
           provide: ApplicationConfiguration,
           useValue: {
-            postHog: postHogSignal,
             environment: signal('test'),
             supabaseUrl: signal('https://test.supabase.co'),
             supabaseAnonKey: signal('test-key'),

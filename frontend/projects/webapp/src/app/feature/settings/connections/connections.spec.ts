@@ -29,6 +29,7 @@ describe('Connections', () => {
     revoke: ReturnType<typeof vi.fn>;
   };
   const dialogResult = { value: true };
+  const backendApiUrl = signal('');
 
   async function setup(connections: McpConnection[]): Promise<void> {
     store = {
@@ -41,6 +42,7 @@ describe('Connections', () => {
         return null;
       }),
     };
+    backendApiUrl.set('https://api.pulpe.app/api/v1');
     await TestBed.configureTestingModule({
       imports: [Connections],
       providers: [
@@ -49,7 +51,7 @@ describe('Connections', () => {
         ...provideTranslocoForTest(),
         {
           provide: ApplicationConfiguration,
-          useValue: { backendApiUrl: signal('https://api.pulpe.app/api/v1') },
+          useValue: { backendApiUrl },
         },
         {
           provide: MatDialog,
@@ -113,12 +115,11 @@ describe('Connections', () => {
 
   it('prefills only the public name and the current environment MCP endpoint', async () => {
     await setup([]);
-    const config = TestBed.inject(ApplicationConfiguration);
     for (const origin of [
       'https://api.pulpe.app',
       'https://api.preview.example',
     ]) {
-      config.backendApiUrl.set(origin + '/api/v1');
+      backendApiUrl.set(origin + '/api/v1');
       await pickClient('chatgpt');
       expect(query('mcp-address')?.textContent?.trim()).toBe(origin + '/mcp');
       await pickClient('claude');

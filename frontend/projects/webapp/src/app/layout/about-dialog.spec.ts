@@ -16,7 +16,7 @@ describe('AboutDialog', () => {
     environment: vi.fn().mockReturnValue('development'),
     supabaseUrl: vi.fn().mockReturnValue('https://supabase.example.com'),
     backendApiUrl: vi.fn().mockReturnValue('https://api.example.com'),
-    postHog: vi.fn().mockReturnValue({ enabled: false, host: '' }),
+    postHogConfig: vi.fn().mockReturnValue({ enabled: false, host: '' }),
   };
 
   beforeEach(async () => {

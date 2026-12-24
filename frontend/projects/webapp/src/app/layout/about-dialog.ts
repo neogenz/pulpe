@@ -222,13 +222,13 @@ export class AboutDialog {
         items: [
           {
             label: this.#transloco.translate('about.postHog'),
-            value: config.postHog().enabled
+            value: config.postHogConfig()?.enabled
               ? this.#transloco.translate('about.active')
               : this.#transloco.translate('about.inactive'),
           },
           {
             label: this.#transloco.translate('about.host'),
-            value: this.#truncateUrl(config.postHog().host),
+            value: this.#truncateUrl(config.postHogConfig()?.host ?? ''),
           },
         ],
       },

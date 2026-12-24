@@ -9,7 +9,7 @@ import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 describe('TurnstileService', () => {
   let service: TurnstileService;
   let mockConfig: {
-    turnstile: ReturnType<typeof vi.fn>;
+    turnstileSiteKey: ReturnType<typeof vi.fn>;
     isLocal: ReturnType<typeof vi.fn>;
   };
   let mockLogger: {
@@ -23,7 +23,7 @@ describe('TurnstileService', () => {
     vi.useFakeTimers();
 
     mockConfig = {
-      turnstile: vi.fn().mockReturnValue({ siteKey: 'test-site-key' }),
+      turnstileSiteKey: vi.fn().mockReturnValue('test-site-key'),
       isLocal: vi.fn().mockReturnValue(false),
     };
 
