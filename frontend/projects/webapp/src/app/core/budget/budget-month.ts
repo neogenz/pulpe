@@ -97,6 +97,17 @@ export const removeTransaction =
     transactions: month.transactions.filter((tx) => tx.id !== id),
   });
 
+/** A month as the effect of a movement reads it: both sides, with the section accounts. */
+export function movementEffectMonth(month: BudgetDetailsViewModel) {
+  const { budgetLines, transactions } = flattenSections(month);
+  return {
+    ledger: { budgetLines, transactions, rollover: month.rollover ?? 0 },
+    sectionAccountIds: month.separatedAccounts.map(
+      ({ accountId }) => accountId,
+    ),
+  };
+}
+
 /** One month as the server has it, plus the edits still waiting for its answer. */
 export function injectBudgetMonth(budgetId: () => string | null | undefined) {
   const cache = inject(MoneyCache);
@@ -138,23 +149,6 @@ export function injectBudgetMonth(budgetId: () => string | null | undefined) {
   const ledger = computed(() => {
     const month = details();
     return month ? flattenSections(month) : null;
-  });
-
-  /** The month as the effect of a movement reads it: both sides, with the section accounts. */
-  const movementEffectMonth = computed(() => {
-    const month = details();
-    const rows = ledger();
-    if (!month || !rows) return null;
-    return {
-      ledger: {
-        budgetLines: rows.budgetLines,
-        transactions: rows.transactions,
-        rollover: month.rollover ?? 0,
-      },
-      sectionAccountIds: month.separatedAccounts.map(
-        (section) => section.accountId,
-      ),
-    };
   });
 
   async function write<T>({
@@ -275,7 +269,10 @@ export function injectBudgetMonth(budgetId: () => string | null | undefined) {
   return {
     details,
     ledger,
-    movementEffectMonth,
+    movementEffectMonth: computed(() => {
+      const month = details();
+      return month ? movementEffectMonth(month) : null;
+    }),
     write,
     once,
     findRow,

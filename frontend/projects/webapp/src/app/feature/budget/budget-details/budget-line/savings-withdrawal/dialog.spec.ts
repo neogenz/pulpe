@@ -1,7 +1,7 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { CurrencyConverterService, StaleRateNotifier } from '@core/currency';
+import { CurrencyConverterService } from '@core/currency';
 import { Logger } from '@core/logging/logger';
 import { UserSettingsStore } from '@core/user-settings';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
@@ -53,7 +53,6 @@ function createDialog(currency: SupportedCurrency, deficitAmount = 0.3) {
         provide: Logger,
         useValue: { error: vi.fn(), warn: vi.fn() },
       },
-      { provide: StaleRateNotifier, useValue: { notify: vi.fn() } },
     ],
   });
 

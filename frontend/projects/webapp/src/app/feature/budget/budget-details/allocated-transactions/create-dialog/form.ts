@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import {
   FormField,
+  FormRoot,
   form,
   maxLength,
   required,
@@ -25,18 +26,15 @@ import { type BudgetLine, type TransactionCreate } from 'pulpe-shared';
 import { transactionCreateFromFormSchema } from '../../components/edit-transaction-form';
 import { formatLocalDate } from '@core/date/format-local-date';
 import {
+  AmountFormSubmitter,
   applyAmountValidators,
   type AmountFormSlice,
   AppCurrencyPipe,
   createAmountSlice,
-  CurrencyConverterService,
-  runFormSubmit,
-  StaleRateNotifier,
 } from '@core/currency';
 import { injectSavingsGoalProgressResource } from '@core/savings-goal/savings-goal-resources';
 import { UserSettingsStore } from '@core/user-settings';
 import { touchedFieldErrors } from '@core/validators';
-import { Logger } from '@core/logging/logger';
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
 import { SavingsGoalSourceLine } from '@ui/savings-goal-source/savings-goal-source-line';
@@ -80,6 +78,7 @@ interface CreateAllocatedTransactionModel {
     MatSlideToggleModule,
     TranslocoPipe,
     FormField,
+    FormRoot,
     AmountInput,
     AppCurrencyPipe,
     SavingsGoalSourceLine,
@@ -87,9 +86,8 @@ interface CreateAllocatedTransactionModel {
   ],
   template: `
     <form
-      (ngSubmit)="submit()"
+      [formRoot]="transactionForm"
       class="flex flex-col gap-4"
-      novalidate
       [attr.aria-label]="'transactionForm.formAriaLabel' | transloco"
     >
       @if (data().withdrawalRealization; as realization) {
@@ -201,9 +199,7 @@ interface CreateAllocatedTransactionModel {
 })
 export class CreateAllocatedTransactionForm {
   readonly #settings = inject(UserSettingsStore);
-  readonly #converter = inject(CurrencyConverterService);
-  readonly #logger = inject(Logger);
-  readonly #staleRateNotifier = inject(StaleRateNotifier);
+  readonly #submitter = inject(AmountFormSubmitter);
 
   readonly data = input.required<CreateAllocatedTransactionFormData>();
   readonly created = output<TransactionCreate>();
@@ -231,7 +227,6 @@ export class CreateAllocatedTransactionForm {
   protected readonly maxDate = computed(() => this.#dateConstraints().maxDate);
 
   protected readonly conversionError = signal(false);
-  readonly #isSubmitting = signal(false);
 
   // `data` is dialog/sheet-injected (MAT_DIALOG_DATA / MAT_BOTTOM_SHEET_DATA) and
   // immutable per instance, so `previous?.value` always wins after the first build —
@@ -278,7 +273,8 @@ export class CreateAllocatedTransactionForm {
   });
 
   readonly canSubmit = computed(
-    () => this.transactionForm().valid() && !this.#isSubmitting(),
+    () =>
+      this.transactionForm().valid() && !this.transactionForm().submitting(),
   );
 
   protected readonly nameErrors = touchedFieldErrors(
@@ -293,36 +289,25 @@ export class CreateAllocatedTransactionForm {
   );
 
   async submit(): Promise<void> {
-    await runFormSubmit({
+    const m = this.model();
+    const { budgetLine } = this.data();
+    await this.#submitter.submit({
       form: this.transactionForm,
-      isSubmitting: this.#isSubmitting,
+      money: m.money,
       conversionError: this.conversionError,
-      prepare: () => {
-        const m = this.model();
-        const { budgetLine } = this.data();
-        return {
-          amountSlice: m.money,
-          targetCurrency: this.#settings.currency(),
-          converter: this.#converter,
-          logger: this.#logger,
-          build: (amount, metadata) =>
-            transactionCreateFromFormSchema.parse({
-              budgetId: budgetLine.budgetId,
-              budgetLineId: budgetLine.id,
-              name: m.name.trim(),
-              amount,
-              kind: budgetLine.kind,
-              transactionDate: formatLocalDate(m.transactionDate),
-              isChecked: m.isChecked,
-              tagIds: m.tagIds,
-              conversion: metadata ?? null,
-            }),
-        };
-      },
-      onSuccess: (value, outcome) => {
-        this.#staleRateNotifier.notify(outcome);
-        this.created.emit(value);
-      },
+      build: (amount, metadata) =>
+        transactionCreateFromFormSchema.parse({
+          budgetId: budgetLine.budgetId,
+          budgetLineId: budgetLine.id,
+          name: m.name.trim(),
+          amount,
+          kind: budgetLine.kind,
+          transactionDate: formatLocalDate(m.transactionDate),
+          isChecked: m.isChecked,
+          tagIds: m.tagIds,
+          conversion: metadata ?? null,
+        }),
+      onSuccess: (value) => this.created.emit(value),
     });
   }
 }

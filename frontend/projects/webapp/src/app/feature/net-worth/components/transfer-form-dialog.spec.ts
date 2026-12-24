@@ -26,7 +26,7 @@ import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
 import { BudgetApi, type BudgetDetailsViewModel } from '@core/budget';
-import { CurrencyConverterService, StaleRateNotifier } from '@core/currency';
+import { CurrencyConverterService } from '@core/currency';
 import { MoneyCache } from '@core/cache/money-cache';
 import { UserSettingsStore } from '@core/user-settings';
 import {
@@ -99,7 +99,6 @@ describe('TransferFormDialog', () => {
   const getBudgetWithDetails$ = vi.fn();
   const fetchRate = vi.fn();
   const convertWithMetadata = vi.fn();
-  const notifyStaleRate = vi.fn();
   const postHog = createMockPostHogService();
   const payDayOfMonth = signal(1);
 
@@ -119,19 +118,21 @@ describe('TransferFormDialog', () => {
     fetchRate.mockResolvedValue({ rate: 0.94, cachedDate: '2026-11-12' });
     convertWithMetadata.mockReset();
     convertWithMetadata.mockImplementation(
-      async (amount: number, from: string, to: string) => ({
-        convertedAmount: Number((amount * 0.94).toFixed(2)),
-        metadata: {
-          originalAmount: amount,
-          originalCurrency: from,
-          targetCurrency: to,
-          exchangeRate: 0.94,
-        },
-        cachedDate: '2026-11-12',
-        fromFallback: false,
-      }),
+      async (amount: number, from: string, to: string) =>
+        from === to
+          ? { convertedAmount: amount, metadata: null }
+          : {
+              convertedAmount: Number((amount * 0.94).toFixed(2)),
+              metadata: {
+                originalAmount: amount,
+                originalCurrency: from,
+                targetCurrency: to,
+                exchangeRate: 0.94,
+              },
+              cachedDate: '2026-11-12',
+              fromFallback: false,
+            },
     );
-    notifyStaleRate.mockReset();
     postHog.isFeatureEnabled.mockReturnValue(true);
     payDayOfMonth.set(1);
   });
@@ -180,10 +181,6 @@ describe('TransferFormDialog', () => {
             convert: (amount: number, rate: number) => amount * rate,
             convertWithMetadata,
           },
-        },
-        {
-          provide: StaleRateNotifier,
-          useValue: { notify: notifyStaleRate },
         },
         {
           provide: UserSettingsStore,
@@ -675,6 +672,30 @@ describe('TransferFormDialog', () => {
           exchangeRate: 0.94,
         }),
       });
+    });
+
+    it('stays open and writes nothing when the rate is refused at the moment of sending', async () => {
+      convertWithMetadata.mockRejectedValueOnce(new Error('offline'));
+      const budgetEur = buildAsset({
+        id: '00000000-0000-4000-8000-0000000000e4',
+        name: 'Compte EUR',
+        currency: 'EUR',
+        separatedFromBudget: false,
+      });
+      const fixture = await render({ fromId: budgetEur.id }, [
+        budgetEur,
+        CHANTIER_LYON_TRANSFER,
+      ]);
+      await type(fixture, 'transfer-amount-input', '100');
+
+      submit(fixture).click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(save).not.toHaveBeenCalled();
+      expect(close).not.toHaveBeenCalled();
+      expect(text(fixture, 'transfer-fx-error')).toContain('EUR');
+      expect(isDisabled(submit(fixture))).toBe(false);
     });
 
     it('displays an explicit FX error and disables submit when EUR rate cannot be fetched', async () => {

@@ -8,7 +8,13 @@ import {
   input,
 } from '@angular/core';
 import { FEATURE_FLAGS, type TransactionKind } from 'pulpe-shared';
-import { FormField, form, required, validate } from '@angular/forms/signals';
+import {
+  FormField,
+  FormRoot,
+  form,
+  required,
+  validate,
+} from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -34,16 +40,13 @@ import { injectKeptCounterpart } from '@core/asset/net-worth';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
 import {
   AppCurrencyPipe,
+  AmountFormSubmitter,
   applyAmountValidators,
   type AmountFormSlice,
   createAmountSlice,
-  CurrencyConverterService,
-  runFormSubmit,
-  StaleRateNotifier,
 } from '@core/currency';
 import { SavingsGoalPickerField } from '@app/pattern/savings-goal-picker/savings-goal-picker-field';
 import { PostHogService } from '@core/analytics/posthog';
-import { Logger } from '@core/logging/logger';
 import { UserSettingsStore } from '@core/user-settings';
 import { TransactionLabelPipe } from '@ui/transaction-display';
 import {
@@ -76,6 +79,7 @@ interface AddTransactionModel {
     TransactionLabelPipe,
     AppCurrencyPipe,
     FormField,
+    FormRoot,
     AmountInput,
     TagPicker,
     SavingsGoalPickerField,
@@ -85,9 +89,8 @@ interface AddTransactionModel {
   ],
   template: `
     <form
-      (ngSubmit)="submit()"
+      [formRoot]="transactionForm"
       class="add-transaction-form-grid grid grid-cols-1 gap-4"
-      novalidate
       data-testid="transaction-form"
     >
       <!-- Directement sous le titre, parce que c'est la seule ligne qui sépare
@@ -303,21 +306,18 @@ interface AddTransactionModel {
 })
 export class AddTransactionForm {
   readonly #userSettings = inject(UserSettingsStore);
-  readonly #converter = inject(CurrencyConverterService);
-  readonly #logger = inject(Logger);
-  readonly #staleRateNotifier = inject(StaleRateNotifier);
+  readonly #submitter = inject(AmountFormSubmitter);
   readonly #isAccountEnabled = inject(PostHogService).isFeatureEnabled(
     FEATURE_FLAGS.NET_WORTH,
   );
   readonly #initialAccountId = injectInitialAccountId();
   readonly #keptCounterpart = injectKeptCounterpart();
-  readonly #isSubmittingState = signal(false);
   #previousKind: TransactionKind = 'expense';
 
   /** The month the movement lands in; set by the shell that opens the form. */
   readonly effectMonth = input<MovementEffectMonth | null>(null);
   readonly created = output<TransactionFormData>();
-  readonly isSubmitting = this.#isSubmittingState.asReadonly();
+  readonly isSubmitting = computed(() => this.transactionForm().submitting());
 
   protected readonly currency = this.#userSettings.currency;
   protected readonly predefinedAmounts = [10, 15, 20, 30] as const;
@@ -486,41 +486,30 @@ export class AddTransactionForm {
   }
 
   async submit(): Promise<void> {
-    await runFormSubmit({
+    const m = this.model();
+    await this.#submitter.submit({
       form: this.transactionForm,
-      isSubmitting: this.#isSubmittingState,
+      money: m.money,
       conversionError: this.conversionError,
-      prepare: () => {
-        const m = this.model();
-        return {
-          amountSlice: m.money,
-          targetCurrency: this.#userSettings.currency(),
-          converter: this.#converter,
-          logger: this.#logger,
-          build: (amount, metadata): TransactionFormData =>
-            transactionFormDataSchema.parse({
-              name: m.name,
-              amount,
-              kind: m.kind,
-              tagIds: m.tagIds,
-              isChecked: m.isChecked,
-              conversion: metadata,
-              sourceSavingsGoalId: this.isFromSavingsGoal()
-                ? this.sourceSavingsGoalId()
-                : null,
-              ...(this.#isAccountEnabled
-                ? {
-                    accountId: m.accountId,
-                    ...(m.kind !== 'income' ? { assetId: m.assetId } : {}),
-                  }
-                : {}),
-            }),
-        };
-      },
-      onSuccess: (value, outcome) => {
-        this.#staleRateNotifier.notify(outcome);
-        this.created.emit(value);
-      },
+      build: (amount, metadata): TransactionFormData =>
+        transactionFormDataSchema.parse({
+          name: m.name,
+          amount,
+          kind: m.kind,
+          tagIds: m.tagIds,
+          isChecked: m.isChecked,
+          conversion: metadata,
+          sourceSavingsGoalId: this.isFromSavingsGoal()
+            ? this.sourceSavingsGoalId()
+            : null,
+          ...(this.#isAccountEnabled
+            ? {
+                accountId: m.accountId,
+                ...(m.kind !== 'income' ? { assetId: m.assetId } : {}),
+              }
+            : {}),
+        }),
+      onSuccess: (value) => this.created.emit(value),
     });
   }
 }

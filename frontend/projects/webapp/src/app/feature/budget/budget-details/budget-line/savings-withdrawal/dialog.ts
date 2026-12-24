@@ -17,15 +17,12 @@ import {
 } from 'pulpe-shared';
 
 import {
+  AmountFormSubmitter,
   applyAmountValidators,
   formatAppCurrency,
   type AmountFormSlice,
   createAmountSlice,
-  CurrencyConverterService,
-  runFormSubmit,
-  StaleRateNotifier,
 } from '@core/currency';
-import { Logger } from '@core/logging/logger';
 import { dateFnsLocaleFor } from '@core/locale';
 import { UserSettingsStore } from '@core/user-settings';
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
@@ -243,7 +240,7 @@ interface SavingsWithdrawalModel {
         <button
           matButton="filled"
           (click)="confirm()"
-          [disabled]="isSubmitting()"
+          [disabled]="withdrawalForm().submitting()"
           data-testid="withdrawal-confirm"
         >
           {{ 'budget.savingsWithdrawal.confirm' | transloco }}
@@ -259,10 +256,8 @@ export class SavingsWithdrawalDialog {
     >(MatDialogRef);
   readonly #data = inject<SavingsWithdrawalDialogData>(MAT_DIALOG_DATA);
   readonly #settings = inject(UserSettingsStore);
-  readonly #converter = inject(CurrencyConverterService);
-  readonly #logger = inject(Logger);
   readonly #transloco = inject(TranslocoService);
-  readonly #staleRateNotifier = inject(StaleRateNotifier);
+  readonly #submitter = inject(AmountFormSubmitter);
 
   // Idempotency key for THIS intent — minted once, replayed on retry so a
   // double-tap replays the couple server-side instead of duplicating it.
@@ -288,7 +283,6 @@ export class SavingsWithdrawalDialog {
   );
 
   protected readonly conversionError = signal(false);
-  protected readonly isSubmitting = signal(false);
 
   readonly #dateFnsLocale = computed(() =>
     dateFnsLocaleFor(this.#settings.locale(), this.#settings.currency()),
@@ -343,40 +337,29 @@ export class SavingsWithdrawalDialog {
   }
 
   protected async confirm(): Promise<void> {
-    await runFormSubmit({
+    const m = this.model();
+    const source = m.source.trim();
+    await this.#submitter.submit({
       form: this.withdrawalForm,
-      isSubmitting: this.isSubmitting,
+      money: m.money,
       conversionError: this.conversionError,
-      prepare: () => {
-        const m = this.model();
-        const source = m.source.trim();
-        return {
-          amountSlice: m.money,
-          targetCurrency: this.#settings.currency(),
-          converter: this.#converter,
-          logger: this.#logger,
-          build: (amount, metadata) =>
-            budgetLineSavingsWithdrawalFromFormSchema.parse({
-              budgetId: this.#data.budgetId,
-              amount,
-              incomeName:
-                source.length > 0
-                  ? source
-                  : this.#transloco.translate(
-                      'budget.savingsWithdrawal.defaultSource',
-                    ),
-              savingName: this.#transloco.translate(
-                'budget.savingsWithdrawal.savingLineName',
-              ),
-              groupId: this.#groupId,
-              conversion: metadata,
-            }),
-        };
-      },
-      onSuccess: (value, outcome) => {
-        this.#staleRateNotifier.notify(outcome);
-        this.#dialogRef.close(value);
-      },
+      build: (amount, metadata) =>
+        budgetLineSavingsWithdrawalFromFormSchema.parse({
+          budgetId: this.#data.budgetId,
+          amount,
+          incomeName:
+            source.length > 0
+              ? source
+              : this.#transloco.translate(
+                  'budget.savingsWithdrawal.defaultSource',
+                ),
+          savingName: this.#transloco.translate(
+            'budget.savingsWithdrawal.savingLineName',
+          ),
+          groupId: this.#groupId,
+          conversion: metadata,
+        }),
+      onSuccess: (value) => this.#dialogRef.close(value),
     });
   }
 

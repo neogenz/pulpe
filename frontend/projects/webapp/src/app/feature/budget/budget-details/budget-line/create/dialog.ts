@@ -30,15 +30,12 @@ import {
 import { DialogScrollEdges } from '@ui/dialogs/dialog-scroll-edges';
 
 import {
+  AmountFormSubmitter,
   applyAmountValidators,
   type AmountFormSlice,
   createAmountSlice,
-  CurrencyConverterService,
-  runFormSubmit,
-  StaleRateNotifier,
 } from '@core/currency';
 import { PostHogService } from '@core/analytics/posthog';
-import { Logger } from '@core/logging/logger';
 import { UserSettingsStore } from '@core/user-settings';
 import { dateFnsLocaleFor } from '@core/locale';
 import { touchedFieldErrors } from '@core/validators';
@@ -591,9 +588,7 @@ export class AddBudgetLineDialog {
     );
   readonly #data = inject<BudgetLineDialogData>(MAT_DIALOG_DATA);
   readonly #settings = inject(UserSettingsStore);
-  readonly #converter = inject(CurrencyConverterService);
-  readonly #logger = inject(Logger);
-  readonly #staleRateNotifier = inject(StaleRateNotifier);
+  readonly #submitter = inject(AmountFormSubmitter);
   readonly #initialAccountId = injectInitialAccountId();
   readonly #isAssetLinkEnabled = inject(PostHogService).isFeatureEnabled(
     FEATURE_FLAGS.NET_WORTH,
@@ -901,9 +896,8 @@ export class AddBudgetLineDialog {
   }
 
   protected readonly conversionError = signal(false);
-  protected readonly isSubmitting = signal(false);
   protected readonly canSubmit = computed(() => {
-    if (this.isSubmitting()) return false;
+    if (this.addForm().submitting()) return false;
     if (this.#mode() === 'spread') {
       return this.addForm().valid() && this.spreadError() === null;
     }
@@ -963,82 +957,54 @@ export class AddBudgetLineDialog {
   }
 
   async #submitSingle(): Promise<void> {
-    await runFormSubmit({
+    const lineDraft = this.model();
+    await this.#submitter.submit({
       form: this.addForm,
-      isSubmitting: this.isSubmitting,
+      money: lineDraft.money,
       conversionError: this.conversionError,
-      prepare: () => {
-        const lineDraft = this.model();
-        return {
-          amountSlice: lineDraft.money,
-          targetCurrency: this.#settings.currency(),
-          converter: this.#converter,
-          logger: this.#logger,
-          build: (amount, metadata) =>
-            budgetLineCreateFromFormSchema.parse({
-              budgetId: this.#data.budgetId,
-              name: lineDraft.name.trim(),
-              amount,
-              kind: lineDraft.kind,
-              recurrence: lineDraft.recurrence,
-              isChecked: this.#isPlannedWithdrawal()
-                ? false
-                : lineDraft.isChecked,
-              tagIds: lineDraft.tagIds,
-              savingsGoalId:
-                lineDraft.kind === 'saving' ? lineDraft.savingsGoalId : null,
-              sourceSavingsGoalId: this.#isPlannedWithdrawal()
-                ? lineDraft.sourceSavingsGoalId
-                : null,
-              assetId: this.#isAssetLinkEnabled ? lineDraft.assetId : undefined,
-              accountId: this.#isAssetLinkEnabled
-                ? lineDraft.accountId
-                : undefined,
-              conversion: metadata,
-            }),
-        };
-      },
-      onSuccess: (value, outcome) => {
-        this.#staleRateNotifier.notify(outcome);
-        this.#dialogRef.close({ mode: 'single', value });
-      },
+      build: (amount, metadata) =>
+        budgetLineCreateFromFormSchema.parse({
+          budgetId: this.#data.budgetId,
+          name: lineDraft.name.trim(),
+          amount,
+          kind: lineDraft.kind,
+          recurrence: lineDraft.recurrence,
+          isChecked: this.#isPlannedWithdrawal() ? false : lineDraft.isChecked,
+          tagIds: lineDraft.tagIds,
+          savingsGoalId:
+            lineDraft.kind === 'saving' ? lineDraft.savingsGoalId : null,
+          sourceSavingsGoalId: this.#isPlannedWithdrawal()
+            ? lineDraft.sourceSavingsGoalId
+            : null,
+          assetId: this.#isAssetLinkEnabled ? lineDraft.assetId : undefined,
+          accountId: this.#isAssetLinkEnabled ? lineDraft.accountId : undefined,
+          conversion: metadata,
+        }),
+      onSuccess: (value) => this.#dialogRef.close({ mode: 'single', value }),
     });
   }
 
   async #submitSpread(): Promise<void> {
-    await runFormSubmit({
+    const lineDraft = this.model();
+    await this.#submitter.submit({
       form: this.addForm,
-      isSubmitting: this.isSubmitting,
+      money: lineDraft.money,
       conversionError: this.conversionError,
-      prepare: () => {
-        const lineDraft = this.model();
-        return {
-          amountSlice: lineDraft.money,
-          targetCurrency: this.#settings.currency(),
-          converter: this.#converter,
-          logger: this.#logger,
-          build: (amount, metadata) =>
-            budgetLineSpreadCreateFromFormSchema.parse({
-              name: lineDraft.name.trim(),
-              kind: lineDraft.kind,
-              mode: this.#amountMode(),
-              amount,
-              months: this.selectedMonths(),
-              conversion: metadata,
-              savingsGoalId:
-                lineDraft.kind === 'saving' ? lineDraft.savingsGoalId : null,
-              assetId: this.#isAssetLinkEnabled ? lineDraft.assetId : undefined,
-              accountId: this.#isAssetLinkEnabled
-                ? lineDraft.accountId
-                : undefined,
-              spreadGroupId: this.#spreadGroupId,
-            }),
-        };
-      },
-      onSuccess: (value, outcome) => {
-        this.#staleRateNotifier.notify(outcome);
-        this.#dialogRef.close({ mode: 'spread', value });
-      },
+      build: (amount, metadata) =>
+        budgetLineSpreadCreateFromFormSchema.parse({
+          name: lineDraft.name.trim(),
+          kind: lineDraft.kind,
+          mode: this.#amountMode(),
+          amount,
+          months: this.selectedMonths(),
+          conversion: metadata,
+          savingsGoalId:
+            lineDraft.kind === 'saving' ? lineDraft.savingsGoalId : null,
+          assetId: this.#isAssetLinkEnabled ? lineDraft.assetId : undefined,
+          accountId: this.#isAssetLinkEnabled ? lineDraft.accountId : undefined,
+          spreadGroupId: this.#spreadGroupId,
+        }),
+      onSuccess: (value) => this.#dialogRef.close({ mode: 'spread', value }),
     });
   }
 

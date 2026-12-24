@@ -24,17 +24,14 @@ import {
   TransactionLabelPipe,
 } from '@ui/transaction-display';
 import {
+  AmountFormSubmitter,
   applyAmountValidators,
   createAmountSlice,
   createInitialAmountSlice,
   type AmountFormSlice,
-  CurrencyConverterService,
-  runFormSubmit,
-  StaleRateNotifier,
 } from '@core/currency';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
-import { Logger } from '@core/logging/logger';
 import { touchedFieldErrors } from '@core/validators';
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
@@ -240,9 +237,7 @@ export class EditTemplateLineDialog {
   );
   readonly #data = inject<EditTemplateLineDialogData>(MAT_DIALOG_DATA);
   readonly #settings = inject(UserSettingsStore);
-  readonly #converter = inject(CurrencyConverterService);
-  readonly #logger = inject(Logger);
-  readonly #staleRateNotifier = inject(StaleRateNotifier);
+  readonly #submitter = inject(AmountFormSubmitter);
   readonly #initialAccountId = injectInitialAccountId();
   readonly #isAssetLinkEnabled = inject(PostHogService).isFeatureEnabled(
     FEATURE_FLAGS.NET_WORTH,
@@ -315,9 +310,8 @@ export class EditTemplateLineDialog {
   );
 
   protected readonly conversionError = signal(false);
-  protected readonly isSubmitting = signal(false);
   protected readonly canSubmit = computed(
-    () => this.addForm().valid() && !this.isSubmitting(),
+    () => this.addForm().valid() && !this.addForm().submitting(),
   );
 
   readonly #keptCounterpart = injectKeptCounterpart();
@@ -387,34 +381,23 @@ export class EditTemplateLineDialog {
   }
 
   async handleSubmit(): Promise<void> {
-    await runFormSubmit({
+    const m = this.model();
+    await this.#submitter.submit({
       form: this.addForm,
-      isSubmitting: this.isSubmitting,
+      money: m.money,
       conversionError: this.conversionError,
-      prepare: () => {
-        const m = this.model();
-        return {
-          amountSlice: m.money,
-          targetCurrency: this.#settings.currency(),
-          converter: this.#converter,
-          logger: this.#logger,
-          build: (amount, metadata): TemplateLineFormInput =>
-            editTemplateLineFromFormSchema.parse({
-              name: m.name,
-              amount,
-              kind: m.kind,
-              tagIds: m.tagIds,
-              savingsGoalId: m.kind === 'saving' ? m.savingsGoalId : null,
-              assetId: this.#isAssetLinkEnabled ? m.assetId : undefined,
-              accountId: this.#isAssetLinkEnabled ? m.accountId : undefined,
-              conversion: metadata,
-            }),
-        };
-      },
-      onSuccess: (value, outcome) => {
-        this.#staleRateNotifier.notify(outcome);
-        this.#dialogRef.close(value);
-      },
+      build: (amount, metadata): TemplateLineFormInput =>
+        editTemplateLineFromFormSchema.parse({
+          name: m.name,
+          amount,
+          kind: m.kind,
+          tagIds: m.tagIds,
+          savingsGoalId: m.kind === 'saving' ? m.savingsGoalId : null,
+          assetId: this.#isAssetLinkEnabled ? m.assetId : undefined,
+          accountId: this.#isAssetLinkEnabled ? m.accountId : undefined,
+          conversion: metadata,
+        }),
+      onSuccess: (value) => this.#dialogRef.close(value),
     });
   }
 

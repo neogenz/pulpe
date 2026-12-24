@@ -124,8 +124,7 @@ export class CreateAllocatedTransactionDialog {
   }
 
   async onCreated(tx: TransactionCreate): Promise<void> {
-    // Re-entry guard mirrors runFormSubmit: a second submit arriving before
-    // the disabled button re-renders is dropped.
+    // A second submit arriving before the disabled button re-renders is dropped.
     if (this.isSubmitting()) return;
     this.isSubmitting.set(true);
     this.submitError.set(null);

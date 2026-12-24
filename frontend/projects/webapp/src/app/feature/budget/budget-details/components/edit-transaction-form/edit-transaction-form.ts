@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import {
   FormField,
+  FormRoot,
   form,
   required,
   minLength,
@@ -32,12 +33,10 @@ import {
 } from 'pulpe-shared';
 import { transactionUpdateFromFormSchema } from './edit-transaction-form.schema';
 import {
+  AmountFormSubmitter,
   applyAmountValidators,
   type AmountFormSlice,
   createInitialAmountSlice,
-  CurrencyConverterService,
-  runFormSubmit,
-  StaleRateNotifier,
 } from '@core/currency';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
@@ -57,7 +56,6 @@ import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
 import { SavingsGoalSourceLine } from '@ui/savings-goal-source/savings-goal-source-line';
 import { getDateDisplayFormats } from '@core/date/date-display-formats';
 import { formatLocalDate } from '@core/date/format-local-date';
-import { Logger } from '@core/logging/logger';
 
 interface EditTransactionModel {
   name: string;
@@ -85,6 +83,7 @@ interface DateOutOfRangeError {
     MatDatepickerModule,
     TranslocoPipe,
     FormField,
+    FormRoot,
     RouterLink,
     AmountInput,
     SavingsGoalSourceLine,
@@ -96,9 +95,8 @@ interface DateOutOfRangeError {
 
   template: `
     <form
-      (ngSubmit)="onSubmit()"
+      [formRoot]="transactionForm"
       class="flex flex-col gap-6 min-w-0 px-1"
-      novalidate
       [attr.aria-label]="'transactionForm.formAriaLabel' | transloco"
     >
       <!--
@@ -271,9 +269,7 @@ interface DateOutOfRangeError {
 })
 export class EditTransactionForm {
   readonly #settings = inject(UserSettingsStore);
-  readonly #converter = inject(CurrencyConverterService);
-  readonly #logger = inject(Logger);
-  readonly #staleRateNotifier = inject(StaleRateNotifier);
+  readonly #submitter = inject(AmountFormSubmitter);
   readonly #isNetWorthEnabled = inject(PostHogService).isFeatureEnabled(
     FEATURE_FLAGS.NET_WORTH,
   );
@@ -284,10 +280,9 @@ export class EditTransactionForm {
   readonly maxDate = input.required<Date>();
   readonly updateTransaction = output<TransactionUpdate>();
 
-  readonly #isUpdating = signal(false);
-  readonly isUpdating = this.#isUpdating.asReadonly();
+  readonly isUpdating = computed(() => this.transactionForm().submitting());
   readonly canSubmit = computed(
-    () => this.transactionForm().valid() && !this.#isUpdating(),
+    () => this.transactionForm().valid() && !this.isUpdating(),
   );
   protected readonly conversionError = signal(false);
 
@@ -483,35 +478,24 @@ export class EditTransactionForm {
   });
 
   async onSubmit(): Promise<void> {
-    await runFormSubmit({
+    const m = this.model();
+    const { transactionDate, tagIds } = m;
+    await this.#submitter.submit({
       form: this.transactionForm,
-      isSubmitting: this.#isUpdating,
+      money: m.money,
       conversionError: this.conversionError,
-      prepare: () => {
-        const m = this.model();
-        const { transactionDate, tagIds } = m;
-        return {
-          amountSlice: m.money,
-          targetCurrency: this.#settings.currency(),
-          converter: this.#converter,
-          logger: this.#logger,
-          build: (amount, metadata): TransactionUpdate =>
-            transactionUpdateFromFormSchema.parse({
-              name: m.name,
-              amount,
-              kind: m.kind,
-              transactionDate: formatLocalDate(transactionDate),
-              tagIds,
-              accountId: this.hasAccountField() ? m.accountId : undefined,
-              assetId: this.hasCounterpartField() ? m.assetId : undefined,
-              conversion: metadata,
-            }),
-        };
-      },
-      onSuccess: (dto, outcome) => {
-        this.#staleRateNotifier.notify(outcome);
-        this.updateTransaction.emit(dto);
-      },
+      build: (amount, metadata): TransactionUpdate =>
+        transactionUpdateFromFormSchema.parse({
+          name: m.name,
+          amount,
+          kind: m.kind,
+          transactionDate: formatLocalDate(transactionDate),
+          tagIds,
+          accountId: this.hasAccountField() ? m.accountId : undefined,
+          assetId: this.hasCounterpartField() ? m.assetId : undefined,
+          conversion: metadata,
+        }),
+      onSuccess: (dto) => this.updateTransaction.emit(dto),
     });
   }
 }
