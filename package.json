@@ -30,7 +30,7 @@
     "format:check:automation": "prettier --check \".github/**/*.{yml,yaml,mjs}\"",
     "type-check": "turbo type-check",
     "quality": "turbo quality && pnpm quality:automation",
-    "quality:automation": "pnpm format:check:automation && node --test \".github/scripts/*.test.*js\" && ruby .github/scripts/app-store-build-status.test.rb",
+    "quality:automation": "pnpm format:check:automation && node --test \".github/scripts/*.test.*js\"",
     "quality:fix": "turbo quality:fix && pnpm format:automation",
     "audit:critical": "pnpm audit --audit-level critical",
     "test:ci-security": "node --test .github/scripts/ci-security.test.mjs",

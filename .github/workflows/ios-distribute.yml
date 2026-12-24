@@ -62,6 +62,7 @@ jobs:
       ASC_CLI_VERSION: "6.5.3"
       ASC_BYPASS_KEYCHAIN: "true"
       ASC_STRICT_AUTH: "true"
+      ASC_APP_ID: "6758464920"
       ASC_KEY_ID: ${{ vars.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
       APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
@@ -69,6 +70,13 @@ jobs:
       EXPECTED_MARKETING_VERSION: ${{ inputs.marketing_version }}
       BUILD_NUMBER: ${{ inputs.build_number }}
       CHANNEL: ${{ inputs.channel }}
+      # Inline because the job checks out source_sha: an older commit has no such script.
+      BUILD_STATE: >-
+        [.data[] | select(.attributes.version == env.BUILD_NUMBER) | .attributes]
+        | if length == 0 then "not_found"
+        elif length > 1 or .[0].expired != false then "invalid"
+        else { PROCESSING: "processing", VALID: "valid" }[.[0].processingState] // "invalid"
+        end
 
     steps:
       - name: Checkout immutable source
@@ -182,13 +190,6 @@ jobs:
             exit 1
           fi
 
-      - name: Setup Ruby
-        # The App Store status queries below run .github/scripts/app-store-build-status.rb,
-        # which needs a Ruby the runner image does not promise. With no `ruby-version` given the
-        # action reads .ruby-version at the repo root — `defaults.run.working-directory`
-        # only applies to `run:` steps, so this step still resolves from there.
-        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
-
       - name: Prepare App Store status credential
         env:
           ASC_PRIVATE_KEY_P8_BASE64: ${{ secrets.ASC_PRIVATE_KEY_P8_BASE64 }}
@@ -204,7 +205,6 @@ jobs:
           # The asc CLI only reads its own variable name; without it every asc call fails with missing authentication.
           echo "ASC_PRIVATE_KEY_PATH=$asc_key_path" >> "$GITHUB_ENV"
       - name: Install verified App Store Connect CLI
-        if: github.event_name == 'push'
         run: |
           set -euo pipefail
           case "$(uname -m)" in
@@ -233,7 +233,7 @@ jobs:
         id: asc
         run: |
           set -euo pipefail
-          state=$(ruby ../.github/scripts/app-store-build-status.rb app.pulpe.ios "$EXPECTED_MARKETING_VERSION" "$BUILD_NUMBER")
+          state=$(asc builds list --platform IOS --version "$EXPECTED_MARKETING_VERSION" --processing-state all --paginate | jq -er "$BUILD_STATE")
           if [ "$CHANNEL" = release ] && [ "$state" != not_found ]; then
             echo "::error::Exact release build already exists; inspect remote state, never upload or submit again automatically"
             exit 1
@@ -248,7 +248,13 @@ jobs:
         if: steps.asc.outputs.state == 'not_found'
         run: |
           set -euo pipefail
-          state=$(ruby ../.github/scripts/app-store-build-status.rb --marketing-version-status app.pulpe.ios "$EXPECTED_MARKETING_VERSION")
+          state=$(asc versions list --platform IOS --paginate | jq -er '
+            def numeric: split(".") | map(tonumber) + [0, 0] | .[:3];
+            (env.EXPECTED_MARKETING_VERSION | numeric) as $target
+            | [.data[].attributes | .numeric = (.versionString | numeric)]
+            | if any(.[]; .numeric >= $target and (.appStoreState == "READY_FOR_SALE" or .appVersionState == "READY_FOR_DISTRIBUTION")) then "closed"
+              elif all(.[] | select(.numeric == $target); .appStoreState == .appVersionState and (.appStoreState | IN("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED"))) then "open"
+              else "invalid" end')
           case "$state" in
             open) ;;
             closed)
@@ -264,8 +270,8 @@ jobs:
         if: steps.asc.outputs.state == 'not_found'
         run: |
           set -euo pipefail
-          expected_build=$(ruby ../.github/scripts/app-store-build-status.rb --next-build-number app.pulpe.ios "$EXPECTED_MARKETING_VERSION")
-          if [ "$expected_build" = invalid ]; then
+          if ! expected_build=$(asc builds list --platform IOS --version "$EXPECTED_MARKETING_VERSION" --processing-state all --paginate \
+            | jq -er '[.data[].attributes.version | tonumber] | if length == (unique | length) then (max // 0) + 1 else empty end'); then
             echo "::error::App Store Connect returned invalid build data for marketing version $EXPECTED_MARKETING_VERSION"
             exit 1
           fi
@@ -290,9 +296,10 @@ jobs:
       - name: Poll App Store build processing
         if: steps.asc.outputs.state == 'processing'
         run: |
+          set -euo pipefail
           for _ in {1..30}; do
             sleep 60
-            state=$(ruby ../.github/scripts/app-store-build-status.rb app.pulpe.ios "$EXPECTED_MARKETING_VERSION" "$BUILD_NUMBER")
+            state=$(asc builds list --platform IOS --version "$EXPECTED_MARKETING_VERSION" --processing-state all --paginate | jq -er "$BUILD_STATE")
             [ "$state" = valid ] && exit 0
             [ "$state" = processing ] || { echo "::error::App Store build became $state"; exit 1; }
           done
@@ -638,9 +645,10 @@ jobs:
       - name: Poll uploaded App Store build
         if: steps.asc.outputs.state == 'not_found'
         run: |
+          set -euo pipefail
           for _ in {1..30}; do
             sleep 60
-            state=$(ruby ../.github/scripts/app-store-build-status.rb app.pulpe.ios "$EXPECTED_MARKETING_VERSION" "$BUILD_NUMBER")
+            state=$(asc builds list --platform IOS --version "$EXPECTED_MARKETING_VERSION" --processing-state all --paginate | jq -er "$BUILD_STATE")
             [ "$state" = valid ] && exit 0
             [ "$state" = processing ] || [ "$state" = not_found ] || { echo "::error::Uploaded App Store build is $state"; exit 1; }
           done
@@ -702,7 +710,8 @@ jobs:
           set -euo pipefail
           test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$SOURCE_SHA"
           test "$(gh api "repos/$GITHUB_REPOSITORY/branches/production" --jq .commit.sha)" = "$SOURCE_SHA"
-          build_id=$(ruby ../.github/scripts/app-store-build-status.rb --build-id app.pulpe.ios "$EXPECTED_MARKETING_VERSION" "$BUILD_NUMBER")
+          build_id=$(asc builds list --platform IOS --version "$EXPECTED_MARKETING_VERSION" --processing-state all --paginate \
+            | jq -er "if ($BUILD_STATE) == \"valid\" then .data[] | select(.attributes.version == env.BUILD_NUMBER).id else empty end")
           test -n "$build_id"
           node ../.github/scripts/submit-app-store.mjs "$build_id"
 

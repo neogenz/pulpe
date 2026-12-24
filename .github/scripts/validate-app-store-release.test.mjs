@@ -23,7 +23,7 @@ test("accepts exact approved App Store metadata", () => {
   );
 });
 
-test("version components are canonical and bounded like the Ruby validator", () => {
+test("version components are canonical and bounded", () => {
   for (const field of ["productVersion", "marketingVersion"]) {
     for (const version of [
       "01.2.3",
