@@ -25,7 +25,7 @@ import {
 } from './add-transaction-form';
 import type { AddTransactionShellData } from './add-transaction-shell-data';
 
-/** Cible du `aria-labelledby` posé sur le conteneur — voir le constructeur. */
+/** Target of the `aria-labelledby` set on the container by the constructor. */
 const SHEET_TITLE_ID = 'add-transaction-sheet-title';
 
 @Component({
@@ -40,9 +40,8 @@ const SHEET_TITLE_ID = 'add-transaction-sheet-title';
   ],
   template: `
     <div class="flex flex-col gap-4 pb-6" pulpeBlurOnVisibilityResume>
-      <!-- The mirror of the actions row below: handle, title and close button stay
-           in reach while the form scrolls. -2 and pt-2 cancel the container's own
-           8px top padding, so no scrolled content shows above this strip. -->
+      <!-- Stays in reach while the form scrolls. -2 and pt-2 cancel the
+           container's own padding, so nothing shows above it. -->
       <div
         class="sticky -top-2 z-10 -mt-2 flex flex-col gap-4 bg-surface-container-low pt-2"
       >
@@ -84,23 +83,14 @@ const SHEET_TITLE_ID = 'add-transaction-sheet-title';
         (created)="onCreated($event)"
       />
 
-      <!-- Pinned, because the sheet is taller than a phone: the submit button's
-           top edge measured one pixel below the fold on a 812px viewport, and
-           the amount field autofocuses, so the keyboard then pushed it a few
-           hundred more. The step that commits the money was reachable only by
-           guessing the sheet scrolls, which it gives no sign of doing. The
-           background matches the sheet's own surface-container-low so the
-           form passes under the bar instead of through it; the existing top
-           rule doubles as the scroll edge. It sticks 8px below the
-           container's own bottom padding (-bottom-2) so the form never shows
-           through that strip under the buttons. Desktop uses the dialog, which is
-           short enough that this changes nothing there. -->
+      <!-- Pinned, because the sheet is taller than a phone and the keyboard
+           opens at once: the submit button would be out of sight. -bottom-2
+           cancels the container's own padding, so the form never shows under
+           the buttons. -->
       <div
         class="sticky -bottom-2 flex flex-col gap-3 pt-4 pb-4 -mb-2 border-t border-outline-variant bg-surface-container-low"
       >
-        <!-- The refusal belongs here rather than in a toast: the sheet is
-             still up, holding everything that was typed, and a toast at the
-             bottom of a phone lands under it. Retrying is one press away. -->
+        <!-- Here and not in a toast, which would open under the sheet. -->
         @if (refusal()) {
           <p
             class="text-body-small text-error m-0 flex items-start gap-2"
@@ -151,30 +141,24 @@ export class AddTransactionBottomSheet {
 
   protected readonly titleId = SHEET_TITLE_ID;
 
-  // The sheet holds the only copy of what was typed, so it stays up until the
-  // write is accepted. `isSubmitting` on the form ends at the built payload,
-  // which is why the button stopped spinning while the request was still out.
   protected readonly effectBlockId = MOVEMENT_EFFECT_BLOCK_ID;
   protected readonly effectMonth = () => this.#data.effectMonth();
+  // It holds the only copy of what was typed, so it stays open until the write
+  // is accepted. The form's own `isSubmitting` ends before the request does.
   protected readonly isPersisting = signal(false);
   protected readonly refusal = signal('');
 
   constructor() {
-    // La feuille s'annonçait sans nom. Son jumeau de bureau en reçoit un
-    // gratuitement de `mat-dialog-title` ; `MatBottomSheetContainer`, lui, ne
-    // lie qu'un `ariaLabel` figé pris dans sa config — périmé dès que la
-    // nature choisie réécrit le titre. Le désigner plutôt que le recopier
-    // garde le nom annoncé et le titre lu à l'écran sur la même phrase.
+    // Names the sheet after its title, which changes with the kind: Material
+    // only takes a fixed `ariaLabel`.
     afterNextRender(() => {
       this.#host.nativeElement
         .closest('mat-bottom-sheet-container')
         ?.setAttribute('aria-labelledby', SHEET_TITLE_ID);
     });
 
-    // Même garde-fou que le dialogue de bureau, et pour la même raison : sur
-    // téléphone la feuille occupe l'écran, donc le fond visible sur lequel on
-    // clique par réflexe pour revenir à la page est justement ce qui effaçait
-    // la saisie.
+    // On a phone, tapping the background is the reflex to go back to the page,
+    // so it must not drop what was typed without asking.
     merge(
       this.#bottomSheetRef.backdropClick(),
       this.#bottomSheetRef
@@ -186,10 +170,8 @@ export class AddTransactionBottomSheet {
   }
 
   protected async close(): Promise<void> {
-    // L'écriture est déjà partie : fermer maintenant n'annule rien, cela cache
-    // seulement une écriture qui va atterrir quand même — l'utilisateur croit
-    // avoir renoncé et retrouve son montant enregistré. Les quatre sorties
-    // passent par ici, ce seul garde les couvre donc toutes.
+    // The write has already left: closing now would hide it, not cancel it.
+    // Every way out passes here.
     if (this.isPersisting()) return;
     if (this.formRef().hasInput() && !(await this.#data.confirmDiscard()))
       return;

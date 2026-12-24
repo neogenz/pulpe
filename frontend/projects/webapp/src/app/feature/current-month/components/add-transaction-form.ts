@@ -98,12 +98,9 @@ interface AddTransactionModel {
       class="add-transaction-form-grid grid grid-cols-1 gap-4"
       data-testid="transaction-form"
     >
-      <!-- Directement sous le titre, parce que c'est la seule ligne qui sépare
-           cet écran de « Prévoir » : ici on enregistre un fait daté, là-bas on
-           déclare une intention. Enterrée en bas de formulaire, elle arrivait
-           après que la question ait été tranchée. Stated, not dressed as a
-           control : la date est toujours aujourd'hui sur cet écran, et c'est le
-           formulaire d'édition qui permet d'en choisir une autre. -->
+      <!-- Right under the title, because it separates this screen from
+           « Prévoir »: here a dated fact is recorded. The date is always today;
+           the edit form can change it. -->
       <p
         class="add-transaction-form-lede flex items-center gap-2 m-0 px-1 text-body-small text-on-surface-variant"
       >
@@ -230,13 +227,9 @@ interface AddTransactionModel {
                   }}
                 </p>
               </div>
-              <!-- The inputs, not attr. bindings of the same names. The
-                   focusable element is a button carrying role switch inside
-                   this component, and it takes its accessible name from the
-                   aria-label INPUT; an attr. binding writes the attribute onto
-                   the non-focusable host instead, where nothing reads it. With
-                   no projected label either, the switch had no accessible name
-                   at all. -->
+              <!-- The aria-label input, not attr.aria-label: the input names
+                   the inner switch, the attribute would land on the host, where
+                   nothing reads it. -->
               <mat-slide-toggle
                 [checked]="isFromSavingsGoal()"
                 (change)="toggleSavingsGoalSource($event.checked)"
@@ -265,20 +258,16 @@ interface AddTransactionModel {
             <span class="text-body-medium text-on-surface">{{
               'transactionForm.checkedToggle' | transloco
             }}</span>
-            <!-- "Pointer" was taught on this page for a prévision, then reused
-                 here on a real transaction with no gloss and defaulted on —
-                 while the rarer savings-source toggle above carries a full
-                 explanatory line. Off, the amount lands in "Engagé" rather than
-                 "Pointé": both figures the user came to read. -->
+            <!-- Says what the switch changes: off, the amount counts in
+                 « Engagé » and not in « Pointé ». -->
             <span
               [id]="CHECKED_HINT_ID"
               class="text-body-small text-on-surface-variant"
               >{{ 'transactionForm.checkedToggleHint' | transloco }}</span
             >
           </div>
-          <!-- Described by the line beside it, so the gloss that was just added
-               for sighted users reaches a screen reader too: the hint is a
-               sibling span, and an accessible name never picks one up. -->
+          <!-- Points to the hint beside it, which is not part of the switch's
+               name. -->
           <mat-slide-toggle
             [formField]="transactionForm.isChecked"
             [aria-label]="'transactionForm.checkedToggle' | transloco"
@@ -341,23 +330,20 @@ export class AddTransactionForm {
     assetId: null,
   });
 
-  // Lu par les deux coques pour terminer leur titre : « Noter une dépense »
-  // devient « Noter un revenu ». Le select reste visible pendant qu'on le
-  // manipule, donc la mutation se lit comme une réponse à ce qu'on vient de
-  // faire, et non comme un tremblement du titre.
+  // Both shells read it to finish their title: « Noter une dépense » becomes
+  // « Noter un revenu ».
   readonly kind = computed(() => this.model().kind);
 
-  // L'origine n'est pas un champ signal-forms : le picker est value-based. Elle
-  // est effacée au changement de type (`onKindChange`) plutôt que dérivée du
-  // type : une dérivation paresseuse ne verrait pas le passage par « Dépense »
-  // et ferait réapparaître l'ancienne sélection au retour sur « Revenu ».
+  // Not a form field, because the picker works on a value. Cleared when the
+  // kind changes and not derived from it: a lazy computation would miss a
+  // passage through « Dépense » and bring the old goal back.
   protected readonly isFromSavingsGoal = signal(false);
   protected readonly sourceSavingsGoalId = signal<string | null>(null);
 
   protected readonly sourcePicker = viewChild(SavingsGoalPickerField);
 
-  // Le contrôle de solde porte sur le montant réellement retiré, donc converti
-  // dans la devise du compte (RG-009) — jamais sur le montant saisi.
+  // The balance check is about the money really withdrawn, so converted into
+  // the account's currency (RG-009), never the amount typed.
   protected readonly withdrawalAmount = injectBaseAmount(
     () => this.model().money,
   );
@@ -417,11 +403,9 @@ export class AddTransactionForm {
     required(path.kind);
   });
 
-  // Ce que l'utilisateur a tapé, pas ce que le formulaire vaut : les deux
-  // coques qui hébergent ce formulaire s'en servent pour savoir si une
-  // fermeture accidentelle détruit quelque chose. Le type et le pointage ont
-  // une valeur par défaut que personne n'a choisie, donc ils n'entrent pas ;
-  // la devise non plus, seule elle ne fait pas une saisie.
+  // What the user typed, so both shells know whether closing loses something.
+  // The kind, the check and the currency have defaults nobody chose, so they do
+  // not count.
   readonly hasInput = computed(() => {
     const { name, money, tagIds } = this.model();
     return (

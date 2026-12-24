@@ -18,24 +18,16 @@ export class AddTransactionDialogService {
   readonly #transloco = inject(TranslocoService);
 
   /**
-   * Ouvre la saisie et ne la referme qu'une fois l'écriture acceptée.
-   *
-   * `persist` rend la raison du refus, ou `null` si c'est passé. La coque
-   * attend cette réponse avant de se fermer : c'est elle qui détient le
-   * montant, le libellé, les tags et l'objet d'épargne, et le POST partait
-   * après sa destruction. Une session expirée, un 500, le mode avion — la
-   * saisie disparaissait et il ne restait qu'un toast. Le même formulaire
-   * demande pourtant confirmation avant de perdre ces champs sur un clic à
-   * côté : un refus serveur ne peut pas être moins prudent qu'une maladresse.
+   * Closes only once the write is accepted: `persist` returns the reason of a
+   * refusal, or `null`, and the form holds the only copy of what was typed.
    */
   async open(
     persist: (transaction: TransactionFormData) => Promise<string | null>,
     effectMonth: AddTransactionShellData['effectMonth'],
   ): Promise<TransactionFormData | undefined> {
-    // `confirmDiscard` voyage avec `persist` plutôt que d'être injecté par la
-    // coque : ce service importe les deux coques pour les ouvrir, donc l'inverse
-    // fermait un cycle. Les deux façons de disposer de la saisie arrivent ainsi
-    // du même endroit.
+    // `confirmDiscard` is passed as data: this service imports the dialog and
+    // the sheet to open them, so either one injecting it back would close an
+    // import cycle.
     const data = {
       persist,
       effectMonth,
@@ -46,9 +38,8 @@ export class AddTransactionDialogService {
       const bottomSheetRef = this.#bottomSheet.open(AddTransactionBottomSheet, {
         data,
         autoFocus: '[inputmode="decimal"]',
-        // Les deux coques interceptent elles-mêmes le clic hors cadre et Échap
-        // pour demander confirmation quand quelque chose a été saisi. Elles ne
-        // peuvent le faire que si Material ne ferme pas avant elles.
+        // Both shells ask for confirmation themselves on Escape or a click
+        // outside, which they can only do if Material does not close first.
         disableClose: true,
       });
       return firstValueFrom(bottomSheetRef.afterDismissed());
@@ -66,10 +57,7 @@ export class AddTransactionDialogService {
   }
 
   /**
-   * Vrai quand l'utilisateur accepte de perdre ce qu'il a saisi. Le formulaire
-   * n'a pas de brouillon : un clic à côté effaçait montant, description, tags
-   * et objet d'épargne sans rien demander, alors que la même écriture, une fois
-   * réussie, se rattrape pendant six secondes.
+   * True when the user agrees to lose what was typed: the form keeps no draft.
    */
   async confirmDiscard(): Promise<boolean> {
     return confirm(this.#dialog, {

@@ -64,19 +64,9 @@ interface AnimatingForecast {
         icon="checklist"
         [title]="'currentMonth.uncheckedForecasts.title' | transloco"
       >
-        <!-- "Pointer" is this page's central verb and the one house word
-                 left undefined on the surface that runs on it — the tour says
-                 what it means, and the tour is a screen most people see once,
-                 months before they need the answer. At zero the count is the
-                 line that can least afford the space: "0 sur 12 pointées"
-                 restates the list below it, so the definition below takes its
-                 turn until the first check proves it landed, then gets out of
-                 the way rather than becoming permanent furniture.
-                 A month holding nothing pointable gets neither: the count fell
-                 through to "0 sur 0 pointées" and sat above "Tout est à jour",
-                 congratulating the user for finishing work that never existed.
-                 A month funded entirely from savings goals reaches this, since
-                 those lines are filtered out upstream. -->
+        <!-- Until the first check the definition of « Pointer » below takes
+             this place. Neither shows when the month holds nothing to point, as
+             when every line comes from a savings goal. -->
         @if (totalCount() > 0 && !showsPointerHint()) {
           <p
             class="text-body-small text-on-surface-variant font-medium mt-0.5"
@@ -97,27 +87,11 @@ interface AnimatingForecast {
         }
 
         <ng-container ngProjectAs="[action]">
-          <!-- Unconditional, like the twin block beside it. Hiding the way out
-             once five or fewer remained made two cards built from one header
-             recipe behave differently side by side, and the escape hatch costs
-             nothing when the list is short. -->
-          <!-- The distinction belongs in the visible label, not only in the
-             aria-label. Both cards used to read "Voir le budget" and carry
-             different accessible names, which fails Label in Name (WCAG 2.5.3,
-             level A): a voice-control user saying the words on screen matched
-             neither control. It read no better with eyes — two identical text
-             buttons at the same optical height in a two-column grid, and the
-             answer to "which one do I want" was "either". The aria-label keeps
-             the destination the label has no room for. -->
-          <!-- The header asks for more width than 375px has, and until now the
-             button was one of the two things that gave: at 375 its label wrapped
-             to two lines inside a control whose height is fixed at 40, so the
-             text measured 42 tall and started a pixel above the button that owns
-             it. A title is allowed to wrap; a label sealed in a fixed-height
-             button is not. The longer twin label beside it never wrapped, which
-             is how a shared header recipe ended up with two different rhythms —
-             the squeeze lands on whichever card carries the longer title, not on
-             whichever carries the longer label. -->
+          <!-- This block and its neighbour carry different visible labels: a
+               voice user says what is on screen, and the accessible name has to
+               contain it (WCAG 2.5.3). -->
+          <!-- shrink-0: at 375px the label would wrap inside a button of fixed
+               height. -->
           <button
             matButton
             class="shrink-0"
@@ -129,14 +103,8 @@ interface AnimatingForecast {
         </ng-container>
       </pulpe-section-header>
 
-      <!-- Full width, below the row rather than inside it. As the subtitle it
-           shared the header's text column with a button pinned at shrink-0, so
-           the give the column was given landed entirely here: at 375px the one
-           sentence teaching this page's central verb was the most cramped thing
-           on screen — 126px against the button's 145, five ragged lines. A count
-           fits that column because a count is three words. The hero already
-           answers this the same way: its gloss is a full-width note under the
-           legend, not a fourth key inside it. -->
+      <!-- Full width below the header: beside the button it had 126px left at
+           375px. -->
       @if (showsPointerHint()) {
         <p
           class="text-body-medium text-on-surface-variant font-medium leading-relaxed max-w-[65ch] mb-4 px-1"
@@ -170,10 +138,7 @@ interface AnimatingForecast {
               @let isPartlyConsumed =
                 toCents(displayAmount) !== toCents(forecast.amount);
               @let isChecking = isExitAnimating(forecast.id);
-              <!-- No hover tint on the row: nothing here handles a click. The
-                   row lit up under the cursor and then swallowed the click,
-                   promising a detail view that does not exist — only the 44px
-                   toggle acts, and it carries its own ripple. -->
+              <!-- No hover tint: only the toggle reacts to a click. -->
               <div
                 class="relative overflow-hidden flex items-center gap-3 p-3 rounded-2xl"
                 [class.checking]="isChecking"
@@ -181,16 +146,10 @@ interface AnimatingForecast {
                 (animationend)="onExitAnimationEnd(forecast.id, $event)"
                 data-testid="dashboard-forecasts-row"
               >
-                <!-- Named by the row rather than by an attribute of its own.
-                     posthog-js blocks an element from the session replay only
-                     through ph-no-capture, that class cannot go on a button
-                     because pointer-events: none would make it unclickable,
-                     and rrweb serializes the attributes of everything it does
-                     not block, whole. So the toggle's name travelled verbatim
-                     into the recording while the same name and amount twenty
-                     pixels away were correctly withheld. aria-labelledby
-                     carries ids, not text: the spoken name is assembled from
-                     the very elements the replay already refuses to record. -->
+                <!-- aria-labelledby and not aria-label: a session replay
+                     records attributes in full, and ph-no-capture cannot go on
+                     the toggle, because its pointer-events: none would make it
+                     unclickable. -->
                 <button
                   #forecastToggle
                   class="shrink-0 flex items-center justify-center w-11 h-11 -m-2 rounded-full cursor-pointer text-primary hover:bg-primary-container/50"
@@ -207,17 +166,8 @@ interface AnimatingForecast {
                       'currentMonth.uncheckedForecasts.toggleVerb' | transloco
                     }}
                   </span>
-                  <!-- The pair the app already uses for this exact gesture:
-                       the savings goal month timeline draws the same pair for a
-                       contribution not yet pointed, and the same filled check
-                       once it is. An outlined check here made
-                       this the one card wearing the "done" symbol for the not
-                       done state, on a list whose title is "Prévisions à
-                       pointer" and whose every row is by definition unpointed:
-                       a reader scanning it saw five items already handled.
-                       The worry that a column of rings reads as "choose one"
-                       is real but cheap — it costs one tap to disprove, and
-                       these rings carry a name and an amount, not a choice. -->
+                  <!-- The same ring and filled check as the savings goal
+                       timeline, for the same gesture. -->
                   <span
                     class="forecast-mark relative flex"
                     [class.pulpe-check-reward-halo]="isChecking"
@@ -246,10 +196,9 @@ interface AnimatingForecast {
                     class="flex items-center gap-1.5 whitespace-nowrap"
                     [pulpeFinancialKind]="forecast.kind"
                   >
-                    <!-- The tint alone said whether this was money to pay or to
-                         collect. The glyph carries it for sighted users, the
-                         hidden label for everyone else — mat-icon forces
-                         aria-hidden on itself, so it can never be the name. -->
+                    <!-- The tint alone does not say whether the money comes in
+                         or goes out. mat-icon is always aria-hidden, hence the
+                         hidden label. -->
                     <mat-icon class="mat-icon-sm shrink-0" aria-hidden="true">
                       {{ forecast.kind | transactionIcon }}
                     </mat-icon>
@@ -267,21 +216,10 @@ interface AnimatingForecast {
                       />
                     </span>
                   </span>
-                  <!-- What the row prints is what the envelope still expects,
-                       so a 1'500 rent with 1'400 already allocated read
-                       "Loyer 100" — in the same weight and place as an
-                       untouched 100 line, with nothing saying the number had
-                       moved. The household's largest commitment could appear
-                       as its smallest row. The plan is named only when the two
-                       differ; on an untouched line it would restate the figure
-                       beside it.
-
-                       The clause says which way the ratio runs. A bare "sur"
-                       put the pair in the same shape the count above it and
-                       the savings card both use for progress — done of total —
-                       so "100 sur 1'500.50" read as a rent almost entirely
-                       unpaid rather than almost entirely covered, the exact
-                       inversion, on the row the user is about to point. -->
+                  <!-- The row prints what is still expected, so a rent of 1'500
+                       almost paid reads as 100: the plan is named when the two
+                       differ. The text says which way it runs, because a bare
+                       « sur » reads as progress. -->
                   @if (isPartlyConsumed) {
                     <span
                       class="whitespace-nowrap text-label-small text-on-surface-variant font-medium tabular-nums ph-no-capture"
@@ -299,21 +237,13 @@ interface AnimatingForecast {
             }
           </div>
           @if (hiddenCount() > 0) {
-            <!-- The list stops at five and used to stop silently, so a month
-                 with ten outstanding forecasts looked like a month with five.
-                 The card beside it already learnt this lesson — its subtitle
-                 prints the month's total precisely because how many rows are
-                 drawn is something the reader can see and how many exist is
-                 not. Here the truncation happens at the bottom of the list, so
-                 that is where it is said. -->
+            <!-- Says how many rows the list of five leaves out. -->
             <p
               class="text-body-small text-on-surface-variant font-medium text-center pt-3 pb-1"
               data-testid="dashboard-forecasts-hidden-count"
             >
-              <!-- No plural resolver is configured for transloco, so the count
-                   renders literally — and one is the count this line takes the
-                   first month a list of five overflows: "1 autres prévisions
-                   ce mois". -->
+              <!-- Transloco has no plural rule here, so a count of one has its
+                   own text. -->
               @if (hiddenCount() === 1) {
                 {{
                   'currentMonth.uncheckedForecasts.hiddenCountSingular'
@@ -328,9 +258,8 @@ interface AnimatingForecast {
             </p>
           }
         } @else {
-          <!-- Focusable so the last check has somewhere to land: clearing the
-               final row leaves no toggle button to inherit focus, and the
-               reward message is the right thing to read at that moment. -->
+          <!-- Focusable, so that focus has somewhere to go when the last row
+               leaves. -->
           <div
             #emptyState
             tabindex="-1"
@@ -338,11 +267,8 @@ interface AnimatingForecast {
             [class.p-8]="totalCount() > 0"
             data-testid="dashboard-forecasts-empty-state"
           >
-            <!-- The subtitle above already refuses to say "0 sur 0 pointées";
-                 this branch was still congratulating the same month for
-                 finishing work that never existed. Reachable on a first budget
-                 built from an empty template, and on any month whose lines all
-                 come from savings goals — those are filtered out upstream. -->
+            <!-- Nothing to congratulate when the month never held anything to
+                 point, as when every line comes from a savings goal. -->
             @if (totalCount() > 0) {
               <div
                 class="w-16 h-16 rounded-full bg-financial-income/10 text-financial-income flex items-center justify-center mb-4"
@@ -382,9 +308,8 @@ interface AnimatingForecast {
       display: block;
     }
 
-    // The row first lets the pointing reward play, then fades out and folds its
-    // height so the rows below glide up instead of jumping. Where height cannot
-    // animate to 0 (no interpolate-size) the row simply disappears at the end.
+    // The row plays its reward, then fades and folds so the rows below glide
+    // up. Without interpolate-size it simply disappears at the end.
     @keyframes forecast-check-exit {
       0%,
       45% {
@@ -441,9 +366,8 @@ export class DashboardUncheckedForecasts {
   // carries the ones still waiting.
   readonly totalCount = input.required<number>();
 
-  // Keyed on whether the user has ever pointed, not on this month's count: the
-  // old gate was month-local, so the definition came back every 1st of the
-  // month for the rest of the account's life.
+  // Whether the user has ever pointed, not whether this month was: the
+  // definition must not come back every month.
   readonly showPointerHint = input(true);
   readonly consumptions = input(new Map<string, BudgetLineConsumption>());
   // The separated forecasts come last in `forecasts`; their account's name
@@ -452,15 +376,10 @@ export class DashboardUncheckedForecasts {
     new Map(),
   );
 
-  // The definition and the count share one slot, so three places have to agree
-  // on which is showing: the count, the definition, and the gap under the
-  // header that closes to bind the definition to it.
-  // Gated on the list, not on the month's total: `DASHBOARD_POINTING_LEARNED`
-  // is written from this page alone, so a user who points from budget details
-  // or from iOS never retires it. Keyed on `totalCount` that user met a card
-  // teaching the gesture above "Tout est à jour !", with nothing left to
-  // practise it on, and the "12 sur 12 pointées" that would have been the
-  // informative line suppressed to make room — permanently, not for one month.
+  // The count, the definition and the gap under the header all read this. It
+  // needs a forecast left to point: only this page learns that the user has
+  // pointed, so someone who points elsewhere would keep the definition above a
+  // finished list.
   protected readonly showsPointerHint = computed(
     () => this.forecasts().length > 0 && this.showPointerHint(),
   );
@@ -468,9 +387,7 @@ export class DashboardUncheckedForecasts {
   protected readonly checkedCount = computed(() =>
     Math.max(0, this.totalCount() - this.forecasts().length),
   );
-  // What the cap swallows. `displayedForecasts` cannot answer this: it also
-  // holds rows on their way out, so during an exit animation it is not the
-  // count of what fits.
+  // Not `displayedForecasts`, which also holds the rows on their way out.
   protected readonly hiddenCount = computed(() =>
     Math.max(0, this.forecasts().length - MAX_VISIBLE_FORECASTS),
   );
@@ -488,9 +405,8 @@ export class DashboardUncheckedForecasts {
   private readonly emptyState =
     viewChild<ElementRef<HTMLElement>>('emptyState');
 
-  // linkedSignal: writable derived state. Computation runs on `forecasts()`
-  // change and strips entries whose id has reappeared (rollback). Manual
-  // updates (toggle / animation end) persist between source changes.
+  // Rows being animated out. Recomputed when the forecasts change, so a row
+  // that comes back after a refusal leaves the map.
   readonly #animatingOut = linkedSignal<
     BudgetLine[],
     Map<string, AnimatingForecast>
@@ -511,9 +427,8 @@ export class DashboardUncheckedForecasts {
     },
   });
 
-  // Per-id safety timer: ensures ghosts always clean up even when
-  // `animationend` doesn't fire (iOS Safari edge cases, ghost sliced out
-  // of MAX_VISIBLE_FORECASTS, element re-mounted mid-animation, etc.).
+  // Removes the row even when `animationend` never fires (iOS Safari, a row cut
+  // by the limit of five, an element mounted again).
   readonly #ghostTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   constructor() {
@@ -542,13 +457,8 @@ export class DashboardUncheckedForecasts {
     return merged.slice(0, MAX_VISIBLE_FORECASTS);
   });
 
-  // What the row still expects to see leave. `consumption.remaining` is
-  // `amount - consumed` with nothing clamping it, so an envelope of 600 with
-  // 650 already allocated against it rendered "Courses −50 CHF" in expense
-  // amber, and announced "Pointer Courses — -50 CHF". A negative expense is not
-  // a quantity any reader of this list expects. Zero is the true statement —
-  // the envelope has nothing left to expect — and it is the reading the budget
-  // already applies elsewhere, where a consumed envelope counts as fully used.
+  // `remaining` goes below zero when more was spent than planned: nothing more
+  // is expected then, and a negative expense would mean nothing here.
   protected remainingToExpect(forecast: BudgetLine): number {
     const consumption = this.consumptions().get(forecast.id);
     return Math.max(0, consumption?.remaining ?? forecast.amount);
@@ -569,9 +479,8 @@ export class DashboardUncheckedForecasts {
     return this.#animatingOut().has(forecastId);
   }
 
-  // The ids of the elements that spell the toggle's accessible name, in the
-  // order they are spoken. The plan is named only when it differs from what the
-  // row prints, matching the span that renders it.
+  // Ids of the elements that spell the toggle's name, in the order they are
+  // read out; the plan only when the row shows it.
   protected toggleLabelIds(
     forecastId: string,
     isPartlyConsumed: boolean,
@@ -638,31 +547,17 @@ export class DashboardUncheckedForecasts {
     if (vacatedIndex !== undefined) this.#restoreFocusAt(vacatedIndex);
   }
 
-  // The button the user was standing on leaves with its row, and the browser
-  // drops focus to `<body>` — so a keyboard user has to re-cross the whole page
-  // to reach the next line, eighteen times to clear the list. Focus goes to
-  // whichever toggle now occupies that slot. A programmatic `focus()` only
-  // matches `:focus-visible` when the last interaction was a key press, so a
-  // mouse user inherits the tab position without inheriting a ring.
-  //
-  // What that reasoning missed is the scroll: a bare `focus()` also brings its
-  // target into view, and it did so for the mouse and touch user this was meant
-  // to be invisible to. Pointing a line from the top of the page threw the
-  // reader 290px down it — on the action this page invites most often. So the
-  // scroll is asked for separately, and `block: 'nearest'` makes it the no-op
-  // it should be whenever the slot is already on screen.
+  // The focused button leaves with its row, which would send a keyboard user
+  // back to the top of the page. preventScroll, because a bare focus() also
+  // scrolls the page for a mouse or touch user; `nearest` scrolls only when
+  // needed.
   #focusWithoutScrolling(element: HTMLElement): void {
     element.focus({ preventScroll: true });
     element.scrollIntoView({ block: 'nearest' });
   }
 
-  // Only take focus back if this card still holds it. The row leaves up to
-  // 600ms after the tap, and the page's primary action is a fixed FAB one tap
-  // away: open the sheet inside that window and the amount field takes focus,
-  // the numeric keyboard opens, then this fired and threw focus onto a button
-  // behind the dialog. The CDK marks background siblings `aria-hidden` rather
-  // than `inert`, so they stay focusable and a screen reader lands on a node
-  // inside a hidden subtree.
+  // The row leaves up to 600ms after the tap: a dialog opened meanwhile must
+  // keep the focus it just took.
   #stillOwnsFocus(): boolean {
     const active = document.activeElement;
     return (

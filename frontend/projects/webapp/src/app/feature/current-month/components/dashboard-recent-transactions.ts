@@ -39,19 +39,11 @@ import { ListSettleDirective } from '@ui/list-settle';
         icon="receipt_long"
         [title]="'currentMonth.recentTransactionsTitle' | transloco"
       >
-        <!-- Suppressed on an empty month, the way the forecasts card next
-                 to it already is: "0 ce mois" restated, in smaller type, the
-                 "Rien de noté ce mois" panel twenty pixels below it, and two
-                 cards built from one recipe answered the same emptiness two
-                 different ways. -->
+        <!-- Nothing on an empty month: the panel below already says it. -->
         @if (totalCount() > 0) {
           <p class="text-body-small text-on-surface-variant font-medium mt-0.5">
-            <!-- The count of rows on screen used to lead this line, in the
-                     same "X sur Y" shape the two neighbouring cards use for
-                     progress — so "1 sur 1 ce mois" read as work finished
-                     rather than as a list of one. How many rows are drawn is
-                     something the reader can see; how many the month holds is
-                     not. -->
+            <!-- The month's total only: « 1 sur 1 » would read as progress,
+                 like the blocks beside it. -->
             {{
               'currentMonth.recentTransactionsSubtitle'
                 | transloco: { total: totalCount() }
@@ -60,10 +52,8 @@ import { ListSettleDirective } from '@ui/list-settle';
         }
 
         <ng-container ngProjectAs="[action]">
-          <!-- shrink-0 for the reason spelled out on the twin card: this header
-             is the same recipe, and its title is only shorter today. The label
-             here is the longer of the two, so it is the one with least room to
-             lose before it wraps inside a fixed-height button. -->
+          <!-- shrink-0: the label would wrap inside a button of fixed
+               height. -->
           <button
             matButton
             class="shrink-0"
@@ -81,9 +71,7 @@ import { ListSettleDirective } from '@ui/list-settle';
         @if (transactions().length > 0) {
           <div class="flex flex-col gap-1">
             @for (tx of transactions(); track tx.id) {
-              <!-- No hover tint: nothing in this row is clickable at all, so
-                   the highlight was pure invitation to a click that goes
-                   nowhere. Same reason as the forecasts list beside it. -->
+              <!-- No hover tint: nothing in this row reacts to a click. -->
               <div
                 class="flex items-center gap-3 p-3 rounded-2xl"
                 animate.enter="pulpe-item-enter"
@@ -124,12 +112,8 @@ import { ListSettleDirective } from '@ui/list-settle';
                   class="text-label-large whitespace-nowrap ml-4 font-semibold tabular-nums ph-no-capture"
                   [pulpeFinancialKind]="tx.kind"
                 >
-                  <!-- Revenu, dépense and épargne were told apart by the tint
-                       and by the arrow in the circle — and that circle is
-                       aria-hidden, so the accessibility tree read "Acompte
-                       notaire, 06 août, 300.00 CHF" and never which direction
-                       the money went. Same two lines as the forecasts list
-                       twenty pixels away, which already got this right. -->
+                  <!-- A screen reader gets neither the tint nor the icon, so
+                       the kind is said here. -->
                   <span class="sr-only">{{ tx.kind | transactionLabel }}</span>
                   <pulpe-amount [value]="tx.amount" [currency]="currency()" />
                 </span>
@@ -137,19 +121,13 @@ import { ListSettleDirective } from '@ui/list-settle';
             }
           </div>
           @if (hiddenCount() > 0) {
-            <!-- The twin card beside it says what its list is hiding; this one
-                 cut the month down to five and said nothing, so thirty entries
-                 under a subtitle reading "30 ce mois" looked like a subtitle
-                 that had miscounted. Two cards from one recipe, twenty pixels
-                 apart, get read as one thing and have to answer alike. -->
+            <!-- Says how many rows the list of five leaves out. -->
             <p
               class="text-body-small text-on-surface-variant font-medium text-center pt-3 pb-1"
               data-testid="dashboard-transactions-hidden-count"
             >
-              <!-- No plural resolver is configured for transloco, so the count
-                   renders literally — and one is the count this line takes the
-                   first month a list of five overflows: "1 autres
-                   transactions ce mois". -->
+              <!-- Transloco has no plural rule here, so a count of one has its
+                   own text. -->
               @if (hiddenCount() === 1) {
                 {{
                   'currentMonth.recentTransactionsHiddenCountSingular'
@@ -194,8 +172,7 @@ export class DashboardRecentTransactions {
   readonly #userSettings = inject(UserSettingsStore);
   protected readonly currency = this.#userSettings.currency;
   readonly transactions = input.required<Transaction[]>();
-  // The block shows the five latest; the subtitle used to print that five as if
-  // it were the month's total, so a month with thirty entries read as "(5)".
+  // The block shows the five latest, so the month's total is counted apart.
   readonly totalCount = input.required<number>();
   readonly viewBudget = output<void>();
   readonly addTransaction = output<void>();
@@ -211,9 +188,7 @@ export class DashboardRecentTransactions {
       case 'saving':
         return 'bg-financial-savings/10 text-financial-savings';
       case 'expense':
-        // Amber, like its two siblings and like the expense rows in the list
-        // twenty pixels to the left. Neutral grey made "dépense" the one kind
-        // of money on this page without a colour of its own.
+        // Amber, like the expenses of the list beside it.
         return 'bg-financial-expense/10 text-financial-expense';
     }
   }

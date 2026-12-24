@@ -14,8 +14,8 @@ import { AppCurrencyPipe } from '@core/currency';
 import type { MonthRecap } from '../services/dashboard-state';
 
 /**
- * Names the closed month and its result, and offers the detail. Above the
- * hero, but it blocks nothing: reading the recap is the user's call.
+ * Names the closed month and its result, and offers the detail without blocking
+ * the page.
  */
 @Component({
   selector: 'pulpe-dashboard-month-recap',

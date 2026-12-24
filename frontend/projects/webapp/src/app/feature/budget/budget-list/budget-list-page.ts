@@ -229,8 +229,7 @@ export default class BudgetListPage {
 
   protected readonly currency = this.#userSettingsStore.currency;
 
-  // FR-only app. Translated once at component init; rebuild this if/when a
-  // language switcher lands (use `transloco.langChanges$ \| toSignal()`).
+  // Translated once: changing the language reloads the page.
   protected readonly monthTileLabels: MonthTileLabels = {
     current: this.#transloco.translate('monthTile.current'),
     available: this.#transloco.translate('monthTile.available'),

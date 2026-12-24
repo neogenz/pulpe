@@ -60,9 +60,8 @@ import type { AddTransactionShellData } from './add-transaction-shell-data';
       />
     </mat-dialog-content>
 
-    <!-- Beside the form it refers to, not in a toast: the dialog is still up
-         and still holds the amount, the label and the tags, so retrying is one
-         press away rather than a full retype. -->
+    <!-- Here and not in a toast: the dialog still holds everything, so retrying
+         is one press away. -->
     @if (refusal()) {
       <p
         class="text-body-small text-error px-6 pb-2 m-0 flex items-start gap-2"
@@ -108,18 +107,15 @@ export class AddTransactionDialog {
   readonly #data = inject<AddTransactionShellData>(MAT_DIALOG_DATA);
   private readonly formRef = viewChild.required(AddTransactionForm);
 
-  // The dialog holds the only copy of what was typed, so it stays up until the
-  // write is accepted. `isSubmitting` on the form ends at the built payload,
-  // which is why the button stopped spinning while the request was still out.
   protected readonly effectBlockId = MOVEMENT_EFFECT_BLOCK_ID;
   protected readonly effectMonth = () => this.#data.effectMonth();
+  // It holds the only copy of what was typed, so it stays open until the write
+  // is accepted. The form's own `isSubmitting` ends before the request does.
   protected readonly isPersisting = signal(false);
   protected readonly refusal = signal('');
 
   constructor() {
-    // Toutes les sorties passent maintenant par `close()` : la croix, Annuler,
-    // le clic hors cadre et Échap. C'est la seule façon d'avoir un garde-fou
-    // unique — un par sortie en laisse toujours une sans.
+    // Every way out goes through `close()`, so one guard covers them all.
     merge(
       this.#dialogRef.backdropClick(),
       this.#dialogRef
@@ -131,10 +127,7 @@ export class AddTransactionDialog {
   }
 
   protected async close(): Promise<void> {
-    // L'écriture est déjà partie : fermer maintenant n'annule rien, cela cache
-    // seulement une écriture qui va atterrir quand même — l'utilisateur croit
-    // avoir renoncé et retrouve son montant enregistré. Les quatre sorties
-    // passent par ici, ce seul garde les couvre donc toutes.
+    // The write has already left: closing now would hide it, not cancel it.
     if (this.isPersisting()) return;
     if (this.formRef().hasInput() && !(await this.#data.confirmDiscard()))
       return;

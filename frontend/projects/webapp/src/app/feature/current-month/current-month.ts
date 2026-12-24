@@ -59,19 +59,12 @@ import { StorageService, STORAGE_KEYS } from '@core/storage';
 
 import { firstValueFrom } from 'rxjs';
 
-// Longer than the plain notification below: this toast is not read, it is
-// reached. It has to survive the user noticing the mistake and travelling to
-// the button.
+// Long enough to notice the mistake and travel to the button.
 export const UNDO_WINDOW_MS = 6000;
 
-// Both toasts below quote something the user typed — a prévision's name, a
-// transaction's — and a snackbar renders in the CDK overlay, outside every
-// subtree this app has marked. posthog-js hardcodes `ph-no-capture` as rrweb's
-// blockClass, and it is the only thing keeping rendered text out of a session
-// replay, so "Enregistré : Consultation Dr Martin" was travelling verbatim.
-// `amounts-visible` is the documented escape from the blur rule that shares the
-// class: without it the hide-amounts toggle would blur the toast and, through
-// `pointer-events: none`, take the Undo button with it.
+// These toasts quote what the user typed: `ph-no-capture` keeps it out of
+// session replays, and `amounts-visible` stops the hide-amounts blur, which
+// shares that class, from disabling the Undo button.
 const NAMED_TOAST_PANEL_CLASS = ['ph-no-capture', 'amounts-visible'];
 
 // Which control on this page opened the add sheet.
@@ -121,11 +114,8 @@ type UndoableAction =
           {{ 'currentMonth.pageTitle' | transloco }}
         </h1>
         <div class="flex gap-2 items-center shrink-0 ml-auto">
-          <!-- The tour teaches what "Engagé" and "Pointer" mean, and until now
-               the only way back to it was the account menu — three taps behind
-               an avatar, where nobody looks for help about the page they are
-               on. The words it explains are all on this screen; so is the
-               button now. -->
+          <!-- The tour explains « Engagé » and « Pointer », words this page
+               uses everywhere, so it can be reopened from here. -->
           <button
             matIconButton
             (click)="openPageHelp($event)"
@@ -135,12 +125,9 @@ type UndoableAction =
           >
             <mat-icon aria-hidden="true">help_outline</mat-icon>
           </button>
-          <!-- disabledInteractive keeps the element focusable while it is
-               disabled. Material emits the native attribute otherwise, and the
-               browser drops focus to the document body the instant the button is
-               pressed — so a keyboard user was returned to the top of the page
-               on every refresh and had to traverse the header again to press it
-               a second time. -->
+          <!-- disabledInteractive keeps the focus on the button: with the
+               native attribute, a keyboard user is sent back to the top of the
+               page on every refresh. -->
           <button
             matIconButton
             (click)="refresh()"
@@ -199,12 +186,8 @@ type UndoableAction =
             data-tour="dashboard-hero"
           />
 
-          <!-- PUL-306. The hero states what is left to spend; nothing on the
-               page said that one gesture keeps it true, and the account's first
-               budget is where most users stop. Right under the figure it
-               explains, so the reason and the way to act on it read together.
-               It asks for nothing else and blocks nothing: the page below works
-               as usual, and the first entry retires it. -->
+          <!-- PUL-306: says why recording the first expense matters, right
+               under the figure it keeps true. The first entry retires it. -->
           @if (showFirstExpenseInvite()) {
             <pulpe-state-card
               class="bg-surface-container-low rounded-3xl"
@@ -228,11 +211,9 @@ type UndoableAction =
             </pulpe-state-card>
           }
 
-          <!-- Fixed, so its place in the markup costs nothing visually and buys
-               the tab order: recording a transaction is what this page is for,
-               and it used to be the fourteenth stop of fifteen — behind every
-               row of every list. It now follows the month's verdict, which is
-               also the order a screen reader reads them in. -->
+          <!-- Fixed on screen, so its place in the markup only sets the tab
+               order: right after the month's verdict, before the rows of every
+               list. -->
           <button
             matFab
             extended
@@ -245,11 +226,8 @@ type UndoableAction =
             {{ 'currentMonth.addTransactionFab' | transloco }}
           </button>
 
-          <!-- The month's open work. The list with a button on every row leads;
-               the CSS order utilities used to put it second on desktop and
-               first on mobile, which both buried the one actionable block
-               behind a read-out and left the mobile reading order disagreeing
-               with the tab order. -->
+          <!-- The list with an action on every row comes first in the markup
+               too, so the tab order matches the reading order. -->
           <div
             class="dashboard-action-lists grid grid-cols-1 lg:grid-cols-2 gap-6"
             data-tour="dashboard-lists"
@@ -278,25 +256,10 @@ type UndoableAction =
           </div>
         </div>
 
-        <!-- Everything below is read, not acted on: the months ahead, the
-             months behind, and how the savings are tracking. It is folded away
-             because PRODUCT.md names two different visits — the quick daily
-             check and the deeper planning session — and the page used to serve
-             both at once, ending the daily one a quarter of the way down and
-             then asking for four more screens of things nobody can act on. The
-             fold remembers its state, so the planning session opens it once.
-             Closed, the charts inside are display:none, so the viewport
-             trigger that mounts them never fires — the other half of the cost
-             this removes. -->
-        <!-- The title has to sit outside the summary to stay a heading at all.
-             A summary maps to a button, and ARIA prunes the roles of a
-             button's descendants — the same rule the hero documents fixing at
-             its own month heading. Four of this page's seven blocks live
-             behind this control, and its name was missing from the heading
-             list entirely: navigating by heading went from the transactions
-             card to nothing, since the four headings inside are hidden while
-             the fold is closed. The visible copy stays where it is, so the
-             control keeps its name and its look. -->
+        <!-- Read, not acted on, so folded by default: the daily visit ends
+             above. Closed, the charts inside do not load. -->
+        <!-- Outside the summary, because a summary is a button and a heading
+             inside a button is not announced as one. -->
         <h2 class="sr-only">{{ 'currentMonth.outlookTitle' | transloco }}</h2>
         <details
           #outlookDetails
@@ -364,13 +327,9 @@ type UndoableAction =
                 data-testid="dashboard-block-savings"
               />
 
-              <!-- The card is told the request failed instead of being swapped
-                 for a different one. A dead history request reaches it as a
-                 fully-populated twelve months either way — the list is filled
-                 unconditionally — so "Pas encore de budget pour septembre" was
-                 the branch it took, inviting the user to build a month they
-                 had already planned, while the chart twenty pixels away
-                 correctly said it could not load. Same request, two claims. -->
+              <!-- The card is told that the request failed: the empty months it
+                   receives would otherwise read as « no budget » and invite the
+                   user to create one that exists. -->
               <pulpe-dashboard-next-month
                 [forecast]="store.upcomingBudgetsData()[0]"
                 [estimatedRollover]="store.remaining()"
@@ -408,34 +367,12 @@ type UndoableAction =
           </div>
         </details>
       } @else if (store.error() && !store.isBudgetMissing()) {
-        <!-- Reached only with nothing to show, because the data is asked about
-             first now and the order is the fix. The cache hands back the last
-             good payload whatever the status is — a snapshot wins over the
-             resource value, and only its absence falls through to the default
-             — so a dropped reload left the page fully loaded in memory and
-             still swapped it for "On n'arrive pas à charger ton tableau de
-             bord". Every check and every added transaction invalidates this
-             resource, so the gesture most likely to be repeated was also the
-             one most likely to throw the screen away. The store already
-             refuses to let the history request blank a page whose figures
-             loaded; it was doing it to itself. The refresh toast carries the
-             failure now.
-
-             "Nothing to show" is the absence of a payload, not the absence of
-             a budget inside one. Testing only the branch above let a month
-             with no budget — a real, cached, correctly loaded payload holding
-             a null budget — lose its "Pas encore de budget" card and its way
-             out to the budget list the moment any reload failed, which on this
-             page is every check and every transaction.
-
-             It asks whether there IS a failure, not whether the dashboard
-             request is the one that failed. Settings are now a way this page
-             breaks, and the store deliberately never fires the dashboard
-             request without them — so that resource sits at "idle", the status
-             test was false, and a failed settings load fell through to the
-             branch below and told the user, flatly, that they had no budget
-             this month. That claim was not merely unhelpful: it offers to
-             create a budget that already exists. -->
+        <!-- Comes after the loaded page, so a failed reload keeps the figures
+             on screen and only the refresh toast reports it. A loaded month
+             without a budget is not an error: it goes to the card below. Any
+             request counts, not only the month's: without the settings the
+             month is never asked for, and the card below would offer to create
+             a budget that already exists. -->
         <pulpe-state-card
           variant="error"
           testId="dashboard-error-container"
@@ -467,27 +404,23 @@ type UndoableAction =
       padding-bottom: 100px;
     }
 
-    /* The hero closes the monthly summary; the lists below begin the work still
-       waiting for the user. A tonal rule and one medium section step make that
-       change of purpose visible without wrapping either block in another card. */
+    /* A rule and a wider gap mark where the month's summary ends and the
+       work left to do begins. */
     .dashboard-action-lists {
       padding-top: var(--pulpe-section-gap-md);
       border-top: var(--pulpe-surface-border-subtle);
     }
 
-    /* The break between what the month asks of you and what it reports back.
-       The gap alone could not carry it: every interval on this page was already
-       24 or 32px, so one more of either read as another sibling rather than as
-       a change of subject. */
+    /* Every gap on this page is 24 or 32px, so a gap alone would not show
+       the change of subject. */
     .dashboard-outlook {
       margin-top: var(--pulpe-section-gap-lg);
       padding-top: var(--pulpe-section-gap-lg);
       border-top: var(--pulpe-surface-border-subtle);
     }
 
-    /* The native disclosure, minus its marker: <details> already carries the
-       keyboard handling, the expanded state and the announcement, and none of
-       that is worth re-implementing on a button and an @if. */
+    /* <details> already handles the keyboard, the expanded state and its
+       announcement. */
     .outlook-summary {
       display: flex;
       align-items: center;
@@ -504,10 +437,8 @@ type UndoableAction =
       display: none;
     }
 
-    /* The gate to four of the page's seven blocks, and at rest it was a heading
-       with a decorative chevron on the page background — no border, no surface,
-       nothing that answered a pointer. The chart card two files over had the
-       same problem and the same fix. */
+    /* Shows that this heading answers a click: it opens four of the page's
+       blocks. */
     @media (hover: hover) {
       .outlook-summary:hover {
         background: color-mix(
@@ -589,21 +520,15 @@ export default class Dashboard {
   readonly #firstTransactionTracker = inject(FirstTransactionTracker);
   readonly #refreshPhase = signal<'idle' | 'requested' | 'running'>('idle');
 
-  // Folded by default: the daily visit is the one this page is for, and it ends
-  // at the rule. Unfolding is remembered, so a planning session pays for it once
-  // rather than every month.
+  // Folded by default for the daily visit; opening it is remembered.
   readonly #outlookExpanded = signal(
     this.#storage.get(STORAGE_KEYS.DASHBOARD_OUTLOOK_EXPANDED) ?? false,
   );
   protected readonly isOutlookExpanded = this.#outlookExpanded.asReadonly();
 
-  // The template hands the state in off its own reference variable, rather than
-  // this reading it back through a view query: `Event.target` is an
-  // `EventTarget` and would need a cast to admit `open`, and a view query would
-  // make the handler untestable without a full render of this page.
-  // The write is what makes the comment above true — Dashboard is the route
-  // component, so it is destroyed on every navigation and a signal alone lasts
-  // exactly as long as the visit that opened it.
+  // The template passes the state of its own <details>, which spares a cast of
+  // `Event.target` or a view query. Stored, because this page is destroyed on
+  // every navigation.
   protected syncOutlookExpanded(isExpanded: boolean): void {
     this.#outlookExpanded.set(isExpanded);
     this.#storage.set(STORAGE_KEYS.DASHBOARD_OUTLOOK_EXPANDED, isExpanded);
@@ -650,15 +575,8 @@ export default class Dashboard {
     }
   }
 
-  // "Engagé" and "Pointer" are this page's two house words, and each carries a
-  // printed definition on the card that uses it. Both were retiring on the
-  // wrong clock: the hero's showed whenever an engagé segment existed, which is
-  // most months forever, and the forecasts card's came back every 1st of the
-  // month because it keyed on the current month's check count. On a surface
-  // built for a ten-second daily check, that made two lines of teaching copy
-  // permanent furniture on the two most important cards. One gesture retires
-  // both — the user who has pointed a line has been taught what pointing is,
-  // and what leaves "engagé" when they do it.
+  // The definitions of « Engagé » and « Pointer » stay on their cards until the
+  // user has pointed a line once.
   readonly #pointingLearned = signal(
     this.#storage.get(STORAGE_KEYS.DASHBOARD_POINTING_LEARNED) ?? false,
   );
@@ -674,26 +592,13 @@ export default class Dashboard {
     this.#pointingLearned.set(true);
     this.#storage.set(STORAGE_KEYS.DASHBOARD_POINTING_LEARNED, true);
   }
-  // What one toast can still take back. A second action used to replace the
-  // first toast and, with it, the only way back to the first thing done —
-  // pointing three lines quickly left two of them stranded.
-  //
-  // One list rather than one per kind, because Material shows a single
-  // snackbar and the two undo paths were competing for it. Recording a
-  // transaction and then pointing a forecast is the ordinary rhythm of
-  // clearing a month, and whichever came second silently killed the first
-  // one's way back — the transaction case being the expensive one, since a
-  // mistyped amount then has to be hunted down on another page. A window that
-  // holds both is the model; guarding each caller against the other is not.
+  // Everything the toast on screen can take back. One list for checks and
+  // recorded transactions, because Material shows a single snackbar: with two
+  // lists, the second action would remove the way back to the first.
   #undoableActions: UndoableAction[] = [];
   #undoWindowTimeout: ReturnType<typeof setTimeout> | null = null;
 
-  // The only month name on this page that was not driven by the user's own
-  // locale. Every other one goes through LOCALE_ID, which `core/locale.ts`
-  // derives from the currency, and it ships `dateFnsLocaleFor` for exactly this
-  // call. `frCH` and `fr` happen to render `MMMM yyyy` identically today, so
-  // nothing was visibly wrong — it was one date-fns release away from being the
-  // odd string out.
+  // In the user's own locale, like every other month name on this page.
   protected readonly budgetPeriodDisplayName = computed(() => {
     const period = this.store.currentBudgetPeriod();
     return format(new Date(period.year, period.month - 1, 1), 'MMMM yyyy', {
@@ -704,17 +609,12 @@ export default class Dashboard {
   constructor() {
     trackLoading(this.store.isRefreshing);
 
-    // Nothing on this page changes when the figures come back unchanged, which
-    // is the common case — so pressing Actualiser looked exactly like pressing
-    // a dead button. The two phases matter: confirming on the first quiet tick
-    // would fire before the reload had even started.
+    // Figures that come back unchanged show nothing, so a refresh confirms
+    // itself. Two phases, because confirming on the first quiet tick would come
+    // before the reload starts.
     effect(() => {
-      // The verdict below reads `historyError()`, so it has to wait for the
-      // request that would set it. `store.isLoading()` deliberately excludes
-      // history, and settling on it alone judged the outcome while the history
-      // call was still in flight — and a failing call is by construction slower
-      // than a succeeding one. The toast said "Chiffres à jour" and two cards
-      // turned to "indisponible" underneath it a second later.
+      // The verdict below reads `historyError()` and `store.isLoading()` leaves
+      // history out, so wait for it too when its cards are open.
       const isLoading =
         this.store.isLoading() ||
         (this.isOutlookExpanded() && this.store.isHistoryLoading());
@@ -726,20 +626,9 @@ export default class Dashboard {
       }
       if (phase === 'running') {
         this.#refreshPhase.set('idle');
-        // isLoading() falls on failure exactly as it falls on success, so the
-        // quiet tick alone said nothing about the outcome: a dead connection
-        // drew the full-page error card AND a toast claiming the figures were
-        // up to date. One gesture, two contradictory answers. The milder case
-        // was the common one — isLoading() ORs in the history resource, so a
-        // dashboard that reloaded fine while history died still congratulated
-        // itself over two cards reading "indisponible".
-        // The history half only counts while the fold is open. Every consumer
-        // of historyError() lives inside it, and it defaults closed, so a dead
-        // history endpoint on the daily visit produced no visible symptom and
-        // a toast saying "Impossible de tout recharger" — a failure the user
-        // cannot see, diagnose or act on, reproduced on every retry. The
-        // reasoning above still holds for the planning visit, where those two
-        // cards are on screen reading "indisponible".
+        // isLoading() falls on failure as on success, so the error is asked
+        // for. History counts only while the fold is open: closed, nothing on
+        // screen shows what failed.
         const failed =
           !!this.store.error() ||
           (this.isOutlookExpanded() && !!this.store.historyError());
@@ -762,27 +651,12 @@ export default class Dashboard {
     });
   }
 
-  // Guarded on the same condition the greyed button already claims, because
-  // `disabledInteractive` keeps it clickable on purpose: Material emits no
-  // native `disabled` attribute under that flag and installs its click-halt
-  // only on anchors, so `[disabled]` greys the control and nothing more.
-  //
-  // It has to be `isLoading`, not the phase. `resource.reload()` returns false
-  // and does nothing while a load is already in flight, so a press landing on a
-  // background refetch armed the phase over a reload that never started:
-  // `isLoading()` never changed value, the effect below never re-ran, and when
-  // the load finally settled the phase matched no branch and stayed at
-  // 'requested' — the one state 'idle' is never restored from. Guarding on the
-  // phase then made that permanent, killing the button for the rest of the
-  // visit and leaving an armed phase to fire on the next unrelated reload,
-  // where it replaced whatever toast held the screen. Undo toasts live there.
+  // `disabledInteractive` keeps the greyed button clickable, so the guard is
+  // here. It reads `isLoading` and not the phase: `reload()` does nothing while
+  // a load is running, so the phase would wait for a reload that never starts
+  // and leave the button dead for the rest of the visit.
   protected refresh(): void {
-    // Returning in silence was the one press on this page that produced
-    // nothing at all: `disabledInteractive` keeps the control clickable, so the
-    // ripple fired, the tooltip said "Actualiser", and the answer was a grey
-    // tint identical to the one it wears during a refresh the user did start.
-    // The reload is already running — that is a status, and this page states
-    // its statuses.
+    // A press during a reload still gets an answer.
     if (this.store.isLoading()) {
       this.#notify(
         this.#transloco.translate('currentMonth.refreshAlreadyRunning'),
@@ -838,29 +712,16 @@ export default class Dashboard {
     this.#confirmWithUndo({ kind: 'check', id: budgetLineId, name });
   }
 
-  // The confirmation and the way back are one object. The toast's own live
-  // region is what tells a screen reader the write landed — until now the
-  // action was silent — and its button is the only reversal available here,
-  // since a pointed line leaves the page and takes its own toggle with it, and
-  // a transaction recorded from the sheet has to be hunted down on another page
-  // to be removed.
-  //
-  // Which is why it accumulates. Clearing a month means several writes in a
-  // row, and each toast replaced the one before it: six seconds after the
-  // first tap the first one was no longer recoverable, though the user was
-  // still on the same run. The window restarts on every write and covers all
-  // of them, whichever kind they are.
+  // The toast confirms the write and carries the only way back from this page.
+  // Each write restarts the window, and the undo then covers them all.
   #confirmWithUndo(action: UndoableAction): void {
     this.#undoableActions = [...this.#undoableActions, action];
     const actions = this.#undoableActions;
 
     const ref = this.#toasts.show(this.#undoWindowMessage(actions), {
-      // The action reverts everything in the window, and a bare "Annuler"
       action:
-        // beside "2 prévisions pointées" reads as undoing the tap that opened
-        // the toast. A user correcting their second tap lost their first, and
-        // had to find it again in a list they may have to scroll or leave the
-        // page to reach. The label says its scope once there is more than one.
+        // Undoes everything in the window, so the label says how many once
+        // there is more than one.
         actions.length === 1
           ? this.#transloco.translate('common.undo')
           : this.#transloco.translate('currentMonth.undoAll', {
@@ -875,19 +736,10 @@ export default class Dashboard {
       void this.#undoActions(actions);
     });
 
-    // The toast's own duration cannot own this: taking the undo, or another
-    // action opening a new toast, both dismiss it without saying which
-    // happened.
-    //
-    // The glossaries retire here rather than at the tap, because this is the
-    // first point at which the check is a fact. Recorded straight after the
-    // mutation, a check the user immediately undid still retired them for
-    // good — and both cards dropped their teaching copy while the row was
-    // still animating out, so roughly 70px vanished from under the finger at
-    // the exact moment the product was teaching the gesture. Leaving the page
-    // inside the window clears the timeout and leaves the hints for next time,
-    // which is the harmless direction to be wrong in. A window holding only
-    // transactions has taught nothing about pointing and retires nothing.
+    // A timer of its own, because a toast closed by the undo and one closed by
+    // another toast look the same. The definitions retire only when the window
+    // ends: an undone check has taught nothing, and a card losing its text
+    // would move the rows under the finger.
     if (this.#undoWindowTimeout) clearTimeout(this.#undoWindowTimeout);
     this.#undoWindowTimeout = setTimeout(
       () => this.#settleUndoWindow(),
@@ -903,20 +755,15 @@ export default class Dashboard {
     this.#closeUndoWindow();
   }
 
-  // Each kind keeps its own sentence for as long as the window holds only that
-  // kind, because "Pointé : Loyer" and "Enregistré : Courses" say what moved.
-  // A window holding both can only count them.
+  // « Pointé : Loyer » says what moved; a window holding both kinds can only
+  // count them.
   #undoWindowMessage(actions: readonly UndoableAction[]): string {
     const checks = actions.filter((entry) => entry.kind === 'check');
     const message = this.#undoWindowHeadline(actions, checks.length);
     if (checks.length === 0) return message;
 
-    // The toast reports what the check actually moved, which is how many
-    // forecasts are left to point — not the money. "Disponible" is
-    // available − Σ max(line.amount, consumed): the envelope counts the plan
-    // whether or not it has been pointed, so checking a line leaves that
-    // figure exactly where it was. Printing it here gave five identical
-    // numbers over five taps and read as a counter that had jammed.
+    // Says how many forecasts are left, not the money: « Disponible » counts
+    // the plan whether or not it is pointed, so pointing never moves it.
     const left = this.store.uncheckedForecasts().length;
     if (left === 0) return message;
     return `${message} — ${this.#transloco.translate('currentMonth.uncheckedForecasts.stillToCheck', { count: left })}`;
@@ -957,15 +804,9 @@ export default class Dashboard {
     }
   }
 
-  // Sequential, not parallel: each reversal recomputes the month server-side,
-  // and the store patches one entity at a time. Reversed so the month walks
-  // back the way it came.
-  //
-  // Every entry is attempted, and the report counts what refused. Returning at
-  // the first refusal abandoned the rest of the window silently — the toast was
-  // already gone and the list already emptied — so "Annuler les 3" could revert
-  // one, leave two pointed, and announce it in the singular. The refusals are
-  // independent server calls; one saying no is no reason to stop asking.
+  // One at a time and in reverse, because each reversal recomputes the month on
+  // the server. A refused one does not stop the others, and the report counts
+  // the refusals.
   async #undoActions(actions: readonly UndoableAction[]): Promise<void> {
     let firstRefusal = '';
     let refusedCount = 0;
@@ -991,20 +832,16 @@ export default class Dashboard {
     );
   }
 
-  // Material holds one snackbar, so this message destroys any undo still on
-  // screen — and the window has to go with it. Left running, the list and the
-  // timer kept offering a way back that no longer had a button: point one line,
-  // have the server refuse the next, and the first was silently unreversible.
-  // Settling rather than merely closing is what retires the glossaries, because
-  // at that point the check really is a fact.
+  // Material shows a single snackbar, so this message takes the undo button
+  // away and the undo window has to end with it.
   #notify(message: string, options?: typeof TOP_TOAST): void {
     this.#settleUndoWindow();
     this.#toasts.show(message, options);
   }
 
-  // The month is the one loaded when it opens. A refresh of that month moves
-  // the figures; another month loaded under it, or none, leaves the dialog
-  // nothing to hold the accounts against and nothing to write to.
+  // The dialog keeps the month it opened on. A refresh of that month moves the
+  // figures; another month, or none, leaves it nothing to compare with or write
+  // to.
   protected openReconcileAccounts(): void {
     const budget = this.store.budget();
     if (!budget) return;
@@ -1042,11 +879,9 @@ export default class Dashboard {
     );
   }
 
-  // One checked, free entry on the month the dialog opened on — the same write,
-  // toast and undo as any entry recorded here — and only while the page still
-  // holds that month: the amount was computed against its balance. `false`
-  // keeps the dialog on its verdict with the label as typed; the toast already
-  // said why.
+  // Writes one checked, free entry, and only while the page still holds the
+  // month the dialog opened on: the amount was computed against its balance.
+  // `false` keeps the dialog open with the label as typed.
   async #recordAdjustment(
     budgetId: string,
     adjustment: ReconciliationAdjustment,
@@ -1097,20 +932,15 @@ export default class Dashboard {
     );
   }
 
-  // The reason the write was refused, or null. Handed to the sheet, which
-  // waits on it before closing: the amount, the label, the tags and the
-  // savings source exist nowhere else, and the request used to leave after the
-  // form holding them was destroyed. A refusal then cost the whole entry and
-  // returned a toast — while the same fields get a confirmation dialog before
-  // an accidental click outside is allowed to drop them.
+  // Returns the reason of a refusal, or null. The form waits for it before
+  // closing, because it holds the only copy of what was typed.
   async #addTransaction(
     transaction: TransactionFormData,
     source: AddTransactionSource,
   ): Promise<string | null> {
     const budgetId = this.store.budget()?.id;
-    // The sheet lives in the overlay and outlives a period rollover: returning
-    // to the tab re-stamps the clock, the resource re-keys onto the new month,
-    // and this reads null until it lands.
+    // The form can outlive the month: coming back to the tab may load the next
+    // one, and this is null until it arrives.
     if (!budgetId) {
       return this.#transloco.translate('currentMonth.addTransactionNoBudget');
     }

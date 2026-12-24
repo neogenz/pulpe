@@ -25,11 +25,8 @@ import { StateCard } from '@ui/state-card/state-card';
         [title]="'currentMonth.savingsSectionTitle' | transloco"
       >
         <p class="text-body-small text-on-surface-variant font-medium mt-0.5">
-          <!-- The count is about the plan, so it needs a plan to be about.
-                   A transfer recorded from the page's FAB carries no line: with
-                   no saving prévision at all it moved the amount below and left
-                   this reading "0 sur 0 mises de côté", the same empty tally the
-                   forecasts card beside it was just taught to refuse. -->
+          <!-- The count needs a plan: money recorded without any saving
+               forecast would read « 0 sur 0 ». -->
           @if (isComplete()) {
             {{ 'currentMonth.savingsAllDone' | transloco }}
           } @else if (hasPlan()) {
@@ -54,11 +51,8 @@ import { StateCard } from '@ui/state-card/state-card';
         </p>
 
         <ng-container ngProjectAs="[action]">
-          <!-- Gated the way the card sharing this grid row gates its own header
-             button. Without savings the panel below already offers "Fixe ton
-             premier objectif", and both controls emit the same output to the
-             same route: an empty state that presents two buttons is offering a
-             choice it does not have. -->
+          <!-- Without savings the panel below already offers the same
+               action. -->
           @if (hasSavings()) {
             <button matButton (click)="viewSavingsGoals.emit()">
               {{ 'currentMonth.savingsViewGoals' | transloco }}
@@ -89,13 +83,9 @@ import { StateCard } from '@ui/state-card/state-card';
             </p>
           </div>
         } @else if (hasSavings()) {
-          <!-- A ratio needs a denominator. With nothing planned the bar sat at
-               0% under "Tu as mis de côté 300 CHF sur 0 CHF prévus" — a card
-               reporting no progress on money it had just been told about. -->
+          <!-- A ratio needs a plan to divide by. -->
           @if (hasPlan()) {
-            <!-- The name only, because aria-valuenow beside it already carries
-                 the number: a label reading "Épargne : 40% réalisé" made the
-                 reader announce "…40% réalisé, 40%". -->
+            <!-- The name only: aria-valuenow already says the number. -->
             <div
               class="w-full h-2.5 bg-financial-savings/10 rounded-full overflow-hidden mb-4"
               role="progressbar"
@@ -113,10 +103,8 @@ import { StateCard } from '@ui/state-card/state-card';
           <div class="flex justify-between items-baseline">
             <p class="text-body-medium text-on-surface">
               {{ 'currentMonth.savingsAmountText' | transloco }}
-              <!-- tabular-nums on both, per DESIGN.md:118. This line is a
-                   running total against a fixed target: the left number moves
-                   on every saving pointed, the right one does not, and without
-                   tabular figures neither stayed put. -->
+              <!-- tabular-nums keeps both numbers in place when the left one
+                   changes. -->
               <span
                 class="font-bold text-financial-savings tabular-nums whitespace-nowrap ph-no-capture"
               >
@@ -181,22 +169,13 @@ export class DashboardSavingsSummary {
   // second one has a count and a ratio behind it.
   protected readonly hasPlan = computed(() => this.totalPlanned() > 0);
 
-  // The amounts, not the rounded percentage: 995 of 1'000 rounds to 100 and used
-  // to swap the card to "Tu peux souffler" — a state that prints neither figure,
-  // so the 5 CHF still owed became unreachable from the card that owed it.
-  // The plan has to exist before it can be met: with nothing planned, any
-  // amount clears `>= 0` and a month that saved 500 against no target would
-  // report itself finished.
-  // And the lines have to be pointed, not only the total reached. A 1'000
-  // transfer recorded from the page's FAB carries no line, so it met the amount
-  // while the 1'000 saving prévision it was meant to fulfil stayed unpointed:
-  // this card said "C'est fait pour ce mois" beside a card in the same grid row
-  // still offering that very line to point.
-  // `checkedCount` cannot carry that guard, because it counts a line as met when
-  // its transactions cover it — which is the right answer for "mise de côté" and
-  // the wrong one for "il ne reste rien à faire".
   readonly allLinesPointed = input(false);
 
+  // Compares the amounts, because the rounded percentage hides the last 5 CHF
+  // of 1'000, and needs a plan, because without one any amount is enough. The
+  // lines must be pointed too: money recorded without a line reaches the total
+  // while the line still waits in the list. `checkedCount` counts such a line
+  // as met, so it cannot tell.
   protected readonly isComplete = computed(
     () =>
       this.totalPlanned() > 0 &&

@@ -129,18 +129,9 @@ export function buildProjectionChartData(
     savingsData.push(cumulativeSavings);
   }
 
-  // This line used to be `theme.income`, which is the hue the history chart
-  // gives its income bars four hundred pixels below — and this series is not
-  // income, it is income minus expenses. One page taught blue to mean "money
-  // coming in" and then reused it for "money left", the lie DESIGN.md §2 names.
-  //
-  // The stroke goes neutral rather than green, because green is already the
-  // cumulative-savings line in this same chart and two green series would trade
-  // one collision for another. The hero solves the same problem the same way:
-  // "Disponible" is the one quantity it draws without a hue, as a hollow
-  // stroke. The sign still reads — the area fill below the line stays green
-  // above zero and amber under it, which is where the meaning lives in an area
-  // chart.
+  // Neutral on purpose: blue means income in the history chart below, and green
+  // is the savings line of this one. The fill carries the sign, green above
+  // zero and amber under it.
   const balanceFillColor = colorWithAlpha(theme.savings, 0.15);
   const negativeFillColor = colorWithAlpha(theme.negative, 0.15);
 

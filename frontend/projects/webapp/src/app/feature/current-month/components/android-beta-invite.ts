@@ -15,9 +15,8 @@ const PLAY_OPT_IN_URL =
   'https://play.google.com/apps/testing/app.pulpe.android';
 
 /**
- * Invites someone browsing on an Android phone to try the Android app before
- * its release. It gates itself (flag, device, not dismissed) so the page that
- * hosts it carries a single tag and nothing to remove but that tag.
+ * Invites someone on an Android phone to try the beta. It decides alone whether
+ * to show, so the page only carries its tag.
  */
 @Component({
   selector: 'pulpe-android-beta-invite',

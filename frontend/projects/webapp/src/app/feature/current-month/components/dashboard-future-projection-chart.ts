@@ -43,9 +43,8 @@ import {
   ],
   template: `
     <div class="flex flex-col h-full w-full">
-      <!-- Same header string as the chart stacked directly under it: the two
-           badges started 4px apart horizontally and their panels aligned
-           exactly, so the misalignment read as a rendering fault. -->
+      <!-- Same header as the chart stacked under it, so the two panels line
+           up. -->
       <pulpe-section-header
         class="mb-4"
         icon="trending_up"
@@ -60,18 +59,12 @@ import {
         class="bg-surface-container-low rounded-3xl py-4 px-4 flex-1 flex flex-col justify-center"
         [class.min-h-75]="hasData()"
       >
-        <!-- Same order as the history chart below, and for the same reason:
-             the failure is asked about first, and the empty state last, on its
-             own evidence rather than on the negation of the other two. hasData
-             also waits on the theme, which only resolves after the first render, so
-             a trailing @else told every user with months already planned to
-             "crée tes prochains budgets" for one frame. -->
+        <!-- The failure first and the empty state last, on its own condition:
+             hasData also waits for the theme, so a trailing @else would say
+             « nothing planned » for one frame. -->
         @if (hasError()) {
-          <!-- Both this card and the history chart below read the same failed
-               request as an empty list, so one dropped connection used to
-               produce two calm sentences telling the user he had planned
-               nothing — and "Crée tes prochains budgets" invited him to
-               recreate months that already exist. -->
+          <!-- A failed request arrives here as an empty list, which would
+               invite the user to create months that already exist. -->
           <pulpe-state-card
             [compact]="true"
             testId="projection-chart-error"
@@ -82,15 +75,11 @@ import {
           />
         } @else if (hasData()) {
           <div class="flex-1 relative w-full h-full">
-            <!-- A bare <canvas> is absent from the accessibility tree: the
-                 product's own differentiator did not exist without sight. -->
-            <!-- The label spells out the figures the ticks and tooltips
-                 are careful to mask, and posthog-js blocks an element from
-                 the replay only by this class — an attribute is serialized
-                 whole, so the amounts were travelling in the one part of the
-                 chart rrweb does record. The amounts-visible class keeps
-                 the blur rule that shares ph-no-capture off a chart that
-                 already masks itself. -->
+            <!-- A bare <canvas> is absent from the accessibility tree. -->
+            <!-- The label spells out the amounts, and a session replay
+                 records attributes unless the element carries
+                 ph-no-capture. amounts-visible keeps the blur off a chart
+                 that masks itself. -->
             <canvas
               baseChart
               role="img"
@@ -102,11 +91,8 @@ import {
             ></canvas>
           </div>
           @if (missingMonthsCount() > 0) {
-            <!-- The line says "crée-les" and used to offer no way to do it: a
-                 div carrying a mouse-only tooltip. As a button it both keeps
-                 the promise its own copy makes and puts the month list within
-                 reach of the keyboard, since Material shows a tooltip on
-                 focus. -->
+            <!-- A button, so that « crée-les » leads somewhere and the keyboard
+                 reaches the month list held by the tooltip. -->
             <button
               type="button"
               class="flex items-center gap-2 mt-3 px-2 py-2 w-full text-start rounded-xl cursor-pointer bg-surface-container hover:bg-on-surface/8 motion-safe:transition-colors"
@@ -115,24 +101,15 @@ import {
               (click)="createMissingBudgets.emit()"
               data-testid="projection-missing-budgets-button"
             >
-              <!-- add, not info: the copy says "crée-les", and an information
-                   glyph on a surface the same colour as its parent was the
-                   only thing this control offered a mouse user. The icon was
-                   half the fix. The surface was the other half: at
-                   surface-container-low this measured the same
-                   rgb(240,245,235) as the panel it sits in, borderless, and
-                   Tailwind's own reset left it on cursor: default. One tonal
-                   step up is all a button needs to look like one. -->
+              <!-- An action icon and a surface one step up from the panel, so
+                   that it looks like a button. -->
               <mat-icon
                 class="text-on-surface-variant shrink-0"
                 aria-hidden="true"
                 >add</mat-icon
               >
-              <!-- Eleven of the next twelve months planned leaves one, and
-                   "1 mois sans budget — crée-les" asked for a plural of a
-                   single month. No plural resolver in this app: the gate is
-                   the call site, as it already is on every other count on
-                   this page. -->
+              <!-- Transloco has no plural rule here, so a count of one has its
+                   own text. -->
               <span class="text-body-small text-on-surface-variant">
                 @if (missingMonthsCount() === 1) {
                   {{
@@ -238,9 +215,8 @@ export class DashboardFutureProjectionChart {
     }),
   );
 
-  // Mirrors the two series `buildProjectionChartData` draws — monthly balance,
-  // and savings accumulated across the window — reported at their endpoints,
-  // which is what a sighted reader takes from the curve at a glance.
+  // The first and last values of the two series drawn by
+  // `buildProjectionChartData`.
   protected readonly chartAriaLabel = computed(() => {
     const months = this.forecasts().filter((f) => f.hasBudget);
     if (months.length === 0) return '';
@@ -249,9 +225,7 @@ export class DashboardFutureProjectionChart {
       (f.income ?? 0) - (f.expenses ?? 0);
     const last = months[months.length - 1];
 
-    // Same omission as the history chart: this label was the one reading of
-    // the figures that did not consult the hide-amounts toggle its own ticks
-    // and tooltips obey.
+    // The spoken label obeys the hide-amounts toggle too.
     if (this.#amountsVisibility.amountsHidden()) {
       return this.#transloco.translate(
         'currentMonth.projectionChartAriaHidden',

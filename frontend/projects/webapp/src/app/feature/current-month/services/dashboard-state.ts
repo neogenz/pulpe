@@ -3,11 +3,8 @@ export interface HistoryDataPoint {
   month: number;
   year: number;
   income: number;
-  // `totalExpenses` as the API sends it, so savings are inside — that is the
-  // figure `available - totalExpenses` is defined against. `historyData()`
-  // subtracts them before the chart draws "Dépenses" and "Épargne" side by
-  // side; read that computed, not the raw resource, whenever the two are shown
-  // as separate quantities.
+  // As the API sends it, savings included. Where the two are shown side by
+  // side, read `historyData()`, which subtracts them.
   expenses: number;
   savings: number;
 }
@@ -22,10 +19,8 @@ export interface UpcomingMonthForecast {
 }
 
 /**
- * The month that just closed, read once the next one has opened. Income and
- * expenses come from the sparse history feed; the carry-over and the start of
- * the new month come from the current budget, whose `rollover` is by definition
- * where the closed month ended.
+ * The month that just closed. What it carries over comes from the current
+ * budget, whose `rollover` is where the closed month ended.
  */
 export interface MonthRecap {
   budgetId: string;

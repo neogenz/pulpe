@@ -39,11 +39,8 @@ import { AppCurrencyPipe } from '@core/currency';
         </p>
 
         <ng-container ngProjectAs="[action]">
-          <!-- The no-budget branch below has always offered a way forward; the
-             branch that found one left the reader at a dead end — a sentence
-             about next month with nothing to do about it, in a row of cards
-             that all carry a trailing action. The list is the honest target:
-             the forecast knows the month, not the budget's id. -->
+          <!-- Opens the list of budgets: the forecast knows the month, not the
+               id of its budget. -->
           @if (hasBudget() && !hasError()) {
             <button
               matButton
@@ -60,11 +57,8 @@ import { AppCurrencyPipe } from '@core/currency';
       <div
         class="bg-surface-container-low rounded-3xl p-5 flex-1 flex flex-col justify-center"
       >
-        <!-- The failure belongs inside this card, not instead of it. Rendered
-             as a standalone outlined card, it announced "different subsystem"
-             from a grid cell whose neighbour was built from the house header +
-             panel recipe — and it dropped the month it was failing about. Both
-             charts already carry their own error this way. -->
+        <!-- The error stays inside the card, so the month it is about stays
+             readable. -->
         @if (hasError()) {
           <pulpe-state-card
             [compact]="true"
@@ -87,16 +81,9 @@ import { AppCurrencyPipe } from '@core/currency';
             >
               {{ estimatedRollover() | appCurrency: currency() }}
             </span>
-            <!-- The same franc the hero prints at 57px as "Disponible à
-                 dépenser", and the hedge under it named the wrong condition.
-                 This figure is available − Σ max(line.amount, consumed): money
-                 spent inside an envelope moves it by exactly zero, so it
-                 survives every franc the plan foresaw and only off-plan or
-                 over-envelope spending erodes it. "Si tu ne dépenses plus
-                 rien" therefore discounted a robust forecast as a best case,
-                 and asked the reader to save what the hero was inviting them
-                 to spend. The condition it actually holds under is staying
-                 inside the prévisions. -->
+            <!-- « Disponible » counts every forecast as spent, so only spending
+                 outside or beyond the plan moves it: the condition is staying
+                 inside the forecasts, not spending nothing more. -->
             {{ 'currentMonth.nextMonthRolloverAssumption' | transloco }}
           </p>
         } @else {
