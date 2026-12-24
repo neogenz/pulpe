@@ -1817,7 +1817,6 @@
     "validationError": "Your first name and your income are needed",
     "templateCreateError": "Error while creating your budget template.",
     "unexpectedError": "Something didn't work — try again",
-    "firstNameTooLong": "50 characters maximum",
     "budgetGenerateError": "Generating your budgets failed — try again",
     "chargeGroups": {
       "housing": "Housing",

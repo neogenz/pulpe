@@ -120,7 +120,7 @@ describe('CompleteProfileStore', () => {
     });
 
     it('should have null internetPlan', () => {
-      expect(store.internetPlan()).toBeNull();
+      expect(store.charges().internetPlan).toBeNull();
     });
 
     it('should have null payDayOfMonth', () => {
@@ -144,7 +144,7 @@ describe('CompleteProfileStore', () => {
       store.updateCurrency('EUR');
       store.updateFirstName('Jeanne');
       store.updateMonthlyIncome(4200);
-      store.updateHousingCosts(1200);
+      store.updateCharge('housingCosts', 1200);
       store.updatePayDayOfMonth(25);
       store.addCustomTransaction({
         name: 'Mutuelle',
@@ -161,7 +161,7 @@ describe('CompleteProfileStore', () => {
       expect(store.currency()).toBe('EUR');
       expect(store.firstName()).toBe('Jeanne');
       expect(store.monthlyIncome()).toBe(4200);
-      expect(store.housingCosts()).toBe(1200);
+      expect(store.charges().housingCosts).toBe(1200);
       expect(store.payDayOfMonth()).toBe(25);
       expect(store.customTransactions()).toEqual([
         {
@@ -235,7 +235,7 @@ describe('CompleteProfileStore', () => {
       expect(store.currentStep()).toBe(2);
       expect(store.firstName()).toBe('Jeanne');
       expect(store.monthlyIncome()).toBe(4200);
-      expect(store.housingCosts()).toBeNull();
+      expect(store.charges().housingCosts).toBeNull();
     });
   });
 
@@ -362,16 +362,16 @@ describe('CompleteProfileStore', () => {
 
   describe('updateInternetPlan', () => {
     it('should update internetPlan', () => {
-      store.updateInternetPlan(60);
+      store.updateCharge('internetPlan', 60);
 
-      expect(store.internetPlan()).toBe(60);
+      expect(store.charges().internetPlan).toBe(60);
     });
 
     it('should allow setting to null', () => {
-      store.updateInternetPlan(60);
-      store.updateInternetPlan(null);
+      store.updateCharge('internetPlan', 60);
+      store.updateCharge('internetPlan', null);
 
-      expect(store.internetPlan()).toBeNull();
+      expect(store.charges().internetPlan).toBeNull();
     });
   });
 
@@ -628,9 +628,9 @@ describe('CompleteProfileStore', () => {
     it('should count optional charges correctly', async () => {
       store.updateFirstName('John');
       store.updateMonthlyIncome(5000);
-      store.updateHousingCosts(1000);
-      store.updatePhonePlan(50);
-      store.updateInternetPlan(45);
+      store.updateCharge('housingCosts', 1000);
+      store.updateCharge('phonePlan', 50);
+      store.updateCharge('internetPlan', 45);
       store.updatePayDayOfMonth(27);
 
       await store.submitProfile();
@@ -786,7 +786,7 @@ describe('CompleteProfileStore', () => {
         const chfRetirement = getOnboardingSuggestions('CHF', echoKey)[4];
         const eurRetirement = getOnboardingSuggestions('EUR', echoKey)[4];
 
-        expect(chfRetirement.id).toBe(eurRetirement.id);
+        expect(chfRetirement.__suggestionId).toBe(eurRetirement.__suggestionId);
       });
     });
 
@@ -863,13 +863,40 @@ describe('CompleteProfileStore', () => {
         // currency variants share id 'retirement', so step 3 removes the entry.
         const eurRetirement = getOnboardingSuggestions('EUR', echoKey)[4];
         const chfRetirement = getOnboardingSuggestions('CHF', echoKey)[4];
-        expect(eurRetirement.id).toBe(chfRetirement.id);
+        expect(eurRetirement.__suggestionId).toBe(chfRetirement.__suggestionId);
 
         store.toggleSuggestion(eurRetirement);
         expect(store.customTransactions()).toHaveLength(1);
 
         store.toggleSuggestion(chfRetirement);
         expect(store.customTransactions()).toHaveLength(0);
+      });
+
+      it('should submit a chip restored from an older draft without its id nor __suggestionId', async () => {
+        store.updateFirstName('John');
+        store.updateMonthlyIncome(5000);
+        store.toggleSuggestion(suggestion);
+        const draftKey = 'pulpe-complete-profile-draft';
+        const entry = JSON.parse(sessionStorage.getItem(draftKey) as string);
+        entry.data.customTransactions[0].id = suggestion.__suggestionId;
+        sessionStorage.setItem(draftKey, JSON.stringify(entry));
+        TestBed.resetTestingModule();
+        store = configureStore();
+
+        expect(store.selectedSuggestionIds()).toEqual(
+          new Set([suggestion.__suggestionId]),
+        );
+        await store.submitProfile();
+
+        const [{ customTransactions }] =
+          mockProfileSetupService.createInitialBudget.mock.calls[0];
+        expect(Object.keys(customTransactions[0]).sort()).toEqual([
+          'amount',
+          'expenseType',
+          'isRecurring',
+          'name',
+          'type',
+        ]);
       });
 
       it('should strip the client-only id and __suggestionId from the submitted payload', async () => {
@@ -904,14 +931,18 @@ describe('CompleteProfileStore', () => {
       it('should contain id after toggling on', () => {
         store.toggleSuggestion(suggestion);
 
-        expect(store.selectedSuggestionIds().has(suggestion.id)).toBe(true);
+        expect(
+          store.selectedSuggestionIds().has(suggestion.__suggestionId),
+        ).toBe(true);
       });
 
       it('should not contain id after toggling off', () => {
         store.toggleSuggestion(suggestion);
         store.toggleSuggestion(suggestion);
 
-        expect(store.selectedSuggestionIds().has(suggestion.id)).toBe(false);
+        expect(
+          store.selectedSuggestionIds().has(suggestion.__suggestionId),
+        ).toBe(false);
       });
 
       it('should NOT include manually added transactions even when the name matches a suggestion', () => {
@@ -949,7 +980,9 @@ describe('CompleteProfileStore', () => {
         expect(store.customTransactions()[0].amount).toBe(800);
 
         // Chip stays selected after the edit (__suggestionId survived the spread).
-        expect(store.selectedSuggestionIds().has(suggestion.id)).toBe(true);
+        expect(
+          store.selectedSuggestionIds().has(suggestion.__suggestionId),
+        ).toBe(true);
 
         // Re-toggle removes the entry — does NOT append a duplicate.
         store.toggleSuggestion(suggestion);

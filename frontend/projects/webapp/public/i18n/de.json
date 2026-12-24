@@ -1817,7 +1817,6 @@
     "validationError": "Dein Vorname und deine Einnahmen werden gebraucht",
     "templateCreateError": "Fehler beim Erstellen deiner Budgetvorlage.",
     "unexpectedError": "Etwas hat nicht funktioniert — versuch es nochmal",
-    "firstNameTooLong": "Höchstens 50 Zeichen",
     "budgetGenerateError": "Das Erzeugen deiner Budgets ist fehlgeschlagen — versuch es nochmal",
     "chargeGroups": {
       "housing": "Wohnen",

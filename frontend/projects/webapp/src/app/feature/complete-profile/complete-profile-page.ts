@@ -1,9 +1,16 @@
-import { Component, computed, inject, LOCALE_ID, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  LOCALE_ID,
+  signal,
+} from '@angular/core';
 import { ViewportScroller } from '@angular/common';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
-import { FormsModule } from '@angular/forms';
+import { form, FormField, maxLength, required } from '@angular/forms/signals';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
@@ -19,12 +26,15 @@ import { OnboardingProgress } from '@ui/onboarding-progress';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { FinancialKindDirective } from '@ui/financial-kind';
 import { PostHogService } from '@core/analytics/posthog';
+import { touchedFieldErrors } from '@core/validators';
 import { UserSettingsStore } from '@core/user-settings';
 import { ROUTES } from '@core/routing/routes-constants';
 import {
+  CHARGE_KEYS,
   CompleteProfileStore,
   MAX_CUSTOM_TRANSACTIONS,
   getOnboardingSuggestions,
+  type ChargeKey,
 } from './complete-profile-store';
 import { OnboardingLivePreview } from './components/onboarding-live-preview';
 import {
@@ -36,11 +46,61 @@ import {
   type SupportedCurrency,
 } from 'pulpe-shared';
 
+interface OptionalChargeGroup {
+  readonly icon: string;
+  readonly titleKey: string;
+  readonly charges: readonly {
+    readonly key: ChargeKey;
+    readonly labelKey: string;
+    readonly testId: string;
+  }[];
+}
+
+const OPTIONAL_CHARGE_GROUPS: readonly OptionalChargeGroup[] = [
+  {
+    icon: 'health_and_safety',
+    titleKey: 'completeProfile.chargeGroups.insuranceSubscriptions',
+    charges: [
+      {
+        key: 'healthInsurance',
+        labelKey: 'completeProfile.health',
+        testId: 'health-insurance-input',
+      },
+      {
+        key: 'phonePlan',
+        labelKey: 'completeProfile.phone',
+        testId: 'phone-plan-input',
+      },
+      {
+        key: 'internetPlan',
+        labelKey: 'completeProfile.internet',
+        testId: 'internet-plan-input',
+      },
+    ],
+  },
+  {
+    icon: 'directions_car',
+    titleKey: 'completeProfile.chargeGroups.mobilityCredit',
+    charges: [
+      {
+        key: 'transportCosts',
+        labelKey: 'completeProfile.transport',
+        testId: 'transport-costs-input',
+      },
+      {
+        key: 'leasingCredit',
+        labelKey: 'completeProfile.leasing',
+        testId: 'leasing-credit-input',
+      },
+    ],
+  },
+];
+
 @Component({
   selector: 'pulpe-complete-profile-page',
   imports: [
     AppCurrencyPipe,
-    FormsModule,
+    FormField,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
@@ -210,32 +270,20 @@ import {
                       'completeProfile.firstName' | transloco
                     }}</mat-label>
                     <input
-                      #firstNameModel="ngModel"
+                      #firstNameInput
                       matInput
                       type="text"
-                      [ngModel]="store.firstName()"
-                      (ngModelChange)="store.updateFirstName($event)"
+                      [formField]="firstNameForm"
+                      (input)="store.updateFirstName(firstNameInput.value)"
                       [placeholder]="
                         'completeProfile.firstNamePlaceholder' | transloco
                       "
                       autocomplete="given-name"
-                      required
-                      maxlength="50"
                       data-testid="first-name-input"
                     />
-                    @if (
-                      firstNameModel.touched &&
-                      firstNameModel.hasError('required')
-                    ) {
+                    @if (firstNameErrors().required) {
                       <mat-error>{{
                         'completeProfile.firstNameRequired' | transloco
-                      }}</mat-error>
-                    } @else if (
-                      firstNameModel.touched &&
-                      firstNameModel.hasError('maxlength')
-                    ) {
-                      <mat-error>{{
-                        'completeProfile.firstNameTooLong' | transloco
                       }}</mat-error>
                     }
                   </mat-form-field>
@@ -271,8 +319,8 @@ import {
                       'completeProfile.optional' | transloco
                     }}</mat-hint>
                     <mat-select
-                      [ngModel]="store.payDayOfMonth()"
-                      (ngModelChange)="store.updatePayDayOfMonth($event)"
+                      [value]="store.payDayOfMonth()"
+                      (valueChange)="store.updatePayDayOfMonth($event)"
                       [placeholder]="
                         'completeProfile.payDayPlaceholder' | transloco
                       "
@@ -464,8 +512,8 @@ import {
                     </div>
                     <pulpe-currency-input
                       [label]="'completeProfile.housing' | transloco"
-                      [value]="store.housingCosts()"
-                      (valueChange)="store.updateHousingCosts($event)"
+                      [value]="store.charges().housingCosts"
+                      (valueChange)="store.updateCharge('housingCosts', $event)"
                       placeholder="0"
                       testId="housing-costs-input"
                       [currency]="selectedCurrency()"
@@ -512,98 +560,44 @@ import {
                     [class.hidden]="!showOptionalCharges()"
                     data-testid="optional-charge-sections"
                   >
-                    <!-- Assurance & Abonnements -->
-                    <section class="border-t border-outline-variant/30 pt-8">
-                      <div class="flex items-center gap-2.5 mb-4">
-                        <mat-icon class="!text-xl text-on-surface-variant"
-                          >health_and_safety</mat-icon
-                        >
-                        <h2
-                          class="text-title-small font-semibold text-on-surface"
-                        >
-                          {{
-                            'completeProfile.chargeGroups.insuranceSubscriptions'
-                              | transloco
-                          }}
-                        </h2>
-                      </div>
-                      <div class="space-y-3">
-                        <!-- Health insurance is a Swiss budget line (LAMal, paid
-                           out of pocket). In France base coverage is deducted at
-                           source, so the field is hidden for EUR users. -->
-                        @if (showHealthInsurance()) {
-                          <pulpe-currency-input
-                            [label]="'completeProfile.health' | transloco"
-                            [value]="store.healthInsurance()"
-                            (valueChange)="store.updateHealthInsurance($event)"
-                            placeholder="0"
-                            testId="health-insurance-input"
-                            [currency]="selectedCurrency()"
-                            [showCurrencySelector]="showCurrencySelector()"
-                            (currencyChange)="onCurrencyChange($event)"
-                          />
-                        }
-                        <pulpe-currency-input
-                          [label]="'completeProfile.phone' | transloco"
-                          [value]="store.phonePlan()"
-                          (valueChange)="store.updatePhonePlan($event)"
-                          placeholder="0"
-                          testId="phone-plan-input"
-                          [currency]="selectedCurrency()"
-                          [showCurrencySelector]="showCurrencySelector()"
-                          (currencyChange)="onCurrencyChange($event)"
-                        />
-                        <pulpe-currency-input
-                          [label]="'completeProfile.internet' | transloco"
-                          [value]="store.internetPlan()"
-                          (valueChange)="store.updateInternetPlan($event)"
-                          placeholder="0"
-                          testId="internet-plan-input"
-                          [currency]="selectedCurrency()"
-                          [showCurrencySelector]="showCurrencySelector()"
-                          (currencyChange)="onCurrencyChange($event)"
-                        />
-                      </div>
-                    </section>
-
-                    <!-- Mobilité & Crédit -->
-                    <section class="border-t border-outline-variant/30 pt-8">
-                      <div class="flex items-center gap-2.5 mb-4">
-                        <mat-icon class="!text-xl text-on-surface-variant"
-                          >directions_car</mat-icon
-                        >
-                        <h2
-                          class="text-title-small font-semibold text-on-surface"
-                        >
-                          {{
-                            'completeProfile.chargeGroups.mobilityCredit'
-                              | transloco
-                          }}
-                        </h2>
-                      </div>
-                      <div class="space-y-3">
-                        <pulpe-currency-input
-                          [label]="'completeProfile.transport' | transloco"
-                          [value]="store.transportCosts()"
-                          (valueChange)="store.updateTransportCosts($event)"
-                          placeholder="0"
-                          testId="transport-costs-input"
-                          [currency]="selectedCurrency()"
-                          [showCurrencySelector]="showCurrencySelector()"
-                          (currencyChange)="onCurrencyChange($event)"
-                        />
-                        <pulpe-currency-input
-                          [label]="'completeProfile.leasing' | transloco"
-                          [value]="store.leasingCredit()"
-                          (valueChange)="store.updateLeasingCredit($event)"
-                          placeholder="0"
-                          testId="leasing-credit-input"
-                          [currency]="selectedCurrency()"
-                          [showCurrencySelector]="showCurrencySelector()"
-                          (currencyChange)="onCurrencyChange($event)"
-                        />
-                      </div>
-                    </section>
+                    @for (group of optionalChargeGroups; track group.titleKey) {
+                      <section class="border-t border-outline-variant/30 pt-8">
+                        <div class="flex items-center gap-2.5 mb-4">
+                          <mat-icon class="!text-xl text-on-surface-variant">{{
+                            group.icon
+                          }}</mat-icon>
+                          <h2
+                            class="text-title-small font-semibold text-on-surface"
+                          >
+                            {{ group.titleKey | transloco }}
+                          </h2>
+                        </div>
+                        <div class="space-y-3">
+                          @for (charge of group.charges; track charge.key) {
+                            <!-- Health insurance is a Swiss budget line (LAMal, paid
+                               out of pocket). In France base coverage is deducted at
+                               source, so the field is hidden for EUR users. -->
+                            @if (
+                              charge.key !== 'healthInsurance' ||
+                              showHealthInsurance()
+                            ) {
+                              <pulpe-currency-input
+                                [label]="charge.labelKey | transloco"
+                                [value]="store.charges()[charge.key]"
+                                (valueChange)="
+                                  store.updateCharge(charge.key, $event)
+                                "
+                                placeholder="0"
+                                [testId]="charge.testId"
+                                [currency]="selectedCurrency()"
+                                [showCurrencySelector]="showCurrencySelector()"
+                                (currencyChange)="onCurrencyChange($event)"
+                              />
+                            }
+                          }
+                        </div>
+                      </section>
+                    }
 
                     <!-- Personnaliser ton budget -->
                     <section class="border-t border-outline-variant/30 pt-8">
@@ -632,10 +626,12 @@ import {
                       >
                         @for (
                           suggestion of suggestions();
-                          track suggestion.id
+                          track suggestion.__suggestionId
                         ) {
                           @let isSelected =
-                            store.selectedSuggestionIds().has(suggestion.id);
+                            store
+                              .selectedSuggestionIds()
+                              .has(suggestion.__suggestionId);
                           @let isChipDisabled =
                             !isSelected &&
                             store.customTransactionsLimitReached();
@@ -923,6 +919,7 @@ export default class CompleteProfilePage {
     ),
   );
   protected readonly maxCustomTransactions = MAX_CUSTOM_TRANSACTIONS;
+  protected readonly optionalChargeGroups = OPTIONAL_CHARGE_GROUPS;
   protected readonly currencies = SUPPORTED_CURRENCIES;
   protected readonly currencyMetadata = CURRENCY_METADATA;
   protected readonly currentMonthLabel = new Date().toLocaleDateString(
@@ -971,12 +968,21 @@ export default class CompleteProfilePage {
   );
   protected readonly currentStep = this.store.currentStep;
   protected readonly showOptionalCharges = signal(
-    this.store.healthInsurance() !== null ||
-      this.store.phonePlan() !== null ||
-      this.store.internetPlan() !== null ||
-      this.store.transportCosts() !== null ||
-      this.store.leasingCredit() !== null ||
-      this.store.customTransactions().length > 0,
+    CHARGE_KEYS.some(
+      (key) => key !== 'housingCosts' && this.store.charges()[key] !== null,
+    ) || this.store.customTransactions().length > 0,
+  );
+
+  protected readonly firstNameForm = form(
+    linkedSignal(() => this.store.firstName()),
+    (path) => {
+      required(path);
+      maxLength(path, 50);
+    },
+  );
+  protected readonly firstNameErrors = touchedFieldErrors(
+    () => this.firstNameForm,
+    'required',
   );
 
   protected readonly availableDays = Array.from(
@@ -1031,7 +1037,7 @@ export default class CompleteProfilePage {
     // Drop any health-insurance amount when switching to EUR so a value typed
     // in CHF can't silently leak into a French budget where the field is hidden.
     if (value !== 'CHF') {
-      this.store.updateHealthInsurance(null);
+      this.store.updateCharge('healthInsurance', null);
     }
   }
 
@@ -1097,12 +1103,7 @@ export default class CompleteProfilePage {
 
   #trackStep2Completion(): void {
     const hasAnyCharge =
-      this.store.housingCosts() !== null ||
-      this.store.healthInsurance() !== null ||
-      this.store.phonePlan() !== null ||
-      this.store.internetPlan() !== null ||
-      this.store.transportCosts() !== null ||
-      this.store.leasingCredit() !== null ||
+      CHARGE_KEYS.some((key) => this.store.charges()[key] !== null) ||
       this.store.customTransactions().length > 0;
 
     this.#postHogService.captureEvent(

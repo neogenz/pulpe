@@ -31,7 +31,6 @@ export const completeProfileDraftSchema = z.object({
     .array(
       onboardingTransactionSchema.extend({
         __suggestionId: z.string().min(1).optional(),
-        id: z.string().min(1).optional(),
       }),
     )
     .max(50)

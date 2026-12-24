@@ -1817,7 +1817,6 @@
     "validationError": "Servono il tuo nome e le tue entrate",
     "templateCreateError": "Errore durante la creazione del tuo modello di budget.",
     "unexpectedError": "Qualcosa non ha funzionato — riprova",
-    "firstNameTooLong": "Massimo 50 caratteri",
     "budgetGenerateError": "La generazione dei tuoi budget non è riuscita — riprova",
     "chargeGroups": {
       "housing": "Casa",

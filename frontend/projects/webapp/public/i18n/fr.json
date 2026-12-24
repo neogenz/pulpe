@@ -1817,7 +1817,6 @@
     "validationError": "Ton prénom et tes revenus sont nécessaires",
     "templateCreateError": "Erreur lors de la création de ton modèle de budget.",
     "unexpectedError": "Quelque chose n'a pas fonctionné — réessaie",
-    "firstNameTooLong": "50 caractères maximum",
     "budgetGenerateError": "La génération de tes budgets a échoué — réessaie",
     "chargeGroups": {
       "housing": "Logement",
