@@ -1,11 +1,10 @@
-import { memo } from "react";
 import type { HTMLAttributes, ReactNode } from "react";
 
 interface ContainerProps extends HTMLAttributes<HTMLDivElement> {
   children: ReactNode;
 }
 
-export const Container = memo(function Container({
+export function Container({
   children,
   className = "",
   ...props
@@ -18,4 +17,4 @@ export const Container = memo(function Container({
       {children}
     </div>
   );
-});
+}

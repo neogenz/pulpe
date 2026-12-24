@@ -32,11 +32,11 @@ const article: Article = {
       <p>
         Für 2027 steigt die mittlere Prämie der obligatorischen
         Krankenversicherung auf{" "}
-        <mark className="marker-highlight tabular-nums">412&nbsp;CHF</mark> im
-        Monat über alle Altersgruppen und auf{" "}
-        <mark className="marker-highlight tabular-nums">338.80&nbsp;CHF</mark>{" "}
-        für 19- bis 25-Jährige. Das sind <strong>+5,0&nbsp;%</strong> im Schnitt
-        und <strong>+4,8&nbsp;%</strong> für junge Erwachsene, laut{" "}
+        <mark className="marker-highlight">412&nbsp;CHF</mark> im Monat über
+        alle Altersgruppen und auf{" "}
+        <mark className="marker-highlight">338.80&nbsp;CHF</mark> für 19- bis
+        25-Jährige. Das sind <strong>+5,0&nbsp;%</strong> im Schnitt und{" "}
+        <strong>+4,8&nbsp;%</strong> für junge Erwachsene, laut{" "}
         <a
           href="https://www.bag.admin.ch/de/newnsb/BfuGvedj0OOX"
           target="_blank"
@@ -55,15 +55,12 @@ const article: Article = {
         restlichen Monaten: das ist die Summe zum Verteilen.
       </p>
       <p>
-        Beispiel: deine Prämie steigt von{" "}
-        <strong className="tabular-nums">380&nbsp;CHF</strong> auf{" "}
-        <strong className="tabular-nums">397&nbsp;CHF</strong>, also{" "}
-        <strong className="tabular-nums">17&nbsp;CHF</strong> mehr im Monat.
-        Startest du im September, bleiben vier Monate. 17 × 4 ={" "}
-        <strong className="tabular-nums">68&nbsp;CHF</strong> zum Verteilen,
-        oder du setzt ab sofort 17&nbsp;CHF mehr auf die Linie. Dann siehst du
-        das Verfügbar zum Ausgeben von Oktober bis Dezember schon mit dem
-        Januar-Niveau.
+        Beispiel: deine Prämie steigt von <strong>380&nbsp;CHF</strong> auf{" "}
+        <strong>397&nbsp;CHF</strong>, also <strong>17&nbsp;CHF</strong> mehr im
+        Monat. Startest du im September, bleiben vier Monate. 17 × 4 ={" "}
+        <strong>68&nbsp;CHF</strong> zum Verteilen, oder du setzt ab sofort
+        17&nbsp;CHF mehr auf die Linie. Dann siehst du das Verfügbar zum
+        Ausgeben von Oktober bis Dezember schon mit dem Januar-Niveau.
       </p>
       <p>
         Dasselbe gilt für Steuern: eine bekannte Ausgabe, im Voraus gesetzt,

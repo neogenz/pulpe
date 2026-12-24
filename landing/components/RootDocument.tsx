@@ -197,7 +197,6 @@ export function RootDocument({
           style={{ height: SCROLL_THRESHOLD_PX }}
         />
         <PostHogProvider locale={locale}>{children}</PostHogProvider>
-        <div id="lightbox-root" />
       </body>
     </html>
   );

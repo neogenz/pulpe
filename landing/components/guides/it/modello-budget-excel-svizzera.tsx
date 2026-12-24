@@ -22,11 +22,7 @@ const faq = [
 const article: Article = {
   faq,
   related: ["migliore-app-budget-svizzera"],
-  body: (
-    <>
-      <TemplateArticle locale="it" />
-    </>
-  ),
+  body: <TemplateArticle locale="it" />,
 };
 
 export default article;

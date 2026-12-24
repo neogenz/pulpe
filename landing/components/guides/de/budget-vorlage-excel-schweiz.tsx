@@ -27,11 +27,7 @@ const faq = [
 const article: Article = {
   faq,
   related: ["budget-erstellen-schweiz", "budget-app-ohne-bankverbindung"],
-  body: (
-    <>
-      <TemplateArticle locale="de" />
-    </>
-  ),
+  body: <TemplateArticle locale="de" />,
 };
 
 export default article;

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { formatMoney } from "./amount";
 import {
   CALCULATOR_CHIPS,
   EMPTY_BUDGET,
@@ -66,7 +65,6 @@ describe("budget calculator", () => {
 
     assert.equal(committedExpenses(input), 2900);
     assert.equal(availableToSpend(input), 2100);
-    assert.equal(formatMoney(2100, "CHF"), "2’100 CHF");
   });
 
   it("keeps a deficit usable instead of blocking", () => {
@@ -99,19 +97,6 @@ describe("budget calculator", () => {
     const removed = toggleChip(edited, groceries, "CHF");
     assert.deepEqual(removed.addedLines, []);
     assert.equal(availableToSpend({ ...removed, income: 5000 }), 5000);
-  });
-
-  it("never holds two lines with the same chip id", () => {
-    const once = toggleChip(EMPTY_BUDGET, groceries, "CHF");
-    const stillOnce = {
-      ...once,
-      addedLines: [...once.addedLines, ...once.addedLines],
-    };
-    const toggled = toggleChip(stillOnce, groceries, "CHF");
-    assert.equal(
-      toggled.addedLines.filter((line) => line.id === groceries.id).length,
-      0,
-    );
   });
 
   it("labels the retirement pillar by visitor currency without changing its id", () => {

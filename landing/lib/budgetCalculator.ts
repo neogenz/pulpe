@@ -15,16 +15,9 @@ export interface BudgetLine {
   amount: number;
 }
 
-export interface BudgetInputs {
-  income: number;
-  rent: number;
-  insurance: number;
-  phone: number;
-  internet: number;
-  transport: number;
-  leasing: number;
+export type BudgetInputs = Record<FixedField, number> & {
   addedLines: BudgetLine[];
-}
+};
 
 export const EMPTY_BUDGET: BudgetInputs = {
   income: 0,
@@ -63,10 +56,9 @@ export function chipLabel(
   chip: CalculatorChip,
   currency: LandingCurrency,
 ): string {
-  if (chip.id === "pillar3") {
-    return currency === "EUR" ? "Épargne retraite" : "3ème pilier";
-  }
-  return chip.label;
+  return chip.id === "pillar3" && currency === "EUR"
+    ? "Épargne retraite"
+    : chip.label;
 }
 
 export function committedExpenses(input: BudgetInputs): number {
@@ -85,13 +77,9 @@ export function availableToSpend(input: BudgetInputs): number {
   return input.income - committedExpenses(input);
 }
 
-function clampAmount(amount: number): number {
-  return Number.isFinite(amount) && amount >= 0 ? amount : 0;
-}
-
 /** Reads an amount the way people type it: `1'200.50`, `1 200,50`, `Fr. 1500.-`. */
 export function parseAmount(text: string): number {
-  const amount = text
+  const typed = text
     // Drops the currency, keeps the sign that opens `.50`.
     .replace(/^(?!\s*[.,]\d)\D+|['’‘´`\s]/g, "")
     // In `1,200` and `1.200,50`, the three digits after the first sign are thousands.
@@ -99,7 +87,8 @@ export function parseAmount(text: string): number {
       thousands.replace(/\D/g, ""),
     )
     .replace(",", ".");
-  return clampAmount(Number.parseFloat(amount));
+  const amount = Number.parseFloat(typed);
+  return Number.isFinite(amount) && amount >= 0 ? amount : 0;
 }
 
 export function toggleChip(
@@ -108,10 +97,7 @@ export function toggleChip(
   currency: LandingCurrency,
 ): BudgetInputs {
   if (state.addedLines.some((line) => line.id === chip.id)) {
-    return {
-      ...state,
-      addedLines: state.addedLines.filter((line) => line.id !== chip.id),
-    };
+    return removeLine(state, chip.id);
   }
 
   return {
@@ -135,7 +121,7 @@ export function updateLineAmount(
   return {
     ...state,
     addedLines: state.addedLines.map((line) =>
-      line.id === id ? { ...line, amount: clampAmount(amount) } : line,
+      line.id === id ? { ...line, amount } : line,
     ),
   };
 }

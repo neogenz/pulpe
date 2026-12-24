@@ -36,11 +36,7 @@ const article: Article = {
     "budgeter-primes-maladie",
   ],
   calculator: true,
-  body: (
-    <>
-      <TemplateArticle locale="fr" />
-    </>
-  ),
+  body: <TemplateArticle locale="fr" />,
 };
 
 export default article;

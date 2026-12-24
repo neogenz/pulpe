@@ -29,7 +29,6 @@ export function SignupCta({
   className?: string;
   variant?: "primary" | "inverse";
   glow?: boolean;
-  size?: "sm" | "default";
   tabIndex?: number;
 }) {
   return (

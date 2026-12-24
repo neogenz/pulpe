@@ -467,7 +467,7 @@ describe("French health-premiums guide", async () => {
 });
 
 describe("sourced figures block", () => {
-  it("prints each value with tabular figures and links its source", () => {
+  it("prints each value and links its source", () => {
     const html = renderToStaticMarkup(
       <SourcedFigures
         figures={[
@@ -477,7 +477,7 @@ describe("sourced figures block", () => {
       />,
     );
     assert.match(html, /<dt>Prime moyenne<\/dt>/);
-    assert.match(html, /<dd class="tabular-nums">412\.00 CHF/);
+    assert.match(html, /<dd>412\.00 CHF/);
     assert.match(html, /\+5,0 %/);
     assert.match(
       html,

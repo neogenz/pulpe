@@ -46,7 +46,6 @@
   --radius-card: 16px;
   --radius-large: 20px;
 
-  /* Compatibility alias while sections migrate: never overshoots. */
   --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -185,11 +184,6 @@ body {
   padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
 }
 
-/* Tabular figures for money / data so digits don't wobble between updates */
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
-
 /* Let the browser rebalance headline line breaks; avoids orphan words */
 h1,
 h2,
@@ -251,7 +245,7 @@ h3,
 }
 
 .marker-highlight-drawn {
-  animation: marker-draw 0.7s 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: marker-draw 0.7s 0.3s var(--ease-smooth) both;
 }
 
 @media (prefers-reduced-motion: reduce), (scripting: none) {
@@ -323,11 +317,11 @@ h3,
 }
 
 .arrow-note-ready.arrow-note-drawn .arrow-note-label {
-  animation: arrow-note-write 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: arrow-note-write 0.32s var(--ease-smooth) both;
 }
 
 .arrow-note-ready.arrow-note-drawn .arrow-note-path {
-  animation: arrow-note-draw 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
+  animation: arrow-note-draw 0.45s var(--ease-smooth) 0.18s both;
 }
 
 .arrow-note-ready.arrow-note-drawn .arrow-note-head {
