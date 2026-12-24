@@ -129,7 +129,6 @@ export class DashboardStore {
 
   // ── 2. State ──
   readonly #pendingChecks = signal(new Set<string>());
-  readonly pendingChecks = this.#pendingChecks.asReadonly();
 
   readonly #clock = inject(DASHBOARD_NOW);
   readonly #currentDate = signal(this.#clock());
@@ -149,10 +148,10 @@ export class DashboardStore {
     void this.#firstTransactionTracker.load();
   }
 
-  readonly payDayOfMonth = this.#userSettingsStore.payDayOfMonth;
+  readonly #payDayOfMonth = this.#userSettingsStore.payDayOfMonth;
 
   readonly currentBudgetPeriod = computed(() => {
-    const payDay = this.payDayOfMonth();
+    const payDay = this.#payDayOfMonth();
     return getBudgetPeriodForDate(this.#currentDate(), payDay);
   });
 
@@ -273,7 +272,7 @@ export class DashboardStore {
 
   readonly periodDates = computed(() => {
     const period = this.currentBudgetPeriod();
-    const payDay = this.payDayOfMonth();
+    const payDay = this.#payDayOfMonth();
     return getBudgetPeriodDates(period.month, period.year, payDay);
   });
 
@@ -468,13 +467,6 @@ export class DashboardStore {
 
   // The pointed side of the month, which is what a bank account can be held
   // against: what came in, what went out (savings included), and the report.
-  readonly realizedIncome = computed<number>(() =>
-    BudgetFormulas.calculateRealizedIncome(
-      this.budgetLines(),
-      this.transactions(),
-    ),
-  );
-
   readonly realizedBalance = computed<number>(() =>
     BudgetFormulas.calculateRealizedBalance(
       this.budgetLines(),
@@ -491,7 +483,6 @@ export class DashboardStore {
     ),
   );
 
-  readonly totalIncome = computed<number>(() => this.#metrics().totalIncome);
   readonly totalExpenses = computed<number>(
     () => this.#metrics().totalExpenses,
   );

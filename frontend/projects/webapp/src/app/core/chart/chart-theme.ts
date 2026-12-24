@@ -62,18 +62,6 @@ export function resolveChartAnimation(): false | undefined {
     : undefined;
 }
 
-export function resolveColor(cssValue: string, doc: Document): string {
-  const el = doc.createElement('div');
-  el.style.color = cssValue;
-  el.style.display = 'none';
-  doc.body.appendChild(el);
-  try {
-    return getComputedStyle(el).color;
-  } finally {
-    doc.body.removeChild(el);
-  }
-}
-
 export function resolveColors<K extends string>(
   vars: Record<K, string>,
   doc: Document,

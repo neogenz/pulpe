@@ -29,8 +29,7 @@ import {
   YearCalendar,
 } from '@ui/calendar';
 import { BaseLoading } from '@ui/loading';
-import { filter, firstValueFrom, map, shareReplay, take } from 'rxjs';
-import { MonthsError } from './ui/budget-error';
+import { filter, firstValueFrom, map, take } from 'rxjs';
 import { BudgetListStore } from './budget-list-store';
 import { CreateBudgetDialogComponent } from './create-budget/budget-creation-dialog';
 import {
@@ -47,16 +46,17 @@ import {
 import { LoadingIndicator } from '@core/loading/loading-indicator';
 import { TranslocoService, TranslocoPipe } from '@jsverse/transloco';
 import { UserSettingsStore } from '@core/user-settings';
+import { StateCard } from '@ui/state-card/state-card';
 
 @Component({
   selector: 'pulpe-budget-list',
   imports: [
     MatIconModule,
     MatButtonModule,
+    StateCard,
     MatMenuModule,
     MatTooltipModule,
     BaseLoading,
-    MonthsError,
     MatTabsModule,
     YearCalendar,
     TranslocoPipe,
@@ -171,7 +171,14 @@ import { UserSettingsStore } from '@core/user-settings';
           testId="months-loading"
         />
       } @else if (state.budgets.error()) {
-        <pulpe-months-error (reload)="state.refreshData()" />
+        <pulpe-state-card
+          variant="error"
+          testId="months-error-card"
+          [title]="'budget.loadBudgetsError' | transloco"
+          [message]="'budget.loadBudgetsMessage' | transloco"
+          [actionLabel]="'common.retry' | transloco"
+          (action)="state.refreshData()"
+        />
       } @else {
         <mat-tab-group
           mat-stretch-tabs="false"
@@ -286,10 +293,9 @@ export default class BudgetListPage {
   );
 
   readonly #isHandset = toSignal(
-    this.#breakpointObserver.observe(Breakpoints.Handset).pipe(
-      map((result) => result.matches),
-      shareReplay({ bufferSize: 1, refCount: true }),
-    ),
+    this.#breakpointObserver
+      .observe(Breakpoints.Handset)
+      .pipe(map((result) => result.matches)),
     { initialValue: false },
   );
 
@@ -340,58 +346,50 @@ export default class BudgetListPage {
   }
 
   async openPlanBudgetsDialog(): Promise<void> {
-    try {
-      const dialogRef = this.#dialog.open<
-        PlanBudgetsDialog,
-        PlanBudgetsDialogData,
-        BudgetGenerateResponse
-      >(PlanBudgetsDialog, {
-        ...this.#dialogConfig(),
-        data: { currentPeriod: this.state.currentDate() },
-        autoFocus: 'first-header',
-      });
-      const result = await firstValueFrom(dialogRef.afterClosed());
-      if (!result) return;
+    const dialogRef = this.#dialog.open<
+      PlanBudgetsDialog,
+      PlanBudgetsDialogData,
+      BudgetGenerateResponse
+    >(PlanBudgetsDialog, {
+      ...this.#dialogConfig(),
+      data: { currentPeriod: this.state.currentDate() },
+      autoFocus: 'first-header',
+    });
+    const result = await firstValueFrom(dialogRef.afterClosed());
+    if (!result) return;
 
-      const created = result.data.budgets.length;
-      const skipped = result.data.skippedMonths.length;
-      const messages = [
-        ...(created > 0
-          ? [
-              this.#transloco.translate(
-                created === 1
-                  ? 'budget.planSuccessCreatedOne'
-                  : 'budget.planSuccessCreated',
-                { count: created },
-              ),
-            ]
-          : []),
-        ...(skipped > 0
-          ? [
-              this.#transloco.translate(
-                skipped === 1
-                  ? 'budget.planSuccessSkippedOne'
-                  : 'budget.planSuccessSkipped',
-                { count: skipped },
-              ),
-            ]
-          : []),
-      ];
+    const created = result.data.budgets.length;
+    const skipped = result.data.skippedMonths.length;
+    const messages = [
+      ...(created > 0
+        ? [
+            this.#transloco.translate(
+              created === 1
+                ? 'budget.planSuccessCreatedOne'
+                : 'budget.planSuccessCreated',
+              { count: created },
+            ),
+          ]
+        : []),
+      ...(skipped > 0
+        ? [
+            this.#transloco.translate(
+              skipped === 1
+                ? 'budget.planSuccessSkippedOne'
+                : 'budget.planSuccessSkipped',
+              { count: skipped },
+            ),
+          ]
+        : []),
+    ];
 
-      this.#snackBar.open(
-        messages.join(' · '),
-        this.#transloco.translate('common.close'),
-        {
-          panelClass: ['!bg-primary', '!text-on-primary'],
-        },
-      );
-    } catch (error) {
-      this.#logger.error('Error opening plan budgets dialog', error);
-      this.#snackBar.open(
-        this.#transloco.translate('budget.openDialogError'),
-        this.#transloco.translate('common.close'),
-      );
-    }
+    this.#snackBar.open(
+      messages.join(' · '),
+      this.#transloco.translate('common.close'),
+      {
+        panelClass: ['!bg-primary', '!text-on-primary'],
+      },
+    );
   }
 
   onTabChange(selectedIndex: number): void {
@@ -405,23 +403,15 @@ export default class BudgetListPage {
     month: number,
     year: number,
   ): Promise<void> {
-    try {
-      const dialogConfig = this.#dialogConfig();
-      const dialogRef = this.#dialog.open(CreateBudgetDialogComponent, {
-        ...dialogConfig,
-        data: { month, year },
-      });
+    const dialogConfig = this.#dialogConfig();
+    const dialogRef = this.#dialog.open(CreateBudgetDialogComponent, {
+      ...dialogConfig,
+      data: { month, year },
+    });
 
-      // Store auto-refreshes via cache invalidation when budget is created
-      const result = await firstValueFrom(dialogRef.afterClosed());
-      if (result?.success) this.#showCreatedMonth(result.data.monthYear);
-    } catch (error) {
-      this.#logger.error('Error opening create budget dialog', error);
-      this.#snackBar.open(
-        this.#transloco.translate('budget.openDialogError'),
-        this.#transloco.translate('common.close'),
-      );
-    }
+    // Store auto-refreshes via cache invalidation when budget is created
+    const result = await firstValueFrom(dialogRef.afterClosed());
+    if (result?.success) this.#showCreatedMonth(result.data.monthYear);
   }
 
   async onExportBudgets(): Promise<void> {
@@ -478,24 +468,16 @@ export default class BudgetListPage {
   }
 
   async openSearchDialog(): Promise<void> {
-    try {
-      const dialogRef = this.#dialog.open(SearchTransactionsDialogComponent, {
-        ...this.#dialogConfig(),
-      });
+    const dialogRef = this.#dialog.open(SearchTransactionsDialogComponent, {
+      ...this.#dialogConfig(),
+    });
 
-      const result = await firstValueFrom<TransactionSearchResult | undefined>(
-        dialogRef.afterClosed(),
-      );
+    const result = await firstValueFrom<TransactionSearchResult | undefined>(
+      dialogRef.afterClosed(),
+    );
 
-      if (result) {
-        this.#router.navigate(['/', ROUTES.BUDGET, result.budgetId]);
-      }
-    } catch (error) {
-      this.#logger.error('Error opening search dialog', error);
-      this.#snackBar.open(
-        this.#transloco.translate('budget.openDialogError'),
-        this.#transloco.translate('common.close'),
-      );
+    if (result) {
+      this.#router.navigate(['/', ROUTES.BUDGET, result.budgetId]);
     }
   }
 }

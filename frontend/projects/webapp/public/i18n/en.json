@@ -670,7 +670,6 @@
     "oneTimeTransaction": "Once only",
     "modify": "Edit",
     "reset": "Reset",
-    "openDialogError": "Couldn't open the dialog — try again",
     "searchPlaceholder": "Search by name...",
     "newForecast": "Plan {{ nature }}",
     "editForecast": "Edit the planned item",

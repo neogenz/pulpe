@@ -2,10 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  type ElementRef,
   inject,
   input,
-  viewChild,
 } from '@angular/core';
 import { type FieldTree } from '@angular/forms/signals';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -63,7 +61,6 @@ export type AmountInputMode = 'create' | 'edit';
       >
         <mat-label class="ph-no-capture">{{ label() | transloco }}</mat-label>
         <input
-          #amountInput
           matInput
           type="number"
           inputmode="decimal"
@@ -104,13 +101,6 @@ export class AmountInput {
   readonly originalCurrency = input<SupportedCurrency | null>(null);
   /** Transloco key for the field label. Defaults to the generic amount label. */
   readonly label = input<string>('transactionForm.amountLabel');
-
-  private readonly amountInputRef =
-    viewChild<ElementRef<HTMLInputElement>>('amountInput');
-
-  focus(): void {
-    this.amountInputRef()?.nativeElement?.focus();
-  }
 
   readonly #settings = inject(UserSettingsStore);
 

@@ -670,7 +670,6 @@
     "oneTimeTransaction": "Nur einmal",
     "modify": "Ändern",
     "reset": "Zurücksetzen",
-    "openDialogError": "Der Dialog liess sich nicht öffnen — versuch es nochmal",
     "searchPlaceholder": "Nach Name suchen...",
     "newForecast": "{{ nature }} planen",
     "editForecast": "Planposten ändern",

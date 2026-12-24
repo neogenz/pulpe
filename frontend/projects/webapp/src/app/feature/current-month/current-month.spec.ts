@@ -527,7 +527,6 @@ describe('Dashboard (TestBed)', () => {
         },
       ]),
       realizedBalance: signal(1499.99),
-      realizedIncome: signal(5000),
       realizedExpenses: signal(3380.01),
       rolloverAmount: signal(-120),
       periodDates: signal(getBudgetPeriodDates(4, 2026, 27)),

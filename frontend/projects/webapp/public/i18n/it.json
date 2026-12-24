@@ -670,7 +670,6 @@
     "oneTimeTransaction": "Una volta sola",
     "modify": "Modifica",
     "reset": "Ripristina",
-    "openDialogError": "Non riesco ad aprire la finestra — riprova",
     "searchPlaceholder": "Cerca per nome...",
     "newForecast": "Prevedi {{ nature }}",
     "editForecast": "Modifica la previsione",

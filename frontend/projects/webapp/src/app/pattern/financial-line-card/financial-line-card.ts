@@ -31,15 +31,13 @@ import { RecurrenceLabelPipe } from '@ui/transaction-display';
         <div class="flex items-start justify-between mb-3">
           <div class="flex items-center gap-2.5 min-w-0 flex-1">
             <pulpe-financial-kind-indicator [kind]="kind()" />
-            <ng-content select="[name]">
-              <span
-                class="text-title-medium font-medium truncate ph-no-capture"
-                [class.line-through]="isStriked()"
-                [class.text-on-surface-variant]="isStriked()"
-              >
-                {{ name() }}
-              </span>
-            </ng-content>
+            <span
+              class="text-title-medium font-medium truncate ph-no-capture"
+              [class.line-through]="isStriked()"
+              [class.text-on-surface-variant]="isStriked()"
+            >
+              {{ name() }}
+            </span>
             <ng-content select="[indicators]" />
           </div>
           <ng-content select="[menu]" />
@@ -56,7 +54,6 @@ import { RecurrenceLabelPipe } from '@ui/transaction-display';
               </div>
             </ng-content>
           </div>
-          <ng-content select="[meta]" />
         </div>
 
         <ng-content select="[footer]" />

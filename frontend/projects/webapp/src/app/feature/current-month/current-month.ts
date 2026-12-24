@@ -36,7 +36,6 @@ import {
   FirstTransactionTracker,
   type FirstTransactionSource,
 } from '@core/transaction';
-import { DashboardError } from './components/dashboard-error';
 import type { ReconciliationAdjustment } from '@pattern/reconcile-accounts/reconcile-accounts-dialog';
 import { ReconcileAccountsDialogService } from '@pattern/reconcile-accounts/reconcile-accounts-dialog.service';
 import { AddTransactionDialogService } from './services/add-transaction-dialog.service';
@@ -102,7 +101,6 @@ type UndoableAction =
     MatButtonModule,
     MatIconModule,
     MatTooltipModule,
-    DashboardError,
     BaseLoading,
     StateCard,
     TranslocoPipe,
@@ -441,10 +439,14 @@ type UndoableAction =
              branch below and told the user, flatly, that they had no budget
              this month. That claim was not merely unhelpful: it offers to
              create a budget that already exists. -->
-        <pulpe-dashboard-error
-          [message]="store.loadErrorMessage()"
-          (reload)="store.refreshData()"
+        <pulpe-state-card
+          variant="error"
+          testId="dashboard-error-container"
           data-testid="dashboard-error"
+          [title]="'currentMonth.loadErrorTitle' | transloco"
+          [message]="store.loadErrorMessage()"
+          [actionLabel]="'common.retry' | transloco"
+          (action)="store.refreshData()"
         />
       } @else {
         <pulpe-state-card

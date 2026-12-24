@@ -200,7 +200,7 @@ describe('DashboardStore - Business Scenarios', () => {
   });
 
   describe('User can see their financial situation', () => {
-    it('should compute totalAvailable as totalIncome + rollover', async () => {
+    it('should compute totalAvailable as income + rollover', async () => {
       const budget = createMockBudget({ rollover: 200 });
       const lines = [
         createMockBudgetLine({
@@ -211,7 +211,6 @@ describe('DashboardStore - Business Scenarios', () => {
       ];
       const { store } = await setupWithBudgetAndWait(budget, lines, []);
 
-      expect(store.totalIncome()).toBe(5000);
       expect(store.rolloverAmount()).toBe(200);
       expect(store.totalAvailable()).toBe(5200);
     });
@@ -342,7 +341,6 @@ describe('DashboardStore - Business Scenarios', () => {
         transactions,
       );
 
-      expect(store.realizedIncome()).toBeCloseTo(5000.1, 10);
       expect(store.realizedExpenses()).toBeCloseTo(1800.2, 10);
       expect(store.realizedBalance()).toBeCloseTo(3079.4, 10);
     });
@@ -997,7 +995,7 @@ describe('DashboardStore - Business Scenarios', () => {
       expect(store.budgetLines()[0].checkedAt).toBe('2025-06-10T00:00:00Z');
     });
 
-    it('should be a no-op for items already in pendingChecks (dedup)', async () => {
+    it('should be a no-op for a tap on an item still being checked (dedup)', async () => {
       const budget = createMockBudget();
       const line = createMockBudgetLine({
         id: 'line-dedup',
@@ -1026,7 +1024,7 @@ describe('DashboardStore - Business Scenarios', () => {
       expect(mocks.budgetApi.toggleBudgetLineCheck$).toHaveBeenCalledTimes(1);
     });
 
-    it('should drop checked line from uncheckedForecasts immediately and track it in pendingChecks', async () => {
+    it('should drop checked line from uncheckedForecasts immediately and ignore a second tap', async () => {
       const budget = createMockBudget();
       const lines = [
         createMockBudgetLine({
@@ -1061,11 +1059,13 @@ describe('DashboardStore - Business Scenarios', () => {
       await vi.waitFor(() => {
         expect(store.uncheckedForecasts().length).toBe(1);
         expect(store.uncheckedForecasts()[0].id).toBe('line-b');
-        expect(store.pendingChecks().has('line-a')).toBe(true);
       });
+
+      await store.uncheckBudgetLine('line-a');
+      expect(mocks.budgetApi.toggleBudgetLineCheck$).toHaveBeenCalledTimes(1);
     });
 
-    it('should rollback on API error and remove from pendingChecks', async () => {
+    it('should rollback on API error and accept a new tap', async () => {
       const budget = createMockBudget();
       const line = createMockBudgetLine({
         id: 'line-fail',
@@ -1096,9 +1096,9 @@ describe('DashboardStore - Business Scenarios', () => {
       expect(store.error()).toBeUndefined();
       // Should rollback checkedAt to null
       expect(store.budgetLines()[0].checkedAt).toBeNull();
-      // Should be removed from pendingChecks → reappear in uncheckedForecasts
       expect(store.uncheckedForecasts().length).toBe(1);
-      expect(store.pendingChecks().size).toBe(0);
+      await store.checkBudgetLine('line-fail');
+      expect(mocks.budgetApi.toggleBudgetLineCheck$).toHaveBeenCalledTimes(2);
     });
 
     it('should handle two rapid calls for different items independently', async () => {
@@ -1141,10 +1141,9 @@ describe('DashboardStore - Business Scenarios', () => {
       expect(store.budgetLines()[1].checkedAt).not.toBeNull();
       // Lines drop from uncheckedForecasts immediately (component owns exit animation)
       expect(store.uncheckedForecasts().length).toBe(0);
-      // Pending cleared atomically by mutation onSuccess
-      await vi.waitFor(() => {
-        expect(store.pendingChecks().size).toBe(0);
-      });
+      // Pending cleared by mutation onSuccess: a new tap goes through
+      await store.uncheckBudgetLine('line-x');
+      expect(mocks.budgetApi.toggleBudgetLineCheck$).toHaveBeenCalledTimes(3);
     });
 
     it('should not leak pending entries when SWR refetch fires during mutation (PUL-148)', async () => {
@@ -1174,11 +1173,11 @@ describe('DashboardStore - Business Scenarios', () => {
 
       // 1. Click — onMutate adds pending + optimistic checkedAt
       store.checkBudgetLine('line-a');
-      await vi.waitFor(() => {
-        expect(store.pendingChecks().has('line-a')).toBe(true);
-      });
 
       // Verify optimistic state is set
+      await vi.waitFor(() => {
+        expect(store.budgetLines()[0].checkedAt).not.toBeNull();
+      });
       expect(store.budgetLines()[0].checkedAt).not.toBeNull();
       expect(store.uncheckedForecasts().some((l) => l.id === 'line-a')).toBe(
         false,
@@ -1197,10 +1196,9 @@ describe('DashboardStore - Business Scenarios', () => {
         expect(mocks.budgetApi.getDashboardData$).toHaveBeenCalledTimes(2);
       });
 
-      // Verify pending survived the refetch
-      await vi.waitFor(() => {
-        expect(store.pendingChecks().has('line-a')).toBe(true);
-      });
+      // Verify pending survived the refetch: a second tap is still ignored
+      await store.checkBudgetLine('line-a');
+      expect(mocks.budgetApi.toggleBudgetLineCheck$).toHaveBeenCalledTimes(1);
 
       // 3. Mutation resolves successfully (server saved the toggle)
       toggleSubject.next({
@@ -1210,9 +1208,15 @@ describe('DashboardStore - Business Scenarios', () => {
 
       // 4. Pending must be cleared — PRE-FIX leaks because effect re-run
       //    cancelled the prior 500ms timer and confirmed was empty after refetch
+      mocks.budgetApi.toggleBudgetLineCheck$.mockReturnValue(
+        of({ success: true, data: lineA }),
+      );
       await vi.waitFor(
-        () => {
-          expect(store.pendingChecks().size).toBe(0);
+        async () => {
+          await store.checkBudgetLine('line-a');
+          expect(mocks.budgetApi.toggleBudgetLineCheck$).toHaveBeenCalledTimes(
+            2,
+          );
         },
         { timeout: 1500 },
       );
@@ -1263,7 +1267,8 @@ describe('DashboardStore - Business Scenarios', () => {
 
       expect(refusal).not.toBeNull();
       expect(store.budgetLines()[0].checkedAt).toBe('2025-06-15T12:00:00Z');
-      expect(store.pendingChecks().size).toBe(0);
+      await store.uncheckBudgetLine('line-undo-fail');
+      expect(budgetApi.toggleBudgetLineCheck$).toHaveBeenCalledTimes(2);
     });
 
     it('should report failure rather than silence when there is nothing to undo', async () => {
@@ -1944,7 +1949,6 @@ describe('DashboardStore - Business Scenarios', () => {
       expect(store.transactions()).toEqual([]);
       expect(store.budgetLines()).toEqual([]);
       expect(store.rolloverAmount()).toBe(0);
-      expect(store.totalIncome()).toBe(0);
       expect(store.totalExpenses()).toBe(0);
       expect(store.remaining()).toBe(0);
     });

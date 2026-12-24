@@ -71,16 +71,6 @@ import { BudgetActionMenu } from '../budget-action-menu';
       (keydown.enter)="viewTransactions.emit(item())"
       (keydown.space)="viewTransactions.emit(item())"
     >
-      <ng-container ngProjectAs="[name]">
-        <span
-          class="text-title-medium font-medium truncate ph-no-capture"
-          [class.line-through]="item().data.checkedAt"
-          [class.text-on-surface-variant]="item().data.checkedAt"
-        >
-          {{ item().metadata.displayName }}
-        </span>
-      </ng-container>
-
       @if (
         item().metadata.isPropagationLocked ||
         item().metadata.isSpread ||
