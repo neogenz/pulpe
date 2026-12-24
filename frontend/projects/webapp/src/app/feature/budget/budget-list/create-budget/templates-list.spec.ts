@@ -1,34 +1,9 @@
-import {
-  Component,
-  EventEmitter,
-  Input,
-  NO_ERRORS_SCHEMA,
-  Output,
-  provideZonelessChangeDetection,
-} from '@angular/core';
+import { provideZonelessChangeDetection } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { ReactiveFormsModule } from '@angular/forms';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { type BudgetTemplate } from 'pulpe-shared';
 import { TemplatesList } from './templates-list';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-
-// Mock component for testing without template rendering issues
-@Component({
-  selector: 'pulpe-template-list-item',
-  template: '<div data-testid="mock-template-item">Mock Template Item</div>',
-})
-class MockTemplateListItem {
-  @Input() template: BudgetTemplate | null = null;
-  @Input() isSelected = false;
-  @Input() totalIncome = 0;
-  @Input() totalExpenses = 0;
-  @Input() remainingLivingAllowance = 0;
-  @Input() loading = false;
-
-  @Output() selectTemplate = new EventEmitter<string>();
-  @Output() showDetails = new EventEmitter<BudgetTemplate>();
-}
 
 describe('TemplatesList', () => {
   let component: TemplatesList;
@@ -47,25 +22,22 @@ describe('TemplatesList', () => {
     ...overrides,
   });
 
+  const viewModelOf = (overrides: Partial<BudgetTemplate> = {}) => ({
+    template: createTestTemplate(overrides),
+    income: 0,
+    expenses: 0,
+    netBalance: 0,
+    loading: false,
+  });
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [
-        TemplatesList,
-        MockTemplateListItem,
-        NoopAnimationsModule,
-        ReactiveFormsModule,
-      ],
+      imports: [NoopAnimationsModule],
       providers: [
         provideZonelessChangeDetection(),
         ...provideTranslocoForTest(),
       ],
-      schemas: [NO_ERRORS_SCHEMA],
-    })
-      .overrideComponent(TemplatesList, {
-        remove: { imports: [] },
-        add: { imports: [MockTemplateListItem] },
-      })
-      .compileComponents();
+    }).compileComponents();
 
     fixture = TestBed.createComponent(TemplatesList);
     component = fixture.componentInstance;
@@ -83,21 +55,26 @@ describe('TemplatesList', () => {
       expect(component.isLoading()).toBe(false);
       expect(component.hasError()).toBe(false);
     });
-
-    it('should initialize search control', () => {
-      expect(component.searchControl.value).toBe('');
-      expect(component.searchTerm()).toBe('');
-    });
   });
 
   describe('Template Filtering', () => {
-    it('should handle filtering logic correctly', () => {
-      // Test that the computed signal works with empty templates (default state)
-      expect(component.filteredTemplates()).toEqual([]);
+    it('should keep the templates whose name or description matches, once typing pauses', async () => {
+      fixture.componentRef.setInput('templates', [
+        viewModelOf({ id: 'a', name: 'Été', description: 'Vacances' }),
+        viewModelOf({ id: 'b', name: 'Hiver', description: 'Chauffage' }),
+      ]);
+      const search: HTMLInputElement = fixture.nativeElement.querySelector(
+        'pulpe-search-bar input',
+      );
+      search.value = ' VACANCES ';
+      search.dispatchEvent(new Event('input'));
 
-      // Test that search control works
-      component.searchControl.setValue('test search');
-      expect(component.searchControl.value).toBe('test search');
+      expect(component.filteredTemplates()).toHaveLength(2);
+      await vi.waitFor(() =>
+        expect(
+          component.filteredTemplates().map(({ template }) => template.id),
+        ).toEqual(['a']),
+      );
     });
 
     it('should handle empty template list', () => {
@@ -145,35 +122,13 @@ describe('TemplatesList', () => {
         component.templateDetailsRequested,
         'emit',
       );
-      const template = createTestTemplate();
-      const templateViewModel = {
-        template,
-        income: 0,
-        expenses: 0,
-        savings: 0,
-        netBalance: 0,
-        loading: false,
-      };
+      const templateViewModel = viewModelOf();
 
       component.onShowDetails(templateViewModel);
 
       expect(templateDetailsRequestedSpy).toHaveBeenCalledWith(
         templateViewModel,
       );
-    });
-  });
-
-  describe('Search Functionality', () => {
-    it('should initialize search control', () => {
-      expect(component.searchControl.value).toBe('');
-      expect(component.searchTerm()).toBe('');
-    });
-
-    it('should update search control value', () => {
-      const testValue = 'test search';
-      component.searchControl.setValue(testValue);
-
-      expect(component.searchControl.value).toBe(testValue);
     });
   });
 });

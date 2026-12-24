@@ -1,11 +1,9 @@
-import { Component, input, output, computed } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { FormControl } from '@angular/forms';
+import { Component, computed, input, output, signal } from '@angular/core';
+import { debounce, form, FormField } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { startWith, debounceTime, map } from 'rxjs';
 import type { SupportedCurrency } from 'pulpe-shared';
 import { TemplateListItem } from './template-list-item';
 import { type TemplateViewModel } from './template-view-model';
@@ -15,6 +13,7 @@ import { SearchBar } from '@ui/search-bar';
 @Component({
   selector: 'pulpe-templates-list',
   imports: [
+    FormField,
     MatIconModule,
     MatButtonModule,
     MatRadioModule,
@@ -28,8 +27,7 @@ import { SearchBar } from '@ui/search-bar';
     <pulpe-search-bar
       class="mb-2 md:mb-4 [&>div]:bg-surface-container-highest"
       [placeholder]="'template.searchLabel' | transloco"
-      [value]="searchControl.value"
-      (valueChange)="searchControl.setValue($event)"
+      [formField]="searchForm.query"
     />
 
     <!-- Templates List -->
@@ -122,14 +120,11 @@ export class TemplatesList {
   readonly retryRequested = output<void>();
 
   // Local search state
-  readonly searchControl = new FormControl('', { nonNullable: true });
-  readonly searchTerm = toSignal(
-    this.searchControl.valueChanges.pipe(
-      startWith(''),
-      debounceTime(300),
-      map((term) => term.toLowerCase().trim()),
-    ),
-    { initialValue: '' },
+  protected readonly searchForm = form(signal({ query: '' }), (path) =>
+    debounce(path.query, 300),
+  );
+  readonly searchTerm = computed(() =>
+    this.searchForm.query().value().toLowerCase().trim(),
   );
 
   // Filtered templates based on search
