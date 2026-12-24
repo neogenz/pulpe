@@ -1,5 +1,4 @@
 import {
-  type Transaction,
   type TransactionCreate,
   transactionCreateSchema,
   transactionExistsResponseSchema,
@@ -17,34 +16,39 @@ import { ENDPOINTS } from "@/core/api/endpoints";
  * would refuse is refused here first — with the same message, and without a
  * round trip.
  */
-export function createTransaction(
-  payload: TransactionCreate,
-): Promise<Transaction> {
-  return api
-    .post<
-      { data: Transaction },
-      TransactionCreate
-    >(ENDPOINTS.transactions, payload, transactionResponseSchema, transactionCreateSchema)
-    .then((response) => response.data);
+export async function createTransaction(payload: TransactionCreate) {
+  return (
+    await api.post(
+      ENDPOINTS.transactions,
+      payload,
+      transactionResponseSchema,
+      transactionCreateSchema,
+    )
+  ).data;
 }
 
 /** Confirms the row behind a client-chosen id after an uncertain write. */
-export function fetchTransaction(transactionId: string): Promise<Transaction> {
-  return api
-    .get(ENDPOINTS.transaction(transactionId), transactionResponseSchema)
-    .then((response) => response.data);
+export async function fetchTransaction(transactionId: string) {
+  return (
+    await api.get(
+      ENDPOINTS.transaction(transactionId),
+      transactionResponseSchema,
+    )
+  ).data;
 }
 
-export function updateTransaction(input: {
+export async function updateTransaction(input: {
   id: string;
   changes: TransactionUpdate;
-}): Promise<Transaction> {
-  return api
-    .patch<
-      { data: Transaction },
-      TransactionUpdate
-    >(ENDPOINTS.transaction(input.id), input.changes, transactionResponseSchema, transactionUpdateSchema)
-    .then((response) => response.data);
+}) {
+  return (
+    await api.patch(
+      ENDPOINTS.transaction(input.id),
+      input.changes,
+      transactionResponseSchema,
+      transactionUpdateSchema,
+    )
+  ).data;
 }
 
 export function deleteTransaction(transactionId: string): Promise<void> {
@@ -66,8 +70,8 @@ export function postponeTransaction(transactionId: string): Promise<void> {
 }
 
 /** Whether the account has recorded a movement in any budget (PUL-306). */
-export function fetchHasTransaction(): Promise<boolean> {
-  return api
-    .get(ENDPOINTS.transactionsExists, transactionExistsResponseSchema)
-    .then((response) => response.hasTransaction);
+export async function fetchHasTransaction() {
+  return (
+    await api.get(ENDPOINTS.transactionsExists, transactionExistsResponseSchema)
+  ).hasTransaction;
 }

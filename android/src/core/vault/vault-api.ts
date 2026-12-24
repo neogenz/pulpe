@@ -1,13 +1,4 @@
 import {
-  type EncryptionChangePinRequest,
-  type EncryptionChangePinResponse,
-  type EncryptionRecoverRequest,
-  type EncryptionRecoverResponse,
-  type EncryptionSaltResponse,
-  type EncryptionSetupRecoveryResponse,
-  type EncryptionValidateKeyRequest,
-  type EncryptionVaultStatusResponse,
-  type EncryptionVerifyRecoveryKeyRequest,
   encryptionChangePinRequestSchema,
   encryptionChangePinResponseSchema,
   encryptionRecoverRequestSchema,
@@ -28,7 +19,7 @@ import { ENDPOINTS } from "@/core/api/endpoints";
  * before the vault is unlocked: none of them reads an encrypted column.
  */
 
-export function fetchVaultStatus(): Promise<EncryptionVaultStatusResponse> {
+export function fetchVaultStatus() {
   return api.get(
     ENDPOINTS.encryptionVaultStatus,
     encryptionVaultStatusResponseSchema,
@@ -36,7 +27,7 @@ export function fetchVaultStatus(): Promise<EncryptionVaultStatusResponse> {
 }
 
 /** Carries the salt and iteration count the PIN must be stretched with. */
-export function fetchSalt(): Promise<EncryptionSaltResponse> {
+export function fetchSalt() {
   return api.get(ENDPOINTS.encryptionSalt, encryptionSaltResponseSchema);
 }
 
@@ -46,7 +37,7 @@ export function fetchSalt(): Promise<EncryptionSaltResponse> {
  * that was never set up.
  */
 export function validateClientKey(clientKeyHex: string): Promise<void> {
-  return api.postVoid<EncryptionValidateKeyRequest>(
+  return api.postVoid(
     ENDPOINTS.encryptionValidateKey,
     { clientKey: clientKeyHex },
     encryptionValidateKeyRequestSchema,
@@ -54,14 +45,14 @@ export function validateClientKey(clientKeyHex: string): Promise<void> {
 }
 
 export function verifyRecoveryKey(recoveryKey: string): Promise<void> {
-  return api.postVoid<EncryptionVerifyRecoveryKeyRequest>(
+  return api.postVoid(
     ENDPOINTS.encryptionVerifyRecoveryKey,
     { recoveryKey },
     encryptionVerifyRecoveryKeyRequestSchema,
   );
 }
 
-export function setupRecoveryKey(): Promise<EncryptionSetupRecoveryResponse> {
+export function setupRecoveryKey() {
   return api.post(
     ENDPOINTS.encryptionSetupRecovery,
     {},
@@ -69,7 +60,7 @@ export function setupRecoveryKey(): Promise<EncryptionSetupRecoveryResponse> {
   );
 }
 
-export function regenerateRecoveryKey(): Promise<EncryptionSetupRecoveryResponse> {
+export function regenerateRecoveryKey() {
   return api.post(
     ENDPOINTS.encryptionRegenerateRecovery,
     {},
@@ -78,11 +69,8 @@ export function regenerateRecoveryKey(): Promise<EncryptionSetupRecoveryResponse
 }
 
 /** Rewraps the vault under a freshly derived key after a forgotten PIN. */
-export function recoverVault(
-  recoveryKey: string,
-  newClientKeyHex: string,
-): Promise<EncryptionRecoverResponse> {
-  return api.post<EncryptionRecoverResponse, EncryptionRecoverRequest>(
+export function recoverVault(recoveryKey: string, newClientKeyHex: string) {
+  return api.post(
     ENDPOINTS.encryptionRecover,
     { recoveryKey, newClientKey: newClientKeyHex },
     encryptionRecoverResponseSchema,
@@ -90,11 +78,8 @@ export function recoverVault(
   );
 }
 
-export function changePin(
-  oldClientKeyHex: string,
-  newClientKeyHex: string,
-): Promise<EncryptionChangePinResponse> {
-  return api.post<EncryptionChangePinResponse, EncryptionChangePinRequest>(
+export function changePin(oldClientKeyHex: string, newClientKeyHex: string) {
+  return api.post(
     ENDPOINTS.encryptionChangePin,
     { oldClientKey: oldClientKeyHex, newClientKey: newClientKeyHex },
     encryptionChangePinResponseSchema,

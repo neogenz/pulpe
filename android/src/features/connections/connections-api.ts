@@ -1,6 +1,4 @@
 import {
-  type McpActivity,
-  type McpConnection,
   mcpActivityListResponseSchema,
   mcpConnectionListResponseSchema,
 } from "pulpe-shared";
@@ -11,18 +9,22 @@ import { ENDPOINTS } from "@/core/api/endpoints";
 /** The most recent writes shown on a connection, as on iOS. */
 const ACTIVITY_LIMIT = 50;
 
-export function fetchConnections(): Promise<McpConnection[]> {
-  return api
-    .get(ENDPOINTS.mcpConnections, mcpConnectionListResponseSchema)
-    .then((response) => response.data);
+export async function fetchConnections() {
+  return (
+    await api.get(ENDPOINTS.mcpConnections, mcpConnectionListResponseSchema)
+  ).data;
 }
 
-export function fetchConnectionActivity(id: string): Promise<McpActivity[]> {
-  return api
-    .get(ENDPOINTS.mcpConnectionActivity(id), mcpActivityListResponseSchema, {
-      limit: ACTIVITY_LIMIT,
-    })
-    .then((response) => response.data);
+export async function fetchConnectionActivity(id: string) {
+  return (
+    await api.get(
+      ENDPOINTS.mcpConnectionActivity(id),
+      mcpActivityListResponseSchema,
+      {
+        limit: ACTIVITY_LIMIT,
+      },
+    )
+  ).data;
 }
 
 /** Cuts the agent's access; it can only come back through a new authorization. */

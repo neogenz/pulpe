@@ -1,12 +1,9 @@
 import {
-  type SavingsGoal,
   type SavingsGoalCreate,
   savingsGoalCreateSchema,
   type SavingsGoalDeletionCommand,
   savingsGoalDeletionCommandSchema,
-  type SavingsGoalDeletionImpact,
   savingsGoalDeletionImpactResponseSchema,
-  type SavingsGoalFutureLine,
   savingsGoalFutureLinesResponseSchema,
   type SavingsGoalGenerationStop,
   savingsGoalGenerationStopSchema,
@@ -16,30 +13,26 @@ import {
   savingsGoalPlanApplyResponseSchema,
   type SavingsGoalPlanApplyResponse,
   savingsGoalPlanApplySchema,
-  type SavingsGoalProgress,
   savingsGoalProgressResponseSchema,
   savingsGoalResponseSchema,
   type SavingsGoalUpdate,
   savingsGoalUpdateSchema,
-  type SavingsGoalWithdrawalOption,
   savingsGoalWithdrawalOptionsResponseSchema,
-  type SavingsGoalWithdrawalsResponse,
   savingsGoalWithdrawalsResponseSchema,
 } from "pulpe-shared";
 
 import { api } from "@/core/api/api";
 import { ENDPOINTS } from "@/core/api/endpoints";
 
-export function fetchSavingsGoals(): Promise<SavingsGoal[]> {
-  return api
-    .get(ENDPOINTS.savingsGoals, savingsGoalListResponseSchema)
-    .then((response) => response.data);
+export async function fetchSavingsGoals() {
+  return (await api.get(ENDPOINTS.savingsGoals, savingsGoalListResponseSchema))
+    .data;
 }
 
-export function fetchSavingsGoal(goalId: string): Promise<SavingsGoal> {
-  return api
-    .get(ENDPOINTS.savingsGoal(goalId), savingsGoalResponseSchema)
-    .then((response) => response.data);
+export async function fetchSavingsGoal(goalId: string) {
+  return (
+    await api.get(ENDPOINTS.savingsGoal(goalId), savingsGoalResponseSchema)
+  ).data;
 }
 
 /**
@@ -47,15 +40,13 @@ export function fetchSavingsGoal(goalId: string): Promise<SavingsGoal> {
  * projection — is computed server-side from the linked lines, so the client
  * never has to know which budgets fund it.
  */
-export function fetchSavingsGoalProgress(
-  goalId: string,
-): Promise<SavingsGoalProgress> {
-  return api
-    .get(
+export async function fetchSavingsGoalProgress(goalId: string) {
+  return (
+    await api.get(
       ENDPOINTS.savingsGoalProgress(goalId),
       savingsGoalProgressResponseSchema,
     )
-    .then((response) => response.data);
+  ).data;
 }
 
 /**
@@ -63,9 +54,7 @@ export function fetchSavingsGoalProgress(
  * what was *announced* and not yet taken out lives in `planned` and `planOnly`,
  * and a screen that dropped them would show money leaving with no warning.
  */
-export function fetchSavingsGoalWithdrawals(
-  goalId: string,
-): Promise<SavingsGoalWithdrawalsResponse> {
+export function fetchSavingsGoalWithdrawals(goalId: string) {
   return api.get(
     ENDPOINTS.savingsGoalWithdrawals(goalId),
     savingsGoalWithdrawalsResponseSchema,
@@ -77,26 +66,22 @@ export function fetchSavingsGoalWithdrawals(
  * rather than the goals list: only this one carries balances, and the server
  * has already dropped the empty ones.
  */
-export function fetchSavingsGoalWithdrawalOptions(): Promise<
-  SavingsGoalWithdrawalOption[]
-> {
-  return api
-    .get(
+export async function fetchSavingsGoalWithdrawalOptions() {
+  return (
+    await api.get(
       ENDPOINTS.savingsGoalWithdrawalOptions,
       savingsGoalWithdrawalOptionsResponseSchema,
     )
-    .then((response) => response.data);
+  ).data;
 }
 
-export function fetchSavingsGoalFutureLines(
-  goalId: string,
-): Promise<SavingsGoalFutureLine[]> {
-  return api
-    .get(
+export async function fetchSavingsGoalFutureLines(goalId: string) {
+  return (
+    await api.get(
       ENDPOINTS.savingsGoalFutureLines(goalId),
       savingsGoalFutureLinesResponseSchema,
     )
-    .then((response) => response.data);
+  ).data;
 }
 
 /**
@@ -104,38 +89,38 @@ export function fetchSavingsGoalFutureLines(
  * can have forecasts spread over months of budgets, and the user is entitled to
  * see them before deciding what happens to them.
  */
-export function fetchSavingsGoalDeletionImpact(
-  goalId: string,
-): Promise<SavingsGoalDeletionImpact> {
-  return api
-    .get(
+export async function fetchSavingsGoalDeletionImpact(goalId: string) {
+  return (
+    await api.get(
       ENDPOINTS.savingsGoalDeletionImpact(goalId),
       savingsGoalDeletionImpactResponseSchema,
     )
-    .then((response) => response.data);
+  ).data;
 }
 
-export function createSavingsGoal(
-  payload: SavingsGoalCreate,
-): Promise<SavingsGoal> {
-  return api
-    .post<
-      { data: SavingsGoal },
-      SavingsGoalCreate
-    >(ENDPOINTS.savingsGoals, payload, savingsGoalResponseSchema, savingsGoalCreateSchema)
-    .then((response) => response.data);
+export async function createSavingsGoal(payload: SavingsGoalCreate) {
+  return (
+    await api.post(
+      ENDPOINTS.savingsGoals,
+      payload,
+      savingsGoalResponseSchema,
+      savingsGoalCreateSchema,
+    )
+  ).data;
 }
 
-export function updateSavingsGoal(input: {
+export async function updateSavingsGoal(input: {
   goalId: string;
   changes: SavingsGoalUpdate;
-}): Promise<SavingsGoal> {
-  return api
-    .patch<
-      { data: SavingsGoal },
-      SavingsGoalUpdate
-    >(ENDPOINTS.savingsGoal(input.goalId), input.changes, savingsGoalResponseSchema, savingsGoalUpdateSchema)
-    .then((response) => response.data);
+}) {
+  return (
+    await api.patch(
+      ENDPOINTS.savingsGoal(input.goalId),
+      input.changes,
+      savingsGoalResponseSchema,
+      savingsGoalUpdateSchema,
+    )
+  ).data;
 }
 
 /**
@@ -174,14 +159,16 @@ export function applySavingsGoalPlan(input: {
  * months: keep them, unlinked, or take them out. Never applied automatically —
  * the money is reserved on budgets the user may still be counting on.
  */
-export function stopSavingsGoalGeneration(input: {
+export async function stopSavingsGoalGeneration(input: {
   goalId: string;
   decision: SavingsGoalGenerationStop;
-}): Promise<number> {
-  return api
-    .post<
-      { data: { affectedCount: number } },
-      SavingsGoalGenerationStop
-    >(ENDPOINTS.savingsGoalGenerationStop(input.goalId), input.decision, savingsGoalGenerationStopResponseSchema, savingsGoalGenerationStopSchema)
-    .then((response) => response.data.affectedCount);
+}) {
+  return (
+    await api.post(
+      ENDPOINTS.savingsGoalGenerationStop(input.goalId),
+      input.decision,
+      savingsGoalGenerationStopResponseSchema,
+      savingsGoalGenerationStopSchema,
+    )
+  ).data.affectedCount;
 }
