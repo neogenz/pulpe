@@ -3,10 +3,7 @@ import { inject, Service } from '@angular/core';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslocoService } from '@jsverse/transloco';
-import {
-  ConfirmationDialog,
-  type ConfirmationDialogData,
-} from '@ui/dialogs/confirmation-dialog';
+import { confirm } from '@ui/dialogs/confirmation-dialog';
 import { firstValueFrom } from 'rxjs';
 import { AddTransactionBottomSheet } from '../components/add-transaction-bottom-sheet';
 import { AddTransactionDialog } from '../components/add-transaction-dialog';
@@ -75,24 +72,20 @@ export class AddTransactionDialogService {
    * réussie, se rattrape pendant six secondes.
    */
   async confirmDiscard(): Promise<boolean> {
-    const dialogRef = this.#dialog.open(ConfirmationDialog, {
-      data: {
-        title: this.#transloco.translate(
-          'currentMonth.addTransactionDiscardTitle',
-        ),
-        message: this.#transloco.translate(
-          'currentMonth.addTransactionDiscardMessage',
-        ),
-        confirmText: this.#transloco.translate(
-          'currentMonth.addTransactionDiscardConfirm',
-        ),
-        cancelText: this.#transloco.translate(
-          'currentMonth.addTransactionDiscardCancel',
-        ),
-        confirmColor: 'warn',
-      } satisfies ConfirmationDialogData,
-      width: '400px',
+    return confirm(this.#dialog, {
+      title: this.#transloco.translate(
+        'currentMonth.addTransactionDiscardTitle',
+      ),
+      message: this.#transloco.translate(
+        'currentMonth.addTransactionDiscardMessage',
+      ),
+      confirmText: this.#transloco.translate(
+        'currentMonth.addTransactionDiscardConfirm',
+      ),
+      cancelText: this.#transloco.translate(
+        'currentMonth.addTransactionDiscardCancel',
+      ),
+      confirmColor: 'warn',
     });
-    return (await firstValueFrom(dialogRef.afterClosed())) === true;
   }
 }

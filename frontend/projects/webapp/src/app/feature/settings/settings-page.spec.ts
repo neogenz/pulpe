@@ -41,7 +41,6 @@ import { ROUTES } from '@core/routing';
 
 import { ConfirmationDialog } from '@ui/dialogs/confirmation-dialog';
 import SettingsPage from './settings-page';
-import { SettingsDialogService } from './settings-dialog.service';
 
 describe('SettingsPage', () => {
   let fixture: ComponentFixture<SettingsPage>;
@@ -129,7 +128,6 @@ describe('SettingsPage', () => {
         provideAnimationsAsync(),
         provideRouter([]),
         ...provideTranslocoForTest(),
-        SettingsDialogService,
         { provide: UserSettingsStore, useValue: mockUserSettingsStore },
         { provide: PostHogService, useValue: mockPostHog },
         {
@@ -628,7 +626,6 @@ describe('SettingsPage left with the browser Back button', () => {
             { path: ROUTES.DASHBOARD, component: DashboardStub },
             {
               path: ROUTES.SETTINGS,
-              providers: [SettingsDialogService],
               component: SettingsPage,
             },
           ],

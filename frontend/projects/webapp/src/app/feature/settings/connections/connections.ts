@@ -2,12 +2,8 @@ import { Component, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Toasts } from '@core/toasts/toasts';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { firstValueFrom } from 'rxjs';
 import type { McpConnection } from 'pulpe-shared';
-import {
-  ConfirmationDialog,
-  type ConfirmationDialogData,
-} from '@ui/dialogs/confirmation-dialog';
+import { confirm } from '@ui/dialogs/confirmation-dialog';
 import { BaseLoading } from '@ui/loading';
 import { StateCard } from '@ui/state-card/state-card';
 import { ConnectionsStore } from './connections-store';
@@ -112,22 +108,17 @@ export default class Connections {
     this.store.loadActivity(connectionId, limit);
 
   protected async onRevoke(connection: McpConnection): Promise<void> {
-    const dialogRef = this.#dialog.open(ConfirmationDialog, {
-      data: {
-        title: this.#transloco.translate('settings.connections.revokeTitle', {
-          client: connection.clientName,
-        }),
-        message: this.#transloco.translate(
-          'settings.connections.revokeMessage',
-          { client: connection.clientName },
-        ),
-        confirmText: this.#transloco.translate('settings.connections.revoke'),
-        cancelText: this.#transloco.translate('common.cancel'),
-        confirmColor: 'warn',
-      } satisfies ConfirmationDialogData,
-      width: '400px',
+    const confirmed = await confirm(this.#dialog, {
+      title: this.#transloco.translate('settings.connections.revokeTitle', {
+        client: connection.clientName,
+      }),
+      message: this.#transloco.translate('settings.connections.revokeMessage', {
+        client: connection.clientName,
+      }),
+      confirmText: this.#transloco.translate('settings.connections.revoke'),
+      confirmColor: 'warn',
     });
-    if ((await firstValueFrom(dialogRef.afterClosed())) !== true) return;
+    if (!confirmed) return;
 
     const outcome = await this.store.revoke(connection.id).then(
       () => 'settings.connections.revokeSuccess',

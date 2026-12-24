@@ -11,6 +11,7 @@ import {
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { of } from 'rxjs';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { By } from '@angular/platform-browser';
 import { TranslocoService } from '@jsverse/transloco';
@@ -22,7 +23,6 @@ import { TagStore } from '@core/tag';
 import { BaseLoading } from '@ui/loading';
 import { StateCard } from '@ui/state-card/state-card';
 import { TagNameDialog } from './components/tag-name-dialog';
-import { SettingsDialogService } from './settings-dialog.service';
 import TagsSettingsPage from './tags-settings-page';
 
 @Component({
@@ -84,7 +84,6 @@ describe('TagsSettingsPage', () => {
     deleteTag: ReturnType<typeof vi.fn>;
   };
   const dialog = { open: vi.fn() };
-  const dialogs = { confirmTagDeletion: vi.fn() };
   const snackBar = { open: vi.fn() };
 
   beforeEach(() => {
@@ -124,7 +123,6 @@ describe('TagsSettingsPage', () => {
         ...provideTranslocoForTest(),
         { provide: TagStore, useValue: store },
         { provide: MatDialog, useValue: dialog },
-        { provide: SettingsDialogService, useValue: dialogs },
         { provide: MatSnackBar, useValue: snackBar },
       ],
     })
@@ -257,11 +255,14 @@ describe('TagsSettingsPage', () => {
 
   it('deletes nothing when the confirmation is cancelled', async () => {
     const { fixture } = await render('resolved', tags);
-    dialogs.confirmTagDeletion.mockResolvedValue(false);
+    dialog.open.mockReturnValue({ afterClosed: () => of(false) });
 
     await openMenuAction(fixture, 'delete-tag-action');
 
-    expect(dialogs.confirmTagDeletion).toHaveBeenCalledWith('Assurance');
+    const { data } = dialog.open.mock.calls[0][1];
+    expect(data.message).toContain('« Assurance »');
+    expect(data.message).not.toMatch(/\d/);
+    expect(data.confirmColor).toBe('warn');
     expect(store.deleteTag).not.toHaveBeenCalled();
   });
 
@@ -280,7 +281,7 @@ describe('TagsSettingsPage', () => {
     'deletes after confirmation and reports %s',
     async (_, deletion, message, look) => {
       const { fixture } = await render('resolved', tags);
-      dialogs.confirmTagDeletion.mockResolvedValue(true);
+      dialog.open.mockReturnValue({ afterClosed: () => of(true) });
       store.deleteTag.mockImplementation(deletion);
 
       await openMenuAction(fixture, 'delete-tag-action');

@@ -22,7 +22,7 @@ import {
 import { UserSettingsStore } from '@core/user-settings';
 import { AppCurrencyPipe } from '@core/currency';
 import { Amount } from '@ui/amount/amount';
-import { ConfirmationDialog } from '@ui/dialogs/confirmation-dialog';
+import { confirm } from '@ui/dialogs/confirmation-dialog';
 import { FinancialPills } from '@ui/financial-pills/financial-pills';
 import { BaseLoading } from '@ui/loading';
 import { StateCard } from '@ui/state-card/state-card';
@@ -373,18 +373,12 @@ export default class TemplateDetail implements OnInit {
       .find((l) => l.id === lineId);
     if (!line) return;
 
-    const dialogRef = this.#dialog.open(ConfirmationDialog, {
-      data: {
-        title: this.#transloco.translate('template.deleteLineTitle'),
-        message: this.#transloco.translate('template.deleteLineConfirm'),
-        confirmText: this.#transloco.translate('common.delete'),
-        cancelText: this.#transloco.translate('common.cancel'),
-        confirmColor: 'warn' as const,
-      },
-      width: '400px',
+    const confirmed = await confirm(this.#dialog, {
+      title: this.#transloco.translate('template.deleteLineTitle'),
+      message: this.#transloco.translate('template.deleteLineConfirm'),
+      confirmText: this.#transloco.translate('common.delete'),
+      confirmColor: 'warn',
     });
-
-    const confirmed = await firstValueFrom(dialogRef.afterClosed());
     if (!confirmed) return;
 
     const propagate = await this.#resolvePropagation(templateId);

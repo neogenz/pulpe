@@ -2,10 +2,13 @@ import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
+  type MatDialog,
+  type MatDialogConfig,
   MatDialogModule,
   MatDialogRef,
 } from '@angular/material/dialog';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { firstValueFrom } from 'rxjs';
 
 export interface ConfirmationDialogData {
   title: string;
@@ -63,4 +66,18 @@ export class ConfirmationDialog {
   protected onCancel(): void {
     this.#dialogRef.close(false);
   }
+}
+
+/** True only on the confirm button: Escape and a click outside mean no. */
+export async function confirm(
+  dialog: MatDialog,
+  data: ConfirmationDialogData,
+  config?: Omit<MatDialogConfig, 'data'>,
+): Promise<boolean> {
+  const dialogRef = dialog.open(ConfirmationDialog, {
+    width: '400px',
+    ...config,
+    data,
+  });
+  return (await firstValueFrom(dialogRef.afterClosed())) === true;
 }

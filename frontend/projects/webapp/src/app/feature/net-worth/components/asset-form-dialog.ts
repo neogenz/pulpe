@@ -43,7 +43,7 @@ import { AccountPickerField } from '@pattern/account-picker/account-picker-field
 import { injectDialogSave } from '@ui/dialogs/dialog-save';
 import { Amount } from '@ui/amount/amount';
 import { CurrencyInput } from '@ui/currency-input';
-import { ConfirmationDialog } from '@ui/dialogs/confirmation-dialog';
+import { confirm } from '@ui/dialogs/confirmation-dialog';
 import { budgetImpactMessage } from './budget-impact-message';
 import {
   buildAssetCreate,
@@ -760,8 +760,9 @@ export class AssetFormDialog {
     if (impact.movementCount === 0) return true;
     const translate = (key: string, params?: Record<string, unknown>) =>
       this.#transloco.translate(key, params);
-    const dialogRef = this.#dialog.open(ConfirmationDialog, {
-      data: {
+    return confirm(
+      this.#dialog,
+      {
         title: translate(
           separated ? 'netWorth.separateTitle' : 'netWorth.returnTitle',
           { name: asset.name },
@@ -775,10 +776,8 @@ export class AssetFormDialog {
             CURRENCY_METADATA[this.#settings.currency()].numberLocale,
         }),
       },
-      width: '440px',
-      maxWidth: '90vw',
-    });
-    return (await firstValueFrom(dialogRef.afterClosed())) === true;
+      { width: '440px', maxWidth: '90vw' },
+    );
   }
 
   protected cancel(): void {

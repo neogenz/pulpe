@@ -50,10 +50,7 @@ import type {
 } from './allocated-transactions/create-dialog/form';
 import { computeBudgetPeriodDateConstraints } from './allocated-transactions/create-dialog/budget-period-date-constraints';
 import { CreateAllocatedTransactionBottomSheet } from './allocated-transactions/create-dialog/bottom-sheet';
-import {
-  ConfirmationDialog,
-  type ConfirmationDialogData,
-} from '@ui/dialogs/confirmation-dialog';
+import { confirm } from '@ui/dialogs/confirmation-dialog';
 import { EditBudgetLineDialog } from './budget-line/edit/dialog';
 import {
   EditTransactionDialog,
@@ -372,78 +369,55 @@ export class BudgetDetailsDialogService {
   }
 
   async confirmDelete(options: ConfirmDeleteOptions): Promise<boolean> {
-    const dialogRef = this.#dialog.open(ConfirmationDialog, {
-      data: {
-        title: options.title,
-        message: options.message,
-        confirmText: this.#transloco.translate('common.delete'),
-        confirmColor: 'warn',
-      } satisfies ConfirmationDialogData,
-      width: '400px',
+    return confirm(this.#dialog, {
+      title: options.title,
+      message: options.message,
+      confirmText: this.#transloco.translate('common.delete'),
+      confirmColor: 'warn',
     });
-
-    const confirmed = await firstValueFrom(dialogRef.afterClosed());
-    return confirmed === true;
   }
 
   async confirmPostpone(nextMonthLabel: string): Promise<boolean> {
-    const dialogRef = this.#dialog.open(ConfirmationDialog, {
-      data: {
-        title: this.#transloco.translate('budget.postponeTitle'),
-        message: this.#transloco.translate('budget.postponeMessage', {
-          month: nextMonthLabel,
-        }),
-        confirmText: this.#transloco.translate('budget.postponeConfirm'),
-        confirmColor: 'primary',
-      } satisfies ConfirmationDialogData,
-      width: '400px',
+    return confirm(this.#dialog, {
+      title: this.#transloco.translate('budget.postponeTitle'),
+      message: this.#transloco.translate('budget.postponeMessage', {
+        month: nextMonthLabel,
+      }),
+      confirmText: this.#transloco.translate('budget.postponeConfirm'),
+      confirmColor: 'primary',
     });
-
-    const confirmed = await firstValueFrom(dialogRef.afterClosed());
-    return confirmed === true;
   }
 
   async confirmUnrealizeWithdrawal(
     amount: string,
     goalName: string,
   ): Promise<boolean> {
-    const dialogRef = this.#dialog.open(ConfirmationDialog, {
-      data: {
-        title: this.#transloco.translate(
-          'budgetLine.unrealizeWithdrawal.title',
-        ),
-        message: this.#transloco.translate(
-          'budgetLine.unrealizeWithdrawal.message',
-          { amount, goal: goalName },
-        ),
-        confirmText: this.#transloco.translate(
-          'budgetLine.unrealizeWithdrawal.confirm',
-        ),
-        cancelText: this.#transloco.translate(
-          'budgetLine.unrealizeWithdrawal.keep',
-        ),
-        confirmColor: 'warn',
-      } satisfies ConfirmationDialogData,
-      width: '400px',
+    return confirm(this.#dialog, {
+      title: this.#transloco.translate('budgetLine.unrealizeWithdrawal.title'),
+      message: this.#transloco.translate(
+        'budgetLine.unrealizeWithdrawal.message',
+        { amount, goal: goalName },
+      ),
+      confirmText: this.#transloco.translate(
+        'budgetLine.unrealizeWithdrawal.confirm',
+      ),
+      cancelText: this.#transloco.translate(
+        'budgetLine.unrealizeWithdrawal.keep',
+      ),
+      confirmColor: 'warn',
     });
-
-    const confirmed = await firstValueFrom(dialogRef.afterClosed());
-    return confirmed === true;
   }
 
   async confirmCheckAllocatedTransactions(): Promise<boolean> {
-    const dialogRef = this.#dialog.open(ConfirmationDialog, {
-      data: {
+    return confirm(
+      this.#dialog,
+      {
         title: this.#transloco.translate('budget.checkTransactionsTitle'),
         message: this.#transloco.translate('budget.checkAllTransactions'),
         confirmText: this.#transloco.translate('budget.checkAllConfirm'),
         cancelText: this.#transloco.translate('budget.checkOnlyEnvelope'),
-      } satisfies ConfirmationDialogData,
-      width: '500px',
-      maxWidth: '90vw',
-    });
-
-    const confirmed = await firstValueFrom(dialogRef.afterClosed());
-    return confirmed === true;
+      },
+      { width: '500px', maxWidth: '90vw' },
+    );
   }
 }

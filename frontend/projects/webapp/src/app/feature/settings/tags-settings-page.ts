@@ -8,12 +8,12 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { type Tag } from 'pulpe-shared';
 import { TagStore } from '@core/tag';
 import { BaseLoading } from '@ui/loading';
+import { confirm } from '@ui/dialogs/confirmation-dialog';
 import { StateCard } from '@ui/state-card/state-card';
 import {
   TagNameDialog,
   type TagNameDialogData,
 } from './components/tag-name-dialog';
-import { SettingsDialogService } from './settings-dialog.service';
 
 @Component({
   selector: 'pulpe-tags-settings-page',
@@ -153,7 +153,6 @@ import { SettingsDialogService } from './settings-dialog.service';
 export default class TagsSettingsPage {
   protected readonly store = inject(TagStore);
   readonly #dialog = inject(MatDialog);
-  readonly #dialogs = inject(SettingsDialogService);
   readonly #toasts = inject(Toasts);
   readonly #transloco = inject(TranslocoService);
 
@@ -178,7 +177,15 @@ export default class TagsSettingsPage {
   }
 
   protected async onDelete(tag: Tag): Promise<void> {
-    if (!(await this.#dialogs.confirmTagDeletion(tag.name))) return;
+    const confirmed = await confirm(this.#dialog, {
+      title: this.#transloco.translate('settings.tags.deleteTitle'),
+      message: this.#transloco.translate('settings.tags.deleteMessage', {
+        name: tag.name,
+      }),
+      confirmText: this.#transloco.translate('common.delete'),
+      confirmColor: 'warn',
+    });
+    if (!confirmed) return;
 
     try {
       await this.store.deleteTag(tag.id);

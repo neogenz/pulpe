@@ -28,6 +28,7 @@ import { AuthSessionService } from '@core/auth/auth-session.service';
 import { AuthStore, OPEN_LOGIN_PAGE } from '@core/auth';
 import { ClientKeyService, EncryptionApi } from '@core/encryption';
 import { ROUTES } from '@core/routing/routes-constants';
+import { confirm } from '@ui/dialogs/confirmation-dialog';
 import {
   RecoveryKeyDialog,
   type RecoveryKeyDialogData,
@@ -50,7 +51,6 @@ import { ChangePinDialog } from './components/change-pin-dialog';
 import { DeleteAccountDialog } from './components/delete-account-dialog';
 import { RegenerateRecoveryKeyDialog } from './components/regenerate-recovery-key-dialog';
 import { VerifyRecoveryKeyDialog } from './components/verify-recovery-key-dialog';
-import { SettingsDialogService } from './settings-dialog.service';
 
 @Component({
   selector: 'pulpe-settings-page',
@@ -519,7 +519,6 @@ export default class SettingsPage {
   readonly #transloco = inject(TranslocoService);
   readonly #errorLocalizer = inject(ApiErrorLocalizer);
   readonly #postHog = inject(PostHogService);
-  readonly #settingsDialog = inject(SettingsDialogService);
   readonly #language = inject(LanguageService);
 
   protected readonly isDemo = this.#authStore.isDemo;
@@ -635,8 +634,21 @@ export default class SettingsPage {
     const newSelector = this.selectedShowCurrencySelector();
 
     if (previousCurrency !== newCurrency) {
-      const confirmed =
-        await this.#settingsDialog.confirmCurrencyChange(newCurrency);
+      // PUL-205: a currency flip changes only the display unit — amounts are
+      // never converted. The confirmation makes that explicit before persisting.
+      const confirmed = await confirm(
+        this.#dialog,
+        {
+          title: this.#transloco.translate('settings.currencyChangeTitle'),
+          message: this.#transloco.translate('settings.currencyChangeMessage', {
+            symbol: CURRENCY_METADATA[newCurrency].symbol,
+          }),
+          confirmText: this.#transloco.translate(
+            'settings.currencyChangeConfirm',
+          ),
+        },
+        { autoFocus: '[data-testid="confirmation-confirm-button"]' },
+      );
       if (!confirmed) {
         this.selectedCurrency.set(previousCurrency);
         newCurrency = previousCurrency;

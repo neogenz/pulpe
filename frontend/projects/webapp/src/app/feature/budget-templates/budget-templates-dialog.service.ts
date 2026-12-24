@@ -7,7 +7,7 @@ import type {
   TemplateLinesPropagationSummary,
   TemplateUsageResponse,
 } from 'pulpe-shared';
-import { ConfirmationDialog } from '@ui/dialogs/confirmation-dialog';
+import { confirm } from '@ui/dialogs/confirmation-dialog';
 import { TemplateUsageDialogComponent } from './components/dialogs/template-usage-dialog';
 import {
   TemplatePropagationDialog,
@@ -23,19 +23,14 @@ export class BudgetTemplatesDialogService {
   readonly #transloco = inject(TranslocoService);
 
   async openDeleteConfirmation(templateName: string): Promise<boolean> {
-    const dialogRef = this.#dialog.open(ConfirmationDialog, {
-      data: {
-        title: this.#transloco.translate('template.deleteTitle'),
-        message: this.#transloco.translate('template.deleteConfirm', {
-          name: templateName,
-        }),
-        confirmText: this.#transloco.translate('common.delete'),
-        cancelText: this.#transloco.translate('common.cancel'),
-        confirmColor: 'warn' as const,
-      },
-      width: '400px',
+    return confirm(this.#dialog, {
+      title: this.#transloco.translate('template.deleteTitle'),
+      message: this.#transloco.translate('template.deleteConfirm', {
+        name: templateName,
+      }),
+      confirmText: this.#transloco.translate('common.delete'),
+      confirmColor: 'warn',
     });
-    return (await firstValueFrom(dialogRef.afterClosed())) === true;
   }
 
   async openUsageDialog(

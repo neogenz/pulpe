@@ -6,10 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import type { Asset, AssetCategory, AssetHistoryTransfer } from 'pulpe-shared';
 import { AssetApi } from '@core/asset/asset-api';
 import { UserSettingsStore } from '@core/user-settings';
-import {
-  ConfirmationDialog,
-  type ConfirmationDialogData,
-} from '@ui/dialogs/confirmation-dialog';
+import { confirm } from '@ui/dialogs/confirmation-dialog';
 import {
   AccountDeletionDialog,
   type AccountDeletionChoice,
@@ -179,18 +176,16 @@ export class NetWorthDialogService {
         return choice ?? null;
       }
     }
-    const dialogRef = this.#dialog.open(ConfirmationDialog, {
-      data: {
+    const confirmed = await confirm(
+      this.#dialog,
+      {
         title,
         message,
         confirmText: this.#transloco.translate('common.delete'),
         confirmColor: 'warn',
-      } satisfies ConfirmationDialogData,
-      width: '400px',
-      maxWidth: '90vw',
-    });
-    return (await firstValueFrom(dialogRef.afterClosed())) === true
-      ? 'delete'
-      : null;
+      },
+      { maxWidth: '90vw' },
+    );
+    return confirmed ? 'delete' : null;
   }
 }

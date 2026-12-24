@@ -1,11 +1,17 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import {
+  MAT_DIALOG_DATA,
+  type MatDialog,
+  MatDialogRef,
+} from '@angular/material/dialog';
 import { TranslocoService } from '@jsverse/transloco';
+import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import {
+  confirm,
   ConfirmationDialog,
   type ConfirmationDialogData,
 } from './confirmation-dialog';
@@ -80,5 +86,33 @@ describe('ConfirmationDialog', () => {
     });
 
     expect(confirmButton.classList).not.toContain('warn-theme');
+  });
+});
+
+describe('confirm', () => {
+  const data = { title: 'Delete?', message: 'Sure?' };
+  const dialogAnswering = (answer: unknown) => {
+    const open = vi.fn(() => ({ afterClosed: () => of(answer) }));
+    return { open, dialog: { open } as unknown as MatDialog };
+  };
+
+  it.each([
+    [true, true],
+    [false, false],
+    [undefined, false],
+  ])('should read the answer %s as %s', async (answer, expected) => {
+    expect(await confirm(dialogAnswering(answer).dialog, data)).toBe(expected);
+  });
+
+  it('should be 400px wide unless the caller says otherwise', async () => {
+    const { dialog, open } = dialogAnswering(true);
+
+    await confirm(dialog, data);
+    await confirm(dialog, data, { width: '500px', maxWidth: '90vw' });
+
+    expect(open.mock.calls).toEqual([
+      [ConfirmationDialog, { width: '400px', data }],
+      [ConfirmationDialog, { width: '500px', maxWidth: '90vw', data }],
+    ]);
   });
 });

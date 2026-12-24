@@ -10,12 +10,11 @@ paths:
 
 A method belongs in a feature-level `*-dialog.service.ts` if **AT LEAST ONE** of these is true:
 
-| Condition                                                                                | Why                                               |
-| ---------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| Reused by 2+ components in the feature                                                   | DRY for `MatDialog.open` config + result handling |
-| Polymorphic UI: opens `MatDialog` on desktop, `MatBottomSheet` on mobile                 | Single place to encode the dialog↔sheet decision  |
-| Wraps a generic dialog (e.g., `ConfirmationDialog`) with feature-specific transloco copy | Pre-localized convenience method                  |
-| Wraps a generic dialog with snackbar feedback (e.g., `notifyMutationSuccess`)            | Cohesive notification flow                        |
+| Condition                                                                     | Why                                               |
+| ----------------------------------------------------------------------------- | ------------------------------------------------- |
+| Reused by 2+ components in the feature                                        | DRY for `MatDialog.open` config + result handling |
+| Polymorphic UI: opens `MatDialog` on desktop, `MatBottomSheet` on mobile      | Single place to encode the dialog↔sheet decision  |
+| Wraps a generic dialog with snackbar feedback (e.g., `notifyMutationSuccess`) | Cohesive notification flow                        |
 
 If **NONE** apply: open `MatDialog` directly in the consumer with `inject(MatDialog)` — don't add a method.
 
@@ -31,8 +30,8 @@ If **NONE** apply: open `MatDialog` directly in the consumer with `inject(MatDia
 ## Decision tree (new developer)
 
 ```
-Need a confirmation dialog with feature copy?
-  → use dialogService.confirm{X}() (or add one if it doesn't exist)
+Need a yes/no question?
+  → await confirm(dialog, { title, message }) from @ui/dialogs/confirmation-dialog
 
 Need different UI on mobile (bottom-sheet) vs desktop (dialog)?
   → use dialogService.open{X}() (the service hides the branching)
@@ -88,31 +87,30 @@ async openAllocatedTransactions(
 }
 ```
 
-## Example: confirmation wrapper (belongs in service)
+## Example: yes/no question (single consumer: ask in place)
 
 ```typescript
-// feature-dialog.service.ts
+// component.ts
 readonly #dialog = inject(MatDialog);
 readonly #transloco = inject(TranslocoService);
 
-async confirmDelete(options: ConfirmDeleteOptions): Promise<boolean> {
-  const dialogRef = this.#dialog.open(ConfirmationDialog, {
-    data: {
-      title: options.title,
-      message: options.message,
-      confirmText: this.#transloco.translate('common.delete'),
-      confirmColor: 'warn',
-    } satisfies ConfirmationDialogData,
-    width: '400px',
+async deleteTag(tag: Tag): Promise<void> {
+  const confirmed = await confirm(this.#dialog, {
+    title: this.#transloco.translate('settings.tags.deleteTitle'),
+    message: this.#transloco.translate('settings.tags.deleteMessage', { name: tag.name }),
+    confirmText: this.#transloco.translate('common.delete'),
+    confirmColor: 'warn',
   });
-  const confirmed = await firstValueFrom(dialogRef.afterClosed());
-  return confirmed === true;
+  if (!confirmed) return;
+  /* write */
 }
 ```
 
+`confirm()` answers `true` only on the confirm button, is 400px wide and labels the other button "Annuler" by default; a third argument takes other `MatDialogConfig` values. A question asked from 2+ places of a feature goes in its dialog service, on top of `confirm()`.
+
 ## Cross-feature reuse
 
-If 2+ features need the same confirmation flow (e.g., delete confirmation), share the **dialog component** via `ui/dialogs/` (`@ui/dialogs/confirmation-dialog`) and keep the dialog service in each feature. Don't reimplement the dialog per feature. Never put it in `core/` — `boundaries/element-types` forbids `core` → `ui` imports, so a dialog service there could not open the shared component.
+If 2+ features need the same confirmation flow (e.g., delete confirmation), share it through `ui/dialogs/` (`confirm()` in `@ui/dialogs/confirmation-dialog`). Don't reimplement the dialog per feature. Never put it in `core/` — `boundaries/element-types` forbids `core` → `ui` imports, so a dialog service there could not open the shared component.
 
 ## Where the request is built
 
