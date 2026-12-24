@@ -8,6 +8,7 @@ import { type TransactionUpdate } from 'pulpe-shared';
 import { CurrencyService } from '@modules/currency/currency.service';
 import {
   BUDGET_RECALCULATION_PORT,
+  recalculateAfterCommit,
   type BudgetRecalculationPort,
 } from '@modules/budget/domain/ports/budget-recalculation.port';
 import {
@@ -164,23 +165,18 @@ export class UpdateTransactionUseCase {
 
     const entity = await this.updateUnderPolicy(id, patch, context, user);
 
-    try {
-      await this.budgetRecalculation.recalculate(entity.budgetId);
-    } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_UPDATE_FAILED,
-        { id },
-        {
-          operation: 'transaction.update.recalcAfterUpdate',
-          severity: 'critical',
-          partialFailure: true,
-          transactionId: id,
-          budgetId: entity.budgetId,
-          userId: user.id,
-        },
-        { cause },
-      );
-    }
+    await recalculateAfterCommit(
+      this.budgetRecalculation,
+      [entity.budgetId],
+      ERROR_DEFINITIONS.TRANSACTION_UPDATE_FAILED,
+      {
+        operation: 'transaction.update.recalcAfterUpdate',
+        transactionId: id,
+        budgetId: entity.budgetId,
+        userId: user.id,
+      },
+      { id },
+    );
 
     this.logger.info(
       { transactionId: id, userId: user.id, operation: 'transaction.update' },

@@ -14,6 +14,7 @@ import {
 } from '@modules/user/domain/ports/user-repository.port';
 import {
   BUDGET_RECALCULATION_PORT,
+  recalculateAfterCommit,
   type BudgetRecalculationPort,
 } from '@modules/budget/domain/ports/budget-recalculation.port';
 import {
@@ -99,23 +100,17 @@ export class ConfirmTransactionImportUseCase {
     }
 
     await this.insertAll(budgetId, planned);
-    try {
-      await this.budgetRecalculation.recalculate(budgetId);
-    } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_IMPORT_RECALCULATION_FAILED,
-        undefined,
-        {
-          operation: 'transactionImport.confirm.recalcAfterInsert',
-          severity: 'critical',
-          partialFailure: true,
-          userId: user.id,
-          budgetId,
-          createdCount: planned.length,
-        },
-        { cause },
-      );
-    }
+    await recalculateAfterCommit(
+      this.budgetRecalculation,
+      [budgetId],
+      ERROR_DEFINITIONS.TRANSACTION_IMPORT_RECALCULATION_FAILED,
+      {
+        operation: 'transactionImport.confirm.recalcAfterInsert',
+        userId: user.id,
+        budgetId,
+        createdCount: planned.length,
+      },
+    );
 
     this.logger.info(
       {

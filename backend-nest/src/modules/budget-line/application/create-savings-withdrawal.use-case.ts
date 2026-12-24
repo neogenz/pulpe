@@ -11,6 +11,7 @@ import {
 } from 'pulpe-shared';
 import {
   BUDGET_RECALCULATION_PORT,
+  recalculateAfterCommit,
   type BudgetRecalculationPort,
 } from '@modules/budget/domain/ports/budget-recalculation.port';
 import {
@@ -260,25 +261,17 @@ export class CreateSavingsWithdrawalUseCase {
     groupId: string,
     userId: string,
   ): Promise<void> {
-    try {
-      await Promise.all(
-        budgetIds.map((id) => this.budgetRecalculation.recalculate(id)),
-      );
-    } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_WITHDRAWAL_RECALCULATION_FAILED,
-        undefined,
-        {
-          operation: 'budgetLine.savingsWithdrawal.recalcAfterCommit',
-          severity: 'critical',
-          partialFailure: true,
-          affectedBudgetIds: budgetIds,
-          savingsWithdrawalGroupId: groupId,
-          userId,
-        },
-        { cause },
-      );
-    }
+    await recalculateAfterCommit(
+      this.budgetRecalculation,
+      budgetIds,
+      ERROR_DEFINITIONS.SAVINGS_WITHDRAWAL_RECALCULATION_FAILED,
+      {
+        operation: 'budgetLine.savingsWithdrawal.recalcAfterCommit',
+        affectedBudgetIds: budgetIds,
+        savingsWithdrawalGroupId: groupId,
+        userId,
+      },
+    );
   }
 
   private toCreateError(

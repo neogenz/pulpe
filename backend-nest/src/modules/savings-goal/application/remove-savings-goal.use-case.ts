@@ -7,6 +7,7 @@ import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import {
   BUDGET_RECALCULATION_PORT,
+  recalculateAfterCommit,
   type BudgetRecalculationPort,
 } from '@modules/budget/domain/ports/budget-recalculation.port';
 import {
@@ -34,7 +35,17 @@ export class RemoveSavingsGoalUseCase {
       ? await this.applyDeletion(id, command, user.id)
       : await this.applyLegacyDeletion(id);
 
-    await this.finalizeAfterCommit(touchedBudgetIds, id, user.id);
+    await recalculateAfterCommit(
+      this.budgetRecalculation,
+      touchedBudgetIds,
+      ERROR_DEFINITIONS.SAVINGS_GOAL_DELETION_RECALCULATION_FAILED,
+      {
+        operation: 'savingsGoal.remove.afterCommit',
+        affectedBudgetIds: touchedBudgetIds,
+        savingsGoalId: id,
+        userId: user.id,
+      },
+    );
 
     this.logger.info(
       {
@@ -77,34 +88,6 @@ export class RemoveSavingsGoalUseCase {
         );
       }
       throw cause;
-    }
-  }
-
-  private async finalizeAfterCommit(
-    budgetIds: string[],
-    savingsGoalId: string,
-    userId: string,
-  ): Promise<void> {
-    try {
-      await Promise.all(
-        budgetIds.map((budgetId) =>
-          this.budgetRecalculation.recalculate(budgetId),
-        ),
-      );
-    } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_DELETION_RECALCULATION_FAILED,
-        undefined,
-        {
-          operation: 'savingsGoal.remove.afterCommit',
-          severity: 'critical',
-          partialFailure: true,
-          affectedBudgetIds: budgetIds,
-          savingsGoalId,
-          userId,
-        },
-        { cause },
-      );
     }
   }
 }

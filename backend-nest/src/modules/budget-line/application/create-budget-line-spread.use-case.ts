@@ -18,6 +18,7 @@ import {
 import { type BudgetLineSpreadCreate, type BudgetPeriod } from 'pulpe-shared';
 import {
   BUDGET_RECALCULATION_PORT,
+  recalculateAfterCommit,
   type BudgetRecalculationPort,
 } from '@modules/budget/domain/ports/budget-recalculation.port';
 import {
@@ -358,25 +359,17 @@ export class CreateBudgetLineSpreadUseCase implements BudgetLineSpreadPort {
     spreadGroupId: string,
     userId: string,
   ): Promise<void> {
-    try {
-      await Promise.all(
-        budgetIds.map((id) => this.budgetRecalculation.recalculate(id)),
-      );
-    } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_LINE_SPREAD_RECALCULATION_FAILED,
-        undefined,
-        {
-          operation: 'budgetLine.spread.recalcAfterCommit',
-          severity: 'critical',
-          partialFailure: true,
-          affectedBudgetIds: budgetIds,
-          spreadGroupId,
-          userId,
-        },
-        { cause },
-      );
-    }
+    await recalculateAfterCommit(
+      this.budgetRecalculation,
+      budgetIds,
+      ERROR_DEFINITIONS.BUDGET_LINE_SPREAD_RECALCULATION_FAILED,
+      {
+        operation: 'budgetLine.spread.recalcAfterCommit',
+        affectedBudgetIds: budgetIds,
+        spreadGroupId,
+        userId,
+      },
+    );
   }
 
   private buildInputs(

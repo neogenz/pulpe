@@ -6,6 +6,7 @@ import { type TransactionCreate, type TransactionKind } from 'pulpe-shared';
 import { CurrencyService } from '@modules/currency/currency.service';
 import {
   BUDGET_RECALCULATION_PORT,
+  recalculateAfterCommit,
   type BudgetRecalculationPort,
 } from '@modules/budget/domain/ports/budget-recalculation.port';
 import { BusinessException } from '@common/exceptions/business.exception';
@@ -112,23 +113,17 @@ export class CreateTransactionUseCase {
 
     const entity = await this.insertUnderPolicy(input, user);
 
-    try {
-      await this.budgetRecalculation.recalculate(entity.budgetId);
-    } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_CREATE_FAILED,
-        undefined,
-        {
-          operation: 'transaction.create.recalcAfterInsert',
-          severity: 'critical',
-          partialFailure: true,
-          transactionId: entity.id,
-          budgetId: entity.budgetId,
-          userId: user.id,
-        },
-        { cause },
-      );
-    }
+    await recalculateAfterCommit(
+      this.budgetRecalculation,
+      [entity.budgetId],
+      ERROR_DEFINITIONS.TRANSACTION_CREATE_FAILED,
+      {
+        operation: 'transaction.create.recalcAfterInsert',
+        transactionId: entity.id,
+        budgetId: entity.budgetId,
+        userId: user.id,
+      },
+    );
 
     this.logger.info(
       {

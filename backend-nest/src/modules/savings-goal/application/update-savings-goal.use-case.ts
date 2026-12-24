@@ -12,6 +12,7 @@ import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
 import {
   BUDGET_RECALCULATION_PORT,
+  recalculateAfterCommit,
   type BudgetRecalculationPort,
 } from '@modules/budget/domain/ports/budget-recalculation.port';
 import {
@@ -129,38 +130,18 @@ export class UpdateSavingsGoalUseCase {
       expectedTargetDate,
     });
 
-    await this.refreshAfterCommit(result.touchedBudgetIds, id, user.id);
+    await recalculateAfterCommit(
+      this.budgetRecalculation,
+      result.touchedBudgetIds,
+      ERROR_DEFINITIONS.SAVINGS_GOAL_RECONCILIATION_RECALCULATION_FAILED,
+      {
+        operation: 'savingsGoal.update.refreshAfterReconciliation',
+        affectedBudgetIds: result.touchedBudgetIds,
+        savingsGoalId: id,
+        userId: user.id,
+      },
+    );
     return result.goal;
-  }
-
-  private async refreshAfterCommit(
-    budgetIds: string[],
-    savingsGoalId: string,
-    userId: string,
-  ): Promise<void> {
-    if (budgetIds.length === 0) return;
-
-    try {
-      await Promise.all(
-        budgetIds.map((budgetId) =>
-          this.budgetRecalculation.recalculate(budgetId),
-        ),
-      );
-    } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_RECONCILIATION_RECALCULATION_FAILED,
-        undefined,
-        {
-          operation: 'savingsGoal.update.refreshAfterReconciliation',
-          severity: 'critical',
-          partialFailure: true,
-          affectedBudgetIds: budgetIds,
-          savingsGoalId,
-          userId,
-        },
-        { cause },
-      );
-    }
   }
 
   private buildPatch(dto: SavingsGoalUpdate): SavingsGoalUpdatePatch {

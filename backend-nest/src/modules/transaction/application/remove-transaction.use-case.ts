@@ -6,6 +6,7 @@ import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
   BUDGET_RECALCULATION_PORT,
+  recalculateAfterCommit,
   type BudgetRecalculationPort,
 } from '@modules/budget/domain/ports/budget-recalculation.port';
 import {
@@ -59,22 +60,17 @@ export class RemoveTransactionUseCase {
     await this.#deleteRow(id, context, user);
 
     if (budgetId) {
-      try {
-        await this.budgetRecalculation.recalculate(budgetId);
-      } catch (cause) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.TRANSACTION_DELETE_FAILED,
-          { id },
-          {
-            operation: 'transaction.remove.recalcAfterDelete',
-            severity: 'critical',
-            partialFailure: true,
-            budgetId,
-            userId: user.id,
-          },
-          { cause },
-        );
-      }
+      await recalculateAfterCommit(
+        this.budgetRecalculation,
+        [budgetId],
+        ERROR_DEFINITIONS.TRANSACTION_DELETE_FAILED,
+        {
+          operation: 'transaction.remove.recalcAfterDelete',
+          budgetId,
+          userId: user.id,
+        },
+        { id },
+      );
     }
 
     this.logger.info(

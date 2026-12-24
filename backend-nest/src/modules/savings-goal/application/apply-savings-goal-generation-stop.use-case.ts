@@ -7,10 +7,10 @@ import {
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import {
   BUDGET_RECALCULATION_PORT,
+  recalculateAfterCommit,
   type BudgetRecalculationPort,
 } from '@modules/budget/domain/ports/budget-recalculation.port';
 import {
@@ -53,7 +53,19 @@ export class ApplySavingsGoalGenerationStopUseCase {
       minPeriodIndex,
     );
 
-    await this.recalculateAfterCommit(result.touchedBudgetIds, id, user.id);
+    // After a failure here, a freeze retry 422s harmlessly (lines no longer
+    // linked) and a remove retry finds nothing.
+    await recalculateAfterCommit(
+      this.budgetRecalculation,
+      result.touchedBudgetIds,
+      ERROR_DEFINITIONS.SAVINGS_GOAL_GENERATION_STOP_RECALCULATION_FAILED,
+      {
+        operation: 'savingsGoal.generationStop.recalcAfterCommit',
+        affectedBudgetIds: result.touchedBudgetIds,
+        savingsGoalId: id,
+        userId: user.id,
+      },
+    );
 
     this.logger.info(
       {
@@ -67,38 +79,5 @@ export class ApplySavingsGoalGenerationStopUseCase {
     );
 
     return { affectedCount: result.affectedLineIds.length };
-  }
-
-  /**
-   * The RPC already committed; a recalc failure leaves balances stale but the
-   * decision applied. Surface as critical partial failure — a freeze retry
-   * 422s harmlessly (lines no longer linked), a remove retry finds nothing.
-   */
-  private async recalculateAfterCommit(
-    budgetIds: string[],
-    savingsGoalId: string,
-    userId: string,
-  ): Promise<void> {
-    try {
-      await Promise.all(
-        budgetIds.map((budgetId) =>
-          this.budgetRecalculation.recalculate(budgetId),
-        ),
-      );
-    } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_GENERATION_STOP_RECALCULATION_FAILED,
-        undefined,
-        {
-          operation: 'savingsGoal.generationStop.recalcAfterCommit',
-          severity: 'critical',
-          partialFailure: true,
-          affectedBudgetIds: budgetIds,
-          savingsGoalId,
-          userId,
-        },
-        { cause },
-      );
-    }
   }
 }

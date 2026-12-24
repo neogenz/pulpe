@@ -6,6 +6,7 @@ import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
   BUDGET_RECALCULATION_PORT,
+  recalculateAfterCommit,
   type BudgetRecalculationPort,
 } from '@modules/budget/domain/ports/budget-recalculation.port';
 import {
@@ -58,25 +59,17 @@ export class DeleteSavingsWithdrawalUseCase {
     await this.repo.deleteSavingsWithdrawalGroup(groupId, scope);
 
     const touchedBudgetIds = this.touchedBudgetIds(lines, scope);
-    try {
-      await Promise.all(
-        touchedBudgetIds.map((id) => this.budgetRecalculation.recalculate(id)),
-      );
-    } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_WITHDRAWAL_RECALCULATION_FAILED,
-        undefined,
-        {
-          operation: 'budgetLine.savingsWithdrawal.delete.recalcAfterCommit',
-          severity: 'critical',
-          partialFailure: true,
-          affectedBudgetIds: touchedBudgetIds,
-          savingsWithdrawalGroupId: groupId,
-          userId: user.id,
-        },
-        { cause },
-      );
-    }
+    await recalculateAfterCommit(
+      this.budgetRecalculation,
+      touchedBudgetIds,
+      ERROR_DEFINITIONS.SAVINGS_WITHDRAWAL_RECALCULATION_FAILED,
+      {
+        operation: 'budgetLine.savingsWithdrawal.delete.recalcAfterCommit',
+        affectedBudgetIds: touchedBudgetIds,
+        savingsWithdrawalGroupId: groupId,
+        userId: user.id,
+      },
+    );
 
     this.logger.info(
       {

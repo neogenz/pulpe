@@ -11,6 +11,7 @@ import {
 } from '../domain/ports/budget-repository.port';
 import {
   BUDGET_RECALCULATION_PORT,
+  recalculateAfterCommit,
   type BudgetRecalculationPort,
 } from '../domain/ports/budget-recalculation.port';
 import type { Budget } from '../domain/budget.entity';
@@ -44,23 +45,17 @@ export class CreateBudgetUseCase {
 
     const rpcResult = await this.executeBudgetCreationRpc(dto, user);
 
-    try {
-      await this.budgetRecalculation.recalculate(rpcResult.budget.id);
-    } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_CREATE_FAILED,
-        undefined,
-        {
-          operation: 'budget.create.recalcAfterRpc',
-          severity: 'critical',
-          partialFailure: true,
-          budgetId: rpcResult.budget.id,
-          userId: user.id,
-          templateId: dto.templateId,
-        },
-        { cause },
-      );
-    }
+    await recalculateAfterCommit(
+      this.budgetRecalculation,
+      [rpcResult.budget.id],
+      ERROR_DEFINITIONS.BUDGET_CREATE_FAILED,
+      {
+        operation: 'budget.create.recalcAfterRpc',
+        budgetId: rpcResult.budget.id,
+        userId: user.id,
+        templateId: dto.templateId,
+      },
+    );
 
     const budget = await this.repo.fetchBudgetById(
       rpcResult.budget.id,

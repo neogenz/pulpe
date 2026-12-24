@@ -20,6 +20,7 @@ import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import {
   BUDGET_RECALCULATION_PORT,
+  recalculateAfterCommit,
   type BudgetRecalculationPort,
 } from '@modules/budget/domain/ports/budget-recalculation.port';
 import {
@@ -187,8 +188,19 @@ export class ApplySavingsGoalPlanUseCase {
       expectedRevision,
     );
 
-    // Recalculate only the touched budgets (rollover is derived at read).
-    await this.recalculateAfterCommit(result.touchedBudgetIds, id, user.id);
+    // Only the touched budgets (rollover is derived at read). After a failure
+    // here, a retry of the whole apply writes the same values and recalculates.
+    await recalculateAfterCommit(
+      this.budgetRecalculation,
+      result.touchedBudgetIds,
+      ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_APPLY_FAILED,
+      {
+        operation: 'savingsGoal.planApply.recalcAfterCommit',
+        affectedBudgetIds: result.touchedBudgetIds,
+        savingsGoalId: id,
+        userId: user.id,
+      },
+    );
 
     this.logger.info(
       {
@@ -468,38 +480,5 @@ export class ApplySavingsGoalPlanUseCase {
         entityId: goalId,
       },
     );
-  }
-
-  /**
-   * The RPC already committed; a recalc failure leaves balances stale but the
-   * amounts written. Surface it as a critical partial failure — a retry of the
-   * whole apply re-writes the same values and re-recalculates (idempotent heal).
-   */
-  private async recalculateAfterCommit(
-    budgetIds: string[],
-    savingsGoalId: string,
-    userId: string,
-  ): Promise<void> {
-    try {
-      await Promise.all(
-        budgetIds.map((budgetId) =>
-          this.budgetRecalculation.recalculate(budgetId),
-        ),
-      );
-    } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_APPLY_FAILED,
-        undefined,
-        {
-          operation: 'savingsGoal.planApply.recalcAfterCommit',
-          severity: 'critical',
-          partialFailure: true,
-          affectedBudgetIds: budgetIds,
-          savingsGoalId,
-          userId,
-        },
-        { cause },
-      );
-    }
   }
 }

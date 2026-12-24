@@ -2,7 +2,6 @@ import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
-import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
@@ -25,6 +24,7 @@ import {
 } from '@common/utils/savings-goal-link';
 import {
   BUDGET_RECALCULATION_PORT,
+  recalculateAfterCommit,
   type BudgetRecalculationPort,
 } from '@modules/budget/domain/ports/budget-recalculation.port';
 import {
@@ -133,29 +133,18 @@ export class BulkTemplateLineOperationsUseCase {
       repoResult.affectedBudgetIds,
     );
 
-    if (repoResult.affectedBudgetIds.length) {
-      try {
-        await Promise.all(
-          repoResult.affectedBudgetIds.map((id) =>
-            this.budgetRecalculation.recalculate(id),
-          ),
-        );
-      } catch (cause) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.TEMPLATE_UPDATE_FAILED,
-          { id: templateId },
-          {
-            operation: 'bulkTemplateLineOps.recalcAfterPropagation',
-            severity: 'critical',
-            partialFailure: true,
-            templateId,
-            affectedBudgetIds: repoResult.affectedBudgetIds,
-            userId: user.id,
-          },
-          { cause },
-        );
-      }
-    }
+    await recalculateAfterCommit(
+      this.budgetRecalculation,
+      repoResult.affectedBudgetIds,
+      ERROR_DEFINITIONS.TEMPLATE_UPDATE_FAILED,
+      {
+        operation: 'bulkTemplateLineOps.recalcAfterPropagation',
+        templateId,
+        affectedBudgetIds: repoResult.affectedBudgetIds,
+        userId: user.id,
+      },
+      { id: templateId },
+    );
 
     this.logBulkOperationsCompleted(
       templateId,
