@@ -10,6 +10,7 @@ import type {
 } from 'pulpe-shared';
 import { TransactionApi } from '@core/transaction/transaction-api';
 import { BudgetApi } from '@core/budget/budget-api';
+import { MoneyCache } from '@core/cache/money-cache';
 import { Logger } from '@core/logging/logger';
 import { TagStore } from '@core/tag';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
@@ -224,6 +225,8 @@ describe('SearchTransactionsDialogComponent', () => {
         ),
       );
 
+      TestBed.inject(MoneyCache).clear();
+
       const newFixture = TestBed.createComponent(
         SearchTransactionsDialogComponent,
       );
@@ -234,7 +237,6 @@ describe('SearchTransactionsDialogComponent', () => {
         const hint = newFixture.nativeElement.querySelector('mat-hint');
         expect(hint?.textContent).toContain('Erreur de chargement');
       });
-      expect(mockLogger.error).toHaveBeenCalled();
     });
   });
 

@@ -1,18 +1,3 @@
-import type {
-  Budget,
-  BudgetLine,
-  SeparatedAccountMovements,
-  Transaction,
-} from 'pulpe-shared';
-
-export interface DashboardData {
-  budget: Budget | null;
-  transactions: Transaction[];
-  budgetLines: BudgetLine[];
-  separatedAccounts?: SeparatedAccountMovements[];
-  checkingDays?: Record<string, number>;
-}
-
 export interface HistoryDataPoint {
   id: string;
   month: number;

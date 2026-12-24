@@ -8,24 +8,25 @@ import {
 import {
   BudgetApi,
   calculateAllConsumptions,
-  flattenSections,
-  placeBySide,
+  injectBudgetListResource,
+  injectBudgetMonth,
+  removeTransaction,
+  saveTransaction,
   type BudgetLineConsumption,
+  type CheckOutcome,
+  type CheckTarget,
 } from '@core/budget';
-import { MONEY_KEYS, MoneyCache } from '@core/cache/money-cache';
+import { MoneyCache } from '@core/cache/money-cache';
 import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Logger } from '@core/logging/logger';
-import { cachedMutation, cachedResource } from 'ngx-ziflux';
-import { filter, firstValueFrom, fromEvent } from 'rxjs';
+import { cachedResource } from 'ngx-ziflux';
+import { filter, fromEvent } from 'rxjs';
 import { UserSettingsStore } from '@core/user-settings';
-import { injectNetWorthResource } from '@core/asset/net-worth';
 import {
   type BudgetLine,
-  type SeparatedAccountMovements,
   type Transaction,
   type TransactionCreate,
-  API_ERROR_CODES,
   BudgetFormulas,
   checkingPriority,
   getBudgetPeriodDates,
@@ -39,7 +40,6 @@ import { TranslocoService } from '@jsverse/transloco';
 import { FirstTransactionTracker } from '@core/transaction';
 import { TransactionApi } from '@core/transaction/transaction-api';
 import {
-  type DashboardData,
   type HistoryDataPoint,
   type MonthRecap,
   type UpcomingMonthForecast,
@@ -57,11 +57,6 @@ const MS_PER_DAY = 86_400_000;
 // printing it charges the user for recording, which this product cannot afford.
 const PACE_TOLERANCE_FLOOR_PERCENT = 5;
 const PACE_TOLERANCE_START_PERCENT = 25;
-
-const WITHDRAWAL_ERROR_CODES = new Set<string>([
-  API_ERROR_CODES.SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE,
-  API_ERROR_CODES.SAVINGS_GOAL_WITHDRAWAL_CONFLICT,
-]);
 
 // Half a franc either way, inclusive, on a cent-exact balance. Spelled out
 // rather than left to `Math.round`, whose -0.5 → -0 the iOS mirror
@@ -100,33 +95,32 @@ export class DashboardStore {
   // ── 1. Dependencies ──
   readonly #budgetApi = inject(BudgetApi);
   readonly #transactionApi = inject(TransactionApi);
-  readonly #cache = inject(MoneyCache);
   readonly #userSettingsStore = inject(UserSettingsStore);
   readonly #logger = inject(Logger);
   readonly #apiErrorLocalizer = inject(ApiErrorLocalizer);
   readonly #transloco = inject(TranslocoService);
   readonly #firstTransactionTracker = inject(FirstTransactionTracker);
-  // Nothing to fetch with the flag off: only the sections tell which accounts are separated.
-  readonly #netWorth = injectNetWorthResource();
 
   // ── 2. State ──
-  readonly #pendingChecks = signal(new Set<string>());
-
   readonly #clock = inject(DASHBOARD_NOW);
   readonly #currentDate = signal(this.#clock());
 
   constructor() {
     // Le seul moment où l'on sait que l'utilisateur regarde à nouveau la page.
-    // Ré-horodater ici suffit à corriger la dérive : la date alimente
-    // `currentBudgetPeriod`, qui est le paramètre de la ressource, donc un
-    // changement de mois déclenche de lui-même le rechargement.
+    // Ré-horodater ici corrige la dérive : la date alimente
+    // `currentBudgetPeriod`, qui choisit le mois lu. La liste, elle, date de la
+    // période d'avant : le nouveau mois a pu être créé ailleurs depuis.
     const document = inject(DOCUMENT);
     fromEvent(document, 'visibilitychange')
       .pipe(
         filter(() => document.visibilityState === 'visible'),
         takeUntilDestroyed(),
       )
-      .subscribe(() => this.#currentDate.set(this.#clock()));
+      .subscribe(() => {
+        const { month } = this.currentBudgetPeriod();
+        this.#currentDate.set(this.#clock());
+        if (this.currentBudgetPeriod().month !== month) this.#budgets.reload();
+      });
     void this.#firstTransactionTracker.load();
   }
 
@@ -138,46 +132,41 @@ export class DashboardStore {
   });
 
   // ── 3. Resources ──
-  readonly #dashboardResource = cachedResource<
-    DashboardData,
-    { month: string; year: string }
-  >({
-    cache: this.#cache,
-    cacheKey: (params) => ['budget', 'dashboard', params.month, params.year],
-    params: () => {
-      // "Pas encore prête" plutôt qu'une supposition : sans jour de paie la
-      // période retombe sur le mois calendaire, et la page cacherait un mois
-      // faux sans même afficher de spinner.
-      //
-      // C'est la ressource qui dit si les réglages sont connus, jamais la
-      // valeur : `payDayOfMonth` vaut légitimement `null` pour qui suit le
-      // calendrier, et `isLoading` est un `isInitialLoading` qui retombe à
-      // `false` dès que la requête ÉCHOUE. Un échec ne repart pas d'ici : il
-      // remonte dans `error`.
-      if (this.#userSettingsStore.settings() === undefined) return undefined;
-      const period = this.currentBudgetPeriod();
-      return {
-        month: period.month.toString().padStart(2, '0'),
-        year: period.year.toString(),
-      };
-    },
-    loader: ({ params }) =>
-      this.#budgetApi.getDashboardData$(params.month, params.year),
+  // "Pas encore prête" plutôt qu'une supposition : sans jour de paie la période
+  // retombe sur le mois calendaire, et la page montrerait un mois faux sans même
+  // afficher de spinner. C'est la ressource qui dit si les réglages sont connus,
+  // jamais la valeur : `payDayOfMonth` vaut légitimement `null` pour qui suit le
+  // calendrier.
+  readonly #budgets = injectBudgetListResource(
+    () => this.#userSettingsStore.settings() !== undefined,
+  );
+
+  readonly #budgetId = computed(() => {
+    const { month, year } = this.currentBudgetPeriod();
+    return this.#budgets
+      .value()
+      ?.find((budget) => budget.month === month && budget.year === year)?.id;
   });
 
+  readonly #month = injectBudgetMonth(this.#budgetId);
+
   readonly #historyResource = cachedResource<HistoryDataPoint[], object>({
-    cache: this.#cache,
+    cache: inject(MoneyCache),
     cacheKey: ['budget', 'history'],
     loader: () => this.#budgetApi.getHistoryData$(),
   });
 
   // ── 4. Selectors ──
-  readonly dashboardData = computed(
-    () => this.#dashboardResource.value() ?? null,
+  /** The month of the current period, its movements included. */
+  readonly budget = this.#month.details;
+
+  /** The list answered, and it holds no month for this period. */
+  readonly isBudgetMissing = computed(
+    () => this.#budgets.value() !== undefined && !this.#budgetId(),
   );
 
   readonly transactions = computed<Transaction[]>(
-    () => this.dashboardData()?.transactions ?? [],
+    () => this.budget()?.transactions ?? [],
   );
 
   readonly recentTransactions = computed<Transaction[]>(() => {
@@ -192,13 +181,13 @@ export class DashboardStore {
   });
 
   readonly budgetLines = computed<BudgetLine[]>(
-    () => this.dashboardData()?.budgetLines ?? [],
+    () => this.budget()?.budgetLines ?? [],
   );
 
   // Kept apart from the two lists above: they feed every figure of the month,
   // and a separated movement is outside all of them.
-  readonly separatedAccounts = computed<SeparatedAccountMovements[]>(
-    () => this.dashboardData()?.separatedAccounts ?? [],
+  readonly separatedAccounts = computed(
+    () => this.budget()?.separatedAccounts ?? [],
   );
 
   readonly #isSettingsLoading = computed(() =>
@@ -209,17 +198,23 @@ export class DashboardStore {
   // des blocs repliés, il a sa propre lecture d'échec et chaque graphique son
   // propre état.
   readonly isLoading = computed(
-    () => this.#dashboardResource.isLoading() || this.#isSettingsLoading(),
+    () =>
+      this.#isSettingsLoading() ||
+      this.#budgets.isLoading() ||
+      this.#month.isLoading(),
   );
   // Readable on its own for the one caller that has to wait for history: the
   // refresh confirmation, which would otherwise judge the outcome before the
   // slower half answered.
   readonly isHistoryLoading = computed(() => this.#historyResource.isLoading());
   // Rendered as a full-screen "could not load" card, so it says one thing only:
-  // the dashboard could not be fetched. Settings count, since the request above
-  // never fires without them. A refused mutation returns its own reason.
+  // the month could not be fetched. Settings count, since the requests above
+  // never fire without them. A refused mutation returns its own reason.
   readonly error = computed(
-    () => this.#dashboardResource.error() ?? this.#userSettingsStore.error(),
+    () =>
+      this.#month.error() ??
+      this.#budgets.error() ??
+      this.#userSettingsStore.error(),
   );
   // One card renders every way a fetch can fail. Only a transport failure — no
   // HTTP status and no code — is a connection problem; every other failure
@@ -237,20 +232,17 @@ export class DashboardStore {
   // blank a page whose figures loaded. Readable here because both charts
   // collapse a failed fetch to `[]`, which they render as "no budgets yet".
   readonly historyError = computed(() => this.#historyResource.error());
-  readonly status = computed(() => {
-    const resourceStatus = this.#dashboardResource.status();
-    if (resourceStatus === 'loading' && this.dashboardData()) {
-      return 'reloading';
-    }
-    return resourceStatus;
-  });
 
-  readonly isInitialLoading = computed(() => {
-    if (this.dashboardData()) return false;
-    return (
-      this.#dashboardResource.isInitialLoading() || this.#isSettingsLoading()
-    );
-  });
+  readonly isInitialLoading = computed(
+    () => this.isLoading() && !this.budget() && !this.isBudgetMissing(),
+  );
+
+  /** Figures are on screen while newer ones are asked for. */
+  readonly isRefreshing = computed(
+    () =>
+      !this.isInitialLoading() &&
+      (this.#budgets.isLoading() || this.#month.isLoading()),
+  );
 
   readonly periodDates = computed(() => {
     const period = this.currentBudgetPeriod();
@@ -417,35 +409,16 @@ export class DashboardStore {
   // does not report to the tracker still retires the invitation at once.
   readonly isAwaitingFirstTransaction = computed<boolean>(
     () =>
-      !!this.dashboardData()?.budget &&
+      !!this.budget() &&
       this.transactions().length === 0 &&
       this.#firstTransactionTracker.isAwaitingFirstTransaction(),
   );
 
-  /** The month as the effect of a movement reads it: both sides merged. */
-  readonly movementEffectMonth = computed(() => {
-    if (!this.dashboardData()?.budget) return null;
-    const sections = this.separatedAccounts();
-    return {
-      ledger: {
-        budgetLines: [
-          ...this.budgetLines(),
-          ...sections.flatMap((section) => section.budgetLines),
-        ],
-        transactions: [
-          ...this.transactions(),
-          ...sections.flatMap((section) => section.transactions),
-        ],
-        rollover: this.rolloverAmount(),
-      },
-      sectionAccountIds: sections.map((section) => section.accountId),
-    };
-  });
+  readonly movementEffectMonth = this.#month.movementEffectMonth;
 
-  readonly rolloverAmount = computed<number>(() => {
-    const budget = this.dashboardData()?.budget;
-    return budget?.rollover ?? 0;
-  });
+  readonly rolloverAmount = computed<number>(
+    () => this.budget()?.rollover ?? 0,
+  );
 
   // The pointed side of the month, which is what a bank account can be held
   // against: what came in, what went out (savings included), and the report.
@@ -475,7 +448,7 @@ export class DashboardStore {
   // in the history feed for it means there is nothing to recap — the user's
   // first month included.
   readonly previousMonthRecap = computed<MonthRecap | null>(() => {
-    if (!this.dashboardData()?.budget) return null;
+    if (!this.budget()) return null;
     const { month, year } = this.currentBudgetPeriod();
     const previous =
       month === 1 ? { month: 12, year: year - 1 } : { month: month - 1, year };
@@ -536,7 +509,7 @@ export class DashboardStore {
   // planned: allocation makes those diverge, and the reader only sees the first.
   readonly uncheckedForecasts = computed<BudgetLine[]>(() => {
     const consumptions = this.consumptions();
-    const days = this.dashboardData()?.checkingDays ?? {};
+    const days = this.budget()?.checkingDays ?? {};
     const today = this.elapsedDayOfPeriod();
     const remainingOf = (line: BudgetLine): number =>
       Math.max(0, consumptions.get(line.id)?.remaining ?? line.amount);
@@ -570,14 +543,8 @@ export class DashboardStore {
 
   readonly consumptions = computed<Map<string, BudgetLineConsumption>>(() =>
     calculateAllConsumptions(
-      [
-        ...this.budgetLines(),
-        ...this.separatedAccounts().flatMap((s) => s.budgetLines),
-      ],
-      [
-        ...this.transactions(),
-        ...this.separatedAccounts().flatMap((s) => s.transactions),
-      ],
+      this.#month.ledger()?.budgetLines ?? [],
+      this.#month.ledger()?.transactions ?? [],
     ),
   );
 
@@ -702,287 +669,74 @@ export class DashboardStore {
   );
 
   // ── 5. Mutations ──
-  // Built around THIS call's sink rather than shared: `cachedMutation` gates
-  // onSuccess/onError latest-wins, so a signal on `this` would hand one call the
-  // other's verdict. The cell lives in the call frame — see `addTransaction`.
-  readonly #addTransactionMutation = (
-    succeed: (transactionId: string) => void,
-    fail: (message: string) => void,
-  ) =>
-    cachedMutation<
-      TransactionCreate,
-      { data: Transaction },
-      DashboardData | null
-    >({
-      cache: this.#cache,
-      invalidateKeys: () => MONEY_KEYS,
-      mutationFn: (data) => this.#transactionApi.create$(data),
-      onSuccess: (response) => {
-        // Only into the month it was written to: the page can load another one
-        // while the request is out, and the patch lands in its cache entry too.
-        if (this.dashboardData()?.budget?.id === response.data.budgetId) {
-          this.#updateDashboard((current) =>
-            this.#withCreatedTransaction(current, response.data),
-          );
-        }
-        succeed(response.data.id);
-      },
-      onError: (error) => {
-        fail(this.#apiErrorLocalizer.localizeApiError(error));
-        // Un refus de retrait (PUL-329) veut dire que le solde affiché au moment
-        // du choix ne vaut plus rien : la prochaine ouverture du formulaire doit
-        // relire les options, jamais réafficher le disponible périmé.
-        if (isApiError(error) && WITHDRAWAL_ERROR_CODES.has(error.code ?? '')) {
-          this.#cache.invalidate(['savings-goals']);
-        }
-      },
-    });
-
   refreshData(): void {
     // Ré-horodater avant de recharger : sans cela « Actualiser » redemande au
     // serveur exactement le mois périmé qu'il affiche déjà.
     this.#currentDate.set(this.#clock());
-    // Les réglages d'abord, parce qu'ils commandent la requête suivante : leur
+    // Les réglages d'abord, parce qu'ils commandent les requêtes suivantes : leur
     // échec est une des façons dont cette page tombe en erreur, et le bouton de
     // la carte d'erreur arrive ici.
     this.#userSettingsStore.reload();
-    this.#dashboardResource.reload();
+    this.#budgets.reload();
+    this.#month.reload();
     this.#historyResource.reload();
   }
 
+  // Shown once the server accepts it, and only in the month it was written to:
+  // the page can load another one while the request is out.
   async addTransaction(
     transactionData: TransactionCreate,
   ): Promise<AddTransactionOutcome> {
-    let outcome: AddTransactionOutcome = {
-      reason: this.#transloco.translate('currentMonth.addError'),
-    };
-    const mutation = this.#addTransactionMutation(
-      (transactionId) => {
-        outcome = { transactionId };
-      },
-      (message) => {
-        outcome = { reason: message };
-      },
-    );
-    await mutation.mutate(transactionData);
-    return outcome;
+    const result = await this.#month.write({
+      budgetId: transactionData.budgetId,
+      request: this.#transactionApi.create$(transactionData),
+      saved: saveTransaction,
+    });
+    return result.isAccepted
+      ? { transactionId: result.response.data.id }
+      : { reason: this.#apiErrorLocalizer.localizeApiError(result.error) };
   }
 
-  // The reversal behind the confirmation toast, on the same terms as
-  // `uncheckBudgetLine`: the caller has just promised an undo, so a transaction
-  // that is no longer here answers with a reason, never a silent success.
+  // The reversal behind the confirmation toast: the caller has just promised an
+  // undo, so a transaction that is no longer here answers with a reason, never a
+  // silent success.
   /** Returns the localized reason on refusal, or `null` when it went through. */
   async deleteTransaction(transactionId: string): Promise<string | null> {
-    const deleteFailed = () =>
-      this.#transloco.translate('currentMonth.undoTransactionError');
-    const removed = [
-      ...this.transactions(),
-      ...this.separatedAccounts().flatMap((s) => s.transactions),
-    ].find((t) => t.id === transactionId);
-    if (!removed) return deleteFailed();
+    if (!this.#month.findRow({ source: 'transaction', id: transactionId })) {
+      return this.#transloco.translate('currentMonth.undoTransactionError');
+    }
+    const result = await this.#month.write({
+      request: this.#transactionApi.remove$(transactionId),
+      edit: removeTransaction(transactionId),
+    });
+    if (result.isAccepted) return null;
+    this.#logger.error('Delete transaction failed', {
+      transactionId,
+      error: result.error,
+    });
+    return this.#apiErrorLocalizer.localizeApiError(result.error);
+  }
 
-    this.#updateDashboard((data) => ({
-      ...data,
-      transactions: data.transactions.filter((t) => t.id !== transactionId),
-      separatedAccounts: data.separatedAccounts?.map((section) => ({
-        ...section,
-        transactions: section.transactions.filter(
-          (t) => t.id !== transactionId,
-        ),
-      })),
-    }));
-
-    try {
-      await firstValueFrom(this.#transactionApi.remove$(transactionId));
-      this.#cache.written();
-      return null;
-    } catch (error: unknown) {
-      // Appended rather than spliced back at its index: `recentTransactions`
-      // sorts by date, so position in this array carries nothing.
-      this.#updateDashboard((data) =>
-        this.#withCreatedTransaction(data, removed),
-      );
-      this.#logger.error('Delete transaction failed', {
-        transactionId,
+  async setChecked(
+    target: CheckTarget,
+    isChecked: boolean,
+  ): Promise<CheckOutcome> {
+    const outcome = await this.#month.setChecked(target, isChecked, (error) => {
+      this.#logger.error(`Toggle ${target.source} check failed`, {
+        id: target.id,
         error,
       });
       return this.#apiErrorLocalizer.localizeApiError(error);
-    }
-  }
-
-  // Plain async mutation — `cachedMutation` uses latest-wins for
-  // onSuccess/onError callbacks, which would silently drop per-id
-  // pending cleanup when toggles overlap. Each toggle's lifecycle must
-  // complete independently.
-  /** Returns the localized reason on refusal, or `null` when it went through. */
-  async checkBudgetLine(budgetLineId: string): Promise<string | null> {
-    if (this.#pendingChecks().has(budgetLineId)) return null;
-    const budgetLine = this.#findBudgetLine(budgetLineId);
-    if (!budgetLine || budgetLine.checkedAt !== null) return null;
-
-    return this.#sendCheckToggle(budgetLineId, new Date().toISOString(), null);
-  }
-
-  // The reversal behind the confirmation toast. Same endpoint — the route is a
-  // toggle — with the guards mirrored, but a no-op answers with a reason rather
-  // than the `null` above: the caller has just promised an undo, so "there was
-  // nothing left to undo" is an outcome to surface, not the silent success a
-  // double tap on the check deserves.
-  async uncheckBudgetLine(budgetLineId: string): Promise<string | null> {
-    const undoFailed = () =>
-      this.#transloco.translate('currentMonth.undoError');
-    if (this.#pendingChecks().has(budgetLineId)) return undoFailed();
-    const budgetLine = this.#findBudgetLine(budgetLineId);
-    if (!budgetLine || budgetLine.checkedAt === null) return undoFailed();
-
-    return this.#sendCheckToggle(budgetLineId, null, budgetLine.checkedAt);
-  }
-
-  // Pointing a movement from the reconciliation, guarded like
-  // `checkBudgetLine`: a movement already pointed or in flight is a no-op.
-  /** Returns the localized reason on refusal, or `null` when it went through. */
-  async checkTransaction(transactionId: string): Promise<string | null> {
-    if (this.#pendingChecks().has(transactionId)) return null;
-    const transaction = [
-      ...this.transactions(),
-      ...this.separatedAccounts().flatMap((s) => s.transactions),
-    ].find((t) => t.id === transactionId);
-    if (!transaction || transaction.checkedAt !== null) return null;
-
-    return this.#sendCheckToggle(
-      transactionId,
-      new Date().toISOString(),
-      null,
-      'transaction',
-    );
-  }
-
-  // The reversal of `checkTransaction` for a movement pointed during the
-  // reconciliation: a movement already unpointed or in flight is a no-op.
-  /** Returns the localized reason on refusal, or `null` when it went through. */
-  async uncheckTransaction(transactionId: string): Promise<string | null> {
-    if (this.#pendingChecks().has(transactionId)) return null;
-    const transaction = [
-      ...this.transactions(),
-      ...this.separatedAccounts().flatMap((s) => s.transactions),
-    ].find((t) => t.id === transactionId);
-    if (!transaction || transaction.checkedAt === null) return null;
-
-    return this.#sendCheckToggle(
-      transactionId,
-      null,
-      transaction.checkedAt,
-      'transaction',
-    );
-  }
-
-  // ── 6. Private utils ──
-  // The server refuses some toggles on business grounds and says why: reporting
-  // "vérifie ta connexion" over a considered refusal sends the user to their
-  // wifi for a rule the response spelled out.
-  async #sendCheckToggle(
-    id: string,
-    optimisticCheckedAt: string | null,
-    rollbackCheckedAt: string | null,
-    row: 'budgetLine' | 'transaction' = 'budgetLine',
-  ): Promise<string | null> {
-    const patch = (checkedAt: string | null) =>
-      row === 'budgetLine'
-        ? this.#patchBudgetLineCheckedAt(id, checkedAt)
-        : this.#patchTransactionCheckedAt(id, checkedAt);
-    this.#pendingChecks.update((s) => new Set([...s, id]));
-    patch(optimisticCheckedAt);
-
-    try {
-      await (row === 'budgetLine'
-        ? firstValueFrom(this.#budgetApi.toggleBudgetLineCheck$(id))
-        : firstValueFrom(this.#transactionApi.toggleCheck$(id)));
-      this.#cache.checked();
-      return null;
-    } catch (error: unknown) {
-      patch(rollbackCheckedAt);
-      this.#logger.error(`Toggle ${row} check failed`, {
-        id,
-        error,
-      });
-      return this.#apiErrorLocalizer.localizeApiError(error);
-    } finally {
-      this.#pendingChecks.update((s) => {
-        if (!s.has(id)) return s;
-        const next = new Set(s);
-        next.delete(id);
-        return next;
-      });
-    }
-  }
-
-  #updateDashboard(fn: (data: DashboardData) => DashboardData): void {
-    const current = this.#dashboardResource.value();
-    if (!current) return;
-    this.#dashboardResource.update(() => fn(current));
-  }
-
-  // A separated account's movement is pointed in its section, like its prévisions.
-  #patchTransactionCheckedAt(
-    transactionId: string,
-    checkedAt: string | null,
-  ): void {
-    const patch = (transaction: Transaction) =>
-      transaction.id === transactionId
-        ? { ...transaction, checkedAt }
-        : transaction;
-    this.#updateDashboard((data) => ({
-      ...data,
-      transactions: data.transactions.map(patch),
-      separatedAccounts: data.separatedAccounts?.map((section) => ({
-        ...section,
-        transactions: section.transactions.map(patch),
-      })),
-    }));
-  }
-
-  #findBudgetLine(budgetLineId: string): BudgetLine | undefined {
-    return [
-      ...this.budgetLines(),
-      ...this.separatedAccounts().flatMap((s) => s.budgetLines),
-    ].find((line) => line.id === budgetLineId);
-  }
-
-  // A separated movement goes into its section: in `transactions` it would
-  // move « Disponible à dépenser » until the reload.
-  #withCreatedTransaction(
-    data: DashboardData,
-    created: Transaction,
-  ): DashboardData {
-    const sections = data.separatedAccounts ?? [];
-    const names = new Map(
-      (this.#netWorth.value()?.assets ?? [])
-        .filter((asset) => asset.separatedFromBudget)
-        .map((asset) => [asset.id, asset.name]),
-    );
-    for (const section of sections) {
-      names.set(section.accountId, section.accountName);
-    }
-    const flat = flattenSections({ ...data, separatedAccounts: sections });
-    return placeBySide(
-      { ...flat, transactions: [...flat.transactions, created] },
-      names,
-    );
-  }
-
-  #patchBudgetLineCheckedAt(
-    budgetLineId: string,
-    checkedAt: string | null,
-  ): void {
-    const patch = (line: BudgetLine) =>
-      line.id === budgetLineId ? { ...line, checkedAt } : line;
-    this.#updateDashboard((data) => ({
-      ...data,
-      budgetLines: data.budgetLines.map(patch),
-      separatedAccounts: data.separatedAccounts?.map((section) => ({
-        ...section,
-        budgetLines: section.budgetLines.map(patch),
-      })),
-    }));
+    });
+    // A forecast is unchecked by an undo the page has just promised: having
+    // nothing to undo is an answer to give, unlike a double tap on a check.
+    return outcome.status === 'skipped' &&
+      !isChecked &&
+      target.source === 'budgetLine'
+      ? {
+          status: 'failed',
+          reason: this.#transloco.translate('currentMonth.undoError'),
+        }
+      : outcome;
   }
 }

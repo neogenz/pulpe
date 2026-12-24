@@ -1000,7 +1000,6 @@
     "noBudgetMessage": "Öffne deine Budgets, um es anzulegen.",
     "viewBudgets": "Meine Budgets ansehen",
     "viewNextMonthBudget": "Meine Budgets ansehen, auch das vom nächsten Monat",
-    "addError": "Das Hinzufügen ist fehlgeschlagen — prüf deine Verbindung und versuch es nochmal",
     "transactionAdded": "Gespeichert: {{ name }}",
     "transactionAddedMany": "{{ count }} Bewegungen gespeichert",
     "undoWindowMixed": "{{ count }} Aktionen gespeichert",

@@ -8,7 +8,6 @@ import {
 } from '@angular/core';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { formatLocalDate } from '@core/date/format-local-date';
-import type { CheckTarget } from '@pattern/reconcile-accounts/reconcile-accounts-dialog';
 import { ReconcileAccountsDialogService } from '@pattern/reconcile-accounts/reconcile-accounts-dialog.service';
 import { Router } from '@angular/router';
 import { v4 as uuidv4 } from 'uuid';
@@ -142,14 +141,6 @@ export default class BudgetDetailsPage {
       !this.#destroyRef.destroyed &&
       this.id() === budget.id &&
       this.store.budgetDetails()?.id === budget.id;
-    const toggleItem = async ({ source, id }: CheckTarget) => {
-      const outcome = await (source === 'transaction'
-        ? this.store.toggleTransactionCheck(id)
-        : this.store.toggleCheck(id));
-      if (outcome.status === 'failed') {
-        this.#toasts.error(outcome.reason);
-      }
-    };
     void this.#reconcileAccountsDialog.open(
       {
         realized: computed(() =>
@@ -160,20 +151,16 @@ export default class BudgetDetailsPage {
               }
             : null,
         ),
-        ledger: computed(() => {
-          const details = this.store.budgetDetails();
-          return matches() && details
-            ? {
-                budgetLines: details.budgetLines,
-                transactions: details.transactions,
-                separatedAccounts: details.separatedAccounts,
-              }
-            : null;
-        }),
+        ledger: computed(() => (matches() ? this.store.budgetDetails() : null)),
         // The store's toggle: on a suggestion it checks, on a row checked
         // during this comparison it unchecks.
-        checkItem: toggleItem,
-        uncheckItem: toggleItem,
+        setChecked: async ({ source, id }) => {
+          const outcome = await (source === 'transaction'
+            ? this.store.toggleTransactionCheck(id)
+            : this.store.toggleCheck(id));
+          if (outcome.status === 'failed') this.#toasts.error(outcome.reason);
+          return outcome;
+        },
         currency: this.userSettingsStore.currency,
         budgetId: budget.id,
         period: { month: budget.month, year: budget.year },

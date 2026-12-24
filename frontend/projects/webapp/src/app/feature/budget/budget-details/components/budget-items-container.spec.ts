@@ -756,6 +756,7 @@ describe('BudgetItemsContainer — a refused gesture speaks for itself', () => {
   const TX_ID = '66666666-6666-4666-8666-666666666666';
   const MOTIVE = 'Le mois est clôturé';
 
+  const CHECKED_AT = '2026-01-10T10:00:00.000Z';
   let mockStore: MockStore;
   let mockDialogService: MockDialogService;
   let mockSnackBar: { open: ReturnType<typeof vi.fn> };
@@ -841,6 +842,45 @@ describe('BudgetItemsContainer — a refused gesture speaks for itself', () => {
       mockSnackBar,
     ).componentInstance;
   });
+
+  it.each([
+    {
+      left: 'one movement still to check',
+      line: null,
+      movement: null,
+      asks: true,
+    },
+    {
+      left: 'every movement checked',
+      line: null,
+      movement: CHECKED_AT,
+      asks: false,
+    },
+    {
+      left: 'the forecast being unchecked',
+      line: CHECKED_AT,
+      movement: null,
+      asks: false,
+    },
+  ])(
+    'asks about the movements: $asks, with $left',
+    async ({ line, movement, asks }) => {
+      mockStore.budgetDetails.set({
+        budgetLines: [createMockBudgetLine({ id: LINE_ID, checkedAt: line })],
+        transactions: [
+          createMockTransaction({ budgetLineId: LINE_ID, checkedAt: movement }),
+          createMockTransaction({ budgetLineId: 'other', checkedAt: null }),
+        ],
+      });
+
+      await component['handleToggleCheck'](LINE_ID);
+
+      expect(
+        mockDialogService.confirmCheckAllocatedTransactions,
+      ).toHaveBeenCalledTimes(asks ? 1 : 0);
+      expect(mockStore.toggleCheck).toHaveBeenCalledWith(LINE_ID);
+    },
+  );
 
   it.each(gestures)(
     'reports the server motive and nothing else when $name is refused',

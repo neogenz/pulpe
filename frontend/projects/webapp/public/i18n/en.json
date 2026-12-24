@@ -1000,7 +1000,6 @@
     "noBudgetMessage": "Open your budgets to create it.",
     "viewBudgets": "See my budgets",
     "viewNextMonthBudget": "See my budgets, next month's included",
-    "addError": "Adding it failed — check your connection and try again",
     "transactionAdded": "Saved: {{ name }}",
     "transactionAddedMany": "{{ count }} entries saved",
     "undoWindowMixed": "{{ count }} actions saved",

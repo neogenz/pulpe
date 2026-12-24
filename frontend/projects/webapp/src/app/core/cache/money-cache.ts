@@ -25,7 +25,6 @@ export class MoneyCache extends DataCache {
 
   /** After a check: no name, amount or month total moves, so the lists and the charts stay. */
   checked(): void {
-    this.invalidate(['budget', 'dashboard']);
     this.invalidate(['budget', 'details']);
     this.invalidate(['budget', 'spread']);
     this.invalidate(['savings-goals', 'progress']);

@@ -163,7 +163,7 @@ type UndoableAction =
           size="large"
           testId="dashboard-loading"
         />
-      } @else if (store.dashboardData()?.budget) {
+      } @else if (store.budget()) {
         <div class="flex flex-col gap-8">
           @if (monthRecap(); as recap) {
             <pulpe-dashboard-month-recap
@@ -409,7 +409,7 @@ type UndoableAction =
             }
           </div>
         </details>
-      } @else if (store.error() && !store.dashboardData()) {
+      } @else if (store.error() && !store.isBudgetMissing()) {
         <!-- Reached only with nothing to show, because the data is asked about
              first now and the order is the fix. The cache hands back the last
              good payload whatever the status is — a snapshot wins over the
@@ -703,7 +703,7 @@ export default class Dashboard {
   });
 
   constructor() {
-    trackLoading(() => this.store.status() === 'reloading');
+    trackLoading(this.store.isRefreshing);
 
     // Nothing on this page changes when the figures come back unchanged, which
     // is the common case — so pressing Actualiser looked exactly like pressing
@@ -803,7 +803,7 @@ export default class Dashboard {
   }
 
   protected navigateToBudgetDetails(): void {
-    const budgetId = this.store.dashboardData()?.budget?.id;
+    const budgetId = this.store.budget()?.id;
     if (budgetId) {
       this.#router.navigate(['/budget', budgetId]);
     }
@@ -824,14 +824,17 @@ export default class Dashboard {
       .uncheckedForecasts()
       .find((line) => line.id === budgetLineId)?.name;
 
-    const refusal = await this.store.checkBudgetLine(budgetLineId);
-    if (refusal) {
-      this.#notify(refusal);
+    const outcome = await this.store.setChecked(
+      { source: 'budgetLine', id: budgetLineId },
+      true,
+    );
+    if (outcome.status === 'failed') {
+      this.#notify(outcome.reason);
       return;
     }
-    // Undefined means the store treated this as a no-op — a second tap on a
-    // line already gone. Nothing happened, so nothing is confirmed or undone.
-    if (name === undefined) return;
+    // A second tap on a line already gone: nothing happened, so nothing is
+    // confirmed or undone.
+    if (outcome.status === 'skipped' || name === undefined) return;
 
     this.#confirmWithUndo({ kind: 'check', id: budgetLineId, name });
   }
@@ -970,7 +973,7 @@ export default class Dashboard {
     for (const action of [...actions].reverse()) {
       const refusal =
         action.kind === 'check'
-          ? await this.store.uncheckBudgetLine(action.id)
+          ? await this.#uncheckBudgetLine(action.id)
           : await this.store.deleteTransaction(action.id);
       if (!refusal) continue;
       refusedCount += 1;
@@ -984,6 +987,14 @@ export default class Dashboard {
             count: refusedCount,
           }),
     );
+  }
+
+  async #uncheckBudgetLine(id: string): Promise<string | null> {
+    const outcome = await this.store.setChecked(
+      { source: 'budgetLine', id },
+      false,
+    );
+    return outcome.status === 'failed' ? outcome.reason : null;
   }
 
   // Material holds one snackbar, so this message destroys any undo still on
@@ -1001,42 +1012,31 @@ export default class Dashboard {
   // the figures; another month loaded under it, or none, leaves the dialog
   // nothing to hold the accounts against and nothing to write to.
   protected openReconcileAccounts(): void {
-    const budget = this.store.dashboardData()?.budget;
+    const budget = this.store.budget();
     if (!budget) return;
     const budgetId = budget.id;
     const isHandset = this.#breakpointObserver.isMatched(Breakpoints.Handset);
     void this.#reconcileAccountsDialog.open(
       {
         realized: computed(() =>
-          !this.#destroyRef.destroyed &&
-          this.store.dashboardData()?.budget?.id === budgetId
+          !this.#destroyRef.destroyed && this.store.budget()?.id === budgetId
             ? {
                 balance: this.store.realizedBalance(),
                 available: this.store.remaining(),
               }
             : null,
         ),
-        ledger: computed(() =>
-          this.store.dashboardData()?.budget?.id === budgetId
-            ? {
-                budgetLines: this.store.budgetLines(),
-                transactions: this.store.transactions(),
-                separatedAccounts: this.store.separatedAccounts(),
-              }
-            : null,
-        ),
-        checkItem: async ({ source, id }) => {
-          const refusal = await (source === 'transaction'
-            ? this.store.checkTransaction(id)
-            : this.store.checkBudgetLine(id));
+        ledger: computed(() => {
+          const month = this.store.budget();
+          return month?.id === budgetId ? month : null;
+        }),
+        setChecked: async (target, isChecked) => {
+          const outcome = await this.store.setChecked(target, isChecked);
           // Top, so the toast stays clear of the full-height dialog's actions.
-          if (refusal) this.#notify(refusal, TOP_TOAST);
-        },
-        uncheckItem: async ({ source, id }) => {
-          const refusal = await (source === 'transaction'
-            ? this.store.uncheckTransaction(id)
-            : this.store.uncheckBudgetLine(id));
-          if (refusal) this.#notify(refusal, TOP_TOAST);
+          if (outcome.status === 'failed') {
+            this.#notify(outcome.reason, TOP_TOAST);
+          }
+          return outcome;
         },
         currency: this.currency,
         budgetId,
@@ -1057,7 +1057,7 @@ export default class Dashboard {
     budgetId: string,
     adjustment: ReconciliationAdjustment,
   ): Promise<boolean> {
-    if (this.store.dashboardData()?.budget?.id !== budgetId) {
+    if (this.store.budget()?.id !== budgetId) {
       this.#notify(
         this.#transloco.translate('currentMonth.addTransactionNoBudget'),
         TOP_TOAST,
@@ -1111,7 +1111,7 @@ export default class Dashboard {
     transaction: TransactionFormData,
     source: AddTransactionSource,
   ): Promise<string | null> {
-    const budgetId = this.store.dashboardData()?.budget?.id;
+    const budgetId = this.store.budget()?.id;
     // The sheet lives in the overlay and outlives a period rollover: returning
     // to the tab re-stamps the clock, the resource re-keys onto the new month,
     // and this reads null until it lands.

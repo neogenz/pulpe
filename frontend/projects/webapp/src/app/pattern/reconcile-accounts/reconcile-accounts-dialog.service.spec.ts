@@ -92,8 +92,7 @@ function setup(
   const data: Omit<ReconcileAccountsDialogData, 'netWorth' | 'showGuide'> = {
     realized,
     ledger: signal(null),
-    checkItem: vi.fn(),
-    uncheckItem: vi.fn(),
+    setChecked: vi.fn(),
     currency: signal(options.currency ?? 'CHF'),
     budgetId: '99999999-9999-4999-8999-999999999999',
     period: { month: 11, year: 2026 },

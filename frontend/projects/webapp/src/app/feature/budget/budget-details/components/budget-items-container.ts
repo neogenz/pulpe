@@ -69,7 +69,6 @@ import {
   BudgetDetailsStore,
   type MutationOutcome,
 } from '../store/budget-details-store';
-import { determineCheckBehavior } from '../store/budget-details-check.utils';
 import {
   computeEnvelopeSnackbarMessage,
   computeSpreadSnackbarMessage,
@@ -855,14 +854,14 @@ export class BudgetItemsContainer {
       return;
     }
 
-    const behavior = determineCheckBehavior(
-      budgetLineId,
-      details.budgetLines,
-      details.transactions ?? [],
-    );
-
+    const hasMovementsToCheck =
+      details.budgetLines.find((line) => line.id === budgetLineId)
+        ?.checkedAt === null &&
+      details.transactions.some(
+        (tx) => tx.budgetLineId === budgetLineId && tx.checkedAt === null,
+      );
     const shouldCascade =
-      behavior === 'ask-cascade' &&
+      hasMovementsToCheck &&
       (await this.#dialogService.confirmCheckAllocatedTransactions());
 
     const outcome = await this.store.toggleCheck(budgetLineId);

@@ -52,8 +52,8 @@ import {
   type TransactionListResponse,
   transactionListResponseSchema,
 } from 'pulpe-shared';
-import { type Observable, of } from 'rxjs';
-import { map, switchMap } from 'rxjs/operators';
+import { type Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { ApiClient } from '../api/api-client';
 
 /** `budgetLines` and `transactions` are the budget side; the rest sits in `separatedAccounts`. */
@@ -149,52 +149,6 @@ export class BudgetApi {
     return this.#api.delete$(
       `/budgets/${budgetId}?confirmLinks=${confirmLinks}`,
       budgetDeleteResponseSchema,
-    );
-  }
-
-  getBudgetForMonth$(month: string, year: string): Observable<Budget | null> {
-    const monthNumber = parseInt(month, 10);
-    const yearNumber = parseInt(year, 10);
-
-    if (Number.isNaN(monthNumber) || Number.isNaN(yearNumber)) {
-      return of(null);
-    }
-
-    return this.getAllBudgets$().pipe(
-      map(
-        (budgets) =>
-          budgets.find(
-            (budget) =>
-              budget.month === monthNumber && budget.year === yearNumber,
-          ) ?? null,
-      ),
-    );
-  }
-
-  getDashboardData$(
-    month: string,
-    year: string,
-  ): Observable<{
-    budget: Budget | null;
-    transactions: Transaction[];
-    budgetLines: BudgetLine[];
-    separatedAccounts?: SeparatedAccountMovements[];
-    checkingDays?: Record<string, number>;
-  }> {
-    return this.getBudgetForMonth$(month, year).pipe(
-      switchMap((budget) => {
-        if (!budget) {
-          return of({
-            budget: null,
-            transactions: [] as Transaction[],
-            budgetLines: [] as BudgetLine[],
-          });
-        }
-
-        return this.getBudgetWithDetails$(budget.id).pipe(
-          map((details) => ({ budget, ...details })),
-        );
-      }),
     );
   }
 

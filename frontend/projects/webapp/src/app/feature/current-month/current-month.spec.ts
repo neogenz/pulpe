@@ -489,16 +489,28 @@ describe('CurrentMonth Component', () => {
 describe('Dashboard (TestBed)', () => {
   const budgetId = '00000000-0000-4000-8000-000000000001';
 
+  const CHANTIER_SECTION = {
+    accountId: '22222222-2222-4222-8222-222222222222',
+    accountName: 'Chantier Dupont',
+    budgetLines: [],
+    transactions: [],
+  };
+
+  function showNoBudget(mockStore: ReturnType<typeof createMockStore>): void {
+    mockStore.budget.set(null);
+    mockStore.isBudgetMissing.set(true);
+  }
+
   function createMockStore(budgetId: string) {
     return {
-      dashboardData: signal<{ budget?: { id: string } | null } | null>({
-        budget: { id: budgetId },
+      budget: signal<{ id: string; separatedAccounts?: unknown[] } | null>({
+        id: budgetId,
+        separatedAccounts: [CHANTIER_SECTION],
       }),
+      isBudgetMissing: signal(false),
       addTransaction: vi.fn().mockResolvedValue({ transactionId: 'tx-new' }),
       deleteTransaction: vi.fn().mockResolvedValue(null),
-      status: signal<'idle' | 'loading' | 'reloading' | 'resolved' | 'error'>(
-        'resolved',
-      ),
+      isRefreshing: signal(false),
       isLoading: signal(false),
       isHistoryLoading: signal(false),
       isInitialLoading: signal(false),
@@ -509,23 +521,13 @@ describe('Dashboard (TestBed)', () => {
         { id: 'line-1', name: 'Loyer' },
         { id: 'line-2', name: 'Assurance' },
       ]),
-      checkBudgetLine: vi.fn().mockResolvedValue(null),
-      uncheckBudgetLine: vi.fn().mockResolvedValue(null),
-      checkTransaction: vi.fn().mockResolvedValue(null),
-      uncheckTransaction: vi.fn().mockResolvedValue(null),
+      setChecked: vi.fn().mockResolvedValue({ status: 'applied' }),
       remaining: signal(3491),
       historyError: signal<unknown>(undefined),
       loadErrorMessage: signal('On n’arrive pas à charger ton tableau de bord'),
       budgetLines: signal([]),
       transactions: signal([]),
-      separatedAccounts: signal([
-        {
-          accountId: '22222222-2222-4222-8222-222222222222',
-          accountName: 'Chantier Dupont',
-          budgetLines: [],
-          transactions: [],
-        },
-      ]),
+      separatedAccounts: signal([CHANTIER_SECTION]),
       realizedBalance: signal(1499.99),
       realizedExpenses: signal(3380.01),
       rolloverAmount: signal(-120),
@@ -843,51 +845,40 @@ describe('Dashboard (TestBed)', () => {
       const { data, isHandset } = openedWith(mockReconcileDialog);
       expect(isHandset).toBe(false);
       expect(data.realized()).toEqual({ balance: 1499.99, available: 3491 });
-      expect(data.ledger()?.separatedAccounts).toEqual(
-        mockStore.separatedAccounts(),
-      );
+      expect(data.ledger()?.separatedAccounts).toEqual([CHANTIER_SECTION]);
 
       mockStore.realizedBalance.set(1500);
       expect(data.realized()?.balance).toBe(1500);
     });
 
-    it('should check a movement or a prévision of the month and toast a refusal', async () => {
-      const { component, mockReconcileDialog, mockStore, mockSnackBar } =
-        await setup(budgetId, undefined);
-      component['openReconcileAccounts']();
-      const { data } = openedWith(mockReconcileDialog);
+    it.each([true, false])(
+      'should set a row of the month to checked: %s, and toast a refusal',
+      async (isChecked) => {
+        const { component, mockReconcileDialog, mockStore, mockSnackBar } =
+          await setup(budgetId, undefined);
+        component['openReconcileAccounts']();
+        const { data } = openedWith(mockReconcileDialog);
 
-      await data.checkItem({ source: 'transaction', id: 'tx-1' });
-      mockStore.checkBudgetLine.mockResolvedValueOnce('Refusé');
-      await data.checkItem({ source: 'budgetLine', id: 'line-1' });
+        const item = { source: 'transaction', id: 'tx-1' } as const;
+        const line = { source: 'budgetLine', id: 'line-1' } as const;
+        expect(await data.setChecked(item, isChecked)).toEqual({
+          status: 'applied',
+        });
+        expect(mockSnackBar.open).not.toHaveBeenCalled();
 
-      expect(mockStore.checkTransaction).toHaveBeenCalledWith('tx-1');
-      expect(mockStore.checkBudgetLine).toHaveBeenCalledWith('line-1');
-      expect(mockSnackBar.open).toHaveBeenCalledWith(
-        'Refusé',
-        expect.any(String),
-        expect.objectContaining({ verticalPosition: 'top' }),
-      );
-    });
+        const refusal = { status: 'failed', reason: 'Refusé' };
+        mockStore.setChecked.mockResolvedValueOnce(refusal);
+        expect(await data.setChecked(line, isChecked)).toEqual(refusal);
 
-    it('should uncheck a movement or a prévision of the month and toast a refusal', async () => {
-      const { component, mockReconcileDialog, mockStore, mockSnackBar } =
-        await setup(budgetId, undefined);
-      component['openReconcileAccounts']();
-      const { data } = openedWith(mockReconcileDialog);
-
-      await data.uncheckItem({ source: 'transaction', id: 'tx-1' });
-      mockStore.uncheckBudgetLine.mockResolvedValueOnce('Refusé');
-      await data.uncheckItem({ source: 'budgetLine', id: 'line-1' });
-
-      expect(mockStore.uncheckTransaction).toHaveBeenCalledWith('tx-1');
-      expect(mockStore.uncheckBudgetLine).toHaveBeenCalledWith('line-1');
-      expect(mockSnackBar.open).toHaveBeenCalledWith(
-        'Refusé',
-        expect.any(String),
-        expect.objectContaining({ verticalPosition: 'top' }),
-      );
-    });
+        expect(mockStore.setChecked).toHaveBeenCalledWith(item, isChecked);
+        expect(mockStore.setChecked).toHaveBeenCalledWith(line, isChecked);
+        expect(mockSnackBar.open).toHaveBeenCalledWith(
+          'Refusé',
+          expect.any(String),
+          expect.objectContaining({ verticalPosition: 'top' }),
+        );
+      },
+    );
 
     it('should open the dialog framed for a phone', async () => {
       const { component, mockReconcileDialog, mockBreakpoints } = await setup(
@@ -992,7 +983,7 @@ describe('Dashboard (TestBed)', () => {
       mockStore.realizedBalance.set(1500);
       expect(data.realized()?.balance).toBe(1500);
 
-      mockStore.dashboardData.set({ budget: { id: 'next-month-budget' } });
+      mockStore.budget.set({ id: 'next-month-budget' });
       expect(data.realized()).toBeNull();
       const isRecorded = await data.recordAdjustment({
         name: 'Ajustement',
@@ -1009,7 +1000,7 @@ describe('Dashboard (TestBed)', () => {
       );
 
       // A month that failed to load, or is still loading, holds nothing either.
-      mockStore.dashboardData.set(null);
+      mockStore.budget.set(null);
       expect(data.realized()).toBeNull();
       expect(
         await data.recordAdjustment({
@@ -1032,8 +1023,7 @@ describe('Dashboard (TestBed)', () => {
     it('should show the error card when the failure came from the settings', async () => {
       const { fixture, mockStore } = await setup(budgetId, undefined);
 
-      mockStore.dashboardData.set(null);
-      mockStore.status.set('idle');
+      mockStore.budget.set(null);
       mockStore.error.set(new Error('settings unreachable'));
       fixture.detectChanges();
 
@@ -1046,8 +1036,7 @@ describe('Dashboard (TestBed)', () => {
     it('should keep the no-budget card when nothing failed', async () => {
       const { fixture, mockStore } = await setup(budgetId, undefined);
 
-      mockStore.dashboardData.set({ budget: null });
-      mockStore.status.set('resolved');
+      showNoBudget(mockStore);
       mockStore.error.set(null);
       fixture.detectChanges();
 
@@ -1055,6 +1044,22 @@ describe('Dashboard (TestBed)', () => {
       expect(
         compiled.querySelector('[data-testid="dashboard-error"]'),
       ).toBeNull();
+    });
+
+    it('should keep the no-budget card when a later refresh fails', async () => {
+      const { fixture, mockStore } = await setup(budgetId, undefined);
+
+      showNoBudget(mockStore);
+      mockStore.error.set(new Error('offline'));
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(
+        compiled.querySelector('[data-testid="dashboard-error"]'),
+      ).toBeNull();
+      expect(
+        compiled.querySelector('[data-testid="empty-state"]'),
+      ).not.toBeNull();
     });
   });
 
@@ -1232,6 +1237,11 @@ describe('Dashboard (TestBed)', () => {
       conversion: null,
     };
 
+    const uncheckedIds = (mockStore: ReturnType<typeof createMockStore>) =>
+      mockStore.setChecked.mock.calls
+        .filter(([, isChecked]) => !isChecked)
+        .map(([target]) => target.id);
+
     it('should take back every check the window still covers', async () => {
       const { component, mockStore, undoAction } = await setup(
         budgetId,
@@ -1242,9 +1252,9 @@ describe('Dashboard (TestBed)', () => {
       await component['checkBudgetLine']('line-2');
       undoAction.next();
       await Promise.resolve();
+      await Promise.resolve();
 
-      expect(mockStore.uncheckBudgetLine).toHaveBeenNthCalledWith(1, 'line-2');
-      expect(mockStore.uncheckBudgetLine).toHaveBeenNthCalledWith(2, 'line-1');
+      expect(uncheckedIds(mockStore)).toEqual(['line-2', 'line-1']);
     });
 
     // The glossaries retired straight after the mutation, so a check the user
@@ -1299,7 +1309,7 @@ describe('Dashboard (TestBed)', () => {
       await Promise.resolve();
       await Promise.resolve();
 
-      expect(mockStore.uncheckBudgetLine).toHaveBeenCalledWith('line-1');
+      expect(uncheckedIds(mockStore)).toEqual(['line-1']);
       expect(mockStore.deleteTransaction).toHaveBeenCalledWith('tx-new');
     });
 
@@ -1311,17 +1321,19 @@ describe('Dashboard (TestBed)', () => {
         budgetId,
         undefined,
       );
-      mockStore.uncheckBudgetLine.mockResolvedValue('Impossible d’annuler');
 
       await component['checkBudgetLine']('line-1');
       await component['checkBudgetLine']('line-2');
+      mockStore.setChecked.mockResolvedValue({
+        status: 'failed',
+        reason: 'Impossible d’annuler',
+      });
       undoAction.next();
       await Promise.resolve();
       await Promise.resolve();
       await Promise.resolve();
 
-      expect(mockStore.uncheckBudgetLine).toHaveBeenCalledWith('line-1');
-      expect(mockStore.uncheckBudgetLine).toHaveBeenCalledWith('line-2');
+      expect(uncheckedIds(mockStore)).toEqual(['line-2', 'line-1']);
       expect(mockSnackBar.open).toHaveBeenLastCalledWith(
         expect.stringContaining('2'),
         expect.any(String),
@@ -1340,7 +1352,10 @@ describe('Dashboard (TestBed)', () => {
       await component['checkBudgetLine']('line-1');
       expect(component['showPointingHints']()).toBe(true);
 
-      mockStore.checkBudgetLine.mockResolvedValue('Impossible de pointer');
+      mockStore.setChecked.mockResolvedValue({
+        status: 'failed',
+        reason: 'Impossible de pointer',
+      });
       await component['checkBudgetLine']('line-2');
 
       // Settled, not merely closed: the check is a fact from here, so the
@@ -1389,7 +1404,7 @@ describe('Dashboard (TestBed)', () => {
       // Rendered as the no-budget state on purpose: ticking is what flushes the
       // effect under test, and the mock store carries none of the dozen signals
       // the hero would ask for on the way past.
-      mockStore.dashboardData.set({});
+      showNoBudget(mockStore);
       component['refresh']();
       mockStore.isLoading.set(true);
       TestBed.tick();
@@ -1414,7 +1429,7 @@ describe('Dashboard (TestBed)', () => {
         undefined,
       );
 
-      mockStore.dashboardData.set({});
+      showNoBudget(mockStore);
       component['refresh']();
       mockStore.isLoading.set(true);
       TestBed.tick();
@@ -1440,7 +1455,7 @@ describe('Dashboard (TestBed)', () => {
         undefined,
       );
 
-      mockStore.dashboardData.set({});
+      showNoBudget(mockStore);
       mockStore.isLoading.set(true);
       TestBed.tick();
 
@@ -1492,7 +1507,7 @@ describe('Dashboard (TestBed)', () => {
         undefined,
       );
 
-      mockStore.dashboardData.set({});
+      showNoBudget(mockStore);
       component['refresh']();
       mockStore.isLoading.set(true);
       TestBed.tick();
@@ -1516,7 +1531,7 @@ describe('Dashboard (TestBed)', () => {
         undefined,
       );
 
-      mockStore.dashboardData.set({});
+      showNoBudget(mockStore);
       component['refresh']();
       mockStore.isLoading.set(true);
       TestBed.tick();
@@ -1538,7 +1553,7 @@ describe('Dashboard (TestBed)', () => {
       );
 
       component['syncOutlookExpanded'](true);
-      mockStore.dashboardData.set({});
+      showNoBudget(mockStore);
       component['refresh']();
       mockStore.isLoading.set(true);
       TestBed.tick();
@@ -1565,7 +1580,7 @@ describe('Dashboard (TestBed)', () => {
       );
 
       component['syncOutlookExpanded'](true);
-      mockStore.dashboardData.set({});
+      showNoBudget(mockStore);
       component['refresh']();
       mockStore.isLoading.set(true);
       mockStore.isHistoryLoading.set(true);
@@ -1591,7 +1606,7 @@ describe('Dashboard (TestBed)', () => {
     it('should stay quiet when nothing asked for a reload', async () => {
       const { mockStore, mockSnackBar } = await setup(budgetId, undefined);
 
-      mockStore.dashboardData.set({});
+      showNoBudget(mockStore);
       mockStore.isLoading.set(true);
       TestBed.tick();
       mockStore.isLoading.set(false);

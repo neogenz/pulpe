@@ -50,7 +50,7 @@ import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { AssetApi } from '@core/asset/asset-api';
 import { injectNetWorthResource } from '@core/asset/net-worth';
 import { MoneyCache } from '@core/cache/money-cache';
-import { BudgetApi } from '@core/budget/budget-api';
+import { BudgetApi, type CheckOutcome, type CheckTarget } from '@core/budget';
 import { StorageService } from '@core/storage';
 import { UserSettingsStore } from '@core/user-settings';
 import { TransactionApi } from '@core/transaction/transaction-api';
@@ -109,9 +109,6 @@ export interface ReconcileLedger {
   readonly separatedAccounts: SeparatedAccountMovements[];
 }
 
-/** A movement or a prévision of the month the dialog opened on. */
-export type CheckTarget = Pick<SuggestionRow, 'source' | 'id'>;
-
 /** What the reconciliation reads from « Mon patrimoine ». */
 export interface ReconcileNetWorth {
   /** The budget side's active items, own and owe, in the budget's currency, followed or not. */
@@ -145,10 +142,11 @@ export interface ReconcileAccountsDialogData {
   readonly realized: Signal<RealizedPosition | null>;
   /** Read live like `realized`: a row checked in this comparison stays listed with its real state. */
   readonly ledger: Signal<ReconcileLedger | null>;
-  /** Settles once the check is in or refused; on refusal the page says why. */
-  readonly checkItem: (target: CheckTarget) => Promise<void>;
-  /** Same contract as `checkItem`, for a row checked during this comparison. */
-  readonly uncheckItem: (target: CheckTarget) => Promise<void>;
+  /** Settles once the server answered; on refusal the page says why. */
+  readonly setChecked: (
+    target: CheckTarget,
+    isChecked: boolean,
+  ) => Promise<CheckOutcome>;
   readonly currency: Signal<SupportedCurrency>;
   /** The compared month: its earlier separated movements are read from it. */
   readonly budgetId: string;
@@ -582,20 +580,12 @@ export class ReconcileAccountsDialog {
           ],
     );
     try {
-      let isApplied: boolean;
-      if (row.month !== null) {
-        isApplied = await this.#toggleEarlier(row, isChecked);
-      } else {
-        await (isChecked
-          ? this.data.checkItem(row)
-          : this.data.uncheckItem(row));
-        // On a refusal the page rolls the row back before resolving, so a row still in its old state means nothing was applied.
-        isApplied =
-          this.comparison()?.suggestions.find(({ id }) => id === row.id)
-            ?.checked !== !isChecked;
-      }
+      const isRefused =
+        row.month === null
+          ? (await this.data.setChecked(row, isChecked)).status === 'failed'
+          : !(await this.#toggleEarlier(row, isChecked));
       // A refused first tap checked nothing: the footer must not read as « a line was checked ».
-      if (!isApplied && isFirstTouch) {
+      if (isRefused && isFirstTouch) {
         this.#touched.update((touched) =>
           touched.filter((entry) => entry.row.id !== row.id),
         );

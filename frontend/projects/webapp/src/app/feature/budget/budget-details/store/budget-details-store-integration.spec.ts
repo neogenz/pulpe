@@ -14,7 +14,8 @@ import {
   type TransactionKind,
 } from 'pulpe-shared';
 
-import { BudgetDetailsStore, type CheckOutcome } from './budget-details-store';
+import type { CheckOutcome } from '@core/budget';
+import { BudgetDetailsStore } from './budget-details-store';
 import { TransactionImportApi } from '../transaction-import/transaction-import-api';
 import { BudgetApi } from '@core/budget/budget-api';
 import { TransactionApi } from '@core/transaction/transaction-api';
@@ -1909,13 +1910,19 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         .mockReturnValue(of({ data: null }));
 
       await service.deleteBudgetLine('line-2');
+      await waitForResourceStable();
 
       expect(mockBudgetApi.getBudgetWithDetails$).toHaveBeenCalledWith(
         nextBudgetId,
       );
+      // Asked after the refresh, so opening that month does not ask again.
+      expect(
+        TestBed.inject(MoneyCache).get(['budget', 'details', nextBudgetId])
+          ?.fresh,
+      ).toBe(true);
     });
 
-    it('re-prefetches next budget after toggle check', async () => {
+    it('keeps the next budget after a check, which moves no carry-over', async () => {
       mockBudgetApi.toggleBudgetLineCheck$ = vi.fn().mockReturnValue(
         of({
           data: createMockBudgetLine({
@@ -1928,7 +1935,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
 
       await service.toggleCheck('line-1');
 
-      expect(mockBudgetApi.getBudgetWithDetails$).toHaveBeenCalledWith(
+      expect(mockBudgetApi.getBudgetWithDetails$).not.toHaveBeenCalledWith(
         nextBudgetId,
       );
     });
@@ -2504,43 +2511,91 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
     });
   });
 
-  // Two different ids both pass the #mutatingIds guard, so their toggles can be
-  // in flight at once. Each call must get its own outcome and its own rollback.
+  // Two different rows can be written at once: each call gets its own outcome
+  // and undoes its own edit only.
   describe('concurrent mutations', () => {
-    it('gives each overlapping toggle its own outcome and rolls back the failed one', async () => {
-      const lineA = createMockBudgetLine({
-        id: 'line-a',
-        budgetId: mockBudgetId,
-        name: 'Loyer',
-        amount: 1500,
-        kind: 'expense',
-        recurrence: 'fixed',
-        checkedAt: null,
-      });
-      const lineB = createMockBudgetLine({
-        id: 'line-b',
-        budgetId: mockBudgetId,
-        name: 'Assurance',
-        amount: 300,
-        kind: 'expense',
-        recurrence: 'fixed',
-        checkedAt: null,
-      });
+    const lineA = createMockBudgetLine({
+      id: 'line-a',
+      budgetId: mockBudgetId,
+      name: 'Loyer',
+      amount: 1500,
+      kind: 'expense',
+      recurrence: 'fixed',
+      checkedAt: null,
+    });
+    const lineB = createMockBudgetLine({
+      id: 'line-b',
+      budgetId: mockBudgetId,
+      name: 'Assurance',
+      amount: 300,
+      kind: 'expense',
+      recurrence: 'fixed',
+      checkedAt: null,
+    });
+    const checkedAtOf = (id: string) =>
+      service.budgetDetails()?.budgetLines.find((line) => line.id === id)
+        ?.checkedAt;
 
-      mockBudgetApi.getBudgetWithDetails$ = vi.fn().mockReturnValue(
+    beforeEach(async () => {
+      mockBudgetApi.getBudgetWithDetails$ = vi.fn((id: string) =>
         of(
           createMockBudgetDetails({
-            budget: { id: mockBudgetId },
-            budgetLines: [lineA, lineB],
+            budget: { id },
+            budgetLines: id === mockBudgetId ? [lineA, lineB] : [],
             transactions: [],
           }),
         ),
       );
-
       service.setBudgetId(mockBudgetId);
       TestBed.tick();
       await waitForResourceStable();
+    });
 
+    it('keeps a pending check on screen when a refresh lands before its answer', async () => {
+      const answer$ = new Subject<{ data: typeof lineA }>();
+      mockBudgetApi.toggleBudgetLineCheck$ = vi.fn().mockReturnValue(answer$);
+
+      const check = service.toggleCheck('line-a');
+      expect(checkedAtOf('line-a')).toBeTruthy();
+
+      service.reloadBudgetDetails();
+      TestBed.tick();
+      await vi.waitFor(() =>
+        expect(mockBudgetApi.getBudgetWithDetails$).toHaveBeenCalledTimes(2),
+      );
+      await vi.waitFor(() => expect(service.isStale()).toBe(false));
+      expect(checkedAtOf('line-a')).toBeTruthy();
+
+      answer$.error(new Error('Server down'));
+      await check;
+      expect(checkedAtOf('line-a')).toBeNull();
+    });
+
+    it('writes an accepted check into its own month when the user has moved on', async () => {
+      const answer$ = new Subject<{ data: typeof lineA }>();
+      mockBudgetApi.toggleBudgetLineCheck$ = vi.fn().mockReturnValue(answer$);
+
+      const check = service.toggleCheck('line-a');
+      service.setBudgetId('another-month');
+      TestBed.tick();
+      await vi.waitFor(() =>
+        expect(service.budgetDetails()?.id).toBe('another-month'),
+      );
+      expect(service.budgetDetails()?.budgetLines).toEqual([]);
+
+      answer$.next({ data: { ...lineA, checkedAt: '2024-01-20T12:00:00Z' } });
+      expect(await check).toEqual({ status: 'applied' });
+
+      expect(service.budgetDetails()?.budgetLines).toEqual([]);
+      const written = TestBed.inject(MoneyCache).get<{
+        budgetLines: (typeof lineA)[];
+      }>(['budget', 'details', mockBudgetId]);
+      expect(written?.data.budgetLines[0].checkedAt).toBe(
+        '2024-01-20T12:00:00Z',
+      );
+    });
+
+    it('gives each overlapping toggle its own outcome and rolls back the failed one', async () => {
       const firstCall$ = new Subject<{ data: typeof lineA }>();
       const secondCall$ = new Subject<{ data: typeof lineB }>();
       mockBudgetApi.toggleBudgetLineCheck$ = vi
@@ -2566,15 +2621,8 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         reason: transloco.translate('budget.forecastToggleError'),
       });
       expect(await second).toEqual({ status: 'applied' });
-      expect(
-        service.budgetDetails()?.budgetLines.find((l) => l.id === 'line-a')
-          ?.checkedAt,
-      ).toBeNull();
-      // PROBE: does A's rollback clobber B's confirmed success?
-      expect(
-        service.budgetDetails()?.budgetLines.find((l) => l.id === 'line-b')
-          ?.checkedAt,
-      ).toBe('2024-01-20T12:00:00Z');
+      expect(checkedAtOf('line-a')).toBeNull();
+      expect(checkedAtOf('line-b')).toBe('2024-01-20T12:00:00Z');
     });
   });
 });

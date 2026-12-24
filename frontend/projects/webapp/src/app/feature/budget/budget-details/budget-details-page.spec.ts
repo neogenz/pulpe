@@ -360,14 +360,14 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
       await vi.waitFor(() => expect(data).toBeDefined());
       expect(data.realized()).toEqual({ balance: 40, available: 900 });
       expect(data.ledger()?.separatedAccounts).toEqual([CHANTIER_SECTION]);
-      await data.checkItem({ source: 'transaction', id: 'tx-1' });
-      await data.checkItem({ source: 'budgetLine', id: 'line-1' });
+      await data.setChecked({ source: 'transaction', id: 'tx-1' }, true);
+      await data.setChecked({ source: 'budgetLine', id: 'line-1' }, true);
       expect(store.toggleTransactionCheck).toHaveBeenCalledWith('tx-1');
       expect(store.toggleCheck).toHaveBeenCalledWith('line-1');
       store.toggleTransactionCheck.mockClear();
       store.toggleCheck.mockClear();
-      await data.uncheckItem({ source: 'transaction', id: 'tx-2' });
-      await data.uncheckItem({ source: 'budgetLine', id: 'line-2' });
+      await data.setChecked({ source: 'transaction', id: 'tx-2' }, false);
+      await data.setChecked({ source: 'budgetLine', id: 'line-2' }, false);
       expect(store.toggleTransactionCheck).toHaveBeenCalledWith('tx-2');
       expect(store.toggleCheck).toHaveBeenCalledWith('line-2');
       const adjustment = { name: 'Écart', amount: 10, kind: 'income' as const };

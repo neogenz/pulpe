@@ -11,7 +11,7 @@ import { debounce, FormField, form } from '@angular/forms/signals';
 import { firstValueFrom } from 'rxjs';
 import type { TransactionSearchResult } from 'pulpe-shared';
 import { TransactionApi } from '@core/transaction/transaction-api';
-import { BudgetApi } from '@core/budget/budget-api';
+import { injectBudgetListResource } from '@core/budget';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { UserSettingsStore } from '@core/user-settings';
 import { Logger } from '@core/logging/logger';
@@ -88,7 +88,7 @@ import { Amount } from '@ui/amount/amount';
                 <mat-option [value]="year">{{ year }}</mat-option>
               }
             </mat-select>
-            @if (availableYearsResource.error()) {
+            @if (yearsError()) {
               <mat-hint class="text-error">{{
                 'budget.yearLoadError' | transloco
               }}</mat-hint>
@@ -248,7 +248,6 @@ export default class SearchTransactionsDialogComponent {
     >,
   );
   readonly #transactionApi = inject(TransactionApi);
-  readonly #budgetApi = inject(BudgetApi);
   readonly #tagStore = inject(TagStore);
   readonly #logger = inject(Logger);
 
@@ -261,17 +260,11 @@ export default class SearchTransactionsDialogComponent {
     debounce(path.query, 300);
   });
 
-  protected readonly availableYearsResource = resource({
-    loader: async () => {
-      try {
-        const budgets = await firstValueFrom(this.#budgetApi.getAllBudgets$());
-        const years = [...new Set(budgets.map((b) => b.year))];
-        return [...years].sort((a, b) => b - a);
-      } catch (err) {
-        this.#logger.error('Failed to load years', err);
-        throw err;
-      }
-    },
+  readonly #budgets = injectBudgetListResource();
+  protected readonly yearsError = this.#budgets.error;
+  protected readonly availableYears = computed(() => {
+    const years = (this.#budgets.value() ?? []).map(({ year }) => year);
+    return [...new Set(years)].sort((a, b) => b - a);
   });
 
   readonly #validQuery = computed(() => {
@@ -309,11 +302,6 @@ export default class SearchTransactionsDialogComponent {
     },
   });
 
-  protected readonly availableYears = computed(() =>
-    this.availableYearsResource.error()
-      ? []
-      : (this.availableYearsResource.value() ?? []),
-  );
   protected readonly tagCatalogFailed = computed(
     () => this.#tagStore.tags.status() === 'error',
   );
