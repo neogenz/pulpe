@@ -281,11 +281,11 @@ Le rouge est **réservé au hero card en déficit global** (DA §3.7) — il n'a
 
 ## 8. Devise et métadonnées FX
 
-Les objectifs utilisent la **devise du compte**. Les champs FX sont retournés à `null` lorsqu'aucune conversion n'est nécessaire.
+Les objectifs utilisent la **devise du compte**. Sans conversion, les champs FX sont absents de l'objectif et valent `null` dans son suivi (`/progress`).
 
 Deux gardes préservent la cohérence des métadonnées :
 
-- **Mapper** `mapSavingsGoalCurrencyMetadataToApi` : `savings_goal` stocke `original_target_amount`, contrairement au champ `original_amount` des autres tables. Le mapper dédié sérialise correctement ces métadonnées, qui restent `null` dans la devise du compte.
+- **Nom du montant d'origine** : `savings_goal` stocke `original_target_amount`, contrairement au champ `original_amount` des autres tables. L'API l'expose donc sous `originalTargetAmount`.
 - **Contrainte DB** `fx_metadata_coherent` : les colonnes FX sont soit toutes nulles, soit toutes renseignées.
 
 ---

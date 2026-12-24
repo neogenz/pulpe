@@ -36,7 +36,7 @@ Each domain in `src/modules/[domain]/`:
 
 | Layer | Owns | May import | Must NOT import |
 |-------|------|-----------|-----------------|
-| **domain/** | Entities, invariants, formulas | `pulpe-shared`, `src/types/`, `src/common/exceptions`, `src/common/constants`, types of another module's `domain/` | `@nestjs/*`, `@supabase/*`, `zod`, other layers |
+| **domain/** | Entities, invariants, formulas | `pulpe-shared`, `src/types/`, `src/common/exceptions`, `src/common/constants`, the helpers of `src/common/utils`, types of another module's `domain/` | `@nestjs/*`, `@supabase/*`, `zod`, other layers |
 | **application/** | Use cases (`@Injectable`) | `domain/`, `src/common/`, the repositories and adapters of its module, use cases and root services of other modules | `infrastructure/http`, `mappers`, `tools`, `scheduler` |
 | **infrastructure/** | Controllers, repos, mappers, Zod RPC schemas | All layers + frameworks | `infrastructure/` of another module, except the listed repositories |
 
