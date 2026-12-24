@@ -10,10 +10,15 @@ import {
   viewChildren,
   type ElementRef,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import {
+  applyEach,
+  form,
+  FormField,
+  maxLength,
+  validate,
+} from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import type { ErrorStateMatcher } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -47,14 +52,6 @@ export interface AccountRow {
 
 const SIDES: readonly AccountSide[] = ['own', 'owe'];
 
-// Flagged once the field is left, never mid-keystroke: "12." is on its way
-// to "12.50". It never counts in the total either way.
-export const UNREADABLE_AMOUNT: ErrorStateMatcher = {
-  isErrorState: (control) =>
-    !!control?.touched &&
-    parseAccountAmount(String(control.value ?? '')).status === 'invalid',
-};
-
 /** What I have minus what I owe, in cents; `null` until every amount reads. */
 export function summarizeRows(rows: readonly AccountRow[]) {
   const amounts = summarizeAccounts(rows.map((row) => row.amountText));
@@ -81,7 +78,7 @@ export function summarizeRows(rows: readonly AccountRow[]) {
 @Component({
   selector: 'pulpe-reconcile-accounts-step',
   imports: [
-    FormsModule,
+    FormField,
     MatButtonModule,
     MatButtonToggleModule,
     MatFormFieldModule,
@@ -121,9 +118,7 @@ export function summarizeRows(rows: readonly AccountRow[]) {
                   #nameInput
                   matInput
                   autocomplete="off"
-                  maxlength="60"
-                  [ngModel]="row.label"
-                  (ngModelChange)="update(row.id, { label: $event })"
+                  [formField]="accountsForm[index].label"
                   data-testid="reconcile-label-input"
                 />
               </mat-form-field>
@@ -190,9 +185,7 @@ export function summarizeRows(rows: readonly AccountRow[]) {
               autocomplete="off"
               class="amount whitespace-nowrap"
               placeholder="0.00"
-              [ngModel]="row.amountText"
-              (ngModelChange)="update(row.id, { amountText: $event })"
-              [errorStateMatcher]="unreadableAmount"
+              [formField]="accountsForm[index].amountText"
               [attr.aria-label]="
                 'currentMonth.reconcile.accounts.amountOf' | transloco: { name }
               "
@@ -269,7 +262,18 @@ export class ReconcileAccountsStep {
     this.accounts().some((row) => row.side === 'owe'),
   );
 
-  protected readonly unreadableAmount = UNREADABLE_AMOUNT;
+  // An unreadable amount is flagged once the field is left, never mid-keystroke: "12." is
+  // on its way to "12.50". It never counts in the total either way.
+  protected readonly accountsForm = form(this.accounts, (rows) => {
+    applyEach(rows, (row) => {
+      maxLength(row.label, 60);
+      validate(row.amountText, ({ value }) =>
+        parseAccountAmount(value()).status === 'invalid'
+          ? { kind: 'unreadable' }
+          : null,
+      );
+    });
+  });
 
   protected pillClass(side: AccountSide): string {
     return side === 'own'

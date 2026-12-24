@@ -23,6 +23,8 @@ import { CurrencySuffix } from '@ui/currency-suffix';
         }}</mat-icon>
       }
       <mat-label class="ph-no-capture">{{ label() }}</mat-label>
+      <!-- ngModel gives null for a text the browser cannot read as a number (« 12e »); a
+           Signal Forms field would keep the previous amount, and the parents would send it. -->
       <input
         #amountModel="ngModel"
         matInput
