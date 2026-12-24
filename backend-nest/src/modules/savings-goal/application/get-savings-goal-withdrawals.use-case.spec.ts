@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { GetSavingsGoalWithdrawalsUseCase } from './get-savings-goal-withdrawals.use-case';
-import { SAVINGS_GOAL_REPOSITORY } from '../domain/ports/savings-goal-repository.port';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
 import type {
   SavingsGoal,
   SavingsGoalWithdrawalRecord,
@@ -61,7 +61,7 @@ describe('GetSavingsGoalWithdrawalsUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         GetSavingsGoalWithdrawalsUseCase,
-        { provide: SAVINGS_GOAL_REPOSITORY, useValue: mockRepo },
+        { provide: SupabaseSavingsGoalRepository, useValue: mockRepo },
       ],
     }).compile();
 

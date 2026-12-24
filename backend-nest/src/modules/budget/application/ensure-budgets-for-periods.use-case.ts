@@ -1,33 +1,35 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
-import {
-  BUDGET_REPOSITORY,
-  type BudgetRepositoryPort,
-} from '../domain/ports/budget-repository.port';
-import type {
-  BudgetProvisioningPort,
-  EnsureBudgetsResult,
-  SpreadPeriod,
-} from '../domain/ports/budget-provisioning.port';
-import type { Budget } from '../domain/budget.entity';
+import type { BudgetPeriod } from 'pulpe-shared';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
+import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
+import type { Budget, EnsureBudgetsResult } from '../domain/budget.entity';
 
+/**
+ * Resolves a budget for each requested period, creating the missing ones from
+ * the user's default template (PUL-17 Lot A).
+ *
+ * All missing periods are created in one transaction (an existing period is
+ * reused, never duplicated), kept OUTSIDE the spread fan-out's one so a fan-out
+ * rollback never discards already-created budgets. When `templateId` is null the
+ * missing periods land in `skippedMonths` and receive no budget.
+ */
 @Injectable()
-export class EnsureBudgetsForPeriodsUseCase implements BudgetProvisioningPort {
+export class EnsureBudgetsForPeriodsUseCase {
   constructor(
-    @Inject(BUDGET_REPOSITORY)
-    private readonly repo: BudgetRepositoryPort,
-    @InjectInfoLogger(EnsureBudgetsForPeriodsUseCase.name)
+    private readonly repo: SupabaseBudgetRepository,
+    @InjectPinoLogger(EnsureBudgetsForPeriodsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
   async ensureBudgetsForPeriods(
-    periods: SpreadPeriod[],
+    periods: BudgetPeriod[],
     templateId: string | null,
     userId: string,
   ): Promise<EnsureBudgetsResult> {
     const budgetIdByPeriod = new Map<string, string>();
-    const missingPeriods = new Map<string, SpreadPeriod>();
-    const skippedMonths: SpreadPeriod[] = [];
+    const missingPeriods = new Map<string, BudgetPeriod>();
+    const skippedMonths: BudgetPeriod[] = [];
 
     if (periods.length === 0) {
       return { budgetIdByPeriod, createdBudgets: [], skippedMonths };
@@ -71,7 +73,7 @@ export class EnsureBudgetsForPeriodsUseCase implements BudgetProvisioningPort {
   }
 
   private async createFromTemplate(
-    periods: SpreadPeriod[],
+    periods: BudgetPeriod[],
     templateId: string | null,
     userId: string,
   ): Promise<Budget[]> {

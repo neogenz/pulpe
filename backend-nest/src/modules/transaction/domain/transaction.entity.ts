@@ -1,11 +1,14 @@
 import type { SupportedCurrency } from 'pulpe-shared';
-import type { Database } from '../../../types/database.types';
+import type {
+  Database,
+  Tables,
+  TablesInsert,
+  TablesUpdate,
+} from '../../../types/database.types';
 
-export type TransactionRow = Database['public']['Tables']['transaction']['Row'];
-export type TransactionInsert =
-  Database['public']['Tables']['transaction']['Insert'];
-export type TransactionUpdate =
-  Database['public']['Tables']['transaction']['Update'];
+export type TransactionRow = Tables<'transaction'>;
+export type TransactionInsert = TablesInsert<'transaction'>;
+export type TransactionUpdate = TablesUpdate<'transaction'>;
 
 type TransactionKind = Database['public']['Enums']['transaction_kind'];
 
@@ -182,5 +185,12 @@ export interface TransactionSearchBudgetLineRow {
   budgetId: string;
   accountId: string | null;
   budget: { description: string; month: number; year: number } | null;
+  tagIds: string[];
+}
+
+export interface TransactionSearchCriteria {
+  userId: string;
+  searchPattern: string | null;
+  budgetIds: string[] | null;
   tagIds: string[];
 }

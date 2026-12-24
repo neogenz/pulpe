@@ -1,10 +1,10 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { Buffer } from 'node:buffer';
 import { RemoveBudgetLineUseCase } from './remove-budget-line.use-case';
-import { BUDGET_LINE_REPOSITORY } from '../domain/ports/budget-line-repository.port';
-import { CacheService } from '@modules/cache/cache.service';
-import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
+import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { BusinessException } from '@common/exceptions/business.exception';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 
@@ -21,7 +21,6 @@ describe('RemoveBudgetLineUseCase', () => {
     fetchBudgetIdForLine: ReturnType<typeof jest.fn>;
     delete: ReturnType<typeof jest.fn>;
   };
-  let mockCache: { invalidateForUser: ReturnType<typeof jest.fn> };
   let mockBudget: { recalculate: ReturnType<typeof jest.fn> };
   let callOrder: string[];
 
@@ -36,11 +35,6 @@ describe('RemoveBudgetLineUseCase', () => {
         callOrder.push('delete');
       }),
     };
-    mockCache = {
-      invalidateForUser: jest.fn().mockImplementation(async () => {
-        callOrder.push('invalidateForUser');
-      }),
-    };
     mockBudget = {
       recalculate: jest.fn().mockImplementation(async () => {
         callOrder.push('recalculate');
@@ -50,11 +44,10 @@ describe('RemoveBudgetLineUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         RemoveBudgetLineUseCase,
-        { provide: BUDGET_LINE_REPOSITORY, useValue: mockRepo },
-        { provide: CacheService, useValue: mockCache },
-        { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudget },
+        { provide: SupabaseBudgetLineRepository, useValue: mockRepo },
+        { provide: RecalculateBudgetBalancesUseCase, useValue: mockBudget },
         {
-          provide: `INFO_LOGGER:${RemoveBudgetLineUseCase.name}`,
+          provide: getLoggerToken(RemoveBudgetLineUseCase.name),
           useValue: {
             error: () => {},
             warn: () => {},
@@ -69,13 +62,12 @@ describe('RemoveBudgetLineUseCase', () => {
     useCase = module.get(RemoveBudgetLineUseCase);
   });
 
-  it('should delete, invalidate cache, then recalculate in that order', async () => {
+  it('should delete, then recalculate in that order', async () => {
     await useCase.execute('line-1', mockUser);
 
     expect(callOrder).toEqual([
       'fetchBudgetIdForLine',
       'delete',
-      'invalidateForUser',
       'recalculate',
     ]);
     expect(mockBudget.recalculate).toHaveBeenCalledWith('budget-1');
@@ -87,7 +79,6 @@ describe('RemoveBudgetLineUseCase', () => {
     await useCase.execute('missing', mockUser);
 
     expect(mockRepo.delete).toHaveBeenCalledTimes(1);
-    expect(mockCache.invalidateForUser).toHaveBeenCalledTimes(1);
     expect(mockBudget.recalculate).not.toHaveBeenCalled();
   });
 
@@ -106,11 +97,10 @@ describe('RemoveBudgetLineUseCase', () => {
       BusinessException,
     );
     expect(mockRepo.delete).not.toHaveBeenCalled();
-    expect(mockCache.invalidateForUser).not.toHaveBeenCalled();
     expect(mockBudget.recalculate).not.toHaveBeenCalled();
   });
 
-  it('should propagate delete error without invalidating cache', async () => {
+  it('should propagate delete error without recalculating', async () => {
     mockRepo.delete.mockRejectedValueOnce(
       new BusinessException(
         {
@@ -125,7 +115,6 @@ describe('RemoveBudgetLineUseCase', () => {
     await expect(useCase.execute('line-1', mockUser)).rejects.toThrow(
       BusinessException,
     );
-    expect(mockCache.invalidateForUser).not.toHaveBeenCalled();
     expect(mockBudget.recalculate).not.toHaveBeenCalled();
   });
 
@@ -149,8 +138,6 @@ describe('RemoveBudgetLineUseCase', () => {
       );
     }
 
-    // Cache was already invalidated before recalc threw — partial-failure damage control
-    expect(mockCache.invalidateForUser).toHaveBeenCalledTimes(1);
     expect(mockRepo.delete).toHaveBeenCalledTimes(1);
   });
 });

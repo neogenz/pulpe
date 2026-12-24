@@ -206,7 +206,6 @@ async function setup(
     showGuide: options.showGuide ?? false,
   };
   const assetApi = {
-    syncWithBudget: vi.fn(),
     update$: vi.fn(() => of({ success: true as const, data: UBS })),
     create$: vi.fn(() => of({ success: true as const, data: UBS })),
     createCategory$: vi.fn(),

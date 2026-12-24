@@ -1,13 +1,11 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { isAccountOffered } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
-import {
-  USER_REPOSITORY,
-  type UserRepositoryPort,
-} from '../domain/ports/user-repository.port';
+import { SupabaseUserRepository } from '../infrastructure/persistence/supabase-user.repository';
 import type {
   UpdateUserSettingsInput,
   UserSettings,
@@ -16,9 +14,8 @@ import type {
 @Injectable()
 export class UpdateUserSettingsUseCase {
   constructor(
-    @Inject(USER_REPOSITORY)
-    private readonly repo: UserRepositoryPort,
-    @InjectInfoLogger(UpdateUserSettingsUseCase.name)
+    private readonly repo: SupabaseUserRepository,
+    @InjectPinoLogger(UpdateUserSettingsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

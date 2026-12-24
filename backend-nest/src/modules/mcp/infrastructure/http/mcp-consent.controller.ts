@@ -19,7 +19,6 @@ import {
   User,
 } from '@common/decorators/user.decorator';
 import { ApproveConnectionUseCase } from '../../application/approve-connection.use-case';
-import { DenyConnectionUseCase } from '../../application/deny-connection.use-case';
 import {
   OAUTH_AUTHORIZATION_PORT,
   type OAuthAuthorizationPort,
@@ -44,7 +43,6 @@ export class McpConsentController {
     @Inject(OAUTH_AUTHORIZATION_PORT)
     private readonly authorizations: OAuthAuthorizationPort,
     private readonly approveConnection: ApproveConnectionUseCase,
-    private readonly denyConnection: DenyConnectionUseCase,
   ) {}
 
   @SkipClientKey()
@@ -54,13 +52,10 @@ export class McpConsentController {
   })
   @ApiResponse({ status: 200, type: McpConsentDetailsResponseDto })
   async getDetails(
-    @User() user: AuthenticatedUser,
     @Param('authorizationId') authorizationId: string,
   ): Promise<McpConsentDetailsResponse> {
-    const { clientName, redirectHost } = await this.authorizations.getDetails(
-      authorizationId,
-      user.accessToken,
-    );
+    const { clientName, redirectHost } =
+      await this.authorizations.getDetails(authorizationId);
     return { clientName, redirectHost };
   }
 
@@ -89,14 +84,10 @@ export class McpConsentController {
   @ApiOperation({ summary: 'Refuse the request; nothing is stored' })
   @ApiResponse({ status: 201, type: McpConsentRedirectResponseDto })
   async deny(
-    @User() user: AuthenticatedUser,
     @Param('authorizationId') authorizationId: string,
   ): Promise<McpConsentRedirectResponse> {
     return {
-      redirectUrl: await this.denyConnection.execute(
-        authorizationId,
-        user.accessToken,
-      ),
+      redirectUrl: await this.authorizations.deny(authorizationId),
     };
   }
 }

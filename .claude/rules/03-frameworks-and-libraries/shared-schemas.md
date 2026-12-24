@@ -83,6 +83,8 @@ exchangeRate: exchangeRateWire.nullable().optional(); // read path
 exchangeRate: exchangeRateWirePositive.optional(); // create path
 ```
 
+An amount that carries FX metadata spreads `...fxReadShape` or `...fxWriteShape` (currencies and rate) instead of repeating these fields.
+
 Defined as `z.union([z.number(), z.string().transform(...)])` — boolean + array inputs rejected at schema boundary. Tests: `shared/src/exchange-rate-coercion.spec.ts`.
 
 **Rule of thumb:** column stores multiplier/rate/ratio (FX, yield, coefficient) → narrow wire pattern. Column stores amount (validated downstream) → `z.coerce.number()` fine.
@@ -138,6 +140,7 @@ Turborepo handle auto with `pnpm dev` or `pnpm build`.
 - **Always** add JSDoc comments for business rules on schemas
 - **Never** import from frontend or backend (shared is dependency-free)
 - **Never** create duplicate type definitions — schema IS the type
+- A RESPONSE field that is optional only because of deploy order becomes required once production sends it (never a request field: installed apps omit it)
 
 ## Frontend form usage
 

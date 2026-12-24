@@ -5,7 +5,7 @@
 
 ## Authorization
 - No application RBAC: controller guards plus Supabase RLS/RPC ownership checks isolate users.
-- `X-Client-Key` is encryption material, not identity; selected encryption key-lifecycle endpoints opt out via `@SkipClientKey` in `encryption.controller.ts`.
+- `X-Client-Key` is encryption material, not identity; endpoints that do not need the header (nothing to decrypt, or the key comes in the body: validate-key, verify-recovery-key, recover, change-pin) opt out via `@SkipClientKey` (list them with `grep -rn "@SkipClientKey" backend-nest/src`).
 
 ## Sessions
 - Backend is stateless and validates each request; clients persist/refresh sessions. iOS adds PIN/biometric locking and device-only Keychain storage.

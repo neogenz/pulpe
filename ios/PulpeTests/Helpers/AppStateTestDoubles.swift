@@ -201,13 +201,9 @@ enum AppStateTestFactory {
 
 final class InMemoryBiometricOptOutStore: BiometricOptOutStoring, @unchecked Sendable {
     private var value: Bool
-    private(set) var lastSaved: Bool?
 
     init(initial: Bool = false) { self.value = initial }
 
     func loadOptOut() -> Bool { value }
-    func saveOptOut(_ newValue: Bool) {
-        value = newValue
-        lastSaved = newValue
-    }
+    func saveOptOut(_ newValue: Bool) { value = newValue }
 }

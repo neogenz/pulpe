@@ -1,19 +1,13 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { BudgetFormulas } from 'pulpe-shared';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
-import {
-  BUDGET_REPOSITORY,
-  type BudgetRepositoryPort,
-} from '../domain/ports/budget-repository.port';
-import type {
-  BudgetMonthReadPort,
-  BudgetMonthSummary,
-} from '../domain/ports/budget-month-read.port';
+import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import type {
   BudgetWithDetails,
   SparseBudgetItem,
+  BudgetMonthSummary,
 } from '../domain/budget.entity';
 import { FindBudgetWithDetailsUseCase } from './find-budget-with-details.use-case';
 import { FindAllSparseBudgetsUseCase } from './find-all-sparse-budgets.use-case';
@@ -22,43 +16,47 @@ import { FindAllSparseBudgetsUseCase } from './find-all-sparse-budgets.use-case'
 const SUMMARY_FIELDS =
   'month,year,totalIncome,totalExpenses,totalSavings,rollover,remaining';
 
-/** Period → budget, for in-process consumers that have no HTTP params. */
+/** Finds a budget by its month and year, for callers that hold no budget id. */
 @Injectable()
-export class ReadBudgetMonthUseCase implements BudgetMonthReadPort {
+export class ReadBudgetMonthUseCase {
   constructor(
-    @Inject(BUDGET_REPOSITORY)
-    private readonly repo: BudgetRepositoryPort,
+    private readonly repo: SupabaseBudgetRepository,
     private readonly findWithDetails: FindBudgetWithDetailsUseCase,
     private readonly findAllSparse: FindAllSparseBudgetsUseCase,
-    private readonly session: AuthenticatedSupabaseProvider,
   ) {}
 
+  /** `null` when the user has no budget for that period. */
   async readMonth(
     month: number,
     year: number,
+    user: AuthenticatedUser,
   ): Promise<BudgetWithDetails | null> {
     const budgetId = await this.repo.fetchBudgetIdByPeriod(month, year);
     if (!budgetId) return null;
-    return this.findWithDetails.execute(budgetId, this.session.user);
+    return this.findWithDetails.execute(budgetId, user);
   }
 
-  async readBudget(id: string): Promise<BudgetWithDetails | null> {
+  /** `false` when the id is not one of the user's budgets. */
+  async budgetExists(id: string, user: AuthenticatedUser): Promise<boolean> {
     try {
-      return await this.findWithDetails.execute(id, this.session.user, {
-        fresh: true,
-      });
+      await this.repo.fetchBudgetById(id, user.id);
+      return true;
     } catch (error) {
       if (
         error instanceof BusinessException &&
         error.code === ERROR_DEFINITIONS.BUDGET_NOT_FOUND.code
       )
-        return null;
+        return false;
       throw error;
     }
   }
 
-  async listMonths(limit: number): Promise<BudgetMonthSummary[]> {
-    const items = await this.findAllSparse.execute(this.session.user, {
+  /** Newest months first, totals included. */
+  async listMonths(
+    limit: number,
+    user: AuthenticatedUser,
+  ): Promise<BudgetMonthSummary[]> {
+    const items = await this.findAllSparse.execute(user, {
       fields: SUMMARY_FIELDS,
       limit,
     });
@@ -86,7 +84,7 @@ export class ReadBudgetMonthUseCase implements BudgetMonthReadPort {
       totalExpenses: totals.totalExpenses,
       totalSavings: totals.totalSavings,
       rollover,
-      remaining: BudgetFormulas.calculateRemaining(
+      remaining: BudgetFormulas.calculateEndingBalance(
         available,
         totals.totalExpenses,
       ),

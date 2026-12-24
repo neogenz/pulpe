@@ -1,5 +1,6 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
   type TemplateLineUpdate,
@@ -12,19 +13,15 @@ import {
   assertCounterpartChoice,
 } from '@common/utils/side-accounts';
 import { savingsGoalIdPatchForKind } from '@common/utils/savings-goal-link';
-import {
-  BUDGET_TEMPLATE_REPOSITORY,
-  type BudgetTemplateRepositoryPort,
-} from '../domain/ports/budget-template-repository.port';
+import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
 import type { TemplateLine } from '../domain/budget-template.entity';
 
 @Injectable()
 export class UpdateTemplateLineUseCase {
   constructor(
-    @Inject(BUDGET_TEMPLATE_REPOSITORY)
-    private readonly repo: BudgetTemplateRepositoryPort,
+    private readonly repo: SupabaseBudgetTemplateRepository,
     private readonly currencyService: CurrencyService,
-    @InjectInfoLogger(UpdateTemplateLineUseCase.name)
+    @InjectPinoLogger(UpdateTemplateLineUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

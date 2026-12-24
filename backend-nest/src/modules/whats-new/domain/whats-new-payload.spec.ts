@@ -1,10 +1,7 @@
 import { describe, it, expect } from 'bun:test';
 import { whatsNewResponseSchema } from 'pulpe-shared';
-import {
-  buildWhatsNewResponse,
-  compareSemver,
-  isUserFacing,
-} from './whats-new-payload';
+import { buildWhatsNewResponse, isUserFacing } from './whats-new-payload';
+import { compareSemver } from '@common/utils/semver-compare';
 import type { WhatsNewReleaseEntry } from './releases-data';
 
 const versionsOf = (

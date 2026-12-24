@@ -39,9 +39,4 @@ export class ProtectedResourceMetadataController {
     if (!this.#enabled) throw new NotFoundException();
     return this.#metadata;
   }
-
-  @Get('mcp')
-  forMcp() {
-    return this.root();
-  }
 }

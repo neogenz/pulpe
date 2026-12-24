@@ -120,26 +120,6 @@ describe('BusinessException', () => {
       expect(chain[2]).toBe(rootCause);
     });
 
-    it('should handle parentError property pattern', () => {
-      const rootCause = new Error('Root');
-      const customError = {
-        message: 'Custom',
-        parentError: rootCause,
-      };
-
-      const exception = new BusinessException(
-        mockErrorDefinition,
-        undefined,
-        undefined,
-        { cause: customError },
-      );
-
-      const chain = exception.getCauseChain();
-      expect(chain).toHaveLength(2);
-      expect(chain[0]).toBe(customError);
-      expect(chain[1]).toBe(rootCause);
-    });
-
     it('should handle circular references safely', () => {
       const error1: any = new Error('Error 1');
       const error2: any = new Error('Error 2');

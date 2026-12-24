@@ -1,9 +1,11 @@
+import { GITHUB_URL, IOS_APP_URL } from "../lib/config";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it, mock } from "node:test";
 import { NextRequest } from "next/server";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { prerender } from "react-dom/static";
 import proxy from "../proxy";
 import sitemap from "./sitemap";
 import fr from "../content/dictionaries/fr";
@@ -53,6 +55,11 @@ const markdownFetch = mock.method(
   "fetch",
   async () => new Response(markdown),
 );
+
+async function renderPage(element: React.ReactElement) {
+  const { prelude } = await prerender(element);
+  return new Response(prelude).text();
+}
 
 function request(path: string, accept?: string, method = "GET") {
   return new NextRequest(`https://pulpe.app${path}`, {
@@ -296,7 +303,7 @@ describe("agent discovery files", () => {
 
 describe("homepage raw HTML", () => {
   it("keeps useful content and an ordered heading outline without JavaScript", async () => {
-    const markup = renderToStaticMarkup(await LandingPage());
+    const markup = await renderPage(<LandingPage />);
 
     assert.ok(visibleText(markup).length > 500);
     assert.equal(markup.match(/<h1\b/g)?.length, 1);
@@ -313,8 +320,8 @@ describe("homepage raw HTML", () => {
 
 describe("trust anchors", () => {
   it("renders useful About and Privacy pages without JavaScript", async () => {
-    const about = renderToStaticMarkup(await AboutPage());
-    const privacy = renderToStaticMarkup(await PrivacyPage());
+    const about = await renderPage(<AboutPage />);
+    const privacy = await renderPage(<PrivacyPage />);
 
     assertTrustPage(about);
     assertTrustPage(privacy);
@@ -364,5 +371,9 @@ describe("trust anchors", () => {
     });
     assert.equal("telephone" in organization, false);
     assert.equal("streetAddress" in organization.address, false);
+    const app = graph.find((node) => node["@type"] === "SoftwareApplication");
+    assert.ok(app);
+    assert.deepEqual(app.countriesSupported, ["FR", "CH"]);
+    assert.deepEqual(app.sameAs, [GITHUB_URL, IOS_APP_URL]);
   });
 });

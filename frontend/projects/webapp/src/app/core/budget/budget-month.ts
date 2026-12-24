@@ -1,6 +1,8 @@
 import { computed, inject, InjectionToken, signal } from '@angular/core';
 import {
   API_ERROR_CODES,
+  flattenSections,
+  placeBySide,
   type BudgetLine,
   type Transaction,
 } from 'pulpe-shared';
@@ -14,7 +16,6 @@ import {
   budgetDetailsKey,
   injectBudgetDetailsResource,
 } from './budget-resources';
-import { flattenSections, placeBySide } from './budget-sections';
 
 /** Works on both sides of the month in one list. Applying it twice must change nothing more. */
 export type MonthEdit = (
@@ -229,7 +230,12 @@ export function injectBudgetMonth(budgetId: () => string | null | undefined) {
             ...month,
             budgetLines: patchRow(month.budgetLines, id, patch),
           }),
-          saved: saveLine,
+          saved:
+            ({ data }) =>
+            (month) => ({
+              ...month,
+              budgetLines: patchRow(month.budgetLines, id, data),
+            }),
           isCheck: true,
         })
       : write({
@@ -238,7 +244,12 @@ export function injectBudgetMonth(budgetId: () => string | null | undefined) {
             ...month,
             transactions: patchRow(month.transactions, id, patch),
           }),
-          saved: saveTransaction,
+          saved:
+            ({ data }) =>
+            (month) => ({
+              ...month,
+              transactions: patchRow(month.transactions, id, data),
+            }),
           isCheck: true,
         });
   }

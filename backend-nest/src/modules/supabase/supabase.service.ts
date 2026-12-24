@@ -1,9 +1,8 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../../types/database.types';
-import type { SupabaseClient } from '../../types/supabase-helpers';
 
 // Server-side clients hold no session; auto-refresh would start a 30 s interval
 // that is never cleared and keeps every per-request client in memory.
@@ -13,14 +12,13 @@ const SERVER_AUTH_OPTIONS = {
   detectSessionInUrl: false,
 };
 
-export type AuthenticatedSupabaseClient = SupabaseClient;
+export type AuthenticatedSupabaseClient = SupabaseClient<Database>;
 
 @Injectable()
 export class SupabaseService {
   #supabaseUrl: string;
   #supabaseAnonKey: string;
   #supabaseServiceKey?: string;
-  #baseClient: SupabaseClient;
   #global: { fetch?: typeof fetch };
 
   constructor(private readonly configService: ConfigService) {
@@ -35,12 +33,6 @@ export class SupabaseService {
     if (!this.#supabaseUrl || !this.#supabaseAnonKey) {
       throw new Error('SUPABASE_URL and SUPABASE_ANON_KEY must be defined');
     }
-
-    this.#baseClient = createClient<Database>(
-      this.#supabaseUrl,
-      this.#supabaseAnonKey,
-      { auth: SERVER_AUTH_OPTIONS, global: this.#global },
-    );
   }
 
   /**
@@ -84,16 +76,9 @@ export class SupabaseService {
   }
 
   /**
-   * Get the base Supabase client (unauthenticated)
-   */
-  getClient(): SupabaseClient {
-    return this.#baseClient;
-  }
-
-  /**
    * Get a service role client for admin operations
    */
-  getServiceRoleClient(): SupabaseClient {
+  getServiceRoleClient(): SupabaseClient<Database> {
     if (!this.#supabaseServiceKey) {
       throw new Error('Service role key not configured');
     }

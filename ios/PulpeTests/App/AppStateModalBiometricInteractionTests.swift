@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 /// Non-regression tests locking down the interaction between recovery flow modals
-/// and automatic biometric enrollment after the BiometricAutomaticEnrollmentPolicy refactor.
+/// and automatic biometric enrollment.
 @MainActor
 @Suite(.serialized)
 struct AppStateModalBiometricInteractionTests {
@@ -59,30 +59,7 @@ struct AppStateModalBiometricInteractionTests {
         #expect(await spy.callCount() == 0, "No prompt while recovery consent modal is active")
     }
 
-    // MARK: - Test 3: Zero prompt when recovery key sheet is presented
-
-    @Test("Zero biometric prompts while recoveryFlowState is presentingKey")
-    func recoveryKeySheetActive_skipsAutomaticEnrollment() async {
-        let policy = BiometricAutomaticEnrollmentPolicy(optOutStore: AppStateTestFactory.biometricOptOutStore())
-        policy.resetForNewTransition()
-
-        let decision = policy.shouldAttempt(
-            biometricEnabled: false,
-            biometricCapable: true,
-            isAuthenticated: true,
-            sourceEligible: true,
-            hasActiveModal: true,
-            context: "test_modal_active"
-        )
-
-        if case .skip(let reason) = decision {
-            #expect(reason == .modalActive)
-        } else {
-            Issue.record("Expected .skip(.modalActive) when hasActiveModal=true")
-        }
-    }
-
-    // MARK: - Test 4: One prompt after recovery flow ends
+    // MARK: - Test 3: One prompt after recovery flow ends
 
     @Test("One biometric prompt after recovery consent declined and flow returns to idle")
     func recoveryConsentDeclined_triggersOnePromptAfterIdle() async {
@@ -105,7 +82,7 @@ struct AppStateModalBiometricInteractionTests {
         #expect(await spy.callCount() == 1, "Exactly one prompt after recovery flow ends")
     }
 
-    // MARK: - Test 5: Double trigger coalesced by inFlight guard
+    // MARK: - Test 4: Double trigger coalesced by inFlight guard
 
     @Test("Double rapid enterAuthenticated calls produce exactly one biometric authenticate call")
     func doubleTrigger_coalescedByInflightGuard() async throws {
@@ -131,55 +108,6 @@ struct AppStateModalBiometricInteractionTests {
 
         #expect(sut.authState == .authenticated)
         #expect(await spy.callCount() == 1, "inFlight guard must coalesce concurrent triggers")
-    }
-
-    // MARK: - Test 6: Policy reset allows retry on next transition
-
-    @Test("BiometricAutomaticEnrollmentPolicy resets on new transition allowing retry")
-    func policyReset_allowsRetryOnNextTransition() {
-        let policy = BiometricAutomaticEnrollmentPolicy(optOutStore: AppStateTestFactory.biometricOptOutStore())
-
-        // Transition N: mark as in-flight and complete
-        policy.resetForNewTransition()
-        let firstDecision = policy.shouldAttempt(
-            biometricEnabled: false,
-            biometricCapable: true,
-            isAuthenticated: true,
-            sourceEligible: true,
-            hasActiveModal: false,
-            context: "test_transition_n"
-        )
-        #expect(firstDecision == .proceed, "First attempt should proceed")
-
-        policy.markInFlight(context: "test_transition_n")
-        policy.markComplete(context: "test_transition_n", outcome: .deniedOrFailed)
-
-        // Without reset: should skip (already attempted this transition)
-        let sameTransitionDecision = policy.shouldAttempt(
-            biometricEnabled: false,
-            biometricCapable: true,
-            isAuthenticated: true,
-            sourceEligible: true,
-            hasActiveModal: false,
-            context: "test_same_transition"
-        )
-        if case .skip(let reason) = sameTransitionDecision {
-            #expect(reason == .alreadyAttempted)
-        } else {
-            Issue.record("Expected .skip(.alreadyAttempted) without reset")
-        }
-
-        // Transition N+1: reset allows retry
-        policy.resetForNewTransition()
-        let nextTransitionDecision = policy.shouldAttempt(
-            biometricEnabled: false,
-            biometricCapable: true,
-            isAuthenticated: true,
-            sourceEligible: true,
-            hasActiveModal: false,
-            context: "test_transition_n_plus_1"
-        )
-        #expect(nextTransitionDecision == .proceed, "After reset, next transition should proceed")
     }
 }
 

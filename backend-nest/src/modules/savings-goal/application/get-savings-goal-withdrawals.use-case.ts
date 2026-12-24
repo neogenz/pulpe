@@ -1,8 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
-import {
-  SAVINGS_GOAL_REPOSITORY,
-  type SavingsGoalRepositoryPort,
-} from '../domain/ports/savings-goal-repository.port';
+import { Injectable } from '@nestjs/common';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
 import {
   moneyDifference,
   type SavingsGoalPlannedWithdrawal,
@@ -27,10 +24,7 @@ export interface SavingsGoalWithdrawalsReadModel {
  */
 @Injectable()
 export class GetSavingsGoalWithdrawalsUseCase {
-  constructor(
-    @Inject(SAVINGS_GOAL_REPOSITORY)
-    private readonly repo: SavingsGoalRepositoryPort,
-  ) {}
+  constructor(private readonly repo: SupabaseSavingsGoalRepository) {}
 
   async execute(goalId: string): Promise<SavingsGoalWithdrawalsReadModel> {
     const goal = await this.repo.findById(goalId);
@@ -69,7 +63,7 @@ export class GetSavingsGoalWithdrawalsUseCase {
 
   private toPlannedWithdrawal(
     record: Awaited<
-      ReturnType<SavingsGoalRepositoryPort['findPlannedWithdrawalRecords']>
+      ReturnType<SupabaseSavingsGoalRepository['findPlannedWithdrawalRecords']>
     >[number],
     realizedByLine: ReadonlyMap<string, number>,
   ): SavingsGoalPlannedWithdrawal {

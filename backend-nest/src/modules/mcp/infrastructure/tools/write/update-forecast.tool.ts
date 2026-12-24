@@ -1,14 +1,12 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import {
   supportedCurrencySchema,
   transactionKindSchema,
   transactionRecurrenceSchema,
 } from 'pulpe-shared';
-import {
-  BUDGET_LINE_WRITE_PORT,
-  type BudgetLineWritePort,
-} from '@modules/budget-line/domain/ports/budget-line-write.port';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { UpdateBudgetLineUseCase } from '@modules/budget-line/application/update-budget-line.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 import { ResolveCurrencyUseCase } from '../../../application/resolve-currency.use-case';
 import { askUser } from './elicitation';
@@ -50,12 +48,11 @@ export class UpdateForecastTool implements McpTool<Args> {
   readonly inputSchema = inputSchema;
 
   constructor(
-    @Inject(BUDGET_LINE_WRITE_PORT)
-    private readonly forecasts: BudgetLineWritePort,
+    private readonly updateForecast: UpdateBudgetLineUseCase,
     private readonly resolveCurrency: ResolveCurrencyUseCase,
   ) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
     const { forecastId, currency, amount, ...rest } = args;
     if (currency !== undefined && amount === undefined) {
       return askUser(
@@ -75,11 +72,11 @@ export class UpdateForecastTool implements McpTool<Args> {
       amount == null
         ? {}
         : await this.resolveCurrency.execute(amount, currency);
-    const updated = await this.forecasts.update(forecastId, {
-      id: forecastId,
-      ...rest,
-      ...money,
-    });
+    const updated = await this.updateForecast.execute(
+      forecastId,
+      { id: forecastId, ...rest, ...money, isManuallyAdjusted: true },
+      user,
+    );
     return {
       text: `Prévision modifiée (id ${updated.id}) : ${updated.name}, ${updated.amount}.`,
     };

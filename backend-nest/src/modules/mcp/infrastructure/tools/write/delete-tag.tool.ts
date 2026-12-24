@@ -1,9 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import {
-  TAG_WRITE_PORT,
-  type TagWritePort,
-} from '@modules/tag/domain/ports/tag-write.port';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { RemoveTagUseCase } from '@modules/tag/application/remove-tag.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 
 const inputSchema = {
@@ -27,13 +25,10 @@ export class DeleteTagTool implements McpTool<Args> {
   };
   readonly inputSchema = inputSchema;
 
-  constructor(
-    @Inject(TAG_WRITE_PORT)
-    private readonly tags: TagWritePort,
-  ) {}
+  constructor(private readonly removeTag: RemoveTagUseCase) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
-    await this.tags.remove(args.tagId);
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
+    await this.removeTag.execute(args.tagId, user, { mustExist: true });
     return { text: `Tag supprimé (id ${args.tagId}).` };
   }
 }

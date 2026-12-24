@@ -1,7 +1,7 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, afterEach, spyOn } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { CurrencyService } from '../currency.service';
-import { INFO_LOGGER_TOKEN } from '@common/logger';
 import { createMockPinoLogger } from '../../../test/test-mocks';
 
 type FxDto = {
@@ -44,7 +44,7 @@ describe('CurrencyService — FX transitions (S3-F1)', () => {
       providers: [
         CurrencyService,
         {
-          provide: `${INFO_LOGGER_TOKEN}:${CurrencyService.name}`,
+          provide: getLoggerToken(CurrencyService.name),
           useValue: mockLogger,
         },
       ],

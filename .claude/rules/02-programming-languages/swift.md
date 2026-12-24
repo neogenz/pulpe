@@ -91,3 +91,7 @@ for task in tasks { await task.value }
 | `.onAppear { Task { } }` | `.task { }` modifier |
 | `Task {` for stored tasks | `Task(name: "Context.action") {` |
 | `nonisolated(unsafe)` in prod | `actor` or `@MainActor` isolation |
+
+## Analytics
+
+Never attach a financial amount or a user-entered text to an analytics event or its properties.

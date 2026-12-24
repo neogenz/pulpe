@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ClsService } from 'nestjs-cls';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { v4 as uuidv4 } from 'uuid';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
@@ -10,15 +11,14 @@ import {
 } from '@modules/supabase/supabase.service';
 import { DEMO_CLIENT_KEY_BUFFER } from '@modules/encryption/domain/encryption.constants';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { DemoCredentialsPort } from '../../domain/ports/demo-credentials.port';
 import type { DemoAuthUser, DemoAuthSession } from '../../domain/auth.types';
 
 @Injectable()
-export class SupabaseDemoCredentialsAdapter implements DemoCredentialsPort {
+export class SupabaseDemoCredentialsAdapter {
   constructor(
     private readonly supabaseService: SupabaseService,
     private readonly cls: ClsService,
-    @InjectInfoLogger(SupabaseDemoCredentialsAdapter.name)
+    @InjectPinoLogger(SupabaseDemoCredentialsAdapter.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -93,6 +93,11 @@ export class SupabaseDemoCredentialsAdapter implements DemoCredentialsPort {
     return { session: signInData.session, user: signInData.user };
   }
 
+  /**
+   * Makes the demo user the request's authenticated user, as AuthGuard does for
+   * a real one. `/demo/session` is public, yet the seed calls other modules'
+   * use cases (balance recalculation) that read the user and client from it.
+   */
   bindDemoUserToRequest(
     userId: string,
     email: string,
@@ -116,7 +121,6 @@ export class SupabaseDemoCredentialsAdapter implements DemoCredentialsPort {
 
   async listExpiredDemoUsers(
     cutoffTime: Date,
-    throwOnError: boolean,
   ): Promise<{ id: string; email: string }[]> {
     const adminClient = this.supabaseService.getServiceRoleClient();
     const perPage = 1000;
@@ -130,10 +134,6 @@ export class SupabaseDemoCredentialsAdapter implements DemoCredentialsPort {
       });
 
       if (error) {
-        if (throwOnError) {
-          throw error;
-        }
-
         this.logger.warn(
           { err: error, page },
           'Failed to list users for cleanup',

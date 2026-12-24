@@ -4,21 +4,13 @@ import type { SuggestionCreate } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { CLOCK, type Clock } from '../domain/ports/clock.port';
-import {
-  ERROR_REPORTER,
-  type ErrorReportContext,
-  type ErrorReporterPort,
-} from '../domain/ports/error-reporter.port';
-import {
-  LINEAR_ISSUE_PORT,
-  type LinearIssuePort,
-} from '../domain/ports/linear-issue.port';
-import {
-  SUGGESTION_REPOSITORY,
-  type SuggestionRepositoryPort,
-} from '../domain/ports/suggestion-repository.port';
+import { SupabaseSuggestionRepository } from '../infrastructure/persistence/supabase-suggestion.repository';
+import { HttpLinearIssueAdapter } from '../infrastructure/linear/http-linear-issue.adapter';
+import { HttpPostHogErrorReporterAdapter } from '../infrastructure/error-reporting/http-posthog-error-reporter.adapter';
+import type { ErrorReportContext } from '../domain/suggestion.entity';
 import {
   SUGGESTION_DAILY_LIMIT,
   isDemoEmail,
@@ -29,15 +21,12 @@ import {
 @Injectable()
 export class SubmitSuggestionUseCase {
   constructor(
-    @Inject(SUGGESTION_REPOSITORY)
-    private readonly repository: SuggestionRepositoryPort,
-    @Inject(LINEAR_ISSUE_PORT)
-    private readonly linear: LinearIssuePort,
-    @Inject(ERROR_REPORTER)
-    private readonly errorReporter: ErrorReporterPort,
+    private readonly repository: SupabaseSuggestionRepository,
+    private readonly linear: HttpLinearIssueAdapter,
+    private readonly errorReporter: HttpPostHogErrorReporterAdapter,
     @Inject(CLOCK)
     private readonly clock: Clock,
-    @InjectInfoLogger(SubmitSuggestionUseCase.name)
+    @InjectPinoLogger(SubmitSuggestionUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

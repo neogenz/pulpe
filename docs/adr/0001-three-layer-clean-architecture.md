@@ -1,6 +1,6 @@
 # 0001 — Three-layer Clean Architecture
 
-**Status:** Accepted
+**Status:** Accepted, except the port and import rules, superseded by [ADR-0020](0020-class-as-injection-token.md)
 **Date:** 2026-05-08
 **Deciders:** Pulpe team
 
@@ -37,4 +37,4 @@ The dependency rule is one-way: `infrastructure -> application -> domain`. Cross
 
 - `backend-nest/src/modules/budget-line/` — smallest reference module
 - `.claude/rules/00-architecture/nestjs-architecture.md`
-- ADR-0002, ADR-0003, ADR-0009
+- ADR-0002, ADR-0003, ADR-0009, ADR-0020

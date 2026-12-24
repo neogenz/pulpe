@@ -7,11 +7,12 @@ import {
   mock,
   setSystemTime,
 } from 'bun:test';
+import { doubleOf } from '@/test/test-mocks';
 import { Buffer } from 'node:buffer';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { BudgetAvailablePreviewPort } from '@modules/budget/domain/ports/budget-available-preview.port';
-import type { AssetRepositoryPort } from '../domain/ports/asset-repository.port';
+import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
+import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import type { Asset, MovementBudget } from '../domain/asset.entity';
 import { GetAssetBudgetImpactUseCase } from './get-asset-budget-impact.use-case';
 
@@ -75,8 +76,8 @@ describe('GetAssetBudgetImpactUseCase', () => {
       ),
     };
     useCase = new GetAssetBudgetImpactUseCase(
-      repo as unknown as AssetRepositoryPort,
-      preview as unknown as BudgetAvailablePreviewPort,
+      repo as unknown as SupabaseAssetRepository,
+      doubleOf<RecalculateBudgetBalancesUseCase>(preview),
       { info: mock(() => {}) } as never,
     );
   });

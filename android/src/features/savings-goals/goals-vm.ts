@@ -1,19 +1,11 @@
 import {
-  type SavingsGoalPaceStatus,
   type SavingsGoalPlanMonth,
   type SavingsGoalProgress,
 } from "pulpe-shared";
 
-export const PACE_ICONS: Record<SavingsGoalPaceStatus, string> = {
-  behind: "timer-sand",
-  on_track: "check-circle-outline",
-  ahead: "star-four-points-outline",
-};
-
 /**
  * No pace verdict before the first plan month has closed: a fresh goal has
- * nothing to be judged on yet. Closed = server-locked, the same signal the
- * timeline dims rows on.
+ * nothing to be judged on yet. Closed = server-locked.
  */
 export function hasClosedPlanMonth(months: SavingsGoalPlanMonth[]): boolean {
   return months.some(

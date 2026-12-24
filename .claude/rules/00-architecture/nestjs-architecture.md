@@ -1,5 +1,5 @@
 ---
-description: NestJS backend module architecture, 3-layer Clean Architecture, dependency rule, and port patterns
+description: NestJS backend module architecture, 3-layer Clean Architecture, dependency rule, and injection by class
 paths:
   - "backend-nest/src/**/*.ts"
 ---
@@ -17,10 +17,7 @@ Each domain in `src/modules/[domain]/`:
 ├── domain/
 │   ├── [domain].entity.ts         # Explicit decrypted domain interfaces
 │   ├── [domain].invariants.ts     # Pure validation (throws BusinessException)
-│   ├── [domain].formulas.ts       # Pure domain logic (optional)
-│   └── ports/
-│       ├── [domain]-repository.port.ts
-│       └── other ports...
+│   └── [domain].formulas.ts       # Pure domain logic (optional)
 ├── application/
 │   └── *.use-case.ts              # @Injectable, single execute() method
 ├── infrastructure/
@@ -32,41 +29,53 @@ Each domain in `src/modules/[domain]/`:
 │   │   └── schemas/               # Zod for RPC JSONB params
 │   └── mappers/
 │       └── [domain].mapper.ts
-├── [domain].module.ts
-├── [domain].tokens.ts
-└── index.ts
+└── [domain].module.ts
 ```
 
 ## Layer Responsibilities
 
 | Layer | Owns | May import | Must NOT import |
 |-------|------|-----------|-----------------|
-| **domain/** | Entities, invariants, port interfaces | `pulpe-shared`, `src/types/`, `src/common/exceptions`, `src/common/constants` | `@nestjs/*`, `@supabase/*`, `zod`, other layers |
-| **application/** | Use cases (`@Injectable`) | `domain/`, `src/common/` | `infrastructure/` |
-| **infrastructure/** | Controllers, repos, mappers, Zod RPC schemas | All layers + frameworks | — |
+| **domain/** | Entities, invariants, formulas | `pulpe-shared`, `src/types/`, `src/common/exceptions`, `src/common/constants`, types of another module's `domain/` | `@nestjs/*`, `@supabase/*`, `zod`, other layers |
+| **application/** | Use cases (`@Injectable`) | `domain/`, `src/common/`, the repositories and adapters of its module, use cases and root services of other modules | `infrastructure/http`, `mappers`, `tools`, `scheduler` |
+| **infrastructure/** | Controllers, repos, mappers, Zod RPC schemas | All layers + frameworks | `infrastructure/` of another module, except the listed repositories |
 
 ## Dependency Rule
 
-```
-infrastructure → application → domain
-```
+`domain/` imports no other layer, `application/` never imports an entry point, and no import
+goes round in a circle. Enforced by `bun run lint:arch` (dependency-cruiser), part of
+`bun run quality`, of the commit hook and of CI.
 
-Enforced at CI by `bun run quality` (ESLint boundaries) and `bun run lint:arch` (dep-cruiser).
+## Injection and Cross-module Communication
 
-## Cross-module Communication
+Inject a class by its own type, with a value import (`import type` breaks NestJS at start). No
+Symbol token and no interface for a class with one implementation. See
+[ADR-0020](../../../docs/adr/0020-class-as-injection-token.md).
 
-Use ports (symbols + interfaces), never direct Service→Service imports.
+Another module's use cases are its front door: import the class, call it, and add it to the
+`exports` of its NestJS module. Its `infrastructure/` is private, except the repositories listed in
+`backend-nest/.dependency-cruiser.cjs`. Import its domain types too, never a copy of them.
 
 ```typescript
-// In consuming module use-case:
-@Inject(BUDGET_RECALCULATION_PORT)
-private readonly recalculate: BudgetRecalculationPort,
+constructor(
+  private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
+  // Only when the consumer must see less than the class offers:
+  @Inject(SupabaseBudgetRepository)
+  private readonly horizon: Pick<SupabaseBudgetRepository, 'periodsOutsideInterval'>,
+) {}
 ```
 
-Ports live under each module's `domain/ports/`. Search those directories before adding one;
-do not maintain a duplicate inventory in documentation.
+A token stays only to hide something (`ENCRYPTION_PORT`), or when there is no class to name (a
+function like `CLOCK`, a list like `MCP_TOOLS`).
+
+In a spec, type a double of a class with `doubleOf<Class>({ ... })` from `@/test/test-mocks`.
 
 ## Use Case Pattern
+
+Write a use case for a rule, a composition or a log line. When the action is one repository or service
+call with none of these, the controller makes the call. The user is an argument of `execute()`: a
+controller passes `@User()`, and `CallToolUseCase`, the only use case that reads the session, passes it
+to every MCP tool.
 
 Use cases work with plain numbers — repositories own the encryption boundary (decrypt on read, encrypt on write). Use cases never inject `ENCRYPTION_PORT` for read paths. See [ADR-0004](../../../docs/adr/0004-repos-return-decrypted-entities.md).
 
@@ -74,11 +83,9 @@ Use cases work with plain numbers — repositories own the encryption boundary (
 @Injectable()
 export class CreateBudgetLineUseCase {
   constructor(
-    @Inject(BUDGET_LINE_REPOSITORY)
-    private readonly repo: BudgetLineRepositoryPort,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
-    @InjectInfoLogger(CreateBudgetLineUseCase.name)
+    private readonly repo: SupabaseBudgetLineRepository,
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
+    @InjectPinoLogger(CreateBudgetLineUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -94,30 +101,27 @@ export class CreateBudgetLineUseCase {
 
 ## Module Pattern
 
-**MANDATORY:** Every class using `@InjectInfoLogger` MUST have matching `createInfoLoggerProvider` entry.
+`@InjectPinoLogger(X.name)` is all it takes: `nestjs-pino` registers the provider itself, so modules declare nothing.
+`SupabaseModule` and `EncryptionModule` are global, imported once in `AppModule`: a feature module never imports them.
 
 ```typescript
 @Module({
-  imports: [ClsModule],
-  providers: [
-    CreateBudgetLineUseCase,
-    { provide: BUDGET_LINE_REPOSITORY, useClass: SupabaseBudgetLineRepository },
-    createInfoLoggerProvider(CreateBudgetLineUseCase.name),
-    createInfoLoggerProvider(BudgetLineController.name),
-  ],
+  imports: [BudgetModule],
+  providers: [CreateBudgetLineUseCase, SupabaseBudgetLineRepository],
   controllers: [BudgetLineController],
+  exports: [CreateBudgetLineUseCase],
 })
 export class BudgetLineModule {}
 ```
 
 ## AuthenticatedSupabaseClient
 
-`AuthGuard` stores user + Supabase client in CLS. Repositories inject `AuthenticatedSupabaseProvider` and read `.client`. Use-cases inject repos via ports — no direct Supabase at application layer.
+`AuthGuard` stores user + Supabase client in CLS. Repositories inject `AuthenticatedSupabaseProvider` and read `.client`. Use cases inject repositories, never the Supabase client.
 
 ## Rules
 
 - Domain layer: pure TypeScript, zero framework imports
-- Application layer: use cases only, no infrastructure imports — single permanent exception: `encryption/application/*` may import `encryption/infrastructure/crypto/*` (see [ADR-0008](../../../docs/adr/0008-encryption-service-decomposition.md))
+- Application layer: use cases only, no import of a controller, mapper, MCP tool or scheduled job
 - Mappers live in `infrastructure/mappers/` — called by **controllers** (entity → API DTO conversion at the HTTP boundary), never by use cases
 - All endpoints protected by `AuthGuard` by default
 - Encryption columns (`amount`, `target_amount`, `ending_balance`) are stored as ciphertext text. Repositories decrypt on read and encrypt on write internally via `ENCRYPTION_PORT`. Use cases see plain numbers only.

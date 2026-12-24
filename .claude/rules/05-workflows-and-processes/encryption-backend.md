@@ -67,8 +67,8 @@ base64(IV[12 bytes] || authTag[16 bytes] || ciphertext)
 |------|------|
 | `encryption/infrastructure/crypto/aes-gcm.crypto-service.ts` | DEK derivation, AES-GCM encrypt/decrypt, wrap/unwrap, rekey RPC, cache. Implements `ENCRYPTION_PORT` (read-only primitives) + exposes wrap/unwrap/recovery for in-module use cases |
 | `encryption/infrastructure/persistence/supabase-encryption-key.repository.ts` | CRUD `user_encryption_key` table. Implements `ENCRYPTION_KEY_REPOSITORY` port |
-| `encryption/infrastructure/http/encryption.controller.ts` | `/salt`, `/validate-key`, `/vault-status`, `/setup-recovery`, `/regenerate-recovery`, `/verify-recovery`, `/recover`, `/change-pin` — controller injects use cases only |
-| `encryption/application/*.use-case.ts` | 8 use cases per high-level flow (validate-user-key, setup-recovery-key, regenerate-recovery-key, verify-recovery-key, recover-with-recovery-key, change-pin, get-vault-status, get-user-salt) |
+| `encryption/infrastructure/http/encryption.controller.ts` | `/salt`, `/validate-key`, `/vault-status`, `/setup-recovery`, `/regenerate-recovery`, `/verify-recovery-key`, `/recover`, `/change-pin`. Reads the vault status from the key repository, the salt and the recovery key check from the crypto service |
+| `encryption/application/*.use-case.ts` | The flows that have a rule or a log line (validate-user-key, setup-recovery-key, regenerate-recovery-key, recover-with-recovery-key, change-pin) |
 | `client-key-cleanup.interceptor.ts` | Wipes clientKey from memory after request (`buffer.fill(0)`) |
 
 See [ADR-0008](../../../docs/adr/0008-encryption-service-decomposition.md) for the decomposition rationale.
@@ -81,15 +81,15 @@ Repositories own the encryption boundary post-Tier-3. Use cases work with plain 
 
 ```typescript
 @Injectable()
-export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
+export class SupabaseBudgetLineRepository {
   constructor(
     private readonly supabaseProvider: AuthenticatedSupabaseProvider,
     @Inject(ENCRYPTION_PORT) private readonly encryption: EncryptionPort,
   ) {}
 
-  async findByBudgetId(budgetId: string): Promise<BudgetLine[]> {
+  async findBySavingsWithdrawalGroupId(groupId: string): Promise<BudgetLine[]> {
     const { data } = await this.supabaseProvider.client
-      .from('budget_line').select('*').eq('budget_id', budgetId);
+      .from('budget_line').select('*').eq('savings_withdrawal_group_id', groupId);
     const dek = await this.getDek();
     return data.map(row => this.toEntity(row, dek));  // returns plain-number entities
   }

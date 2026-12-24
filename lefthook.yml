@@ -4,12 +4,24 @@
 pre-commit:
   commands:
     quality:
-      run: pnpm run quality --filter="...[HEAD^]"
+      # `pnpm quality` would hand the filter to its last command, not to Turbo.
+      run: pnpm exec turbo quality --filter="...[HEAD]"
       skip:
         - merge
         - rebase
-      env:
-        LEFTHOOK: 1
+
+    repository:
+      run: pnpm test:public-surface && pnpm test:lexicon
+      skip:
+        - merge
+        - rebase
+
+    automation:
+      glob: ".github/**"
+      run: pnpm quality:automation
+      skip:
+        - merge
+        - rebase
 
     swiftlint:
       root: "ios/"

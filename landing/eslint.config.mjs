@@ -9,7 +9,7 @@ const eslintConfig = defineConfig([
       'react/no-unescaped-entities': 'off',
     },
   },
-  globalIgnores(['dist/**', 'node_modules/**', 'next-env.d.ts']),
+  globalIgnores(['node_modules/**', 'next-env.d.ts']),
 ])
 
 export default eslintConfig

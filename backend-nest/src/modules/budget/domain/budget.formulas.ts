@@ -1,7 +1,4 @@
 import { BudgetFormulas, type TransactionKind } from 'pulpe-shared';
-import type { BudgetAggregates } from './budget.entity';
-
-export type { BudgetAggregates };
 
 export function calculateEndingBalanceFromMetrics(
   budgetLines: { id: string; kind: TransactionKind; amount: number }[],
@@ -13,27 +10,6 @@ export function calculateEndingBalanceFromMetrics(
 ): number {
   const metrics = BudgetFormulas.calculateAllMetrics(budgetLines, transactions);
   return metrics.endingBalance;
-}
-
-export function calculateRolloverFromBudgets(
-  budgets: {
-    id: string;
-    month: number;
-    year: number;
-    endingBalance: number | null;
-  }[],
-  budgetId: string,
-  payDayOfMonth: number,
-): { rollover: number; previousBudgetId: string | null } {
-  const result = BudgetFormulas.calculateRollover(
-    budgets,
-    budgetId,
-    payDayOfMonth,
-  );
-  return {
-    rollover: result.rollover,
-    previousBudgetId: result.previousBudgetId,
-  };
 }
 
 export function computeTargetMonths(

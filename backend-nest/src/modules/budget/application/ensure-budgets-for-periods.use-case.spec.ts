@@ -1,6 +1,7 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
-import { BUDGET_REPOSITORY } from '../domain/ports/budget-repository.port';
+import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import { EnsureBudgetsForPeriodsUseCase } from './ensure-budgets-for-periods.use-case';
 import type { Budget } from '../domain/budget.entity';
 
@@ -34,9 +35,9 @@ describe('EnsureBudgetsForPeriodsUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         EnsureBudgetsForPeriodsUseCase,
-        { provide: BUDGET_REPOSITORY, useValue: mockRepo },
+        { provide: SupabaseBudgetRepository, useValue: mockRepo },
         {
-          provide: `INFO_LOGGER:${EnsureBudgetsForPeriodsUseCase.name}`,
+          provide: getLoggerToken(EnsureBudgetsForPeriodsUseCase.name),
           useValue: {
             error: () => {},
             warn: () => {},

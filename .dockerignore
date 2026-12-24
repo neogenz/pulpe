@@ -64,9 +64,10 @@ docker-compose*
 .turbo
 **/.turbo
 
-# Frontend specific (not needed for backend deployment)
+# Apps the backend image does not contain
 frontend/
-mobile/
+android/
+ios/
 
 # Development tools
 .editorconfig

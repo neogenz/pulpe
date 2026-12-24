@@ -15,13 +15,13 @@ import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-s
 import {
   ENCRYPTION_PORT,
   type EncryptionPort,
-} from '@modules/encryption/encryption.tokens';
+} from '@modules/encryption/domain/ports/encryption.port';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { mapCurrencyNonAmountMetadataToDb } from '@common/utils/currency-metadata.mapper';
-import { throwIfAssetLinkRefused } from '@common/utils/asset-link';
-import { isSavingsGoalLinkDenied } from '@common/utils/savings-goal-link';
+import { throwIfLineLinkRefused } from '@common/utils/line-link';
 import { updateTaggedEntity } from '@common/utils/tag-links.util';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type {
   BudgetTemplate,
   BudgetTemplateUpdatePatch,
@@ -37,11 +37,8 @@ import type {
   TemplateLineUpdatePatch,
   TemplateRow,
   TemplateUsageBudget,
-} from '../../domain/budget-template.entity';
-import type {
-  BudgetTemplateRepositoryPort,
   BulkTemplateLineOperationsRepoResult,
-} from '../../domain/ports/budget-template-repository.port';
+} from '../../domain/budget-template.entity';
 import {
   applyTemplateLineOperationsListSchema,
   bulkReplaceTemplateLineTagsListSchema,
@@ -57,11 +54,11 @@ type TemplateLineRowWithTags = TemplateLineRow & {
 const TEMPLATE_LINE_WITH_TAGS_SELECT = '*, template_line_tag(tag_id)';
 
 @Injectable()
-export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositoryPort {
+export class SupabaseBudgetTemplateRepository {
   constructor(
     private readonly supabaseProvider: AuthenticatedSupabaseProvider,
     @Inject(ENCRYPTION_PORT) private readonly encryption: EncryptionPort,
-    @InjectInfoLogger(SupabaseBudgetTemplateRepository.name)
+    @InjectPinoLogger(SupabaseBudgetTemplateRepository.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -83,25 +80,6 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
     }
 
     return (data ?? []).map((row) => this.toTemplateEntity(row));
-  }
-
-  async findById(id: string, userId: string): Promise<BudgetTemplate> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
-      .from('template')
-      .select('*')
-      .eq('id', id)
-      .single();
-
-    if (error || !data) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TEMPLATE_NOT_FOUND,
-        { id },
-        { operation: 'findById', userId, entityId: id },
-      );
-    }
-
-    return this.toTemplateEntity(data);
   }
 
   async validateAccess(id: string, userId: string): Promise<BudgetTemplate> {
@@ -146,6 +124,7 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
     return count ?? 0;
   }
 
+  /** PUL-17: id of the template flagged `is_default`, or null if the user has none. */
   async findDefaultTemplateId(userId: string): Promise<string | null> {
     const supabase = this.supabaseProvider.client;
     const { data, error } = await supabase
@@ -239,6 +218,7 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
     }
   }
 
+  /** Every account of the caller, archived ones included, with its side. */
   async findSideAccounts(): Promise<NamedSideAccount[]> {
     try {
       return await fetchSideAccounts(
@@ -388,17 +368,21 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
     const updateRow = await this.toTemplateLineUpdateRow(patch, user);
 
     if (patch.tagIds !== undefined) {
-      const row = await updateTaggedEntity<TemplateLineRow>(supabase, {
-        rpcName: 'update_template_line_with_tags',
-        entityId: lineId,
-        patch: updateRow,
-        tagIds: patch.tagIds,
-        operation: 'updateLine',
-        entityType: 'template_line',
-        parentNotFoundMessage: 'Template line not found',
-        notFoundErrorDef: ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND,
-        fallbackErrorDef: ERROR_DEFINITIONS.TEMPLATE_LINE_UPDATE_FAILED,
-      });
+      const row = await updateTaggedEntity(
+        supabase.rpc('update_template_line_with_tags', {
+          p_template_line_id: lineId,
+          p_patch: updateRow,
+          p_tag_ids: patch.tagIds,
+        }),
+        {
+          entityId: lineId,
+          operation: 'updateLine',
+          entityType: 'template_line',
+          parentNotFoundMessage: 'Template line not found',
+          notFoundErrorDef: ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND,
+          fallbackErrorDef: ERROR_DEFINITIONS.TEMPLATE_LINE_UPDATE_FAILED,
+        },
+      );
       const dek = await this.encryption.getDekFor(user);
       return { ...this.toTemplateLine(row, dek), tagIds: patch.tagIds };
     }
@@ -419,20 +403,10 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
     const { data, error } = await query;
 
     if (error || !data) {
-      // enforce_asset_line_link trigger: foreign asset or wrong direction.
-      throwIfAssetLinkRefused(error, {
+      throwIfLineLinkRefused(error, {
         operation: 'updateLine',
         entityId: lineId,
       });
-      // enforce_savings_goal_line_link trigger: deleted/foreign goal tagged.
-      if (isSavingsGoalLinkDenied(error)) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
-          undefined,
-          { operation: 'updateLine', entityId: lineId },
-          { cause: error ?? undefined },
-        );
-      }
       throw new BusinessException(
         ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND,
         { id: lineId },
@@ -533,29 +507,6 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
     return (data ?? []) as Pick<MonthlyBudgetRow, 'id' | 'month' | 'year'>[];
   }
 
-  async fetchAllBudgetsForTemplate(
-    templateId: string,
-    userId: string,
-  ): Promise<MonthlyBudgetRow[]> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
-      .from('monthly_budget')
-      .select('*')
-      .eq('template_id', templateId)
-      .eq('user_id', userId);
-
-    if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-        undefined,
-        { operation: 'fetchAllBudgetsForTemplate', entityId: templateId },
-        { cause: error },
-      );
-    }
-
-    return data ?? [];
-  }
-
   async createTemplateWithLines(
     input: CreateTemplateWithLinesInput,
   ): Promise<BudgetTemplate> {
@@ -579,8 +530,7 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
 
     if (error) {
       this.throwIfTemplateLimitExceeded(error);
-      this.throwIfSavingsGoalLinkDenied(error, 'createTemplateWithLines');
-      throwIfAssetLinkRefused(error, { operation: 'createTemplateWithLines' });
+      throwIfLineLinkRefused(error, { operation: 'createTemplateWithLines' });
       this.throwIfTagLinkDenied(error, 'createTemplateWithLines');
       if (error.code === '23503' || error.code === '42501') {
         throw new BusinessException(
@@ -616,25 +566,6 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
     }
   }
 
-  /**
-   * enforce_savings_goal_line_link trigger fires inside the SECURITY DEFINER
-   * RPCs too — a deleted/foreign goal tagged on a line is a business
-   * rejection (4xx), not a server fault.
-   */
-  private throwIfSavingsGoalLinkDenied(
-    error: unknown,
-    operation: string,
-  ): void {
-    if (isSavingsGoalLinkDenied(error)) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
-        undefined,
-        { operation },
-        { cause: error },
-      );
-    }
-  }
-
   private throwIfTagLinkDenied(error: unknown, operation: string): void {
     const { code, message } = (error ?? {}) as {
       code?: string;
@@ -655,8 +586,7 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
     taggedLineIds: string[],
     operation = 'bulkApplyTemplateLineOperations',
   ): never {
-    this.throwIfSavingsGoalLinkDenied(error, operation);
-    throwIfAssetLinkRefused(error, { operation });
+    throwIfLineLinkRefused(error, { operation });
     this.throwIfTagLinkDenied(error, operation);
 
     const loggingContext = {

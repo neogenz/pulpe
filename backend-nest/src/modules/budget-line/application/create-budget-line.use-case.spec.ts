@@ -1,12 +1,12 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { Buffer } from 'node:buffer';
 import { CreateBudgetLineUseCase } from './create-budget-line.use-case';
-import { BUDGET_LINE_REPOSITORY } from '../domain/ports/budget-line-repository.port';
-import { CacheService } from '@modules/cache/cache.service';
+import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import { CurrencyService } from '@modules/currency/currency.service';
-import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
-import { USER_REPOSITORY } from '@modules/user/domain/ports/user-repository.port';
 import { BusinessException } from '@common/exceptions/business.exception';
 import type { BudgetLineCreate } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
@@ -51,7 +51,6 @@ const ARCHIVED_ID = '8a0f6c80-1234-4e5f-89ab-888888888888';
 describe('CreateBudgetLineUseCase', () => {
   let useCase: CreateBudgetLineUseCase;
   let mockRepo: { insert: ReturnType<typeof jest.fn> };
-  let mockCache: { invalidateForUser: ReturnType<typeof jest.fn> };
   let mockCurrency: { overrideExchangeRate: ReturnType<typeof jest.fn> };
   let mockBudget: { recalculate: ReturnType<typeof jest.fn> };
   let mockUserRepo: {
@@ -63,7 +62,6 @@ describe('CreateBudgetLineUseCase', () => {
     mockRepo = {
       insert: jest.fn().mockResolvedValue(mockEntity),
     };
-    mockCache = { invalidateForUser: jest.fn().mockResolvedValue(undefined) };
     mockCurrency = {
       overrideExchangeRate: jest.fn().mockImplementation((dto) => dto),
     };
@@ -109,13 +107,12 @@ describe('CreateBudgetLineUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         CreateBudgetLineUseCase,
-        { provide: BUDGET_LINE_REPOSITORY, useValue: mockRepo },
-        { provide: CacheService, useValue: mockCache },
+        { provide: SupabaseBudgetLineRepository, useValue: mockRepo },
         { provide: CurrencyService, useValue: mockCurrency },
-        { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudget },
-        { provide: USER_REPOSITORY, useValue: mockUserRepo },
+        { provide: RecalculateBudgetBalancesUseCase, useValue: mockBudget },
+        { provide: SupabaseUserRepository, useValue: mockUserRepo },
         {
-          provide: `INFO_LOGGER:${CreateBudgetLineUseCase.name}`,
+          provide: getLoggerToken(CreateBudgetLineUseCase.name),
           useValue: {
             error: () => {},
             warn: () => {},
@@ -147,7 +144,6 @@ describe('CreateBudgetLineUseCase', () => {
     expect(result.amount).toBe(1200);
     expect(mockRepo.insert).toHaveBeenCalledTimes(1);
     expect(mockBudget.recalculate).toHaveBeenCalledTimes(1);
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
 
   it('should hand the asset link to the repository', async () => {
@@ -337,7 +333,7 @@ describe('CreateBudgetLineUseCase', () => {
     );
   });
 
-  it('should invalidate cache even when recalculate rejects', async () => {
+  it('should fail when recalculate rejects', async () => {
     const dto: BudgetLineCreate = {
       budgetId: '123e4567-e89b-12d3-a456-426614174001',
       name: 'Loyer',
@@ -351,8 +347,6 @@ describe('CreateBudgetLineUseCase', () => {
     await expect(useCase.execute(dto, mockUser)).rejects.toThrow(
       'recalc failed',
     );
-
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
 
   describe('counterpart (PUL-392)', () => {

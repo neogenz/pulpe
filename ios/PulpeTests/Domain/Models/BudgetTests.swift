@@ -42,68 +42,6 @@ struct BudgetTests {
         #expect(result.contains("2026"))
     }
 
-    // MARK: - Current Month Detection
-
-    @Test func isCurrentMonthWhenMatchesCurrentDateReturnsTrue() {
-        // Arrange
-        let now = Date()
-        let calendar = Calendar.current
-        let currentMonth = calendar.component(.month, from: now)
-        let currentYear = calendar.component(.year, from: now)
-
-        let budget = TestDataFactory.createBudget(month: currentMonth, year: currentYear)
-
-        // Act
-        let result = budget.isCurrentMonth
-
-        // Assert
-        #expect(result)
-    }
-
-    @Test func isCurrentMonthWhenDifferentMonthReturnsFalse() {
-        // Arrange
-        let now = Date()
-        let calendar = Calendar.current
-        let currentMonth = calendar.component(.month, from: now)
-        let currentYear = calendar.component(.year, from: now)
-
-        let differentMonth = currentMonth == 1 ? 2 : currentMonth - 1
-        let budget = TestDataFactory.createBudget(month: differentMonth, year: currentYear)
-
-        // Act
-        let result = budget.isCurrentMonth
-
-        // Assert
-        #expect(!result)
-    }
-
-    @Test func isCurrentMonthWhenDifferentYearReturnsFalse() {
-        // Arrange
-        let now = Date()
-        let calendar = Calendar.current
-        let currentMonth = calendar.component(.month, from: now)
-        let currentYear = calendar.component(.year, from: now)
-
-        let budget = TestDataFactory.createBudget(month: currentMonth, year: currentYear - 1)
-
-        // Act
-        let result = budget.isCurrentMonth
-
-        // Assert
-        #expect(!result)
-    }
-
-    @Test func isCurrentMonthWhenBothDifferReturnsFalse() {
-        // Arrange
-        let budget = TestDataFactory.createBudget(month: 1, year: 2020)
-
-        // Act
-        let result = budget.isCurrentMonth
-
-        // Assert
-        #expect(!result)
-    }
-
     // MARK: - Equality and Hashing
 
     @Test func equalitySameBudgetsAreEqual() {

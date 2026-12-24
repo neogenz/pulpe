@@ -156,7 +156,6 @@ struct AppStateStrictPreconditionTests {
 
         #expect(sut.authState == .authenticated)
         #expect(await spy.callCount() == 0, "Direct authenticated path must not trigger biometric enrollment")
-        #expect(sut.enrollmentPolicy.lastDecision == .skip(.sourceNotEligible))
     }
 }
 

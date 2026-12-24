@@ -1,9 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import {
-  BUDGET_TEMPLATE_WRITE_PORT,
-  type BudgetTemplateWritePort,
-} from '@modules/budget-template/domain/ports/budget-template-write.port';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { CreateTemplateUseCase } from '@modules/budget-template/application/create-template.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 
 const inputSchema = {
@@ -40,18 +38,18 @@ export class CreateTemplateTool implements McpTool<Args> {
   };
   readonly inputSchema = inputSchema;
 
-  constructor(
-    @Inject(BUDGET_TEMPLATE_WRITE_PORT)
-    private readonly templates: BudgetTemplateWritePort,
-  ) {}
+  constructor(private readonly createTemplate: CreateTemplateUseCase) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
-    const { template } = await this.templates.create({
-      name: args.name,
-      description: args.description,
-      isDefault: args.isDefault ?? false,
-      lines: [],
-    });
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
+    const { template } = await this.createTemplate.execute(
+      {
+        name: args.name,
+        description: args.description,
+        isDefault: args.isDefault ?? false,
+        lines: [],
+      },
+      user,
+    );
     return {
       text: `Modèle créé (id ${template.id}) : ${template.name}. Ajoute ses prévisions avec edit_template_lines.`,
     };

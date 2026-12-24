@@ -1,8 +1,9 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, mock } from 'bun:test';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { createMockAuthenticatedUser } from '@/test/test-mocks';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { USER_REPOSITORY } from '../domain/ports/user-repository.port';
+import { SupabaseUserRepository } from '../infrastructure/persistence/supabase-user.repository';
 import { UpdateUserProfileUseCase } from './update-user-profile.use-case';
 
 describe('UpdateUserProfileUseCase', () => {
@@ -20,9 +21,9 @@ describe('UpdateUserProfileUseCase', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UpdateUserProfileUseCase,
-        { provide: USER_REPOSITORY, useValue: mockRepo },
+        { provide: SupabaseUserRepository, useValue: mockRepo },
         {
-          provide: `INFO_LOGGER:${UpdateUserProfileUseCase.name}`,
+          provide: getLoggerToken(UpdateUserProfileUseCase.name),
           useValue: mockLogger,
         },
       ],

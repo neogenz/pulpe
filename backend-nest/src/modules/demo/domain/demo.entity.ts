@@ -1,20 +1,4 @@
-import type { Database, Tables } from '../../../types/database.types';
-import type { DemoAuthUser, DemoAuthSession } from './auth.types';
-
-export interface DemoCredentials {
-  email: string;
-  password: string;
-}
-
-export interface DemoUser {
-  userId: string;
-  user: DemoAuthUser;
-}
-
-export interface DemoSession {
-  session: DemoAuthSession;
-  user: DemoAuthUser;
-}
+import type { Database } from '../../../types/database.types';
 
 type TransactionKindEnum = Database['public']['Enums']['transaction_kind'];
 type TransactionRecurrenceEnum =
@@ -157,6 +141,14 @@ export interface DemoSeededSavingsGoal {
   name: string;
 }
 
-export type TemplateRow = Tables<'template'>;
-export type TemplateLineRow = Tables<'template_line'>;
-export type MonthlyBudgetRow = Tables<'monthly_budget'>;
+/**
+ * Mapping from a demo template kind to its persisted id. The repo uses this to
+ * load the canonical per-kind line specs from `infrastructure/persistence/demo-template-specs.ts`,
+ * encrypt amounts internally, and insert them.
+ */
+export interface DemoTemplateIds {
+  standardId: string;
+  vacationId: string;
+  savingsId: string;
+  holidayId: string;
+}

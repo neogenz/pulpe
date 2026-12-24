@@ -1,7 +1,4 @@
 import {
-  type BudgetGenerate,
-  budgetGenerateResponseSchema,
-  budgetGenerateSchema,
   type BudgetTemplateCreateFromOnboarding,
   budgetTemplateCreateFromOnboardingSchema,
   budgetTemplateCreateResponseSchema,
@@ -10,6 +7,7 @@ import {
 
 import { api } from "@/core/api/api";
 import { ENDPOINTS } from "@/core/api/endpoints";
+import { generateBudgets } from "@/features/budgets/budget-api";
 
 /**
  * The current period plus the twelve the projection shows, matching
@@ -41,21 +39,10 @@ export async function generateInitialBudgets(
   now: Date,
 ): Promise<void> {
   const { month, year } = getBudgetPeriodForDate(now);
-  const payload: BudgetGenerate = {
+  await generateBudgets({
     templateId,
     startMonth: month,
     startYear: year,
     count: INITIAL_BUDGET_MONTHS,
-  };
-
-  await api.post(
-    ENDPOINTS.budgetsGenerate,
-    payload,
-    budgetGenerateResponseSchema,
-    budgetGenerateSchema,
-  );
-}
-
-export function deleteTemplate(templateId: string): Promise<void> {
-  return api.deleteVoid(ENDPOINTS.template(templateId));
+  });
 }

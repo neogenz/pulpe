@@ -15,7 +15,7 @@ actor FeedbackService: FeedbackServicing {
     }
 
     func submit(_ feedback: FeedbackSubmission) async throws {
-        try await apiClient.requestVoid(.feedback, body: feedback)
+        try await apiClient.requestVoid(.feedback, body: feedback, method: .post)
     }
 
     /// Whether the account already answered, on any platform.

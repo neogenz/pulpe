@@ -1,28 +1,20 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { API_ERROR_CODES, type SavingsGoalDeletionCommand } from 'pulpe-shared';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { CacheService } from '@modules/cache/cache.service';
-import {
-  BUDGET_RECALCULATION_PORT,
-  type BudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
-import {
-  SAVINGS_GOAL_REPOSITORY,
-  type SavingsGoalRepositoryPort,
-} from '../domain/ports/savings-goal-repository.port';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { recalculateAfterCommit } from '@modules/budget/application/recalculate-after-commit';
 
 @Injectable()
 export class RemoveSavingsGoalUseCase {
   constructor(
-    @Inject(SAVINGS_GOAL_REPOSITORY)
-    private readonly repo: SavingsGoalRepositoryPort,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
-    private readonly cacheService: CacheService,
-    @InjectInfoLogger(RemoveSavingsGoalUseCase.name)
+    private readonly repo: SupabaseSavingsGoalRepository,
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
+    @InjectPinoLogger(RemoveSavingsGoalUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -35,7 +27,17 @@ export class RemoveSavingsGoalUseCase {
       ? await this.applyDeletion(id, command, user.id)
       : await this.applyLegacyDeletion(id);
 
-    await this.finalizeAfterCommit(touchedBudgetIds, id, user.id);
+    await recalculateAfterCommit(
+      this.budgetRecalculation,
+      touchedBudgetIds,
+      ERROR_DEFINITIONS.SAVINGS_GOAL_DELETION_RECALCULATION_FAILED,
+      {
+        operation: 'savingsGoal.remove.afterCommit',
+        affectedBudgetIds: touchedBudgetIds,
+        savingsGoalId: id,
+        userId: user.id,
+      },
+    );
 
     this.logger.info(
       {
@@ -78,35 +80,6 @@ export class RemoveSavingsGoalUseCase {
         );
       }
       throw cause;
-    }
-  }
-
-  private async finalizeAfterCommit(
-    budgetIds: string[],
-    savingsGoalId: string,
-    userId: string,
-  ): Promise<void> {
-    try {
-      await this.cacheService.invalidateForUser(userId);
-      await Promise.all(
-        budgetIds.map((budgetId) =>
-          this.budgetRecalculation.recalculate(budgetId),
-        ),
-      );
-    } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_DELETION_RECALCULATION_FAILED,
-        undefined,
-        {
-          operation: 'savingsGoal.remove.afterCommit',
-          severity: 'critical',
-          partialFailure: true,
-          affectedBudgetIds: budgetIds,
-          savingsGoalId,
-          userId,
-        },
-        { cause },
-      );
     }
   }
 }

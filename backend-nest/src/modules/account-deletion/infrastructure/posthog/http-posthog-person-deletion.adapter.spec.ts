@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
@@ -49,7 +50,7 @@ const buildModule = async (
       HttpPostHogPersonDeletionAdapter,
       { provide: ConfigService, useValue: mockConfigService },
       {
-        provide: `INFO_LOGGER:${HttpPostHogPersonDeletionAdapter.name}`,
+        provide: getLoggerToken(HttpPostHogPersonDeletionAdapter.name),
         useValue: logger,
       },
     ],

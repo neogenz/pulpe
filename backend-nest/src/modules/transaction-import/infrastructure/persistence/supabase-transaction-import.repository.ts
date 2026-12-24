@@ -10,9 +10,8 @@ import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-s
 import {
   ENCRYPTION_PORT,
   type EncryptionPort,
-} from '@modules/encryption/encryption.tokens';
-import type { Database } from '../../../../types/database.types';
-import type { TransactionImportRepositoryPort } from '../../domain/ports/transaction-import-repository.port';
+} from '@modules/encryption/domain/ports/encryption.port';
+import type { TablesInsert } from '../../../../types/database.types';
 import type {
   AttachableLine,
   ImportTargetBudget,
@@ -20,17 +19,18 @@ import type {
 } from '../../domain/transaction-import.entity';
 import { toTransactionDate } from '../../domain/transaction-import.formulas';
 
-type TransactionInsert = Database['public']['Tables']['transaction']['Insert'];
+type TransactionInsert = TablesInsert<'transaction'>;
 
 const UNIQUE_VIOLATION = '23505';
 
 @Injectable()
-export class SupabaseTransactionImportRepository implements TransactionImportRepositoryPort {
+export class SupabaseTransactionImportRepository {
   constructor(
     private readonly supabaseProvider: AuthenticatedSupabaseProvider,
     @Inject(ENCRYPTION_PORT) private readonly encryption: EncryptionPort,
   ) {}
 
+  /** The caller's budget; throws BUDGET_NOT_FOUND for a missing or foreign one. */
   async findTargetBudget(budgetId: string): Promise<ImportTargetBudget> {
     const user = this.supabaseProvider.user;
     const { data, error } = await this.supabaseProvider.client
@@ -57,6 +57,7 @@ export class SupabaseTransactionImportRepository implements TransactionImportRep
     return data;
   }
 
+  /** The budget's Prévisions an import may attach to, amounts decrypted. */
   async findAttachableLines(budgetId: string): Promise<AttachableLine[]> {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
@@ -105,6 +106,7 @@ export class SupabaseTransactionImportRepository implements TransactionImportRep
     }
   }
 
+  /** Keyed fingerprints for the caller, one per material, same order. */
   fingerprint(materials: readonly string[]): string[] {
     return this.encryption.fingerprints(
       this.supabaseProvider.user.id,
@@ -112,6 +114,7 @@ export class SupabaseTransactionImportRepository implements TransactionImportRep
     );
   }
 
+  /** The subset of `fingerprints` already carried by one of the caller's Réels. */
   async findImportedFingerprints(
     fingerprints: readonly string[],
   ): Promise<ReadonlySet<string>> {
@@ -146,6 +149,11 @@ export class SupabaseTransactionImportRepository implements TransactionImportRep
     }
   }
 
+  /**
+   * Creates every planned Réel in ONE statement: all rows or none. Throws
+   * TRANSACTION_IMPORT_CONFLICT when one of them was imported in the meantime.
+   * Free Réels take `defaultAccountId`; attached ones follow their Prévision.
+   */
   async insertAll(
     budgetId: string,
     planned: readonly PlannedImport[],

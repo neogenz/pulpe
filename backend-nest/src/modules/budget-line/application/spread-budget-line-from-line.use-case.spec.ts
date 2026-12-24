@@ -1,23 +1,22 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { CacheService } from '@modules/cache/cache.service';
-import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
-import { BUDGET_PROVISIONING_PORT } from '@modules/budget/domain/ports/budget-provisioning.port';
-import { BUDGET_TEMPLATE_REPOSITORY } from '@modules/budget-template/domain/ports/budget-template-repository.port';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
+import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
+import { EnsureBudgetsForPeriodsUseCase } from '@modules/budget/application/ensure-budgets-for-periods.use-case';
+import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { BudgetLineSpreadFromLineCreate } from 'pulpe-shared';
 import { SpreadBudgetLineFromLineUseCase } from './spread-budget-line-from-line.use-case';
 import { CreateBudgetLineSpreadUseCase } from './create-budget-line-spread.use-case';
-import { BUDGET_LINE_REPOSITORY } from '../domain/ports/budget-line-repository.port';
-import { BUDGET_LINE_SPREAD_PORT } from '../domain/ports/budget-line-spread.port';
 import type {
   BudgetLine,
   BudgetLineCreateInput,
   SpreadDeleteSource,
   SpreadSourceLine,
 } from '../domain/budget-line.entity';
-import { USER_REPOSITORY } from '@modules/user/domain/ports/user-repository.port';
 
 const mockUser: AuthenticatedUser = {
   id: 'user-1',
@@ -101,7 +100,6 @@ describe('SpreadBudgetLineFromLineUseCase', () => {
   let mockProvisioning: { ensureBudgetsForPeriods: ReturnType<typeof jest.fn> };
   let mockTemplateRepo: { findDefaultTemplateId: ReturnType<typeof jest.fn> };
   let mockBudget: { recalculate: ReturnType<typeof jest.fn> };
-  let mockCache: { invalidateForUser: ReturnType<typeof jest.fn> };
 
   const mapPeriods = (
     periods: { month: number; year: number }[],
@@ -148,10 +146,9 @@ describe('SpreadBudgetLineFromLineUseCase', () => {
       findDefaultTemplateId: jest.fn().mockResolvedValue('template-1'),
     };
     mockBudget = { recalculate: jest.fn().mockResolvedValue(undefined) };
-    mockCache = { invalidateForUser: jest.fn().mockResolvedValue(undefined) };
 
     const loggerProvider = (name: string) => ({
-      provide: `INFO_LOGGER:${name}`,
+      provide: getLoggerToken(name),
       useValue: {
         error: () => {},
         warn: () => {},
@@ -167,22 +164,20 @@ describe('SpreadBudgetLineFromLineUseCase', () => {
         CreateBudgetLineSpreadUseCase,
         // A spread takes its source's account, never the default one.
         {
-          provide: USER_REPOSITORY,
+          provide: SupabaseUserRepository,
           useValue: {
             findDefaultAccountId: jest
               .fn()
               .mockResolvedValue('99999999-9999-4999-8999-999999999999'),
           },
         },
+        { provide: SupabaseBudgetLineRepository, useValue: mockRepo },
+        { provide: EnsureBudgetsForPeriodsUseCase, useValue: mockProvisioning },
         {
-          provide: BUDGET_LINE_SPREAD_PORT,
-          useExisting: CreateBudgetLineSpreadUseCase,
+          provide: SupabaseBudgetTemplateRepository,
+          useValue: mockTemplateRepo,
         },
-        { provide: BUDGET_LINE_REPOSITORY, useValue: mockRepo },
-        { provide: BUDGET_PROVISIONING_PORT, useValue: mockProvisioning },
-        { provide: BUDGET_TEMPLATE_REPOSITORY, useValue: mockTemplateRepo },
-        { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudget },
-        { provide: CacheService, useValue: mockCache },
+        { provide: RecalculateBudgetBalancesUseCase, useValue: mockBudget },
         loggerProvider(SpreadBudgetLineFromLineUseCase.name),
         loggerProvider(CreateBudgetLineSpreadUseCase.name),
       ],
@@ -218,14 +213,13 @@ describe('SpreadBudgetLineFromLineUseCase', () => {
     expect(mockRepo.delete).not.toHaveBeenCalled();
   });
 
-  it('invalidates the cache when the fan-out fails, so provisioned budgets are not left 30s-stale', async () => {
+  it('fails without recalculating when the fan-out fails', async () => {
     mockRepo.createSpread.mockRejectedValueOnce(new Error('rpc boom'));
 
     await expect(
       useCase.execute('line-source', { periods: eightPeriods }, mockUser),
     ).rejects.toThrow();
 
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
     expect(mockBudget.recalculate).not.toHaveBeenCalled();
   });
 
@@ -323,7 +317,7 @@ describe('SpreadBudgetLineFromLineUseCase', () => {
     expect(mockRepo.delete).not.toHaveBeenCalled();
   });
 
-  it('recalculates every touched budget including M0, invalidates cache once', async () => {
+  it('recalculates every touched budget including M0', async () => {
     await useCase.execute(
       'line-source',
       {
@@ -338,11 +332,9 @@ describe('SpreadBudgetLineFromLineUseCase', () => {
     const recalculated = mockBudget.recalculate.mock.calls.map((c) => c[0]);
     expect(recalculated).toContain('b-1-2026');
     expect(recalculated).toContain('b-2-2026');
-    expect(mockCache.invalidateForUser).toHaveBeenCalledTimes(1);
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
 
-  it('throws a partialFailure BusinessException and invalidates cache when a touched-budget recalc fails after commit', async () => {
+  it('throws a partialFailure BusinessException when a touched-budget recalc fails after commit', async () => {
     const recalcError = new Error('transient recalc failure');
     mockBudget.recalculate.mockRejectedValue(recalcError);
 
@@ -366,14 +358,11 @@ describe('SpreadBudgetLineFromLineUseCase', () => {
       );
     }
 
-    // The fan-out folded in the atomic source delete; the cache was invalidated
-    // BEFORE the failing recalc, so it is not left holding a stale read.
+    // The fan-out folded in the atomic source delete.
     expect(captured[0].source).toEqual({
       type: 'budget_line',
       id: 'line-source',
     });
-    expect(mockCache.invalidateForUser).toHaveBeenCalledTimes(1);
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
 
   it('inherits the frozen FX rate on every tranche and preserves Σ originalAmount', async () => {

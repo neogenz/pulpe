@@ -1,6 +1,14 @@
 import { NestFactory } from '@nestjs/core';
-import { RequestMethod, VersioningType } from '@nestjs/common';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import {
+  RequestMethod,
+  VersioningType,
+  type INestApplication,
+} from '@nestjs/common';
+import {
+  DocumentBuilder,
+  SwaggerModule,
+  type OpenAPIObject,
+} from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
 import { Logger } from 'nestjs-pino';
 import helmet from 'helmet';
@@ -11,20 +19,21 @@ import { cleanupOpenApiDoc } from 'nestjs-zod';
 import {
   isProductionLike,
   resolveHttpLoggingDecision,
-  type Environment,
 } from '@config/environment';
 import { REQUEST_ID_HEADER } from 'pulpe-shared';
 import type { NextFunction, Request, Response } from 'express';
 import type { CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface';
 import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
-import { mcpAuthRouter } from '@modelcontextprotocol/sdk/server/auth/router.js';
+import {
+  mcpAuthRouter,
+  getOAuthProtectedResourceMetadataUrl,
+} from '@modelcontextprotocol/sdk/server/auth/router.js';
 import { requireBearerAuth } from '@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js';
 import { McpOAuthProvider } from '@modules/mcp/infrastructure/oauth/mcp-oauth.provider';
 import {
   isRailwayProxyTrusted,
   proxyClientIp,
 } from '@common/utils/proxy-client-ip';
-import { protectedResourceMetadataUrl } from '@modules/mcp/infrastructure/auth/mcp-token.guard';
 import { createRequestIdGenerator } from '@common/utils/request-id';
 
 // ValidationPipe removed - using ZodValidationPipe from app.module.ts instead
@@ -47,12 +56,15 @@ const MCP_CORS_OPTIONS: CorsOptions = {
 
 const isMcpPath = (path: string): boolean => /^\/mcp\/?$/i.test(path);
 
-function setupCors(app: import('@nestjs/common').INestApplication): void {
-  const configService = app.get(ConfigService);
-  const productionLike = isProductionLike(
+const isProductionLikeConfig = (configService: ConfigService): boolean =>
+  isProductionLike(
     configService.get<string>('NODE_ENV', 'development'),
     configService.get<string>('RAILWAY_ENVIRONMENT_NAME'),
   );
+
+function setupCors(app: INestApplication): void {
+  const configService = app.get(ConfigService);
+  const productionLike = isProductionLikeConfig(configService);
 
   const restCors = {
     origin: createOriginValidator(configService, productionLike),
@@ -76,9 +88,7 @@ function setupCors(app: import('@nestjs/common').INestApplication): void {
   );
 }
 
-function setupEarlyRequestId(
-  app: import('@nestjs/common').INestApplication,
-): void {
+function setupEarlyRequestId(app: INestApplication): void {
   const generateRequestId = createRequestIdGenerator();
   app.use((req: Request, res: Response, next: NextFunction) => {
     const requestWithId = req as Request & { id?: string | number };
@@ -87,14 +97,9 @@ function setupEarlyRequestId(
   });
 }
 
-function setupCorsOriginGuard(
-  app: import('@nestjs/common').INestApplication,
-): void {
+function setupCorsOriginGuard(app: INestApplication): void {
   const configService = app.get(ConfigService);
-  const productionLike = isProductionLike(
-    configService.get<string>('NODE_ENV', 'development'),
-    configService.get<string>('RAILWAY_ENVIRONMENT_NAME'),
-  );
+  const productionLike = isProductionLikeConfig(configService);
   app.use((req: Request, res: Response, next: NextFunction) => {
     const origin = req.headers.origin;
     if (
@@ -153,10 +158,7 @@ function isPerimeterExemptPath(path: string): boolean {
   return /^\/mcp(?:\/|$)/i.test(path);
 }
 
-function setupRequestProtection(
-  app: import('@nestjs/common').INestApplication,
-  limit = 300,
-): void {
+function setupRequestProtection(app: INestApplication, limit = 300): void {
   const configService = app.get(ConfigService);
   const keyGenerator = createRateLimitIpKey(trustsRailwayProxy(configService));
   const handler = (_req: Request, res: Response) =>
@@ -205,7 +207,7 @@ function setupRequestProtection(
   });
 }
 
-function setupMcpOAuth(app: import('@nestjs/common').INestApplication): void {
+function setupMcpOAuth(app: INestApplication): void {
   const provider = app.get(McpOAuthProvider);
   if (!provider.enabled) return;
   const limit = {
@@ -231,7 +233,7 @@ function setupMcpOAuth(app: import('@nestjs/common').INestApplication): void {
   );
 }
 
-function setupMcpBearer(app: import('@nestjs/common').INestApplication): void {
+function setupMcpBearer(app: INestApplication): void {
   const provider = app.get(McpOAuthProvider);
   const keyGenerator = createRateLimitIpKey(
     trustsRailwayProxy(app.get(ConfigService)),
@@ -247,7 +249,9 @@ function setupMcpBearer(app: import('@nestjs/common').INestApplication): void {
     }),
     requireBearerAuth({
       verifier: provider,
-      resourceMetadataUrl: protectedResourceMetadataUrl(provider.resource.href),
+      resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(
+        provider.resource,
+      ),
     }),
   );
 }
@@ -363,10 +367,7 @@ function getProductionOrigins(configService: ConfigService): string[] {
     .filter((url) => url);
 }
 
-function setupSecurity(
-  app: import('@nestjs/common').INestApplication,
-  productionLike: boolean,
-): void {
+function setupSecurity(app: INestApplication, productionLike: boolean): void {
   const scriptSrc = productionLike ? ["'self'"] : ["'self'", "'unsafe-inline'"];
   const styleSrc = productionLike ? ["'self'"] : ["'self'", "'unsafe-inline'"];
 
@@ -393,9 +394,7 @@ function setupSecurity(
   app.use(compression());
 }
 
-function setupSwagger(
-  app: import('@nestjs/common').INestApplication,
-): import('@nestjs/swagger').OpenAPIObject {
+function setupSwagger(app: INestApplication): OpenAPIObject {
   const config = new DocumentBuilder()
     .setTitle('Pulpe Budget API v1')
     .setDescription(
@@ -433,8 +432,8 @@ function setupSwagger(
 }
 
 function setupHealthEndpoints(
-  app: import('@nestjs/common').INestApplication,
-  document?: import('@nestjs/swagger').OpenAPIObject,
+  app: INestApplication,
+  document?: OpenAPIObject,
 ): void {
   const configService = app.get(ConfigService);
 
@@ -467,9 +466,7 @@ function setupHealthEndpoints(
   }
 }
 
-function setupApiVersioning(
-  app: import('@nestjs/common').INestApplication,
-): void {
+function setupApiVersioning(app: INestApplication): void {
   // Enable URI versioning
   app.enableVersioning({
     type: VersioningType.URI,
@@ -491,10 +488,10 @@ function setupApiVersioning(
 
 function logApplicationInfo(
   logger: Logger,
-  port: number,
-  env: Environment,
+  configService: ConfigService,
   swaggerEnabled: boolean,
 ): void {
+  const port = configService.get<number>('PORT')!;
   logger.log(`🚀 Application is running on: http://localhost:${port}`);
   logger.log(`🔗 API v1 endpoints: http://localhost:${port}/api/v1`);
 
@@ -509,7 +506,14 @@ function logApplicationInfo(
 
   logger.log('🔍 HTTP request/response logging is active');
 
-  const loggingDecision = resolveHttpLoggingDecision(env);
+  const nodeEnv = configService.get<string>('NODE_ENV');
+  const loggingDecision = resolveHttpLoggingDecision({
+    NODE_ENV: nodeEnv,
+    DEBUG_HTTP_FULL: configService.get<string>('DEBUG_HTTP_FULL'),
+    RAILWAY_ENVIRONMENT_NAME: configService.get<string>(
+      'RAILWAY_ENVIRONMENT_NAME',
+    ),
+  });
   if (loggingDecision.productionLocked) {
     logger.warn(
       'DEBUG_HTTP_FULL was ignored because production logging is locked to standard mode',
@@ -520,8 +524,8 @@ function logApplicationInfo(
     logger.log('Security: standard sanitized HTTP logging is enabled');
   }
 
-  logger.log(`⚡ Environment: ${env.NODE_ENV}`);
-  logger.log(`🔗 Supabase URL: ${env.SUPABASE_URL}`);
+  logger.log(`⚡ Environment: ${nodeEnv}`);
+  logger.log(`🔗 Supabase URL: ${configService.get('SUPABASE_URL')}`);
 }
 
 async function bootstrap() {
@@ -531,34 +535,8 @@ async function bootstrap() {
   });
 
   const configService = app.get(ConfigService);
-  // Environment is now validated automatically by ConfigModule
-  const env: Environment = {
-    NODE_ENV: configService.get('NODE_ENV')!,
-    PORT: configService.get('PORT')!,
-    SUPABASE_URL: configService.get('SUPABASE_URL')!,
-    SUPABASE_ANON_KEY: configService.get('SUPABASE_ANON_KEY')!,
-    SUPABASE_SERVICE_ROLE_KEY: configService.get('SUPABASE_SERVICE_ROLE_KEY')!,
-    TURNSTILE_SECRET_KEY: configService.get('TURNSTILE_SECRET_KEY')!,
-    ENCRYPTION_MASTER_KEY: configService.get('ENCRYPTION_MASTER_KEY')!,
-    MCP_RESOURCE_URL: configService.get('MCP_RESOURCE_URL')!,
-    MCP_CONSENT_URL: configService.get('MCP_CONSENT_URL')!,
-    MCP_WRAPPING_KEY: configService.get('MCP_WRAPPING_KEY'),
-    DEBUG_HTTP_FULL: configService.get('DEBUG_HTTP_FULL'),
-    RAILWAY_ENVIRONMENT_NAME: configService.get('RAILWAY_ENVIRONMENT_NAME'),
-    MIN_IOS_VERSION: configService.get('MIN_IOS_VERSION')!,
-    LATEST_IOS_VERSION: configService.get('LATEST_IOS_VERSION')!,
-    IOS_STORE_URL: configService.get('IOS_STORE_URL')!,
-    MIN_WEB_VERSION: configService.get('MIN_WEB_VERSION')!,
-    MIN_ANDROID_VERSION: configService.get('MIN_ANDROID_VERSION')!,
-    LATEST_ANDROID_VERSION: configService.get('LATEST_ANDROID_VERSION')!,
-    ANDROID_STORE_URL: configService.get('ANDROID_STORE_URL')!,
-  };
-
   app.useLogger(app.get(Logger));
-  const productionLike = isProductionLike(
-    env.NODE_ENV,
-    env.RAILWAY_ENVIRONMENT_NAME,
-  );
+  const productionLike = isProductionLikeConfig(configService);
 
   // Setup security middleware
   setupSecurity(app, productionLike);
@@ -581,7 +559,7 @@ async function bootstrap() {
   setupApiVersioning(app);
 
   // Only setup Swagger in non-production-like environments
-  let document: import('@nestjs/swagger').OpenAPIObject | undefined;
+  let document: OpenAPIObject | undefined;
 
   if (!productionLike) {
     document = setupSwagger(app);
@@ -591,9 +569,9 @@ async function bootstrap() {
 
   const logger = app.get(Logger);
 
-  await app.listen(env.PORT, '0.0.0.0');
+  await app.listen(configService.get<number>('PORT')!, '0.0.0.0');
 
-  logApplicationInfo(logger, env.PORT, env, !productionLike);
+  logApplicationInfo(logger, configService, !productionLike);
 }
 
 // Integration tests exercise the production middleware without starting a second server.

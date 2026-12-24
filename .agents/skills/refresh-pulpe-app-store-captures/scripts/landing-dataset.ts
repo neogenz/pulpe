@@ -160,12 +160,11 @@ async function main(): Promise<void> {
 
   // December 2026 looks lived-in: pay and rent pointed, a few pointed Réels.
   const december = budgetId(2026, 12);
-  const decemberLines = await call<{ data: { id: string; name: string }[] }>(
-    `${API_URL}/budget-lines/budget/${december}`,
-    { headers: api },
-  );
+  const { data: decemberDetails } = await call<{
+    data: { budgetLines: { id: string; name: string }[] };
+  }>(`${API_URL}/budgets/${december}/details`, { headers: api });
   const lineId = (name: string): string => {
-    const line = decemberLines.data.find((l) => l.name === name);
+    const line = decemberDetails.budgetLines.find((l) => l.name === name);
     if (!line) throw new Error(`December line ${name} is missing`);
     return line.id;
   };

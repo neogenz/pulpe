@@ -6,13 +6,14 @@ import {
   it,
   jest,
   setSystemTime,
+  type Mock,
 } from 'bun:test';
 import { Buffer } from 'node:buffer';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
-import type { AssetRepositoryPort } from '../domain/ports/asset-repository.port';
-import type { ExchangeRatePort } from '../domain/ports/exchange-rate.port';
+import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
+import type { CurrencyService } from '@modules/currency/currency.service';
+import { createMockExchangeRate, doubleOf } from '@/test/test-mocks';
 import type {
   AssetHistoryEntry,
   AssetMovements,
@@ -112,15 +113,14 @@ describe('GetAssetHistoryUseCase', () => {
   let transfers: AssetTransfer[];
   let findTransfers: ReturnType<typeof jest.fn>;
   let findMonthMovements: ReturnType<typeof jest.fn>;
-  let getRate: ReturnType<typeof jest.fn>;
+  let getRate: Mock<CurrencyService['getRate']>;
   let logger: {
     info: jest.Mock;
     debug: jest.Mock;
     warn: jest.Mock;
     trace: jest.Mock;
   };
-  let repo: AssetRepositoryPort;
-  let userRepo: UserRepositoryPort;
+  let repo: SupabaseAssetRepository;
   let useCase: GetAssetHistoryUseCase;
 
   beforeEach(() => {
@@ -149,14 +149,10 @@ describe('GetAssetHistoryUseCase', () => {
       findMovementsSince,
       findTransfers,
       findMonthMovements,
-    } as unknown as AssetRepositoryPort;
-    userRepo = {
-      findSettings: jest.fn(async () => ({ currency: 'CHF' })),
-    } as unknown as UserRepositoryPort;
+    } as unknown as SupabaseAssetRepository;
     useCase = new GetAssetHistoryUseCase(
       repo,
-      userRepo,
-      { getRate } as unknown as ExchangeRatePort,
+      doubleOf<CurrencyService>({ getRate }),
       logger,
     );
   });
@@ -167,8 +163,7 @@ describe('GetAssetHistoryUseCase', () => {
   it('CA2: the header is the Compte courant at 9 420, last entry 5 000 on 1 November, as on Mon patrimoine', async () => {
     const netWorth = await new GetNetWorthUseCase(
       repo,
-      userRepo,
-      { getRate } as unknown as ExchangeRatePort,
+      doubleOf<CurrencyService>({ getRate }),
       logger,
     ).execute(user);
 
@@ -261,9 +256,23 @@ describe('GetAssetHistoryUseCase', () => {
     expect(findMovementsSince).not.toHaveBeenCalled();
   });
 
+  it('converts into the currency of the signed-in account', async () => {
+    getRate.mockResolvedValue(createMockExchangeRate(1.05));
+
+    const { asset: header } = await useCase.execute(
+      COURANT_ID,
+      { limit: 30 },
+      { ...user, currency: 'EUR' },
+    );
+
+    expect(getRate).toHaveBeenCalledWith('CHF', 'EUR');
+    // 5 000 CHF × 1.05 + 4 420 € of budget movements.
+    expect(header.convertedValue).toBe(9_670.01);
+  });
+
   it("CA14: a EUR asset shows its effects in euros at today's rate", async () => {
     assets = [asset({ currency: 'EUR' })];
-    getRate.mockResolvedValue(0.8);
+    getRate.mockResolvedValue(createMockExchangeRate(0.8));
 
     const { entries } = await read();
 

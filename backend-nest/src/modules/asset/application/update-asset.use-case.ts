@@ -1,18 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { AssetUpdate } from 'pulpe-shared';
+import { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import {
-  ASSET_REPOSITORY,
-  type AssetRepositoryPort,
-} from '../domain/ports/asset-repository.port';
+  RecalculateBudgetBalancesUseCase,
+  type PrecomputedBudgetRecalculation,
+} from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import {
-  BUDGET_PRECOMPUTED_RECALCULATION_PORT,
-  type PrecomputedBudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
-import { CacheService } from '@modules/cache/cache.service';
 import {
   assertFollowable,
   assertHoldingAccount,
@@ -23,12 +20,10 @@ import type { Asset } from '../domain/asset.entity';
 @Injectable()
 export class UpdateAssetUseCase {
   constructor(
-    @Inject(ASSET_REPOSITORY)
-    private readonly repo: AssetRepositoryPort,
-    private readonly cacheService: CacheService,
-    @Inject(BUDGET_PRECOMPUTED_RECALCULATION_PORT)
-    private readonly budgetRecalculation: PrecomputedBudgetRecalculationPort,
-    @InjectInfoLogger(UpdateAssetUseCase.name)
+    private readonly repo: SupabaseAssetRepository,
+    @Inject(RecalculateBudgetBalancesUseCase)
+    private readonly budgetRecalculation: PrecomputedBudgetRecalculation,
+    @InjectPinoLogger(UpdateAssetUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -52,7 +47,7 @@ export class UpdateAssetUseCase {
         entityId: id,
       };
       assertFollowable(stored, dto, context);
-      // The link changes no total: no recalculation nor cache clear for it.
+      // The link changes no total: no recalculation for it.
       await assertHoldingAccount(
         async () => assets,
         {
@@ -81,12 +76,6 @@ export class UpdateAssetUseCase {
         archivedAt: archived ? new Date().toISOString() : null,
       }),
     });
-
-    // The month details are cached 30 s, split by the account's side and
-    // titled with the name of a separated account (cleared on any rename).
-    if (dto.separatedFromBudget !== undefined || dto.name !== undefined) {
-      await this.cacheService.invalidateForUser(user.id);
-    }
 
     if (endingBalances.length > 0) {
       try {

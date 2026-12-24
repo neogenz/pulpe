@@ -55,8 +55,8 @@ export class BudgetLineInvariants {
   }
 
   /**
-   * Le contrat Zod porte déjà ces règles, mais un appel direct à l'API ne passe
-   * pas forcément par lui — et une prévision source mal formée fausserait la
+   * Le contrat Zod porte déjà ces règles, mais les outils MCP appellent le cas
+   * d'usage sans passer par lui — et une prévision source mal formée fausserait la
    * projection de l'objectif jusqu'à ce que quelqu'un la remarque. Le domaine
    * les rejoue donc pour son propre compte.
    */

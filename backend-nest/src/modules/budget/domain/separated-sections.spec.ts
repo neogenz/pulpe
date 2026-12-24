@@ -1,21 +1,19 @@
 import { describe, expect, it } from 'bun:test';
-import type {
-  BudgetLineDecrypted,
-  TransactionDecrypted,
-} from './budget.entity';
+import type { Transaction } from '@modules/transaction/domain/transaction.entity';
+import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
 import {
   earlierSeparatedMonths,
   separatedSections,
 } from './separated-sections';
 
 const line = (id: string, accountId: string | null) =>
-  ({ id, accountId }) as BudgetLineDecrypted;
+  ({ id, accountId }) as BudgetLine;
 const tx = (id: string, accountId: string | null, budgetLineId?: string) =>
   ({
     id,
     accountId,
     budgetLineId: budgetLineId ?? null,
-  }) as TransactionDecrypted;
+  }) as Transaction;
 const account = (id: string, name: string, separatedFromBudget: boolean) => ({
   id,
   name,
@@ -84,7 +82,7 @@ describe('earlierSeparatedMonths (PUL-391 decision D)', () => {
     budgetId: string,
     accountId: string,
     checkedAt: string | null = null,
-  ) => ({ id, budgetId, accountId, checkedAt }) as BudgetLineDecrypted;
+  ) => ({ id, budgetId, accountId, checkedAt }) as BudgetLine;
   const movement = (
     id: string,
     budgetId: string,
@@ -98,7 +96,7 @@ describe('earlierSeparatedMonths (PUL-391 decision D)', () => {
       accountId,
       checkedAt,
       budgetLineId,
-    }) as TransactionDecrypted;
+    }) as Transaction;
   const archived = {
     ...account('ancien', 'Ancien chantier', true),
     archivedAt: '2026-10-20T00:00:00Z',

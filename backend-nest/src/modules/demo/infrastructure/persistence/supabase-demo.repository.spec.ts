@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { SupabaseDemoRepository } from './supabase-demo.repository';
 import { BusinessException } from '@common/exceptions/business.exception';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
-import type { EncryptionPort } from '@modules/encryption/encryption.tokens';
+import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 
 function createMockSupabase(
   fromFn: (table: string) => unknown,

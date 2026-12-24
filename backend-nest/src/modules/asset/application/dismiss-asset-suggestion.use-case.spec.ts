@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'bun:test';
 import { Buffer } from 'node:buffer';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { AssetRepositoryPort } from '../domain/ports/asset-repository.port';
+import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { Asset } from '../domain/asset.entity';
 import { DismissAssetSuggestionUseCase } from './dismiss-asset-suggestion.use-case';
 
@@ -29,10 +29,12 @@ describe('DismissAssetSuggestionUseCase (CA18: installed apps)', () => {
 
   beforeEach(() => {
     // Read-only repository: any write would throw, so a pass proves none ran.
-    const repo: Pick<AssetRepositoryPort, 'findAll'> = {
+    const repo: Pick<SupabaseAssetRepository, 'findAll'> = {
       findAll: async () => [livret],
     };
-    useCase = new DismissAssetSuggestionUseCase(repo as AssetRepositoryPort);
+    useCase = new DismissAssetSuggestionUseCase(
+      repo as SupabaseAssetRepository,
+    );
   });
 
   it('answers « Écarter » with the asset, unchanged, and writes nothing', async () => {

@@ -1,12 +1,16 @@
 import type { SupportedCurrency } from 'pulpe-shared';
-import type { Database } from '../../../types/database.types';
+import type { Transaction } from '@modules/transaction/domain/transaction.entity';
+import type {
+  Database,
+  Tables,
+  TablesInsert,
+  TablesUpdate,
+} from '../../../types/database.types';
 
-export type BudgetLineRow = Database['public']['Tables']['budget_line']['Row'];
-export type BudgetLineInsert =
-  Database['public']['Tables']['budget_line']['Insert'];
-export type BudgetLineUpdate =
-  Database['public']['Tables']['budget_line']['Update'];
-export type TransactionRow = Database['public']['Tables']['transaction']['Row'];
+export type BudgetLineRow = Tables<'budget_line'>;
+export type BudgetLineInsert = TablesInsert<'budget_line'>;
+export type BudgetLineUpdate = TablesUpdate<'budget_line'>;
+export type TransactionRow = Tables<'transaction'>;
 
 type TransactionKind = Database['public']['Enums']['transaction_kind'];
 type TransactionRecurrence =
@@ -113,51 +117,15 @@ export interface SpreadOccurrence {
   checkedAt: string | null;
 }
 
-/**
- * Transaction projection returned by the budget-line allocation RPC.
- *
- * Kept local to the budget-line domain port so this domain does not import the
- * transaction domain only to describe a read result.
- */
-export interface BudgetLineCheckedTransaction {
-  id: string;
-  budgetId: string;
-  budgetLineId: string | null;
-  name: string;
-  amount: number;
-  originalAmount: number | null;
-  originalCurrency: string | null;
-  targetCurrency: string | null;
-  exchangeRate: number | null;
-  kind: TransactionKind;
-  transactionDate: string;
-  checkedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-/**
- * Template-line projection used to reset a budget line from its source template.
- * Mirrors the budget-template domain shape without importing that domain here.
- */
-export interface TemplateLine {
-  id: string;
-  templateId: string;
-  savingsGoalId: string | null;
-  assetId: string | null;
-  accountId: string | null;
-  name: string;
-  amount: number;
-  originalAmount: number | null;
-  originalCurrency: SupportedCurrency | null;
-  targetCurrency: SupportedCurrency | null;
-  exchangeRate: number | null;
-  kind: TransactionKind;
-  recurrence: TransactionRecurrence;
-  description: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
+/** What the check RPC returns of each transaction: neither its tags, its accounts nor its savings source. */
+export type BudgetLineCheckedTransaction = Omit<
+  Transaction,
+  | 'accountId'
+  | 'assetId'
+  | 'sourceSavingsGoalId'
+  | 'sourceSavingsGoalName'
+  | 'tagIds'
+>;
 
 /**
  * PUL-17 v1.1 (Defect 2): the source entity to delete ATOMICALLY inside the

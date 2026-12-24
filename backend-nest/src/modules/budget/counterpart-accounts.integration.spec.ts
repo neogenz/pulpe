@@ -12,7 +12,7 @@ import {
   IS_DEDICATED_INTEGRATION_RUN,
   type SupabaseEnv,
 } from '@/test/local-supabase';
-import type { Database } from '@/types/database.types';
+import type { Database, TablesInsert } from '@/types/database.types';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { InfoLogger } from '@common/logger';
 import {
@@ -22,11 +22,10 @@ import {
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
-import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
 import { SupabaseAssetRepository } from '@modules/asset/infrastructure/persistence/supabase-asset.repository';
-import type { ExchangeRatePort } from '@modules/asset/domain/ports/exchange-rate.port';
 import { GetAssetHistoryUseCase } from '@modules/asset/application/get-asset-history.use-case';
 import { SupabaseBudgetRepository } from './infrastructure/persistence/supabase-budget.repository';
+import { createMockCurrencyService } from '@/test/test-mocks';
 
 const PASSWORD = 'test-password-123';
 const encryption = {
@@ -166,9 +165,7 @@ afterAll(async () => {
 
 const now = () => new Date().toISOString();
 
-type Line = Partial<
-  Omit<Database['public']['Tables']['budget_line']['Insert'], 'amount'>
-> & {
+type Line = Partial<Omit<TablesInsert<'budget_line'>, 'amount'>> & {
   name: string;
   amount: number;
   kind: 'income' | 'expense' | 'saving';
@@ -193,10 +190,7 @@ async function setLines(lines: (Line & { checked?: boolean })[]) {
 async function value(assetId: string): Promise<number> {
   const useCase = new GetAssetHistoryUseCase(
     new SupabaseAssetRepository(provider, encryption, logger),
-    {
-      findSettings: async () => ({ currency: 'CHF' }),
-    } as unknown as UserRepositoryPort,
-    { getRate: async () => 1 } as unknown as ExchangeRatePort,
+    createMockCurrencyService(),
     logger,
   );
   return (await useCase.execute(assetId, { limit: 10 }, authUser)).asset.value;

@@ -1480,6 +1480,42 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       expect(service.error()).toBeUndefined();
     });
 
+    it('keeps a deleted transaction off the page when its check is answered late', async () => {
+      const transaction = createMockTransaction({
+        id: 'tx-deleted',
+        budgetId: mockBudgetId,
+        checkedAt: null,
+      });
+      mockBudgetApi.getBudgetWithDetails$ = vi
+        .fn()
+        .mockReturnValueOnce(
+          of(
+            createMockBudgetDetails({
+              budget: { id: mockBudgetId },
+              budgetLines: [],
+              transactions: [transaction],
+            }),
+          ),
+        )
+        .mockReturnValue(new Subject());
+      service.setBudgetId(mockBudgetId);
+      TestBed.tick();
+      await waitForResourceStable();
+
+      const answer = new Subject();
+      mockTransactionApi.toggleCheck$ = vi.fn().mockReturnValue(answer);
+      mockTransactionApi.remove$ = vi.fn().mockReturnValue(of({}));
+      const check = service.toggleTransactionCheck('tx-deleted');
+      await service.deleteTransaction('tx-deleted');
+      answer.next({
+        data: { ...transaction, checkedAt: '2024-01-20T12:00:00Z' },
+      });
+      answer.complete();
+      await check;
+
+      expect(service.budgetDetails()?.transactions).toEqual([]);
+    });
+
     it('reports nothing and skips API call when envelope does not exist', async () => {
       service.setBudgetId(mockBudgetId);
       TestBed.tick();

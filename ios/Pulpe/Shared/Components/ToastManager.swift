@@ -129,27 +129,16 @@ final class ToastManager {
     ) {
         guard currentToast?.type == .undo else { return }
         dismissTask?.cancel()
-        let toast = Toast(
-            message: message,
-            detail: detail,
-            type: .undo,
-            undoAction: undo,
-            onFinishedWithoutUndo: onFinishedWithoutUndo
+        // Not `showToast`: it would run the replaced toast's `onFinishedWithoutUndo`.
+        applyToastPresentation(
+            Toast(
+                message: message,
+                detail: detail,
+                type: .undo,
+                undoAction: undo,
+                onFinishedWithoutUndo: onFinishedWithoutUndo
+            )
         )
-        var transaction = SwiftUI.Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) {
-            currentToast = toast
-        }
-        dismissTask = Task { @MainActor in
-            do {
-                try await Task.sleep(for: autoDismissDuration)
-                guard !Task.isCancelled else { return }
-                dismiss()
-            } catch {
-                // Task was cancelled, do nothing
-            }
-        }
     }
 
     private func showToast(_ toast: Toast) {

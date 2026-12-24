@@ -39,10 +39,6 @@ export const createTemplateLinesRpcPayloadSchema = z.array(
   createTemplateLineRpcPayloadSchema,
 );
 
-export type CreateTemplateLineRpcPayload = z.infer<
-  typeof createTemplateLineRpcPayloadSchema
->;
-
 // ----------------------------------------------------------------------------
 // apply_template_line_operations — updated_lines / created_lines JSONB shape
 //
@@ -81,10 +77,6 @@ export const applyTemplateLineOperationsItemSchema = z
 export const applyTemplateLineOperationsListSchema = z.array(
   applyTemplateLineOperationsItemSchema,
 );
-
-export type ApplyTemplateLineOperationsItem = z.infer<
-  typeof applyTemplateLineOperationsItemSchema
->;
 
 // ----------------------------------------------------------------------------
 // bulk_replace_template_line_tags_and_sync — p_line_tag_pairs JSONB shape

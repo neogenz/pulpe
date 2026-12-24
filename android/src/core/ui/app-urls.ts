@@ -1,4 +1,4 @@
-/** Mirrors `ios/Pulpe/Shared/AppURLs.swift` — one source, so they cannot drift. */
+/** Hand-made copy of `ios/Pulpe/Shared/AppURLs.swift`: change both. */
 export const APP_URLS = {
   terms: "https://app.pulpe.app/legal/cgu",
   privacy: "https://app.pulpe.app/legal/confidentialite",

@@ -3,11 +3,10 @@ import type {
   TransactionImportError,
   TransactionImportPreview,
 } from 'pulpe-shared';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
-import {
-  USER_REPOSITORY,
-  type UserRepositoryPort,
-} from '@modules/user/domain/ports/user-repository.port';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
+import { SupabaseTransactionImportRepository } from '../infrastructure/persistence/supabase-transaction-import.repository';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import {
   type BankStatement,
   MalformedStatementError,
@@ -16,10 +15,6 @@ import {
   STATEMENT_PARSERS,
   type StatementParser,
 } from '../domain/ports/statement-parser.port';
-import {
-  TRANSACTION_IMPORT_REPOSITORY,
-  type TransactionImportRepositoryPort,
-} from '../domain/ports/transaction-import-repository.port';
 import type {
   AttachableLine,
   ImportCandidate,
@@ -50,11 +45,9 @@ export class TransactionImportAnalyzer {
   constructor(
     @Inject(STATEMENT_PARSERS)
     private readonly parsers: readonly StatementParser[],
-    @Inject(TRANSACTION_IMPORT_REPOSITORY)
-    private readonly repo: TransactionImportRepositoryPort,
-    @Inject(USER_REPOSITORY)
-    private readonly users: UserRepositoryPort,
-    @InjectInfoLogger(TransactionImportAnalyzer.name)
+    private readonly repo: SupabaseTransactionImportRepository,
+    private readonly users: SupabaseUserRepository,
+    @InjectPinoLogger(TransactionImportAnalyzer.name)
     private readonly logger: InfoLogger,
   ) {}
 

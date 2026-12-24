@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import {
   afterAll,
   beforeAll,
@@ -15,7 +16,7 @@ import { ZodValidationPipe } from 'nestjs-zod';
 import request from 'supertest';
 import { AuthGuard } from '@common/guards/auth.guard';
 import { SupabaseService } from '@modules/supabase/supabase.service';
-import { ENCRYPTION_PORT } from '@modules/encryption/encryption.tokens';
+import { ENCRYPTION_PORT } from '@modules/encryption/domain/ports/encryption.port';
 import { createMockPinoLogger } from '@/test/test-mocks';
 import { SubmitSuggestionUseCase } from '../../application/submit-suggestion.use-case';
 import {
@@ -24,9 +25,9 @@ import {
   InMemorySuggestionRepository,
 } from '../../application/suggestion-test-fakes';
 import { CLOCK } from '../../domain/ports/clock.port';
-import { ERROR_REPORTER } from '../../domain/ports/error-reporter.port';
-import { LINEAR_ISSUE_PORT } from '../../domain/ports/linear-issue.port';
-import { SUGGESTION_REPOSITORY } from '../../domain/ports/suggestion-repository.port';
+import { SupabaseSuggestionRepository } from '../persistence/supabase-suggestion.repository';
+import { HttpLinearIssueAdapter } from '../linear/http-linear-issue.adapter';
+import { HttpPostHogErrorReporterAdapter } from '../error-reporting/http-posthog-error-reporter.adapter';
 import { SuggestionController } from './suggestion.controller';
 
 const emailsByToken: Record<string, string> = {
@@ -78,20 +79,23 @@ async function createApp(
         : []),
       SubmitSuggestionUseCase,
       AuthGuard,
-      { provide: SUGGESTION_REPOSITORY, useValue: suggestions },
+      { provide: SupabaseSuggestionRepository, useValue: suggestions },
       {
-        provide: LINEAR_ISSUE_PORT,
+        provide: HttpLinearIssueAdapter,
         useValue: new FakeLinearIssue(async () => null),
       },
-      { provide: ERROR_REPORTER, useValue: new FakeErrorReporter() },
+      {
+        provide: HttpPostHogErrorReporterAdapter,
+        useValue: new FakeErrorReporter(),
+      },
       { provide: CLOCK, useValue: now },
       {
-        provide: `INFO_LOGGER:${SubmitSuggestionUseCase.name}`,
+        provide: getLoggerToken(SubmitSuggestionUseCase.name),
         useValue: createMockPinoLogger(),
       },
       { provide: SupabaseService, useValue: supabaseServiceStub },
       {
-        provide: `INFO_LOGGER:${AuthGuard.name}`,
+        provide: getLoggerToken(AuthGuard.name),
         useValue: createMockPinoLogger(),
       },
       { provide: ClsService, useValue: { set: () => {} } },

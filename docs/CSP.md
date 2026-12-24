@@ -66,16 +66,16 @@ The e2e injects the production CSP (the `vercel.json` entry whose `has` host con
 
 ## Landing — `'unsafe-inline'` kept by design (PUL-254)
 
-The landing is a **static export** (`landing/next.config.ts` → `output: 'export'`). Each page ships framework-generated inline scripts — React streaming runtime (`$RC`/`$RB`/`$RV`) + RSC flight payload (`self.__next_f.push(...)`): ~30 on `/`, ~55 on `/changelog`, ~25 on `/support`. They carry the serialized page (hash changes on any content edit) and can't be extracted — the framework emits them.
+The landing's pages are **prerendered** by Next.js (home pages revalidated hourly). Each page ships framework-generated inline scripts — React streaming runtime (`$RC`/`$RB`/`$RV`) + RSC flight payload (`self.__next_f.push(...)`): ~30 on `/`, ~55 on `/changelog`, ~25 on `/support`. They carry the serialized page (hash changes on any content edit) and can't be extracted — the framework emits them.
 
 Neither removal path is worth it:
 
-- **Nonces** need a server to mint per-request values. Static export has none (no middleware runs) — impossible without dropping `output: 'export'` for SSR.
+- **Nonces** need per-request values. A prerendered page is served as built, so it cannot carry one — impossible without switching every page to SSR.
 - **Hashing** means a build scanner unioning ~120 content-coupled hashes across all pages into one CSP header every deploy — fragile, breaks prod silently on any copy edit.
 
 And the payoff is ~nil: the landing renders no user input (static marketing + `data/releases.json`), so no XSS injection vector exists, and the dangerous escalations are already blocked by `object-src 'none'` / `base-uri 'self'` / `form-action 'self'` / `frame-ancestors 'none'`. Different risk class from the webapp (auth'd financial data), where removal was worth it.
 
-`<script type="application/ld+json">` (structured data in `layout.tsx`, `support/page.tsx`) is a data block, not executable JS — `script-src` never governed it. PostHog loads via the `posthog-js` npm bundle (`'self'`), not an inline snippet, so `'unsafe-inline'` is unrelated to it.
+`<script type="application/ld+json">` (structured data, `components/JsonLd.tsx`) is a data block, not executable JS — `script-src` never governed it. PostHog loads via the `posthog-js` npm bundle (`'self'`), not an inline snippet, so `'unsafe-inline'` is unrelated to it.
 
 ## Links
 

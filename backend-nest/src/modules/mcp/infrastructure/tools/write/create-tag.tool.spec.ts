@@ -1,28 +1,31 @@
 import { describe, expect, it, mock } from 'bun:test';
+import { createMockAuthenticatedUser, doubleOf } from '@/test/test-mocks';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
 import type { Tag } from '@modules/tag/domain/tag.entity';
-import type { TagWritePort } from '@modules/tag/domain/ports/tag-write.port';
+import type { CreateTagUseCase } from '@modules/tag/application/create-tag.use-case';
 import { CreateTagTool } from './create-tag.tool';
 
 const ID = '11111111-1111-4111-8111-111111111111';
+const user = createMockAuthenticatedUser();
 
-function setup(create: TagWritePort['create']) {
-  const port = {
-    create: mock(create),
-    rename: mock(async () => ({}) as Tag),
-    remove: mock(async () => {}),
-  } satisfies TagWritePort;
-  return { port, tool: new CreateTagTool(port) };
+function setup(execute: CreateTagUseCase['execute']) {
+  const useCase = { execute: mock(execute) };
+  return {
+    useCase,
+    tool: new CreateTagTool(doubleOf<CreateTagUseCase>(useCase)),
+  };
 }
 
 describe('CreateTagTool', () => {
   it('should create the tag and name its id', async () => {
-    const { port, tool } = setup(async (name) => ({ id: ID, name }) as Tag);
+    const { useCase, tool } = setup(
+      async ({ name }) => ({ id: ID, name }) as Tag,
+    );
 
-    const result = await tool.execute({ name: 'Courses' });
+    const result = await tool.execute({ name: 'Courses' }, user);
 
-    expect(port.create).toHaveBeenCalledWith('Courses');
+    expect(useCase.execute).toHaveBeenCalledWith({ name: 'Courses' }, user);
     expect(result.text).toBe(`Tag créé (id ${ID}) : « Courses ».`);
   });
 
@@ -32,7 +35,7 @@ describe('CreateTagTool', () => {
       throw failure;
     });
 
-    await expect(tool.execute({ name: 'Courses' })).rejects.toBe(failure);
+    await expect(tool.execute({ name: 'Courses' }, user)).rejects.toBe(failure);
   });
 
   it('should be a non-destructive read_write tool', () => {

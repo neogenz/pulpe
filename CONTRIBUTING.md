@@ -1,6 +1,6 @@
 # Contributing to Pulpe
 
-Pulpe is a pnpm + Turborepo monorepo (Angular frontend, NestJS backend, SwiftUI iOS app, Next.js landing, shared Zod schemas). See [CLAUDE.md](./CLAUDE.md) for the stack and day-to-day commands.
+Pulpe is a pnpm + Turborepo monorepo (Angular frontend, NestJS backend, SwiftUI iOS app, Expo Android app (in closed test), Next.js landing, shared Zod schemas). See [CLAUDE.md](./CLAUDE.md) for the stack and day-to-day commands.
 
 ## Branch model
 
@@ -39,7 +39,7 @@ Enforced by GitHub rulesets (`main-protection`, `production-protection` and `tag
 
 A release uses one approved version/notes proposal, one `release/vX.Y.Z` commit and one PR to `main`. The approving releaser enables native auto-merge for that exact head. Its main-push run sequences staging, production, GitHub publication and optional iOS App Review; feature PRs stop after staging.
 
-Never auto-merge the release-infrastructure PR. Repository auto-merge and removal of the production reviewer gate are separate, explicitly approved setup changes. No release lock or automatic recovery: exact-SHA drift or ambiguous mutation stops the chain.
+Never auto-merge the release-infrastructure PR. No release lock or automatic recovery: exact-SHA drift or ambiguous mutation stops the chain.
 
 - Canonical preparation: [.claude/skills/release/SKILL.md](./.claude/skills/release/SKILL.md)
 - Setup, execution and failure handling: [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md#release-process)

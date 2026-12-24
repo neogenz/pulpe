@@ -1,18 +1,14 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import {
   budgetSchema,
   TRANSACTION_SEARCH_QUERY_MIN_LENGTH,
   TRANSACTION_SEARCH_QUERY_MAX_LENGTH,
 } from 'pulpe-shared';
-import {
-  TRANSACTION_SEARCH_PORT,
-  type TransactionSearchPort,
-} from '@modules/transaction/domain/ports/transaction-search.port';
-import {
-  TAG_READ_PORT,
-  type TagReadPort,
-} from '@modules/tag/domain/ports/tag-read.port';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { SearchTransactionsUseCase } from '@modules/transaction/application/search-transactions.use-case';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
+import { FindAllTagsUseCase } from '@modules/tag/application/find-all-tags.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 import { askUser } from '../write/elicitation';
 import { KIND_LABEL, round, tagNames, tagSuffix } from './month-report';
@@ -55,25 +51,24 @@ export class SearchMovementsTool implements McpTool<Args> {
   readonly inputSchema = inputSchema;
 
   constructor(
-    @Inject(TRANSACTION_SEARCH_PORT)
-    private readonly search: TransactionSearchPort,
-    @Inject(TAG_READ_PORT)
-    private readonly tags: TagReadPort,
+    private readonly search: SearchTransactionsUseCase,
+    private readonly findTags: FindAllTagsUseCase,
+    private readonly users: SupabaseUserRepository,
   ) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
     if (args.query === undefined && !args.tagIds?.length) {
       return askUser(
         'Quel intitulé ou quel tag chercher ? Appelle list_tags pour les ids de tags.',
       );
     }
-    const [results, tags] = await Promise.all([
-      this.search.search({
-        q: args.query,
-        years: args.years,
-        tagIds: args.tagIds,
-      }),
-      this.tags.list(),
+    const [results, tags, accounts] = await Promise.all([
+      this.search.execute(
+        { q: args.query, years: args.years, tagIds: args.tagIds },
+        user,
+      ),
+      this.findTags.execute(user),
+      this.users.findSideAccounts(),
     ]);
     const subject = args.query === undefined ? '' : ` pour « ${args.query} »`;
     if (results.length === 0) {
@@ -82,13 +77,21 @@ export class SearchMovementsTool implements McpTool<Args> {
     const names = tagNames(tags);
     const row = (r: (typeof results)[number]) =>
       `- [${r.id}] ${r.itemType === 'transaction' ? 'Mouvement' : 'Prévision'} · ${KIND_LABEL[r.kind]} · ${r.name} · ${round(r.amount)} · ${r.month}/${r.year} (budget ${r.budgetId})${tagSuffix(r.tagIds ?? [], names)}`;
-    const budgetSide = results.filter((r) => !r.separatedAccount);
-    // Cited apart, under their account, so a sum of the results above stays the budget's.
-    const separated = results.flatMap((r) =>
-      r.separatedAccount
-        ? [`${row(r)} · Compte séparé : ${r.separatedAccount.name}`]
-        : [],
+    const separatedNames = new Map(
+      accounts
+        .filter((account) => account.separatedFromBudget)
+        .map((account) => [account.id, account.name]),
     );
+    const isSeparated = (r: (typeof results)[number]) =>
+      r.accountId !== null && separatedNames.has(r.accountId);
+    const budgetSide = results.filter((r) => !isSeparated(r));
+    // Cited apart, under their account, so a sum of the results above stays the budget's.
+    const separated = results
+      .filter(isSeparated)
+      .map(
+        (r) =>
+          `${row(r)} · Compte séparé : ${separatedNames.get(r.accountId!)}`,
+      );
     return {
       text: [
         `Résultats${subject} (${budgetSide.length})`,

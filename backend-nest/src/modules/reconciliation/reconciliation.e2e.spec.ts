@@ -125,10 +125,6 @@ describe('Reconciliation E2E (local Supabase)', () => {
     await app?.close();
     if (hasSupabase && userId) {
       await adminClient
-        .from('user_reconciliation')
-        .delete()
-        .eq('user_id', userId);
-      await adminClient
         .from('user_encryption_key')
         .delete()
         .eq('user_id', userId);
@@ -171,7 +167,7 @@ describe('Reconciliation E2E (local Supabase)', () => {
     expect(res.body.code).toBe('ERR_RECONCILIATION_BUDGET_NOT_FOUND');
   });
 
-  it('ignores a starting amount sent by an old client and keeps the completion', async () => {
+  it('answers completed to an old client and saves nothing', async () => {
     if (!hasSupabase) return;
 
     const budgetId = randomUUID();
@@ -200,107 +196,33 @@ describe('Reconciliation E2E (local Supabase)', () => {
         hasCompletedComparison: true,
       });
 
-      const { data: row } = await adminClient
-        .from('user_reconciliation')
-        .select('starting_amount')
-        .eq('user_id', userId)
-        .single();
-      expect(row?.starting_amount ?? null).toBeNull();
-
       const completed = await put({ completed: true }).expect(200);
       expect(completed.body.data).toEqual({
         startingAmount: 0,
         hasCompletedComparison: true,
       });
 
+      const { data: rows, error: readError } = await adminClient
+        .from('user_reconciliation')
+        .select('user_id')
+        .eq('user_id', userId);
+      expect(readError).toBeNull();
+      expect(rows).toEqual([]);
+
       const res = await request(app.getHttpServer())
         .get(`/api/v1/reconciliation/${budgetId}`)
         .set('Authorization', `Bearer ${accessToken}`)
         .set('X-Client-Key', CLIENT_KEY_HEX)
         .expect(200);
-      expect(res.body.data.startingAmount).toBe(0);
-      expect(res.body.data.hasCompletedComparison).toBe(true);
+      // iOS 1.14.2 requires every key.
+      expect(res.body.data).toEqual({
+        startingAmount: 0,
+        hasCompletedComparison: true,
+        priorCorrection: 0,
+        priorItems: [],
+      });
     } finally {
       await adminClient.from('monthly_budget').delete().eq('id', budgetId);
-      await adminClient.from('template').delete().eq('id', templateId);
-    }
-  }, 30_000);
-
-  it('GET never counts what previous budgets left unchecked', async () => {
-    if (!hasSupabase) return;
-
-    const templateId = randomUUID();
-    const periods = [8, 9, 10, 11].map((month) => ({
-      id: randomUUID(),
-      month,
-    }));
-    const [august, september, october, november] = periods.map((p) => p.id);
-    const call = (method: 'get' | 'post', url: string) =>
-      request(app.getHttpServer())
-        [method](url)
-        .set('Authorization', `Bearer ${accessToken}`)
-        .set('X-Client-Key', CLIENT_KEY_HEX);
-    const addMovement = (
-      budgetId: string,
-      name: string,
-      kind: 'income' | 'expense',
-      amount: number,
-      checked: boolean,
-    ) =>
-      call('post', '/api/v1/transactions')
-        .send({
-          budgetId,
-          name,
-          kind,
-          amount,
-          checkedAt: checked ? new Date().toISOString() : null,
-        })
-        .expect(201);
-
-    await adminClient
-      .from('template')
-      .insert({ id: templateId, user_id: userId, name: 'reconciliation e2e' });
-    await adminClient.from('monthly_budget').insert(
-      periods.map(({ id, month }) => ({
-        id,
-        user_id: userId,
-        month,
-        year: 2030,
-        description: 'reconciliation e2e',
-        template_id: templateId,
-      })),
-    );
-
-    try {
-      await addMovement(october!, 'Salaire', 'income', 1800, true);
-      await addMovement(october!, 'Carte', 'expense', 800, false);
-      await addMovement(september!, 'Salaire', 'income', 500, true);
-      await addMovement(september!, 'Pharmacie', 'expense', 40, false);
-      await addMovement(august!, 'Vieux', 'expense', 5, false);
-
-      const res = await call(
-        'get',
-        `/api/v1/reconciliation/${november}`,
-      ).expect(200);
-
-      // Still sent for iOS 1.14.2, which requires both keys.
-      expect(res.body.data.priorCorrection).toBe(0);
-      expect(res.body.data.priorItems).toEqual([]);
-    } finally {
-      await adminClient
-        .from('transaction')
-        .delete()
-        .in(
-          'budget_id',
-          periods.map((p) => p.id),
-        );
-      await adminClient
-        .from('monthly_budget')
-        .delete()
-        .in(
-          'id',
-          periods.map((p) => p.id),
-        );
       await adminClient.from('template').delete().eq('id', templateId);
     }
   }, 30_000);

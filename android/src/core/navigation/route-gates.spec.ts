@@ -3,10 +3,20 @@ import type { VaultStatus } from "@/core/vault/vault-store";
 
 import {
   type GateState,
-  groupOfRoute,
   landingRoute,
   openGroups,
+  type RouteGroup,
 } from "./route-gates";
+
+/** The group each landing route lives in, by the folder it sits under. */
+const GROUP_OF_ROUTE: Partial<Record<string, RouteGroup>> = {
+  "/(onboarding)": "(onboarding)",
+  "/sign-in": "(auth)",
+  "/vault-setup": "(vault)",
+  "/vault-unlock": "(vault)",
+  "/home": "(main)",
+  "/post-onboarding": "(main)",
+};
 
 const SESSION_STATUSES: SessionStatus[] = [
   "loading",
@@ -57,7 +67,7 @@ describe("landing contract", () => {
     const unreachable = everyState().filter((state) => {
       const route = landingRoute(state);
       if (route === null) return false;
-      const group = groupOfRoute(route);
+      const group = GROUP_OF_ROUTE[route];
       return group === undefined || !openGroups(state).includes(group);
     });
 

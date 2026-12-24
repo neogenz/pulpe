@@ -59,7 +59,6 @@ describe("budget calculator", () => {
         {
           id: saving.id,
           label: saving.label,
-          kind: saving.kind,
           amount: 500,
         },
       ],

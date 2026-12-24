@@ -27,20 +27,9 @@ struct FiltersStoreTests {
 
     // MARK: - Filter persistence
 
-    @Test
-    func filterPreference_persistsToUserDefaults() {
+    @Test("A choice saved by a build that only knew the Bool key is restored")
+    func legacyFilterPreference_restoredOnInit() {
         clearFilterPrefs()
-        let store = FiltersStore()
-        defer { clearFilterPrefs() }
-
-        store.setCheckedFilter(.all)
-
-        let persistedValue = UserDefaults.standard.bool(forKey: "pulpe-budget-show-only-unchecked")
-        #expect(!persistedValue)
-    }
-
-    @Test
-    func filterPreference_restoredOnInit() {
         defer { clearFilterPrefs() }
         UserDefaults.standard.set(false, forKey: "pulpe-budget-show-only-unchecked")
         let store = FiltersStore()

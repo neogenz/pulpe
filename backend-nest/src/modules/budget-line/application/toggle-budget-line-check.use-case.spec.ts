@@ -1,9 +1,9 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { Buffer } from 'node:buffer';
 import { ToggleBudgetLineCheckUseCase } from './toggle-budget-line-check.use-case';
-import { BUDGET_LINE_REPOSITORY } from '../domain/ports/budget-line-repository.port';
-import { CacheService } from '@modules/cache/cache.service';
+import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type {
   BudgetLine,
@@ -54,7 +54,6 @@ describe('ToggleBudgetLineCheckUseCase', () => {
     validateAccess: ReturnType<typeof jest.fn>;
     toggleCheckRpc: ReturnType<typeof jest.fn>;
   };
-  let mockCache: { invalidateForUser: ReturnType<typeof jest.fn> };
   let callOrder: string[];
 
   beforeEach(async () => {
@@ -69,15 +68,13 @@ describe('ToggleBudgetLineCheckUseCase', () => {
         return mockEntity;
       }),
     };
-    mockCache = { invalidateForUser: jest.fn().mockResolvedValue(undefined) };
 
     const module = await Test.createTestingModule({
       providers: [
         ToggleBudgetLineCheckUseCase,
-        { provide: BUDGET_LINE_REPOSITORY, useValue: mockRepo },
-        { provide: CacheService, useValue: mockCache },
+        { provide: SupabaseBudgetLineRepository, useValue: mockRepo },
         {
-          provide: `INFO_LOGGER:${ToggleBudgetLineCheckUseCase.name}`,
+          provide: getLoggerToken(ToggleBudgetLineCheckUseCase.name),
           useValue: {
             info: () => {},
             debug: () => {},
@@ -97,7 +94,6 @@ describe('ToggleBudgetLineCheckUseCase', () => {
     expect(result).toEqual(mockEntity);
     expect(mockRepo.validateAccess).toHaveBeenCalledWith('line-1', mockUser.id);
     expect(callOrder).toEqual(['validateAccess', 'toggleCheckRpc']);
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
 
   it('should not call rpc when access validation fails', async () => {
@@ -108,7 +104,6 @@ describe('ToggleBudgetLineCheckUseCase', () => {
     );
 
     expect(mockRepo.toggleCheckRpc).not.toHaveBeenCalled();
-    expect(mockCache.invalidateForUser).not.toHaveBeenCalled();
   });
 
   // Cocher un retrait planifié dirait « l'argent est sorti » sans qu'aucune
@@ -125,7 +120,6 @@ describe('ToggleBudgetLineCheckUseCase', () => {
     );
 
     expect(mockRepo.toggleCheckRpc).not.toHaveBeenCalled();
-    expect(mockCache.invalidateForUser).not.toHaveBeenCalled();
   });
 
   // Seul le passage à pointé est fermé : dépointer une donnée historique

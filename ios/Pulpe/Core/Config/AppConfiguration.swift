@@ -52,12 +52,6 @@ enum AppConfiguration {
         optionalValue(for: "GOOGLE_CLIENT_ID")
     }
 
-    // MARK: - Feature Flags
-
-    static var isDemoModeEnabled: Bool {
-        environment != .production
-    }
-
     // MARK: - PostHog Analytics
 
     static var postHogApiKey: String? {
@@ -75,10 +69,6 @@ enum AppConfiguration {
         optionalValue(for: "POSTHOG_ENABLED") == "true"
     }
 
-    static var isPostHogSessionReplayEnabled: Bool {
-        optionalValue(for: "POSTHOG_SESSION_REPLAY_ENABLED") == "true"
-    }
-
     // MARK: - App Info
 
     static var appVersion: String {
@@ -87,10 +77,6 @@ enum AppConfiguration {
 
     static var buildNumber: String {
         Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
-    }
-
-    static var bundleIdentifier: String {
-        Bundle.main.bundleIdentifier ?? "app.pulpe.ios"
     }
 
     // MARK: - Timeouts
@@ -180,8 +166,6 @@ enum AppConfiguration {
         case "POSTHOG_HOST":
             return "https://eu.i.posthog.com"
         case "POSTHOG_ENABLED":
-            return "false"
-        case "POSTHOG_SESSION_REPLAY_ENABLED":
             return "false"
         case "GOOGLE_CLIENT_ID":
             return "test-google-client-id"

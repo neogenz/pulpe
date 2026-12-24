@@ -1,14 +1,10 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
 import { computeSavingsGoalProgress, moneyDifference } from 'pulpe-shared';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import {
-  USER_REPOSITORY,
-  type UserRepositoryPort,
-} from '@modules/user/domain/ports/user-repository.port';
-import {
-  SAVINGS_GOAL_REPOSITORY,
-  type SavingsGoalRepositoryPort,
-} from '../domain/ports/savings-goal-repository.port';
+import { accountCurrency } from '@common/utils/account-currency';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
 import type {
   SavingsGoalBalanceInputs,
   SavingsGoalWithdrawalOptionResult,
@@ -26,19 +22,16 @@ import type {
 @Injectable()
 export class GetSavingsGoalWithdrawalOptionsUseCase {
   constructor(
-    @Inject(SAVINGS_GOAL_REPOSITORY)
-    private readonly repo: SavingsGoalRepositoryPort,
-    @Inject(USER_REPOSITORY)
-    private readonly userRepo: UserRepositoryPort,
+    private readonly repo: SupabaseSavingsGoalRepository,
+    @InjectPinoLogger(GetSavingsGoalWithdrawalOptionsUseCase.name)
+    private readonly logger: InfoLogger,
   ) {}
 
   async execute(
     user: AuthenticatedUser,
   ): Promise<SavingsGoalWithdrawalOptionResult[]> {
-    const [inputs, settings] = await Promise.all([
-      this.repo.findAllBalanceInputs(),
-      this.userRepo.findSettings(),
-    ]);
+    const inputs = await this.repo.findAllBalanceInputs();
+    const currency = accountCurrency(user.currency, this.logger);
 
     return inputs
       .map((entry) => ({
@@ -46,7 +39,7 @@ export class GetSavingsGoalWithdrawalOptionsUseCase {
         name: entry.goal.name,
         status: entry.goal.status,
         availableAmount: this.confirmedBalance(entry, user),
-        currency: settings.currency,
+        currency,
       }))
       .filter((option) => option.availableAmount > 0)
       .sort((a, b) => b.availableAmount - a.availableAmount);

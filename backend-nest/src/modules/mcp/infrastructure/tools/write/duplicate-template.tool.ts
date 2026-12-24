@@ -1,9 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import {
-  BUDGET_TEMPLATE_WRITE_PORT,
-  type BudgetTemplateWritePort,
-} from '@modules/budget-template/domain/ports/budget-template-write.port';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { DuplicateTemplateUseCase } from '@modules/budget-template/application/duplicate-template.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 
 const inputSchema = {
@@ -28,15 +26,13 @@ export class DuplicateTemplateTool implements McpTool<Args> {
   };
   readonly inputSchema = inputSchema;
 
-  constructor(
-    @Inject(BUDGET_TEMPLATE_WRITE_PORT)
-    private readonly templates: BudgetTemplateWritePort,
-  ) {}
+  constructor(private readonly duplicateTemplate: DuplicateTemplateUseCase) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
-    const { template, lines } = await this.templates.duplicate(
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
+    const { template, lines } = await this.duplicateTemplate.execute(
       args.templateId,
       args.name,
+      user,
     );
     return {
       text: `Modèle dupliqué (id ${template.id}) : ${template.name}. Prévisions copiées : ${lines.length}. La copie n’est pas le modèle par défaut.`,

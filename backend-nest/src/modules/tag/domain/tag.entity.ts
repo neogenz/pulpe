@@ -1,7 +1,7 @@
-import type { Database } from '../../../types/database.types';
+import type { Tables, TablesInsert } from '../../../types/database.types';
 
-export type TagRow = Database['public']['Tables']['tag']['Row'];
-export type TagInsert = Database['public']['Tables']['tag']['Insert'];
+export type TagRow = Tables<'tag'>;
+export type TagInsert = TablesInsert<'tag'>;
 
 /**
  * Domain entity for a tag — camelCase, pure plaintext metadata.

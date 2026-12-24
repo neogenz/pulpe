@@ -26,22 +26,20 @@ import {
 import type { Database } from '@/types/database.types';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { InfoLogger } from '@common/logger';
-import { CacheService } from '@modules/cache/cache.service';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
-import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
 import { SupabaseBudgetRepository } from '@modules/budget/infrastructure/persistence/supabase-budget.repository';
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { FindBudgetWithDetailsUseCase } from '@modules/budget/application/find-budget-with-details.use-case';
 import { separatedSections } from '@modules/budget/domain/separated-sections';
 import { SupabaseAssetRepository } from './infrastructure/persistence/supabase-asset.repository';
 import { AssetMapper } from './infrastructure/mappers/asset.mapper';
-import type { ExchangeRatePort } from './domain/ports/exchange-rate.port';
 import type { AssetHistoryEntry } from './domain/asset.entity';
 import { GetNetWorthUseCase } from './application/get-net-worth.use-case';
 import { GetAssetHistoryUseCase } from './application/get-asset-history.use-case';
 import { CreateAssetUseCase } from './application/create-asset.use-case';
+import { createMockCurrencyService } from '@/test/test-mocks';
 
 const PASSWORD = 'test-password-123';
 const encryption = {
@@ -121,7 +119,10 @@ async function november() {
     data.transactions,
     data.accounts,
   );
-  const { rollover } = await recalculation.getRollover(ids.november, 1);
+  const { rollover } = BudgetFormulas.calculateRollover(
+    await budgets.fetchAllBudgetsForRollover(userId),
+    ids.november,
+  );
   return {
     available: BudgetFormulas.calculateAllMetrics(
       budgetLines,
@@ -325,34 +326,11 @@ beforeAll(async () => {
   assets = new SupabaseAssetRepository(provider, encryption, logger);
   budgets = new SupabaseBudgetRepository(provider, encryption);
   recalculation = new RecalculateBudgetBalancesUseCase(budgets, logger);
-  const settings = {
-    findSettings: async () => ({ currency: 'CHF' }),
-  } as unknown as UserRepositoryPort;
-  const rates = { getRate: async () => 1 } as unknown as ExchangeRatePort;
-  const store = new Map<string, unknown>();
-  const cache = new CacheService(
-    {
-      get: async (key: string) => store.get(key),
-      set: async (key: string, value: unknown) => void store.set(key, value),
-      del: async (key: string) => void store.delete(key),
-    } as never,
-    logger,
-  );
-  netWorth = new GetNetWorthUseCase(assets, settings, rates, logger);
-  assetHistory = new GetAssetHistoryUseCase(assets, settings, rates, logger);
-  budgetDetails = new FindBudgetWithDetailsUseCase(
-    budgets,
-    cache,
-    recalculation,
-    logger,
-  );
-  createAsset = new CreateAssetUseCase(
-    assets,
-    settings,
-    recalculation,
-    cache,
-    logger,
-  );
+  const rates = createMockCurrencyService();
+  netWorth = new GetNetWorthUseCase(assets, rates, logger);
+  assetHistory = new GetAssetHistoryUseCase(assets, rates, logger);
+  budgetDetails = new FindBudgetWithDetailsUseCase(budgets, logger);
+  createAsset = new CreateAssetUseCase(assets, recalculation, logger);
 
   await recalculation.recalculate(ids.november);
   setSystemTime(new Date('2026-11-12T10:00:00+01:00'));
@@ -406,7 +384,7 @@ describe('a separated account at creation (PUL-391, PUL-393)', () => {
   it('answers « Oui » for Chantier Martin: a checked Dépense in November, no creation line, the month refreshed', async () => {
     if (!env) return;
     const [, , transfersBefore] = await written();
-    const cachedLines = (await budgetDetails.execute(ids.november, authUser))
+    const linesBefore = (await budgetDetails.execute(ids.november, authUser))
       .budgetLines.length;
 
     const martin = await createAsset.execute(
@@ -443,7 +421,7 @@ describe('a separated account at creation (PUL-391, PUL-393)', () => {
     expect(await november()).toEqual({ available: 3000, checked: 2000 });
     expect(await storedEndingBalance()).toBe('enc:3000');
     expect(martin.holdingAccountId).toBe(ids.courant);
-    expect(details.budgetLines).toHaveLength(cachedLines + 1);
+    expect(details.budgetLines).toHaveLength(linesBefore + 1);
     expect(details.budgetLines.map((line) => line.id)).toContain(versée.id);
   });
 

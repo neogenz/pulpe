@@ -2,6 +2,8 @@
   "$schema": "https://v2-9-6.turborepo.dev/schema.json",
   "ui": "tui",
   "globalEnv": ["NODE_ENV"],
+  // backend-nest imports it from landing.
+  "globalDependencies": ["landing/data/releases.json"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
@@ -14,17 +16,7 @@
       "persistent": true,
       "dependsOn": ["^build"]
     },
-    "watch": {
-      "cache": false,
-      "persistent": true,
-      "dependsOn": ["^build"]
-    },
     "start": {
-      "cache": false,
-      "persistent": true,
-      "dependsOn": ["^build"]
-    },
-    "start:dev": {
       "cache": false,
       "persistent": true,
       "dependsOn": ["^build"]
@@ -74,21 +66,9 @@
       "outputs": [],
       "inputs": ["**/*.{ts,tsx,js,jsx,json,md,yml,yaml}"]
     },
-    "format:write": {
-      "cache": false,
-      "outputs": []
-    },
-    "format:test": {
-      "outputs": []
-    },
     "type-check": {
       "dependsOn": ["^build"],
       "outputs": ["*.tsbuildinfo", "out-tsc/**"],
-      "inputs": ["**/*.{ts,tsx}", "tsconfig*.json"]
-    },
-    "type-check:full": {
-      "dependsOn": ["^build"],
-      "outputs": ["*.tsbuildinfo"],
       "inputs": ["**/*.{ts,tsx}", "tsconfig*.json"]
     },
     "typecheck:spec": {
@@ -111,6 +91,12 @@
         "format:check"
       ]
     },
+    "backend-nest#quality": {
+      "dependsOn": ["^build"]
+    },
+    "pulpe-android#quality": {
+      "dependsOn": ["^build"]
+    },
     "quality:fix": {
       "dependsOn": [
         "^build",
@@ -121,12 +107,8 @@
       ],
       "cache": false
     },
-    "clean": {
-      "cache": false,
-      "outputs": []
-    },
-    "checks": {
-      "dependsOn": ["build", "quality:fix", "quality", "test", "test:e2e"],
+    "backend-nest#quality:fix": {
+      "dependsOn": ["^build"],
       "cache": false
     }
   }

@@ -19,17 +19,6 @@ struct BudgetFormulasRealizedTests {
         #expect(metrics.totalItemsCount == 3)
     }
 
-    @Test func realizedMetrics_completionPercentage_calculatesCorrectly() {
-        let lines = [
-            TestDataFactory.createBudgetLine(id: "1", isChecked: true),
-            TestDataFactory.createBudgetLine(id: "2", isChecked: true),
-            TestDataFactory.createBudgetLine(id: "3", isChecked: false),
-            TestDataFactory.createBudgetLine(id: "4", isChecked: false)
-        ]
-        let metrics = BudgetFormulas.calculateRealizedMetrics(budgetLines: lines)
-        #expect(abs(metrics.completionPercentage - 50.0) < 0.01)
-    }
-
     // MARK: - Rollover in Realized Calculations
     //
     // Contract: the report enters the realized BALANCE via the `rollover` parameter, never
@@ -318,11 +307,5 @@ struct BudgetFormulasRealizedTests {
         ]
         let metrics = BudgetFormulas.calculateAllMetrics(budgetLines: lines)
         #expect(metrics.usagePercentage == 0)
-    }
-
-    @Test func realizedMetrics_completionPercentage_withNoItems_returnsZero() {
-        let emptyLines: [BudgetLine] = []
-        let metrics = BudgetFormulas.calculateRealizedMetrics(budgetLines: emptyLines)
-        #expect(metrics.completionPercentage == 0)
     }
 }

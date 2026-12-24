@@ -1,26 +1,26 @@
 import { captureBudgetCreated } from "@/core/observability/product-events";
 import {
-  type Budget,
   type BudgetCreate,
   budgetCreateSchema,
   budgetResponseSchema,
 } from "pulpe-shared";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 
 import { api } from "@/core/api/api";
 import { ENDPOINTS } from "@/core/api/endpoints";
-import { goalKeys } from "@/features/savings-goals/goals-queries";
 import { templateKeys } from "@/features/templates/template-queries";
 
-import { budgetKeys } from "./budget-queries";
+import { refreshAllMonths } from "./refresh-after-write";
 
-function createBudget(payload: BudgetCreate): Promise<Budget> {
-  return api
-    .post<
-      { data: Budget },
-      BudgetCreate
-    >(ENDPOINTS.budgets, payload, budgetResponseSchema, budgetCreateSchema)
-    .then((response) => response.data);
+async function createBudget(payload: BudgetCreate) {
+  return (
+    await api.post(
+      ENDPOINTS.budgets,
+      payload,
+      budgetResponseSchema,
+      budgetCreateSchema,
+    )
+  ).data;
 }
 
 /**
@@ -28,17 +28,14 @@ function createBudget(payload: BudgetCreate): Promise<Budget> {
  * prefix is swept rather than the new detail alone.
  */
 export function useCreateBudget() {
-  const queryClient = useQueryClient();
-
   return useMutation({
     mutationFn: createBudget,
     // The new lines carry their template line's goal, and the template its usage.
-    onSuccess: () => {
+    onSuccess: (_budget, _payload, _none, { client }) => {
       captureBudgetCreated();
       return Promise.all([
-        queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
-        queryClient.invalidateQueries({ queryKey: goalKeys.all }),
-        queryClient.invalidateQueries({ queryKey: templateKeys.all }),
+        refreshAllMonths(client),
+        client.invalidateQueries({ queryKey: templateKeys.all }),
       ]);
     },
   });

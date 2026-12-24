@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   getBudgetPeriodForDate,
   parseIsoDateLocal,
@@ -6,10 +6,7 @@ import {
   type LinkedSavingLine,
 } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import {
-  SAVINGS_GOAL_REPOSITORY,
-  type SavingsGoalRepositoryPort,
-} from '../domain/ports/savings-goal-repository.port';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
 
 /**
  * PUL-285 CA5 — candidates advisory à l'arrêt de génération : les prévisions
@@ -20,10 +17,7 @@ import {
  */
 @Injectable()
 export class GetSavingsGoalFutureLinesUseCase {
-  constructor(
-    @Inject(SAVINGS_GOAL_REPOSITORY)
-    private readonly repo: SavingsGoalRepositoryPort,
-  ) {}
+  constructor(private readonly repo: SupabaseSavingsGoalRepository) {}
 
   async execute(
     id: string,

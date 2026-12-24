@@ -1,8 +1,9 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { Buffer } from 'node:buffer';
 import { GetSavingsGoalContributionsUseCase } from './get-savings-goal-contributions.use-case';
-import { SAVINGS_GOAL_REPOSITORY } from '../domain/ports/savings-goal-repository.port';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
 import type {
   SavingsGoal,
   SavingsGoalContribution,
@@ -59,9 +60,9 @@ describe('GetSavingsGoalContributionsUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         GetSavingsGoalContributionsUseCase,
-        { provide: SAVINGS_GOAL_REPOSITORY, useValue: mockRepo },
+        { provide: SupabaseSavingsGoalRepository, useValue: mockRepo },
         {
-          provide: `INFO_LOGGER:${GetSavingsGoalContributionsUseCase.name}`,
+          provide: getLoggerToken(GetSavingsGoalContributionsUseCase.name),
           useValue: {
             info: () => {},
             debug: () => {},

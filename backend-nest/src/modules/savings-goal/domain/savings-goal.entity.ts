@@ -1,3 +1,4 @@
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type {
   BudgetLine,
   LinkedSavingLine,
@@ -13,12 +14,14 @@ import type {
   SupportedCurrency,
 } from 'pulpe-shared';
 import type { Transaction } from '@modules/transaction/domain/transaction.entity';
-import type { Database } from '../../../types/database.types';
+import type {
+  Database,
+  Tables,
+  TablesInsert,
+} from '../../../types/database.types';
 
-export type SavingsGoalRow =
-  Database['public']['Tables']['savings_goal']['Row'];
-export type SavingsGoalInsert =
-  Database['public']['Tables']['savings_goal']['Insert'];
+export type SavingsGoalRow = Tables<'savings_goal'>;
+export type SavingsGoalInsert = TablesInsert<'savings_goal'>;
 
 type SavingsGoalStatus = Database['public']['Enums']['savings_goal_status'];
 
@@ -205,4 +208,24 @@ export interface SavingsGoalBalanceInputs {
 /** Résultat DB de la suppression ; les budgets sont recalculés post-commit. */
 export interface SavingsGoalDeletionResult {
   touchedBudgetIds: string[];
+}
+
+/**
+ * Une mutation de retrait, décrite par son effet sur le stock plutôt que par
+ * son verbe. Création : `debit` = montant, pas de `creditBack`. Édition :
+ * `creditBack` = ancien montant, `debit` = nouveau (le disponible est donc
+ * `confirmé + ancien`). Suppression : `debit` = 0.
+ *
+ * `write` reçoit la révision de solde lue pendant la validation et la porte
+ * jusqu'à la RPC, seule à pouvoir refuser une écriture devenue périmée : les
+ * colonnes de montant sont chiffrées, PostgreSQL ne peut pas recalculer le
+ * solde lui-même pour se défendre.
+ */
+export interface SavingsGoalWithdrawalWrite<T> {
+  goalId: string;
+  debit: number;
+  creditBack?: number;
+  /** Le solde est payDay-aware : le cycle de l'utilisateur situe chaque mouvement. */
+  user: AuthenticatedUser;
+  write: (expectedRevision: number) => Promise<T>;
 }

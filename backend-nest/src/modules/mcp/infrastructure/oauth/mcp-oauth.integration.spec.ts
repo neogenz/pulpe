@@ -35,10 +35,7 @@ import {
 } from 'pulpe-shared';
 import { CurrencyService } from '@modules/currency/currency.service';
 import { formatBusinessCalendarDate } from '@common/utils/business-calendar-date';
-import {
-  USER_REPOSITORY,
-  type UserRepositoryPort,
-} from '@modules/user/domain/ports/user-repository.port';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import {
   ensureSupabaseAvailable,
   IS_DEDICATED_INTEGRATION_RUN,
@@ -605,11 +602,11 @@ describe.skipIf(!IS_DEDICATED_INTEGRATION_RUN)(
       expect(rows.data).toHaveLength(1);
       expect(rows.data![0].amount === '123.45').toBe(false);
       const normal = await request(app.getHttpServer())
-        .get(`/api/v1/transactions/budget/${owners[0].budgetId}`)
+        .get(`/api/v1/budgets/${owners[0].budgetId}/details`)
         .auth(owners[0].token, { type: 'bearer' })
         .set('X-Client-Key', clientKey)
         .expect(200);
-      expect(normal.body.data[0].amount).toBe(123.45);
+      expect(normal.body.data.transactions[0].amount).toBe(123.45);
       const report = await mcp(active.access_token, 'tools/call', {
         name: 'get_month',
         arguments: { month: 9, year: 2026 },
@@ -849,11 +846,11 @@ describe.skipIf(!IS_DEDICATED_INTEGRATION_RUN)(
         ),
       ).toBe(true);
       const normal = await request(app.getHttpServer())
-        .get(`/api/v1/transactions/budget/${owners[0].budgetId}`)
+        .get(`/api/v1/budgets/${owners[0].budgetId}/details`)
         .auth(owners[0].token, { type: 'bearer' })
         .set('X-Client-Key', clientKey)
         .expect(200);
-      expect(normal.body.data[0].amount).toBe(123.45);
+      expect(normal.body.data.transactions[0].amount).toBe(123.45);
     });
 
     it('allows a legitimate refresh retry after a transient upstream failure, without weakening completed-token replay detection', async () => {
@@ -1055,15 +1052,25 @@ describe.skipIf(!IS_DEDICATED_INTEGRATION_RUN)(
           );
           const identity =
             kind === 'movement' ? { movementId: id } : { forecastId: id };
-          const path = `/api/v1/${kind === 'movement' ? 'transactions' : 'budget-lines'}/${id}`;
-          const read = async () =>
-            (
+          // A forecast has no read route of its own: it comes with its month.
+          const path =
+            kind === 'movement'
+              ? `/api/v1/transactions/${id}`
+              : `/api/v1/budgets/${owner.budgetId}/details`;
+          const read = async () => {
+            const { data } = (
               await request(app.getHttpServer())
                 .get(path)
                 .auth(owner.token, { type: 'bearer' })
                 .set('X-Client-Key', clientKey)
                 .expect(200)
-            ).body.data;
+            ).body;
+            return kind === 'movement'
+              ? data
+              : (data.budgetLines as BudgetLine[]).find(
+                  (line) => line.id === id,
+                )!;
+          };
           expect(await read()).toMatchObject({
             amount: 94,
             originalAmount: 100,
@@ -1746,7 +1753,7 @@ describe.skipIf(!IS_DEDICATED_INTEGRATION_RUN)(
         }),
       );
       const settings = spyOn(
-        app.get<UserRepositoryPort>(USER_REPOSITORY),
+        app.get<SupabaseUserRepository>(SupabaseUserRepository),
         'findSettings',
       ).mockImplementation(async () => {
         throw new Error('Private settings failure');

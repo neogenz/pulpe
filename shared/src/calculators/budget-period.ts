@@ -66,73 +66,22 @@ export function getBudgetPeriodForDate(
   date: Date,
   payDayOfMonth?: number | null,
 ): BudgetPeriod {
-  const calendarMonth = date.getMonth() + 1; // 1-12
-  const calendarYear = date.getFullYear();
-  const dayOfMonth = date.getDate();
-
-  // Si pas de jour de paie personnalisé ou jour = 1, comportement calendaire standard
-  if (!payDayOfMonth || payDayOfMonth === 1) {
-    return { month: calendarMonth, year: calendarYear };
-  }
-
-  // Valider le jour de paie (1-31)
-  const validPayDay = Math.max(
-    PAY_DAY_MIN,
-    Math.min(PAY_DAY_MAX, Math.floor(payDayOfMonth)),
-  );
-
-  // Calculer la période de base
-  let resultMonth: number;
-  let resultYear: number;
-
-  if (dayOfMonth >= validPayDay) {
-    // On a atteint ou dépassé le jour de paie → période du mois calendaire
-    resultMonth = calendarMonth;
-    resultYear = calendarYear;
-  } else {
-    // Avant le jour de paie → période du mois précédent
-    if (calendarMonth === 1) {
-      resultMonth = 12;
-      resultYear = calendarYear - 1;
-    } else {
-      resultMonth = calendarMonth - 1;
-      resultYear = calendarYear;
-    }
-  }
-
-  // Appliquer la règle quinzaine: si payDay > 15, ajouter 1 mois au résultat
-  // Car le budget est nommé d'après le mois de FIN (où se trouve la majorité des jours)
-  if (validPayDay > 15) {
-    if (resultMonth === 12) {
-      resultMonth = 1;
-      resultYear = resultYear + 1;
-    } else {
-      resultMonth = resultMonth + 1;
-    }
-  }
-
-  return { month: resultMonth, year: resultYear };
+  const payDay = normalizePayDay(payDayOfMonth);
+  const calendarIndex = periodIndex({
+    month: date.getMonth() + 1,
+    year: date.getFullYear(),
+  });
+  // Avant le jour de paie, on est encore dans la période ouverte le mois
+  // précédent ; en 2ème quinzaine, le budget porte le nom du mois de FIN.
+  const offset = (date.getDate() < payDay ? -1 : 0) + (payDay > 15 ? 1 : 0);
+  return periodFromIndex(calendarIndex + offset);
 }
 
-/**
- * Détermine si une date donnée est dans la période budgétaire courante.
- *
- * @param date - La date à vérifier
- * @param payDayOfMonth - Le jour du mois où commence la nouvelle période
- * @returns true si la date est dans la période budgétaire courante
- */
-export function isInCurrentBudgetPeriod(
-  date: Date,
-  payDayOfMonth?: number | null,
-): boolean {
-  const today = new Date();
-  const currentPeriod = getBudgetPeriodForDate(today, payDayOfMonth);
-  const datePeriod = getBudgetPeriodForDate(date, payDayOfMonth);
-
-  return (
-    currentPeriod.month === datePeriod.month &&
-    currentPeriod.year === datePeriod.year
-  );
+/** Jour de paie entier entre 1 et 31 ; absent ou nul vaut 1 (calendaire). */
+function normalizePayDay(payDayOfMonth?: number | null): number {
+  return payDayOfMonth
+    ? Math.max(PAY_DAY_MIN, Math.min(PAY_DAY_MAX, Math.floor(payDayOfMonth)))
+    : 1;
 }
 
 /**
@@ -177,21 +126,6 @@ export function compareBudgetPeriods(a: BudgetPeriod, b: BudgetPeriod): number {
     return a.month < b.month ? -1 : 1;
   }
   return 0;
-}
-
-/**
- * Vérifie si une période est dans le passé par rapport à la période courante.
- *
- * @param period - La période à vérifier
- * @param payDayOfMonth - Le jour du mois où commence la nouvelle période
- * @returns true si la période est dans le passé
- */
-export function isPastBudgetPeriod(
-  period: BudgetPeriod,
-  payDayOfMonth?: number | null,
-): boolean {
-  const currentPeriod = getBudgetPeriodForDate(new Date(), payDayOfMonth);
-  return compareBudgetPeriods(period, currentPeriod) < 0;
 }
 
 /**
@@ -241,72 +175,23 @@ export function getBudgetPeriodDates(
   year: number,
   payDayOfMonth?: number | null,
 ): BudgetPeriodDates {
-  // Normaliser le jour de paie
-  const payDay =
-    payDayOfMonth && payDayOfMonth > 1
-      ? Math.max(PAY_DAY_MIN, Math.min(PAY_DAY_MAX, Math.floor(payDayOfMonth)))
-      : 1;
+  const payDay = normalizePayDay(payDayOfMonth);
+  const startIndex = periodIndex({ month, year }) - (payDay > 15 ? 1 : 0);
+  const start = periodFromIndex(startIndex);
+  const next = periodFromIndex(startIndex + 1);
 
-  let startMonth: number;
-  let startYear: number;
-
-  if (payDay === 1) {
-    // Comportement calendaire: période = mois calendaire complet
-    startMonth = month;
-    startYear = year;
-  } else if (payDay <= 15) {
-    // 1ère quinzaine: la période commence le payDay du MÊME mois
-    startMonth = month;
-    startYear = year;
-  } else {
-    // 2ème quinzaine: la période commence le payDay du mois PRÉCÉDENT
-    if (month === 1) {
-      startMonth = 12;
-      startYear = year - 1;
-    } else {
-      startMonth = month - 1;
-      startYear = year;
-    }
-  }
-
-  // Calculer le jour de début (clampé au dernier jour du mois si nécessaire)
-  const lastDayOfStartMonth = getLastDayOfMonth(startYear, startMonth);
-  const actualStartDay = Math.min(payDay, lastDayOfStartMonth);
-
-  // Date de début (mois JS: 0-11)
-  const startDate = new Date(startYear, startMonth - 1, actualStartDay);
-
-  // Calculer la date de fin
-  let endDate: Date;
-
-  if (payDay === 1) {
-    // Comportement calendaire: fin = dernier jour du mois
-    const lastDay = getLastDayOfMonth(year, month);
-    endDate = new Date(year, month - 1, lastDay);
-  } else {
-    // Fin = veille du prochain payDay (payDay - 1 du mois suivant start)
-    let endMonth: number;
-    let endYear: number;
-
-    if (startMonth === 12) {
-      endMonth = 1;
-      endYear = startYear + 1;
-    } else {
-      endMonth = startMonth + 1;
-      endYear = startYear;
-    }
-
-    const lastDayOfEndMonth = getLastDayOfMonth(endYear, endMonth);
-    const actualEndDay = Math.min(payDay - 1, lastDayOfEndMonth);
-
-    // Si payDay = 1, actualEndDay serait 0, donc on prend le dernier jour du mois précédent
-    if (actualEndDay <= 0) {
-      // Cas improbable mais géré: fin = dernier jour du startMonth
-      endDate = new Date(startYear, startMonth - 1, lastDayOfStartMonth);
-    } else {
-      endDate = new Date(endYear, endMonth - 1, actualEndDay);
-    }
-  }
+  const startDate = new Date(
+    start.year,
+    start.month - 1,
+    Math.min(payDay, getLastDayOfMonth(start.year, start.month)),
+  );
+  // Fin = veille du jour de paie suivant ; avec payDay = 1, le jour 0 désigne
+  // le dernier jour du mois de départ.
+  const endDate = new Date(
+    next.year,
+    next.month - 1,
+    Math.min(payDay - 1, getLastDayOfMonth(next.year, next.month)),
+  );
 
   return { startDate, endDate };
 }

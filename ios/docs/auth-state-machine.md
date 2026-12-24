@@ -9,35 +9,33 @@ AppState remains the `@Observable @MainActor` facade that views interact with.
 
 ### AppState (Facade)
 - **Owns**: `authState`, `currentUser`, navigation state (`budgetPath`, `templatePath`, `selectedTab`), maintenance state, `hasReturningUser`
-- **Role**: Public API for views (`start()`, `retryStartup()`, `send(event:)`, `logout(...)`), delegates to coordinators, maps results to state transitions
+- **Role**: Public API for views (`start()`, `retryStartup()`, `send(_:)`, `logout(...)`), delegates to coordinators, maps results to state transitions
 - **File**: `App/AppState.swift`
 - **Extensions**: `AppState+Auth.swift`, `AppState+Bootstrap.swift`, `AppState+Maintenance.swift`, `AppState+Recovery.swift`, `AppState+SessionReset.swift`, `AppState+FlowState.swift`
 
-### AppFlowState & AppFlowReducer (Deterministic State Core)
-- **Owns**: High-level app state enumeration and pure state transitions
-- **Purpose**: Provides a deterministic, testable state machine for the app lifecycle
-- **Key types**: `AppFlowState`, `AppFlowEvent`, `AppFlowReducer`, `AppRoute`
-- **Files**: `App/Core/AppFlowState.swift`, `App/Core/AppFlowEvent.swift`, `App/Core/AppFlowReducer.swift`, `App/Core/AppRoute.swift`
+### AppRoute & AppFlowEvent
+- **`AppRoute`**: the screen the root view shows, derived from the state by `AppState.currentRoute` (maintenance first, then network error, then `authState`)
+- **`AppFlowEvent`**: what a screen or a server answer reports to `AppState.send(_:)`
+- **Files**: `App/Core/AppRoute.swift`, `App/Core/AppFlowEvent.swift`, `App/AppState+FlowState.swift`
 
 ### AppFlowEventQueue (@MainActor)
 - **Owns**: Serialized FIFO processing of async events
 - **Purpose**: Prevents race conditions when multiple events fire in quick succession (e.g., logout during recovery)
-- **Key methods**: `enqueue(_:)`, `pendingCount` (for testing)
+- **Key method**: `enqueue(_:)`
 - **File**: `App/Core/AppFlowEventQueue.swift`
-- **Integration**: `AppState.send(event:)` enqueues async events instead of spawning fire-and-forget Tasks
 
 ### DeepLinkHandler (@MainActor)
-- **Owns**: Pending deep link state, reset password disposition policy
-- **Purpose**: Defers deep link processing until app is in correct auth state
-- **Key types**: `DeepLinkDestination`, `ResetPasswordDeepLinkPolicy`, `ResetPasswordProcessResult`
-- **Files**: `App/Navigation/DeepLinkHandler.swift`, `App/Navigation/DeepLinkDestination.swift`, `App/Navigation/ResetPasswordDeepLinkPolicy.swift`
+- **Owns**: Pending deep link state
+- **Purpose**: A reset password link waits while `authState` is `.loading`, opens when `.unauthenticated`, and is dropped otherwise
+- **Key types**: `DeepLinkDestination`, `ResetPasswordProcessResult`
+- **Files**: `App/Navigation/DeepLinkHandler.swift`, `App/Navigation/DeepLinkDestination.swift`
 
 ### StartupCoordinator (Actor)
-- **Owns**: Single-flight auth resolution with cancellation support, startup timeout
+- **Owns**: Single-flight auth resolution (a second `start` cancels the first), startup timeout
 - **Purpose**: Prevents race conditions during cold-start authentication
-- **Key methods**: `start(context:)`, `retry()`, `cancel()`
+- **Key method**: `start(context:)`
 - **Timeout**: 30 seconds default (`defaultTimeout`), configurable via init for testing
-- **Returns**: `StartupResult` enum (`.authenticated`, `.needsPinSetup`, `.needsPinEntry`, `.unauthenticated`, `.maintenance`, `.networkError`, `.biometricSessionExpired`, `.timeout`, `.cancelled`)
+- **Returns**: `StartupResult` enum (`.authenticated`, `.unauthenticated`, `.maintenance`, `.networkError`, `.biometricSessionExpired`, `.timeout`, `.cancelled`)
 - **File**: `App/Auth/StartupCoordinator.swift`
 - **Status**: Active runtime path for `AppState.checkAuthState()`.
 
@@ -80,32 +78,11 @@ AppState remains the `@Observable @MainActor` facade that views interact with.
 
 ## Event Dispatch System
 
-Events are processed through `AppState.send(event:)` in three tiers:
+`AppState.send(_:)` applies three events at once and queues the others:
 
-### Tier 1: Immediate Events (Synchronous)
-Handled by `handleImmediateEvent(_:)` — no async work, direct state mutation:
-- `.recoveryInitiated` → `startRecovery()`
-- `.recoveryCancelled` → `cancelRecovery()`
-
-### Tier 2: Reducer Events (Pure State Transitions)
-Handled by `applyReducerTransitionIfPossible(_:)` — pure `AppFlowReducer.reduce()` calls:
-- `.maintenanceChecked(Bool)`
-- `.networkBecameUnavailable`
-- `.startupTimedOut`
-- `.foregroundLockRequired`
-- `.foregroundNoLockNeeded`
-- `.biometricUnlockFailed`
-
-### Tier 3: Async Events (Serialized Queue)
-All other events are enqueued in `AppFlowEventQueue` for FIFO processing:
-- `.startupInitiated`, `.retryRequested`
-- `.logoutRequested(LogoutSource)`
-- `.sessionValidated(SessionValidationResult)`
-- `.sessionExpired`, `.sessionRefreshFailed`
-- `.authenticationSucceeded(UserInfo)`
-- `.pinEntrySucceeded`, `.biometricUnlockSucceeded`
-- `.pinSetupCompleted`
-- `.recoveryCompleted`, `.recoveryKeyConsentAccepted`, `.recoveryKeyConsentDeclined`, `.recoveryKeyPresentationDismissed`
+- `.recoveryInitiated` and `.recoveryCancelled`: `startRecovery()`, `cancelRecovery()`
+- `.maintenanceDetected` (a 503 answer): shows the maintenance screen from any authentication screen, and does nothing on the main screen, so a 503 mid-session never ejects the user
+- every other event goes through `AppFlowEventQueue`, one at a time, in order (`handleAsyncEvent(_:)`)
 
 ### Race Condition Prevention
 Before the event queue, concurrent events could cause state inconsistencies:
@@ -140,7 +117,7 @@ start(context:)
     │       └─▶ .timeout → cancels startup, returns .timeout
     │       └─▶ other → returns that result
     │
-    └─▶ AppState.handleStartupResult(.timeout)
+    └─▶ AppState.applyStartupResult(.timeout)
             └─▶ isNetworkUnavailable = true
             └─▶ biometricError = "Le chargement a pris trop de temps, réessaie"
 ```
@@ -206,7 +183,7 @@ This prevents stale or duplicate calls from triggering unexpected transitions.
 
 All transitions into `authenticated` go through `enterAuthenticated(context:)`:
 1. Calls `transitionToAuthenticated()` — sets `authState = .authenticated`, syncs biometric credentials
-2. Runs enrollment pipeline — resets the enrollment policy, evaluates it, and executes enrollment if `.proceed`
+2. Runs the enrollment pipeline: proposes Face ID when nothing below blocks it
 
 ## AuthCompletionContext
 
@@ -255,7 +232,7 @@ idle
        └─▶ idle               (user declined consent — enterAuthenticated(.recoveryKeyDeclined))
 ```
 
-`isModalActive` returns `true` for `consentPrompt`, `generatingKey`, and `presentingKey`. The enrollment policy uses this to skip the Face ID prompt while any recovery modal is visible.
+`isModalActive` returns `true` for `consentPrompt`, `generatingKey`, and `presentingKey`. The enrollment pipeline uses this to skip the Face ID prompt while any recovery modal is visible.
 
 ### Computed bindings on AppState
 
@@ -278,64 +255,17 @@ Flow:
 4. The consent alert is now visible; auto-enrollment is deferred because `recoveryFlowCoordinator.isModalActive == true`
 5. When the user responds to the alert, `declineRecoveryKeyRepairConsent()` or `acceptRecoveryKeyRepairConsent()` calls `enterAuthenticated` to complete the transition
 
-## BiometricAutomaticEnrollmentPolicy
+## Automatic Face ID enrollment
 
-Governs whether the Face ID enrollment prompt fires automatically after `enterAuthenticated(context:)`.
+`runEnrollmentPipeline(context:hasActiveModal:)` proposes Face ID after `enterAuthenticated(context:)`. No prompt when:
 
-The policy exposes a `lastDecision` property for testability, allowing tests to verify which skip reason (if any) blocked enrollment.
+1. The context is not eligible (`allowsAutomaticEnrollment` is `false`)
+2. The user turned Face ID off: `BiometricAutomaticEnrollmentPolicy.userExplicitlyDisabled`, persisted under `pulpe-biometric-user-explicitly-disabled` until they turn it back on or another account signs in
+3. A recovery modal is visible (`hasActiveModal`)
 
-### Invariants
-
-1. At most one enrollment attempt per auth transition (per-transition, not global)
-2. No concurrent enrollment — `inFlight` blocks duplicate concurrent triggers
-3. No prompt while any recovery modal is visible (`hasActiveModal`)
-4. No prompt when biometric is already enabled (`biometricEnabled`)
-5. No prompt on devices without Face ID / Touch ID capability (`biometricCapable`)
-6. No prompt when source context is not eligible for automatic enrollment (`sourceEligible`)
-7. No prompt when not in authenticated state (`isAuthenticated`, defensive)
-
-### Decision logic
-
-```swift
-func shouldAttempt(
-    biometricEnabled: Bool, biometricCapable: Bool,
-    isAuthenticated: Bool, sourceEligible: Bool,
-    hasActiveModal: Bool, context: String
-) -> PolicyDecision {
-    if !isAuthenticated       { return .skip(.notAuthenticated) }
-    if !sourceEligible        { return .skip(.sourceNotEligible) }
-    if attemptedThisTransition { return .skip(.alreadyAttempted) }
-    if inFlight               { return .skip(.inFlight) }
-    if !biometricCapable      { return .skip(.capabilityUnavailable) }
-    if biometricEnabled       { return .skip(.alreadyEnabled) }
-    if hasActiveModal         { return .skip(.modalActive) }
-    return .proceed
-}
-```
-
-### Lifecycle
-
-```
-enterAuthenticated(context:) called
-  └─▶ resetForNewTransition()         — clears attemptedThisTransition
-  └─▶ shouldAttempt(context: ...)
-        case .proceed:
-          markInFlight(context:)      — sets attemptedThisTransition = true, inFlight = true
-          await biometric.enable(...)
-          markComplete(context:outcome:) — sets inFlight = false
-        case .skip(reason):
-          policy logs reason (debug only)
-```
-
-### Per-transition vs. one-shot (previous behavior)
-
-Previously a `UserDefaults` flag (`pulpe-biometric-enrollment-dismissed`) made enrollment a global one-shot event — once declined, it would never fire again. The new policy resets on every `enterAuthenticated(context:)` call, so:
-- Retry is allowed on each new auth session
-- Within a single session transition, duplicates are blocked by `attemptedThisTransition` and `inFlight`
+`BiometricManager.enable(source:reason:)` then refuses a device without Face ID / Touch ID, a Face ID already on, and a second prompt while one is on screen. A user who dismisses the prompt sees it again at the next PIN.
 
 ## enterAuthenticated pipeline
-
-**Ordering guarantee:** `transitionToAuthenticated()` sets `authState = .authenticated` **before** the policy evaluation. The `isAuthenticated` check in `shouldAttempt` is therefore defensive — it is guaranteed to be `true` at that point but guards against hypothetical future call sites that might invoke the policy outside the normal pipeline.
 
 ```
 completePinEntry()                          ← AppState (delegates to RecoveryFlowCoordinator for consent check)
@@ -346,36 +276,12 @@ resolvePostAuth(.authenticated)             ← AppState
 ... (all auth completion paths)
         │
         ▼
-enterAuthenticated(context: AuthCompletionContext)    ← AppState (private)
+enterAuthenticated(context: AuthCompletionContext)
         │
-        ├─▶ transitionToAuthenticated()               ← AppState (private)
+        ├─▶ transitionToAuthenticated()
         │       authState = .authenticated
         │       biometric.syncAfterAuth()
         │
-        ├─▶ runEnrollmentPipeline(context:hasActiveModal:)
-        │       enrollmentPolicy.resetForNewTransition()
-        │       enrollmentPolicy.shouldAttempt(context: ...)
-        │           .proceed  ──▶  markInFlight(context:)
-        │                          biometric.enable(source: .automatic, reason: context.reason)
-        │                          markComplete(context:outcome:)
-        │           .skip(r)  ──▶  policy logs reason
-        │
-        └─▶ (done)
-```
-
-### Direct authentication path
-
-When `resolvePostAuth(.authenticated)` is called with `.directAuthenticated`:
-```
-resolvePostAuth(.authenticated)
-        │
-        ▼
-enterAuthenticated(context: .directAuthenticated)
-        │
-        ├─▶ enrollmentPolicy.shouldAttempt(...)
-        │       .directAuthenticated has allowsAutomaticEnrollment = false
-        │       → sourceEligible param is false
-        │       → policy returns .skip(.sourceNotEligible)
-        │
-        └─▶ (enrollment skipped, no Face ID prompt)
+        └─▶ runEnrollmentPipeline(context:hasActiveModal:)
+                biometric.enable(source: .automatic, reason: context.reason)
 ```

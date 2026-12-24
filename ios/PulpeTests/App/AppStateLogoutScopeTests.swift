@@ -25,7 +25,6 @@ struct AppStateLogoutScopeTests {
             (.sessionExpiry, ("api_session_expired", false)),
             (.recoverySessionExpiry, ("recovery_session_expired", false)),
             (.backgroundSessionMissing, ("background_session_missing", false)),
-            (.sessionRefreshFailed, ("session_refresh_failed", false)),
             (.systemLogout, ("system_unspecified", false))
         ]
         #expect(Set(cases.map(\.0)) == Set(AppState.SessionResetScope.allCases))

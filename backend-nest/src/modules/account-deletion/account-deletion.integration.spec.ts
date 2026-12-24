@@ -1,36 +1,32 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { doubleOf } from '@/test/test-mocks';
 import { Test } from '@nestjs/testing';
 import { ConfigModule } from '@nestjs/config';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { LoggerModule } from 'nestjs-pino';
+import { SupabaseModule } from '@modules/supabase/supabase.module';
 import { AccountDeletionModule } from './account-deletion.module';
 import { CleanupExpiredDeletionsUseCase } from './application/cleanup-expired-deletions.use-case';
-import {
-  POSTHOG_PERSON_DELETION_PORT,
-  type PostHogPersonDeletionPort,
-} from './domain/ports/posthog-person-deletion.port';
-import {
-  LINEAR_ISSUE_DELETION_PORT,
-  type LinearIssueDeletionPort,
-  type LinearIssueReference,
-} from './domain/ports/linear-issue-deletion.port';
+import { HttpPostHogPersonDeletionAdapter } from './infrastructure/posthog/http-posthog-person-deletion.adapter';
+import { HttpLinearIssueDeletionAdapter } from './infrastructure/linear/http-linear-issue-deletion.adapter';
+import type { LinearIssueReference } from './domain/account-deletion.entity';
 import type { Database } from '../../types/database.types';
 import {
   ensureSupabaseAvailable,
   IS_DEDICATED_INTEGRATION_RUN,
 } from '@/test/local-supabase';
 
-const stubPostHogPort: PostHogPersonDeletionPort = {
+const stubPostHogAdapter = doubleOf<HttpPostHogPersonDeletionAdapter>({
   deletePerson: async () => ({ ok: true, statusCode: 202 }),
-};
+});
 
 const deletedLinearIssues: LinearIssueReference[] = [];
-const stubLinearPort: LinearIssueDeletionPort = {
+const stubLinearAdapter = doubleOf<HttpLinearIssueDeletionAdapter>({
   deleteIssues: async (issues) => {
     deletedLinearIssues.push(...issues);
     return { ok: true };
   },
-};
+});
 
 const FOUR_DAYS_MS = 4 * 24 * 60 * 60 * 1000;
 
@@ -65,13 +61,14 @@ describe('AccountDeletionService Integration', () => {
         LoggerModule.forRoot({
           pinoHttp: { level: 'silent' },
         }),
+        SupabaseModule,
         AccountDeletionModule,
       ],
     })
-      .overrideProvider(POSTHOG_PERSON_DELETION_PORT)
-      .useValue(stubPostHogPort)
-      .overrideProvider(LINEAR_ISSUE_DELETION_PORT)
-      .useValue(stubLinearPort)
+      .overrideProvider(HttpPostHogPersonDeletionAdapter)
+      .useValue(stubPostHogAdapter)
+      .overrideProvider(HttpLinearIssueDeletionAdapter)
+      .useValue(stubLinearAdapter)
       .compile();
 
     useCase = moduleRef.get<CleanupExpiredDeletionsUseCase>(

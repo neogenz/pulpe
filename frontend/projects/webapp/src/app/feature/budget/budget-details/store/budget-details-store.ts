@@ -14,7 +14,6 @@ import {
   BudgetApi,
   budgetDetailsKey,
   calculateAllConsumptions,
-  flattenSections,
   injectBudgetListResource,
   injectBudgetMonth,
   isLineEffectivelyChecked,
@@ -59,6 +58,7 @@ import {
   API_ERROR_CODES,
   BudgetFormulas,
   compareBudgetPeriods,
+  flattenSections,
   getBudgetPeriodForDate,
   moneyDifference,
 } from 'pulpe-shared';

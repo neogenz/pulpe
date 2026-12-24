@@ -24,16 +24,6 @@ enum SavingsPlanCalculator {
         let month: Int
         let year: Int
         let amount: Decimal
-
-        init(
-            month: Int,
-            year: Int,
-            amount: Decimal
-        ) {
-            self.month = month
-            self.year = year
-            self.amount = amount
-        }
     }
 
     /// A timeline month enriched with its simulated figures.

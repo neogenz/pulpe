@@ -7,14 +7,13 @@ import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-s
 import {
   ENCRYPTION_PORT,
   type EncryptionPort,
-} from '@modules/encryption/encryption.tokens';
+} from '@modules/encryption/domain/ports/encryption.port';
 import {
   movementSide,
   periodIndex,
   separatedAccountIds,
   type BudgetPeriod,
 } from 'pulpe-shared';
-import type { TagRepositoryPort } from '../../domain/ports/tag-repository.port';
 import type {
   Tag,
   TagCreateInput,
@@ -53,7 +52,7 @@ interface TransactionTagHistoryRow {
 }
 
 @Injectable()
-export class SupabaseTagRepository implements TagRepositoryPort {
+export class SupabaseTagRepository {
   constructor(
     private readonly supabaseProvider: AuthenticatedSupabaseProvider,
     @Inject(ENCRYPTION_PORT) private readonly encryption: EncryptionPort,

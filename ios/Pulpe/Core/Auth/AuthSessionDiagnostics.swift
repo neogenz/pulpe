@@ -56,13 +56,6 @@ extension AuthService {
         if case .sessionMissing = authError { return true }
         return false
     }
-
-    static func isConfirmedTerminalSessionFailure(
-        _ error: any Error,
-        persistedSessionExists: Bool
-    ) -> Bool {
-        isTerminalSessionFailure(error) && !persistedSessionExists
-    }
 }
 
 /// Captures only Supabase's terminal session code. The SDK otherwise maps four

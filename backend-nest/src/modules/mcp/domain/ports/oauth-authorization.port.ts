@@ -16,16 +16,13 @@ export interface OAuthAuthorizationRequest {
  * (it carries the code or the OAuth error).
  */
 export interface OAuthAuthorizationPort {
-  getDetails(
-    authorizationId: string,
-    accessToken: string,
-  ): Promise<OAuthAuthorizationRequest>;
+  getDetails(authorizationId: string): Promise<OAuthAuthorizationRequest>;
   approve(
     authorizationId: string,
     accessToken: string,
     connection: NewMcpConnection,
   ): Promise<string>;
-  deny(authorizationId: string, accessToken: string): Promise<string>;
+  deny(authorizationId: string): Promise<string>;
   /** Retires legacy native grants; opaque grants are revoked in the connection store. */
   revokeGrant(clientId: string, accessToken: string): Promise<void>;
 }

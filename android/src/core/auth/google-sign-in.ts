@@ -63,9 +63,7 @@ export interface GoogleSignInResult {
 export async function signInWithGoogle(): Promise<GoogleSignInResult | null> {
   const webClientId = ENV.googleWebClientId;
   if (webClientId === null) {
-    throw new Error(
-      "La connexion Google n'est pas disponible sur cette build.",
-    );
+    throw new Error("Google sign-in is not available on this build");
   }
 
   configureOnce(webClientId);
@@ -107,7 +105,7 @@ async function requestGoogleIdToken(): Promise<string | null> {
 
     if (!isSuccessResponse(response)) return null;
     if (response.data.idToken === null) {
-      throw new Error("Google n'a pas renvoyé de jeton d'identité.");
+      throw new Error("Google returned no identity token");
     }
     return response.data.idToken;
   } catch (error) {

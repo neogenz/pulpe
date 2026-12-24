@@ -2,7 +2,6 @@ import * as SecureStore from "expo-secure-store";
 
 import {
   clearAllKeys,
-  clearLegacyClientKey,
   clearSessionKey,
   disableBiometricUnlock,
   enableBiometricUnlock,
@@ -34,6 +33,11 @@ const BIOMETRIC_MARKER = "pulpe.clientKey.biometric.armed";
 const CLIENT_KEY =
   "04b547b25c6ad69f720443670ab3f4c60a33072bda08599d2ce0d1518264a679";
 
+async function holdKeyWithBiometrics() {
+  storeClientKey(CLIENT_KEY);
+  await enableBiometricUnlock();
+}
+
 describe("clientKeyManager", () => {
   beforeEach(async () => {
     mockStore.clear();
@@ -44,21 +48,21 @@ describe("clientKeyManager", () => {
     mockStore.clear();
   });
 
-  it("should expose the key synchronously once stored", async () => {
-    await storeClientKey(CLIENT_KEY, { enableBiometric: false });
+  it("should expose the key synchronously once stored", () => {
+    storeClientKey(CLIENT_KEY);
 
     expect(getCachedClientKey()).toBe(CLIENT_KEY);
   });
 
   it("should not write the biometric slot unless asked", async () => {
-    await storeClientKey(CLIENT_KEY, { enableBiometric: false });
+    storeClientKey(CLIENT_KEY);
 
     expect(mockStore.has(BIOMETRIC_SLOT)).toBe(false);
     expect(await hasBiometricKey()).toBe(false);
   });
 
   it("should persist only the authenticated slot when biometrics are enabled", async () => {
-    await storeClientKey(CLIENT_KEY, { enableBiometric: true });
+    await holdKeyWithBiometrics();
 
     expect(mockStore.has(STANDARD_SLOT)).toBe(false);
     expect(mockStore.get(BIOMETRIC_SLOT)).toBe(CLIENT_KEY);
@@ -67,14 +71,14 @@ describe("clientKeyManager", () => {
   it("should delete a legacy ungated key on cold start", async () => {
     mockStore.set(STANDARD_SLOT, CLIENT_KEY);
 
-    await clearLegacyClientKey();
+    await clearSessionKey();
 
     expect(getCachedClientKey()).toBeNull();
     expect(mockStore.has(STANDARD_SLOT)).toBe(false);
   });
 
   it("should keep biometric unlock available after the vault locks", async () => {
-    await storeClientKey(CLIENT_KEY, { enableBiometric: true });
+    await holdKeyWithBiometrics();
 
     await clearSessionKey();
 
@@ -84,7 +88,7 @@ describe("clientKeyManager", () => {
   });
 
   it("should keep a biometric unlock in memory only", async () => {
-    await storeClientKey(CLIENT_KEY, { enableBiometric: true });
+    await holdKeyWithBiometrics();
     await clearSessionKey();
 
     await expect(resolveViaBiometric()).resolves.toBe(CLIENT_KEY);
@@ -93,7 +97,7 @@ describe("clientKeyManager", () => {
   });
 
   it("should remove account secrets and keep biometrics off on sign-out", async () => {
-    await storeClientKey(CLIENT_KEY, { enableBiometric: true });
+    await holdKeyWithBiometrics();
 
     await clearAllKeys();
 
@@ -110,7 +114,7 @@ describe("clientKeyManager", () => {
   });
 
   it("should leave the session usable after biometric unlock is turned off", async () => {
-    await storeClientKey(CLIENT_KEY, { enableBiometric: true });
+    await holdKeyWithBiometrics();
 
     await disableBiometricUnlock();
 
@@ -125,7 +129,7 @@ describe("clientKeyManager", () => {
    * cold start and every lock.
    */
   it("should answer whether biometrics are armed without touching the gated slot", async () => {
-    await storeClientKey(CLIENT_KEY, { enableBiometric: true });
+    await holdKeyWithBiometrics();
     jest.mocked(SecureStore.getItemAsync).mockClear();
 
     expect(await hasBiometricKey()).toBe(true);
@@ -232,7 +236,7 @@ describe("clientKeyManager", () => {
   });
 
   it("should leave an answered marker alone when retiring the legacy offer", async () => {
-    await storeClientKey(CLIENT_KEY, { enableBiometric: true });
+    await holdKeyWithBiometrics();
 
     await retireLegacyBiometricCandidate();
 
@@ -241,7 +245,7 @@ describe("clientKeyManager", () => {
   });
 
   it("should fall back to the PIN when the biometric prompt is dismissed", async () => {
-    await storeClientKey(CLIENT_KEY, { enableBiometric: true });
+    await holdKeyWithBiometrics();
     await clearSessionKey();
     jest
       .mocked(SecureStore.getItemAsync)
@@ -253,7 +257,7 @@ describe("clientKeyManager", () => {
   });
 
   it("should stop offering biometrics once the key has been invalidated", async () => {
-    await storeClientKey(CLIENT_KEY, { enableBiometric: true });
+    await holdKeyWithBiometrics();
     await clearSessionKey();
     // What Android leaves after a new fingerprint is enrolled.
     mockStore.delete(BIOMETRIC_SLOT);
@@ -263,18 +267,18 @@ describe("clientKeyManager", () => {
   });
 
   it("should record the opt-out when dropping the slot", async () => {
-    await storeClientKey(CLIENT_KEY, { enableBiometric: true });
+    await holdKeyWithBiometrics();
 
     await disableBiometricUnlock();
     expect(await hasBiometricKey()).toBe(false);
 
-    await storeClientKey(CLIENT_KEY, { enableBiometric: true });
+    await holdKeyWithBiometrics();
     await clearAllKeys();
     expect(mockStore.get(BIOMETRIC_MARKER)).toBe("0");
   });
 
   it("should remove the biometric secret even when recording opt-out fails", async () => {
-    await storeClientKey(CLIENT_KEY, { enableBiometric: true });
+    await holdKeyWithBiometrics();
     const failure = new Error("SecureStore write failed");
     jest.mocked(SecureStore.setItemAsync).mockRejectedValueOnce(failure);
 
@@ -285,7 +289,7 @@ describe("clientKeyManager", () => {
   });
 
   it("should attempt all secret deletions when sign-out opt-out fails", async () => {
-    await storeClientKey(CLIENT_KEY, { enableBiometric: true });
+    await holdKeyWithBiometrics();
     mockStore.set(STANDARD_SLOT, CLIENT_KEY);
     const failure = new Error("SecureStore write failed");
     jest.mocked(SecureStore.setItemAsync).mockRejectedValueOnce(failure);
@@ -298,7 +302,7 @@ describe("clientKeyManager", () => {
   });
 
   it("should attempt biometric deletion even when legacy key deletion fails", async () => {
-    await storeClientKey(CLIENT_KEY, { enableBiometric: true });
+    await holdKeyWithBiometrics();
     const failure = new Error("SecureStore delete failed");
     jest.mocked(SecureStore.deleteItemAsync).mockRejectedValueOnce(failure);
 

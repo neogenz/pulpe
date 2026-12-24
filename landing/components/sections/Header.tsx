@@ -139,13 +139,11 @@ export function Header({
             `@starting-style` donne à l'ouverture son opacité de départ.
             L'ouverture est bornée à `max-lg` : son sélecteur pèse plus lourd
             que `lg:hidden`, qui ne la rattraperait pas sur un écran large.
-            `inert` retire ses liens du clavier et de l'arbre d'accessibilité ;
-            le script couvre les navigateurs qui l'ignorent encore. */}
+            Le script le rend `inert` dès la fermeture : pendant le fondu, Tab
+            ne doit pas se poser sur un lien qui disparaît. */}
         <nav
           id={MOBILE_NAV_PANEL_ID}
           aria-label={dict.mobileNavAriaLabel}
-          aria-hidden="true"
-          inert
           className="pointer-events-none fixed inset-x-0 top-0 z-10 hidden h-dvh overflow-y-auto bg-surface pt-[calc(6rem+env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] opacity-0 transition-[opacity,display] transition-discrete duration-300 peer-open:pointer-events-auto peer-open:opacity-100 peer-open:starting:opacity-0 max-lg:peer-open:flex lg:hidden motion-reduce:transition-none"
         >
           {/* Les liens s'ancrent sous la barre, le CTA au bas de l'écran, à
@@ -156,7 +154,6 @@ export function Header({
               <Link
                 key={link.href}
                 href={link.href}
-                tabIndex={-1}
                 className="flex min-h-14 items-center justify-center rounded-lg px-4 py-3 text-center text-lg font-semibold text-text transition-[background-color,scale] duration-200 hover:bg-primary/8 active:scale-[0.96] active:bg-primary/12 motion-reduce:transition-none motion-reduce:scale-100"
               >
                 {link.label}
@@ -165,7 +162,6 @@ export function Header({
             <SignupCta
               locale={locale}
               utmContent="mobile_menu_commencer"
-              tabIndex={-1}
               className="mt-auto w-full"
               ctaName="commencer"
               ctaLocation="mobile_menu"

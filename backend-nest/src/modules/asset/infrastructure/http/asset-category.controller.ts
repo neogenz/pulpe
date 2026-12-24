@@ -13,7 +13,6 @@ import {
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
-  ApiParam,
   ApiUnauthorizedResponse,
   ApiInternalServerErrorResponse,
 } from '@nestjs/swagger';
@@ -77,7 +76,6 @@ export class AssetCategoryController {
 
   @Patch(':id')
   @ApiOperation({ summary: "Renomme une catégorie d'avoirs" })
-  @ApiParam({ name: 'id', description: 'Identifiant unique de la catégorie' })
   @ApiResponse({
     status: 200,
     description: 'Catégorie renommée avec succès',
@@ -97,7 +95,6 @@ export class AssetCategoryController {
     summary: "Supprime une catégorie d'avoirs",
     description: 'Refusé tant que la catégorie contient un avoir (409).',
   })
-  @ApiParam({ name: 'id', description: 'Identifiant unique de la catégorie' })
   @ApiResponse({
     status: 200,
     description: 'Catégorie supprimée avec succès',

@@ -1,7 +1,6 @@
 #!/usr/bin/env tsx
 
-import { config } from "dotenv";
-import { mkdirSync, writeFileSync } from "fs";
+import { existsSync, mkdirSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
 import * as z from "zod";
 import {
@@ -11,7 +10,7 @@ import {
 
 // Writes config.json, which the app loads at startup, from the PUBLIC_* variables.
 const envPath = process.env.DOTENV_CONFIG_PATH || ".env";
-config({ path: envPath });
+if (existsSync(envPath)) process.loadEnvFile(envPath);
 
 const outputPath = join(__dirname, "../projects/webapp/public/config.json");
 

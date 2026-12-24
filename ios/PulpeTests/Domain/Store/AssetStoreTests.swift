@@ -315,7 +315,7 @@ struct AssetStoreTests {
         #expect(store.accountChoices(.defaultAccount).separated.isEmpty)
     }
 
-    @Test func readHelpers_splitActiveArchivedAndInPulpeAccounts() async {
+    @Test func accountChoices_hideAnArchivedAccountUnlessSelected() async {
         let service = MockAssetService()
         service.stubbedNetWorth = TestDataFactory.makeNetWorth(assets: [
             TestDataFactory.makeAsset(id: "own-chf", inPulpe: true),
@@ -327,7 +327,6 @@ struct AssetStoreTests {
         let store = AssetStore(service: service)
         await store.forceRefresh()
 
-        #expect(store.archivedAssets.map(\.id) == ["old"])
         #expect(store.accountChoices(.account(selectedId: nil)).own.map(\.id).contains("old") == false)
         #expect(store.accountChoices(.account(selectedId: "old")).own.map(\.id).contains("old"))
     }

@@ -1,10 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
-import type {
-  LinearIssueInput,
-  LinearIssuePort,
-} from '../../domain/ports/linear-issue.port';
+import type { LinearIssueInput } from '../../domain/suggestion.entity';
 
 const LINEAR_GRAPHQL_URL = 'https://api.linear.app/graphql';
 const LINEAR_TIMEOUT_MS = 5000;
@@ -30,13 +27,14 @@ const issueCreateResponseSchema = z.object({
  * makes no HTTP call.
  */
 @Injectable()
-export class HttpLinearIssueAdapter implements LinearIssuePort {
+export class HttpLinearIssueAdapter {
   readonly #apiKey: string | undefined;
 
   constructor(configService: ConfigService) {
     this.#apiKey = configService.get<string>('LINEAR_API_KEY') || undefined;
   }
 
+  /** Returns the issue identifier (`PUL-123`), or `null` when Linear is not configured. */
   async createIssue(input: LinearIssueInput): Promise<string | null> {
     if (!this.#apiKey) return null;
 

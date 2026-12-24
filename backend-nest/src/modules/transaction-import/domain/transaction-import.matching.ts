@@ -3,6 +3,7 @@ import {
   type TransactionImportDecision,
   type TransactionImportMatchReason,
   type TransactionImportSuggestion,
+  toCents,
 } from 'pulpe-shared';
 import type { ImportedKind } from './bank-statement.entity';
 import type {
@@ -83,10 +84,6 @@ function significantWords(text: string): string[] {
       (word) =>
         word.length >= SIGNIFICANT_WORD_MIN_LENGTH && !IGNORED_WORDS.has(word),
     );
-}
-
-function toCents(amount: number): number {
-  return Math.round(amount * 100);
 }
 
 export type DecisionProblem =

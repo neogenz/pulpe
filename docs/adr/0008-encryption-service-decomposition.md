@@ -1,6 +1,6 @@
 # 0008 — Encryption service decomposition
 
-**Status:** Accepted
+**Status:** Accepted, except the dependency-cruiser exception and the three use cases that only forwarded a call, gone since [ADR-0020](0020-class-as-injection-token.md)
 **Date:** 2026-05-08
 **Deciders:** Pulpe team
 
@@ -46,4 +46,4 @@ A permanent single carve-out exists in `.dependency-cruiser.cjs`: the encryption
 - `backend-nest/src/modules/encryption/domain/ports/encryption.port.ts`
 - `backend-nest/.dependency-cruiser.cjs` — permanent carve-out
 - `docs/ENCRYPTION.md` — full crypto architecture
-- ADR-0001, ADR-0009
+- ADR-0001, ADR-0009, ADR-0020

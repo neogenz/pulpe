@@ -29,16 +29,6 @@ actor BudgetLineService: BudgetLineServicing {
 
     // MARK: - CRUD Operations
 
-    /// Get all budget lines for a budget
-    func getBudgetLines(budgetId: String) async throws -> [BudgetLine] {
-        try await apiClient.request(.budgetLines(budgetId: budgetId), method: .get)
-    }
-
-    /// Get a specific budget line
-    func getBudgetLine(id: String) async throws -> BudgetLine {
-        try await apiClient.request(.budgetLine(id: id), method: .get)
-    }
-
     /// Create a new budget line
     func createBudgetLine(_ data: BudgetLineCreate) async throws -> BudgetLine {
         try await apiClient.request(.budgetLinesCreate, body: data, method: .post)
@@ -113,10 +103,5 @@ actor BudgetLineService: BudgetLineServicing {
     /// backend appends are ignored by `Codable`).
     func postpone(id: String) async throws -> BudgetLine {
         try await apiClient.request(.budgetLinePostpone(id: id), method: .post)
-    }
-
-    /// Reset a budget line to its template value
-    func resetFromTemplate(id: String) async throws -> BudgetLine {
-        try await apiClient.request(.budgetLineResetFromTemplate(id: id), method: .post)
     }
 }

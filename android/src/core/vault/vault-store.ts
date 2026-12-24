@@ -4,7 +4,6 @@ import { create } from "zustand";
 import { isApiError } from "@/core/api/api-error";
 import {
   clearAllKeys,
-  clearLegacyClientKey,
   clearSessionKey,
   disableBiometricUnlock,
   enableBiometricUnlock,
@@ -98,7 +97,7 @@ async function deriveAndHold(pin: string): Promise<string> {
   // The key has to be readable by `ApiClient` before the next call goes out:
   // both `setup-recovery` and `validate-key` are authorised by the
   // `X-Client-Key` header, not by their body.
-  await storeClientKey(clientKeyHex, { enableBiometric: false });
+  storeClientKey(clientKeyHex);
   return clientKeyHex;
 }
 
@@ -114,7 +113,7 @@ export async function bootstrapVault(): Promise<VaultStatus> {
   setState({ bootstrapFailure: null });
 
   try {
-    await clearLegacyClientKey();
+    await clearSessionKey();
     const status = await fetchVaultStatus();
 
     if (!status.pinCodeConfigured) {
@@ -247,7 +246,7 @@ export async function recoverVaultWithKey(
   const newClientKeyHex = await deriveClientKey(newPin, salt, kdfIterations);
 
   await recoverVault(recoveryKey, newClientKeyHex);
-  await storeClientKey(newClientKeyHex, { enableBiometric: false });
+  storeClientKey(newClientKeyHex);
 
   let notice: RecoveryKeyNotice = { kind: "mintFailed" };
   try {
@@ -284,7 +283,7 @@ export async function changeVaultPin(
 
   const hadBiometric = await hasBiometricKey();
   const { recoveryKey } = await changePin(oldClientKeyHex, newClientKeyHex);
-  await storeClientKey(newClientKeyHex, { enableBiometric: false });
+  storeClientKey(newClientKeyHex);
 
   if (hadBiometric) {
     await disableBiometricUnlock();

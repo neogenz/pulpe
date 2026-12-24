@@ -1,8 +1,9 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { Buffer } from 'node:buffer';
 import { HasTransactionsUseCase } from './has-transactions.use-case';
-import { TRANSACTION_REPOSITORY } from '../domain/ports/transaction-repository.port';
+import { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 
 const mockUser: AuthenticatedUser = {
@@ -22,9 +23,9 @@ describe('HasTransactionsUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         HasTransactionsUseCase,
-        { provide: TRANSACTION_REPOSITORY, useValue: mockRepo },
+        { provide: SupabaseTransactionRepository, useValue: mockRepo },
         {
-          provide: `INFO_LOGGER:${HasTransactionsUseCase.name}`,
+          provide: getLoggerToken(HasTransactionsUseCase.name),
           useValue: { info() {}, debug() {}, warn() {}, trace() {} },
         },
       ],

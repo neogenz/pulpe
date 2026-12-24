@@ -2,13 +2,11 @@ import Foundation
 import SwiftUI
 
 /// Filter state for the BudgetDetails screen — type filter (all/income/saving/expense)
-/// and checked filter (all/unchecked/checked). Persists across launches via
+/// and checked filter (`CheckedFilterOption`). Persists across launches via
 /// `UserDefaults`.
 ///
 /// Migration: when the user upgrades from a build that only knew the legacy
 /// Bool key, the init falls back to it so the prior preference is preserved.
-/// On every set we keep the legacy Bool key in sync so any older code path
-/// (widget App Group, etc.) still reads a meaningful value.
 @Observable @MainActor
 final class FiltersStore {
     private(set) var typeFilter: BudgetLineKindFilter = .all
@@ -55,9 +53,6 @@ final class FiltersStore {
     func setCheckedFilter(_ filter: CheckedFilterOption) {
         savedCheckedFilter = filter
         defaults.set(filter.rawValue, forKey: Keys.checkedFilter)
-        // Keep the legacy Bool key in sync so any older code path (e.g. widget
-        // sharing the App Group) still reads a meaningful value.
-        defaults.set(filter == .unchecked, forKey: Keys.showOnlyUnchecked)
     }
 
     func setTypeFilter(_ filter: BudgetLineKindFilter) {

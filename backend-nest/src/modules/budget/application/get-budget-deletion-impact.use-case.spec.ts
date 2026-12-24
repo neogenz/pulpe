@@ -9,7 +9,7 @@ import {
 } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { GetBudgetDeletionImpactUseCase } from './get-budget-deletion-impact.use-case';
-import { BUDGET_REPOSITORY } from '../domain/ports/budget-repository.port';
+import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import type { BudgetDeletionLinkRows } from '../domain/budget-deletion';
 import type { Budget } from '../domain/budget.entity';
 import { BusinessException } from '@common/exceptions/business.exception';
@@ -84,7 +84,7 @@ describe('GetBudgetDeletionImpactUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         GetBudgetDeletionImpactUseCase,
-        { provide: BUDGET_REPOSITORY, useValue: mockRepo },
+        { provide: SupabaseBudgetRepository, useValue: mockRepo },
       ],
     }).compile();
 

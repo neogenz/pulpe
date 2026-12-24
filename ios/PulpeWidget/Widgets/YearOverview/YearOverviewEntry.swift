@@ -11,7 +11,7 @@ struct MonthData: Identifiable, Sendable {
 
     /// Returns true if this month has a real budget
     var hasBudget: Bool {
-        !id.hasPrefix("no-budget-") && !id.hasPrefix("empty-")
+        !id.hasPrefix("no-budget-")
     }
 }
 
@@ -19,19 +19,7 @@ struct YearOverviewEntry: TimelineEntry, Sendable {
     let date: Date
     let months: [MonthData]
     let hasData: Bool
-    let currency: SupportedCurrency
-
-    init(
-        date: Date,
-        months: [MonthData],
-        hasData: Bool,
-        currency: SupportedCurrency = .chf
-    ) {
-        self.date = date
-        self.months = months
-        self.hasData = hasData
-        self.currency = currency
-    }
+    var currency = SupportedCurrency.chf
 
     /// The gallery's sample: twelve months from today, the last four still to create.
     static var preview: YearOverviewEntry {
@@ -61,35 +49,6 @@ struct YearOverviewEntry: TimelineEntry, Sendable {
     }
 
     static var empty: YearOverviewEntry {
-        let currentYear = Calendar.current.component(.year, from: Date())
-
-        let months = (1...12).map { month in
-            MonthData(
-                id: "empty-\(month)",
-                month: month,
-                year: currentYear,
-                shortName: shortMonthName(for: month),
-                available: nil,
-                isCurrentMonth: false
-            )
-        }
-
-        return YearOverviewEntry(
-            date: Date(),
-            months: months,
-            hasData: false
-        )
-    }
-
-    private static func shortMonthName(for month: Int) -> String {
-        var components = DateComponents()
-        components.month = month
-        components.year = Calendar.current.component(.year, from: Date())
-        components.day = 1
-
-        if let date = Calendar.current.date(from: components) {
-            return Formatters.shortMonth.string(from: date).capitalized
-        }
-        return "\(month)"
+        YearOverviewEntry(date: Date(), months: [], hasData: false)
     }
 }

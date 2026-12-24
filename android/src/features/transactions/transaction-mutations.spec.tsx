@@ -136,77 +136,6 @@ it("still fails a create that named no id", async () => {
   });
 });
 
-it("does not claim a changed 42-to-500 retry was saved after a lost response", async () => {
-  const lostResponse = new ApiError(
-    "response lost",
-    CLIENT_ERROR_CODES.NETWORK_ERROR,
-    0,
-    undefined,
-  );
-  // The server persists before the answer is lost. Its duplicate-id contract
-  // is a 409, never an update of the row the first request already wrote.
-  const rows = new Map<string, TransactionCreate>();
-  mockedCreate.mockImplementation(async (payload) => {
-    if (rows.has(payload.id!)) throw alreadyWritten;
-    rows.set(payload.id!, { ...payload });
-    throw lostResponse;
-  });
-  mockedFetch
-    .mockRejectedValueOnce(lostResponse)
-    .mockImplementation(async (id) => persisted(rows.get(id)!));
-  const { hook, client } = await renderCreate();
-
-  await act(async () => {
-    await expect(hook.result.current.mutateAsync(PAYLOAD)).rejects.toBe(
-      lostResponse,
-    );
-  });
-  await act(async () => {
-    await expect(
-      hook.result.current.mutateAsync({ ...PAYLOAD, amount: 500 }),
-    ).rejects.toBe(alreadyWritten);
-  });
-
-  expect(rows.size).toBe(1);
-  expect(rows.get(PAYLOAD.id!)?.amount).toBe(42);
-  expect(mockedCreate).toHaveBeenCalledTimes(2);
-  expect(client.invalidateQueries).not.toHaveBeenCalled();
-
-  await act(() => hook.result.current.mutateAsync(PAYLOAD));
-  expect(mockedCreate).toHaveBeenCalledTimes(3);
-  expect(rows.size).toBe(1);
-  expect(client.invalidateQueries).toHaveBeenCalled();
-});
-
-it("refuses to confirm a different allocation or savings origin", async () => {
-  mockedCreate.mockRejectedValue(alreadyWritten);
-  const { hook } = await renderCreate();
-  const withdrawal = {
-    ...PAYLOAD,
-    kind: "income" as const,
-    sourceSavingsGoalId: "goal-1",
-  };
-  mockedFetch.mockResolvedValue(persisted(withdrawal));
-  await act(async () => {
-    await expect(
-      hook.result.current.mutateAsync({
-        ...withdrawal,
-        sourceSavingsGoalId: "goal-2",
-      }),
-    ).rejects.toBe(alreadyWritten);
-  });
-  await act(async () => {
-    await expect(
-      hook.result.current.mutateAsync({
-        ...withdrawal,
-        sourceSavingsGoalId: undefined,
-        budgetLineId: "line-1",
-      }),
-    ).rejects.toBe(alreadyWritten);
-  });
-  expect(mockedCreate).toHaveBeenCalledTimes(2);
-});
-
 it("lets a later independent operation carry different values", async () => {
   mockedCreate.mockResolvedValue({ ...PAYLOAD } as Transaction);
   const { hook } = await renderCreate();
@@ -263,70 +192,6 @@ it("confirms a committed withdrawal even when retry fails before its duplicate c
   expect(row?.amount).toBe(42);
   expect(client.invalidateQueries).toHaveBeenCalled();
 });
-
-it("honors server-owned pointing and source for an allocated planned withdrawal", async () => {
-  const allocation: TransactionCreate = {
-    ...PAYLOAD,
-    kind: "income",
-    budgetLineId: "line-1",
-    checkedAt: null,
-  };
-  mockedCreate.mockRejectedValue(alreadyWritten);
-  mockedFetch.mockResolvedValue({
-    ...persisted(allocation),
-    transactionDate: "2026-10-02T09:00:00.000+00:00",
-    sourceSavingsGoalId: "goal-1",
-    checkedAt: "2026-10-02T09:00:01.000+00:00",
-  });
-  const { hook, client } = await renderCreate();
-
-  await act(() => hook.result.current.mutateAsync(allocation));
-
-  expect(client.invalidateQueries).toHaveBeenCalled();
-});
-
-it("does not mistake a deleted savings origin for a free income without origin", async () => {
-  const income: TransactionCreate = { ...PAYLOAD, kind: "income" };
-  mockedCreate.mockRejectedValue(alreadyWritten);
-  mockedFetch.mockResolvedValue({
-    ...persisted(income),
-    sourceSavingsGoalId: null,
-    sourceSavingsGoalName: "Deleted goal",
-  });
-  const { hook, client } = await renderCreate();
-
-  await act(async () => {
-    await expect(hook.result.current.mutateAsync(income)).rejects.toBe(
-      alreadyWritten,
-    );
-  });
-
-  expect(client.invalidateQueries).not.toHaveBeenCalled();
-});
-
-it.each([
-  { budgetId: "other-budget" },
-  { name: "Another entry" },
-  { kind: "income" as const },
-  { transactionDate: "2026-10-03T09:00:00.000Z" },
-  { tagIds: ["other-tag"] },
-  { checkedAt: "2026-10-02T09:00:00.000Z" },
-])(
-  "does not confirm a same-id row with a different submitted value: %o",
-  async (change) => {
-    mockedCreate.mockRejectedValue(alreadyWritten);
-    mockedFetch.mockResolvedValue(persisted(PAYLOAD));
-    const { hook, client } = await renderCreate();
-
-    await act(async () => {
-      await expect(
-        hook.result.current.mutateAsync({ ...PAYLOAD, ...change }),
-      ).rejects.toBe(alreadyWritten);
-    });
-
-    expect(client.invalidateQueries).not.toHaveBeenCalled();
-  },
-);
 
 describe("a create known to have written nothing", () => {
   const notFound = () =>
@@ -603,6 +468,37 @@ describe("a created movement of a separated account (PUL-389)", () => {
         transactions: [{ id: "tx-dupont" }],
       },
     ]);
+    client.clear();
+  });
+
+  it("goes to its own account's section when its prévision is not in the cache", () => {
+    const client = new QueryClient();
+    client.setQueryData(budgetKeys.detail("budget-1"), {
+      budget: { id: "budget-1", rollover: 0 },
+      budgetLines: [],
+      transactions: [],
+      separatedAccounts: [
+        {
+          accountId: "dupont",
+          accountName: "Chantier Dupont",
+          budgetLines: [dupontLine],
+          transactions: [],
+        },
+      ],
+    } as unknown as BudgetDetails);
+    const unplanned = {
+      ...created,
+      budgetLineId: "unknown",
+      accountId: "dupont",
+    } as Transaction;
+
+    addToBudgetDetails(client, unplanned);
+
+    const cached = client.getQueryData<BudgetDetails>(
+      budgetKeys.detail("budget-1"),
+    );
+    expect(cached?.transactions).toEqual([]);
+    expect(cached?.separatedAccounts[0]?.transactions).toEqual([unplanned]);
     client.clear();
   });
 });

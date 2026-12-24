@@ -23,32 +23,17 @@ struct SeparatedGuideTests {
 
     // MARK: Events
 
-    private typealias Sent = [(event: AnalyticsEvent, properties: [String: Any])]
-
-    private func emissions(source: SeparatedGuideSource, outcomes: [SeparatedGuideOutcome]) -> Sent {
-        var sent: Sent = []
-        var session = SeparatedGuideSession(source: source) { sent.append(($0, $1)) }
-        session.open()
-        for outcome in outcomes { _ = session.finish(outcome) }
-        return sent
-    }
-
     @Test func completedEndsTheOpeningOnce() {
         // « Compris », then the view disappears and reports a skip
-        let sent = emissions(source: .auto, outcomes: [.completed, .skipped])
+        let sent = stepGuideEmissions(source: .auto, outcomes: [SeparatedGuideOutcome.completed, .skipped]).sent
         #expect(sent.map(\.event) == [.separatedAccountGuideViewed, .separatedAccountGuideCompleted])
-        #expect(sent.allSatisfy { $0.properties as? [String: String] == ["source": "auto"] })
+        #expect(sent.map { $0.properties as? [String: String] } == [["source": "auto"], ["source": "auto"]])
     }
 
     @Test func skippedEndsTheOpeningOnce() {
-        let sent = emissions(source: .help, outcomes: [.skipped, .skipped])
+        let sent = stepGuideEmissions(source: .help, outcomes: [SeparatedGuideOutcome.skipped, .skipped]).sent
         #expect(sent.map(\.event) == [.separatedAccountGuideViewed, .separatedAccountGuideSkipped])
-        #expect(sent.allSatisfy { $0.properties as? [String: String] == ["source": "help"] })
-    }
-
-    @Test func disappearanceAloneIsASkip() {
-        let sent = emissions(source: .auto, outcomes: [.skipped])
-        #expect(sent.map(\.event) == [.separatedAccountGuideViewed, .separatedAccountGuideSkipped])
+        #expect(sent.map { $0.properties as? [String: String] } == [["source": "help"], ["source": "help"]])
     }
 
     // MARK: Gate
@@ -63,16 +48,10 @@ struct SeparatedGuideTests {
         #expect(SeparatedGuideGate.opensByItself(hasSeen: hasSeen, isCounted: isCounted) == opens)
     }
 
-    // MARK: Reduce Motion
+    // MARK: Timeline
 
     @Test func sceneDurationCoversTheLastBeat() {
         #expect(SeparatedGuideTimeline.sceneDuration(step: 2) == StepGuideNavigation.sceneDuration(lastBeat: 5))
         #expect(SeparatedGuideTimeline.sceneDuration(step: 1) == StepGuideNavigation.sceneDuration(lastBeat: 6))
-    }
-
-    @Test func timelineIsSettledAtOnceUnderReduceMotion() {
-        #expect(SeparatedGuideTimeline(isPlaying: false, reduceMotion: true).isSettled)
-        #expect(!SeparatedGuideTimeline(isPlaying: false, reduceMotion: false).isSettled)
-        #expect(SeparatedGuideTimeline(isPlaying: true, reduceMotion: false).isSettled)
     }
 }

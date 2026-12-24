@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
@@ -7,14 +8,8 @@ import {
   ENCRYPTION_PORT,
   type EncryptionPort,
 } from '@modules/encryption/domain/ports/encryption.port';
-import {
-  REVOKE_AGENT_CONNECTIONS_PORT,
-  type RevokeAgentConnectionsPort,
-} from '@modules/mcp/domain/ports/revoke-agent-connections.port';
-import {
-  USER_REPOSITORY,
-  type UserRepositoryPort,
-} from '../domain/ports/user-repository.port';
+import { SupabaseUserRepository } from '../infrastructure/persistence/supabase-user.repository';
+import { RevokeConnectionUseCase } from '@modules/mcp/application/revoke-connection.use-case';
 import type { ScheduledAccountDeletion } from '../domain/user.entity';
 
 /**
@@ -30,13 +25,11 @@ import type { ScheduledAccountDeletion } from '../domain/user.entity';
 @Injectable()
 export class ScheduleAccountDeletionUseCase {
   constructor(
-    @Inject(USER_REPOSITORY)
-    private readonly repo: UserRepositoryPort,
+    private readonly repo: SupabaseUserRepository,
     @Inject(ENCRYPTION_PORT)
     private readonly encryption: EncryptionPort,
-    @Inject(REVOKE_AGENT_CONNECTIONS_PORT)
-    private readonly agentConnections: RevokeAgentConnectionsPort,
-    @InjectInfoLogger(ScheduleAccountDeletionUseCase.name)
+    private readonly agentConnections: RevokeConnectionUseCase,
+    @InjectPinoLogger(ScheduleAccountDeletionUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

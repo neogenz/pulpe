@@ -44,7 +44,7 @@ jest.mock("@/core/vault/vault-api", () => ({
 }));
 jest.mock("@/core/crypto/client-key-manager", () => ({
   clearAllKeys: jest.fn(),
-  clearLegacyClientKey: jest.fn(),
+  clearSessionKey: jest.fn(),
   hasBiometricKey: jest.fn(async () => false),
   hasLegacyBiometricKeyCandidate: jest.fn(async () => false),
   disableBiometricUnlock: jest.fn(),

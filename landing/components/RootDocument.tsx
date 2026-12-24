@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Poppins } from "next/font/google";
 import { PostHogProvider } from "./PostHogProvider";
+import { JsonLd } from "@/components/JsonLd";
 import {
   DESKTOP_BREAKPOINT_PX,
   CONTACT_EMAIL,
@@ -26,9 +27,8 @@ const poppins = Poppins({
 
 // The header runs outside React because the application bundle can arrive
 // several seconds after first paint on mobile. A `useEffect` would leave the
-// navbar transparent and the menu inert in the meantime. Menu disclosure is
-// native (`<details>`); this script only supplies missing browser behavior and
-// sets the scroll attribute on `<html>` before hydration. It also flags an
+// navbar transparent in the meantime. Menu disclosure is native (`<details>`);
+// this script only supplies missing browser behavior and sets the scroll attribute on `<html>` before hydration. It also flags an
 // iPhone with `data-ios`, which points sign-up buttons at the App Store. iPads
 // stay on web sign-up: the app is iPhone-only, and iPadOS Safari reports itself
 // as a Mac anyway. Android gets `data-android`, which adapts the steps on
@@ -46,22 +46,10 @@ if(/Android/.test(navigator.userAgent))document.documentElement.setAttribute('da
 if(/Instagram|FBAN|FBAV|FB_IAB/.test(navigator.userAgent))document.documentElement.setAttribute('data-in-app','');
 function nav(){return document.getElementById('${MOBILE_NAV_ID}');}
 function close(){var n=nav();if(n&&n.open)n.open=false;}
-function syncPanel(){
-var panel=document.getElementById('${MOBILE_NAV_PANEL_ID}');
-if(!panel)return;
-var n=nav();
-var closed=!(n&&n.open);
-panel.inert=closed;
-if(closed)panel.setAttribute('aria-hidden','true');
-else panel.removeAttribute('aria-hidden');
-var links=panel.querySelectorAll('a');
-for(var i=0;i<links.length;i++){
-if(closed)links[i].setAttribute('tabindex','-1');
-else links[i].removeAttribute('tabindex');
-}
-}
 document.addEventListener('toggle',function(e){
-if(e.target&&e.target.id==='${MOBILE_NAV_ID}')syncPanel();
+if(!e.target||e.target.id!=='${MOBILE_NAV_ID}')return;
+var panel=document.getElementById('${MOBILE_NAV_PANEL_ID}');
+if(panel)panel.inert=!e.target.open;
 },true);
 document.addEventListener('click',function(e){
 var t=e.target;
@@ -89,7 +77,6 @@ new IntersectionObserver(function(entries){
 document.documentElement.toggleAttribute('data-scrolled',!entries[0].isIntersecting);
 }).observe(sentinel);
 }
-syncPanel();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);
 else start();
@@ -198,12 +185,7 @@ export function RootDocument({
       <head>
         <link rel="describedby" href="/llms.txt" />
         <script dangerouslySetInnerHTML={{ __html: headerScript }} />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
-          }}
-        />
+        <JsonLd data={jsonLd} />
       </head>
       <body className="font-sans antialiased">
         {/* Rendered by the document and never recreated by client navigation,

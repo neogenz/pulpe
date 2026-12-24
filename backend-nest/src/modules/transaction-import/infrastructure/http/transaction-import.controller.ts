@@ -36,7 +36,7 @@ import {
 import { ErrorResponseDto } from '@common/dto/response.dto';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { PreviewTransactionImportUseCase } from '../../application/preview-transaction-import.use-case';
+import { TransactionImportAnalyzer } from '../../application/transaction-import-analyzer';
 import { ConfirmTransactionImportUseCase } from '../../application/confirm-transaction-import.use-case';
 import {
   TransactionImportConfirmRequestDto,
@@ -96,7 +96,7 @@ const confirmBody = {
 })
 export class TransactionImportController {
   constructor(
-    private readonly previewUseCase: PreviewTransactionImportUseCase,
+    private readonly analyzer: TransactionImportAnalyzer,
     private readonly confirmUseCase: ConfirmTransactionImportUseCase,
   ) {}
 
@@ -114,11 +114,11 @@ export class TransactionImportController {
     @UploadedFile() file: UploadedBankFile | undefined,
     @Body() body: TransactionImportRequestDto,
   ): Promise<TransactionImportPreviewResponse> {
-    const data = await this.previewUseCase.execute(
+    const { preview } = await this.analyzer.analyze(
       decodeFile(file),
       body.budgetId,
     );
-    return { success: true, data };
+    return { success: true, data: preview };
   }
 
   @Post()

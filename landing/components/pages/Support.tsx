@@ -1,12 +1,14 @@
+import { PageShell } from "@/components/PageShell";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 import { AccordionItem, Container, Section } from "@/components/ui";
-import { FinalCTA, Footer, Header } from "@/components/sections";
-import type { Dictionary } from "@/content/dictionary";
+import { FinalCTA } from "@/components/sections";
+import { type Dictionary, getDictionary } from "@/content/dictionary";
 import { angularUrl, CONTACT_EMAIL, GITHUB_URL } from "@/lib/config";
 import type { Locale } from "@/lib/i18n";
 import { ASSISTANT_ROUTE, GUIDE_ROUTE, localizedPath } from "@/lib/routes";
+import { faqPage, JsonLd } from "@/components/JsonLd";
 
 const linkClass =
   "rounded-sm font-medium text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary";
@@ -83,13 +85,8 @@ function buildFaqs(faq: SupportFaq, locale: Locale): FaqItem[] {
   ];
 }
 
-export function Support({
-  dict,
-  locale,
-}: {
-  dict: Dictionary;
-  locale: Locale;
-}) {
+export async function Support({ locale }: { locale: Locale }) {
+  const dict = await getDictionary(locale);
   const { support } = dict;
   const faqs = buildFaqs(support.faq, locale);
   // L'ordre des tutoriels vit ici, avec leur destination ; seul le texte des
@@ -101,36 +98,19 @@ export function Support({
 
   const faqJsonLd = {
     "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: faqs.map((faq) => ({
-      "@type": "Question",
-      name: faq.question,
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: faq.plainAnswer,
-      },
-    })),
+    ...faqPage(
+      faqs.map(({ question, plainAnswer }) => ({
+        question,
+        answer: plainAnswer,
+      })),
+    ),
   };
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(faqJsonLd).replace(/</g, "\\u003c"),
-        }}
-      />
+      <JsonLd data={faqJsonLd} />
 
-      <a
-        href="#main-content"
-        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:left-4 focus-visible:top-4 focus-visible:z-[60] focus-visible:rounded-lg focus-visible:bg-primary focus-visible:px-4 focus-visible:py-2 focus-visible:text-on-primary"
-      >
-        {dict.common.skipToContent}
-      </a>
-
-      <Header dict={dict.header} locale={locale} />
-
-      <main id="main-content" tabIndex={-1}>
+      <PageShell locale={locale} route="/support">
         <section className="hero-mesh relative overflow-hidden pb-10 pt-[9rem] md:pb-16 md:pt-[10rem]">
           <Container>
             <div className="mx-auto max-w-3xl">
@@ -240,14 +220,7 @@ export function Support({
           appStoreLabel={dict.common.appStoreCta}
           locale={locale}
         />
-      </main>
-
-      <Footer
-        dict={dict.footer}
-        language={dict.language}
-        locale={locale}
-        route="/support"
-      />
+      </PageShell>
     </>
   );
 }

@@ -3,6 +3,9 @@
 version: 2
 updates:
   - package-ecosystem: github-actions
-    directory: /
+    # "/" only reads the workflows; each composite action is its own directory.
+    directories:
+      - /
+      - /.github/actions/*
     schedule:
       interval: weekly

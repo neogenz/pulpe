@@ -17,7 +17,6 @@ describe('SupabaseService', () => {
     try {
       const service = new SupabaseService(config);
       const clients = [
-        service.getClient(),
         service.createAuthenticatedClient('user-token'),
         service.getServiceRoleClient(),
       ];

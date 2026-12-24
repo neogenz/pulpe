@@ -47,20 +47,22 @@ final class BudgetDetailCache {
 
     // MARK: - Write
 
+    @discardableResult
     func store(
         budgetId: String,
         budget: Budget,
         budgetLines: [BudgetLine],
         transactions: [Transaction],
         separatedAccounts: [SeparatedAccountMovements] = []
-    ) {
-        entries[budgetId] = CachedEntry(
+    ) -> CachedEntry {
+        let entry = CachedEntry(
             budget: budget,
             budgetLines: budgetLines,
             transactions: transactions,
             separatedAccounts: separatedAccounts,
             fetchedAt: Date()
         )
+        entries[budgetId] = entry
 
         // Evict oldest entry if cache exceeds max size
         if entries.count > maxEntries,
@@ -68,6 +70,7 @@ final class BudgetDetailCache {
            oldest.key != budgetId {
             entries.removeValue(forKey: oldest.key)
         }
+        return entry
     }
 
     func storeAllBudgets(_ budgets: [BudgetSparse]) {

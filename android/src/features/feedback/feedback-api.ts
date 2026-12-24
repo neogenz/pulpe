@@ -12,8 +12,7 @@ export function submitFeedback(feedback: FeedbackCreate): Promise<void> {
 }
 
 /** Whether the account already answered, on any platform. */
-export function fetchHasSubmittedFeedback(): Promise<boolean> {
-  return api
-    .get(ENDPOINTS.feedbackStatus, feedbackStatusResponseSchema)
-    .then((response) => response.hasSubmitted);
+export async function fetchHasSubmittedFeedback() {
+  return (await api.get(ENDPOINTS.feedbackStatus, feedbackStatusResponseSchema))
+    .hasSubmitted;
 }

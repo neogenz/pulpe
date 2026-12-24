@@ -1,20 +1,21 @@
 import { describe, expect, it } from 'bun:test';
+import { createMockAuthenticatedUser, doubleOf } from '@/test/test-mocks';
 import { BudgetFormulas, computeSavingsGoalProgress } from 'pulpe-shared';
-import type {
-  BudgetLineDecrypted,
-  BudgetWithDetails,
-  TransactionDecrypted,
-} from '@modules/budget/domain/budget.entity';
-import type { BudgetMonthReadPort } from '@modules/budget/domain/ports/budget-month-read.port';
-import type { TagReadPort } from '@modules/tag/domain/ports/tag-read.port';
+import type { BudgetWithDetails } from '@modules/budget/domain/budget.entity';
+import type { ReadBudgetMonthUseCase } from '@modules/budget/application/read-budget-month.use-case';
+import type { FindAllTagsUseCase } from '@modules/tag/application/find-all-tags.use-case';
+import type { GetSavingsGoalProgressUseCase } from '@modules/savings-goal/application/get-savings-goal-progress.use-case';
 import type {
   SavingsGoal,
   SavingsGoalProgressComputation,
 } from '@modules/savings-goal/domain/savings-goal.entity';
-import type { SavingsGoalReadPort } from '@modules/savings-goal/domain/ports/savings-goal-read.port';
+import type { Transaction } from '@modules/transaction/domain/transaction.entity';
+import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
 import { GetMonthTool } from './get-month.tool';
 import { GetSavingsGoalOutlookTool } from './get-savings-goal-outlook.tool';
 import { renderMonth, round } from './month-report';
+
+const user = createMockAuthenticatedUser();
 
 /**
  * The whole point of the connector is that an agent quotes the same figures the
@@ -23,7 +24,7 @@ import { renderMonth, round } from './month-report';
  * and they fail here rather than in a conversation with a user.
  */
 
-function line(over: Partial<BudgetLineDecrypted>): BudgetLineDecrypted {
+function line(over: Partial<BudgetLine>): BudgetLine {
   return {
     id: 'line',
     budgetId: 'budget-1',
@@ -52,7 +53,7 @@ function line(over: Partial<BudgetLineDecrypted>): BudgetLineDecrypted {
   };
 }
 
-function movement(over: Partial<TransactionDecrypted>): TransactionDecrypted {
+function movement(over: Partial<Transaction>): Transaction {
   return {
     id: 'movement',
     budgetId: 'budget-1',
@@ -230,16 +231,17 @@ describe('read tools · number concordance', () => {
   });
 
   it('prints the month totals the shared budget formulas produce', async () => {
-    const budgets = {
+    const budgets = doubleOf<ReadBudgetMonthUseCase>({
       readMonth: async () => MONTH,
-      readBudget: async () => null,
-      listMonths: async () => [],
-    } satisfies BudgetMonthReadPort;
+    });
 
-    const tags = { list: async () => [] } satisfies TagReadPort;
+    const tags = doubleOf<FindAllTagsUseCase>({ execute: async () => [] });
 
     const text = (
-      await new GetMonthTool(budgets, tags).execute({ month: 3, year: 2026 })
+      await new GetMonthTool(budgets, tags).execute(
+        { month: 3, year: 2026 },
+        user,
+      )
     ).text;
 
     const expected = BudgetFormulas.calculateAllMetrics(
@@ -317,15 +319,15 @@ describe('read tools · number concordance', () => {
       computed,
       months: [],
     };
-    const goals = {
-      list: async () => [goal],
-      outlook: async () => outlook,
-    } satisfies SavingsGoalReadPort;
+    const goalProgress = doubleOf<GetSavingsGoalProgressUseCase>({
+      execute: async () => outlook,
+    });
 
     const text = (
-      await new GetSavingsGoalOutlookTool(goals).execute({
-        savingsGoalId: 'goal-1',
-      })
+      await new GetSavingsGoalOutlookTool(goalProgress).execute(
+        { savingsGoalId: 'goal-1' },
+        user,
+      )
     ).text;
 
     expect(text).toContain(

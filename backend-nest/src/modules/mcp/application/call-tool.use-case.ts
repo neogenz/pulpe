@@ -1,10 +1,8 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { McpToolResult } from '../domain/mcp-tool.entity';
-import type { ActiveMcpConnection } from '../domain/ports/mcp-connection-repository.port';
-import {
-  MCP_ACTIVITY_REPOSITORY,
-  type McpActivityRepositoryPort,
-} from '../domain/ports/mcp-activity-repository.port';
+import { SupabaseMcpActivityRepository } from '../infrastructure/persistence/supabase-mcp-activity.repository';
+import type { ActiveMcpConnection } from '../domain/mcp-connection.entity';
+import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import { ListToolsUseCase } from './list-tools.use-case';
 
 export class McpToolNotAvailableError extends Error {
@@ -17,8 +15,8 @@ export class McpToolNotAvailableError extends Error {
 export class CallToolUseCase {
   constructor(
     private readonly listTools: ListToolsUseCase,
-    @Inject(MCP_ACTIVITY_REPOSITORY)
-    private readonly activity: McpActivityRepositoryPort,
+    private readonly activity: SupabaseMcpActivityRepository,
+    private readonly session: AuthenticatedSupabaseProvider,
   ) {}
 
   /**
@@ -31,7 +29,6 @@ export class CallToolUseCase {
    */
   async execute(
     connection: ActiveMcpConnection,
-    userId: string,
     name: string,
     args: Record<string, unknown>,
   ): Promise<McpToolResult> {
@@ -39,17 +36,18 @@ export class CallToolUseCase {
       .execute(connection.mode)
       .find((t) => t.name === name);
     if (!tool) throw new McpToolNotAvailableError(name);
-    if (tool.mode !== 'read_write') return tool.execute(args);
+    const { user } = this.session;
+    if (tool.mode !== 'read_write') return tool.execute(args, user);
     let result: McpToolResult;
     try {
-      result = await tool.execute(args);
+      result = await tool.execute(args, user);
     } catch (error) {
-      await this.#record(connection, userId, name, 'error');
+      await this.#record(connection, user.id, name, 'error');
       throw error;
     }
     // Outside the try, and `record` never rejects: a write that happened is never reported as failed.
     if (result.wrote !== false) {
-      await this.#record(connection, userId, name, 'ok');
+      await this.#record(connection, user.id, name, 'ok');
     }
     return result;
   }

@@ -169,7 +169,6 @@ export class SupabaseOAuthAuthorizationAdapter implements OAuthAuthorizationPort
 
   async getDetails(
     authorizationId: string,
-    _accessToken: string,
   ): Promise<OAuthAuthorizationRequest> {
     const request = await this.store.pending(authorizationId);
     if (!request) this.#fail('getDetails');
@@ -211,7 +210,7 @@ export class SupabaseOAuthAuthorizationAdapter implements OAuthAuthorizationPort
     return this.#callback(request, 'code', code);
   }
 
-  async deny(authorizationId: string, _accessToken: string): Promise<string> {
+  async deny(authorizationId: string): Promise<string> {
     const request = await this.store.decide(authorizationId, 'denied');
     if (!request) this.#fail('deny');
     return this.#callback(request, 'error', 'access_denied');

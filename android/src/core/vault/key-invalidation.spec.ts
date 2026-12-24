@@ -2,10 +2,8 @@ import { ApiError } from "@/core/api/api-error";
 import { hasClientKey } from "@/core/crypto/client-key-manager";
 import { queryClient } from "@/core/query/query-client";
 
-import {
-  isVaultKeyRejected,
-  observeVaultKeyRejection,
-} from "./key-invalidation";
+import { observeVaultKeyRejection } from "./key-invalidation";
+import { isVaultKeyRejected } from "./key-rejection";
 import { lockVault, useVaultStore, type VaultStatus } from "./vault-store";
 
 jest.mock("@/core/crypto/client-key-manager", () => ({

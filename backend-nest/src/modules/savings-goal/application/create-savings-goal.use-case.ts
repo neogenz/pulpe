@@ -1,45 +1,29 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
-  getBudgetPeriodForDate,
-  parseIsoDateLocal,
+  savingsGoalPeriods,
   periodIndex,
   type SavingsGoalCreate,
 } from 'pulpe-shared';
-import {
-  BUDGET_LINE_SPREAD_PORT,
-  type BudgetLineSpreadPort,
-  type SpreadTranche,
-} from '@modules/budget-line/domain/ports/budget-line-spread.port';
-import {
-  BUDGET_TEMPLATE_REPOSITORY,
-  type BudgetTemplateRepositoryPort,
-} from '@modules/budget-template/domain/ports/budget-template-repository.port';
-import {
-  TEMPLATE_LINE_PROPAGATION_PORT,
-  type TemplateLinePropagationPort,
-} from '@modules/budget-template/domain/ports/template-line-propagation.port';
-import {
-  SAVINGS_GOAL_REPOSITORY,
-  type SavingsGoalRepositoryPort,
-} from '../domain/ports/savings-goal-repository.port';
+import type { SpreadTranche } from '@modules/budget-line/domain/spread-fan-out.entity';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import { CreateBudgetLineSpreadUseCase } from '@modules/budget-line/application/create-budget-line-spread.use-case';
+import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
+import { BulkTemplateLineOperationsUseCase } from '@modules/budget-template/application/bulk-template-line-operations.use-case';
 import type { SavingsGoal } from '../domain/savings-goal.entity';
 
 @Injectable()
 export class CreateSavingsGoalUseCase {
   constructor(
-    @Inject(SAVINGS_GOAL_REPOSITORY)
-    private readonly repo: SavingsGoalRepositoryPort,
-    @Inject(BUDGET_LINE_SPREAD_PORT)
-    private readonly spread: BudgetLineSpreadPort,
-    @Inject(BUDGET_TEMPLATE_REPOSITORY)
-    private readonly templateRepo: BudgetTemplateRepositoryPort,
-    @Inject(TEMPLATE_LINE_PROPAGATION_PORT)
-    private readonly templateLinePropagation: TemplateLinePropagationPort,
-    @InjectInfoLogger(CreateSavingsGoalUseCase.name)
+    private readonly repo: SupabaseSavingsGoalRepository,
+    private readonly spread: CreateBudgetLineSpreadUseCase,
+    private readonly templateRepo: SupabaseBudgetTemplateRepository,
+    private readonly bulkTemplateLines: BulkTemplateLineOperationsUseCase,
+    @InjectPinoLogger(CreateSavingsGoalUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -129,16 +113,37 @@ export class CreateSavingsGoalUseCase {
       return false;
     }
 
-    await this.templateLinePropagation.createLineAndPropagate({
+    const { createdLines } = await this.bulkTemplateLines.execute(
       templateId,
-      userId: user.id,
-      payDayOfMonth: user.payDayOfMonth ?? null,
-      name: goal.name,
-      amount: monthlyContribution,
-      kind: 'saving',
-      recurrence: 'fixed',
-      savingsGoalId: goal.id,
-    });
+      {
+        create: [
+          {
+            name: goal.name,
+            amount: monthlyContribution,
+            kind: 'saving',
+            recurrence: 'fixed',
+            description: '',
+            savingsGoalId: goal.id,
+          },
+        ],
+        update: [],
+        delete: [],
+        propagateToBudgets: true,
+      },
+      user,
+    );
+    if (createdLines.length === 0) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.TEMPLATE_UPDATE_FAILED,
+        { id: templateId },
+        {
+          operation: 'templateLinePropagation.createLineAndPropagate',
+          userId: user.id,
+          templateId,
+          savingsGoalId: goal.id,
+        },
+      );
+    }
     return true;
   }
 
@@ -219,33 +224,14 @@ export class CreateSavingsGoalUseCase {
     monthlyContribution: number,
     payDayOfMonth: number | null,
   ): Promise<SpreadTranche[]> {
-    if (goal.targetDate == null) return [];
-
-    const currentIndex = periodIndex(
-      getBudgetPeriodForDate(new Date(), payDayOfMonth),
-    );
-    const createdIndex = periodIndex(
-      getBudgetPeriodForDate(new Date(goal.createdAt), payDayOfMonth),
-    );
-    const startIndex =
-      goal.startDate == null
-        ? createdIndex
-        : periodIndex(
-            getBudgetPeriodForDate(
-              parseIsoDateLocal(goal.startDate),
-              payDayOfMonth,
-            ),
-          );
-    const minPeriodIndex = Math.max(currentIndex, createdIndex, startIndex);
-    const targetIndex = periodIndex(
-      getBudgetPeriodForDate(parseIsoDateLocal(goal.targetDate), payDayOfMonth),
-    );
+    const { first, target } = savingsGoalPeriods(goal, payDayOfMonth);
+    if (target == null) return [];
 
     const budgetedPeriods = await this.repo.findMaterializedPeriods();
     return budgetedPeriods
       .filter((period) => {
         const index = periodIndex(period);
-        return index >= minPeriodIndex && index <= targetIndex;
+        return index >= first && index <= target;
       })
       .sort((a, b) => periodIndex(a) - periodIndex(b))
       .map((period) => ({

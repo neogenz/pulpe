@@ -2,6 +2,8 @@ import { createMMKV } from "react-native-mmkv";
 
 import { getPersistedSessionSnapshot, supabase } from "./supabase";
 
+export { updatePassword } from "./supabase";
+
 const storage = createMMKV({ id: "pulpe-auth" });
 
 /**
@@ -80,9 +82,4 @@ export async function beginPasswordRecovery(
     if (!wasRecoveryPending) clearRecoveryPending();
     throw error;
   }
-}
-
-export async function updatePassword(newPassword: string): Promise<void> {
-  const { error } = await supabase.auth.updateUser({ password: newPassword });
-  if (error) throw error;
 }

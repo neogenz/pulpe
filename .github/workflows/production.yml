@@ -26,11 +26,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       anchor_sha: ${{ steps.release.outputs.anchor_sha }}
-      candidate_sha: ${{ steps.release.outputs.candidate_sha }}
       migration_changed: ${{ steps.migrations.outputs.changed }}
-      preparation_pr: ${{ steps.release.outputs.preparation_pr }}
-      production_tree: ${{ steps.release.outputs.production_tree }}
-      staging_run_id: ${{ steps.release.outputs.staging_run_id }}
       version: ${{ steps.release.outputs.version }}
     steps:
       - name: Checkout release automation without credentials
@@ -75,10 +71,6 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/git/commits/$candidate_sha" > "$RUNNER_TEMP/candidate.json"
           release_base=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$release_sha" --jq '.parents[0].sha')
           jq -e --arg release "$release_sha" --arg base "$release_base" '(.parents | length) == 2 and .parents[0].sha == $base and .parents[1].sha == $release' "$RUNNER_TEMP/candidate.json"
-          production_tree=$(jq -r .tree.sha "$RUNNER_TEMP/candidate.json")
-
-          # The caller's needs: staging-ready is the exact-SHA staging gate.
-          staging_run_id="$GITHUB_RUN_ID"
 
           gh api -X GET "repos/$GITHUB_REPOSITORY/contents/package.json" -f ref="$GITHUB_SHA" --jq .content | tr -d '\n' | base64 --decode > "$RUNNER_TEMP/package.json"
           test "$(jq -r .version "$RUNNER_TEMP/package.json")" = "$version"
@@ -90,16 +82,15 @@ jobs:
           # main — est aussi la base des migrations : la production sert son
           # schéma, et les migrations arrivent sur main par les PR de
           # features, pas par la PR de préparation.
-          published_main=$(node .github/scripts/resolve-workflow-proof.mjs --published-main "$GITHUB_SHA")
-          anchor_sha=$(jq -r .sha <<< "$published_main")
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(git for-each-ref --format='%(objecttype) %(tag)' "refs/tags/$tag")" = "tag $tag"
+          anchor_sha=$(git rev-parse "refs/tags/$tag^{commit}")
+          git merge-base --is-ancestor "$anchor_sha" "$GITHUB_SHA"
           test "$(gh api "repos/$GITHUB_REPOSITORY/branches/production" --jq .commit.sha)" = "$anchor_sha"
 
           {
             echo "anchor_sha=$anchor_sha"
-            echo "preparation_pr=$preparation_pr"
-            echo "candidate_sha=$candidate_sha"
-            echo "production_tree=$production_tree"
-            echo "staging_run_id=$staging_run_id"
             echo "version=$version"
           } >> "$GITHUB_OUTPUT"
 
@@ -146,8 +137,6 @@ jobs:
 
       - name: 🗄️ Setup Supabase CLI
         uses: ./.github/actions/setup-supabase-cli
-        with:
-          version: "3.5.0"
 
       - name: 🔗 Link Supabase project
         working-directory: backend-nest

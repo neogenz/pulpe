@@ -10,6 +10,6 @@ actor SuggestionService {
     }
 
     func submit(_ suggestion: SuggestionSubmission) async throws {
-        try await apiClient.requestVoid(.suggestion, body: suggestion)
+        try await apiClient.requestVoid(.suggestion, body: suggestion, method: .post)
     }
 }

@@ -4,11 +4,11 @@
  * Run with: tsx scripts/generate-store-screenshots.ts <fr|de|it|en> <captures dir> <output dir>
  */
 
-import satori from "satori";
-import { Resvg } from "@resvg/resvg-js";
+import type satori from "satori";
 import { mkdirSync, readFileSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
+import { loadPoppins, renderPng } from "./render-png";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const WIDTH = 1080;
@@ -393,14 +393,7 @@ async function render(
       ),
     ],
   );
-  const svg = await satori(element as unknown as React.ReactNode, {
-    width: WIDTH,
-    height: HEIGHT,
-    fonts,
-  });
-  return new Resvg(svg, { fitTo: { mode: "width", value: WIDTH } })
-    .render()
-    .asPng();
+  return renderPng(element, { width: WIDTH, height: HEIGHT, fonts });
 }
 
 async function main() {
@@ -412,18 +405,7 @@ async function main() {
     );
     process.exit(1);
   }
-  const fonts = [400, 700].map((weight) => ({
-    name: "Poppins",
-    data: readFileSync(
-      join(
-        __dirname,
-        "fonts",
-        weight === 400 ? "Poppins-Regular.ttf" : "Poppins-Bold.ttf",
-      ),
-    ),
-    weight: weight as 400 | 700,
-    style: "normal" as const,
-  }));
+  const fonts = loadPoppins([400, 700]);
   const icon = dataUrl(join(__dirname, "../../android/assets/images/icon.png"));
   mkdirSync(output, { recursive: true });
   for (const [index, visual] of visuals.entries()) {

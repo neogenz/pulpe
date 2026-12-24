@@ -1,22 +1,18 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 
-import { goalKeys } from "@/features/savings-goals/goals-queries";
 import { templateKeys } from "@/features/templates/template-queries";
 
 import { generateBudgets } from "./budget-api";
-import { budgetKeys } from "./budget-queries";
+import { refreshAllMonths } from "./refresh-after-write";
 
 export function useGenerateBudgets() {
-  const queryClient = useQueryClient();
-
   return useMutation({
     mutationFn: generateBudgets,
     // The new lines carry their template line's goal, and the template its usage.
-    onSuccess: () =>
+    onSuccess: (_budgets, _payload, _none, { client }) =>
       Promise.all([
-        queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
-        queryClient.invalidateQueries({ queryKey: goalKeys.all }),
-        queryClient.invalidateQueries({ queryKey: templateKeys.all }),
+        refreshAllMonths(client),
+        client.invalidateQueries({ queryKey: templateKeys.all }),
       ]),
   });
 }

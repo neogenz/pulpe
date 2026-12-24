@@ -19,13 +19,7 @@ permissions:
 
 # Variables globales
 env:
-  # Angular 22 requires >= 22.22.3 / 24.15.0 / 26. Vercel's 22.x image sits at
-  # 22.22.2, so the whole pipeline runs on 24 to match engines.node.
-  NODE_VERSION: "24.22.1"
-  PNPM_VERSION: "10.12.1"
   BUN_VERSION: "1.4.3"
-  # Pinned: "latest" resolves via unauthenticated GitHub Releases API and can rate-limit setup jobs.
-  SUPABASE_CLI_VERSION: "3.5.0"
 
   # CI-only npm/pnpm tweaks — mitigate NPM 429s, keep local .npmrc clean
   NPM_CONFIG_FETCH_RETRIES: "3"
@@ -39,11 +33,8 @@ env:
   NPM_CONFIG_PROGRESS: "false"
 
 jobs:
-  # 🧭 CLASSIFY — décide quelles unités cette PR doit prouver. Le classifier
-  # Git ne possède que les frontières hors graphe (automation GitHub, iOS,
-  # miroir de formules, branches release, contrats racine); les fichiers de
-  # packages pnpm passent par `turbo query` pour que le graphe existant reste
-  # l'unique source des dépendances. Toute erreur ou surface inconnue produit
+  # 🧭 CLASSIFY — décide quelles unités cette PR doit prouver, d'après la table
+  # de préfixes du script. Toute erreur ou surface inconnue produit
   # un run complet, et si ce job échoue, ci-success reste rouge : aucune unité
   # ne peut être sautée sans une décision valide qui la déclare non requise.
   classify:
@@ -63,22 +54,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-
-      - name: 📦 Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: ${{ env.PNPM_VERSION }}
-
-      - name: 📦 Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: "pnpm"
-          cache-dependency-path: "**/pnpm-lock.yaml"
-
-      # --ignore-scripts : seule la présence du binaire turbo compte ici.
-      - name: 📥 Install dependencies
-        run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: 🧭 Classify changes
         id: decision
@@ -113,20 +88,8 @@ jobs:
       - name: 📥 Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: 📦 Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: ${{ env.PNPM_VERSION }}
-
-      - name: 📦 Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: "pnpm"
-          cache-dependency-path: "**/pnpm-lock.yaml"
-
-      - name: 📥 Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: 📦 Setup workspace
+        uses: ./.github/actions/setup-workspace
 
       - name: 🔍 Run automation quality gates
         run: pnpm quality:automation
@@ -144,10 +107,7 @@ jobs:
       - name: 📦 Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: ${{ env.NODE_VERSION }}
-
-      - name: 🛡️ Check migration contract
-        run: node --test .github/scripts/migration-contract.test.cjs
+          node-version-file: .nvmrc
 
       - name: 🛡️ Validate changed migrations
         env:
@@ -176,17 +136,8 @@ jobs:
           # deux parents, assez pour diff HEAD^1..HEAD — l'effet exact de la PR.
           fetch-depth: 2
 
-      - name: 📦 Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: ${{ env.PNPM_VERSION }}
-
-      - name: 📦 Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: "pnpm"
-          cache-dependency-path: "**/pnpm-lock.yaml"
+      - name: 📦 Setup workspace
+        uses: ./.github/actions/setup-workspace
 
       - name: 📦 Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
@@ -195,11 +146,6 @@ jobs:
 
       - name: 🗄️ Setup Supabase CLI
         uses: ./.github/actions/setup-supabase-cli
-        with:
-          version: ${{ env.SUPABASE_CLI_VERSION }}
-
-      - name: 📥 Install dependencies
-        run: pnpm install --frozen-lockfile
 
       # Les specs Bun importent `pulpe-shared`, qui résout vers shared/dist —
       # ce runner ne partage aucun artefact avec workspace, il le compile donc.
@@ -352,18 +298,7 @@ jobs:
 
       - name: 🔧 Setup CI Environment
         working-directory: backend-nest
-        run: |
-          echo "📝 Creating CI environment file..."
-          cp .env.ci .env
-          # Get keys dynamically from local Supabase instance
-          echo "SUPABASE_URL=$(supabase status -o env 2>/dev/null | grep API_URL | cut -d'=' -f2 | tr -d '\"')" >> .env
-          echo "SUPABASE_ANON_KEY=$(supabase status -o env 2>/dev/null | grep ANON_KEY | cut -d'=' -f2 | tr -d '\"')" >> .env
-          echo "SUPABASE_SERVICE_ROLE_KEY=$(supabase status -o env 2>/dev/null | grep SERVICE_ROLE_KEY | cut -d'=' -f2 | tr -d '\"')" >> .env
-          # Turnstile verification is skipped in test environment, dummy value is sufficient
-          echo "TURNSTILE_SECRET_KEY=ci-test-turnstile-key" >> .env
-          echo "ENCRYPTION_MASTER_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" >> .env
-          echo "MCP_WRAPPING_KEY=fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210" >> .env
-          echo "✅ Environment ready"
+        run: cp .env.ci .env
 
       - name: 🔌 Run backend integration tests
         working-directory: backend-nest
@@ -398,8 +333,7 @@ jobs:
 
   # 🧰 WORKSPACE — l'unité Node unique : build, tests unitaires et gates
   # quality partagent un runner, une seule installation pnpm et le cache Turbo
-  # local (lint/format des sous-tâches turbo se dédoublonnent d'eux-mêmes).
-  # Chaque gate reste une étape distincte pour un diagnostic par commande.
+  # local. `pnpm quality` porte lint, format et types de tous les packages.
   # Les types Supabase versionnés sont vérifiés par backend-db : compiler
   # ne parle à aucune base, donc aucune dépendance ni artefact Supabase ici.
   workspace:
@@ -409,10 +343,10 @@ jobs:
     needs: [classify]
     if: needs.classify.outputs.workspace == 'true'
     env:
-      # `--affected` (build, unités, lint) laisse le graphe Turbo réduire le
+      # `--affected` (build, unités) laisse le graphe Turbo réduire le
       # travail aux packages touchés quand la décision est `routed`; un run
       # complet n'émet pas le flag et exécute tout. Les gates racine
-      # (format:check, quality, deps:check, audit) restent entiers.
+      # (quality, deps:check, audit) restent entiers.
       TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha }}
       TURBO_SCM_HEAD: ${{ github.event.pull_request.head.sha }}
       TURBO_AFFECTED: ${{ needs.classify.outputs.scope == 'affected' && '1' || '' }}
@@ -422,25 +356,13 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: 📦 Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: ${{ env.PNPM_VERSION }}
-
-      - name: 📦 Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: "pnpm"
-          cache-dependency-path: "**/pnpm-lock.yaml"
+      - name: 📦 Setup workspace
+        uses: ./.github/actions/setup-workspace
 
       - name: 📦 Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
-
-      - name: 📥 Install dependencies
-        run: pnpm install --frozen-lockfile
 
       - name: 🏗️ Build all projects
         env:
@@ -454,12 +376,6 @@ jobs:
           TURNSTILE_SECRET_KEY: ci-test-turnstile-key
           ENCRYPTION_MASTER_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
           MCP_WRAPPING_KEY: "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
-
-      - name: 🔍 Lint
-        run: pnpm lint ${TURBO_AFFECTED:+"--affected"}
-
-      - name: 🔍 Check formatting
-        run: pnpm format:check
 
       - name: 🔍 Run quality gate
         run: pnpm quality
@@ -494,20 +410,8 @@ jobs:
       - name: 📥 Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: 📦 Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: ${{ env.PNPM_VERSION }}
-
-      - name: 📦 Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: "pnpm"
-          cache-dependency-path: "**/pnpm-lock.yaml"
-
-      - name: 📥 Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: 📦 Setup workspace
+        uses: ./.github/actions/setup-workspace
 
       - name: 📥 Download build artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -633,70 +537,19 @@ jobs:
           ")
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
 
+      # PulpeLocal compile l'app et le widget puis exécute PulpeTests. Un runner
+      # lent passe jusqu'à 18 min sur la seule compilation.
       - name: 🧪 Run Unit Tests
         working-directory: ios
-        env:
-          NSUnbufferedIO: "YES"
         run: |
           # Swift Testing prints this total only once every test has run.
-          ALL_TESTS_RAN='Test run with [0-9]+ tests? in [0-9]+ suites?'
-
-          # Workaround: xcodebuild hangs after tests on Xcode 26+ (actions/runner-images#13143)
-          touch test-output.log
-          # PulpeLocal compile l'app et le widget puis exécute PulpeTests.
-          xcodebuild test \
-            -scheme PulpeLocal \
+          total='Test run with [0-9]+ tests? in [0-9]+ suites?'
+          bash ../.github/scripts/run-xcode-tests.sh test-output.log 1800 \
+            "$total (passed|failed)" \
+            "\*\* TEST SUCCEEDED \*\*|$total passed" \
+            -- -scheme PulpeLocal \
             -destination 'id=${{ steps.sim.outputs.udid }}' \
-            CODE_SIGNING_ALLOWED=NO \
-            -resultBundlePath TestResults \
-            -parallel-testing-enabled NO \
-            -collect-test-diagnostics never \
-            >> test-output.log 2>&1 &
-          XCODE_PID=$!
-
-          # Live filtered output
-          tail -f test-output.log | grep --line-buffered -E '(✔|✘|Test Case|passed|failed|error:|Suite|TEST SUCCEEDED|TEST FAILED)' &
-          TAIL_PID=$!
-
-          # Wait for test completion or timeout: a slow runner spends up to 18 min on the build alone.
-          LAST_SIZE=0
-          IDLE=0
-          while kill -0 $XCODE_PID 2>/dev/null && [ $SECONDS -lt 1800 ]; do
-            if grep -q '\*\* TEST SUCCEEDED \*\*\|\*\* TEST FAILED \*\*' test-output.log 2>/dev/null; then
-              echo "📋 Tests finished, cleaning up xcodebuild..."
-              sleep 5
-              break
-            fi
-
-            # Workaround: detect xcodebuild post-test hang (Xcode 26+ #13143).
-            # If log stops growing for 60s after the last test, treat as hang.
-            CURRENT_SIZE=$(wc -c < test-output.log 2>/dev/null || echo 0)
-            if [ "$CURRENT_SIZE" = "$LAST_SIZE" ]; then
-              IDLE=$((IDLE + 10))
-              if [ "$IDLE" -ge 60 ] && grep -Eq "$ALL_TESTS_RAN (passed|failed)" test-output.log; then
-                echo "📋 No log activity for ${IDLE}s after the last test — xcodebuild hung, proceeding"
-                break
-              fi
-            else
-              IDLE=0
-              LAST_SIZE=$CURRENT_SIZE
-            fi
-
-            sleep 10
-          done
-
-          kill $TAIL_PID 2>/dev/null || true
-          kill $XCODE_PID 2>/dev/null || true
-
-          if grep -q '\*\* TEST FAILED \*\*' test-output.log; then
-            echo "❌ Tests failed"
-            exit 1
-          elif grep -Eq "\*\* TEST SUCCEEDED \*\*|$ALL_TESTS_RAN passed" test-output.log; then
-            echo "✅ All tests passed"
-          else
-            echo "❌ The run stopped before its last test"
-            exit 1
-          fi
+            -resultBundlePath TestResults
 
       - name: 📋 Show failed tests (if any)
         if: failure()
@@ -707,42 +560,17 @@ jobs:
           echo "=== LAST 50 LINES ==="
           tail -50 test-output.log
 
+      # -only-testing on a name that matches nothing is a silent success, hence
+      # the proof that both tests ran.
       - name: 🧪 Run the smoke test
         working-directory: ios
-        env:
-          NSUnbufferedIO: "YES"
         run: |
-          # Same post-test hang guard as the unit job (actions/runner-images#13143).
-          touch smoke-output.log
-          xcodebuild test \
-            -scheme PulpeUITests \
+          bash ../.github/scripts/run-xcode-tests.sh smoke-output.log 960 "" \
+            'Executed 2 tests' '\*\* TEST SUCCEEDED \*\*' \
+            -- -scheme PulpeUITests \
             -destination 'id=${{ steps.sim.outputs.udid }}' \
             -only-testing:PulpeUITests/BudgetOpensFromListUITests \
-            -only-testing:PulpeUITests/ReconcileResumeAfterLockUITests \
-            CODE_SIGNING_ALLOWED=NO \
-            -parallel-testing-enabled NO \
-            -collect-test-diagnostics never \
-            >> smoke-output.log 2>&1 &
-          XCODE_PID=$!
-          ELAPSED=0
-          while kill -0 $XCODE_PID 2>/dev/null && [ $ELAPSED -lt 960 ]; do
-            if grep -q '\*\* TEST SUCCEEDED \*\*\|\*\* TEST FAILED \*\*' smoke-output.log; then
-              sleep 5
-              break
-            fi
-            sleep 10
-            ELAPSED=$((ELAPSED + 10))
-          done
-          kill $XCODE_PID 2>/dev/null || true
-
-          grep -E 'Test Case|Executed|error:|XCTAssert|TEST (SUCCEEDED|FAILED)' smoke-output.log || true
-          # -only-testing on a name that matches nothing is a silent success: demand both runs.
-          if ! grep -q 'Executed 2 tests' smoke-output.log; then
-            echo "❌ Expected exactly two executed tests"
-            tail -40 smoke-output.log
-            exit 1
-          fi
-          grep -q '\*\* TEST SUCCEEDED \*\*' smoke-output.log
+            -only-testing:PulpeUITests/ReconcileResumeAfterLockUITests
 
       - name: 📋 Show the tree on failure
         if: failure()

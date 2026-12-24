@@ -1,5 +1,6 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
   getBudgetPeriodForDate,
@@ -9,15 +10,9 @@ import {
 } from 'pulpe-shared';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { CacheService } from '@modules/cache/cache.service';
-import {
-  BUDGET_RECALCULATION_PORT,
-  type BudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
-import {
-  SAVINGS_GOAL_REPOSITORY,
-  type SavingsGoalRepositoryPort,
-} from '../domain/ports/savings-goal-repository.port';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { recalculateAfterCommit } from '@modules/budget/application/recalculate-after-commit';
 import type {
   SavingsGoal,
   SavingsGoalUpdatePatch,
@@ -27,12 +22,9 @@ import { selectEligibleSavingsGoalFutureLines } from './get-savings-goal-future-
 @Injectable()
 export class UpdateSavingsGoalUseCase {
   constructor(
-    @Inject(SAVINGS_GOAL_REPOSITORY)
-    private readonly repo: SavingsGoalRepositoryPort,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
-    private readonly cacheService: CacheService,
-    @InjectInfoLogger(UpdateSavingsGoalUseCase.name)
+    private readonly repo: SupabaseSavingsGoalRepository,
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
+    @InjectPinoLogger(UpdateSavingsGoalUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -130,39 +122,18 @@ export class UpdateSavingsGoalUseCase {
       expectedTargetDate,
     });
 
-    await this.refreshAfterCommit(result.touchedBudgetIds, id, user.id);
+    await recalculateAfterCommit(
+      this.budgetRecalculation,
+      result.touchedBudgetIds,
+      ERROR_DEFINITIONS.SAVINGS_GOAL_RECONCILIATION_RECALCULATION_FAILED,
+      {
+        operation: 'savingsGoal.update.refreshAfterReconciliation',
+        affectedBudgetIds: result.touchedBudgetIds,
+        savingsGoalId: id,
+        userId: user.id,
+      },
+    );
     return result.goal;
-  }
-
-  private async refreshAfterCommit(
-    budgetIds: string[],
-    savingsGoalId: string,
-    userId: string,
-  ): Promise<void> {
-    if (budgetIds.length === 0) return;
-
-    try {
-      await this.cacheService.invalidateForUser(userId);
-      await Promise.all(
-        budgetIds.map((budgetId) =>
-          this.budgetRecalculation.recalculate(budgetId),
-        ),
-      );
-    } catch (cause) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_RECONCILIATION_RECALCULATION_FAILED,
-        undefined,
-        {
-          operation: 'savingsGoal.update.refreshAfterReconciliation',
-          severity: 'critical',
-          partialFailure: true,
-          affectedBudgetIds: budgetIds,
-          savingsGoalId,
-          userId,
-        },
-        { cause },
-      );
-    }
   }
 
   private buildPatch(dto: SavingsGoalUpdate): SavingsGoalUpdatePatch {

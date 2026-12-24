@@ -25,14 +25,6 @@ struct LoadingView: View {
     }
 }
 
-/// Inline loading indicator for buttons or small areas
-struct InlineLoadingView: View {
-    var body: some View {
-        ProgressView()
-            .progressViewStyle(.circular)
-    }
-}
-
 /// Overlay loading that dims the background
 struct LoadingOverlay: View {
     let isLoading: Bool

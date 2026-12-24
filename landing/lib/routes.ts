@@ -41,23 +41,20 @@ export const CALCULATOR_LABEL_FR = "Calculateur de budget";
 // French trust anchors. They remain outside `ROUTES` so alternates and the
 // footer do not advertise nonexistent translations.
 export const ABOUT_ROUTE = "/about";
-export const ABOUT_LABEL_FR = "À propos";
 export const PRIVACY_ROUTE = "/privacy";
 export const TRUST_ROUTES = [ABOUT_ROUTE, PRIVACY_ROUTE] as const;
 
 /**
  * German advice, outside `ROUTES`. These pages are not available in all four
  * languages and their slugs do not mirror French. Including them would point
- * each hreflang at a 404. The German footer uses these labels directly rather
- * than `dict.links`.
+ * each hreflang at a 404. The footer writes their labels itself rather than in
+ * `dict.links`.
  */
 export const DE_ADVICE_SECTION_PATH = "/budget-ratgeber";
 export const DE_ADVICE_LABEL = "Budget-Ratgeber";
 // Italian advice follows the German model: its own slugs, outside `ROUTES`.
 export const IT_ADVICE_SECTION_PATH = "/guida-budget";
 export const IT_ADVICE_LABEL = "Guida al budget";
-export const DE_COMPARISON_GUIDE_LABEL = "Beste Budget-App Schweiz";
-export const DE_PREMIUMS_GUIDE_LABEL = "Krankenkassenprämien budgetieren";
 
 /**
  * A link path in a given language. French remains at the root because its URLs

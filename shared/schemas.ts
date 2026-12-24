@@ -17,7 +17,7 @@ export const PAY_DAY_MIN = 1;
 export const PAY_DAY_MAX = 31;
 
 /**
- * ENUMS - Types métier selon SPECS.md section 2
+ * ENUMS - Types métier. Les invariants transverses vivent dans docs/BUSINESS_RULES.md.
  */
 
 /**
@@ -33,19 +33,15 @@ export type TransactionRecurrence = z.infer<typeof transactionRecurrenceSchema>;
 /**
  * TRANSACTION KIND - Types de flux financiers
  *
- * Selon SPECS.md section 2 "Types de Flux Financiers":
  * - 'income' : Entrée d'argent dans le budget mensuel
  * - 'expense' : Sortie d'argent du budget (hors épargne)
  * - 'saving' : Épargne - traitée comme expense pour forcer la budgétisation
  *
- * Note importante SPECS: "Le saving est volontairement traité comme une expense
+ * Note : "Le saving est volontairement traité comme une expense
  * dans les calculs pour forcer l'utilisateur à 'budgéter' son épargne"
  */
 export const transactionKindSchema = z.enum(['income', 'expense', 'saving']);
 export type TransactionKind = z.infer<typeof transactionKindSchema>;
-
-export const priorityLevelSchema = z.enum(['HIGH', 'MEDIUM', 'LOW']);
-export type PriorityLevel = z.infer<typeof priorityLevelSchema>;
 
 export const savingsGoalStatusSchema = z.enum([
   'ACTIVE',
@@ -74,8 +70,6 @@ export const currencyRateQuerySchema = z.object({
   base: supportedCurrencySchema,
   target: supportedCurrencySchema,
 });
-export type CurrencyRateQuery = z.infer<typeof currencyRateQuerySchema>;
-
 export const currencyRateResponseSchema = z.object({
   success: z.literal(true),
   data: z.object({
@@ -128,13 +122,12 @@ export const exchangeRateWirePositive = exchangeRateWire.pipe(
 /**
  * BUDGET - Instance mensuelle d'un template
  *
- * Selon SPECS.md section 2 "Concepts Métier":
  * - **Budget** : Instance mensuelle créée à partir d'un template, modifiable indépendamment
  * - Contient les Budget Lines (prévisions) et les Transactions (réelles)
- * - **ending_balance** : Stocké en base, calculé selon la formule SPECS
+ * - **ending_balance** : Stocké en base, calculé par le backend
  * - Formule: ending_balance = (income + rollover) - (expenses + savings)
  *
- * Architecture de chaînage (SPECS section 3):
+ * Architecture de chaînage :
  * - Mois M+1 : rollover = ending_balance_from_M
  * - Premier mois : rollover = 0
  */
@@ -145,11 +138,11 @@ export const budgetSchema = z.object({
   description: z.string().max(500),
   userId: z.uuid().optional(),
   templateId: z.uuid(),
-  // ending_balance : STOCKÉ en base selon SPECS.md section 3
+  // ending_balance : STOCKÉ en base
   // Calculé par le backend, pas par le frontend
   endingBalance: z.coerce.number().nullable().optional(),
   // rollover : CALCULÉ par le backend, pas persisté en base
-  // Report du mois précédent selon formule SPECS rollover_M = ending_balance_M-1
+  // Report du mois précédent : rollover_M = ending_balance_M-1
   rollover: z.number().optional(),
   // remaining : CALCULÉ par le backend pour la liste des budgets
   // Formule: remaining = (totalIncome + rollover) - totalExpenses
@@ -251,6 +244,34 @@ export type BudgetGenerateResponse = z.infer<
   typeof budgetGenerateResponseSchema
 >;
 
+/** FX metadata of an amount, as a response carries it. */
+const fxReadShape = {
+  originalCurrency: supportedCurrencySchema.nullable().optional(),
+  targetCurrency: supportedCurrencySchema.nullable().optional(),
+  exchangeRate: exchangeRateWire.nullable().optional(),
+};
+
+/** FX metadata of an amount, as a request sends it. */
+const fxWriteShape = {
+  originalCurrency: supportedCurrencySchema.optional(),
+  targetCurrency: supportedCurrencySchema.optional(),
+  exchangeRate: exchangeRateWirePositive.optional(),
+};
+
+export const MAX_TAGS_PER_TRANSACTION = 10;
+
+function hasUniqueTagIds(tagIds: readonly string[]): boolean {
+  return new Set(tagIds).size === tagIds.length;
+}
+
+const tagIdsSchema = z
+  .array(z.uuid())
+  .max(MAX_TAGS_PER_TRANSACTION)
+  .refine(hasUniqueTagIds, {
+    message: 'Chaque tag ne peut être associé qu’une fois.',
+  })
+  .optional();
+
 // Savings Goal schemas
 /**
  * SAVINGS GOAL - Objectifs d'épargne (PUL-98)
@@ -272,9 +293,7 @@ export const savingsGoalSchema = z.object({
   createdAt: z.iso.datetime({ offset: true }),
   updatedAt: z.iso.datetime({ offset: true }),
   originalTargetAmount: z.coerce.number().nonnegative().nullable().optional(),
-  originalCurrency: supportedCurrencySchema.nullable().optional(),
-  targetCurrency: supportedCurrencySchema.nullable().optional(),
-  exchangeRate: exchangeRateWire.nullable().optional(),
+  ...fxReadShape,
   /** Montant déjà épargné avant le suivi (stock one-shot), chiffré en base. */
   initialAmount: z.coerce.number().nonnegative().nullable().optional(),
 });
@@ -310,6 +329,22 @@ function isWithinSavingsGoalPlanHorizon(value: string): boolean {
   );
 }
 
+function checkStartNotAfterTarget(
+  {
+    startDate,
+    targetDate,
+  }: { startDate?: string | null; targetDate?: string | null },
+  context: z.RefinementCtx,
+): void {
+  if (startDate != null && targetDate != null && startDate > targetDate) {
+    context.addIssue({
+      code: 'custom',
+      path: ['startDate'],
+      message: 'Start date cannot be after target date',
+    });
+  }
+}
+
 export const savingsGoalCreateSchema = z
   .strictObject({
     name: z.string().min(1).max(100).trim(),
@@ -335,21 +370,11 @@ export const savingsGoalCreateSchema = z
      */
     monthlyContribution: z.number().positive().optional(),
     originalTargetAmount: z.number().positive().optional(),
-    originalCurrency: supportedCurrencySchema.optional(),
-    targetCurrency: supportedCurrencySchema.optional(),
-    exchangeRate: exchangeRateWirePositive.optional(),
+    ...fxWriteShape,
     /** Montant déjà épargné avant le suivi (stock one-shot). Omis = 0. */
     initialAmount: z.number().nonnegative().optional(),
   })
-  .superRefine(({ startDate, targetDate }, context) => {
-    if (startDate != null && targetDate != null && startDate > targetDate) {
-      context.addIssue({
-        code: 'custom',
-        path: ['startDate'],
-        message: 'Start date cannot be after target date',
-      });
-    }
-  });
+  .superRefine(checkStartNotAfterTarget);
 export type SavingsGoalCreate = z.infer<typeof savingsGoalCreateSchema>;
 
 export const savingsGoalUpdateSchema = z
@@ -367,22 +392,12 @@ export const savingsGoalUpdateSchema = z
       .optional(),
     status: savingsGoalStatusSchema.optional(),
     originalTargetAmount: z.number().positive().optional(),
-    originalCurrency: supportedCurrencySchema.optional(),
-    targetCurrency: supportedCurrencySchema.optional(),
-    exchangeRate: exchangeRateWirePositive.optional(),
+    ...fxWriteShape,
     /** Omis = inchangé ; `0` efface le montant de départ. */
     initialAmount: z.number().nonnegative().optional(),
     reconciliation: savingsGoalReconciliationSchema.optional(),
   })
-  .superRefine(({ startDate, targetDate }, context) => {
-    if (startDate != null && targetDate != null && startDate > targetDate) {
-      context.addIssue({
-        code: 'custom',
-        path: ['startDate'],
-        message: 'Start date cannot be after target date',
-      });
-    }
-  });
+  .superRefine(checkStartNotAfterTarget);
 export type SavingsGoalUpdate = z.infer<typeof savingsGoalUpdateSchema>;
 
 // Tag schemas (PUL-18)
@@ -393,12 +408,6 @@ export type SavingsGoalUpdate = z.infer<typeof savingsGoalUpdateSchema>;
  * structurée. Le nom est unique par utilisateur sans distinction de casse côté
  * DB; les junctions rattachent les tags aux transactions et aux prévisions.
  */
-export const MAX_TAGS_PER_TRANSACTION = 10;
-
-function hasUniqueTagIds(tagIds: readonly string[]): boolean {
-  return new Set(tagIds).size === tagIds.length;
-}
-
 export const tagSchema = z.object({
   id: z.uuid(),
   userId: z.uuid(),
@@ -491,8 +500,6 @@ export const budgetPeriodSchema = z.object({
   month: z.number().int().min(1).max(12),
   year: z.number().int(),
 });
-export type BudgetPeriodWire = z.infer<typeof budgetPeriodSchema>;
-
 /** État d'un mois de la timeline du plan (docs/SAVINGS.md §10.2). */
 export const savingsPlanMonthStateSchema = z.enum([
   'past',
@@ -510,31 +517,59 @@ export const savingsGoalPlanMonthSchema = z.object({
   month: z.number().int().min(1).max(12),
   year: z.number().int(),
   state: savingsPlanMonthStateSchema,
+  /** Non éditable : cycle passé OU toutes les lignes du mois pointées. */
   isLocked: z.boolean(),
-  /** False pour les rows conservées avant le début effectif de contribution. */
+  /** La période appartient à la fenêtre début → échéance de contribution. */
   isContributionEligible: z.boolean().optional(),
-  /** Distingue un budget matérialisé d'une période encore sans budget. */
+  /** Le budget de la période est déjà matérialisé. */
   hasBudget: z.boolean().optional(),
+  /** Prévision absente pouvant être créée dans un budget nouveau ou existant. */
   isProvisionable: z.boolean().optional(),
+  /** Σ line.amount des lignes épargne liées, ce mois. */
   plannedAmount: z.number(),
+  /** Enveloppe checked-only (`calculateRealizedSavings`) pour ce mois. */
   confirmedAmount: z.number(),
-  /** Σ des retraits du mois (§11) — creuse les cumuls, jamais la contribution. */
+  /**
+   * Σ des retraits (§11) portés par ce mois, toujours positive. Sortie de stock :
+   * elle creuse les cumuls, jamais `confirmedAmount`. Optionnelle — les payloads
+   * antérieurs à PUL-329 ne la portent pas.
+   *
+   * Sur la PREMIÈRE row, elle porte en plus les retraits antérieurs à la
+   * fenêtre, que l'horizon de 120 périodes a écartés : le mois d'ouverture
+   * cumule ce qui a quitté le stock jusqu'à lui, comme `initialAmount` cumule
+   * ce qui y est entré. À libeller « retiré jusqu'ici » et non « retiré ce
+   * mois-ci » si une UI vient un jour l'afficher ligne à ligne.
+   */
   withdrawnAmount: z.number().optional(),
-  /** Σ BRUTE des retraits ANNONCÉS du mois (§12) — affichage seul. */
+  /**
+   * Σ BRUTE des retraits ANNONCÉS pour ce mois (§12) — ce que la prévision
+   * affiche, réalisé ou non. Sert à l'écrire dans le calendrier ; jamais aux
+   * cumuls, qui doubleraient la part déjà sortie.
+   */
   plannedWithdrawalAmount: z.number().optional(),
-  /** Part de ces annonces encore à sortir — c'est elle que les cumuls retranchent. */
+  /**
+   * Part encore à sortir de ces mêmes prévisions. Zéro sur un mois passé (la
+   * prévision est échue) et hors de la fenêtre de contribution (au-delà de
+   * l'échéance, l'objectif n'est plus jugé). C'est CE montant que les cumuls
+   * retranchent, en plus des retraits réels.
+   */
   remainingPlannedWithdrawalAmount: z.number().optional(),
-  /** Part issue directement du plan, sans Prévision Revenu dans un budget. */
+  /** Sous-ensemble direct du reliquat, saisi dans le plan sans budget. */
   planOnlyWithdrawalAmount: z.number().nonnegative().optional(),
-  /** Part issue du plan sous forme de Prévision Revenu liée. */
+  /** Sous-ensemble lié au budget, mais piloté depuis le plan. */
   planLinkedWithdrawalAmount: z.number().nonnegative().optional(),
   /** Destination du retrait piloté par le plan, conservée lors d'une édition. */
   planWithdrawalDestination: z.enum(['goal_only', 'linked_income']).optional(),
-  /** Part de la Prévision Revenu liée déjà réalisée. */
+  /** Part du retrait lié déjà réalisée dans le budget. */
   planWithdrawalConsumedAmount: z.number().nonnegative().optional(),
   plannedCumulative: z.number(),
   confirmedCumulative: z.number(),
-  /** Solde attendu fin de mois si le plan se déroule tel quel (§12). */
+  /**
+   * Solde attendu à la fin de ce mois si le plan se déroule tel quel (§12) :
+   * confirmé acquis, reliquat prévu ajouté, sorties réelles et annoncées
+   * retranchées. C'est le nombre qu'un aperçu « combien restera-t-il en mars ? »
+   * doit lire — `confirmedCumulative` ne connaît que le passé pointé.
+   */
   projectedCumulative: z.number().optional(),
   lines: z.array(
     z.object({
@@ -554,6 +589,7 @@ export const savingsGoalProgressSchema = z.object({
   targetAmount: z.number().nonnegative().nullable(),
   targetDate: z.iso.date().nullable(),
   plannedCumulative: z.number(),
+  /** Montant de départ + prévisions liées dans la fenêtre de contribution. */
   plannedProjection: z.number(),
   confirmed: z.number(),
   achievementPercent: z.number().int().min(0).max(100).nullable(),
@@ -569,9 +605,9 @@ export const savingsGoalProgressSchema = z.object({
   // D2 — suggestion « marquer terminé ? ». Jamais d'auto-flip côté serveur.
   suggestCompletion: z.boolean().nullable(),
   linkedLineCount: z.number().int().min(0),
-  // Formule 10 — écart cumulé (prévu − confirmé), signé, jamais clampé.
+  /** Formule 10 — écart cumulé `plannedCumulative − confirmed` (signé, jamais clampé). */
   cumulativeGap: z.number(),
-  // Date d'atteinte estimée au rythme confirmé (docs/SAVINGS.md §10.2).
+  /** Formule 11 — date d'atteinte au rythme confirmé (docs/SAVINGS.md §10.2), `null` si non projetable. */
   estimatedCompletion: budgetPeriodSchema.nullable(),
   // Montant de départ (stock, inclus dans confirmed) — default 0 pour les
   // payloads/mocks existants qui ne portent pas encore le champ.
@@ -585,9 +621,6 @@ export const savingsGoalProgressSchema = z.object({
   exchangeRate: z.number().nullable(),
 });
 export type SavingsGoalProgress = z.infer<typeof savingsGoalProgressSchema>;
-
-/** Compatibilité des consommateurs existants du contrat d'application. */
-export const MAX_PLAN_ADJUSTMENTS = MAX_SAVINGS_GOAL_PLAN_PERIODS;
 
 /**
  * Requête d'application d'un plan simulé (`POST /savings-goals/:id/plan`,
@@ -604,7 +637,7 @@ export const savingsGoalPlanApplySchema = z
           amount: z.number().nonnegative(),
         }),
       )
-      .max(MAX_PLAN_ADJUSTMENTS)
+      .max(MAX_SAVINGS_GOAL_PLAN_PERIODS)
       .default([]),
     missingMonthAdjustments: z
       .array(
@@ -621,7 +654,7 @@ export const savingsGoalPlanApplySchema = z
           amount: z.number().nonnegative(),
         }),
       )
-      .max(MAX_PLAN_ADJUSTMENTS)
+      .max(MAX_SAVINGS_GOAL_PLAN_PERIODS)
       .default([]),
     /**
      * Mouvements négatifs conservés dans l'objectif, sans budget. Le montant
@@ -638,7 +671,7 @@ export const savingsGoalPlanApplySchema = z
           destination: z.enum(['goal_only', 'linked_income']).optional(),
         }),
       )
-      .max(MAX_PLAN_ADJUSTMENTS)
+      .max(MAX_SAVINGS_GOAL_PLAN_PERIODS)
       .default([]),
   })
   .refine(
@@ -701,10 +734,6 @@ export type SavingsGoalFutureLine = z.infer<typeof savingsGoalFutureLineSchema>;
 export const savingsGoalFutureLinesQuerySchema = z.strictObject({
   targetDate: z.iso.date().optional(),
 });
-export type SavingsGoalFutureLinesQuery = z.infer<
-  typeof savingsGoalFutureLinesQuerySchema
->;
-
 /**
  * Décision advisory à l'arrêt de génération
  * (`POST /savings-goals/:id/generation-stop`, PUL-285 CA5/CA8) :
@@ -827,10 +856,6 @@ export const savingsGoalDeletionRevisionEntrySchema = z.strictObject({
   id: z.uuid(),
   updatedAt: z.iso.datetime({ offset: true }),
 });
-export type SavingsGoalDeletionRevisionEntry = z.infer<
-  typeof savingsGoalDeletionRevisionEntrySchema
->;
-
 const uniqueDeletionRevisionEntries = z
   .array(savingsGoalDeletionRevisionEntrySchema)
   .refine(
@@ -845,10 +870,6 @@ export const savingsGoalDeletionRevisionSchema = z.strictObject({
   budgetLines: uniqueDeletionRevisionEntries,
   transactions: uniqueDeletionRevisionEntries,
 });
-export type SavingsGoalDeletionRevision = z.infer<
-  typeof savingsGoalDeletionRevisionSchema
->;
-
 export const savingsGoalDeletionModeSchema = z.enum([
   'goal_only',
   'goal_and_forecasts',
@@ -875,10 +896,6 @@ export const savingsGoalDeletionTemplateLineSchema = z.object({
   recurrence: transactionRecurrenceSchema,
   updatedAt: z.iso.datetime({ offset: true }),
 });
-export type SavingsGoalDeletionTemplateLine = z.infer<
-  typeof savingsGoalDeletionTemplateLineSchema
->;
-
 export const savingsGoalDeletionBudgetLineSchema = z.object({
   lineId: z.uuid(),
   name: z.string().min(1),
@@ -890,20 +907,12 @@ export const savingsGoalDeletionBudgetLineSchema = z.object({
   /** Sur un compte séparé du budget : supprimée, elle ne libère aucun disponible (PUL-389). */
   separated: z.boolean().default(false),
 });
-export type SavingsGoalDeletionBudgetLine = z.infer<
-  typeof savingsGoalDeletionBudgetLineSchema
->;
-
 export const savingsGoalDeletionBudgetSchema = z.object({
   budgetId: z.uuid(),
   month: z.number().int().min(MONTH_MIN).max(MONTH_MAX),
   year: z.number().int().min(MIN_YEAR),
   lines: z.array(savingsGoalDeletionBudgetLineSchema),
 });
-export type SavingsGoalDeletionBudget = z.infer<
-  typeof savingsGoalDeletionBudgetSchema
->;
-
 export const savingsGoalDeletionImpactSchema = z.object({
   goalId: z.uuid(),
   summary: z.object({
@@ -958,7 +967,6 @@ export type BudgetDeletionImpact = z.infer<typeof budgetDeletionImpactSchema>;
 /**
  * BUDGET LINE - Ligne budgétaire planifiée
  *
- * Selon SPECS.md section 2 "Concepts Métier":
  * - **Budget Line** : Ligne de budget PLANIFIÉE (income, expense ou saving)
  * - Représente ce qui est prévu/attendu dans le budget (ex: salaire mensuel, loyer)
  * - S'oppose aux **Transactions** qui sont les opérations RÉELLES saisies
@@ -994,9 +1002,7 @@ export const budgetLineSchema = z.object({
   isRollover: z.boolean().optional(),
   rolloverSourceBudgetId: z.uuid().optional(),
   originalAmount: z.coerce.number().nonnegative().nullable().optional(),
-  originalCurrency: supportedCurrencySchema.nullable().optional(),
-  targetCurrency: supportedCurrencySchema.nullable().optional(),
-  exchangeRate: exchangeRateWire.nullable().optional(),
+  ...fxReadShape,
   /**
    * Lissage (PUL-17): clé de groupe des N prévisions `one_off` sœurs réparties
    * sur plusieurs mois (interprétation B — chaque mois est une ligne indépendante).
@@ -1046,19 +1052,11 @@ const budgetLineCreateBaseSchema = z.strictObject({
   amount: z.number().positive(),
   kind: transactionKindSchema,
   recurrence: transactionRecurrenceSchema,
-  tagIds: z
-    .array(z.uuid())
-    .max(MAX_TAGS_PER_TRANSACTION)
-    .refine(hasUniqueTagIds, {
-      message: 'Chaque tag ne peut être associé qu’une fois.',
-    })
-    .optional(),
+  tagIds: tagIdsSchema,
   isManuallyAdjusted: z.boolean().default(false),
   checkedAt: z.iso.datetime({ offset: true }).nullable().optional(),
   originalAmount: z.number().positive().optional(),
-  originalCurrency: supportedCurrencySchema.optional(),
-  targetCurrency: supportedCurrencySchema.optional(),
-  exchangeRate: exchangeRateWirePositive.optional(),
+  ...fxWriteShape,
   /**
    * Objectif dans lequel ce revenu prévu sera puisé. Le client n'envoie que
    * l'identifiant : le nom snapshot est lu et écrit par le serveur, qui seul
@@ -1070,8 +1068,8 @@ const budgetLineCreateBaseSchema = z.strictObject({
 /**
  * Un retrait planifié est un revenu ponctuel encore à venir. Chacune de ces
  * gardes ferme un état dans lequel le montant serait compté deux fois ou
- * n'aurait pas de sens comptable — le domaine les rejoue côté serveur, où les
- * appels directs à l'API arrivent aussi.
+ * n'aurait pas de sens comptable — le domaine les rejoue côté serveur, car les
+ * outils MCP appellent le cas d'usage sans passer par ce schéma.
  *
  * Le lissage (PUL-17) et « remettre le mois prochain » (PUL-292) n'ont pas
  * besoin de garde ici : leurs clés de groupe appartiennent à leurs endpoints
@@ -1154,6 +1152,46 @@ export type SpreadFromExistingPeriod = z.infer<
 >;
 
 /**
+ * Triade FX (miroir du CHECK DB `fx_metadata_coherent`) : exactement un des
+ * trois états — 1. aucune métadonnée ; 2. `targetCurrency` seule ; 3. quadruplet
+ * complet (devises distinctes + montant original). Le taux figé est accepté tel
+ * quel (RG-009), jamais re-fetché ici.
+ */
+function checkFxCoherence(
+  ctx: z.RefinementCtx,
+  value: {
+    originalCurrency?: string;
+    targetCurrency?: string;
+    exchangeRate?: number;
+  },
+  originalAmount: number | undefined,
+  message: string,
+): void {
+  const hasOriginalCurrency = value.originalCurrency != null;
+  const hasTargetCurrency = value.targetCurrency != null;
+  const hasRate = value.exchangeRate != null;
+  const hasOriginalAmount = originalAmount != null;
+
+  const noFx =
+    !hasOriginalCurrency &&
+    !hasTargetCurrency &&
+    !hasRate &&
+    !hasOriginalAmount;
+  const targetOnly =
+    hasTargetCurrency && !hasOriginalCurrency && !hasRate && !hasOriginalAmount;
+  const fullFx =
+    hasTargetCurrency &&
+    hasOriginalCurrency &&
+    hasRate &&
+    hasOriginalAmount &&
+    value.originalCurrency !== value.targetCurrency;
+
+  if (!noFx && !targetOnly && !fullFx) {
+    ctx.addIssue({ code: 'custom', message });
+  }
+}
+
+/**
  * SPREAD — Création d'une dépense lissée sur plusieurs mois (PUL-17 / PUL-287).
  *
  * Le CLIENT envoie une INTENTION, pas des tranches. DEUX modes (`mode`) :
@@ -1199,21 +1237,9 @@ export const budgetLineSpreadCreateSchema = z
     totalAmount: z.number().positive().optional(),
     totalOriginalAmount: z.number().positive().optional(),
     // FX figé (RG-009), partagé par les deux modes
-    originalCurrency: supportedCurrencySchema.optional(),
-    targetCurrency: supportedCurrencySchema.optional(),
-    exchangeRate: exchangeRateWirePositive.optional(),
-    /**
-     * Clé d'idempotence OPTIONNELLE (PUL-17). Le client génère un uuid v4 stable
-     * pour CETTE intention de lissage et le rejoue à l'identique sur un retry.
-     * Le serveur l'utilise comme `spread_group_id` : un second POST avec la même
-     * clé ne crée PAS un second groupe — il rejoue et renvoie les lignes déjà
-     * créées avec le statut de la création d'origine (201 ; un replay idempotent
-     * renvoie le résultat original, à la Stripe), après avoir re-tenté le recalcul
-     * (idempotent → soigne un solde laissé
-     * périmé par un premier recalcul échoué). Absente → le serveur génère la clé
-     * comme avant (rétro-compatible : iOS/web non cassés tant qu'ils ne l'adoptent
-     * pas). Champ additif, non-breaking.
-     */
+    ...fxWriteShape,
+    // Idempotency key: replaying it returns the first group, with its 201,
+    // instead of creating a second one. Absent, the server generates it.
     spreadGroupId: z.uuid().optional(),
   })
   /**
@@ -1264,35 +1290,12 @@ export const budgetLineSpreadCreateSchema = z
     }
 
     // (B) FX triad on the mode-correct original amount
-    const hasOriginalCurrency = value.originalCurrency != null;
-    const hasTargetCurrency = value.targetCurrency != null;
-    const hasRate = value.exchangeRate != null;
-    const hasOriginalAmount = originalAmount != null;
-
-    const noFx =
-      !hasOriginalCurrency &&
-      !hasTargetCurrency &&
-      !hasRate &&
-      !hasOriginalAmount;
-    const targetOnly =
-      hasTargetCurrency &&
-      !hasOriginalCurrency &&
-      !hasRate &&
-      !hasOriginalAmount;
-    const fullFx =
-      hasTargetCurrency &&
-      hasOriginalCurrency &&
-      hasRate &&
-      hasOriginalAmount &&
-      value.originalCurrency !== value.targetCurrency;
-
-    if (!noFx && !targetOnly && !fullFx) {
-      ctx.addIssue({
-        code: 'custom',
-        message:
-          'Métadonnées de change incohérentes : fournis soit aucune métadonnée FX, soit targetCurrency seule, soit le quadruplet complet (originalCurrency, targetCurrency, exchangeRate avec devises distinctes + le montant original du mode).',
-      });
-    }
+    checkFxCoherence(
+      ctx,
+      value,
+      originalAmount,
+      'Métadonnées de change incohérentes : fournis soit aucune métadonnée FX, soit targetCurrency seule, soit le quadruplet complet (originalCurrency, targetCurrency, exchangeRate avec devises distinctes + le montant original du mode).',
+    );
   });
 export type BudgetLineSpreadCreate = z.infer<
   typeof budgetLineSpreadCreateSchema
@@ -1334,11 +1337,7 @@ export type BudgetLineSpreadResponse = z.infer<
  * à M0 vers le FUTUR (jamais le passé). N ≥ 2 (lisser sur 1 mois = no-op).
  */
 
-/**
- * Lisser une PRÉVISION existante (`POST /budget-lines/:id/spread`).
- * Source = budget_line `one_off`, `kind ≠ income`, pas déjà lissée.
- */
-export const budgetLineSpreadFromLineCreateSchema = z.strictObject({
+const spreadFromExistingShape = {
   periods: z
     .array(spreadFromExistingPeriodSchema)
     .min(2)
@@ -1346,7 +1345,15 @@ export const budgetLineSpreadFromLineCreateSchema = z.strictObject({
     .refine(hasUniqueSpreadPeriods, {
       message: 'Chaque mois cible ne peut apparaître qu’une fois.',
     }),
-});
+};
+
+/**
+ * Lisser une PRÉVISION existante (`POST /budget-lines/:id/spread`).
+ * Source = budget_line `one_off`, `kind ≠ income`, pas déjà lissée.
+ */
+export const budgetLineSpreadFromLineCreateSchema = z.strictObject(
+  spreadFromExistingShape,
+);
 export type BudgetLineSpreadFromLineCreate = z.infer<
   typeof budgetLineSpreadFromLineCreateSchema
 >;
@@ -1358,15 +1365,9 @@ export type BudgetLineSpreadFromLineCreate = z.infer<
  * décision produit : M0 passe à T/N). Schéma distinct du from-line (règle
  * 1 endpoint = 1 schéma nommé) même si structurellement identique aujourd'hui.
  */
-export const transactionSpreadFromTxnCreateSchema = z.strictObject({
-  periods: z
-    .array(spreadFromExistingPeriodSchema)
-    .min(2)
-    .max(MAX_SPREAD_TRANCHES)
-    .refine(hasUniqueSpreadPeriods, {
-      message: 'Chaque mois cible ne peut apparaître qu’une fois.',
-    }),
-});
+export const transactionSpreadFromTxnCreateSchema = z.strictObject(
+  spreadFromExistingShape,
+);
 export type TransactionSpreadFromTxnCreate = z.infer<
   typeof transactionSpreadFromTxnCreateSchema
 >;
@@ -1398,9 +1399,7 @@ export const spreadOccurrenceSchema = z.object({
   consumed: z.coerce.number().nonnegative().default(0),
   transactionCount: z.coerce.number().int().nonnegative().default(0),
   originalAmount: z.coerce.number().nonnegative().nullable().optional(),
-  originalCurrency: supportedCurrencySchema.nullable().optional(),
-  targetCurrency: supportedCurrencySchema.nullable().optional(),
-  exchangeRate: exchangeRateWire.nullable().optional(),
+  ...fxReadShape,
 });
 export type SpreadOccurrence = z.infer<typeof spreadOccurrenceSchema>;
 
@@ -1444,9 +1443,7 @@ export const budgetLineSavingsWithdrawalCreateSchema = z
     savingName: z.string().min(1).max(100).trim(),
     groupId: z.uuid().optional(),
     originalAmount: z.number().positive().optional(),
-    originalCurrency: supportedCurrencySchema.optional(),
-    targetCurrency: supportedCurrencySchema.optional(),
-    exchangeRate: exchangeRateWirePositive.optional(),
+    ...fxWriteShape,
   })
   /**
    * Triade FX (miroir du CHECK DB `fx_metadata_coherent`, même contrat que
@@ -1455,35 +1452,12 @@ export const budgetLineSavingsWithdrawalCreateSchema = z
    * Le taux figé est accepté tel quel (RG-009) — jamais re-fetché ici.
    */
   .superRefine((value, ctx) => {
-    const hasOriginalCurrency = value.originalCurrency != null;
-    const hasTargetCurrency = value.targetCurrency != null;
-    const hasRate = value.exchangeRate != null;
-    const hasOriginalAmount = value.originalAmount != null;
-
-    const noFx =
-      !hasOriginalCurrency &&
-      !hasTargetCurrency &&
-      !hasRate &&
-      !hasOriginalAmount;
-    const targetOnly =
-      hasTargetCurrency &&
-      !hasOriginalCurrency &&
-      !hasRate &&
-      !hasOriginalAmount;
-    const fullFx =
-      hasTargetCurrency &&
-      hasOriginalCurrency &&
-      hasRate &&
-      hasOriginalAmount &&
-      value.originalCurrency !== value.targetCurrency;
-
-    if (!noFx && !targetOnly && !fullFx) {
-      ctx.addIssue({
-        code: 'custom',
-        message:
-          'Métadonnées de change incohérentes : fournis soit aucune métadonnée FX, soit targetCurrency seule, soit le quadruplet complet (originalCurrency, targetCurrency, exchangeRate avec devises distinctes + originalAmount).',
-      });
-    }
+    checkFxCoherence(
+      ctx,
+      value,
+      value.originalAmount,
+      'Métadonnées de change incohérentes : fournis soit aucune métadonnée FX, soit targetCurrency seule, soit le quadruplet complet (originalCurrency, targetCurrency, exchangeRate avec devises distinctes + originalAmount).',
+    );
   });
 export type BudgetLineSavingsWithdrawalCreate = z.infer<
   typeof budgetLineSavingsWithdrawalCreateSchema
@@ -1527,17 +1501,6 @@ export type BudgetLineSavingsWithdrawalDeleteQuery = z.infer<
 /**
  * TRANSACTION - Opération réelle saisie par l'utilisateur
  *
- * Selon SPECS.md section 2 "Concepts Métier":
- * - **Transaction** : Opération RÉELLE saisie pour ajuster le budget par rapport au plan
- * - S'AJOUTE aux Budget Lines (ne les remplace pas) - voir RG-005
- * - Exemple: "Restaurant 45 CHF" vient s'ajouter aux dépenses prévues
- * - S'oppose aux **Budget Lines** qui sont les montants planifiés
- *
- * Formule SPECS: expenses = Σ(budget_lines) + Σ(transactions)
- */
-/**
- * TRANSACTION - Opération réelle saisie par l'utilisateur
- *
  * budgetLineId: Optional allocation to a specific budget line
  * - When set, the transaction is "allocated" and contributes to that line's consumption
  * - When null, the transaction is "free" (contributes only to global budget)
@@ -1564,9 +1527,7 @@ export const transactionSchema = z.object({
   updatedAt: z.iso.datetime({ offset: true }),
   checkedAt: z.iso.datetime({ offset: true }).nullable(),
   originalAmount: z.coerce.number().nonnegative().nullable().optional(),
-  originalCurrency: supportedCurrencySchema.nullable().optional(),
-  targetCurrency: supportedCurrencySchema.nullable().optional(),
-  exchangeRate: exchangeRateWire.nullable().optional(),
+  ...fxReadShape,
   /**
    * Origine d'épargne (PUL-329) — LECTURE SEULE, jamais éditable après coup.
    * Trois états : les deux nuls = revenu ordinaire ; les deux présents = lien
@@ -1579,43 +1540,36 @@ export const transactionSchema = z.object({
 });
 export type Transaction = z.infer<typeof transactionSchema>;
 
-export const transactionCreateSchema = z
-  .strictObject({
-    /**
-     * Client-generated UUIDv4. Optional — server falls back to gen_random_uuid() if absent.
-     * Enables idempotent retries and removes temp-id/real-id duality on the client.
-     */
-    id: z.uuid().optional(),
-    budgetId: z.uuid(),
-    budgetLineId: z.uuid().nullable().optional(),
-    // Ignoré sur un mouvement rattaché à une prévision (PUL-378).
-    accountId: z.uuid().nullable().optional(),
-    // Compte d'en face d'un mouvement libre (PUL-396), ignoré si rattaché à une prévision.
-    assetId: z.uuid().nullable().optional(),
-    name: z.string().min(1).max(100).trim(),
-    amount: z.number().positive(),
-    kind: transactionKindSchema,
-    transactionDate: z.iso.datetime({ offset: true }).optional(),
-    tagIds: z
-      .array(z.uuid())
-      .max(MAX_TAGS_PER_TRANSACTION)
-      .refine(hasUniqueTagIds, {
-        message: 'Chaque tag ne peut être associé qu’une fois.',
-      })
-      .optional(),
-    checkedAt: z.iso.datetime({ offset: true }).nullable().optional(),
-    originalAmount: z.number().positive().optional(),
-    originalCurrency: supportedCurrencySchema.optional(),
-    targetCurrency: supportedCurrencySchema.optional(),
-    exchangeRate: exchangeRateWirePositive.optional(),
-    /**
-     * Origine d'épargne (PUL-329) — acceptée UNIQUEMENT ici. Le lien est
-     * immuable : ni le PATCH ni aucun autre contrat ne peut l'ajouter, le
-     * remplacer ou l'effacer. Le nom snapshot appartient au serveur, jamais au
-     * client. Un seul objectif par revenu, par cardinalité du champ.
-     */
-    sourceSavingsGoalId: z.uuid().optional(),
-  })
+const transactionCreateBaseSchema = z.strictObject({
+  /**
+   * Client-generated UUIDv4. Optional — server falls back to gen_random_uuid() if absent.
+   * Enables idempotent retries and removes temp-id/real-id duality on the client.
+   */
+  id: z.uuid().optional(),
+  budgetId: z.uuid(),
+  budgetLineId: z.uuid().nullable().optional(),
+  // Ignoré sur un mouvement rattaché à une prévision (PUL-378).
+  accountId: z.uuid().nullable().optional(),
+  // Compte d'en face d'un mouvement libre (PUL-396), ignoré si rattaché à une prévision.
+  assetId: z.uuid().nullable().optional(),
+  name: z.string().min(1).max(100).trim(),
+  amount: z.number().positive(),
+  kind: transactionKindSchema,
+  transactionDate: z.iso.datetime({ offset: true }).optional(),
+  tagIds: tagIdsSchema,
+  checkedAt: z.iso.datetime({ offset: true }).nullable().optional(),
+  originalAmount: z.number().positive().optional(),
+  ...fxWriteShape,
+  /**
+   * Origine d'épargne (PUL-329) — acceptée UNIQUEMENT ici. Le lien est
+   * immuable : ni le PATCH ni aucun autre contrat ne peut l'ajouter, le
+   * remplacer ou l'effacer. Le nom snapshot appartient au serveur, jamais au
+   * client. Un seul objectif par revenu, par cardinalité du champ.
+   */
+  sourceSavingsGoalId: z.uuid().optional(),
+});
+
+export const transactionCreateSchema = transactionCreateBaseSchema
   /**
    * Une source ENVOYÉE par le client ne peut viser qu'un Revenu LIBRE. Une
    * dépense ou une épargne « provenant » d'un objectif n'a pas de sens
@@ -1663,28 +1617,20 @@ export const transactionCreateSchema = z
   });
 export type TransactionCreate = z.infer<typeof transactionCreateSchema>;
 
-export const transactionUpdateSchema = z.strictObject({
-  // absent = compte gardé ; `null` = aucun ; ignoré sur un mouvement rattaché
-  accountId: z.uuid().nullable().optional(),
-  // absent = compte d'en face gardé ; `null` = aucun ; ignoré sur un mouvement rattaché (PUL-396)
-  assetId: z.uuid().nullable().optional(),
-  name: z.string().min(1).max(100).trim().optional(),
-  amount: z.number().positive().optional(),
-  kind: transactionKindSchema.optional(),
-  transactionDate: z.iso.datetime({ offset: true }).optional(),
-  // présent = remplace l'ensemble des tags ; absent = ne touche pas
-  tagIds: z
-    .array(z.uuid())
-    .max(MAX_TAGS_PER_TRANSACTION)
-    .refine(hasUniqueTagIds, {
-      message: 'Chaque tag ne peut être associé qu’une fois.',
-    })
-    .optional(),
-  originalAmount: z.number().positive().optional(),
-  originalCurrency: supportedCurrencySchema.optional(),
-  targetCurrency: supportedCurrencySchema.optional(),
-  exchangeRate: exchangeRateWirePositive.optional(),
-});
+/**
+ * PATCH : absent = valeur gardée. `tagIds` présent remplace l'ensemble des tags.
+ * `accountId` et `assetId` à `null` retirent le compte ; ignorés sur un mouvement
+ * rattaché à une prévision (PUL-396). L'origine d'épargne est immuable.
+ */
+export const transactionUpdateSchema = transactionCreateBaseSchema
+  .omit({
+    id: true,
+    budgetId: true,
+    budgetLineId: true,
+    checkedAt: true,
+    sourceSavingsGoalId: true,
+  })
+  .partial();
 export type TransactionUpdate = z.infer<typeof transactionUpdateSchema>;
 
 /**
@@ -1696,8 +1642,6 @@ export type TransactionUpdate = z.infer<typeof transactionUpdateSchema>;
  * - year/month/monthLabel: Period info for breadcrumb display
  */
 const searchItemTypeSchema = z.enum(['transaction', 'budget_line']);
-export type SearchItemType = z.infer<typeof searchItemTypeSchema>;
-
 export const TRANSACTION_SEARCH_QUERY_MIN_LENGTH = 2;
 export const TRANSACTION_SEARCH_QUERY_MAX_LENGTH = 100;
 
@@ -1955,10 +1899,6 @@ export type TransactionImportResponse = z.infer<
 export const transactionImportRequestSchema = z.strictObject({
   budgetId: z.uuid(),
 });
-export type TransactionImportRequest = z.infer<
-  typeof transactionImportRequestSchema
->;
-
 /**
  * An attachment the user explicitly accepted or chose (CA5). The Réel created
  * for `position` is attached to `budgetLineId` and checked (CA6).
@@ -2002,10 +1942,6 @@ export const transactionImportConfirmRequestSchema =
       )
       .default([]),
   });
-export type TransactionImportConfirmRequest = z.infer<
-  typeof transactionImportConfirmRequestSchema
->;
-
 /** Whether the confirmation may run: no error and at least one operation to create. */
 export function canConfirmTransactionImport(
   preview: Pick<TransactionImportPreview, 'operations' | 'errors'>,
@@ -2053,35 +1989,9 @@ export const templateLineSchema = z.object({
   createdAt: z.iso.datetime({ offset: true }),
   updatedAt: z.iso.datetime({ offset: true }),
   originalAmount: z.coerce.number().nonnegative().nullable().optional(),
-  originalCurrency: supportedCurrencySchema.nullable().optional(),
-  targetCurrency: supportedCurrencySchema.nullable().optional(),
-  exchangeRate: exchangeRateWire.nullable().optional(),
+  ...fxReadShape,
 });
 export type TemplateLine = z.infer<typeof templateLineSchema>;
-
-export const templateLineCreateSchema = z.strictObject({
-  templateId: z.uuid(),
-  savingsGoalId: z.uuid().nullable().optional(),
-  assetId: z.uuid().nullable().optional(),
-  accountId: z.uuid().nullable().optional(),
-  name: z.string().min(1).max(100).trim(),
-  amount: z.number().positive(),
-  kind: transactionKindSchema,
-  recurrence: transactionRecurrenceSchema,
-  description: z.string().max(500).trim(),
-  tagIds: z
-    .array(z.uuid())
-    .max(MAX_TAGS_PER_TRANSACTION)
-    .refine(hasUniqueTagIds, {
-      message: 'Chaque tag ne peut être associé qu’une fois.',
-    })
-    .optional(),
-  originalAmount: z.number().positive().optional(),
-  originalCurrency: supportedCurrencySchema.optional(),
-  targetCurrency: supportedCurrencySchema.optional(),
-  exchangeRate: exchangeRateWirePositive.optional(),
-});
-export type TemplateLineCreate = z.infer<typeof templateLineCreateSchema>;
 
 // Template line create without templateId (for batch creation)
 export const templateLineCreateWithoutTemplateIdSchema = z.strictObject({
@@ -2093,21 +2003,18 @@ export const templateLineCreateWithoutTemplateIdSchema = z.strictObject({
   kind: transactionKindSchema,
   recurrence: transactionRecurrenceSchema,
   description: z.string().max(500).trim(),
-  tagIds: z
-    .array(z.uuid())
-    .max(MAX_TAGS_PER_TRANSACTION)
-    .refine(hasUniqueTagIds, {
-      message: 'Chaque tag ne peut être associé qu’une fois.',
-    })
-    .optional(),
+  tagIds: tagIdsSchema,
   originalAmount: z.number().positive().optional(),
-  originalCurrency: supportedCurrencySchema.optional(),
-  targetCurrency: supportedCurrencySchema.optional(),
-  exchangeRate: exchangeRateWirePositive.optional(),
+  ...fxWriteShape,
 });
 export type TemplateLineCreateWithoutTemplateId = z.infer<
   typeof templateLineCreateWithoutTemplateIdSchema
 >;
+
+export const templateLineCreateSchema = z.strictObject({
+  templateId: z.uuid(),
+  ...templateLineCreateWithoutTemplateIdSchema.shape,
+});
 
 // Budget template schemas (after template line schemas)
 export const budgetTemplateCreateSchema = z.strictObject({
@@ -2118,17 +2025,6 @@ export const budgetTemplateCreateSchema = z.strictObject({
 });
 export type BudgetTemplateCreate = z.infer<typeof budgetTemplateCreateSchema>;
 
-// Schema for transactional template creation using RPC
-export const budgetTemplateCreateTransactionalSchema = z.object({
-  name: z.string().min(1).max(100).trim(),
-  description: z.string().max(500).trim().optional(),
-  isDefault: z.boolean().default(false),
-  lines: z.array(templateLineCreateWithoutTemplateIdSchema).default([]),
-});
-export type BudgetTemplateCreateTransactional = z.infer<
-  typeof budgetTemplateCreateTransactionalSchema
->;
-
 export const budgetTemplateUpdateSchema = z.strictObject({
   name: z.string().min(1).max(100).trim().optional(),
   description: z.string().max(500).trim().optional(),
@@ -2137,28 +2033,10 @@ export const budgetTemplateUpdateSchema = z.strictObject({
 export type BudgetTemplateUpdate = z.infer<typeof budgetTemplateUpdateSchema>;
 
 // Template line update schema
-export const templateLineUpdateSchema = z.strictObject({
-  savingsGoalId: z.uuid().nullable().optional(),
-  assetId: z.uuid().nullable().optional(),
-  accountId: z.uuid().nullable().optional(),
-  name: z.string().min(1).max(100).trim().optional(),
-  amount: z.number().positive().optional(),
-  kind: transactionKindSchema.optional(),
-  recurrence: transactionRecurrenceSchema.optional(),
-  description: z.string().max(500).trim().optional(),
-  // Present -> replace the line's exact tag set (and propagate). Absent -> tags untouched.
-  tagIds: z
-    .array(z.uuid())
-    .max(MAX_TAGS_PER_TRANSACTION)
-    .refine(hasUniqueTagIds, {
-      message: 'Chaque tag ne peut être associé qu’une fois.',
-    })
-    .optional(),
-  originalAmount: z.number().positive().optional(),
-  originalCurrency: supportedCurrencySchema.optional(),
-  targetCurrency: supportedCurrencySchema.optional(),
-  exchangeRate: exchangeRateWirePositive.optional(),
-});
+// Present `tagIds` replaces the line's exact tag set (and propagates); absent
+// leaves it untouched. The base has no `.default()`, so `.partial()` adds no value.
+export const templateLineUpdateSchema =
+  templateLineCreateWithoutTemplateIdSchema.partial();
 export type TemplateLineUpdate = z.infer<typeof templateLineUpdateSchema>;
 
 // Bulk template line update schemas
@@ -2235,8 +2113,6 @@ export const errorResponseSchema = z.object({
   context: z.record(z.string(), z.unknown()).optional(),
   // Note: stack field from backend is intentionally not included as it's only for debugging
 });
-export type ErrorResponse = z.infer<typeof errorResponseSchema>;
-
 export const deleteResponseSchema = z.object({
   success: z.literal(true),
   message: z.string(),
@@ -2253,8 +2129,6 @@ export type BudgetListResponse = z.infer<typeof budgetListResponseSchema>;
 export const budgetExistsResponseSchema = z.object({
   hasBudget: z.boolean(),
 });
-export type BudgetExistsResponse = z.infer<typeof budgetExistsResponseSchema>;
-
 export const budgetDeleteResponseSchema = deleteResponseSchema;
 export type BudgetDeleteResponse = z.infer<typeof budgetDeleteResponseSchema>;
 
@@ -2262,15 +2136,6 @@ export type BudgetDeleteResponse = z.infer<typeof budgetDeleteResponseSchema>;
 export const budgetDeleteQuerySchema = z.strictObject({
   confirmLinks: z.enum(['true', 'false']).optional(),
 });
-export type BudgetDeleteQuery = z.infer<typeof budgetDeleteQuerySchema>;
-
-// Budget summary schema with rollover calculations
-export const budgetSummarySchema = z.object({
-  endingBalance: z.number(),
-  rollover: z.number(),
-});
-export type BudgetSummary = z.infer<typeof budgetSummarySchema>;
-
 /**
  * How the user's closed months (pay-day period ended, every prévision pointed)
  * usually drifted from their plan. Credibility prior for the home projection:
@@ -2388,9 +2253,6 @@ export const VALID_SPARSE_FIELDS = [
   'remaining',
   'rollover',
 ] as const;
-export const budgetFieldsEnum = z.enum(VALID_SPARSE_FIELDS);
-export type BudgetField = z.infer<typeof budgetFieldsEnum>;
-
 // Query parameters for sparse fieldsets
 export const listBudgetsQuerySchema = z
   .object({
@@ -2538,16 +2400,6 @@ export const templateUsageResponseSchema = createSuccessResponse(
 );
 export type TemplateUsageResponse = z.infer<typeof templateUsageResponseSchema>;
 
-// Response schema for transactional RPC function
-export const budgetTemplateCreateTransactionalResponseSchema = z.object({
-  success: z.literal(true),
-  template: budgetTemplateSchema,
-  lines_created: z.number(),
-});
-export type BudgetTemplateCreateTransactionalResponse = z.infer<
-  typeof budgetTemplateCreateTransactionalResponseSchema
->;
-
 // Template line response schemas
 export const templateLineResponseSchema =
   createSuccessResponse(templateLineSchema);
@@ -2611,8 +2463,6 @@ export const payDayOfMonthSchema = z
   .max(PAY_DAY_MAX)
   .nullable()
   .optional();
-export type PayDayOfMonth = z.infer<typeof payDayOfMonthSchema>;
-
 export const userProfileSchema = z.object({
   id: z.uuid(),
   email: z.email(),
@@ -2675,15 +2525,6 @@ export const userProfileResponseSchema = z.object({
   success: z.literal(true),
   user: userProfileSchema,
 });
-export type UserProfileResponse = z.infer<typeof userProfileResponseSchema>;
-
-export const publicInfoResponseSchema = z.object({
-  success: z.literal(true),
-  message: z.string(),
-  authenticated: z.boolean(),
-});
-export type PublicInfoResponse = z.infer<typeof publicInfoResponseSchema>;
-
 export const deleteAccountResponseSchema = z.object({
   success: z.literal(true),
   message: z.string(),
@@ -2800,12 +2641,6 @@ export type SavingsGoalGenerationStopResponse = z.infer<
 export const budgetLineResponseSchema = createSuccessResponse(budgetLineSchema);
 export type BudgetLineResponse = z.infer<typeof budgetLineResponseSchema>;
 
-export const budgetLineListResponseSchema =
-  createListResponse(budgetLineSchema);
-export type BudgetLineListResponse = z.infer<
-  typeof budgetLineListResponseSchema
->;
-
 export const budgetLineDeleteResponseSchema = deleteResponseSchema;
 export type BudgetLineDeleteResponse = z.infer<
   typeof budgetLineDeleteResponseSchema
@@ -2831,36 +2666,18 @@ export const userInfoSchema = z.object({
   id: z.uuid(),
   email: z.email(),
 });
-export type UserInfo = z.infer<typeof userInfoSchema>;
-
 export const authLoginSchema = z.object({
   email: z.email(),
   password: z.string().min(6),
 });
-export type AuthLogin = z.infer<typeof authLoginSchema>;
-
-export const authLoginResponseSchema = z.object({
-  success: z.literal(true),
-  user: userInfoSchema,
-  accessToken: z.string(),
-  refreshToken: z.string(),
-});
-export type AuthLoginResponse = z.infer<typeof authLoginResponseSchema>;
-
 export const authValidationResponseSchema = z.object({
   success: z.literal(true),
   user: userInfoSchema,
 });
-export type AuthValidationResponse = z.infer<
-  typeof authValidationResponseSchema
->;
-
 export const authErrorResponseSchema = z.object({
   success: z.literal(false),
   error: z.string(),
 });
-export type AuthErrorResponse = z.infer<typeof authErrorResponseSchema>;
-
 // Demo mode schemas
 export const demoSessionCreateSchema = z.strictObject({
   turnstileToken: z.string(),
@@ -2886,16 +2703,6 @@ export const demoSessionResponseSchema = z.object({
   message: z.string(),
 });
 export type DemoSessionResponse = z.infer<typeof demoSessionResponseSchema>;
-
-export const demoCleanupResponseSchema = z.object({
-  success: z.literal(true),
-  data: z.object({
-    deleted: z.number().int().nonnegative(),
-    failed: z.number().int().nonnegative(),
-  }),
-  message: z.string(),
-});
-export type DemoCleanupResponse = z.infer<typeof demoCleanupResponseSchema>;
 
 // Encryption schemas
 
@@ -3048,8 +2855,8 @@ export type WhatsNewQuery = z.infer<typeof whatsNewQuerySchema>;
  * FEEDBACK — Private in-app feedback
  *
  * Authenticated clients submit an overall rating and may add area ratings or
- * a short comment. Identity is always derived from the access token. iOS builds
- * that predate `platform` omit it and always send `iosVersion`.
+ * a short comment. Identity is always derived from the access token. iOS does not
+ * send `platform` here (hence the `'ios'` default) and always sends `iosVersion`.
  */
 export const feedbackRatingSchema = z.number().int().min(1).max(5);
 
@@ -3134,7 +2941,7 @@ export const suggestionCreateSchema = z.strictObject({
 export type SuggestionCreate = z.infer<typeof suggestionCreateSchema>;
 
 // ============================================================================
-// MCP agent connector — consent page (OAuth 2.1 authorization on Supabase)
+// MCP agent connector — consent page (OAuth 2.1 authorization, issued by Pulpe)
 // ============================================================================
 
 /** What an agent may do with the vault. Stored on `mcp_connection`, never a JWT claim. */
@@ -3142,14 +2949,13 @@ export const mcpAccessModeSchema = z.enum(['read', 'read_write']);
 export type McpAccessMode = z.infer<typeof mcpAccessModeSchema>;
 
 /**
- * GET /mcp/consent/:authorizationId — the client as declared to Supabase, and
+ * GET /mcp/consent/:authorizationId — the client as it registered, and
  * the host its callback (code and data) goes to, read from the stored request.
- * `redirectHost` stays optional so a web build deployed before its API still
- * opens the consent page.
+ * The page shows where the consent sends the user, so the host is required.
  */
 export const mcpConsentDetailsResponseSchema = z.object({
   clientName: z.string(),
-  redirectHost: z.string().min(1).optional(),
+  redirectHost: z.string().min(1),
 });
 export type McpConsentDetailsResponse = z.infer<
   typeof mcpConsentDetailsResponseSchema
@@ -3159,10 +2965,6 @@ export type McpConsentDetailsResponse = z.infer<
 export const mcpConsentApproveRequestSchema = z.strictObject({
   mode: mcpAccessModeSchema,
 });
-export type McpConsentApproveRequest = z.infer<
-  typeof mcpConsentApproveRequestSchema
->;
-
 /** approve and deny both answer with where to send the browser back */
 export const mcpConsentRedirectResponseSchema = z.object({
   redirectUrl: z.url(),
@@ -3195,13 +2997,10 @@ export const mcpActivitySchema = z.object({
 });
 export type McpActivity = z.infer<typeof mcpActivitySchema>;
 
-/** GET /mcp/connections/:id/activity — newest first, keyset on `before` */
+/** GET /mcp/connections/:id/activity — newest first */
 export const mcpActivityQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
-  before: z.iso.datetime({ offset: true }).optional(),
 });
-export type McpActivityQuery = z.infer<typeof mcpActivityQuerySchema>;
-
 export const mcpActivityListResponseSchema =
   createListResponse(mcpActivitySchema);
 export type McpActivityListResponse = z.infer<
@@ -3259,15 +3058,14 @@ export type AssetRecord = z.infer<typeof assetRecordSchema>;
 
 /**
  * @deprecated Toujours `null` depuis PUL-377 : la valeur suit ce qui est pointé,
- * il n'y a plus rien à appliquer. Gardé parce que iOS 1.14.x et Android lisent
- * la clé ; à retirer quand plus aucune version installée ne la lit.
+ * il n'y a plus rien à appliquer. Le serveur envoie toujours la clé : le web et
+ * Android 0.67.0 rejettent la réponse sans elle. À retirer quand leurs versions
+ * minimales acceptent son absence.
  */
 export const assetSuggestionSchema = z.object({
   delta: z.number(),
   proposedValue: z.number(),
 });
-export type AssetSuggestion = z.infer<typeof assetSuggestionSchema>;
-
 /**
  * Avoir tel que lu sur la page, montants dans la devise de l'avoir.
  * `latestValue` est la valeur à jour : la dernière saisie (`recordedValue`,
@@ -3283,7 +3081,7 @@ export const assetSchema = assetRecordSchema.extend({
   latestRecordedAt: z.iso.datetime({ offset: true }),
   convertedValue: z.number().nullable(),
   /** @deprecated Toujours `null`, voir `assetSuggestionSchema`. */
-  suggestion: assetSuggestionSchema.nullable(),
+  suggestion: assetSuggestionSchema.nullable().optional(),
 });
 export type Asset = z.infer<typeof assetSchema>;
 
@@ -3472,10 +3270,6 @@ export type AssetHistoryQuery = z.infer<typeof assetHistoryQuerySchema>;
 export const assetBudgetImpactQuerySchema = z.object({
   separatedFromBudget: z.enum(['true', 'false']),
 });
-export type AssetBudgetImpactQuery = z.infer<
-  typeof assetBudgetImpactQuerySchema
->;
-
 /**
  * `movementCount` compte les prévisions et les mouvements libres du compte,
  * tous mois confondus ; un réel rattaché à une prévision et une ligne de
@@ -3542,10 +3336,6 @@ export const assetMonthEndProjectionSchema = z.object({
   year: z.number().int(),
   value: z.number(),
 });
-export type AssetMonthEndProjection = z.infer<
-  typeof assetMonthEndProjectionSchema
->;
-
 /**
  * L'élément calculé (comme dans `GET /v1/assets`) et une page de son
  * historique. Les `effect` dont `supersededAt` est `null` ont pour somme

@@ -9,7 +9,7 @@ import {
 } from 'bun:test';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { AssetRepositoryPort } from '../domain/ports/asset-repository.port';
+import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { Asset, AssetTransfer } from '../domain/asset.entity';
 import { CreateAssetTransferUseCase } from './create-asset-transfer.use-case';
 
@@ -57,7 +57,7 @@ function setup() {
   );
   const findAll = mock(async () => ACCOUNTS);
   const useCase = new CreateAssetTransferUseCase(
-    { insertTransfer, findAll } as unknown as AssetRepositoryPort,
+    { insertTransfer, findAll } as unknown as SupabaseAssetRepository,
     { info: mock(() => undefined) } as never,
   );
   return { useCase, insertTransfer };

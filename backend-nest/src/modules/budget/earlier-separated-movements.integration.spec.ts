@@ -19,13 +19,10 @@ import {
 import type { Database } from '@/types/database.types';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { InfoLogger } from '@common/logger';
-import type { CacheService } from '@modules/cache/cache.service';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
-import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
 import { SupabaseAssetRepository } from '@modules/asset/infrastructure/persistence/supabase-asset.repository';
-import type { ExchangeRatePort } from '@modules/asset/domain/ports/exchange-rate.port';
 import { GetNetWorthUseCase } from '@modules/asset/application/get-net-worth.use-case';
 import { SupabaseTransactionRepository } from '@modules/transaction/infrastructure/persistence/supabase-transaction.repository';
 import { ToggleTransactionCheckUseCase } from '@modules/transaction/application/toggle-transaction-check.use-case';
@@ -35,6 +32,7 @@ import { ToggleBudgetLineCheckUseCase } from '@modules/budget-line/application/t
 import { SupabaseBudgetRepository } from './infrastructure/persistence/supabase-budget.repository';
 import { BudgetMapper } from './infrastructure/mappers/budget.mapper';
 import { ListEarlierSeparatedMovementsUseCase } from './application/list-earlier-separated-movements.use-case';
+import { createMockCurrencyService } from '@/test/test-mocks';
 
 const PASSWORD = 'test-password-123';
 const encryption = {
@@ -55,7 +53,6 @@ const logger = {
   warn: () => {},
   trace: () => {},
 } as unknown as InfoLogger;
-const cache = { invalidateForUser: async () => {} } as unknown as CacheService;
 
 let env: SupabaseEnv | null = null;
 let admin: SupabaseClient<Database>;
@@ -309,15 +306,11 @@ beforeAll(async () => {
   earlier = new ListEarlierSeparatedMovementsUseCase(budgets, logger);
   netWorth = new GetNetWorthUseCase(
     new SupabaseAssetRepository(provider, encryption, logger),
-    {
-      findSettings: async () => ({ currency: 'CHF' }),
-    } as unknown as UserRepositoryPort,
-    { getRate: async () => 1 } as unknown as ExchangeRatePort,
+    createMockCurrencyService(),
     logger,
   );
   toggleMovement = new ToggleTransactionCheckUseCase(
     new SupabaseTransactionRepository(provider, encryption, logger),
-    cache,
     logger,
   );
   togglePrevision = new ToggleBudgetLineCheckUseCase(
@@ -327,7 +320,6 @@ beforeAll(async () => {
       logger,
       new SupabaseBudgetLineSpreadReader(provider, encryption),
     ),
-    cache,
     logger,
   );
 });

@@ -1,8 +1,9 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { beforeEach, describe, expect, it, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { GetSavingsGoalDeletionImpactUseCase } from './get-savings-goal-deletion-impact.use-case';
-import { SAVINGS_GOAL_REPOSITORY } from '../domain/ports/savings-goal-repository.port';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
 import type {
   SavingsGoal,
   SavingsGoalDeletionImpactResult,
@@ -52,9 +53,9 @@ describe('GetSavingsGoalDeletionImpactUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         GetSavingsGoalDeletionImpactUseCase,
-        { provide: SAVINGS_GOAL_REPOSITORY, useValue: repo },
+        { provide: SupabaseSavingsGoalRepository, useValue: repo },
         {
-          provide: `INFO_LOGGER:${GetSavingsGoalDeletionImpactUseCase.name}`,
+          provide: getLoggerToken(GetSavingsGoalDeletionImpactUseCase.name),
           useValue: {
             info: () => {},
             debug: () => {},

@@ -6,7 +6,7 @@ import {
   type ExecutionContext,
 } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import type { IncomingMessage, ServerResponse } from 'http';
 import { ClsModule } from 'nestjs-cls';
@@ -20,13 +20,11 @@ import {
 } from '@config/throttler.config';
 
 // Modules
-import { AppCacheModule } from '@modules/cache/cache.module';
 import { AuthModule } from '@modules/auth/auth.module';
 import { BudgetLineModule } from '@modules/budget-line/budget-line.module';
 import { BudgetTemplateModule } from '@modules/budget-template/budget-template.module';
 import { BudgetModule } from '@modules/budget/budget.module';
 import { SavingsGoalModule } from '@modules/savings-goal/savings-goal.module';
-import { DebugModule } from '@modules/debug/debug.module';
 import { DemoModule } from '@modules/demo/demo.module';
 import { EncryptionModule } from '@modules/encryption/encryption.module';
 import { SupabaseModule } from '@modules/supabase/supabase.module';
@@ -40,13 +38,12 @@ import { UserModule } from '@modules/user/user.module';
 import { AccountDeletionModule } from '@modules/account-deletion/account-deletion.module';
 import { AppVersionModule } from '@modules/app-version/app-version.module';
 import { WhatsNewModule } from '@modules/whats-new/whats-new.module';
-import { AllocationModule } from '@modules/allocation/allocation.module';
 import { FeedbackModule } from '@modules/feedback/feedback.module';
 import { SuggestionModule } from '@modules/suggestion/suggestion.module';
 import { McpModule } from '@modules/mcp/mcp.module';
 
 // Filters
-import { FiltersModule } from '@common/filters/filters.module';
+import { GlobalExceptionFilter } from '@common/filters/global-exception.filter';
 
 // Common
 import { CommonModule } from '@common/common.module';
@@ -58,10 +55,8 @@ import { UserThrottlerGuard } from '@common/guards/user-throttler.guard';
 import { ClientKeyCleanupInterceptor } from '@common/interceptors/client-key-cleanup.interceptor';
 
 // Middleware
-import { DelayMiddleware } from '@common/middleware/delay.middleware';
 import { IpBlacklistMiddleware } from '@common/middleware/ip-blacklist.middleware';
 import { MaintenanceMiddleware } from '@common/middleware/maintenance.middleware';
-import { PayloadSizeMiddleware } from '@common/middleware/payload-size.middleware';
 import { ResponseLoggerMiddleware } from '@common/middleware/response-logger.middleware';
 
 // Configuration
@@ -336,7 +331,6 @@ export function createPinoLoggerConfig(configService: ConfigService) {
       },
     }),
     ScheduleModule.forRoot(),
-    AppCacheModule,
     SupabaseModule,
     EncryptionModule,
     AuthModule,
@@ -350,7 +344,6 @@ export function createPinoLoggerConfig(configService: ConfigService) {
     ReconciliationModule,
     TransactionModule,
     TransactionImportModule,
-    AllocationModule,
     CurrencyModule,
     UserModule,
     AccountDeletionModule,
@@ -359,14 +352,15 @@ export function createPinoLoggerConfig(configService: ConfigService) {
     FeedbackModule,
     SuggestionModule,
     McpModule,
-    // Only include DebugModule in non-production-like environments
-    ...(!isProductionLike() ? [DebugModule] : []),
-    FiltersModule,
   ],
   providers: [
     {
       provide: APP_PIPE,
       useClass: ZodValidationPipe,
+    },
+    {
+      provide: APP_FILTER,
+      useClass: GlobalExceptionFilter,
     },
     {
       provide: APP_GUARD,
@@ -378,8 +372,6 @@ export function createPinoLoggerConfig(configService: ConfigService) {
     },
     MaintenanceMiddleware,
     ResponseLoggerMiddleware,
-    PayloadSizeMiddleware,
-    DelayMiddleware,
   ],
 })
 export class AppModule implements NestModule {
@@ -395,11 +387,5 @@ export class AppModule implements NestModule {
       )
       .forRoutes('*');
     consumer.apply(ResponseLoggerMiddleware).forRoutes('*');
-    consumer.apply(PayloadSizeMiddleware).forRoutes('*');
-
-    // Development-only: add artificial delay to test loading states
-    if (process.env.DELAY_MS) {
-      consumer.apply(DelayMiddleware).forRoutes('*');
-    }
   }
 }

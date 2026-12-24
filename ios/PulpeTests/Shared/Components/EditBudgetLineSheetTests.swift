@@ -199,29 +199,6 @@ struct EditBudgetLineSheetTests {
         #expect(EditBudgetLineSheet.shouldShowAlternateCurrency(for: line, userCurrency: userCurrency) == expected)
     }
 
-    // MARK: - Case 7: init snapshot stability
-
-    @Test("Case 7: helper is pure — repeated calls with stable inputs are deterministic")
-    func shouldShowAlternateCurrency_isPure() {
-        // `isAlternateCurrency` is captured via `@State(initialValue: Self.shouldShowAlternateCurrency(...))`
-        // at init time. `@State` evaluates the initial value exactly once per view identity,
-        // so later mutations of `userSettingsStore.currency` cannot flip the flag mid-edit.
-        // This test pins the pure helper's determinism — the snapshot guarantee flows from
-        // SwiftUI's @State contract plus the init-time evaluation.
-        let line = Self.makeLine(originalCurrency: .eur)
-
-        let firstCall = EditBudgetLineSheet.shouldShowAlternateCurrency(for: line, userCurrency: .chf)
-        let secondCall = EditBudgetLineSheet.shouldShowAlternateCurrency(for: line, userCurrency: .chf)
-
-        #expect(firstCall == true)
-        #expect(firstCall == secondCall)
-
-        // And critically: once captured with userCurrency=.chf, the snapshot must NOT
-        // switch to `false` just because we ask again with userCurrency=.eur.
-        let withSameUserCurrency = EditBudgetLineSheet.shouldShowAlternateCurrency(for: line, userCurrency: .chf)
-        #expect(withSameUserCurrency == true)
-    }
-
     // MARK: - Dependencies smoke test
 
     @Test

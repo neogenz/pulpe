@@ -188,7 +188,6 @@ jobs:
           gh run download "$CI_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$artifact" --dir "$RUNNER_TEMP/ci-evidence"
 
       - name: 🔐 Verify tested tree identity
-        id: identity
         env:
           PR_NUMBER: ${{ steps.canonical.outputs.pr_number }}
           HEAD_REF: ${{ steps.canonical.outputs.head_ref }}
@@ -204,7 +203,6 @@ jobs:
             test "$(git rev-parse "${HEAD_SHA}^")" = "$tested_base"
             test "$(git rev-parse "${GITHUB_SHA}^1")" = "$tested_base"
           fi
-          echo "tree_sha=$merged_tree" >> "$GITHUB_OUTPUT"
 
       - name: 🚦 Wait for exact staging deployments
         id: deployments
@@ -363,12 +361,11 @@ jobs:
 
           frontend_url=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$frontend_id/statuses" --jq 'max_by(.id) | .environment_url')
           landing_url=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$landing_id/statuses" --jq 'max_by(.id) | .environment_url')
+          printf '%s\n' \
+            "frontend_id=$frontend_id" "frontend_build_sha=$frontend_build_sha" \
+            "landing_id=$landing_id" "landing_build_sha=$landing_build_sha" \
+            "railway_id=$railway_id"
           {
-            echo "frontend_id=$frontend_id"
-            echo "landing_id=$landing_id"
-            echo "railway_id=$railway_id"
-            echo "frontend_build_sha=$frontend_build_sha"
-            echo "landing_build_sha=$landing_build_sha"
             echo "frontend_url=$frontend_url"
             echo "landing_url=$landing_url"
           } >> "$GITHUB_OUTPUT"
@@ -385,57 +382,6 @@ jobs:
           curl --fail --silent --show-error --location --max-time 20 "$PREVIEW_BACKEND_HEALTH_URL" >/dev/null
           current_sha=$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)
           test "$current_sha" = "$GITHUB_SHA"
-
-      - name: 🧾 Record staging proof
-        env:
-          PR_NUMBER: ${{ steps.canonical.outputs.pr_number }}
-          CI_RUN_ID: ${{ steps.canonical.outputs.ci_run_id }}
-          CI_RUN_ATTEMPT: ${{ steps.canonical.outputs.ci_run_attempt }}
-          TREE_SHA: ${{ steps.identity.outputs.tree_sha }}
-          FRONTEND_DEPLOYMENT_ID: ${{ steps.deployments.outputs.frontend_id }}
-          LANDING_DEPLOYMENT_ID: ${{ steps.deployments.outputs.landing_id }}
-          RAILWAY_DEPLOYMENT_ID: ${{ steps.deployments.outputs.railway_id }}
-          FRONTEND_BUILD_SHA: ${{ steps.deployments.outputs.frontend_build_sha }}
-          LANDING_BUILD_SHA: ${{ steps.deployments.outputs.landing_build_sha }}
-        run: |
-          python3 - <<'PY'
-          import json
-          import os
-          from datetime import datetime, timezone
-
-          proof = {
-              "repository": os.environ["GITHUB_REPOSITORY"],
-              "pr_number": int(os.environ["PR_NUMBER"]),
-              "ci_run_id": int(os.environ["CI_RUN_ID"]),
-              "ci_run_attempt": int(os.environ["CI_RUN_ATTEMPT"]),
-              "staging_run_id": int(os.environ["GITHUB_RUN_ID"]),
-              "staging_run_attempt": int(os.environ["GITHUB_RUN_ATTEMPT"]),
-              "candidate_sha": os.environ["GITHUB_SHA"],
-              "tree_sha": os.environ["TREE_SHA"],
-              "deployments": {
-                  "frontend": int(os.environ["FRONTEND_DEPLOYMENT_ID"]),
-                  "landing": int(os.environ["LANDING_DEPLOYMENT_ID"]),
-                  "railway": int(os.environ["RAILWAY_DEPLOYMENT_ID"]),
-              },
-              # A Vercel project skipped by its Ignored Build Step serves an earlier main build of the same tree.
-              "deployment_shas": {
-                  "frontend": os.environ["FRONTEND_BUILD_SHA"],
-                  "landing": os.environ["LANDING_BUILD_SHA"],
-                  "railway": os.environ["GITHUB_SHA"],
-              },
-              "created_at": datetime.now(timezone.utc).isoformat(),
-          }
-          with open("staging-proof.json", "w", encoding="utf-8") as handle:
-              json.dump(proof, handle, separators=(",", ":"))
-          PY
-
-      - name: 📤 Upload staging proof
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: staging-proof-${{ github.sha }}-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}
-          path: staging-proof.json
-          retention-days: 14
-          if-no-files-found: error
 
   production:
     name: 🏭 Production

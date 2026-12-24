@@ -25,8 +25,8 @@ struct AppStateLockReasonTests {
 
     // MARK: - Gap 3: backgroundTimeout Lock Reason Is Unreachable
 
-    @Test("Foreground return beyond grace period should produce flowState .locked(.backgroundTimeout)")
-    func foregroundReturn_beyondGracePeriod_flowStateIsLockedBackgroundTimeout() async {
+    @Test("Foreground return beyond grace period should lock for .backgroundTimeout")
+    func foregroundReturn_beyondGracePeriod_lockReasonIsBackgroundTimeout() async {
         nonisolated(unsafe) var now = Date(timeIntervalSince1970: 0)
         let sut = AppState(
             postAuthResolver: pinResolver,
@@ -46,18 +46,18 @@ struct AppStateLockReasonTests {
         #expect(sut.isRestoringSession == true)
 
         // handleEnterForeground will transition to needsPinEntry
-        // but defer clears isRestoringSession before we can read flowState
+        // but defer clears isRestoringSession before we can read the reason
         await sut.handleEnterForeground()
 
         #expect(sut.authState == .needsPinEntry)
 
         // After the fix, lastLockReason persists .backgroundTimeout even after
         // isRestoringSession is cleared by the defer in handleEnterForeground.
-        #expect(sut.flowState == .locked(.backgroundTimeout))
+        #expect(sut.lastLockReason == .backgroundTimeout)
     }
 
-    @Test("Cold start should produce flowState .locked(.coldStart) (baseline)")
-    func coldStart_flowStateIsLockedColdStart() {
+    @Test("Cold start should lock for .coldStart (baseline)")
+    func coldStart_lockReasonIsColdStart() {
         let sut = AppState(
             postAuthResolver: pinResolver,
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
@@ -67,7 +67,7 @@ struct AppStateLockReasonTests {
         // isRestoringSession is false by default (cold start)
 
         // This should pass: cold start always produces .coldStart
-        #expect(sut.flowState == .locked(.coldStart))
+        #expect(sut.lastLockReason == .coldStart)
     }
 
     @Test("Lock reason should not change without an explicit foreground event")
@@ -88,11 +88,10 @@ struct AppStateLockReasonTests {
         now = Date(timeIntervalSince1970: 31)
         sut.prepareForForeground()
 
-        // At this point isRestoringSession is true, but authState is still .authenticated
-        // so flowState is .authenticated (not .locked at all)
+        // At this point isRestoringSession is true, but nothing is locked yet
         #expect(sut.isRestoringSession == true)
         #expect(sut.authState == .authenticated)
-        #expect(sut.flowState == .authenticated)
+        #expect(sut.lastLockReason == .coldStart)
 
         // Only after handleEnterForeground should the state transition to locked
         // But due to the defer, we lose the background timeout reason
@@ -100,11 +99,11 @@ struct AppStateLockReasonTests {
         #expect(sut.authState == .needsPinEntry)
 
         // After handleEnterForeground, isRestoringSession is always false,
-        // making .backgroundTimeout permanently unreachable via flowState
+        // so it cannot tell why the PIN is asked for
         #expect(sut.isRestoringSession == false)
 
         // After the fix, lastLockReason persists .backgroundTimeout.
-        #expect(sut.flowState == .locked(.backgroundTimeout))
+        #expect(sut.lastLockReason == .backgroundTimeout)
     }
 
     // MARK: - Gap 4: Recovery Consent Late-Callback Race Condition

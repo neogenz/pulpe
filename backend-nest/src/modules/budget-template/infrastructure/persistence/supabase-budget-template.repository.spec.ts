@@ -8,7 +8,7 @@ import type {
 } from '../../domain/budget-template.entity';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
-import type { EncryptionPort } from '@modules/encryption/encryption.tokens';
+import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { InfoLogger } from '@common/logger';
 
@@ -107,7 +107,7 @@ function createMockLogger(): InfoLogger {
 }
 
 describe('SupabaseBudgetTemplateRepository', () => {
-  describe('findById', () => {
+  describe('validateAccess', () => {
     it('should return entity on success', async () => {
       const provider = createMockProvider(() => ({
         select: () => ({
@@ -124,7 +124,7 @@ describe('SupabaseBudgetTemplateRepository', () => {
         createMockLogger(),
       );
 
-      const result = await repo.findById('template-1', 'user-1');
+      const result = await repo.validateAccess('template-1', 'user-1');
 
       expect(result.id).toBe('template-1');
       expect(result.name).toBe('Standard');
@@ -148,7 +148,7 @@ describe('SupabaseBudgetTemplateRepository', () => {
         createMockLogger(),
       );
 
-      await expect(repo.findById('missing', 'user-1')).rejects.toThrow(
+      await expect(repo.validateAccess('missing', 'user-1')).rejects.toThrow(
         BusinessException,
       );
     });

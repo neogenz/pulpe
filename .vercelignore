@@ -1,6 +1,5 @@
-# Backend and mobile (not deployed on Vercel)
+# Backend (not deployed on Vercel)
 backend-nest/
-/mobile/
 
 # Development and test files
 **/*.spec.ts

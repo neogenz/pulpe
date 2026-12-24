@@ -16,7 +16,7 @@ Three rules, enforced at compile time and runtime:
 
 1. **Throw `BusinessException`, never NestJS HTTP exceptions.** Services and use cases throw `BusinessException(ERROR_DEFINITIONS.X, details, loggingContext, { cause })`. The fourth argument carries the original error via the ES2022 cause chain.
 2. **One place logs.** `GlobalExceptionFilter` (`backend-nest/src/common/filters/global-exception.filter.ts`) is the only place that calls `logger.error`. Everywhere else uses `InfoLogger`.
-3. **`InfoLogger` has no `error` method.** The interface (`backend-nest/src/common/logger/info-logger.interface.ts`) exposes `info`, `warn`, `debug`, `trace` only. Compile-time enforcement of "log or throw, never both."
+3. **`InfoLogger` has no `error` method.** The interface (`backend-nest/src/common/logger.ts`) exposes `info`, `warn`, `debug`, `trace` only. Compile-time enforcement of "log or throw, never both."
 
 ```typescript
 throw new BusinessException(
@@ -46,5 +46,5 @@ throw new BusinessException(
 - `backend-nest/src/common/exceptions/business.exception.ts`
 - `backend-nest/src/common/constants/error-definitions.ts`
 - `backend-nest/src/common/filters/global-exception.filter.ts`
-- `backend-nest/src/common/logger/info-logger.interface.ts`
+- `backend-nest/src/common/logger.ts`
 - `.claude/rules/05-workflows-and-processes/error-handling-backend.md`

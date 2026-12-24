@@ -99,10 +99,10 @@ struct SeparatedAccountsCodableTests {
                                  "budgetLines": [\(line)], "transactions": []}]}]}
         """
 
-        let read = try decoder().decode(EarlierSeparatedMovementsResponse.self, from: Data(json.utf8)).data
+        let read = try decoder().decode(APIResponse<[EarlierSeparatedMonth]>.self, from: Data(json.utf8)).data
 
-        #expect(read.map(\.month) == [10])
-        #expect(read.first?.year == 2026)
-        #expect(read.first?.separatedAccounts.first?.budgetLines.map(\.name) == ["Carreleur"])
+        #expect(read?.map(\.month) == [10])
+        #expect(read?.first?.year == 2026)
+        #expect(read?.first?.separatedAccounts.first?.budgetLines.map(\.name) == ["Carreleur"])
     }
 }

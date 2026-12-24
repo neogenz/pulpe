@@ -16,7 +16,6 @@ import {
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
-  ApiParam,
   ApiBadRequestResponse,
   ApiNotFoundResponse,
   ApiConflictResponse,
@@ -25,11 +24,12 @@ import {
 } from '@nestjs/swagger';
 import {
   type BudgetLineResponse,
-  type BudgetLineListResponse,
   type BudgetLineDeleteResponse,
   type BudgetLinePostponeResponse,
   type BudgetLineSavingsWithdrawalResponse,
   type BudgetLineSpreadResponse,
+  type SpreadOccurrencesResponse,
+  type TransactionListResponse,
 } from 'pulpe-shared';
 import { AuthGuard } from '@common/guards/auth.guard';
 import {
@@ -37,18 +37,21 @@ import {
   type AuthenticatedUser,
 } from '@common/decorators/user.decorator';
 import { mapBudgetsToApi } from '@common/utils/budget-api.mapper';
+import { mapSpreadOccurrencesToApi } from '@common/utils/budget-line-api.mapper';
+import { mapTransactionsToApi } from '@common/utils/transaction-api.mapper';
 import {
   BudgetLineCreateDto,
   BudgetLineUpdateDto,
   BudgetLineResponseDto,
-  BudgetLineListResponseDto,
   BudgetLineDeleteResponseDto,
   BudgetLinePostponeResponseDto,
+  TransactionListResponseDto,
 } from './dto/budget-line-swagger.dto';
 import {
   BudgetLineSpreadCreateDto,
   BudgetLineSpreadFromLineCreateDto,
   BudgetLineSpreadResponseDto,
+  SpreadOccurrencesResponseDto,
 } from './dto/budget-line-spread-swagger.dto';
 import {
   BudgetLineSavingsWithdrawalCreateDto,
@@ -56,17 +59,17 @@ import {
   BudgetLineSavingsWithdrawalResponseDto,
 } from './dto/savings-withdrawal-swagger.dto';
 import { ErrorResponseDto } from '@common/dto/response.dto';
-import { FindBudgetLineUseCase } from '../../application/find-budget-line.use-case';
-import { FindBudgetLinesByBudgetUseCase } from '../../application/find-budget-lines-by-budget.use-case';
 import { CreateBudgetLineUseCase } from '../../application/create-budget-line.use-case';
 import { CreateBudgetLineSpreadUseCase } from '../../application/create-budget-line-spread.use-case';
 import { CreateSavingsWithdrawalUseCase } from '../../application/create-savings-withdrawal.use-case';
 import { DeleteSavingsWithdrawalUseCase } from '../../application/delete-savings-withdrawal.use-case';
 import { SpreadBudgetLineFromLineUseCase } from '../../application/spread-budget-line-from-line.use-case';
+import { FindBudgetLinesBySpreadGroupUseCase } from '../../application/find-budget-lines-by-spread-group.use-case';
 import { UpdateBudgetLineUseCase } from '../../application/update-budget-line.use-case';
 import { RemoveBudgetLineUseCase } from '../../application/remove-budget-line.use-case';
 import { ResetBudgetLineFromTemplateUseCase } from '../../application/reset-budget-line-from-template.use-case';
 import { ToggleBudgetLineCheckUseCase } from '../../application/toggle-budget-line-check.use-case';
+import { CheckTransactionsUseCase } from '../../application/check-transactions.use-case';
 import { PostponeBudgetLineUseCase } from '../../application/postpone-budget-line.use-case';
 import { BudgetLineMapper } from '../mappers/budget-line.mapper';
 
@@ -85,40 +88,20 @@ import { BudgetLineMapper } from '../mappers/budget-line.mapper';
 export class BudgetLineController {
   // eslint-disable-next-line max-params
   constructor(
-    private readonly findOneUseCase: FindBudgetLineUseCase,
-    private readonly findByBudgetUseCase: FindBudgetLinesByBudgetUseCase,
     private readonly createUseCase: CreateBudgetLineUseCase,
     private readonly createSpreadUseCase: CreateBudgetLineSpreadUseCase,
     private readonly createSavingsWithdrawalUseCase: CreateSavingsWithdrawalUseCase,
     private readonly deleteSavingsWithdrawalUseCase: DeleteSavingsWithdrawalUseCase,
     private readonly spreadFromLineUseCase: SpreadBudgetLineFromLineUseCase,
+    private readonly findSpreadOccurrencesUseCase: FindBudgetLinesBySpreadGroupUseCase,
     private readonly updateUseCase: UpdateBudgetLineUseCase,
     private readonly removeUseCase: RemoveBudgetLineUseCase,
     private readonly resetFromTemplateUseCase: ResetBudgetLineFromTemplateUseCase,
     private readonly toggleCheckUseCase: ToggleBudgetLineCheckUseCase,
+    private readonly checkTransactionsUseCase: CheckTransactionsUseCase,
     private readonly postponeUseCase: PostponeBudgetLineUseCase,
     private readonly mapper: BudgetLineMapper,
   ) {}
-
-  @Get('budget/:budgetId')
-  @ApiOperation({ summary: "Liste toutes les lignes budgétaires d'un budget" })
-  @ApiParam({
-    name: 'budgetId',
-    description: 'Identifiant unique du budget',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Liste des lignes budgétaires récupérée avec succès',
-    type: BudgetLineListResponseDto,
-  })
-  async findByBudget(
-    @Param('budgetId') budgetId: string,
-    @User() user: AuthenticatedUser,
-  ): Promise<BudgetLineListResponse> {
-    const entities = await this.findByBudgetUseCase.execute(budgetId, user);
-    return { success: true, data: this.mapper.toApiList(entities) };
-  }
 
   @Post()
   @ApiOperation({ summary: 'Crée une nouvelle ligne budgétaire' })
@@ -170,6 +153,30 @@ export class BudgetLineController {
     };
   }
 
+  @Get('spread/:spreadGroupId')
+  @ApiOperation({
+    summary: "Liste les occurrences d'une dépense lissée sur tous ses mois",
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Occurrences de la dépense lissée récupérées avec succès',
+    type: SpreadOccurrencesResponseDto,
+  })
+  @ApiNotFoundResponse({
+    description: 'Aucune occurrence pour ce groupe de lissage',
+    type: ErrorResponseDto,
+  })
+  async findSpreadOccurrences(
+    @Param('spreadGroupId') spreadGroupId: string,
+    @User() user: AuthenticatedUser,
+  ): Promise<SpreadOccurrencesResponse> {
+    const occurrences = await this.findSpreadOccurrencesUseCase.execute(
+      spreadGroupId,
+      user,
+    );
+    return { success: true, data: mapSpreadOccurrencesToApi(occurrences) };
+  }
+
   @Post('savings-withdrawal')
   @ApiOperation({
     summary:
@@ -218,11 +225,6 @@ export class BudgetLineController {
     description:
       "Suppression groupée atomique du couple lié : `scope=pair` supprime les DEUX lignes (« tout annuler »), `scope=repayment` supprime uniquement l'Épargne de M+1 (« garder le Revenu de M seul » — le Revenu conserve son badge).",
   })
-  @ApiParam({
-    name: 'groupId',
-    description: 'Identifiant du groupe savings_withdrawal du couple',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
   @ApiResponse({
     status: 200,
     description: 'Couple supprimé avec succès',
@@ -254,11 +256,6 @@ export class BudgetLineController {
       'Lisse une prévision existante sur plusieurs mois (total préservé)',
     description:
       "Redistribue le montant total de la prévision source en N tranches « Prévu » (one_off) de T/N (Σ = T), une par mois choisi (mois courant inclus), puis SUPPRIME la source. Le client n'envoie que les mois cibles ; le serveur lit le total. Un mois cible sans budget ni template par défaut fait échouer toute l'opération (aucune tranche créée).",
-  })
-  @ApiParam({
-    name: 'id',
-    description: 'Identifiant unique de la prévision source à lisser',
-    example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @ApiResponse({
     status: 201,
@@ -295,36 +292,9 @@ export class BudgetLineController {
     };
   }
 
-  @Get(':id')
-  @ApiOperation({
-    summary: 'Récupère une ligne budgétaire spécifique par son ID',
-  })
-  @ApiParam({
-    name: 'id',
-    description: 'Identifiant unique de la ligne budgétaire',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Ligne budgétaire récupérée avec succès',
-    type: BudgetLineResponseDto,
-  })
-  async findOne(
-    @Param('id') id: string,
-    @User() user: AuthenticatedUser,
-  ): Promise<BudgetLineResponse> {
-    const entity = await this.findOneUseCase.execute(id, user);
-    return { success: true, data: this.mapper.toApi(entity) };
-  }
-
   @Patch(':id')
   @ApiOperation({
     summary: 'Met à jour partiellement une ligne budgétaire existante',
-  })
-  @ApiParam({
-    name: 'id',
-    description: 'Identifiant unique de la ligne budgétaire',
-    example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @ApiResponse({
     status: 200,
@@ -358,13 +328,8 @@ export class BudgetLineController {
     description:
       'Restaure les valeurs de la ligne budgétaire (nom, montant, type, récurrence) depuis le modèle associé et désactive le verrouillage manuel',
   })
-  @ApiParam({
-    name: 'id',
-    description: 'Identifiant unique de la ligne budgétaire',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
   @ApiResponse({
-    status: 200,
+    status: 201,
     description: 'Ligne budgétaire réinitialisée avec succès',
     type: BudgetLineResponseDto,
   })
@@ -390,13 +355,8 @@ export class BudgetLineController {
     description:
       "Si la ligne n'est pas pointée (checked_at = null), la marque comme pointée avec la date actuelle. Si déjà pointée, la décoche (checked_at = null).",
   })
-  @ApiParam({
-    name: 'id',
-    description: 'Identifiant unique de la ligne budgétaire',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
   @ApiResponse({
-    status: 200,
+    status: 201,
     description: 'État de la ligne budgétaire basculé avec succès',
     type: BudgetLineResponseDto,
   })
@@ -412,19 +372,36 @@ export class BudgetLineController {
     return { success: true, data: this.mapper.toApi(entity) };
   }
 
+  @Post(':id/check-transactions')
+  @ApiOperation({
+    summary: 'Check all unchecked transactions for a budget line',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Transactions pointées avec succès',
+    type: TransactionListResponseDto,
+  })
+  @ApiNotFoundResponse({
+    description: 'Ligne budgétaire non trouvée',
+    type: ErrorResponseDto,
+  })
+  @HttpCode(HttpStatus.OK)
+  async checkTransactions(
+    @Param('id') id: string,
+    @User() user: AuthenticatedUser,
+  ): Promise<TransactionListResponse> {
+    const transactions = await this.checkTransactionsUseCase.execute(id, user);
+    return { success: true, data: mapTransactionsToApi(transactions) };
+  }
+
   @Post(':id/postpone')
   @ApiOperation({
     summary: 'Reporte une prévision non pointée au mois suivant',
     description:
       "Déplace une prévision ponctuelle (recurrence = 'one_off') non pointée et sans dépense allouée vers le budget du mois suivant. La ligne est détachée du modèle (template_line_id = null) et marquée ajustée manuellement. Le modèle source n'est jamais modifié.",
   })
-  @ApiParam({
-    name: 'id',
-    description: 'Identifiant unique de la ligne budgétaire',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
   @ApiResponse({
-    status: 200,
+    status: 201,
     description: 'Prévision reportée au mois suivant avec succès',
     type: BudgetLinePostponeResponseDto,
   })
@@ -451,11 +428,6 @@ export class BudgetLineController {
 
   @Delete(':id')
   @ApiOperation({ summary: 'Supprime une ligne budgétaire existante' })
-  @ApiParam({
-    name: 'id',
-    description: 'Identifiant unique de la ligne budgétaire',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
   @ApiResponse({
     status: 200,
     description: 'Ligne budgétaire supprimée avec succès',

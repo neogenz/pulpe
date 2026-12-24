@@ -1,31 +1,22 @@
+import { PageShell } from "@/components/PageShell";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { AccordionItem, Container, SignupCta } from "@/components/ui";
-import { Footer, Header } from "@/components/sections";
-import type { Dictionary } from "@/content/dictionary";
+import { getDictionary } from "@/content/dictionary";
 import { ORGANIZATION_ID } from "@/lib/config";
 import { socialPreviewImage } from "@/lib/metadata";
 import { ABOUT_ROUTE, localizedPath, SITE_URL } from "@/lib/routes";
-import { FR_GUIDE_CHROME, type GuideChrome } from "./chrome";
-import type { Guide } from "./guides";
-
-interface FaqEntry {
-  question: string;
-  // A string rather than ReactNode feeds both the visible FAQ and FAQPage
-  // JSON-LD, preventing schema/page drift.
-  answer: string;
-}
+import { GUIDE_CHROMES, type GuideLocale } from "./chrome";
+import { type Article, type Guide, guidePath } from "./guides";
+import { faqPage, JsonLd } from "@/components/JsonLd";
 
 interface ArticleLayoutProps {
   guide: Guide;
-  faq?: FaqEntry[];
-  /** Skip link, header et footer : le catalogue de la locale du chrome, pas toujours le français. */
-  dict: Dictionary;
+  locale: GuideLocale;
+  faq?: Article["faq"];
+  cta?: Article["cta"];
   children: ReactNode;
-  chrome?: GuideChrome;
-  /** Names the feature the article leads to, instead of the generic chrome CTA. */
-  cta?: { lead: string; button: string };
 }
 
 function formatDate(iso: string, dateLocale: string): string {
@@ -39,15 +30,20 @@ function formatDate(iso: string, dateLocale: string): string {
   });
 }
 
-export function ArticleLayout({
+export async function ArticleLayout({
   guide,
+  locale,
   faq,
-  dict,
   children,
-  chrome = FR_GUIDE_CHROME,
-  cta = { lead: chrome.ctaLead, button: chrome.ctaButton },
+  cta,
 }: ArticleLayoutProps) {
-  const articleUrl = `${SITE_URL}${localizedPath(chrome.locale, `${chrome.sectionPath}/${guide.slug}`)}`;
+  const dict = await getDictionary(locale);
+  const chrome = GUIDE_CHROMES[locale];
+  const { lead, button } = cta ?? {
+    lead: chrome.ctaLead,
+    button: chrome.ctaButton,
+  };
+  const articleUrl = `${SITE_URL}${guidePath(locale, guide.slug)}`;
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
@@ -58,7 +54,7 @@ export function ArticleLayout({
         description: guide.description,
         url: articleUrl,
         mainEntityOfPage: articleUrl,
-        image: `${SITE_URL}${socialPreviewImage(chrome.locale)}`,
+        image: `${SITE_URL}${socialPreviewImage(locale)}`,
         inLanguage: chrome.inLanguage,
         datePublished: guide.publishedAt,
         dateModified: guide.updatedAt,
@@ -75,45 +71,23 @@ export function ArticleLayout({
           name: "Pulpe",
         },
       },
-      ...(faq && faq.length > 0
-        ? [
-            {
-              "@type": "FAQPage",
-              "@id": `${articleUrl}#faq`,
-              mainEntity: faq.map((entry) => ({
-                "@type": "Question",
-                name: entry.question,
-                acceptedAnswer: { "@type": "Answer", text: entry.answer },
-              })),
-            },
-          ]
-        : []),
+      ...(faq && faq.length > 0 ? [faqPage(faq, `${articleUrl}#faq`)] : []),
     ],
   };
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
-        }}
-      />
+      <JsonLd data={jsonLd} />
 
-      <a
-        href="#main-content"
-        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:left-4 focus-visible:top-4 focus-visible:z-[60] focus-visible:rounded-lg focus-visible:bg-primary focus-visible:px-4 focus-visible:py-2 focus-visible:text-on-primary"
+      <PageShell
+        locale={locale}
+        route={null}
+        mainClassName="pt-32 pb-16 md:pb-24"
       >
-        {dict.common.skipToContent}
-      </a>
-
-      <Header dict={dict.header} locale={chrome.locale} />
-
-      <main id="main-content" tabIndex={-1} className="pt-32 pb-16 md:pb-24">
         <Container>
           <article className="mx-auto max-w-3xl">
             <Link
-              href={chrome.backHref}
+              href={localizedPath(locale, chrome.sectionPath)}
               className="inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-semibold text-primary hover:underline hover:decoration-2 hover:underline-offset-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <ArrowLeft aria-hidden="true" size={17} />
@@ -126,14 +100,14 @@ export function ArticleLayout({
               <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-text-secondary">
                 <time dateTime={guide.publishedAt}>
                   {chrome.publishedPrefix}{" "}
-                  {formatDate(guide.publishedAt, chrome.dateLocale)}
+                  {formatDate(guide.publishedAt, chrome.inLanguage)}
                 </time>
                 {guide.updatedAt !== guide.publishedAt && (
                   <>
                     <span aria-hidden="true">·</span>
                     <time dateTime={guide.updatedAt}>
                       {chrome.updatedPrefix}{" "}
-                      {formatDate(guide.updatedAt, chrome.dateLocale)}
+                      {formatDate(guide.updatedAt, chrome.inLanguage)}
                     </time>
                   </>
                 )}
@@ -166,28 +140,21 @@ export function ArticleLayout({
 
             <div className="mt-14 border-t border-text/10 pt-10 text-center">
               <p className="text-xl font-semibold leading-snug text-text">
-                {cta.lead}
+                {lead}
               </p>
               <SignupCta
-                locale={chrome.locale}
+                locale={locale}
                 utmContent={`guide_${guide.slug}`}
                 className="mt-6"
                 ctaName="commencer_gratuitement"
                 ctaLocation="guide_article"
-                label={cta.button}
+                label={button}
                 appStoreLabel={dict.common.appStoreCta}
               />
             </div>
           </article>
         </Container>
-      </main>
-
-      <Footer
-        dict={dict.footer}
-        language={dict.language}
-        locale={chrome.locale}
-        route={null}
-      />
+      </PageShell>
     </>
   );
 }

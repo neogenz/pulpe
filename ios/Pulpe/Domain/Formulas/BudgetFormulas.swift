@@ -86,11 +86,6 @@ enum BudgetFormulas {
         let totalItemsCount: Int
         let checkedSavingsAmount: Decimal
 
-        var completionPercentage: Double {
-            guard totalItemsCount > 0 else { return 0 }
-            return Double(checkedItemsCount) / Double(totalItemsCount) * 100
-        }
-
         /// Realized outflows that are actually *dépense* — savings transfers excluded.
         /// `realizedExpenses` sums every checked outflow, and `TransactionKind.isOutflow`
         /// is true for `.saving`, so épargne would otherwise be reported as money spent.
@@ -98,165 +93,74 @@ enum BudgetFormulas {
         var realizedSpending: Decimal { realizedExpenses - checkedSavingsAmount }
     }
 
-    // MARK: - Income Calculations
+    // MARK: - Envelope Totals
 
-    /// Calculate total income using envelope logic
-    /// Allocated transactions are covered by their envelope: max(line.amount, consumed)
-    /// Free transactions (no budgetLineId) are added separately
-    static func calculateTotalIncome(
-        budgetLines: [BudgetLine],
-        transactions: [Transaction] = []
-    ) -> Decimal {
-        let transactionsByLineId = Dictionary(
-            grouping: transactions.filter { $0.kind == .income },
-            by: { $0.budgetLineId ?? "" }
-        )
-
-        var total: Decimal = 0
-
-        for line in budgetLines {
-            guard line.kind == .income, !(line.isRollover ?? false) else { continue }
-            let consumed = transactionsByLineId[line.id]?
-                .reduce(Decimal.zero) { $0 + $1.amount } ?? 0
-            total += max(line.amount, consumed)
-        }
-
-        let freeTransactions = transactionsByLineId[""]?
-            .reduce(Decimal.zero) { $0 + $1.amount } ?? 0
-
-        return total + freeTransactions
+    /// The amounts per budget line id; the free transactions (no `budgetLineId`) are under "".
+    private static func consumedByLine(_ transactions: [Transaction]) -> [String: Decimal] {
+        transactions.reduce(into: [:]) { $0[$1.budgetLineId ?? "", default: 0] += $1.amount }
     }
 
-    // MARK: - Expense Calculations
-
-    /// Calculate total expenses (expenses + savings) using envelope logic
-    /// Allocated transactions are covered by their envelope: max(line.amount, consumed)
-    /// Free transactions (no budgetLineId) are added separately
-    /// Note: Savings are treated as expenses per SPECS
-    static func calculateTotalExpenses(
-        budgetLines: [BudgetLine],
-        transactions: [Transaction] = []
+    /// Allocated transactions are covered by their envelope: max(line.amount, consumed).
+    /// Free transactions are added on top.
+    private static func envelopeTotal(
+        _ budgetLines: [BudgetLine],
+        _ transactions: [Transaction],
+        where matches: (TransactionKind) -> Bool
     ) -> Decimal {
-        let transactionsByLineId = Dictionary(
-            grouping: transactions.filter { $0.kind.isOutflow },
-            by: { $0.budgetLineId ?? "" }
-        )
-
-        var total: Decimal = 0
-
-        for line in budgetLines {
-            guard line.kind.isOutflow, !(line.isRollover ?? false) else { continue }
-            let consumed = transactionsByLineId[line.id]?
-                .reduce(Decimal.zero) { $0 + $1.amount } ?? 0
-            total += max(line.amount, consumed)
-        }
-
-        let freeTransactions = transactionsByLineId[""]?
-            .reduce(Decimal.zero) { $0 + $1.amount } ?? 0
-
-        return total + freeTransactions
+        let consumed = consumedByLine(transactions.filter { matches($0.kind) })
+        return budgetLines
+            .filter { matches($0.kind) && $0.isRollover != true }
+            .reduce(consumed["", default: 0]) { $0 + max($1.amount, consumed[$1.id, default: 0]) }
     }
 
-    // MARK: - Savings Calculations
+    static func calculateTotalIncome(budgetLines: [BudgetLine], transactions: [Transaction] = []) -> Decimal {
+        envelopeTotal(budgetLines, transactions) { $0 == .income }
+    }
 
-    /// Calculate total savings using envelope logic
-    /// Allocated transactions are covered by their envelope: max(line.amount, consumed)
-    /// Free transactions (no budgetLineId) are added separately
-    static func calculateTotalSavings(
-        budgetLines: [BudgetLine],
-        transactions: [Transaction] = []
-    ) -> Decimal {
-        let transactionsByLineId = Dictionary(
-            grouping: transactions.filter { $0.kind == .saving },
-            by: { $0.budgetLineId ?? "" }
-        )
+    /// Expenses and savings: savings are treated as expenses per SPECS.
+    static func calculateTotalExpenses(budgetLines: [BudgetLine], transactions: [Transaction] = []) -> Decimal {
+        envelopeTotal(budgetLines, transactions) { $0.isOutflow }
+    }
 
-        var total: Decimal = 0
-
-        for line in budgetLines {
-            guard line.kind == .saving, !(line.isRollover ?? false) else { continue }
-            let consumed = transactionsByLineId[line.id]?
-                .reduce(Decimal.zero) { $0 + $1.amount } ?? 0
-            total += max(line.amount, consumed)
-        }
-
-        let freeTransactions = transactionsByLineId[""]?
-            .reduce(Decimal.zero) { $0 + $1.amount } ?? 0
-
-        return total + freeTransactions
+    static func calculateTotalSavings(budgetLines: [BudgetLine], transactions: [Transaction] = []) -> Decimal {
+        envelopeTotal(budgetLines, transactions) { $0 == .saving }
     }
 
     // MARK: - Realized Calculations (checked items only)
 
-    /// Calculate realized expenses using envelope logic
-    /// - Checked parent: max(envelope, consumed by checked transactions)
-    /// - Unchecked parent: sum of checked allocated transactions
+    /// - Checked envelope: max(envelope, consumed by checked transactions)
+    /// - Unchecked envelope: sum of its checked transactions
     /// - Free transactions: counted directly when checked
-    /// - Performance: O(n+m) instead of O(n×m) using Dictionary-based indexing
-    static func calculateRealizedExpenses(
-        budgetLines: [BudgetLine],
-        transactions: [Transaction] = []
+    ///
+    /// Realized flows (income/expenses/savings) EXCLUDE virtual rollover lines: the report
+    /// is not money that moved this month, and the planned side (`calculateAllMetrics`)
+    /// routes it through `available`, not the flows. The rollover reaches the realized
+    /// BALANCE via the explicit `rollover` parameter instead — the always-checked virtual
+    /// line would otherwise inflate "Pointé"/"Dépense réalisée" by the carried report.
+    private static func realizedTotal(
+        _ budgetLines: [BudgetLine],
+        _ transactions: [Transaction],
+        where matches: (TransactionKind) -> Bool
     ) -> Decimal {
-        // Pre-index transactions by budgetLineId for O(1) lookups - O(m)
-        // Only keep checked outflow transactions for this calculation
-        let transactionsByLineId = Dictionary(
-            grouping: transactions.filter { $0.isChecked && $0.kind.isOutflow },
-            by: { $0.budgetLineId ?? "" }
-        )
-
-        var total: Decimal = 0
-
-        // Calculate envelope totals - O(n) with O(1) lookups
-        for line in budgetLines {
-            guard line.kind.isOutflow, !(line.isRollover ?? false) else { continue }
-
-            let consumed = transactionsByLineId[line.id]?
-                .reduce(Decimal.zero) { $0 + $1.amount } ?? 0
-
-            if line.isChecked {
-                total += max(line.amount, consumed)
-            } else {
-                total += consumed
+        let consumed = consumedByLine(transactions.filter { $0.isChecked && matches($0.kind) })
+        return budgetLines
+            .filter { matches($0.kind) && $0.isRollover != true }
+            .reduce(consumed["", default: 0]) { total, line in
+                let spent = consumed[line.id, default: 0]
+                return total + (line.isChecked ? max(line.amount, spent) : spent)
             }
-        }
-
-        // Free transactions (no parent envelope) - already filtered in index
-        let freeTransactions = transactionsByLineId[""]?
-            .reduce(Decimal.zero) { $0 + $1.amount } ?? 0
-
-        return total + freeTransactions
     }
 
-    /// Calculate realized savings using envelope logic
-    /// Same pattern as calculateRealizedExpenses but only for .saving kind
-    static func calculateRealizedSavings(
-        budgetLines: [BudgetLine],
-        transactions: [Transaction] = []
-    ) -> Decimal {
-        let transactionsByLineId = Dictionary(
-            grouping: transactions.filter { $0.isChecked && $0.kind == .saving },
-            by: { $0.budgetLineId ?? "" }
-        )
+    static func calculateRealizedIncome(budgetLines: [BudgetLine], transactions: [Transaction] = []) -> Decimal {
+        realizedTotal(budgetLines, transactions) { $0 == .income }
+    }
 
-        var total: Decimal = 0
+    static func calculateRealizedExpenses(budgetLines: [BudgetLine], transactions: [Transaction] = []) -> Decimal {
+        realizedTotal(budgetLines, transactions) { $0.isOutflow }
+    }
 
-        for line in budgetLines {
-            guard line.kind == .saving, !(line.isRollover ?? false) else { continue }
-
-            let consumed = transactionsByLineId[line.id]?
-                .reduce(Decimal.zero) { $0 + $1.amount } ?? 0
-
-            if line.isChecked {
-                total += max(line.amount, consumed)
-            } else {
-                total += consumed
-            }
-        }
-
-        let freeTransactions = transactionsByLineId[""]?
-            .reduce(Decimal.zero) { $0 + $1.amount } ?? 0
-
-        return total + freeTransactions
+    static func calculateRealizedSavings(budgetLines: [BudgetLine], transactions: [Transaction] = []) -> Decimal {
+        realizedTotal(budgetLines, transactions) { $0 == .saving }
     }
 
     /// Calculate realized balance (checked income - checked expenses + rollover).
@@ -331,90 +235,6 @@ enum BudgetFormulas {
             allocated: allocated,
             available: available,
             percentage: percentage
-        )
-    }
-
-    // MARK: - Forward Projection
-
-    struct Projection: Equatable, Sendable {
-        let projectedEndOfMonthBalance: Decimal
-        let dailySpendingRate: Decimal
-        let daysElapsed: Int
-        let daysRemaining: Int
-        let isOnTrack: Bool
-
-        /// Trend direction relative to budget
-        var trend: Trend {
-            if isOnTrack { return .onTrack }
-            return projectedEndOfMonthBalance < 0 ? .deficit : .surplus
-        }
-
-        enum Trend {
-            case onTrack, deficit, surplus
-        }
-    }
-
-    /// Calculate forward-looking projection based on current spending rate
-    /// "À ce rythme, tu termineras le mois avec X CHF de disponible"
-    static func calculateProjection(
-        realizedExpenses: Decimal,
-        totalBudgetedExpenses: Decimal,
-        available: Decimal,
-        month: Int,
-        year: Int,
-        referenceDate: Date = Date()
-    ) -> Projection? {
-        let calendar = Calendar.current
-
-        // Create date for the budget month
-        var components = DateComponents()
-        components.month = month
-        components.year = year
-        components.day = 1
-        guard let monthStart = calendar.date(from: components),
-              let monthEnd = calendar.date(byAdding: DateComponents(month: 1, day: -1), to: monthStart)
-        else { return nil }
-
-        let totalDaysInMonth = calendar.component(.day, from: monthEnd)
-        let currentDay = calendar.component(.day, from: referenceDate)
-        let currentMonth = calendar.component(.month, from: referenceDate)
-        let currentYear = calendar.component(.year, from: referenceDate)
-
-        // Only calculate projection for current or future months
-        guard year > currentYear || (year == currentYear && month >= currentMonth) else {
-            return nil
-        }
-
-        // For the current month, use actual days elapsed
-        let daysElapsed: Int
-        if month == currentMonth && year == currentYear {
-            daysElapsed = max(1, currentDay) // At least 1 day to avoid division by zero
-        } else {
-            // For future months, no projection needed (no spending yet)
-            return nil
-        }
-
-        let daysRemaining = totalDaysInMonth - daysElapsed
-
-        // Calculate daily spending rate based on realized expenses
-        let dailySpendingRate = realizedExpenses / Decimal(daysElapsed)
-
-        // Project total expenses to end of month
-        let projectedTotalExpenses = dailySpendingRate * Decimal(totalDaysInMonth)
-
-        // Calculate projected end-of-month balance
-        let projectedEndOfMonthBalance = (available - projectedTotalExpenses).rounded(2)
-
-        // Determine if on track (projected balance >= planned remaining)
-        let plannedRemaining = (available - totalBudgetedExpenses).rounded(2)
-        let isOnTrack = projectedEndOfMonthBalance >= plannedRemaining
-
-        return Projection(
-            projectedEndOfMonthBalance: projectedEndOfMonthBalance,
-            dailySpendingRate: dailySpendingRate,
-            daysElapsed: daysElapsed,
-            daysRemaining: daysRemaining,
-            isOnTrack: isOnTrack
         )
     }
 

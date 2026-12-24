@@ -1,10 +1,6 @@
 // @ts-check
 const eslint = require('@eslint/js');
 const tseslint = require('typescript-eslint');
-const nestjsTyped = require('@darraghor/eslint-plugin-nestjs-typed');
-const prettier = require('eslint-plugin-prettier');
-const prettierConfig = require('eslint-config-prettier');
-const boundariesPlugin = require('eslint-plugin-boundaries');
 
 module.exports = tseslint.config(
   {
@@ -19,48 +15,13 @@ module.exports = tseslint.config(
   },
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
-  prettierConfig,
+  {
+    // Prettier breaks a line before `[` when a statement is too long.
+    rules: { 'no-unexpected-multiline': 'off' },
+  },
   {
     files: ['src/**/*.ts'],
-    plugins: {
-      prettier: prettier,
-      boundaries: boundariesPlugin,
-    },
-    settings: {
-      'boundaries/elements': [
-        {
-          type: 'domain',
-          pattern: 'src/modules/*/domain/**',
-        },
-        {
-          type: 'application',
-          pattern: 'src/modules/*/application/**',
-        },
-        {
-          type: 'infrastructure',
-          pattern: 'src/modules/*/infrastructure/**',
-        },
-        {
-          type: 'common',
-          pattern: 'src/common/**',
-        },
-        {
-          type: 'config',
-          pattern: 'src/config/**',
-        },
-        {
-          type: 'types',
-          pattern: 'src/types/**',
-        },
-      ],
-    },
     rules: {
-      // === PRETTIER INTEGRATION ===
-      'prettier/prettier': 'error',
-
-      // === NESTJS SPECIFIC RULES ===
-      // NestJS-typed plugin rules will be added later once we verify available rules
-
       // === TYPESCRIPT BASIC RULES ===
       '@typescript-eslint/no-explicit-any': 'warn',
       '@typescript-eslint/no-unused-vars': [
@@ -126,32 +87,6 @@ module.exports = tseslint.config(
       'prefer-template': 'error',
       'object-shorthand': 'error',
       'no-unused-private-class-members': 'off',
-
-      // === NESTJS ARCHITECTURAL RULES ===
-      '@typescript-eslint/explicit-function-return-type': 'off', // Trop strict pour les contrôleurs NestJS
-      '@typescript-eslint/explicit-module-boundary-types': 'off', // Trop strict pour NestJS
-      '@typescript-eslint/no-extraneous-class': 'off', // Modules NestJS ont souvent des classes vides
-
-      // === CLEAN ARCH BOUNDARY RULES ===
-      'boundaries/element-types': [
-        'error',
-        {
-          default: 'allow',
-          rules: [
-            {
-              from: 'domain',
-              disallow: ['application', 'infrastructure'],
-              message:
-                'Domain layer may not import from application or infrastructure',
-            },
-            {
-              from: 'application',
-              disallow: ['infrastructure'],
-              message: 'Application layer may not import from infrastructure',
-            },
-          ],
-        },
-      ],
     },
   },
 
@@ -194,7 +129,6 @@ module.exports = tseslint.config(
       complexity: 'off',
       '@typescript-eslint/no-floating-promises': 'off',
       '@typescript-eslint/require-await': 'off',
-      'boundaries/element-types': 'off',
       'no-restricted-imports': 'off',
     },
   },

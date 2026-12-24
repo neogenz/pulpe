@@ -1,4 +1,3 @@
-// swiftlint:disable file_length
 import Foundation
 @testable import Pulpe
 import Testing
@@ -234,7 +233,7 @@ struct StartupCoordinatorTests {
         }
 
         // Retry succeeds
-        let retryResult = await sut.retry(context: makeContext())
+        let retryResult = await sut.start(context: makeContext())
         if case .authenticated = retryResult {
             #expect(callCount.value == 2)
         } else {
@@ -253,122 +252,6 @@ struct StartupCoordinatorTests {
         let result = await sut.start(context: makeContext())
 
         #expect(result == .cancelled)
-    }
-
-    @Test func cancel_whileRunning_returnsCancelled() async {
-        let started = AtomicFlag()
-
-        let sut = makeCoordinator(
-            validateRegularSession: {
-                started.set()
-                // Long-running operation
-                try await Task.sleep(for: .seconds(10))
-                return nil
-            }
-        )
-
-        let task = Task {
-            await sut.start(context: makeContext())
-        }
-
-        // Wait for validation to start
-        await waitForCondition(timeout: .milliseconds(500), "validation must start") {
-            started.value
-        }
-
-        // Cancel
-        await sut.cancel()
-
-        let result = await task.value
-        #expect(result == .cancelled)
-    }
-
-    // MARK: - State Tests
-
-    @Test func state_idle_beforeStart() async {
-        let sut = makeCoordinator()
-
-        let state = await sut.state
-        #expect(state == .idle)
-    }
-
-    @Test func state_completed_afterStart() async {
-        let sut = makeCoordinator()
-
-        _ = await sut.start(context: makeContext())
-
-        let state = await sut.state
-        if case .completed(.unauthenticated) = state {
-            // Success
-        } else {
-            Issue.record("Expected completed state")
-        }
-    }
-
-    @Test func reset_clearsState() async {
-        let sut = makeCoordinator()
-
-        _ = await sut.start(context: makeContext())
-        await sut.reset()
-
-        let state = await sut.state
-        #expect(state == .idle)
-    }
-}
-
-// MARK: - StartupResult Mapping Tests
-
-@Suite(.serialized)
-struct StartupResultMappingTests {
-    private let testUser = UserInfo(id: "map-user", email: "map@pulpe.app", firstName: "Map")
-
-    @Test func authState_authenticated_needsPinSetup() {
-        let result = StartupCoordinator.StartupResult.authenticated(
-            user: testUser,
-            destination: .needsPinSetup
-        )
-        #expect(result.authState == .needsPinSetup)
-    }
-
-    @Test func authState_authenticated_needsPinEntry() {
-        let result = StartupCoordinator.StartupResult.authenticated(
-            user: testUser,
-            destination: .needsPinEntry(needsRecoveryKeyConsent: false)
-        )
-        #expect(result.authState == .needsPinEntry)
-    }
-
-    @Test func authState_authenticated_fullyAuthenticated() {
-        let result = StartupCoordinator.StartupResult.authenticated(
-            user: testUser,
-            destination: .authenticated(needsRecoveryKeyConsent: false)
-        )
-        #expect(result.authState == .authenticated)
-    }
-
-    @Test func authState_unauthenticated() {
-        let result = StartupCoordinator.StartupResult.unauthenticated
-        #expect(result.authState == .unauthenticated)
-    }
-
-    @Test func authState_networkError() {
-        let result = StartupCoordinator.StartupResult.networkError("error")
-        #expect(result.authState == .unauthenticated)
-    }
-
-    @Test func authState_biometricSessionExpired() {
-        let result = StartupCoordinator.StartupResult.biometricSessionExpired
-        #expect(result.authState == .unauthenticated)
-    }
-
-    @Test func authState_maintenance() {
-        let result = StartupCoordinator.StartupResult.maintenance
-        #expect(result.authState == .loading)
-    }
-
-    @Test func authState_timeout() {
-        let result = StartupCoordinator.StartupResult.timeout
-        #expect(result.authState == .loading)
     }
 }
 
@@ -492,25 +375,6 @@ struct StartupCoordinatorTimeoutTests {
             // Success
         } else {
             Issue.record("Expected authenticated on retry, got \(retryResult)")
-        }
-    }
-
-    @Test func state_completedTimeout_afterTimeout() async {
-        let sut = makeCoordinator(
-            validateRegularSession: {
-                try await Task.sleep(for: .seconds(10))
-                return nil
-            },
-            timeout: .milliseconds(100)
-        )
-
-        _ = await sut.start(context: makeContext())
-
-        let state = await sut.state
-        if case .completed(.timeout) = state {
-            // Success
-        } else {
-            Issue.record("Expected completed timeout state, got \(state)")
         }
     }
 

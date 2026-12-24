@@ -1,6 +1,6 @@
 # 0009 — Dual lint enforcement: ESLint boundaries + dependency-cruiser
 
-**Status:** Accepted
+**Status:** Accepted, except the ESLint half and the encryption exception, superseded by [ADR-0020](0020-class-as-injection-token.md)
 **Date:** 2026-05-08
 **Deciders:** Pulpe team
 
@@ -18,7 +18,7 @@ Both layers run, neither replaces the other:
 
 - **ESLint `eslint-plugin-boundaries`** (`backend-nest/eslint.config.js`): defines four element types (`domain`, `application`, `infrastructure`, `common`, `config`, `types`) and forbids `domain -> application|infrastructure` and `application -> infrastructure`. Plus a `no-restricted-imports` rule that bans `@nestjs/*`, `@supabase/*`, and `zod` from `domain/`. Runs on every save in the IDE and at `bun run quality`.
 
-- **`dependency-cruiser`** (`backend-nest/.dependency-cruiser.cjs`, run via `bun run lint:arch`): same layer rules at the import-graph level, plus `no-cross-module-direct` (warn) which catches direct service imports across modules. Runs in CI.
+- **`dependency-cruiser`** (`backend-nest/.dependency-cruiser.cjs`, run via `bun run lint:arch`): same layer rules at the import-graph level, plus `no-cross-module-direct` (error) which catches direct service imports across modules. Runs in CI.
 
 The ONLY permanent exception in either tool: encryption's `application/*` may import `encryption/infrastructure/crypto/*`. Documented inline in both configs and in ADR-0008.
 
@@ -41,4 +41,4 @@ The ONLY permanent exception in either tool: encryption's `application/*` may im
 
 - `backend-nest/eslint.config.js` — `boundaries/element-types` rule
 - `backend-nest/.dependency-cruiser.cjs` — full rule set + permanent carve-out
-- ADR-0001, ADR-0008
+- ADR-0001, ADR-0008, ADR-0020

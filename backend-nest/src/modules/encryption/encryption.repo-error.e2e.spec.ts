@@ -10,25 +10,20 @@ import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { ZodValidationPipe } from 'nestjs-zod';
-import { PinoLogger } from 'nestjs-pino';
+import { getLoggerToken, PinoLogger } from 'nestjs-pino';
 import { EncryptionController } from './infrastructure/http/encryption.controller';
-import { GetVaultStatusUseCase } from './application/get-vault-status.use-case';
-import { GetUserSaltUseCase } from './application/get-user-salt.use-case';
 import { ValidateUserKeyUseCase } from './application/validate-user-key.use-case';
 import { SetupRecoveryKeyUseCase } from './application/setup-recovery-key.use-case';
 import { RegenerateRecoveryKeyUseCase } from './application/regenerate-recovery-key.use-case';
-import { VerifyRecoveryKeyUseCase } from './application/verify-recovery-key.use-case';
 import { RecoverWithRecoveryKeyUseCase } from './application/recover-with-recovery-key.use-case';
 import { ChangePinUseCase } from './application/change-pin.use-case';
 import { AesGcmCryptoService } from './infrastructure/crypto/aes-gcm.crypto-service';
 import { SupabaseEncryptionKeyRepository } from './infrastructure/persistence/supabase-encryption-key.repository';
 import { SupabaseService } from '@modules/supabase/supabase.service';
 import { ENCRYPTION_KEY_REPOSITORY } from './domain/ports/encryption-key-repository.port';
-import { CacheService } from '@modules/cache/cache.service';
-import { REVOKE_AGENT_CONNECTIONS_PORT } from '@modules/mcp/domain/ports/revoke-agent-connections.port';
+import { RevokeConnectionUseCase } from '@modules/mcp/application/revoke-connection.use-case';
 import { GlobalExceptionFilter } from '@common/filters/global-exception.filter';
 import { AuthGuard } from '@common/guards/auth.guard';
-import { createInfoLoggerProvider } from '@common/logger';
 
 const VALID_HEX_KEY = 'ab'.repeat(32);
 const MOCK_USER_ID = 'user-repo-error-test-fixture';
@@ -137,7 +132,6 @@ function makeSupabaseMock(stack: SupabaseResult[]) {
   return {
     getServiceRoleClient: () => serviceRoleClient,
     createAuthenticatedClient: () => ({}),
-    getClient: () => ({}),
   } as unknown as SupabaseService;
 }
 
@@ -152,12 +146,9 @@ async function bootstrapApp(
     providers: [
       AesGcmCryptoService,
       SupabaseEncryptionKeyRepository,
-      GetVaultStatusUseCase,
-      GetUserSaltUseCase,
       ValidateUserKeyUseCase,
       SetupRecoveryKeyUseCase,
       RegenerateRecoveryKeyUseCase,
-      VerifyRecoveryKeyUseCase,
       RecoverWithRecoveryKeyUseCase,
       ChangePinUseCase,
       {
@@ -167,12 +158,8 @@ async function bootstrapApp(
       // PIN change and recovery cut the agent connections; this suite asserts
       // the repository error contract, not that revocation.
       {
-        provide: REVOKE_AGENT_CONNECTIONS_PORT,
+        provide: RevokeConnectionUseCase,
         useValue: { revokeAll: async () => undefined },
-      },
-      {
-        provide: CacheService,
-        useValue: { invalidateForUser: async () => undefined },
       },
       { provide: SupabaseService, useValue: supabaseServiceMock },
       {
@@ -190,13 +177,18 @@ async function bootstrapApp(
         useFactory: () => new GlobalExceptionFilter(mockLogger as PinoLogger),
       },
       { provide: PinoLogger, useValue: mockLogger },
+      ...[
+        AesGcmCryptoService,
+        ValidateUserKeyUseCase,
+        SetupRecoveryKeyUseCase,
+        RegenerateRecoveryKeyUseCase,
+        RecoverWithRecoveryKeyUseCase,
+        ChangePinUseCase,
+      ].map(({ name }) => ({
+        provide: getLoggerToken(name),
+        useValue: mockLogger,
+      })),
       Reflector,
-      createInfoLoggerProvider(AesGcmCryptoService.name),
-      createInfoLoggerProvider(ValidateUserKeyUseCase.name),
-      createInfoLoggerProvider(SetupRecoveryKeyUseCase.name),
-      createInfoLoggerProvider(RegenerateRecoveryKeyUseCase.name),
-      createInfoLoggerProvider(RecoverWithRecoveryKeyUseCase.name),
-      createInfoLoggerProvider(ChangePinUseCase.name),
     ],
   })
     .overrideGuard(AuthGuard)

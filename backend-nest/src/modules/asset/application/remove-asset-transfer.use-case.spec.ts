@@ -2,7 +2,7 @@ import { describe, expect, it, mock } from 'bun:test';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { AssetRepositoryPort } from '../domain/ports/asset-repository.port';
+import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import { RemoveAssetTransferUseCase } from './remove-asset-transfer.use-case';
 
 const user = { id: 'user-1' } as AuthenticatedUser;
@@ -11,7 +11,7 @@ describe('RemoveAssetTransferUseCase', () => {
   it('CA9, CA15: deletes the transfer or the creation line', async () => {
     const deleteTransfer = mock(async () => undefined);
     const useCase = new RemoveAssetTransferUseCase(
-      { deleteTransfer } as unknown as AssetRepositoryPort,
+      { deleteTransfer } as unknown as SupabaseAssetRepository,
       { info: mock(() => undefined) } as never,
     );
 
@@ -28,7 +28,7 @@ describe('RemoveAssetTransferUseCase', () => {
             id: 'other',
           });
         }),
-      } as unknown as AssetRepositoryPort,
+      } as unknown as SupabaseAssetRepository,
       { info: mock(() => undefined) } as never,
     );
 

@@ -1,7 +1,8 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { DuplicateTemplateUseCase } from './duplicate-template.use-case';
-import { BUDGET_TEMPLATE_REPOSITORY } from '../domain/ports/budget-template-repository.port';
+import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
 import { API_ERROR_CODES } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type {
@@ -69,9 +70,9 @@ describe('DuplicateTemplateUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         DuplicateTemplateUseCase,
-        { provide: BUDGET_TEMPLATE_REPOSITORY, useValue: mockRepo },
+        { provide: SupabaseBudgetTemplateRepository, useValue: mockRepo },
         {
-          provide: `INFO_LOGGER:${DuplicateTemplateUseCase.name}`,
+          provide: getLoggerToken(DuplicateTemplateUseCase.name),
           useValue: { info: () => {} },
         },
       ],

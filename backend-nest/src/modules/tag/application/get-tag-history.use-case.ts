@@ -1,15 +1,13 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
   periodFromIndex,
   periodIndex,
   type TagHistoryQuery,
 } from 'pulpe-shared';
-import {
-  TAG_REPOSITORY,
-  type TagRepositoryPort,
-} from '../domain/ports/tag-repository.port';
+import { SupabaseTagRepository } from '../infrastructure/persistence/supabase-tag.repository';
 import type {
   TagHistory,
   TagHistoryContribution,
@@ -20,9 +18,8 @@ import type {
 @Injectable()
 export class GetTagHistoryUseCase {
   constructor(
-    @Inject(TAG_REPOSITORY)
-    private readonly repo: TagRepositoryPort,
-    @InjectInfoLogger(GetTagHistoryUseCase.name)
+    private readonly repo: SupabaseTagRepository,
+    @InjectPinoLogger(GetTagHistoryUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

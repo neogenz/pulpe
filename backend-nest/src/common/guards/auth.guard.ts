@@ -5,35 +5,37 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { Request } from 'express';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { SupabaseService } from '@modules/supabase/supabase.service';
+import {
+  SupabaseService,
+  type AuthenticatedSupabaseClient,
+} from '@modules/supabase/supabase.service';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { SupabaseClient } from '@/types/supabase-helpers';
 import { SKIP_CLIENT_KEY } from '@common/decorators/skip-client-key.decorator';
-import { resolvePayDayOfMonth } from '@common/utils/pay-day';
 import { ClsService } from 'nestjs-cls';
 import {
   ENCRYPTION_PORT,
   type EncryptionPort,
-} from '@modules/encryption/encryption.tokens';
+} from '@modules/encryption/domain/ports/encryption.port';
 import { ALLOW_VAULT_BOOTSTRAP } from '@common/decorators/allow-vault-bootstrap.decorator';
-import { isAgentToken } from '@modules/mcp/infrastructure/auth/mcp-token.guard';
+import { bearerToken, resolveRequestUser } from './resolve-request-user';
+import { isAgentToken } from '@common/utils/agent-token';
 
 const SAFE_HTTP_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-interface RequestWithCache extends Request {
-  __throttlerUserCache?: AuthenticatedUser | null;
+interface AuthRequest extends Request {
   user?: AuthenticatedUser;
-  supabase?: SupabaseClient;
+  supabase?: AuthenticatedSupabaseClient;
 }
 
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
-    @InjectInfoLogger(AuthGuard.name)
+    @InjectPinoLogger(AuthGuard.name)
     private readonly logger: InfoLogger,
     private readonly supabaseService: SupabaseService,
     private readonly reflector: Reflector,
@@ -52,8 +54,8 @@ export class AuthGuard implements CanActivate {
       [context.getHandler(), context.getClass()],
     );
 
-    const request: RequestWithCache = context.switchToHttp().getRequest();
-    const accessToken = this.extractTokenFromHeader(request);
+    const request: AuthRequest = context.switchToHttp().getRequest();
+    const accessToken = bearerToken(request);
 
     if (!accessToken) {
       throw new BusinessException(ERROR_DEFINITIONS.AUTH_TOKEN_MISSING);
@@ -64,130 +66,47 @@ export class AuthGuard implements CanActivate {
       throw new BusinessException(ERROR_DEFINITIONS.AUTH_TOKEN_INVALID);
     }
 
-    if (request.__throttlerUserCache) {
-      return this.authenticateWithCache(
-        request,
-        accessToken,
-        skipClientKey,
-        allowVaultBootstrap,
-      );
+    let authenticatedUser: AuthenticatedUser;
+    let supabase: AuthenticatedSupabaseClient;
+    try {
+      supabase = this.supabaseService.createAuthenticatedClient(accessToken);
+      const resolved = await resolveRequestUser(request, this.supabaseService);
+
+      if (resolved.status === 'invalid') {
+        throw new BusinessException(ERROR_DEFINITIONS.AUTH_TOKEN_INVALID);
+      }
+      if (resolved.status === 'blocked') {
+        throw new BusinessException(ERROR_DEFINITIONS.USER_ACCOUNT_BLOCKED);
+      }
+
+      const clientKey = this.#resolveClientKey(request, skipClientKey);
+      authenticatedUser = { ...resolved.user, clientKey };
+    } catch (error) {
+      if (error instanceof BusinessException) {
+        throw error;
+      }
+      throw new BusinessException(ERROR_DEFINITIONS.AUTH_UNAUTHORIZED);
     }
 
-    return this.authenticateWithSupabase(
+    return this.#finishAuthentication(
       request,
-      accessToken,
+      authenticatedUser,
+      supabase,
       skipClientKey,
       allowVaultBootstrap,
     );
   }
 
-  private async authenticateWithCache(
-    request: RequestWithCache,
-    accessToken: string,
-    skipClientKey: boolean,
-    allowVaultBootstrap: boolean,
-  ): Promise<boolean> {
-    try {
-      const cachedUser = request.__throttlerUserCache;
-      if (!cachedUser?.id) {
-        throw new BusinessException(ERROR_DEFINITIONS.AUTH_UNAUTHORIZED);
-      }
-
-      const supabase =
-        this.supabaseService.createAuthenticatedClient(accessToken);
-
-      this.logger.debug(
-        { userId: cachedUser.id },
-        'Reusing cached user from throttler guard',
-      );
-
-      const clientKey = this.#resolveClientKey(request, skipClientKey);
-      const authenticatedUser = { ...cachedUser, accessToken, clientKey };
-      return this.#finishAuthentication(
-        request,
-        authenticatedUser,
-        supabase,
-        skipClientKey,
-        allowVaultBootstrap,
-      );
-    } catch (error) {
-      if (error instanceof BusinessException) {
-        throw error;
-      }
-      throw new BusinessException(ERROR_DEFINITIONS.AUTH_UNAUTHORIZED);
-    }
-  }
-
-  private async authenticateWithSupabase(
-    request: RequestWithCache,
-    accessToken: string,
-    skipClientKey: boolean,
-    allowVaultBootstrap: boolean,
-  ): Promise<boolean> {
-    try {
-      const supabase =
-        this.supabaseService.createAuthenticatedClient(accessToken);
-
-      const {
-        data: { user },
-        error: userError,
-      } = await supabase.auth.getUser();
-
-      if (userError || !user) {
-        throw new BusinessException(ERROR_DEFINITIONS.AUTH_TOKEN_INVALID);
-      }
-
-      if (user.app_metadata?.scheduledDeletionAt) {
-        throw new BusinessException(ERROR_DEFINITIONS.USER_ACCOUNT_BLOCKED);
-      }
-
-      const clientKey = this.#resolveClientKey(request, skipClientKey);
-
-      const authenticatedUser: AuthenticatedUser = {
-        id: user.id,
-        email: user.email!,
-        firstName: user.user_metadata?.firstName,
-        lastName: user.user_metadata?.lastName,
-        accessToken,
-        clientKey,
-        payDayOfMonth: resolvePayDayOfMonth(user.user_metadata),
-      };
-
-      return this.#finishAuthentication(
-        request,
-        authenticatedUser,
-        supabase,
-        skipClientKey,
-        allowVaultBootstrap,
-      );
-    } catch (error) {
-      if (error instanceof BusinessException) {
-        throw error;
-      }
-      throw new BusinessException(ERROR_DEFINITIONS.AUTH_UNAUTHORIZED);
-    }
-  }
-
-  private extractTokenFromHeader(request: {
-    headers?: { authorization?: string };
-  }): string | undefined {
-    const authHeader = request.headers?.authorization;
-    if (!authHeader) return undefined;
-
-    const [type, token] = authHeader.split(' ') ?? [];
-    return type === 'Bearer' ? token : undefined;
-  }
-
-  #resolveClientKey(request: RequestWithCache, skipClientKey: boolean): Buffer {
+  #resolveClientKey(request: AuthRequest, skipClientKey: boolean): Buffer {
     return skipClientKey
       ? Buffer.alloc(32, 0)
       : this.#extractClientKey(request);
   }
 
   async #finishAuthentication(
-    request: RequestWithCache,
+    request: AuthRequest,
     user: AuthenticatedUser,
-    supabase: SupabaseClient,
+    supabase: AuthenticatedSupabaseClient,
     skipClientKey: boolean,
     allowVaultBootstrap: boolean,
   ): Promise<boolean> {
@@ -213,7 +132,7 @@ export class AuthGuard implements CanActivate {
     return true;
   }
 
-  #extractClientKey(request: RequestWithCache): Buffer {
+  #extractClientKey(request: AuthRequest): Buffer {
     const clientKeyHex = request.headers?.['x-client-key'] as
       | string
       | undefined;

@@ -1,28 +1,22 @@
 import { Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import { SupabaseService } from '@modules/supabase/supabase.service';
+import { accountCurrency } from '@common/utils/account-currency';
 import {
   fetchSideAccounts,
   type NamedSideAccount,
 } from '@common/utils/side-accounts';
-import {
-  type SupportedCurrency,
-  payDayOfMonthSchema,
-  supportedCurrencySchema,
-  supportedLocaleSchema,
-} from 'pulpe-shared';
+import { payDayOfMonthSchema, supportedLocaleSchema } from 'pulpe-shared';
 import type {
   UpdateUserProfileInput,
   UpdateUserSettingsInput,
   UserProfile,
   UserSettings,
 } from '../../domain/user.entity';
-import type { UserRepositoryPort } from '../../domain/ports/user-repository.port';
-
-const DEFAULT_CURRENCY: SupportedCurrency = 'CHF';
 
 interface SupabaseUserMetadata {
   firstName?: string;
@@ -41,12 +35,17 @@ interface SupabaseUserShape {
   user_metadata?: SupabaseUserMetadata;
 }
 
+/**
+ * Reads, and locale writes, use the caller's JWT-scoped client and owner-only
+ * RLS. Profile, budget settings and deletion scheduling write with the service
+ * role, keyed by the authenticated user's id.
+ */
 @Injectable()
-export class SupabaseUserRepository implements UserRepositoryPort {
+export class SupabaseUserRepository {
   constructor(
     private readonly authenticatedProvider: AuthenticatedSupabaseProvider,
     private readonly supabaseService: SupabaseService,
-    @InjectInfoLogger(SupabaseUserRepository.name)
+    @InjectPinoLogger(SupabaseUserRepository.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -92,6 +91,10 @@ export class SupabaseUserRepository implements UserRepositoryPort {
     return this.#toUserSettings(user.user_metadata, locale, defaultAccountId);
   }
 
+  /**
+   * The caller's default account, read from its own table without calling
+   * Supabase Auth: every create of a movement may need it.
+   */
   async findDefaultAccountId(): Promise<string | null> {
     const { data, error } = await this.authenticatedProvider.client
       .from('user_default_account')
@@ -110,6 +113,7 @@ export class SupabaseUserRepository implements UserRepositoryPort {
     return data?.asset_id ?? null;
   }
 
+  /** Every account of the caller, archived ones included, with its side. */
   async findSideAccounts(): Promise<NamedSideAccount[]> {
     try {
       return await fetchSideAccounts(
@@ -127,8 +131,8 @@ export class SupabaseUserRepository implements UserRepositoryPort {
   }
 
   /**
-   * Legacy budget settings still use user_metadata. Locale is application
-   * data and is upserted through the JWT-scoped client with owner-only RLS.
+   * Pay day and currency live in user_metadata. Locale is application data and
+   * is upserted through the JWT-scoped client with owner-only RLS.
    */
   async updateSettings(
     userId: string,
@@ -151,7 +155,7 @@ export class SupabaseUserRepository implements UserRepositoryPort {
       patch.currency !== undefined ||
       patch.showCurrencySelector !== undefined
     ) {
-      updatedMetadata = await this.#updateLegacySettings(
+      updatedMetadata = await this.#updateMetadataSettings(
         userId,
         currentMetadata,
         patch,
@@ -238,7 +242,7 @@ export class SupabaseUserRepository implements UserRepositoryPort {
     return assetId;
   }
 
-  async #updateLegacySettings(
+  async #updateMetadataSettings(
     userId: string,
     current: SupabaseUserMetadata,
     patch: UpdateUserSettingsInput,
@@ -271,7 +275,8 @@ export class SupabaseUserRepository implements UserRepositoryPort {
 
   /**
    * Schedule deletion via the service-role admin API. Idempotent: if the user
-   * already has `scheduledDeletionAt`, returns it without writing.
+   * already has `scheduledDeletionAt`, returns it without writing. The returned
+   * flag tells whether a write occurred.
    */
   async scheduleDeletion(
     userId: string,
@@ -410,22 +415,9 @@ export class SupabaseUserRepository implements UserRepositoryPort {
       ? (parsedPayDay.data ?? null)
       : null;
 
-    const rawCurrency = metadata?.currency;
-    const parsedCurrency = supportedCurrencySchema.safeParse(rawCurrency);
-    const currency = parsedCurrency.success
-      ? parsedCurrency.data
-      : DEFAULT_CURRENCY;
-
-    if (!parsedCurrency.success && rawCurrency !== undefined) {
-      this.logger.warn(
-        { rawCurrency },
-        'Invalid currency in user_metadata, falling back to default',
-      );
-    }
-
     return {
       payDayOfMonth,
-      currency,
+      currency: accountCurrency(metadata?.currency, this.logger),
       showCurrencySelector: metadata?.showCurrencySelector === true,
       ...(locale !== undefined && { locale }),
       defaultAccountId,

@@ -1,10 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { SupportedCurrency } from 'pulpe-shared';
 import { CurrencyService } from '@modules/currency/currency.service';
-import {
-  USER_REPOSITORY,
-  type UserRepositoryPort,
-} from '@modules/user/domain/ports/user-repository.port';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 
 /**
  * A full conversion, or targetCurrency alone to clear previous source metadata
@@ -22,8 +19,7 @@ export interface AgentAmount {
 export class ResolveCurrencyUseCase {
   constructor(
     private readonly currency: CurrencyService,
-    @Inject(USER_REPOSITORY)
-    private readonly users: UserRepositoryPort,
+    private readonly users: SupabaseUserRepository,
   ) {}
 
   /**

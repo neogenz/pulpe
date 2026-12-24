@@ -1,11 +1,11 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { CacheService } from '@modules/cache/cache.service';
-import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
+import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { DeleteSavingsWithdrawalUseCase } from './delete-savings-withdrawal.use-case';
-import { BUDGET_LINE_REPOSITORY } from '../domain/ports/budget-line-repository.port';
 import type { BudgetLine } from '../domain/budget-line.entity';
 
 const mockUser: AuthenticatedUser = {
@@ -61,7 +61,6 @@ describe('DeleteSavingsWithdrawalUseCase', () => {
     deleteSavingsWithdrawalGroup: ReturnType<typeof jest.fn>;
   };
   let mockBudget: { recalculate: ReturnType<typeof jest.fn> };
-  let mockCache: { invalidateForUser: ReturnType<typeof jest.fn> };
 
   beforeEach(async () => {
     mockRepo = {
@@ -71,16 +70,14 @@ describe('DeleteSavingsWithdrawalUseCase', () => {
       deleteSavingsWithdrawalGroup: jest.fn().mockResolvedValue(undefined),
     };
     mockBudget = { recalculate: jest.fn().mockResolvedValue(undefined) };
-    mockCache = { invalidateForUser: jest.fn().mockResolvedValue(undefined) };
 
     const module = await Test.createTestingModule({
       providers: [
         DeleteSavingsWithdrawalUseCase,
-        { provide: BUDGET_LINE_REPOSITORY, useValue: mockRepo },
-        { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudget },
-        { provide: CacheService, useValue: mockCache },
+        { provide: SupabaseBudgetLineRepository, useValue: mockRepo },
+        { provide: RecalculateBudgetBalancesUseCase, useValue: mockBudget },
         {
-          provide: `INFO_LOGGER:${DeleteSavingsWithdrawalUseCase.name}`,
+          provide: getLoggerToken(DeleteSavingsWithdrawalUseCase.name),
           useValue: {
             error: () => {},
             warn: () => {},
@@ -105,7 +102,6 @@ describe('DeleteSavingsWithdrawalUseCase', () => {
     expect(mockBudget.recalculate).toHaveBeenCalledTimes(2);
     expect(mockBudget.recalculate).toHaveBeenCalledWith('budget-july');
     expect(mockBudget.recalculate).toHaveBeenCalledWith('budget-august');
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
 
   it('should delete only the saving and recalculate only its budget for scope repayment', async () => {
@@ -144,7 +140,6 @@ describe('DeleteSavingsWithdrawalUseCase', () => {
       'repayment',
     );
     expect(mockBudget.recalculate).not.toHaveBeenCalled();
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
 
   it('should expose a partial failure when recalculation fails after the delete committed', async () => {
@@ -161,6 +156,5 @@ describe('DeleteSavingsWithdrawalUseCase', () => {
       );
       expect(businessError.loggingContext.partialFailure).toBe(true);
     }
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
 });

@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { beforeEach, describe, expect, it, jest } from 'bun:test';
 import { Buffer } from 'node:buffer';
 import { Test } from '@nestjs/testing';
@@ -10,10 +11,10 @@ import {
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { BUDGET_LINE_SPREAD_PORT } from '@modules/budget-line/domain/ports/budget-line-spread.port';
-import { BUDGET_TEMPLATE_REPOSITORY } from '@modules/budget-template/domain/ports/budget-template-repository.port';
-import { TEMPLATE_LINE_PROPAGATION_PORT } from '@modules/budget-template/domain/ports/template-line-propagation.port';
-import { SAVINGS_GOAL_REPOSITORY } from '../domain/ports/savings-goal-repository.port';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import { CreateBudgetLineSpreadUseCase } from '@modules/budget-line/application/create-budget-line-spread.use-case';
+import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
+import { BulkTemplateLineOperationsUseCase } from '@modules/budget-template/application/bulk-template-line-operations.use-case';
 import { CreateSavingsGoalUseCase } from './create-savings-goal.use-case';
 
 const GOAL_ID = 'b3f1c0de-0000-4000-8000-000000000001';
@@ -65,7 +66,7 @@ describe('CreateSavingsGoalUseCase — contribution plans', () => {
   };
   let spread: { fanOut: ReturnType<typeof jest.fn> };
   let templateRepo: { findDefaultTemplateId: ReturnType<typeof jest.fn> };
-  let propagation: { createLineAndPropagate: ReturnType<typeof jest.fn> };
+  let bulkTemplateLines: { execute: ReturnType<typeof jest.fn> };
   let logger: {
     info: ReturnType<typeof jest.fn>;
     warn: ReturnType<typeof jest.fn>;
@@ -75,12 +76,15 @@ describe('CreateSavingsGoalUseCase — contribution plans', () => {
     const module = await Test.createTestingModule({
       providers: [
         CreateSavingsGoalUseCase,
-        { provide: SAVINGS_GOAL_REPOSITORY, useValue: repo },
-        { provide: BUDGET_LINE_SPREAD_PORT, useValue: spread },
-        { provide: BUDGET_TEMPLATE_REPOSITORY, useValue: templateRepo },
-        { provide: TEMPLATE_LINE_PROPAGATION_PORT, useValue: propagation },
+        { provide: SupabaseSavingsGoalRepository, useValue: repo },
+        { provide: CreateBudgetLineSpreadUseCase, useValue: spread },
+        { provide: SupabaseBudgetTemplateRepository, useValue: templateRepo },
         {
-          provide: `INFO_LOGGER:${CreateSavingsGoalUseCase.name}`,
+          provide: BulkTemplateLineOperationsUseCase,
+          useValue: bulkTemplateLines,
+        },
+        {
+          provide: getLoggerToken(CreateSavingsGoalUseCase.name),
           useValue: logger,
         },
       ],
@@ -131,8 +135,10 @@ describe('CreateSavingsGoalUseCase — contribution plans', () => {
     templateRepo = {
       findDefaultTemplateId: jest.fn().mockResolvedValue('template-1'),
     };
-    propagation = {
-      createLineAndPropagate: jest.fn().mockResolvedValue({ id: 'line-1' }),
+    bulkTemplateLines = {
+      execute: jest
+        .fn()
+        .mockResolvedValue({ createdLines: [{ id: 'line-1' }] }),
     };
     logger = { info: jest.fn(), warn: jest.fn() };
     await buildUseCase();
@@ -286,23 +292,54 @@ describe('CreateSavingsGoalUseCase — contribution plans', () => {
 
     expect(repo.findMaterializedPeriods).not.toHaveBeenCalled();
     expect(spread.fanOut).not.toHaveBeenCalled();
-    expect(propagation.createLineAndPropagate).toHaveBeenCalledWith({
-      templateId: 'template-1',
+    expect(bulkTemplateLines.execute).toHaveBeenCalledWith(
+      'template-1',
+      {
+        create: [
+          {
+            name: 'Matelas',
+            amount: 250,
+            kind: 'saving',
+            recurrence: 'fixed',
+            description: '',
+            savingsGoalId: GOAL_ID,
+          },
+        ],
+        update: [],
+        delete: [],
+        propagateToBudgets: true,
+      },
+      user,
+    );
+  });
+
+  it('keeps an undated goal and warns when the template line was not created', async () => {
+    bulkTemplateLines.execute.mockResolvedValue({ createdLines: [] });
+    repo.insert.mockResolvedValue({
+      ...goalWithTargetDate('2099-01-01'),
+      targetDate: null,
+    });
+
+    const result = await useCase.execute(
+      { name: 'Matelas', status: 'ACTIVE', monthlyContribution: 250 },
+      user,
+    );
+
+    expect(result.id).toBe(GOAL_ID);
+    expect(logger.warn.mock.calls[0][0].err.loggingContext).toEqual({
+      operation: 'templateLinePropagation.createLineAndPropagate',
       userId: user.id,
-      payDayOfMonth: user.payDayOfMonth,
-      name: 'Matelas',
-      amount: 250,
-      kind: 'saving',
-      recurrence: 'fixed',
+      templateId: 'template-1',
       savingsGoalId: GOAL_ID,
     });
+    expect(logger.info.mock.calls[0][0].baselineCreated).toBe(false);
   });
 
   it('keeps dated monthly contributions on bounded one-off forecasts', async () => {
     await createGoal(dayOfPeriod(periodAtOffset(2), 15), 692.5);
 
     expect(spread.fanOut).toHaveBeenCalledTimes(1);
-    expect(propagation.createLineAndPropagate).not.toHaveBeenCalled();
+    expect(bulkTemplateLines.execute).not.toHaveBeenCalled();
     expect(templateRepo.findDefaultTemplateId).not.toHaveBeenCalled();
   });
 
@@ -324,7 +361,7 @@ describe('CreateSavingsGoalUseCase — contribution plans', () => {
     );
 
     expect(result.id).toBe(GOAL_ID);
-    expect(propagation.createLineAndPropagate).not.toHaveBeenCalled();
+    expect(bulkTemplateLines.execute).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledTimes(1);
   });
 

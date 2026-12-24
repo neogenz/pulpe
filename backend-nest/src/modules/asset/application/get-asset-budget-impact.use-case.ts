@@ -1,31 +1,24 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   type AssetBudgetImpact,
   getBudgetPeriodForDate,
   parseIsoDateLocal,
 } from 'pulpe-shared';
 import { formatBusinessCalendarDate } from '@common/utils/business-calendar-date';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import {
-  BUDGET_AVAILABLE_PREVIEW_PORT,
-  type BudgetAvailablePreviewPort,
-} from '@modules/budget/domain/ports/budget-available-preview.port';
-import {
-  ASSET_REPOSITORY,
-  type AssetRepositoryPort,
-} from '../domain/ports/asset-repository.port';
+import { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 
 @Injectable()
 export class GetAssetBudgetImpactUseCase {
   constructor(
-    @Inject(ASSET_REPOSITORY)
-    private readonly repo: AssetRepositoryPort,
-    @Inject(BUDGET_AVAILABLE_PREVIEW_PORT)
-    private readonly preview: BudgetAvailablePreviewPort,
-    @InjectInfoLogger(GetAssetBudgetImpactUseCase.name)
+    private readonly repo: SupabaseAssetRepository,
+    private readonly preview: RecalculateBudgetBalancesUseCase,
+    @InjectPinoLogger(GetAssetBudgetImpactUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -75,7 +68,6 @@ export class GetAssetBudgetImpactUseCase {
     const available = await this.preview.previewAvailable({
       userId: user.id,
       ...currentMonth,
-      payDayOfMonth: user.payDayOfMonth ?? 1,
       budgetIds: [...new Set(movements.map((movement) => movement.budgetId))],
       sideAccounts: assets.map((candidate) =>
         candidate.id === id ? { ...candidate, separatedFromBudget } : candidate,

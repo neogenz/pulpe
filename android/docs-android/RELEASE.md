@@ -1,9 +1,8 @@
 # Releasing Pulpe on Android
 
-The Expo project is linked. PR #608 has produced both a successful EAS preview
-APK and a successful GitHub Maestro smoke run. Play signing, submission and OTA
-still need their first successful run, so keep treating those sections as a
-checklist rather than a description of a finished release pipeline.
+Play signing, submission and the closed Alpha test run through
+`android-distribute.yml`. An over-the-air update still needs its first successful
+run, so treat that section as a checklist.
 
 ## What must exist before any of this runs
 
@@ -274,11 +273,6 @@ credentials when the job status alone is insufficient.
 Run five consecutive green pull-request checks before making the Maestro smoke
 status required in branch protection.
 
-PR #608 established the original login and pointing smoke on GitHub. The i18n
-integration adds `i18n.yaml` to that composition. `onboarding.yaml` remains
-manual because it registers a real account; run it with a disposable address
-before promoting the first Play build.
-
 Every release candidate must be generated after the `expo-localization` plugin
 has declared `fr`, `en`, `de` and `it` in `app.json`; changing that list requires
 a new binary, not an OTA update. Before promotion, run the composed smoke on a
@@ -363,17 +357,10 @@ image installed.
 
 ## Release notes
 
-`GET /whats-new/android` exists and works, and the app asks it once per
-upgrade. It answers with nothing today: every entry in
-`landing/data/releases.json` is tagged `["web", "ios"]` or narrower, and the
-Android feed only returns entries whose `platforms` include `android`.
-
-So the first Android release has one extra step the iOS ones do not: add
-`"android"` to the `platforms` array of that release in
-`landing/data/releases.json`, and mirror it into
-`backend-nest/src/modules/whats-new/domain/releases-data.ts`, which is the
-checked-in copy the deployed backend actually reads. Miss it and the sheet
-simply never appears — no error, no log, nothing to notice.
+After an update, the app asks `GET /whats-new/android` once for the notes to show.
+The backend answers with the items of `landing/data/releases.json` whose `inApp`
+lists `"android"`; the release skill picks them. Without any, the sheet simply
+never appears: no error, no log, nothing to notice.
 
 Android reads `version` (the repo version, which the bundle ships verbatim)
 where iOS reads `iosVersion`, so no separate Android numbering is needed.

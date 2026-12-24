@@ -147,11 +147,73 @@ struct StepGuide<Scene: View>: View {
     }
 }
 
-/// The timing a guide's scenes share: every element reaches its end state on its own beat.
+/// Where a guide was opened from, sent with every guide event: by itself, or from a help button.
+enum StepGuideSource: String, Identifiable {
+    case auto, help
+
+    var id: String { rawValue }
+}
+
+/// How one opening of a guide ended, and the events that tell it.
+/// Contract in `ANALYTICS_EVENTS` (shared/src/feature-flags.ts).
+protocol StepGuideOutcome {
+    static var viewedEvent: AnalyticsEvent { get }
+    var event: AnalyticsEvent { get }
+    /// What the end event carries besides `source`: never an amount or an account name.
+    var details: [String: Any] { get }
+}
+
+extension StepGuideOutcome {
+    var details: [String: Any] { [:] }
+}
+
+/// One opening of a guide: emits `viewed` when it opens and exactly one end event, whichever of the
+/// final button and the view's disappearance reports first. `send` is the seam a test replaces.
+@MainActor
+struct StepGuideSession<Outcome: StepGuideOutcome> {
+    let source: StepGuideSource
+    var send: @MainActor (AnalyticsEvent, [String: Any]) -> Void = {
+        AnalyticsService.shared.capture($0, properties: $1)
+    }
+    private(set) var hasFinished = false
+
+    func open() {
+        send(Outcome.viewedEvent, ["source": source.rawValue])
+    }
+
+    /// `true` only for the first call of the opening.
+    mutating func finish(_ outcome: Outcome) -> Bool {
+        guard !hasFinished else { return false }
+        hasFinished = true
+        send(outcome.event, outcome.details.merging(["source": source.rawValue]) { $1 })
+        return true
+    }
+}
+
+/// The timing a guide's scenes share: one flag flips on appear, then every element reaches its end
+/// state on its own beat. Reduce Motion shows the end state at once.
 protocol StepGuideTimeline {
+    var isPlaying: Bool { get }
+    var reduceMotion: Bool { get }
+    /// The last element of each scene enters on this beat, by step.
+    static var lastBeats: [Double] { get }
+
     /// `true` once an element should show its end state.
     var isSettled: Bool { get }
     func animation(at beat: Double) -> SwiftUI.Animation
+}
+
+extension StepGuideTimeline {
+    static func sceneDuration(step: Int) -> TimeInterval {
+        StepGuideNavigation.sceneDuration(lastBeat: lastBeats[step])
+    }
+
+    var isSettled: Bool { isPlaying || reduceMotion }
+
+    func animation(at beat: Double) -> SwiftUI.Animation {
+        if reduceMotion { return .easeOut(duration: DesignTokens.Animation.fast) }
+        return DesignTokens.Animation.entranceSpring.delay(beat * DesignTokens.Animation.quickSnap)
+    }
 }
 
 extension View {

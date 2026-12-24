@@ -50,3 +50,4 @@ Use cases inject only the repository port; they no longer inject `ENCRYPTION_POR
 
 - `backend-nest/src/modules/budget-line/infrastructure/persistence/supabase-budget-line.repository.ts`
 - ADR-0008 (encryption decomposition), ADR-0009 (lint enforcement removed the carve-out)
+- ADR-0020 (the repository class is its own injection token)

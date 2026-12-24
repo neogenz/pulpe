@@ -3,7 +3,6 @@ import {
   budgetLinePostponeResponseSchema,
   budgetLineResponseSchema,
   budgetLineUpdateSchema,
-  type BudgetLine,
   type BudgetLineCreate,
   type BudgetLineUpdate,
 } from "pulpe-shared";
@@ -11,26 +10,26 @@ import {
 import { api } from "@/core/api/api";
 import { ENDPOINTS } from "@/core/api/endpoints";
 
-export function createBudgetLine(
-  payload: BudgetLineCreate,
-): Promise<BudgetLine> {
-  return api
-    .post<
-      { data: BudgetLine },
-      BudgetLineCreate
-    >(ENDPOINTS.budgetLines, payload, budgetLineResponseSchema, budgetLineCreateSchema)
-    .then((response) => response.data);
+export async function createBudgetLine(payload: BudgetLineCreate) {
+  return (
+    await api.post(
+      ENDPOINTS.budgetLines,
+      payload,
+      budgetLineResponseSchema,
+      budgetLineCreateSchema,
+    )
+  ).data;
 }
 
-export function updateBudgetLine(
-  payload: BudgetLineUpdate,
-): Promise<BudgetLine> {
-  return api
-    .patch<
-      { data: BudgetLine },
-      BudgetLineUpdate
-    >(ENDPOINTS.budgetLine(payload.id), payload, budgetLineResponseSchema, budgetLineUpdateSchema)
-    .then((response) => response.data);
+export async function updateBudgetLine(payload: BudgetLineUpdate) {
+  return (
+    await api.patch(
+      ENDPOINTS.budgetLine(payload.id),
+      payload,
+      budgetLineResponseSchema,
+      budgetLineUpdateSchema,
+    )
+  ).data;
 }
 
 export function deleteBudgetLine(budgetLineId: string): Promise<void> {

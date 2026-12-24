@@ -1,13 +1,10 @@
 import { describe, it, expect, beforeEach } from 'bun:test';
+import type { Transaction } from '@modules/transaction/domain/transaction.entity';
+import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
 import { BudgetMapper } from './budget.mapper';
-import type {
-  Budget,
-  BudgetLineDecrypted,
-  BudgetWithDetails,
-  TransactionDecrypted,
-} from '../../domain/budget.entity';
+import type { Budget, BudgetWithDetails } from '../../domain/budget.entity';
 
-const baseLine: BudgetLineDecrypted = {
+const baseLine: BudgetLine = {
   id: 'line-1',
   budgetId: 'budget-1',
   templateLineId: null,
@@ -33,7 +30,7 @@ const baseLine: BudgetLineDecrypted = {
   updatedAt: '2026-01-01T00:00:00Z',
 };
 
-const baseTransaction: TransactionDecrypted = {
+const baseTransaction: Transaction = {
   id: 'tx-1',
   budgetId: 'budget-1',
   budgetLineId: null,
@@ -76,7 +73,7 @@ describe('BudgetMapper spreadGroupId', () => {
 
   describe('toBudgetLineApi', () => {
     it('carries a non-null spreadGroupId through to the API DTO', () => {
-      const entity: BudgetLineDecrypted = {
+      const entity: BudgetLine = {
         ...baseLine,
         spreadGroupId: 'a3f1c2d4-5e6f-4a7b-8c9d-0e1f2a3b4c5d',
         savingsWithdrawalGroupId: null,
@@ -168,7 +165,7 @@ describe('BudgetMapper sourceSavingsGoal (PUL-329)', () => {
 
   describe('toTransactionApi', () => {
     it('carries sourceSavingsGoalId and sourceSavingsGoalName through to the API DTO', () => {
-      const entity: TransactionDecrypted = {
+      const entity: Transaction = {
         ...baseTransaction,
         sourceSavingsGoalId: 'goal-1',
         sourceSavingsGoalName: 'Vacances',

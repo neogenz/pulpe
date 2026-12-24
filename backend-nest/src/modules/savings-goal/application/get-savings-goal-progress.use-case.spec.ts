@@ -1,9 +1,10 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { Buffer } from 'node:buffer';
 import { GetSavingsGoalProgressUseCase } from './get-savings-goal-progress.use-case';
-import { SAVINGS_GOAL_REPOSITORY } from '../domain/ports/savings-goal-repository.port';
-import { BUDGET_TEMPLATE_REPOSITORY } from '@modules/budget-template/domain/ports/budget-template-repository.port';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
 import type { SavingsPlanTimelineMonth } from 'pulpe-shared';
 import type { SavingsGoal } from '../domain/savings-goal.entity';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
@@ -64,10 +65,13 @@ describe('GetSavingsGoalProgressUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         GetSavingsGoalProgressUseCase,
-        { provide: SAVINGS_GOAL_REPOSITORY, useValue: mockRepo },
-        { provide: BUDGET_TEMPLATE_REPOSITORY, useValue: mockTemplateRepo },
+        { provide: SupabaseSavingsGoalRepository, useValue: mockRepo },
         {
-          provide: `INFO_LOGGER:${GetSavingsGoalProgressUseCase.name}`,
+          provide: SupabaseBudgetTemplateRepository,
+          useValue: mockTemplateRepo,
+        },
+        {
+          provide: getLoggerToken(GetSavingsGoalProgressUseCase.name),
           useValue: {
             info: () => {},
             debug: () => {},

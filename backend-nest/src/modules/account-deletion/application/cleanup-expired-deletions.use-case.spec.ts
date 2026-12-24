@@ -1,11 +1,10 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, mock } from 'bun:test';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { ACCOUNT_DELETION_REPOSITORY } from '../domain/ports/account-deletion-repository.port';
-import { POSTHOG_PERSON_DELETION_PORT } from '../domain/ports/posthog-person-deletion.port';
-import {
-  LINEAR_ISSUE_DELETION_PORT,
-  type LinearIssueReference,
-} from '../domain/ports/linear-issue-deletion.port';
+import { SupabaseAccountDeletionRepository } from '../infrastructure/persistence/supabase-account-deletion.repository';
+import { HttpPostHogPersonDeletionAdapter } from '../infrastructure/posthog/http-posthog-person-deletion.adapter';
+import { HttpLinearIssueDeletionAdapter } from '../infrastructure/linear/http-linear-issue-deletion.adapter';
+import type { LinearIssueReference } from '../domain/account-deletion.entity';
 import { CleanupExpiredDeletionsUseCase } from './cleanup-expired-deletions.use-case';
 
 const findLogCall = (calls: unknown[][], op: string): unknown[] | undefined =>
@@ -59,11 +58,11 @@ describe('CleanupExpiredDeletionsUseCase', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         CleanupExpiredDeletionsUseCase,
-        { provide: ACCOUNT_DELETION_REPOSITORY, useValue: mockRepo },
-        { provide: POSTHOG_PERSON_DELETION_PORT, useValue: mockPosthog },
-        { provide: LINEAR_ISSUE_DELETION_PORT, useValue: mockLinear },
+        { provide: SupabaseAccountDeletionRepository, useValue: mockRepo },
+        { provide: HttpPostHogPersonDeletionAdapter, useValue: mockPosthog },
+        { provide: HttpLinearIssueDeletionAdapter, useValue: mockLinear },
         {
-          provide: `INFO_LOGGER:${CleanupExpiredDeletionsUseCase.name}`,
+          provide: getLoggerToken(CleanupExpiredDeletionsUseCase.name),
           useValue: mockLogger,
         },
       ],
@@ -266,7 +265,7 @@ describe('CleanupExpiredDeletionsUseCase', () => {
       expect(posthogFailedWarn).toBeUndefined();
     });
 
-    it('counts Supabase deletion as fulfilled even when PostHog port unexpectedly throws', async () => {
+    it('counts Supabase deletion as fulfilled even when the PostHog adapter unexpectedly throws', async () => {
       mockRepo.listExpiredScheduledUsers = mock(async () => [
         { id: 'user-1', email: 'a@example.com' },
       ]);

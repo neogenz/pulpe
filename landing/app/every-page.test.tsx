@@ -64,15 +64,31 @@ const pages = await renderEveryPage();
 
 describe("every landing page", () => {
   it("renders every page of the sitemap", () => {
-    assert.ok(pages.length >= sitemap().length, `${pages.length} pages`);
+    assert.equal(pages.length, sitemap().length);
   });
 
   it("lets the keyboard skip the header", () => {
     for (const { name, html } of pages) {
       assert.match(html, /<a href="#main-content"[\s\S]*?<header/, name);
+      // Visible to keyboard users only: `focus:` would also show it on a click.
+      const skip =
+        /<a href="#main-content" class="([^"]*)"/.exec(html)?.[1] ?? "";
+      assert.match(skip, /focus-visible:not-sr-only/, name);
+      assert.doesNotMatch(skip, /(?:^| )focus:/, name);
       const main = /<main\b[^>]*>/.exec(html)?.[0] ?? "";
       assert.match(main, / id="main-content"/, name);
       assert.match(main, / tabindex="-1"/, name);
+    }
+  });
+
+  it("keeps guides copy free of em and en dashes", () => {
+    const guides = pages.filter(({ name }) =>
+      /conseils-budget|budget-ratgeber|guida-budget/.test(name),
+    );
+    assert.ok(guides.length >= 20, `${guides.length} guide pages`);
+    for (const { name, html } of guides) {
+      // A dash alone in a table cell means "no value", it is not prose.
+      assert.doesNotMatch(html.replaceAll("<td>—</td>", ""), /—|–/, name);
     }
   });
 

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import type { Dictionary } from "@/content/dictionary";
+import { type Dictionary, getDictionary } from "@/content/dictionary";
 import { DEFAULT_LOCALE, type Locale } from "./i18n";
 import {
   alternatesFor,
@@ -30,7 +30,7 @@ export const APP_ICONS = {
  * d'origine : cette URL circule déjà dans des partages, et la renommer
  * remplacerait la vignette de chacun d'eux par un carré vide.
  *
- * `scripts/generate-og-image.ts` écrit ces fichiers ; le nom vient d'ici pour
+ * `scripts/generate-og-image.tsx` écrit ces fichiers ; le nom vient d'ici pour
  * que la balise et le PNG ne puissent pas désigner deux choses différentes.
  */
 export function socialPreviewFile(locale: Locale): string {
@@ -107,6 +107,42 @@ export function rootMetadata(
       images: socialImages(locale, site.socialImageAlt),
     },
     icons: APP_ICONS,
+  };
+}
+
+/**
+ * Metadata of a page that speaks for itself: its own title and description,
+ * shared under the same pair on Open Graph and X.
+ */
+export async function pageMetadata({
+  locale,
+  title,
+  description,
+  alternates,
+  type = "website",
+  alternateLocale,
+}: {
+  locale: Locale;
+  title: string;
+  description: string;
+  alternates: { canonical: string; languages?: Record<string, string> };
+  type?: "article" | "website";
+  alternateLocale?: string[];
+}): Promise<Metadata> {
+  const { site } = await getDictionary(locale);
+  return {
+    title,
+    description,
+    alternates,
+    ...socialMetadata({
+      locale,
+      path: alternates.canonical,
+      title: `${title} | Pulpe`,
+      description,
+      imageAlt: site.socialImageAlt,
+      type,
+      alternateLocale,
+    }),
   };
 }
 

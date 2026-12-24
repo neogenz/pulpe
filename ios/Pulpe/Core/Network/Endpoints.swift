@@ -3,14 +3,8 @@ import Foundation
 /// API endpoints enumeration
 /// Note: Auth (login/signup) is handled directly by Supabase SDK, not backend
 enum Endpoint {
-    // MARK: - Auth (validation only - tokens managed by Supabase)
-
-    case validateSession
-
     // MARK: - User
 
-    case userProfile
-    case updateProfile
     case deleteAccount
 
     // MARK: - User Settings
@@ -26,7 +20,6 @@ enum Endpoint {
 
     case budgets
     case budgetsGenerate
-    case budget(id: String)
     case budgetDetails(id: String)
     case earlierSeparatedMovements(budgetId: String)
     case budgetDelete(id: String, confirmLinks: Bool)
@@ -36,7 +29,6 @@ enum Endpoint {
 
     // MARK: - Budget Lines
 
-    case budgetLines(budgetId: String)
     case budgetLinesCreate
     case budgetLinesSpread
     case budgetLinesSavingsWithdrawal
@@ -46,11 +38,9 @@ enum Endpoint {
     case budgetLine(id: String)
     case budgetLineToggle(id: String)
     case budgetLinePostpone(id: String)
-    case budgetLineResetFromTemplate(id: String)
 
     // MARK: - Transactions
 
-    case transactionsByBudget(budgetId: String)
     case transactionsCreate
     case transactionsExists
     case transaction(id: String)
@@ -134,12 +124,7 @@ enum Endpoint {
 
     var path: String {
         switch self {
-        // Auth
-        case .validateSession: return "/auth/validate"
-
         // User
-        case .userProfile: return "/users/me"
-        case .updateProfile: return "/users/me"
         case .deleteAccount: return "/users/account"
 
         // User Settings
@@ -152,7 +137,6 @@ enum Endpoint {
         // Budgets
         case .budgets: return "/budgets"
         case .budgetsGenerate: return "/budgets/generate"
-        case .budget(let id): return "/budgets/\(id)"
         case .budgetDetails(let id): return "/budgets/\(id)/details"
         case .earlierSeparatedMovements(let id): return "/budgets/\(id)/earlier-separated-movements"
         case .budgetDelete(let id, _): return "/budgets/\(id)"
@@ -161,7 +145,6 @@ enum Endpoint {
         case .budgetsSparse: return "/budgets"
 
         // Budget Lines
-        case .budgetLines(let budgetId): return "/budgets/\(budgetId)/lines"
         case .budgetLinesCreate: return "/budget-lines"
         case .budgetLinesSpread: return "/budget-lines/spread"
         case .budgetLinesSavingsWithdrawal: return "/budget-lines/savings-withdrawal"
@@ -171,10 +154,8 @@ enum Endpoint {
         case .budgetLine(let id): return "/budget-lines/\(id)"
         case .budgetLineToggle(let id): return "/budget-lines/\(id)/toggle-check"
         case .budgetLinePostpone(let id): return "/budget-lines/\(id)/postpone"
-        case .budgetLineResetFromTemplate(let id): return "/budget-lines/\(id)/reset-from-template"
 
         // Transactions
-        case .transactionsByBudget(let budgetId): return "/transactions/budget/\(budgetId)"
         case .transactionsCreate: return "/transactions"
         case .transactionsExists: return "/transactions/exists"
         case .transaction(let id): return "/transactions/\(id)"
@@ -244,124 +225,45 @@ enum Endpoint {
         }
     }
 
-    // MARK: - Method
-
-    var method: HTTPMethod {
-        switch self {
-        case .budgets, .budgetsGenerate, .budgetLines, .budgetLinesCreate, .budgetLinesSpread,
-             .budgetLinesSavingsWithdrawal,
-             .budgetLineSpreadFromLine, .transactionSpreadFromTxn, .transactionsCreate, .templates,
-             .templateLines, .templateFromOnboarding, .templateLinesBulk,
-             .budgetLineToggle, .budgetLinePostpone, .budgetLineResetFromTemplate,
-             .transactionToggle, .transactionPostpone,
-             .feedback, .suggestion,
-             .encryptionValidateKey, .encryptionSetupRecovery, .encryptionRegenerateRecovery, .encryptionRecover,
-             .encryptionVerifyRecoveryKey, .encryptionChangePin,
-             .savingsGoalPlanApply, .savingsGoalGenerationStop, .savingsGoalDeletion,
-             .assetSnapshots, .assetTransfers, .assetCategories:
-            return .post
-
-        case .validateSession, .userProfile, .budget, .budgetDetails, .earlierSeparatedMovements,
-             .budgetDeletionImpact, .budgetsExport, .budgetLine, .budgetLinesSpreadOccurrences, .transaction, .template,
-             .templateUsage, .templateLine, .transactionsByBudget, .transactionsExists, .budgetsSparse, .feedbackStatus,
-             .savingsGoals, .savingsGoal, .savingsGoalProgress,
-             .savingsGoalFutureLines, .savingsGoalDeletionImpact,
-             .savingsGoalWithdrawalOptions, .savingsGoalWithdrawals,
-             .encryptionVaultStatus, .encryptionSalt,
-             .assets, .asset, .assetHistory, .assetBudgetImpact, .assetTransfer, .assetCategory,
-             .userSettings, .tags, .currencyRate, .whatsNewIos,
-             .mcpConnections, .mcpConnectionActivity:
-            return .get
-
-        case .updateUserSettings:
-            return .put
-
-        case .updateProfile:
-            return .patch
-
-        case .deleteAccount, .budgetDelete, .budgetLinesSavingsWithdrawalDelete, .mcpConnection:
-            return .delete
-        }
-    }
-
     // MARK: - URL Request
 
-    func urlRequest(baseURL: URL) -> URLRequest {
-        var url = urlWithAssetSide(urlWithHistoryCursor(urlWithConfirmLinks(baseURL.appendingPathComponent(path))))
-
-        // Add query parameters
+    private var queryItems: [URLQueryItem] {
         switch self {
         case let .budgetsSparse(fields, limit, year):
-            var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-            var queryItems: [URLQueryItem] = [URLQueryItem(name: "fields", value: fields)]
-            if let limit { queryItems.append(URLQueryItem(name: "limit", value: String(limit))) }
-            if let year { queryItems.append(URLQueryItem(name: "year", value: String(year))) }
-            components?.queryItems = queryItems
-            url = components?.url ?? url
-        case let .currencyRate(base, target):
-            var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-            components?.queryItems = [
-                URLQueryItem(name: "base", value: base.rawValue),
-                URLQueryItem(name: "target", value: target.rawValue),
-            ]
-            url = components?.url ?? url
+            [URLQueryItem(name: "fields", value: fields)]
+                + (limit.map { [URLQueryItem(name: "limit", value: String($0))] } ?? [])
+                + (year.map { [URLQueryItem(name: "year", value: String($0))] } ?? [])
+        case let .budgetDelete(_, confirmLinks):
+            [URLQueryItem(name: "confirmLinks", value: String(confirmLinks))]
         case let .budgetLinesSavingsWithdrawalDelete(_, scope):
-            var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-            components?.queryItems = [URLQueryItem(name: "scope", value: scope)]
-            url = components?.url ?? url
-        case let .savingsGoalFutureLines(_, targetDate):
-            if let targetDate {
-                var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-                components?.queryItems = [URLQueryItem(name: "targetDate", value: targetDate)]
-                url = components?.url ?? url
-            }
+            [URLQueryItem(name: "scope", value: scope)]
+        case let .savingsGoalFutureLines(_, targetDate?):
+            [URLQueryItem(name: "targetDate", value: targetDate)]
+        case let .assetBudgetImpact(_, separatedFromBudget):
+            [URLQueryItem(name: "separatedFromBudget", value: String(separatedFromBudget))]
+        case let .assetHistory(_, cursor?):
+            [URLQueryItem(name: "cursor", value: cursor)]
+        case let .currencyRate(base, target):
+            [URLQueryItem(name: "base", value: base.rawValue), URLQueryItem(name: "target", value: target.rawValue)]
         case let .mcpConnectionActivity(_, limit):
-            var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-            components?.queryItems = [URLQueryItem(name: "limit", value: String(limit))]
-            url = components?.url ?? url
+            [URLQueryItem(name: "limit", value: String(limit))]
         case let .whatsNewIos(currentVersion, lastSeenVersion, locale):
-            var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-            components?.queryItems = [
+            [
                 URLQueryItem(name: "currentVersion", value: currentVersion),
                 URLQueryItem(name: "lastSeenVersion", value: lastSeenVersion),
-                URLQueryItem(name: "locale", value: locale.rawValue),
+                URLQueryItem(name: "locale", value: locale.rawValue)
             ]
-            url = components?.url ?? url
         default:
-            break
+            []
         }
+    }
 
-        var request = URLRequest(url: url)
-        request.httpMethod = method.rawValue
+    /// A GET until the caller of `APIClient` passes another `method`.
+    func urlRequest(baseURL: URL) -> URLRequest {
+        let url = baseURL.appendingPathComponent(path)
+        var request = URLRequest(url: queryItems.isEmpty ? url : url.appending(queryItems: queryItems))
         request.timeoutInterval = AppConfiguration.requestTimeout
         return request
-    }
-}
-
-private extension Endpoint {
-    /// The link handshake of a month deletion (PUL-361). Kept out of the switch in
-    /// `urlRequest`, which sits at the `cyclomatic_complexity` ceiling.
-    func urlWithConfirmLinks(_ url: URL) -> URL {
-        guard case let .budgetDelete(_, confirmLinks) = self else { return url }
-        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-        components?.queryItems = [URLQueryItem(name: "confirmLinks", value: confirmLinks ? "true" : "false")]
-        return components?.url ?? url
-    }
-
-    /// The side the dry-run of an account's change is asked for (PUL-390).
-    func urlWithAssetSide(_ url: URL) -> URL {
-        guard case let .assetBudgetImpact(_, separated) = self else { return url }
-        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-        components?.queryItems = [URLQueryItem(name: "separatedFromBudget", value: separated ? "true" : "false")]
-        return components?.url ?? url
-    }
-
-    /// The opaque cursor of the next history page (PUL-379); the first page sends none.
-    func urlWithHistoryCursor(_ url: URL) -> URL {
-        guard case let .assetHistory(_, cursor?) = self else { return url }
-        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-        components?.queryItems = [URLQueryItem(name: "cursor", value: cursor)]
-        return components?.url ?? url
     }
 }
 

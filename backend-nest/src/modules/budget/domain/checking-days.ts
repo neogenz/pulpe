@@ -1,11 +1,11 @@
 import { getBudgetPeriodDates } from 'pulpe-shared';
-import type { BudgetLineDecrypted } from './budget.entity';
+import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
 import type { HistoryMonth } from './drift-history';
 
 type Identity = Partial<
-  Pick<BudgetLineDecrypted, 'templateLineId' | 'name' | 'recurrence'>
+  Pick<BudgetLine, 'templateLineId' | 'name' | 'recurrence'>
 > &
-  Pick<BudgetLineDecrypted, 'kind'>;
+  Pick<BudgetLine, 'kind'>;
 
 /** Monthly lines only; template identity survives renames, manual names match exactly. */
 function key(line: Identity): string | null {
@@ -56,7 +56,7 @@ function checkingSamples(
 
 /** 1-based period days, not calendar dates. No amounts, writes or extra queries. */
 export function checkingDays(
-  lines: BudgetLineDecrypted[],
+  lines: BudgetLine[],
   months: HistoryMonth[],
   period: { month: number; year: number },
   payDay: number,

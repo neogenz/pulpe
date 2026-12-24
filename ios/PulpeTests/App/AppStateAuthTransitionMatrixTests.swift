@@ -46,7 +46,6 @@ struct AppStateAuthTransitionMatrixTests {
 
         #expect(sut.authState == .authenticated)
         #expect(await spy.callCount() == 0, "No enrollment on direct authenticated path")
-        #expect(sut.enrollmentPolicy.lastDecision == .skip(.sourceNotEligible))
     }
 
     @Test("resolvePostAuth .authenticated with recovery consent shows consent and skips enrollment")
@@ -62,7 +61,6 @@ struct AppStateAuthTransitionMatrixTests {
         #expect(sut.authState == .authenticated)
         #expect(sut.recoveryFlowState == .consentPrompt)
         #expect(await spy.callCount() == 0, "No enrollment on direct authenticated path")
-        #expect(sut.enrollmentPolicy.lastDecision == .skip(.sourceNotEligible))
     }
 
     // MARK: - Matrix Row 1: PIN success, no recovery consent

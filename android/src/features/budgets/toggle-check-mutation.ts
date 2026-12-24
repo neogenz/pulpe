@@ -4,11 +4,11 @@ import {
   useMutationState,
   useQueryClient,
 } from "@tanstack/react-query";
+import { flattenSections } from "pulpe-shared";
 
 import type { BudgetDetails } from "./budget-api";
-import { goalKeys } from "@/features/savings-goals/goals-queries";
-
-import { budgetKeys, invalidateAfterBudgetWrite } from "./budget-queries";
+import { budgetKeys } from "./budget-queries";
+import { refreshAllMonths, refreshMonth } from "./refresh-after-write";
 import { type CheckTarget, toggleCheck } from "./toggle-check-api";
 
 const toggleCheckKeys = ["toggle-check"] as const;
@@ -44,9 +44,7 @@ export function useToggleCheck(budgetId: string | null) {
       const updated = queryClient.setQueryData<BudgetDetails>(
         detailKey,
         (current) =>
-          current === undefined
-            ? current
-            : withCheckedAt(current, target, () => to),
+          current === undefined ? current : withCheckedAt(current, target, to),
       );
       const rowAfter =
         updated === undefined ? undefined : findRow(updated, target);
@@ -60,7 +58,7 @@ export function useToggleCheck(budgetId: string | null) {
       queryClient.setQueryData<BudgetDetails>(detailKey, (current) =>
         current === undefined || findRow(current, target) !== flip.rowAfter
           ? current
-          : withCheckedAt(current, target, () => flip.from),
+          : withCheckedAt(current, target, flip.from),
       );
     },
     onSettled: () => {
@@ -100,12 +98,9 @@ function reconcileAfterPendingChecks(
 }
 
 function reconcileChecks(queryClient: QueryClient, budgetId: string | null) {
-  return Promise.all([
-    budgetId === null
-      ? queryClient.invalidateQueries({ queryKey: budgetKeys.all })
-      : invalidateAfterBudgetWrite(queryClient),
-    queryClient.invalidateQueries({ queryKey: goalKeys.all }),
-  ]);
+  return budgetId === null
+    ? refreshAllMonths(queryClient)
+    : refreshMonth(queryClient);
 }
 
 /**
@@ -146,26 +141,15 @@ export function usePendingCheck(
 ): (target: CheckTarget) => boolean {
   const pending = useMutationState({
     filters: { mutationKey: toggleCheckKey(budgetId), status: "pending" },
-    select: (mutation) => mutation.state.variables,
+    select: (mutation) => mutation.state.variables as CheckTarget,
   });
 
   return (target) =>
     pending.some(
       (inFlight) =>
-        isCheckTarget(inFlight) &&
         inFlight.source === target.source &&
         inFlight.sourceId === target.sourceId,
     );
-}
-
-/** The mutation cache types its variables as `unknown`, whatever the key. */
-function isCheckTarget(value: unknown): value is CheckTarget {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "source" in value &&
-    "sourceId" in value
-  );
 }
 
 /** What one tap did to one row, so a failure can undo exactly that. */
@@ -179,46 +163,39 @@ interface CheckableRow {
   checkedAt: string | null;
 }
 
+function rowsOf({ source }: CheckTarget) {
+  return source === "budgetLine" ? "budgetLines" : "transactions";
+}
+
 function findRow(
   details: BudgetDetails,
   target: CheckTarget,
 ): CheckableRow | undefined {
-  const sections = details.separatedAccounts;
-  const rows: CheckableRow[] =
-    target.source === "budgetLine"
-      ? [...details.budgetLines, ...sections.flatMap((s) => s.budgetLines)]
-      : [...details.transactions, ...sections.flatMap((s) => s.transactions)];
+  const rows: CheckableRow[] = flattenSections(details)[rowsOf(target)];
   return rows.find((row) => row.id === target.sourceId);
 }
 
 function withCheckedAt(
   details: BudgetDetails,
   target: CheckTarget,
-  next: (checkedAt: string | null) => string | null,
+  checkedAt: string | null,
 ): BudgetDetails {
-  const update = <T extends CheckableRow>(rows: T[]) =>
-    rows.map((row) =>
-      row.id === target.sourceId
-        ? { ...row, checkedAt: next(row.checkedAt) }
-        : row,
-    );
+  const rows = rowsOf(target);
+  const update = <
+    T extends Pick<BudgetDetails, "budgetLines" | "transactions">,
+  >(
+    side: T,
+  ): T => ({
+    ...side,
+    [rows]: side[rows].map((row) =>
+      row.id === target.sourceId ? { ...row, checkedAt } : row,
+    ),
+  });
 
-  const separatedAccounts = details.separatedAccounts.map((section) =>
-    target.source === "budgetLine"
-      ? { ...section, budgetLines: update(section.budgetLines) }
-      : { ...section, transactions: update(section.transactions) },
-  );
-  return target.source === "budgetLine"
-    ? {
-        ...details,
-        budgetLines: update(details.budgetLines),
-        separatedAccounts,
-      }
-    : {
-        ...details,
-        transactions: update(details.transactions),
-        separatedAccounts,
-      };
+  return {
+    ...update(details),
+    separatedAccounts: details.separatedAccounts.map(update),
+  };
 }
 
 /**

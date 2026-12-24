@@ -1,12 +1,12 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { CreateTransactionUseCase } from './create-transaction.use-case';
-import { TRANSACTION_REPOSITORY } from '../domain/ports/transaction-repository.port';
-import { CacheService } from '@modules/cache/cache.service';
+import { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { SavingsGoalWithdrawalPolicyService } from '@modules/savings-goal/application/savings-goal-withdrawal-policy.service';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import { CurrencyService } from '@modules/currency/currency.service';
-import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
-import { SAVINGS_GOAL_WITHDRAWAL_POLICY } from '@modules/savings-goal/domain/ports/savings-goal-withdrawal-policy.port';
-import { USER_REPOSITORY } from '@modules/user/domain/ports/user-repository.port';
 import { BusinessException } from '@common/exceptions/business.exception';
 import type { TransactionCreate } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
@@ -52,7 +52,6 @@ describe('CreateTransactionUseCase', () => {
     fetchBudgetLineForAllocation: ReturnType<typeof jest.fn>;
   };
   let mockWithdrawalPolicy: { runAgainstBalance: ReturnType<typeof jest.fn> };
-  let mockCache: { invalidateForUser: ReturnType<typeof jest.fn> };
   let mockCurrency: { overrideExchangeRate: ReturnType<typeof jest.fn> };
   let mockBudget: { recalculate: ReturnType<typeof jest.fn> };
   let mockUserRepo: {
@@ -71,7 +70,6 @@ describe('CreateTransactionUseCase', () => {
         .fn()
         .mockImplementation((input) => input.write(5)),
     };
-    mockCache = { invalidateForUser: jest.fn().mockResolvedValue(undefined) };
     mockCurrency = {
       overrideExchangeRate: jest.fn().mockImplementation((dto) => dto),
     };
@@ -107,17 +105,16 @@ describe('CreateTransactionUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         CreateTransactionUseCase,
-        { provide: TRANSACTION_REPOSITORY, useValue: mockRepo },
-        { provide: CacheService, useValue: mockCache },
+        { provide: SupabaseTransactionRepository, useValue: mockRepo },
         { provide: CurrencyService, useValue: mockCurrency },
-        { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudget },
+        { provide: RecalculateBudgetBalancesUseCase, useValue: mockBudget },
         {
-          provide: SAVINGS_GOAL_WITHDRAWAL_POLICY,
+          provide: SavingsGoalWithdrawalPolicyService,
           useValue: mockWithdrawalPolicy,
         },
-        { provide: USER_REPOSITORY, useValue: mockUserRepo },
+        { provide: SupabaseUserRepository, useValue: mockUserRepo },
         {
-          provide: `INFO_LOGGER:${CreateTransactionUseCase.name}`,
+          provide: getLoggerToken(CreateTransactionUseCase.name),
           useValue: {
             error: () => {},
             warn: () => {},
@@ -146,7 +143,6 @@ describe('CreateTransactionUseCase', () => {
     expect(result.name).toBe('Restaurant');
     expect(mockRepo.insert).toHaveBeenCalledTimes(1);
     expect(mockBudget.recalculate).toHaveBeenCalledTimes(1);
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
 
   it('should throw when budgetId is missing', async () => {
@@ -784,29 +780,8 @@ describe('CreateTransactionUseCase', () => {
     });
   });
 
-  describe('cache invalidation ordering (R1)', () => {
-    it('should invalidate cache BEFORE recalc — proven by call order', async () => {
-      const dto: TransactionCreate = {
-        budgetId: '123e4567-e89b-12d3-a456-426614174001',
-        name: 'Restaurant',
-        amount: 50,
-        kind: 'expense',
-        transactionDate: '2024-01-15T12:00:00Z',
-      };
-      const callOrder: string[] = [];
-      mockCache.invalidateForUser.mockImplementationOnce(async () => {
-        callOrder.push('invalidate');
-      });
-      mockBudget.recalculate.mockImplementationOnce(async () => {
-        callOrder.push('recalculate');
-      });
-
-      await useCase.execute(dto, mockUser);
-
-      expect(callOrder).toEqual(['invalidate', 'recalculate']);
-    });
-
-    it('should still invalidate cache when recalc throws (no stale 30s window)', async () => {
+  describe('failed recalculation', () => {
+    it('reports a recalculation that fails after the write', async () => {
       const dto: TransactionCreate = {
         budgetId: '123e4567-e89b-12d3-a456-426614174001',
         name: 'Restaurant',
@@ -825,8 +800,6 @@ describe('CreateTransactionUseCase', () => {
           'ERR_TRANSACTION_CREATE_FAILED',
         );
       }
-
-      expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
     });
   });
 });

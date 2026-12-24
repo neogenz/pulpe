@@ -1,10 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
-import type {
-  ErrorReportContext,
-  ErrorReporterPort,
-} from '../../domain/ports/error-reporter.port';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
+import type { ErrorReportContext } from '../../domain/suggestion.entity';
 
 const POSTHOG_TIMEOUT_MS = 5000;
 const DEFAULT_INGESTION_HOST = 'https://eu.i.posthog.com';
@@ -22,11 +20,11 @@ const toIngestionHost = (host: string): string =>
  * https://posthog.com/docs/error-tracking/installation/manual
  */
 @Injectable()
-export class HttpPostHogErrorReporterAdapter implements ErrorReporterPort {
+export class HttpPostHogErrorReporterAdapter {
   readonly #config: { projectToken: string; captureUrl: string } | null;
 
   constructor(
-    @InjectInfoLogger(HttpPostHogErrorReporterAdapter.name)
+    @InjectPinoLogger(HttpPostHogErrorReporterAdapter.name)
     private readonly logger: InfoLogger,
     configService: ConfigService,
   ) {
@@ -39,6 +37,7 @@ export class HttpPostHogErrorReporterAdapter implements ErrorReporterPort {
       : null;
   }
 
+  /** Never throws: reporting must not turn a saved message into a failed request. */
   async captureException(
     error: unknown,
     context: ErrorReportContext,

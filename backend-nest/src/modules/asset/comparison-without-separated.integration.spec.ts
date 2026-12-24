@@ -27,7 +27,6 @@ import {
 import type { Database } from '@/types/database.types';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { InfoLogger } from '@common/logger';
-import type { CacheService } from '@modules/cache/cache.service';
 import type { CurrencyService } from '@modules/currency/currency.service';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type {
@@ -35,24 +34,23 @@ import type {
   SupabaseService,
 } from '@modules/supabase/supabase.service';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
-import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
 import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import { SupabaseBudgetRepository } from '@modules/budget/infrastructure/persistence/supabase-budget.repository';
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { separatedSections } from '@modules/budget/domain/separated-sections';
 import { SupabaseBudgetLineRepository } from '@modules/budget-line/infrastructure/persistence/supabase-budget-line.repository';
 import { ToggleBudgetLineCheckUseCase } from '@modules/budget-line/application/toggle-budget-line-check.use-case';
-import type { SavingsGoalWithdrawalPolicyPort } from '@modules/savings-goal/domain/ports/savings-goal-withdrawal-policy.port';
+import type { SavingsGoalWithdrawalPolicyService } from '@modules/savings-goal/application/savings-goal-withdrawal-policy.service';
 import { SupabaseTransactionRepository } from '@modules/transaction/infrastructure/persistence/supabase-transaction.repository';
 import { CreateTransactionUseCase } from '@modules/transaction/application/create-transaction.use-case';
 import { ToggleTransactionCheckUseCase } from '@modules/transaction/application/toggle-transaction-check.use-case';
 import { SupabaseAssetRepository } from './infrastructure/persistence/supabase-asset.repository';
-import type { ExchangeRatePort } from './domain/ports/exchange-rate.port';
 import { CreateAssetUseCase } from './application/create-asset.use-case';
 import { GetAssetBudgetImpactUseCase } from './application/get-asset-budget-impact.use-case';
 import { GetNetWorthUseCase } from './application/get-net-worth.use-case';
 import { RecordAssetSnapshotsUseCase } from './application/record-asset-snapshots.use-case';
 import { UpdateAssetUseCase } from './application/update-asset.use-case';
+import { createMockCurrencyService } from '@/test/test-mocks';
 
 const PASSWORD = 'test-password-123';
 const encryption = {
@@ -77,7 +75,6 @@ const logger = {
   warn: () => {},
   trace: () => {},
 } as unknown as InfoLogger;
-const cache = { invalidateForUser: async () => {} } as unknown as CacheService;
 
 /** Past months with an unchecked prévision on Compte pro. */
 const HISTORY_MONTHS = 36;
@@ -133,7 +130,10 @@ async function november() {
     data.transactions,
     data.accounts,
   );
-  const { rollover } = await recalculation.getRollover(ids.november, 1);
+  const { rollover } = BudgetFormulas.calculateRollover(
+    await budgets.fetchAllBudgetsForRollover(userId),
+    ids.november,
+  );
   return {
     available: BudgetFormulas.calculateAllMetrics(
       budgetLines,
@@ -322,44 +322,27 @@ beforeAll(async () => {
     encryption,
     logger,
   );
-  createAsset = new CreateAssetUseCase(
-    assets,
-    {
-      findSettings: async () => ({ currency: 'CHF' }),
-    } as unknown as UserRepositoryPort,
-    recalculation,
-    cache,
-    logger,
-  );
-  update = new UpdateAssetUseCase(assets, cache, spy, logger);
+  createAsset = new CreateAssetUseCase(assets, recalculation, logger);
+  update = new UpdateAssetUseCase(assets, spy, logger);
   impact = new GetAssetBudgetImpactUseCase(assets, recalculation, logger);
   netWorth = new GetNetWorthUseCase(
     assets,
-    {
-      findSettings: async () => ({ currency: 'CHF' }),
-    } as unknown as UserRepositoryPort,
-    { getRate: async () => 1 } as unknown as ExchangeRatePort,
+    createMockCurrencyService(),
     logger,
   );
   createTransaction = new CreateTransactionUseCase(
     transactions,
-    cache,
     {
       overrideExchangeRate: async <T>(dto: T) => dto,
     } as unknown as CurrencyService,
     recalculation,
-    {} as SavingsGoalWithdrawalPolicyPort,
+    {} as SavingsGoalWithdrawalPolicyService,
     new SupabaseUserRepository(provider, {} as SupabaseService, logger),
     logger,
   );
-  toggleTransaction = new ToggleTransactionCheckUseCase(
-    transactions,
-    cache,
-    logger,
-  );
+  toggleTransaction = new ToggleTransactionCheckUseCase(transactions, logger);
   toggleLine = new ToggleBudgetLineCheckUseCase(
     new SupabaseBudgetLineRepository(provider, encryption, logger, {} as never),
-    cache,
     logger,
   );
   recordSnapshots = new RecordAssetSnapshotsUseCase(assets, logger);

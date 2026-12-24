@@ -13,6 +13,8 @@ export interface AuthenticatedUser {
    * vaut `null`, que `getBudgetPeriodForDate` traite en comportement calendaire.
    */
   readonly payDayOfMonth?: number | null;
+  /** Raw `user_metadata` value, already loaded by the guard: read it with `accountCurrency`. */
+  readonly currency?: unknown;
 }
 
 export const User = createParamDecorator(

@@ -1,41 +1,29 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { CacheService } from '@modules/cache/cache.service';
-import {
-  BUDGET_RECALCULATION_PORT,
-  type BudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
-import {
-  SAVINGS_GOAL_WITHDRAWAL_POLICY,
-  type SavingsGoalWithdrawalPolicyPort,
-} from '@modules/savings-goal/domain/ports/savings-goal-withdrawal-policy.port';
-import {
-  TRANSACTION_REPOSITORY,
-  type TransactionRepositoryPort,
-} from '../domain/ports/transaction-repository.port';
+import { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { SavingsGoalWithdrawalPolicyService } from '@modules/savings-goal/application/savings-goal-withdrawal-policy.service';
+import { recalculateAfterCommit } from '@modules/budget/application/recalculate-after-commit';
 import type { TransactionMutationContext } from '../domain/transaction.entity';
 
 @Injectable()
 export class RemoveTransactionUseCase {
   constructor(
-    @Inject(TRANSACTION_REPOSITORY)
-    private readonly repo: TransactionRepositoryPort,
-    private readonly cacheService: CacheService,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
-    @Inject(SAVINGS_GOAL_WITHDRAWAL_POLICY)
-    private readonly withdrawalPolicy: SavingsGoalWithdrawalPolicyPort,
-    @InjectInfoLogger(RemoveTransactionUseCase.name)
+    private readonly repo: SupabaseTransactionRepository,
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
+    private readonly withdrawalPolicy: SavingsGoalWithdrawalPolicyService,
+    @InjectPinoLogger(RemoveTransactionUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
   /**
    * `DELETE /transactions/:id` is idempotent: an unknown id succeeds. An
-   * in-process caller that must not report a deletion that never happened
-   * passes `mustExist`.
+   * MCP tool, which must not report a deletion that never happened, passes
+   * `mustExist`.
    */
   async execute(
     id: string,
@@ -59,27 +47,18 @@ export class RemoveTransactionUseCase {
 
     await this.#deleteRow(id, context, user);
 
-    // Cache invalidation BEFORE recalc — if recalc fails, the about-to-be-stale
-    // ending_balance won't be locked in as the new cached authoritative read.
-    await this.cacheService.invalidateForUser(user.id);
-
     if (budgetId) {
-      try {
-        await this.budgetRecalculation.recalculate(budgetId);
-      } catch (cause) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.TRANSACTION_DELETE_FAILED,
-          { id },
-          {
-            operation: 'transaction.remove.recalcAfterDelete',
-            severity: 'critical',
-            partialFailure: true,
-            budgetId,
-            userId: user.id,
-          },
-          { cause },
-        );
-      }
+      await recalculateAfterCommit(
+        this.budgetRecalculation,
+        [budgetId],
+        ERROR_DEFINITIONS.TRANSACTION_DELETE_FAILED,
+        {
+          operation: 'transaction.remove.recalcAfterDelete',
+          budgetId,
+          userId: user.id,
+        },
+        { id },
+      );
     }
 
     this.logger.info(

@@ -8,9 +8,8 @@
  * (voir `.claude/rules/00-architecture/formula-mirrors-ts-swift.md`).
  */
 
+import { toCents } from '../money.js';
 import type { Asset, AssetTransfer, TransactionKind } from '../../schemas.js';
-
-const CENTS_PER_UNIT = 100;
 
 /** The part of an account its value rules read. */
 export type ValueAccount = Pick<Asset, 'id' | 'direction'>;
@@ -253,12 +252,4 @@ export function transferredSince(
         : sum,
     0,
   );
-}
-
-export function toCents(amount: number): number {
-  return Math.round(amount * CENTS_PER_UNIT);
-}
-
-export function toUnits(cents: number): number {
-  return cents === 0 ? 0 : cents / CENTS_PER_UNIT;
 }
