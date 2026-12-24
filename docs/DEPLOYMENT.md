@@ -93,9 +93,9 @@ by the protected release workflow described below.
   a substitute for SQL review. Split ambiguous changes or classify them as contract.
 - CI checks the PR range and includes the result in `ci-success`. Production replays
   the exact published-anchor/candidate range before the protected Supabase dry-run
-  and apply. It rechecks the authorized `production` SHA immediately before `db push`,
-  then queries `supabase_migrations.schema_migrations` and requires the complete remote
-  version list to equal the local migration filenames before the pointer can advance.
+  and apply, after rechecking that `main` still points to the candidate. The pointer
+  advances only when the apply succeeded. The run then prints the remote migration
+  list; nothing compares it with the local files.
 - Both commands use `--include-all` to include unapplied migrations from feature
   branches whose timestamps precede the remote tip. Applied versions are skipped;
   no seed, custom-role replay or history repair is enabled. Review ordering and
@@ -384,9 +384,9 @@ See [POSTHOG_RELEASES.md](./POSTHOG_RELEASES.md) for the full PostHog release ar
 This is an infrastructure change, not a release authorization. Merge its PR manually.
 Afterward, with explicit owner consent and no release running:
 
-- Enable the repository's native **Allow auto-merge** setting (currently disabled).
+- Enable the repository's native **Allow auto-merge** setting.
 - Keep `main` PR-only with required `✅ CI Success`, strict/up-to-date checks and no bypass.
-- Remove the **production required reviewer** rule (currently `neogenz`) only after explicit security-setting consent. YAML does not remove it. Keep its secrets and branch restrictions; the automatic caller runs on protected `main`.
+- The `production` environment has no required reviewer: the release approval replaces it. Keep its secrets and branch restrictions; the automatic caller runs on protected `main`.
 - Keep `ios-distribution` restricted to protected `main` for automatic release and internal TestFlight; no reviewer gate. Preserve temporary signing credentials and cleanup.
 - The production GitHub App needs Contents write only, for fast-forward `production`, tags and releases. Native PR auto-merge uses the approving releaser's GitHub identity, not an App bypass.
 - Read back every changed repository/environment/ruleset setting before starting a release.
@@ -398,7 +398,7 @@ The owner's approval of the exact version, notes and optional iOS identity autho
 
 1. Native GitHub auto-merge waits for protected PR CI and creates a merge commit. The approved notes live in `.release/manifest.json`, mirrored in the PR body below the version/head-SHA marker. Do not edit or rebase the approved head.
 2. The `main` push runs `staging-proof.yml`: canonical PR CI, exact tested tree, three provider deployments and smoke checks. A Vercel project skipped by its Ignored Build Step counts through its last `main` build of the same project tree. Feature PRs stop here.
-3. Only a release branch continues through `needs` to reusable `production.yml`: verify the one-commit approval, merge parents, exact manifest, unchanged `main` and published production anchor; migration contract → dry-run → apply → migration ledger readback; then fast-forward and read back `production`.
+3. Only a release branch continues through `needs` to reusable `production.yml`: verify the one-commit approval, merge parents, exact manifest, unchanged `main` and published production anchor; migration contract → dry-run → apply; then fast-forward and read back `production`.
 4. The same run calls reusable `production-finalize.yml`. It waits for exact Vercel/Railway deployments, checks public health/version, creates the annotated tag and GitHub Release from committed notes and reads both back. No deployment webhook, cross-run production artifacts or release lock are needed.
 5. An iOS contract for this product version calls `ios-distribute.yml` after publication. It verifies the exact production SHA/tag, archives/uploads once, reads back a valid exact build, copies published metadata (no partial metadata directory/deletes), writes approved notes, validates strictly and submits once with `AFTER_APPROVAL`. Apple review is external. Internal TestFlight remains a separate manual dispatch and never submits for review.
 

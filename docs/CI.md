@@ -85,10 +85,8 @@ decision is routed, the workspace runs `build` and unit tests with
   (`pnpm quality:automation`: automation formatting plus the CI, release,
   routing, and lexicon invariant tests) when the workspace does not run — the
   workspace quality gate is a strict superset of it.
-- `actionlint` validates workflow syntax and shell fragments. The pinned
-  `1.7.12` predates GitHub's documented `queue: max` syntax, so CI suppresses
-  only that exact parser diagnostic; every other actionlint and ShellCheck
-  finding remains blocking.
+- `actionlint` validates workflow syntax and shell fragments; every actionlint
+  finding and ShellCheck warning is blocking.
 - `test-ios` uses one macOS runner and one generated Xcode project. It first runs
   `xcodebuild test -scheme PulpeLocal` to compile the app and widget and execute
   the Swift tests, then reuses the simulator and DerivedData for two targeted UI tests,
@@ -122,43 +120,6 @@ Before an ordinary commit, Lefthook runs the quality tasks of the changed packag
 dependents, plus the public-surface and lexicon tests; a commit that touches `.github/` also
 runs `pnpm quality:automation`. It skips merges and rebases. CI always runs the complete gate.
 
-## Observed cutover measurements
-
-The first comparable 2 h 30 window after the cutover (2026-08-29 21:00–23:30 UTC)
-used only existing runs; no synthetic release or distribution was triggered.
-
-| Measure                                    | Baseline | Observed                                      |
-| ------------------------------------------ | -------: | --------------------------------------------- |
-| Workflow runs in the window                |      129 | 75 (-41.9%); 50 were skipped                  |
-| Jobs in a successful complete CI           |       16 | 10 (-37.5%)                                   |
-| pnpm installs per successful complete CI   |       11 | 5 (-54.5%)                                    |
-| Supabase starts per successful complete CI |        2 | 1 (-50.0%)                                    |
-| Runner-minutes per successful complete CI  |     36.9 | p50 44.8; p95 47.4 (+21.5% at p50), n=2       |
-| macOS minutes / wall time                  |        — | p50 20.2 / 21.6; p95 21.5 / 22.9, n=2         |
-| External failures among five CI attempts   |        — | 0; one internal failure and two supersessions |
-
-The release preparation PR needed four CI attempts: 123.9 runner-minutes,
-58.1 macOS minutes and 69.7 minutes elapsed. The observed release chain after
-that PR used six workflow runs, 14.8 runner-minutes and 12.2 macOS minutes;
-`Production Finalized` succeeded on its third attempt. One release and two
-successful complete CI runs are too small for stable percentiles, so these are
-descriptive results, not targets. No post-cutover GitHub-only, frontend-only,
-backend/DB-only, iOS-only or shared-only sample existed; those classes remain
-unmeasured. The lower job/install count is proven, while runner time regressed,
-so no provider skip or remote Turbo cache is justified by this sample.
-
-The first full route after consolidating the iOS proofs, [PR #713 run
-33366420996](https://github.com/neogenz/pulpe/actions/runs/33366420996), proved
-both `PulpeLocal` and the exact one-test smoke in one 19.2-minute macOS job. The
-two-job references used 18.8 and 21.7 macOS-minutes; their median was 20.25.
-The first attempt used 44.5 runner-minutes in total and 21.0 minutes wall time,
-versus the previous 44.8 runner-minute median and 20.2/23.1-minute wall-time
-references. This is a small measured improvement in the iOS chain with no wall
-time regression, while total runner time is effectively unchanged. The run
-remained red after the same unrelated frontend E2E case failed on the initial
-attempt and its targeted rerun, so this is not a successful-CI sample or a
-stable trend. Reassess after five comparable green complete CIs.
-
 ## Local equivalents
 
 ```bash
@@ -171,5 +132,4 @@ cd backend-nest
 bun run test:integration
 ```
 
-Run Supabase commands from `backend-nest/`. Versions used by CI are pinned near the top of the
-workflow and in the workspace lockfile.
+Run Supabase commands from `backend-nest/`.
