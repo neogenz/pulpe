@@ -1,8 +1,10 @@
+import { type Article, guidePath } from "../guides";
+import { DE_COMPARISON_SLUG } from "../guides.de";
 import Link from "next/link";
 import { BudgetAppsComparison } from "../BudgetAppsComparison";
 import { NO_BANK_APPS } from "../budgetApps";
 
-export const noBankFaq = [
+const faq = [
   {
     question:
       "Welche Budget-App funktioniert in der Schweiz ohne Bankverbindung?",
@@ -26,8 +28,10 @@ export const noBankFaq = [
   },
 ];
 
-export function NoBankArticle({ comparisonHref }: { comparisonHref: string }) {
-  return (
+const article: Article = {
+  faq,
+  related: ["beste-budget-app-schweiz", "krankenkassenpraemien-budgetieren"],
+  body: (
     <>
       <p>
         <strong>Kurz gesagt:</strong> Ja, du kannst dein Budget in der Schweiz
@@ -104,9 +108,14 @@ export function NoBankArticle({ comparisonHref }: { comparisonHref: string }) {
         Willst du vor allem verstehen, wohin dein Geld im Alltag geht, und ist
         deine Bank abgedeckt, spart dir eine Synchronisation Zeit. Finch
         synchronisiert mehrere Schweizer Banken, zwei Verbindungen sind gratis.
-        Der <Link href={comparisonHref}>Vergleich der zehn Apps</Link> zeigt
-        diese Optionen im Detail.
+        Der{" "}
+        <Link href={guidePath("de", DE_COMPARISON_SLUG)}>
+          Vergleich der zehn Apps
+        </Link>{" "}
+        zeigt diese Optionen im Detail.
       </p>
     </>
-  );
-}
+  ),
+};
+
+export default article;

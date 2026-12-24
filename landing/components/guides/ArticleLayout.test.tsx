@@ -3,16 +3,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, it, mock } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { prerender } from "react-dom/static";
 import { getDictionary } from "../../content/dictionary";
 import { DEFAULT_LOCALE } from "../../lib/i18n";
 import { socialPreviewImage } from "../../lib/metadata";
 import { DE_GUIDE_CHROME, FR_GUIDE_CHROME } from "./chrome";
-import {
-  DE_COMPARISON_SLUG,
-  DE_GUIDES,
-  DE_PREMIUMS_SLUG,
-  getDeGuide,
-} from "./guides.de";
+import { DE_COMPARISON_SLUG, DE_GUIDES, DE_PREMIUMS_SLUG } from "./guides.de";
 import { GUIDES, guideMetadata, type Guide } from "./guides";
 import { IT_GUIDES } from "./guides.it";
 import { SourcedFigures } from "./SourcedFigures";
@@ -32,19 +28,16 @@ const nextImageMock = {
 };
 mock.module("next/image", nextImageMock);
 const { ArticleLayout } = await import("./ArticleLayout");
-const { default: BudgetSuisseGuidePage } =
-  await import("../../app/(fr)/conseils-budget/comment-faire-son-budget-en-suisse/page");
-const { default: PrimesMaladieGuidePage } =
-  await import("../../app/(fr)/conseils-budget/budgeter-primes-maladie/page");
+const { GuidePage, guidePageMetadata } = await import("./GuidePage");
 const { generateMetadata: guidesIndexMetadata } =
   await import("../../app/(fr)/conseils-budget/page");
-const {
-  default: DeComparisonPage,
-  generateStaticParams: generateDeGuideStaticParams,
-  generateMetadata: generateDeGuideMetadata,
-} = await import("../../app/[lang]/budget-ratgeber/[slug]/page");
-const { default: ItGuidePage } =
-  await import("../../app/[lang]/guida-budget/[slug]/page");
+const { generateStaticParams: generateDeGuideStaticParams } =
+  await import("../../app/[lang]/budget-ratgeber/[slug]/page");
+
+async function renderPage(element: React.ReactElement) {
+  const { prelude } = await prerender(element);
+  return new Response(prelude).text();
+}
 
 const sources = {
   articleLayout: readFileSync(
@@ -102,14 +95,16 @@ function extractJsonLd(markup: string) {
 }
 
 describe("guide article layout contract", async () => {
-  const html = renderToStaticMarkup(
-    <ArticleLayout guide={guide} faq={faq} dict={dict}>
+  const html = await renderPage(
+    <ArticleLayout guide={guide} faq={faq} locale="fr">
       <p>Corps du guide, présent dans le HTML serveur.</p>
     </ArticleLayout>,
   );
   // La page est un composant serveur asynchrone : elle s'appelle, elle ne se
   // rend pas comme un élément.
-  const pageHtml = renderToStaticMarkup(await BudgetSuisseGuidePage());
+  const pageHtml = await renderPage(
+    <GuidePage locale="fr" slug="comment-faire-son-budget-en-suisse" />,
+  );
 
   it("renders exactly one h1 and the server-side content", () => {
     assert.equal(html.match(/<h1[\s>]/g)?.length, 1);
@@ -242,9 +237,9 @@ describe("guide article layout contract", async () => {
     }
   });
 
-  it("omits the FAQ section and FAQPage schema when no faq is provided", () => {
-    const bare = renderToStaticMarkup(
-      <ArticleLayout guide={guide} dict={dict}>
+  it("omits the FAQ section and FAQPage schema when no faq is provided", async () => {
+    const bare = await renderPage(
+      <ArticleLayout guide={guide} locale="fr">
         <p>Corps du guide.</p>
       </ArticleLayout>,
     );
@@ -256,13 +251,13 @@ describe("guide article layout contract", async () => {
     );
   });
 
-  it("dates the article with machine-readable time elements", () => {
+  it("dates the article with machine-readable time elements", async () => {
     assert.ok(html.includes(`<time dateTime="${guide.publishedAt}"`));
     assert.ok(html.includes(`<time dateTime="${guide.updatedAt}"`));
-    const samePublishedAndUpdated = renderToStaticMarkup(
+    const samePublishedAndUpdated = await renderPage(
       <ArticleLayout
         guide={{ ...guide, updatedAt: guide.publishedAt }}
-        dict={dict}
+        locale="fr"
       >
         <p>Corps.</p>
       </ArticleLayout>,
@@ -292,46 +287,7 @@ describe("guide article layout contract", async () => {
     assert.match(tableCellStyles[0], /color-mix\(/);
   });
 
-  it("has a page for every registry entry", () => {
-    for (const entry of GUIDES) {
-      assert.ok(
-        existsSync(
-          new URL(
-            `../../app/(fr)/conseils-budget/${entry.slug}/page.tsx`,
-            import.meta.url,
-          ),
-        ),
-        `app/(fr)/conseils-budget/${entry.slug}/page.tsx is missing: the index card and sitemap would point to a 404`,
-      );
-    }
-  });
-
-  it("renders an article for every German and Italian registry entry", async () => {
-    const pages = [
-      ...DE_GUIDES.map((entry) => ({
-        page: DeComparisonPage,
-        lang: "de",
-        slug: entry.slug,
-      })),
-      ...IT_GUIDES.map((entry) => ({
-        page: ItGuidePage,
-        lang: "it",
-        slug: entry.slug,
-      })),
-    ];
-    for (const { page, lang, slug } of pages) {
-      const html = renderToStaticMarkup(
-        await page({ params: Promise.resolve({ lang, slug }) }),
-      );
-      assert.match(
-        html,
-        /<article/,
-        `${lang}/${slug} has no article: the hub card and sitemap would point to a 404`,
-      );
-    }
-  });
-
-  it("keeps the German registry out of GUIDES and fails on unknown slugs", () => {
+  it("keeps the German slugs apart from the French ones", () => {
     assert.ok(DE_GUIDES.length > 0);
     const frenchSlugs = new Set(GUIDES.map((entry) => entry.slug));
     const germanSlugs = new Set<string>();
@@ -340,18 +296,11 @@ describe("guide article layout contract", async () => {
       assert.ok(!germanSlugs.has(entry.slug), entry.slug);
       germanSlugs.add(entry.slug);
     }
-    assert.throws(() => getDeGuide("slug-inconnu"));
   });
 
   it("renders German chrome without French chrome copy", async () => {
-    const deDict = await getDictionary("de");
-    const html = renderToStaticMarkup(
-      <ArticleLayout
-        guide={guide}
-        faq={faq}
-        dict={deDict}
-        chrome={DE_GUIDE_CHROME}
-      >
+    const html = await renderPage(
+      <ArticleLayout guide={guide} faq={faq} locale="de">
         <p>Deutscher Artikelkörper.</p>
       </ArticleLayout>,
     );
@@ -389,13 +338,8 @@ describe("guide article layout contract", async () => {
 });
 
 describe("German budget comparison page", async () => {
-  const pageHtml = renderToStaticMarkup(
-    await DeComparisonPage({
-      params: Promise.resolve({
-        lang: "de",
-        slug: "beste-budget-app-schweiz",
-      }),
-    }),
+  const pageHtml = await renderPage(
+    <GuidePage locale="de" slug="beste-budget-app-schweiz" />,
   );
   const articleHtml = pageHtml.match(/<article[\s\S]*<\/article>/)?.[0];
   const graph = extractJsonLd(pageHtml)["@graph"];
@@ -415,12 +359,7 @@ describe("German budget comparison page", async () => {
   });
 
   it("keeps a de-CH canonical and lists only the real translations", async () => {
-    const metadata = await generateDeGuideMetadata({
-      params: Promise.resolve({
-        lang: "de",
-        slug: "beste-budget-app-schweiz",
-      }),
-    });
+    const metadata = await guidePageMetadata("de", "beste-budget-app-schweiz");
     assert.equal(
       metadata.alternates?.canonical,
       "/de/budget-ratgeber/beste-budget-app-schweiz",
@@ -464,13 +403,8 @@ describe("German budget comparison page", async () => {
 });
 
 describe("German health-premiums guide", async () => {
-  const pageHtml = renderToStaticMarkup(
-    await DeComparisonPage({
-      params: Promise.resolve({
-        lang: "de",
-        slug: "krankenkassenpraemien-budgetieren",
-      }),
-    }),
+  const pageHtml = await renderPage(
+    <GuidePage locale="de" slug="krankenkassenpraemien-budgetieren" />,
   );
   const articleHtml = pageHtml.match(/<article[\s\S]*<\/article>/)?.[0];
   const graph = extractJsonLd(pageHtml)["@graph"];
@@ -503,12 +437,10 @@ describe("German health-premiums guide", async () => {
     assert.ok(!pageHtml.includes("Publié le"));
     assert.ok(!pageHtml.includes("Conseils budget"));
     assert.match(pageHtml, /\/de\/budget-ratgeber\/beste-budget-app-schweiz/);
-    const metadata = await generateDeGuideMetadata({
-      params: Promise.resolve({
-        lang: "de",
-        slug: "krankenkassenpraemien-budgetieren",
-      }),
-    });
+    const metadata = await guidePageMetadata(
+      "de",
+      "krankenkassenpraemien-budgetieren",
+    );
     assert.equal(
       metadata.alternates?.canonical,
       "/de/budget-ratgeber/krankenkassenpraemien-budgetieren",
@@ -518,7 +450,9 @@ describe("German health-premiums guide", async () => {
 });
 
 describe("French health-premiums guide", async () => {
-  const pageHtml = renderToStaticMarkup(await PrimesMaladieGuidePage());
+  const pageHtml = await renderPage(
+    <GuidePage locale="fr" slug="budgeter-primes-maladie" />,
+  );
   const articleHtml = pageHtml.match(/<article[\s\S]*<\/article>/)?.[0];
 
   it("aligns the provision formula with the worked example", () => {

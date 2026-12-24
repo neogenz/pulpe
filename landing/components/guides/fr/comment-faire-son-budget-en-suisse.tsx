@@ -1,12 +1,4 @@
-import type { Metadata } from "next";
-import { ArticleLayout } from "@/components/guides/ArticleLayout";
-import { getGuide, guideMetadata } from "@/components/guides/guides";
-import { getDictionary } from "@/content/dictionary";
-import { DEFAULT_LOCALE } from "@/lib/i18n";
-
-const guide = getGuide("comment-faire-son-budget-en-suisse");
-
-export const generateMetadata = (): Promise<Metadata> => guideMetadata(guide);
+import type { Article } from "../guides";
 
 const faq = [
   {
@@ -26,13 +18,10 @@ const faq = [
   },
 ];
 
-export default async function BudgetSuisseGuidePage() {
-  return (
-    <ArticleLayout
-      guide={guide}
-      faq={faq}
-      dict={await getDictionary(DEFAULT_LOCALE)}
-    >
+const article: Article = {
+  faq,
+  body: (
+    <>
       <p>
         Pour faire ton budget en Suisse, pars de ton revenu net mensuel, liste
         tes prévisions (loyer, assurance maladie, impôts, abonnements), choisis
@@ -265,6 +254,8 @@ export default async function BudgetSuisseGuidePage() {
         restera en juillet ou en décembre, des mois d&apos;avance. Le tout sans
         connexion bancaire.
       </p>
-    </ArticleLayout>
-  );
-}
+    </>
+  ),
+};
+
+export default article;

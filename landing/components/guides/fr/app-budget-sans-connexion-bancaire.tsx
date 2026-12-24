@@ -1,16 +1,7 @@
-import type { Metadata } from "next";
+import type { Article } from "../guides";
 import Link from "next/link";
-import { ArticleLayout } from "@/components/guides/ArticleLayout";
-import { BudgetAppsComparison } from "@/components/guides/BudgetAppsComparison";
-import { RelatedGuides } from "@/components/guides/RelatedGuides";
-import { NO_BANK_APPS } from "@/components/guides/budgetApps";
-import { getGuide, guideMetadata } from "@/components/guides/guides";
-import { getDictionary } from "@/content/dictionary";
-import { DEFAULT_LOCALE } from "@/lib/i18n";
-
-const guide = getGuide("app-budget-sans-connexion-bancaire");
-
-export const generateMetadata = (): Promise<Metadata> => guideMetadata(guide);
+import { BudgetAppsComparison } from "../BudgetAppsComparison";
+import { NO_BANK_APPS } from "../budgetApps";
 
 const faq = [
   {
@@ -36,17 +27,20 @@ const faq = [
   },
 ];
 
-export default async function NoBankAppPage() {
-  return (
-    <ArticleLayout
-      guide={guide}
-      faq={faq}
-      dict={await getDictionary(DEFAULT_LOCALE)}
-      cta={{
-        lead: "Envie de planifier ton année sans donner accès à ta banque ?",
-        button: "Créer mon budget gratuitement",
-      }}
-    >
+const article: Article = {
+  faq,
+  cta: {
+    lead: "Envie de planifier ton année sans donner accès à ta banque ?",
+    button: "Créer mon budget gratuitement",
+  },
+  related: [
+    "meilleure-app-budget-suisse",
+    "comment-faire-son-budget-en-suisse",
+    "pulpe-vs-budgethub",
+  ],
+  calculator: true,
+  body: (
+    <>
       <p>
         <strong>En bref&nbsp;:</strong> oui, tu peux tenir ton budget en Suisse
         sans connecter ta banque. Pulpe, BudgetCH, MoneyControl, Finudy et
@@ -127,15 +121,8 @@ export default async function NoBankAppPage() {
         </Link>{" "}
         détaille ces options.
       </p>
+    </>
+  ),
+};
 
-      <RelatedGuides
-        slugs={[
-          "meilleure-app-budget-suisse",
-          "comment-faire-son-budget-en-suisse",
-          "pulpe-vs-budgethub",
-        ]}
-        calculator
-      />
-    </ArticleLayout>
-  );
-}
+export default article;

@@ -3,7 +3,7 @@ import type { Guide } from "./guides";
 export const IT_COMPARISON_SLUG = "migliore-app-budget-svizzera";
 export const IT_TEMPLATE_SLUG = "modello-budget-excel-svizzera";
 
-export const IT_GUIDES: readonly Guide[] = [
+export const IT_GUIDE_LIST = [
   {
     slug: IT_TEMPLATE_SLUG,
     translationKey: "excel-template",
@@ -24,12 +24,6 @@ export const IT_GUIDES: readonly Guide[] = [
     updatedAt: "2026-12-06",
     readingMinutes: 7,
   },
-];
+] as const satisfies readonly Guide[];
 
-export function getItGuide(slug: string): Guide {
-  const guide = IT_GUIDES.find((candidate) => candidate.slug === slug);
-  if (!guide) {
-    throw new Error(`Italian guide missing from registry: ${slug}`);
-  }
-  return guide;
-}
+export const IT_GUIDES: readonly Guide[] = IT_GUIDE_LIST;

@@ -6,7 +6,7 @@ export const DE_NO_BANK_SLUG = "budget-app-ohne-bankverbindung";
 export const DE_TEMPLATE_SLUG = "budget-vorlage-excel-schweiz";
 export const DE_HOW_TO_SLUG = "budget-erstellen-schweiz";
 
-export const DE_GUIDES: readonly Guide[] = [
+export const DE_GUIDE_LIST = [
   {
     slug: DE_COMPARISON_SLUG,
     translationKey: "best-app",
@@ -56,12 +56,6 @@ export const DE_GUIDES: readonly Guide[] = [
     updatedAt: "2026-10-09",
     readingMinutes: 8,
   },
-];
+] as const satisfies readonly Guide[];
 
-export function getDeGuide(slug: string): Guide {
-  const guide = DE_GUIDES.find((candidate) => candidate.slug === slug);
-  if (!guide) {
-    throw new Error(`German guide missing from registry: ${slug}`);
-  }
-  return guide;
-}
+export const DE_GUIDES: readonly Guide[] = DE_GUIDE_LIST;

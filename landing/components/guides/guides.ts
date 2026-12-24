@@ -1,19 +1,15 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { getDictionary } from "@/content/dictionary";
-import { socialPreviewImage } from "@/lib/metadata";
+import { socialMetadata } from "@/lib/metadata";
 import { localizedPath } from "@/lib/routes";
-import {
-  FR_GUIDE_CHROME,
-  GUIDE_CHROMES,
-  type GuideChrome,
-  type GuideLocale,
-} from "./chrome";
-import { DE_GUIDES } from "./guides.de";
-import { IT_GUIDES } from "./guides.it";
+import { GUIDE_CHROMES, type GuideLocale } from "./chrome";
+import { DE_GUIDES, type DE_GUIDE_LIST } from "./guides.de";
+import { IT_GUIDES, type IT_GUIDE_LIST } from "./guides.it";
 
 // Single source of truth: the /conseils-budget index, sitemap, and article
-// metadata all read this registry. Publishing requires an entry here and a
-// page under app/conseils-budget/<slug>/.
+// metadata all read this registry. Publishing requires an entry here and an
+// article in `articles.ts`, which the compiler asks for.
 export interface Guide {
   slug: string;
   title: string;
@@ -31,7 +27,7 @@ export interface Guide {
   translationKey?: string;
 }
 
-export const GUIDES: readonly Guide[] = [
+const FR_GUIDES = [
   {
     slug: "comment-faire-son-budget-en-suisse",
     translationKey: "how-to",
@@ -127,7 +123,25 @@ export const GUIDES: readonly Guide[] = [
     updatedAt: "2026-08-18",
     readingMinutes: 8,
   },
-];
+] as const satisfies readonly Guide[];
+
+export const GUIDES: readonly Guide[] = FR_GUIDES;
+
+export type GuideSlug<Locale extends GuideLocale> = {
+  fr: (typeof FR_GUIDES)[number]["slug"];
+  de: (typeof DE_GUIDE_LIST)[number]["slug"];
+  it: (typeof IT_GUIDE_LIST)[number]["slug"];
+}[Locale];
+
+export interface Article {
+  /** Plain strings feed both the visible FAQ and its JSON-LD. */
+  faq?: { question: string; answer: string }[];
+  /** Names the feature the article leads to, instead of the generic chrome CTA. */
+  cta?: { lead: string; button: string };
+  related?: readonly string[];
+  calculator?: boolean;
+  body: ReactNode;
+}
 
 export const GUIDES_BY_LOCALE: Record<GuideLocale, readonly Guide[]> = {
   fr: GUIDES,
@@ -163,73 +177,40 @@ export function guideLanguages(
   return languages;
 }
 
-export function getGuide(slug: string): Guide {
-  const guide = GUIDES.find((candidate) => candidate.slug === slug);
-  // Fail the build loudly when a page and registry entry drift apart.
-  if (!guide) {
-    throw new Error(`Guide missing from registry: ${slug}`);
-  }
-  return guide;
+export function findGuide(
+  locale: GuideLocale,
+  slug: string,
+): Guide | undefined {
+  return GUIDES_BY_LOCALE[locale].find((candidate) => candidate.slug === slug);
 }
 
-// Shared metadata keeps an article page to `guideMetadata(guide)`.
-//
-// Without chrome, the French social card and canonical stay as they are.
-// Passing chrome switches path, locale,
-// and vignette together so a DE article cannot keep a FR card.
 export async function guideMetadata(
   guide: Guide,
-  chrome: GuideChrome = FR_GUIDE_CHROME,
+  locale: GuideLocale = "fr",
 ): Promise<Metadata> {
-  const path = localizedPath(
-    chrome.locale,
-    `${chrome.sectionPath}/${guide.slug}`,
-  );
-  const socialTitle = `${guide.title} | Pulpe`;
-  const image = socialPreviewImage(chrome.locale);
-  const imageAlt = (await getDictionary(chrome.locale)).site.socialImageAlt;
+  const chrome = GUIDE_CHROMES[locale];
+  const path = guidePath(locale, guide.slug);
+  const social = socialMetadata({
+    locale,
+    path,
+    title: `${guide.title} | Pulpe`,
+    description: guide.description,
+    imageAlt: (await getDictionary(locale)).site.socialImageAlt,
+    type: "article",
+    alternateLocale: [...(chrome.alternateLocale ?? [])],
+  });
   return {
     title: guide.title,
     description: guide.description,
-    alternates: {
-      canonical: path,
-      languages: guideLanguages(guide),
-    },
+    alternates: { canonical: path, languages: guideLanguages(guide) },
+    ...social,
     openGraph: {
-      title: socialTitle,
-      description: guide.description,
-      siteName: "Pulpe",
+      ...social.openGraph,
       type: "article",
-      url: path,
+      // Swiss readers: `OPEN_GRAPH_LOCALE` says de_DE and it_IT.
+      locale: chrome.inLanguage.replace("-", "_"),
       publishedTime: guide.publishedAt,
       modifiedTime: guide.updatedAt,
-      locale: chrome.ogLocale,
-      ...(chrome.alternateLocale
-        ? { alternateLocale: [...chrome.alternateLocale] }
-        : {}),
-      images: [
-        {
-          url: image,
-          width: 1200,
-          height: 630,
-          alt: imageAlt,
-          type: "image/png",
-        },
-      ],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: socialTitle,
-      description: guide.description,
-      images: [
-        {
-          url: image,
-          alt: imageAlt,
-          type: "image/png",
-          width: 1200,
-          height: 630,
-        },
-      ],
     },
   };
 }

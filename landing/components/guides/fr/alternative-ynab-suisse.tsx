@@ -1,14 +1,5 @@
-import type { Metadata } from "next";
-import { ArticleLayout } from "@/components/guides/ArticleLayout";
-import { ComparisonTable } from "@/components/guides/ComparisonTable";
-import { RelatedGuides } from "@/components/guides/RelatedGuides";
-import { getGuide, guideMetadata } from "@/components/guides/guides";
-import { getDictionary } from "@/content/dictionary";
-import { DEFAULT_LOCALE } from "@/lib/i18n";
-
-const guide = getGuide("alternative-ynab-suisse");
-
-export const generateMetadata = (): Promise<Metadata> => guideMetadata(guide);
+import type { Article } from "../guides";
+import { ComparisonTable } from "../ComparisonTable";
 
 const faq = [
   {
@@ -23,13 +14,12 @@ const faq = [
   },
 ];
 
-export default async function AlternativeYnabPage() {
-  return (
-    <ArticleLayout
-      guide={guide}
-      faq={faq}
-      dict={await getDictionary(DEFAULT_LOCALE)}
-    >
+const article: Article = {
+  faq,
+  related: ["meilleure-app-budget-suisse", "pulpe-vs-budgethub"],
+  calculator: true,
+  body: (
+    <>
       <p>
         Une alternative à YNAB en Suisse, c’est une app qui parle français,
         compte en francs, et ne te facture pas en dollars. YNAB reste une bonne
@@ -115,11 +105,8 @@ export default async function AlternativeYnabPage() {
         Pulpe sert à poser l’année et à voir le disponible des mois qui
         viennent.
       </p>
+    </>
+  ),
+};
 
-      <RelatedGuides
-        slugs={["meilleure-app-budget-suisse", "pulpe-vs-budgethub"]}
-        calculator
-      />
-    </ArticleLayout>
-  );
-}
+export default article;

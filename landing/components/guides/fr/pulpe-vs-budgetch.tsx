@@ -1,14 +1,5 @@
-import type { Metadata } from "next";
-import { ArticleLayout } from "@/components/guides/ArticleLayout";
-import { ComparisonTable } from "@/components/guides/ComparisonTable";
-import { RelatedGuides } from "@/components/guides/RelatedGuides";
-import { getGuide, guideMetadata } from "@/components/guides/guides";
-import { getDictionary } from "@/content/dictionary";
-import { DEFAULT_LOCALE } from "@/lib/i18n";
-
-const guide = getGuide("pulpe-vs-budgetch");
-
-export const generateMetadata = (): Promise<Metadata> => guideMetadata(guide);
+import type { Article } from "../guides";
+import { ComparisonTable } from "../ComparisonTable";
 
 const faq = [
   {
@@ -18,13 +9,12 @@ const faq = [
   },
 ];
 
-export default async function PulpeVsBudgetChPage() {
-  return (
-    <ArticleLayout
-      guide={guide}
-      faq={faq}
-      dict={await getDictionary(DEFAULT_LOCALE)}
-    >
+const article: Article = {
+  faq,
+  related: ["meilleure-app-budget-suisse", "pulpe-vs-budgethub"],
+  calculator: true,
+  body: (
+    <>
       <p>
         Choisis BudgetCH si tu veux un outil associatif pour noter les dépenses
         du ménage. Choisis Pulpe si tu veux voir les mois suivants avant qu’ils
@@ -70,11 +60,8 @@ export default async function PulpeVsBudgetChPage() {
         détail&nbsp;: si tu as besoin de ces trois choses, ce n’est pas encore
         l’outil.
       </p>
+    </>
+  ),
+};
 
-      <RelatedGuides
-        slugs={["meilleure-app-budget-suisse", "pulpe-vs-budgethub"]}
-        calculator
-      />
-    </ArticleLayout>
-  );
-}
+export default article;

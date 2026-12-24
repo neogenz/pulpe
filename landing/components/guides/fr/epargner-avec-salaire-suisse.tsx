@@ -1,13 +1,4 @@
-import type { Metadata } from "next";
-import { ArticleLayout } from "@/components/guides/ArticleLayout";
-import { RelatedGuides } from "@/components/guides/RelatedGuides";
-import { getGuide, guideMetadata } from "@/components/guides/guides";
-import { getDictionary } from "@/content/dictionary";
-import { DEFAULT_LOCALE } from "@/lib/i18n";
-
-const guide = getGuide("epargner-avec-salaire-suisse");
-
-export const generateMetadata = (): Promise<Metadata> => guideMetadata(guide);
+import type { Article } from "../guides";
 
 const faq = [
   {
@@ -17,13 +8,15 @@ const faq = [
   },
 ];
 
-export default async function EpargnerSalairePage() {
-  return (
-    <ArticleLayout
-      guide={guide}
-      faq={faq}
-      dict={await getDictionary(DEFAULT_LOCALE)}
-    >
+const article: Article = {
+  faq,
+  related: [
+    "budget-mensuel-suisse-exemple",
+    "comment-faire-son-budget-en-suisse",
+  ],
+  calculator: true,
+  body: (
+    <>
       <p>
         Pour épargner avec un salaire suisse, tu décides le montant avant de
         dépenser, tu le vire dès la paie, et tu le traites comme une prévision.
@@ -87,14 +80,8 @@ export default async function EpargnerSalairePage() {
         mois suivants, et tu peux lisser un objectif sur plusieurs mois au lieu
         de tout prendre sur un seul.
       </p>
+    </>
+  ),
+};
 
-      <RelatedGuides
-        slugs={[
-          "budget-mensuel-suisse-exemple",
-          "comment-faire-son-budget-en-suisse",
-        ]}
-        calculator
-      />
-    </ArticleLayout>
-  );
-}
+export default article;

@@ -1,14 +1,5 @@
-import type { Metadata } from "next";
-import { ArticleLayout } from "@/components/guides/ArticleLayout";
-import { RelatedGuides } from "@/components/guides/RelatedGuides";
-import { SourcedFigures } from "@/components/guides/SourcedFigures";
-import { getGuide, guideMetadata } from "@/components/guides/guides";
-import { getDictionary } from "@/content/dictionary";
-import { DEFAULT_LOCALE } from "@/lib/i18n";
-
-const guide = getGuide("budgeter-primes-maladie");
-
-export const generateMetadata = (): Promise<Metadata> => guideMetadata(guide);
+import type { Article } from "../guides";
+import { SourcedFigures } from "../SourcedFigures";
 
 const OFSP_2026_URL =
   "https://www.bag.admin.ch/fr/newnsb/d2okh_kUK_OFhmMDfpyiy";
@@ -52,17 +43,19 @@ const faq = [
   },
 ];
 
-export default async function PrimesMaladieGuidePage() {
-  return (
-    <ArticleLayout
-      guide={guide}
-      faq={faq}
-      dict={await getDictionary(DEFAULT_LOCALE)}
-      cta={{
-        lead: "Pose ta prime dans tes prévisions, lisse la hausse sur les mois qui restent, et vois ton disponible de janvier dès aujourd’hui.",
-        button: "Créer mes prévisions gratuitement",
-      }}
-    >
+const article: Article = {
+  faq,
+  cta: {
+    lead: "Pose ta prime dans tes prévisions, lisse la hausse sur les mois qui restent, et vois ton disponible de janvier dès aujourd’hui.",
+    button: "Créer mes prévisions gratuitement",
+  },
+  related: [
+    "comment-faire-son-budget-en-suisse",
+    "budget-mensuel-suisse-exemple",
+  ],
+  calculator: true,
+  body: (
+    <>
       <p>
         Pour absorber une hausse de prime maladie, tu la répartis sur les mois
         qui restent avant janvier. Tu ne changes pas le total&nbsp;: tu décides
@@ -222,14 +215,8 @@ export default async function PrimesMaladieGuidePage() {
         sur plusieurs mois&nbsp;» le répartit sur les mois que tu choisis. Tu
         vois ton disponible à dépenser de janvier sans attendre janvier.
       </p>
+    </>
+  ),
+};
 
-      <RelatedGuides
-        slugs={[
-          "comment-faire-son-budget-en-suisse",
-          "budget-mensuel-suisse-exemple",
-        ]}
-        calculator
-      />
-    </ArticleLayout>
-  );
-}
+export default article;

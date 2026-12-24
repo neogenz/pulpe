@@ -1,14 +1,5 @@
-import type { Metadata } from "next";
-import { ArticleLayout } from "@/components/guides/ArticleLayout";
-import { BudgetAppsComparison } from "@/components/guides/BudgetAppsComparison";
-import { RelatedGuides } from "@/components/guides/RelatedGuides";
-import { getGuide, guideMetadata } from "@/components/guides/guides";
-import { getDictionary } from "@/content/dictionary";
-import { DEFAULT_LOCALE } from "@/lib/i18n";
-
-const guide = getGuide("meilleure-app-budget-suisse");
-
-export const generateMetadata = (): Promise<Metadata> => guideMetadata(guide);
+import type { Article } from "../guides";
+import { BudgetAppsComparison } from "../BudgetAppsComparison";
 
 const faq = [
   {
@@ -38,13 +29,16 @@ const faq = [
   },
 ];
 
-export default async function MeilleureAppPage() {
-  return (
-    <ArticleLayout
-      guide={guide}
-      faq={faq}
-      dict={await getDictionary(DEFAULT_LOCALE)}
-    >
+const article: Article = {
+  faq,
+  related: [
+    "pulpe-vs-budgethub",
+    "pulpe-vs-budgetch",
+    "alternative-ynab-suisse",
+  ],
+  calculator: true,
+  body: (
+    <>
       <p>
         <strong>En bref&nbsp;:</strong> en Suisse, la meilleure app de budget
         dépend de ce que tu veux faire. Pour planifier l’année sans banque,
@@ -107,15 +101,8 @@ export default async function MeilleureAppPage() {
         son code source est public. Si tu as besoin d’import ou de synchro,
         prends l’outil qui le fait&nbsp;: le tableau ci-dessus est là pour ça.
       </p>
+    </>
+  ),
+};
 
-      <RelatedGuides
-        slugs={[
-          "pulpe-vs-budgethub",
-          "pulpe-vs-budgetch",
-          "alternative-ynab-suisse",
-        ]}
-        calculator
-      />
-    </ArticleLayout>
-  );
-}
+export default article;

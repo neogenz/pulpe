@@ -1,14 +1,5 @@
-import type { Metadata } from "next";
-import { ArticleLayout } from "@/components/guides/ArticleLayout";
-import { ComparisonTable } from "@/components/guides/ComparisonTable";
-import { RelatedGuides } from "@/components/guides/RelatedGuides";
-import { getGuide, guideMetadata } from "@/components/guides/guides";
-import { getDictionary } from "@/content/dictionary";
-import { DEFAULT_LOCALE } from "@/lib/i18n";
-
-const guide = getGuide("budget-mensuel-suisse-exemple");
-
-export const generateMetadata = (): Promise<Metadata> => guideMetadata(guide);
+import type { Article } from "../guides";
+import { ComparisonTable } from "../ComparisonTable";
 
 const faq = [
   {
@@ -18,13 +9,16 @@ const faq = [
   },
 ];
 
-export default async function BudgetMensuelExemplePage() {
-  return (
-    <ArticleLayout
-      guide={guide}
-      faq={faq}
-      dict={await getDictionary(DEFAULT_LOCALE)}
-    >
+const article: Article = {
+  faq,
+  related: [
+    "comment-faire-son-budget-en-suisse",
+    "epargner-avec-salaire-suisse",
+    "budgeter-primes-maladie",
+  ],
+  calculator: true,
+  body: (
+    <>
       <p>
         Un exemple de budget mensuel en Suisse part du revenu net, pose loyer,
         primes et impôts, choisit l’épargne, puis lit ce qui reste. Les chiffres
@@ -81,15 +75,8 @@ export default async function BudgetMensuelExemplePage() {
         C’est l’écart avec les PDF institutionnels&nbsp;: ils photographient un
         mois. Un budget suisse se tient quand tu vois aussi août et décembre.
       </p>
+    </>
+  ),
+};
 
-      <RelatedGuides
-        slugs={[
-          "comment-faire-son-budget-en-suisse",
-          "epargner-avec-salaire-suisse",
-          "budgeter-primes-maladie",
-        ]}
-        calculator
-      />
-    </ArticleLayout>
-  );
-}
+export default article;

@@ -1,6 +1,8 @@
+import { type Article, guidePath } from "../guides";
+import { DE_TEMPLATE_SLUG } from "../guides.de";
 import Link from "next/link";
 
-export const budgetHowToFaq = [
+const faq = [
   {
     question: "Funktioniert die 50/30/20-Regel in der Schweiz?",
     answer:
@@ -18,8 +20,14 @@ export const budgetHowToFaq = [
   },
 ];
 
-export function BudgetHowToArticle({ templateHref }: { templateHref: string }) {
-  return (
+const article: Article = {
+  faq,
+  related: [
+    "budget-vorlage-excel-schweiz",
+    "krankenkassenpraemien-budgetieren",
+    "beste-budget-app-schweiz",
+  ],
+  body: (
     <>
       <p>
         Um in der Schweiz ein Budget zu erstellen, gehst du von deinem
@@ -219,9 +227,13 @@ export function BudgetHowToArticle({ templateHref }: { templateHref: string }) {
         die Monate an, die anders sind, und siehst Monate im Voraus, was dir im
         Juli oder im Dezember bleibt. Ohne Bankverbindung. Lieber mit Excel? Die
         kostenlose{" "}
-        <Link href={templateHref}>Budget-Vorlage für die Schweiz</Link> hat
-        dieselbe Struktur.
+        <Link href={guidePath("de", DE_TEMPLATE_SLUG)}>
+          Budget-Vorlage für die Schweiz
+        </Link>{" "}
+        hat dieselbe Struktur.
       </p>
     </>
-  );
-}
+  ),
+};
+
+export default article;

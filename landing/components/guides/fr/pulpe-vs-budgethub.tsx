@@ -1,14 +1,5 @@
-import type { Metadata } from "next";
-import { ArticleLayout } from "@/components/guides/ArticleLayout";
-import { ComparisonTable } from "@/components/guides/ComparisonTable";
-import { RelatedGuides } from "@/components/guides/RelatedGuides";
-import { getGuide, guideMetadata } from "@/components/guides/guides";
-import { getDictionary } from "@/content/dictionary";
-import { DEFAULT_LOCALE } from "@/lib/i18n";
-
-const guide = getGuide("pulpe-vs-budgethub");
-
-export const generateMetadata = (): Promise<Metadata> => guideMetadata(guide);
+import type { Article } from "../guides";
+import { ComparisonTable } from "../ComparisonTable";
 
 const faq = [
   {
@@ -18,13 +9,12 @@ const faq = [
   },
 ];
 
-export default async function PulpeVsBudgetHubPage() {
-  return (
-    <ArticleLayout
-      guide={guide}
-      faq={faq}
-      dict={await getDictionary(DEFAULT_LOCALE)}
-    >
+const article: Article = {
+  faq,
+  related: ["meilleure-app-budget-suisse", "alternative-ynab-suisse"],
+  calculator: true,
+  body: (
+    <>
       <p>
         Choisis BudgetHub si tu veux importer tes extraits, scanner des
         justificatifs et poser des questions à un assistant. Choisis Pulpe si tu
@@ -74,11 +64,8 @@ export default async function PulpeVsBudgetHubPage() {
         Pulpe est plus jeune, sans import, sans foyer partagé. Si tu as déjà
         cinquante extraits à classer, BudgetHub te fera gagner du temps.
       </p>
+    </>
+  ),
+};
 
-      <RelatedGuides
-        slugs={["meilleure-app-budget-suisse", "alternative-ynab-suisse"]}
-        calculator
-      />
-    </ArticleLayout>
-  );
-}
+export default article;
