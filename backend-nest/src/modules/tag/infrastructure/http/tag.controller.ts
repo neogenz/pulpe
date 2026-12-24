@@ -40,7 +40,6 @@ import {
   TagDeleteResponseDto,
 } from './dto/tag-swagger.dto';
 import { FindAllTagsUseCase } from '../../application/find-all-tags.use-case';
-import { FindTagUseCase } from '../../application/find-tag.use-case';
 import { CreateTagUseCase } from '../../application/create-tag.use-case';
 import { UpdateTagUseCase } from '../../application/update-tag.use-case';
 import { RemoveTagUseCase } from '../../application/remove-tag.use-case';
@@ -62,7 +61,6 @@ import { TagMapper } from '../mappers/tag.mapper';
 export class TagController {
   constructor(
     private readonly findAllUseCase: FindAllTagsUseCase,
-    private readonly findOneUseCase: FindTagUseCase,
     private readonly createUseCase: CreateTagUseCase,
     private readonly updateUseCase: UpdateTagUseCase,
     private readonly removeUseCase: RemoveTagUseCase,
@@ -114,21 +112,6 @@ export class TagController {
   ): Promise<TagHistoryResponse> {
     const history = await this.historyUseCase.execute(id, query, user);
     return { success: true, data: this.mapper.toHistoryApi(history) };
-  }
-
-  @Get(':id')
-  @ApiOperation({ summary: 'Récupère un tag par son ID' })
-  @ApiResponse({
-    status: 200,
-    description: 'Tag récupéré avec succès',
-    type: TagResponseDto,
-  })
-  async findOne(
-    @Param('id') id: string,
-    @User() user: AuthenticatedUser,
-  ): Promise<TagResponse> {
-    const entity = await this.findOneUseCase.execute(id, user);
-    return { success: true, data: this.mapper.toApi(entity) };
   }
 
   @Patch(':id')

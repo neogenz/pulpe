@@ -4,7 +4,7 @@ import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type { Tag } from '../domain/tag.entity';
 import type { CreateTagUseCase } from './create-tag.use-case';
-import type { FindTagUseCase } from './find-tag.use-case';
+import type { TagRepositoryPort } from '../domain/ports/tag-repository.port';
 import type { RemoveTagUseCase } from './remove-tag.use-case';
 import type { UpdateTagUseCase } from './update-tag.use-case';
 import { WriteTagsInProcessUseCase } from './write-tags-in-process.use-case';
@@ -17,7 +17,7 @@ describe('WriteTagsInProcessUseCase', () => {
   const calls: string[] = [];
   let createTag: CreateTagUseCase;
   let updateTag: UpdateTagUseCase;
-  let findTag: FindTagUseCase;
+  let repo: TagRepositoryPort;
   let removeTag: RemoveTagUseCase;
   let port: WriteTagsInProcessUseCase;
 
@@ -29,12 +29,12 @@ describe('WriteTagsInProcessUseCase', () => {
     updateTag = {
       execute: mock(async () => tag),
     } as unknown as UpdateTagUseCase;
-    findTag = {
-      execute: mock(async () => {
+    repo = {
+      findById: mock(async () => {
         calls.push('find');
         return tag;
       }),
-    } as unknown as FindTagUseCase;
+    } as unknown as TagRepositoryPort;
     removeTag = {
       execute: mock(async () => {
         calls.push('remove');
@@ -43,7 +43,7 @@ describe('WriteTagsInProcessUseCase', () => {
     port = new WriteTagsInProcessUseCase(
       createTag,
       updateTag,
-      findTag,
+      repo,
       removeTag,
       session,
     );
@@ -86,7 +86,7 @@ describe('WriteTagsInProcessUseCase', () => {
   });
 
   it('should reject TAG_NOT_FOUND and delete nothing for an unknown id', async () => {
-    (findTag.execute as ReturnType<typeof mock>).mockRejectedValue(
+    (repo.findById as ReturnType<typeof mock>).mockRejectedValue(
       new BusinessException(ERROR_DEFINITIONS.TAG_NOT_FOUND, { id: 'nope' }),
     );
 

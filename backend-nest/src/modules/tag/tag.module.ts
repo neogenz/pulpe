@@ -7,7 +7,6 @@ import { TAG_REPOSITORY } from './domain/ports/tag-repository.port';
 import { TAG_READ_PORT } from './domain/ports/tag-read.port';
 import { TAG_WRITE_PORT } from './domain/ports/tag-write.port';
 import { FindAllTagsUseCase } from './application/find-all-tags.use-case';
-import { FindTagUseCase } from './application/find-tag.use-case';
 import { CreateTagUseCase } from './application/create-tag.use-case';
 import { UpdateTagUseCase } from './application/update-tag.use-case';
 import { RemoveTagUseCase } from './application/remove-tag.use-case';
@@ -20,7 +19,6 @@ import { WriteTagsInProcessUseCase } from './application/write-tags-in-process.u
   controllers: [TagController],
   providers: [
     FindAllTagsUseCase,
-    FindTagUseCase,
     CreateTagUseCase,
     UpdateTagUseCase,
     RemoveTagUseCase,

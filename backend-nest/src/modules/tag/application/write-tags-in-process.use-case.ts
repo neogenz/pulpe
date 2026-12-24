@@ -1,9 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type { TagWritePort } from '../domain/ports/tag-write.port';
+import {
+  TAG_REPOSITORY,
+  type TagRepositoryPort,
+} from '../domain/ports/tag-repository.port';
 import type { Tag } from '../domain/tag.entity';
 import { CreateTagUseCase } from './create-tag.use-case';
-import { FindTagUseCase } from './find-tag.use-case';
 import { RemoveTagUseCase } from './remove-tag.use-case';
 import { UpdateTagUseCase } from './update-tag.use-case';
 
@@ -13,7 +16,8 @@ export class WriteTagsInProcessUseCase implements TagWritePort {
   constructor(
     private readonly createTag: CreateTagUseCase,
     private readonly updateTag: UpdateTagUseCase,
-    private readonly findTag: FindTagUseCase,
+    @Inject(TAG_REPOSITORY)
+    private readonly repo: TagRepositoryPort,
     private readonly removeTag: RemoveTagUseCase,
     private readonly session: AuthenticatedSupabaseProvider,
   ) {}
@@ -29,7 +33,7 @@ export class WriteTagsInProcessUseCase implements TagWritePort {
   async remove(id: string): Promise<void> {
     // The repository delete succeeds silently on an unknown id, and the REST
     // route keeps that behavior; an agent must not report a success for nothing.
-    await this.findTag.execute(id, this.session.user);
+    await this.repo.findById(id);
     await this.removeTag.execute(id, this.session.user);
   }
 }
