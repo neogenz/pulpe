@@ -1,8 +1,9 @@
 import { getLoggerToken } from 'nestjs-pino';
+import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { Buffer } from 'node:buffer';
-import { API_ERROR_CODES } from 'pulpe-shared';
+
 import { PostponeTransactionUseCase } from './postpone-transaction.use-case';
 import { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
 import { ResolveNextMonthBudgetUseCase } from '@modules/budget/application/resolve-next-month-budget.use-case';
@@ -159,7 +160,7 @@ describe('PostponeTransactionUseCase', () => {
 
     const error = await useCase.execute('tx-1', mockUser).catch((e) => e);
     expect(error).toBeInstanceOf(BusinessException);
-    expect(error.code).toBe(API_ERROR_CODES.TRANSACTION_ALREADY_CHECKED);
+    expect(error.code).toBe(ERROR_DEFINITIONS.TRANSACTION_ALREADY_CHECKED.code);
     expect(mockRepo.postpone).not.toHaveBeenCalled();
   });
 
@@ -170,7 +171,7 @@ describe('PostponeTransactionUseCase', () => {
     });
 
     const error = await useCase.execute('tx-1', mockUser).catch((e) => e);
-    expect(error.code).toBe(API_ERROR_CODES.TRANSACTION_ALLOCATED);
+    expect(error.code).toBe(ERROR_DEFINITIONS.TRANSACTION_ALLOCATED.code);
     expect(mockRepo.postpone).not.toHaveBeenCalled();
   });
 
@@ -178,7 +179,7 @@ describe('PostponeTransactionUseCase', () => {
     mockLookup.findNextMonthBudgetId.mockResolvedValueOnce(null);
 
     const error = await useCase.execute('tx-1', mockUser).catch((e) => e);
-    expect(error.code).toBe(API_ERROR_CODES.TARGET_BUDGET_NOT_FOUND);
+    expect(error.code).toBe(ERROR_DEFINITIONS.TARGET_BUDGET_NOT_FOUND.code);
     expect(mockRepo.postpone).not.toHaveBeenCalled();
   });
 });

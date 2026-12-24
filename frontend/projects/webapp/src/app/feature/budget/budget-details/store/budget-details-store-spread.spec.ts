@@ -5,7 +5,6 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
-  API_ERROR_CODES,
   type SpreadOccurrence,
   type BudgetLineSpreadCreate,
 } from 'pulpe-shared';
@@ -105,7 +104,7 @@ const SPREAD_INPUT: BudgetLineSpreadCreate = {
 // telling the user to "retry" here would duplicate the additive plan.
 const recalcError = new ApiError(
   'recalc failed',
-  API_ERROR_CODES.BUDGET_LINE_SPREAD_RECALCULATION_FAILED,
+  'ERR_BUDGET_LINE_SPREAD_RECALCULATION_FAILED',
   500,
   undefined,
 );

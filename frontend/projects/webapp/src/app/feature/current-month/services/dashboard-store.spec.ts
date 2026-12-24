@@ -2416,7 +2416,7 @@ describe('DashboardStore - Upcoming Budgets Data', () => {
     const mocks = createMocks();
     const refusal = new ApiError(
       'Unauthorized',
-      API_ERROR_CODES.AUTH_UNAUTHORIZED,
+      'ERR_AUTH_UNAUTHORIZED',
       401,
       undefined,
     );

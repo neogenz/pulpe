@@ -151,9 +151,9 @@ function toPublicError(exception: unknown): PublicError {
     const zodError = exception.getZodError();
     return {
       status: exception.getStatus(),
-      message: ERROR_DEFINITIONS.VALIDATION_ZOD_FAILED.message(),
+      message: ERROR_DEFINITIONS.ZOD_VALIDATION_FAILED.message(),
       error: 'ZodValidationException',
-      code: ERROR_DEFINITIONS.VALIDATION_ZOD_FAILED.code,
+      code: ERROR_DEFINITIONS.ZOD_VALIDATION_FAILED.code,
       details:
         zodError instanceof ZodError ? { issues: zodError.issues } : undefined,
     };
@@ -172,16 +172,16 @@ function toPublicError(exception: unknown): PublicError {
   if (exception instanceof Error) {
     return {
       status: HttpStatus.INTERNAL_SERVER_ERROR,
-      message: ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR.message(),
+      message: ERROR_DEFINITIONS.INTERNAL_SERVER.message(),
       error: exception.name || 'InternalServerErrorException',
-      code: ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR.code,
+      code: ERROR_DEFINITIONS.INTERNAL_SERVER.code,
     };
   }
   return {
     status: HttpStatus.INTERNAL_SERVER_ERROR,
-    message: ERROR_DEFINITIONS.UNKNOWN_EXCEPTION.message(),
+    message: ERROR_DEFINITIONS.UNKNOWN.message(),
     error: 'UnknownException',
-    code: ERROR_DEFINITIONS.UNKNOWN_EXCEPTION.code,
+    code: ERROR_DEFINITIONS.UNKNOWN.code,
   };
 }
 

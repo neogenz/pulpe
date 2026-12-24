@@ -259,7 +259,7 @@ export class SupabaseDemoRepository {
       .eq('user_id', userId);
 
     if (fetchError) {
-      throw queryFailed(ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR, fetchError, {
+      throw queryFailed(ERROR_DEFINITIONS.INTERNAL_SERVER, fetchError, {
         operation: 'fetchDemoTags',
       });
     }
@@ -299,7 +299,7 @@ export class SupabaseDemoRepository {
       .insert(links);
 
     if (linkError) {
-      throw queryFailed(ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR, linkError, {
+      throw queryFailed(ERROR_DEFINITIONS.INTERNAL_SERVER, linkError, {
         operation: 'linkDemoTransactionTags',
       });
     }
@@ -358,7 +358,7 @@ export class SupabaseDemoRepository {
       .in('id', budgetLineIds);
 
     if (error) {
-      throw queryFailed(ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR, error, {
+      throw queryFailed(ERROR_DEFINITIONS.INTERNAL_SERVER, error, {
         operation: 'linkDemoBudgetLinesToSavingsGoal',
       });
     }
@@ -382,7 +382,7 @@ export class SupabaseDemoRepository {
       .in('id', templateLineIds);
 
     if (error) {
-      throw queryFailed(ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR, error, {
+      throw queryFailed(ERROR_DEFINITIONS.INTERNAL_SERVER, error, {
         operation: 'linkDemoTemplateLinesToSavingsGoal',
       });
     }
@@ -403,7 +403,7 @@ export class SupabaseDemoRepository {
     operation: string,
   ): T[] {
     if (error || !data) {
-      throw queryFailed(ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR, error, {
+      throw queryFailed(ERROR_DEFINITIONS.INTERNAL_SERVER, error, {
         operation,
       });
     }

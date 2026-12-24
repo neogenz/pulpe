@@ -5,7 +5,6 @@ import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
-  API_ERROR_CODES,
   type BudgetDeletionImpact,
   type BudgetLineCreate,
   type BudgetLineUpdate,
@@ -873,7 +872,7 @@ describe('BudgetDetailsStore — delete a future month (PUL-361)', () => {
           () =>
             new ApiError(
               'links not confirmed',
-              API_ERROR_CODES.BUDGET_DELETION_LINKS_UNCONFIRMED,
+              'ERR_BUDGET_DELETION_LINKS_UNCONFIRMED',
               409,
               undefined,
             ),

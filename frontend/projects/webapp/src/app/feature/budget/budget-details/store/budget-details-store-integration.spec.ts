@@ -354,7 +354,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
     it('surfaces the goal-horizon refusal instead of the generic add-failure copy', async () => {
       const horizonError = new ApiError(
         'unprocessable',
-        API_ERROR_CODES.SAVINGS_GOAL_LINE_OUTSIDE_HORIZON,
+        'ERR_SAVINGS_GOAL_LINE_OUTSIDE_HORIZON',
         422,
         undefined,
       );
@@ -397,7 +397,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
             () =>
               new ApiError(
                 'unprocessable',
-                API_ERROR_CODES.SAVINGS_GOAL_LINE_OUTSIDE_HORIZON,
+                'ERR_SAVINGS_GOAL_LINE_OUTSIDE_HORIZON',
                 422,
                 undefined,
               ),
@@ -438,7 +438,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
             () =>
               new ApiError(
                 'unprocessable',
-                API_ERROR_CODES.SAVINGS_GOAL_LINE_OUTSIDE_HORIZON,
+                'ERR_SAVINGS_GOAL_LINE_OUTSIDE_HORIZON',
                 422,
                 undefined,
               ),
@@ -2483,7 +2483,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
           () =>
             new ApiError(
               'boom',
-              API_ERROR_CODES.TRANSACTION_IMPORT_FAILED,
+              'ERR_TRANSACTION_IMPORT_FAILED',
               500,
               undefined,
             ),

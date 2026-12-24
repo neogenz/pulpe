@@ -1,8 +1,9 @@
 import { getLoggerToken } from 'nestjs-pino';
+import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { Buffer } from 'node:buffer';
-import { API_ERROR_CODES } from 'pulpe-shared';
+
 import { PostponeBudgetLineUseCase } from './postpone-budget-line.use-case';
 import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
 import { ResolveNextMonthBudgetUseCase } from '@modules/budget/application/resolve-next-month-budget.use-case';
@@ -127,7 +128,7 @@ describe('PostponeBudgetLineUseCase', () => {
 
     const error = await useCase.execute('line-1', mockUser).catch((e) => e);
     expect(error).toBeInstanceOf(BusinessException);
-    expect(error.code).toBe(API_ERROR_CODES.BUDGET_LINE_ALREADY_CHECKED);
+    expect(error.code).toBe(ERROR_DEFINITIONS.BUDGET_LINE_ALREADY_CHECKED.code);
     expect(mockRepo.postpone).not.toHaveBeenCalled();
   });
 
@@ -138,7 +139,7 @@ describe('PostponeBudgetLineUseCase', () => {
     });
 
     const error = await useCase.execute('line-1', mockUser).catch((e) => e);
-    expect(error.code).toBe(API_ERROR_CODES.BUDGET_LINE_NOT_POSTPONABLE);
+    expect(error.code).toBe(ERROR_DEFINITIONS.BUDGET_LINE_NOT_POSTPONABLE.code);
     expect(mockRepo.postpone).not.toHaveBeenCalled();
   });
 
@@ -150,7 +151,7 @@ describe('PostponeBudgetLineUseCase', () => {
     });
 
     const error = await useCase.execute('line-1', mockUser).catch((e) => e);
-    expect(error.code).toBe(API_ERROR_CODES.BUDGET_LINE_NOT_POSTPONABLE);
+    expect(error.code).toBe(ERROR_DEFINITIONS.BUDGET_LINE_NOT_POSTPONABLE.code);
     expect(mockRepo.postpone).not.toHaveBeenCalled();
   });
 
@@ -158,7 +159,9 @@ describe('PostponeBudgetLineUseCase', () => {
     mockRepo.hasAllocatedTransactions.mockResolvedValueOnce(true);
 
     const error = await useCase.execute('line-1', mockUser).catch((e) => e);
-    expect(error.code).toBe(API_ERROR_CODES.BUDGET_LINE_HAS_TRANSACTIONS);
+    expect(error.code).toBe(
+      ERROR_DEFINITIONS.BUDGET_LINE_HAS_TRANSACTIONS.code,
+    );
     expect(mockRepo.postpone).not.toHaveBeenCalled();
   });
 
@@ -166,7 +169,7 @@ describe('PostponeBudgetLineUseCase', () => {
     mockLookup.findNextMonthBudgetId.mockResolvedValueOnce(null);
 
     const error = await useCase.execute('line-1', mockUser).catch((e) => e);
-    expect(error.code).toBe(API_ERROR_CODES.TARGET_BUDGET_NOT_FOUND);
+    expect(error.code).toBe(ERROR_DEFINITIONS.TARGET_BUDGET_NOT_FOUND.code);
     expect(mockRepo.postpone).not.toHaveBeenCalled();
   });
 });

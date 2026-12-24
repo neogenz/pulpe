@@ -4,10 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import {
-  API_ERROR_CODES,
-  type BudgetLineSavingsWithdrawalCreate,
-} from 'pulpe-shared';
+import { type BudgetLineSavingsWithdrawalCreate } from 'pulpe-shared';
 
 import { BudgetDetailsStore } from './budget-details-store';
 import { TransactionImportApi } from '../transaction-import/transaction-import-api';
@@ -89,7 +86,7 @@ const withdrawalResponse = {
 
 const conflictError = new ApiError(
   'conflict',
-  API_ERROR_CODES.SAVINGS_WITHDRAWAL_CONFLICT,
+  'ERR_SAVINGS_WITHDRAWAL_CONFLICT',
   409,
   undefined,
 );

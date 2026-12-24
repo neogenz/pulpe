@@ -1,9 +1,10 @@
 import { getLoggerToken } from 'nestjs-pino';
+import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { DuplicateTemplateUseCase } from './duplicate-template.use-case';
 import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
-import { API_ERROR_CODES } from 'pulpe-shared';
+
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type {
   BudgetTemplate,
@@ -153,7 +154,9 @@ describe('DuplicateTemplateUseCase', () => {
 
     await expect(
       useCase.execute('source-1', 'Mois été', mockUser),
-    ).rejects.toMatchObject({ code: API_ERROR_CODES.TEMPLATE_LIMIT_EXCEEDED });
+    ).rejects.toMatchObject({
+      code: ERROR_DEFINITIONS.TEMPLATE_LIMIT_EXCEEDED.code,
+    });
     expect(mockRepo.createTemplateWithLines).not.toHaveBeenCalled();
   });
 

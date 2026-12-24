@@ -13,7 +13,7 @@ function expectOriginalAmountGuard(input: never): void {
 
   expect(caught).toBeInstanceOf(BusinessException);
   const businessError = caught as BusinessException;
-  expect(businessError.code).toBe(ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR.code);
+  expect(businessError.code).toBe(ERROR_DEFINITIONS.INTERNAL_SERVER.code);
   expect(businessError.message).toBe('Internal server error');
   expect(businessError.loggingContext).toEqual({
     operation: 'mapCurrencyNonAmountMetadataToDb',

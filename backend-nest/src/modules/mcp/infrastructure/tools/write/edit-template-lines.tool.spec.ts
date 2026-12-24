@@ -1,6 +1,7 @@
 import { describe, expect, it, mock } from 'bun:test';
+import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { createMockAuthenticatedUser } from '@/test/test-mocks';
-import { API_ERROR_CODES } from 'pulpe-shared';
+
 import type { BulkTemplateLineOperationsUseCase } from '@modules/budget-template/application/bulk-template-line-operations.use-case';
 import type { ResolveCurrencyUseCase } from '../../../application/resolve-currency.use-case';
 import { EditTemplateLinesTool } from './edit-template-lines.tool';
@@ -232,7 +233,7 @@ describe('EditTemplateLinesTool', () => {
       )
       .catch((e) => e);
 
-    expect(failure.code).toBe(API_ERROR_CODES.VALIDATION_FAILED);
+    expect(failure.code).toBe(ERROR_DEFINITIONS.VALIDATION_FAILED.code);
     expect(editLines).not.toHaveBeenCalled();
   });
 
@@ -253,7 +254,7 @@ describe('EditTemplateLinesTool', () => {
       )
       .catch((e) => e);
 
-    expect(failure.code).toBe(API_ERROR_CODES.VALIDATION_FAILED);
+    expect(failure.code).toBe(ERROR_DEFINITIONS.VALIDATION_FAILED.code);
     expect(failure.message).toContain('une seule opération par prévision');
     expect(editLines).not.toHaveBeenCalled();
   });
@@ -273,7 +274,7 @@ describe('EditTemplateLinesTool', () => {
       )
       .catch((e) => e);
 
-    expect(failure.code).toBe(API_ERROR_CODES.VALIDATION_FAILED);
+    expect(failure.code).toBe(ERROR_DEFINITIONS.VALIDATION_FAILED.code);
     expect(editLines).not.toHaveBeenCalled();
   });
 

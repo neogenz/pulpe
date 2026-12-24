@@ -640,7 +640,7 @@ describe('AesGcmCryptoService', () => {
       } catch (error: any) {
         expect(error).toBeInstanceOf(BusinessException);
         expect((error as BusinessException).code).toBe(
-          ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR.code,
+          ERROR_DEFINITIONS.INTERNAL_SERVER.code,
         );
         expect((error as BusinessException).message).not.toContain(
           TEST_USER_ID,

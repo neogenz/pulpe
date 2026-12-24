@@ -73,7 +73,7 @@ export function mapCurrencyNonAmountMetadataToDb(
       'originalAmount must be encrypted separately with encryptOptionalAmount',
     );
     throw new BusinessException(
-      ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR,
+      ERROR_DEFINITIONS.INTERNAL_SERVER,
       undefined,
       {
         operation: 'mapCurrencyNonAmountMetadataToDb',

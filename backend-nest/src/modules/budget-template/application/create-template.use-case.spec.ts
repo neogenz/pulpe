@@ -1,11 +1,12 @@
 import { getLoggerToken } from 'nestjs-pino';
+import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { CreateTemplateUseCase } from './create-template.use-case';
 import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
 import { CurrencyService } from '@modules/currency/currency.service';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { API_ERROR_CODES, type BudgetTemplateCreate } from 'pulpe-shared';
+import { type BudgetTemplateCreate } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { BudgetTemplate } from '../domain/budget-template.entity';
 
@@ -216,7 +217,7 @@ describe('CreateTemplateUseCase', () => {
 
     expect(caught).toBeInstanceOf(BusinessException);
     expect((caught as BusinessException).code).toBe(
-      API_ERROR_CODES.TEMPLATE_LIMIT_EXCEEDED,
+      ERROR_DEFINITIONS.TEMPLATE_LIMIT_EXCEEDED.code,
     );
     expect(mockRepo.createTemplateWithLines).not.toHaveBeenCalled();
   });
@@ -230,7 +231,7 @@ describe('CreateTemplateUseCase', () => {
     mockRepo.createTemplateWithLines.mockRejectedValueOnce(
       new BusinessException(
         {
-          code: API_ERROR_CODES.TEMPLATE_LIMIT_EXCEEDED,
+          code: ERROR_DEFINITIONS.TEMPLATE_LIMIT_EXCEEDED.code,
           message: () => 'Template limit of 5 exceeded',
           httpStatus: 400,
         },
@@ -247,7 +248,7 @@ describe('CreateTemplateUseCase', () => {
 
     expect(caught).toBeInstanceOf(BusinessException);
     expect((caught as BusinessException).code).toBe(
-      API_ERROR_CODES.TEMPLATE_LIMIT_EXCEEDED,
+      ERROR_DEFINITIONS.TEMPLATE_LIMIT_EXCEEDED.code,
     );
   });
 

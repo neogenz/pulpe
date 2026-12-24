@@ -48,7 +48,7 @@ export class SupabaseDemoCredentialsAdapter {
       });
 
     if (createError || !authData.user) {
-      throw queryFailed(ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR, createError, {
+      throw queryFailed(ERROR_DEFINITIONS.INTERNAL_SERVER, createError, {
         operation: 'createDemoUser',
         step: 'create_user',
       });
@@ -72,7 +72,7 @@ export class SupabaseDemoCredentialsAdapter {
       await adminClient.auth.signInWithPassword({ email, password });
 
     if (signInError || !signInData.session) {
-      throw queryFailed(ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR, signInError, {
+      throw queryFailed(ERROR_DEFINITIONS.INTERNAL_SERVER, signInError, {
         operation: 'signInDemoUser',
         step: 'sign_in',
       });

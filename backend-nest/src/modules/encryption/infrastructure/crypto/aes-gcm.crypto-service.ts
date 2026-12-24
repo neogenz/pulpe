@@ -1431,7 +1431,7 @@ export class AesGcmCryptoService {
     const winner = await this.#repository.findSaltByUserId(userId);
     if (!winner) {
       throw new BusinessException(
-        ERROR_DEFINITIONS.INTERNAL_SERVER_ERROR,
+        ERROR_DEFINITIONS.INTERNAL_SERVER,
         undefined,
         { userId, operation: 'ensure_salt.race_lost' },
       );

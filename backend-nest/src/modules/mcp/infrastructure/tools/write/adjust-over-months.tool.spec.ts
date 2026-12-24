@@ -1,6 +1,7 @@
 import { describe, expect, it, mock } from 'bun:test';
+import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { createMockAuthenticatedUser } from '@/test/test-mocks';
-import { API_ERROR_CODES } from 'pulpe-shared';
+
 import type {
   AdjustOverMonthsResult,
   AdjustOverMonthsUseCase,
@@ -111,11 +112,11 @@ describe('AdjustOverMonthsTool', () => {
     const inverted = await refuse({ month: 2, year: 2027 });
     const tooWide = await refuse({ month: 3, year: 2028 });
 
-    expect(inverted.code).toBe(API_ERROR_CODES.VALIDATION_FAILED);
+    expect(inverted.code).toBe(ERROR_DEFINITIONS.VALIDATION_FAILED.code);
     expect(inverted.message).toStartWith(
       'until (2/2027) précède le mois de départ (3/2027)',
     );
-    expect(tooWide.code).toBe(API_ERROR_CODES.VALIDATION_FAILED);
+    expect(tooWide.code).toBe(ERROR_DEFINITIONS.VALIDATION_FAILED.code);
     expect(tooWide.message).toContain('11 mois plus tard (12 mois au plus');
     expect(execute).not.toHaveBeenCalled();
   });

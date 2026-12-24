@@ -100,7 +100,7 @@ export class CreateBudgetUseCase {
 
     if (errorCode === '23505') {
       return new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_ALREADY_EXISTS_FOR_MONTH,
+        ERROR_DEFINITIONS.BUDGET_ALREADY_EXISTS,
         undefined,
         { templateId },
       );
@@ -115,7 +115,7 @@ export class CreateBudgetUseCase {
     if (errorCode === 'P0001') {
       if (errorMessage.includes('Budget already exists for this period')) {
         return new BusinessException(
-          ERROR_DEFINITIONS.BUDGET_ALREADY_EXISTS_FOR_MONTH,
+          ERROR_DEFINITIONS.BUDGET_ALREADY_EXISTS,
           undefined,
           { templateId },
         );
@@ -154,10 +154,10 @@ export class CreateBudgetUseCase {
   ): Promise<void> {
     const existingId = await this.repo.fetchBudgetIdByPeriod(month, year);
     if (existingId) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_ALREADY_EXISTS_FOR_MONTH,
-        { month, year },
-      );
+      throw new BusinessException(ERROR_DEFINITIONS.BUDGET_ALREADY_EXISTS, {
+        month,
+        year,
+      });
     }
   }
 }

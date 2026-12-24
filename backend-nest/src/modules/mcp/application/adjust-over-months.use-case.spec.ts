@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { createMockAuthenticatedUser } from '@/test/test-mocks';
-import { API_ERROR_CODES } from 'pulpe-shared';
+
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
 import type { BudgetWithDetails } from '@modules/budget/domain/budget.entity';
@@ -311,7 +311,7 @@ describe('AdjustOverMonthsUseCase', () => {
       .catch((e) => e);
 
     expect(error).toBeInstanceOf(BusinessException);
-    expect(error.code).toBe(API_ERROR_CODES.VALIDATION_FAILED);
+    expect(error.code).toBe(ERROR_DEFINITIONS.VALIDATION_FAILED.code);
     expect(updateMovement).not.toHaveBeenCalled();
   });
 
@@ -367,7 +367,7 @@ describe('AdjustOverMonthsUseCase', () => {
       )
       .catch((e) => e);
 
-    expect(error.code).toBe(API_ERROR_CODES.VALIDATION_FAILED);
+    expect(error.code).toBe(ERROR_DEFINITIONS.VALIDATION_FAILED.code);
     expect(error.message).toContain('4/2027');
     expect(updateLine).not.toHaveBeenCalled();
   });

@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeEach, mock } from 'bun:test';
+import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { SupabaseService } from '@modules/supabase/supabase.service';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { API_ERROR_CODES } from 'pulpe-shared';
+
 import { SupabaseEncryptionKeyRepository } from './supabase-encryption-key.repository';
 
 const USER_ID = 'user-1';
@@ -78,7 +79,7 @@ function expectRepositoryFailure(
 ): asserts exception is BusinessException {
   expect(exception).toBeInstanceOf(BusinessException);
   const ex = exception as BusinessException;
-  expect(ex.code).toBe(API_ERROR_CODES.ENCRYPTION_REPOSITORY_FAILURE);
+  expect(ex.code).toBe(ERROR_DEFINITIONS.ENCRYPTION_REPOSITORY_FAILURE.code);
   expect(ex.code).toBe('ERR_ENCRYPTION_REPOSITORY_FAILURE');
   expect(ex.message).toBe('Encryption key store unavailable');
   expect(ex.details).toBeUndefined();
@@ -168,7 +169,9 @@ describe('SupabaseEncryptionKeyRepository', () => {
 
       expect(exception).toBeInstanceOf(BusinessException);
       const ex = exception as BusinessException;
-      expect(ex.code).toBe(API_ERROR_CODES.ENCRYPTION_REPOSITORY_FAILURE);
+      expect(ex.code).toBe(
+        ERROR_DEFINITIONS.ENCRYPTION_REPOSITORY_FAILURE.code,
+      );
       expect(ex.message).toBe('Encryption key store unavailable');
       expect(ex.loggingContext.userId).toBe(USER_ID);
       expect(ex.loggingContext.operation).toBe('findSaltByUserId');
@@ -669,7 +672,7 @@ describe('SupabaseEncryptionKeyRepository', () => {
 
       expect(exception).toBeInstanceOf(BusinessException);
       const ex = exception as BusinessException;
-      expect(ex.code).toBe(API_ERROR_CODES.ENCRYPTION_REKEY_FAILED);
+      expect(ex.code).toBe(ERROR_DEFINITIONS.ENCRYPTION_REKEY_FAILED.code);
       expect(ex.loggingContext.operation).toBe('rekey.rpc_failure');
       expect(ex.cause).toBe(dbError);
     });

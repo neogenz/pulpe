@@ -636,19 +636,19 @@ describe('SavingsGoalDetailPage', () => {
 
   it.each([
     {
-      code: API_ERROR_CODES.SAVINGS_GOAL_GENERATION_STOP_CONFLICT,
+      code: 'ERR_SAVINGS_GOAL_GENERATION_STOP_CONFLICT',
       status: 409,
       expected:
         'Ces prévisions ont changé entre-temps — recharge la liste et réessaie',
     },
     {
-      code: API_ERROR_CODES.SAVINGS_GOAL_GENERATION_STOP_LINE_INVALID,
+      code: 'ERR_SAVINGS_GOAL_GENERATION_STOP_LINE_INVALID',
       status: 422,
       expected:
         'Certaines prévisions ne sont plus liées à cet objectif — recharge la liste',
     },
     {
-      code: API_ERROR_CODES.SAVINGS_GOAL_GENERATION_STOP_RECALCULATION_FAILED,
+      code: 'ERR_SAVINGS_GOAL_GENERATION_STOP_RECALCULATION_FAILED',
       status: 500,
       expected:
         "La décision a bien été enregistrée, mais les soldes n'ont pas pu être actualisés — recharge la page sans réessayer",
@@ -989,7 +989,7 @@ describe('SavingsGoalDetailPage', () => {
 
   it.each([
     [
-      API_ERROR_CODES.SAVINGS_GOAL_RECONCILIATION_FAILED,
+      'ERR_SAVINGS_GOAL_RECONCILIATION_FAILED',
       "La mise à jour de l'échéance a échoué — réessaie",
     ],
     [
