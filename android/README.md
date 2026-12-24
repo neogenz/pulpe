@@ -71,5 +71,6 @@ anything you need to persist belongs in `app.json` or an Expo config plugin.
 
 `babel.config.js` exists only for `babel-jest` — Metro configures Babel on its own,
 but Jest cannot parse the Flow syntax in React Native packages without a config on
-disk. There is deliberately no `metro.config.js`: `expo/metro-config` already
-resolves the pnpm workspace, including the isolated `node_modules` layout.
+disk. `metro.config.js` exists only to stamp the PostHog debug ids that resolve a
+JavaScript crash to its source map: `expo/metro-config` already resolves the pnpm
+workspace, including the isolated `node_modules` layout.

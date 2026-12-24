@@ -124,7 +124,7 @@ describe("PostHog startup", () => {
     expect(remove).toHaveBeenCalled();
   });
 
-  it("captures JavaScript errors without console or native crash capture", () => {
+  it("captures JavaScript errors and native crashes, without the console", () => {
     const stop = loadStartAnalytics()();
 
     expect(mockPostHog).toHaveBeenCalledWith("ph_test", {

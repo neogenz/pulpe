@@ -1,9 +1,8 @@
 # Releasing Pulpe on Android
 
-The Expo project is linked. PR #608 has produced both a successful EAS preview
-APK and a successful GitHub Maestro smoke run. Play signing, submission and OTA
-still need their first successful run, so keep treating those sections as a
-checklist rather than a description of a finished release pipeline.
+Play signing, submission and the closed Alpha test run through
+`android-distribute.yml`. An over-the-air update still needs its first successful
+run, so treat that section as a checklist.
 
 ## What must exist before any of this runs
 
@@ -273,11 +272,6 @@ credentials when the job status alone is insufficient.
 
 Run five consecutive green pull-request checks before making the Maestro smoke
 status required in branch protection.
-
-PR #608 established the original login and pointing smoke on GitHub. The i18n
-integration adds `i18n.yaml` to that composition. `onboarding.yaml` remains
-manual because it registers a real account; run it with a disposable address
-before promoting the first Play build.
 
 Every release candidate must be generated after the `expo-localization` plugin
 has declared `fr`, `en`, `de` and `it` in `app.json`; changing that list requires

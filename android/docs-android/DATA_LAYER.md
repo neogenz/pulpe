@@ -17,7 +17,7 @@ zero.
 So every query that reads user data carries the gate:
 
 ```ts
-const { isUnlocked } = useVaultStore();
+const isUnlocked = useVaultStore((state) => state.status === "unlocked");
 
 useQuery({
   queryKey: budgetKeys.list(),
