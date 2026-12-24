@@ -139,8 +139,6 @@ const PUBLIC_SNACKBARS: Record<string, string> = {
     'name of the connected app',
   'feature/budget/budget-details/components/budget-items-container.ts computeSpreadSnackbarMessage':
     'counts of months',
-  'feature/budget/budget-details/utils/budget-details-snackbar.utils.ts computeSpreadSnackbarMessage':
-    'counts of months',
 };
 
 // `ng test` runs from the frontend project root.

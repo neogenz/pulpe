@@ -15,6 +15,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { isRetryableFailure } from '@core/api/api-error';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { Toasts } from '@core/toasts/toasts';
 import { MatDialog } from '@angular/material/dialog';
@@ -35,7 +36,6 @@ import {
   type BudgetLineSpreadResponse,
   type BudgetLineUpdate,
   type BudgetPeriod,
-  type SupportedCurrency,
   type Transaction,
 } from 'pulpe-shared';
 import { UserSettingsStore } from '@core/user-settings';
@@ -48,6 +48,7 @@ import { map } from 'rxjs/operators';
 import { BudgetGrid } from './budget-grid';
 import { BudgetTable } from './budget-table/budget-table';
 import { SeparatedAccountSection } from './separated-account-section';
+import type { SavingsWithdrawalDialogData } from '../budget-line/savings-withdrawal/dialog';
 import { offsetMonth } from '../budget-line/spread.utils';
 import type {
   BudgetLineTableItem,
@@ -71,8 +72,6 @@ import {
   computeSpreadSnackbarMessage,
   computeTransactionSnackbarMessage,
   spreadCreateEcho,
-  submitSavingsWithdrawalWithRetry,
-  submitSpreadWithRetry,
 } from '../utils/budget-details-snackbar.utils';
 import {
   TransactionImportDialog,
@@ -1163,34 +1162,33 @@ export class BudgetItemsContainer {
     if (!result) return;
 
     if (result.mode === 'spread') {
-      await submitSpreadWithRetry(
-        result.value,
-        (value) =>
+      const { value } = result;
+      await this.#submitWithRetry(
+        () =>
           this.#dialogService.runSpreadProcessing(
             () => this.store.createBudgetLineSpread(value),
             { ...spreadCreateEcho(value), currency: this.currency() },
           ),
-        this.#toasts,
-        this.#transloco,
-        this.#errorLocalizer,
+        (spread) =>
+          this.#toasts.show(
+            computeSpreadSnackbarMessage(spread, this.#transloco),
+          ),
       );
       return;
     }
     if (result.mode === 'savingsWithdrawal') {
-      await this.#openSavingsWithdrawalFlow(budget, result.prefill);
+      await this.openSavingsWithdrawal(result.prefill);
       return;
     }
     await this.#toasts.attempt(() => this.store.createBudgetLine(result.value));
   }
 
-  async #openSavingsWithdrawalFlow(
-    budget: { id: string; month: number; year: number },
-    prefill?: {
-      amount: number;
-      source: string;
-      inputCurrency: SupportedCurrency;
-    },
+  async openSavingsWithdrawal(
+    prefill?: SavingsWithdrawalDialogData['prefill'],
   ): Promise<void> {
+    const budget = this.store.budgetDetails();
+    if (!budget) return;
+
     const dto = await this.#dialogService.openSavingsWithdrawalDialog({
       budgetId: budget.id,
       budgetMonth: budget.month,
@@ -1199,13 +1197,45 @@ export class BudgetItemsContainer {
       prefill,
     });
     if (!dto) return;
-    await submitSavingsWithdrawalWithRetry(
-      dto,
-      (value) => this.store.createSavingsWithdrawal(value),
-      this.#toasts,
-      this.#transloco,
-      this.#errorLocalizer,
+    await this.#submitWithRetry(
+      () => this.store.createSavingsWithdrawal(dto),
+      () =>
+        this.#toasts.show(
+          this.#transloco.translate('budget.savingsWithdrawal.success'),
+        ),
     );
+  }
+
+  /**
+   * A retry sends the same request, so the same group id: the server finishes
+   * the first attempt instead of creating a duplicate. A refusal it has already
+   * decided on gets « Fermer », since the same request would be refused again.
+   */
+  async #submitWithRetry<T>(
+    send: () => Promise<T>,
+    accepted: (result: T) => void,
+  ): Promise<void> {
+    let result: T;
+    try {
+      result = await send();
+    } catch (error) {
+      const isRetryable = isRetryableFailure(error);
+      const toast = this.#toasts.show(
+        this.#errorLocalizer.localizeApiError(error),
+        {
+          action: this.#transloco.translate(
+            isRetryable ? 'common.retry' : 'common.close',
+          ),
+          duration: 8000,
+        },
+      );
+      if (!isRetryable) return;
+      toast
+        .onAction()
+        .subscribe(() => void this.#submitWithRetry(send, accepted));
+      return;
+    }
+    accepted(result);
   }
 
   // PUL-292 (CA9) — the income line sits on the viewed month M; the M+1 saving

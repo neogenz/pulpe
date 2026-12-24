@@ -122,7 +122,7 @@
     [rollover]="store.previousMonthRollover()"
     [currency]="userSettingsStore.currency()"
     [showSavingsAction]="store.shouldShowSavingsWithdrawalAction()"
-    (coverWithSavings)="openSavingsWithdrawalFromCard()"
+    (coverWithSavings)="items.openSavingsWithdrawal()"
     data-tour="financial-overview"
   />
 
@@ -139,7 +139,7 @@
   }
 
   <!-- Budget Items -->
-  <pulpe-budget-items data-tour="budget-table" />
+  <pulpe-budget-items #items data-tour="budget-table" />
 
   <!-- Étendu comme sur la page d'accueil : le verbe se lit avant l'appui, sans
        qu'il faille déduire une intention d'un « + ». Le libellé visible tient
@@ -148,7 +148,7 @@
   <button
     matFab
     extended
-    (click)="openAddBudgetLineDialog()"
+    (click)="items.openAddBudgetLineDialog()"
     class="pulpe-fab"
     data-testid="add-budget-line-fab"
     data-tour="add-budget-line-fab"

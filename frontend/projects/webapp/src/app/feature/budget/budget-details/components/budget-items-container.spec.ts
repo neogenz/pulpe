@@ -37,7 +37,7 @@ import { Logger } from '@core/logging/logger';
 import { UserSettingsStore } from '@core/user-settings';
 import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { TransactionApi } from '@core/transaction/transaction-api';
-import { firstValueFrom, of } from 'rxjs';
+import { firstValueFrom, of, Subject } from 'rxjs';
 import { ApiError } from '@core/api/api-error';
 import {
   API_ERROR_CODES,
@@ -169,6 +169,7 @@ interface MockDialogService {
   openAllocatedTransactionsDialog: ReturnType<typeof vi.fn>;
   openCreateAllocatedTransactionDialog: ReturnType<typeof vi.fn>;
   openEditAllocatedTransactionDialog: ReturnType<typeof vi.fn>;
+  openSavingsWithdrawalDialog: ReturnType<typeof vi.fn>;
   openSpreadExisting: ReturnType<typeof vi.fn>;
   runSpreadProcessing: ReturnType<typeof vi.fn>;
   confirmDelete: ReturnType<typeof vi.fn>;
@@ -185,6 +186,7 @@ function createMockDialogService(): MockDialogService {
     openAllocatedTransactionsDialog: vi.fn().mockResolvedValue(undefined),
     openCreateAllocatedTransactionDialog: vi.fn().mockResolvedValue(undefined),
     openEditAllocatedTransactionDialog: vi.fn().mockResolvedValue(undefined),
+    openSavingsWithdrawalDialog: vi.fn().mockResolvedValue(undefined),
     openSpreadExisting: vi.fn().mockResolvedValue(undefined),
     // Pass-through: keeps the wrapped store spread mutation exercised in tests.
     runSpreadProcessing: vi.fn((run: () => Promise<unknown>) => run()),
@@ -672,10 +674,6 @@ describe('BudgetItemsContainer — orchestration', () => {
     component = fixture.componentInstance;
   });
 
-  it('exposes openAddBudgetLineDialog as a public method for FAB integration', () => {
-    expect(typeof component.openAddBudgetLineDialog).toBe('function');
-  });
-
   it('does nothing when openAddBudgetLineDialog runs without a loaded budget', async () => {
     mockStore.budgetDetails.set(null);
 
@@ -728,7 +726,88 @@ describe('BudgetItemsContainer — orchestration', () => {
 
     expect(mockStore.createBudgetLineSpread).toHaveBeenCalledWith(spread);
     expect(mockStore.createBudgetLine).not.toHaveBeenCalled();
+    expect(mockSnackBar.open).toHaveBeenCalledExactlyOnceWith(
+      expect.stringMatching(/^Dépense lissée sur 0 mois/),
+      'Fermer',
+      {},
+    );
   });
+
+  it('opens the withdrawal on what was typed in the add dialog', async () => {
+    mockStore.budgetDetails.set({ id: 'budget-1', month: 1, year: 2026 });
+    mockStore.savingsWithdrawalDeficit.set(80);
+    const prefill = { amount: 50, source: 'Livret', inputCurrency: 'EUR' };
+    mockDialogService.openAddBudgetLineDialog.mockResolvedValue({
+      mode: 'savingsWithdrawal',
+      prefill,
+    });
+
+    await component.openAddBudgetLineDialog();
+
+    expect(mockDialogService.openSavingsWithdrawalDialog).toHaveBeenCalledWith({
+      budgetId: 'budget-1',
+      budgetMonth: 1,
+      budgetYear: 2026,
+      deficitAmount: 80,
+      prefill,
+    });
+    expect(mockStore.createSavingsWithdrawal).not.toHaveBeenCalled();
+  });
+
+  describe.each(['spread', 'savings withdrawal'] as const)(
+    'a %s that fails',
+    (kind) => {
+      const request = { groupId: '11111111-1111-4111-8111-111111111111' };
+      const act = vi.fn<() => void>();
+      const send = async (failure: unknown) => {
+        mockStore.budgetDetails.set({ id: 'budget-1', month: 1, year: 2026 });
+        mockDialogService.openAddBudgetLineDialog.mockResolvedValue({
+          mode: 'spread',
+          value: { ...request, mode: 'total', totalAmount: 600, months: [] },
+        });
+        mockDialogService.openSavingsWithdrawalDialog.mockResolvedValue(
+          request,
+        );
+        const create =
+          kind === 'spread'
+            ? mockStore.createBudgetLineSpread
+            : mockStore.createSavingsWithdrawal;
+        create.mockRejectedValue(failure);
+        const action$ = new Subject<void>();
+        act.mockImplementation(() => action$.next());
+        mockSnackBar.open.mockReturnValue({ onAction: () => action$ });
+        await (kind === 'spread'
+          ? component.openAddBudgetLineDialog()
+          : component.openSavingsWithdrawal());
+        return create;
+      };
+
+      it('sends the very same request again on « Réessayer »', async () => {
+        const create = await send(new Error('offline'));
+
+        expect(mockSnackBar.open).toHaveBeenLastCalledWith(
+          expect.any(String),
+          'Réessayer',
+          { duration: 8000 },
+        );
+        act();
+
+        expect(create).toHaveBeenCalledTimes(2);
+        expect(create.mock.calls[1][0]).toBe(create.mock.calls[0][0]);
+      });
+
+      it('only closes when the server has already decided', async () => {
+        const create = await send(REFUSAL);
+
+        expect(mockSnackBar.open).toHaveBeenLastCalledWith(MOTIVE, 'Fermer', {
+          duration: 8000,
+        });
+        act();
+
+        expect(create).toHaveBeenCalledTimes(1);
+      });
+    },
+  );
 
   it('shows the server motive when a postpone is refused', async () => {
     mockDialogService.confirmPostpone.mockResolvedValue(true);

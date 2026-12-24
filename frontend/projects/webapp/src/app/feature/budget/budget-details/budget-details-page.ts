@@ -30,15 +30,9 @@ import { BudgetItemsContainer } from './components/budget-items-container';
 import { BudgetDetailsDialogService } from './budget-details-dialog.service';
 import { TransactionImportApi } from './transaction-import/transaction-import-api';
 import {
-  spreadCreateEcho,
-  submitSavingsWithdrawalWithRetry,
-  submitSpreadWithRetry,
-} from './utils/budget-details-snackbar.utils';
-import {
   type BudgetDeletionImpact,
   formatBudgetPeriod,
   transactionCreateSchema,
-  type SupportedCurrency,
 } from 'pulpe-shared';
 import { UserSettingsStore } from '@core/user-settings';
 
@@ -274,70 +268,5 @@ export default class BudgetDetailsPage {
 
   #notifyMonthDeleteError(): void {
     this.#toasts.error(this.#transloco.translate('budget.monthDeleteError'));
-  }
-
-  protected async openAddBudgetLineDialog(): Promise<void> {
-    const budget = this.store.budgetDetails();
-    if (!budget) return;
-
-    const result = await this.#dialogService.openAddBudgetLineDialog({
-      id: budget.id,
-      month: budget.month,
-      year: budget.year,
-    });
-    if (!result) return;
-    if (result.mode === 'spread') {
-      await submitSpreadWithRetry(
-        result.value,
-        (value) =>
-          this.#dialogService.runSpreadProcessing(
-            () => this.store.createBudgetLineSpread(value),
-            {
-              ...spreadCreateEcho(value),
-              currency: this.userSettingsStore.currency(),
-            },
-          ),
-        this.#toasts,
-        this.#transloco,
-        this.#errorLocalizer,
-      );
-    } else if (result.mode === 'savingsWithdrawal') {
-      await this.#openSavingsWithdrawalFlow(budget, result.prefill);
-    } else {
-      await this.#toasts.attempt(() =>
-        this.store.createBudgetLine(result.value),
-      );
-    }
-  }
-
-  protected async openSavingsWithdrawalFromCard(): Promise<void> {
-    const budget = this.store.budgetDetails();
-    if (!budget) return;
-    await this.#openSavingsWithdrawalFlow(budget);
-  }
-
-  async #openSavingsWithdrawalFlow(
-    budget: { id: string; month: number; year: number },
-    prefill?: {
-      amount: number;
-      source: string;
-      inputCurrency: SupportedCurrency;
-    },
-  ): Promise<void> {
-    const dto = await this.#dialogService.openSavingsWithdrawalDialog({
-      budgetId: budget.id,
-      budgetMonth: budget.month,
-      budgetYear: budget.year,
-      deficitAmount: this.store.savingsWithdrawalDeficit(),
-      prefill,
-    });
-    if (!dto) return;
-    await submitSavingsWithdrawalWithRetry(
-      dto,
-      (value) => this.store.createSavingsWithdrawal(value),
-      this.#toasts,
-      this.#transloco,
-      this.#errorLocalizer,
-    );
   }
 }

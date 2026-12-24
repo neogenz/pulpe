@@ -2,12 +2,13 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   Component,
-  forwardRef,
   input,
   output,
   signal,
   provideZonelessChangeDetection,
+  type Type,
 } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import { LoadingIndicator } from '@core/loading/loading-indicator';
 import { Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
@@ -112,15 +113,11 @@ describe('BudgetDetailsPage — localized budget period', () => {
 @Component({
   selector: 'pulpe-budget-items',
   template: '',
-  // Found by the page's `viewChild(BudgetItemsContainer)`.
-  providers: [
-    {
-      provide: BudgetItemsContainer,
-      useExisting: forwardRef(() => BudgetItemsStub),
-    },
-  ],
 })
-class BudgetItemsStub {}
+class BudgetItemsStub {
+  readonly openAddBudgetLineDialog = vi.fn();
+  readonly openSavingsWithdrawal = vi.fn();
+}
 
 @Component({
   selector: 'pulpe-budget-financial-overview',
@@ -331,6 +328,18 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
       expect(query('budget-reconcile-button') !== null).toBe(isCurrent);
     },
   );
+
+  it('hands its two forecast shortcuts over to the list of items', () => {
+    const child = <T>(type: Type<T>): T =>
+      fixture.debugElement.query(By.directive(type)).componentInstance;
+    const items = child(BudgetItemsStub);
+
+    query('add-budget-line-fab')!.click();
+    expect(items.openAddBudgetLineDialog).toHaveBeenCalledOnce();
+
+    child(BudgetFinancialOverviewStub).coverWithSavings.emit();
+    expect(items.openSavingsWithdrawal).toHaveBeenCalledExactlyOnceWith();
+  });
 
   it('le bouton Comparer avec mes comptes est centré à la largeur de son contenu', async () => {
     TestBed.resetTestingModule();

@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { Subject } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import type {
@@ -7,16 +6,12 @@ import type {
   BudgetLineSpreadCreate,
   Transaction,
 } from 'pulpe-shared';
-import { ApiError } from '@core/api/api-error';
-import type { ApiErrorLocalizer } from '@core/api/api-error-localizer';
-import type { Toasts } from '@core/toasts/toasts';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import {
   computeEnvelopeSnackbarMessage,
   computeSpreadSnackbarMessage,
   computeTransactionSnackbarMessage,
   spreadCreateEcho,
-  submitSpreadWithRetry,
 } from './budget-details-snackbar.utils';
 
 const NOW = new Date().toISOString();
@@ -279,109 +274,6 @@ describe('computeEnvelopeSnackbarMessage', () => {
     );
 
     expect(result).toBe('Pointé · 408 CHF');
-  });
-});
-
-describe('submitSpreadWithRetry', () => {
-  const localizer = {
-    localizeApiError: (error: Error) => error.message,
-  } as unknown as ApiErrorLocalizer;
-  const spreadValue: BudgetLineSpreadCreate = {
-    name: 'Prime assurance',
-    kind: 'expense',
-    mode: 'total',
-    totalAmount: 600,
-    months: [{ year: 2026, month: 1 }],
-    spreadGroupId: '11111111-1111-4111-8111-111111111111',
-  };
-
-  it('submits once and shows the occurrences toast on success', async () => {
-    const transloco = createMockTransloco();
-    const show = vi
-      .fn()
-      .mockReturnValue({ onAction: () => new Subject<void>() });
-    const toasts = { show } as unknown as Toasts;
-    const create = vi.fn().mockResolvedValue({
-      lines: [{}],
-      createdBudgets: [],
-      skippedMonths: [],
-    });
-
-    await submitSpreadWithRetry(
-      spreadValue,
-      create,
-      toasts,
-      transloco,
-      localizer,
-    );
-
-    expect(create).toHaveBeenCalledTimes(1);
-    expect(create).toHaveBeenCalledWith(spreadValue);
-    expect(show).toHaveBeenCalledTimes(1);
-  });
-
-  it('offers a retry that re-submits the SAME DTO (same spreadGroupId) on failure', async () => {
-    const transloco = createMockTransloco();
-    const action$ = new Subject<void>();
-    const show = vi.fn().mockReturnValue({ onAction: () => action$ });
-    const toasts = { show } as unknown as Toasts;
-    const create = vi.fn().mockRejectedValue(new Error('Connexion perdue'));
-
-    await submitSpreadWithRetry(
-      spreadValue,
-      create,
-      toasts,
-      transloco,
-      localizer,
-    );
-
-    expect(create).toHaveBeenCalledTimes(1);
-    expect(show).toHaveBeenLastCalledWith('Connexion perdue', {
-      action: 'common.retry',
-      duration: 8000,
-    });
-
-    // User taps "Réessayer" → the SAME value (hence the same spreadGroupId) is
-    // resubmitted, so the server replays instead of creating a duplicate.
-    action$.next();
-
-    expect(create).toHaveBeenCalledTimes(2);
-    expect(create).toHaveBeenNthCalledWith(2, spreadValue);
-  });
-
-  // A horizon refusal is a verdict on this exact body: replaying it earns the
-  // same 422, so the action must not invite the user into that loop.
-  it('carries the server motive and closes instead of retrying a refusal', async () => {
-    const transloco = createMockTransloco();
-    const action$ = new Subject<void>();
-    const show = vi.fn().mockReturnValue({ onAction: () => action$ });
-    const toasts = { show } as unknown as Toasts;
-    const create = vi
-      .fn()
-      .mockRejectedValue(
-        new ApiError(
-          "Cette épargne dépasse l'horizon de ton objectif",
-          undefined,
-          422,
-          undefined,
-        ),
-      );
-
-    await submitSpreadWithRetry(
-      spreadValue,
-      create,
-      toasts,
-      transloco,
-      localizer,
-    );
-
-    expect(show).toHaveBeenLastCalledWith(
-      "Cette épargne dépasse l'horizon de ton objectif",
-      { action: 'common.close', duration: 8000 },
-    );
-
-    action$.next();
-    expect(create).toHaveBeenCalledTimes(1);
   });
 });
 
