@@ -4,6 +4,7 @@ import {
   type WritableSignal,
 } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { submit } from '@angular/forms/signals';
 import { MatDialog } from '@angular/material/dialog';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideRouter, Router } from '@angular/router';
@@ -130,7 +131,7 @@ describe('SetupVaultCode', () => {
   });
 
   function fillValidForm(): void {
-    component['form'].patchValue({
+    component['form']().value.set({
       vaultCode: '1234',
       confirmCode: '1234',
       rememberDevice: false,
@@ -140,13 +141,6 @@ describe('SetupVaultCode', () => {
   describe('Component Structure', () => {
     it('should create successfully', () => {
       expect(component).toBeTruthy();
-    });
-
-    it('should have form defined with vaultCode, confirmCode, and rememberDevice', () => {
-      expect(component['form']).toBeDefined();
-      expect(component['form'].get('vaultCode')).toBeDefined();
-      expect(component['form'].get('confirmCode')).toBeDefined();
-      expect(component['form'].get('rememberDevice')).toBeDefined();
     });
 
     it('should warn that remembering the device keeps the key on it', () => {
@@ -194,63 +188,68 @@ describe('SetupVaultCode', () => {
   });
 
   describe('Form Validation', () => {
-    it('should require vaultCode', () => {
-      const control = component['form'].get('vaultCode');
-      control?.setValue('');
-      expect(control?.hasError('required')).toBe(true);
+    const errorsOf = (field: 'vaultCode' | 'confirmCode') => {
+      const state = component['form'][field]();
+      return state.errors().map((error) => error.kind);
+    };
+
+    it.each([
+      ['', ['required']],
+      ['12', ['minLength']],
+      ['12345', ['maxLength']],
+      ['abcd', ['pattern']],
+      ['1234', []],
+    ])('should check the PIN "%s"', (pin, errors) => {
+      component['form'].vaultCode().value.set(pin);
+
+      expect(errorsOf('vaultCode')).toEqual(errors);
     });
 
-    it('should validate vaultCode minimum length of 4', () => {
-      const control = component['form'].get('vaultCode');
-      control?.setValue('12');
-      expect(control?.hasError('minlength')).toBe(true);
+    it.each([
+      ['1234', '', ['required']],
+      ['1234', '4321', ['pinsMismatch']],
+      ['', '4321', []],
+      ['1234', '1234', []],
+    ])(
+      'should compare the PIN "%s" with its confirmation "%s"',
+      (pin, confirmation, errors) => {
+        component['form'].vaultCode().value.set(pin);
+        component['form'].confirmCode().value.set(confirmation);
 
-      control?.setValue('1234');
-      expect(control?.hasError('minlength')).toBe(false);
-    });
-
-    it('should reject non-numeric vaultCode', () => {
-      const control = component['form'].get('vaultCode');
-      control?.setValue('abcd');
-      expect(control?.hasError('pattern')).toBe(true);
-
-      control?.setValue('1234');
-      expect(control?.hasError('pattern')).toBe(false);
-    });
-
-    it('should require confirmCode', () => {
-      const control = component['form'].get('confirmCode');
-      control?.setValue('');
-      expect(control?.hasError('required')).toBe(true);
-    });
-
-    it('should require matching vault codes', () => {
-      component['form'].get('vaultCode')?.setValue('1234');
-      component['form'].get('confirmCode')?.setValue('4321');
-      expect(component['form'].hasError('pinsMismatch')).toBe(true);
-    });
-
-    it('should allow matching vault codes', () => {
-      component['form'].get('vaultCode')?.setValue('1234');
-      component['form'].get('confirmCode')?.setValue('1234');
-      expect(component['form'].hasError('pinsMismatch')).toBe(false);
-    });
+        expect(errorsOf('confirmCode')).toEqual(errors);
+      },
+    );
   });
 
-  describe('canSubmit computed', () => {
-    it('should return false when form is invalid', () => {
-      expect(component['canSubmit']()).toBe(false);
+  describe('submit button', () => {
+    const isDisabled = async () => {
+      await fixture.whenStable();
+      return fixture.nativeElement.querySelector(
+        '[data-testid="setup-vault-code-submit-button"]',
+      ).disabled;
+    };
+
+    it('should wait for a valid form', async () => {
+      expect(await isDisabled()).toBe(true);
+
+      fillValidForm();
+      expect(await isDisabled()).toBe(false);
     });
 
-    it('should return false when isSubmitting is true', () => {
+    it('should close with the fields while the PIN is being set', async () => {
       fillValidForm();
-      component['isSubmitting'].set(true);
-      expect(component['canSubmit']()).toBe(false);
-    });
+      let finishDerivation!: (key: string) => void;
+      deriveClientKeySpy.mockReturnValue(
+        new Promise((resolve) => (finishDerivation = resolve)),
+      );
 
-    it('should return true when form is valid and not submitting', () => {
-      fillValidForm();
-      expect(component['canSubmit']()).toBe(true);
+      const setup = submit(component['form']);
+
+      expect(await isDisabled()).toBe(true);
+      expect(component['form'].vaultCode().disabled()).toBe(true);
+
+      finishDerivation('abcd'.repeat(16));
+      await setup;
     });
   });
 
@@ -260,12 +259,12 @@ describe('SetupVaultCode', () => {
     });
 
     it('should call getSalt$ to get encryption salt', async () => {
-      await component['onSubmit']();
+      await submit(component['form']);
       expect(mockEncryptionApi.getSalt$).toHaveBeenCalled();
     });
 
     it('should call deriveClientKey with vault code and salt', async () => {
-      await component['onSubmit']();
+      await submit(component['form']);
       expect(deriveClientKeySpy).toHaveBeenCalledWith(
         '1234',
         'salt-value',
@@ -274,7 +273,7 @@ describe('SetupVaultCode', () => {
     });
 
     it('should call setDirectKey with derived client key and rememberDevice flag', async () => {
-      await component['onSubmit']();
+      await submit(component['form']);
       expect(mockClientKeyService.setDirectKey).toHaveBeenCalledWith(
         'abcd'.repeat(16),
         false,
@@ -282,7 +281,7 @@ describe('SetupVaultCode', () => {
     });
 
     it('should leave vault initialization to setupRecoveryKey$', async () => {
-      await component['onSubmit']();
+      await submit(component['form']);
       expect(mockEncryptionApi.validateKey$).not.toHaveBeenCalled();
       expect(mockEncryptionApi.setupRecoveryKey$).toHaveBeenCalledOnce();
       expect(
@@ -293,36 +292,36 @@ describe('SetupVaultCode', () => {
     });
 
     it('should call updateUser to set vaultCodeConfigured', async () => {
-      await component['onSubmit']();
+      await submit(component['form']);
       expect(mockUpdateUser).toHaveBeenCalledWith({
         data: { vaultCodeConfigured: true },
       });
     });
 
     it('should call setupRecoveryKey$ after successful setup', async () => {
-      await component['onSubmit']();
+      await submit(component['form']);
       expect(mockEncryptionApi.setupRecoveryKey$).toHaveBeenCalled();
     });
 
     it('should open recovery dialog after successful setup', async () => {
-      await component['onSubmit']();
+      await submit(component['form']);
       expect(mockDialog.open).toHaveBeenCalled();
     });
 
     it('should navigate to dashboard after dialog closes', async () => {
       mockDialogRef.afterClosed.mockReturnValue(of(true));
-      await component['onSubmit']();
+      await submit(component['form']);
       expect(navigateSpy).toHaveBeenCalledWith(['/', 'dashboard']);
     });
 
     it('should reset isSubmitting after onSubmit completes', async () => {
-      await component['onSubmit']();
-      expect(component['isSubmitting']()).toBe(false);
+      await submit(component['form']);
+      expect(component['form']().submitting()).toBe(false);
     });
 
     it('should use localStorage when rememberDevice is checked', async () => {
-      component['form'].patchValue({ rememberDevice: true });
-      await component['onSubmit']();
+      component['form'].rememberDevice().value.set(true);
+      await submit(component['form']);
       expect(mockClientKeyService.setDirectKey).toHaveBeenCalledWith(
         'abcd'.repeat(16),
         true,
@@ -330,7 +329,7 @@ describe('SetupVaultCode', () => {
     });
 
     it('should capture pin_setup_completed on success', async () => {
-      await component['onSubmit']();
+      await submit(component['form']);
       expect(mockPostHogService.captureEvent).toHaveBeenCalledWith(
         ANALYTICS_EVENTS.PIN_SETUP_COMPLETED,
       );
@@ -343,8 +342,8 @@ describe('SetupVaultCode', () => {
     });
 
     it('should not submit when form is invalid', async () => {
-      component['form'].patchValue({ vaultCode: '', confirmCode: '' });
-      await component['onSubmit']();
+      component['form'].vaultCode().value.set('');
+      await submit(component['form']);
       expect(mockEncryptionApi.getSalt$).not.toHaveBeenCalled();
     });
 
@@ -352,7 +351,7 @@ describe('SetupVaultCode', () => {
       vi.spyOn(mockEncryptionApi, 'getSalt$').mockReturnValue(
         throwError(() => new Error('Network error')),
       );
-      await component['onSubmit']();
+      await submit(component['form']);
       expect(component['errorMessage']()).toContain(
         "Quelque chose n'a pas fonctionné",
       );
@@ -362,15 +361,15 @@ describe('SetupVaultCode', () => {
       vi.spyOn(mockEncryptionApi, 'getSalt$').mockReturnValue(
         throwError(() => new Error('Network error')),
       );
-      await component['onSubmit']();
-      expect(component['isSubmitting']()).toBe(false);
+      await submit(component['form']);
+      expect(component['form']().submitting()).toBe(false);
     });
 
     it('should not call captureEvent when setup fails', async () => {
       vi.spyOn(mockEncryptionApi, 'getSalt$').mockReturnValue(
         throwError(() => new Error('Network error')),
       );
-      await component['onSubmit']();
+      await submit(component['form']);
       expect(mockPostHogService.captureEvent).not.toHaveBeenCalled();
     });
   });
@@ -385,17 +384,17 @@ describe('SetupVaultCode', () => {
         throwError(() => new Error('Recovery setup failed')),
       );
 
-      await component['onSubmit']();
+      await submit(component['form']);
 
       expect(mockUpdateUser).not.toHaveBeenCalled();
       expect(mockClientKeyService.clear).toHaveBeenCalledOnce();
-      expect(component['form'].enabled).toBe(true);
+      expect(component['form']().disabled()).toBe(false);
     });
 
     it('should not navigate when updateUser fails', async () => {
       mockUpdateUser.mockRejectedValue(new Error('Update failed'));
 
-      await component['onSubmit']();
+      await submit(component['form']);
 
       expect(navigateSpy).not.toHaveBeenCalled();
       expect(mockClientKeyService.clear).not.toHaveBeenCalled();
@@ -414,7 +413,7 @@ describe('SetupVaultCode', () => {
         throwError(() => apiError(API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED)),
       );
 
-      await component['onSubmit']();
+      await submit(component['form']);
 
       expect(mockClientKeyService.clear).toHaveBeenCalledOnce();
       expect(mockEncryptionApi.regenerateRecoveryKey$).not.toHaveBeenCalled();
@@ -433,15 +432,15 @@ describe('SetupVaultCode', () => {
         .mockRejectedValueOnce(new Error('Update failed'))
         .mockResolvedValueOnce({ data: {}, error: null });
 
-      await component['onSubmit']();
+      await submit(component['form']);
 
-      expect(component['form'].disabled).toBe(true);
-      expect(component['form'].get('vaultCode')?.disabled).toBe(true);
-      expect(component['form'].get('confirmCode')?.disabled).toBe(true);
-      expect(component['form'].get('rememberDevice')?.disabled).toBe(true);
-      expect(component['canSubmit']()).toBe(true);
+      expect(component['form']().disabled()).toBe(true);
+      expect(component['form'].vaultCode().disabled()).toBe(true);
+      expect(component['form'].confirmCode().disabled()).toBe(true);
+      expect(component['form'].rememberDevice().disabled()).toBe(true);
+      expect(component['form']().valid()).toBe(true);
 
-      await component['onSubmit']();
+      await submit(component['form']);
 
       expect(mockEncryptionApi.getSalt$).toHaveBeenCalledOnce();
       expect(deriveClientKeySpy).toHaveBeenCalledOnce();
@@ -462,10 +461,10 @@ describe('SetupVaultCode', () => {
         }),
       );
 
-      const firstSubmit = component['onSubmit']();
+      const firstSubmit = submit(component['form']);
       await vi.waitFor(() => expect(navigateSpy).toHaveBeenCalledOnce());
 
-      const secondSubmit = component['onSubmit']();
+      const secondSubmit = submit(component['form']);
 
       expect(mockEncryptionApi.getSalt$).toHaveBeenCalledOnce();
       expect(mockEncryptionApi.setupRecoveryKey$).toHaveBeenCalledOnce();
@@ -482,7 +481,7 @@ describe('SetupVaultCode', () => {
         ),
       );
 
-      await component['onSubmit']();
+      await submit(component['form']);
 
       expect(mockEncryptionApi.validateKey$).toHaveBeenCalledWith(
         'abcd'.repeat(16),
@@ -503,7 +502,7 @@ describe('SetupVaultCode', () => {
         throw new Error('Invalid client key hex');
       });
 
-      await component['onSubmit']();
+      await submit(component['form']);
 
       expect(mockEncryptionApi.setupRecoveryKey$).not.toHaveBeenCalled();
       expect(mockUpdateUser).not.toHaveBeenCalled();
