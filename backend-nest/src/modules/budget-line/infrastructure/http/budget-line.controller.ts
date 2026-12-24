@@ -16,7 +16,6 @@ import {
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
-  ApiParam,
   ApiBadRequestResponse,
   ApiNotFoundResponse,
   ApiConflictResponse,
@@ -102,11 +101,6 @@ export class BudgetLineController {
 
   @Get('budget/:budgetId')
   @ApiOperation({ summary: "Liste toutes les lignes budgétaires d'un budget" })
-  @ApiParam({
-    name: 'budgetId',
-    description: 'Identifiant unique du budget',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
   @ApiResponse({
     status: 200,
     description: 'Liste des lignes budgétaires récupérée avec succès',
@@ -218,11 +212,6 @@ export class BudgetLineController {
     description:
       "Suppression groupée atomique du couple lié : `scope=pair` supprime les DEUX lignes (« tout annuler »), `scope=repayment` supprime uniquement l'Épargne de M+1 (« garder le Revenu de M seul » — le Revenu conserve son badge).",
   })
-  @ApiParam({
-    name: 'groupId',
-    description: 'Identifiant du groupe savings_withdrawal du couple',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
   @ApiResponse({
     status: 200,
     description: 'Couple supprimé avec succès',
@@ -254,11 +243,6 @@ export class BudgetLineController {
       'Lisse une prévision existante sur plusieurs mois (total préservé)',
     description:
       "Redistribue le montant total de la prévision source en N tranches « Prévu » (one_off) de T/N (Σ = T), une par mois choisi (mois courant inclus), puis SUPPRIME la source. Le client n'envoie que les mois cibles ; le serveur lit le total. Un mois cible sans budget ni template par défaut fait échouer toute l'opération (aucune tranche créée).",
-  })
-  @ApiParam({
-    name: 'id',
-    description: 'Identifiant unique de la prévision source à lisser',
-    example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @ApiResponse({
     status: 201,
@@ -299,11 +283,6 @@ export class BudgetLineController {
   @ApiOperation({
     summary: 'Récupère une ligne budgétaire spécifique par son ID',
   })
-  @ApiParam({
-    name: 'id',
-    description: 'Identifiant unique de la ligne budgétaire',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
   @ApiResponse({
     status: 200,
     description: 'Ligne budgétaire récupérée avec succès',
@@ -320,11 +299,6 @@ export class BudgetLineController {
   @Patch(':id')
   @ApiOperation({
     summary: 'Met à jour partiellement une ligne budgétaire existante',
-  })
-  @ApiParam({
-    name: 'id',
-    description: 'Identifiant unique de la ligne budgétaire',
-    example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @ApiResponse({
     status: 200,
@@ -358,13 +332,8 @@ export class BudgetLineController {
     description:
       'Restaure les valeurs de la ligne budgétaire (nom, montant, type, récurrence) depuis le modèle associé et désactive le verrouillage manuel',
   })
-  @ApiParam({
-    name: 'id',
-    description: 'Identifiant unique de la ligne budgétaire',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
   @ApiResponse({
-    status: 200,
+    status: 201,
     description: 'Ligne budgétaire réinitialisée avec succès',
     type: BudgetLineResponseDto,
   })
@@ -390,13 +359,8 @@ export class BudgetLineController {
     description:
       "Si la ligne n'est pas pointée (checked_at = null), la marque comme pointée avec la date actuelle. Si déjà pointée, la décoche (checked_at = null).",
   })
-  @ApiParam({
-    name: 'id',
-    description: 'Identifiant unique de la ligne budgétaire',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
   @ApiResponse({
-    status: 200,
+    status: 201,
     description: 'État de la ligne budgétaire basculé avec succès',
     type: BudgetLineResponseDto,
   })
@@ -418,13 +382,8 @@ export class BudgetLineController {
     description:
       "Déplace une prévision ponctuelle (recurrence = 'one_off') non pointée et sans dépense allouée vers le budget du mois suivant. La ligne est détachée du modèle (template_line_id = null) et marquée ajustée manuellement. Le modèle source n'est jamais modifié.",
   })
-  @ApiParam({
-    name: 'id',
-    description: 'Identifiant unique de la ligne budgétaire',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
   @ApiResponse({
-    status: 200,
+    status: 201,
     description: 'Prévision reportée au mois suivant avec succès',
     type: BudgetLinePostponeResponseDto,
   })
@@ -451,11 +410,6 @@ export class BudgetLineController {
 
   @Delete(':id')
   @ApiOperation({ summary: 'Supprime une ligne budgétaire existante' })
-  @ApiParam({
-    name: 'id',
-    description: 'Identifiant unique de la ligne budgétaire',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
   @ApiResponse({
     status: 200,
     description: 'Ligne budgétaire supprimée avec succès',

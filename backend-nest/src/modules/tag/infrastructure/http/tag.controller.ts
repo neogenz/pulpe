@@ -14,7 +14,6 @@ import {
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
-  ApiParam,
   ApiQuery,
   ApiUnauthorizedResponse,
   ApiInternalServerErrorResponse,
@@ -100,7 +99,6 @@ export class TagController {
 
   @Get(':id/history')
   @ApiOperation({ summary: "Récupère l'évolution mensuelle d'un tag" })
-  @ApiParam({ name: 'id', description: 'Identifiant unique du tag' })
   @ApiQuery({ name: 'months', enum: [3, 6, 12, 24], type: Number })
   @ApiQuery({ name: 'endMonth', minimum: 1, maximum: 12, type: Number })
   @ApiQuery({ name: 'endYear', type: Number })
@@ -120,7 +118,6 @@ export class TagController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Récupère un tag par son ID' })
-  @ApiParam({ name: 'id', description: 'Identifiant unique du tag' })
   @ApiResponse({
     status: 200,
     description: 'Tag récupéré avec succès',
@@ -136,7 +133,6 @@ export class TagController {
 
   @Patch(':id')
   @ApiOperation({ summary: 'Renomme un tag' })
-  @ApiParam({ name: 'id', description: 'Identifiant unique du tag' })
   @ApiResponse({
     status: 200,
     description: 'Tag modifié avec succès',
@@ -153,7 +149,6 @@ export class TagController {
 
   @Delete(':id')
   @ApiOperation({ summary: 'Supprime un tag' })
-  @ApiParam({ name: 'id', description: 'Identifiant unique du tag' })
   @ApiResponse({
     status: 200,
     description: 'Tag supprimé avec succès',

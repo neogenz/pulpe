@@ -13,7 +13,6 @@ import {
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
-  ApiParam,
   ApiBadRequestResponse,
   ApiNotFoundResponse,
   ApiUnauthorizedResponse,
@@ -60,11 +59,6 @@ export class AllocationTransactionController {
     summary: 'Lisse une transaction libre existante sur plusieurs mois',
     description:
       "Redistribue le montant total d'un réel libre (non alloué) en N prévisions « Prévu » (one_off) de T/N (Σ = T) partageant un spread_group_id, une par mois choisi (mois courant inclus), puis SUPPRIME le réel source. Seul un réel libre non-revenu est éligible ; un réel alloué à une enveloppe dérive son lissage de sa ligne parente. Un mois cible sans budget ni template par défaut fait échouer toute l'opération.",
-  })
-  @ApiParam({
-    name: 'id',
-    description: 'Identifiant unique de la transaction libre source à lisser',
-    example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @ApiResponse({
     status: 201,

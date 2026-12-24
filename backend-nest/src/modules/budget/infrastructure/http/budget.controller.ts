@@ -16,7 +16,6 @@ import {
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
-  ApiParam,
   ApiQuery,
   ApiBadRequestResponse,
   ApiNotFoundResponse,
@@ -258,13 +257,6 @@ export class BudgetController {
     summary: 'Get budget by ID',
     description: 'Retrieves a specific budget by its unique identifier',
   })
-  @ApiParam({
-    name: 'id',
-    description: 'Unique budget identifier',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    type: 'string',
-    format: 'uuid',
-  })
   @ApiResponse({
     status: 200,
     description: 'Budget retrieved successfully',
@@ -288,13 +280,6 @@ export class BudgetController {
     description:
       'Retrieves a budget with its associated transactions and budget lines. This endpoint aggregates all related data in a single response for better performance.',
   })
-  @ApiParam({
-    name: 'id',
-    description: 'Unique budget identifier',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    type: 'string',
-    format: 'uuid',
-  })
   @ApiResponse({
     status: 200,
     description: 'Budget with details retrieved successfully',
@@ -317,13 +302,6 @@ export class BudgetController {
     summary: 'List what is left to point on separated accounts before a month',
     description:
       'For the comparison of this budget: per earlier month, newest first, the unchecked movements of each separated account, and its prévisions unchecked or holding an unchecked movement with all their movements. Not cached.',
-  })
-  @ApiParam({
-    name: 'id',
-    description: 'Unique budget identifier',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    type: 'string',
-    format: 'uuid',
   })
   @ApiResponse({
     status: 200,
@@ -350,13 +328,6 @@ export class BudgetController {
     summary: 'Preview what deleting a future month removes',
     description:
       'Read-only. Counts the forecasts and movements of the month and the ones linked to other months (spread, savings goal, savings withdrawal). Only a month after the live pay-day-aware period can be deleted.',
-  })
-  @ApiParam({
-    name: 'id',
-    description: 'Unique budget identifier',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    type: 'string',
-    format: 'uuid',
   })
   @ApiResponse({
     status: 200,
@@ -386,13 +357,6 @@ export class BudgetController {
   @ApiOperation({
     summary: 'Update existing budget',
     description: 'Partially updates an existing budget with new information',
-  })
-  @ApiParam({
-    name: 'id',
-    description: 'Unique budget identifier',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    type: 'string',
-    format: 'uuid',
   })
   @ApiResponse({
     status: 200,
@@ -425,13 +389,6 @@ export class BudgetController {
     summary: 'Delete existing budget',
     description:
       'Permanently deletes a future month and its forecasts, movements and tags. The current and past months are refused. A month linked to other months or to a savings goal is refused unless confirmLinks=true.',
-  })
-  @ApiParam({
-    name: 'id',
-    description: 'Unique budget identifier',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    type: 'string',
-    format: 'uuid',
   })
   @ApiResponse({
     status: 200,

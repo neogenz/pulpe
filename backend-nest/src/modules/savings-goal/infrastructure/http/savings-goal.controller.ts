@@ -14,7 +14,6 @@ import {
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
-  ApiParam,
   ApiQuery,
   ApiUnauthorizedResponse,
   ApiInternalServerErrorResponse,
@@ -155,7 +154,6 @@ export class SavingsGoalController {
     summary:
       "Retraits d'un objectif — revenus dont l'argent est sorti du pot, du plus récent au plus ancien (PUL-329)",
   })
-  @ApiParam({ name: 'id', description: "Identifiant unique de l'objectif" })
   @ApiResponse({
     status: 200,
     description: 'Retraits récupérés avec succès',
@@ -178,7 +176,6 @@ export class SavingsGoalController {
     summary:
       "Progression d'un objectif — prévu cumulé, confirmé (pointé), rythme, projection (PUL-8)",
   })
-  @ApiParam({ name: 'id', description: "Identifiant unique de l'objectif" })
   @ApiResponse({
     status: 200,
     description: 'Progression calculée avec succès',
@@ -197,7 +194,6 @@ export class SavingsGoalController {
     summary:
       'Contributions à un objectif — prévisions liées + leurs transactions, groupées par ligne (PUL-12)',
   })
-  @ApiParam({ name: 'id', description: "Identifiant unique de l'objectif" })
   @ApiResponse({
     status: 200,
     description: 'Contributions récupérées avec succès',
@@ -219,7 +215,6 @@ export class SavingsGoalController {
     summary:
       'Applique un plan simulé aux prévisions liées non pointées (PUL-12)',
   })
-  @ApiParam({ name: 'id', description: "Identifiant unique de l'objectif" })
   @ApiResponse({
     status: 201,
     description: 'Plan appliqué avec succès',
@@ -244,7 +239,6 @@ export class SavingsGoalController {
     summary:
       'Prévisions liées futures candidates à figer/retirer à l’arrêt de génération (PUL-285)',
   })
-  @ApiParam({ name: 'id', description: "Identifiant unique de l'objectif" })
   @ApiQuery({
     name: 'targetDate',
     required: false,
@@ -274,7 +268,6 @@ export class SavingsGoalController {
     summary:
       'Applique la décision advisory figer/retirer sur les prévisions liées futures (PUL-285)',
   })
-  @ApiParam({ name: 'id', description: "Identifiant unique de l'objectif" })
   @ApiResponse({
     status: 201,
     description: 'Décision appliquée avec succès',
@@ -294,7 +287,6 @@ export class SavingsGoalController {
     summary:
       "Prévisualise toutes les prévisions et transactions affectées par la suppression de l'objectif (PUL-319)",
   })
-  @ApiParam({ name: 'id', description: "Identifiant unique de l'objectif" })
   @ApiResponse({
     status: 200,
     description: 'Impact de suppression récupéré avec succès',
@@ -313,7 +305,6 @@ export class SavingsGoalController {
     summary:
       "Supprime l'objectif selon le périmètre prévisualisé et validé (PUL-319)",
   })
-  @ApiParam({ name: 'id', description: "Identifiant unique de l'objectif" })
   @ApiResponse({
     status: 201,
     description: 'Objectif supprimé avec succès',
@@ -330,7 +321,6 @@ export class SavingsGoalController {
 
   @Get(':id')
   @ApiOperation({ summary: "Récupère un objectif d'épargne par son ID" })
-  @ApiParam({ name: 'id', description: "Identifiant unique de l'objectif" })
   @ApiResponse({
     status: 200,
     description: 'Objectif récupéré avec succès',
@@ -348,7 +338,6 @@ export class SavingsGoalController {
   @ApiOperation({
     summary: "Modifie un objectif d'épargne (dont changement de statut)",
   })
-  @ApiParam({ name: 'id', description: "Identifiant unique de l'objectif" })
   @ApiResponse({
     status: 200,
     description: 'Objectif modifié avec succès',
@@ -367,7 +356,6 @@ export class SavingsGoalController {
   @ApiOperation({
     summary: 'Supprime un objectif et délie ses prévisions (jamais supprimées)',
   })
-  @ApiParam({ name: 'id', description: "Identifiant unique de l'objectif" })
   @ApiResponse({
     status: 200,
     description: 'Objectif supprimé avec succès',

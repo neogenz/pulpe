@@ -12,7 +12,6 @@ import {
   ApiInternalServerErrorResponse,
   ApiNotFoundResponse,
   ApiOperation,
-  ApiParam,
   ApiResponse,
   ApiTags,
   ApiUnauthorizedResponse,
@@ -76,7 +75,6 @@ export class ReconciliationController {
   @ApiOperation({
     summary: 'Lit le contexte de la comparaison pour un budget',
   })
-  @ApiParam({ name: 'budgetId', description: 'Identifiant du budget' })
   @ApiResponse({
     status: 200,
     description: 'Contexte récupéré avec succès',

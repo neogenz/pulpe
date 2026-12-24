@@ -16,7 +16,6 @@ import {
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
-  ApiParam,
   ApiQuery,
   ApiBadRequestResponse,
   ApiNotFoundResponse,
@@ -119,11 +118,6 @@ export class TransactionController {
 
   @Get('budget/:budgetId')
   @ApiOperation({ summary: "Liste toutes les transactions d'un budget" })
-  @ApiParam({
-    name: 'budgetId',
-    description: 'Identifiant unique du budget',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
   @ApiResponse({
     status: 200,
     description: 'Liste des transactions récupérée avec succès',
@@ -140,11 +134,6 @@ export class TransactionController {
   @Get('budget-line/:budgetLineId')
   @ApiOperation({
     summary: 'Liste les transactions allouées à une ligne budgétaire',
-  })
-  @ApiParam({
-    name: 'budgetLineId',
-    description: 'Identifiant unique de la ligne budgétaire',
-    example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @ApiResponse({
     status: 200,
@@ -234,11 +223,6 @@ export class TransactionController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Récupère une transaction spécifique par son ID' })
-  @ApiParam({
-    name: 'id',
-    description: 'Identifiant unique de la transaction',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
   @ApiResponse({
     status: 200,
     description: 'Transaction récupérée avec succès',
@@ -255,11 +239,6 @@ export class TransactionController {
   @Patch(':id')
   @ApiOperation({
     summary: 'Met à jour partiellement une transaction existante',
-  })
-  @ApiParam({
-    name: 'id',
-    description: 'Identifiant unique de la transaction',
-    example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @ApiResponse({
     status: 200,
@@ -289,11 +268,6 @@ export class TransactionController {
 
   @Delete(':id')
   @ApiOperation({ summary: 'Supprime une transaction existante' })
-  @ApiParam({
-    name: 'id',
-    description: 'Identifiant unique de la transaction',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
   @ApiResponse({
     status: 200,
     description: 'Transaction supprimée avec succès',
@@ -317,13 +291,8 @@ export class TransactionController {
     description:
       'Si checked_at est null, le définit à la date/heure actuelle. Sinon, le remet à null.',
   })
-  @ApiParam({
-    name: 'id',
-    description: 'Identifiant unique de la transaction',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
   @ApiResponse({
-    status: 200,
+    status: 201,
     description: 'Statut de la transaction basculé avec succès',
     type: TransactionResponseDto,
   })
@@ -345,13 +314,8 @@ export class TransactionController {
     description:
       "Déplace une transaction libre (budget_line_id null) non pointée vers le budget du mois suivant et décale sa date d'opération de +1 mois (clamp fin de mois).",
   })
-  @ApiParam({
-    name: 'id',
-    description: 'Identifiant unique de la transaction',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
   @ApiResponse({
-    status: 200,
+    status: 201,
     description: 'Transaction reportée au mois suivant avec succès',
     type: TransactionPostponeResponseDto,
   })

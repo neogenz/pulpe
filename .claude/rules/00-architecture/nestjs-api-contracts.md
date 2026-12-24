@@ -68,5 +68,6 @@ async changePin(@Body() body: { oldKey: string; newKey: string }): Promise<{ suc
 
 - `ZodValidationPipe` (global) auto-validates request bodies
 - Swagger docs auto-generated from Zod schemas
+- No `@ApiParam` for a plain path parameter: Nest already lists every `@Param('x')` in the document
 - Frontend and backend share the same contract via `pulpe-shared`
 - Type safety end-to-end: schema → DTO → controller → use case
