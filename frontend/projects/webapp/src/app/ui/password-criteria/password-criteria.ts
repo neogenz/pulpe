@@ -8,8 +8,8 @@ export interface PasswordCriterion {
 }
 
 // Source unique des règles de mot de passe côté web (parité iOS
-// `PasswordValidator`). `signup-form.schema.ts` les importe d'ici — ui/ ne
-// peut pas importer feature/, donc la règle vit dans la couche la plus basse.
+// `PasswordValidator`). `signup.ts` les importe d'ici — ui/ ne peut pas
+// importer feature/, donc la règle vit dans la couche la plus basse.
 export const PASSWORD_HAS_NUMBER = /\p{N}/u;
 export const PASSWORD_HAS_LETTER = /\p{L}/u;
 
@@ -38,7 +38,7 @@ export function passwordCriteria(
 
 /**
  * Live password criteria checklist — web analog of the iOS `PasswordCriteriaList`.
- * Same three rules as `signupFormSchema` / iOS `PasswordValidator`.
+ * Same three rules as the signup form / iOS `PasswordValidator`.
  */
 @Component({
   selector: 'pulpe-password-criteria',
