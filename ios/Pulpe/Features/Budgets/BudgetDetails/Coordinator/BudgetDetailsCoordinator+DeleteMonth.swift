@@ -12,11 +12,13 @@ extension BudgetDetailsCoordinator {
 
     /// Applied AFTER the server confirms (no optimistic removal): a failure leaves the
     /// screen and its cache untouched and shows an error toast.
-    func dispatchMonthDeletion(_ action: BudgetDetailsAction) async -> Bool {
-        guard case .deleteMonth(let budgetId, let confirmLinks, let context, let onDeleted) = action else {
-            return false
-        }
-        guard !isDeletingMonth else { return true }
+    func deleteMonth(
+        budgetId: String,
+        confirmLinks: Bool,
+        context: ToastContext,
+        onDeleted: @MainActor () -> Void
+    ) async {
+        guard !isDeletingMonth else { return }
         isDeletingMonth = true
         defer { isDeletingMonth = false }
         // A still-pending undo toast would otherwise commit after the month is gone and
@@ -26,7 +28,7 @@ extension BudgetDetailsCoordinator {
             try await budgetService.deleteBudget(id: budgetId, confirmLinks: confirmLinks)
         } catch {
             context.toastManager.show(AppLocale.string("Le mois n'a pas pu être supprimé"), type: .error)
-            return true
+            return
         }
         // `onMutation` fires the stale-marking (list, dashboard, current month and goals) directly,
         // not through `syncCache()`: that returns early once a pager swipe left the store without a
@@ -37,6 +39,5 @@ extension BudgetDetailsCoordinator {
         dataStore.invalidateAllCache()
         context.toastManager.show(AppLocale.string("Mois supprimé"))
         onDeleted()
-        return true
     }
 }
