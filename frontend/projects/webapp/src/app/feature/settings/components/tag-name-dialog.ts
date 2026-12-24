@@ -1,5 +1,4 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -25,7 +24,6 @@ export interface TagNameDialogData {
 @Component({
   selector: 'pulpe-tag-name-dialog',
   imports: [
-    FormsModule,
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
@@ -49,12 +47,13 @@ export interface TagNameDialogData {
       >
         <mat-label>{{ 'settings.tags.nameLabel' | transloco }}</mat-label>
         <input
+          #nameInput
           matInput
           cdkFocusInitial
           class="ph-no-capture amounts-visible"
-          [maxlength]="maxLength"
-          [ngModel]="name()"
-          (ngModelChange)="onNameChange($event)"
+          [attr.maxlength]="maxLength"
+          [value]="name()"
+          (input)="onNameChange(nameInput.value)"
           (keydown.enter)="submit()"
           data-testid="tag-name-input"
         />
