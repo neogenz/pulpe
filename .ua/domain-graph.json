@@ -404,7 +404,7 @@
       "summary": "Create or update the transaction with the selected budget-line link.",
       "tags": ["allocation", "transaction"],
       "complexity": "moderate",
-      "filePath": "backend-nest/src/modules/allocation/infrastructure/http/allocation-transaction.controller.ts"
+      "filePath": "backend-nest/src/modules/transaction/infrastructure/http/transaction.controller.ts"
     },
     {
       "id": "step:allocate-transaction-to-forecast:return-consumption",
@@ -413,7 +413,7 @@
       "summary": "Return linked transactions and forecast-spread information for the envelope.",
       "tags": ["allocation", "consumption"],
       "complexity": "moderate",
-      "filePath": "backend-nest/src/modules/allocation/infrastructure/http/allocation-budget-line.controller.ts"
+      "filePath": "backend-nest/src/modules/budget-line/infrastructure/http/budget-line.controller.ts"
     },
 
     {

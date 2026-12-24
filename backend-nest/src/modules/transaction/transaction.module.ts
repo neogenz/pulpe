@@ -48,7 +48,6 @@ import { HasTransactionsUseCase } from './application/has-transactions.use-case'
     RemoveTransactionUseCase,
     ToggleTransactionCheckUseCase,
     SearchTransactionsUseCase,
-    SpreadTransactionFromTxnUseCase,
   ],
 })
 export class TransactionModule {}

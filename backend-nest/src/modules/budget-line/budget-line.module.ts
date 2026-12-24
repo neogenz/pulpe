@@ -47,10 +47,8 @@ import { PostponeBudgetLineUseCase } from './application/postpone-budget-line.us
     CreateBudgetLineUseCase,
     CreateBudgetLineSpreadUseCase,
     SpreadBudgetLineFromLineUseCase,
-    FindBudgetLinesBySpreadGroupUseCase,
     UpdateBudgetLineUseCase,
     ToggleBudgetLineCheckUseCase,
-    CheckTransactionsUseCase,
   ],
 })
 export class BudgetLineModule {}

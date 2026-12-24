@@ -1,5 +1,6 @@
 import {
   Controller,
+  Get,
   Post,
   Patch,
   Delete,
@@ -27,6 +28,8 @@ import {
   type BudgetLinePostponeResponse,
   type BudgetLineSavingsWithdrawalResponse,
   type BudgetLineSpreadResponse,
+  type SpreadOccurrencesResponse,
+  type TransactionListResponse,
 } from 'pulpe-shared';
 import { AuthGuard } from '@common/guards/auth.guard';
 import {
@@ -34,17 +37,21 @@ import {
   type AuthenticatedUser,
 } from '@common/decorators/user.decorator';
 import { mapBudgetsToApi } from '@common/utils/budget-api.mapper';
+import { mapSpreadOccurrencesToApi } from '@common/utils/budget-line-api.mapper';
+import { mapTransactionsToApi } from '@common/utils/transaction-api.mapper';
 import {
   BudgetLineCreateDto,
   BudgetLineUpdateDto,
   BudgetLineResponseDto,
   BudgetLineDeleteResponseDto,
   BudgetLinePostponeResponseDto,
+  TransactionListResponseDto,
 } from './dto/budget-line-swagger.dto';
 import {
   BudgetLineSpreadCreateDto,
   BudgetLineSpreadFromLineCreateDto,
   BudgetLineSpreadResponseDto,
+  SpreadOccurrencesResponseDto,
 } from './dto/budget-line-spread-swagger.dto';
 import {
   BudgetLineSavingsWithdrawalCreateDto,
@@ -57,10 +64,12 @@ import { CreateBudgetLineSpreadUseCase } from '../../application/create-budget-l
 import { CreateSavingsWithdrawalUseCase } from '../../application/create-savings-withdrawal.use-case';
 import { DeleteSavingsWithdrawalUseCase } from '../../application/delete-savings-withdrawal.use-case';
 import { SpreadBudgetLineFromLineUseCase } from '../../application/spread-budget-line-from-line.use-case';
+import { FindBudgetLinesBySpreadGroupUseCase } from '../../application/find-budget-lines-by-spread-group.use-case';
 import { UpdateBudgetLineUseCase } from '../../application/update-budget-line.use-case';
 import { RemoveBudgetLineUseCase } from '../../application/remove-budget-line.use-case';
 import { ResetBudgetLineFromTemplateUseCase } from '../../application/reset-budget-line-from-template.use-case';
 import { ToggleBudgetLineCheckUseCase } from '../../application/toggle-budget-line-check.use-case';
+import { CheckTransactionsUseCase } from '../../application/check-transactions.use-case';
 import { PostponeBudgetLineUseCase } from '../../application/postpone-budget-line.use-case';
 import { BudgetLineMapper } from '../mappers/budget-line.mapper';
 
@@ -84,10 +93,12 @@ export class BudgetLineController {
     private readonly createSavingsWithdrawalUseCase: CreateSavingsWithdrawalUseCase,
     private readonly deleteSavingsWithdrawalUseCase: DeleteSavingsWithdrawalUseCase,
     private readonly spreadFromLineUseCase: SpreadBudgetLineFromLineUseCase,
+    private readonly findSpreadOccurrencesUseCase: FindBudgetLinesBySpreadGroupUseCase,
     private readonly updateUseCase: UpdateBudgetLineUseCase,
     private readonly removeUseCase: RemoveBudgetLineUseCase,
     private readonly resetFromTemplateUseCase: ResetBudgetLineFromTemplateUseCase,
     private readonly toggleCheckUseCase: ToggleBudgetLineCheckUseCase,
+    private readonly checkTransactionsUseCase: CheckTransactionsUseCase,
     private readonly postponeUseCase: PostponeBudgetLineUseCase,
     private readonly mapper: BudgetLineMapper,
   ) {}
@@ -140,6 +151,30 @@ export class BudgetLineController {
         skippedMonths: result.skippedMonths,
       },
     };
+  }
+
+  @Get('spread/:spreadGroupId')
+  @ApiOperation({
+    summary: "Liste les occurrences d'une dépense lissée sur tous ses mois",
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Occurrences de la dépense lissée récupérées avec succès',
+    type: SpreadOccurrencesResponseDto,
+  })
+  @ApiNotFoundResponse({
+    description: 'Aucune occurrence pour ce groupe de lissage',
+    type: ErrorResponseDto,
+  })
+  async findSpreadOccurrences(
+    @Param('spreadGroupId') spreadGroupId: string,
+    @User() user: AuthenticatedUser,
+  ): Promise<SpreadOccurrencesResponse> {
+    const occurrences = await this.findSpreadOccurrencesUseCase.execute(
+      spreadGroupId,
+      user,
+    );
+    return { success: true, data: mapSpreadOccurrencesToApi(occurrences) };
   }
 
   @Post('savings-withdrawal')
@@ -335,6 +370,28 @@ export class BudgetLineController {
   ): Promise<BudgetLineResponse> {
     const entity = await this.toggleCheckUseCase.execute(id, user);
     return { success: true, data: this.mapper.toApi(entity) };
+  }
+
+  @Post(':id/check-transactions')
+  @ApiOperation({
+    summary: 'Check all unchecked transactions for a budget line',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Transactions pointées avec succès',
+    type: TransactionListResponseDto,
+  })
+  @ApiNotFoundResponse({
+    description: 'Ligne budgétaire non trouvée',
+    type: ErrorResponseDto,
+  })
+  @HttpCode(HttpStatus.OK)
+  async checkTransactions(
+    @Param('id') id: string,
+    @User() user: AuthenticatedUser,
+  ): Promise<TransactionListResponse> {
+    const transactions = await this.checkTransactionsUseCase.execute(id, user);
+    return { success: true, data: mapTransactionsToApi(transactions) };
   }
 
   @Post(':id/postpone')
