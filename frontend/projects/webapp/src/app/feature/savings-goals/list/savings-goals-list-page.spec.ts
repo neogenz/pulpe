@@ -12,7 +12,6 @@ describe('SavingsGoalsListPage', () => {
   let fixture: ComponentFixture<SavingsGoalsListPage>;
   let component: SavingsGoalsListPage;
   let store: {
-    refresh: ReturnType<typeof vi.fn>;
     addGoal: ReturnType<typeof vi.fn>;
   };
   let dialogs: { openCreate: ReturnType<typeof vi.fn> };
@@ -20,7 +19,6 @@ describe('SavingsGoalsListPage', () => {
 
   beforeEach(async () => {
     store = {
-      refresh: vi.fn(),
       addGoal: vi.fn().mockResolvedValue(undefined),
     };
     dialogs = {

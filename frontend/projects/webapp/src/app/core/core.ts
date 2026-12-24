@@ -2,6 +2,7 @@ import { MAT_SNACK_BAR_DEFAULT_OPTIONS } from '@angular/material/snack-bar';
 import {
   type Routes,
   provideRouter,
+  withAutoCleanupInjectors,
   withComponentInputBinding,
   withInMemoryScrolling,
   withRouterConfig,
@@ -67,6 +68,8 @@ export function provideCore({ routes }: { routes: Routes }) {
         canceledNavigationResolution: 'computed',
       }),
       withComponentInputBinding(),
+      // Without it a feature's route-provided store outlives the page and keeps refetching.
+      withAutoCleanupInjectors(),
       withInMemoryScrolling({
         anchorScrolling: 'enabled',
         scrollPositionRestoration: 'enabled',

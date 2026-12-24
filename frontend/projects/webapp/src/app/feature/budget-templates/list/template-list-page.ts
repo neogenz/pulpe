@@ -83,28 +83,24 @@ import { trackLoading } from '@core/loading/loading-indicator';
         </div>
       </header>
 
-      @switch (store.budgetTemplates.status()) {
-        @case ('loading') {
-          <pulpe-base-loading
-            [message]="'template.loadingList' | transloco"
-            size="large"
-            testId="templates-loading"
-          />
-        }
-        @case ('error') {
-          <pulpe-templates-error
-            [error]="store.budgetTemplates.error()"
-            (reload)="store.refreshData()"
-            data-testid="templates-error"
-          />
-        }
-        @default {
-          <pulpe-template-list
-            [templates]="store.budgetTemplates.value() ?? []"
-            data-testid="templates-list"
-            data-tour="templates-list"
-          />
-        }
+      @if (store.budgetTemplates.isInitialLoading()) {
+        <pulpe-base-loading
+          [message]="'template.loadingList' | transloco"
+          size="large"
+          testId="templates-loading"
+        />
+      } @else if (store.budgetTemplates.error()) {
+        <pulpe-templates-error
+          [error]="store.budgetTemplates.error()"
+          (reload)="store.refreshData()"
+          data-testid="templates-error"
+        />
+      } @else {
+        <pulpe-template-list
+          [templates]="store.budgetTemplates.value() ?? []"
+          data-testid="templates-list"
+          data-tour="templates-list"
+        />
       }
     </div>
   `,
@@ -120,8 +116,6 @@ export default class TemplateListPage {
   protected readonly store = inject(BudgetTemplatesStore);
 
   constructor() {
-    this.store.refreshData();
-
-    trackLoading(() => this.store.budgetTemplates.status() === 'reloading');
+    trackLoading(this.store.budgetTemplates.isStale);
   }
 }

@@ -421,6 +421,14 @@ describe('BudgetListStore', () => {
 
       store.setSelectedYear(thisYear - 1);
       expect(store.selectedYear()).toBe(thisYear - 1);
+
+      // Leaving the section destroys the store; coming back creates a new one.
+      const nextVisit = TestBed.runInInjectionContext(
+        () => new BudgetListStore(),
+      );
+      await vi.waitFor(() => {
+        expect(nextVisit.selectedYear()).toBe(thisYear - 1);
+      });
     });
   });
 

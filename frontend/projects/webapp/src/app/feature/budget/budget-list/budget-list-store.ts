@@ -1,9 +1,11 @@
 import {
+  InjectionToken,
   Service,
   computed,
   inject,
   linkedSignal,
   LOCALE_ID,
+  signal,
 } from '@angular/core';
 import { BudgetApi } from '@core/budget/budget-api';
 import { UserSettingsStore } from '@core/user-settings';
@@ -22,11 +24,17 @@ import {
 
 const MAX_FUTURE_MONTHS_TO_SEARCH = 36;
 
+/** Outlives the store, so the year tab is still there after a visit to another section. */
+const LAST_SELECTED_YEAR = new InjectionToken('LastSelectedYear', {
+  factory: () => signal<number | null>(null),
+});
+
 @Service({ autoProvided: false })
 export class BudgetListStore {
   readonly #budgetApi = inject(BudgetApi);
   readonly #userSettingsStore = inject(UserSettingsStore);
   readonly #locale = inject(LOCALE_ID);
+  readonly #lastSelectedYear = inject(LAST_SELECTED_YEAR);
 
   readonly budgets = cachedResource({
     cache: this.#budgetApi.cache,
@@ -111,8 +119,9 @@ export class BudgetListStore {
   readonly selectedYear = linkedSignal<number[], number | null>({
     source: this.plannedYears,
     computation: (years, previous) => {
-      const currentYear = previous?.value ?? new Date().getFullYear();
-      return years.includes(currentYear) ? currentYear : (years[0] ?? null);
+      const year =
+        previous?.value ?? this.#lastSelectedYear() ?? new Date().getFullYear();
+      return years.includes(year) ? year : (years[0] ?? null);
     },
   });
 
@@ -167,6 +176,7 @@ export class BudgetListStore {
 
   setSelectedYear(year: number): void {
     this.selectedYear.set(year);
+    this.#lastSelectedYear.set(year);
   }
 
   async exportAllBudgets(): Promise<BudgetExportResponse> {

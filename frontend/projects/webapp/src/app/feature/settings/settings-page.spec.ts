@@ -1,9 +1,19 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import {
+  Component,
+  provideZonelessChangeDetection,
+  signal,
+} from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { Location } from '@angular/common';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
-import { provideRouter, Router } from '@angular/router';
+import {
+  provideRouter,
+  Router,
+  withAutoCleanupInjectors,
+} from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { type Observable, of } from 'rxjs';
 import { type SupportedLocale } from 'pulpe-shared';
@@ -30,8 +40,6 @@ import { CurrencyConverterService } from '@core/currency';
 import { ROUTES } from '@core/routing';
 
 import { ConfirmationDialog } from '@ui/dialogs/confirmation-dialog';
-import { RecoveryKeyDialog } from '@ui/dialogs/recovery-key-dialog';
-import { ChangePinDialog } from './components/change-pin-dialog';
 import SettingsPage from './settings-page';
 import { SettingsDialogService } from './settings-dialog.service';
 
@@ -226,25 +234,6 @@ describe('SettingsPage', () => {
 
     expect(button.textContent?.trim()).toBe('Modifier');
     expect(button.getAttribute('aria-label')).toBe('Modifier le code PIN');
-  });
-
-  it('should keep the PIN change and its new recovery key open across a browser Back', async () => {
-    mockDialog.open
-      .mockReturnValueOnce({ afterClosed: () => of({ recoveryKey: 'KEY' }) })
-      .mockReturnValueOnce({ afterClosed: () => of(true) });
-
-    await fixture.componentInstance.onChangePin();
-
-    expect(mockDialog.open).toHaveBeenNthCalledWith(
-      1,
-      ChangePinDialog,
-      expect.objectContaining({ closeOnNavigation: false }),
-    );
-    expect(mockDialog.open).toHaveBeenNthCalledWith(
-      2,
-      RecoveryKeyDialog,
-      expect.objectContaining({ disableClose: true, closeOnNavigation: false }),
-    );
   });
 
   it('shows the default budget cycle instead of an empty payday field', async () => {
@@ -620,5 +609,84 @@ describe('SettingsPage', () => {
 
       expect(mockPostHog.captureEvent).not.toHaveBeenCalled();
     });
+  });
+});
+
+@Component({ template: '' })
+class DashboardStub {}
+
+describe('SettingsPage left with the browser Back button', () => {
+  // The server has already rotated the key: losing this dialog loses the only copy.
+  it('should keep the PIN change open, then show its new recovery key', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        provideAnimationsAsync('noop'),
+        ...provideTranslocoForTest(),
+        provideRouter(
+          [
+            { path: ROUTES.DASHBOARD, component: DashboardStub },
+            {
+              path: ROUTES.SETTINGS,
+              providers: [SettingsDialogService],
+              component: SettingsPage,
+            },
+          ],
+          withAutoCleanupInjectors(),
+        ),
+        {
+          provide: UserSettingsStore,
+          useValue: {
+            payDayOfMonth: signal(null),
+            currency: signal('CHF'),
+            showCurrencySelector: signal(false),
+            locale: signal('fr'),
+            defaultAccountId: signal(null),
+          },
+        },
+        { provide: PostHogService, useValue: createMockPostHogService() },
+        { provide: AssetApi, useValue: { cache: createMockDataCache() } },
+        { provide: Logger, useValue: { error: vi.fn(), warn: vi.fn() } },
+        { provide: AuthSessionService, useValue: {} },
+        {
+          provide: AuthStore,
+          useValue: { isOAuthOnly: signal(false), isDemo: signal(false) },
+        },
+        { provide: EncryptionApi, useValue: {} },
+        { provide: ClientKeyService, useValue: {} },
+        { provide: OPEN_LOGIN_PAGE, useValue: vi.fn() },
+        { provide: CurrencyConverterService, useValue: {} },
+      ],
+    });
+    const harness = await RouterTestingHarness.create(`/${ROUTES.DASHBOARD}`);
+    const page = await harness.navigateByUrl(
+      `/${ROUTES.SETTINGS}`,
+      SettingsPage,
+    );
+    const dialog = TestBed.inject(MatDialog);
+    TestBed.inject(Router).setUpLocationChangeListener();
+
+    const pinChange = page.onChangePin();
+    TestBed.inject(Location).back();
+    await vi.waitFor(() =>
+      expect(TestBed.inject(Router).url).toBe(`/${ROUTES.DASHBOARD}`),
+    );
+    expect(dialog.openDialogs).toHaveLength(1);
+
+    dialog.openDialogs[0].close({ recoveryKey: 'NEW-KEY' });
+    await vi.waitFor(() =>
+      expect(
+        document.querySelector('[data-testid="recovery-key-display"]')
+          ?.textContent,
+      ).toContain('NEW-KEY'),
+    );
+
+    TestBed.inject(Location).forward();
+    TestBed.inject(Location).back();
+    await harness.fixture.whenStable();
+    expect(dialog.openDialogs).toHaveLength(1);
+
+    dialog.closeAll();
+    await pinChange;
   });
 });

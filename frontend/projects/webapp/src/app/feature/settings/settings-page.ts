@@ -7,7 +7,7 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatDividerModule } from '@angular/material/divider';
@@ -59,7 +59,6 @@ import { SettingsDialogService } from './settings-dialog.service';
     AccountPickerField,
     MatButtonModule,
     MatButtonToggleModule,
-    MatDialogModule,
     MatFormFieldModule,
     MatIconModule,
     MatDividerModule,

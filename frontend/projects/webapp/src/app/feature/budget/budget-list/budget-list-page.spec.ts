@@ -30,7 +30,10 @@ describe('BudgetListPage', () => {
   const snackBarOpen = vi.fn();
   let isHandset = false;
   let mockStore: {
-    budgets: { status: ReturnType<typeof signal<string>> };
+    budgets: {
+      status: ReturnType<typeof signal<string>>;
+      isStale: ReturnType<typeof signal<boolean>>;
+    };
     currentDate: ReturnType<typeof signal<{ month: number; year: number }>>;
     refreshData: ReturnType<typeof vi.fn>;
     exportAllBudgets: ReturnType<typeof vi.fn>;
@@ -41,7 +44,7 @@ describe('BudgetListPage', () => {
     vi.stubEnv('TZ', 'Europe/Zurich');
 
     mockStore = {
-      budgets: { status: signal('resolved') },
+      budgets: { status: signal('resolved'), isStale: signal(false) },
       currentDate: signal({ month: 9, year: 2026 }),
       refreshData: vi.fn(),
       setSelectedYear: vi.fn(),

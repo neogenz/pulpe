@@ -49,51 +49,47 @@ import { ListSettleDirective } from '@ui/list-settle';
         </div>
       </header>
 
-      @switch (store.savingsGoals.status()) {
-        @case ('loading') {
-          <pulpe-base-loading
-            [message]="'common.loading' | transloco"
-            size="large"
-            testId="savings-goals-loading"
-          />
-        }
-        @case ('error') {
+      @if (store.savingsGoals.isInitialLoading()) {
+        <pulpe-base-loading
+          [message]="'common.loading' | transloco"
+          size="large"
+          testId="savings-goals-loading"
+        />
+      } @else if (store.savingsGoals.error()) {
+        <pulpe-state-card
+          variant="error"
+          [title]="'common.error' | transloco"
+          [message]="'savingsGoals.loadError' | transloco"
+          [actionLabel]="'common.retry' | transloco"
+          (action)="store.refresh()"
+          testId="savings-goals-error"
+        />
+      } @else {
+        @if (store.isEmpty()) {
           <pulpe-state-card
-            variant="error"
-            [title]="'common.error' | transloco"
-            [message]="'savingsGoals.loadError' | transloco"
-            [actionLabel]="'common.retry' | transloco"
-            (action)="store.refresh()"
-            testId="savings-goals-error"
+            variant="empty"
+            [title]="'savingsGoals.emptyTitle' | transloco"
+            [message]="'savingsGoals.emptyMessage' | transloco"
+            [actionLabel]="'savingsGoals.addGoal' | transloco"
+            (action)="onCreate()"
+            testId="savings-goals-empty"
+            data-tour="savings-goals-list"
           />
-        }
-        @default {
-          @if (store.isEmpty()) {
-            <pulpe-state-card
-              variant="empty"
-              [title]="'savingsGoals.emptyTitle' | transloco"
-              [message]="'savingsGoals.emptyMessage' | transloco"
-              [actionLabel]="'savingsGoals.addGoal' | transloco"
-              (action)="onCreate()"
-              testId="savings-goals-empty"
-              data-tour="savings-goals-list"
-            />
-          } @else {
-            <div
-              pulpeListSettle
-              class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3"
-              data-testid="savings-goals-list"
-              data-tour="savings-goals-list"
-            >
-              @for (goal of store.goals(); track goal.id) {
-                <pulpe-savings-goal-card
-                  [goal]="goal"
-                  animate.enter="pulpe-item-enter"
-                  animate.leave="pulpe-item-leave"
-                />
-              }
-            </div>
-          }
+        } @else {
+          <div
+            pulpeListSettle
+            class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3"
+            data-testid="savings-goals-list"
+            data-tour="savings-goals-list"
+          >
+            @for (goal of store.goals(); track goal.id) {
+              <pulpe-savings-goal-card
+                [goal]="goal"
+                animate.enter="pulpe-item-enter"
+                animate.leave="pulpe-item-leave"
+              />
+            }
+          </div>
         }
       }
     </div>
@@ -110,10 +106,6 @@ export default class SavingsGoalsListPage {
   protected readonly store = inject(SavingsGoalStore);
   readonly #dialogs = inject(SavingsGoalsDialogService);
   readonly #toasts = inject(Toasts);
-
-  constructor() {
-    this.store.refresh();
-  }
 
   protected async onCreate(): Promise<void> {
     const result = await this.#dialogs.openCreate();
