@@ -17,6 +17,10 @@ module.exports = tseslint.config(
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
   {
+    // Prettier breaks a line before `[` when a statement is too long.
+    rules: { 'no-unexpected-multiline': 'off' },
+  },
+  {
     files: ['src/**/*.ts'],
     plugins: {
       boundaries: boundariesPlugin,
@@ -115,8 +119,6 @@ module.exports = tseslint.config(
       'prefer-template': 'error',
       'object-shorthand': 'error',
       'no-unused-private-class-members': 'off',
-      // Prettier breaks a line before `[` when a statement is too long.
-      'no-unexpected-multiline': 'off',
 
       // === NESTJS ARCHITECTURAL RULES ===
       '@typescript-eslint/explicit-function-return-type': 'off', // Trop strict pour les contrôleurs NestJS
