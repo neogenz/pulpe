@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const github = fileURLToPath(new URL("..", import.meta.url));
@@ -100,3 +101,51 @@ test("the iOS smoke step demands both tests and a finished run", () => {
   assert.equal(hung.status, 1);
   assert.doesNotMatch(hung.stdout, /after the last test/);
 });
+
+test(
+  "a killed run leaves neither xcodebuild nor its log reader running",
+  { timeout: 20000 },
+  async () => {
+    const directory = mkdtempSync(join(tmpdir(), "pulpe-xcode-tests-"));
+    writeFileSync(
+      join(directory, "xcodebuild"),
+      "#!/bin/bash\necho '✔ started'\nexec tail -f /dev/null\n",
+      { mode: 0o755 },
+    );
+    writeFileSync(
+      join(directory, "sleep"),
+      "#!/bin/bash\nexec /bin/sleep 0.02\n",
+      {
+        mode: 0o755,
+      },
+    );
+    // Its own process group, so that whatever it leaves behind can be found.
+    const script = spawn(
+      "bash",
+      [join(github, "scripts/run-xcode-tests.sh"), "log", "600", "", "x", "--"],
+      {
+        cwd: directory,
+        detached: true,
+        stdio: ["ignore", "pipe", "ignore"],
+        env: { ...process.env, PATH: `${directory}:${process.env.PATH}` },
+      },
+    );
+    const alive = () => {
+      try {
+        return process.kill(-script.pid, 0);
+      } catch {
+        return false;
+      }
+    };
+    try {
+      // The line only comes out once the log reader is up.
+      await new Promise((resolve) => script.stdout.once("data", resolve));
+      script.kill("SIGTERM");
+      for (let tries = 0; alive() && tries < 50; tries++) await delay(100);
+      assert.equal(alive(), false);
+    } finally {
+      if (alive()) process.kill(-script.pid, "SIGKILL");
+      rmSync(directory, { recursive: true, force: true });
+    }
+  },
+);

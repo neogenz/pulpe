@@ -45,6 +45,7 @@ every PR.
 | `.github/**` (static automation)                                                                             | Automation gates                         |
 | `aidd_docs/**` (plans, reviews, project memory)                                                              | Automation gates                         |
 | `.github/actions/**`, `.github/scripts/start-supabase.sh` (executed inside runtime jobs)                     | Full run (all units)                     |
+| `.github/scripts/run-xcode-tests.sh` (only the iOS job runs it)                                              | Automation gates, iOS tests              |
 | `ios/**`                                                                                                     | Automation gates, iOS tests              |
 | `frontend/**`                                                                                                | Workspace (affected), E2E                |
 | `backend-nest/**`                                                                                            | Workspace (affected), Backend & Database |

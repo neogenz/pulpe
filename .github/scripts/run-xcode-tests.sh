@@ -28,6 +28,10 @@ xcode_pid=$!
 
 tail -f "$log" > >(grep --line-buffered -E '✔|✘|Test Case|Executed|passed|failed|error:|XCTAssert|Suite|TEST (SUCCEEDED|FAILED)') &
 tail_pid=$!
+stop() { kill "$tail_pid" "$xcode_pid" 2>/dev/null || true; }
+# A killed run must not leave xcodebuild and the log reader behind.
+trap stop EXIT
+trap 'exit 1' HUP INT TERM
 
 size=0
 idle=0
@@ -45,9 +49,11 @@ while kill -0 "$xcode_pid" 2>/dev/null && [ "$SECONDS" -lt "$timeout" ]; do
     break
   fi
 
-  sleep 10
+  # Waiting on a background sleep lets a signal stop the script at once.
+  sleep 10 &
+  wait $!
 done
-kill "$tail_pid" "$xcode_pid" 2>/dev/null || true
+stop
 
 fail() {
   echo "❌ $1"
