@@ -31,7 +31,6 @@ import type {
   BudgetLineDecrypted,
   BudgetLineRow,
   BudgetRow,
-  BudgetUpdatePatch,
   BudgetWithRelations,
   TransactionDecrypted,
   TransactionRow,
@@ -259,28 +258,6 @@ export class SupabaseBudgetRepository
     if (error || !data) {
       throw this.budgetReadError(error, id, {
         operation: 'getBudgetWithDetails',
-        entityId: id,
-        entityType: 'budget',
-      });
-    }
-
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return this.toEntity(data, dek);
-  }
-
-  async updateBudget(id: string, patch: BudgetUpdatePatch): Promise<Budget> {
-    const supabase = this.supabaseProvider.client;
-    const updateRow = this.toUpdateRow(patch);
-    const { data, error } = await supabase
-      .from('monthly_budget')
-      .update(updateRow)
-      .eq('id', id)
-      .select()
-      .single();
-
-    if (error || !data) {
-      throw this.budgetReadError(error, id, {
-        operation: 'updateBudgetInDb',
         entityId: id,
         entityType: 'budget',
       });
@@ -1194,24 +1171,6 @@ export class SupabaseBudgetRepository
     return data?.id ?? null;
   }
 
-  async fetchBudgetIdByPeriodExcluding(
-    month: number,
-    year: number,
-    excludeId: string,
-  ): Promise<string | null> {
-    const supabase = this.supabaseProvider.client;
-    const { data } = await supabase
-      .from('monthly_budget')
-      .select('id')
-      .eq('month', month)
-      .eq('year', year)
-      .eq('user_id', this.supabaseProvider.user.id)
-      .neq('id', excludeId)
-      .maybeSingle();
-
-    return data?.id ?? null;
-  }
-
   /**
    * PostgREST returns code `PGRST116` when a `.single()` matched zero rows — a
    * genuine 404. Any other error (statement timeout, PostgREST saturation,
@@ -1342,15 +1301,6 @@ export class SupabaseBudgetRepository
         sourceSavingsGoalId: row.source_savings_goal_id,
       })),
     };
-  }
-
-  private toUpdateRow(patch: BudgetUpdatePatch): Record<string, unknown> {
-    const updateData: Record<string, unknown> = {};
-    if (patch.month !== undefined) updateData.month = patch.month;
-    if (patch.year !== undefined) updateData.year = patch.year;
-    if (patch.description !== undefined)
-      updateData.description = patch.description;
-    return updateData;
   }
 
   async fetchSideAccounts(operation: string): Promise<NamedSideAccount[]> {

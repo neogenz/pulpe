@@ -111,4 +111,22 @@ describe('CreateBudgetUseCase — cache invalidation ordering (R1)', () => {
 
     expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
+
+  it('should refuse a month more than 2 years ahead before writing', async () => {
+    const now = new Date();
+    const tooFar = new Date(now.getFullYear() + 2, now.getMonth() + 1);
+
+    await expect(
+      useCase.execute(
+        { ...dto, month: tooFar.getMonth() + 1, year: tooFar.getFullYear() },
+        mockUser,
+      ),
+    ).rejects.toMatchObject({
+      code: 'ERR_VALIDATION_FAILED',
+      details: {
+        reason: 'Budget date cannot be more than 2 years in the future',
+      },
+    });
+    expect(mockRepo.createBudgetFromTemplateRpc).not.toHaveBeenCalled();
+  });
 });

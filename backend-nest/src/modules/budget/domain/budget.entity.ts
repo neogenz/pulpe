@@ -45,15 +45,6 @@ export interface BudgetForRollover {
 }
 
 /**
- * Repo write patch for partial updates.
- */
-export interface BudgetUpdatePatch {
-  month?: number;
-  year?: number;
-  description?: string;
-}
-
-/**
  * Composite read result for a single budget plus its decrypted lines + transactions.
  * Used by `find-budget-with-details`, `export-all-budgets`, and `recalculate-budget-balances`.
  */

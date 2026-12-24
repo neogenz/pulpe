@@ -14,7 +14,6 @@ import {
   BUDGET_RECALCULATION_PORT,
   type BudgetRecalculationPort,
 } from '../domain/ports/budget-recalculation.port';
-import { BudgetInvariants } from '../domain/budget.invariants';
 import type { Budget } from '../domain/budget.entity';
 
 @Injectable()
@@ -30,7 +29,7 @@ export class CreateBudgetUseCase {
   ) {}
 
   async execute(dto: BudgetCreate, user: AuthenticatedUser): Promise<Budget> {
-    BudgetInvariants.validateCreate(dto);
+    this.validateNotTooFarAhead(dto.month, dto.year);
 
     await this.validateNoDuplicatePeriod(dto.month, dto.year);
 
@@ -163,6 +162,16 @@ export class CreateBudgetUseCase {
       { userId, templateId },
       { cause: error },
     );
+  }
+
+  private validateNotTooFarAhead(month: number, year: number): void {
+    const now = new Date();
+    const maxFutureDate = new Date(now.getFullYear() + 2, now.getMonth());
+    if (new Date(year, month - 1) > maxFutureDate) {
+      throw new BusinessException(ERROR_DEFINITIONS.VALIDATION_FAILED, {
+        reason: 'Budget date cannot be more than 2 years in the future',
+      });
+    }
   }
 
   private async validateNoDuplicatePeriod(

@@ -2,7 +2,6 @@ import {
   Controller,
   Get,
   Post,
-  Patch,
   Delete,
   Body,
   Param,
@@ -44,7 +43,6 @@ import {
 import { ErrorResponseDto } from '@common/dto/response.dto';
 import {
   BudgetCreateDto,
-  BudgetUpdateDto,
   BudgetGenerateDto,
   BudgetGenerateResponseDto,
   BudgetResponseDto,
@@ -61,7 +59,6 @@ import { FindAllBudgetsUseCase } from '../../application/find-all-budgets.use-ca
 import { FindBudgetUseCase } from '../../application/find-budget.use-case';
 import { FindBudgetWithDetailsUseCase } from '../../application/find-budget-with-details.use-case';
 import { CreateBudgetUseCase } from '../../application/create-budget.use-case';
-import { UpdateBudgetUseCase } from '../../application/update-budget.use-case';
 import { RemoveBudgetUseCase } from '../../application/remove-budget.use-case';
 import { GetBudgetDeletionImpactUseCase } from '../../application/get-budget-deletion-impact.use-case';
 import { GenerateBudgetsUseCase } from '../../application/generate-budgets.use-case';
@@ -89,7 +86,6 @@ export class BudgetController {
     private readonly findBudgetUseCase: FindBudgetUseCase,
     private readonly findBudgetWithDetailsUseCase: FindBudgetWithDetailsUseCase,
     private readonly createBudgetUseCase: CreateBudgetUseCase,
-    private readonly updateBudgetUseCase: UpdateBudgetUseCase,
     private readonly removeBudgetUseCase: RemoveBudgetUseCase,
     private readonly getBudgetDeletionImpactUseCase: GetBudgetDeletionImpactUseCase,
     private readonly generateBudgetsUseCase: GenerateBudgetsUseCase,
@@ -252,6 +248,7 @@ export class BudgetController {
     return { hasBudget };
   }
 
+  // No current app calls it: delete once MIN_IOS_VERSION is above 1.0.0.
   @Get(':id')
   @ApiOperation({
     summary: 'Get budget by ID',
@@ -351,37 +348,6 @@ export class BudgetController {
       success: true,
       data: await this.getBudgetDeletionImpactUseCase.execute(id, user),
     };
-  }
-
-  @Patch(':id')
-  @ApiOperation({
-    summary: 'Update existing budget',
-    description: 'Partially updates an existing budget with new information',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Budget updated successfully',
-    type: BudgetResponseDto,
-  })
-  @ApiBadRequestResponse({
-    description: 'Invalid input data',
-    type: ErrorResponseDto,
-  })
-  @ApiNotFoundResponse({
-    description: 'Budget not found',
-    type: ErrorResponseDto,
-  })
-  async update(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() updateBudgetDto: BudgetUpdateDto,
-    @User() user: AuthenticatedUser,
-  ): Promise<BudgetResponse> {
-    const entity = await this.updateBudgetUseCase.execute(
-      id,
-      updateBudgetDto,
-      user,
-    );
-    return { success: true, data: this.mapper.toApi(entity) };
   }
 
   @Delete(':id')

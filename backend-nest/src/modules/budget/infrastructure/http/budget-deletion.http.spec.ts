@@ -22,7 +22,6 @@ import { FindAllBudgetsUseCase } from '../../application/find-all-budgets.use-ca
 import { FindBudgetUseCase } from '../../application/find-budget.use-case';
 import { FindBudgetWithDetailsUseCase } from '../../application/find-budget-with-details.use-case';
 import { CreateBudgetUseCase } from '../../application/create-budget.use-case';
-import { UpdateBudgetUseCase } from '../../application/update-budget.use-case';
 import { GenerateBudgetsUseCase } from '../../application/generate-budgets.use-case';
 import { ExportAllBudgetsUseCase } from '../../application/export-all-budgets.use-case';
 import { ListEarlierSeparatedMovementsUseCase } from '../../application/list-earlier-separated-movements.use-case';
@@ -92,7 +91,6 @@ beforeAll(async () => {
       { provide: FindBudgetUseCase, ...unused },
       { provide: FindBudgetWithDetailsUseCase, ...unused },
       { provide: CreateBudgetUseCase, ...unused },
-      { provide: UpdateBudgetUseCase, ...unused },
       { provide: GenerateBudgetsUseCase, ...unused },
       { provide: ExportAllBudgetsUseCase, ...unused },
       { provide: ListEarlierSeparatedMovementsUseCase, ...unused },

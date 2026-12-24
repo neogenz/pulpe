@@ -1,7 +1,6 @@
 import { createZodDto } from 'nestjs-zod';
 import {
   budgetCreateSchema,
-  budgetUpdateSchema,
   budgetGenerateSchema,
   budgetGenerateResponseSchema,
   budgetResponseSchema,
@@ -15,7 +14,6 @@ import {
 } from 'pulpe-shared';
 
 export class BudgetCreateDto extends createZodDto(budgetCreateSchema) {}
-export class BudgetUpdateDto extends createZodDto(budgetUpdateSchema) {}
 export class BudgetGenerateDto extends createZodDto(budgetGenerateSchema) {}
 export class BudgetGenerateResponseDto extends createZodDto(
   budgetGenerateResponseSchema,
