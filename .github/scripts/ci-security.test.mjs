@@ -31,7 +31,6 @@ const startSupabase = read(".github/scripts/start-supabase.sh");
 const workflow = read(".github/workflows/ci.yml");
 const androidE2eWorkflow = read(".github/workflows/android-e2e.yml");
 const stagingProof = read(".github/workflows/staging-proof.yml");
-const releasePromotion = read(".github/workflows/release-promotion.yml");
 const production = read(".github/workflows/production.yml");
 const productionFinalize = readOptional(
   ".github/workflows/production-finalize.yml",
@@ -741,7 +740,7 @@ test("release lineage uses the shared content-integration check", () => {
     production,
     /branches\/main" --jq \.commit\.sha\)" = "\$GITHUB_SHA"/,
   );
-  for (const source of [releasePromotion, production, releaseSkill]) {
+  for (const source of [production, releaseSkill]) {
     assert.doesNotMatch(
       source,
       /behind_by\s*==\s*0|git\s+merge-base\s+--is-ancestor\s+origin\/main\b/,
@@ -779,41 +778,6 @@ test("release contract helpers reject missing jobs and ordering markers", () => 
   assert.throws(
     () => assertOrdered("second first", "first", "second"),
     /out-of-order/,
-  );
-});
-
-test("release planning remains a read-only diagnostic", () => {
-  assert.match(releasePromotion, /^on:\n  workflow_dispatch:/m);
-  assert.deepEqual(
-    [...releasePromotion.matchAll(/^  (\w+):/gm)]
-      .map((m) => m[1])
-      .filter((name) =>
-        [
-          "push",
-          "pull_request",
-          "workflow_call",
-          "workflow_run",
-          "workflow_dispatch",
-        ].includes(name),
-      ),
-    ["workflow_dispatch"],
-  );
-  assert.match(
-    releasePromotion,
-    /^permissions:\n  actions: read\n  contents: read\n  deployments: read\n  pull-requests: read\n/m,
-  );
-  assert.match(releasePromotion, /options:\n\s+- plan\n\s+default: plan/);
-  assert.doesNotMatch(
-    releasePromotion,
-    /secrets\.|environment:|:\s*write\b|write-all|create-github-app-token/,
-  );
-  const plan = jobBody(releasePromotion, "plan");
-  assert.match(plan, /GH_TOKEN: \$\{\{ github.token \}\}/);
-  assert.match(plan, /ref: \$\{\{ github.event.repository.default_branch \}\}/);
-  assert.match(plan, /persist-credentials: false/);
-  assert.doesNotMatch(
-    plan,
-    /gh api[^\n]*(?:-X|--method)\s+(?:POST|PUT|PATCH|DELETE)|git push|gh workflow run/,
   );
 });
 

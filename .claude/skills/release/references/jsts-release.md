@@ -70,15 +70,8 @@ All must be staged in the release commit, alongside the manually-bumped root `pa
 The backend embeds `backend-nest/package.json` in its build artifact and serves that
 version as `web.latestVersion`; no Railway variable is synchronized during release.
 
-Promotion is two-staged through the single manual `🚦 Release Promotion` entry:
-`plan` (read-only manifest) and `publish` on `main` after the preparation PR merges
-(the protected reusable `production.yml` re-verifies everything behind the GitHub
-`production` environment approval, applies any migrations, then fast-forwards the
-`production` pointer — the push that providers deploy). The preflight proves the exact frontend
-SHA is public and publishes its immutable context; Railway `Wait for CI` deploys the
-`production` branch as the sole backend deployment owner. `production-finalize.yml`
-verifies the exact active Railway SHA and the public `GET /api/v1/app/version`
-payload before publishing the tag and GitHub Release. A contradictory provider state
-fails closed; operators must not substitute a local variable write or redeploy.
+The automatic chain from the release PR to the tag is described in
+[Deployment](../../../../docs/DEPLOYMENT.md#release-process). Operators must not
+substitute a local variable write or a redeploy for it.
 
 > **Never** touch `MIN_WEB_VERSION` from this skill. That value is a deliberate kill switch — only bumped when a release contains a breaking change or critical fix that must force users off old binaries. Always require explicit user confirmation before changing it.

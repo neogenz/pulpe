@@ -133,7 +133,7 @@ test("GitHub-only changes run automation without touching the turbo graph", () =
     headRef: "feat/workflows",
     files: [
       ".github/workflows/staging-proof.yml",
-      ".github/scripts/resolve-release-state.mjs",
+      ".github/scripts/submit-app-store.mjs",
     ],
     affectedPackages: neverQueried,
   });
