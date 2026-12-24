@@ -151,5 +151,3 @@ export const ENV = {
   autoLockDelayMs: autoLockDelayMs(environment),
   devFeatureFlags: devFeatureFlags(environment),
 } as const;
-
-export const isProduction = ENV.environment === "production";
