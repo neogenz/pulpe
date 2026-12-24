@@ -61,7 +61,6 @@ final class AssetStore: StoreProtocol {
     // MARK: - Reads
 
     var activeAssets: [Asset] { (netWorth?.assets ?? []).filter { $0.archivedAt == nil } }
-    var archivedAssets: [Asset] { (netWorth?.assets ?? []).filter { $0.archivedAt != nil } }
     var categories: [AssetCategory] { netWorth?.categories ?? [] }
     var totals: NetWorthTotals? { netWorth?.totals }
 

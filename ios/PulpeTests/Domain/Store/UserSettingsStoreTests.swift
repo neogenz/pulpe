@@ -79,7 +79,7 @@ enum FirstLocaleCompletion: Sendable {
     case failure
 }
 
-@Suite("UserSettingsStore — showCurrencySelector mutation")
+@Suite("UserSettingsStore — optimistic mutations")
 @MainActor
 struct UserSettingsStoreTests {
     @Test func updateShowCurrencySelector_onSuccess_updatesValueAndTimestamp() async {
@@ -117,6 +117,70 @@ struct UserSettingsStoreTests {
         // Assert — optimistic flip reverted to the initial `false`
         #expect(store.showCurrencySelector == false)
         #expect(store.error != nil)
+    }
+
+    private static let emptyAnswer = UserSettings(
+        payDayOfMonth: nil, currency: nil, showCurrencySelector: nil, locale: nil
+    )
+
+    @Test func updateCurrency_whenTheAnswerOmitsIt_keepsTheNewValue() async {
+        let service = MockUserSettingsService(stubbedUpdateSettings: Self.emptyAnswer)
+        let store = UserSettingsStore(service: service)
+
+        await store.updateCurrency(.eur)
+
+        #expect(store.currency == .eur)
+        #expect(store.error == nil)
+        #expect(await service.lastUpdatePayload?.currency == .eur)
+    }
+
+    @Test func updateCurrency_onFailure_restoresThePreviousValue() async {
+        let service = MockUserSettingsService()
+        await service.setUpdateError(URLError(.notConnectedToInternet))
+        let store = UserSettingsStore(service: service)
+
+        await store.updateCurrency(.eur)
+
+        #expect(store.currency == .chf)
+        #expect(store.error != nil)
+    }
+
+    @Test func updatePayDay_takesTheServerAnswer_evenWithoutAPayDay() async {
+        let service = MockUserSettingsService(stubbedUpdateSettings: Self.emptyAnswer)
+        let store = UserSettingsStore(service: service)
+
+        await store.updatePayDay(25)
+
+        #expect(store.payDayOfMonth == nil)
+        #expect(store.error == nil)
+        #expect(await service.lastUpdatePayload?.payDayOfMonth == 25)
+    }
+
+    @Test func updatePayDay_onFailure_restoresThePreviousValue() async {
+        let service = MockUserSettingsService(
+            stubbedUpdateSettings: UserSettings(
+                payDayOfMonth: 25, currency: .chf, showCurrencySelector: false, locale: nil
+            )
+        )
+        let store = UserSettingsStore(service: service)
+        await store.updatePayDay(25)
+        await service.setUpdateError(APIError.invalidResponse)
+
+        await store.updatePayDay(5)
+
+        #expect(store.payDayOfMonth == 25)
+        #expect(store.error != nil)
+    }
+
+    @Test(arguments: [0, 32])
+    func updatePayDay_outsideAMonth_isNotSent(day: Int) async {
+        let service = MockUserSettingsService()
+        let store = UserSettingsStore(service: service)
+
+        await store.updatePayDay(day)
+
+        #expect(store.payDayOfMonth == nil)
+        #expect(await service.updateSettingsCallCount == 0)
     }
 }
 

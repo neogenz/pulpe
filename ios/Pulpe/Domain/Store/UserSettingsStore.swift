@@ -133,26 +133,50 @@ final class UserSettingsStore: StoreProtocol {
 
     // MARK: - Mutations
 
-    func updateCurrency(_ newCurrency: SupportedCurrency) async {
-        let previousValue = currency
+    /// Shows `newValue` at once, then what the server confirmed, or the previous value on failure.
+    private func save<Value>(
+        _ field: ReferenceWritableKeyPath<UserSettingsStore, Value>,
+        _ newValue: Value,
+        _ update: UpdateUserSettings,
+        confirmed: (UserSettings) -> Value
+    ) async {
+        let previousValue = self[keyPath: field]
         error = nil
-
-        // Optimistic update
-        currency = newCurrency
+        self[keyPath: field] = newValue
 
         do {
-            let updated = try await service.updateSettings(UpdateUserSettings(currency: newCurrency))
-            // Backend may return a partial settings payload without `currency`; keep the value we
-            // just persisted instead of falling back to `.chf` (would snap the UI back on EUR, etc.).
-            currency = updated.currency ?? newCurrency
+            self[keyPath: field] = confirmed(try await service.updateSettings(update))
             lastLoadTime = Date()
-        } catch let apiError as APIError {
-            currency = previousValue
-            self.error = apiError
         } catch {
-            currency = previousValue
-            self.error = .networkError(error)
+            self[keyPath: field] = previousValue
+            self.error = (error as? APIError) ?? .networkError(error)
         }
+    }
+
+    // The server may answer without the saved field: keep the value just persisted instead of
+    // snapping the interface back to a default.
+
+    func updateCurrency(_ newValue: SupportedCurrency) async {
+        await save(\.currency, newValue, UpdateUserSettings(currency: newValue)) { $0.currency ?? newValue }
+    }
+
+    func updateShowCurrencySelector(_ newValue: Bool) async {
+        await save(\.showCurrencySelector, newValue, UpdateUserSettings(showCurrencySelector: newValue)) {
+            $0.showCurrencySelector ?? newValue
+        }
+    }
+
+    /// `nil` is « Aucun ».
+    func setDefaultAccount(_ id: String?) async {
+        await save(\.defaultAccountId, id, UpdateUserSettings(defaultAccountId: .some(id))) {
+            $0.defaultAccountId ?? id
+        }
+    }
+
+    /// `nil` is a real answer here: no pay day, months follow the calendar.
+    func updatePayDay(_ day: Int?) async {
+        if let day, !(1...31).contains(day) { return }
+        await save(\.payDayOfMonth, day, UpdateUserSettings(payDayOfMonth: day), confirmed: \.payDayOfMonth)
     }
 
     func updateLocale(_ newLocale: SupportedLocale) async {
@@ -206,71 +230,5 @@ final class UserSettingsStore: StoreProtocol {
     private func applyLocale(_ newLocale: SupportedLocale) {
         locale = newLocale
         AppLocale.persist(newLocale)
-    }
-
-    func updateShowCurrencySelector(_ newValue: Bool) async {
-        let previousValue = showCurrencySelector
-        error = nil
-
-        // Optimistic update
-        showCurrencySelector = newValue
-
-        do {
-            let updated = try await service.updateSettings(
-                UpdateUserSettings(showCurrencySelector: newValue)
-            )
-            // Backend may omit the field on partial responses; keep the value we just persisted.
-            showCurrencySelector = updated.showCurrencySelector ?? newValue
-            lastLoadTime = Date()
-        } catch let apiError as APIError {
-            showCurrencySelector = previousValue
-            self.error = apiError
-        } catch {
-            showCurrencySelector = previousValue
-            self.error = .networkError(error)
-        }
-    }
-
-    /// `nil` is « Aucun ».
-    func setDefaultAccount(_ id: String?) async {
-        let previousValue = defaultAccountId
-        error = nil
-
-        // Optimistic update
-        defaultAccountId = id
-
-        do {
-            let updated = try await service.updateSettings(UpdateUserSettings(defaultAccountId: .some(id)))
-            defaultAccountId = updated.defaultAccountId ?? id
-            lastLoadTime = Date()
-        } catch let apiError as APIError {
-            defaultAccountId = previousValue
-            self.error = apiError
-        } catch {
-            defaultAccountId = previousValue
-            self.error = .networkError(error)
-        }
-    }
-
-    func updatePayDay(_ day: Int?) async {
-        if let day, !(1...31).contains(day) { return }
-
-        let previousValue = payDayOfMonth
-        error = nil
-
-        // Optimistic update
-        payDayOfMonth = day
-
-        do {
-            let updated = try await service.updateSettings(UpdateUserSettings(payDayOfMonth: day))
-            payDayOfMonth = updated.payDayOfMonth
-            lastLoadTime = Date()
-        } catch let apiError as APIError {
-            payDayOfMonth = previousValue
-            self.error = apiError
-        } catch {
-            payDayOfMonth = previousValue
-            self.error = .networkError(error)
-        }
     }
 }

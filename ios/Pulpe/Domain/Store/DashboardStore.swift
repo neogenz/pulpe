@@ -1,7 +1,6 @@
 import Foundation
 
-/// Store for dashboard historical data and trends
-/// Uses sparse fieldsets API for optimized data fetching (~500 bytes vs ~50KB)
+/// The balance forecast of the coming months, from the light budget list (sparse fieldsets).
 @Observable @MainActor
 final class DashboardStore: StoreProtocol {
     // MARK: - State
@@ -36,8 +35,7 @@ final class DashboardStore: StoreProtocol {
 
     // MARK: - Constants
 
-    private static let historicalMonthsCount = 3
-    private static let maxHistoricalToFetch = 6 // Enough for trends + YTD lookback
+    private static let maxHistoricalToFetch = 6
     /// Periods the forecast covers, the current one included.
     static let forecastHorizonMonths = 6
 
@@ -142,86 +140,6 @@ final class DashboardStore: StoreProtocol {
 
     // MARK: - Computed Properties
 
-    /// Expenses for the last 3 months (including current), sorted oldest to newest
-    var historicalExpenses: [MonthlyExpense] {
-        let currentPeriod = BudgetPeriodCalculator.periodForDate(Date(), payDayOfMonth: payDayOfMonth)
-
-        // Build last 3 months from budget period (not calendar), so payday shifts are respected
-        var months: [(month: Int, year: Int)] = []
-        for offset in (-(Self.historicalMonthsCount - 1)...0) {
-            var month = currentPeriod.month + offset
-            var year = currentPeriod.year
-            while month < 1 { month += 12; year -= 1 }
-            months.append((month, year))
-        }
-
-        return months.compactMap { (month, year) -> MonthlyExpense? in
-            guard let budget = sparseBudgets.first(where: { $0.month == month && $0.year == year }) else {
-                return nil
-            }
-
-            // Use pre-calculated aggregate from backend
-            let totalExpenses = budget.totalExpenses ?? 0
-
-            return MonthlyExpense(
-                month: month,
-                year: year,
-                total: totalExpenses,
-                isCurrentPeriod: month == currentPeriod.month && year == currentPeriod.year
-            )
-        }
-    }
-
-    /// Variation compared to previous month
-    var expenseVariation: ExpenseVariation? {
-        let expenses = historicalExpenses
-        guard expenses.count >= 2,
-              let current = expenses.last,
-              let previous = expenses.dropLast().last else { return nil }
-
-        guard previous.total > 0 else { return nil }
-
-        let difference = current.total - previous.total
-        let percentage = (difference as NSDecimalNumber)
-            .dividing(by: previous.total as NSDecimalNumber)
-            .multiplying(by: 100)
-            .doubleValue
-
-        return ExpenseVariation(
-            amount: difference,
-            percentage: percentage,
-            previousMonth: previous.month,
-            previousYear: previous.year
-        )
-    }
-
-    /// Total savings for current year (Year-To-Date)
-    var savingsYTD: Decimal {
-        let calendar = Calendar.current
-        let currentYear = calendar.component(.year, from: Date())
-
-        // Use pre-calculated aggregates from backend
-        return sparseBudgets
-            .filter { $0.year == currentYear }
-            .reduce(Decimal.zero) { total, budget in
-                total + (budget.totalSavings ?? 0)
-            }
-    }
-
-    /// Current rollover (from current period budget)
-    var currentRollover: Decimal {
-        let currentPeriod = BudgetPeriodCalculator.periodForDate(Date(), payDayOfMonth: payDayOfMonth)
-
-        return sparseBudgets
-            .first { $0.month == currentPeriod.month && $0.year == currentPeriod.year }?
-            .rollover ?? 0
-    }
-
-    /// Check if we have enough historical data for trends
-    var hasEnoughHistoryForTrends: Bool {
-        historicalExpenses.count >= 2
-    }
-
     /// Projected remaining balance over `forecastHorizonMonths` periods, `start` first,
     /// crossing into the next year when the horizon does. Uses the backend-computed
     /// `remaining` field (income + rollover - expenses) to match the "disponible" amounts
@@ -246,12 +164,13 @@ final class DashboardStore: StoreProtocol {
 
 // MARK: - Supporting Types
 
-protocol MonthlyDataPoint {
-    var month: Int { get }
-    var year: Int { get }
-}
+struct MonthlyForecast: Identifiable, Equatable {
+    let month: Int
+    let year: Int
+    let availableBalance: Double
 
-extension MonthlyDataPoint {
+    var id: String { "\(year)-\(month)" }
+
     /// "novembre", as running text writes it in the interface language.
     var monthName: String { Formatters.monthNameInText(for: month) }
 
@@ -266,49 +185,6 @@ extension MonthlyDataPoint {
         }
         return "\(month)"
     }
-}
-
-struct MonthlyExpense: Identifiable, MonthlyDataPoint {
-    let month: Int
-    let year: Int
-    let total: Decimal
-    let isCurrentPeriod: Bool
-
-    var id: String { "\(year)-\(month)" }
-}
-
-struct ExpenseVariation {
-    let amount: Decimal
-    let percentage: Double
-    let previousMonth: Int
-    let previousYear: Int
-
-    var isIncrease: Bool { amount > 0 }
-
-    var previousMonthName: String {
-        var components = DateComponents()
-        components.month = previousMonth
-        components.year = previousYear
-        components.day = 1
-
-        if let date = Calendar.current.date(from: components) {
-            return Formatters.month.string(from: date).lowercased()
-        }
-        return "\(previousMonth)"
-    }
-
-    var formattedPercentage: String {
-        let sign = isIncrease ? "+" : ""
-        return "\(sign)\(Int(percentage))%"
-    }
-}
-
-struct MonthlyForecast: Identifiable, Equatable, MonthlyDataPoint {
-    let month: Int
-    let year: Int
-    let availableBalance: Double
-
-    var id: String { "\(year)-\(month)" }
 }
 
 /// Where the forecast is heading, read from the sign of each month's balance: the turn
