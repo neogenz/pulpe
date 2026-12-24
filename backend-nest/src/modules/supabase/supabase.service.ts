@@ -19,7 +19,6 @@ export class SupabaseService {
   #supabaseUrl: string;
   #supabaseAnonKey: string;
   #supabaseServiceKey?: string;
-  #baseClient: SupabaseClient<Database>;
   #global: { fetch?: typeof fetch };
 
   constructor(private readonly configService: ConfigService) {
@@ -34,12 +33,6 @@ export class SupabaseService {
     if (!this.#supabaseUrl || !this.#supabaseAnonKey) {
       throw new Error('SUPABASE_URL and SUPABASE_ANON_KEY must be defined');
     }
-
-    this.#baseClient = createClient<Database>(
-      this.#supabaseUrl,
-      this.#supabaseAnonKey,
-      { auth: SERVER_AUTH_OPTIONS, global: this.#global },
-    );
   }
 
   /**
@@ -80,13 +73,6 @@ export class SupabaseService {
         },
       },
     });
-  }
-
-  /**
-   * Get the base Supabase client (unauthenticated)
-   */
-  getClient(): SupabaseClient<Database> {
-    return this.#baseClient;
   }
 
   /**

@@ -1,9 +1,6 @@
-export const BUDGET_PERIOD_LOOKUP_PORT = Symbol('BUDGET_PERIOD_LOOKUP_PORT');
+import type { BudgetPeriod } from 'pulpe-shared';
 
-export interface BudgetPeriod {
-  month: number;
-  year: number;
-}
+export const BUDGET_PERIOD_LOOKUP_PORT = Symbol('BUDGET_PERIOD_LOOKUP_PORT');
 
 export interface BudgetPeriodLookupPort {
   /**

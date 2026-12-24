@@ -21,7 +21,6 @@ import {
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import { DEMO_CLIENT_KEY_BUFFER } from '../../domain/encryption.constants';
 import { SupabaseEncryptionKeyRepository } from '../persistence/supabase-encryption-key.repository';
-import type { UserEncryptionKey } from '../../domain/encryption.entity';
 import {
   rekeyAssetSnapshotsRpcPayloadSchema,
   rekeyAssetTransfersRpcPayloadSchema,
@@ -369,14 +368,6 @@ export class AesGcmCryptoService {
     return this.getUserDEK(user.id, user.clientKey);
   }
 
-  async getVaultStatus(userId: string): Promise<{
-    pinCodeConfigured: boolean;
-    recoveryKeyConfigured: boolean;
-    vaultCodeConfigured: boolean;
-  }> {
-    return this.#repository.getVaultStatus(userId);
-  }
-
   async getUserSalt(
     userId: string,
   ): Promise<{ salt: string; kdfIterations: number; hasRecoveryKey: boolean }> {
@@ -668,26 +659,12 @@ export class AesGcmCryptoService {
     userId: string,
     clientKey: Buffer,
   ): Promise<{ formatted: string }> {
-    const existing = await this.#repository.findByUserId(userId);
-    return this.#generateAndStoreRecoveryKey(userId, clientKey, existing);
-  }
-
-  async #generateAndStoreRecoveryKey(
-    userId: string,
-    clientKey: Buffer,
-    existing: UserEncryptionKey | null,
-  ): Promise<{ formatted: string }> {
     const dek = await this.ensureUserDEK(userId, clientKey);
     const { raw, formatted } = this.generateRecoveryKey();
 
     try {
       const wrappedDEK = this.wrapDEK(dek, raw);
       await this.#repository.updateWrappedDEK(userId, wrappedDEK);
-
-      if (!existing?.key_check) {
-        const keyCheck = this.generateKeyCheck(dek);
-        await this.#repository.updateKeyCheckIfNull(userId, keyCheck);
-      }
     } finally {
       raw.fill(0);
     }

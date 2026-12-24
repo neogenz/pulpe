@@ -1,8 +1,8 @@
 /**
  * Domain entities for the encryption module. These types describe the shape of
  * the data stored in `user_encryption_key` (DB) and the public-facing vault
- * status returned by `GET /encryption/vault-status`. All fields are camelCase
- * plain values (no Supabase row leakage).
+ * status returned by `GET /encryption/vault-status`. The two row projections
+ * keep the column names (snake_case); `VaultStatus` is camelCase.
  */
 
 /**
@@ -34,14 +34,4 @@ export interface VaultStatus {
   pinCodeConfigured: boolean;
   recoveryKeyConfigured: boolean;
   vaultCodeConfigured: boolean;
-}
-
-/**
- * Result of generating a recovery key. `raw` is the 32-byte key buffer used
- * to wrap the DEK, `formatted` is the base32-grouped string shown to the
- * user. Callers MUST `raw.fill(0)` after wrapping to scrub the buffer.
- */
-export interface GeneratedRecoveryKey {
-  raw: Buffer;
-  formatted: string;
 }

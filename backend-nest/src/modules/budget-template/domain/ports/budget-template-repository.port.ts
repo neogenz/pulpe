@@ -28,7 +28,6 @@ export interface BulkTemplateLineOperationsRepoResult {
 export interface BudgetTemplateRepositoryPort {
   // Template CRUD — return entities
   findAllForUser(userId: string): Promise<BudgetTemplate[]>;
-  findById(id: string, userId: string): Promise<BudgetTemplate>;
   validateAccess(id: string, userId: string): Promise<BudgetTemplate>;
   countForUser(userId: string): Promise<number>;
   resetDefaultTemplates(userId: string, exceptId: string | null): Promise<void>;
@@ -61,10 +60,6 @@ export interface BudgetTemplateRepositoryPort {
     userId: string,
     currentPeriod: { year: number; month: number },
   ): Promise<Pick<MonthlyBudgetRow, 'id' | 'month' | 'year'>[]>;
-  fetchAllBudgetsForTemplate(
-    templateId: string,
-    userId: string,
-  ): Promise<MonthlyBudgetRow[]>;
 
   // RPC orchestration — encrypt inputs, decrypt outputs, validate Zod payload internally
   createTemplateWithLines(

@@ -7,7 +7,6 @@ export interface MaterializedBudgetPeriod extends BudgetPeriod {
 }
 
 export interface SavingsGoalHorizonPort {
-  goalIdsExcludedFromPeriod(period: BudgetPeriod): Promise<string[]>;
   periodsOutsideInterval(
     goalIds: string[],
     periods: MaterializedBudgetPeriod[],

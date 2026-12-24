@@ -136,7 +136,6 @@ function makeSupabaseMock(stack: SupabaseResult[]) {
   return {
     getServiceRoleClient: () => serviceRoleClient,
     createAuthenticatedClient: () => ({}),
-    getClient: () => ({}),
   } as unknown as SupabaseService;
 }
 

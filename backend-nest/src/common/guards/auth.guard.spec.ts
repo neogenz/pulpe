@@ -37,7 +37,6 @@ describe('AuthGuard', () => {
 
     const mockSupabaseService = {
       createAuthenticatedClient: () => mockSupabaseClient as any,
-      getClient: () => mockSupabaseClient as any,
       getServiceRoleClient: () => mockSupabaseClient as any,
     };
 

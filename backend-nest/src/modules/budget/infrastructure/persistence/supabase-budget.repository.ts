@@ -830,7 +830,9 @@ export class SupabaseBudgetRepository
     }
   }
 
-  async goalIdsExcludedFromPeriod(period: BudgetPeriod): Promise<string[]> {
+  private async goalIdsExcludedFromPeriod(
+    period: BudgetPeriod,
+  ): Promise<string[]> {
     const exclusions = await this.goalIdsExcludedByPeriod([period]);
     return exclusions[`${period.month}/${period.year}`] ?? [];
   }
@@ -1348,8 +1350,6 @@ export class SupabaseBudgetRepository
     if (patch.year !== undefined) updateData.year = patch.year;
     if (patch.description !== undefined)
       updateData.description = patch.description;
-    if (patch.templateId !== undefined)
-      updateData.template_id = patch.templateId;
     return updateData;
   }
 

@@ -1,20 +1,4 @@
-import type { Database, Tables } from '../../../types/database.types';
-import type { DemoAuthUser, DemoAuthSession } from './auth.types';
-
-export interface DemoCredentials {
-  email: string;
-  password: string;
-}
-
-export interface DemoUser {
-  userId: string;
-  user: DemoAuthUser;
-}
-
-export interface DemoSession {
-  session: DemoAuthSession;
-  user: DemoAuthUser;
-}
+import type { Database } from '../../../types/database.types';
 
 type TransactionKindEnum = Database['public']['Enums']['transaction_kind'];
 type TransactionRecurrenceEnum =
@@ -156,7 +140,3 @@ export interface DemoSeededSavingsGoal {
   id: string;
   name: string;
 }
-
-export type TemplateRow = Tables<'template'>;
-export type TemplateLineRow = Tables<'template_line'>;
-export type MonthlyBudgetRow = Tables<'monthly_budget'>;

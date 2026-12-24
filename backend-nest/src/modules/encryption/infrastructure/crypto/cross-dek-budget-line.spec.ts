@@ -43,13 +43,6 @@ function makeSaltRepo(userId: string, salt: Buffer) {
     updateWrappedDEKIfNull: mock(() => Promise.resolve(true)),
     hasRecoveryKey: mock(() => Promise.resolve(false)),
     updateKeyCheckIfNull: mock(() => Promise.resolve()),
-    getVaultStatus: mock(() =>
-      Promise.resolve({
-        pinCodeConfigured: false,
-        recoveryKeyConfigured: false,
-        vaultCodeConfigured: false,
-      }),
-    ),
   };
 }
 

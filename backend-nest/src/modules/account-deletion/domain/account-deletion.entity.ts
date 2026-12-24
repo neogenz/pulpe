@@ -12,9 +12,3 @@ export interface ScheduledDeletionUser {
     scheduledDeletionAt?: string;
   };
 }
-
-export interface BulkDeletionResult {
-  total: number;
-  succeeded: number;
-  failed: number;
-}

@@ -1,15 +1,8 @@
 import type { NamedSideAccount } from '@common/utils/side-accounts';
 import type { DriftHistory } from './drift-history';
-import type {
-  Database,
-  Tables,
-  TablesInsert,
-  TablesUpdate,
-} from '../../../types/database.types';
+import type { Database, Tables } from '../../../types/database.types';
 
 export type BudgetRow = Tables<'monthly_budget'>;
-export type BudgetInsert = TablesInsert<'monthly_budget'>;
-export type BudgetUpdate = TablesUpdate<'monthly_budget'>;
 export type BudgetLineRow = Tables<'budget_line'>;
 export type TransactionRow = Tables<'transaction'>;
 
@@ -58,7 +51,6 @@ export interface BudgetUpdatePatch {
   month?: number;
   year?: number;
   description?: string;
-  templateId?: string;
 }
 
 /**

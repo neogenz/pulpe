@@ -121,7 +121,6 @@ const createMockRepository = (overrides?: {
   hasRecoveryKey?: ReturnType<typeof mock>;
   updateKeyCheckIfNull?: ReturnType<typeof mock>;
   initializeVaultIfEmpty?: ReturnType<typeof mock>;
-  getVaultStatus?: ReturnType<typeof mock>;
   rekeyUserData?: ReturnType<typeof mock>;
 }) => ({
   rekeyUserData: overrides?.rekeyUserData ?? mock(() => Promise.resolve()),
@@ -162,15 +161,6 @@ const createMockRepository = (overrides?: {
       await overrides?.updateKeyCheckIfNull?.(userId, keyCheck);
       return true;
     }),
-  getVaultStatus:
-    overrides?.getVaultStatus ??
-    mock(() =>
-      Promise.resolve({
-        pinCodeConfigured: false,
-        recoveryKeyConfigured: false,
-        vaultCodeConfigured: false,
-      }),
-    ),
 });
 
 const buildConfiguredRow = async (
@@ -1010,110 +1000,6 @@ describe('AesGcmCryptoService', () => {
       } catch (error: any) {
         expect(error.message).toContain('connection error');
       }
-    });
-  });
-
-  describe('getVaultStatus', () => {
-    it('should return all flags false when no row exists', async () => {
-      const getVaultStatus = mock(() =>
-        Promise.resolve({
-          pinCodeConfigured: false,
-          recoveryKeyConfigured: false,
-          vaultCodeConfigured: false,
-        }),
-      );
-      const repo = createMockRepository({ getVaultStatus });
-
-      service = new AesGcmCryptoService(
-        createMockLogger() as any,
-        mockConfigService as any,
-        repo as any,
-      );
-
-      const result = await service.getVaultStatus(TEST_USER_ID);
-
-      expect(result).toEqual({
-        pinCodeConfigured: false,
-        recoveryKeyConfigured: false,
-        vaultCodeConfigured: false,
-      });
-      expect(getVaultStatus).toHaveBeenCalledWith(TEST_USER_ID);
-    });
-
-    it('should return pin-only state when key_check exists and wrapped_dek is null', async () => {
-      const getVaultStatus = mock(() =>
-        Promise.resolve({
-          pinCodeConfigured: true,
-          recoveryKeyConfigured: false,
-          vaultCodeConfigured: false,
-        }),
-      );
-      const repo = createMockRepository({ getVaultStatus });
-
-      service = new AesGcmCryptoService(
-        createMockLogger() as any,
-        mockConfigService as any,
-        repo as any,
-      );
-
-      const result = await service.getVaultStatus(TEST_USER_ID);
-
-      expect(result).toEqual({
-        pinCodeConfigured: true,
-        recoveryKeyConfigured: false,
-        vaultCodeConfigured: false,
-      });
-    });
-
-    it('should return recovery-only state when wrapped_dek exists and key_check is null', async () => {
-      const getVaultStatus = mock(() =>
-        Promise.resolve({
-          pinCodeConfigured: false,
-          recoveryKeyConfigured: true,
-          vaultCodeConfigured: false,
-        }),
-      );
-      const repo = createMockRepository({ getVaultStatus });
-
-      service = new AesGcmCryptoService(
-        createMockLogger() as any,
-        mockConfigService as any,
-        repo as any,
-      );
-
-      const result = await service.getVaultStatus(TEST_USER_ID);
-
-      expect(result).toEqual({
-        pinCodeConfigured: false,
-        recoveryKeyConfigured: true,
-        vaultCodeConfigured: false,
-      });
-    });
-
-    it('should return all flags true when both key_check and wrapped_dek are set', async () => {
-      const getVaultStatus = mock(() =>
-        Promise.resolve({
-          pinCodeConfigured: true,
-          recoveryKeyConfigured: true,
-          vaultCodeConfigured: true,
-        }),
-      );
-      const repo = createMockRepository({ getVaultStatus });
-
-      service = new AesGcmCryptoService(
-        createMockLogger() as any,
-        mockConfigService as any,
-        repo as any,
-      );
-
-      const result = await service.getVaultStatus(TEST_USER_ID);
-
-      expect(result).toEqual({
-        pinCodeConfigured: true,
-        recoveryKeyConfigured: true,
-        vaultCodeConfigured: true,
-      });
-      expect(getVaultStatus).toHaveBeenCalledWith(TEST_USER_ID);
     });
   });
 

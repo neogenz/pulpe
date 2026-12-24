@@ -85,25 +85,6 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
     return (data ?? []).map((row) => this.toTemplateEntity(row));
   }
 
-  async findById(id: string, userId: string): Promise<BudgetTemplate> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
-      .from('template')
-      .select('*')
-      .eq('id', id)
-      .single();
-
-    if (error || !data) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TEMPLATE_NOT_FOUND,
-        { id },
-        { operation: 'findById', userId, entityId: id },
-      );
-    }
-
-    return this.toTemplateEntity(data);
-  }
-
   async validateAccess(id: string, userId: string): Promise<BudgetTemplate> {
     const supabase = this.supabaseProvider.client;
     const { data, error } = await supabase
@@ -525,29 +506,6 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
     }
 
     return (data ?? []) as Pick<MonthlyBudgetRow, 'id' | 'month' | 'year'>[];
-  }
-
-  async fetchAllBudgetsForTemplate(
-    templateId: string,
-    userId: string,
-  ): Promise<MonthlyBudgetRow[]> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
-      .from('monthly_budget')
-      .select('*')
-      .eq('template_id', templateId)
-      .eq('user_id', userId);
-
-    if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
-        undefined,
-        { operation: 'fetchAllBudgetsForTemplate', entityId: templateId },
-        { cause: error },
-      );
-    }
-
-    return data ?? [];
   }
 
   async createTemplateWithLines(

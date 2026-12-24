@@ -25,7 +25,6 @@ describe('UserThrottlerGuard', () => {
 
     mockSupabaseService = {
       createAuthenticatedClient: mock(() => mockSupabaseClient as any),
-      getClient: mock(() => mockSupabaseClient as any),
       getServiceRoleClient: mock(() => mockSupabaseClient as any),
     } as any;
 

@@ -1,7 +1,4 @@
 import { BudgetFormulas, type TransactionKind } from 'pulpe-shared';
-import type { BudgetAggregates } from './budget.entity';
-
-export type { BudgetAggregates };
 
 export function calculateEndingBalanceFromMetrics(
   budgetLines: { id: string; kind: TransactionKind; amount: number }[],
