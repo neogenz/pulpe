@@ -22,7 +22,6 @@ import { firstValueFrom, map } from 'rxjs';
 import type { Asset, AssetCategory } from 'pulpe-shared';
 import { Amount } from '@ui/amount/amount';
 import { LoadingIndicator } from '@core/loading/loading-indicator';
-import { TitleDisplay } from '@core/routing';
 import { STORAGE_KEYS, StorageService } from '@core/storage';
 import { UserSettingsStore } from '@core/user-settings';
 import { BaseLoading } from '@ui/loading';
@@ -73,7 +72,7 @@ const ARCHIVE_UNDO_MS = 6000;
             class="min-w-0 flex-shrink truncate page-title"
             data-testid="page-title"
           >
-            {{ title.currentTitle() }}
+            {{ 'pageTitle.netWorth' | transloco }}
           </h1>
         </div>
         @if (isSettled()) {
@@ -401,7 +400,6 @@ const ARCHIVE_UNDO_MS = 6000;
 })
 export default class NetWorthPage {
   protected readonly store = inject(NetWorthStore);
-  protected readonly title = inject(TitleDisplay);
   protected readonly isHandset = toSignal(
     inject(BreakpointObserver)
       .observe(Breakpoints.Handset)

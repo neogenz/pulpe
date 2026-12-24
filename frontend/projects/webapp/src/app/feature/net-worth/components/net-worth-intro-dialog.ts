@@ -8,9 +8,8 @@ import {
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { ANALYTICS_EVENTS } from 'pulpe-shared';
+import { CURRENCY_METADATA, ANALYTICS_EVENTS } from 'pulpe-shared';
 import { AnalyticsService } from '@core/analytics';
-import { CURRENCY_CONFIG } from '@core/currency';
 import { Amount, formatAmountNumber } from '@ui/amount/amount';
 import { UserSettingsStore } from '@core/user-settings';
 import { StepGuide } from '@ui/step-guide';
@@ -330,7 +329,7 @@ export class NetWorthIntroDialog {
   /** Screen readers get the step's example as one sentence, with the ISO code they pronounce best. */
   protected readonly sceneParams = computed(() => {
     const currency = this.currency();
-    const { numberLocale } = CURRENCY_CONFIG[currency];
+    const { numberLocale } = CURRENCY_METADATA[currency];
     const money = (value: number) =>
       `${formatAmountNumber(value, numberLocale)} ${currency}`;
     const [checking, savings, car] = INTRO_SAMPLE.assets;
@@ -349,7 +348,7 @@ export class NetWorthIntroDialog {
 
   /** Body text is on screen, so its amount takes the symbol, like every displayed amount. */
   protected readonly bodyParams = computed(() => {
-    const { numberLocale, symbol } = CURRENCY_CONFIG[this.currency()];
+    const { numberLocale, symbol } = CURRENCY_METADATA[this.currency()];
     return {
       line: `${formatAmountNumber(INTRO_SAMPLE.savingsLine, numberLocale)} ${symbol}`,
     };

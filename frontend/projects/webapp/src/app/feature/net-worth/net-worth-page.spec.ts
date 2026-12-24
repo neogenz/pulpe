@@ -15,7 +15,6 @@ import type { Asset, NetWorth } from 'pulpe-shared';
 import { BehaviorSubject, map, of, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import { TitleDisplay } from '@core/routing';
 import { LoadingIndicator } from '@core/loading/loading-indicator';
 import { STORAGE_KEYS, StorageService } from '@core/storage';
 import { UserSettingsStore } from '@core/user-settings';
@@ -218,10 +217,6 @@ describe('NetWorthPage', () => {
           },
         },
         { provide: MatSnackBar, useValue: snackBar },
-        {
-          provide: TitleDisplay,
-          useValue: { currentTitle: signal('Patrimoine') },
-        },
       ],
     })
       .overrideComponent(NetWorthPage, {

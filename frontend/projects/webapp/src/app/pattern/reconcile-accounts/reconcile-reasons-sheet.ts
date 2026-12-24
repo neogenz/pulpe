@@ -13,9 +13,8 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { type SupportedCurrency } from 'pulpe-shared';
+import { CURRENCY_METADATA, type SupportedCurrency } from 'pulpe-shared';
 
-import { CURRENCY_CONFIG } from '@core/currency';
 import { money } from './reconcile-compare-step';
 import { AMOUNT_SLOT, formatAmountNumber } from '@ui/amount/amount';
 
@@ -359,7 +358,7 @@ export class ReconcileReasonsSheet {
     day: 'numeric',
     month: 'short',
   }).format(new Date());
-  readonly #numberLocale = CURRENCY_CONFIG[this.data.currency].numberLocale;
+  readonly #numberLocale = CURRENCY_METADATA[this.data.currency].numberLocale;
 
   protected money(value: number): string {
     return money(value, this.data.currency);

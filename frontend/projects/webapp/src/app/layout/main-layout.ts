@@ -907,12 +907,6 @@ export default class MainLayout {
     { initialValue: this.#router.url },
   );
 
-  // Current navigation item based on route
-  protected readonly currentNavigationItem = computed(() => {
-    const url = this.#currentRoute();
-    return this.navigationItems().find((item) => url.includes(item.route));
-  });
-
   // Driven by route data `focusMode: true` on leaf routes that should hide
   // global chrome (sidenav, breadcrumbs, full user menu) during onboarding
   // and similar self-contained flows.
@@ -934,12 +928,6 @@ export default class MainLayout {
     while (route.firstChild) route = route.firstChild;
     return route.data['focusMode'] === true;
   }
-
-  // Dynamic page title key
-  protected readonly currentPageTitle = computed(() => {
-    const navigationItem = this.currentNavigationItem();
-    return navigationItem?.labelKey || 'Pulpe Budget';
-  });
 
   // Route path without query string, fragment or trailing slash
   readonly #currentPath = computed(

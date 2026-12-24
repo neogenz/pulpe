@@ -7,11 +7,12 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-import { CURRENCY_CONFIG, CurrencyConverterService } from '@core/currency';
+import { CurrencyConverterService } from '@core/currency';
 import { setTestInput } from '@app/testing/signal-test-utils';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 import { CurrencyConverterWidget } from './currency-converter-widget';
+import { CURRENCY_METADATA } from 'pulpe-shared';
 
 /** Keep in sync with {@link CurrencyConverterWidget} template test ids. */
 const SEL = {
@@ -226,7 +227,7 @@ describe('CurrencyConverterWidget', () => {
         const suffix = fixture.nativeElement.querySelector(
           '.mat-mdc-form-field-text-suffix',
         );
-        expect(suffix?.textContent).toContain(CURRENCY_CONFIG.EUR.symbol);
+        expect(suffix?.textContent).toContain(CURRENCY_METADATA.EUR.symbol);
       });
     });
   });

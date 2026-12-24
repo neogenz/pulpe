@@ -32,7 +32,6 @@ import {
   type AmountFormSlice,
   createInitialAmountSlice,
   CurrencyConverterService,
-  isCurrencyPickerVisible,
   runFormSubmit,
   StaleRateNotifier,
 } from '@core/currency';
@@ -294,11 +293,10 @@ export class EditBudgetLineDialog {
   protected readonly sourceSavingsGoalName =
     this.#data.budgetLine.sourceSavingsGoalName ?? null;
 
-  protected readonly showCurrencySelector = computed(() =>
-    isCurrencyPickerVisible({
-      originalCurrency: this.originalCurrency,
-      userCurrency: this.#settings.currency(),
-    }),
+  protected readonly showCurrencySelector = computed(
+    () =>
+      this.originalCurrency !== null &&
+      this.originalCurrency !== this.#settings.currency(),
   );
 
   protected readonly model = signal<EditBudgetLineModel>({

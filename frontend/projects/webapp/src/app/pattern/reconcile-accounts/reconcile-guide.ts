@@ -10,9 +10,8 @@ import {
   signal,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { ANALYTICS_EVENTS } from 'pulpe-shared';
+import { CURRENCY_METADATA, ANALYTICS_EVENTS } from 'pulpe-shared';
 import { PostHogService } from '@core/analytics/posthog';
-import { CURRENCY_CONFIG } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
 import { formatAmountNumber } from '@ui/amount/amount';
 import { StepGuide } from '@ui/step-guide';
@@ -115,7 +114,7 @@ export class ReconcileGuide implements OnInit {
 
   /** Screen readers get each drawing as one sentence with its amounts. */
   protected readonly sceneParams = computed(() => {
-    const { numberLocale } = CURRENCY_CONFIG[this.#currency()];
+    const { numberLocale } = CURRENCY_METADATA[this.#currency()];
     const money = (value: number) => formatAmountNumber(value, numberLocale);
     const figures = guideFigures(GUIDE_SAMPLE);
     return {

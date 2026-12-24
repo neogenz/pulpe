@@ -16,14 +16,11 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { FormField, form, max, min, required } from '@angular/forms/signals';
-import {
-  CURRENCY_CONFIG,
-  CurrencyConverterService,
-  type FetchRateResult,
-} from '@core/currency';
+import { CurrencyConverterService, type FetchRateResult } from '@core/currency';
 import { Amount } from '@ui/amount/amount';
 import { CurrencyConversionBadge } from '@ui/currency-conversion-badge';
 import type { SupportedCurrency } from 'pulpe-shared';
+import { CURRENCY_METADATA } from 'pulpe-shared';
 
 const CONVERTER_AMOUNT_MAX = 100_000_000;
 
@@ -244,14 +241,14 @@ export class CurrencyConverterWidget {
     return this.isConverterReversed() ? s! : d!;
   });
   protected readonly converterBaseSymbol = computed(
-    () => CURRENCY_CONFIG[this.converterBase()].symbol,
+    () => CURRENCY_METADATA[this.converterBase()].symbol,
   );
   // The rate is "1 <base> = X <target>", so format X with the base currency's
   // numberLocale — same convention as the conversion tooltip (format-conversion),
   // which keys off the source/base currency. Keeps the rate's decimal separator
   // consistent across the converter widget and the transaction tooltip.
   protected readonly rateLocale = computed(
-    () => CURRENCY_CONFIG[this.converterBase()].numberLocale,
+    () => CURRENCY_METADATA[this.converterBase()].numberLocale,
   );
 
   /**

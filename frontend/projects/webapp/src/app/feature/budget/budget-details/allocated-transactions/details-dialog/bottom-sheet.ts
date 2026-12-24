@@ -19,12 +19,8 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { Router } from '@angular/router';
 import { calculateBudgetLineConsumption } from '@core/budget/budget-line-consumption';
 import { ROUTES } from '@core/routing';
-import { type Transaction } from 'pulpe-shared';
-import {
-  AppCurrencyPipe,
-  CURRENCY_CONFIG,
-  FormatConversionPipe,
-} from '@core/currency';
+import { CURRENCY_METADATA, type Transaction } from 'pulpe-shared';
+import { AppCurrencyPipe, FormatConversionPipe } from '@core/currency';
 import { TagStore } from '@core/tag';
 import { UserSettingsStore } from '@core/user-settings';
 import { getDateDisplayFormats } from '@core/date/date-display-formats';
@@ -329,7 +325,7 @@ export class AllocatedTransactionsBottomSheet {
   // Date locale (fr-CH / fr-FR) for spread month names — NOT numberLocale
   // (de-CH), which would render the months in German ("Juni" instead of "juin").
   protected readonly locale = computed(
-    () => CURRENCY_CONFIG[this.currency()].locale,
+    () => CURRENCY_METADATA[this.currency()].locale,
   );
   protected readonly shortDateFormat = computed(
     () => getDateDisplayFormats(this.currency()).shortDate,

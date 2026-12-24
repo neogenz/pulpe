@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { CURRENCY_CONFIG } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
 import { GUIDE_SAMPLE, guideFigures } from './reconcile-guide.model';
 import { formatAmountNumber } from '@ui/amount/amount';
+import { CURRENCY_METADATA } from 'pulpe-shared';
 
 /** What every scene drawing shares: the figures, formatted like the board (bare numbers). */
 abstract class GuideScene {
@@ -13,7 +13,7 @@ abstract class GuideScene {
   protected readonly figures = guideFigures(GUIDE_SAMPLE);
 
   protected money(value: number): string {
-    const { numberLocale } = CURRENCY_CONFIG[this.#settings.currency()];
+    const { numberLocale } = CURRENCY_METADATA[this.#settings.currency()];
     return formatAmountNumber(value, numberLocale);
   }
 }

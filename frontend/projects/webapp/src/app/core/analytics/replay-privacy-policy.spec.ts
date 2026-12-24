@@ -47,8 +47,6 @@ const PUBLIC_VALUES: Record<string, string> = {
     'translation',
   'feature/budget-templates/details/template-detail.ts netBalanceLabel':
     'translation',
-  'feature/budget-templates/list/template-list-page.ts title.currentTitle':
-    'route title',
   'feature/budget/budget-details/budget-details-page.html displayName':
     'month and year',
   'feature/budget/budget-details/components/budget-grid/budget-grid-mobile-card.ts progressMessage.params':
@@ -63,8 +61,6 @@ const PUBLIC_VALUES: Record<string, string> = {
     'fixed maximum of operations',
   'feature/budget/budget-details/ui/linked-deletion-choice-dialog.ts data.title':
     'translation',
-  'feature/budget/budget-list/budget-list-page.ts titleDisplay.currentTitle':
-    'route title',
   'feature/budget/budget-list/plan-budgets/plan-budgets-dialog.ts message':
     'localized API error',
   'feature/complete-profile/complete-profile-page.ts suggestion.name':
@@ -97,13 +93,10 @@ const PUBLIC_VALUES: Record<string, string> = {
     'sample figures of the guide',
   'feature/net-worth/components/net-worth-update-scene.ts sample.savingsLine.amount':
     'sample figures of the guide',
-  'feature/net-worth/net-worth-page.ts title.currentTitle': 'route title',
   'feature/savings-goals/detail/components/goal-generation-stop-dialog.ts messageParams':
     'count and month',
   'feature/savings-goals/detail/savings-goal-detail-page.ts verdict':
     'sentence with a month, no amount',
-  'feature/savings-goals/list/savings-goals-list-page.ts title.currentTitle':
-    'route title',
   'feature/settings/connections/connection-setup.ts c.name':
     'name of an AI app from the built-in list',
   'feature/settings/connections/connection-setup.ts current.name':

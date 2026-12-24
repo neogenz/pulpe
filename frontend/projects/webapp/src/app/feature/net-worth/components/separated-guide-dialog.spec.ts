@@ -3,10 +3,9 @@ import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Subject } from 'rxjs';
-import { ANALYTICS_EVENTS } from 'pulpe-shared';
+import { CURRENCY_METADATA, ANALYTICS_EVENTS } from 'pulpe-shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AnalyticsService } from '@core/analytics';
-import { CURRENCY_CONFIG } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import {
@@ -21,7 +20,7 @@ import {
 
 const figures = separatedGuideFigures(SEPARATED_GUIDE_SAMPLE);
 const fmt = (value: number, currency: 'CHF' | 'EUR' = 'CHF') =>
-  formatNumber(value, CURRENCY_CONFIG[currency].numberLocale, '1.0-0');
+  formatNumber(value, CURRENCY_METADATA[currency].numberLocale, '1.0-0');
 
 describe('SeparatedGuideDialog', () => {
   const captureEvent = vi.fn();

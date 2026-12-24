@@ -26,6 +26,7 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
+  CURRENCY_METADATA,
   type Transaction,
   type TransactionKind,
   type TransactionUpdate,
@@ -37,9 +38,7 @@ import {
   applyAmountValidators,
   type AmountFormSlice,
   createInitialAmountSlice,
-  CURRENCY_CONFIG,
   CurrencyConverterService,
-  isCurrencyPickerVisible,
   runFormSubmit,
   StaleRateNotifier,
 } from '@core/currency';
@@ -333,7 +332,7 @@ export class EditTransactionForm {
   protected readonly conversionError = signal(false);
 
   readonly #dateLocale = computed(
-    () => CURRENCY_CONFIG[this.#settings.currency()].locale,
+    () => CURRENCY_METADATA[this.#settings.currency()].locale,
   );
 
   protected readonly dateSeparator = computed(
@@ -355,11 +354,10 @@ export class EditTransactionForm {
     () => this.transaction().sourceSavingsGoalName ?? null,
   );
 
-  protected readonly showCurrencySelector = computed(() =>
-    isCurrencyPickerVisible({
-      originalCurrency: this.originalCurrency(),
-      userCurrency: this.#settings.currency(),
-    }),
+  protected readonly showCurrencySelector = computed(
+    () =>
+      this.originalCurrency() !== null &&
+      this.originalCurrency() !== this.#settings.currency(),
   );
 
   protected readonly model = linkedSignal({

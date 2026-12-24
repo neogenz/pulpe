@@ -8,10 +8,9 @@ import {
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { ANALYTICS_EVENTS } from 'pulpe-shared';
+import { CURRENCY_METADATA, ANALYTICS_EVENTS } from 'pulpe-shared';
 import { take } from 'rxjs';
 import { AnalyticsService } from '@core/analytics';
-import { CURRENCY_CONFIG } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
 import { StepGuide } from '@ui/step-guide';
 import {
@@ -343,7 +342,7 @@ export class SeparatedGuideDialog {
   protected format(value: number): string {
     return formatAmountNumber(
       value,
-      CURRENCY_CONFIG[this.#currency()].numberLocale,
+      CURRENCY_METADATA[this.#currency()].numberLocale,
     );
   }
 

@@ -2,9 +2,9 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { SupportedCurrency } from 'pulpe-shared';
-import { CURRENCY_CONFIG } from '@core/currency';
 import { Amount, formatAmountNumber } from '@ui/amount/amount';
 import { INTRO_SAMPLE, introTotals } from './net-worth-intro.model';
+import { CURRENCY_METADATA } from 'pulpe-shared';
 
 /**
  * « Pointer déplace l'argent » slide of the « Mon patrimoine » explainer: the savings line of the
@@ -348,7 +348,7 @@ export class NetWorthUpdateScene {
   protected amountOnly(value: number): string {
     return formatAmountNumber(
       value,
-      CURRENCY_CONFIG[this.currency()].numberLocale,
+      CURRENCY_METADATA[this.currency()].numberLocale,
     );
   }
 }

@@ -5,7 +5,6 @@ import { TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 import type { Asset, AssetCategory, AssetHistoryTransfer } from 'pulpe-shared';
 import { AssetApi } from '@core/asset/asset-api';
-import { CURRENCY_CONFIG } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
 import {
   ConfirmationDialog,
@@ -39,6 +38,7 @@ import type {
   AssetEditRequest,
   TransferWrite,
 } from './net-worth-store';
+import { CURRENCY_METADATA } from 'pulpe-shared';
 
 export type DeletionChoice = 'delete' | 'archive';
 
@@ -161,7 +161,8 @@ export class NetWorthDialogService {
           leaving: false,
           translate: (key, params) => this.#transloco.translate(key, params),
           locale: this.#locale,
-          numberLocale: CURRENCY_CONFIG[this.#settings.currency()].numberLocale,
+          numberLocale:
+            CURRENCY_METADATA[this.#settings.currency()].numberLocale,
         });
         const dialogRef = this.#dialog.open(AccountDeletionDialog, {
           data: {

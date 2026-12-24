@@ -88,6 +88,3 @@ export function isLineEffectivelyChecked(
   if (!line.sourceSavingsGoalId) return false;
   return (consumptions.get(line.id)?.consumed ?? 0) >= line.amount;
 }
-
-// Alias for backwards compatibility
-export const calculateAllEnrichedConsumptions = calculateAllConsumptions;

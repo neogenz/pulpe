@@ -1,5 +1,4 @@
 export { AppCurrencyPipe, formatAppCurrency } from './app-currency.pipe';
-export { CURRENCY_CONFIG } from './currency-config';
 
 export { FormatConversionPipe } from './conversion/format-conversion.pipe';
 export { CurrencyConverterService } from './conversion/currency-converter.service';
@@ -25,10 +24,6 @@ export {
   isAmountSliceFilled,
 } from './form/amount-form.types';
 export { applyAmountValidators } from './form/amount-form-validators';
-export {
-  isCurrencyPickerVisible,
-  type PickerVisibilityArgs,
-} from './form/picker-visibility';
 export {
   createInitialAmountSlice,
   type InitialAmountSliceArgs,

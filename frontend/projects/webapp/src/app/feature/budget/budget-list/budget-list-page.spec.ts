@@ -15,7 +15,6 @@ import { ExcelExportService } from '@core/budget/excel-export.service';
 import { FileDownloadService } from '@core/file-download';
 import { Logger } from '@core/logging/logger';
 import { LoadingIndicator } from '@core/loading/loading-indicator';
-import { TitleDisplay } from '@core/routing';
 import { UserSettingsStore } from '@core/user-settings';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
@@ -63,7 +62,6 @@ describe('BudgetListPage', () => {
         provideRouter([]),
         ...provideTranslocoForTest(),
         { provide: BudgetListStore, useValue: mockStore },
-        { provide: TitleDisplay, useValue: { currentTitle: signal('') } },
         { provide: MatDialog, useValue: { open: dialogOpen } },
         {
           provide: BreakpointObserver,

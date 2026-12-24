@@ -10,6 +10,7 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
+  CURRENCY_METADATA,
   FEATURE_FLAGS,
   moneyDifference,
   movementEffect,
@@ -25,7 +26,7 @@ import {
 } from 'pulpe-shared';
 import { PostHogService } from '@core/analytics/posthog';
 import { injectNetWorthResource } from '@core/asset/net-worth';
-import { CURRENCY_CONFIG, injectLiveConversionPreview } from '@core/currency';
+import { injectLiveConversionPreview } from '@core/currency';
 import { formatEntryDate } from '@core/date/entry-date';
 import { UserSettingsStore } from '@core/user-settings';
 import { formatAmountNumber } from '@ui/amount/amount';
@@ -446,7 +447,7 @@ export function formatEffectFigure(
   currency: SupportedCurrency,
   base: SupportedCurrency,
 ): string {
-  const { numberLocale } = CURRENCY_CONFIG[currency];
+  const { numberLocale } = CURRENCY_METADATA[currency];
   const number = formatAmountNumber(Math.abs(value), numberLocale);
   const text = currency === base ? number : `${number} ${currency}`;
   return value < 0 ? `−${text}` : text;

@@ -170,27 +170,18 @@ export class ExcelExportService {
       this.#escapeFormulaInjection(transaction.name ?? ''),
       this.#currencyCell(transaction.amount),
       this.#kindLabel(transaction.kind),
-      this.#escapeFormulaInjection(this.#formatTags(transaction.tagIds)),
+      this.#escapeFormulaInjection(
+        this.#tagStore.resolveNames(transaction.tagIds).join(', '),
+      ),
     ];
   }
 
   #kindLabel(kind: TransactionKind): string {
-    const key = KIND_KEYS[kind];
-    return key ? this.#transloco.translate(key) : kind;
+    return this.#transloco.translate(KIND_KEYS[kind]);
   }
 
   #recurrenceLabel(recurrence: TransactionRecurrence): string {
-    const key = RECURRENCE_KEYS[recurrence];
-    return key ? this.#transloco.translate(key) : recurrence;
-  }
-
-  #formatTags(tagIds: readonly string[] | undefined): string {
-    if (!tagIds?.length) return '';
-    const tagNameById = this.#tagStore.tagNameById();
-    return tagIds
-      .map((id) => tagNameById.get(id))
-      .filter((name): name is string => !!name)
-      .join(', ');
+    return this.#transloco.translate(RECURRENCE_KEYS[recurrence]);
   }
 
   #currencyCell(amount: number): Cell {

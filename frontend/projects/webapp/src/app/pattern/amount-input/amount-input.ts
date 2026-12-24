@@ -17,7 +17,6 @@ import { UserSettingsStore } from '@core/user-settings';
 import { safeFieldTreeRead } from '@core/validators';
 import {
   injectLiveConversionPreview,
-  isCurrencyPickerVisible,
   type AmountFormSlice,
 } from '@core/currency';
 import { CurrencySuffix } from '@ui/currency-suffix';
@@ -143,10 +142,8 @@ export class AmountInput {
 
   protected readonly showSelector = computed(() => {
     if (this.mode() === 'edit') {
-      return isCurrencyPickerVisible({
-        originalCurrency: this.originalCurrency(),
-        userCurrency: this.displayCurrency(),
-      });
+      const original = this.originalCurrency();
+      return original !== null && original !== this.displayCurrency();
     }
     return this.#settings.showCurrencySelector();
   });

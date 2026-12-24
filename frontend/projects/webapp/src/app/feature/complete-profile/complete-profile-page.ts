@@ -16,7 +16,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
-import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
+import { AppCurrencyPipe } from '@core/currency';
 import { Amount, formatAmountNumber } from '@ui/amount/amount';
 import { CurrencyInput } from '@ui/currency-input';
 import { ErrorAlert } from '@ui/error-alert';
@@ -942,7 +942,7 @@ export default class CompleteProfilePage {
     if (!Number.isFinite(value)) return '0';
     return formatAmountNumber(
       value,
-      CURRENCY_CONFIG[this.selectedCurrency()].numberLocale,
+      CURRENCY_METADATA[this.selectedCurrency()].numberLocale,
     );
   }
 

@@ -3,7 +3,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { TitleDisplay } from '@core/routing';
 import { isApiError } from '@core/api/api-error';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { BaseLoading } from '@ui/loading';
@@ -35,7 +34,7 @@ import { ListSettleDirective } from '@ui/list-settle';
             class="page-title truncate min-w-0 flex-shrink"
             data-testid="page-title"
           >
-            {{ title.currentTitle() }}
+            {{ 'pageTitle.savingsGoals' | transloco }}
           </h1>
         </div>
         <div class="flex gap-2 items-center shrink-0 ml-auto">
@@ -112,7 +111,6 @@ import { ListSettleDirective } from '@ui/list-settle';
 })
 export default class SavingsGoalsListPage {
   protected readonly store = inject(SavingsGoalStore);
-  protected readonly title = inject(TitleDisplay);
   readonly #dialogs = inject(SavingsGoalsDialogService);
   readonly #snackBar = inject(MatSnackBar);
   readonly #transloco = inject(TranslocoService);

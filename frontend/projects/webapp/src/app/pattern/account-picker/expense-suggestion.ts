@@ -8,11 +8,14 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { FEATURE_FLAGS, type TransactionKind } from 'pulpe-shared';
+import {
+  CURRENCY_METADATA,
+  FEATURE_FLAGS,
+  type TransactionKind,
+} from 'pulpe-shared';
 
 import { PostHogService } from '@core/analytics/posthog';
 import { injectNetWorthResource } from '@core/asset/net-worth';
-import { CURRENCY_CONFIG } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
 import { formatAmountNumber } from '@ui/amount/amount';
 
@@ -83,7 +86,7 @@ export class ExpenseSuggestion {
     const amount = this.amount() ?? 0;
     return formatAmountNumber(
       amount,
-      CURRENCY_CONFIG[this.#baseCurrency()].numberLocale,
+      CURRENCY_METADATA[this.#baseCurrency()].numberLocale,
     );
   });
 }

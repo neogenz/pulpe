@@ -11,7 +11,8 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { Asset, SupportedCurrency } from 'pulpe-shared';
-import { CURRENCY_CONFIG, CurrencyConverterService } from '@core/currency';
+import { CurrencyConverterService } from '@core/currency';
+import { CURRENCY_METADATA } from 'pulpe-shared';
 
 /**
  * « Livret EUR converti au taux du jour : 1 EUR = 0.9391 CHF ». The API owns
@@ -94,7 +95,7 @@ export class NetWorthFxNotes {
           // beside it: « 0.9166 » for CHF, « 1,0910 » for EUR.
           rate: formatNumber(
             (await this.#converter.fetchRate(entry.currency, params.base)).rate,
-            CURRENCY_CONFIG[params.base].numberLocale,
+            CURRENCY_METADATA[params.base].numberLocale,
             '1.4-4',
           ),
         })),

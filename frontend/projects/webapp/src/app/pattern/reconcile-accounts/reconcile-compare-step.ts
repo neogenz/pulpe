@@ -19,6 +19,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { differenceInCalendarDays } from 'date-fns';
 import {
+  CURRENCY_METADATA,
   availableAfterNote,
   bankBreakdown,
   comparisonScreen,
@@ -50,7 +51,7 @@ import {
   calculateAllConsumptions,
   isLineEffectivelyChecked,
 } from '@core/budget';
-import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
+import { AppCurrencyPipe } from '@core/currency';
 import { AMOUNT_SLOT, formatAmountNumber } from '@ui/amount/amount';
 
 /** An amount and its currency never part across two lines, and a negative one takes the true minus of `signed`. */
@@ -847,7 +848,7 @@ export function buildComparison(input: ComparisonInput): Comparison {
 })
 export class ReconcileCompareStep {
   readonly #numberLocale = computed(
-    () => CURRENCY_CONFIG[this.currency()].numberLocale,
+    () => CURRENCY_METADATA[this.currency()].numberLocale,
   );
   readonly #locale = inject(LOCALE_ID);
   readonly #injector = inject(Injector);

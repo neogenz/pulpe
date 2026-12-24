@@ -35,7 +35,6 @@ import {
   createInitialAmountSlice,
   type AmountFormSlice,
   CurrencyConverterService,
-  isCurrencyPickerVisible,
   runFormSubmit,
   StaleRateNotifier,
 } from '@core/currency';
@@ -385,10 +384,8 @@ export class EditTemplateLineDialog {
     if (!line) return createAmountSlice({ initialCurrency: userCurrency });
 
     return createInitialAmountSlice({
-      isPickerVisible: isCurrencyPickerVisible({
-        originalCurrency: line.originalCurrency ?? null,
-        userCurrency,
-      }),
+      isPickerVisible:
+        !!line.originalCurrency && line.originalCurrency !== userCurrency,
       originalAmount: line.originalAmount,
       originalCurrency: line.originalCurrency,
       fallbackAmount: line.amount,

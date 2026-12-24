@@ -40,13 +40,13 @@ import {
   submitSpreadWithRetry,
 } from './utils/budget-details-snackbar.utils';
 import {
+  CURRENCY_METADATA,
   type BudgetDeletionImpact,
   formatBudgetPeriod,
   transactionCreateSchema,
   type SupportedCurrency,
 } from 'pulpe-shared';
 import { UserSettingsStore } from '@core/user-settings';
-import { CURRENCY_CONFIG } from '@core/currency';
 
 @Component({
   selector: 'pulpe-budget-details-page',
@@ -93,7 +93,7 @@ export default class BudgetDetailsPage {
   #isDeletingMonth = false;
 
   protected readonly dateLocale = computed(
-    () => CURRENCY_CONFIG[this.userSettingsStore.currency()].locale,
+    () => CURRENCY_METADATA[this.userSettingsStore.currency()].locale,
   );
   protected readonly dateFnsLocale = computed(() =>
     dateFnsLocaleFor(

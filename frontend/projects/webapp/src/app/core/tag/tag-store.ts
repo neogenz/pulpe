@@ -4,7 +4,6 @@ import {
   type Tag,
   type TagCreate,
   type TagDeleteResponse,
-  type TagListResponse,
   type TagResponse,
 } from 'pulpe-shared';
 import { TranslocoService } from '@jsverse/transloco';
@@ -34,10 +33,7 @@ export class TagStore {
   readonly tags = cachedResource({
     cache: this.#tagApi.cache,
     cacheKey: ['tags', 'list'],
-    loader: () =>
-      this.#tagApi
-        .getAll$()
-        .pipe(map((response) => this.#extractTags(response))),
+    loader: () => this.#tagApi.getAll$().pipe(map((response) => response.data)),
   });
 
   readonly tagNameById = computed(() => {
@@ -104,7 +100,7 @@ export class TagStore {
   async ensureLoaded(): Promise<void> {
     if (this.tags.hasValue()) return;
     const response = await firstValueFrom(this.#tagApi.getAll$());
-    this.tags.set(this.#extractTags(response));
+    this.tags.set(response.data);
   }
 
   async addTag(name: string): Promise<{ tag?: Tag; error?: string }> {
@@ -160,9 +156,5 @@ export class TagStore {
     return isApiError(error)
       ? this.#errorLocalizer.localizeApiError(error)
       : this.#transloco.translate('apiError.generic');
-  }
-
-  #extractTags(response: TagListResponse): Tag[] {
-    return Array.isArray(response.data) ? response.data : [];
   }
 }

@@ -9,10 +9,10 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { CURRENCY_CONFIG } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
 import { SpreadOccurrencesList } from '@ui/spread-occurrences-list';
 import { BudgetDetailsStore } from '../store/budget-details-store';
+import { CURRENCY_METADATA } from 'pulpe-shared';
 
 /**
  * PUL-17 Lot C — mobile bottom-sheet variant of the spread occurrences view.
@@ -97,7 +97,7 @@ export class SpreadOccurrencesBottomSheet {
   // Date locale (fr-CH / fr-FR) for month names — NOT numberLocale (de-CH),
   // which would render the spread months in German ("Juni" instead of "juin").
   protected readonly locale = computed(
-    () => CURRENCY_CONFIG[this.currency()].locale,
+    () => CURRENCY_METADATA[this.currency()].locale,
   );
 
   // PUL-17 — derived once in the store (single source for every detail surface).

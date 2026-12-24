@@ -23,12 +23,13 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { SearchBar } from '@ui/search-bar';
 import { StateCard } from '@ui/state-card/state-card';
 import {
-  calculateAllEnrichedConsumptions,
+  calculateAllConsumptions,
   calculateBudgetLineConsumption,
   type BudgetLineConsumption,
 } from '@core/budget';
 import { STORAGE_KEYS, StorageService } from '@core/storage';
 import {
+  CURRENCY_METADATA,
   FEATURE_FLAGS,
   type BudgetLine,
   type BudgetLineSpreadResponse,
@@ -38,7 +39,7 @@ import {
   type Transaction,
 } from 'pulpe-shared';
 import { UserSettingsStore } from '@core/user-settings';
-import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
+import { AppCurrencyPipe } from '@core/currency';
 import { TagStore } from '@core/tag';
 import { Logger } from '@core/logging/logger';
 import { formatLocalDate } from '@core/date/format-local-date';
@@ -486,7 +487,7 @@ export class BudgetItemsContainer {
       .sort((a, b) => a.name.localeCompare(b.name));
   });
   protected readonly locale = computed(
-    () => CURRENCY_CONFIG[this.currency()].numberLocale,
+    () => CURRENCY_METADATA[this.currency()].numberLocale,
   );
 
   protected readonly isAllChecked = computed(
@@ -508,7 +509,7 @@ export class BudgetItemsContainer {
 
   // Full consumption data
   readonly #consumptions = computed(() =>
-    calculateAllEnrichedConsumptions(
+    calculateAllConsumptions(
       this.store.filteredBudgetLines(),
       this.store.filteredTransactions(),
     ),

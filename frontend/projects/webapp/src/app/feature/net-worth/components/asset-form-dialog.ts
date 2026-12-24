@@ -26,6 +26,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 import {
+  CURRENCY_METADATA,
   accountsHeldOn,
   bankBalance,
   bankBreakdown,
@@ -42,7 +43,7 @@ import {
 import { PostHogService } from '@core/analytics/posthog';
 import { AssetApi } from '@core/asset/asset-api';
 import { injectNetWorthResource } from '@core/asset/net-worth';
-import { AppCurrencyPipe, CURRENCY_CONFIG } from '@core/currency';
+import { AppCurrencyPipe } from '@core/currency';
 import { STORAGE_KEYS, StorageService } from '@core/storage';
 import { touchedFieldErrors } from '@core/validators';
 import { UserSettingsStore } from '@core/user-settings';
@@ -796,7 +797,8 @@ export class AssetFormDialog {
           defaultAccountName: this.losesDefault() ? asset.name : undefined,
           translate,
           locale: this.#locale,
-          numberLocale: CURRENCY_CONFIG[this.#settings.currency()].numberLocale,
+          numberLocale:
+            CURRENCY_METADATA[this.#settings.currency()].numberLocale,
         }),
       },
       width: '440px',

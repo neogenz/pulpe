@@ -20,12 +20,12 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
 import { ROUTES } from '@core/routing';
-import { type BudgetLine, type Transaction } from 'pulpe-shared';
 import {
-  AppCurrencyPipe,
-  CURRENCY_CONFIG,
-  FormatConversionPipe,
-} from '@core/currency';
+  CURRENCY_METADATA,
+  type BudgetLine,
+  type Transaction,
+} from 'pulpe-shared';
+import { AppCurrencyPipe, FormatConversionPipe } from '@core/currency';
 import { Amount } from '@ui/amount/amount';
 import { TagStore } from '@core/tag';
 import { UserSettingsStore } from '@core/user-settings';
@@ -642,7 +642,7 @@ export class BudgetDetailPanel {
   // Date locale (fr-CH / fr-FR) for month names — NOT numberLocale (de-CH),
   // which would render the spread months in German ("Juni" instead of "juin").
   protected readonly locale = computed(
-    () => CURRENCY_CONFIG[this.currency()].locale,
+    () => CURRENCY_METADATA[this.currency()].locale,
   );
   protected readonly shortDateFormat = computed(
     () => getDateDisplayFormats(this.currency()).shortDate,

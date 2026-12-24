@@ -14,7 +14,6 @@ import { BudgetTemplatesStore } from '../services/budget-templates-store';
 import { TemplateList } from '../components/template-list';
 import { BaseLoading } from '@ui/loading';
 import { TemplatesError } from '../components/templates-error';
-import { TitleDisplay } from '@core/routing';
 import { LoadingIndicator } from '@core/loading/loading-indicator';
 
 @Component({
@@ -41,7 +40,7 @@ import { LoadingIndicator } from '@core/loading/loading-indicator';
             class="page-title truncate min-w-0 flex-shrink"
             data-testid="page-title"
           >
-            {{ title.currentTitle() }}
+            {{ 'pageTitle.budgetTemplatesList' | transloco }}
           </h1>
           @if (store.templateCount() > 0) {
             <p
@@ -127,7 +126,6 @@ import { LoadingIndicator } from '@core/loading/loading-indicator';
 })
 export default class TemplateListPage {
   protected readonly store = inject(BudgetTemplatesStore);
-  protected readonly title = inject(TitleDisplay);
   readonly #destroyRef = inject(DestroyRef);
   readonly #loadingIndicator = inject(LoadingIndicator);
 

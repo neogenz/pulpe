@@ -84,7 +84,7 @@ export function provideCore({ routes }: { routes: Routes }) {
     { provide: ViewportScroller, useClass: PageViewportScroller },
 
     // Custom title strategy - APRÈS le router
-    { provide: TitleStrategy, useClass: PulpeTitleStrategy },
+    { provide: TitleStrategy, useExisting: PulpeTitleStrategy },
 
     // HTTP Client must be provided before anything that uses it
     ...provideAuth(),

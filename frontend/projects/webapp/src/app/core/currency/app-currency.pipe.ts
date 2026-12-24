@@ -1,9 +1,11 @@
 import { formatNumber } from '@angular/common';
 import { Pipe, type PipeTransform } from '@angular/core';
 
-import { hasCents, type SupportedCurrency } from 'pulpe-shared';
-
-import { CURRENCY_CONFIG } from './currency-config';
+import {
+  CURRENCY_METADATA,
+  hasCents,
+  type SupportedCurrency,
+} from 'pulpe-shared';
 
 /**
  * Formats a monetary value as `<number> <symbol>` with the symbol in suffix
@@ -38,7 +40,7 @@ export function formatAppCurrency(
   amount: number,
   currency: SupportedCurrency,
 ): string {
-  const { numberLocale, symbol } = CURRENCY_CONFIG[currency];
+  const { numberLocale, symbol } = CURRENCY_METADATA[currency];
   const digits = hasCents(amount) ? '1.2-2' : '1.0-0';
   return `${formatNumber(amount, numberLocale, digits)} ${symbol}`;
 }
