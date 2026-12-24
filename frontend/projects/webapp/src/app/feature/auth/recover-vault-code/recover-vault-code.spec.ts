@@ -128,12 +128,9 @@ describe('RecoverVaultCode', () => {
   }
 
   async function submitFormViaDom(): Promise<void> {
-    const formDE = fixture.debugElement.query(
-      (el) =>
-        el.nativeElement.getAttribute?.('data-testid') ===
-        'recover-vault-code-form',
-    );
-    formDE.triggerEventHandler('ngSubmit');
+    fixture.nativeElement
+      .querySelector('[data-testid="recover-vault-code-form"]')
+      .dispatchEvent(new Event('submit'));
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -183,48 +180,37 @@ describe('RecoverVaultCode', () => {
   describe('Form Validation', () => {
     it('should not allow submit when recovery key is empty', () => {
       fillFormViaDom('', '1234', '1234');
-      expect(component['canSubmit']()).toBe(false);
+      expect(component['form']().valid()).toBe(false);
     });
 
     it('should not allow submit when new vault code is empty', () => {
       fillFormViaDom('ABCD-EFGH-IJKL-MNOP', '', '');
-      expect(component['canSubmit']()).toBe(false);
+      expect(component['form']().valid()).toBe(false);
     });
 
     it('should not allow submit when new vault code is too short', () => {
       fillFormViaDom('ABCD-EFGH-IJKL-MNOP', '12', '12');
-      expect(component['canSubmit']()).toBe(false);
+      expect(component['form']().valid()).toBe(false);
     });
 
     it('should not allow submit when new vault code is non-numeric', () => {
       fillFormViaDom('ABCD-EFGH-IJKL-MNOP', 'abcd', 'abcd');
-      expect(component['canSubmit']()).toBe(false);
+      expect(component['form']().valid()).toBe(false);
     });
 
     it('should not allow submit when confirm code is empty', () => {
       fillFormViaDom('ABCD-EFGH-IJKL-MNOP', '1234', '');
-      expect(component['canSubmit']()).toBe(false);
+      expect(component['form']().valid()).toBe(false);
     });
 
     it('should not allow submit when codes do not match', () => {
       fillFormViaDom('ABCD-EFGH-IJKL-MNOP', '1234', '4321');
-      expect(component['canSubmit']()).toBe(false);
+      expect(component['form']().valid()).toBe(false);
     });
 
     it('should allow submit when form is valid with matching codes', () => {
       fillFormViaDom('ABCD-EFGH-IJKL-MNOP', '1234', '1234');
-      expect(component['canSubmit']()).toBe(true);
-    });
-  });
-
-  describe('canSubmit', () => {
-    it('should be false when form is invalid', () => {
-      expect(component['canSubmit']()).toBe(false);
-    });
-
-    it('should be true when form is valid', () => {
-      fillFormViaDom('ABCD-EFGH-IJKL-MNOP', '1234', '1234');
-      expect(component['canSubmit']()).toBe(true);
+      expect(component['form']().valid()).toBe(true);
     });
   });
 
@@ -293,7 +279,9 @@ describe('RecoverVaultCode', () => {
 
     it('should reset isSubmitting after onSubmit completes', async () => {
       await submitFormViaDom();
-      await vi.waitFor(() => expect(component['isSubmitting']()).toBe(false));
+      await vi.waitFor(() =>
+        expect(component['form']().submitting()).toBe(false),
+      );
     });
   });
 
@@ -495,8 +483,22 @@ describe('RecoverVaultCode', () => {
       recoveryInput.dispatchEvent(new Event('input'));
       fixture.detectChanges();
 
-      const formValue = component['form'].controls.recoveryKey.value;
+      const formValue = component['form'].recoveryKey().value();
       expect(formValue).toContain('-');
+    });
+
+    it('should take a refused character off the input', () => {
+      const recoveryInput = fixture.nativeElement.querySelector(
+        '[data-testid="recovery-key-input"]',
+      ) as HTMLInputElement;
+      for (const typed of ['ABCD', 'ABCD1']) {
+        recoveryInput.value = typed;
+        recoveryInput.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+      }
+
+      expect(recoveryInput.value).toBe('ABCD');
+      expect(component['form'].recoveryKey().value()).toBe('ABCD');
     });
 
     it('should preserve formatted value if already formatted', () => {
@@ -507,7 +509,7 @@ describe('RecoverVaultCode', () => {
       recoveryInput.dispatchEvent(new Event('input'));
       fixture.detectChanges();
 
-      const formValue = component['form'].controls.recoveryKey.value;
+      const formValue = component['form'].recoveryKey().value();
       expect(formValue).toBe('ABCD-EFGH-IJKL-MNOP');
     });
   });
@@ -521,7 +523,7 @@ describe('RecoverVaultCode', () => {
       recoveryInput.dispatchEvent(new Event('input'));
       fixture.detectChanges();
 
-      const formValue = component['form'].controls.recoveryKey.value;
+      const formValue = component['form'].recoveryKey().value();
       expect(formValue).toBe('ABCD-EFGH-IJKL-MNOP');
     });
 
@@ -533,7 +535,7 @@ describe('RecoverVaultCode', () => {
       recoveryInput.dispatchEvent(new Event('input'));
       fixture.detectChanges();
 
-      const formValue = component['form'].controls.recoveryKey.value;
+      const formValue = component['form'].recoveryKey().value();
       expect(formValue).toMatch(/^[A-Z-]+$/);
     });
   });
