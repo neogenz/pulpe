@@ -216,15 +216,18 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         return {
           depth: index + 1,
           errorType: sanitizeLogTechnicalValue(err.name) ?? 'UnknownError',
+          causeCode: sanitizeLogTechnicalValue((err as { code?: string }).code),
           stackFrames: sanitizeStackFrames(err.stack),
         };
       }
 
       // Handle non-Error objects (like Supabase errors)
-      const errObj = err as { name?: string; stack?: string };
+      const errObj = err as { name?: string; code?: string; stack?: string };
       return {
         depth: index + 1,
         errorType: sanitizeLogTechnicalValue(errObj.name) ?? 'UnknownError',
+        // Not `code`: the log sanitizer masks that key, which holds OAuth codes elsewhere.
+        causeCode: sanitizeLogTechnicalValue(errObj.code),
         stackFrames: sanitizeStackFrames(errObj.stack),
       };
     });

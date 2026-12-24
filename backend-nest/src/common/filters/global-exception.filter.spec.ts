@@ -1142,6 +1142,7 @@ describe('GlobalExceptionFilter', () => {
       expect(result.loggingContext.causeChain[0]).toMatchObject({
         depth: 1,
         errorType: 'UnknownError',
+        causeCode: '23505',
       });
       expect(result.loggingContext.causeChain[1]).toMatchObject({
         depth: 2,
@@ -1150,6 +1151,33 @@ describe('GlobalExceptionFilter', () => {
       expect(JSON.stringify(result.loggingContext)).not.toContain(
         'duplicate key value',
       );
+    });
+
+    it('logs the database error code of a failed query, never its text', () => {
+      const errorSpy = spyOn(mockLogger, 'error');
+
+      filter.catch(
+        new BusinessException(
+          ERROR_DEFINITIONS.BUDGET_FETCH_FAILED,
+          undefined,
+          { operation: 'listBudgets' },
+          {
+            cause: {
+              code: '42501',
+              message: 'permission denied for table monthly_budget',
+              details: 'Failing row contains (Loyer, 1200)',
+              hint: 'grant select',
+            },
+          },
+        ),
+        createMockArgumentsHost(createMockRequest(), createMockResponse()),
+      );
+
+      const [context] = errorSpy.mock.calls[0] as [
+        { causeChain: { causeCode?: string }[] },
+      ];
+      expect(context.causeChain[0].causeCode).toBe('42501');
+      expect(JSON.stringify(context)).not.toMatch(/permission|Loyer|grant/);
     });
 
     it('should log BusinessException with enriched context', async () => {
