@@ -4,6 +4,7 @@
 // Every unknown, ambiguous, or failing input degrades to a full run with its
 // reason: the only way to skip a unit is a line of the table below.
 import { execFileSync } from "node:child_process";
+import { parseArgs } from "node:util";
 
 const UNITS = ["automation", "workspace", "backend_db", "e2e", "ios"];
 
@@ -102,27 +103,20 @@ export function resolveChangedFiles({ base, head, exec = run }) {
     .filter(Boolean);
 }
 
-const parseArgs = (argv) => {
-  const options = {};
-  for (let index = 0; index < argv.length; index += 2) {
-    const key = argv[index];
-    const value = argv[index + 1];
-    if (!key?.startsWith("--") || value === undefined)
-      throw new Error(`invalid argument: ${key}`);
-    options[key.slice(2)] = value;
-  }
-  return options;
-};
-
 const isMain = process.argv[1]?.endsWith("classify-ci-changes.mjs");
 if (isMain) {
   let decision;
   try {
-    const options = parseArgs(process.argv.slice(2));
-    const { base, head } = options;
+    const { values } = parseArgs({
+      options: {
+        base: { type: "string" },
+        head: { type: "string" },
+        "head-ref": { type: "string" },
+      },
+    });
     decision = classifyChanges({
-      headRef: options["head-ref"],
-      files: resolveChangedFiles({ base, head }),
+      headRef: values["head-ref"],
+      files: resolveChangedFiles(values),
     });
   } catch (error) {
     decision = fullDecision(`classification failed: ${error.message}`);

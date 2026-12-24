@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { validateApproval } from "./release-approval.mjs";
+
 const sha = "a".repeat(40);
 const notes = "## v0.49.0\n\nApproved notes.\n";
 const pr = {
@@ -13,15 +15,9 @@ const pr = {
   commits: 1,
 };
 
-test("native merge preserves approval of the exact commit and notes", async () => {
-  const module = await import("./release-approval.mjs").catch(() => ({}));
+test("native merge preserves approval of the exact commit and notes", () => {
   assert.equal(
-    typeof module.validateApproval,
-    "function",
-    "release approval validator is implemented",
-  );
-  assert.equal(
-    module.validateApproval(
+    validateApproval(
       pr,
       { productVersion: "0.49.0", githubReleaseNotes: notes },
       "neogenz/pulpe",
@@ -30,8 +26,7 @@ test("native merge preserves approval of the exact commit and notes", async () =
   );
 });
 
-test("accepts the allowlisted release bot as PR author", async () => {
-  const { validateApproval } = await import("./release-approval.mjs");
+test("accepts the allowlisted release bot as PR author", () => {
   assert.equal(
     validateApproval(
       { ...pr, user: { login: "pulpe-release[bot]" } },
@@ -80,8 +75,7 @@ for (const [name, change] of [
     },
   ],
 ]) {
-  test(`rejects ${name} before production authorization`, async () => {
-    const { validateApproval } = await import("./release-approval.mjs");
+  test(`rejects ${name} before production authorization`, () => {
     const candidate = structuredClone(pr);
     change(candidate);
     assert.throws(() =>

@@ -1,22 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { prepareVersion, submitVersion } from "./submit-app-store.mjs";
+
 const version = (id, versionString, appStoreState) => ({
   id,
   type: "appStoreVersions",
   attributes: { versionString, appStoreState },
 });
 
-test("a version already in review stops before any submission mutation", async () => {
-  const module = await import("./submit-app-store.mjs").catch(() => ({}));
-  assert.equal(
-    typeof module.prepareVersion,
-    "function",
-    "App Store preflight is implemented",
-  );
+test("a version already in review stops before any submission mutation", () => {
   assert.throws(
     () =>
-      module.prepareVersion(
+      prepareVersion(
         {
           data: [
             version("old", "1.1.0", "READY_FOR_SALE"),
@@ -29,8 +25,7 @@ test("a version already in review stops before any submission mutation", async (
   );
 });
 
-test("a version staged by hand for its screenshots is accepted", async () => {
-  const { prepareVersion } = await import("./submit-app-store.mjs");
+test("a version staged by hand for its screenshots is accepted", () => {
   assert.equal(
     prepareVersion(
       {
@@ -106,11 +101,9 @@ function fixture(failSubmit = false) {
   };
   return { calls, api };
 }
-test("linear submission uses approved copy and reads back exact build and publication mode", async () => {
-  const module = await import("./submit-app-store.mjs");
-  assert.equal(typeof module.submitVersion, "function");
+test("linear submission uses approved copy and reads back exact build and publication mode", () => {
   const { api, calls } = fixture();
-  module.submitVersion(metadata, "build", api);
+  submitVersion(metadata, "build", api);
   assert.equal(
     calls.filter((c) => c[0] === "review" && c[1] === "submit").length,
     1,
@@ -118,8 +111,7 @@ test("linear submission uses approved copy and reads back exact build and public
   assert.ok(calls.some((c) => c.includes("AFTER_APPROVAL")));
   assert.equal(calls.at(-1).slice(0, 2).join(" "), "versions view");
 });
-test("the --include-build summary shape cannot authorize review submission", async () => {
-  const { submitVersion } = await import("./submit-app-store.mjs");
+test("the --include-build summary shape cannot authorize review submission", () => {
   const { api, calls } = fixture();
   // --include-build returns a flat CLI summary, not the JSON:API resource
   // returned by --include build. Keep this negative fixture intentional.
@@ -139,8 +131,7 @@ test("the --include-build summary shape cannot authorize review submission", asy
   );
 });
 
-test("ambiguous submission failure stops without retry", async () => {
-  const { submitVersion } = await import("./submit-app-store.mjs");
+test("ambiguous submission failure stops without retry", () => {
   const { api, calls } = fixture(true);
   assert.throws(() => submitVersion(metadata, "build", api), /Ambiguous/);
   assert.equal(
@@ -149,8 +140,7 @@ test("ambiguous submission failure stops without retry", async () => {
   );
 });
 
-test("a mismatched final build is not reported as submitted", async () => {
-  const { submitVersion } = await import("./submit-app-store.mjs");
+test("a mismatched final build is not reported as submitted", () => {
   const { api, calls } = fixture();
   let views = 0;
   assert.throws(() =>

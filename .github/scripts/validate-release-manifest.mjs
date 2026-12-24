@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
 
 const semver = /^(?:0|[1-9][0-9]{0,17})(?:\.(?:0|[1-9][0-9]{0,17})){2}$/;
 
@@ -35,28 +36,18 @@ export function validateReleaseManifest(value, expectedProductVersion) {
   return value;
 }
 
-function parseArguments(argv) {
-  const values = {};
-  for (let index = 0; index < argv.length; index += 2) {
-    const flag = argv[index];
-    const value = argv[index + 1];
-    if (
-      !["--file", "--product-version"].includes(flag) ||
-      value === undefined
-    ) {
-      throw new Error(`Invalid argument: ${flag ?? "missing"}`);
-    }
-    values[flag] = value;
-  }
-  return values;
-}
-
 if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  const args = parseArguments(process.argv.slice(2));
-  const manifest = JSON.parse(readFileSync(args["--file"], "utf8"));
-  validateReleaseManifest(manifest, args["--product-version"]);
-  process.stdout.write(`${JSON.stringify(manifest)}\n`);
+  const { values } = parseArgs({
+    options: {
+      file: { type: "string" },
+      "product-version": { type: "string" },
+    },
+  });
+  validateReleaseManifest(
+    JSON.parse(readFileSync(values.file, "utf8")),
+    values["product-version"],
+  );
 }
