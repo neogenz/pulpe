@@ -2,7 +2,6 @@
 
 # Dependencies (tous projets)
 **/node_modules
-**/.dart_tool
 **/packages
 npm-debug.log
 yarn-error.log
@@ -25,11 +24,8 @@ pnpm-debug.log
 testem.log
 /typings
 
-# Flutter specific
+# Native apps
 **/*.lock
-**/.flutter-plugins
-**/.flutter-plugins-dependencies
-**/ios/Flutter/flutter_export_environment.sh
 **/android/.gradle/
 
 # Hono/Node specific
