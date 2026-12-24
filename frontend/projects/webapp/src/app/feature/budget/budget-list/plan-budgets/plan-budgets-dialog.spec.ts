@@ -43,7 +43,8 @@ const response: BudgetGenerateResponse = {
 
 @Component({
   selector: 'pulpe-templates-list',
-  template: '',
+  // The rows of the real list have a « Détails » button without a type.
+  template: '<button>Détails</button>',
 })
 class MockTemplatesList {
   readonly templates = input<TemplateViewModel[]>([]);
@@ -138,6 +139,12 @@ describe('PlanBudgetsDialog', () => {
     expect(component['canSubmit']()).toBe(true);
   });
 
+  it('only lets the calendar change the two months', () => {
+    const inputs = [...fixture.nativeElement.querySelectorAll('input')];
+
+    expect(inputs.map((input) => input.readOnly)).toEqual([true, true]);
+  });
+
   it('uses the singular label for a one-month period', () => {
     component['planForm'].endPeriod().value.set(new Date(2026, 8, 1));
     fixture.detectChanges();
@@ -197,6 +204,13 @@ describe('PlanBudgetsDialog', () => {
     });
     expect(close).toHaveBeenCalledWith(response);
     expect(dialogRef.disableClose).toBe(true);
+  });
+
+  it('does not plan when the details of a template are opened', async () => {
+    fixture.nativeElement.querySelector('form button:not([type])').click();
+    await fixture.whenStable();
+
+    expect(generateBudgets).not.toHaveBeenCalled();
   });
 
   it('blocks every exit while pending and restores them after an error', async () => {

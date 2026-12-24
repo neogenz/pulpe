@@ -87,7 +87,8 @@ const createTestTemplateViewModel = (
 // Mock component for testing without template rendering issues
 @Component({
   selector: 'pulpe-templates-list',
-  template: '<div>Mock Templates List</div>',
+  // The rows of the real list have a « Détails » button without a type.
+  template: '<button>Détails</button>',
 })
 class MockTemplatesList {
   @Input() templates: BudgetTemplate[] = [];
@@ -297,6 +298,14 @@ describe('CreateBudgetDialogComponent', () => {
       expect(component.budgetForm.monthYear().value()).toBeInstanceOf(Date);
     });
 
+    it('should only let the calendar change the month, marked as required', () => {
+      const month: HTMLInputElement =
+        fixture.nativeElement.querySelector('input');
+
+      expect(month.readOnly).toBe(true);
+      expect(month.required).toBe(true);
+    });
+
     it('should pre-fill the form when MAT_DIALOG_DATA contains month/year', async () => {
       // Re-create the fixture with typed dialog data to confirm
       // `inject<BudgetCreationDialogData | null>(MAT_DIALOG_DATA, { optional: true })`
@@ -418,6 +427,16 @@ describe('CreateBudgetDialogComponent', () => {
       ).set(null);
 
       await component.onCreateBudget();
+
+      expect(mockTemplateStore.createBudget).not.toHaveBeenCalled();
+    });
+
+    it('should not create the budget when the details of a template are opened', async () => {
+      mockTemplateStore.selectTemplate?.(mockTemplate.id);
+      fixture.detectChanges();
+
+      fixture.nativeElement.querySelector('form button:not([type])').click();
+      await fixture.whenStable();
 
       expect(mockTemplateStore.createBudget).not.toHaveBeenCalled();
     });

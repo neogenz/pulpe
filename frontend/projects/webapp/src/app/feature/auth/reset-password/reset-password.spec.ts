@@ -367,6 +367,18 @@ describe('ResetPassword', () => {
       await vi.waitFor(() => expect(isSubmitDisabled()).toBe(false));
     });
 
+    it('should lock the fields while the request runs', async () => {
+      mockAuthSessionService.updatePassword.mockReturnValue(
+        new Promise(() => undefined),
+      );
+      await submitFormViaDom();
+      await fixture.whenStable();
+
+      expect(
+        fixture.nativeElement.querySelectorAll('input:disabled'),
+      ).toHaveLength(2);
+    });
+
     it('should clear error message before submitting', async () => {
       component['errorMessage'].set('Previous error');
 

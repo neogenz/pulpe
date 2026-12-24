@@ -4,6 +4,7 @@ import {
   form,
   FormField,
   FormRoot,
+  readonly,
   submit,
   validate,
 } from '@angular/forms/signals';
@@ -76,7 +77,6 @@ export interface PlanBudgetsDialogData {
             <mat-label>{{ 'budget.planFrom' | transloco }}</mat-label>
             <input
               matInput
-              readonly
               [formField]="planForm.startPeriod"
               [matDatepicker]="startPicker"
               [min]="minDate"
@@ -96,7 +96,6 @@ export interface PlanBudgetsDialogData {
             <mat-label>{{ 'budget.planTo' | transloco }}</mat-label>
             <input
               matInput
-              readonly
               [formField]="planForm.endPeriod"
               [matDatepicker]="endPicker"
               [min]="minDate"
@@ -213,13 +212,15 @@ export class PlanBudgetsDialog {
 
   protected readonly planForm = form(
     signal(defaultPlanRange(this.#data.currentPeriod)),
-    // On the form, not on a date: neither of the two is the wrong one.
-    (path) =>
+    (path) => {
+      readonly(path.startPeriod);
+      readonly(path.endPeriod);
+      // On the form, not on a date: neither of the two is the wrong one.
       validate(path, ({ value }) => {
         const message = planRangeErrorKey(value());
         return message ? { kind: 'range', message } : null;
-      }),
-    { submission: { action: () => this.#generate() } },
+      });
+    },
   );
   protected readonly rangeErrorKey = computed(
     () => this.planForm().getError('range')?.message,
@@ -278,12 +279,12 @@ export class PlanBudgetsDialog {
   }
 
   protected async submit(): Promise<void> {
-    if (this.canSubmit()) await submit(this.planForm);
-  }
-
-  async #generate(): Promise<void> {
     const templateId = this.templateStore.selectedTemplateId();
     if (!templateId) return;
+    await submit(this.planForm, () => this.#generate(templateId));
+  }
+
+  async #generate(templateId: string): Promise<void> {
     const range = this.planForm().value();
     this.submissionError.set(null);
     this.#dialogRef.disableClose = true;

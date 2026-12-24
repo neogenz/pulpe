@@ -4,6 +4,8 @@ import {
   FormField,
   FormRoot,
   maxLength,
+  readonly,
+  required,
   submit,
 } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
@@ -78,7 +80,6 @@ const DESCRIPTION_MAX_LENGTH = 100;
               matInput
               [matDatepicker]="monthYearPicker"
               [formField]="budgetForm.monthYear"
-              readonly
             />
             <mat-datepicker-toggle
               matSuffix
@@ -214,8 +215,11 @@ export class CreateBudgetDialogComponent {
 
   readonly budgetForm = form(
     signal({ monthYear: this.#getInitialDate(), description: '' }),
-    (path) => maxLength(path.description, DESCRIPTION_MAX_LENGTH),
-    { submission: { action: () => this.#createBudget() } },
+    (path) => {
+      required(path.monthYear);
+      readonly(path.monthYear);
+      maxLength(path.description, DESCRIPTION_MAX_LENGTH);
+    },
   );
 
   #getInitialDate(): Date {
@@ -261,12 +265,12 @@ export class CreateBudgetDialogComponent {
   }
 
   async onCreateBudget(): Promise<void> {
-    if (this.templateStore.selectedTemplateId()) await submit(this.budgetForm);
-  }
-
-  async #createBudget(): Promise<void> {
     const templateId = this.templateStore.selectedTemplateId();
     if (!templateId) return;
+    await submit(this.budgetForm, () => this.#createBudget(templateId));
+  }
+
+  async #createBudget(templateId: string): Promise<void> {
     const { monthYear, description } = this.budgetForm().value();
     try {
       await this.templateStore.createBudget({

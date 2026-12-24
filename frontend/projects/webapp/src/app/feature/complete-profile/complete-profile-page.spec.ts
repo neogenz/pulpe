@@ -36,6 +36,7 @@ describe('CompleteProfilePage', () => {
     const mockStore = {
       currency,
       currentStep,
+      firstName: signal(''),
       charges: signal({
         housingCosts: hasAnyCharge ? 100 : null,
         healthInsurance: null,
@@ -118,6 +119,15 @@ describe('CompleteProfilePage', () => {
     page.onCurrencyChange('CHF');
 
     expect(updateCharge).not.toHaveBeenCalled();
+  });
+
+  it('asks for the first name once the empty field is left', () => {
+    const page = createPage('CHF');
+    expect(page['firstNameErrors']().required).toBe(false);
+
+    page['firstNameForm']().markAsTouched();
+
+    expect(page['firstNameErrors']().required).toBe(true);
   });
 
   it('uses the restored step and currency from the store', () => {

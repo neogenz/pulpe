@@ -31,8 +31,9 @@ protected readonly lineForm = form(
 </form>
 ```
 
-- `[formRoot]` handles Enter and the submit button, touches every field, then runs `action` only when the form is valid. A form without `submission` binds `(submit)` and calls `preventDefault()`.
-- `lineForm().submitting()` disables the button. A field that must lock while sending needs a `disabled()` rule in the form: the template cannot bind `[disabled]` next to `[formField]`.
+- `[formRoot]` handles Enter and the submit button, touches every field, then runs `action` only when the form is valid.
+- A `<button>` without `type` inside the form submits it, even from a child component. When the action button is outside the form, leave `submission` out and call `submit(lineForm, action)` from its click: `[formRoot]` then only stops the page from reloading.
+- `lineForm().submitting()` disables the button. A field that must lock while sending needs a `disabled()` rule in the form: the template cannot bind `[disabled]` next to `[formField]`. A date only the calendar may change needs a `readonly()` rule: `[formField]` takes a `readonly` written in the template off the input.
 - Errors show after touch: `touchedFieldErrors(field)` in `<mat-error>`.
 - A text the server refuses when blank: `requiredText`, not `required`, which accepts spaces.
 - A form with an amount submits through `AmountFormSubmitter` (`@core/currency`): it converts, then hands `build` the amount and the exchange rate fields.
