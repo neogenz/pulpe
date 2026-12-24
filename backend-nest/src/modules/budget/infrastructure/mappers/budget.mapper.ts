@@ -74,7 +74,7 @@ export class BudgetMapper {
           aggregates.totalIncome,
           rollover ?? 0,
         );
-        sparse.remaining = BudgetFormulas.calculateRemaining(
+        sparse.remaining = BudgetFormulas.calculateEndingBalance(
           available,
           aggregates.totalExpenses,
         );

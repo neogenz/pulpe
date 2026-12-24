@@ -94,21 +94,6 @@ describe('FindBudgetWithDetailsUseCase — drift history', () => {
     useCase.now = () => now;
   });
 
-  it('computes the rollover on the pay day carried by the authenticated user', async () => {
-    await useCase.execute('cur', {
-      ...(USER as object),
-      payDayOfMonth: 25,
-    } as never);
-
-    expect(getRollover).toHaveBeenCalledWith('cur', 25);
-  });
-
-  it('falls back to calendar months when the user has no pay day', async () => {
-    await useCase.execute('cur', USER);
-
-    expect(getRollover).toHaveBeenCalledWith('cur', 1);
-  });
-
   it('attaches the history of the budgets strictly before this one, newest first', async () => {
     const result = await useCase.execute('cur', USER);
 

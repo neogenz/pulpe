@@ -15,27 +15,6 @@ export function calculateEndingBalanceFromMetrics(
   return metrics.endingBalance;
 }
 
-export function calculateRolloverFromBudgets(
-  budgets: {
-    id: string;
-    month: number;
-    year: number;
-    endingBalance: number | null;
-  }[],
-  budgetId: string,
-  payDayOfMonth: number,
-): { rollover: number; previousBudgetId: string | null } {
-  const result = BudgetFormulas.calculateRollover(
-    budgets,
-    budgetId,
-    payDayOfMonth,
-  );
-  return {
-    rollover: result.rollover,
-    previousBudgetId: result.previousBudgetId,
-  };
-}
-
 export function computeTargetMonths(
   startMonth: number,
   startYear: number,

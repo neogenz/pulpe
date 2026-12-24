@@ -75,7 +75,6 @@ export class GetAssetBudgetImpactUseCase {
     const available = await this.preview.previewAvailable({
       userId: user.id,
       ...currentMonth,
-      payDayOfMonth: user.payDayOfMonth ?? 1,
       budgetIds: [...new Set(movements.map((movement) => movement.budgetId))],
       sideAccounts: assets.map((candidate) =>
         candidate.id === id ? { ...candidate, separatedFromBudget } : candidate,

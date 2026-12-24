@@ -86,7 +86,7 @@ export class ReadBudgetMonthUseCase implements BudgetMonthReadPort {
       totalExpenses: totals.totalExpenses,
       totalSavings: totals.totalSavings,
       rollover,
-      remaining: BudgetFormulas.calculateRemaining(
+      remaining: BudgetFormulas.calculateEndingBalance(
         available,
         totals.totalExpenses,
       ),

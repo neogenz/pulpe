@@ -1,16 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { type InfoLogger, InjectInfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { PAY_DAY_MIN } from 'pulpe-shared';
+import { BudgetFormulas } from 'pulpe-shared';
 import type { NamedSideAccount } from '@common/utils/side-accounts';
 import {
   BUDGET_REPOSITORY,
   type BudgetRepositoryPort,
 } from '../domain/ports/budget-repository.port';
-import {
-  calculateEndingBalanceFromMetrics,
-  calculateRolloverFromBudgets,
-} from '../domain/budget.formulas';
+import { calculateEndingBalanceFromMetrics } from '../domain/budget.formulas';
 import type { Budget, BudgetForExport } from '../domain/budget.entity';
 import { separatedSections } from '../domain/separated-sections';
 
@@ -25,7 +22,6 @@ export class ExportAllBudgetsUseCase {
 
   async execute(user: AuthenticatedUser): Promise<BudgetForExport[]> {
     const startTime = Date.now();
-    const payDayOfMonth = user.payDayOfMonth ?? PAY_DAY_MIN;
     const budgets = await this.repo.fetchAllBudgetsForExport();
 
     const budgetsForRollover = budgets.map((b) => ({
@@ -38,12 +34,7 @@ export class ExportAllBudgetsUseCase {
     const sideAccounts = await this.repo.fetchSideAccounts('exportAllBudgets');
     const budgetsWithDetails = await Promise.all(
       budgets.map((budget) =>
-        this.enrichBudgetForExport(
-          budget,
-          payDayOfMonth,
-          budgetsForRollover,
-          sideAccounts,
-        ),
+        this.enrichBudgetForExport(budget, budgetsForRollover, sideAccounts),
       ),
     );
 
@@ -62,7 +53,6 @@ export class ExportAllBudgetsUseCase {
 
   private async enrichBudgetForExport(
     budget: Budget,
-    payDayOfMonth: number,
     budgetsForRollover: {
       id: string;
       month: number;
@@ -78,10 +68,9 @@ export class ExportAllBudgetsUseCase {
       data.accounts,
     );
 
-    const rolloverData = calculateRolloverFromBudgets(
+    const rolloverData = BudgetFormulas.calculateRollover(
       budgetsForRollover,
       budget.id,
-      payDayOfMonth,
     );
 
     const linesForFormula = budgetLines.map((bl) => ({

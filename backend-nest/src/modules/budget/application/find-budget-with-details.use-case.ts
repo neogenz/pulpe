@@ -78,7 +78,7 @@ export class FindBudgetWithDetailsUseCase {
     const noHistory = { history: undefined, checkingDays: undefined };
 
     const [rolloverData, history] = await Promise.all([
-      this.recalculateUseCase.getRollover(budgetId, payDayOfMonth),
+      this.recalculateUseCase.getRollover(budgetId),
       withHistory ? timedHistory() : noHistory,
     ]);
 

@@ -3,13 +3,12 @@ import { type InfoLogger, InjectInfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { type ListBudgetsQuery, PAY_DAY_MIN } from 'pulpe-shared';
+import { BudgetFormulas, type ListBudgetsQuery } from 'pulpe-shared';
 import {
   BUDGET_REPOSITORY,
   type BudgetRepositoryPort,
 } from '../domain/ports/budget-repository.port';
 import {
-  calculateRolloverFromBudgets,
   fieldsRequireAggregates,
   fieldsRequireRollover,
 } from '../domain/budget.formulas';
@@ -102,11 +101,10 @@ export class FindAllSparseBudgetsUseCase {
     try {
       // Every budget of the user, not only this page: a filtered-out month still carries over.
       const allBudgets = await this.repo.fetchAllBudgetsForRollover(user.id);
-      const payDayOfMonth = user.payDayOfMonth ?? PAY_DAY_MIN;
       return new Map(
         budgets.map(({ id }) => [
           id,
-          calculateRolloverFromBudgets(allBudgets, id, payDayOfMonth).rollover,
+          BudgetFormulas.calculateRollover(allBudgets, id).rollover,
         ]),
       );
     } catch (error) {

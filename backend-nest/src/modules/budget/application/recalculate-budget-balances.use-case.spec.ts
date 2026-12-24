@@ -228,7 +228,6 @@ describe('RecalculateBudgetBalancesUseCase', () => {
       userId: USER_ID,
       month: 11,
       year: 2026,
-      payDayOfMonth: 1,
       budgetIds: ['oct', 'nov'],
       sideAccounts: [CHANTIER],
     };

@@ -423,7 +423,7 @@ describe('separated accounts, server side (PUL-389)', () => {
       .select('ending_balance')
       .eq('id', ids.november)
       .single();
-    const rollover = await recalculation.getRollover(december, 1);
+    const rollover = await recalculation.getRollover(december);
 
     expect(data?.ending_balance).toBe('enc:6000');
     expect(rollover).toEqual({

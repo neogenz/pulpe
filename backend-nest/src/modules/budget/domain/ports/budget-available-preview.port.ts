@@ -15,7 +15,6 @@ export interface BudgetAvailablePreviewPort {
     userId: string;
     month: number;
     year: number;
-    payDayOfMonth: number;
     budgetIds: readonly string[];
     sideAccounts: readonly NamedSideAccount[];
   }): Promise<{ before: number; after: number } | null>;
