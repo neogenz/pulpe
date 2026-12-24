@@ -108,7 +108,7 @@ zero tests while reporting success.
 
 ## Release automation
 
-PR CI stays read-only and emits the tested-tree evidence used by staging. Native auto-merge is enabled only for the approved release PR. The main-push run sequences staging, production, GitHub publication and optional iOS submission with reusable workflows and `needs`. See [DEPLOYMENT.md](./DEPLOYMENT.md#release-process) for the canonical setup and stop-on-failure contract.
+PR CI stays read-only and emits the tested-tree evidence used by staging. Native auto-merge lands two kinds of PR once `✅ CI Success` is green: the approved release PR, and the Expo patch PR that the daily `expo-drift.yml` opens when the SDK versions drift. Never enable it on a PR that changes the release infrastructure. The `main` push of a release PR sequences staging, production, GitHub publication and optional iOS submission with reusable workflows and `needs`. See [DEPLOYMENT.md](./DEPLOYMENT.md#release-process) for the canonical setup and stop-on-failure contract.
 
 ## Quality boundary
 

@@ -31,7 +31,7 @@ feature/* ──PR──▶ main
 
 Enforced by GitHub rulesets (`main-protection`, `production-protection` and `tag-protection`):
 
-- `main`: no deletion or force-push; a PR, resolved review threads and `✅ CI Success` are required. No approving review is required: GitHub forbids approving your own pull request on a solo repository. Native auto-merge is enabled only for the explicitly approved release PR, with no CI bypass.
+- `main`: no deletion or force-push; a PR, resolved review threads and `✅ CI Success` are required. No approving review is required: GitHub forbids approving your own pull request on a solo repository. [docs/CI.md](./docs/CI.md#release-automation) says which PRs may use auto-merge; none bypasses CI.
 - `production`: no deletion, force-push or administrator bypass; only the release publish job advances it, fast-forward only.
 - Release tags `v*`: immutable (no deletion, no force-move).
 
@@ -39,7 +39,7 @@ Enforced by GitHub rulesets (`main-protection`, `production-protection` and `tag
 
 A release uses one approved version/notes proposal, one `release/vX.Y.Z` commit and one PR to `main`. The approving releaser enables native auto-merge for that exact head. Its main-push run sequences staging, production, GitHub publication and optional iOS App Review; feature PRs stop after staging.
 
-Never auto-merge the release-infrastructure PR. No release lock or automatic recovery: exact-SHA drift or ambiguous mutation stops the chain.
+No release lock or automatic recovery: exact-SHA drift or ambiguous mutation stops the chain.
 
 - Canonical preparation: [.claude/skills/release/SKILL.md](./.claude/skills/release/SKILL.md)
 - Setup, execution and failure handling: [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md#release-process)

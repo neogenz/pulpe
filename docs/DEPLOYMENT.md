@@ -321,7 +321,7 @@ borné au slug réel de l’équipe propriétaire, puis le consigner ici.
 | `PRODUCTION_PROJECT_ID`         | Supabase project ref     | Production Release migrations                              |
 | `POSTHOG_PERSONAL_API_KEY`      | PostHog personal API key | iOS releases                                               |
 | `POSTHOG_WEBAPP_PROJECT_ID`     | `87621`                  | iOS releases                                               |
-| `PULPE_RELEASE_APP_ID`          | GitHub App ID            | Advances `production`, tags releases |
+| `PULPE_RELEASE_APP_ID`          | GitHub App ID            | Advances `production`, tags releases, opens the Expo patch PR |
 | `PULPE_RELEASE_APP_PRIVATE_KEY` | GitHub App private key   | Creates short-lived release tokens                         |
 | `RAILWAY_PRODUCTION_TOKEN`      | Railway project token    | Verifies the active production SHA                         |
 
@@ -335,12 +335,12 @@ Read back every changed repository, environment or ruleset setting before starti
 - `main` is PR-only with required `✅ CI Success`, strict/up-to-date checks and no bypass.
 - The `production` environment has no required reviewer: the release approval replaces it. Keep its secrets and branch restrictions (production secrets are limited to a branch); the automatic caller runs on protected `main`.
 - `ios-distribution` is restricted to protected `main` for automatic release and internal TestFlight; no reviewer gate. Preserve temporary signing credentials and cleanup.
-- The production GitHub App needs Contents write only, for fast-forward `production`, tags and releases. Native PR auto-merge uses the approving releaser's GitHub identity, not an App bypass.
+- The production GitHub App needs Contents write, to fast-forward `production`, create tags and releases and push the Expo patch branch, and Pull requests write, for `expo-drift.yml` to open that PR and enable its auto-merge. The release PR's auto-merge uses the approving releaser's GitHub identity.
 
 ## Release Process
 
 The canonical proposal and preparation procedure is [.claude/skills/release/SKILL.md](../.claude/skills/release/SKILL.md).
-The owner's approval of the exact version, notes and optional iOS identity authorizes one preparation PR. GitHub does not attest chat approval: the approving releaser creates the one-commit `release/vX.Y.Z` PR and enables native auto-merge for its exact head. Never enable it on the infrastructure PR.
+The owner's approval of the exact version, notes and optional iOS identity authorizes one preparation PR. GitHub does not attest chat approval: the approving releaser creates the one-commit `release/vX.Y.Z` PR and enables native auto-merge for its exact head.
 
 1. Native GitHub auto-merge waits for protected PR CI and creates a merge commit. The approved notes live in `.release/manifest.json`, mirrored in the PR body below the version/head-SHA marker. Do not edit or rebase the approved head.
 2. The `main` push runs `staging-proof.yml`: canonical PR CI, exact tested tree, three provider deployments and smoke checks. A Vercel project skipped by its Ignored Build Step counts through its last `main` build of the same project tree. Feature PRs stop here.

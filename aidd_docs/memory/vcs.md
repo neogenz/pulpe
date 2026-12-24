@@ -17,4 +17,4 @@
 ## Commits
 
 - Conventional Commits, commonly `feat`, `fix`, `chore`, `refactor`, `test`, and `docs`, optionally scoped.
-- `main` requires a PR, resolved threads and `✅ CI Success`, not an approving review. Enable native auto-merge only for the exact approved release PR, never the infrastructure PR. `production` advances without force; tags remain immutable. See `docs/DEPLOYMENT.md` for settings prerequisites and failure handling.
+- `main` requires a PR, resolved threads and `✅ CI Success`, not an approving review. Which PRs may use auto-merge: `docs/CI.md#release-automation`. `production` advances without force; tags remain immutable. See `docs/DEPLOYMENT.md` for settings prerequisites and failure handling.

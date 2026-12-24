@@ -16,7 +16,7 @@ DEK = HKDF-SHA256(clientKey + masterKey, salt, "pulpe-dek-{userId}")
 | Facteur     | Origine                                                     | Stockage                                                                                                                                                                                                                     |
 | ----------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `clientKey` | Dérivé du **code PIN** (4 chiffres) côté frontend (PBKDF2). | Conservé en `sessionStorage` par défaut (ou `localStorage` via « Se souvenir de cet appareil »). Effacé au logout. Envoyé dans le header `X-Client-Key` à chaque requête. Voir section « Stockage du clientKey » ci-dessous. |
-| `masterKey` | Variable d'environnement `ENCRYPTION_MASTER_KEY`            | Serveur uniquement. GitHub Secrets en prod, `.env` en local.                                                                                                                                                                 |
+| `masterKey` | Variable d'environnement `ENCRYPTION_MASTER_KEY`            | Serveur uniquement. Variable Railway en prod, `.env` en local.                                                                                                                                                               |
 | `salt`      | Généré aléatoirement par utilisateur                        | Table `user_encryption_key` (accessible uniquement au `service_role`).                                                                                                                                                       |
 
 La DEK n'est jamais stockée. Un cache mémoire de 5 minutes évite de répéter la dérivation, mais chaque nouvelle requête de mutation revalide son entrée avec le `key_check` courant. Une lecture qui doit dériver la clé la contrôle aussi : une clé refusée répond `ERR_ENCRYPTION_KEY_CHECK_FAILED`, jamais des montants à 0.
@@ -412,7 +412,7 @@ openssl rand -hex 32
 
 Cette valeur doit être configurée dans :
 
-- **GitHub Secrets** : `ENCRYPTION_MASTER_KEY` (pour le déploiement)
+- **Railway** : `ENCRYPTION_MASTER_KEY`, dans les variables du service backend. Pour reconstruire un environnement existant, réutiliser sa clé : voir [DEPLOYMENT.md](./DEPLOYMENT.md#backend-railway)
 - **CI** : déjà configuré dans `ci.yml` avec une valeur de test
 - **Local** : dans `backend-nest/.env` (gitignored)
 

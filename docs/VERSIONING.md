@@ -165,14 +165,13 @@ Un plancher en attente est un relèvement de `MIN_*` que la release suivante doi
 
 ### Checklist avant bump `MIN_*`
 
-- [ ] La version cible est-elle disponible sur **toutes** les distributions concernées (App Store review OK, webapp déployée en prod, Android disponible sur Play pour l'audience visée) ?
+- [ ] La version cible est-elle disponible sur **toutes** les distributions concernées (webapp déployée en prod, Android disponible sur Play pour l'audience visée ; le plancher iOS attend seul l'App Store) ?
 - [ ] Les anciens clients ont-ils un CTA fonctionnel pour récupérer (store / reload) ?
 - [ ] Le microcopy de blocage côté client est-il à jour ?
 - [ ] Quel volume d'users sera bloqué (versions courantes en circulation) ?
 
 ### Anti-patterns
 
-- Bumper `MIN_IOS_VERSION` avant l'approbation App Store → users bloqués sur une version inexistante.
 - Bumper `MIN_ANDROID_VERSION` avant la disponibilité sur Play → users Android bloqués sans mise à jour récupérable.
 - Bumper `LATEST_IOS_VERSION` sans avoir publié la build iOS → suggestion iOS qui pointe vers du vide.
 - Modifier l'env Railway sans tracer la raison (PR description, run book) — l'audit disparaît.
