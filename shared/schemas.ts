@@ -3066,8 +3066,9 @@ export type AssetRecord = z.infer<typeof assetRecordSchema>;
 
 /**
  * @deprecated Toujours `null` depuis PUL-377 : la valeur suit ce qui est pointé,
- * il n'y a plus rien à appliquer. Gardé parce que iOS 1.14.x et Android lisent
- * la clé ; à retirer quand plus aucune version installée ne la lit.
+ * il n'y a plus rien à appliquer. Le serveur envoie toujours la clé : le web et
+ * Android 0.67.0 rejettent la réponse sans elle. À retirer quand leurs versions
+ * minimales acceptent son absence.
  */
 export const assetSuggestionSchema = z.object({
   delta: z.number(),
@@ -3088,7 +3089,7 @@ export const assetSchema = assetRecordSchema.extend({
   latestRecordedAt: z.iso.datetime({ offset: true }),
   convertedValue: z.number().nullable(),
   /** @deprecated Toujours `null`, voir `assetSuggestionSchema`. */
-  suggestion: assetSuggestionSchema.nullable(),
+  suggestion: assetSuggestionSchema.nullable().optional(),
 });
 export type Asset = z.infer<typeof assetSchema>;
 
