@@ -13,3 +13,7 @@ export interface NewMcpActivity {
   readonly tool: string;
   readonly outcome: McpActivityOutcome;
 }
+
+export interface McpActivityPage {
+  readonly limit: number;
+}

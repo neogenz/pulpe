@@ -7,11 +7,12 @@ import {
   mock,
   setSystemTime,
 } from 'bun:test';
+import { doubleOf } from '@/test/test-mocks';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AssetCreate } from 'pulpe-shared';
-import type { BudgetRecalculationPort } from '@modules/budget/domain/ports/budget-recalculation.port';
-import type { AssetRepositoryPort } from '../domain/ports/asset-repository.port';
+import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
+import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import type { Asset } from '../domain/asset.entity';
 import { CreateAssetUseCase } from './create-asset.use-case';
 
@@ -33,8 +34,12 @@ function build(accounts: Asset[] = []) {
   });
   const logger = { info: mock(() => undefined), warn: mock(() => undefined) };
   const useCase = new CreateAssetUseCase(
-    { insertAsset, findAll, findBudgetId } as unknown as AssetRepositoryPort,
-    { recalculate } as unknown as BudgetRecalculationPort,
+    {
+      insertAsset,
+      findAll,
+      findBudgetId,
+    } as unknown as SupabaseAssetRepository,
+    doubleOf<RecalculateBudgetBalancesUseCase>({ recalculate }),
     logger as never,
   );
   return {

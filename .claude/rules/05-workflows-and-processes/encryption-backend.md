@@ -81,7 +81,7 @@ Repositories own the encryption boundary post-Tier-3. Use cases work with plain 
 
 ```typescript
 @Injectable()
-export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
+export class SupabaseBudgetLineRepository {
   constructor(
     private readonly supabaseProvider: AuthenticatedSupabaseProvider,
     @Inject(ENCRYPTION_PORT) private readonly encryption: EncryptionPort,

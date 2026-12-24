@@ -8,7 +8,7 @@ import { whatsNewResponseSchema } from 'pulpe-shared';
 import request from 'supertest';
 import { AuthGuard } from '@common/guards/auth.guard';
 import { SupabaseService } from '@modules/supabase/supabase.service';
-import { ENCRYPTION_PORT } from '@modules/encryption/encryption.tokens';
+import { ENCRYPTION_PORT } from '@modules/encryption/domain/ports/encryption.port';
 import { createMockPinoLogger } from '@/test/test-mocks';
 import { GetWhatsNewUseCase } from '../../application/get-whats-new.use-case';
 import { WhatsNewController } from './whats-new.controller';

@@ -3,7 +3,7 @@ import type { Buffer } from 'node:buffer';
 import {
   ENCRYPTION_PORT,
   type EncryptionPort,
-} from '@modules/encryption/encryption.tokens';
+} from '@modules/encryption/domain/ports/encryption.port';
 import type { McpAccessMode } from 'pulpe-shared';
 import {
   OAUTH_AUTHORIZATION_PORT,

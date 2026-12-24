@@ -4,7 +4,7 @@ import { getLoggerToken } from 'nestjs-pino';
 import { Buffer } from 'node:buffer';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { GetSavingsGoalWithdrawalOptionsUseCase } from './get-savings-goal-withdrawal-options.use-case';
-import { SAVINGS_GOAL_REPOSITORY } from '../domain/ports/savings-goal-repository.port';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
 import type {
   SavingsGoal,
   SavingsGoalBalanceInputs,
@@ -62,7 +62,7 @@ describe('GetSavingsGoalWithdrawalOptionsUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         GetSavingsGoalWithdrawalOptionsUseCase,
-        { provide: SAVINGS_GOAL_REPOSITORY, useValue: mockRepo },
+        { provide: SupabaseSavingsGoalRepository, useValue: mockRepo },
         {
           provide: getLoggerToken(GetSavingsGoalWithdrawalOptionsUseCase.name),
           useValue: { warn },

@@ -51,6 +51,9 @@ export const createMockSupabaseClient = () => {
   };
 };
 
+/** A double of a class with private members: only the given members exist, each typed by the class. */
+export const doubleOf = <T>(members: Partial<T>): T => members as T;
+
 // Simple test helpers
 export const expectErrorThrown = async (
   promiseFunction: () => Promise<unknown>,
@@ -90,6 +93,6 @@ export const createMockExchangeRate = (
 
 /** Answers the same rate for every pair of currencies. */
 export const createMockCurrencyService = (rate = 1): CurrencyService =>
-  ({
+  doubleOf<CurrencyService>({
     getRate: async () => createMockExchangeRate(rate),
-  }) satisfies Pick<CurrencyService, 'getRate'> as unknown as CurrencyService;
+  });

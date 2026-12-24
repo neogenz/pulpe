@@ -6,7 +6,7 @@ import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { SavingsGoalRow } from '../../domain/savings-goal.entity';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
-import type { EncryptionPort } from '@modules/encryption/encryption.tokens';
+import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 
 const mockUser: AuthenticatedUser = {

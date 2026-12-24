@@ -1,23 +1,22 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
-import type { TagWritePort } from '../domain/ports/tag-write.port';
-import {
-  TAG_REPOSITORY,
-  type TagRepositoryPort,
-} from '../domain/ports/tag-repository.port';
+import { SupabaseTagRepository } from '../infrastructure/persistence/supabase-tag.repository';
 import type { Tag } from '../domain/tag.entity';
 import { CreateTagUseCase } from './create-tag.use-case';
 import { RemoveTagUseCase } from './remove-tag.use-case';
 import { UpdateTagUseCase } from './update-tag.use-case';
 
-/** Tag writes, for in-process consumers that have no HTTP request. */
+/**
+ * Tag writes, for in-process consumers that have no HTTP request. `rename` and
+ * `remove` reject with `TAG_NOT_FOUND` on an unknown id; `create` and `rename`
+ * reject with `TAG_ALREADY_EXISTS` when the name is taken, case ignored.
+ */
 @Injectable()
-export class WriteTagsInProcessUseCase implements TagWritePort {
+export class WriteTagsInProcessUseCase {
   constructor(
     private readonly createTag: CreateTagUseCase,
     private readonly updateTag: UpdateTagUseCase,
-    @Inject(TAG_REPOSITORY)
-    private readonly repo: TagRepositoryPort,
+    private readonly repo: SupabaseTagRepository,
     private readonly removeTag: RemoveTagUseCase,
     private readonly session: AuthenticatedSupabaseProvider,
   ) {}

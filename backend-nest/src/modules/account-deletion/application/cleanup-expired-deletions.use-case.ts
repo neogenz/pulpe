@@ -1,20 +1,13 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
-import {
-  ACCOUNT_DELETION_REPOSITORY,
-  type AccountDeletionRepositoryPort,
-} from '../domain/ports/account-deletion-repository.port';
-import {
-  POSTHOG_PERSON_DELETION_PORT,
-  type PostHogPersonDeletionPort,
-} from '../domain/ports/posthog-person-deletion.port';
-import {
-  LINEAR_ISSUE_DELETION_PORT,
-  type LinearIssueDeletionPort,
-  type LinearIssueReference,
-} from '../domain/ports/linear-issue-deletion.port';
-import type { ScheduledDeletionUser } from '../domain/account-deletion.entity';
+import { SupabaseAccountDeletionRepository } from '../infrastructure/persistence/supabase-account-deletion.repository';
+import { HttpPostHogPersonDeletionAdapter } from '../infrastructure/posthog/http-posthog-person-deletion.adapter';
+import { HttpLinearIssueDeletionAdapter } from '../infrastructure/linear/http-linear-issue-deletion.adapter';
+import type {
+  ScheduledDeletionUser,
+  LinearIssueReference,
+} from '../domain/account-deletion.entity';
 
 const SUMMARY_OP = 'accountDeletion.cleanup.summary';
 const FATAL_OP = 'accountDeletion.cleanup.fatal';
@@ -49,12 +42,9 @@ interface CleanupSummary {
 @Injectable()
 export class CleanupExpiredDeletionsUseCase {
   constructor(
-    @Inject(ACCOUNT_DELETION_REPOSITORY)
-    private readonly repo: AccountDeletionRepositoryPort,
-    @Inject(POSTHOG_PERSON_DELETION_PORT)
-    private readonly posthog: PostHogPersonDeletionPort,
-    @Inject(LINEAR_ISSUE_DELETION_PORT)
-    private readonly linear: LinearIssueDeletionPort,
+    private readonly repo: SupabaseAccountDeletionRepository,
+    private readonly posthog: HttpPostHogPersonDeletionAdapter,
+    private readonly linear: HttpLinearIssueDeletionAdapter,
     @InjectPinoLogger(CleanupExpiredDeletionsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}

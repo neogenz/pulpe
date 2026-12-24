@@ -4,6 +4,8 @@
  * separated, a November and an October budget. Amounts stay opaque (`enc:N`).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import type { ReadTagsInProcessUseCase } from '@modules/tag/application/read-tags-in-process.use-case';
+import { doubleOf } from '@/test/test-mocks';
 import { Buffer } from 'node:buffer';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { BudgetFormulas } from 'pulpe-shared';
@@ -373,7 +375,10 @@ describe('separated accounts, server side (PUL-389)', () => {
     });
     expect((await accountOf('Salaire')).Salaire).toBeNull();
 
-    const tool = new SearchMovementsTool(search, { list: async () => [] });
+    const tool = new SearchMovementsTool(
+      search,
+      doubleOf<ReadTagsInProcessUseCase>({ list: async () => [] }),
+    );
     const { text } = await tool.execute({ query: 'carreleur' });
     expect(text.split('\n')[0]).toBe('Résultats pour « carreleur » (0)');
     expect(text).toContain('Compte séparé : Chantier Dupont');

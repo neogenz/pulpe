@@ -1,7 +1,7 @@
 import { describe, expect, it, mock } from 'bun:test';
 import type { McpTool, McpToolResult } from '../domain/mcp-tool.entity';
-import type { ActiveMcpConnection } from '../domain/ports/mcp-connection-repository.port';
-import type { McpActivityRepositoryPort } from '../domain/ports/mcp-activity-repository.port';
+import type { SupabaseMcpActivityRepository } from '../infrastructure/persistence/supabase-mcp-activity.repository';
+import type { ActiveMcpConnection } from '../domain/mcp-connection.entity';
 import {
   CallToolUseCase,
   McpToolNotAvailableError,
@@ -18,7 +18,7 @@ function setup(execute: () => Promise<McpToolResult>, mode = 'read_write') {
   const record = mock(async (..._args: unknown[]) => undefined);
   const useCase = new CallToolUseCase(new ListToolsUseCase([tool]), {
     record,
-  } as unknown as McpActivityRepositoryPort);
+  } as unknown as SupabaseMcpActivityRepository);
   const outcomes = () =>
     record.mock.calls.map((call) => (call[0] as { outcome: string }).outcome);
   return { useCase, outcomes };

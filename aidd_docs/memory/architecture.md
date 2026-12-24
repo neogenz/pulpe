@@ -20,7 +20,7 @@ flowchart LR
 
 - Web HTTP crosses the central `ApiClient` with Zod validation; signal stores own UI state and SWR.
 - Android uses Expo Router, TanStack Query and Zustand; feature slices may depend on `core`, never the reverse.
-- Backend modules follow `infrastructure → application → domain`; cross-module calls use ports/tokens. See `backend-nest/docs/ARCHITECTURE.md`.
+- Backend modules have three layers over a pure `domain/`; classes are injected by their own type and a module calls another module's use cases directly (ADR-0020). See `backend-nest/docs/ARCHITECTURE.md`.
 
 ## Gotchas
 

@@ -1,23 +1,16 @@
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type {
   ErrorReportContext,
-  ErrorReporterPort,
-} from '../domain/ports/error-reporter.port';
-import type {
   LinearIssueInput,
-  LinearIssuePort,
-} from '../domain/ports/linear-issue.port';
-import type {
   NewSuggestion,
-  SuggestionRepositoryPort,
-} from '../domain/ports/suggestion-repository.port';
+} from '../domain/suggestion.entity';
 
 export interface StoredSuggestion extends NewSuggestion {
   createdAt: Date;
   linearIssueId: string | null;
 }
 
-export class InMemorySuggestionRepository implements SuggestionRepositoryPort {
+export class InMemorySuggestionRepository {
   readonly rows: StoredSuggestion[] = [];
 
   constructor(private readonly now: () => Date) {}
@@ -42,7 +35,7 @@ export class InMemorySuggestionRepository implements SuggestionRepositoryPort {
   }
 }
 
-export class FakeLinearIssue implements LinearIssuePort {
+export class FakeLinearIssue {
   readonly inputs: LinearIssueInput[] = [];
 
   constructor(
@@ -56,7 +49,7 @@ export class FakeLinearIssue implements LinearIssuePort {
   }
 }
 
-export class FakeErrorReporter implements ErrorReporterPort {
+export class FakeErrorReporter {
   readonly captured: { error: unknown; context: ErrorReportContext }[] = [];
 
   async captureException(

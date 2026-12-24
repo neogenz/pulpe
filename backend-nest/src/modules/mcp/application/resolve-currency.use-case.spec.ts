@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { ResolveCurrencyUseCase } from './resolve-currency.use-case';
 import type { CurrencyService } from '@modules/currency/currency.service';
-import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
+import type { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 
 function harness(rate = 0.94) {
   const asked: string[] = [];
@@ -17,7 +17,7 @@ function harness(rate = 0.94) {
       currency: 'CHF' as const,
       showCurrencySelector: false,
     }),
-  } as unknown as UserRepositoryPort;
+  } as unknown as SupabaseUserRepository;
   return { useCase: new ResolveCurrencyUseCase(currency, users), asked };
 }
 

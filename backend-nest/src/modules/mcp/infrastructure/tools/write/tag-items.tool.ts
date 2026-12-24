@@ -1,20 +1,11 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { MAX_TAGS_PER_TRANSACTION } from 'pulpe-shared';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
-import {
-  BUDGET_LINE_WRITE_PORT,
-  type BudgetLineWritePort,
-} from '@modules/budget-line/domain/ports/budget-line-write.port';
-import {
-  TAG_READ_PORT,
-  type TagReadPort,
-} from '@modules/tag/domain/ports/tag-read.port';
-import {
-  TRANSACTION_WRITE_PORT,
-  type TransactionWritePort,
-} from '@modules/transaction/domain/ports/transaction-write.port';
+import { ReadTagsInProcessUseCase } from '@modules/tag/application/read-tags-in-process.use-case';
+import { WriteTransactionsInProcessUseCase } from '@modules/transaction/application/write-transactions-in-process.use-case';
+import { WriteBudgetLinesInProcessUseCase } from '@modules/budget-line/application/write-budget-lines-in-process.use-case';
 import { agentError } from '../../../domain/agent-error';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 import { tagNames, tagSuffix } from '../read/month-report';
@@ -72,12 +63,9 @@ export class TagItemsTool implements McpTool<Args> {
   readonly inputSchema = inputSchema;
 
   constructor(
-    @Inject(TAG_READ_PORT)
-    private readonly tags: TagReadPort,
-    @Inject(TRANSACTION_WRITE_PORT)
-    private readonly movements: TransactionWritePort,
-    @Inject(BUDGET_LINE_WRITE_PORT)
-    private readonly forecasts: BudgetLineWritePort,
+    private readonly tags: ReadTagsInProcessUseCase,
+    private readonly movements: WriteTransactionsInProcessUseCase,
+    private readonly forecasts: WriteBudgetLinesInProcessUseCase,
   ) {}
 
   async execute(args: Args): Promise<McpToolResult> {

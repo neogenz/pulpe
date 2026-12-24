@@ -15,7 +15,7 @@ import type {
 } from '../../domain/budget-line.entity';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
-import type { EncryptionPort } from '@modules/encryption/encryption.tokens';
+import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { InfoLogger } from '@common/logger';
 

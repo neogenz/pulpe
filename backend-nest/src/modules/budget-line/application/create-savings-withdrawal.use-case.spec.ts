@@ -2,14 +2,14 @@ import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
-import { BUDGET_PROVISIONING_PORT } from '@modules/budget/domain/ports/budget-provisioning.port';
-import { BUDGET_PERIOD_LOOKUP_PORT } from '@modules/budget/domain/ports/budget-period-lookup.port';
-import { BUDGET_TEMPLATE_REPOSITORY } from '@modules/budget-template/domain/ports/budget-template-repository.port';
+import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
+import { EnsureBudgetsForPeriodsUseCase } from '@modules/budget/application/ensure-budgets-for-periods.use-case';
+import { ResolveNextMonthBudgetUseCase } from '@modules/budget/application/resolve-next-month-budget.use-case';
+import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { BudgetLineSavingsWithdrawalCreate } from 'pulpe-shared';
 import { CreateSavingsWithdrawalUseCase } from './create-savings-withdrawal.use-case';
-import { BUDGET_LINE_REPOSITORY } from '../domain/ports/budget-line-repository.port';
 import { SavingsWithdrawalPairExistsError } from '../domain/savings-withdrawal-conflict.error';
 import type {
   BudgetLine,
@@ -132,11 +132,14 @@ describe('CreateSavingsWithdrawalUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         CreateSavingsWithdrawalUseCase,
-        { provide: BUDGET_LINE_REPOSITORY, useValue: mockRepo },
-        { provide: BUDGET_PROVISIONING_PORT, useValue: mockProvisioning },
-        { provide: BUDGET_PERIOD_LOOKUP_PORT, useValue: mockPeriodLookup },
-        { provide: BUDGET_TEMPLATE_REPOSITORY, useValue: mockTemplateRepo },
-        { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudget },
+        { provide: SupabaseBudgetLineRepository, useValue: mockRepo },
+        { provide: EnsureBudgetsForPeriodsUseCase, useValue: mockProvisioning },
+        { provide: ResolveNextMonthBudgetUseCase, useValue: mockPeriodLookup },
+        {
+          provide: SupabaseBudgetTemplateRepository,
+          useValue: mockTemplateRepo,
+        },
+        { provide: RecalculateBudgetBalancesUseCase, useValue: mockBudget },
         {
           provide: getLoggerToken(CreateSavingsWithdrawalUseCase.name),
           useValue: {

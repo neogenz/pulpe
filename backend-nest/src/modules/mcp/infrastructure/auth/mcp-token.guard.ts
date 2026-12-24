@@ -22,12 +22,9 @@ import {
 import {
   ENCRYPTION_PORT,
   type EncryptionPort,
-} from '@modules/encryption/encryption.tokens';
-import {
-  MCP_CONNECTION_REPOSITORY,
-  type ActiveMcpConnection,
-  type McpConnectionRepositoryPort,
-} from '../../mcp.tokens';
+} from '@modules/encryption/domain/ports/encryption.port';
+import { SupabaseMcpConnectionRepository } from '../persistence/supabase-mcp-connection.repository';
+import type { ActiveMcpConnection } from '../../domain/mcp-connection.entity';
 
 export interface McpRequest extends Request {
   auth?: AuthInfo;
@@ -52,8 +49,7 @@ export class McpTokenGuard implements CanActivate {
     config: ConfigService,
     @Inject(ENCRYPTION_PORT)
     private readonly encryption: EncryptionPort,
-    @Inject(MCP_CONNECTION_REPOSITORY)
-    private readonly connections: McpConnectionRepositoryPort,
+    private readonly connections: SupabaseMcpConnectionRepository,
   ) {
     this.#resourceUrl = new URL(
       config.getOrThrow<string>('MCP_RESOURCE_URL'),

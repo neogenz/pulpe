@@ -1,11 +1,8 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { BudgetDeletionImpact } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { formatBusinessCalendarDate } from '@common/utils/business-calendar-date';
-import {
-  BUDGET_REPOSITORY,
-  type BudgetRepositoryPort,
-} from '../domain/ports/budget-repository.port';
+import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import {
   assertDeletableMonth,
   summarizeDeletionImpact,
@@ -14,10 +11,7 @@ import {
 /** What deleting this month takes with it. Refuses the current and past months. */
 @Injectable()
 export class GetBudgetDeletionImpactUseCase {
-  constructor(
-    @Inject(BUDGET_REPOSITORY)
-    private readonly repo: BudgetRepositoryPort,
-  ) {}
+  constructor(private readonly repo: SupabaseBudgetRepository) {}
 
   async execute(
     id: string,

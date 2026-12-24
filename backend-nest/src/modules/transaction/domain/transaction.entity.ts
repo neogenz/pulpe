@@ -1,4 +1,4 @@
-import type { SupportedCurrency } from 'pulpe-shared';
+import type { SupportedCurrency, TransactionSearchResult } from 'pulpe-shared';
 import type {
   Database,
   Tables,
@@ -187,3 +187,15 @@ export interface TransactionSearchBudgetLineRow {
   budget: { description: string; month: number; year: number } | null;
   tagIds: string[];
 }
+
+export interface TransactionSearchCriteria {
+  userId: string;
+  searchPattern: string | null;
+  budgetIds: string[] | null;
+  tagIds: string[];
+}
+
+/** A result, with the separated account it sits on (PUL-388), or null on the budget side. */
+export type SearchedMovement = TransactionSearchResult & {
+  separatedAccount: { id: string; name: string } | null;
+};

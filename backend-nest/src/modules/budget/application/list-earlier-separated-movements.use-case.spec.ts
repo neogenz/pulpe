@@ -3,8 +3,8 @@ import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { NamedSideAccount } from '@common/utils/side-accounts';
-import type { BudgetRepositoryPort } from '../domain/ports/budget-repository.port';
-import type { TransactionDecrypted } from '../domain/budget.entity';
+import type { Transaction } from '@modules/transaction/domain/transaction.entity';
+import type { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import { ListEarlierSeparatedMovementsUseCase } from './list-earlier-separated-movements.use-case';
 
 const user = { id: 'user-1' } as AuthenticatedUser;
@@ -43,12 +43,12 @@ function setup(accounts: NamedSideAccount[]) {
           accountId: 'chantier',
           budgetLineId: null,
           checkedAt: null,
-        } as TransactionDecrypted,
+        } as Transaction,
       ],
     })),
   };
   const useCase = new ListEarlierSeparatedMovementsUseCase(
-    repo as unknown as BudgetRepositoryPort,
+    repo as unknown as SupabaseBudgetRepository,
     { info: mock(() => undefined) } as never,
   );
   return { useCase, repo };

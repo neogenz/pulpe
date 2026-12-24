@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from 'bun:test';
 import { Buffer } from 'node:buffer';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { TagRepositoryPort } from '../domain/ports/tag-repository.port';
+import type { SupabaseTagRepository } from '../infrastructure/persistence/supabase-tag.repository';
 import { GetTagHistoryUseCase } from './get-tag-history.use-case';
 
 const user: AuthenticatedUser = {
@@ -12,7 +12,7 @@ const user: AuthenticatedUser = {
 };
 
 describe('GetTagHistoryUseCase', () => {
-  let repo: TagRepositoryPort;
+  let repo: SupabaseTagRepository;
   let useCase: GetTagHistoryUseCase;
 
   beforeEach(() => {
@@ -26,7 +26,7 @@ describe('GetTagHistoryUseCase', () => {
       insert: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
-    } as unknown as TagRepositoryPort;
+    } as unknown as SupabaseTagRepository;
     useCase = new GetTagHistoryUseCase(repo, {
       info: jest.fn(),
       debug: jest.fn(),

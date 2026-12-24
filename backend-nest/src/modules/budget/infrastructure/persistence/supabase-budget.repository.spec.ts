@@ -3,12 +3,15 @@ import { Buffer } from 'node:buffer';
 import { SupabaseBudgetRepository } from './supabase-budget.repository';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { BudgetLineRow, TransactionRow } from '../../domain/budget.entity';
+import type {
+  BudgetLineRow,
+  TransactionRow,
+  MaterializedBudgetPeriod,
+} from '../../domain/budget.entity';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
-import type { EncryptionPort } from '@modules/encryption/encryption.tokens';
+import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { MaterializedBudgetPeriod } from '../../domain/ports/savings-goal-horizon.port';
 import { POSTGREST_PAGE_SIZE } from '@common/utils/postgrest-pagination';
 import { isClosedMonth } from '../../domain/drift-history';
 
@@ -993,7 +996,7 @@ describe('SupabaseBudgetRepository fetchBudgetData ordering', () => {
   });
 });
 
-describe('SupabaseBudgetRepository toBudgetLineDecrypted', () => {
+describe('SupabaseBudgetRepository toBudgetLine', () => {
   it('maps spread_group_id (snake) to spreadGroupId (camel) when set', async () => {
     const provider = fetchBudgetDataProvider({
       ...budgetLineRow,
@@ -1051,7 +1054,7 @@ describe('SupabaseBudgetRepository toBudgetLineDecrypted', () => {
   });
 });
 
-describe('SupabaseBudgetRepository toTransactionDecrypted (PUL-329)', () => {
+describe('SupabaseBudgetRepository toTransaction (PUL-329)', () => {
   const transactionRow: TransactionRow = {
     id: 'tx-1',
     import_fingerprint: null,

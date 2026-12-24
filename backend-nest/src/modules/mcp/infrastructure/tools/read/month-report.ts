@@ -1,10 +1,8 @@
 import { BudgetFormulas } from 'pulpe-shared';
-import type {
-  BudgetLineDecrypted,
-  BudgetWithDetails,
-  TransactionDecrypted,
-} from '@modules/budget/domain/budget.entity';
+import type { BudgetWithDetails } from '@modules/budget/domain/budget.entity';
 import type { Tag } from '@modules/tag/domain/tag.entity';
+import type { Transaction } from '@modules/transaction/domain/transaction.entity';
+import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
 
 export const KIND_LABEL = {
   income: 'Revenu',
@@ -50,15 +48,15 @@ export function renderMonth(
   // through `checkedAt` (the server refuses to check it). Same rule as web
   // `budget-item-data-builder.ts` (`isPointed`) and iOS `BudgetLine.isPointed`.
   const isPointed = (
-    l: BudgetLineDecrypted,
-    movements: readonly TransactionDecrypted[],
+    l: BudgetLine,
+    movements: readonly Transaction[],
   ): boolean =>
     l.sourceSavingsGoalId
       ? BudgetFormulas.calculateConsumption(l, [...movements]).available <= 0
       : !!l.checkedAt;
   const renderLists = (
-    sectionLines: readonly BudgetLineDecrypted[],
-    sectionTransactions: readonly TransactionDecrypted[],
+    sectionLines: readonly BudgetLine[],
+    sectionTransactions: readonly Transaction[],
   ) => ({
     lines: sectionLines.map(
       (l) =>

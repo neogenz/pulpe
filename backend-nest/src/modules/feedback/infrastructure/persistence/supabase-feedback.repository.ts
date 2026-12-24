@@ -3,10 +3,9 @@ import type { FeedbackCreate } from 'pulpe-shared';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
-import type { FeedbackRepositoryPort } from '../../domain/ports/feedback-repository.port';
 
 @Injectable()
-export class SupabaseFeedbackRepository implements FeedbackRepositoryPort {
+export class SupabaseFeedbackRepository {
   constructor(
     private readonly authenticatedProvider: AuthenticatedSupabaseProvider,
   ) {}

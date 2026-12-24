@@ -3,15 +3,12 @@ import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import { SupabaseService } from '@modules/supabase/supabase.service';
-import type {
-  NewSuggestion,
-  SuggestionRepositoryPort,
-} from '../../domain/ports/suggestion-repository.port';
+import type { NewSuggestion } from '../../domain/suggestion.entity';
 
 // Clients may only insert their own rows: counting and writing the ticket
 // number go through the service role.
 @Injectable()
-export class SupabaseSuggestionRepository implements SuggestionRepositoryPort {
+export class SupabaseSuggestionRepository {
   constructor(
     private readonly authenticatedProvider: AuthenticatedSupabaseProvider,
     private readonly supabaseService: SupabaseService,

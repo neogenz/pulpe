@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, mock, setSystemTime } from 'bun:test';
-import type { BudgetMonthReadPort } from '@modules/budget/domain/ports/budget-month-read.port';
-import type { TagReadPort } from '@modules/tag/domain/ports/tag-read.port';
+import { doubleOf } from '@/test/test-mocks';
+import type { ReadBudgetMonthUseCase } from '@modules/budget/application/read-budget-month.use-case';
+import type { ReadTagsInProcessUseCase } from '@modules/tag/application/read-tags-in-process.use-case';
 import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import { GetCurrentMonthTool } from './get-current-month.tool';
 
@@ -23,14 +24,14 @@ describe('GetCurrentMonthTool business timezone', () => {
         readMonth: mock(async () => null),
         budgetExists: async () => false,
         listMonths: async () => [],
-      } satisfies BudgetMonthReadPort;
-      const tags = { list: async () => [] } satisfies TagReadPort;
+      };
+      const tags = doubleOf<ReadTagsInProcessUseCase>({ list: async () => [] });
       const session = {
         user: { payDayOfMonth },
       } as unknown as AuthenticatedSupabaseProvider;
 
       const result = await new GetCurrentMonthTool(
-        budgets,
+        doubleOf<ReadBudgetMonthUseCase>(budgets),
         tags,
         session,
       ).execute();

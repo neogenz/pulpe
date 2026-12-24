@@ -4,9 +4,9 @@ import { Test } from '@nestjs/testing';
 import { Buffer } from 'node:buffer';
 import { API_ERROR_CODES } from 'pulpe-shared';
 import { PostponeTransactionUseCase } from './postpone-transaction.use-case';
-import { TRANSACTION_REPOSITORY } from '../domain/ports/transaction-repository.port';
-import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
-import { BUDGET_PERIOD_LOOKUP_PORT } from '@modules/budget/domain/ports/budget-period-lookup.port';
+import { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
+import { ResolveNextMonthBudgetUseCase } from '@modules/budget/application/resolve-next-month-budget.use-case';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { BusinessException } from '@common/exceptions/business.exception';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { Transaction } from '../domain/transaction.entity';
@@ -78,9 +78,9 @@ describe('PostponeTransactionUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         PostponeTransactionUseCase,
-        { provide: TRANSACTION_REPOSITORY, useValue: mockRepo },
-        { provide: BUDGET_PERIOD_LOOKUP_PORT, useValue: mockLookup },
-        { provide: BUDGET_RECALCULATION_PORT, useValue: mockRecalc },
+        { provide: SupabaseTransactionRepository, useValue: mockRepo },
+        { provide: ResolveNextMonthBudgetUseCase, useValue: mockLookup },
+        { provide: RecalculateBudgetBalancesUseCase, useValue: mockRecalc },
         {
           provide: getLoggerToken(PostponeTransactionUseCase.name),
           useValue: {

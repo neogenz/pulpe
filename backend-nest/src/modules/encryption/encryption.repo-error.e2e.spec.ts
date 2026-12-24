@@ -24,7 +24,7 @@ import { AesGcmCryptoService } from './infrastructure/crypto/aes-gcm.crypto-serv
 import { SupabaseEncryptionKeyRepository } from './infrastructure/persistence/supabase-encryption-key.repository';
 import { SupabaseService } from '@modules/supabase/supabase.service';
 import { ENCRYPTION_KEY_REPOSITORY } from './domain/ports/encryption-key-repository.port';
-import { REVOKE_AGENT_CONNECTIONS_PORT } from '@modules/mcp/domain/ports/revoke-agent-connections.port';
+import { RevokeConnectionUseCase } from '@modules/mcp/application/revoke-connection.use-case';
 import { GlobalExceptionFilter } from '@common/filters/global-exception.filter';
 import { AuthGuard } from '@common/guards/auth.guard';
 
@@ -164,7 +164,7 @@ async function bootstrapApp(
       // PIN change and recovery cut the agent connections; this suite asserts
       // the repository error contract, not that revocation.
       {
-        provide: REVOKE_AGENT_CONNECTIONS_PORT,
+        provide: RevokeConnectionUseCase,
         useValue: { revokeAll: async () => undefined },
       },
       { provide: SupabaseService, useValue: supabaseServiceMock },

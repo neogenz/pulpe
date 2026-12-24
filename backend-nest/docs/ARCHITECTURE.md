@@ -1,6 +1,6 @@
 # Backend Architecture
 
-The backend follows a 3-layer Clean Architecture per module: `domain`, `application`, `infrastructure`. The dependency rule flows in one direction only: `infrastructure -> application -> domain`. The why behind every decision lives in [ADRs](../../docs/adr/README.md).
+The backend follows a 3-layer Clean Architecture per module: `domain`, `application`, `infrastructure`. `domain` imports no other layer, and `application` never imports an entry point. The why behind every decision lives in [ADRs](../../docs/adr/README.md).
 
 ## Layers at a glance
 
@@ -15,18 +15,18 @@ The backend follows a 3-layer Clean Architecture per module: `domain`, `applicat
 ┌──────────────────────────────────────────────────────────┐
 │                  application/                             │
 │  *.use-case.ts — @Injectable, single execute()            │
-│  (NestJS allowed; no Supabase, no zod)                    │
+│  (NestJS and repository classes; no Supabase client)      │
 └───────────────────────────┬──────────────────────────────┘
                             │ depends on
                             ▼
 ┌──────────────────────────────────────────────────────────┐
 │                  domain/                                  │
-│  entity types, invariants, formulas, port interfaces      │
+│  entity types, invariants, formulas                       │
 │  (pure TS — no NestJS, no Supabase, no zod)               │
 └──────────────────────────────────────────────────────────┘
 ```
 
-Cross-module: modules talk to each other only through ports + Symbol tokens, never via direct service imports. See [ADR-0002](../../docs/adr/0002-cross-module-via-ports-and-tokens.md).
+Cross-module: a module's front door is its use cases, its domain types and the services at its root (`currency.service`, `supabase.service`, `authenticated-supabase.provider`). Another module imports and calls them directly. Its `infrastructure/` is private, except the repositories listed in `.dependency-cruiser.cjs`. See [ADR-0020](../../docs/adr/0020-class-as-injection-token.md).
 
 ## Folder layout per module
 
@@ -35,10 +35,7 @@ backend-nest/src/modules/<domain>/
 ├── domain/
 │   ├── <domain>.entity.ts              # Explicit decrypted domain interfaces
 │   ├── <domain>.invariants.ts          # Pure validation, throws BusinessException
-│   ├── <domain>.formulas.ts            # Pure domain logic (optional)
-│   └── ports/
-│       ├── <domain>-repository.port.ts # Symbol token + interface
-│       └── <other>.port.ts
+│   └── <domain>.formulas.ts            # Pure domain logic (optional)
 ├── application/
 │   └── *.use-case.ts                   # @Injectable, single execute()
 ├── infrastructure/
@@ -57,13 +54,13 @@ backend-nest/src/modules/<domain>/
 
 | Layer | Owns | May import | Must NOT import |
 |-------|------|-----------|-----------------|
-| `domain/` | Entities, invariants, ports | `pulpe-shared`, `src/types/`, `src/common/exceptions`, `src/common/constants` | `@nestjs/*`, `@supabase/*`, `zod`, sibling layers |
-| `application/` | Use cases | `domain/`, `src/common/`, ports of OTHER modules | own `infrastructure/`, other modules' `infrastructure/` |
-| `infrastructure/` | Controllers, repositories, mappers, RPC Zod schemas | All layers + frameworks | n/a |
+| `domain/` | Entities, invariants, formulas | `pulpe-shared`, `src/types/`, `src/common/exceptions`, `src/common/constants`, types of another module's `domain/` | `@nestjs/*`, `@supabase/*`, `zod`, sibling layers |
+| `application/` | Use cases | `domain/`, `src/common/`, the repositories and adapters of its module, use cases and root services of other modules | `infrastructure/http`, `mappers`, `tools`, `scheduler` |
+| `infrastructure/` | Controllers, repositories, mappers, RPC Zod schemas | All layers + frameworks | `infrastructure/` of another module, except the listed repositories |
 
-The single permanent exception: `encryption/application/*` may import `encryption/infrastructure/crypto/*`. Reason: the encryption module IS the crypto layer; primitives are intentionally not on the public `ENCRYPTION_PORT`. See [ADR-0008](../../docs/adr/0008-encryption-service-decomposition.md).
+`dependency-cruiser` enforces it (`bun run lint:arch`, in `quality`, the commit hook and CI), import cycles included. `src/test/dependency-rules.spec.ts` proves that each rule refuses what it must: extend it with the rule you add. ESLint only bans the frameworks from `domain/`.
 
-Enforcement is double: ESLint `boundaries` (fast, IDE) and `dependency-cruiser` (transitive, CI). See [ADR-0009](../../docs/adr/0009-dependency-cruiser-and-eslint-boundaries.md).
+The encryption module is stricter: everything outside it goes through `ENCRYPTION_PORT`, which hides the wrap, unwrap and recovery primitives. See [ADR-0008](../../docs/adr/0008-encryption-service-decomposition.md).
 
 ## Use case pattern
 
@@ -73,10 +70,8 @@ One `@Injectable` class per file, with a single `execute()` method. See [ADR-000
 @Injectable()
 export class CreateBudgetLineUseCase {
   constructor(
-    @Inject(BUDGET_LINE_REPOSITORY)
-    private readonly repo: BudgetLineRepositoryPort,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
+    private readonly repo: SupabaseBudgetLineRepository,
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
     @InjectPinoLogger(CreateBudgetLineUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -93,35 +88,26 @@ export class CreateBudgetLineUseCase {
 
 Use cases work with plain numbers; repositories own the encryption boundary. See [ADR-0004](../../docs/adr/0004-repos-return-decrypted-entities.md).
 
-## Port + token pattern
+## Injection
 
-```typescript
-// domain/ports/budget-line-repository.port.ts
-export const BUDGET_LINE_REPOSITORY = Symbol('BUDGET_LINE_REPOSITORY');
+A class is injected by its own type, as above: no Symbol token, no interface for a class with one implementation. Import it as a value, because NestJS reads the parameter type at start and `import type` erases it.
 
-export interface BudgetLineRepositoryPort {
-  findById(id: string): Promise<BudgetLine>;
-  insert(input: BudgetLineCreateInput): Promise<BudgetLine>;
-  update(id: string, patch: BudgetLineUpdatePatch): Promise<BudgetLine>;
-  delete(id: string): Promise<void>;
-}
-```
+- A consumer that must see less than the class offers types the parameter with `Pick<Class, 'method'>` and adds `@Inject(Class)`.
+- A token stays only to hide something (`ENCRYPTION_PORT`, `ENCRYPTION_KEY_REPOSITORY`, `OAUTH_AUTHORIZATION_PORT`) or when there is no class to name (`CLOCK` is a function, `MCP_TOOLS` and `STATEMENT_PARSERS` are lists). Those interfaces live in `domain/ports/`.
+- In a spec, `doubleOf<Class>({ ... })` from `@/test/test-mocks` types a double of a class with private members.
 
-The Supabase implementation lives in `infrastructure/persistence/supabase-<domain>.repository.ts`, injects `AuthenticatedSupabaseProvider` + `ENCRYPTION_PORT`, decrypts on read, encrypts on write — use cases never see ciphertext.
+A repository lives in `infrastructure/persistence/supabase-<domain>.repository.ts`, injects `AuthenticatedSupabaseProvider` + `ENCRYPTION_PORT`, decrypts on read, encrypts on write — use cases never see ciphertext.
 
 ## Module registration
 
-`@InjectPinoLogger(X.name)` is all it takes: `nestjs-pino` registers the provider itself, so modules declare nothing.
+`@InjectPinoLogger(X.name)` is all it takes: `nestjs-pino` registers the provider itself, so modules declare nothing. `SupabaseModule` and `EncryptionModule` are global, imported once in `AppModule`: a feature module never imports them.
 
 ```typescript
 @Module({
-  imports: [ClsModule],
-  providers: [
-    CreateBudgetLineUseCase,
-    { provide: BUDGET_LINE_REPOSITORY, useClass: SupabaseBudgetLineRepository },
-  ],
+  imports: [BudgetModule],
+  providers: [CreateBudgetLineUseCase, SupabaseBudgetLineRepository],
   controllers: [BudgetLineController],
-  exports: [BUDGET_LINE_REPOSITORY],
+  exports: [CreateBudgetLineUseCase],
 })
 export class BudgetLineModule {}
 ```
@@ -132,13 +118,12 @@ The authenticated Supabase client is read lazily from CLS by `AuthenticatedSupab
 
 1. Create the folder structure above. Mirror an existing module like `backend-nest/src/modules/budget-line/`.
 2. Define entities + invariants in `domain/` (pure TS, no framework imports).
-3. Define repository port + Symbol token in `domain/ports/`.
-4. Implement the repository in `infrastructure/persistence/`. If it touches encrypted columns, inject `ENCRYPTION_PORT` and decrypt before returning entities.
-5. Write use cases in `application/` (one verb per file, single `execute()`). Throw `BusinessException` with `ERROR_DEFINITIONS` on invariant failures. See [ADR-0005](../../docs/adr/0005-error-handling-business-exception.md).
-6. Add controller(s) in `infrastructure/http/`. Use `createZodDto()` from shared schemas for request DTOs. Map entities to API DTOs with mappers in `infrastructure/mappers/`.
-7. If a controller calls an RPC with JSONB ciphertexts, add a strict Zod schema in `infrastructure/persistence/schemas/`. See [ADR-0007](../../docs/adr/0007-zod-rpc-payload-schemas.md).
-8. Wire the module: import `ClsModule`, register use cases, repository binding, export ports that other modules need.
-9. Run `bun run quality` and `bun run lint:arch`. Both must pass.
+3. Write the repository in `infrastructure/persistence/`. If it touches encrypted columns, inject `ENCRYPTION_PORT` and decrypt before returning entities.
+4. Write use cases in `application/` (one verb per file, single `execute()`). Throw `BusinessException` with `ERROR_DEFINITIONS` on invariant failures. See [ADR-0005](../../docs/adr/0005-error-handling-business-exception.md).
+5. Add controller(s) in `infrastructure/http/`. Use `createZodDto()` from shared schemas for request DTOs. Map entities to API DTOs with mappers in `infrastructure/mappers/`.
+6. If a controller calls an RPC with JSONB ciphertexts, add a strict Zod schema in `infrastructure/persistence/schemas/`. See [ADR-0007](../../docs/adr/0007-zod-rpc-payload-schemas.md).
+7. Wire the module: list the use cases, the repository and the mappers in `providers`, and in `exports` the use cases other modules call.
+8. Run `bun run quality` (it includes `lint:arch`).
 
 ## Common layer
 

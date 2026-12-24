@@ -1,19 +1,13 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { BudgetFormulas } from 'pulpe-shared';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
-import {
-  BUDGET_REPOSITORY,
-  type BudgetRepositoryPort,
-} from '../domain/ports/budget-repository.port';
-import type {
-  BudgetMonthReadPort,
-  BudgetMonthSummary,
-} from '../domain/ports/budget-month-read.port';
+import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import type {
   BudgetWithDetails,
   SparseBudgetItem,
+  BudgetMonthSummary,
 } from '../domain/budget.entity';
 import { FindBudgetWithDetailsUseCase } from './find-budget-with-details.use-case';
 import { FindAllSparseBudgetsUseCase } from './find-all-sparse-budgets.use-case';
@@ -24,15 +18,15 @@ const SUMMARY_FIELDS =
 
 /** Period → budget, for in-process consumers that have no HTTP params. */
 @Injectable()
-export class ReadBudgetMonthUseCase implements BudgetMonthReadPort {
+export class ReadBudgetMonthUseCase {
   constructor(
-    @Inject(BUDGET_REPOSITORY)
-    private readonly repo: BudgetRepositoryPort,
+    private readonly repo: SupabaseBudgetRepository,
     private readonly findWithDetails: FindBudgetWithDetailsUseCase,
     private readonly findAllSparse: FindAllSparseBudgetsUseCase,
     private readonly session: AuthenticatedSupabaseProvider,
   ) {}
 
+  /** `null` when the user has no budget for that period. */
   async readMonth(
     month: number,
     year: number,
@@ -42,6 +36,7 @@ export class ReadBudgetMonthUseCase implements BudgetMonthReadPort {
     return this.findWithDetails.execute(budgetId, this.session.user);
   }
 
+  /** `false` when the id is not one of the user's budgets. */
   async budgetExists(id: string): Promise<boolean> {
     try {
       await this.repo.fetchBudgetById(id, this.session.user.id);
@@ -56,6 +51,7 @@ export class ReadBudgetMonthUseCase implements BudgetMonthReadPort {
     }
   }
 
+  /** Newest months first, totals included. */
   async listMonths(limit: number): Promise<BudgetMonthSummary[]> {
     const items = await this.findAllSparse.execute(this.session.user, {
       fields: SUMMARY_FIELDS,

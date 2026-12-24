@@ -1,18 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type {
-  BudgetTemplateReadPort,
+  BudgetTemplate,
   TemplateDetails,
-} from '../domain/ports/budget-template-read.port';
-import type { BudgetTemplate } from '../domain/budget-template.entity';
+} from '../domain/budget-template.entity';
 import { FindAllTemplatesUseCase } from './find-all-templates.use-case';
 import { FindTemplateUseCase } from './find-template.use-case';
 import { FindTemplateLinesUseCase } from './find-template-lines.use-case';
 import { CheckTemplateUsageUseCase } from './check-template-usage.use-case';
 
-/** Month models, for in-process consumers that have no HTTP params. */
+/**
+ * Month models, for in-process consumers that have no HTTP params. `get` rejects
+ * with `TEMPLATE_NOT_FOUND` on an unknown or foreign id.
+ */
 @Injectable()
-export class ReadTemplatesInProcessUseCase implements BudgetTemplateReadPort {
+export class ReadTemplatesInProcessUseCase {
   constructor(
     private readonly findAll: FindAllTemplatesUseCase,
     private readonly findTemplate: FindTemplateUseCase,

@@ -1,9 +1,6 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import {
-  BUDGET_TEMPLATE_WRITE_PORT,
-  type BudgetTemplateWritePort,
-} from '@modules/budget-template/domain/ports/budget-template-write.port';
+import { WriteTemplatesInProcessUseCase } from '@modules/budget-template/application/write-templates-in-process.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 import { askUser } from './elicitation';
 
@@ -36,10 +33,7 @@ export class UpdateTemplateTool implements McpTool<Args> {
   };
   readonly inputSchema = inputSchema;
 
-  constructor(
-    @Inject(BUDGET_TEMPLATE_WRITE_PORT)
-    private readonly templates: BudgetTemplateWritePort,
-  ) {}
+  constructor(private readonly templates: WriteTemplatesInProcessUseCase) {}
 
   async execute(args: Args): Promise<McpToolResult> {
     const { templateId, name, description, isDefault } = args;

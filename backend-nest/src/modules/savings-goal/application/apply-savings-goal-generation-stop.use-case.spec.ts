@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { ApplySavingsGoalGenerationStopUseCase } from './apply-savings-goal-generation-stop.use-case';
-import { SAVINGS_GOAL_REPOSITORY } from '../domain/ports/savings-goal-repository.port';
 
 const mockUser: AuthenticatedUser = {
   id: 'user-1',
@@ -37,8 +37,11 @@ describe('ApplySavingsGoalGenerationStopUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         ApplySavingsGoalGenerationStopUseCase,
-        { provide: SAVINGS_GOAL_REPOSITORY, useValue: repo },
-        { provide: BUDGET_RECALCULATION_PORT, useValue: budgetRecalculation },
+        { provide: SupabaseSavingsGoalRepository, useValue: repo },
+        {
+          provide: RecalculateBudgetBalancesUseCase,
+          useValue: budgetRecalculation,
+        },
         {
           provide: getLoggerToken(ApplySavingsGoalGenerationStopUseCase.name),
           useValue: {

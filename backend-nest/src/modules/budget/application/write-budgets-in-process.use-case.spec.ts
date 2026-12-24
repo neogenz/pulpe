@@ -4,7 +4,7 @@ import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
-import type { BudgetRepositoryPort } from '../domain/ports/budget-repository.port';
+import type { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import type { Budget } from '../domain/budget.entity';
 import type { CreateBudgetUseCase } from './create-budget.use-case';
 import type { RemoveBudgetUseCase } from './remove-budget.use-case';
@@ -45,7 +45,7 @@ describe('WriteBudgetsInProcessUseCase', () => {
       createBudget as unknown as CreateBudgetUseCase,
       removeBudget as unknown as RemoveBudgetUseCase,
       getDeletionImpact as unknown as GetBudgetDeletionImpactUseCase,
-      repo as unknown as BudgetRepositoryPort,
+      repo as unknown as SupabaseBudgetRepository,
       { user } as unknown as AuthenticatedSupabaseProvider,
     );
   });

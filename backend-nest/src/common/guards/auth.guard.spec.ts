@@ -18,7 +18,7 @@ import {
   MOCK_USER_ID,
   MockSupabaseClient,
 } from '../../test/test-mocks';
-import { ENCRYPTION_PORT } from '@modules/encryption/encryption.tokens';
+import { ENCRYPTION_PORT } from '@modules/encryption/domain/ports/encryption.port';
 import { SKIP_CLIENT_KEY } from '@common/decorators/skip-client-key.decorator';
 import { ALLOW_VAULT_BOOTSTRAP } from '@common/decorators/allow-vault-bootstrap.decorator';
 

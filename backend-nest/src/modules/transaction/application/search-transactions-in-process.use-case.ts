@@ -1,23 +1,17 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { TransactionSearchQuery } from 'pulpe-shared';
-import {
-  USER_REPOSITORY,
-  type UserRepositoryPort,
-} from '@modules/user/domain/ports/user-repository.port';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
+import type { SearchedMovement } from '../domain/transaction.entity';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
-import type {
-  SearchedMovement,
-  TransactionSearchPort,
-} from '../domain/ports/transaction-search.port';
 import { SearchTransactionsUseCase } from './search-transactions.use-case';
 
 /** Search, for in-process consumers that have no HTTP request to carry the user. */
 @Injectable()
-export class SearchTransactionsInProcessUseCase implements TransactionSearchPort {
+export class SearchTransactionsInProcessUseCase {
   constructor(
     private readonly searchTransactions: SearchTransactionsUseCase,
     private readonly session: AuthenticatedSupabaseProvider,
-    @Inject(USER_REPOSITORY) private readonly userRepo: UserRepositoryPort,
+    private readonly userRepo: SupabaseUserRepository,
   ) {}
 
   async search(query: TransactionSearchQuery): Promise<SearchedMovement[]> {

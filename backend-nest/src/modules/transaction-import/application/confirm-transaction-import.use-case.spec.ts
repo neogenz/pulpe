@@ -1,14 +1,15 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
+import { doubleOf } from '@/test/test-mocks';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { BudgetRecalculationPort } from '@modules/budget/domain/ports/budget-recalculation.port';
-import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
+import type { SupabaseTransactionImportRepository } from '../infrastructure/persistence/supabase-transaction-import.repository';
+import type { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
+import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { InfoLogger } from '@common/logger';
 import { Camt053Parser } from '../infrastructure/parsers/camt053.parser';
-import type { TransactionImportRepositoryPort } from '../domain/ports/transaction-import-repository.port';
 import type {
   AttachableLine,
   PlannedImport,
@@ -92,7 +93,7 @@ function setup(
         inserted.push([...planned]);
       },
     ),
-  } satisfies TransactionImportRepositoryPort;
+  };
   const users = {
     findSettings: mock(async () => ({
       payDayOfMonth: null,
@@ -100,12 +101,13 @@ function setup(
       showCurrencySelector: false,
     })),
     findDefaultAccountId: mock(async () => options.defaultAccountId ?? null),
-  } as unknown as UserRepositoryPort;
+  } as unknown as SupabaseUserRepository;
   const recalculation = { recalculate: mock(async () => {}) };
 
+  const repository = doubleOf<SupabaseTransactionImportRepository>(repo);
   const analyzer = new TransactionImportAnalyzer(
     [new Camt053Parser()],
-    repo,
+    repository,
     users,
     logger,
   );
@@ -116,8 +118,8 @@ function setup(
     preview: new PreviewTransactionImportUseCase(analyzer),
     confirm: new ConfirmTransactionImportUseCase(
       analyzer,
-      repo,
-      recalculation as BudgetRecalculationPort,
+      repository,
+      doubleOf<RecalculateBudgetBalancesUseCase>(recalculation),
       users,
       logger,
     ),

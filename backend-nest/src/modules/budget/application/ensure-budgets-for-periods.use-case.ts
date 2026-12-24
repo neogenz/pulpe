@@ -1,22 +1,23 @@
 import type { BudgetPeriod } from 'pulpe-shared';
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
-import {
-  BUDGET_REPOSITORY,
-  type BudgetRepositoryPort,
-} from '../domain/ports/budget-repository.port';
-import type {
-  BudgetProvisioningPort,
-  EnsureBudgetsResult,
-} from '../domain/ports/budget-provisioning.port';
-import type { Budget } from '../domain/budget.entity';
+import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
+import type { Budget, EnsureBudgetsResult } from '../domain/budget.entity';
 
+/**
+ * Resolves a budget for each requested period, creating the missing ones from
+ * the user's default template (PUL-17 Lot A).
+ *
+ * All missing periods are created in one transaction (an existing period is
+ * reused, never duplicated), kept OUTSIDE the spread fan-out's one so a fan-out
+ * rollback never discards already-created budgets. When `templateId` is null the
+ * missing periods land in `skippedMonths` and receive no budget.
+ */
 @Injectable()
-export class EnsureBudgetsForPeriodsUseCase implements BudgetProvisioningPort {
+export class EnsureBudgetsForPeriodsUseCase {
   constructor(
-    @Inject(BUDGET_REPOSITORY)
-    private readonly repo: BudgetRepositoryPort,
+    private readonly repo: SupabaseBudgetRepository,
     @InjectPinoLogger(EnsureBudgetsForPeriodsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}

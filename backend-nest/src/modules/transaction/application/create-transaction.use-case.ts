@@ -1,14 +1,14 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { type TransactionCreate, type TransactionKind } from 'pulpe-shared';
 import { CurrencyService } from '@modules/currency/currency.service';
-import {
-  BUDGET_RECALCULATION_PORT,
-  recalculateAfterCommit,
-  type BudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
+import { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { SavingsGoalWithdrawalPolicyService } from '@modules/savings-goal/application/savings-goal-withdrawal-policy.service';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
+import { recalculateAfterCommit } from '@modules/budget/application/recalculate-after-commit';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { accountIdForCreate } from '@common/utils/asset-link';
@@ -16,18 +16,6 @@ import {
   assertAccountChoice,
   assertCounterpartChoice,
 } from '@common/utils/side-accounts';
-import {
-  USER_REPOSITORY,
-  type UserRepositoryPort,
-} from '@modules/user/domain/ports/user-repository.port';
-import {
-  SAVINGS_GOAL_WITHDRAWAL_POLICY,
-  type SavingsGoalWithdrawalPolicyPort,
-} from '@modules/savings-goal/domain/ports/savings-goal-withdrawal-policy.port';
-import {
-  TRANSACTION_REPOSITORY,
-  type TransactionRepositoryPort,
-} from '../domain/ports/transaction-repository.port';
 import { TransactionInvariants } from '../domain/transaction.invariants';
 import type {
   BudgetLineForAllocation,
@@ -38,15 +26,11 @@ import type {
 @Injectable()
 export class CreateTransactionUseCase {
   constructor(
-    @Inject(TRANSACTION_REPOSITORY)
-    private readonly repo: TransactionRepositoryPort,
+    private readonly repo: SupabaseTransactionRepository,
     private readonly currencyService: CurrencyService,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
-    @Inject(SAVINGS_GOAL_WITHDRAWAL_POLICY)
-    private readonly withdrawalPolicy: SavingsGoalWithdrawalPolicyPort,
-    @Inject(USER_REPOSITORY)
-    private readonly userRepo: UserRepositoryPort,
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
+    private readonly withdrawalPolicy: SavingsGoalWithdrawalPolicyService,
+    private readonly userRepo: SupabaseUserRepository,
     @InjectPinoLogger(CreateTransactionUseCase.name)
     private readonly logger: InfoLogger,
   ) {}

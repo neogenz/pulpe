@@ -7,12 +7,6 @@ import { BudgetLineController } from './infrastructure/http/budget-line.controll
 import { SupabaseBudgetLineRepository } from './infrastructure/persistence/supabase-budget-line.repository';
 import { SupabaseBudgetLineSpreadReader } from './infrastructure/persistence/supabase-budget-line-spread.reader';
 import { BudgetLineMapper } from './infrastructure/mappers/budget-line.mapper';
-import { BUDGET_LINE_REPOSITORY } from './domain/ports/budget-line-repository.port';
-import { BUDGET_LINE_SPREAD_PORT } from './domain/ports/budget-line-spread.port';
-import {
-  BUDGET_LINE_CHECK_TRANSACTIONS_PORT,
-  BUDGET_LINE_SPREAD_OCCURRENCES_PORT,
-} from './domain/ports/budget-line-allocation.port';
 import { FindBudgetLineUseCase } from './application/find-budget-line.use-case';
 import { CreateBudgetLineUseCase } from './application/create-budget-line.use-case';
 import { CreateBudgetLineSpreadUseCase } from './application/create-budget-line-spread.use-case';
@@ -27,7 +21,6 @@ import { ToggleBudgetLineCheckUseCase } from './application/toggle-budget-line-c
 import { CheckTransactionsUseCase } from './application/check-transactions.use-case';
 import { PostponeBudgetLineUseCase } from './application/postpone-budget-line.use-case';
 import { WriteBudgetLinesInProcessUseCase } from './application/write-budget-lines-in-process.use-case';
-import { BUDGET_LINE_WRITE_PORT } from './domain/ports/budget-line-write.port';
 
 @Module({
   imports: [BudgetModule, BudgetTemplateModule, CurrencyModule, UserModule],
@@ -48,30 +41,14 @@ import { BUDGET_LINE_WRITE_PORT } from './domain/ports/budget-line-write.port';
     PostponeBudgetLineUseCase,
     WriteBudgetLinesInProcessUseCase,
     SupabaseBudgetLineSpreadReader,
-    { provide: BUDGET_LINE_REPOSITORY, useClass: SupabaseBudgetLineRepository },
-    {
-      provide: BUDGET_LINE_SPREAD_PORT,
-      useExisting: CreateBudgetLineSpreadUseCase,
-    },
-    {
-      provide: BUDGET_LINE_SPREAD_OCCURRENCES_PORT,
-      useExisting: FindBudgetLinesBySpreadGroupUseCase,
-    },
-    {
-      provide: BUDGET_LINE_CHECK_TRANSACTIONS_PORT,
-      useExisting: CheckTransactionsUseCase,
-    },
-    {
-      provide: BUDGET_LINE_WRITE_PORT,
-      useExisting: WriteBudgetLinesInProcessUseCase,
-    },
+    SupabaseBudgetLineRepository,
     BudgetLineMapper,
   ],
   exports: [
-    BUDGET_LINE_SPREAD_PORT,
-    BUDGET_LINE_SPREAD_OCCURRENCES_PORT,
-    BUDGET_LINE_CHECK_TRANSACTIONS_PORT,
-    BUDGET_LINE_WRITE_PORT,
+    CreateBudgetLineSpreadUseCase,
+    FindBudgetLinesBySpreadGroupUseCase,
+    CheckTransactionsUseCase,
+    WriteBudgetLinesInProcessUseCase,
   ],
 })
 export class BudgetLineModule {}

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
@@ -11,34 +11,18 @@ import {
   assertAccountChoice,
   assertCounterpartChoice,
 } from '@common/utils/side-accounts';
-import {
-  USER_REPOSITORY,
-  type UserRepositoryPort,
-} from '@modules/user/domain/ports/user-repository.port';
-import { type BudgetLineSpreadCreate, type BudgetPeriod } from 'pulpe-shared';
-import {
-  BUDGET_RECALCULATION_PORT,
-  recalculateAfterCommit,
-  type BudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
-import {
-  BUDGET_PROVISIONING_PORT,
-  type BudgetProvisioningPort,
-  type EnsureBudgetsResult,
-} from '@modules/budget/domain/ports/budget-provisioning.port';
-import {
-  BUDGET_TEMPLATE_REPOSITORY,
-  type BudgetTemplateRepositoryPort,
-} from '@modules/budget-template/domain/ports/budget-template-repository.port';
-import {
-  BUDGET_LINE_REPOSITORY,
-  type BudgetLineRepositoryPort,
-} from '../domain/ports/budget-line-repository.port';
 import type {
-  BudgetLineSpreadPort,
   SpreadFanOutInput,
   SpreadFanOutResult,
-} from '../domain/ports/budget-line-spread.port';
+} from '../domain/spread-fan-out.entity';
+import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
+import { EnsureBudgetsForPeriodsUseCase } from '@modules/budget/application/ensure-budgets-for-periods.use-case';
+import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
+import { recalculateAfterCommit } from '@modules/budget/application/recalculate-after-commit';
+import type { EnsureBudgetsResult } from '@modules/budget/domain/budget.entity';
+import { type BudgetLineSpreadCreate, type BudgetPeriod } from 'pulpe-shared';
 import type {
   BudgetLine,
   BudgetLineCreateInput,
@@ -63,18 +47,17 @@ export interface CreateSpreadResult {
  * otherwise server-generated). The additive create flow BUILDS its tranches server-side
  * from the dual-mode intent (PUL-287): `perMonth` REPLICATES one amount per month
  * (`buildSpreadTranches`, tolerant), `total` DIVIDES a typed total cents-preserving
- * (`buildSpreadTranchesFromTotal`, strict). The PORT (`fanOut`/`fanOutStrict`)
- * stays mode-agnostic — the spread-from flows feed it pre-split tranches instead.
+ * (`buildSpreadTranchesFromTotal`, strict). `fanOut` and `fanOutStrict` stay
+ * mode-agnostic: their callers feed them pre-split tranches.
  *
  * Entry points share the SAME provision-and-insert core:
  * - `execute()` — the additive create flow (POST /budget-lines/spread): branches
  *   on `dto.mode`. `perMonth` tolerates months without a default template (they
  *   land in `skippedMonths`); `total` is strict — an unprovisionable month fails
  *   the whole op (Σ === typed total forbids dropping one).
- * - `fanOut()` — the reusable port (`BUDGET_LINE_SPREAD_PORT`) driving the
- *   total-preserving spread-from flows (a prévision or a free réel). The CALLER
- *   decides whether a skipped month is fatal (the Σ=T contract forbids dropping
- *   one silently).
+ * - `fanOut()` — tolerant, for the forecasts of a dated savings goal.
+ * - `fanOutStrict()` — for the spread of an existing prévision or free réel,
+ *   whose total must not lose a month.
  *
  * Atomicity boundary: budget auto-creation runs first, all missing months in one
  * transaction (idempotent, kept even on later failure); the line fan-out is a
@@ -82,18 +65,13 @@ export interface CreateSpreadResult {
  * recalculated.
  */
 @Injectable()
-export class CreateBudgetLineSpreadUseCase implements BudgetLineSpreadPort {
+export class CreateBudgetLineSpreadUseCase {
   constructor(
-    @Inject(BUDGET_LINE_REPOSITORY)
-    private readonly repo: BudgetLineRepositoryPort,
-    @Inject(BUDGET_PROVISIONING_PORT)
-    private readonly provisioning: BudgetProvisioningPort,
-    @Inject(BUDGET_TEMPLATE_REPOSITORY)
-    private readonly templateRepo: BudgetTemplateRepositoryPort,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
-    @Inject(USER_REPOSITORY)
-    private readonly userRepo: UserRepositoryPort,
+    private readonly repo: SupabaseBudgetLineRepository,
+    private readonly provisioning: EnsureBudgetsForPeriodsUseCase,
+    private readonly templateRepo: SupabaseBudgetTemplateRepository,
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
+    private readonly userRepo: SupabaseUserRepository,
     @InjectPinoLogger(CreateBudgetLineSpreadUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -169,8 +147,9 @@ export class CreateBudgetLineSpreadUseCase implements BudgetLineSpreadPort {
   }
 
   /**
-   * Tolerant fan-out: provisions, inserts, recalculates. No source to delete —
-   * the additive create flow only inserts.
+   * Tolerant fan-out: provisions, inserts, recalculates. A month with no default
+   * template lands in `skippedMonths` and receives no line, the rest persist. No
+   * source to delete: the additive flows only insert.
    */
   async fanOut(
     input: SpreadFanOutInput,

@@ -2,12 +2,13 @@ import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
-import { BUDGET_PROVISIONING_PORT } from '@modules/budget/domain/ports/budget-provisioning.port';
-import { BUDGET_TEMPLATE_REPOSITORY } from '@modules/budget-template/domain/ports/budget-template-repository.port';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
+import { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
+import { SupabaseBudgetLineRepository } from '@modules/budget-line/infrastructure/persistence/supabase-budget-line.repository';
+import { EnsureBudgetsForPeriodsUseCase } from '@modules/budget/application/ensure-budgets-for-periods.use-case';
+import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { CreateBudgetLineSpreadUseCase } from '@modules/budget-line/application/create-budget-line-spread.use-case';
-import { BUDGET_LINE_REPOSITORY } from '@modules/budget-line/domain/ports/budget-line-repository.port';
-import { BUDGET_LINE_SPREAD_PORT } from '@modules/budget-line/domain/ports/budget-line-spread.port';
 import type {
   BudgetLine,
   BudgetLineCreateInput,
@@ -16,9 +17,7 @@ import type {
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { TransactionSpreadFromTxnCreate } from 'pulpe-shared';
 import { SpreadTransactionFromTxnUseCase } from './spread-transaction-from-txn.use-case';
-import { TRANSACTION_REPOSITORY } from '../domain/ports/transaction-repository.port';
 import type { SpreadSourceTransaction } from '../domain/transaction.entity';
-import { USER_REPOSITORY } from '@modules/user/domain/ports/user-repository.port';
 
 const mockUser: AuthenticatedUser = {
   id: 'user-1',
@@ -164,22 +163,21 @@ describe('SpreadTransactionFromTxnUseCase', () => {
         CreateBudgetLineSpreadUseCase,
         // A spread takes its source's account, never the default one.
         {
-          provide: USER_REPOSITORY,
+          provide: SupabaseUserRepository,
           useValue: {
             findDefaultAccountId: jest
               .fn()
               .mockResolvedValue('99999999-9999-4999-8999-999999999999'),
           },
         },
+        { provide: SupabaseTransactionRepository, useValue: mockTxnRepo },
+        { provide: SupabaseBudgetLineRepository, useValue: mockBudgetLineRepo },
+        { provide: EnsureBudgetsForPeriodsUseCase, useValue: mockProvisioning },
         {
-          provide: BUDGET_LINE_SPREAD_PORT,
-          useExisting: CreateBudgetLineSpreadUseCase,
+          provide: SupabaseBudgetTemplateRepository,
+          useValue: mockTemplateRepo,
         },
-        { provide: TRANSACTION_REPOSITORY, useValue: mockTxnRepo },
-        { provide: BUDGET_LINE_REPOSITORY, useValue: mockBudgetLineRepo },
-        { provide: BUDGET_PROVISIONING_PORT, useValue: mockProvisioning },
-        { provide: BUDGET_TEMPLATE_REPOSITORY, useValue: mockTemplateRepo },
-        { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudget },
+        { provide: RecalculateBudgetBalancesUseCase, useValue: mockBudget },
         loggerProvider(SpreadTransactionFromTxnUseCase.name),
         loggerProvider(CreateBudgetLineSpreadUseCase.name),
       ],

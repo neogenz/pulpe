@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   allocateMonthAmountToLines,
   buildSavingsGoalTimeline,
@@ -18,19 +18,10 @@ import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import {
-  BUDGET_RECALCULATION_PORT,
-  recalculateAfterCommit,
-  type BudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
-import {
-  BUDGET_LINE_SPREAD_PORT,
-  type BudgetLineSpreadPort,
-} from '@modules/budget-line/domain/ports/budget-line-spread.port';
-import {
-  SAVINGS_GOAL_REPOSITORY,
-  type SavingsGoalRepositoryPort,
-} from '../domain/ports/savings-goal-repository.port';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { CreateBudgetLineSpreadUseCase } from '@modules/budget-line/application/create-budget-line-spread.use-case';
+import { recalculateAfterCommit } from '@modules/budget/application/recalculate-after-commit';
 import type {
   SavingsGoal,
   SavingsGoalPlanApplyResult,
@@ -70,12 +61,9 @@ interface PlanWithdrawalBalanceInput {
 @Injectable()
 export class ApplySavingsGoalPlanUseCase {
   constructor(
-    @Inject(SAVINGS_GOAL_REPOSITORY)
-    private readonly repo: SavingsGoalRepositoryPort,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
-    @Inject(BUDGET_LINE_SPREAD_PORT)
-    private readonly spread: BudgetLineSpreadPort,
+    private readonly repo: SupabaseSavingsGoalRepository,
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
+    private readonly spread: CreateBudgetLineSpreadUseCase,
     @InjectPinoLogger(ApplySavingsGoalPlanUseCase.name)
     private readonly logger: InfoLogger,
   ) {}

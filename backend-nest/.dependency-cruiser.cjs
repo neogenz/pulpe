@@ -1,71 +1,54 @@
+const SPEC = '\\.spec\\.ts$';
+
+/** The import rules between backend layers and modules. See ADR-0020. */
 module.exports = {
   forbidden: [
     {
-      name: 'no-domain-to-application',
+      name: 'domain-is-pure',
       severity: 'error',
-      from: { path: '^src/modules/[^/]+/domain' },
-      to: { path: '^src/modules/[^/]+/application' },
-    },
-    {
-      name: 'no-domain-to-infrastructure',
-      severity: 'error',
-      from: { path: '^src/modules/[^/]+/domain' },
-      to: { path: '^src/modules/[^/]+/infrastructure' },
-    },
-    {
-      name: 'no-application-to-infrastructure',
-      severity: 'error',
-      comment:
-        'Single PERMANENT carve-out: encryption/infrastructure/crypto. The encryption module IS the crypto layer; its use cases need access to AES/HKDF/wrap-unwrap primitives that are intentionally NOT exposed on the public ENCRYPTION_PORT (read-only for cross-module consumers).',
-      from: {
-        path: '^src/modules/[^/]+/application',
-        pathNot: '\\.spec\\.ts$',
-      },
+      from: { path: '^src/modules/[^/]+/domain/' },
       to: {
-        path: '^src/modules/[^/]+/infrastructure',
-        pathNot: '^src/modules/encryption/infrastructure/crypto',
+        path: [
+          '^src/modules/[^/]+/(application|infrastructure)/',
+          'node_modules/(@nestjs|@supabase|zod)/',
+        ],
       },
     },
     {
-      name: 'no-domain-to-nestjs',
+      name: 'use-cases-know-no-entry-point',
       severity: 'error',
-      from: { path: '^src/modules/[^/]+/domain' },
-      to: { path: 'node_modules/@nestjs' },
-    },
-    {
-      name: 'no-domain-to-supabase',
-      severity: 'error',
-      from: { path: '^src/modules/[^/]+/domain' },
-      to: { path: 'node_modules/@supabase' },
-    },
-    {
-      name: 'no-domain-to-zod',
-      severity: 'error',
-      from: { path: '^src/modules/[^/]+/domain' },
-      to: { path: 'node_modules/zod' },
-    },
-    {
-      name: 'no-cross-module-direct',
-      comment:
-        'Modules MUST communicate via ports/tokens, not direct application/infrastructure imports. See ADR-0002.',
-      severity: 'error',
-      from: { path: '^src/modules/([^/]+)' },
+      from: { path: '^src/modules/[^/]+/application/', pathNot: SPEC },
       to: {
-        path: '^src/modules/(?!\\1)([^/]+)/(application|infrastructure)',
-        pathNot: 'tokens|ports',
+        path: '^src/modules/[^/]+/infrastructure/(http|mappers|tools|scheduler)/',
+      },
+    },
+    {
+      name: 'other-modules-use-the-front-door',
+      comment:
+        'The use cases, the domain types and the files at the root of a module are public. Its infrastructure is not, except the repositories listed here, which other modules read.',
+      severity: 'error',
+      from: { path: '^src/modules/([^/]+)/', pathNot: SPEC },
+      to: {
+        path: '^src/modules/[^/]+/infrastructure/',
+        pathNot: [
+          '^src/modules/$1/',
+          '/supabase-(budget|budget-template|user)\\.repository\\.ts$',
+        ],
       },
     },
     {
       name: 'no-encryption-internal-leak',
       comment:
-        'CR-03 regression guard: ONLY the encryption module may import from encryption/application/* or encryption/infrastructure/*. External modules must consume ENCRYPTION_PORT via @modules/encryption/domain/ports/encryption.port. Direct imports of AesGcmCryptoService or any internal encryption file expose wrap/unwrap/recovery primitives the port intentionally hides. See ADR-0008.',
+        'Everything outside the encryption module goes through ENCRYPTION_PORT: its internal classes expose wrap, unwrap and recovery primitives that the port hides. See ADR-0008.',
       severity: 'error',
-      from: {
-        path: '^src/modules/(?!encryption/)',
-      },
-      to: {
-        path: '^src/modules/encryption/(application|infrastructure)/',
-      },
+      from: { path: '^src/(?!modules/encryption/)' },
+      to: { path: '^src/modules/encryption/(application|infrastructure)/' },
+    },
+    {
+      name: 'no-circular',
+      severity: 'error',
+      from: {},
+      to: { circular: true },
     },
   ],
   options: {

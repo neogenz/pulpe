@@ -10,3 +10,20 @@ export interface NewMcpConnection {
   /** The user's vault key, wrapped with `MCP_WRAPPING_KEY` (base64). */
   readonly wrappedClientKey: string;
 }
+
+/** An active grant between one user and one OAuth client. Key `(userId, clientId)`. */
+export interface ActiveMcpConnection {
+  readonly id: string;
+  readonly clientId: string;
+  readonly mode: McpAccessMode;
+  /** 32-byte vault key, already unwrapped. Zeroed by the caller after the request. */
+  readonly clientKey: Buffer;
+}
+
+/** What the Connections screen shows: never the key. */
+export interface McpConnectionSummary {
+  readonly id: string;
+  readonly clientName: string;
+  readonly mode: McpAccessMode;
+  readonly authorizedAt: string;
+}

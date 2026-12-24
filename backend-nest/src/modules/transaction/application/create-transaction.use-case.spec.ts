@@ -2,11 +2,11 @@ import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { CreateTransactionUseCase } from './create-transaction.use-case';
-import { TRANSACTION_REPOSITORY } from '../domain/ports/transaction-repository.port';
+import { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { SavingsGoalWithdrawalPolicyService } from '@modules/savings-goal/application/savings-goal-withdrawal-policy.service';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import { CurrencyService } from '@modules/currency/currency.service';
-import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
-import { SAVINGS_GOAL_WITHDRAWAL_POLICY } from '@modules/savings-goal/domain/ports/savings-goal-withdrawal-policy.port';
-import { USER_REPOSITORY } from '@modules/user/domain/ports/user-repository.port';
 import { BusinessException } from '@common/exceptions/business.exception';
 import type { TransactionCreate } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
@@ -105,14 +105,14 @@ describe('CreateTransactionUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         CreateTransactionUseCase,
-        { provide: TRANSACTION_REPOSITORY, useValue: mockRepo },
+        { provide: SupabaseTransactionRepository, useValue: mockRepo },
         { provide: CurrencyService, useValue: mockCurrency },
-        { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudget },
+        { provide: RecalculateBudgetBalancesUseCase, useValue: mockBudget },
         {
-          provide: SAVINGS_GOAL_WITHDRAWAL_POLICY,
+          provide: SavingsGoalWithdrawalPolicyService,
           useValue: mockWithdrawalPolicy,
         },
-        { provide: USER_REPOSITORY, useValue: mockUserRepo },
+        { provide: SupabaseUserRepository, useValue: mockUserRepo },
         {
           provide: getLoggerToken(CreateTransactionUseCase.name),
           useValue: {

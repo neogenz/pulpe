@@ -17,7 +17,6 @@ import type {
   UserProfile,
   UserSettings,
 } from '../../domain/user.entity';
-import type { UserRepositoryPort } from '../../domain/ports/user-repository.port';
 
 interface SupabaseUserMetadata {
   firstName?: string;
@@ -36,8 +35,13 @@ interface SupabaseUserShape {
   user_metadata?: SupabaseUserMetadata;
 }
 
+/**
+ * Reads, and locale writes, use the caller's JWT-scoped client and owner-only
+ * RLS. Profile, budget settings and deletion scheduling write with the service
+ * role, keyed by the authenticated user's id.
+ */
 @Injectable()
-export class SupabaseUserRepository implements UserRepositoryPort {
+export class SupabaseUserRepository {
   constructor(
     private readonly authenticatedProvider: AuthenticatedSupabaseProvider,
     private readonly supabaseService: SupabaseService,
@@ -87,6 +91,10 @@ export class SupabaseUserRepository implements UserRepositoryPort {
     return this.#toUserSettings(user.user_metadata, locale, defaultAccountId);
   }
 
+  /**
+   * The caller's default account, read from its own table without calling
+   * Supabase Auth: every create of a movement may need it.
+   */
   async findDefaultAccountId(): Promise<string | null> {
     const { data, error } = await this.authenticatedProvider.client
       .from('user_default_account')
@@ -105,6 +113,7 @@ export class SupabaseUserRepository implements UserRepositoryPort {
     return data?.asset_id ?? null;
   }
 
+  /** Every account of the caller, archived ones included, with its side. */
   async findSideAccounts(): Promise<NamedSideAccount[]> {
     try {
       return await fetchSideAccounts(
@@ -266,7 +275,8 @@ export class SupabaseUserRepository implements UserRepositoryPort {
 
   /**
    * Schedule deletion via the service-role admin API. Idempotent: if the user
-   * already has `scheduledDeletionAt`, returns it without writing.
+   * already has `scheduledDeletionAt`, returns it without writing. The returned
+   * flag tells whether a write occurred.
    */
   async scheduleDeletion(
     userId: string,

@@ -1,17 +1,13 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
-import {
-  DEMO_CREDENTIALS_PORT,
-  type DemoCredentialsPort,
-} from '../domain/ports/demo-credentials.port';
+import { SupabaseDemoCredentialsAdapter } from '../infrastructure/auth/supabase-demo-credentials.adapter';
 import { DEMO_RETENTION_HOURS } from '../domain/demo.constants';
 
 @Injectable()
 export class CleanupExpiredDemoUsersUseCase {
   constructor(
-    @Inject(DEMO_CREDENTIALS_PORT)
-    private readonly creds: DemoCredentialsPort,
+    private readonly creds: SupabaseDemoCredentialsAdapter,
     @InjectPinoLogger(CleanupExpiredDemoUsersUseCase.name)
     private readonly logger: InfoLogger,
   ) {}

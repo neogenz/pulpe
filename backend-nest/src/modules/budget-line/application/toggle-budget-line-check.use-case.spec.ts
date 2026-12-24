@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { Buffer } from 'node:buffer';
 import { ToggleBudgetLineCheckUseCase } from './toggle-budget-line-check.use-case';
-import { BUDGET_LINE_REPOSITORY } from '../domain/ports/budget-line-repository.port';
+import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type {
   BudgetLine,
@@ -72,7 +72,7 @@ describe('ToggleBudgetLineCheckUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         ToggleBudgetLineCheckUseCase,
-        { provide: BUDGET_LINE_REPOSITORY, useValue: mockRepo },
+        { provide: SupabaseBudgetLineRepository, useValue: mockRepo },
         {
           provide: getLoggerToken(ToggleBudgetLineCheckUseCase.name),
           useValue: {

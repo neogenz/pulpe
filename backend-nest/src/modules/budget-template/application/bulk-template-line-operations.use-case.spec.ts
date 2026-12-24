@@ -2,9 +2,9 @@ import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { BulkTemplateLineOperationsUseCase } from './bulk-template-line-operations.use-case';
-import { BUDGET_TEMPLATE_REPOSITORY } from '../domain/ports/budget-template-repository.port';
-import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
-import { SAVINGS_GOAL_HORIZON_PORT } from '@modules/budget/domain/ports/savings-goal-horizon.port';
+import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { SupabaseBudgetRepository } from '@modules/budget/infrastructure/persistence/supabase-budget.repository';
 import { CurrencyService } from '@modules/currency/currency.service';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { TemplateLine } from '../domain/budget-template.entity';
@@ -129,14 +129,14 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
     const module = await Test.createTestingModule({
       providers: [
         BulkTemplateLineOperationsUseCase,
-        { provide: BUDGET_TEMPLATE_REPOSITORY, useValue: mockRepo },
+        { provide: SupabaseBudgetTemplateRepository, useValue: mockRepo },
         { provide: CurrencyService, useValue: mockCurrency },
         {
-          provide: BUDGET_RECALCULATION_PORT,
+          provide: RecalculateBudgetBalancesUseCase,
           useValue: mockBudgetRecalculation,
         },
         {
-          provide: SAVINGS_GOAL_HORIZON_PORT,
+          provide: SupabaseBudgetRepository,
           useValue: mockSavingsGoalHorizon,
         },
         {

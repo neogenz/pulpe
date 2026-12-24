@@ -1,29 +1,21 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
+import type { TemplateLine } from '@modules/budget-template/domain/budget-template.entity';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import {
-  BUDGET_RECALCULATION_PORT,
-  type BudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
-import {
-  BUDGET_LINE_REPOSITORY,
-  type BudgetLineRepositoryPort,
-} from '../domain/ports/budget-line-repository.port';
+import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { BudgetLineInvariants } from '../domain/budget-line.invariants';
 import type {
   BudgetLine,
   BudgetLineUpdatePatch,
-  TemplateLine,
 } from '../domain/budget-line.entity';
 
 @Injectable()
 export class ResetBudgetLineFromTemplateUseCase {
   constructor(
-    @Inject(BUDGET_LINE_REPOSITORY)
-    private readonly repo: BudgetLineRepositoryPort,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
+    private readonly repo: SupabaseBudgetLineRepository,
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
     @InjectPinoLogger(ResetBudgetLineFromTemplateUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -55,7 +47,9 @@ export class ResetBudgetLineFromTemplateUseCase {
     return entity;
   }
 
-  private buildResetPatch(templateLine: TemplateLine): BudgetLineUpdatePatch {
+  private buildResetPatch(
+    templateLine: Omit<TemplateLine, 'tagIds'>,
+  ): BudgetLineUpdatePatch {
     return {
       name: templateLine.name,
       amount: templateLine.amount,

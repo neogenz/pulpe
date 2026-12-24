@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, jest, type Mock } from 'bun:test';
 import { Buffer } from 'node:buffer';
 import type { SupportedCurrency } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { AssetRepositoryPort } from '../domain/ports/asset-repository.port';
+import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { CurrencyService } from '@modules/currency/currency.service';
-import { createMockExchangeRate } from '@/test/test-mocks';
+import { createMockExchangeRate, doubleOf } from '@/test/test-mocks';
 import type {
   AssetMovements,
   AssetTransfer,
@@ -75,13 +75,10 @@ describe('GetNetWorthUseCase', () => {
       findAllWithLatestValue: jest.fn(async () => assets),
       findMovementsSince,
       findTransfers,
-    } as unknown as AssetRepositoryPort;
+    } as unknown as SupabaseAssetRepository;
     useCase = new GetNetWorthUseCase(
       repo,
-      { getRate } satisfies Pick<
-        CurrencyService,
-        'getRate'
-      > as unknown as CurrencyService,
+      doubleOf<CurrencyService>({ getRate }),
       logger,
     );
   });

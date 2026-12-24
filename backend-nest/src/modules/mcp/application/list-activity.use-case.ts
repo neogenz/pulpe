@@ -1,17 +1,13 @@
-import { Inject, Injectable } from '@nestjs/common';
-import type { McpActivity } from '../domain/mcp-activity.entity';
-import {
-  MCP_ACTIVITY_REPOSITORY,
-  type McpActivityPage,
-  type McpActivityRepositoryPort,
-} from '../domain/ports/mcp-activity-repository.port';
+import { Injectable } from '@nestjs/common';
+import type {
+  McpActivity,
+  McpActivityPage,
+} from '../domain/mcp-activity.entity';
+import { SupabaseMcpActivityRepository } from '../infrastructure/persistence/supabase-mcp-activity.repository';
 
 @Injectable()
 export class ListActivityUseCase {
-  constructor(
-    @Inject(MCP_ACTIVITY_REPOSITORY)
-    private readonly activity: McpActivityRepositoryPort,
-  ) {}
+  constructor(private readonly activity: SupabaseMcpActivityRepository) {}
 
   execute(
     userId: string,

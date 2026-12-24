@@ -1,16 +1,10 @@
-import { Inject, Injectable } from '@nestjs/common';
-import {
-  MCP_CONNECTION_REPOSITORY,
-  type McpConnectionRepositoryPort,
-  type McpConnectionSummary,
-} from '../domain/ports/mcp-connection-repository.port';
+import { Injectable } from '@nestjs/common';
+import { SupabaseMcpConnectionRepository } from '../infrastructure/persistence/supabase-mcp-connection.repository';
+import type { McpConnectionSummary } from '../domain/mcp-connection.entity';
 
 @Injectable()
 export class ListConnectionsUseCase {
-  constructor(
-    @Inject(MCP_CONNECTION_REPOSITORY)
-    private readonly connections: McpConnectionRepositoryPort,
-  ) {}
+  constructor(private readonly connections: SupabaseMcpConnectionRepository) {}
 
   execute(userId: string): Promise<McpConnectionSummary[]> {
     return this.connections.listActive(userId);

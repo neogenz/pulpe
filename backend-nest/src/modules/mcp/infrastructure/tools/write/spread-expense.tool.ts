@@ -1,10 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { budgetLineSpreadFromLineCreateSchema } from 'pulpe-shared';
-import {
-  BUDGET_LINE_WRITE_PORT,
-  type BudgetLineWritePort,
-} from '@modules/budget-line/domain/ports/budget-line-write.port';
+import { WriteBudgetLinesInProcessUseCase } from '@modules/budget-line/application/write-budget-lines-in-process.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 
 const inputSchema = {
@@ -32,10 +29,7 @@ export class SpreadExpenseTool implements McpTool<Args> {
   };
   readonly inputSchema = inputSchema;
 
-  constructor(
-    @Inject(BUDGET_LINE_WRITE_PORT)
-    private readonly forecasts: BudgetLineWritePort,
-  ) {}
+  constructor(private readonly forecasts: WriteBudgetLinesInProcessUseCase) {}
 
   async execute(args: Args): Promise<McpToolResult> {
     const result = await this.forecasts.spread(args.forecastId, args.months);

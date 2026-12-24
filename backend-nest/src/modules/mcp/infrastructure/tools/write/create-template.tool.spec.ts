@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test';
-import type { BudgetTemplateWritePort } from '@modules/budget-template/domain/ports/budget-template-write.port';
+import type { WriteTemplatesInProcessUseCase } from '@modules/budget-template/application/write-templates-in-process.use-case';
 import { CreateTemplateTool } from './create-template.tool';
 
 function setup() {
@@ -12,7 +12,9 @@ function setup() {
     remove: mock(async () => {}),
     duplicate: mock(async () => ({})),
     editLines: mock(async () => ({})),
-  } as unknown as BudgetTemplateWritePort & { create: ReturnType<typeof mock> };
+  } as unknown as WriteTemplatesInProcessUseCase & {
+    create: ReturnType<typeof mock>;
+  };
   return { port, tool: new CreateTemplateTool(port) };
 }
 

@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it, jest } from 'bun:test';
 import { Buffer } from 'node:buffer';
 import { Test } from '@nestjs/testing';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
-import { BUDGET_LINE_SPREAD_PORT } from '@modules/budget-line/domain/ports/budget-line-spread.port';
-import { SAVINGS_GOAL_REPOSITORY } from '../domain/ports/savings-goal-repository.port';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import { CreateBudgetLineSpreadUseCase } from '@modules/budget-line/application/create-budget-line-spread.use-case';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { ApplySavingsGoalPlanUseCase } from './apply-savings-goal-plan.use-case';
 
 const user: AuthenticatedUser = {
@@ -88,9 +88,9 @@ describe('ApplySavingsGoalPlanUseCase provisioning', () => {
     const module = await Test.createTestingModule({
       providers: [
         ApplySavingsGoalPlanUseCase,
-        { provide: SAVINGS_GOAL_REPOSITORY, useValue: repo },
-        { provide: BUDGET_LINE_SPREAD_PORT, useValue: spread },
-        { provide: BUDGET_RECALCULATION_PORT, useValue: recalculation },
+        { provide: SupabaseSavingsGoalRepository, useValue: repo },
+        { provide: CreateBudgetLineSpreadUseCase, useValue: spread },
+        { provide: RecalculateBudgetBalancesUseCase, useValue: recalculation },
         {
           provide: getLoggerToken(ApplySavingsGoalPlanUseCase.name),
           useValue: logger,

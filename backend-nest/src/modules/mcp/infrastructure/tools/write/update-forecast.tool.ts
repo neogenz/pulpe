@@ -1,14 +1,11 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import {
   supportedCurrencySchema,
   transactionKindSchema,
   transactionRecurrenceSchema,
 } from 'pulpe-shared';
-import {
-  BUDGET_LINE_WRITE_PORT,
-  type BudgetLineWritePort,
-} from '@modules/budget-line/domain/ports/budget-line-write.port';
+import { WriteBudgetLinesInProcessUseCase } from '@modules/budget-line/application/write-budget-lines-in-process.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 import { ResolveCurrencyUseCase } from '../../../application/resolve-currency.use-case';
 import { askUser } from './elicitation';
@@ -50,8 +47,7 @@ export class UpdateForecastTool implements McpTool<Args> {
   readonly inputSchema = inputSchema;
 
   constructor(
-    @Inject(BUDGET_LINE_WRITE_PORT)
-    private readonly forecasts: BudgetLineWritePort,
+    private readonly forecasts: WriteBudgetLinesInProcessUseCase,
     private readonly resolveCurrency: ResolveCurrencyUseCase,
   ) {}
 

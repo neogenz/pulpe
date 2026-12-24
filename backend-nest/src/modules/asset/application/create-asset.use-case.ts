@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   type AssetCreate,
   getBudgetPeriodForDate,
@@ -17,24 +17,16 @@ import {
   assertFundingAccount,
   assertHoldingAccount,
 } from '@common/utils/side-accounts';
-import {
-  BUDGET_RECALCULATION_PORT,
-  type BudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
-import {
-  ASSET_REPOSITORY,
-  type AssetRepositoryPort,
-} from '../domain/ports/asset-repository.port';
+import { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { AssetInvariants } from '../domain/asset.invariants';
 import type { Asset } from '../domain/asset.entity';
 
 @Injectable()
 export class CreateAssetUseCase {
   constructor(
-    @Inject(ASSET_REPOSITORY)
-    private readonly repo: AssetRepositoryPort,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
+    private readonly repo: SupabaseAssetRepository,
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
     @InjectPinoLogger(CreateAssetUseCase.name)
     private readonly logger: InfoLogger,
   ) {}

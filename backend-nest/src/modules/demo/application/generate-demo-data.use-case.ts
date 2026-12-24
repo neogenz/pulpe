@@ -1,15 +1,9 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
-import {
-  BUDGET_RECALCULATION_PORT,
-  type BudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
-import {
-  DEMO_REPOSITORY,
-  type DemoRepositoryPort,
-} from '../domain/ports/demo-repository.port';
+import { SupabaseDemoRepository } from '../infrastructure/persistence/supabase-demo.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import type {
   DemoSeededBudget,
   DemoSeededBudgetLine,
@@ -29,9 +23,8 @@ import { buildTransactionSeeds } from '../domain/demo-transaction-seeds';
 @Injectable()
 export class GenerateDemoDataUseCase {
   constructor(
-    @Inject(DEMO_REPOSITORY) private readonly repo: DemoRepositoryPort,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
+    private readonly repo: SupabaseDemoRepository,
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
     @InjectPinoLogger(GenerateDemoDataUseCase.name)
     private readonly logger: InfoLogger,
   ) {}

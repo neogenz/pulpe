@@ -2,9 +2,6 @@ import { Module } from '@nestjs/common';
 import { TagController } from './infrastructure/http/tag.controller';
 import { SupabaseTagRepository } from './infrastructure/persistence/supabase-tag.repository';
 import { TagMapper } from './infrastructure/mappers/tag.mapper';
-import { TAG_REPOSITORY } from './domain/ports/tag-repository.port';
-import { TAG_READ_PORT } from './domain/ports/tag-read.port';
-import { TAG_WRITE_PORT } from './domain/ports/tag-write.port';
 import { FindAllTagsUseCase } from './application/find-all-tags.use-case';
 import { CreateTagUseCase } from './application/create-tag.use-case';
 import { UpdateTagUseCase } from './application/update-tag.use-case';
@@ -23,14 +20,9 @@ import { WriteTagsInProcessUseCase } from './application/write-tags-in-process.u
     GetTagHistoryUseCase,
     ReadTagsInProcessUseCase,
     WriteTagsInProcessUseCase,
-    { provide: TAG_READ_PORT, useExisting: ReadTagsInProcessUseCase },
-    { provide: TAG_WRITE_PORT, useExisting: WriteTagsInProcessUseCase },
-    {
-      provide: TAG_REPOSITORY,
-      useClass: SupabaseTagRepository,
-    },
+    SupabaseTagRepository,
     TagMapper,
   ],
-  exports: [TAG_READ_PORT, TAG_WRITE_PORT],
+  exports: [ReadTagsInProcessUseCase, WriteTagsInProcessUseCase],
 })
 export class TagModule {}

@@ -15,7 +15,7 @@ import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-s
 import {
   ENCRYPTION_PORT,
   type EncryptionPort,
-} from '@modules/encryption/encryption.tokens';
+} from '@modules/encryption/domain/ports/encryption.port';
 import {
   BudgetFormulas,
   movementSide,
@@ -25,29 +25,23 @@ import {
   type BudgetPeriod,
   type TransactionKind,
 } from 'pulpe-shared';
+import type { Transaction } from '@modules/transaction/domain/transaction.entity';
+import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
 import type {
   Budget,
   BudgetForRollover,
-  BudgetLineDecrypted,
   BudgetLineRow,
   BudgetRow,
   BudgetWithRelations,
-  TransactionDecrypted,
   TransactionRow,
   BudgetAggregates,
-} from '../../domain/budget.entity';
-import type {
   BudgetDataForRecalc,
-  BudgetRepositoryPort,
   GenerateBudgetsAtomicallyResult,
-} from '../../domain/ports/budget-repository.port';
+  MaterializedBudgetPeriod,
+} from '../../domain/budget.entity';
 import { computeTargetMonths } from '../../domain/budget.formulas';
 import type { HistoryMonth } from '../../domain/drift-history';
 import type { BudgetDeletionLinkRows } from '../../domain/budget-deletion';
-import type {
-  MaterializedBudgetPeriod,
-  SavingsGoalHorizonPort,
-} from '../../domain/ports/savings-goal-horizon.port';
 import {
   extractGeneratedBudgetIds,
   createBudgetFromTemplateResponseSchema,
@@ -82,9 +76,7 @@ interface RecalcRows {
 }
 
 @Injectable()
-export class SupabaseBudgetRepository
-  implements BudgetRepositoryPort, SavingsGoalHorizonPort
-{
+export class SupabaseBudgetRepository {
   constructor(
     private readonly supabaseProvider: AuthenticatedSupabaseProvider,
     @Inject(ENCRYPTION_PORT) private readonly encryption: EncryptionPort,
@@ -276,6 +268,12 @@ export class SupabaseBudgetRepository
     return !error;
   }
 
+  /**
+   * Returns the user's already-budgeted periods among `targetMonths` as a
+   * `periodKey → budgetId` map (`"3/2026" → uuid`). Existence-only callers use
+   * `.has(key)`; spread provisioning reads `.get(key)` to avoid an extra
+   * per-period id lookup.
+   */
   async getExistingPeriods(
     userId: string,
     targetMonths: { month: number; year: number }[],
@@ -379,22 +377,22 @@ export class SupabaseBudgetRepository
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
     return {
       budget: this.toEntity(budgetResult.data, dek),
-      budgetLines: budgetLines.map((row) =>
-        this.toBudgetLineDecrypted(row, dek),
-      ),
-      transactions: transactions.map((row) =>
-        this.toTransactionDecrypted(row, dek),
-      ),
+      budgetLines: budgetLines.map((row) => this.toBudgetLine(row, dek)),
+      transactions: transactions.map((row) => this.toTransaction(row, dek)),
       accounts,
     };
   }
 
+  /**
+   * The prévisions on `separatedIds` in these budgets, the reals attached to
+   * them, and the free movements on those accounts, decrypted (PUL-391).
+   */
   async fetchSeparatedMovements(
     budgetIds: string[],
     separatedIds: string[],
   ): Promise<{
-    budgetLines: BudgetLineDecrypted[];
-    transactions: TransactionDecrypted[];
+    budgetLines: BudgetLine[];
+    transactions: Transaction[];
   }> {
     const supabase = this.supabaseProvider.client;
     const lineContext = {
@@ -453,13 +451,19 @@ export class SupabaseBudgetRepository
 
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
     return {
-      budgetLines: lines.map((row) => this.toBudgetLineDecrypted(row, dek)),
+      budgetLines: lines.map((row) => this.toBudgetLine(row, dek)),
       transactions: [...reals, ...freeMovements].map((row) =>
-        this.toTransactionDecrypted(row, dek),
+        this.toTransaction(row, dek),
       ),
     };
   }
 
+  /**
+   * Strict-decrypt read reserved for balance recalculation: a non-null
+   * ciphertext that fails AES-GCM throws `ENCRYPTION_DECRYPT_FAILED` instead
+   * of silently becoming 0 — a wrong total must never be persisted. A
+   * legitimately null amount still maps to 0.
+   */
   async fetchBudgetDataForRecalc(
     budgetId: string,
     sideAccounts?: readonly NamedSideAccount[],
@@ -469,6 +473,10 @@ export class SupabaseBudgetRepository
     return this.#toRecalcData(budgetId, rows, dek);
   }
 
+  /**
+   * The same strict read for many budgets at once. A budget holding an
+   * undecryptable amount is left out, so one bad row only costs its own month.
+   */
   async fetchBudgetsDataForRecalc(
     budgetIds: string[],
   ): Promise<Map<string, BudgetDataForRecalc>> {
@@ -588,6 +596,10 @@ export class SupabaseBudgetRepository
     };
   }
 
+  /**
+   * Link columns of one month's forecasts and movements, for the deletion
+   * impact. Read through the user-scoped client, so RLS still applies.
+   */
   async fetchDeletionLinkRows(
     budgetId: string,
   ): Promise<BudgetDeletionLinkRows> {
@@ -630,6 +642,10 @@ export class SupabaseBudgetRepository
     return this.#toDeletionLinkRows(lines, movements);
   }
 
+  /**
+   * Calls `create_budget_from_template` RPC. Returns the raw RPC payload.
+   * The created budget's `ending_balance` is always NULL at this stage.
+   */
   async createBudgetFromTemplateRpc(payload: {
     p_user_id: string;
     p_template_id: string;
@@ -650,6 +666,11 @@ export class SupabaseBudgetRepository
     );
   }
 
+  /**
+   * Creates one budget per period from the template (non-consecutive periods
+   * allowed), in order, and returns them decrypted. All periods are created
+   * or none is.
+   */
   async createBudgetsFromTemplate(input: {
     userId: string;
     templateId: string;
@@ -697,9 +718,11 @@ export class SupabaseBudgetRepository
   }
 
   async #callCreateBudgetFromTemplate(
-    payload: Parameters<BudgetRepositoryPort['createBudgetFromTemplateRpc']>[0],
+    payload: Parameters<
+      SupabaseBudgetRepository['createBudgetFromTemplateRpc']
+    >[0],
     excludedGoalIds: string[],
-  ): ReturnType<BudgetRepositoryPort['createBudgetFromTemplateRpc']> {
+  ): ReturnType<SupabaseBudgetRepository['createBudgetFromTemplateRpc']> {
     const supabase = this.supabaseProvider.client;
     const { data, error } = await supabase.rpc('create_budget_from_template', {
       ...payload,
@@ -892,6 +915,10 @@ export class SupabaseBudgetRepository
     return data ?? [];
   }
 
+  /**
+   * Persist the recomputed ending balance. Accepts a plain number; repo encrypts
+   * with the user's DEK before writing.
+   */
   async persistEndingBalance(
     budgetId: string,
     endingBalance: number,
@@ -920,6 +947,10 @@ export class SupabaseBudgetRepository
     }
   }
 
+  /**
+   * Lightweight per-user listing for rollover computation. Repo decrypts
+   * `ending_balance` before returning.
+   */
   async fetchAllBudgetsForRollover(
     userId: string,
   ): Promise<BudgetForRollover[]> {
@@ -1092,6 +1123,11 @@ export class SupabaseBudgetRepository
     return { budgetLines, transactions };
   }
 
+  /**
+   * Lines and transactions of past budgets, decrypted, with the two dates the
+   * drift history needs (`checkedAt`, `transactionDate`). Returns one entry per
+   * budget in `budgets` order.
+   */
   async fetchHistoryData(
     budgets: { id: string; month: number; year: number }[],
     accounts: readonly NamedSideAccount[],
@@ -1139,6 +1175,7 @@ export class SupabaseBudgetRepository
     }));
   }
 
+  /** The authenticated user's budget id for that period, or `null`. */
   async fetchBudgetIdByPeriod(
     month: number,
     year: number,
@@ -1198,10 +1235,7 @@ export class SupabaseBudgetRepository
     };
   }
 
-  private toBudgetLineDecrypted(
-    row: BudgetLineRowWithTags,
-    dek: Buffer,
-  ): BudgetLineDecrypted {
+  private toBudgetLine(row: BudgetLineRowWithTags, dek: Buffer): BudgetLine {
     const decrypted = this.encryption.decryptRowAmountFields(row, dek);
     return {
       id: decrypted.id,
@@ -1230,10 +1264,7 @@ export class SupabaseBudgetRepository
     };
   }
 
-  private toTransactionDecrypted(
-    row: TransactionRowWithTags,
-    dek: Buffer,
-  ): TransactionDecrypted {
+  private toTransaction(row: TransactionRowWithTags, dek: Buffer): Transaction {
     const decrypted = this.encryption.decryptRowAmountFields(row, dek);
     return {
       id: decrypted.id,
@@ -1287,6 +1318,11 @@ export class SupabaseBudgetRepository
     };
   }
 
+  /**
+   * The caller's accounts, to tell which movements are on the budget side.
+   * A caller reading many budgets reads them once and passes them to
+   * `fetchBudgetData` / `fetchBudgetDataForRecalc` instead of one read each.
+   */
   async fetchSideAccounts(operation: string): Promise<NamedSideAccount[]> {
     try {
       return await fetchSideAccounts(

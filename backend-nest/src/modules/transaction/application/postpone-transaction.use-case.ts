@@ -1,21 +1,12 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import {
-  BUDGET_RECALCULATION_PORT,
-  type BudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
-import {
-  BUDGET_PERIOD_LOOKUP_PORT,
-  type BudgetPeriodLookupPort,
-} from '@modules/budget/domain/ports/budget-period-lookup.port';
-import {
-  TRANSACTION_REPOSITORY,
-  type TransactionRepositoryPort,
-} from '../domain/ports/transaction-repository.port';
+import { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
+import { ResolveNextMonthBudgetUseCase } from '@modules/budget/application/resolve-next-month-budget.use-case';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import type { Transaction } from '../domain/transaction.entity';
 
 export interface PostponeTransactionResult {
@@ -65,12 +56,9 @@ function shiftIsoByOneMonthUtc(iso: string): string {
 @Injectable()
 export class PostponeTransactionUseCase {
   constructor(
-    @Inject(TRANSACTION_REPOSITORY)
-    private readonly repo: TransactionRepositoryPort,
-    @Inject(BUDGET_PERIOD_LOOKUP_PORT)
-    private readonly periodLookup: BudgetPeriodLookupPort,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
+    private readonly repo: SupabaseTransactionRepository,
+    private readonly periodLookup: ResolveNextMonthBudgetUseCase,
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
     @InjectPinoLogger(PostponeTransactionUseCase.name)
     private readonly logger: InfoLogger,
   ) {}

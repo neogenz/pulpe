@@ -10,7 +10,7 @@ import { createMockAuthenticatedUser } from '@/test/test-mocks';
 import { BusinessException } from '@common/exceptions/business.exception';
 import type { InfoLogger } from '@common/logger';
 import { POSTGREST_PAGE_SIZE } from '@common/utils/postgrest-pagination';
-import type { EncryptionPort } from '@modules/encryption/encryption.tokens';
+import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import { FindAllBudgetsUseCase } from './application/find-all-budgets.use-case';
 import { FindAllSparseBudgetsUseCase } from './application/find-all-sparse-budgets.use-case';

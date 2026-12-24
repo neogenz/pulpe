@@ -3,11 +3,11 @@ import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { Buffer } from 'node:buffer';
 import { UpdateTransactionUseCase } from './update-transaction.use-case';
-import { TRANSACTION_REPOSITORY } from '../domain/ports/transaction-repository.port';
-import { USER_REPOSITORY } from '@modules/user/domain/ports/user-repository.port';
+import { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
+import { SavingsGoalWithdrawalPolicyService } from '@modules/savings-goal/application/savings-goal-withdrawal-policy.service';
 import { CurrencyService } from '@modules/currency/currency.service';
-import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
-import { SAVINGS_GOAL_WITHDRAWAL_POLICY } from '@modules/savings-goal/domain/ports/savings-goal-withdrawal-policy.port';
 import { BusinessException } from '@common/exceptions/business.exception';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { Transaction } from '../domain/transaction.entity';
@@ -86,11 +86,11 @@ describe('UpdateTransactionUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         UpdateTransactionUseCase,
-        { provide: TRANSACTION_REPOSITORY, useValue: mockRepo },
+        { provide: SupabaseTransactionRepository, useValue: mockRepo },
         { provide: CurrencyService, useValue: mockCurrency },
-        { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudget },
+        { provide: RecalculateBudgetBalancesUseCase, useValue: mockBudget },
         {
-          provide: USER_REPOSITORY,
+          provide: SupabaseUserRepository,
           useValue: {
             findSideAccounts: async () =>
               [
@@ -116,7 +116,7 @@ describe('UpdateTransactionUseCase', () => {
           },
         },
         {
-          provide: SAVINGS_GOAL_WITHDRAWAL_POLICY,
+          provide: SavingsGoalWithdrawalPolicyService,
           useValue: mockWithdrawalPolicy,
         },
         {

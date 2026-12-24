@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'bun:test';
-import type {
-  BudgetTemplateReadPort,
-  TemplateDetails,
-} from '@modules/budget-template/domain/ports/budget-template-read.port';
-import type { TagReadPort } from '@modules/tag/domain/ports/tag-read.port';
+import { doubleOf } from '@/test/test-mocks';
+import type { ReadTemplatesInProcessUseCase } from '@modules/budget-template/application/read-templates-in-process.use-case';
+import type { ReadTagsInProcessUseCase } from '@modules/tag/application/read-tags-in-process.use-case';
+import type { TemplateDetails } from '@modules/budget-template/domain/budget-template.entity';
 import type { Tag } from '@modules/tag/domain/tag.entity';
 import { GetTemplateTool } from './get-template.tool';
 
@@ -43,13 +42,13 @@ const details = (overrides: Partial<TemplateDetails> = {}): TemplateDetails =>
 
 const toolFor = (value: TemplateDetails) =>
   new GetTemplateTool(
-    {
+    doubleOf<ReadTemplatesInProcessUseCase>({
       list: async () => [],
       get: async () => value,
-    } satisfies BudgetTemplateReadPort,
-    {
+    }),
+    doubleOf<ReadTagsInProcessUseCase>({
       list: async () => [{ id: TAG_ID, name: 'Logement' }] as Tag[],
-    } satisfies TagReadPort,
+    }),
   );
 
 describe('GetTemplateTool', () => {

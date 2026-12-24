@@ -1,6 +1,6 @@
 # 0011 — Allocation read-side boundary
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-0020](0020-class-as-injection-token.md)
 **Date:** 2026-06-28
 **Deciders:** Pulpe team
 
@@ -54,5 +54,6 @@ contracts.
 - ADR-0001 — Three-layer Clean Architecture
 - ADR-0002 — Cross-module communication via ports and tokens
 - ADR-0009 — Dual lint enforcement
+- ADR-0020 — The implementing class is the injection token
 - `backend-nest/src/modules/allocation/`
 - `docs/SPREAD.md`

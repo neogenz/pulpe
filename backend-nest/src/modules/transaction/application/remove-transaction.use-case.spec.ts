@@ -2,9 +2,9 @@ import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { RemoveTransactionUseCase } from './remove-transaction.use-case';
-import { TRANSACTION_REPOSITORY } from '../domain/ports/transaction-repository.port';
-import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
-import { SAVINGS_GOAL_WITHDRAWAL_POLICY } from '@modules/savings-goal/domain/ports/savings-goal-withdrawal-policy.port';
+import { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { SavingsGoalWithdrawalPolicyService } from '@modules/savings-goal/application/savings-goal-withdrawal-policy.service';
 import { BusinessException } from '@common/exceptions/business.exception';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 
@@ -48,10 +48,10 @@ describe('RemoveTransactionUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         RemoveTransactionUseCase,
-        { provide: TRANSACTION_REPOSITORY, useValue: mockRepo },
-        { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudget },
+        { provide: SupabaseTransactionRepository, useValue: mockRepo },
+        { provide: RecalculateBudgetBalancesUseCase, useValue: mockBudget },
         {
-          provide: SAVINGS_GOAL_WITHDRAWAL_POLICY,
+          provide: SavingsGoalWithdrawalPolicyService,
           useValue: mockWithdrawalPolicy,
         },
         {

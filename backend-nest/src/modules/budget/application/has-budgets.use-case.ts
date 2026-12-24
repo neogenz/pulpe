@@ -1,17 +1,13 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import {
-  BUDGET_REPOSITORY,
-  type BudgetRepositoryPort,
-} from '../domain/ports/budget-repository.port';
+import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 
 @Injectable()
 export class HasBudgetsUseCase {
   constructor(
-    @Inject(BUDGET_REPOSITORY)
-    private readonly repo: BudgetRepositoryPort,
+    private readonly repo: SupabaseBudgetRepository,
     @InjectPinoLogger(HasBudgetsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}

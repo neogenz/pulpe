@@ -1,8 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
-import {
-  TAG_READ_PORT,
-  type TagReadPort,
-} from '@modules/tag/domain/ports/tag-read.port';
+import { Injectable } from '@nestjs/common';
+import { ReadTagsInProcessUseCase } from '@modules/tag/application/read-tags-in-process.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 
 @Injectable()
@@ -20,10 +17,7 @@ export class ListTagsTool implements McpTool {
   };
   readonly inputSchema = {};
 
-  constructor(
-    @Inject(TAG_READ_PORT)
-    private readonly tags: TagReadPort,
-  ) {}
+  constructor(private readonly tags: ReadTagsInProcessUseCase) {}
 
   async execute(): Promise<McpToolResult> {
     const tags = await this.tags.list();

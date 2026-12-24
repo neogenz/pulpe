@@ -2,7 +2,6 @@ import {
   All,
   Body,
   Controller,
-  Inject,
   Req,
   Res,
   UseGuards,
@@ -17,14 +16,11 @@ import {
 } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ZodRawShapeCompat } from '@modelcontextprotocol/sdk/server/zod-compat.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import {
-  USER_REPOSITORY,
-  type UserRepositoryPort,
-} from '@modules/user/domain/ports/user-repository.port';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
+import type { ActiveMcpConnection } from '../../domain/mcp-connection.entity';
 import { ListToolsUseCase } from '../../application/list-tools.use-case';
 import { CallToolUseCase } from '../../application/call-tool.use-case';
 import type { McpTool } from '../../domain/mcp-tool.entity';
-import type { ActiveMcpConnection } from '../../domain/ports/mcp-connection-repository.port';
 import { McpTokenGuard, type McpRequest } from '../auth/mcp-token.guard';
 import { describeToolError } from './describe-tool-error';
 
@@ -41,8 +37,7 @@ export class McpController {
     private readonly listTools: ListToolsUseCase,
     private readonly callTool: CallToolUseCase,
     private readonly cls: ClsService,
-    @Inject(USER_REPOSITORY)
-    private readonly users: UserRepositoryPort,
+    private readonly users: SupabaseUserRepository,
   ) {}
 
   @All()

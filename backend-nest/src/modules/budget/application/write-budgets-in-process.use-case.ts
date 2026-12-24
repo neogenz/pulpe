@@ -1,13 +1,9 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { BudgetCreate, BudgetDeletionImpact } from 'pulpe-shared';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
-import type { BudgetWritePort } from '../domain/ports/budget-write.port';
-import {
-  BUDGET_REPOSITORY,
-  type BudgetRepositoryPort,
-} from '../domain/ports/budget-repository.port';
+import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import type { Budget } from '../domain/budget.entity';
 import { CreateBudgetUseCase } from './create-budget.use-case';
 import { RemoveBudgetUseCase } from './remove-budget.use-case';
@@ -15,13 +11,12 @@ import { GetBudgetDeletionImpactUseCase } from './get-budget-deletion-impact.use
 
 /** Month creation and deletion, for in-process consumers that have no HTTP request. */
 @Injectable()
-export class WriteBudgetsInProcessUseCase implements BudgetWritePort {
+export class WriteBudgetsInProcessUseCase {
   constructor(
     private readonly createBudget: CreateBudgetUseCase,
     private readonly removeBudget: RemoveBudgetUseCase,
     private readonly getDeletionImpact: GetBudgetDeletionImpactUseCase,
-    @Inject(BUDGET_REPOSITORY)
-    private readonly repo: BudgetRepositoryPort,
+    private readonly repo: SupabaseBudgetRepository,
     private readonly session: AuthenticatedSupabaseProvider,
   ) {}
 
@@ -29,6 +24,7 @@ export class WriteBudgetsInProcessUseCase implements BudgetWritePort {
     return this.createBudget.execute(dto, this.session.user);
   }
 
+  /** What deleting this month takes with it. Refuses the current and past months. */
   async deletionImpact(
     month: number,
     year: number,
@@ -39,6 +35,7 @@ export class WriteBudgetsInProcessUseCase implements BudgetWritePort {
     );
   }
 
+  /** Deletes the month and returns what went with it. */
   async removeMonth(
     month: number,
     year: number,

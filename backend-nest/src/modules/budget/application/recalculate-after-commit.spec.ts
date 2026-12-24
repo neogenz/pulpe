@@ -1,7 +1,7 @@
 import { describe, expect, it, jest } from 'bun:test';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { BusinessException } from '@common/exceptions/business.exception';
-import { recalculateAfterCommit } from './budget-recalculation.port';
+import { recalculateAfterCommit } from './recalculate-after-commit';
 
 describe('recalculateAfterCommit', () => {
   const run = (recalculate: (id: string) => Promise<void>, ids: string[]) =>

@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, jest } from 'bun:test';
 import { Buffer } from 'node:buffer';
 import { Test } from '@nestjs/testing';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
-import { SAVINGS_GOAL_REPOSITORY } from '../domain/ports/savings-goal-repository.port';
+import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { UpdateSavingsGoalUseCase } from './update-savings-goal.use-case';
 
 const user: AuthenticatedUser = {
@@ -57,9 +57,9 @@ describe('UpdateSavingsGoalUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         UpdateSavingsGoalUseCase,
-        { provide: SAVINGS_GOAL_REPOSITORY, useValue: repo },
+        { provide: SupabaseSavingsGoalRepository, useValue: repo },
         {
-          provide: BUDGET_RECALCULATION_PORT,
+          provide: RecalculateBudgetBalancesUseCase,
           useValue: { recalculate },
         },
         {

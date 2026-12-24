@@ -1,10 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { McpToolResult } from '../domain/mcp-tool.entity';
-import type { ActiveMcpConnection } from '../domain/ports/mcp-connection-repository.port';
-import {
-  MCP_ACTIVITY_REPOSITORY,
-  type McpActivityRepositoryPort,
-} from '../domain/ports/mcp-activity-repository.port';
+import { SupabaseMcpActivityRepository } from '../infrastructure/persistence/supabase-mcp-activity.repository';
+import type { ActiveMcpConnection } from '../domain/mcp-connection.entity';
 import { ListToolsUseCase } from './list-tools.use-case';
 
 export class McpToolNotAvailableError extends Error {
@@ -17,8 +14,7 @@ export class McpToolNotAvailableError extends Error {
 export class CallToolUseCase {
   constructor(
     private readonly listTools: ListToolsUseCase,
-    @Inject(MCP_ACTIVITY_REPOSITORY)
-    private readonly activity: McpActivityRepositoryPort,
+    private readonly activity: SupabaseMcpActivityRepository,
   ) {}
 
   /**

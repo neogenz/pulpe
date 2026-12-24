@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
@@ -9,28 +9,13 @@ import {
   type BudgetLineSavingsWithdrawalCreate,
   type BudgetPeriod,
 } from 'pulpe-shared';
-import {
-  BUDGET_RECALCULATION_PORT,
-  recalculateAfterCommit,
-  type BudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
-import {
-  BUDGET_PROVISIONING_PORT,
-  type BudgetProvisioningPort,
-  type EnsureBudgetsResult,
-} from '@modules/budget/domain/ports/budget-provisioning.port';
-import {
-  BUDGET_PERIOD_LOOKUP_PORT,
-  type BudgetPeriodLookupPort,
-} from '@modules/budget/domain/ports/budget-period-lookup.port';
-import {
-  BUDGET_TEMPLATE_REPOSITORY,
-  type BudgetTemplateRepositoryPort,
-} from '@modules/budget-template/domain/ports/budget-template-repository.port';
-import {
-  BUDGET_LINE_REPOSITORY,
-  type BudgetLineRepositoryPort,
-} from '../domain/ports/budget-line-repository.port';
+import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
+import { EnsureBudgetsForPeriodsUseCase } from '@modules/budget/application/ensure-budgets-for-periods.use-case';
+import { ResolveNextMonthBudgetUseCase } from '@modules/budget/application/resolve-next-month-budget.use-case';
+import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { recalculateAfterCommit } from '@modules/budget/application/recalculate-after-commit';
+import type { EnsureBudgetsResult } from '@modules/budget/domain/budget.entity';
 import type { BudgetLine } from '../domain/budget-line.entity';
 import { SavingsWithdrawalPairExistsError } from '../domain/savings-withdrawal-conflict.error';
 
@@ -49,7 +34,7 @@ export interface SavingsWithdrawalResult {
  *
  * Flow (mirrors the PUL-17 spread create, pair-simplified):
  * 1. derive M+1 from the source budget (ownership-checked, December rollover);
- * 2. STRICT provisioning of M+1 via `BUDGET_PROVISIONING_PORT` — no default
+ * 2. STRICT provisioning of M+1 via `EnsureBudgetsForPeriodsUseCase` — no default
  *    template → 422 and NOTHING is created (half a pair corrupts the books);
  * 3. atomic pair insert (one multi-row statement); a replayed client `groupId`
  *    trips the partial UNIQUE index and REPLAYS the original result instead of
@@ -63,16 +48,11 @@ export interface SavingsWithdrawalResult {
 @Injectable()
 export class CreateSavingsWithdrawalUseCase {
   constructor(
-    @Inject(BUDGET_LINE_REPOSITORY)
-    private readonly repo: BudgetLineRepositoryPort,
-    @Inject(BUDGET_PROVISIONING_PORT)
-    private readonly provisioning: BudgetProvisioningPort,
-    @Inject(BUDGET_PERIOD_LOOKUP_PORT)
-    private readonly periodLookup: BudgetPeriodLookupPort,
-    @Inject(BUDGET_TEMPLATE_REPOSITORY)
-    private readonly templateRepo: BudgetTemplateRepositoryPort,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
+    private readonly repo: SupabaseBudgetLineRepository,
+    private readonly provisioning: EnsureBudgetsForPeriodsUseCase,
+    private readonly periodLookup: ResolveNextMonthBudgetUseCase,
+    private readonly templateRepo: SupabaseBudgetTemplateRepository,
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
     @InjectPinoLogger(CreateSavingsWithdrawalUseCase.name)
     private readonly logger: InfoLogger,
   ) {}

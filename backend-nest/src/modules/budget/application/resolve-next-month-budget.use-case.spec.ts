@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { ResolveNextMonthBudgetUseCase } from './resolve-next-month-budget.use-case';
-import { BUDGET_REPOSITORY } from '../domain/ports/budget-repository.port';
+import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import type { Budget } from '../domain/budget.entity';
 
 function budgetAt(month: number, year: number): Budget {
@@ -34,7 +34,7 @@ describe('ResolveNextMonthBudgetUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         ResolveNextMonthBudgetUseCase,
-        { provide: BUDGET_REPOSITORY, useValue: mockRepo },
+        { provide: SupabaseBudgetRepository, useValue: mockRepo },
       ],
     }).compile();
 

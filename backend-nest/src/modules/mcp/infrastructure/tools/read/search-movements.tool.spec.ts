@@ -1,10 +1,9 @@
 import { describe, expect, it, mock } from 'bun:test';
+import { doubleOf } from '@/test/test-mocks';
 import type { Tag } from '@modules/tag/domain/tag.entity';
-import type { TagReadPort } from '@modules/tag/domain/ports/tag-read.port';
-import type {
-  SearchedMovement,
-  TransactionSearchPort,
-} from '@modules/transaction/domain/ports/transaction-search.port';
+import type { SearchTransactionsInProcessUseCase } from '@modules/transaction/application/search-transactions-in-process.use-case';
+import type { ReadTagsInProcessUseCase } from '@modules/tag/application/read-tags-in-process.use-case';
+import type { SearchedMovement } from '@modules/transaction/domain/transaction.entity';
 import { SearchMovementsTool } from './search-movements.tool';
 
 const COURSES = '11111111-1111-4111-8111-111111111111';
@@ -28,14 +27,14 @@ const result = (over: Partial<SearchedMovement>) =>
 function setup(results: SearchedMovement[]) {
   const search = mock(async () => results);
   const tool = new SearchMovementsTool(
-    { search } satisfies TransactionSearchPort,
-    {
+    doubleOf<SearchTransactionsInProcessUseCase>({ search }),
+    doubleOf<ReadTagsInProcessUseCase>({
       list: async () =>
         [
           { id: COURSES, name: 'Courses' },
           { id: LOISIRS, name: 'Loisirs' },
         ] as Tag[],
-    } satisfies TagReadPort,
+    }),
   );
   return { tool, search };
 }
@@ -62,7 +61,7 @@ describe('SearchMovementsTool', () => {
     expect(text.indexOf('Carrelage')).toBeGreaterThan(text.indexOf(title));
   });
 
-  it('should forward tagIds alone to the search port and show each result with its tag names', async () => {
+  it('should forward tagIds alone to the search and show each result with its tag names', async () => {
     const { tool, search } = setup([
       result({ tagIds: [COURSES, LOISIRS] }),
       result({ itemType: 'budget_line', name: 'Marché', tagIds: [COURSES] }),

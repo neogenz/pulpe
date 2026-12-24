@@ -11,9 +11,9 @@ import {
 import { Buffer } from 'node:buffer';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { AssetRepositoryPort } from '../domain/ports/asset-repository.port';
+import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { CurrencyService } from '@modules/currency/currency.service';
-import { createMockExchangeRate } from '@/test/test-mocks';
+import { createMockExchangeRate, doubleOf } from '@/test/test-mocks';
 import type {
   AssetHistoryEntry,
   AssetMovements,
@@ -120,7 +120,7 @@ describe('GetAssetHistoryUseCase', () => {
     warn: jest.Mock;
     trace: jest.Mock;
   };
-  let repo: AssetRepositoryPort;
+  let repo: SupabaseAssetRepository;
   let useCase: GetAssetHistoryUseCase;
 
   beforeEach(() => {
@@ -149,13 +149,10 @@ describe('GetAssetHistoryUseCase', () => {
       findMovementsSince,
       findTransfers,
       findMonthMovements,
-    } as unknown as AssetRepositoryPort;
+    } as unknown as SupabaseAssetRepository;
     useCase = new GetAssetHistoryUseCase(
       repo,
-      { getRate } satisfies Pick<
-        CurrencyService,
-        'getRate'
-      > as unknown as CurrencyService,
+      doubleOf<CurrencyService>({ getRate }),
       logger,
     );
   });
@@ -166,10 +163,7 @@ describe('GetAssetHistoryUseCase', () => {
   it('CA2: the header is the Compte courant at 9 420, last entry 5 000 on 1 November, as on Mon patrimoine', async () => {
     const netWorth = await new GetNetWorthUseCase(
       repo,
-      { getRate } satisfies Pick<
-        CurrencyService,
-        'getRate'
-      > as unknown as CurrencyService,
+      doubleOf<CurrencyService>({ getRate }),
       logger,
     ).execute(user);
 

@@ -1,17 +1,16 @@
 import { describe, expect, it } from 'bun:test';
+import { doubleOf } from '@/test/test-mocks';
 import { BudgetFormulas, computeSavingsGoalProgress } from 'pulpe-shared';
-import type {
-  BudgetLineDecrypted,
-  BudgetWithDetails,
-  TransactionDecrypted,
-} from '@modules/budget/domain/budget.entity';
-import type { BudgetMonthReadPort } from '@modules/budget/domain/ports/budget-month-read.port';
-import type { TagReadPort } from '@modules/tag/domain/ports/tag-read.port';
+import type { BudgetWithDetails } from '@modules/budget/domain/budget.entity';
+import type { ReadBudgetMonthUseCase } from '@modules/budget/application/read-budget-month.use-case';
+import type { ReadTagsInProcessUseCase } from '@modules/tag/application/read-tags-in-process.use-case';
+import type { ReadSavingsGoalsInProcessUseCase } from '@modules/savings-goal/application/read-savings-goals-in-process.use-case';
 import type {
   SavingsGoal,
   SavingsGoalProgressComputation,
 } from '@modules/savings-goal/domain/savings-goal.entity';
-import type { SavingsGoalReadPort } from '@modules/savings-goal/domain/ports/savings-goal-read.port';
+import type { Transaction } from '@modules/transaction/domain/transaction.entity';
+import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
 import { GetMonthTool } from './get-month.tool';
 import { GetSavingsGoalOutlookTool } from './get-savings-goal-outlook.tool';
 import { renderMonth, round } from './month-report';
@@ -23,7 +22,7 @@ import { renderMonth, round } from './month-report';
  * and they fail here rather than in a conversation with a user.
  */
 
-function line(over: Partial<BudgetLineDecrypted>): BudgetLineDecrypted {
+function line(over: Partial<BudgetLine>): BudgetLine {
   return {
     id: 'line',
     budgetId: 'budget-1',
@@ -52,7 +51,7 @@ function line(over: Partial<BudgetLineDecrypted>): BudgetLineDecrypted {
   };
 }
 
-function movement(over: Partial<TransactionDecrypted>): TransactionDecrypted {
+function movement(over: Partial<Transaction>): Transaction {
   return {
     id: 'movement',
     budgetId: 'budget-1',
@@ -230,13 +229,13 @@ describe('read tools · number concordance', () => {
   });
 
   it('prints the month totals the shared budget formulas produce', async () => {
-    const budgets = {
+    const budgets = doubleOf<ReadBudgetMonthUseCase>({
       readMonth: async () => MONTH,
       budgetExists: async () => false,
       listMonths: async () => [],
-    } satisfies BudgetMonthReadPort;
+    });
 
-    const tags = { list: async () => [] } satisfies TagReadPort;
+    const tags = doubleOf<ReadTagsInProcessUseCase>({ list: async () => [] });
 
     const text = (
       await new GetMonthTool(budgets, tags).execute({ month: 3, year: 2026 })
@@ -317,10 +316,10 @@ describe('read tools · number concordance', () => {
       computed,
       months: [],
     };
-    const goals = {
+    const goals = doubleOf<ReadSavingsGoalsInProcessUseCase>({
       list: async () => [goal],
       outlook: async () => outlook,
-    } satisfies SavingsGoalReadPort;
+    });
 
     const text = (
       await new GetSavingsGoalOutlookTool(goals).execute({

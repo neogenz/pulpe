@@ -40,3 +40,4 @@ Explicitly NOT adopted at this stage:
 
 - ADR-0001 (the architecture we picked)
 - ADR-0003 (use cases, no mediator)
+- ADR-0020 (the class is the injection token, few ports left)

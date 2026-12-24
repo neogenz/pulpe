@@ -1,13 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import {
-  BUDGET_LINE_WRITE_PORT,
-  type BudgetLineWritePort,
-} from '@modules/budget-line/domain/ports/budget-line-write.port';
-import {
-  TRANSACTION_WRITE_PORT,
-  type TransactionWritePort,
-} from '@modules/transaction/domain/ports/transaction-write.port';
+import { WriteTransactionsInProcessUseCase } from '@modules/transaction/application/write-transactions-in-process.use-case';
+import { WriteBudgetLinesInProcessUseCase } from '@modules/budget-line/application/write-budget-lines-in-process.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 
 const inputSchema = {
@@ -36,10 +30,8 @@ export class ToggleCheckTool implements McpTool<Args> {
   readonly inputSchema = inputSchema;
 
   constructor(
-    @Inject(TRANSACTION_WRITE_PORT)
-    private readonly movements: TransactionWritePort,
-    @Inject(BUDGET_LINE_WRITE_PORT)
-    private readonly forecasts: BudgetLineWritePort,
+    private readonly movements: WriteTransactionsInProcessUseCase,
+    private readonly forecasts: WriteBudgetLinesInProcessUseCase,
   ) {}
 
   async execute(args: Args): Promise<McpToolResult> {

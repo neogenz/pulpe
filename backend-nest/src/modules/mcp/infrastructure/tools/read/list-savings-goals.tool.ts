@@ -1,8 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
-import {
-  SAVINGS_GOAL_READ_PORT,
-  type SavingsGoalReadPort,
-} from '@modules/savings-goal/domain/ports/savings-goal-read.port';
+import { Injectable } from '@nestjs/common';
+import { ReadSavingsGoalsInProcessUseCase } from '@modules/savings-goal/application/read-savings-goals-in-process.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 import { round } from './month-report';
 
@@ -27,10 +24,7 @@ export class ListSavingsGoalsTool implements McpTool {
   };
   readonly inputSchema = {};
 
-  constructor(
-    @Inject(SAVINGS_GOAL_READ_PORT)
-    private readonly goals: SavingsGoalReadPort,
-  ) {}
+  constructor(private readonly goals: ReadSavingsGoalsInProcessUseCase) {}
 
   async execute(): Promise<McpToolResult> {
     const goals = await this.goals.list();

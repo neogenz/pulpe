@@ -2,8 +2,8 @@ import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { CreateBudgetUseCase } from './create-budget.use-case';
-import { BUDGET_REPOSITORY } from '../domain/ports/budget-repository.port';
-import { BUDGET_RECALCULATION_PORT } from '../domain/ports/budget-recalculation.port';
+import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
+import { RecalculateBudgetBalancesUseCase } from './recalculate-budget-balances.use-case';
 import { BusinessException } from '@common/exceptions/business.exception';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { Budget } from '../domain/budget.entity';
@@ -52,8 +52,11 @@ describe('CreateBudgetUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         CreateBudgetUseCase,
-        { provide: BUDGET_REPOSITORY, useValue: mockRepo },
-        { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudgetRecalc },
+        { provide: SupabaseBudgetRepository, useValue: mockRepo },
+        {
+          provide: RecalculateBudgetBalancesUseCase,
+          useValue: mockBudgetRecalc,
+        },
         {
           provide: getLoggerToken(CreateBudgetUseCase.name),
           useValue: {

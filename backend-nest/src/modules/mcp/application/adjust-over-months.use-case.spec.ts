@@ -2,23 +2,18 @@ import { describe, expect, it, mock } from 'bun:test';
 import { API_ERROR_CODES } from 'pulpe-shared';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
-import type {
-  BudgetLineDecrypted,
-  BudgetWithDetails,
-  TransactionDecrypted,
-} from '@modules/budget/domain/budget.entity';
-import type { BudgetMonthReadPort } from '@modules/budget/domain/ports/budget-month-read.port';
-import type { BudgetLineWritePort } from '@modules/budget-line/domain/ports/budget-line-write.port';
-import type { TransactionWritePort } from '@modules/transaction/domain/ports/transaction-write.port';
+import type { BudgetWithDetails } from '@modules/budget/domain/budget.entity';
+import type { ReadBudgetMonthUseCase } from '@modules/budget/application/read-budget-month.use-case';
+import type { WriteBudgetLinesInProcessUseCase } from '@modules/budget-line/application/write-budget-lines-in-process.use-case';
+import type { WriteTransactionsInProcessUseCase } from '@modules/transaction/application/write-transactions-in-process.use-case';
+import type { Transaction } from '@modules/transaction/domain/transaction.entity';
+import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
 import { AdjustOverMonthsUseCase } from './adjust-over-months.use-case';
 import type { ResolveCurrencyUseCase } from './resolve-currency.use-case';
 
 const TEMPLATE_LINE = 'tl-rent';
 
-const line = (
-  id: string,
-  over: Partial<BudgetLineDecrypted> = {},
-): BudgetLineDecrypted =>
+const line = (id: string, over: Partial<BudgetLine> = {}): BudgetLine =>
   ({
     id,
     name: 'Loyer',
@@ -26,12 +21,9 @@ const line = (
     kind: 'expense',
     templateLineId: null,
     ...over,
-  }) as BudgetLineDecrypted;
+  }) as BudgetLine;
 
-const movement = (
-  id: string,
-  over: Partial<TransactionDecrypted> = {},
-): TransactionDecrypted =>
+const movement = (id: string, over: Partial<Transaction> = {}): Transaction =>
   ({
     id,
     name: 'Courses',
@@ -39,12 +31,12 @@ const movement = (
     kind: 'expense',
     budgetLineId: null,
     ...over,
-  }) as TransactionDecrypted;
+  }) as Transaction;
 
 const month = (
-  budgetLines: BudgetLineDecrypted[],
-  transactions: TransactionDecrypted[] = [],
-  separated: { budgetLines: BudgetLineDecrypted[] } = { budgetLines: [] },
+  budgetLines: BudgetLine[],
+  transactions: Transaction[] = [],
+  separated: { budgetLines: BudgetLine[] } = { budgetLines: [] },
 ): BudgetWithDetails =>
   ({
     budgetLines,
@@ -66,15 +58,15 @@ function setup(months: (BudgetWithDetails | null)[]) {
     targetCurrency: 'CHF',
   }));
   const useCase = new AdjustOverMonthsUseCase(
-    { readMonth } as unknown as BudgetMonthReadPort,
-    { update: updateLine } as unknown as BudgetLineWritePort,
-    { update: updateMovement } as unknown as TransactionWritePort,
+    { readMonth } as unknown as ReadBudgetMonthUseCase,
+    { update: updateLine } as unknown as WriteBudgetLinesInProcessUseCase,
+    { update: updateMovement } as unknown as WriteTransactionsInProcessUseCase,
     { execute: resolve } as unknown as ResolveCurrencyUseCase,
   );
   return { useCase, updateLine, updateMovement, resolve };
 }
 
-/** An update port that writes the patch into the fixtures; the ids in `down` fail like a server error. */
+/** An update that writes the patch into the fixtures; the ids in `down` fail like a server error. */
 function writeInto(months: BudgetWithDetails[], down: ReadonlySet<string>) {
   return async (id: string, patch: unknown) => {
     if (down.has(id)) throw new Error('db down');
@@ -117,7 +109,7 @@ describe('AdjustOverMonthsUseCase', () => {
       failed: [],
     });
     expect(updateLine.mock.calls.map((c) => c[0])).toEqual(['b', 'a']);
-    // The write port marks a value edit as manually adjusted on its own.
+    // The write marks a value edit as manually adjusted on its own.
     expect(updateLine.mock.calls[1][1]).toEqual({
       id: 'a',
       amount: 1650,

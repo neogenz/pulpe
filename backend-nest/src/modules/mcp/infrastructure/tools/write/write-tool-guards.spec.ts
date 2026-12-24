@@ -1,9 +1,10 @@
 import { describe, expect, it, mock } from 'bun:test';
+import { doubleOf } from '@/test/test-mocks';
 import { z } from 'zod';
 import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
-import type { BudgetLineWritePort } from '@modules/budget-line/domain/ports/budget-line-write.port';
+import type { WriteBudgetLinesInProcessUseCase } from '@modules/budget-line/application/write-budget-lines-in-process.use-case';
+import type { WriteTransactionsInProcessUseCase } from '@modules/transaction/application/write-transactions-in-process.use-case';
 import type { Transaction } from '@modules/transaction/domain/transaction.entity';
-import type { TransactionWritePort } from '@modules/transaction/domain/ports/transaction-write.port';
 import type { ResolveCurrencyUseCase } from '../../../application/resolve-currency.use-case';
 import { AddForecastTool } from './add-forecast.tool';
 import { SpreadExpenseTool } from './spread-expense.tool';
@@ -32,7 +33,7 @@ function forecastPort() {
       skippedMonths: [],
       createdBudgets: [],
     })),
-  } satisfies BudgetLineWritePort;
+  };
 }
 
 function movementPort() {
@@ -41,7 +42,7 @@ function movementPort() {
     update: mock(async () => movement),
     remove: mock(async () => {}),
     toggleCheck: mock(async () => movement),
-  } satisfies TransactionWritePort;
+  };
 }
 
 const asksUser = (result: { text: string; wrote?: false }) => {
@@ -55,7 +56,10 @@ describe('update_forecast guards', () => {
     ['nothing besides the id', {}],
   ])('asks instead of writing for %s', async (_, args) => {
     const port = forecastPort();
-    const result = await new UpdateForecastTool(port, currency).execute({
+    const result = await new UpdateForecastTool(
+      doubleOf<WriteBudgetLinesInProcessUseCase>(port),
+      currency,
+    ).execute({
       forecastId: ID,
       ...args,
     });
@@ -65,7 +69,10 @@ describe('update_forecast guards', () => {
 
   it('writes when an amount comes with its currency', async () => {
     const port = forecastPort();
-    const result = await new UpdateForecastTool(port, currency).execute({
+    const result = await new UpdateForecastTool(
+      doubleOf<WriteBudgetLinesInProcessUseCase>(port),
+      currency,
+    ).execute({
       forecastId: ID,
       amount: 12,
       currency: 'EUR',
@@ -76,7 +83,10 @@ describe('update_forecast guards', () => {
 
   it('counts a renamed forecast as a change', async () => {
     const port = forecastPort();
-    await new UpdateForecastTool(port, currency).execute({
+    await new UpdateForecastTool(
+      doubleOf<WriteBudgetLinesInProcessUseCase>(port),
+      currency,
+    ).execute({
       forecastId: ID,
       name: 'Autre',
     });
@@ -90,7 +100,10 @@ describe('update_movement guards', () => {
     ['nothing besides the id', {}],
   ])('asks instead of writing for %s', async (_, args) => {
     const port = movementPort();
-    const result = await new UpdateMovementTool(port, currency).execute({
+    const result = await new UpdateMovementTool(
+      doubleOf<WriteTransactionsInProcessUseCase>(port),
+      currency,
+    ).execute({
       movementId: ID,
       ...args,
     });
@@ -100,7 +113,10 @@ describe('update_movement guards', () => {
 
   it('writes when an amount comes with its currency', async () => {
     const port = movementPort();
-    const result = await new UpdateMovementTool(port, currency).execute({
+    const result = await new UpdateMovementTool(
+      doubleOf<WriteTransactionsInProcessUseCase>(port),
+      currency,
+    ).execute({
       movementId: ID,
       amount: 12,
       currency: 'EUR',
@@ -121,7 +137,10 @@ describe('add_forecast savings goal guard', () => {
 
   it('asks instead of silently dropping a goal on a non-saving forecast', async () => {
     const port = forecastPort();
-    const result = await new AddForecastTool(port, currency).execute({
+    const result = await new AddForecastTool(
+      doubleOf<WriteBudgetLinesInProcessUseCase>(port),
+      currency,
+    ).execute({
       ...base,
       kind: 'expense',
     });
@@ -131,7 +150,10 @@ describe('add_forecast savings goal guard', () => {
 
   it('creates the forecast when the goal rides on a saving', async () => {
     const port = forecastPort();
-    await new AddForecastTool(port, currency).execute({
+    await new AddForecastTool(
+      doubleOf<WriteBudgetLinesInProcessUseCase>(port),
+      currency,
+    ).execute({
       ...base,
       kind: 'saving',
     });
@@ -141,7 +163,9 @@ describe('add_forecast savings goal guard', () => {
 
 describe('spread_expense months', () => {
   const schema = z.object(
-    new SpreadExpenseTool(forecastPort()).inputSchema as z.ZodRawShape,
+    new SpreadExpenseTool(
+      doubleOf<WriteBudgetLinesInProcessUseCase>(forecastPort()),
+    ).inputSchema as z.ZodRawShape,
   );
   const months = (...periods: [number, number][]) =>
     periods.map(([month, year]) => ({ month, year }));

@@ -1,17 +1,11 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { BudgetLineSpreadFromLineCreate } from 'pulpe-shared';
-import {
-  BUDGET_LINE_REPOSITORY,
-  type BudgetLineRepositoryPort,
-} from '../domain/ports/budget-line-repository.port';
-import {
-  BUDGET_LINE_SPREAD_PORT,
-  type BudgetLineSpreadPort,
-  type SpreadFanOutResult,
-} from '../domain/ports/budget-line-spread.port';
+import type { SpreadFanOutResult } from '../domain/spread-fan-out.entity';
+import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
+import { CreateBudgetLineSpreadUseCase } from './create-budget-line-spread.use-case';
 import { BudgetLineInvariants } from '../domain/budget-line.invariants';
 import { buildSpreadFromExistingPlan } from '../domain/spread-from-existing.formulas';
 
@@ -31,10 +25,8 @@ import { buildSpreadFromExistingPlan } from '../domain/spread-from-existing.form
 @Injectable()
 export class SpreadBudgetLineFromLineUseCase {
   constructor(
-    @Inject(BUDGET_LINE_REPOSITORY)
-    private readonly repo: BudgetLineRepositoryPort,
-    @Inject(BUDGET_LINE_SPREAD_PORT)
-    private readonly spread: BudgetLineSpreadPort,
+    private readonly repo: SupabaseBudgetLineRepository,
+    private readonly spread: CreateBudgetLineSpreadUseCase,
     @InjectPinoLogger(SpreadBudgetLineFromLineUseCase.name)
     private readonly logger: InfoLogger,
   ) {}

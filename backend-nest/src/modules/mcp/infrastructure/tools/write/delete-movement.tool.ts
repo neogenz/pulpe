@@ -1,9 +1,6 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import {
-  TRANSACTION_WRITE_PORT,
-  type TransactionWritePort,
-} from '@modules/transaction/domain/ports/transaction-write.port';
+import { WriteTransactionsInProcessUseCase } from '@modules/transaction/application/write-transactions-in-process.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 
 const inputSchema = {
@@ -31,10 +28,7 @@ export class DeleteMovementTool implements McpTool<Args> {
   };
   readonly inputSchema = inputSchema;
 
-  constructor(
-    @Inject(TRANSACTION_WRITE_PORT)
-    private readonly movements: TransactionWritePort,
-  ) {}
+  constructor(private readonly movements: WriteTransactionsInProcessUseCase) {}
 
   async execute(args: Args): Promise<McpToolResult> {
     await this.movements.remove(args.movementId);

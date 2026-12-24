@@ -5,21 +5,19 @@ import { SupabaseService } from '@modules/supabase/supabase.service';
 import type {
   McpActivity,
   NewMcpActivity,
-} from '../../domain/mcp-activity.entity';
-import type {
   McpActivityPage,
-  McpActivityRepositoryPort,
-} from '../../domain/ports/mcp-activity-repository.port';
+} from '../../domain/mcp-activity.entity';
 
 /** Service-role table. A failed write is logged, never surfaced: the tool call already happened. */
 @Injectable()
-export class SupabaseMcpActivityRepository implements McpActivityRepositoryPort {
+export class SupabaseMcpActivityRepository {
   constructor(
     private readonly supabaseService: SupabaseService,
     @InjectPinoLogger(SupabaseMcpActivityRepository.name)
     private readonly logger: InfoLogger,
   ) {}
 
+  /** Never rejects: the tool call already happened, so a failed write is logged and the caller sees the tool's own outcome. */
   async record(activity: NewMcpActivity): Promise<void> {
     try {
       const { error } = await this.#table().insert({
@@ -37,6 +35,7 @@ export class SupabaseMcpActivityRepository implements McpActivityRepositoryPort 
     }
   }
 
+  /** Newest first. Scoped by `userId` so a foreign connection id reads as empty. */
   async listByConnection(
     userId: string,
     connectionId: string,
@@ -62,6 +61,7 @@ export class SupabaseMcpActivityRepository implements McpActivityRepositoryPort 
     }));
   }
 
+  /** Retention: the privacy policy announces twelve months. */
   async purgeOlderThan(date: Date): Promise<void> {
     const { error } = await this.#table()
       .delete()

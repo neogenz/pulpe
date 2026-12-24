@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
-import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
+import type { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import { SearchTransactionsInProcessUseCase } from './search-transactions-in-process.use-case';
 import type { SearchTransactionsUseCase } from './search-transactions.use-case';
 
@@ -32,7 +32,7 @@ describe('SearchTransactionsInProcessUseCase', () => {
           account('chantier', 'Chantier Dupont', true),
           account('courant', 'Compte courant', false),
         ],
-      } as unknown as UserRepositoryPort,
+      } as unknown as SupabaseUserRepository,
     );
 
     const results = await useCase.search({ q: 'x' });

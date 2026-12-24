@@ -1,10 +1,7 @@
 import { describe, it, expect, beforeEach, mock } from 'bun:test';
 import { FindAllBudgetsUseCase } from './find-all-budgets.use-case';
-import type {
-  BudgetDataForRecalc,
-  BudgetRepositoryPort,
-} from '../domain/ports/budget-repository.port';
-import type { Budget } from '../domain/budget.entity';
+import type { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
+import type { Budget, BudgetDataForRecalc } from '../domain/budget.entity';
 
 /**
  * Behaviour spec — locks the **persist-delta / read-time-rollover** contract.
@@ -109,7 +106,7 @@ describe('FindAllBudgetsUseCase — persist-delta / read-time-rollover contract'
     };
 
     useCase = new FindAllBudgetsUseCase(
-      mockRepo as unknown as BudgetRepositoryPort,
+      mockRepo as unknown as SupabaseBudgetRepository,
       mockSparse as never,
       mockLogger as never,
     );

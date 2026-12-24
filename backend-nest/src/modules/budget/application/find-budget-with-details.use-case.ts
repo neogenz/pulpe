@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
@@ -8,10 +8,7 @@ import {
   compareBudgetPeriods,
   getBudgetPeriodDates,
 } from 'pulpe-shared';
-import {
-  BUDGET_REPOSITORY,
-  type BudgetRepositoryPort,
-} from '../domain/ports/budget-repository.port';
+import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import type {
   BudgetForRollover,
   BudgetWithDetails,
@@ -24,8 +21,7 @@ import { separatedSections } from '../domain/separated-sections';
 @Injectable()
 export class FindBudgetWithDetailsUseCase {
   constructor(
-    @Inject(BUDGET_REPOSITORY)
-    private readonly repo: BudgetRepositoryPort,
+    private readonly repo: SupabaseBudgetRepository,
     @InjectPinoLogger(FindBudgetWithDetailsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}

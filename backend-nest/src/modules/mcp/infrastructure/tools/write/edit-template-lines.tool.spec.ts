@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { API_ERROR_CODES } from 'pulpe-shared';
-import type { BudgetTemplateWritePort } from '@modules/budget-template/domain/ports/budget-template-write.port';
+import type { WriteTemplatesInProcessUseCase } from '@modules/budget-template/application/write-templates-in-process.use-case';
 import type { ResolveCurrencyUseCase } from '../../../application/resolve-currency.use-case';
 import { EditTemplateLinesTool } from './edit-template-lines.tool';
 
@@ -26,7 +26,7 @@ function setup(affectedBudgetsCount = 3) {
       affectedBudgetsCount,
     },
   }));
-  const port = { editLines } as unknown as BudgetTemplateWritePort;
+  const port = { editLines } as unknown as WriteTemplatesInProcessUseCase;
   const resolveCurrency = {
     execute: mock(async (amount: number, currency?: string) =>
       currency === 'EUR'

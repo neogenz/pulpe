@@ -3,8 +3,8 @@ import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { Buffer } from 'node:buffer';
 import { RemoveBudgetLineUseCase } from './remove-budget-line.use-case';
-import { BUDGET_LINE_REPOSITORY } from '../domain/ports/budget-line-repository.port';
-import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
+import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { BusinessException } from '@common/exceptions/business.exception';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 
@@ -44,8 +44,8 @@ describe('RemoveBudgetLineUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         RemoveBudgetLineUseCase,
-        { provide: BUDGET_LINE_REPOSITORY, useValue: mockRepo },
-        { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudget },
+        { provide: SupabaseBudgetLineRepository, useValue: mockRepo },
+        { provide: RecalculateBudgetBalancesUseCase, useValue: mockBudget },
         {
           provide: getLoggerToken(RemoveBudgetLineUseCase.name),
           useValue: {

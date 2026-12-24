@@ -1,10 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { budgetSchema } from 'pulpe-shared';
-import {
-  BUDGET_WRITE_PORT,
-  type BudgetWritePort,
-} from '@modules/budget/domain/ports/budget-write.port';
+import { WriteBudgetsInProcessUseCase } from '@modules/budget/application/write-budgets-in-process.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 import { askUser } from './elicitation';
 
@@ -36,10 +33,7 @@ export class DeleteMonthTool implements McpTool<Args> {
   };
   readonly inputSchema = inputSchema;
 
-  constructor(
-    @Inject(BUDGET_WRITE_PORT)
-    private readonly budgets: BudgetWritePort,
-  ) {}
+  constructor(private readonly budgets: WriteBudgetsInProcessUseCase) {}
 
   async execute({ month, year, confirmLinks }: Args): Promise<McpToolResult> {
     const impact = await this.budgets.deletionImpact(month, year);

@@ -1,5 +1,4 @@
 import {
-  Inject,
   Controller,
   Get,
   Post,
@@ -29,12 +28,8 @@ import {
 import { ErrorResponseDto } from '@common/dto/response.dto';
 import { mapSpreadOccurrencesToApi } from '@common/utils/budget-line-api.mapper';
 import { mapTransactionsToApi } from '@common/utils/transaction-api.mapper';
-import {
-  BUDGET_LINE_CHECK_TRANSACTIONS_PORT,
-  BUDGET_LINE_SPREAD_OCCURRENCES_PORT,
-  type BudgetLineCheckTransactionsPort,
-  type BudgetLineSpreadOccurrencesPort,
-} from '@modules/budget-line/domain/ports/budget-line-allocation.port';
+import { FindBudgetLinesBySpreadGroupUseCase } from '@modules/budget-line/application/find-budget-lines-by-spread-group.use-case';
+import { CheckTransactionsUseCase } from '@modules/budget-line/application/check-transactions.use-case';
 import {
   AllocationSpreadOccurrencesResponseDto,
   AllocationTransactionListResponseDto,
@@ -54,10 +49,8 @@ import {
 })
 export class AllocationBudgetLineController {
   constructor(
-    @Inject(BUDGET_LINE_SPREAD_OCCURRENCES_PORT)
-    private readonly spreadOccurrences: BudgetLineSpreadOccurrencesPort,
-    @Inject(BUDGET_LINE_CHECK_TRANSACTIONS_PORT)
-    private readonly checkTransactionsPort: BudgetLineCheckTransactionsPort,
+    private readonly spreadOccurrences: FindBudgetLinesBySpreadGroupUseCase,
+    private readonly checkTransactionsUseCase: CheckTransactionsUseCase,
   ) {}
 
   @Get('spread/:spreadGroupId')
@@ -105,7 +98,7 @@ export class AllocationBudgetLineController {
     @Param('id') id: string,
     @User() user: AuthenticatedUser,
   ): Promise<TransactionListResponse> {
-    const entities = await this.checkTransactionsPort.execute(id, user);
+    const entities = await this.checkTransactionsUseCase.execute(id, user);
     return {
       success: true,
       data: mapTransactionsToApi(entities),

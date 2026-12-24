@@ -1,8 +1,7 @@
 import { describe, expect, it, mock } from 'bun:test';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { PrecomputedBudgetRecalculationPort } from '@modules/budget/domain/ports/budget-recalculation.port';
-import type { AssetRepositoryPort } from '../domain/ports/asset-repository.port';
+import type { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import type { Asset, MovementBudget } from '../domain/asset.entity';
 import { UpdateAssetUseCase } from './update-asset.use-case';
 
@@ -43,11 +42,15 @@ function setup(asset: Asset = stored(), others: Asset[] = []) {
     calls.push('persist');
   });
   const useCase = new UpdateAssetUseCase(
-    { update, findAll, findMovementBudgets } as unknown as AssetRepositoryPort,
+    {
+      update,
+      findAll,
+      findMovementBudgets,
+    } as unknown as SupabaseAssetRepository,
     {
       computeEndingBalances,
       persistEndingBalances,
-    } as unknown as PrecomputedBudgetRecalculationPort,
+    },
     { info: mock(() => undefined) } as never,
   );
   return {

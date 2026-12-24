@@ -12,7 +12,7 @@
  *   - a checked or past-period line in the batch RAISEs and rolls back the WHOLE
  *     transaction (the sibling valid line stays untouched — nothing partial);
  *   - only linked, non-checked, current-or-future saving lines are updated;
- *   - the touched budgets are handed to the recalculation port exactly once each;
+ *   - the touched budgets are handed to the recalculation use case exactly once each;
  *   - a retried apply lands the same final state (UPDATE-by-value idempotency);
  *
  * Encryption is stubbed (`enc:N` ↔ N) exactly like the sibling repo specs.
@@ -34,8 +34,9 @@ import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.ser
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import type { InfoLogger } from '@common/logger';
-import type { BudgetRecalculationPort } from '@modules/budget/domain/ports/budget-recalculation.port';
-import type { BudgetLineSpreadPort } from '@modules/budget-line/domain/ports/budget-line-spread.port';
+import { doubleOf } from '@/test/test-mocks';
+import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import type { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { SupabaseSavingsGoalRepository } from './infrastructure/persistence/supabase-savings-goal.repository';
@@ -47,7 +48,6 @@ import { EnsureBudgetsForPeriodsUseCase } from '@modules/budget/application/ensu
 import { CreateBudgetLineSpreadUseCase } from '@modules/budget-line/application/create-budget-line-spread.use-case';
 import { SupabaseBudgetLineRepository } from '@modules/budget-line/infrastructure/persistence/supabase-budget-line.repository';
 import { SupabaseBudgetLineSpreadReader } from '@modules/budget-line/infrastructure/persistence/supabase-budget-line-spread.reader';
-import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
 
 const PASSWORD = 'test-password-123';
 
@@ -166,11 +166,11 @@ function applyPlanUseCaseFor(
   );
   const provider = providerFor(user, authUser);
   const recalcCalls: string[] = [];
-  const recalcPort = {
-    recalculate: async (budgetId: string) => {
+  const recalculation = doubleOf<RecalculateBudgetBalancesUseCase>({
+    recalculate: async (budgetId) => {
       recalcCalls.push(budgetId);
     },
-  } as unknown as BudgetRecalculationPort;
+  });
   const spread = useRealSpread
     ? new CreateBudgetLineSpreadUseCase(
         new SupabaseBudgetLineRepository(
@@ -188,10 +188,10 @@ function applyPlanUseCaseFor(
           encryptionStub,
           noopLogger,
         ),
-        recalcPort,
+        recalculation,
         {
           findDefaultAccountId: async () => null,
-        } as unknown as UserRepositoryPort,
+        } as unknown as SupabaseUserRepository,
         noopLogger,
       )
     : ({
@@ -201,11 +201,11 @@ function applyPlanUseCaseFor(
           createdBudgets: [],
           skippedMonths: [],
         }),
-      } as unknown as BudgetLineSpreadPort);
+      } as unknown as CreateBudgetLineSpreadUseCase);
   return {
     useCase: new ApplySavingsGoalPlanUseCase(
       repo,
-      recalcPort,
+      recalculation,
       spread,
       noopLogger,
     ),

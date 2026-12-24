@@ -4,7 +4,7 @@ import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type { Tag } from '../domain/tag.entity';
 import type { CreateTagUseCase } from './create-tag.use-case';
-import type { TagRepositoryPort } from '../domain/ports/tag-repository.port';
+import type { SupabaseTagRepository } from '../infrastructure/persistence/supabase-tag.repository';
 import type { RemoveTagUseCase } from './remove-tag.use-case';
 import type { UpdateTagUseCase } from './update-tag.use-case';
 import { WriteTagsInProcessUseCase } from './write-tags-in-process.use-case';
@@ -17,7 +17,7 @@ describe('WriteTagsInProcessUseCase', () => {
   const calls: string[] = [];
   let createTag: CreateTagUseCase;
   let updateTag: UpdateTagUseCase;
-  let repo: TagRepositoryPort;
+  let repo: SupabaseTagRepository;
   let removeTag: RemoveTagUseCase;
   let port: WriteTagsInProcessUseCase;
 
@@ -34,7 +34,7 @@ describe('WriteTagsInProcessUseCase', () => {
         calls.push('find');
         return tag;
       }),
-    } as unknown as TagRepositoryPort;
+    } as unknown as SupabaseTagRepository;
     removeTag = {
       execute: mock(async () => {
         calls.push('remove');

@@ -35,10 +35,7 @@ import {
 } from 'pulpe-shared';
 import { CurrencyService } from '@modules/currency/currency.service';
 import { formatBusinessCalendarDate } from '@common/utils/business-calendar-date';
-import {
-  USER_REPOSITORY,
-  type UserRepositoryPort,
-} from '@modules/user/domain/ports/user-repository.port';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import {
   ensureSupabaseAvailable,
   IS_DEDICATED_INTEGRATION_RUN,
@@ -1756,7 +1753,7 @@ describe.skipIf(!IS_DEDICATED_INTEGRATION_RUN)(
         }),
       );
       const settings = spyOn(
-        app.get<UserRepositoryPort>(USER_REPOSITORY),
+        app.get<SupabaseUserRepository>(SupabaseUserRepository),
         'findSettings',
       ).mockImplementation(async () => {
         throw new Error('Private settings failure');

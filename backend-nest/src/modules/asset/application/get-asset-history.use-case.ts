@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   type AssetHistoryQuery,
   getBudgetPeriodForDate,
@@ -12,10 +12,7 @@ import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { CurrencyService } from '@modules/currency/currency.service';
-import {
-  ASSET_REPOSITORY,
-  type AssetRepositoryPort,
-} from '../domain/ports/asset-repository.port';
+import { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import {
   assetHistory,
   computeNetWorth,
@@ -32,8 +29,7 @@ import type {
 @Injectable()
 export class GetAssetHistoryUseCase {
   constructor(
-    @Inject(ASSET_REPOSITORY)
-    private readonly repo: AssetRepositoryPort,
+    private readonly repo: SupabaseAssetRepository,
     private readonly currencyService: CurrencyService,
     @InjectPinoLogger(GetAssetHistoryUseCase.name)
     private readonly logger: InfoLogger,

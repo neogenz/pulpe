@@ -1,8 +1,9 @@
 import { describe, expect, it, mock } from 'bun:test';
+import { doubleOf } from '@/test/test-mocks';
 import type { BudgetDeletionImpact } from 'pulpe-shared';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { BudgetWritePort } from '@modules/budget/domain/ports/budget-write.port';
+import type { WriteBudgetsInProcessUseCase } from '@modules/budget/application/write-budgets-in-process.use-case';
 import { DeleteMonthTool } from './delete-month.tool';
 
 const noLinks = {
@@ -30,8 +31,11 @@ function build(impact: BudgetDeletionImpact | Error) {
       return impact;
     }),
     removeMonth: mock(async () => impact as BudgetDeletionImpact),
-  } satisfies BudgetWritePort;
-  return { budgets, tool: new DeleteMonthTool(budgets) };
+  };
+  return {
+    budgets,
+    tool: new DeleteMonthTool(doubleOf<WriteBudgetsInProcessUseCase>(budgets)),
+  };
 }
 
 describe('DeleteMonthTool', () => {

@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { Buffer } from 'node:buffer';
 import { ToggleTransactionCheckUseCase } from './toggle-transaction-check.use-case';
-import { TRANSACTION_REPOSITORY } from '../domain/ports/transaction-repository.port';
+import { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { Transaction } from '../domain/transaction.entity';
 
@@ -48,7 +48,7 @@ describe('ToggleTransactionCheckUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         ToggleTransactionCheckUseCase,
-        { provide: TRANSACTION_REPOSITORY, useValue: mockRepo },
+        { provide: SupabaseTransactionRepository, useValue: mockRepo },
         {
           provide: getLoggerToken(ToggleTransactionCheckUseCase.name),
           useValue: {
@@ -75,17 +75,16 @@ describe('ToggleTransactionCheckUseCase', () => {
 
   // HI-15 product decision (Option A): checkedAt is a UI / reconciliation signal.
   // It does NOT participate in ending_balance — recalc must NOT be called.
-  // This use case does not inject BUDGET_RECALCULATION_PORT by design.
-  // If a future contributor adds recalc here, this test catches the architectural
-  // regression: the use case constructor should never receive the recalc port.
-  it('should not depend on BUDGET_RECALCULATION_PORT (Option A: checkedAt is UI-only)', () => {
+  // This use case does not inject RecalculateBudgetBalancesUseCase by design: if a
+  // future contributor adds it, this test fails.
+  it('should not depend on the balance recalculation (Option A: checkedAt is UI-only)', () => {
     const constructorParams = (
       ToggleTransactionCheckUseCase.prototype.constructor as unknown as {
         length: number;
       }
     ).length;
     // Constructor takes: repo, logger = 2 params
-    // If recalc port is added, constructor length will change to 3
+    // If the recalculation is added, constructor length will change to 3
     expect(constructorParams).toBe(2);
   });
 

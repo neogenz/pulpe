@@ -1,18 +1,12 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import {
   budgetSchema,
   TRANSACTION_SEARCH_QUERY_MIN_LENGTH,
   TRANSACTION_SEARCH_QUERY_MAX_LENGTH,
 } from 'pulpe-shared';
-import {
-  TRANSACTION_SEARCH_PORT,
-  type TransactionSearchPort,
-} from '@modules/transaction/domain/ports/transaction-search.port';
-import {
-  TAG_READ_PORT,
-  type TagReadPort,
-} from '@modules/tag/domain/ports/tag-read.port';
+import { SearchTransactionsInProcessUseCase } from '@modules/transaction/application/search-transactions-in-process.use-case';
+import { ReadTagsInProcessUseCase } from '@modules/tag/application/read-tags-in-process.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 import { askUser } from '../write/elicitation';
 import { KIND_LABEL, round, tagNames, tagSuffix } from './month-report';
@@ -55,10 +49,8 @@ export class SearchMovementsTool implements McpTool<Args> {
   readonly inputSchema = inputSchema;
 
   constructor(
-    @Inject(TRANSACTION_SEARCH_PORT)
-    private readonly search: TransactionSearchPort,
-    @Inject(TAG_READ_PORT)
-    private readonly tags: TagReadPort,
+    private readonly search: SearchTransactionsInProcessUseCase,
+    private readonly tags: ReadTagsInProcessUseCase,
   ) {}
 
   async execute(args: Args): Promise<McpToolResult> {

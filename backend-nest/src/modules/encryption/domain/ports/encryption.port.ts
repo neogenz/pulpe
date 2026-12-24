@@ -1,13 +1,9 @@
 import type { Buffer } from 'node:buffer';
 
 /**
- * EncryptionPort — port interface used by application use cases for encryption operations.
- *
- * The concrete implementation is `AesGcmCryptoService`. Consumers inject this port via the
- * `ENCRYPTION_PORT` DI token to stay decoupled from the concrete service. (See encryption.module.ts wiring.)
- *
- * NOTE: this interface is the SUPPORTED surface — methods on AesGcmCryptoService not listed here
- * are reserved for the encryption controller (recovery flows, PIN change, key wrap/unwrap, etc.).
+ * The encryption surface of every module outside this one. `AesGcmCryptoService` implements it;
+ * its methods not listed here are reserved for the encryption use cases (recovery flows, PIN
+ * change, key wrap/unwrap, etc.), see ADR-0008.
  */
 export interface EncryptionPort {
   /** Validate the client key against an existing key-check canary. Never bootstraps it. */

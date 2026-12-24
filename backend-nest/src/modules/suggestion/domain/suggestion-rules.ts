@@ -2,7 +2,7 @@ import { startOfDay } from 'date-fns';
 import { tz } from '@date-fns/tz';
 import type { SuggestionCategory, SuggestionCreate } from 'pulpe-shared';
 import { DEFAULT_BUSINESS_TIMEZONE } from '@common/utils/business-calendar-date';
-import type { LinearIssueInput } from './ports/linear-issue.port';
+import type { LinearIssueInput } from './suggestion.entity';
 
 export const SUGGESTION_DAILY_LIMIT = 5;
 

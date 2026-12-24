@@ -5,7 +5,6 @@ import { TransactionImportController } from './infrastructure/http/transaction-i
 import { SupabaseTransactionImportRepository } from './infrastructure/persistence/supabase-transaction-import.repository';
 import { Camt053Parser } from './infrastructure/parsers/camt053.parser';
 import { STATEMENT_PARSERS } from './domain/ports/statement-parser.port';
-import { TRANSACTION_IMPORT_REPOSITORY } from './domain/ports/transaction-import-repository.port';
 import { TransactionImportAnalyzer } from './application/transaction-import-analyzer';
 import { PreviewTransactionImportUseCase } from './application/preview-transaction-import.use-case';
 import { ConfirmTransactionImportUseCase } from './application/confirm-transaction-import.use-case';
@@ -24,10 +23,7 @@ import { ConfirmTransactionImportUseCase } from './application/confirm-transacti
       useFactory: (camt053: Camt053Parser) => [camt053],
       inject: [Camt053Parser],
     },
-    {
-      provide: TRANSACTION_IMPORT_REPOSITORY,
-      useClass: SupabaseTransactionImportRepository,
-    },
+    SupabaseTransactionImportRepository,
     TransactionImportAnalyzer,
     PreviewTransactionImportUseCase,
     ConfirmTransactionImportUseCase,

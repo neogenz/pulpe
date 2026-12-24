@@ -4,8 +4,8 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { createMockAuthenticatedUser } from '@/test/test-mocks';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ENCRYPTION_PORT } from '@modules/encryption/domain/ports/encryption.port';
-import { USER_REPOSITORY } from '../domain/ports/user-repository.port';
-import { REVOKE_AGENT_CONNECTIONS_PORT } from '@modules/mcp/domain/ports/revoke-agent-connections.port';
+import { SupabaseUserRepository } from '../infrastructure/persistence/supabase-user.repository';
+import { RevokeConnectionUseCase } from '@modules/mcp/application/revoke-connection.use-case';
 import { ScheduleAccountDeletionUseCase } from './schedule-account-deletion.use-case';
 
 describe('ScheduleAccountDeletionUseCase', () => {
@@ -40,9 +40,9 @@ describe('ScheduleAccountDeletionUseCase', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ScheduleAccountDeletionUseCase,
-        { provide: USER_REPOSITORY, useValue: mockRepo },
+        { provide: SupabaseUserRepository, useValue: mockRepo },
         { provide: ENCRYPTION_PORT, useValue: mockEncryption },
-        { provide: REVOKE_AGENT_CONNECTIONS_PORT, useValue: mockRevoke },
+        { provide: RevokeConnectionUseCase, useValue: mockRevoke },
         {
           provide: getLoggerToken(ScheduleAccountDeletionUseCase.name),
           useValue: mockLogger,

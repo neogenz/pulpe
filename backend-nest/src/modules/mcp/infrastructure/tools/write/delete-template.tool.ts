@@ -1,9 +1,6 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import {
-  BUDGET_TEMPLATE_WRITE_PORT,
-  type BudgetTemplateWritePort,
-} from '@modules/budget-template/domain/ports/budget-template-write.port';
+import { WriteTemplatesInProcessUseCase } from '@modules/budget-template/application/write-templates-in-process.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 
 const inputSchema = {
@@ -27,13 +24,10 @@ export class DeleteTemplateTool implements McpTool<Args> {
   };
   readonly inputSchema = inputSchema;
 
-  constructor(
-    @Inject(BUDGET_TEMPLATE_WRITE_PORT)
-    private readonly templates: BudgetTemplateWritePort,
-  ) {}
+  constructor(private readonly templates: WriteTemplatesInProcessUseCase) {}
 
   async execute(args: Args): Promise<McpToolResult> {
-    // A used template makes the port reject with TEMPLATE_IN_USE (months
+    // A used template makes the use case reject with TEMPLATE_IN_USE (months
     // listed): the error reaches the model and the activity log says `error`.
     await this.templates.remove(args.templateId);
     return { text: `Modèle supprimé (id ${args.templateId}).` };

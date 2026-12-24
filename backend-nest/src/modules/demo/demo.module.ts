@@ -10,8 +10,6 @@ import { CreateDemoSessionUseCase } from './application/create-demo-session.use-
 import { GenerateDemoDataUseCase } from './application/generate-demo-data.use-case';
 import { CleanupExpiredDemoUsersUseCase } from './application/cleanup-expired-demo-users.use-case';
 import { CleanupDemoUsersByAgeUseCase } from './application/cleanup-demo-users-by-age.use-case';
-import { DEMO_CREDENTIALS_PORT } from './domain/ports/demo-credentials.port';
-import { DEMO_REPOSITORY } from './domain/ports/demo-repository.port';
 
 @Module({
   imports: [BudgetTemplateModule, BudgetModule],
@@ -23,11 +21,8 @@ import { DEMO_REPOSITORY } from './domain/ports/demo-repository.port';
     CleanupDemoUsersByAgeUseCase,
     DemoCleanupCron,
     DevOnlyGuard,
-    {
-      provide: DEMO_CREDENTIALS_PORT,
-      useClass: SupabaseDemoCredentialsAdapter,
-    },
-    { provide: DEMO_REPOSITORY, useClass: SupabaseDemoRepository },
+    SupabaseDemoCredentialsAdapter,
+    SupabaseDemoRepository,
   ],
   exports: [CreateDemoSessionUseCase, CleanupDemoUsersByAgeUseCase],
 })

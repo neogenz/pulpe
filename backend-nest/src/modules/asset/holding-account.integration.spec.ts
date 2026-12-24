@@ -16,7 +16,7 @@ import {
 import type { Database } from '@/types/database.types';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { InfoLogger } from '@common/logger';
-import type { PrecomputedBudgetRecalculationPort } from '@modules/budget/domain/ports/budget-recalculation.port';
+import type { PrecomputedBudgetRecalculation } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
@@ -184,7 +184,7 @@ beforeAll(async () => {
   const assets = new SupabaseAssetRepository(provider, encryption, logger);
   update = new UpdateAssetUseCase(
     assets,
-    {} as PrecomputedBudgetRecalculationPort,
+    {} as PrecomputedBudgetRecalculation,
     logger,
   );
   netWorth = new GetNetWorthUseCase(

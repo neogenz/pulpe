@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from 'bun:test';
 import { Buffer } from 'node:buffer';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { TagRepositoryPort } from '../domain/ports/tag-repository.port';
+import type { SupabaseTagRepository } from '../infrastructure/persistence/supabase-tag.repository';
 import { RemoveTagUseCase } from './remove-tag.use-case';
 
 const user: AuthenticatedUser = {
@@ -12,13 +12,13 @@ const user: AuthenticatedUser = {
 };
 
 describe('RemoveTagUseCase', () => {
-  let repo: TagRepositoryPort;
+  let repo: SupabaseTagRepository;
   let useCase: RemoveTagUseCase;
 
   beforeEach(() => {
     repo = {
       delete: jest.fn().mockResolvedValue(undefined),
-    } as unknown as TagRepositoryPort;
+    } as unknown as SupabaseTagRepository;
     useCase = new RemoveTagUseCase(repo, {
       info: jest.fn(),
       debug: jest.fn(),

@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
-import type { SavingsGoalReadPort } from '../domain/ports/savings-goal-read.port';
 import type {
   SavingsGoal,
   SavingsGoalProgressComputation,
@@ -10,7 +9,7 @@ import { GetSavingsGoalProgressUseCase } from './get-savings-goal-progress.use-c
 
 /** Goals and projection, for in-process consumers that have no HTTP params. */
 @Injectable()
-export class ReadSavingsGoalsInProcessUseCase implements SavingsGoalReadPort {
+export class ReadSavingsGoalsInProcessUseCase {
   constructor(
     private readonly findAll: FindAllSavingsGoalsUseCase,
     private readonly progress: GetSavingsGoalProgressUseCase,
@@ -21,6 +20,7 @@ export class ReadSavingsGoalsInProcessUseCase implements SavingsGoalReadPort {
     return this.findAll.execute(this.session.user);
   }
 
+  /** Throws SAVINGS_GOAL_NOT_FOUND for a missing or foreign goal. */
   outlook(goalId: string): Promise<SavingsGoalProgressComputation> {
     return this.progress.execute(goalId, this.session.user);
   }

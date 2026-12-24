@@ -22,20 +22,11 @@ import {
   savingsGoalIdForKind,
   savingsGoalIdPatchForKind,
 } from '@common/utils/savings-goal-link';
-import {
-  BUDGET_RECALCULATION_PORT,
-  recalculateAfterCommit,
-  type BudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
-import {
-  SAVINGS_GOAL_HORIZON_PORT,
-  type MaterializedBudgetPeriod,
-  type SavingsGoalHorizonPort,
-} from '@modules/budget/domain/ports/savings-goal-horizon.port';
-import {
-  BUDGET_TEMPLATE_REPOSITORY,
-  type BudgetTemplateRepositoryPort,
-} from '../domain/ports/budget-template-repository.port';
+import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { SupabaseBudgetRepository } from '@modules/budget/infrastructure/persistence/supabase-budget.repository';
+import { recalculateAfterCommit } from '@modules/budget/application/recalculate-after-commit';
+import type { MaterializedBudgetPeriod } from '@modules/budget/domain/budget.entity';
 import type {
   TemplateLineRpcUpdate,
   BulkTemplateLineOperationsResult,
@@ -50,13 +41,14 @@ const EMPTY_PROPAGATION_SUMMARY: TemplateLinesPropagationSummary = {
 @Injectable()
 export class BulkTemplateLineOperationsUseCase {
   constructor(
-    @Inject(BUDGET_TEMPLATE_REPOSITORY)
-    private readonly repo: BudgetTemplateRepositoryPort,
+    private readonly repo: SupabaseBudgetTemplateRepository,
     private readonly currencyService: CurrencyService,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
-    @Inject(SAVINGS_GOAL_HORIZON_PORT)
-    private readonly savingsGoalHorizon: SavingsGoalHorizonPort,
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
+    @Inject(SupabaseBudgetRepository)
+    private readonly savingsGoalHorizon: Pick<
+      SupabaseBudgetRepository,
+      'periodsOutsideInterval'
+    >,
     @InjectPinoLogger(BulkTemplateLineOperationsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}

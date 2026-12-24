@@ -1,11 +1,8 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { supportedCurrencySchema, transactionKindSchema } from 'pulpe-shared';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
-import {
-  TRANSACTION_CREATE_PORT,
-  type TransactionCreatePort,
-} from '@modules/transaction/domain/ports/transaction-create.port';
+import { CreateTransactionUseCase } from '@modules/transaction/application/create-transaction.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 import { ResolveCurrencyUseCase } from '../../../application/resolve-currency.use-case';
 import { askUser } from './elicitation';
@@ -53,8 +50,7 @@ export class AddMovementTool implements McpTool<Args> {
   readonly inputSchema = inputSchema;
 
   constructor(
-    @Inject(TRANSACTION_CREATE_PORT)
-    private readonly createTransaction: TransactionCreatePort,
+    private readonly createTransaction: CreateTransactionUseCase,
     private readonly resolveCurrency: ResolveCurrencyUseCase,
     private readonly session: AuthenticatedSupabaseProvider,
   ) {}

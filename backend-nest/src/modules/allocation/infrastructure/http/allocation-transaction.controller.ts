@@ -1,5 +1,4 @@
 import {
-  Inject,
   Controller,
   Post,
   Body,
@@ -27,10 +26,7 @@ import {
 import { ErrorResponseDto } from '@common/dto/response.dto';
 import { mapBudgetLinesToApi } from '@common/utils/budget-line-api.mapper';
 import { mapBudgetsToApi } from '@common/utils/budget-api.mapper';
-import {
-  TRANSACTION_SPREAD_FROM_TXN_PORT,
-  type TransactionSpreadFromTxnPort,
-} from '@modules/transaction/domain/ports/transaction-spread-from-txn.port';
+import { SpreadTransactionFromTxnUseCase } from '@modules/transaction/application/spread-transaction-from-txn.use-case';
 import {
   AllocationTransactionSpreadFromTxnCreateDto,
   AllocationTransactionSpreadResponseDto,
@@ -50,8 +46,7 @@ import {
 })
 export class AllocationTransactionController {
   constructor(
-    @Inject(TRANSACTION_SPREAD_FROM_TXN_PORT)
-    private readonly spreadFromTxn: TransactionSpreadFromTxnPort,
+    private readonly spreadFromTxn: SpreadTransactionFromTxnUseCase,
   ) {}
 
   @Post(':id/spread')

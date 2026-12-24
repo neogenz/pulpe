@@ -13,7 +13,7 @@ bun run quality                # type-check:full + lint + lint:arch (depcruise) 
 bun run generate-types:local   # Generate types from local Supabase
 ```
 
-`lint:arch` is the gate that enforces the layer rule — a use case importing another module's service fails there, not in review.
+`lint:arch` is the gate that enforces the layer rule — a use case importing a controller, or another module's `infrastructure/`, fails there, not in review.
 
 ## Testing
 

@@ -3,10 +3,10 @@ import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { Buffer } from 'node:buffer';
 import { UpdateBudgetLineUseCase } from './update-budget-line.use-case';
-import { BUDGET_LINE_REPOSITORY } from '../domain/ports/budget-line-repository.port';
-import { USER_REPOSITORY } from '@modules/user/domain/ports/user-repository.port';
+import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import { CurrencyService } from '@modules/currency/currency.service';
-import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
 import { BusinessException } from '@common/exceptions/business.exception';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { BudgetLine } from '../domain/budget-line.entity';
@@ -95,11 +95,11 @@ describe('UpdateBudgetLineUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         UpdateBudgetLineUseCase,
-        { provide: BUDGET_LINE_REPOSITORY, useValue: mockRepo },
+        { provide: SupabaseBudgetLineRepository, useValue: mockRepo },
         { provide: CurrencyService, useValue: mockCurrency },
-        { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudget },
+        { provide: RecalculateBudgetBalancesUseCase, useValue: mockBudget },
         {
-          provide: USER_REPOSITORY,
+          provide: SupabaseUserRepository,
           useValue: { findSideAccounts: async () => ACCOUNTS },
         },
         {

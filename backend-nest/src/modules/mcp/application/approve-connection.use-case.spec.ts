@@ -3,7 +3,7 @@ import { ApproveConnectionUseCase } from './approve-connection.use-case';
 import { DenyConnectionUseCase } from './deny-connection.use-case';
 import type { NewMcpConnection } from '../domain/mcp-connection.entity';
 import type { OAuthAuthorizationPort } from '../domain/ports/oauth-authorization.port';
-import type { EncryptionPort } from '@modules/encryption/encryption.tokens';
+import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 
 function harness(saveFails = false) {
   const calls: string[] = [];

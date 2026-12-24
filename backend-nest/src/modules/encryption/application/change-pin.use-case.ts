@@ -1,20 +1,16 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import type { EncryptionChangePinResponse } from 'pulpe-shared';
 import { AesGcmCryptoService } from '../infrastructure/crypto/aes-gcm.crypto-service';
-import {
-  REVOKE_AGENT_CONNECTIONS_PORT,
-  type RevokeAgentConnectionsPort,
-} from '@modules/mcp/domain/ports/revoke-agent-connections.port';
+import { RevokeConnectionUseCase } from '@modules/mcp/application/revoke-connection.use-case';
 
 @Injectable()
 export class ChangePinUseCase {
   constructor(
     private readonly cryptoService: AesGcmCryptoService,
-    @Inject(REVOKE_AGENT_CONNECTIONS_PORT)
-    private readonly agentConnections: RevokeAgentConnectionsPort,
+    private readonly agentConnections: RevokeConnectionUseCase,
     @InjectPinoLogger(ChangePinUseCase.name)
     private readonly logger: InfoLogger,
   ) {}

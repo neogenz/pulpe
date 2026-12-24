@@ -1,19 +1,18 @@
 import { describe, expect, it, mock } from 'bun:test';
-import type {
-  BudgetLineDecrypted,
-  BudgetWithDetails,
-  TransactionDecrypted,
-} from '@modules/budget/domain/budget.entity';
-import type { BudgetMonthReadPort } from '@modules/budget/domain/ports/budget-month-read.port';
+import { doubleOf } from '@/test/test-mocks';
+import type { BudgetWithDetails } from '@modules/budget/domain/budget.entity';
+import type { ReadBudgetMonthUseCase } from '@modules/budget/application/read-budget-month.use-case';
+import type { ReadTagsInProcessUseCase } from '@modules/tag/application/read-tags-in-process.use-case';
 import type { Tag } from '@modules/tag/domain/tag.entity';
-import type { TagReadPort } from '@modules/tag/domain/ports/tag-read.port';
+import type { Transaction } from '@modules/transaction/domain/transaction.entity';
+import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
 import { GetMonthTool } from './get-month.tool';
 
 const COURSES = '11111111-1111-4111-8111-111111111111';
 const LOISIRS = '22222222-2222-4222-8222-222222222222';
 const DELETED = '33333333-3333-4333-8333-333333333333';
 
-const line = (over: Partial<BudgetLineDecrypted>) =>
+const line = (over: Partial<BudgetLine>) =>
   ({
     kind: 'expense',
     recurrence: 'one_off',
@@ -22,9 +21,9 @@ const line = (over: Partial<BudgetLineDecrypted>) =>
     sourceSavingsGoalId: null,
     tagIds: [],
     ...over,
-  }) as BudgetLineDecrypted;
+  }) as BudgetLine;
 
-const movement = (over: Partial<TransactionDecrypted>) =>
+const movement = (over: Partial<Transaction>) =>
   ({
     kind: 'expense',
     amount: 10,
@@ -32,7 +31,7 @@ const movement = (over: Partial<TransactionDecrypted>) =>
     checkedAt: null,
     tagIds: [],
     ...over,
-  }) as TransactionDecrypted;
+  }) as Transaction;
 
 const MONTH = {
   budget: { id: 'budget-1', month: 3, year: 2026 },
@@ -51,11 +50,11 @@ const MONTH = {
 } as unknown as BudgetWithDetails;
 
 function setup() {
-  const budgets = {
+  const budgets = doubleOf<ReadBudgetMonthUseCase>({
     readMonth: async () => MONTH,
     budgetExists: async () => false,
     listMonths: async () => [],
-  } satisfies BudgetMonthReadPort;
+  });
   const list = mock(
     async () =>
       [
@@ -63,7 +62,10 @@ function setup() {
         { id: LOISIRS, name: 'Loisirs' },
       ] as Tag[],
   );
-  const tool = new GetMonthTool(budgets, { list } satisfies TagReadPort);
+  const tool = new GetMonthTool(
+    budgets,
+    doubleOf<ReadTagsInProcessUseCase>({ list }),
+  );
   const rowOf = (text: string, id: string) =>
     text.split('\n').find((row) => row.startsWith(`- [${id}]`));
   return { tool, list, rowOf };

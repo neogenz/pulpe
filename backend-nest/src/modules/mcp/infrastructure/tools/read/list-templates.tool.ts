@@ -1,8 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
-import {
-  BUDGET_TEMPLATE_READ_PORT,
-  type BudgetTemplateReadPort,
-} from '@modules/budget-template/domain/ports/budget-template-read.port';
+import { Injectable } from '@nestjs/common';
+import { ReadTemplatesInProcessUseCase } from '@modules/budget-template/application/read-templates-in-process.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 
 @Injectable()
@@ -20,10 +17,7 @@ export class ListTemplatesTool implements McpTool {
   };
   readonly inputSchema = {};
 
-  constructor(
-    @Inject(BUDGET_TEMPLATE_READ_PORT)
-    private readonly templates: BudgetTemplateReadPort,
-  ) {}
+  constructor(private readonly templates: ReadTemplatesInProcessUseCase) {}
 
   async execute(): Promise<McpToolResult> {
     const templates = await this.templates.list();

@@ -2,10 +2,8 @@ import { describe, it, expect, beforeEach, mock } from 'bun:test';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { RecalculateBudgetBalancesUseCase } from './recalculate-budget-balances.use-case';
-import type {
-  BudgetDataForRecalc,
-  BudgetRepositoryPort,
-} from '../domain/ports/budget-repository.port';
+import type { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
+import type { BudgetDataForRecalc } from '../domain/budget.entity';
 
 const BUDGET_ID = 'budget-current';
 const USER_ID = 'user-abc';
@@ -71,7 +69,7 @@ describe('RecalculateBudgetBalancesUseCase', () => {
     };
 
     useCase = new RecalculateBudgetBalancesUseCase(
-      mockRepo as unknown as BudgetRepositoryPort,
+      mockRepo as unknown as SupabaseBudgetRepository,
       mockLogger as never,
     );
   });
@@ -112,7 +110,7 @@ describe('RecalculateBudgetBalancesUseCase', () => {
         ),
       );
       useCase = new RecalculateBudgetBalancesUseCase(
-        mockRepo as unknown as BudgetRepositoryPort,
+        mockRepo as unknown as SupabaseBudgetRepository,
         mockLogger as never,
       );
 
@@ -129,7 +127,7 @@ describe('RecalculateBudgetBalancesUseCase', () => {
       const dbError = new Error('connection reset');
       mockRepo.fetchBudgetDataForRecalc = mock(() => Promise.reject(dbError));
       useCase = new RecalculateBudgetBalancesUseCase(
-        mockRepo as unknown as BudgetRepositoryPort,
+        mockRepo as unknown as SupabaseBudgetRepository,
         mockLogger as never,
       );
 

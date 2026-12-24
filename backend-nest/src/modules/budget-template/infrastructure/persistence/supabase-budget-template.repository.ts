@@ -15,7 +15,7 @@ import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-s
 import {
   ENCRYPTION_PORT,
   type EncryptionPort,
-} from '@modules/encryption/encryption.tokens';
+} from '@modules/encryption/domain/ports/encryption.port';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { mapCurrencyNonAmountMetadataToDb } from '@common/utils/currency-metadata.mapper';
 import { throwIfLineLinkRefused } from '@common/utils/line-link';
@@ -37,11 +37,8 @@ import type {
   TemplateLineUpdatePatch,
   TemplateRow,
   TemplateUsageBudget,
-} from '../../domain/budget-template.entity';
-import type {
-  BudgetTemplateRepositoryPort,
   BulkTemplateLineOperationsRepoResult,
-} from '../../domain/ports/budget-template-repository.port';
+} from '../../domain/budget-template.entity';
 import {
   applyTemplateLineOperationsListSchema,
   bulkReplaceTemplateLineTagsListSchema,
@@ -57,7 +54,7 @@ type TemplateLineRowWithTags = TemplateLineRow & {
 const TEMPLATE_LINE_WITH_TAGS_SELECT = '*, template_line_tag(tag_id)';
 
 @Injectable()
-export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositoryPort {
+export class SupabaseBudgetTemplateRepository {
   constructor(
     private readonly supabaseProvider: AuthenticatedSupabaseProvider,
     @Inject(ENCRYPTION_PORT) private readonly encryption: EncryptionPort,
@@ -127,6 +124,7 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
     return count ?? 0;
   }
 
+  /** PUL-17: id of the template flagged `is_default`, or null if the user has none. */
   async findDefaultTemplateId(userId: string): Promise<string | null> {
     const supabase = this.supabaseProvider.client;
     const { data, error } = await supabase
@@ -220,6 +218,7 @@ export class SupabaseBudgetTemplateRepository implements BudgetTemplateRepositor
     }
   }
 
+  /** Every account of the caller, archived ones included, with its side. */
   async findSideAccounts(): Promise<NamedSideAccount[]> {
     try {
       return await fetchSideAccounts(

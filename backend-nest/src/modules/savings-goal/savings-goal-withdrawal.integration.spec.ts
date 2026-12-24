@@ -21,6 +21,7 @@
  * le run d'intégration dédié, pour qu'il ne passe jamais à vide).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { doubleOf } from '@/test/test-mocks';
 import { randomUUID } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
@@ -37,9 +38,9 @@ import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption
 import type { InfoLogger } from '@common/logger';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { BudgetRecalculationPort } from '@modules/budget/domain/ports/budget-recalculation.port';
+import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import type { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import type { CurrencyService } from '@modules/currency/currency.service';
-import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
 import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
 import { SupabaseTransactionRepository } from '@modules/transaction/infrastructure/persistence/supabase-transaction.repository';
 import { CreateTransactionUseCase } from '@modules/transaction/application/create-transaction.use-case';
@@ -93,13 +94,15 @@ const noopLogger = {
   trace: () => {},
 } as unknown as InfoLogger;
 
-const recalcStub = { recalculate: async () => {} } as BudgetRecalculationPort;
+const recalcStub = doubleOf<RecalculateBudgetBalancesUseCase>({
+  recalculate: async () => {},
+});
 const currencyStub = {
   overrideExchangeRate: async <T>(dto: T) => dto,
 } as unknown as CurrencyService;
 const userRepoStub = {
   findDefaultAccountId: async () => null,
-} as unknown as UserRepositoryPort;
+} as unknown as SupabaseUserRepository;
 
 const period = (() => {
   const now = new Date();

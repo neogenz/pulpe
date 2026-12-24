@@ -4,22 +4,18 @@ import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
+import { SupabaseAssetRepository } from '../infrastructure/persistence/supabase-asset.repository';
 import {
-  BUDGET_PRECOMPUTED_RECALCULATION_PORT,
-  type PrecomputedBudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
-import {
-  ASSET_REPOSITORY,
-  type AssetRepositoryPort,
-} from '../domain/ports/asset-repository.port';
+  RecalculateBudgetBalancesUseCase,
+  type PrecomputedBudgetRecalculation,
+} from '@modules/budget/application/recalculate-budget-balances.use-case';
 
 @Injectable()
 export class RemoveAssetUseCase {
   constructor(
-    @Inject(ASSET_REPOSITORY)
-    private readonly repo: AssetRepositoryPort,
-    @Inject(BUDGET_PRECOMPUTED_RECALCULATION_PORT)
-    private readonly budgetRecalculation: PrecomputedBudgetRecalculationPort,
+    private readonly repo: SupabaseAssetRepository,
+    @Inject(RecalculateBudgetBalancesUseCase)
+    private readonly budgetRecalculation: PrecomputedBudgetRecalculation,
     @InjectPinoLogger(RemoveAssetUseCase.name)
     private readonly logger: InfoLogger,
   ) {}

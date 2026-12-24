@@ -51,7 +51,7 @@ import { AdjustOverMonthsTool } from './infrastructure/tools/write/adjust-over-m
 import { ResolveCurrencyUseCase } from './application/resolve-currency.use-case';
 import { AdjustOverMonthsUseCase } from './application/adjust-over-months.use-case';
 import { McpRevocationModule } from './mcp-revocation.module';
-import { MCP_ACTIVITY_REPOSITORY, MCP_TOOLS } from './mcp.tokens';
+import { MCP_TOOLS } from './mcp.tokens';
 
 const TOOLS = [
   GetCurrentMonthTool,
@@ -113,10 +113,6 @@ const TOOLS = [
     ListActivityUseCase,
     McpTokenGuard,
     SupabaseMcpActivityRepository,
-    {
-      provide: MCP_ACTIVITY_REPOSITORY,
-      useExisting: SupabaseMcpActivityRepository,
-    },
     McpActivityPurgeCron,
     ...TOOLS,
     {

@@ -3,11 +3,12 @@ import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { Buffer } from 'node:buffer';
 import { ResetBudgetLineFromTemplateUseCase } from './reset-budget-line-from-template.use-case';
-import { BUDGET_LINE_REPOSITORY } from '../domain/ports/budget-line-repository.port';
-import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
+import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { BusinessException } from '@common/exceptions/business.exception';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { BudgetLine, TemplateLine } from '../domain/budget-line.entity';
+import type { TemplateLine } from '@modules/budget-template/domain/budget-template.entity';
+import type { BudgetLine } from '../domain/budget-line.entity';
 
 const mockEntity: BudgetLine = {
   id: '123e4567-e89b-12d3-a456-426614174000',
@@ -35,7 +36,7 @@ const mockEntity: BudgetLine = {
   updatedAt: '2024-01-01T00:00:00.000Z',
 };
 
-const mockTemplateLine: TemplateLine = {
+const mockTemplateLine: Omit<TemplateLine, 'tagIds'> = {
   id: '123e4567-e89b-12d3-a456-426614174002',
   templateId: '123e4567-e89b-12d3-a456-426614174003',
   savingsGoalId: null,
@@ -81,8 +82,8 @@ describe('ResetBudgetLineFromTemplateUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         ResetBudgetLineFromTemplateUseCase,
-        { provide: BUDGET_LINE_REPOSITORY, useValue: mockRepo },
-        { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudget },
+        { provide: SupabaseBudgetLineRepository, useValue: mockRepo },
+        { provide: RecalculateBudgetBalancesUseCase, useValue: mockBudget },
         {
           provide: getLoggerToken(ResetBudgetLineFromTemplateUseCase.name),
           useValue: {

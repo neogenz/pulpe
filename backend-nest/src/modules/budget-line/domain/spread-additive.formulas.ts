@@ -1,5 +1,5 @@
 import { splitTotalPreserving } from 'pulpe-shared';
-import type { SpreadTranche } from './ports/budget-line-spread.port';
+import type { SpreadTranche } from './spread-fan-out.entity';
 
 /**
  * Additive-spread tranche builder (PUL-287, server-side build).

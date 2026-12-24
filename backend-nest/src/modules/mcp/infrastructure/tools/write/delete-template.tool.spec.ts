@@ -1,19 +1,21 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
-import type { BudgetTemplateWritePort } from '@modules/budget-template/domain/ports/budget-template-write.port';
+import type { WriteTemplatesInProcessUseCase } from '@modules/budget-template/application/write-templates-in-process.use-case';
 import { DeleteTemplateTool } from './delete-template.tool';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 
-function setup(remove: BudgetTemplateWritePort['remove']) {
+function setup(remove: WriteTemplatesInProcessUseCase['remove']) {
   const port = {
     create: mock(async () => ({})),
     update: mock(async () => ({})),
     remove: mock(remove),
     duplicate: mock(async () => ({})),
     editLines: mock(async () => ({})),
-  } as unknown as BudgetTemplateWritePort & { remove: ReturnType<typeof mock> };
+  } as unknown as WriteTemplatesInProcessUseCase & {
+    remove: ReturnType<typeof mock>;
+  };
   return { port, tool: new DeleteTemplateTool(port) };
 }
 

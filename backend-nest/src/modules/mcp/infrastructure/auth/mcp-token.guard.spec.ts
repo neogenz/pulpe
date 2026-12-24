@@ -1,12 +1,14 @@
 import { getLoggerToken } from 'nestjs-pino';
+import { doubleOf } from '@/test/test-mocks';
 import { describe, expect, it } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host';
 import { ClsService } from 'nestjs-cls';
 import { SupabaseService } from '@modules/supabase/supabase.service';
-import { ENCRYPTION_PORT } from '@modules/encryption/encryption.tokens';
-import { MCP_CONNECTION_REPOSITORY } from '../../mcp.tokens';
+import { ENCRYPTION_PORT } from '@modules/encryption/domain/ports/encryption.port';
+import { SupabaseMcpConnectionRepository } from '../persistence/supabase-mcp-connection.repository';
+import type { SupabaseMcpActivityRepository } from '../persistence/supabase-mcp-activity.repository';
 import { ProtectedResourceMetadataController } from '../http/protected-resource-metadata.controller';
 import { McpTokenGuard, type McpRequest } from './mcp-token.guard';
 import { ListToolsUseCase } from '../../application/list-tools.use-case';
@@ -65,7 +67,7 @@ describe('MCP token resource', () => {
             useValue: { ensureUserDEK: async () => {} },
           },
           {
-            provide: MCP_CONNECTION_REPOSITORY,
+            provide: SupabaseMcpConnectionRepository,
             useValue: {
               findActive: async () => ({ clientKey: Buffer.alloc(32) }),
             },
@@ -125,13 +127,14 @@ describe('tool catalog by access mode', () => {
     { ...tool('q', 'read_write'), execute: async () => askUser('x') },
   ]);
   const recorded: string[] = [];
-  const call = new CallToolUseCase(list, {
-    record: async (a) => {
-      recorded.push(`${a.tool}:${a.outcome}`);
-    },
-    listByConnection: async () => [],
-    purgeOlderThan: async () => {},
-  });
+  const call = new CallToolUseCase(
+    list,
+    doubleOf<SupabaseMcpActivityRepository>({
+      record: async (a) => {
+        recorded.push(`${a.tool}:${a.outcome}`);
+      },
+    }),
+  );
   const conn = (mode: 'read' | 'read_write') => ({
     id: 'conn-1',
     clientId: 'c',

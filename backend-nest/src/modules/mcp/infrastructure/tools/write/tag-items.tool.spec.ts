@@ -1,15 +1,16 @@
 import { describe, expect, it, mock } from 'bun:test';
+import { doubleOf } from '@/test/test-mocks';
 import { ForbiddenException } from '@nestjs/common';
 import { z } from 'zod';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
 import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
-import type { SpreadFanOutResult } from '@modules/budget-line/domain/ports/budget-line-spread.port';
-import type { BudgetLineWritePort } from '@modules/budget-line/domain/ports/budget-line-write.port';
-import type { TagReadPort } from '@modules/tag/domain/ports/tag-read.port';
+import type { WriteTransactionsInProcessUseCase } from '@modules/transaction/application/write-transactions-in-process.use-case';
+import type { WriteBudgetLinesInProcessUseCase } from '@modules/budget-line/application/write-budget-lines-in-process.use-case';
+import type { ReadTagsInProcessUseCase } from '@modules/tag/application/read-tags-in-process.use-case';
 import type { Tag } from '@modules/tag/domain/tag.entity';
-import type { TransactionWritePort } from '@modules/transaction/domain/ports/transaction-write.port';
 import type { Transaction } from '@modules/transaction/domain/transaction.entity';
+import type { SpreadFanOutResult } from '@modules/budget-line/domain/spread-fan-out.entity';
 import { TagItemsTool } from './tag-items.tool';
 
 const uuid = (n: number) =>
@@ -26,7 +27,7 @@ const TAGS = Array.from({ length: 12 }, (_, i) => ({
 
 type Entity = { id: string; name: string; tagIds: string[] };
 
-/** In-memory ports: find reads the store, update writes the new tag set. */
+/** In-memory doubles: find reads the store, update writes the new tag set. */
 function setup(items: Entity[]) {
   const store = new Map(items.map((e) => [e.id, { ...e }]));
   const find = async (id: string) => {
@@ -39,28 +40,32 @@ function setup(items: Entity[]) {
     return found;
   };
   const movements = {
-    find: mock(find as unknown as TransactionWritePort['find']),
+    find: mock(find as unknown as WriteTransactionsInProcessUseCase['find']),
     update: mock((async (id: string, patch: { tagIds: string[] }) => {
       const entity = await find(id);
       entity.tagIds = patch.tagIds;
       return entity;
-    }) as unknown as TransactionWritePort['update']),
+    }) as unknown as WriteTransactionsInProcessUseCase['update']),
     remove: mock(async () => {}),
     toggleCheck: mock(async () => ({}) as Transaction),
-  } satisfies TransactionWritePort;
+  };
   const forecasts = {
-    find: mock(find as unknown as BudgetLineWritePort['find']),
+    find: mock(find as unknown as WriteBudgetLinesInProcessUseCase['find']),
     create: mock(async () => ({}) as BudgetLine),
     update: mock((async (id: string, patch: { tagIds: string[] }) => {
       const entity = await find(id);
       entity.tagIds = patch.tagIds;
       return entity;
-    }) as unknown as BudgetLineWritePort['update']),
+    }) as unknown as WriteBudgetLinesInProcessUseCase['update']),
     toggleCheck: mock(async () => ({}) as BudgetLine),
     spread: mock(async () => ({}) as SpreadFanOutResult),
-  } satisfies BudgetLineWritePort;
-  const tags = { list: mock(async () => TAGS) } satisfies TagReadPort;
-  const tool = new TagItemsTool(tags, movements, forecasts);
+  };
+  const tags = { list: mock(async () => TAGS) };
+  const tool = new TagItemsTool(
+    doubleOf<ReadTagsInProcessUseCase>(tags),
+    doubleOf<WriteTransactionsInProcessUseCase>(movements),
+    doubleOf<WriteBudgetLinesInProcessUseCase>(forecasts),
+  );
   return { tool, store, tags, movements, forecasts };
 }
 
@@ -243,7 +248,7 @@ describe('TagItemsTool', () => {
     expect(movements.update).not.toHaveBeenCalled();
   });
 
-  it('should ask what to do, touching no port, when no tag is given', async () => {
+  it('should ask what to do, touching nothing, when no tag is given', async () => {
     const { tool, tags, movements } = setup([]);
 
     const result = await tool.execute({

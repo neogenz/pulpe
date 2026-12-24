@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type {
   TransactionImportDecision,
   TransactionImportResult,
@@ -8,19 +8,10 @@ import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
-import {
-  USER_REPOSITORY,
-  type UserRepositoryPort,
-} from '@modules/user/domain/ports/user-repository.port';
-import {
-  BUDGET_RECALCULATION_PORT,
-  recalculateAfterCommit,
-  type BudgetRecalculationPort,
-} from '@modules/budget/domain/ports/budget-recalculation.port';
-import {
-  TRANSACTION_IMPORT_REPOSITORY,
-  type TransactionImportRepositoryPort,
-} from '../domain/ports/transaction-import-repository.port';
+import { SupabaseTransactionImportRepository } from '../infrastructure/persistence/supabase-transaction-import.repository';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
+import { recalculateAfterCommit } from '@modules/budget/application/recalculate-after-commit';
 import type { PlannedImport } from '../domain/transaction-import.entity';
 import { planImport } from '../domain/transaction-import.matching';
 import { TransactionImportAnalyzer } from './transaction-import-analyzer';
@@ -37,12 +28,9 @@ import { TransactionImportAnalyzer } from './transaction-import-analyzer';
 export class ConfirmTransactionImportUseCase {
   constructor(
     private readonly analyzer: TransactionImportAnalyzer,
-    @Inject(TRANSACTION_IMPORT_REPOSITORY)
-    private readonly repo: TransactionImportRepositoryPort,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
-    @Inject(USER_REPOSITORY)
-    private readonly userRepo: UserRepositoryPort,
+    private readonly repo: SupabaseTransactionImportRepository,
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
+    private readonly userRepo: SupabaseUserRepository,
     @InjectPinoLogger(ConfirmTransactionImportUseCase.name)
     private readonly logger: InfoLogger,
   ) {}

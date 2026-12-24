@@ -1,13 +1,10 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BudgetFormulas } from 'pulpe-shared';
 import type { NamedSideAccount } from '@common/utils/side-accounts';
-import {
-  BUDGET_REPOSITORY,
-  type BudgetRepositoryPort,
-} from '../domain/ports/budget-repository.port';
+import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import { calculateEndingBalanceFromMetrics } from '../domain/budget.formulas';
 import type { Budget, BudgetForExport } from '../domain/budget.entity';
 import { separatedSections } from '../domain/separated-sections';
@@ -15,8 +12,7 @@ import { separatedSections } from '../domain/separated-sections';
 @Injectable()
 export class ExportAllBudgetsUseCase {
   constructor(
-    @Inject(BUDGET_REPOSITORY)
-    private readonly repo: BudgetRepositoryPort,
+    private readonly repo: SupabaseBudgetRepository,
     @InjectPinoLogger(ExportAllBudgetsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}

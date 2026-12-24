@@ -1,27 +1,19 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { type BudgetGenerate } from 'pulpe-shared';
-import {
-  BUDGET_REPOSITORY,
-  type BudgetRepositoryPort,
-} from '../domain/ports/budget-repository.port';
-import {
-  BUDGET_RECALCULATION_PORT,
-  type BudgetRecalculationPort,
-} from '../domain/ports/budget-recalculation.port';
+import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
+import { RecalculateBudgetBalancesUseCase } from './recalculate-budget-balances.use-case';
 import type { Budget } from '../domain/budget.entity';
 
 @Injectable()
 export class GenerateBudgetsUseCase {
   constructor(
-    @Inject(BUDGET_REPOSITORY)
-    private readonly repo: BudgetRepositoryPort,
-    @Inject(BUDGET_RECALCULATION_PORT)
-    private readonly budgetRecalculation: BudgetRecalculationPort,
+    private readonly repo: SupabaseBudgetRepository,
+    private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
     @InjectPinoLogger(GenerateBudgetsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}

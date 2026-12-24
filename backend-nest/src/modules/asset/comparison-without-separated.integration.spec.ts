@@ -40,7 +40,7 @@ import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/re
 import { separatedSections } from '@modules/budget/domain/separated-sections';
 import { SupabaseBudgetLineRepository } from '@modules/budget-line/infrastructure/persistence/supabase-budget-line.repository';
 import { ToggleBudgetLineCheckUseCase } from '@modules/budget-line/application/toggle-budget-line-check.use-case';
-import type { SavingsGoalWithdrawalPolicyPort } from '@modules/savings-goal/domain/ports/savings-goal-withdrawal-policy.port';
+import type { SavingsGoalWithdrawalPolicyService } from '@modules/savings-goal/application/savings-goal-withdrawal-policy.service';
 import { SupabaseTransactionRepository } from '@modules/transaction/infrastructure/persistence/supabase-transaction.repository';
 import { CreateTransactionUseCase } from '@modules/transaction/application/create-transaction.use-case';
 import { ToggleTransactionCheckUseCase } from '@modules/transaction/application/toggle-transaction-check.use-case';
@@ -336,7 +336,7 @@ beforeAll(async () => {
       overrideExchangeRate: async <T>(dto: T) => dto,
     } as unknown as CurrencyService,
     recalculation,
-    {} as SavingsGoalWithdrawalPolicyPort,
+    {} as SavingsGoalWithdrawalPolicyService,
     new SupabaseUserRepository(provider, {} as SupabaseService, logger),
     logger,
   );

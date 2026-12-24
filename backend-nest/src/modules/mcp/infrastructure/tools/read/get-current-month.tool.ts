@@ -1,15 +1,9 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { getBudgetPeriodForDate, parseIsoDateLocal } from 'pulpe-shared';
 import { formatBusinessCalendarDate } from '@common/utils/business-calendar-date';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
-import {
-  BUDGET_MONTH_READ_PORT,
-  type BudgetMonthReadPort,
-} from '@modules/budget/domain/ports/budget-month-read.port';
-import {
-  TAG_READ_PORT,
-  type TagReadPort,
-} from '@modules/tag/domain/ports/tag-read.port';
+import { ReadBudgetMonthUseCase } from '@modules/budget/application/read-budget-month.use-case';
+import { ReadTagsInProcessUseCase } from '@modules/tag/application/read-tags-in-process.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 import { renderMonth, tagNames } from './month-report';
 
@@ -29,10 +23,8 @@ export class GetCurrentMonthTool implements McpTool {
   readonly inputSchema = {};
 
   constructor(
-    @Inject(BUDGET_MONTH_READ_PORT)
-    private readonly budgets: BudgetMonthReadPort,
-    @Inject(TAG_READ_PORT)
-    private readonly tags: TagReadPort,
+    private readonly budgets: ReadBudgetMonthUseCase,
+    private readonly tags: ReadTagsInProcessUseCase,
     private readonly session: AuthenticatedSupabaseProvider,
   ) {}
 

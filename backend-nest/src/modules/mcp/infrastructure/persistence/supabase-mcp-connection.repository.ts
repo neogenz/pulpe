@@ -5,22 +5,22 @@ import { SupabaseService } from '@modules/supabase/supabase.service';
 import {
   ENCRYPTION_PORT,
   type EncryptionPort,
-} from '@modules/encryption/encryption.tokens';
+} from '@modules/encryption/domain/ports/encryption.port';
 import { isAccessMode } from '../../domain/access-mode';
 import type {
   ActiveMcpConnection,
-  McpConnectionRepositoryPort,
   McpConnectionSummary,
-} from '../../domain/ports/mcp-connection-repository.port';
+} from '../../domain/mcp-connection.entity';
 
 /** Service-role grant storage; only the private owner session authenticates data access. */
 @Injectable()
-export class SupabaseMcpConnectionRepository implements McpConnectionRepositoryPort {
+export class SupabaseMcpConnectionRepository {
   constructor(
     private readonly supabaseService: SupabaseService,
     @Inject(ENCRYPTION_PORT) private readonly encryption: EncryptionPort,
   ) {}
 
+  /** `null` when the pair has no connection or it was revoked: the caller answers 401. */
   async findActive(
     userId: string,
     clientId: string,
@@ -67,6 +67,10 @@ export class SupabaseMcpConnectionRepository implements McpConnectionRepositoryP
     );
   }
 
+  /**
+   * Marks revoked and destroys the wrapped key.
+   * @returns the OAuth client ids whose grant must now be dropped (empty when nothing was active).
+   */
   async revoke(userId: string, connectionId?: string): Promise<string[]> {
     let query = this.#table()
       .update({

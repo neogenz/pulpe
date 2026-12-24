@@ -1,19 +1,23 @@
 import { describe, expect, it, mock } from 'bun:test';
+import { doubleOf } from '@/test/test-mocks';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
 import type { Tag } from '@modules/tag/domain/tag.entity';
-import type { TagWritePort } from '@modules/tag/domain/ports/tag-write.port';
+import type { WriteTagsInProcessUseCase } from '@modules/tag/application/write-tags-in-process.use-case';
 import { DeleteTagTool } from './delete-tag.tool';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 
-function setup(remove: TagWritePort['remove']) {
+function setup(remove: WriteTagsInProcessUseCase['remove']) {
   const port = {
     create: mock(async () => ({}) as Tag),
     rename: mock(async () => ({}) as Tag),
     remove: mock(remove),
-  } satisfies TagWritePort;
-  return { port, tool: new DeleteTagTool(port) };
+  };
+  return {
+    port,
+    tool: new DeleteTagTool(doubleOf<WriteTagsInProcessUseCase>(port)),
+  };
 }
 
 describe('DeleteTagTool', () => {

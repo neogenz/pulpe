@@ -315,7 +315,7 @@
       "summary": "Load forecast and transaction data required by the balance formula.",
       "tags": ["budget", "aggregate"],
       "complexity": "moderate",
-      "filePath": "backend-nest/src/modules/budget/domain/ports/budget-repository.port.ts"
+      "filePath": "backend-nest/src/modules/budget/infrastructure/persistence/supabase-budget.repository.ts"
     },
     {
       "id": "step:recalculate-and-roll-over-budget:compute-balances",

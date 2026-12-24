@@ -4,9 +4,9 @@ import { Test } from '@nestjs/testing';
 import { Buffer } from 'node:buffer';
 import { API_ERROR_CODES } from 'pulpe-shared';
 import { PostponeBudgetLineUseCase } from './postpone-budget-line.use-case';
-import { BUDGET_LINE_REPOSITORY } from '../domain/ports/budget-line-repository.port';
-import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
-import { BUDGET_PERIOD_LOOKUP_PORT } from '@modules/budget/domain/ports/budget-period-lookup.port';
+import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
+import { ResolveNextMonthBudgetUseCase } from '@modules/budget/application/resolve-next-month-budget.use-case';
+import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { BusinessException } from '@common/exceptions/business.exception';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { BudgetLine } from '../domain/budget-line.entity';
@@ -78,9 +78,9 @@ describe('PostponeBudgetLineUseCase', () => {
     const module = await Test.createTestingModule({
       providers: [
         PostponeBudgetLineUseCase,
-        { provide: BUDGET_LINE_REPOSITORY, useValue: mockRepo },
-        { provide: BUDGET_PERIOD_LOOKUP_PORT, useValue: mockLookup },
-        { provide: BUDGET_RECALCULATION_PORT, useValue: mockRecalc },
+        { provide: SupabaseBudgetLineRepository, useValue: mockRepo },
+        { provide: ResolveNextMonthBudgetUseCase, useValue: mockLookup },
+        { provide: RecalculateBudgetBalancesUseCase, useValue: mockRecalc },
         {
           provide: getLoggerToken(PostponeBudgetLineUseCase.name),
           useValue: {

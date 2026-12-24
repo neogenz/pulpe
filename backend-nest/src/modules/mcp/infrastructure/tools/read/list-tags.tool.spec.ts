@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'bun:test';
+import { doubleOf } from '@/test/test-mocks';
 import type { Tag } from '@modules/tag/domain/tag.entity';
-import type { TagReadPort } from '@modules/tag/domain/ports/tag-read.port';
+import type { ReadTagsInProcessUseCase } from '@modules/tag/application/read-tags-in-process.use-case';
 import { ListTagsTool } from './list-tags.tool';
 
 const ID_A = '11111111-1111-4111-8111-111111111111';
 const ID_B = '22222222-2222-4222-8222-222222222222';
 
 const toolFor = (tags: Pick<Tag, 'id' | 'name'>[]) =>
-  new ListTagsTool({ list: async () => tags as Tag[] } satisfies TagReadPort);
+  new ListTagsTool(
+    doubleOf<ReadTagsInProcessUseCase>({ list: async () => tags as Tag[] }),
+  );
 
 describe('ListTagsTool', () => {
   it('should list one line per tag with its id and name', async () => {

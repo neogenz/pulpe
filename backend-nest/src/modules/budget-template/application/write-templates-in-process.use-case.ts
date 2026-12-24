@@ -6,7 +6,6 @@ import type {
   TemplateLinesBulkOperations,
 } from 'pulpe-shared';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
-import type { BudgetTemplateWritePort } from '../domain/ports/budget-template-write.port';
 import type {
   BudgetTemplate,
   BulkTemplateLineOperationsResult,
@@ -18,9 +17,20 @@ import { RemoveTemplateUseCase } from './remove-template.use-case';
 import { DuplicateTemplateUseCase } from './duplicate-template.use-case';
 import { BulkTemplateLineOperationsUseCase } from './bulk-template-line-operations.use-case';
 
-/** Template writes, for in-process consumers that have no HTTP request. */
+/**
+ * Template writes, for in-process consumers that have no HTTP request.
+ *
+ * `create` and `duplicate` reject with `TEMPLATE_LIMIT_EXCEEDED` past 5
+ * templates; `remove` rejects with `TEMPLATE_IN_USE` (months listed) while a
+ * month is built from the template. Every call rejects with
+ * `TEMPLATE_NOT_FOUND` on an unknown or foreign id.
+ *
+ * `editLines` propagates to the current cycle and every later month built from
+ * the template when `ops.propagateToBudgets` is set; `range` narrows that to
+ * the months between `from` and `to`, never to past cycles.
+ */
 @Injectable()
-export class WriteTemplatesInProcessUseCase implements BudgetTemplateWritePort {
+export class WriteTemplatesInProcessUseCase {
   constructor(
     private readonly createTemplate: CreateTemplateUseCase,
     private readonly updateTemplate: UpdateTemplateUseCase,
