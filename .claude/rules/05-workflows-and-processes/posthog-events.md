@@ -1,5 +1,12 @@
 ---
 description: Cross-platform PostHog event contract and naming
+paths:
+  - "shared/src/feature-flags.ts"
+  - "frontend/**/analytics/**"
+  - "ios/Pulpe/Core/Analytics/**"
+  - "android/src/**"
+  - "landing/lib/posthog.ts"
+  - "landing/components/PostHogProvider.tsx"
 ---
 
 # PostHog Events
@@ -9,6 +16,7 @@ description: Cross-platform PostHog event contract and naming
 - Web app and shared event names: `ANALYTICS_EVENTS` in `shared/src/feature-flags.ts`.
 - Landing-only CTA contract: `landing/lib/posthog.ts`.
 - iOS mirror: `AnalyticsEvent` in `ios/Pulpe/Core/Analytics/AnalyticsEvent.swift`.
+- Android client: `android/src/core/observability/`.
 
 When an event is cross-platform, update both files and their tests in the same change. The
 JSDoc on `ANALYTICS_EVENTS` owns the event purpose and property names. Allowed values and
@@ -41,8 +49,8 @@ catalog into documentation.
 
 ## Adding or changing an event
 
-1. Search the event and its property values across `shared/`, `frontend/`, `landing/`, and
-   `ios/`; inspect every emitter and focused test before editing the contract.
+1. Search the event and its property values across `shared/`, `frontend/`, `landing/`, `ios/`
+   and `android/`; inspect every emitter and focused test before editing the contract.
 2. Add or update `ANALYTICS_EVENTS`, including its property contract in JSDoc.
 3. Update the platform-owned value space and mirror `AnalyticsEvent.swift` when iOS emits or
    queries the event.
