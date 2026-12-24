@@ -1,7 +1,6 @@
 import type { Transaction } from "pulpe-shared";
 
 import {
-  conversionUpdate,
   convertMovementAmount,
   foreignLegOf,
   withConversion,
@@ -73,18 +72,5 @@ describe("foreignLegOf", () => {
     ],
   ])("should return null for %s", (_name, extra) => {
     expect(foreignLegOf(booked(extra), "CHF")).toBeNull();
-  });
-});
-
-describe("conversionUpdate", () => {
-  it("should carry the booked amount with the whole foreign leg", () => {
-    const conversion = convertMovementAmount(10, "EUR", "CHF", 0.9);
-    expect(conversion && conversionUpdate(conversion)).toEqual({
-      amount: 9,
-      originalAmount: 10,
-      originalCurrency: "EUR",
-      targetCurrency: "CHF",
-      exchangeRate: 0.9,
-    });
   });
 });

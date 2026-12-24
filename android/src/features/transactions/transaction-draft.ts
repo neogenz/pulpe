@@ -7,7 +7,6 @@ import type {
 } from "pulpe-shared";
 
 import {
-  conversionUpdate,
   type ForeignLeg,
   type MovementConversion,
 } from "./movement-conversion";
@@ -207,7 +206,7 @@ function amountChange(
   }
   // Left alone, the stored rate stays: a rename must not re-price the row.
   if (amount === foreign.leg.amount || foreign.conversion === null) return {};
-  return conversionUpdate(foreign.conversion);
+  return foreign.conversion;
 }
 
 /** Order carries no meaning in a tag list, so it must not count as a change. */
