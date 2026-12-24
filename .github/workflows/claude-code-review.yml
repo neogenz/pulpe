@@ -7,7 +7,6 @@ on:
       - "frontend/**"
       - "backend-nest/**"
       - "shared/**"
-      - "supabase/**"
       - "landing/**"
       - "ios/**"
       - "CLAUDE.md"
@@ -35,26 +34,11 @@ jobs:
         id: prompt
         run: |
           set -e
-          CHANGED_FILES=$(gh pr diff ${{ github.event.pull_request.number }} --name-only 2>/dev/null) || {
+          echo "Changed files:"
+          gh pr diff ${{ github.event.pull_request.number }} --name-only 2>/dev/null || {
             echo "::notice::PR diff too large for automated review — skipping."
             exit 0
           }
-          echo "Changed files:"
-          echo "$CHANGED_FILES"
-
-          # Detect stacks
-          HAS_FRONTEND=false; HAS_BACKEND=false; HAS_LANDING=false
-          HAS_IOS=false; HAS_SHARED=false; HAS_SUPABASE=false
-          HAS_TESTS=false; HAS_CLAUDE_CONFIG=false
-
-          echo "$CHANGED_FILES" | grep -q "^frontend/" && HAS_FRONTEND=true || true
-          echo "$CHANGED_FILES" | grep -q "^backend-nest/" && HAS_BACKEND=true || true
-          echo "$CHANGED_FILES" | grep -q "^landing/" && HAS_LANDING=true || true
-          echo "$CHANGED_FILES" | grep -q "^ios/" && HAS_IOS=true || true
-          echo "$CHANGED_FILES" | grep -q "^shared/" && HAS_SHARED=true || true
-          echo "$CHANGED_FILES" | grep -q "^supabase/" && HAS_SUPABASE=true || true
-          echo "$CHANGED_FILES" | grep -qE "\.(spec|test)\.ts$" && HAS_TESTS=true || true
-          echo "$CHANGED_FILES" | grep -qE "^(CLAUDE\.md|\.claude/)" && HAS_CLAUDE_CONFIG=true || true
 
           # Build prompt in a temp file to avoid YAML indentation issues
           PROMPT_FILE=$(mktemp)
@@ -116,74 +100,13 @@ jobs:
           - Commentaires sur lordre des imports (gere par le formatter)
           - Complexite theorique : "ceci pourrait devenir un probleme si..."
           - Documentation manquante sauf si lAPI publique est incomprehensible sans
-          ENDOFPROMPT
 
-          # Stack-specific hints (lean)
-          if [[ "$HAS_FRONTEND" == "true" ]]; then
-            cat >> "$PROMPT_FILE" << 'ENDOFSTACK'
+          ## Conventions que `.claude/rules/` ne dit pas
 
-          ## Focus Angular
-          Verifie : OnPush, signals (pas @Input/@Output), pas dimport feature-to-feature, @if/@for (pas *ngIf/*ngFor). Regle : `.claude/rules/03-frameworks-and-libraries/angular-signals.md`.
-          ENDOFSTACK
-          fi
-
-          if [[ "$HAS_BACKEND" == "true" ]]; then
-            cat >> "$PROMPT_FILE" << 'ENDOFSTACK'
-
-          ## Focus NestJS
-          Verifie : separation controller/service, DTOs via createZodDto(shared), pas de `any`, auth guards sur routes protegees.
-          ENDOFSTACK
-          fi
-
-          if [[ "$HAS_LANDING" == "true" ]]; then
-            cat >> "$PROMPT_FILE" << 'ENDOFSTACK'
-
-          ## Focus Next.js
-          Verifie : Server Components par defaut, `use client` si necessaire, next/image avec dimensions.
-          ENDOFSTACK
-          fi
-
-          if [[ "$HAS_IOS" == "true" ]]; then
-            cat >> "$PROMPT_FILE" << 'ENDOFSTACK'
-
-          ## Focus iOS
-          Verifie : @Observable (pas ObservableObject), actors pour services, async/await, pas de force unwrap. Regle : `.claude/rules/03-frameworks-and-libraries/swiftui.md`.
-          ENDOFSTACK
-          fi
-
-          if [[ "$HAS_SHARED" == "true" ]]; then
-            cat >> "$PROMPT_FILE" << 'ENDOFSTACK'
-
-          ## Focus Shared
-          Verifie : schemas Zod 4 (top-level validators) + types inferes, pas de dependances externes sauf zod.
-          ENDOFSTACK
-          fi
-
-          if [[ "$HAS_SUPABASE" == "true" ]]; then
-            cat >> "$PROMPT_FILE" << 'ENDOFSTACK'
-
-          ## Focus Supabase
-          Verifie : migrations idempotentes (IF NOT EXISTS, OR REPLACE), RLS policies avec user_id.
-          ENDOFSTACK
-          fi
-
-          if [[ "$HAS_TESTS" == "true" ]]; then
-            cat >> "$PROMPT_FILE" << 'ENDOFSTACK'
-
-          ## Focus Tests
-          Verifie : pattern AAA, tests de comportement (pas dimplementation), nommage should..when.
-          ENDOFSTACK
-          fi
-
-          if [[ "$HAS_CLAUDE_CONFIG" == "true" ]]; then
-            cat >> "$PROMPT_FILE" << 'ENDOFSTACK'
-
-          ## Focus Config Claude
-          Verifie : frontmatter paths dans rules, max 500 lignes par fichier, pas de secrets.
-          ENDOFSTACK
-          fi
-
-          cat >> "$PROMPT_FILE" << 'ENDOFPUBLISH'
+          - Angular : `input()`/`output()` et `@if`/`@for`, pas `@Input`/`@Output` ni `*ngIf`/`*ngFor`
+          - Landing : Server Components par defaut, `use client` si necessaire, next/image avec dimensions
+          - Shared : aucune dependance externe sauf zod
+          - Config Claude : frontmatter `paths` dans les rules, max 500 lignes par fichier, pas de secrets
 
           ## Etape 3 : Publier la review
 
@@ -231,7 +154,7 @@ jobs:
           - Si aucun probleme : 0 issues + points positifs + APPROVE.
           - NE RETOURNE PAS le texte en message. Poste TOUT via les outils.
           - NE VERIFIE PAS le statut des checks CI/CD (gh pr checks). Concentre-toi uniquement sur la review du code.
-          ENDOFPUBLISH
+          ENDOFPROMPT
 
           # Replace NUM placeholder with actual PR number
           sed -i "s/NUM/${{ github.event.pull_request.number }}/g" "$PROMPT_FILE"
