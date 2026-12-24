@@ -45,6 +45,7 @@ await this.cacheService.invalidateForUser(user.id);
 | Endpoint | Cache key pattern | TTL |
 |----------|------------------|-----|
 | `GET /budgets` | `budgets:list:*` | 30s |
+| `GET /budgets/:id/details` | `budgets:detail:*` | 30s |
 
 ## Anti-Patterns
 

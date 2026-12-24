@@ -1,18 +1,5 @@
 # Frontend Developer Memory
 
-## Signal Input Testing (Vitest + Zoneless)
-
-`fixture.componentRef.setInput()` silently fails to update signal inputs in this project's Vitest + zoneless setup (Angular issue #54039). Use the project's `setTestInput()` utility from `@app/testing/signal-test-utils` instead.
-
-```typescript
-import { setTestInput } from '@app/testing/signal-test-utils';
-
-setTestInput(component.someInput, value);
-TestBed.flushEffects(); // flush effects after setting inputs
-```
-
-This uses Angular's internal `SIGNAL` primitives to directly write to the underlying signal.
-
 ## Reactive Forms: valueChanges Timing with Form Group Validity
 
 When subscribing to a **control's** `valueChanges` and then checking the **parent form group's** `valid` property inside the subscription, the form group status may not yet be recalculated. Angular updates control validity first, then emits `valueChanges`, then recalculates parent form group validity.
@@ -37,7 +24,7 @@ this.control()().value.set(next);
 
 Also: reading a **required** `control` input inside a `computed` that runs during view init throws NG0950. Wrap it in a `#safeControl` computed with a `try/catch` that returns `null` on `NG0950` (copied from `amount-input`), and derive `selectedIds`/etc. from `#safeControl()`.
 
-To test such a component, build the field via `TestBed.runInInjectionContext(() => form(model))` (signal-forms `form()` calls `inject()`), then `setTestInput(component.control, testForm.someField)`.
+To test such a component, build the field via `TestBed.runInInjectionContext(() => form(model))` (signal-forms `form()` calls `inject()`), then `fixture.componentRef.setInput('control', testForm.someField)`.
 
 ## Index
 

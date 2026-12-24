@@ -58,7 +58,7 @@ func body(content: Content) -> some View {
 ```
 
 **Rules:**
-- Never call `.glassEffect()` from a view `body` — only from inside a `ViewModifier` that carries the gate and the fallback. `.glassCapsuleBackground(tint:)` and `.pulpeFloatingGlass(cornerRadius:)` cover the common cases; a feature-local modifier is fine when the rendering differs, as `HeroBalanceCard` does
+- Never call `.glassEffect()` from a view `body` — only from inside a `ViewModifier` that carries the gate and the fallback. `.glassCapsuleBackground(tint:)` and `.pulpeFloatingGlass(cornerRadius:)` cover the common cases; a feature-local modifier is fine when the rendering differs
 - New glass site: gate with `#if compiler(>=6.2)` + `if #available(iOS 26.0, *)` and always ship a pre-26 fallback
 - Apply glass ONLY to navigation elements (toolbars, tabs, floating buttons), NEVER to content (lists, cards, text)
 - Remove explicit backgrounds that block glass transparency

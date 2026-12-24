@@ -67,7 +67,7 @@ base64(IV[12 bytes] || authTag[16 bytes] || ciphertext)
 |------|------|
 | `encryption/infrastructure/crypto/aes-gcm.crypto-service.ts` | DEK derivation, AES-GCM encrypt/decrypt, wrap/unwrap, rekey RPC, cache. Implements `ENCRYPTION_PORT` (read-only primitives) + exposes wrap/unwrap/recovery for in-module use cases |
 | `encryption/infrastructure/persistence/supabase-encryption-key.repository.ts` | CRUD `user_encryption_key` table. Implements `ENCRYPTION_KEY_REPOSITORY` port |
-| `encryption/infrastructure/http/encryption.controller.ts` | `/salt`, `/validate-key`, `/vault-status`, `/setup-recovery`, `/regenerate-recovery`, `/verify-recovery`, `/recover`, `/change-pin` — controller injects use cases only |
+| `encryption/infrastructure/http/encryption.controller.ts` | `/salt`, `/validate-key`, `/vault-status`, `/setup-recovery`, `/regenerate-recovery`, `/verify-recovery-key`, `/recover`, `/change-pin` — controller injects use cases only |
 | `encryption/application/*.use-case.ts` | 8 use cases per high-level flow (validate-user-key, setup-recovery-key, regenerate-recovery-key, verify-recovery-key, recover-with-recovery-key, change-pin, get-vault-status, get-user-salt) |
 | `client-key-cleanup.interceptor.ts` | Wipes clientKey from memory after request (`buffer.fill(0)`) |
 

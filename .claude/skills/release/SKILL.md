@@ -140,7 +140,7 @@ git log $BASE_REF..HEAD --oneline -- ios/
 git log $BASE_REF..HEAD --oneline -- android/
 ```
 
-Only `feat:`, `fix:`, `feat!:`, `BREAKING CHANGE:`, `perf:` trigger version bumps. See [references/semver-conventions.md](references/semver-conventions.md).
+Only `feat:`, `fix:`, `feat!:`, `BREAKING CHANGE:` and `perf:` (when users can see the gain) trigger version bumps.
 
 ### Step 4: Determine product version bump
 
