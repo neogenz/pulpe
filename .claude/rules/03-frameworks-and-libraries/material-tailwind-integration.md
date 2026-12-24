@@ -148,7 +148,7 @@ html {
 }
 
 // Warn theme: swap primary to error
-[color="warn"], .warn-theme {
+.warn-theme {
   @include mat.theme-overrides((
     primary: var(--mat-sys-error),
     on-primary: var(--mat-sys-on-error),

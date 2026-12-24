@@ -52,13 +52,6 @@ pnpm test:e2e:ui
 pnpm test:e2e:debug
 ```
 
-**Variables d'environnement** (optionnel pour critical path) :
-```bash
-# Dans .env.e2e
-TEST_EMAIL="test@example.com"
-TEST_PASSWORD="test-password"
-```
-
 ## Projets Playwright configurés
 
 | Projet            | Tests | Authentification | Utilisation     |

@@ -10,7 +10,6 @@ import {
 import { TranslocoService } from '@jsverse/transloco';
 import { cachedMutation, cachedResource } from 'ngx-ziflux';
 import {
-  BudgetCalculator,
   calculateAllConsumptions,
   flattenSections,
   isLineEffectivelyChecked,
@@ -226,7 +225,6 @@ export class BudgetDetailsStore {
   readonly #savingsGoalApi = inject(SavingsGoalApi);
   readonly #budgetTemplatesApi = inject(BudgetTemplatesApi);
   readonly #transactionImportApi = inject(TransactionImportApi);
-  readonly #budgetCalculator = inject(BudgetCalculator);
   readonly #logger = inject(Logger);
   readonly #storage = inject(StorageService);
   readonly #transloco = inject(TranslocoService);
@@ -562,10 +560,10 @@ export class BudgetDetailsStore {
     );
 
     const freeTransactions = transactions.filter((tx) => !tx.budgetLineId);
-    const transactionImpact =
-      this.#budgetCalculator.calculateActualTransactionsAmount(
-        freeTransactions,
-      );
+    const transactionImpact = freeTransactions.reduce(
+      (sum, tx) => sum + (tx.kind === 'income' ? tx.amount : -tx.amount),
+      0,
+    );
     const remaining =
       income - expenses - savings + transactionImpact + rollover;
 
