@@ -72,7 +72,7 @@ describe('isOutflowKind', () => {
 
 describe('BudgetFormulas', () => {
   describe('calculateAvailable', () => {
-    it('should implement SPECS formula: available = income + rollover', () => {
+    it('should implement formula: available = income + rollover', () => {
       expect(BudgetFormulas.calculateAvailable(5000, 500)).toBe(5500);
       expect(BudgetFormulas.calculateAvailable(5000, -200)).toBe(4800);
       expect(BudgetFormulas.calculateAvailable(5000, 0)).toBe(5000);
@@ -86,7 +86,7 @@ describe('BudgetFormulas', () => {
   });
 
   describe('calculateEndingBalance', () => {
-    it('should implement SPECS formula: ending_balance = available - expenses', () => {
+    it('should implement formula: ending_balance = available - expenses', () => {
       expect(BudgetFormulas.calculateEndingBalance(5500, 4000)).toBe(1500);
       expect(BudgetFormulas.calculateEndingBalance(5000, 5500)).toBe(-500); // Dépassement autorisé
     });
@@ -899,9 +899,9 @@ describe('BudgetFormulas', () => {
     });
   });
 
-  describe('SPECS Compliance Tests', () => {
-    it('should handle SPECS savings as expenses', () => {
-      // Vérification SPECS: "Le saving est volontairement traité comme une expense"
+  describe('Business rules', () => {
+    it('should handle savings as expenses', () => {
+      // Le saving est volontairement traité comme une expense
       const budgetLines = [
         createFinancialItemWithId('income', 5000),
         createFinancialItemWithId('expense', 3000),
@@ -914,8 +914,8 @@ describe('BudgetFormulas', () => {
       expect(metrics.endingBalance).toBe(1000); // 5000 - 4000
     });
 
-    it('should validate complete SPECS chaining example (January to April)', () => {
-      // Test complet du chaînage sur 4 mois selon SPECS lignes 93-98
+    it('should validate complete chaining example (January to April)', () => {
+      // Test complet du chaînage sur 4 mois
       const months = [
         {
           name: 'Janvier',
@@ -959,7 +959,6 @@ describe('BudgetFormulas', () => {
           month.rollover,
         );
 
-        // Vérifier que le ending_balance correspond exactement aux SPECS
         expect(metrics.endingBalance).toBe(month.expectedEndingBalance);
 
         // Vérifier le chaînage: ending_balance de ce mois = rollover du mois suivant

@@ -168,6 +168,18 @@ describe('FindBudgetWithDetailsUseCase — drift history', () => {
     expect(result.previousBudgetId).toBe('jul');
   });
 
+  it('gates the history on the pay day of the authenticated user', async () => {
+    // Before the calendar month of August, inside its period for a pay day of 25.
+    useCase.now = () => new Date('2026-07-28T00:00:00Z');
+
+    const result = await useCase.execute('cur', {
+      ...(USER as object),
+      payDayOfMonth: 25,
+    } as never);
+
+    expect(result.history).not.toBeNull();
+  });
+
   it('skips the history query off the current pay-day period', async () => {
     const past = makeBudget('past', 6, 2026);
     repo.fetchBudgetData = mock(async () => ({

@@ -40,7 +40,6 @@ import {
 } from '../../schemas.js';
 
 export type SavingsPlanTimelineMonth = SavingsGoalPlanMonth;
-export type SavingsPlanLine = SavingsPlanTimelineMonth['lines'][number];
 
 function toBudgetFormulaLine(line: LinkedSavingLine) {
   return {

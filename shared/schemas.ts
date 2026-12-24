@@ -2038,7 +2038,6 @@ export const budgetTemplateCreateSchema = z.strictObject({
 });
 export type BudgetTemplateCreate = z.infer<typeof budgetTemplateCreateSchema>;
 
-// Schema for transactional template creation using RPC
 export const budgetTemplateUpdateSchema = z.strictObject({
   name: z.string().min(1).max(100).trim().optional(),
   description: z.string().max(500).trim().optional(),
