@@ -3,6 +3,7 @@ import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
+import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { type BudgetCreate } from 'pulpe-shared';
 import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
@@ -94,48 +95,34 @@ export class CreateBudgetUseCase {
       return error;
     }
 
-    const errorObj = error as { code?: string; message?: string };
-    const errorCode = errorObj?.code;
-    const errorMessage = errorObj?.message || '';
+    const { code, message } = (error ?? {}) as {
+      code?: string;
+      message?: string;
+    };
+    const isRaisedWith = (text: string) =>
+      code === 'P0001' && message?.includes(text);
+    const context = { operation: 'budget.create', templateId };
 
-    if (errorCode === '23505') {
-      return new BusinessException(
+    if (
+      code === '23505' ||
+      isRaisedWith('Budget already exists for this period')
+    ) {
+      return queryFailed(
         ERROR_DEFINITIONS.BUDGET_ALREADY_EXISTS,
-        undefined,
-        { templateId },
+        error,
+        context,
       );
     }
-
-    if (errorCode === '23503') {
-      return new BusinessException(ERROR_DEFINITIONS.TEMPLATE_NOT_FOUND, {
+    if (
+      code === '23503' ||
+      isRaisedWith('Template not found') ||
+      isRaisedWith('access denied')
+    ) {
+      return queryFailed(ERROR_DEFINITIONS.TEMPLATE_NOT_FOUND, error, context, {
         id: templateId,
       });
     }
-
-    if (errorCode === 'P0001') {
-      if (errorMessage.includes('Budget already exists for this period')) {
-        return new BusinessException(
-          ERROR_DEFINITIONS.BUDGET_ALREADY_EXISTS,
-          undefined,
-          { templateId },
-        );
-      }
-      if (
-        errorMessage.includes('Template not found') ||
-        errorMessage.includes('access denied')
-      ) {
-        return new BusinessException(ERROR_DEFINITIONS.TEMPLATE_NOT_FOUND, {
-          id: templateId,
-        });
-      }
-    }
-
-    return new BusinessException(
-      ERROR_DEFINITIONS.BUDGET_CREATE_FAILED,
-      undefined,
-      { templateId },
-      { cause: error },
-    );
+    return queryFailed(ERROR_DEFINITIONS.BUDGET_CREATE_FAILED, error, context);
   }
 
   private validateNotTooFarAhead(month: number, year: number): void {

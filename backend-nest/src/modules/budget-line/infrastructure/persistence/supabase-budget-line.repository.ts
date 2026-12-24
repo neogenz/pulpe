@@ -684,9 +684,12 @@ export class SupabaseBudgetLineRepository {
       .single();
 
     if (error || !data) {
-      throw new BusinessException(ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND, {
-        id: templateLineId,
-      });
+      throw queryFailed(
+        ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND,
+        error,
+        { operation: 'fetchTemplateLineById', entityId: templateLineId },
+        { id: templateLineId },
+      );
     }
 
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);

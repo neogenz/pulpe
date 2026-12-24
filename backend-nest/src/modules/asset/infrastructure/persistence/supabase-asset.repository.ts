@@ -143,11 +143,11 @@ export class SupabaseAssetRepository {
       .select('id');
 
     if (error?.code === POSTGRES_FOREIGN_KEY_VIOLATION) {
-      throw new BusinessException(
+      throw queryFailed(
         ERROR_DEFINITIONS.ASSET_CATEGORY_NOT_EMPTY,
-        { id },
+        error,
         { operation: 'deleteAssetCategory', entityId: id },
-        { cause: error },
+        { id },
       );
     }
     if (error) {

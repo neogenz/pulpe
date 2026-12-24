@@ -95,6 +95,47 @@ describe('CreateBudgetUseCase', () => {
     }
   });
 
+  it.each([
+    ['23505', 'duplicate key', 'ERR_BUDGET_ALREADY_EXISTS', undefined],
+    [
+      'P0001',
+      'Budget already exists for this period',
+      'ERR_BUDGET_ALREADY_EXISTS',
+      undefined,
+    ],
+    [
+      '23503',
+      'foreign key',
+      'ERR_TEMPLATE_NOT_FOUND',
+      { id: '11111111-1111-1111-1111-111111111111' },
+    ],
+    [
+      'P0001',
+      'Template not found or access denied',
+      'ERR_TEMPLATE_NOT_FOUND',
+      { id: '11111111-1111-1111-1111-111111111111' },
+    ],
+    ['P0001', 'another refusal', 'ERR_BUDGET_CREATE_FAILED', undefined],
+  ])(
+    'translates the refusal %s "%s" to %s and keeps it as the cause',
+    async (code, message, expected, details) => {
+      const refusal = { code, message };
+      mockRepo.createBudgetFromTemplateRpc.mockRejectedValueOnce(refusal);
+
+      const thrown = await useCase.execute(dto, mockUser).catch((e) => e);
+
+      expect(thrown).toMatchObject({
+        code: expected,
+        loggingContext: {
+          operation: 'budget.create',
+          templateId: dto.templateId,
+        },
+      });
+      expect(thrown.details).toEqual(details);
+      expect(thrown.cause).toBe(refusal);
+    },
+  );
+
   it('should refuse a month more than 2 years ahead before writing', async () => {
     const now = new Date();
     const tooFar = new Date(now.getFullYear() + 2, now.getMonth() + 1);

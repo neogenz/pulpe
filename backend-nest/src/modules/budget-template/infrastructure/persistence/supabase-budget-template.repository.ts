@@ -90,9 +90,12 @@ export class SupabaseBudgetTemplateRepository {
       .single();
 
     if (error || !data) {
-      throw new BusinessException(ERROR_DEFINITIONS.TEMPLATE_NOT_FOUND, {
-        id,
-      });
+      throw queryFailed(
+        ERROR_DEFINITIONS.TEMPLATE_NOT_FOUND,
+        error,
+        { operation: 'validateAccess', entityId: id },
+        { id },
+      );
     }
 
     return this.toTemplateEntity(data);
@@ -290,9 +293,12 @@ export class SupabaseBudgetTemplateRepository {
       .single();
 
     if (error || !data) {
-      throw new BusinessException(ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND, {
-        id: lineId,
-      });
+      throw queryFailed(
+        ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND,
+        error,
+        { operation: 'findLineById', entityId: lineId },
+        { id: lineId },
+      );
     }
 
     return this.toTemplateLine(data, await this.encryption.getDekFor(user));
