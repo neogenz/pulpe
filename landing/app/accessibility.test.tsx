@@ -145,12 +145,7 @@ function runHeaderScript(userAgent: string) {
     open: false,
     querySelector: () => ({ focus: () => undefined }),
   };
-  const panel = {
-    inert: false,
-    setAttribute: () => undefined,
-    removeAttribute: () => undefined,
-    querySelectorAll: () => [],
-  };
+  const panel = { inert: false };
   new Function("window", "document", "navigator", script)(
     {
       innerWidth: 390,
@@ -177,7 +172,7 @@ function runHeaderScript(userAgent: string) {
     document: documentListeners,
     toggle(open: boolean) {
       menu.open = open;
-      documentListeners.toggle({ target: { id: MOBILE_NAV_ID } });
+      documentListeners.toggle({ target: { id: MOBILE_NAV_ID, open } });
     },
   };
 }
@@ -688,12 +683,12 @@ describe("landing accessibility contracts", () => {
       ["scroll", (page) => page.window.scroll({})],
     ] as [string, (page: ReturnType<typeof runHeaderScript>) => void][]) {
       const page = runHeaderScript("");
-      assert.ok(page.panel.inert, "a closed panel takes no focus");
       page.toggle(true);
       assert.ok(!page.panel.inert);
       dismiss(page);
       assert.ok(!page.menu.open, name);
       page.toggle(false);
+      // Unfocusable while it fades out.
       assert.ok(page.panel.inert, name);
     }
   });

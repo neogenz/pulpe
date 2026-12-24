@@ -46,22 +46,10 @@ if(/Android/.test(navigator.userAgent))document.documentElement.setAttribute('da
 if(/Instagram|FBAN|FBAV|FB_IAB/.test(navigator.userAgent))document.documentElement.setAttribute('data-in-app','');
 function nav(){return document.getElementById('${MOBILE_NAV_ID}');}
 function close(){var n=nav();if(n&&n.open)n.open=false;}
-function syncPanel(){
-var panel=document.getElementById('${MOBILE_NAV_PANEL_ID}');
-if(!panel)return;
-var n=nav();
-var closed=!(n&&n.open);
-panel.inert=closed;
-if(closed)panel.setAttribute('aria-hidden','true');
-else panel.removeAttribute('aria-hidden');
-var links=panel.querySelectorAll('a');
-for(var i=0;i<links.length;i++){
-if(closed)links[i].setAttribute('tabindex','-1');
-else links[i].removeAttribute('tabindex');
-}
-}
 document.addEventListener('toggle',function(e){
-if(e.target&&e.target.id==='${MOBILE_NAV_ID}')syncPanel();
+if(!e.target||e.target.id!=='${MOBILE_NAV_ID}')return;
+var panel=document.getElementById('${MOBILE_NAV_PANEL_ID}');
+if(panel)panel.inert=!e.target.open;
 },true);
 document.addEventListener('click',function(e){
 var t=e.target;
@@ -89,7 +77,6 @@ new IntersectionObserver(function(entries){
 document.documentElement.toggleAttribute('data-scrolled',!entries[0].isIntersecting);
 }).observe(sentinel);
 }
-syncPanel();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);
 else start();
