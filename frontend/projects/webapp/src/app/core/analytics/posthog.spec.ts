@@ -243,7 +243,7 @@ describe('PostHogService', () => {
     ] as (request: Record<string, unknown>) => Record<string, unknown>;
 
     const sanitized = sanitizeCapturedUrl({
-      name: 'https://app.local/budgets/123?token=private&safe=1#access_token=private',
+      name: 'https://app.local/budget/123?token=private&safe=1#access_token=private',
       requestHeaders: { authorization: 'private' },
       responseHeaders: { 'set-cookie': 'private' },
       requestBody: 'private request',
@@ -251,7 +251,7 @@ describe('PostHogService', () => {
       status: 200,
     });
 
-    expect(sanitized['name']).toBe('https://app.local/budgets/[id]');
+    expect(sanitized['name']).toBe('https://app.local/budget/[id]');
     expect(sanitized['status']).toBe(200);
     expect(sanitized).not.toHaveProperty('requestHeaders');
     expect(sanitized).not.toHaveProperty('responseHeaders');
@@ -806,10 +806,10 @@ describe('PostHogService', () => {
         authToken: 'token-value',
         nested: {
           savings: 999,
-          url: 'https://app.test/budgets/abc-123?transactionId=tx-456&safe=true',
+          url: 'https://app.test/budget/abc-123?transactionId=tx-456&safe=true',
         },
         $current_url:
-          'https://app.test/transactions/tx-789?templateId=temp-321#details',
+          'https://app.test/api/v1/transactions/tx-789?templateId=temp-321#details',
       },
       $set: {
         expense: 300,
@@ -826,10 +826,10 @@ describe('PostHogService', () => {
     expect(result?.properties?.['password']).toBeUndefined();
     expect(result?.properties?.['authToken']).toBeUndefined();
     expect(result?.properties?.['nested']).toEqual({
-      url: 'https://app.test/budgets/[id]',
+      url: 'https://app.test/budget/[id]',
     });
     expect(result?.properties?.['$current_url']).toBe(
-      'https://app.test/transactions/[id]',
+      'https://app.test/api/v1/transactions/[id]',
     );
     expect(result?.$set?.['expense']).toBeUndefined();
     expect(result?.$set_once?.['income']).toBeUndefined();

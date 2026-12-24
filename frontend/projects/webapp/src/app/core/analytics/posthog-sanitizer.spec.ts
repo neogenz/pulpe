@@ -5,85 +5,63 @@ import {
   sanitizeUrl,
   sanitizeEventPayload,
 } from '@core/analytics';
+import { ROUTES } from '@core/routing/routes-constants';
 import type { CaptureResult } from 'posthog-js';
+
+const ID = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
 
 describe('posthog-sanitizer', () => {
   describe('sanitizeUrl', () => {
-    it('drops every query parameter and hash fragment by default', () => {
-      const sanitized = sanitizeUrl(
-        '/budgets/example-budget-id?email=private%40example.test&unknown=private#details',
-      );
+    it('drops every query parameter and hash fragment', () => {
+      expect(
+        sanitizeUrl(
+          `/budget/${ID}?email=private%40example.test&unknown=private#details`,
+        ),
+      ).toBe('/budget/[id]');
+    });
 
-      expect(sanitized).toBe('/budgets/[id]');
+    it.each(Object.values(ROUTES))('keeps the page /%s', (path) => {
+      expect(sanitizeUrl(`/${path}`)).toBe(`/${path}`);
     });
 
     it.each([
-      ['/savings-goals/example-goal-id', '/savings-goals/[id]'],
+      [`/budget/${ID}`, '/budget/[id]'],
+      [`/net-worth/${ID}`, '/net-worth/[id]'],
+      [`/savings-goals/${ID}`, '/savings-goals/[id]'],
+      ['/budget-templates/create', '/budget-templates/create'],
+      [`/budget-templates/details/${ID}`, '/budget-templates/details/[id]'],
+      ['/settings/connections', '/settings/connections'],
+      ['/legal/cgu', '/legal/cgu'],
+      ['/budget/private-user-value', '/budget/[id]'],
+      ['/api/v1/budgets', '/api/v1/budgets'],
+      [`/api/v1/budgets/${ID}`, '/api/v1/budgets/[id]'],
       [
-        '/budget-templates/details/example-template-id',
-        '/budget-templates/details/[id]',
-      ],
-      ['/api/v1/savings-goals/example-goal-id', '/api/v1/savings-goals/[id]'],
-      [
-        '/api/v1/transactions/budget/example-budget-id',
-        '/api/v1/transactions/budget/[id]',
-      ],
-      [
-        '/api/v1/budget-lines/example-line-id/toggle-check',
-        '/api/v1/budget-lines/[id]/toggle-check',
-      ],
-      [
-        '/api/v1/budget-lines/spread/example-group-id',
-        '/api/v1/budget-lines/spread/[id]',
+        `/api/v1/budgets/${ID}/earlier-separated-movements`,
+        '/api/v1/budgets/[id]/earlier-separated-movements',
       ],
       [
-        '/api/v1/budget-lines/savings-withdrawal/example-group-id',
-        '/api/v1/budget-lines/savings-withdrawal/[id]',
-      ],
-      [
-        '/api/v1/budget-templates/example-template-id/lines/example-line-id',
+        `/api/v1/budget-templates/${ID}/lines/${ID}`,
         '/api/v1/budget-templates/[id]/lines/[id]',
       ],
       [
-        '/api/v1/budget-templates/example-template-id/lines/bulk-operations',
+        `/api/v1/budget-templates/${ID}/lines/bulk-operations`,
         '/api/v1/budget-templates/[id]/lines/bulk-operations',
       ],
-      ['/api/v1/budgets/example-budget-id', '/api/v1/budgets/[id]'],
-      [
-        '/api/v1/budgets/example-budget-id/deletion-impact',
-        '/api/v1/budgets/[id]/deletion-impact',
-      ],
-      [
-        '/api/v1/transactions/example-transaction-id',
-        '/api/v1/transactions/[id]',
-      ],
-      ['/budget/example-budget-id', '/budget/[id]'],
-      [
-        '/api/v1/debug/test-error/example-type',
-        '/api/v1/debug/test-error/[id]',
-      ],
-      ['/api/v1/tags/example-tag-id/history', '/api/v1/tags/[id]/history'],
+      ['/api/v1/assets/transfers', '/api/v1/assets/transfers'],
+      [`/api/v1/assets/transfers/${ID}`, '/api/v1/assets/transfers/[id]'],
+      ['/api/v1/whats-new/ios', '/api/v1/whats-new/ios'],
+      ['/api/v1/tags/2026', '/api/v1/tags/[id]'],
+      ['/api/v1/tags/Vacances', '/api/v1/tags/[id]'],
+      ['/api/v1/tags/v%C3%A9lo', '/api/v1/tags/[id]'],
+      [`/api/v1/tags/${'a'.repeat(32)}`, '/api/v1/tags/[id]'],
+      ['/api/v1/mcp/consent/letters-only-id', '/api/v1/mcp/consent/[id]'],
+      [`/api/v1/mcp/consent/${ID}/approve`, '/api/v1/mcp/consent/[id]'],
     ])(
-      'masks identifiers across web and API resource routes',
+      'keeps the words of the route and hides the rest: %s',
       (url, expected) => {
         expect(sanitizeUrl(url)).toBe(expected);
       },
     );
-
-    it.each([
-      '/budgets/generate',
-      '/budgets/export',
-      '/budgets/exists',
-      '/transactions/search',
-      '/transactions/exists',
-      '/budget-lines/spread',
-      '/budget-lines/savings-withdrawal',
-      '/budget-templates/from-onboarding',
-      '/budget-templates/create',
-      '/savings-goals/withdrawal-options',
-    ])('preserves static collection routes such as %s', (url) => {
-      expect(sanitizeUrl(url)).toBe(url);
-    });
 
     it.each([
       'data:text/plain,private',
@@ -104,18 +82,15 @@ describe('posthog-sanitizer', () => {
       },
     );
 
-    it('drops query and fragment while masking absolute URLs', () => {
-      const sanitized = sanitizeUrl(
-        'https://app.local/budgets/123?token=abc&keep=1#details',
-      );
-
-      expect(sanitized).toBe('https://app.local/budgets/[id]');
-    });
-
-    it('preserves protocol-relative URLs while stripping protected parameters', () => {
-      const sanitized = sanitizeUrl('//cdn.example.com/assets?token=abc');
-
-      expect(sanitized).toBe('//cdn.example.com');
+    it.each([
+      [
+        `https://app.local/api/v1/budgets/${ID}?access_token=a&keep=1#details`,
+        'https://app.local/api/v1/budgets/[id]',
+      ],
+      [`//app.local/budget/${ID}?password=c&keep=1`, '//app.local/budget/[id]'],
+      ['/main-AB12cd.js?v=1', '/main-AB12cd.js'],
+    ])('keeps the format of %s', (url, expected) => {
+      expect(sanitizeUrl(url)).toBe(expected);
     });
 
     it.each([
@@ -123,53 +98,13 @@ describe('posthog-sanitizer', () => {
         'https://external.example/private-user-value?source=private#details',
         'https://external.example',
       ],
+      ['//cdn.example.com/assets?token=abc', '//cdn.example.com'],
       ['/future/private-user-value?source=private', '/'],
-      [
-        '//cdn.example.com/private-user-value?source=private',
-        '//cdn.example.com',
-      ],
-      ['/private-prefix/budgets/private-budget-id', '/'],
-    ])('fails closed for unrecognized path shapes', (url, expected) => {
+      ['/private-prefix/budget/private-budget-id', '/'],
+      [`/budgets/${ID}`, '/'],
+    ])('says nothing of a path that is not ours: %s', (url, expected) => {
       expect(sanitizeUrl(url)).toBe(expected);
     });
-
-    it.each([
-      '/welcome',
-      '/login',
-      '/dashboard',
-      '/settings',
-      '/settings/tags',
-      '/legal/cgu',
-      '/maintenance',
-    ])('preserves known static application paths', (url) => {
-      expect(sanitizeUrl(url)).toBe(url);
-    });
-
-    it('sanitizes relative URLs using the dynamic segment masks', () => {
-      const sanitized = sanitizeUrl('/transactions/456?transactionId=789');
-
-      expect(sanitized).toBe('/transactions/[id]');
-    });
-
-    it.each([
-      [
-        'https://app.local/budgets/123?access_token=a&refresh_token=b&password=c&recovery_key=d&keep=1',
-        'https://app.local/budgets/[id]',
-      ],
-      [
-        '//cdn.example.com/assets?access_token=a&refresh_token=b&password=c&recovery_key=d&keep=1',
-        '//cdn.example.com',
-      ],
-      [
-        '/transactions/456?access_token=a&refresh_token=b&password=c&recovery_key=d&keep=1',
-        '/transactions/[id]',
-      ],
-    ])(
-      'drops all parameters while preserving the URL format',
-      (url, expected) => {
-        expect(sanitizeUrl(url)).toBe(expected);
-      },
-    );
 
     it('fails closed when the URL cannot be parsed', () => {
       expect(sanitizeUrl('http://[invalid')).toBe('');
@@ -182,37 +117,75 @@ describe('posthog-sanitizer', () => {
         apiKey: 'secret',
         amount: 1200,
         journeyKey: 'stay-visible',
-        profileUrl: '/budgets/999?token=abc',
+        profileUrl: '/budget/999?token=abc',
       });
 
       expect(sanitized).toEqual({
         journeyKey: 'stay-visible',
-        profileUrl: '/budgets/[id]',
+        profileUrl: '/budget/[id]',
       });
     });
 
-    it('removes all financial property names (case-insensitive)', () => {
-      const sanitized = sanitizeRecord({
-        Amount: 5000,
-        BALANCE: 3000,
-        available_amount: 2000,
-        availableamount: 1500,
-        planned_amount: 4000,
-        plannedamount: 3500,
-        budget_amount: 6000,
-        budgetamount: 5500,
-        total: 10000,
-        Income: 8000,
-        EXPENSE: 2000,
-        expenses: 2500,
-        Saving: 1000,
-        SAVINGS: 1500,
-        safe_field: 'keep_this',
-      });
+    // Each name also goes without its underscores, and in any case.
+    it.each([
+      'amount',
+      'balance',
+      'total',
+      'income',
+      'expense',
+      'expenses',
+      'saving',
+      'savings',
+      'consumed',
+      'remaining',
+      'spent',
+      'earned',
+      'saved',
+      'available_amount',
+      'planned_amount',
+      'budget_amount',
+      'target_amount',
+      'signup_amount',
+      'ending_balance',
+      'opening_balance',
+      'closing_balance',
+      'initial_balance',
+      'available_balance',
+      'balance_available',
+      'total_amount',
+      'total_income',
+      'total_expenses',
+      'total_balance',
+      'total_savings',
+      'monthly_amount',
+      'monthly_income',
+      'monthly_expenses',
+      'monthly_balance',
+      'monthly_savings',
+      'annual_amount',
+      'annual_income',
+      'annual_expenses',
+      'annual_savings',
+    ])('removes the amount named %s', (name) => {
+      expect(
+        sanitizeRecord({
+          [name]: 1,
+          [name.replaceAll('_', '')]: 2,
+          [name.toUpperCase()]: 3,
+        }),
+      ).toEqual({});
+    });
 
-      expect(sanitized).toEqual({
-        safe_field: 'keep_this',
-      });
+    it('keeps the properties that only resemble an amount', () => {
+      const safe = {
+        has_savings: true,
+        has_savings_goal: true,
+        charges_count: 5,
+        total_steps: 3,
+        spent_seconds: 12,
+      };
+
+      expect(sanitizeRecord(safe)).toEqual(safe);
     });
 
     it('removes fields containing sensitive keywords', () => {
@@ -334,43 +307,38 @@ describe('posthog-sanitizer', () => {
       expect(sanitized).toEqual({ transactions: [{}, {}] });
     });
 
-    it('drops cyclic branches without throwing or losing safe siblings', () => {
-      const cyclic: Record<string, unknown> = {
-        safe_state: 'completed',
-      };
+    it('drops a cyclic record whole', () => {
+      const cyclic: Record<string, unknown> = { safe_state: 'completed' };
       cyclic['loop'] = cyclic;
 
-      expect(() => sanitizeRecord(cyclic)).not.toThrow();
-      expect(sanitizeRecord(cyclic)).toEqual({ safe_state: 'completed' });
+      expect(sanitizeRecord(cyclic)).toEqual({});
     });
 
-    it('drops branches beyond the generic traversal depth budget', () => {
-      const root: Record<string, unknown> = {};
-      let current = root;
-      for (let depth = 0; depth < 100; depth++) {
-        const next: Record<string, unknown> = {};
-        current['child'] = next;
-        current = next;
-      }
-      current['private_sentinel'] = 'must-not-survive';
-
-      const sanitized = sanitizeRecord({ safe_state: 'completed', root });
-
-      expect(sanitized['safe_state']).toBe('completed');
-      expect(JSON.stringify(sanitized)).not.toContain('must-not-survive');
+    it('drops what an event cannot carry', () => {
+      expect(
+        sanitizeRecord({
+          missing: undefined,
+          callback: () => 1,
+          ratio: Number.NaN,
+          created: new Date(0),
+          long: 'a'.repeat(16 * 1024 + 1),
+          list: [1, undefined, 'kept', Number.POSITIVE_INFINITY],
+          kept: null,
+        }),
+      ).toEqual({ list: [1, 'kept'], kept: null });
     });
 
     it('sanitizes URLs in record properties', () => {
       const sanitized = sanitizeRecord({
-        budget_url: '/budgets/123?token=abc',
-        profile_link: '/transactions/456?transactionId=xyz',
+        budget_url: '/budget/123?token=abc',
+        profile_link: '/api/v1/transactions/456?transactionId=xyz',
         homepage: 'https://example.com/path',
         safe_property: 'keep',
       });
 
       expect(sanitized).toEqual({
-        budget_url: '/budgets/[id]',
-        profile_link: '/transactions/[id]',
+        budget_url: '/budget/[id]',
+        profile_link: '/api/v1/transactions/[id]',
         homepage: 'https://example.com/path',
         safe_property: 'keep',
       });
@@ -454,14 +422,14 @@ describe('posthog-sanitizer', () => {
       const event = {
         event: '$pageview',
         properties: {
-          $current_url: 'https://app.local/budgets/123?token=abc&safe=1',
+          $current_url: 'https://app.local/budget/123?token=abc&safe=1',
         },
       } as unknown as CaptureResult;
 
       const sanitized = sanitizeEventPayload(event);
 
       expect(sanitized?.properties?.['$current_url']).toBe(
-        'https://app.local/budgets/[id]',
+        'https://app.local/budget/[id]',
       );
     });
 
@@ -470,14 +438,14 @@ describe('posthog-sanitizer', () => {
         event: '$pageview',
         properties: {
           title: 'PRIVATE_VISIBLE_PAGE_TITLE',
-          $pathname: '/budgets/example-budget-id',
+          $pathname: '/budget/example-budget-id',
         },
       } as unknown as CaptureResult;
 
       const sanitized = sanitizeEventPayload(event);
 
       expect(sanitized?.properties?.['title']).toBeUndefined();
-      expect(sanitized?.properties?.['$pathname']).toBe('/budgets/[id]');
+      expect(sanitized?.properties?.['$pathname']).toBe('/budget/[id]');
       expect(JSON.stringify(sanitized)).not.toContain(
         'PRIVATE_VISIBLE_PAGE_TITLE',
       );
@@ -487,13 +455,13 @@ describe('posthog-sanitizer', () => {
       const event = {
         event: '$pageview',
         properties: {
-          $pathname: '/budgets/example-budget-id',
+          $pathname: '/budget/example-budget-id',
         },
       } as unknown as CaptureResult;
 
       const sanitized = sanitizeEventPayload(event);
 
-      expect(sanitized?.properties?.['$pathname']).toBe('/budgets/[id]');
+      expect(sanitized?.properties?.['$pathname']).toBe('/budget/[id]');
     });
 
     it.each(['$prev_pageview_pathname', '$initial_pathname'])(
@@ -502,15 +470,14 @@ describe('posthog-sanitizer', () => {
         const event = {
           event: '$pageview',
           properties: {
-            [property]:
-              '/budget-templates/example-template-id/lines/example-line-id',
+            [property]: '/budget-templates/details/example-template-id',
           },
         } as unknown as CaptureResult;
 
         const sanitized = sanitizeEventPayload(event);
 
         expect(sanitized?.properties?.[property]).toBe(
-          '/budget-templates/[id]/lines/[id]',
+          '/budget-templates/details/[id]',
         );
       },
     );
