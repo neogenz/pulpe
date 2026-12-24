@@ -2,7 +2,6 @@ import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import {
   Component,
   computed,
-  DestroyRef,
   effect,
   inject,
   Injector,
@@ -42,7 +41,10 @@ import {
   type BudgetGenerateResponse,
   type TransactionSearchResult,
 } from 'pulpe-shared';
-import { LoadingIndicator } from '@core/loading/loading-indicator';
+import {
+  LoadingIndicator,
+  trackLoading,
+} from '@core/loading/loading-indicator';
 import { TranslocoService, TranslocoPipe } from '@jsverse/transloco';
 import { UserSettingsStore } from '@core/user-settings';
 import { StateCard } from '@ui/state-card/state-card';
@@ -219,7 +221,6 @@ export default class BudgetListPage {
   readonly #snackBar = inject(MatSnackBar);
   readonly #logger = inject(Logger);
   readonly #loadingIndicator = inject(LoadingIndicator);
-  readonly #destroyRef = inject(DestroyRef);
   readonly #excelExportService = inject(ExcelExportService);
   readonly #fileDownload = inject(FileDownloadService);
   readonly #transloco = inject(TranslocoService);
@@ -248,14 +249,7 @@ export default class BudgetListPage {
   constructor() {
     this.state.refreshData();
 
-    effect(() => {
-      const status = this.state.budgets.status();
-      this.#loadingIndicator.setLoading(status === 'reloading');
-    });
-
-    this.#destroyRef.onDestroy(() => {
-      this.#loadingIndicator.setLoading(false);
-    });
+    trackLoading(() => this.state.budgets.status() === 'reloading');
 
     // On a phone December sits far down the column. The router resets the scroll
     // after navigation, so we only scroll once it has, and not when it restores a position.

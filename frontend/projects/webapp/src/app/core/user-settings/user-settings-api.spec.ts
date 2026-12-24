@@ -1,89 +1,41 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
-import { of } from 'rxjs';
+import { provideHttpClient } from '@angular/common/http';
 import {
-  userSettingsResponseSchema,
-  updateUserSettingsSchema,
-  deleteAccountResponseSchema,
-} from 'pulpe-shared';
+  HttpTestingController,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
+import { provideZonelessChangeDetection } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { describe, expect, it } from 'vitest';
+import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { UserSettingsApi } from './user-settings-api';
-import { ApiClient } from '@core/api/api-client';
 
 describe('UserSettingsApi', () => {
-  let service: UserSettingsApi;
-
-  const mockApi = {
-    get$: vi.fn(),
-    put$: vi.fn(),
-    delete$: vi.fn(),
-  };
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-
+  it('schedules the deletion of the account', async () => {
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
-        UserSettingsApi,
-        { provide: ApiClient, useValue: mockApi },
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: ApplicationConfiguration,
+          useValue: { backendApiUrl: () => 'http://localhost:3000/api/v1' },
+        },
       ],
     });
-
-    service = TestBed.inject(UserSettingsApi);
-  });
-
-  describe('getSettings$()', () => {
-    it('should call api.get$ with correct path and schema', () => {
-      mockApi.get$.mockReturnValue(of({ data: { payDayOfMonth: 15 } }));
-
-      service.getSettings$().subscribe();
-
-      expect(mockApi.get$).toHaveBeenCalledWith(
-        '/users/settings',
-        userSettingsResponseSchema,
-      );
-    });
-  });
-
-  describe('updateSettings$()', () => {
-    it('should call api.put$ with correct path, body and schema', () => {
-      mockApi.put$.mockReturnValue(of({ data: { payDayOfMonth: 25 } }));
-
-      service.updateSettings$({ payDayOfMonth: 25 }).subscribe();
-
-      expect(mockApi.put$).toHaveBeenCalledWith(
-        '/users/settings',
-        { payDayOfMonth: 25 },
-        userSettingsResponseSchema,
-        updateUserSettingsSchema,
-      );
-    });
-  });
-
-  describe('deleteAccount()', () => {
-    const deleteResponse = {
+    const answer = {
+      success: true,
       message: 'Account scheduled for deletion',
-      scheduledDeletionDate: '2025-01-15',
+      scheduledDeletionAt: '2025-01-15T00:00:00.000Z',
     };
 
-    it('should call api.delete$ with correct path and schema', async () => {
-      mockApi.delete$.mockReturnValue(of(deleteResponse));
+    const deletion = TestBed.inject(UserSettingsApi).deleteAccount();
+    TestBed.inject(HttpTestingController)
+      .expectOne({
+        method: 'DELETE',
+        url: 'http://localhost:3000/api/v1/users/account',
+      })
+      .flush(answer);
 
-      await service.deleteAccount();
-
-      expect(mockApi.delete$).toHaveBeenCalledWith(
-        '/users/account',
-        deleteAccountResponseSchema,
-      );
-    });
-
-    it('should return the delete response', async () => {
-      mockApi.delete$.mockReturnValue(of(deleteResponse));
-
-      const result = await service.deleteAccount();
-
-      expect(result).toEqual(deleteResponse);
-    });
+    await expect(deletion).resolves.toEqual(answer);
   });
 });

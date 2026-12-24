@@ -17,7 +17,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { LoadingIndicator } from '@core/loading/loading-indicator';
+import { trackLoading } from '@core/loading/loading-indicator';
 import { BreadcrumbState } from '@core/shell/breadcrumb-state';
 import { ROUTES } from '@core/routing/routes-constants';
 import { formatDate } from 'date-fns';
@@ -74,7 +74,6 @@ export default class BudgetDetailsPage {
   protected readonly userSettingsStore = inject(UserSettingsStore);
   readonly #router = inject(Router);
   readonly #breadcrumbState = inject(BreadcrumbState);
-  readonly #loadingIndicator = inject(LoadingIndicator);
   readonly #destroyRef = inject(DestroyRef);
   readonly #dialogService = inject(BudgetDetailsDialogService);
   readonly #snackBar = inject(MatSnackBar);
@@ -117,14 +116,7 @@ export default class BudgetDetailsPage {
       this.store.setBudgetId(this.id());
     });
 
-    effect(() => {
-      const isStale = this.store.isStale();
-      this.#loadingIndicator.setLoading(isStale);
-    });
-
-    this.#destroyRef.onDestroy(() => {
-      this.#loadingIndicator.setLoading(false);
-    });
+    trackLoading(this.store.isStale);
 
     effect((onCleanup) => {
       const details = this.store.budgetDetails();

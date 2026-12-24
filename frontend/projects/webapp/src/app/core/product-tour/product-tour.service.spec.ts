@@ -110,32 +110,20 @@ describe('ProductTourService', () => {
     });
   });
 
-  describe('isAuthenticated', () => {
-    it('should return true when user is authenticated', () => {
-      expect(service.isAuthenticated()).toBe(true);
-    });
-
-    it('should return false when user is not authenticated', () => {
-      mockCurrentUser = null;
-
-      expect(service.isAuthenticated()).toBe(false);
-    });
-  });
-
   describe('behavior when not authenticated', () => {
-    it('should not start tour when not ready', () => {
+    it('should not start a tour, even with its target on screen', () => {
       mockCurrentUser = null;
+      const hero = document.createElement('div');
+      hero.dataset['tour'] = 'dashboard-hero';
+      document.body.append(hero);
 
-      // Tours don't start when not authenticated (isReady check)
-      expect(() => service.startPageTour('dashboard')).not.toThrow();
+      service.startPageTour('dashboard');
+
+      expect(driverMocks.factory).not.toHaveBeenCalled();
     });
   });
 
   describe('startPageTour', () => {
-    it('should not throw when called with valid pageId', () => {
-      expect(() => service.startPageTour('dashboard')).not.toThrow();
-    });
-
     it('should prevent concurrent tours (second call is ignored)', () => {
       markIntroSeen();
       const hero = document.createElement('div');
@@ -429,16 +417,6 @@ describe('ProductTourService', () => {
   });
 
   describe('cancelActiveTour', () => {
-    it('should not throw when no tour is active', () => {
-      expect(() => service.cancelActiveTour()).not.toThrow();
-    });
-
-    it('should not throw when a tour is active', () => {
-      service.startPageTour('dashboard');
-
-      expect(() => service.cancelActiveTour()).not.toThrow();
-    });
-
     it('should close the tour when a dialog opens over it', () => {
       const hero = document.createElement('div');
       hero.dataset['tour'] = 'dashboard-hero';

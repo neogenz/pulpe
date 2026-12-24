@@ -360,7 +360,7 @@ describe('BudgetApi', () => {
   };
 
   describe('createBudgetLine$', () => {
-    it('should create a budget line and invalidate cache', () => {
+    it('should create a budget line', () => {
       const { service, httpTesting } = createTestBed();
       const data = {
         budgetId: '550e8400-e29b-41d4-a716-446655440000',
@@ -385,7 +385,7 @@ describe('BudgetApi', () => {
   });
 
   describe('updateBudgetLine$', () => {
-    it('should PATCH to /budget-lines/:id and invalidate', () => {
+    it('should PATCH to /budget-lines/:id', () => {
       const { service, httpTesting } = createTestBed();
       const id = '550e8400-e29b-41d4-a716-446655440010';
 
@@ -405,7 +405,7 @@ describe('BudgetApi', () => {
   });
 
   describe('deleteBudgetLine$', () => {
-    it('should DELETE to /budget-lines/:id and invalidate', () => {
+    it('should DELETE to /budget-lines/:id', () => {
       const { service, httpTesting } = createTestBed();
       const id = '550e8400-e29b-41d4-a716-446655440010';
 
@@ -423,7 +423,7 @@ describe('BudgetApi', () => {
   });
 
   describe('resetBudgetLineFromTemplate$', () => {
-    it('should POST to /budget-lines/:id/reset-from-template and invalidate', () => {
+    it('should POST to /budget-lines/:id/reset-from-template', () => {
       const { service, httpTesting } = createTestBed();
       const id = '550e8400-e29b-41d4-a716-446655440010';
 

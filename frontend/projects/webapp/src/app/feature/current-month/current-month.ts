@@ -18,7 +18,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { formatLocalDate } from '@core/date/format-local-date';
-import { LoadingIndicator } from '@core/loading/loading-indicator';
+import { trackLoading } from '@core/loading/loading-indicator';
 import { ROUTES } from '@core/routing/routes-constants';
 import {
   ProductTourService,
@@ -579,7 +579,6 @@ export default class Dashboard {
   protected readonly locale = inject(UserSettingsStore).locale;
   readonly #productTourService = inject(ProductTourService);
   readonly #destroyRef = inject(DestroyRef);
-  readonly #loadingIndicator = inject(LoadingIndicator);
   readonly #addTransactionDialog = inject(AddTransactionDialogService);
   readonly #router = inject(Router);
   readonly #snackBar = inject(MatSnackBar);
@@ -704,10 +703,7 @@ export default class Dashboard {
   });
 
   constructor() {
-    effect(() => {
-      const status = this.store.status();
-      this.#loadingIndicator.setLoading(status === 'reloading');
-    });
+    trackLoading(() => this.store.status() === 'reloading');
 
     // Nothing on this page changes when the figures come back unchanged, which
     // is the common case — so pressing Actualiser looked exactly like pressing
@@ -756,10 +752,7 @@ export default class Dashboard {
       }
     });
 
-    this.#destroyRef.onDestroy(() => {
-      this.#loadingIndicator.setLoading(false);
-      this.#closeUndoWindow();
-    });
+    this.#destroyRef.onDestroy(() => this.#closeUndoWindow());
 
     afterNextRender(() => {
       const tourTimeout = setTimeout(

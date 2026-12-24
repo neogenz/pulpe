@@ -1,4 +1,4 @@
-import { Component, DestroyRef, effect, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -8,7 +8,7 @@ import { BudgetTemplatesStore } from '../services/budget-templates-store';
 import { TemplateList } from '../components/template-list';
 import { BaseLoading } from '@ui/loading';
 import { TemplatesError } from '../components/templates-error';
-import { LoadingIndicator } from '@core/loading/loading-indicator';
+import { trackLoading } from '@core/loading/loading-indicator';
 
 @Component({
   selector: 'pulpe-template-list-page',
@@ -118,19 +118,10 @@ import { LoadingIndicator } from '@core/loading/loading-indicator';
 })
 export default class TemplateListPage {
   protected readonly store = inject(BudgetTemplatesStore);
-  readonly #destroyRef = inject(DestroyRef);
-  readonly #loadingIndicator = inject(LoadingIndicator);
 
   constructor() {
     this.store.refreshData();
 
-    effect(() => {
-      const status = this.store.budgetTemplates.status();
-      this.#loadingIndicator.setLoading(status === 'reloading');
-    });
-
-    this.#destroyRef.onDestroy(() => {
-      this.#loadingIndicator.setLoading(false);
-    });
+    trackLoading(() => this.store.budgetTemplates.status() === 'reloading');
   }
 }

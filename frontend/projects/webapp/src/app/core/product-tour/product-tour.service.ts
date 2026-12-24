@@ -60,10 +60,6 @@ export class ProductTourService {
       .subscribe(() => this.cancelActiveTour());
   }
 
-  isAuthenticated(): boolean {
-    return !!this.#authStore.user()?.id;
-  }
-
   hasSeenIntro(): boolean {
     const state = this.#storageService.get(STORAGE_KEYS.TOUR_INTRO);
     // Earlier versions told a finished tour from a dismissed one.
@@ -108,7 +104,7 @@ export class ProductTourService {
   }
 
   startFirstRunTour(): void {
-    if (!this.isAuthenticated() || this.hasSeenIntro() || this.#activeDriver) {
+    if (!this.#authStore.user() || this.hasSeenIntro() || this.#activeDriver) {
       return;
     }
 
@@ -116,7 +112,7 @@ export class ProductTourService {
   }
 
   startPageTour(pageId: TourPageId, focusTarget?: HTMLElement): void {
-    if (!this.isAuthenticated() || this.#activeDriver) {
+    if (!this.#authStore.user() || this.#activeDriver) {
       return;
     }
 

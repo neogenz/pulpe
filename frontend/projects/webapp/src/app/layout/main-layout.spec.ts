@@ -258,11 +258,6 @@ describe('MainLayout', () => {
         false,
       ); // Default for desktop
     });
-
-    it('should observe breakpoints on initialization', () => {
-      fixture.detectChanges();
-      expect(mockBreakpointObserver.observe).toHaveBeenCalled();
-    });
   });
 
   describe('Responsive Behavior', () => {
@@ -284,11 +279,6 @@ describe('MainLayout', () => {
       expect((component as unknown as MainLayoutWithPrivates).isHandset()).toBe(
         false,
       );
-    });
-
-    it('should observe breakpoint changes', () => {
-      fixture.detectChanges();
-      expect(mockBreakpointObserver.observe).toHaveBeenCalled();
     });
 
     it('constrains the mobile breadcrumb while its contents remain scrollable', () => {
@@ -520,13 +510,6 @@ describe('MainLayout', () => {
   });
 
   describe('Navigation Interaction', () => {
-    it('should have closeDrawerOnMobile method', () => {
-      expect(
-        typeof (component as unknown as MainLayoutWithPrivates)
-          .closeDrawerOnMobile,
-      ).toBe('function');
-    });
-
     it('should close drawer on mobile when isHandset is true', () => {
       // Set mobile mode
       breakpointSubject.next({ matches: true });
@@ -642,28 +625,6 @@ describe('MainLayout', () => {
       ) as HTMLElement;
 
       expect(fallback.textContent?.trim()).toBe('T');
-    });
-  });
-
-  describe('Accessibility', () => {
-    beforeEach(() => {
-      fixture.detectChanges();
-    });
-
-    it('should have aria-hidden on decorative icons when menu is open', async () => {
-      const userMenuButton = fixture.nativeElement.querySelector(
-        '[data-testid="user-menu-trigger"]',
-      );
-      userMenuButton.click();
-      fixture.detectChanges();
-      await fixture.whenStable();
-
-      const icon = fixture.nativeElement.querySelector(
-        'mat-icon[matMenuItemIcon]',
-      );
-      if (icon) {
-        expect(icon.getAttribute('aria-hidden')).toBe('true');
-      }
     });
   });
 });

@@ -3,7 +3,6 @@ import { DatePipe } from '@angular/common';
 import {
   Component,
   computed,
-  DestroyRef,
   effect,
   inject,
   LOCALE_ID,
@@ -20,7 +19,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom, map } from 'rxjs';
 import type { Asset, AssetCategory } from 'pulpe-shared';
 import { Amount } from '@ui/amount/amount';
-import { LoadingIndicator } from '@core/loading/loading-indicator';
+import { trackLoading } from '@core/loading/loading-indicator';
 import { STORAGE_KEYS, StorageService } from '@core/storage';
 import { UserSettingsStore } from '@core/user-settings';
 import { BaseLoading } from '@ui/loading';
@@ -423,7 +422,6 @@ export default class NetWorthPage {
 
   protected readonly OVERDRAFTS_KEY = 'overdrafts';
   readonly #storage = inject(StorageService);
-  readonly #loadingIndicator = inject(LoadingIndicator);
   // Per device: a folded Type stays folded on the next visit.
   protected readonly collapsedTypeIds = signal<ReadonlySet<string>>(
     new Set(this.#storage.get(STORAGE_KEYS.NET_WORTH_COLLAPSED_TYPES) ?? []),
@@ -451,12 +449,7 @@ export default class NetWorthPage {
 
   constructor() {
     // The figures stay on screen while a write refetches them: the app's top bar says so.
-    effect(() =>
-      this.#loadingIndicator.setLoading(this.store.netWorth.isStale()),
-    );
-    inject(DestroyRef).onDestroy(() =>
-      this.#loadingIndicator.setLoading(false),
-    );
+    trackLoading(this.store.netWorth.isStale);
 
     // Opens the explainer by itself the first time the page settles on this device.
     effect(() => {
