@@ -33,30 +33,27 @@ flowchart LR
 
 ### Routing
 
-`classify` decides which units a PR must prove. The Git classifier owns only
-the boundaries the package graph cannot see; files inside pnpm packages go
-through `turbo query` so the existing graph stays the single source of
-dependency truth. Any error, unknown surface, or ambiguity degrades to a full
-run with its reason, and `✅ CI Success` accepts a skipped unit only when the
-decision explicitly declares it not required — the decision is recorded in
-`ci-evidence.json` under `routing`. `on.pull_request` keeps no `paths` filter,
-so the required check exists (and can never hang Pending) on every PR.
+`classify` decides which units a PR must prove, from the ordered prefix table
+in `.github/scripts/classify-ci-changes.mjs`. Any error or unknown surface
+degrades to a full run with its reason, and `✅ CI Success` accepts a skipped
+unit only when the decision explicitly declares it not required — the decision
+is recorded in `ci-evidence.json` under `routing`. `on.pull_request` keeps no
+`paths` filter, so the required check exists (and can never hang Pending) on
+every PR.
 
-| Change surface                                                                                           | Units that run                           |
-| -------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| `.github/**` (static automation)                                                                         | Automation gates                         |
-| `aidd_docs/**` (plans, reviews, project memory)                                                          | Automation gates                         |
-| `.github/actions/**`, `.github/scripts/start-supabase.sh` (executed inside runtime jobs)                 | Full run (all units)                     |
-| `ios/**`                                                                                                 | Automation gates, iOS tests              |
-| `frontend/**`                                                                                            | Workspace (affected), E2E                |
-| `backend-nest/**`                                                                                        | Workspace (affected), Backend & Database |
-| `landing/**`, `android/**`                                                                               | Workspace (affected)                     |
-| `shared/**`, `ios/Pulpe/Domain/Formulas/**`, release branches, root contracts, self-edits, anything else | Full run (all units)                     |
+| Change surface                                                                                               | Units that run                           |
+| ------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
+| `.github/**` (static automation)                                                                             | Automation gates                         |
+| `aidd_docs/**` (plans, reviews, project memory)                                                              | Automation gates                         |
+| `.github/actions/**`, `.github/scripts/start-supabase.sh` (executed inside runtime jobs)                     | Full run (all units)                     |
+| `ios/**`                                                                                                     | Automation gates, iOS tests              |
+| `frontend/**`                                                                                                | Workspace (affected), E2E                |
+| `backend-nest/**`                                                                                            | Workspace (affected), Backend & Database |
+| `landing/**`, `android/**`                                                                                   | Workspace (affected)                     |
+| `shared/**`, `ios/Pulpe/Domain/Formulas/**`, `android/app.json`, release branches, self-edits, anything else | Full run (all units)                     |
 
 `classify`, `actionlint` and `migration-contract` run on every PR. Self-edits
-are `ci.yml`, the classifier and its test, and the CI security test; root
-contracts are `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`,
-`turbo.json`, `.changeset/config.json` and `android/app.json`. When the
+are `ci.yml`, the classifier and its test, and the CI security test. When the
 decision is routed, the workspace runs `build`, unit tests and `lint` with
 `turbo --affected` against the PR base; full runs execute everything.
 

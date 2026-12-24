@@ -39,11 +39,8 @@ env:
   NPM_CONFIG_PROGRESS: "false"
 
 jobs:
-  # 🧭 CLASSIFY — décide quelles unités cette PR doit prouver. Le classifier
-  # Git ne possède que les frontières hors graphe (automation GitHub, iOS,
-  # miroir de formules, branches release, contrats racine); les fichiers de
-  # packages pnpm passent par `turbo query` pour que le graphe existant reste
-  # l'unique source des dépendances. Toute erreur ou surface inconnue produit
+  # 🧭 CLASSIFY — décide quelles unités cette PR doit prouver, d'après la table
+  # de préfixes du script. Toute erreur ou surface inconnue produit
   # un run complet, et si ce job échoue, ci-success reste rouge : aucune unité
   # ne peut être sautée sans une décision valide qui la déclare non requise.
   classify:
@@ -63,22 +60,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-
-      - name: 📦 Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: ${{ env.PNPM_VERSION }}
-
-      - name: 📦 Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: "pnpm"
-          cache-dependency-path: "**/pnpm-lock.yaml"
-
-      # --ignore-scripts : seule la présence du binaire turbo compte ici.
-      - name: 📥 Install dependencies
-        run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: 🧭 Classify changes
         id: decision
