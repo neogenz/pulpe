@@ -22,7 +22,7 @@ paths:
 
 Never throw `BadRequestException`, `NotFoundException` or another Nest exception: clients branch on `code`.
 
-- `definition`: an entry of `ERROR_DEFINITIONS` (`@common/constants/error-definitions`): message and HTTP status. Its name is the code the client receives, `TAG_NOT_FOUND` gives `ERR_TAG_NOT_FOUND`, so renaming an entry breaks the installed apps. A code goes in `shared/src/error-codes.ts` only when a TypeScript client compares it.
+- `definition`: an entry of `ERROR_DEFINITIONS` (`@common/constants/error-definitions`): message and HTTP status. Its name is the code the client receives, `TAG_NOT_FOUND` gives `ERR_TAG_NOT_FOUND`, so renaming an entry breaks the installed apps (`error-definitions.spec.ts` checks the codes that iOS and the web read). A code goes in `shared/src/error-codes.ts` only when a TypeScript client compares it.
 - `details`: sent to the client and used in the message. Only ids and names the client already knows.
 - `loggingContext`: logs only. `operation` first, then the ids that are not in the URL, `severity` and `partialFailure`. Leave out what the filter already logs: `userId`, `requestId`, `method`, `url`, `errorCode`. Give `userId` only where no signed-in request exists (demo, scheduled jobs, encryption).
 - `cause`: the original error, always, as soon as there is one. Its database code is logged as `causeCode`. Never copy the error into the context.
