@@ -247,7 +247,8 @@ export default class BudgetListPage {
   protected readonly isExportingExcel = signal(false);
 
   constructor() {
-    trackLoading(this.state.budgets.isStale);
+    const { isLoading, isInitialLoading } = this.state.budgets;
+    trackLoading(() => isLoading() && !isInitialLoading());
 
     // On a phone December sits far down the column. The router resets the scroll
     // after navigation, so we only scroll once it has, and not when it restores a position.

@@ -5,12 +5,13 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter, Router, Scroll } from '@angular/router';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { of, type Subject } from 'rxjs';
+import { NEVER, of, throwError, type Subject } from 'rxjs';
 import {
   type BudgetExportResponse,
   type BudgetGenerateResponse,
 } from 'pulpe-shared';
 
+import { BudgetApi } from '@core/budget/budget-api';
 import { ExcelExportService } from '@core/budget/excel-export.service';
 import { FileDownloadService } from '@core/file-download';
 import { Logger } from '@core/logging/logger';
@@ -32,7 +33,8 @@ describe('BudgetListPage', () => {
   let mockStore: {
     budgets: {
       status: ReturnType<typeof signal<string>>;
-      isStale: ReturnType<typeof signal<boolean>>;
+      isLoading: ReturnType<typeof signal<boolean>>;
+      isInitialLoading: ReturnType<typeof signal<boolean>>;
     };
     currentDate: ReturnType<typeof signal<{ month: number; year: number }>>;
     refreshData: ReturnType<typeof vi.fn>;
@@ -44,7 +46,11 @@ describe('BudgetListPage', () => {
     vi.stubEnv('TZ', 'Europe/Zurich');
 
     mockStore = {
-      budgets: { status: signal('resolved'), isStale: signal(false) },
+      budgets: {
+        status: signal('resolved'),
+        isLoading: signal(false),
+        isInitialLoading: signal(false),
+      },
       currentDate: signal({ month: 9, year: 2026 }),
       refreshData: vi.fn(),
       setSelectedYear: vi.fn(),
@@ -151,10 +157,7 @@ describe('BudgetListPage', () => {
         calendarYears: signal([]),
         selectedYearIndex: signal(0),
       });
-      Object.assign(mockStore.budgets, {
-        isInitialLoading: () => false,
-        error: () => undefined,
-      });
+      Object.assign(mockStore.budgets, { error: () => undefined });
       fixture = TestBed.createComponent(BudgetListPage);
     });
 
@@ -260,5 +263,41 @@ describe('BudgetListPage', () => {
         );
       },
     );
+  });
+});
+
+describe('BudgetListPage over its real store', () => {
+  it('should light the top bar while months that never loaded are asked for again', async () => {
+    const getAllBudgets$ = vi
+      .fn()
+      .mockReturnValueOnce(throwError(() => new Error('down')))
+      .mockReturnValue(NEVER);
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([]),
+        ...provideTranslocoForTest(),
+        BudgetListStore,
+        { provide: BudgetApi, useValue: { getAllBudgets$ } },
+        { provide: Logger, useValue: { error: vi.fn() } },
+        { provide: ExcelExportService, useValue: {} },
+        {
+          provide: UserSettingsStore,
+          useValue: { currency: signal('CHF'), payDayOfMonth: signal(null) },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(BudgetListPage);
+    await fixture.whenStable();
+    const { isLoading } = TestBed.inject(LoadingIndicator);
+    expect(isLoading()).toBe(false);
+
+    fixture.nativeElement
+      .querySelector('[data-testid="months-error-card"] button')
+      .click();
+    TestBed.tick();
+
+    expect(getAllBudgets$).toHaveBeenCalledTimes(2);
+    expect(isLoading()).toBe(true);
   });
 });

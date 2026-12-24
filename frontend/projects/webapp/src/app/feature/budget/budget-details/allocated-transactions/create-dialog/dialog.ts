@@ -16,11 +16,7 @@ import {
 } from './form';
 
 export interface CreateAllocatedTransactionDialogData extends CreateAllocatedTransactionFormData {
-  /**
-   * PUL-329 v2 — la boîte soumet elle-même et attend le verdict ; elle ne se
-   * ferme que sur `null` (succès). Un refus (solde d'objectif insuffisant)
-   * renvoie sa raison localisée et la saisie reste à l'écran, intacte.
-   */
+  /** A refusal must throw: the box then shows why and keeps what was typed, otherwise it closes. */
   submit: (transaction: TransactionCreate) => Promise<void>;
 }
 

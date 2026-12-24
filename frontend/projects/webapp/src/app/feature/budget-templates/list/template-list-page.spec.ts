@@ -5,6 +5,7 @@ import { NEVER, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
 import { MoneyCache } from '@core/cache/money-cache';
+import { LoadingIndicator } from '@core/loading/loading-indicator';
 import { createMockBudgetTemplate } from '@app/testing/mock-factories';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { BudgetTemplatesStore } from '../services/budget-templates-store';
@@ -49,6 +50,7 @@ describe('TemplateListPage', () => {
 
     expect(isShown('templates-list')).toBe(true);
     expect(isShown('templates-loading')).toBe(false);
+    expect(TestBed.inject(LoadingIndicator).isLoading()).toBe(true);
   });
 
   it('should offer a retry when the list cannot be loaded', async () => {
@@ -56,5 +58,23 @@ describe('TemplateListPage', () => {
 
     expect(isShown('templates-error')).toBe(true);
     expect(isShown('templates-list')).toBe(false);
+  });
+
+  it('should light the top bar while a list that never loaded is asked for again', async () => {
+    const getAll$ = vi
+      .fn()
+      .mockReturnValueOnce(throwError(() => new Error('down')))
+      .mockReturnValue(NEVER);
+    const { fixture } = await render(getAll$);
+    const { isLoading } = TestBed.inject(LoadingIndicator);
+    expect(isLoading()).toBe(false);
+
+    fixture.nativeElement
+      .querySelector('[data-testid="templates-error"] button')
+      .click();
+    TestBed.tick();
+
+    expect(getAll$).toHaveBeenCalledTimes(2);
+    expect(isLoading()).toBe(true);
   });
 });

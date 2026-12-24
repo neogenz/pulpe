@@ -225,8 +225,8 @@ export class BudgetDetailsStore {
   readonly budgetDetails = this.#month.details;
   readonly isInitialLoading = this.#month.isInitialLoading;
   // The page renders this as a card that REPLACES the whole budget, so it means
-  // one thing only: the budget could not be loaded. A refused mutation is not an
-  // unloadable budget — it travels back through its own return value instead.
+  // one thing only: the budget could not be loaded. A refused write never lands
+  // here: its method throws, and a check answers with a `CheckOutcome`.
   readonly error = this.#month.error;
   readonly isStale = this.#month.isStale;
 

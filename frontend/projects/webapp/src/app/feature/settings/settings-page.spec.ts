@@ -680,6 +680,7 @@ describe('SettingsPage left with the browser Back button', () => {
           ?.textContent,
       ).toContain('NEW-KEY'),
     );
+    expect(dialog.openDialogs[0].disableClose).toBe(true);
 
     TestBed.inject(Location).forward();
     TestBed.inject(Location).back();

@@ -116,6 +116,7 @@ export default class TemplateListPage {
   protected readonly store = inject(BudgetTemplatesStore);
 
   constructor() {
-    trackLoading(this.store.budgetTemplates.isStale);
+    const { isLoading, isInitialLoading } = this.store.budgetTemplates;
+    trackLoading(() => isLoading() && !isInitialLoading());
   }
 }
