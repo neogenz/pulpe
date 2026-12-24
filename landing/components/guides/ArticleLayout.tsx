@@ -1,8 +1,8 @@
+import { PageShell } from "@/components/PageShell";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { AccordionItem, Container, SignupCta } from "@/components/ui";
-import { Footer, Header } from "@/components/sections";
 import { getDictionary } from "@/content/dictionary";
 import { ORGANIZATION_ID } from "@/lib/config";
 import { socialPreviewImage } from "@/lib/metadata";
@@ -95,16 +95,11 @@ export async function ArticleLayout({
         }}
       />
 
-      <a
-        href="#main-content"
-        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:left-4 focus-visible:top-4 focus-visible:z-[60] focus-visible:rounded-lg focus-visible:bg-primary focus-visible:px-4 focus-visible:py-2 focus-visible:text-on-primary"
+      <PageShell
+        locale={locale}
+        route={null}
+        mainClassName="pt-32 pb-16 md:pb-24"
       >
-        {dict.common.skipToContent}
-      </a>
-
-      <Header dict={dict.header} locale={locale} />
-
-      <main id="main-content" tabIndex={-1} className="pt-32 pb-16 md:pb-24">
         <Container>
           <article className="mx-auto max-w-3xl">
             <Link
@@ -175,14 +170,7 @@ export async function ArticleLayout({
             </div>
           </article>
         </Container>
-      </main>
-
-      <Footer
-        dict={dict.footer}
-        language={dict.language}
-        locale={locale}
-        route={null}
-      />
+      </PageShell>
     </>
   );
 }

@@ -24,6 +24,7 @@ import { MOBILE_NAV_ID, MOBILE_NAV_PANEL_ID } from "../lib/config";
 import type { PostHog } from "posthog-js/dist/module.slim";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { prerender } from "react-dom/static";
 import { Testimonials } from "../components/sections/Testimonials";
 import { FULL_MONTH, MONTH_AVAILABLE, ONE_OFFS } from "../lib/yearPlan";
 import { AccordionItem } from "../components/ui/AccordionItem";
@@ -104,6 +105,12 @@ const globalsCss = readFileSync(
   "utf8",
 );
 
+/** Pages load their dictionary while rendering, which only `prerender` awaits. */
+async function renderPage(element: React.ReactElement): Promise<string> {
+  const { prelude } = await prerender(element);
+  return new Response(prelude).text();
+}
+
 function source(path: string): string {
   return readFileSync(new URL(path, import.meta.url), "utf8");
 }
@@ -176,10 +183,10 @@ function runHeaderScript(userAgent: string) {
 }
 
 describe("landing accessibility contracts", () => {
-  it("goes straight from the trail to reviews, setup, the creator and signup", () => {
+  it("goes straight from the trail to reviews, setup, the creator and signup", async () => {
     for (const locale of LOCALES) {
       const dict = CATALOGS[locale];
-      const html = renderToStaticMarkup(<Home dict={dict} locale={locale} />);
+      const html = await renderPage(<Home locale={locale} />);
       const main = html.split("</main>")[0];
       assert.deepEqual(
         [...main.matchAll(/<section id="([^"]+)"/g)].map((m) => m[1]),
@@ -210,7 +217,7 @@ describe("landing accessibility contracts", () => {
     }
   });
 
-  it("keeps both expenses readable without the year chart", () => {
+  it("keeps both expenses readable without the year chart", async () => {
     assert.equal(FULL_MONTH, 1400);
     for (const [month, left] of [
       [6, 500],
@@ -219,7 +226,7 @@ describe("landing accessibility contracts", () => {
       assert.equal(MONTH_AVAILABLE[month], left);
       assert.equal(left + ONE_OFFS[month]!.amount, FULL_MONTH);
     }
-    const html = renderToStaticMarkup(<Home dict={frDict} locale="fr" />);
+    const html = await renderPage(<Home locale="fr" />);
     const trail = html.slice(
       html.indexOf('class="hero-scene"'),
       html.indexOf('id="testimonials"'),
@@ -234,10 +241,10 @@ describe("landing accessibility contracts", () => {
     );
   });
 
-  it("keeps all five amounts visible in both trail formats", () => {
+  it("keeps all five amounts visible in both trail formats", async () => {
     for (const locale of LOCALES) {
       const dict = CATALOGS[locale];
-      const html = renderToStaticMarkup(<Home dict={dict} locale={locale} />);
+      const html = await renderPage(<Home locale={locale} />);
       const trail = html
         .split('class="hero-pin hero-pin-start"')[1]
         .split("</section>")[0];
@@ -251,9 +258,9 @@ describe("landing accessibility contracts", () => {
     }
   });
 
-  it("tracks the demo in the hero and in the support CTA", () => {
-    const html = renderToStaticMarkup(<Home dict={frDict} locale="fr" />);
-    const support = renderToStaticMarkup(<Support dict={frDict} locale="fr" />);
+  it("tracks the demo in the hero and in the support CTA", async () => {
+    const html = await renderPage(<Home locale="fr" />);
+    const support = await renderPage(<Support locale="fr" />);
     for (const [page, location] of [
       [html, "hero"],
       [support, "final_cta"],
@@ -281,19 +288,17 @@ describe("landing accessibility contracts", () => {
     assert.doesNotMatch(motion, /animation-timeline:|min-height:/);
   });
 
-  it("shields the hero buttons only where the mountain covers them", () => {
-    const html = renderToStaticMarkup(<Home dict={frDict} locale="fr" />);
+  it("shields the hero buttons only where the mountain covers them", async () => {
+    const html = await renderPage(<Home locale="fr" />);
     // A missing property leaves clip-path at none: the shield then covers the
     // whole picture and the buttons stop taking taps before any scroll.
     assert.match(html, /--shield-wide:[^;"]+\(/);
     assert.match(html, /--shield-phone:[^;"]+\(/);
   });
 
-  it("links to the app preview from both menus and keeps sign-up in the header", () => {
+  it("links to the app preview from both menus and keeps sign-up in the header", async () => {
     for (const locale of LOCALES) {
-      const html = renderToStaticMarkup(
-        <Home dict={CATALOGS[locale]} locale={locale} />,
-      );
+      const html = await renderPage(<Home locale={locale} />);
       const header = html.split("</header>")[0];
       const path = locale === "fr" ? "/" : "/" + locale;
       assert.equal(
@@ -306,7 +311,7 @@ describe("landing accessibility contracts", () => {
     }
   });
 
-  it("shows the app each visitor signs up to, with localized descriptions, and marks the result", () => {
+  it("shows the app each visitor signs up to, with localized descriptions, and marks the result", async () => {
     // The descriptions quote the amounts of the picture. A retaken picture fails
     // here: reread `screenAlt` or `webScreenAlt` in the four languages, then
     // update its hash and the expected amounts.
@@ -329,7 +334,7 @@ describe("landing accessibility contracts", () => {
       const dict = CATALOGS[locale];
       assert.match(dict.home.howItWorks.screenAlt, /4[’,]870 CHF/);
       assert.match(dict.home.howItWorks.webScreenAlt, /8[’,]760\.49 CHF/);
-      const html = renderToStaticMarkup(<Home dict={dict} locale={locale} />);
+      const html = await renderPage(<Home locale={locale} />);
       const setup = html
         .split('<section id="how-it-works"')[1]
         .split("</section>")[0];
@@ -419,11 +424,11 @@ describe("landing accessibility contracts", () => {
     assert.match(appStore, />Download on the App Store</);
   });
 
-  it("leaves the hero to sign-up, with /android a footer link away", () => {
+  it("leaves the hero to sign-up, with /android a footer link away", async () => {
     // The closed test reads as a developer thing to newcomers: Android
     // visitors get the web app from the hero. "keeps the app and assistant
     // links in every language" checks the footer link to /android.
-    const html = renderToStaticMarkup(<Home dict={frDict} locale="fr" />);
+    const html = await renderPage(<Home locale="fr" />);
     const hero = html.split('<section id="hero"')[1].split("</section>")[0];
     assert.doesNotMatch(hero, /android/i);
     assert.match(hero, /data-cta-name="commencer"/);
@@ -800,9 +805,9 @@ describe("landing accessibility contracts", () => {
     }
   });
 
-  it("shows the creator behind Pulpe without inventing additional social proof", () => {
+  it("shows the creator behind Pulpe without inventing additional social proof", async () => {
     assert.equal(frDict.home.whyFree.portraitAlt, "Maxime, créateur de Pulpe");
-    const html = renderToStaticMarkup(<Home dict={frDict} locale="fr" />);
+    const html = await renderPage(<Home locale="fr" />);
     const story = html.split('id="why-free"')[1].split("</section>")[0];
     assert.match(story, /Maxime.*tableurs.*gratuite.*sans pub ni abonnement/);
     assert.match(

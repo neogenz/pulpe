@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { getDictionary } from "@/content/dictionary";
 import type { Locale } from "@/lib/i18n";
-import { rootMetadata, socialMetadata } from "@/lib/metadata";
+import { pageMetadata, rootMetadata } from "@/lib/metadata";
 import {
   alternatesFor,
   ANDROID_ROUTE,
   ASSISTANT_ROUTE,
   GUIDE_ROUTE,
+  type Route,
 } from "@/lib/routes";
 
 // Page metadata is defined once and shared by the French and prefixed shells.
@@ -23,99 +24,33 @@ export async function homeMetadata(locale: Locale): Promise<Metadata> {
   };
 }
 
-export async function changelogMetadata(locale: Locale): Promise<Metadata> {
-  const { changelog, site } = await getDictionary(locale);
-  const alternates = alternatesFor(locale, "/changelog");
-
-  return {
-    title: changelog.metaTitle,
-    description: changelog.metaDescription,
-    alternates,
-    ...socialMetadata({
-      locale,
-      path: alternates.canonical,
-      title: `${changelog.metaTitle} | Pulpe`,
-      description: changelog.metaDescription,
-      imageAlt: site.socialImageAlt,
-      type: "website",
-    }),
-  };
-}
-
-export async function supportMetadata(locale: Locale): Promise<Metadata> {
-  const { site, support } = await getDictionary(locale);
-  const alternates = alternatesFor(locale, "/support");
-
-  return {
-    title: support.metaTitle,
-    description: support.metaDescription,
-    alternates,
-    ...socialMetadata({
-      locale,
-      path: alternates.canonical,
-      title: `${support.metaTitle} | Pulpe`,
-      description: support.metaDescription,
-      imageAlt: site.socialImageAlt,
-      type: "website",
-    }),
-  };
-}
-
-export async function supportGuideMetadata(locale: Locale): Promise<Metadata> {
-  const { guide, site } = await getDictionary(locale);
-  const alternates = alternatesFor(locale, GUIDE_ROUTE);
-
-  return {
-    title: guide.metaTitle,
-    description: guide.metaDescription,
-    alternates,
-    ...socialMetadata({
-      locale,
-      path: alternates.canonical,
-      title: `${guide.metaTitle} | Pulpe`,
-      description: guide.metaDescription,
-      imageAlt: site.socialImageAlt,
-      type: "article",
-    }),
-  };
-}
-
-export async function supportAssistantMetadata(
+async function sectionMetadata(
   locale: Locale,
+  route: Route,
+  section: "changelog" | "support" | "guide" | "assistant" | "androidBeta",
+  type?: "article",
 ): Promise<Metadata> {
-  const { assistant, site } = await getDictionary(locale);
-  const alternates = alternatesFor(locale, ASSISTANT_ROUTE);
-
-  return {
-    title: assistant.metaTitle,
-    description: assistant.metaDescription,
-    alternates,
-    ...socialMetadata({
-      locale,
-      path: alternates.canonical,
-      title: `${assistant.metaTitle} | Pulpe`,
-      description: assistant.metaDescription,
-      imageAlt: site.socialImageAlt,
-      type: "article",
-    }),
-  };
+  const { metaTitle, metaDescription } = (await getDictionary(locale))[section];
+  return pageMetadata({
+    locale,
+    title: metaTitle,
+    description: metaDescription,
+    alternates: alternatesFor(locale, route),
+    type,
+  });
 }
 
-export async function androidBetaMetadata(locale: Locale): Promise<Metadata> {
-  const { androidBeta, site } = await getDictionary(locale);
-  const alternates = alternatesFor(locale, ANDROID_ROUTE);
+export const changelogMetadata = (locale: Locale) =>
+  sectionMetadata(locale, "/changelog", "changelog");
 
-  return {
-    title: androidBeta.metaTitle,
-    description: androidBeta.metaDescription,
-    alternates,
-    ...socialMetadata({
-      locale,
-      path: alternates.canonical,
-      title: `${androidBeta.metaTitle} | Pulpe`,
-      description: androidBeta.metaDescription,
-      imageAlt: site.socialImageAlt,
-      type: "website",
-    }),
-  };
-}
+export const supportMetadata = (locale: Locale) =>
+  sectionMetadata(locale, "/support", "support");
+
+export const supportGuideMetadata = (locale: Locale) =>
+  sectionMetadata(locale, GUIDE_ROUTE, "guide", "article");
+
+export const supportAssistantMetadata = (locale: Locale) =>
+  sectionMetadata(locale, ASSISTANT_ROUTE, "assistant", "article");
+
+export const androidBetaMetadata = (locale: Locale) =>
+  sectionMetadata(locale, ANDROID_ROUTE, "androidBeta");
