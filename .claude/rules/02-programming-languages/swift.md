@@ -88,7 +88,6 @@ for task in tasks { await task.value }
 | `as!` force cast | `as?` conditional cast |
 | `Any` / `AnyObject` | Concrete types or generics |
 | `class` for models | `struct` with `Sendable` |
-| `.onAppear { Task { } }` | `.task { }` modifier |
 | `Task {` for stored tasks | `Task(name: "Context.action") {` |
 | `nonisolated(unsafe)` in prod | `actor` or `@MainActor` isolation |
 

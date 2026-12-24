@@ -10,13 +10,6 @@ Standard SwiftUI composition applies as written. The layer structure, store inje
 navigation shape live in `ios-architecture.md`. What follows is what this project has been
 bitten by.
 
-## FORBIDDEN Wrappers
-
-- `@StateObject` → `@State` with `@Observable`
-- `@ObservedObject` → `@Environment` or `@Bindable`
-- `@EnvironmentObject` → `@Environment(Type.self)`
-- `@Published` → `@Observable` properties directly
-
 ## Sheet Presentation (iOS 26 Liquid Glass)
 
 All sheets **must** have an explicit presentation background. Without one, iOS 26 Liquid
@@ -138,13 +131,15 @@ child extends:
 
 | Don't | Do |
 |-------|-----|
-| `@StateObject` / `@ObservedObject` | `@State` / `@Environment` with `@Observable` |
-| `ObservableObject` + `@Published` | `@Observable` macro |
+| `@StateObject` | `@State` with `@Observable` |
+| `@ObservedObject` | `@Environment` or `@Bindable` |
+| `@EnvironmentObject` | `@Environment(Type.self)` |
+| `ObservableObject` + `@Published` | `@Observable` macro, plain properties |
 | `.onAppear { Task { } }` | `.task { }` modifier |
 | `NavigationView` | `NavigationStack(path:)` |
 | Inline date/number formatters | Shared `Formatters/` singleton |
 | Glass on content views | Glass on navigation elements only |
-| `AsyncImage` without caching | NSCache wrapper or Nuke/Kingfisher |
+| `AsyncImage` without caching | `CachedAsyncImage` (`Shared/Components/`) |
 | `DispatchQueue.main.asyncAfter` / `Task.sleep` for animation delay | `withAnimation { } completion: { }` |
 | Hard-coded `.easeInOut(duration:)` | `DesignTokens.Animation` springs |
 | `UIImpactFeedbackGenerator` | `.sensoryFeedback()` modifier |

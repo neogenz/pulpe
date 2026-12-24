@@ -13,29 +13,24 @@ paths:
 
 ## Sources of truth
 
-- Web app and shared event names: `ANALYTICS_EVENTS` in `shared/src/feature-flags.ts`.
-- Landing-only CTA contract: `landing/lib/posthog.ts`.
-- iOS mirror: `AnalyticsEvent` in `ios/Pulpe/Core/Analytics/AnalyticsEvent.swift`.
-- Android client: `android/src/core/observability/`.
-
-When an event is cross-platform, update both files and their tests in the same change. The
-JSDoc on `ANALYTICS_EVENTS` owns the event purpose and property names. Allowed values and
-idempotency guarantees live beside the platform code and focused tests; do not copy the full
-catalog into documentation.
-
-## Contract locations
-
-- Shared names, purposes, and property keys: `shared/src/feature-flags.ts`.
-- Landing CTA name, properties, and delivery: `landing/lib/posthog.ts` and
+- Shared names, purposes, and property keys: `ANALYTICS_EVENTS` in `shared/src/feature-flags.ts`.
+- Landing-only CTA name, properties, and delivery: `landing/lib/posthog.ts` and
   `landing/app/accessibility.test.tsx`.
-- iOS names and payload sanitization: `ios/Pulpe/Core/Analytics/AnalyticsEvent.swift` and
+- iOS mirror of the names, and payload sanitization:
+  `ios/Pulpe/Core/Analytics/AnalyticsEvent.swift` and
   `ios/Pulpe/Core/Analytics/AnalyticsService.swift`.
+- Android client: `android/src/core/observability/`.
 - Onboarding value spaces and idempotency: `ios/Pulpe/Features/Onboarding/OnboardingFlow.swift`
   and `ios/PulpeTests/Features/Onboarding/OnboardingStateTests.swift`.
 - Auth diagnostics and session-reset classification: `ios/Pulpe/Core/Auth/AuthService.swift`,
   `ios/Pulpe/App/AppState+SessionReset.swift`,
   `ios/PulpeTests/Core/Analytics/AnalyticsServiceTests.swift`, and
   `ios/PulpeTests/App/AppStateLogoutScopeTests.swift`.
+
+When iOS emits a shared event, update `ANALYTICS_EVENTS`, the iOS mirror and their tests in the
+same change. The JSDoc on `ANALYTICS_EVENTS` owns the event purpose and property names. Allowed
+values and idempotency guarantees live beside the platform code and focused tests; do not copy
+the full catalog into documentation.
 
 ## Naming
 

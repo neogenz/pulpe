@@ -30,9 +30,9 @@ This feature uses a layered split that other complex iOS features should adopt w
 5. **No `Task.sleep` inside the feature outside `Helpers/AutoPopView.swift` and `Helpers/View+afterPushTransition.swift`.**
 6. **No magic timing literals** (`.milliseconds(150 | 200 | 300)`). Use `DesignTokens.Animation.autoPopGraceMs` / `DesignTokens.Animation.pushAutofocusDelayMs`.
 7. **No `swiftlint:disable file_length` or `type_body_length`** anywhere in the feature. Split the file.
-8. **Every file in this feature ≤ 350 LOC.** Hard error in CI after Phase 5.
+8. **Every file in this feature ≤ 350 LOC.**
 9. **All mutations route through `BudgetDetailsCoordinator.dispatch(_:)`.** Views never call `*Service.shared.*` directly for mutations.
-10. **`BudgetDetailsViewModel` does not exist.** It was retired in Phase 4 of the refactor.
+10. **No `BudgetDetailsViewModel`.** State lives in the stores, mutations in the coordinator.
 11. **Every mutation path terminates in `dataStore.syncCache()`** — the lone invalidation choke point: it syncs `BudgetDetailCache` AND fires `onMutation` (app-scoped store invalidation, PUL-270). Sole exception: deleting the month (`+DeleteMonth.swift`) fires `onMutation` directly and wipes the cache, since there is no month left to sync. Any new entry point that constructs the coordinator must call `bind(budgetListStore:dashboardStore:)` in its `.task`, or list/dashboard aggregates go stale on pop-back.
 
 ## When to apply this pattern to a new feature

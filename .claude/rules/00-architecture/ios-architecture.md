@@ -216,8 +216,6 @@ struct BudgetListView: View {
 | Don't | Do |
 |-------|-----|
 | `class` for services | `actor` for thread safety |
-| `ObservableObject` + `@Published` | `@Observable @MainActor` |
-| `@StateObject` / `@ObservedObject` | `@State` / `@Environment` |
 | Public mutable state in stores | `private(set)` for all state |
 | Models as classes | Models as `Sendable` structs |
 | ViewModel in separate file | Co-locate ViewModel in view file (split out past SwiftLint's `file_length` warning at 500 lines; inside `Features/Budgets/BudgetDetails` the cap is 350 lines per file, asserted by `PulpeTests/Architecture/BudgetDetailsArchitectureTests.swift`) |
