@@ -246,6 +246,34 @@ export type BudgetGenerateResponse = z.infer<
   typeof budgetGenerateResponseSchema
 >;
 
+/** FX metadata of an amount, as a response carries it. */
+const fxReadShape = {
+  originalCurrency: supportedCurrencySchema.nullable().optional(),
+  targetCurrency: supportedCurrencySchema.nullable().optional(),
+  exchangeRate: exchangeRateWire.nullable().optional(),
+};
+
+/** FX metadata of an amount, as a request sends it. */
+const fxWriteShape = {
+  originalCurrency: supportedCurrencySchema.optional(),
+  targetCurrency: supportedCurrencySchema.optional(),
+  exchangeRate: exchangeRateWirePositive.optional(),
+};
+
+export const MAX_TAGS_PER_TRANSACTION = 10;
+
+function hasUniqueTagIds(tagIds: readonly string[]): boolean {
+  return new Set(tagIds).size === tagIds.length;
+}
+
+const tagIdsSchema = z
+  .array(z.uuid())
+  .max(MAX_TAGS_PER_TRANSACTION)
+  .refine(hasUniqueTagIds, {
+    message: 'Chaque tag ne peut être associé qu’une fois.',
+  })
+  .optional();
+
 // Savings Goal schemas
 /**
  * SAVINGS GOAL - Objectifs d'épargne (PUL-98)
@@ -267,9 +295,7 @@ export const savingsGoalSchema = z.object({
   createdAt: z.iso.datetime({ offset: true }),
   updatedAt: z.iso.datetime({ offset: true }),
   originalTargetAmount: z.coerce.number().nonnegative().nullable().optional(),
-  originalCurrency: supportedCurrencySchema.nullable().optional(),
-  targetCurrency: supportedCurrencySchema.nullable().optional(),
-  exchangeRate: exchangeRateWire.nullable().optional(),
+  ...fxReadShape,
   /** Montant déjà épargné avant le suivi (stock one-shot), chiffré en base. */
   initialAmount: z.coerce.number().nonnegative().nullable().optional(),
 });
@@ -305,6 +331,22 @@ function isWithinSavingsGoalPlanHorizon(value: string): boolean {
   );
 }
 
+function checkStartNotAfterTarget(
+  {
+    startDate,
+    targetDate,
+  }: { startDate?: string | null; targetDate?: string | null },
+  context: z.RefinementCtx,
+): void {
+  if (startDate != null && targetDate != null && startDate > targetDate) {
+    context.addIssue({
+      code: 'custom',
+      path: ['startDate'],
+      message: 'Start date cannot be after target date',
+    });
+  }
+}
+
 export const savingsGoalCreateSchema = z
   .strictObject({
     name: z.string().min(1).max(100).trim(),
@@ -330,21 +372,11 @@ export const savingsGoalCreateSchema = z
      */
     monthlyContribution: z.number().positive().optional(),
     originalTargetAmount: z.number().positive().optional(),
-    originalCurrency: supportedCurrencySchema.optional(),
-    targetCurrency: supportedCurrencySchema.optional(),
-    exchangeRate: exchangeRateWirePositive.optional(),
+    ...fxWriteShape,
     /** Montant déjà épargné avant le suivi (stock one-shot). Omis = 0. */
     initialAmount: z.number().nonnegative().optional(),
   })
-  .superRefine(({ startDate, targetDate }, context) => {
-    if (startDate != null && targetDate != null && startDate > targetDate) {
-      context.addIssue({
-        code: 'custom',
-        path: ['startDate'],
-        message: 'Start date cannot be after target date',
-      });
-    }
-  });
+  .superRefine(checkStartNotAfterTarget);
 export type SavingsGoalCreate = z.infer<typeof savingsGoalCreateSchema>;
 
 export const savingsGoalUpdateSchema = z
@@ -362,22 +394,12 @@ export const savingsGoalUpdateSchema = z
       .optional(),
     status: savingsGoalStatusSchema.optional(),
     originalTargetAmount: z.number().positive().optional(),
-    originalCurrency: supportedCurrencySchema.optional(),
-    targetCurrency: supportedCurrencySchema.optional(),
-    exchangeRate: exchangeRateWirePositive.optional(),
+    ...fxWriteShape,
     /** Omis = inchangé ; `0` efface le montant de départ. */
     initialAmount: z.number().nonnegative().optional(),
     reconciliation: savingsGoalReconciliationSchema.optional(),
   })
-  .superRefine(({ startDate, targetDate }, context) => {
-    if (startDate != null && targetDate != null && startDate > targetDate) {
-      context.addIssue({
-        code: 'custom',
-        path: ['startDate'],
-        message: 'Start date cannot be after target date',
-      });
-    }
-  });
+  .superRefine(checkStartNotAfterTarget);
 export type SavingsGoalUpdate = z.infer<typeof savingsGoalUpdateSchema>;
 
 // Tag schemas (PUL-18)
@@ -388,12 +410,6 @@ export type SavingsGoalUpdate = z.infer<typeof savingsGoalUpdateSchema>;
  * structurée. Le nom est unique par utilisateur sans distinction de casse côté
  * DB; les junctions rattachent les tags aux transactions et aux prévisions.
  */
-export const MAX_TAGS_PER_TRANSACTION = 10;
-
-function hasUniqueTagIds(tagIds: readonly string[]): boolean {
-  return new Set(tagIds).size === tagIds.length;
-}
-
 export const tagSchema = z.object({
   id: z.uuid(),
   userId: z.uuid(),
@@ -963,9 +979,7 @@ export const budgetLineSchema = z.object({
   isRollover: z.boolean().optional(),
   rolloverSourceBudgetId: z.uuid().optional(),
   originalAmount: z.coerce.number().nonnegative().nullable().optional(),
-  originalCurrency: supportedCurrencySchema.nullable().optional(),
-  targetCurrency: supportedCurrencySchema.nullable().optional(),
-  exchangeRate: exchangeRateWire.nullable().optional(),
+  ...fxReadShape,
   /**
    * Lissage (PUL-17): clé de groupe des N prévisions `one_off` sœurs réparties
    * sur plusieurs mois (interprétation B — chaque mois est une ligne indépendante).
@@ -1015,19 +1029,11 @@ const budgetLineCreateBaseSchema = z.strictObject({
   amount: z.number().positive(),
   kind: transactionKindSchema,
   recurrence: transactionRecurrenceSchema,
-  tagIds: z
-    .array(z.uuid())
-    .max(MAX_TAGS_PER_TRANSACTION)
-    .refine(hasUniqueTagIds, {
-      message: 'Chaque tag ne peut être associé qu’une fois.',
-    })
-    .optional(),
+  tagIds: tagIdsSchema,
   isManuallyAdjusted: z.boolean().default(false),
   checkedAt: z.iso.datetime({ offset: true }).nullable().optional(),
   originalAmount: z.number().positive().optional(),
-  originalCurrency: supportedCurrencySchema.optional(),
-  targetCurrency: supportedCurrencySchema.optional(),
-  exchangeRate: exchangeRateWirePositive.optional(),
+  ...fxWriteShape,
   /**
    * Objectif dans lequel ce revenu prévu sera puisé. Le client n'envoie que
    * l'identifiant : le nom snapshot est lu et écrit par le serveur, qui seul
@@ -1123,6 +1129,46 @@ export type SpreadFromExistingPeriod = z.infer<
 >;
 
 /**
+ * Triade FX (miroir du CHECK DB `fx_metadata_coherent`) : exactement un des
+ * trois états — 1. aucune métadonnée ; 2. `targetCurrency` seule ; 3. quadruplet
+ * complet (devises distinctes + montant original). Le taux figé est accepté tel
+ * quel (RG-009), jamais re-fetché ici.
+ */
+function checkFxCoherence(
+  ctx: z.RefinementCtx,
+  value: {
+    originalCurrency?: string;
+    targetCurrency?: string;
+    exchangeRate?: number;
+  },
+  originalAmount: number | undefined,
+  message: string,
+): void {
+  const hasOriginalCurrency = value.originalCurrency != null;
+  const hasTargetCurrency = value.targetCurrency != null;
+  const hasRate = value.exchangeRate != null;
+  const hasOriginalAmount = originalAmount != null;
+
+  const noFx =
+    !hasOriginalCurrency &&
+    !hasTargetCurrency &&
+    !hasRate &&
+    !hasOriginalAmount;
+  const targetOnly =
+    hasTargetCurrency && !hasOriginalCurrency && !hasRate && !hasOriginalAmount;
+  const fullFx =
+    hasTargetCurrency &&
+    hasOriginalCurrency &&
+    hasRate &&
+    hasOriginalAmount &&
+    value.originalCurrency !== value.targetCurrency;
+
+  if (!noFx && !targetOnly && !fullFx) {
+    ctx.addIssue({ code: 'custom', message });
+  }
+}
+
+/**
  * SPREAD — Création d'une dépense lissée sur plusieurs mois (PUL-17 / PUL-287).
  *
  * Le CLIENT envoie une INTENTION, pas des tranches. DEUX modes (`mode`) :
@@ -1168,9 +1214,7 @@ export const budgetLineSpreadCreateSchema = z
     totalAmount: z.number().positive().optional(),
     totalOriginalAmount: z.number().positive().optional(),
     // FX figé (RG-009), partagé par les deux modes
-    originalCurrency: supportedCurrencySchema.optional(),
-    targetCurrency: supportedCurrencySchema.optional(),
-    exchangeRate: exchangeRateWirePositive.optional(),
+    ...fxWriteShape,
     /**
      * Clé d'idempotence OPTIONNELLE (PUL-17). Le client génère un uuid v4 stable
      * pour CETTE intention de lissage et le rejoue à l'identique sur un retry.
@@ -1233,35 +1277,12 @@ export const budgetLineSpreadCreateSchema = z
     }
 
     // (B) FX triad on the mode-correct original amount
-    const hasOriginalCurrency = value.originalCurrency != null;
-    const hasTargetCurrency = value.targetCurrency != null;
-    const hasRate = value.exchangeRate != null;
-    const hasOriginalAmount = originalAmount != null;
-
-    const noFx =
-      !hasOriginalCurrency &&
-      !hasTargetCurrency &&
-      !hasRate &&
-      !hasOriginalAmount;
-    const targetOnly =
-      hasTargetCurrency &&
-      !hasOriginalCurrency &&
-      !hasRate &&
-      !hasOriginalAmount;
-    const fullFx =
-      hasTargetCurrency &&
-      hasOriginalCurrency &&
-      hasRate &&
-      hasOriginalAmount &&
-      value.originalCurrency !== value.targetCurrency;
-
-    if (!noFx && !targetOnly && !fullFx) {
-      ctx.addIssue({
-        code: 'custom',
-        message:
-          'Métadonnées de change incohérentes : fournis soit aucune métadonnée FX, soit targetCurrency seule, soit le quadruplet complet (originalCurrency, targetCurrency, exchangeRate avec devises distinctes + le montant original du mode).',
-      });
-    }
+    checkFxCoherence(
+      ctx,
+      value,
+      originalAmount,
+      'Métadonnées de change incohérentes : fournis soit aucune métadonnée FX, soit targetCurrency seule, soit le quadruplet complet (originalCurrency, targetCurrency, exchangeRate avec devises distinctes + le montant original du mode).',
+    );
   });
 export type BudgetLineSpreadCreate = z.infer<
   typeof budgetLineSpreadCreateSchema
@@ -1303,11 +1324,7 @@ export type BudgetLineSpreadResponse = z.infer<
  * à M0 vers le FUTUR (jamais le passé). N ≥ 2 (lisser sur 1 mois = no-op).
  */
 
-/**
- * Lisser une PRÉVISION existante (`POST /budget-lines/:id/spread`).
- * Source = budget_line `one_off`, `kind ≠ income`, pas déjà lissée.
- */
-export const budgetLineSpreadFromLineCreateSchema = z.strictObject({
+const spreadFromExistingShape = {
   periods: z
     .array(spreadFromExistingPeriodSchema)
     .min(2)
@@ -1315,7 +1332,15 @@ export const budgetLineSpreadFromLineCreateSchema = z.strictObject({
     .refine(hasUniqueSpreadPeriods, {
       message: 'Chaque mois cible ne peut apparaître qu’une fois.',
     }),
-});
+};
+
+/**
+ * Lisser une PRÉVISION existante (`POST /budget-lines/:id/spread`).
+ * Source = budget_line `one_off`, `kind ≠ income`, pas déjà lissée.
+ */
+export const budgetLineSpreadFromLineCreateSchema = z.strictObject(
+  spreadFromExistingShape,
+);
 export type BudgetLineSpreadFromLineCreate = z.infer<
   typeof budgetLineSpreadFromLineCreateSchema
 >;
@@ -1327,15 +1352,9 @@ export type BudgetLineSpreadFromLineCreate = z.infer<
  * décision produit : M0 passe à T/N). Schéma distinct du from-line (règle
  * 1 endpoint = 1 schéma nommé) même si structurellement identique aujourd'hui.
  */
-export const transactionSpreadFromTxnCreateSchema = z.strictObject({
-  periods: z
-    .array(spreadFromExistingPeriodSchema)
-    .min(2)
-    .max(MAX_SPREAD_TRANCHES)
-    .refine(hasUniqueSpreadPeriods, {
-      message: 'Chaque mois cible ne peut apparaître qu’une fois.',
-    }),
-});
+export const transactionSpreadFromTxnCreateSchema = z.strictObject(
+  spreadFromExistingShape,
+);
 export type TransactionSpreadFromTxnCreate = z.infer<
   typeof transactionSpreadFromTxnCreateSchema
 >;
@@ -1367,9 +1386,7 @@ export const spreadOccurrenceSchema = z.object({
   consumed: z.coerce.number().nonnegative().default(0),
   transactionCount: z.coerce.number().int().nonnegative().default(0),
   originalAmount: z.coerce.number().nonnegative().nullable().optional(),
-  originalCurrency: supportedCurrencySchema.nullable().optional(),
-  targetCurrency: supportedCurrencySchema.nullable().optional(),
-  exchangeRate: exchangeRateWire.nullable().optional(),
+  ...fxReadShape,
 });
 export type SpreadOccurrence = z.infer<typeof spreadOccurrenceSchema>;
 
@@ -1413,9 +1430,7 @@ export const budgetLineSavingsWithdrawalCreateSchema = z
     savingName: z.string().min(1).max(100).trim(),
     groupId: z.uuid().optional(),
     originalAmount: z.number().positive().optional(),
-    originalCurrency: supportedCurrencySchema.optional(),
-    targetCurrency: supportedCurrencySchema.optional(),
-    exchangeRate: exchangeRateWirePositive.optional(),
+    ...fxWriteShape,
   })
   /**
    * Triade FX (miroir du CHECK DB `fx_metadata_coherent`, même contrat que
@@ -1424,35 +1439,12 @@ export const budgetLineSavingsWithdrawalCreateSchema = z
    * Le taux figé est accepté tel quel (RG-009) — jamais re-fetché ici.
    */
   .superRefine((value, ctx) => {
-    const hasOriginalCurrency = value.originalCurrency != null;
-    const hasTargetCurrency = value.targetCurrency != null;
-    const hasRate = value.exchangeRate != null;
-    const hasOriginalAmount = value.originalAmount != null;
-
-    const noFx =
-      !hasOriginalCurrency &&
-      !hasTargetCurrency &&
-      !hasRate &&
-      !hasOriginalAmount;
-    const targetOnly =
-      hasTargetCurrency &&
-      !hasOriginalCurrency &&
-      !hasRate &&
-      !hasOriginalAmount;
-    const fullFx =
-      hasTargetCurrency &&
-      hasOriginalCurrency &&
-      hasRate &&
-      hasOriginalAmount &&
-      value.originalCurrency !== value.targetCurrency;
-
-    if (!noFx && !targetOnly && !fullFx) {
-      ctx.addIssue({
-        code: 'custom',
-        message:
-          'Métadonnées de change incohérentes : fournis soit aucune métadonnée FX, soit targetCurrency seule, soit le quadruplet complet (originalCurrency, targetCurrency, exchangeRate avec devises distinctes + originalAmount).',
-      });
-    }
+    checkFxCoherence(
+      ctx,
+      value,
+      value.originalAmount,
+      'Métadonnées de change incohérentes : fournis soit aucune métadonnée FX, soit targetCurrency seule, soit le quadruplet complet (originalCurrency, targetCurrency, exchangeRate avec devises distinctes + originalAmount).',
+    );
   });
 export type BudgetLineSavingsWithdrawalCreate = z.infer<
   typeof budgetLineSavingsWithdrawalCreateSchema
@@ -1533,9 +1525,7 @@ export const transactionSchema = z.object({
   updatedAt: z.iso.datetime({ offset: true }),
   checkedAt: z.iso.datetime({ offset: true }).nullable(),
   originalAmount: z.coerce.number().nonnegative().nullable().optional(),
-  originalCurrency: supportedCurrencySchema.nullable().optional(),
-  targetCurrency: supportedCurrencySchema.nullable().optional(),
-  exchangeRate: exchangeRateWire.nullable().optional(),
+  ...fxReadShape,
   /**
    * Origine d'épargne (PUL-329) — LECTURE SEULE, jamais éditable après coup.
    * Trois états : les deux nuls = revenu ordinaire ; les deux présents = lien
@@ -1548,43 +1538,36 @@ export const transactionSchema = z.object({
 });
 export type Transaction = z.infer<typeof transactionSchema>;
 
-export const transactionCreateSchema = z
-  .strictObject({
-    /**
-     * Client-generated UUIDv4. Optional — server falls back to gen_random_uuid() if absent.
-     * Enables idempotent retries and removes temp-id/real-id duality on the client.
-     */
-    id: z.uuid().optional(),
-    budgetId: z.uuid(),
-    budgetLineId: z.uuid().nullable().optional(),
-    // Ignoré sur un mouvement rattaché à une prévision (PUL-378).
-    accountId: z.uuid().nullable().optional(),
-    // Compte d'en face d'un mouvement libre (PUL-396), ignoré si rattaché à une prévision.
-    assetId: z.uuid().nullable().optional(),
-    name: z.string().min(1).max(100).trim(),
-    amount: z.number().positive(),
-    kind: transactionKindSchema,
-    transactionDate: z.iso.datetime({ offset: true }).optional(),
-    tagIds: z
-      .array(z.uuid())
-      .max(MAX_TAGS_PER_TRANSACTION)
-      .refine(hasUniqueTagIds, {
-        message: 'Chaque tag ne peut être associé qu’une fois.',
-      })
-      .optional(),
-    checkedAt: z.iso.datetime({ offset: true }).nullable().optional(),
-    originalAmount: z.number().positive().optional(),
-    originalCurrency: supportedCurrencySchema.optional(),
-    targetCurrency: supportedCurrencySchema.optional(),
-    exchangeRate: exchangeRateWirePositive.optional(),
-    /**
-     * Origine d'épargne (PUL-329) — acceptée UNIQUEMENT ici. Le lien est
-     * immuable : ni le PATCH ni aucun autre contrat ne peut l'ajouter, le
-     * remplacer ou l'effacer. Le nom snapshot appartient au serveur, jamais au
-     * client. Un seul objectif par revenu, par cardinalité du champ.
-     */
-    sourceSavingsGoalId: z.uuid().optional(),
-  })
+const transactionCreateBaseSchema = z.strictObject({
+  /**
+   * Client-generated UUIDv4. Optional — server falls back to gen_random_uuid() if absent.
+   * Enables idempotent retries and removes temp-id/real-id duality on the client.
+   */
+  id: z.uuid().optional(),
+  budgetId: z.uuid(),
+  budgetLineId: z.uuid().nullable().optional(),
+  // Ignoré sur un mouvement rattaché à une prévision (PUL-378).
+  accountId: z.uuid().nullable().optional(),
+  // Compte d'en face d'un mouvement libre (PUL-396), ignoré si rattaché à une prévision.
+  assetId: z.uuid().nullable().optional(),
+  name: z.string().min(1).max(100).trim(),
+  amount: z.number().positive(),
+  kind: transactionKindSchema,
+  transactionDate: z.iso.datetime({ offset: true }).optional(),
+  tagIds: tagIdsSchema,
+  checkedAt: z.iso.datetime({ offset: true }).nullable().optional(),
+  originalAmount: z.number().positive().optional(),
+  ...fxWriteShape,
+  /**
+   * Origine d'épargne (PUL-329) — acceptée UNIQUEMENT ici. Le lien est
+   * immuable : ni le PATCH ni aucun autre contrat ne peut l'ajouter, le
+   * remplacer ou l'effacer. Le nom snapshot appartient au serveur, jamais au
+   * client. Un seul objectif par revenu, par cardinalité du champ.
+   */
+  sourceSavingsGoalId: z.uuid().optional(),
+});
+
+export const transactionCreateSchema = transactionCreateBaseSchema
   /**
    * Une source ENVOYÉE par le client ne peut viser qu'un Revenu LIBRE. Une
    * dépense ou une épargne « provenant » d'un objectif n'a pas de sens
@@ -1632,28 +1615,20 @@ export const transactionCreateSchema = z
   });
 export type TransactionCreate = z.infer<typeof transactionCreateSchema>;
 
-export const transactionUpdateSchema = z.strictObject({
-  // absent = compte gardé ; `null` = aucun ; ignoré sur un mouvement rattaché
-  accountId: z.uuid().nullable().optional(),
-  // absent = compte d'en face gardé ; `null` = aucun ; ignoré sur un mouvement rattaché (PUL-396)
-  assetId: z.uuid().nullable().optional(),
-  name: z.string().min(1).max(100).trim().optional(),
-  amount: z.number().positive().optional(),
-  kind: transactionKindSchema.optional(),
-  transactionDate: z.iso.datetime({ offset: true }).optional(),
-  // présent = remplace l'ensemble des tags ; absent = ne touche pas
-  tagIds: z
-    .array(z.uuid())
-    .max(MAX_TAGS_PER_TRANSACTION)
-    .refine(hasUniqueTagIds, {
-      message: 'Chaque tag ne peut être associé qu’une fois.',
-    })
-    .optional(),
-  originalAmount: z.number().positive().optional(),
-  originalCurrency: supportedCurrencySchema.optional(),
-  targetCurrency: supportedCurrencySchema.optional(),
-  exchangeRate: exchangeRateWirePositive.optional(),
-});
+/**
+ * PATCH : absent = valeur gardée. `tagIds` présent remplace l'ensemble des tags.
+ * `accountId` et `assetId` à `null` retirent le compte ; ignorés sur un mouvement
+ * rattaché à une prévision (PUL-396). L'origine d'épargne est immuable.
+ */
+export const transactionUpdateSchema = transactionCreateBaseSchema
+  .omit({
+    id: true,
+    budgetId: true,
+    budgetLineId: true,
+    checkedAt: true,
+    sourceSavingsGoalId: true,
+  })
+  .partial();
 export type TransactionUpdate = z.infer<typeof transactionUpdateSchema>;
 
 /**
@@ -2012,34 +1987,10 @@ export const templateLineSchema = z.object({
   createdAt: z.iso.datetime({ offset: true }),
   updatedAt: z.iso.datetime({ offset: true }),
   originalAmount: z.coerce.number().nonnegative().nullable().optional(),
-  originalCurrency: supportedCurrencySchema.nullable().optional(),
-  targetCurrency: supportedCurrencySchema.nullable().optional(),
-  exchangeRate: exchangeRateWire.nullable().optional(),
+  ...fxReadShape,
 });
 export type TemplateLine = z.infer<typeof templateLineSchema>;
 
-export const templateLineCreateSchema = z.strictObject({
-  templateId: z.uuid(),
-  savingsGoalId: z.uuid().nullable().optional(),
-  assetId: z.uuid().nullable().optional(),
-  accountId: z.uuid().nullable().optional(),
-  name: z.string().min(1).max(100).trim(),
-  amount: z.number().positive(),
-  kind: transactionKindSchema,
-  recurrence: transactionRecurrenceSchema,
-  description: z.string().max(500).trim(),
-  tagIds: z
-    .array(z.uuid())
-    .max(MAX_TAGS_PER_TRANSACTION)
-    .refine(hasUniqueTagIds, {
-      message: 'Chaque tag ne peut être associé qu’une fois.',
-    })
-    .optional(),
-  originalAmount: z.number().positive().optional(),
-  originalCurrency: supportedCurrencySchema.optional(),
-  targetCurrency: supportedCurrencySchema.optional(),
-  exchangeRate: exchangeRateWirePositive.optional(),
-});
 // Template line create without templateId (for batch creation)
 export const templateLineCreateWithoutTemplateIdSchema = z.strictObject({
   savingsGoalId: z.uuid().nullable().optional(),
@@ -2050,21 +2001,18 @@ export const templateLineCreateWithoutTemplateIdSchema = z.strictObject({
   kind: transactionKindSchema,
   recurrence: transactionRecurrenceSchema,
   description: z.string().max(500).trim(),
-  tagIds: z
-    .array(z.uuid())
-    .max(MAX_TAGS_PER_TRANSACTION)
-    .refine(hasUniqueTagIds, {
-      message: 'Chaque tag ne peut être associé qu’une fois.',
-    })
-    .optional(),
+  tagIds: tagIdsSchema,
   originalAmount: z.number().positive().optional(),
-  originalCurrency: supportedCurrencySchema.optional(),
-  targetCurrency: supportedCurrencySchema.optional(),
-  exchangeRate: exchangeRateWirePositive.optional(),
+  ...fxWriteShape,
 });
 export type TemplateLineCreateWithoutTemplateId = z.infer<
   typeof templateLineCreateWithoutTemplateIdSchema
 >;
+
+export const templateLineCreateSchema = z.strictObject({
+  templateId: z.uuid(),
+  ...templateLineCreateWithoutTemplateIdSchema.shape,
+});
 
 // Budget template schemas (after template line schemas)
 export const budgetTemplateCreateSchema = z.strictObject({
@@ -2084,28 +2032,10 @@ export const budgetTemplateUpdateSchema = z.strictObject({
 export type BudgetTemplateUpdate = z.infer<typeof budgetTemplateUpdateSchema>;
 
 // Template line update schema
-export const templateLineUpdateSchema = z.strictObject({
-  savingsGoalId: z.uuid().nullable().optional(),
-  assetId: z.uuid().nullable().optional(),
-  accountId: z.uuid().nullable().optional(),
-  name: z.string().min(1).max(100).trim().optional(),
-  amount: z.number().positive().optional(),
-  kind: transactionKindSchema.optional(),
-  recurrence: transactionRecurrenceSchema.optional(),
-  description: z.string().max(500).trim().optional(),
-  // Present -> replace the line's exact tag set (and propagate). Absent -> tags untouched.
-  tagIds: z
-    .array(z.uuid())
-    .max(MAX_TAGS_PER_TRANSACTION)
-    .refine(hasUniqueTagIds, {
-      message: 'Chaque tag ne peut être associé qu’une fois.',
-    })
-    .optional(),
-  originalAmount: z.number().positive().optional(),
-  originalCurrency: supportedCurrencySchema.optional(),
-  targetCurrency: supportedCurrencySchema.optional(),
-  exchangeRate: exchangeRateWirePositive.optional(),
-});
+// Present `tagIds` replaces the line's exact tag set (and propagates); absent
+// leaves it untouched. The base has no `.default()`, so `.partial()` adds no value.
+export const templateLineUpdateSchema =
+  templateLineCreateWithoutTemplateIdSchema.partial();
 export type TemplateLineUpdate = z.infer<typeof templateLineUpdateSchema>;
 
 // Bulk template line update schemas
