@@ -1032,20 +1032,28 @@ export class BudgetDetailsStore {
       mutationFn: (data) => this.#budgetApi.updateBudgetLine$(data.id, data),
       onMutate: (data) => {
         const previous = this.budgetDetails();
-        this.#updateDetails((details) => ({
-          ...details,
-          budgetLines: details.budgetLines.map((line) =>
-            line.id === data.id
-              ? { ...line, ...data, updatedAt: new Date().toISOString() }
-              : line,
-          ),
-          // The database moves a forecast's movements to its new kind.
-          transactions: details.transactions.map((tx) =>
-            data.kind && tx.budgetLineId === data.id
-              ? { ...tx, kind: data.kind }
-              : tx,
-          ),
-        }));
+        this.#updateDetails((details) => {
+          // The database moves a forecast's movements only when its kind changes,
+          // and a copied row would survive the rollback of its own refused edit.
+          const newKind = details.budgetLines.some(
+            (line) => line.id === data.id && line.kind !== data.kind,
+          )
+            ? data.kind
+            : undefined;
+          return {
+            ...details,
+            budgetLines: details.budgetLines.map((line) =>
+              line.id === data.id
+                ? { ...line, ...data, updatedAt: new Date().toISOString() }
+                : line,
+            ),
+            transactions: details.transactions.map((tx) =>
+              newKind && tx.budgetLineId === data.id && tx.kind !== newKind
+                ? { ...tx, kind: newKind }
+                : tx,
+            ),
+          };
+        });
         return this.#rewindPoint(previous);
       },
       onSuccess: () => this.#onFinancialMutationSuccess(),

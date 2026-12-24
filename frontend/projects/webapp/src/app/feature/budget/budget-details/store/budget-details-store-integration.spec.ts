@@ -11,6 +11,7 @@ import {
   API_ERROR_CODES,
   type BudgetLineCreate,
   type BudgetLineUpdate,
+  type TransactionKind,
 } from 'pulpe-shared';
 
 import { BudgetDetailsStore, type CheckOutcome } from './budget-details-store';
@@ -550,6 +551,78 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       // Original values are preserved (via reload)
       // User doesn't see the failed update stuck in UI
     });
+  });
+
+  describe('User edits a prévision that has movements', () => {
+    const loadForecastWithMovement = async (movementKind: TransactionKind) => {
+      mockBudgetApi.getBudgetWithDetails$.mockReturnValue(
+        of(
+          createMockBudgetDetailsResponse({
+            budget: { id: mockBudgetId },
+            budgetLines: [
+              createMockBudgetLine({
+                id: 'line-1',
+                budgetId: mockBudgetId,
+                amount: 400,
+                kind: 'expense',
+              }),
+            ],
+            transactions: [
+              createMockTransaction({
+                id: 'tx-1',
+                budgetId: mockBudgetId,
+                budgetLineId: 'line-1',
+                amount: 500,
+                kind: movementKind,
+              }),
+            ],
+          }),
+        ),
+      );
+      service.setBudgetId(mockBudgetId);
+      TestBed.tick();
+      await waitForResourceStable();
+    };
+
+    it('moves its movements to the new kind before the server answers', async () => {
+      await loadForecastWithMovement('expense');
+      mockBudgetApi.updateBudgetLine$.mockReturnValue(new Subject());
+
+      void service.updateBudgetLine({ id: 'line-1', kind: 'saving' });
+
+      expect(service.financialTotals()).toMatchObject({
+        expenses: 0,
+        savings: 500,
+        remaining: -500,
+      });
+    });
+
+    // A movement older than the database rule can still differ from its forecast.
+    it.each<TransactionKind>(['expense', 'saving'])(
+      'restores a refused %s movement edit when the unchanged-kind forecast edit fails too',
+      async (movementKind) => {
+        await loadForecastWithMovement(movementKind);
+        const movementRequest = new Subject();
+        const forecastRequest = new Subject();
+        mockTransactionApi.update$.mockReturnValue(movementRequest);
+        mockBudgetApi.updateBudgetLine$.mockReturnValue(forecastRequest);
+
+        const movementEdit = service.updateTransaction('tx-1', { amount: 900 });
+        const forecastEdit = service.updateBudgetLine({
+          id: 'line-1',
+          kind: 'expense',
+          amount: 450,
+        });
+        movementRequest.error(new Error('offline'));
+        forecastRequest.error(new Error('offline'));
+        await Promise.all([movementEdit, forecastEdit]);
+
+        expect(service.budgetDetails()?.transactions[0]).toMatchObject({
+          amount: 500,
+          kind: movementKind,
+        });
+      },
+    );
   });
 
   describe('User deletes a prévision that carries an account (CA46)', () => {
