@@ -21,7 +21,7 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { TranslocoService, TranslocoPipe } from '@jsverse/transloco';
-import { isApiError } from '@core/api/api-error';
+import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { Logger } from '@core/logging/logger';
 import { UserSettingsStore } from '@core/user-settings';
 import { AuthSessionService } from '@core/auth/auth-session.service';
@@ -519,6 +519,7 @@ export default class SettingsPage {
   readonly #encryptionApi = inject(EncryptionApi);
   readonly #authStore = inject(AuthStore);
   readonly #transloco = inject(TranslocoService);
+  readonly #errorLocalizer = inject(ApiErrorLocalizer);
   readonly #postHog = inject(PostHogService);
   readonly #settingsDialog = inject(SettingsDialogService);
   readonly #language = inject(LanguageService);
@@ -796,7 +797,12 @@ export default class SettingsPage {
     } catch (error) {
       this.isDeleting.set(false);
       this.#logger.error('Failed to delete account', error);
-      const message = this.#getDeleteAccountErrorMessage(error);
+      const message = this.#errorLocalizer.localizeApiError(error, {
+        0: 'common.networkError',
+        [API_ERROR_CODES.USER_ACCOUNT_BLOCKED]:
+          'settings.alreadyScheduledForDeletion',
+        other: 'settings.deleteError',
+      });
       this.#snackBar.open(message, 'OK');
       return;
     }
@@ -851,21 +857,5 @@ export default class SettingsPage {
     } finally {
       this.isGeneratingRecoveryKey.set(false);
     }
-  }
-
-  #getDeleteAccountErrorMessage(error: unknown): string {
-    if (isApiError(error)) {
-      if (error.status === 0) {
-        return this.#transloco.translate('common.networkError');
-      }
-
-      if (error.code === API_ERROR_CODES.USER_ACCOUNT_BLOCKED) {
-        return this.#transloco.translate(
-          'settings.alreadyScheduledForDeletion',
-        );
-      }
-    }
-
-    return this.#transloco.translate('settings.deleteError');
   }
 }

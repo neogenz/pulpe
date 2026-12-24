@@ -20,6 +20,7 @@ import {
   EncryptionApi,
 } from '@core/encryption';
 import { isApiError } from '@core/api/api-error';
+import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { VAULT_CODE_LENGTH, VAULT_CODE_VALIDATORS } from '@core/auth';
 import { ROUTES } from '@core/routing/routes-constants';
 import { Logger } from '@core/logging/logger';
@@ -286,6 +287,7 @@ export default class RecoverVaultCode {
   readonly #snackBar = inject(MatSnackBar);
   readonly #logger = inject(Logger);
   readonly #transloco = inject(TranslocoService);
+  readonly #errorLocalizer = inject(ApiErrorLocalizer);
 
   protected readonly ROUTES = ROUTES;
   protected readonly VAULT_CODE_LENGTH = VAULT_CODE_LENGTH;
@@ -406,19 +408,13 @@ export default class RecoverVaultCode {
         return;
       }
 
-      if (isApiError(error) && error.status === 429) {
-        this.errorMessage.set(
-          this.#transloco.translate('auth.vaultCode.rateLimited'),
-        );
-      } else if (isApiError(error) && error.status === 400) {
-        this.errorMessage.set(
-          this.#transloco.translate('auth.vaultCode.invalidRecoveryKey'),
-        );
-      } else {
-        this.errorMessage.set(
-          this.#transloco.translate('common.somethingWentWrong'),
-        );
-      }
+      this.errorMessage.set(
+        this.#errorLocalizer.localizeApiError(error, {
+          429: 'auth.vaultCode.rateLimited',
+          400: 'auth.vaultCode.invalidRecoveryKey',
+          other: 'common.somethingWentWrong',
+        }),
+      );
     } finally {
       this.isRedirecting.set(false);
       this.form.enable();

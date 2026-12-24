@@ -1,6 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { SUPPORTED_LOCALES, DEFAULT_LOCALE } from 'pulpe-shared';
+import {
+  API_ERROR_CODES,
+  DEFAULT_LOCALE,
+  SUPPORTED_LOCALES,
+} from 'pulpe-shared';
 
 /* eslint-disable boundaries/no-unknown -- JSON assets, not layer imports */
 import fr from '../../../../public/i18n/fr.json';
@@ -128,6 +132,25 @@ describe('i18n catalogs', () => {
         ).toBeTruthy();
       }
     }
+  });
+
+  it('keeps an error text only for a code the backend sends', () => {
+    const definitions = readFileSync(
+      '../backend-nest/src/common/constants/error-definitions.ts',
+      'utf8',
+    );
+    const sent = new Set<string>(
+      [...definitions.matchAll(/code:\s*API_ERROR_CODES\.(\w+)/g)].map(
+        ([, name]) => API_ERROR_CODES[name as keyof typeof API_ERROR_CODES],
+      ),
+    );
+    expect(sent.size).toBeGreaterThan(50);
+
+    const texts = [...source.keys()]
+      .filter((key) => key.startsWith('apiError.ERR_'))
+      .map((key) => key.replace('apiError.', ''));
+    expect(texts.length).toBeGreaterThan(50);
+    expect(texts.filter((code) => !sent.has(code))).toEqual([]);
   });
 
   it('holds a non-trivial French source', () => {

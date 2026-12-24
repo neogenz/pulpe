@@ -9,7 +9,7 @@ import { MatRadioModule } from '@angular/material/radio';
 import { SpinnerComponent } from 'ngx-unicode-spinners';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { API_ERROR_CODES } from 'pulpe-shared';
-import { isApiError } from '@core/api/api-error';
+import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { VAULT_CODE_LENGTH, VAULT_CODE_VALIDATORS } from '@core/auth';
 import { Logger } from '@core/logging/logger';
 import { ROUTES } from '@core/routing/routes-constants';
@@ -206,6 +206,7 @@ export default class McpConsent {
   readonly #route = inject(ActivatedRoute);
   readonly #formBuilder = inject(FormBuilder);
   readonly #transloco = inject(TranslocoService);
+  readonly #errorLocalizer = inject(ApiErrorLocalizer);
   readonly #logger = inject(Logger);
 
   protected readonly ROUTES = ROUTES;
@@ -245,7 +246,9 @@ export default class McpConsent {
     const authorizationId =
       this.#route.snapshot.queryParamMap.get('authorization_id');
     if (!authorizationId) {
-      this.errorMessage.set(this.#t('auth.mcpConsent.missingRequest'));
+      this.errorMessage.set(
+        this.#transloco.translate('auth.mcpConsent.missingRequest'),
+      );
       return;
     }
     this.store.load(authorizationId).catch((error) => this.#fail(error));
@@ -279,20 +282,15 @@ export default class McpConsent {
 
   #fail(error: unknown): void {
     this.#logger.error('MCP consent failed:', error);
-    const code = isApiError(error) ? error.code : undefined;
-    const status = isApiError(error) ? error.status : undefined;
-    if (code === API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED) {
-      this.errorMessage.set(this.#t('auth.vaultCode.incorrectPin'));
-    } else if (code === API_ERROR_CODES.MCP_AUTHORIZATION_UNPROCESSABLE) {
-      this.errorMessage.set(this.#t('auth.mcpConsent.invalidRequest'));
-    } else if (status === 429) {
-      this.errorMessage.set(this.#t('auth.vaultCode.rateLimited'));
-    } else {
-      this.errorMessage.set(this.#t('common.somethingWentWrong'));
-    }
-  }
-
-  #t(key: string): string {
-    return this.#transloco.translate(key);
+    this.errorMessage.set(
+      this.#errorLocalizer.localizeApiError(error, {
+        [API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED]:
+          'auth.vaultCode.incorrectPin',
+        [API_ERROR_CODES.MCP_AUTHORIZATION_UNPROCESSABLE]:
+          'auth.mcpConsent.invalidRequest',
+        429: 'auth.vaultCode.rateLimited',
+        other: 'common.somethingWentWrong',
+      }),
+    );
   }
 }

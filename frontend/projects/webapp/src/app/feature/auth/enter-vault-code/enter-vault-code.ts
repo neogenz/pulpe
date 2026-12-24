@@ -10,7 +10,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { SpinnerComponent } from 'ngx-unicode-spinners';
 import { filter, firstValueFrom } from 'rxjs';
-import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { ANALYTICS_EVENTS, API_ERROR_CODES } from 'pulpe-shared';
 
 import {
@@ -18,7 +18,7 @@ import {
   DERIVE_CLIENT_KEY,
   EncryptionApi,
 } from '@core/encryption';
-import { isApiError } from '@core/api/api-error';
+import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { VAULT_CODE_LENGTH, VAULT_CODE_VALIDATORS } from '@core/auth';
 import { ROUTES } from '@core/routing/routes-constants';
 import { Logger } from '@core/logging/logger';
@@ -169,7 +169,7 @@ export default class EnterVaultCode {
   readonly #router = inject(Router);
   readonly #logger = inject(Logger);
   readonly #postHogService = inject(PostHogService);
-  readonly #transloco = inject(TranslocoService);
+  readonly #errorLocalizer = inject(ApiErrorLocalizer);
 
   protected readonly ROUTES = ROUTES;
   protected readonly VAULT_CODE_LENGTH = VAULT_CODE_LENGTH;
@@ -238,26 +238,15 @@ export default class EnterVaultCode {
     } catch (error) {
       this.#logger.error('Enter vault code failed:', error);
 
-      if (isApiError(error) && error.status === 429) {
-        this.errorMessage.set(
-          this.#transloco.translate('auth.vaultCode.rateLimited'),
-        );
-      } else if (
-        isApiError(error) &&
-        error.code === API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED
-      ) {
-        this.errorMessage.set(
-          this.#transloco.translate('auth.vaultCode.incorrectPin'),
-        );
-      } else if (isApiError(error) && error.status === 400) {
-        this.errorMessage.set(
-          this.#transloco.translate('auth.vaultCode.invalidCode'),
-        );
-      } else {
-        this.errorMessage.set(
-          this.#transloco.translate('common.somethingWentWrong'),
-        );
-      }
+      this.errorMessage.set(
+        this.#errorLocalizer.localizeApiError(error, {
+          [API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED]:
+            'auth.vaultCode.incorrectPin',
+          429: 'auth.vaultCode.rateLimited',
+          400: 'auth.vaultCode.invalidCode',
+          other: 'common.somethingWentWrong',
+        }),
+      );
       this.form.controls.vaultCode.setValue('', { emitEvent: false });
     } finally {
       this.form.enable();

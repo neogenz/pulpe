@@ -25,6 +25,11 @@ export function isApiError(error: unknown): error is ApiError {
   return error instanceof ApiError;
 }
 
+/** The request got no verdict, or not yet: offline, timeout, rate limit, 5xx. */
+export function isTransientStatus(status: number): boolean {
+  return status === 0 || status === 408 || status === 429 || status >= 500;
+}
+
 export function normalizeApiError(error: unknown): ApiError {
   if (error instanceof ZodError) {
     return new ApiError(

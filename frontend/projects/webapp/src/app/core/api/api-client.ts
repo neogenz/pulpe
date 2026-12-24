@@ -5,7 +5,7 @@ import { catchError, map, retry } from 'rxjs/operators';
 import { type ZodType } from 'zod';
 import { ApplicationConfiguration } from '../config/application-configuration';
 import { Logger } from '../logging/logger';
-import { normalizeApiError } from './api-error';
+import { isTransientStatus, normalizeApiError } from './api-error';
 
 /** Base backoff for transient GET retries — tests collapse it to 0. */
 export const API_RETRY_BASE_DELAY_MS = new InjectionToken<number>(
@@ -14,17 +14,6 @@ export const API_RETRY_BASE_DELAY_MS = new InjectionToken<number>(
 );
 
 const TRANSIENT_RETRY_COUNT = 2;
-
-/** Self-healing failures: network blip, 5xx, timeout, rate-limit. */
-function isTransientError(error: unknown): boolean {
-  return (
-    error instanceof HttpErrorResponse &&
-    (error.status === 0 ||
-      error.status >= 500 ||
-      error.status === 408 ||
-      error.status === 429)
-  );
-}
 
 @Service()
 export class ApiClient {
@@ -54,7 +43,9 @@ export class ApiClient {
     return retry<T>({
       count: TRANSIENT_RETRY_COUNT,
       delay: (error, retryCount) => {
-        if (!isTransientError(error)) return throwError(() => error);
+        const isWorthRetrying =
+          error instanceof HttpErrorResponse && isTransientStatus(error.status);
+        if (!isWorthRetrying) return throwError(() => error);
         return timer(this.#retryBaseDelayMs * 3 ** (retryCount - 1));
       },
     });

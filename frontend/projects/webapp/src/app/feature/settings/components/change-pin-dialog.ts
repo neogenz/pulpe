@@ -18,6 +18,7 @@ import { firstValueFrom } from 'rxjs';
 import { API_ERROR_CODES } from 'pulpe-shared';
 
 import { isApiError } from '@core/api/api-error';
+import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { VAULT_CODE_LENGTH, VAULT_CODE_VALIDATORS } from '@core/auth';
 import {
   DERIVE_CLIENT_KEY,
@@ -263,6 +264,7 @@ export class ChangePinDialog {
   readonly #logger = inject(Logger);
   readonly #storage = inject(StorageService);
   readonly #transloco = inject(TranslocoService);
+  readonly #errorLocalizer = inject(ApiErrorLocalizer);
   readonly #deriveClientKey = inject(DERIVE_CLIENT_KEY);
 
   protected readonly step = signal<1 | 2>(1);
@@ -348,23 +350,20 @@ export class ChangePinDialog {
       this.step.set(2);
     } catch (error) {
       this.#clearSensitiveState();
-      if (isApiError(error)) {
-        if (error.code === API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED) {
-          this.errorMessage.set(
-            this.#transloco.translate('settings.changePin.incorrectPin'),
-          );
-          return;
-        }
-        if (error.status === 429) {
-          this.errorMessage.set(
-            this.#transloco.translate('settings.changePin.rateLimited'),
-          );
-          return;
-        }
+      const isExpected =
+        isApiError(error) &&
+        (error.code === API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED ||
+          error.status === 429);
+      if (!isExpected) {
+        this.#logger.error('Failed to fetch salt for PIN change', error);
       }
-      this.#logger.error('Failed to fetch salt for PIN change', error);
       this.errorMessage.set(
-        this.#transloco.translate('settings.changePin.genericError'),
+        this.#errorLocalizer.localizeApiError(error, {
+          [API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED]:
+            'settings.changePin.incorrectPin',
+          429: 'settings.changePin.rateLimited',
+          other: 'settings.changePin.genericError',
+        }),
       );
     } finally {
       this.isSubmitting.set(false);
@@ -422,50 +421,43 @@ export class ChangePinDialog {
     newClientKey: string | undefined,
     hasLocalKey: boolean,
   ): void {
-    if (isApiError(error)) {
-      if (error.code === API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED) {
-        this.errorMessage.set(
-          this.#transloco.translate('settings.changePin.incorrectOldPin'),
-        );
-        this.#clearSensitiveState();
-        this.step.set(1);
-        this.oldPinForm.reset();
-        return;
-      }
-      if (error.code === API_ERROR_CODES.ENCRYPTION_SAME_KEY) {
-        this.errorMessage.set(
-          this.#transloco.translate('settings.changePin.samePin'),
-        );
-        return;
-      }
-      if (
-        error.code === API_ERROR_CODES.ENCRYPTION_REKEY_PARTIAL_FAILURE &&
-        newClientKey
-      ) {
-        this.#clientKeyService.setDirectKey(newClientKey, hasLocalKey);
-        this.#clearSensitiveState();
-        this.#dialogRef.close({ recoveryKey: null });
-        return;
-      }
-      if (error.code === API_ERROR_CODES.ENCRYPTION_REKEY_FAILED) {
-        this.errorMessage.set(
-          this.#transloco.translate('settings.changePin.rekeyFailed'),
-        );
-        return;
-      }
-      if (error.status === 429) {
-        this.errorMessage.set(
-          this.#transloco.translate('settings.changePin.rateLimited'),
-        );
-        return;
-      }
+    const { code, status } = isApiError(error) ? error : {};
+
+    if (
+      code === API_ERROR_CODES.ENCRYPTION_REKEY_PARTIAL_FAILURE &&
+      newClientKey
+    ) {
+      this.#clientKeyService.setDirectKey(newClientKey, hasLocalKey);
+      this.#clearSensitiveState();
+      this.#dialogRef.close({ recoveryKey: null });
+      return;
     }
+
+    this.errorMessage.set(
+      this.#errorLocalizer.localizeApiError(error, {
+        [API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED]:
+          'settings.changePin.incorrectOldPin',
+        [API_ERROR_CODES.ENCRYPTION_SAME_KEY]: 'settings.changePin.samePin',
+        [API_ERROR_CODES.ENCRYPTION_REKEY_FAILED]:
+          'settings.changePin.rekeyFailed',
+        429: 'settings.changePin.rateLimited',
+        other: 'settings.changePin.changeFailed',
+      }),
+    );
+
+    const canRetryFromHere =
+      code === API_ERROR_CODES.ENCRYPTION_SAME_KEY ||
+      code === API_ERROR_CODES.ENCRYPTION_REKEY_FAILED ||
+      status === 429;
+    if (canRetryFromHere) return;
+
     this.#clearSensitiveState();
     this.step.set(1);
-    this.#logger.error('PIN change failed', error);
-    this.errorMessage.set(
-      this.#transloco.translate('settings.changePin.changeFailed'),
-    );
+    if (code === API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED) {
+      this.oldPinForm.reset();
+    } else {
+      this.#logger.error('PIN change failed', error);
+    }
   }
 
   #clearSensitiveState(): void {

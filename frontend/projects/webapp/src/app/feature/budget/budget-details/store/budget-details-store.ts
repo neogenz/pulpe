@@ -20,7 +20,7 @@ import { BudgetApi, toBudgetDetailsViewModel } from '@core/budget/budget-api';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
 import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
-import { isApiError } from '@core/api/api-error';
+import { isApiError, isTransientStatus } from '@core/api/api-error';
 import { Logger } from '@core/logging/logger';
 import { formatLocalDate } from '@core/date/format-local-date';
 import { StorageService } from '@core/storage/storage.service';
@@ -110,16 +110,7 @@ export type CheckOutcome =
  * idempotent creates it is also what heals a lost post-commit response.
  */
 function isRetryableFailure(error: unknown): boolean {
-  if (!isApiError(error)) return true;
-  // `status === 0` is the request that never got a response at all — offline,
-  // DNS, a cancelled connection. `normalizeApiError` also lands a non-HTTP
-  // throw there, which is a client-side fault, equally undecided by the server.
-  return (
-    error.status === 0 ||
-    error.status >= 500 ||
-    error.status === 408 ||
-    error.status === 429
-  );
+  return !isApiError(error) || isTransientStatus(error.status);
 }
 
 /**
