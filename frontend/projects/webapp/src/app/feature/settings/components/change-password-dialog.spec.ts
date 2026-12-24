@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
+import { submit } from '@angular/forms/signals';
 import { MatDialogRef } from '@angular/material/dialog';
 import { ChangePasswordDialog } from './change-password-dialog';
 import { Logger } from '@core/logging/logger';
@@ -37,15 +38,15 @@ describe('ChangePasswordDialog', () => {
   });
 
   it('should have invalid form when empty', () => {
-    expect(component['passwordForm'].valid).toBe(false);
+    expect(component['passwordForm']().valid()).toBe(false);
   });
 
   it('should accept the current password and a single new password', () => {
-    component['passwordForm'].patchValue({
+    component['passwordForm']().value.set({
       currentPassword: 'currentPass123',
       newPassword: 'newPass123',
     });
-    expect(component['passwordForm'].valid).toBe(true);
+    expect(component['passwordForm']().valid()).toBe(true);
   });
 
   it('should show error when current password verification fails', async () => {
@@ -54,13 +55,13 @@ describe('ChangePasswordDialog', () => {
       error: 'Mot de passe actuel incorrect',
     });
 
-    component['passwordForm'].patchValue({
+    component['passwordForm']().value.set({
       currentPassword: 'wrongPassword',
       newPassword: 'newPass123',
     });
 
     // Access protected method via bracket notation for testing
-    await component['onSubmit']();
+    await submit(component['passwordForm']);
 
     expect(component['errorMessage']()).toBe('Mot de passe actuel incorrect');
     expect(mockDialogRef.close).not.toHaveBeenCalled();
@@ -73,12 +74,12 @@ describe('ChangePasswordDialog', () => {
       error: 'Échec de la mise à jour',
     });
 
-    component['passwordForm'].patchValue({
+    component['passwordForm']().value.set({
       currentPassword: 'currentPass123',
       newPassword: 'newPass123',
     });
 
-    await component['onSubmit']();
+    await submit(component['passwordForm']);
 
     expect(component['errorMessage']()).toBe('Échec de la mise à jour');
     expect(mockDialogRef.close).not.toHaveBeenCalled();
@@ -88,12 +89,12 @@ describe('ChangePasswordDialog', () => {
     mockAuthSession.verifyPassword.mockResolvedValue({ success: true });
     mockAuthSession.updatePassword.mockResolvedValue({ success: true });
 
-    component['passwordForm'].patchValue({
+    component['passwordForm']().value.set({
       currentPassword: 'currentPass123',
       newPassword: 'newPass123',
     });
 
-    await component['onSubmit']();
+    await submit(component['passwordForm']);
 
     expect(mockAuthSession.verifyPassword).toHaveBeenCalledWith(
       'currentPass123',
@@ -103,17 +104,19 @@ describe('ChangePasswordDialog', () => {
     expect(mockDialogRef.close).toHaveBeenCalledWith(true);
   });
 
-  it('should not submit when already submitting', async () => {
-    component['isSubmitting'].set(true);
-
-    component['passwordForm'].patchValue({
+  it('should send once when confirmed twice', async () => {
+    mockAuthSession.verifyPassword.mockResolvedValue({ success: false });
+    component['passwordForm']().value.set({
       currentPassword: 'currentPass123',
       newPassword: 'newPass123',
     });
 
-    await component['onSubmit']();
+    await Promise.all([
+      submit(component['passwordForm']),
+      submit(component['passwordForm']),
+    ]);
 
-    expect(mockAuthSession.verifyPassword).not.toHaveBeenCalled();
+    expect(mockAuthSession.verifyPassword).toHaveBeenCalledOnce();
   });
 
   it('should display specific error message when old password is wrong', async () => {
@@ -122,12 +125,12 @@ describe('ChangePasswordDialog', () => {
       error: 'Email ou mot de passe incorrect — réessaie',
     });
 
-    component['passwordForm'].patchValue({
+    component['passwordForm']().value.set({
       currentPassword: 'wrongPassword',
       newPassword: 'newPass123',
     });
 
-    await component['onSubmit']();
+    await submit(component['passwordForm']);
 
     expect(component['errorMessage']()).toBe(
       'Email ou mot de passe incorrect — réessaie',
@@ -136,32 +139,32 @@ describe('ChangePasswordDialog', () => {
   });
 
   it('should show min length error when new password is less than 8 characters', () => {
-    component['passwordForm'].get('newPassword')?.setValue('short');
+    component['passwordForm'].newPassword().value.set('short');
 
-    const errors = component['passwordForm'].get('newPassword')?.errors;
-
-    expect(errors?.['minlength']).toBeTruthy();
+    expect(
+      component['passwordForm'].newPassword().getError('minLength'),
+    ).toBeDefined();
   });
 
   it('should keep submit disabled without the current password', () => {
-    component['passwordForm'].patchValue({
+    component['passwordForm']().value.set({
       currentPassword: '',
       newPassword: 'newPass123',
     });
 
-    expect(component['isFormValid']()).toBe(false);
+    expect(component['passwordForm']().valid()).toBe(false);
   });
 
   it('should close dialog without recovery key modal after successful password change', async () => {
     mockAuthSession.verifyPassword.mockResolvedValue({ success: true });
     mockAuthSession.updatePassword.mockResolvedValue({ success: true });
 
-    component['passwordForm'].patchValue({
+    component['passwordForm']().value.set({
       currentPassword: 'currentPass123',
       newPassword: 'newPass123',
     });
 
-    await component['onSubmit']();
+    await submit(component['passwordForm']);
 
     expect(mockDialogRef.close).toHaveBeenCalledWith(true);
     expect(mockDialogRef.close).toHaveBeenCalledTimes(1);
