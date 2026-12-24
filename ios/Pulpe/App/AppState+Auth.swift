@@ -85,8 +85,8 @@ extension AppState {
     }
 
     /// After Supabase session is valid, route deterministically to setup/entry/app.
-    /// Non-throwing — used by cold-start / bootstrap / flow-state paths that want
-    /// best-effort routing even when post-auth determines the user is unauthenticated.
+    /// Non-throwing, for a caller that wants best-effort routing even when post-auth
+    /// determines the user is unauthenticated.
     func resolvePostAuth(user: UserInfo) async {
         _ = await resolveAndApplyPostAuth(user: user)
     }
@@ -186,25 +186,14 @@ extension AppState {
         }
     }
 
+    /// Capability, already enabled and enrolment in flight are checked by `BiometricManager.enable`.
     func runEnrollmentPipeline(context: AuthCompletionContext, hasActiveModal: Bool) async {
-        enrollmentPolicy.resetForNewTransition()
-        let decision = enrollmentPolicy.shouldAttempt(
-            biometricEnabled: biometric.isEnabled,
-            biometricCapable: biometric.canEnroll(),
-            isAuthenticated: true,
-            sourceEligible: context.allowsAutomaticEnrollment,
-            hasActiveModal: hasActiveModal,
-            context: context.reason
-        )
-        authDebug("AUTH_ENROLL", "decision=\(decision) context=\(context.reason) hasActiveModal=\(hasActiveModal)")
-        guard case .proceed = decision else { return }
-        authDebug(
-            "AUTH_ENROLL",
-            "proceeding bio=\(biometric.isEnabled) capable=\(biometric.canEnroll()) source=\(context.reason)"
-        )
-        enrollmentPolicy.markInFlight(context: context.reason)
-        let enabled = await biometric.enable(source: .automatic, reason: context.reason)
-        enrollmentPolicy.markComplete(context: context.reason, outcome: enabled ? .success : .deniedOrFailed)
+        authDebug("AUTH_ENROLL", "context=\(context.reason) hasActiveModal=\(hasActiveModal)")
+        guard context.allowsAutomaticEnrollment,
+              !enrollmentPolicy.userExplicitlyDisabled,
+              !hasActiveModal
+        else { return }
+        await biometric.enable(source: .automatic, reason: context.reason)
     }
 
     /// Social users who never completed onboarding get redirected.
@@ -354,25 +343,26 @@ extension AppState {
         }
     }
 
-    /// Finish path for a user whose PIN was configured mid-onboarding. Mirrors
-    /// `completePinSetup`'s bootstrap-with-retry, minus the `.needsPinSetup` gate.
-    /// On failure the state shape matches `.vaultCheckFailed`: `showPostAuthError`
-    /// is set and `finishOnboarding` surfaces a local retry banner.
+    /// End of a fresh onboarding, whether the PIN was chosen inside the flow or on the PIN
+    /// screen after it. On failure `authState` does not move: the PIN screen stays in
+    /// `.needsPinSetup`, `finishOnboarding` surfaces a local retry banner, and the pending
+    /// onboarding data is retained for the retry.
     private func bootstrapAndEnterAuthenticated() async {
         var bootstrapped = await onboardingBootstrapper.bootstrapIfNeeded()
         if !bootstrapped {
+            // Retry once on transient failure (pending data is retained).
             bootstrapped = await onboardingBootstrapper.bootstrapIfNeeded()
         }
 
         guard bootstrapped else {
-            authDebug("AUTH_ONBOARDING_DEST", "bootstrap failed after retry")
+            authDebug("AUTH_ONBOARDING_DEST", "bootstrap failed after retry, authState=\(authState)")
             showPostAuthError = true
             return
         }
 
         authDebug("AUTH_ONBOARDING_DEST", "bootstrap done, entering authenticated")
-        // Fresh-onboarding completion via the mid-flow PIN path — arm the one-time
-        // post-onboarding handoff, same contract as `completePinSetup`.
+        // Arm the one-time post-onboarding handoff here only: returning users go through
+        // `completePinEntry` (context `.pinEntry`) and never set this.
         justCompletedOnboarding = true
         await enterAuthenticated(context: .pinSetup)
     }
@@ -382,28 +372,7 @@ extension AppState {
     func completePinSetup() async {
         authDebug("AUTH_PIN_SETUP", "begin authState=\(authState)")
         guard authState == .needsPinSetup else { return }
-
-        var bootstrapped = await onboardingBootstrapper.bootstrapIfNeeded()
-        if !bootstrapped {
-            // Retry once on transient failure (pending data is retained).
-            bootstrapped = await onboardingBootstrapper.bootstrapIfNeeded()
-        }
-
-        guard bootstrapped else {
-            // Both attempts failed — keep the user in `.needsPinSetup` so they can retry,
-            // surface a post-auth error banner, and DO NOT advance to `.authenticated`.
-            // Pending onboarding data is retained for the retry path.
-            authDebug("AUTH_PIN_SETUP", "bootstrap failed after retry, staying in needsPinSetup")
-            showPostAuthError = true
-            return
-        }
-
-        authDebug("AUTH_PIN_SETUP", "bootstrap done, entering authenticated")
-        // Fresh-onboarding completion — arm the one-time post-onboarding handoff.
-        // This path is reached only when a brand-new user sets up their PIN; returning
-        // users go through `completePinEntry` (context `.pinEntry`) and never set this.
-        justCompletedOnboarding = true
-        await enterAuthenticated(context: .pinSetup)
+        await bootstrapAndEnterAuthenticated()
     }
 
     func completePinEntry() async {

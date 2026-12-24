@@ -17,21 +17,9 @@ struct AuthServiceBiometricRefactorTests {
         #expect(PulpeAuthStorage.sessionStorageKey == "sb-\(projectRef)-auth-token")
     }
 
-    @Test("Supabase sessionMissing is terminal only after persisted state is gone")
-    func sessionRefreshPolicy_requiresMissingPersistedSession() {
+    @Test("Supabase sessionMissing is a terminal failure")
+    func sessionRefreshPolicy_sessionMissing_isTerminal() {
         #expect(AuthService.isTerminalSessionFailure(AuthError.sessionMissing))
-        #expect(
-            !AuthService.isConfirmedTerminalSessionFailure(
-                AuthError.sessionMissing,
-                persistedSessionExists: true
-            )
-        )
-        #expect(
-            AuthService.isConfirmedTerminalSessionFailure(
-                AuthError.sessionMissing,
-                persistedSessionExists: false
-            )
-        )
     }
 
     @Test("Transport and server refresh failures preserve the session")

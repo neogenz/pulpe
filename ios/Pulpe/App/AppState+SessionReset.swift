@@ -43,10 +43,10 @@ extension AppState {
             // background timestamp, so consume it here: a leftover date re-locks on the next
             // `.inactive` → `.active` bounce once maintenance lifts and the user has unlocked.
             sessionLifecycleCoordinator.clearBackgroundDate()
-            // `.needsPinEntry` first: the reducer promotes maintenance from `.locked`, never
-            // from `.authenticated`. No await separates the two, so the PIN screen never renders.
+            // `.needsPinEntry` first: maintenance replaces the unlock screens, never the home of an
+            // authenticated user. No await separates the two, so the PIN screen never renders.
             authState = .needsPinEntry
-            send(.maintenanceChecked(isInMaintenance: true))
+            send(.maintenanceDetected)
             return
         }
         // A foreground bounce cancels this run and starts another (AppRuntimeCoordinator):
@@ -109,10 +109,6 @@ extension AppState {
                 )
             }
         }
-    }
-
-    func resetTips() {
-        ProductTips.resetAllTips()
     }
 
     // MARK: - Stale Client Key
@@ -300,7 +296,6 @@ extension AppState {
         case startupRetryAbandoned = "startup_retry_abandoned"
         case accountDeleted = "account_deleted"
         case signupAbandoned = "signup_abandoned"
-        case sessionRefreshFailed = "session_refresh_failed"
 
         var diagnosticOutcome: String { rawValue }
 
@@ -309,8 +304,7 @@ extension AppState {
             case .userLogout, .passwordReset, .startupRetryAbandoned,
                  .accountDeleted, .signupAbandoned:
                 true
-            case .systemLogout, .sessionExpiry, .recoverySessionExpiry,
-                 .backgroundSessionMissing, .sessionRefreshFailed:
+            case .systemLogout, .sessionExpiry, .recoverySessionExpiry, .backgroundSessionMissing:
                 false
             }
         }
@@ -364,7 +358,6 @@ extension AppState {
 
         if scope.clearsUIState {
             recoveryFlowCoordinator.reset()
-            enrollmentPolicy.resetForNewTransition()
         }
         if scope.clearsPostAuthError { showPostAuthError = false }
         if scope.clearsNavigation {

@@ -94,8 +94,8 @@ struct AppStateCharacterizationTests {
         #expect(sut.authState == .authenticated)
         #expect(sut.recoveryFlowState == .idle)
     }
-    @Test("enrollment policy resets on each authenticated transition")
-    func enrollmentPolicy_resetsOnEachTransition() async {
+    @Test("Automatic enrollment is offered again on each authenticated transition")
+    func automaticEnrollment_isOfferedOnEachTransition() async {
         struct DenialError: Error {}
         let spy = CharAuthSpy()
         let sut = makeSUT(
@@ -116,8 +116,7 @@ struct AppStateCharacterizationTests {
         await sut.resolvePostAuth(user: user)
         await sut.completePinEntry()
 
-        // Per-transition policy resets, so enrollment retries
-        #expect(await spy.callCount() == 2, "Enrollment policy must reset on each new transition")
+        #expect(await spy.callCount() == 2, "A refusal must not block the next transition")
     }
     // MARK: - Section 2: Recovery Flow State Machine Characterization
     @Test("acceptRecoveryKeyRepairConsent transitions consentPrompt to presentingKey on success")
@@ -476,29 +475,6 @@ struct AppStateCharacterizationTests {
 
     // MARK: - Section 5: DI Validation (no .shared singletons)
 
-    @Test("checkMaintenanceStatus uses injected maintenanceChecking, not MaintenanceService.shared")
-    func checkMaintenanceStatus_usesInjectedChecker() async {
-        let spy = AtomicFlag()
-        let deps = AppStateDependencies(
-            authService: .shared,
-            clientKeyManager: .shared,
-            keychainManager: KeychainManager.shared,
-            encryptionAPI: .shared,
-            biometricService: .shared,
-            biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
-            maintenanceChecking: {
-                spy.set()
-                return false
-            }
-        )
-        let sut = AppState(dependencies: deps)
-
-        await sut.checkMaintenanceStatus()
-
-        #expect(spy.value == true, "checkMaintenanceStatus must call injected maintenanceChecking closure")
-        #expect(sut.isInMaintenance == false)
-    }
-
     @Test("start routes to network unavailable when maintenance check has URLError")
     func start_networkMaintenanceError_showsNetworkUnavailable() async {
         let sut = makeSUT(
@@ -639,6 +615,7 @@ struct AppStateCharacterizationTests {
         await sut.completePinSetup()
 
         #expect(sut.authState == .authenticated)
+        #expect(sut.justCompletedOnboarding, "The one-time post-onboarding handoff must be armed")
         #expect(templateSpy.value == true, "completePinSetup must use injected createTemplate closure")
         #expect(budgetSpy.value == true, "completePinSetup must use injected createBudget closure")
     }

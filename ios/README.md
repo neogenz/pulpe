@@ -51,5 +51,4 @@ le même commit.
 
 - [Design iOS](DESIGN.md)
 - [Machine d'état d'authentification](docs/auth-state-machine.md)
-- [Extension du flux d'authentification](docs/auth-flow-extension-guide.md)
 - [Configuration](Config/README.md)

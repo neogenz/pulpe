@@ -972,7 +972,7 @@ Avec Apple ou Google, l'inscription est sautée, et le prénom aussi quand le fo
    c. Si biométrique activée → tente `resolveBiometricKey()` (Face ID)
    d. Si Face ID réussit → reprise transparente
    e. Si Face ID échoue/annulé → `authState = .needsPinEntry`
-5. `flowState` retourne `.locked(.backgroundTimeout)` grâce à `lastLockReason` (déterministe, ne dépend pas du flag transitoire `isRestoringSession`)
+5. `lastLockReason` vaut `.backgroundTimeout` (déterministe, ne dépend pas du flag transitoire `isRestoringSession`)
 6. `AppRuntimeCoordinator.handleScenePhaseChange()` orchestre le cycle foreground/background et déclenche `forceRefresh()` sur les stores
 
 **Critères** :
@@ -1177,17 +1177,17 @@ Ce qui est **perdu** :
 **Workflow** : Ouvrir l'app sans connexion réseau
 
 **Détail technique** :
-1. `checkMaintenanceStatus()` est appelé en premier
+1. `StartupCoordinator` vérifie la maintenance en premier
 2. Si `URLError` → `isNetworkUnavailable = true` → `NetworkUnavailableView`
 3. Si erreur serveur → `isInMaintenance = true` → `MaintenanceView`
-4. Si OK → poursuit avec `checkAuthState()`
-5. `StartupCoordinator` enforce un timeout de 30 secondes. Si le startup ne termine pas à temps : `send(.startupTimedOut)` → transition reducer → `NetworkUnavailableView`
+4. Si OK → valide la session, puis `applyStartupResult()` choisit l'écran
+5. `StartupCoordinator` enforce un timeout de 30 secondes. Si le startup ne termine pas à temps : résultat `.timeout` → `isNetworkUnavailable = true` → `NetworkUnavailableView`
 6. Le `currentRunId` (UUID) garantit que les side-effects (stockage clé, biométrie) d'un startup annulé/timeout sont bloqués — seul le dernier `start()` peut écrire
 
 **Critères** :
 - Un écran dédié "Réseau indisponible" est affiché (pas un écran de login)
 - Un bouton "Réessayer" est disponible
-- `retryNetworkCheck()` re-vérifie la maintenance puis l'auth
+- `retryStartup()` re-vérifie la maintenance puis l'auth
 - Si le réseau revient et que la maintenance est OK : l'auth check reprend normalement
 - Aucune donnée locale n'est accessible hors-ligne (API-first)
 - Après timeout (30s), les closures du startup précédent sont invalidées par le `runId` (pas de side-effects fantômes)

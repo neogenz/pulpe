@@ -41,11 +41,6 @@ final class AppFlowEventQueue {
         }
     }
 
-    /// Returns the number of pending events (for testing/debugging).
-    var pendingCount: Int {
-        pendingEvents.count
-    }
-
     // MARK: - Private
 
     private func processQueue() async {

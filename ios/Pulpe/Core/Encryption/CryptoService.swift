@@ -8,7 +8,6 @@ actor CryptoService {
     static let shared = CryptoService()
 
     static let keyLengthBytes = 32
-    static let keyLengthHex = 64
 
     /// Minimum allowed PBKDF2 iterations (security floor)
     static let minIterations = 500_000
@@ -69,16 +68,6 @@ actor CryptoService {
         let hex = dataToHex(Data(derivedKey))
         derivedKey.resetBytes(in: 0..<derivedKey.count)
         return hex
-    }
-
-    // MARK: - Validation
-
-    func isValidClientKeyHex(_ hex: String) -> Bool {
-        guard hex.count == Self.keyLengthHex else { return false }
-        guard hex.range(of: "^[0-9a-fA-F]{64}$", options: .regularExpression) != nil else { return false }
-
-        // Must not be all zeros
-        return hex.contains(where: { $0 != "0" })
     }
 
     // MARK: - Hex Helpers

@@ -52,7 +52,8 @@ actor BackgroundTaskService {
         }
     }
 
-    private func refreshWidgetData() async throws {
+    /// A failed read throws before anything is written, so the widgets keep their last amounts.
+    func refreshWidgetData() async throws {
         // Background refresh requires the SDK-owned Supabase session. The Face ID
         // client-key slot is deliberately unrelated to authentication.
         guard await AuthService.shared.hasPersistedSession() else { return }

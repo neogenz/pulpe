@@ -53,7 +53,7 @@ struct AppStateMaintenanceForegroundTests {
 
         #expect(sut.isInMaintenance)
         #expect(sut.authState != .needsPinEntry)
-        #expect(sut.flowState == .maintenance)
+        #expect(sut.currentRoute == .maintenance)
     }
 
     /// The maintenance resume returns before `handleEnterForeground`, the only other consumer
@@ -84,7 +84,7 @@ struct AppStateMaintenanceForegroundTests {
 
         #expect(resolveCalls == 0, "Under maintenance the unlock never runs, so Face ID never prompts")
         #expect(sut.isInMaintenance)
-        #expect(sut.flowState == .maintenance)
+        #expect(sut.currentRoute == .maintenance)
         #expect(sut.authState != .needsPinEntry)
     }
 

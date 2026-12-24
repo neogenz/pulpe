@@ -99,10 +99,6 @@ actor KeychainManager {
         try getBiometric(key: biometricClientKeyKey)
     }
 
-    func getBiometricClientKey(context: LAContext) throws -> String? {
-        try getBiometric(key: biometricClientKeyKey, context: context)
-    }
-
     func clearBiometricClientKey() {
         delete(key: biometricClientKeyKey)
     }
@@ -198,20 +194,6 @@ actor KeychainManager {
 
     func clearLastUsedEmail() {
         delete(key: lastUsedEmailKey)
-    }
-
-    // MARK: - Generic Value Storage (for Supabase SDK)
-
-    func saveValue(_ value: String, forKey key: String) {
-        save(key: key, value: value)
-    }
-
-    func getValue(forKey key: String) -> String? {
-        get(key: key)
-    }
-
-    func removeValue(forKey key: String) {
-        delete(key: key)
     }
 
     // MARK: - Private Keychain Operations
@@ -338,10 +320,7 @@ actor KeychainManager {
     private func getBiometric(key: String) throws -> String? {
         let context = LAContext()
         context.interactionNotAllowed = false
-        return try getBiometric(key: key, context: context)
-    }
 
-    private func getBiometric(key: String, context: LAContext) throws -> String? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,

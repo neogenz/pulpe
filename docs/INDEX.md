@@ -27,8 +27,7 @@ vivent dans `aidd_docs/tasks/`.
 - [Base de données](../backend-nest/docs/DATABASE.md).
 - [Logging backend](../backend-nest/docs/LOGGING.md).
 - [Cache SWR Angular](../.claude/rules/03-frameworks-and-libraries/angular-cache-swr.md).
-- [Machine d'état d'authentification iOS](../ios/docs/auth-state-machine.md) et
-  [guide d'extension](../ios/docs/auth-flow-extension-guide.md).
+- [Machine d'état d'authentification iOS](../ios/docs/auth-state-machine.md).
 
 ## Sécurité et exploitation
 

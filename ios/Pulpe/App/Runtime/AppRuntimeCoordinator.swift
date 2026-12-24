@@ -25,7 +25,6 @@ final class AppRuntimeCoordinator {
     private let currentMonthStore: CurrentMonthStore
     private let budgetListStore: BudgetListStore
     private let dashboardStore: DashboardStore
-    private let widgetSyncViewModel: WidgetSyncViewModel
     private let onAppOpened: @MainActor () -> Void
     private var foregroundTask: Task<Void, Never>?
     @ObservationIgnored private var hasRequestedVisibleStartup = false
@@ -36,14 +35,12 @@ final class AppRuntimeCoordinator {
         currentMonthStore: CurrentMonthStore,
         budgetListStore: BudgetListStore,
         dashboardStore: DashboardStore,
-        widgetSyncViewModel: WidgetSyncViewModel = WidgetSyncViewModel(),
         onAppOpened: @escaping @MainActor () -> Void = {}
     ) {
         self.appState = appState
         self.currentMonthStore = currentMonthStore
         self.budgetListStore = budgetListStore
         self.dashboardStore = dashboardStore
-        self.widgetSyncViewModel = widgetSyncViewModel
         self.onAppOpened = onAppOpened
     }
 
@@ -131,7 +128,13 @@ final class AppRuntimeCoordinator {
         AnalyticsService.shared.flush()
         appState.handleEnterBackground()
         if appState.authState == .authenticated {
-            Task { await widgetSyncViewModel.syncWidgetData() }
+            Task {
+                do {
+                    try await BackgroundTaskService.shared.refreshWidgetData()
+                } catch {
+                    Logger.sync.error("AppRuntimeCoordinator: widget refresh failed - \(error)")
+                }
+            }
             BackgroundTaskService.shared.scheduleWidgetRefresh()
         }
     }
