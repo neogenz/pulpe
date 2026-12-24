@@ -9,13 +9,11 @@ import { injectSavingsGoalListResource } from '@core/savings-goal/savings-goal-r
 import {
   type BudgetTemplateResponse,
   type SeparatedTemplateLines,
-  type SupportedCurrency,
   type TemplateLine,
   type TemplateLineCreateWithoutTemplateId,
   type TemplateLinesBulkOperations,
   type TemplateLinesBulkOperationsResponse,
   type TemplateLinesPropagationSummary,
-  type TransactionKind,
   BudgetFormulas,
   movementSide,
   separatedAccountIds,
@@ -25,21 +23,11 @@ import { v4 as uuidv4 } from 'uuid';
 // The server gives the real id: a client id here would never match the saved line.
 const TEMP_ID_PREFIX = 'temp-';
 
-export interface TemplateLineFormInput {
-  name: string;
-  amount: number;
-  kind: TransactionKind;
-  tagIds?: string[];
-  savingsGoalId?: string | null;
-  /** Absent with the `net_worth` flag off: the payload then carries no `assetId`. */
-  assetId?: string | null;
-  /** Absent with the `net_worth` flag off on an edit: the line keeps its account. */
-  accountId?: string | null;
-  originalAmount?: number;
-  originalCurrency?: SupportedCurrency;
-  targetCurrency?: SupportedCurrency;
-  exchangeRate?: number;
-}
+/** What the dialog edits: a template line is always monthly and has no description. */
+export type TemplateLineDraft = Omit<
+  TemplateLineCreateWithoutTemplateId,
+  'recurrence' | 'description'
+>;
 
 export interface BudgetTemplateDetailViewModel {
   template: BudgetTemplateResponse['data'];
@@ -137,11 +125,11 @@ export class TemplateDetailsStore {
   }
 
   async createLine(
-    input: TemplateLineFormInput,
+    input: TemplateLineDraft,
     propagateToBudgets: boolean,
   ): Promise<TemplateLinesPropagationSummary | null> {
     const payload = {
-      ...this.#toPayload(input),
+      ...input,
       recurrence: 'fixed',
       description: '',
     } as const;
@@ -158,10 +146,10 @@ export class TemplateDetailsStore {
 
   async updateLine(
     lineId: string,
-    input: TemplateLineFormInput,
+    input: TemplateLineDraft,
     propagateToBudgets: boolean,
   ): Promise<TemplateLinesPropagationSummary | null> {
-    const payload = { id: lineId, ...this.#toPayload(input) };
+    const payload = { id: lineId, ...input };
     const existing = this.allLines().find((line) => line.id === lineId);
     if (existing) {
       this.#place(lineId, {
@@ -301,31 +289,6 @@ export class TemplateDetailsStore {
       templateId: this.#templateId() ?? '',
       createdAt: now,
       updatedAt: now,
-    };
-  }
-
-  #toPayload(input: TemplateLineFormInput) {
-    const { originalAmount, originalCurrency, targetCurrency, exchangeRate } =
-      input;
-    const isConverted =
-      originalAmount != null &&
-      originalCurrency != null &&
-      targetCurrency != null &&
-      exchangeRate != null;
-    return {
-      name: input.name,
-      amount: input.amount,
-      kind: input.kind,
-      tagIds: input.tagIds ?? [],
-      savingsGoalId: input.savingsGoalId ?? null,
-      ...(input.assetId !== undefined && { assetId: input.assetId }),
-      ...(input.accountId !== undefined && { accountId: input.accountId }),
-      ...(isConverted && {
-        originalAmount,
-        originalCurrency,
-        targetCurrency,
-        exchangeRate,
-      }),
     };
   }
 }

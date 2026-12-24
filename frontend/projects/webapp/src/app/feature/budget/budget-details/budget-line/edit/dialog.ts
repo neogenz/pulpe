@@ -9,7 +9,13 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { FormField, form, minLength, required } from '@angular/forms/signals';
+import {
+  FormField,
+  form,
+  maxLength,
+  minLength,
+  required,
+} from '@angular/forms/signals';
 import {
   FEATURE_FLAGS,
   type BudgetLine,
@@ -29,7 +35,7 @@ import {
 } from '@core/currency';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
-import { touchedFieldErrors } from '@core/validators';
+import { requiredText, touchedFieldErrors } from '@core/validators';
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
 import {
@@ -48,7 +54,6 @@ import {
   MovementEffectBlock,
 } from '@app/pattern/movement-effect/movement-effect-block';
 import { BudgetDetailsStore } from '../../store/budget-details-store';
-import { budgetLineUpdateFromFormSchema } from './dialog.schema';
 import { DialogScrollEdges } from '@ui/dialogs/dialog-scroll-edges';
 
 export interface EditBudgetLineDialogData {
@@ -299,8 +304,9 @@ export class EditBudgetLineDialog {
   });
 
   protected readonly editForm = form(this.model, (path) => {
-    required(path.name, { message: 'budget.forecastNameRequired' });
+    requiredText(path.name, { message: 'budget.forecastNameRequired' });
     minLength(path.name, 2, { message: 'budget.forecastNameMinLength' });
+    maxLength(path.name, 100);
     applyAmountValidators(path.money);
     required(path.kind, { message: 'budget.forecastTypeRequired' });
     required(path.recurrence);
@@ -421,24 +427,22 @@ export class EditBudgetLineDialog {
       form: this.editForm,
       money: m.money,
       conversionError: this.conversionError,
-      build: (amount, metadata): BudgetLineUpdate => {
-        const formPart = budgetLineUpdateFromFormSchema.parse({
-          name: m.name,
-          amount,
-          kind: m.kind,
-          recurrence: m.recurrence,
-          tagIds: m.tagIds,
-          savingsGoalId: m.kind === 'saving' ? m.savingsGoalId : null,
-          assetId: this.#isAssetLinkEnabled ? m.assetId : undefined,
-          accountId: this.#isAssetLinkEnabled ? m.accountId : undefined,
-          conversion: metadata,
-        });
-        return {
-          id: this.#data.budgetLine.id,
-          templateLineId: this.#data.budgetLine.templateLineId,
-          ...formPart,
-        };
-      },
+      build: (amount, fx): BudgetLineUpdate => ({
+        id: this.#data.budgetLine.id,
+        templateLineId: this.#data.budgetLine.templateLineId,
+        name: m.name.trim(),
+        amount,
+        kind: m.kind,
+        recurrence: m.recurrence,
+        isManuallyAdjusted: true,
+        tagIds: m.tagIds,
+        savingsGoalId: m.kind === 'saving' ? m.savingsGoalId : null,
+        ...(this.#isAssetLinkEnabled && {
+          assetId: m.assetId,
+          accountId: m.accountId,
+        }),
+        ...fx,
+      }),
       onSuccess: (value) => this.#dialogRef.close(value),
     });
   }

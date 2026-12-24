@@ -27,10 +27,7 @@ import {
 } from '@core/product-tour/product-tour.service';
 import { BaseLoading } from '@ui/loading';
 import { StateCard } from '@ui/state-card/state-card';
-import {
-  transactionCreateFromQuickFormSchema,
-  type TransactionFormData,
-} from './components/add-transaction-form.schema';
+import type { TransactionFormData } from './components/add-transaction-form';
 import { transactionCreateSchema, type Transaction } from 'pulpe-shared';
 import {
   FirstTransactionTracker,
@@ -1117,11 +1114,11 @@ export default class Dashboard {
     if (!budgetId) {
       return this.#transloco.translate('currentMonth.addTransactionNoBudget');
     }
-    const transactionCreate = transactionCreateFromQuickFormSchema.parse({
+    const transactionCreate = {
       ...transaction,
       budgetId,
       transactionDate: formatLocalDate(new Date()),
-    });
+    };
     let added: Transaction;
     try {
       added = await this.store.addTransaction(transactionCreate);

@@ -6,3 +6,4 @@ export {
 } from './recovery-key.validator';
 export { touchedFieldErrors } from './touched-field-errors';
 export { safeFieldTreeRead } from './safe-field-tree';
+export { requiredText } from './required-text';

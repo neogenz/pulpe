@@ -10,23 +10,23 @@ paths:
 
 A method belongs in a feature-level `*-dialog.service.ts` if **AT LEAST ONE** of these is true:
 
-| Condition | Why |
-|-----------|-----|
-| Reused by 2+ components in the feature | DRY for `MatDialog.open` config + result handling |
-| Polymorphic UI: opens `MatDialog` on desktop, `MatBottomSheet` on mobile | Single place to encode the dialog↔sheet decision |
-| Wraps a generic dialog (e.g., `ConfirmationDialog`) with feature-specific transloco copy | Pre-localized convenience method |
-| Wraps a generic dialog with snackbar feedback (e.g., `notifyMutationSuccess`) | Cohesive notification flow |
+| Condition                                                                                | Why                                               |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Reused by 2+ components in the feature                                                   | DRY for `MatDialog.open` config + result handling |
+| Polymorphic UI: opens `MatDialog` on desktop, `MatBottomSheet` on mobile                 | Single place to encode the dialog↔sheet decision  |
+| Wraps a generic dialog (e.g., `ConfirmationDialog`) with feature-specific transloco copy | Pre-localized convenience method                  |
+| Wraps a generic dialog with snackbar feedback (e.g., `notifyMutationSuccess`)            | Cohesive notification flow                        |
 
 If **NONE** apply: open `MatDialog` directly in the consumer with `inject(MatDialog)` — don't add a method.
 
 ## Anti-patterns
 
-| Don't | Why |
-|-------|-----|
-| Method called from a single consumer with no polymorphism, no shared config | Indirection without value — adds to god service |
-| Method that parses Zod / transforms form value into wire DTO | DTO transform belongs in the form's `onSubmit` (form owns its schema) |
-| Method that decides routing or store mutations after dialog closes | Service opens dialogs and returns results — caller decides what to do |
-| Adding `isMobile` flag where the SAME dialog is used regardless of viewport | Service should branch on viewport ONLY when dialog↔sheet differs |
+| Don't                                                                       | Why                                                                   |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Method called from a single consumer with no polymorphism, no shared config | Indirection without value — adds to god service                       |
+| Method that parses Zod / transforms form value into wire DTO                | DTO transform belongs in the form's `onSubmit` (form owns its schema) |
+| Method that decides routing or store mutations after dialog closes          | Service opens dialogs and returns results — caller decides what to do |
+| Adding `isMobile` flag where the SAME dialog is used regardless of viewport | Service should branch on viewport ONLY when dialog↔sheet differs      |
 
 ## Decision tree (new developer)
 
@@ -114,9 +114,9 @@ async confirmDelete(options: ConfirmDeleteOptions): Promise<boolean> {
 
 If 2+ features need the same confirmation flow (e.g., delete confirmation), share the **dialog component** via `ui/dialogs/` (`@ui/dialogs/confirmation-dialog`) and keep the dialog service in each feature. Don't reimplement the dialog per feature. Never put it in `core/` — `boundaries/element-types` forbids `core` → `ui` imports, so a dialog service there could not open the shared component.
 
-## Where DTO parsing lives
+## Where the request is built
 
-DTO parsing (`schema.parse(formValue)`) lives in the form's `onSubmit`, NOT in the dialog service. The form owns its schema (`<form>.schema.ts` co-located). The dialog service is a transparent passthrough — it forwards form output to the caller, optionally adding context (e.g., entity id). See `frontend-form-schemas.md` for the full rule.
+The form builds the shared request type when it submits, NOT the dialog service. The dialog service is a transparent passthrough — it forwards form output to the caller, optionally adding context (e.g., entity id). See `frontend-form-schemas.md` for the full rule.
 
 ## Service registration
 
@@ -126,11 +126,11 @@ Register dialog services in the route configuration, not `@Service()`:
 // feature.routes.ts
 export default [
   {
-    path: '',
+    path: "",
     providers: [BudgetDetailsDialogService],
     children: [
-      { path: '', loadComponent: () => import('./list-page') },
-      { path: ':id', loadComponent: () => import('./detail-page') },
+      { path: "", loadComponent: () => import("./list-page") },
+      { path: ":id", loadComponent: () => import("./detail-page") },
     ],
   },
 ] satisfies Routes;
@@ -141,5 +141,5 @@ See `feature-architecture.md` for full service scoping rules.
 ## Reference
 
 - Existing services: `feature/budget/budget-details/budget-details-dialog.service.ts`, `feature/budget-templates/budget-templates-dialog.service.ts`
-- Schema rule: `.claude/rules/03-frameworks-and-libraries/frontend-form-schemas.md`
+- Form rule: `.claude/rules/03-frameworks-and-libraries/frontend-form-schemas.md`
 - Service registration: `.claude/rules/00-architecture/feature-architecture.md`

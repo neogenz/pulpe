@@ -23,7 +23,6 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { type BudgetLine, type TransactionCreate } from 'pulpe-shared';
 
-import { transactionCreateFromFormSchema } from '../../components/edit-transaction-form';
 import { formatLocalDate } from '@core/date/format-local-date';
 import {
   AmountFormSubmitter,
@@ -34,7 +33,7 @@ import {
 } from '@core/currency';
 import { injectSavingsGoalProgressResource } from '@core/savings-goal/savings-goal-resources';
 import { UserSettingsStore } from '@core/user-settings';
-import { touchedFieldErrors } from '@core/validators';
+import { requiredText, touchedFieldErrors } from '@core/validators';
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
 import { SavingsGoalSourceLine } from '@ui/savings-goal-source/savings-goal-source-line';
@@ -257,7 +256,7 @@ export class CreateAllocatedTransactionForm {
   });
 
   protected readonly transactionForm = form(this.model, (path) => {
-    required(path.name);
+    requiredText(path.name);
     maxLength(path.name, 100);
     applyAmountValidators(path.money);
     required(path.transactionDate);
@@ -295,18 +294,17 @@ export class CreateAllocatedTransactionForm {
       form: this.transactionForm,
       money: m.money,
       conversionError: this.conversionError,
-      build: (amount, metadata) =>
-        transactionCreateFromFormSchema.parse({
-          budgetId: budgetLine.budgetId,
-          budgetLineId: budgetLine.id,
-          name: m.name.trim(),
-          amount,
-          kind: budgetLine.kind,
-          transactionDate: formatLocalDate(m.transactionDate),
-          isChecked: m.isChecked,
-          tagIds: m.tagIds,
-          conversion: metadata ?? null,
-        }),
+      build: (amount, fx): TransactionCreate => ({
+        budgetId: budgetLine.budgetId,
+        budgetLineId: budgetLine.id,
+        name: m.name.trim(),
+        amount,
+        kind: budgetLine.kind,
+        transactionDate: formatLocalDate(m.transactionDate),
+        checkedAt: m.isChecked ? new Date().toISOString() : null,
+        tagIds: m.tagIds,
+        ...fx,
+      }),
       onSuccess: (value) => this.created.emit(value),
     });
   }

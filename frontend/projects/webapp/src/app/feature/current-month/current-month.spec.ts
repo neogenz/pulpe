@@ -21,7 +21,7 @@ import {
 } from 'pulpe-shared';
 import { of, Subject } from 'rxjs';
 import Dashboard, { UNDO_WINDOW_MS } from './current-month';
-import { type TransactionFormData } from './components/add-transaction-form.schema';
+import { type TransactionFormData } from './components/add-transaction-form';
 import type { ReconcileAccountsDialogData } from '@pattern/reconcile-accounts/reconcile-accounts-dialog';
 import { ReconcileAccountsDialogService } from '@pattern/reconcile-accounts/reconcile-accounts-dialog.service';
 import { AddTransactionDialogService } from './services/add-transaction-dialog.service';
@@ -690,9 +690,7 @@ describe('Dashboard (TestBed)', () => {
       name: 'Café',
       amount: 4.5,
       kind: 'expense',
-      tagIds: [],
-      isChecked: true,
-      conversion: null,
+      checkedAt: '2026-06-12T10:00:00.000Z',
     };
 
     it('should show while the account awaits its first entry', async () => {
@@ -1078,14 +1076,11 @@ describe('Dashboard (TestBed)', () => {
         name: 'Test pour claude',
         amount: 108.97,
         kind: 'expense',
-        tagIds: [],
-        isChecked: false,
-        conversion: {
-          originalAmount: 100,
-          originalCurrency: 'CHF',
-          targetCurrency: 'EUR',
-          exchangeRate: 1.0897,
-        },
+        checkedAt: null,
+        originalAmount: 100,
+        originalCurrency: 'CHF',
+        targetCurrency: 'EUR',
+        exchangeRate: 1.0897,
       });
 
       await component['openAddTransaction']();
@@ -1109,9 +1104,7 @@ describe('Dashboard (TestBed)', () => {
         name: 'Courses',
         amount: 50,
         kind: 'expense',
-        tagIds: [],
-        isChecked: false,
-        conversion: null,
+        checkedAt: null,
       });
 
       await component['openAddTransaction']();
@@ -1138,9 +1131,7 @@ describe('Dashboard (TestBed)', () => {
         name: 'Test',
         amount: 10,
         kind: 'expense',
-        tagIds: [],
-        isChecked: false,
-        conversion: null,
+        checkedAt: null,
       });
 
       await component['openAddTransaction']();
@@ -1157,9 +1148,7 @@ describe('Dashboard (TestBed)', () => {
       name: 'Retrait Maison',
       amount: 100,
       kind: 'income',
-      tagIds: [],
-      isChecked: false,
-      conversion: null,
+      checkedAt: null,
     };
 
     // The reason goes back to the sheet, which is still on screen and still
@@ -1238,9 +1227,7 @@ describe('Dashboard (TestBed)', () => {
       name: 'Retrait Maison',
       amount: 100,
       kind: 'income',
-      tagIds: [],
-      isChecked: false,
-      conversion: null,
+      checkedAt: null,
     };
 
     const uncheckedIds = (mockStore: ReturnType<typeof createMockStore>) =>

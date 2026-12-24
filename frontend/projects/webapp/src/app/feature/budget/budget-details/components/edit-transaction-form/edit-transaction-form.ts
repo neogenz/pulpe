@@ -31,7 +31,6 @@ import {
   type TransactionUpdate,
   FEATURE_FLAGS,
 } from 'pulpe-shared';
-import { transactionUpdateFromFormSchema } from './edit-transaction-form.schema';
 import {
   AmountFormSubmitter,
   applyAmountValidators,
@@ -40,7 +39,7 @@ import {
 } from '@core/currency';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
-import { touchedFieldErrors } from '@core/validators';
+import { requiredText, touchedFieldErrors } from '@core/validators';
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
 import {
   injectBaseAmount,
@@ -430,7 +429,7 @@ export class EditTransactionForm {
   }
 
   protected readonly transactionForm = form(this.model, (path) => {
-    required(path.name);
+    requiredText(path.name);
     minLength(path.name, 2);
     maxLength(path.name, 100);
     applyAmountValidators(path.money);
@@ -479,22 +478,20 @@ export class EditTransactionForm {
 
   async onSubmit(): Promise<void> {
     const m = this.model();
-    const { transactionDate, tagIds } = m;
     await this.#submitter.submit({
       form: this.transactionForm,
       money: m.money,
       conversionError: this.conversionError,
-      build: (amount, metadata): TransactionUpdate =>
-        transactionUpdateFromFormSchema.parse({
-          name: m.name,
-          amount,
-          kind: m.kind,
-          transactionDate: formatLocalDate(transactionDate),
-          tagIds,
-          accountId: this.hasAccountField() ? m.accountId : undefined,
-          assetId: this.hasCounterpartField() ? m.assetId : undefined,
-          conversion: metadata,
-        }),
+      build: (amount, fx): TransactionUpdate => ({
+        name: m.name.trim(),
+        amount,
+        kind: m.kind,
+        transactionDate: formatLocalDate(m.transactionDate),
+        tagIds: m.tagIds,
+        ...(this.hasAccountField() && { accountId: m.accountId }),
+        ...(this.hasCounterpartField() && { assetId: m.assetId }),
+        ...fx,
+      }),
       onSuccess: (dto) => this.updateTransaction.emit(dto),
     });
   }

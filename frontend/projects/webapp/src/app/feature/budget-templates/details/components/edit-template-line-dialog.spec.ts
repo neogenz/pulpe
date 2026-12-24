@@ -29,7 +29,7 @@ import {
   EditTemplateLineDialog,
   type EditTemplateLineDialogData,
 } from './edit-template-line-dialog';
-import type { TemplateLineFormInput } from '../services/template-details-store';
+import type { TemplateLineDraft } from '../services/template-details-store';
 
 const DIRECTIONAL_LABELS = {
   expense: 'Payé depuis',
@@ -206,8 +206,7 @@ describe('EditTemplateLineDialog', () => {
       await component.handleSubmit();
 
       expect(dialogRef.close).toHaveBeenCalledOnce();
-      const closeArg = dialogRef.close.mock
-        .calls[0][0] as TemplateLineFormInput;
+      const closeArg = dialogRef.close.mock.calls[0][0] as TemplateLineDraft;
       expect(closeArg.name).toBe('Loyer Updated');
       expect(closeArg.amount).toBe(1600);
       expect(closeArg.kind).toBe('expense');
@@ -610,7 +609,7 @@ describe('EditTemplateLineDialog — account field (PUL-378)', () => {
   };
   const fillAndSubmit = async (
     context: Awaited<ReturnType<typeof open>>,
-  ): Promise<TemplateLineFormInput> => {
+  ): Promise<TemplateLineDraft> => {
     context.component['model'].update((m) => ({
       ...m,
       name: 'Loyer',

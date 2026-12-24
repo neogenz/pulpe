@@ -1,5 +1,11 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { FormField, form, minLength, required } from '@angular/forms/signals';
+import {
+  FormField,
+  form,
+  maxLength,
+  minLength,
+  required,
+} from '@angular/forms/signals';
 import {
   MatDialogRef,
   MAT_DIALOG_DATA,
@@ -15,8 +21,7 @@ import {
   type TemplateLine,
   type TransactionKind,
 } from 'pulpe-shared';
-import { editTemplateLineFromFormSchema } from './edit-template-line-dialog.schema';
-import type { TemplateLineFormInput } from '../services/template-details-store';
+import type { TemplateLineDraft } from '../services/template-details-store';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { FinancialKindDirective } from '@ui/financial-kind';
 import {
@@ -32,7 +37,7 @@ import {
 } from '@core/currency';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
-import { touchedFieldErrors } from '@core/validators';
+import { requiredText, touchedFieldErrors } from '@core/validators';
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
 import { injectKeptCounterpart } from '@core/asset/net-worth';
@@ -233,7 +238,7 @@ interface EditTemplateLineModel {
 })
 export class EditTemplateLineDialog {
   readonly #dialogRef = inject(
-    MatDialogRef<EditTemplateLineDialog, TemplateLineFormInput>,
+    MatDialogRef<EditTemplateLineDialog, TemplateLineDraft>,
   );
   readonly #data = inject<EditTemplateLineDialogData>(MAT_DIALOG_DATA);
   readonly #settings = inject(UserSettingsStore);
@@ -293,8 +298,9 @@ export class EditTemplateLineDialog {
   });
 
   protected readonly addForm = form(this.model, (path) => {
-    required(path.name, { message: 'budget.forecastNameRequired' });
+    requiredText(path.name, { message: 'budget.forecastNameRequired' });
     minLength(path.name, 2, { message: 'budget.forecastNameMinLength' });
+    maxLength(path.name, 100);
     applyAmountValidators(path.money);
     required(path.kind, { message: 'budget.forecastTypeRequired' });
   });
@@ -386,17 +392,18 @@ export class EditTemplateLineDialog {
       form: this.addForm,
       money: m.money,
       conversionError: this.conversionError,
-      build: (amount, metadata): TemplateLineFormInput =>
-        editTemplateLineFromFormSchema.parse({
-          name: m.name,
-          amount,
-          kind: m.kind,
-          tagIds: m.tagIds,
-          savingsGoalId: m.kind === 'saving' ? m.savingsGoalId : null,
-          assetId: this.#isAssetLinkEnabled ? m.assetId : undefined,
-          accountId: this.#isAssetLinkEnabled ? m.accountId : undefined,
-          conversion: metadata,
+      build: (amount, fx): TemplateLineDraft => ({
+        name: m.name.trim(),
+        amount,
+        kind: m.kind,
+        tagIds: m.tagIds,
+        savingsGoalId: m.kind === 'saving' ? m.savingsGoalId : null,
+        ...(this.#isAssetLinkEnabled && {
+          assetId: m.assetId,
+          accountId: m.accountId,
         }),
+        ...fx,
+      }),
       onSuccess: (value) => this.#dialogRef.close(value),
     });
   }

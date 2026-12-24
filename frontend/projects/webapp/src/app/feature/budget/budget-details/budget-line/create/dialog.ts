@@ -5,7 +5,13 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import { FormField, form, minLength, required } from '@angular/forms/signals';
+import {
+  FormField,
+  form,
+  maxLength,
+  minLength,
+  required,
+} from '@angular/forms/signals';
 import {
   MAT_DIALOG_DATA,
   MatDialogModule,
@@ -23,6 +29,8 @@ import {
   accountChoices,
   FEATURE_FLAGS,
   splitTotalPreserving,
+  type BudgetLineCreate,
+  type BudgetLineSpreadCreate,
   type BudgetPeriod,
   type TransactionKind,
   type TransactionRecurrence,
@@ -38,7 +46,7 @@ import {
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
 import { dateFnsLocaleFor } from '@core/locale';
-import { touchedFieldErrors } from '@core/validators';
+import { requiredText, touchedFieldErrors } from '@core/validators';
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
 import {
@@ -65,8 +73,6 @@ import {
   MovementEffectBlock,
 } from '@app/pattern/movement-effect/movement-effect-block';
 import { BudgetDetailsStore } from '../../store/budget-details-store';
-import { budgetLineCreateFromFormSchema } from './dialog.schema';
-import { budgetLineSpreadCreateFromFormSchema } from './spread.schema';
 import {
   defaultSpreadEnd,
   enumerateMonths,
@@ -612,8 +618,9 @@ export class AddBudgetLineDialog {
   });
 
   protected readonly addForm = form(this.model, (path) => {
-    required(path.name, { message: 'budget.forecastNameRequired' });
+    requiredText(path.name, { message: 'budget.forecastNameRequired' });
     minLength(path.name, 2, { message: 'budget.forecastNameMinLength' });
+    maxLength(path.name, 100);
     applyAmountValidators(path.money);
     required(path.kind, { message: 'budget.forecastTypeRequired' });
   });
@@ -958,52 +965,71 @@ export class AddBudgetLineDialog {
 
   async #submitSingle(): Promise<void> {
     const lineDraft = this.model();
+    const isPlannedWithdrawal = this.#isPlannedWithdrawal();
     await this.#submitter.submit({
       form: this.addForm,
       money: lineDraft.money,
       conversionError: this.conversionError,
-      build: (amount, metadata) =>
-        budgetLineCreateFromFormSchema.parse({
-          budgetId: this.#data.budgetId,
-          name: lineDraft.name.trim(),
-          amount,
-          kind: lineDraft.kind,
-          recurrence: lineDraft.recurrence,
-          isChecked: this.#isPlannedWithdrawal() ? false : lineDraft.isChecked,
-          tagIds: lineDraft.tagIds,
-          savingsGoalId:
-            lineDraft.kind === 'saving' ? lineDraft.savingsGoalId : null,
-          sourceSavingsGoalId: this.#isPlannedWithdrawal()
-            ? lineDraft.sourceSavingsGoalId
+      build: (amount, fx): BudgetLineCreate => ({
+        budgetId: this.#data.budgetId,
+        name: lineDraft.name.trim(),
+        amount,
+        kind: lineDraft.kind,
+        recurrence: lineDraft.recurrence,
+        isManuallyAdjusted: true,
+        checkedAt:
+          lineDraft.isChecked && !isPlannedWithdrawal
+            ? new Date().toISOString()
             : null,
-          assetId: this.#isAssetLinkEnabled ? lineDraft.assetId : undefined,
-          accountId: this.#isAssetLinkEnabled ? lineDraft.accountId : undefined,
-          conversion: metadata,
+        tagIds: lineDraft.tagIds,
+        savingsGoalId:
+          lineDraft.kind === 'saving' ? lineDraft.savingsGoalId : null,
+        // The request refuses null here: no source means no key.
+        ...(isPlannedWithdrawal &&
+          lineDraft.sourceSavingsGoalId && {
+            sourceSavingsGoalId: lineDraft.sourceSavingsGoalId,
+          }),
+        ...(this.#isAssetLinkEnabled && {
+          assetId: lineDraft.assetId,
+          accountId: lineDraft.accountId,
         }),
+        ...fx,
+      }),
       onSuccess: (value) => this.#dialogRef.close({ mode: 'single', value }),
     });
   }
 
   async #submitSpread(): Promise<void> {
     const lineDraft = this.model();
+    const { kind } = lineDraft;
+    if (kind === 'income') return;
     await this.#submitter.submit({
       form: this.addForm,
       money: lineDraft.money,
       conversionError: this.conversionError,
-      build: (amount, metadata) =>
-        budgetLineSpreadCreateFromFormSchema.parse({
+      build: (amount, fx): BudgetLineSpreadCreate => {
+        const { originalAmount, ...rate } = fx ?? { originalAmount: undefined };
+        const mode = this.#amountMode();
+        return {
           name: lineDraft.name.trim(),
-          kind: lineDraft.kind,
-          mode: this.#amountMode(),
-          amount,
+          kind,
+          mode,
           months: this.selectedMonths(),
-          conversion: metadata,
-          savingsGoalId:
-            lineDraft.kind === 'saving' ? lineDraft.savingsGoalId : null,
-          assetId: this.#isAssetLinkEnabled ? lineDraft.assetId : undefined,
-          accountId: this.#isAssetLinkEnabled ? lineDraft.accountId : undefined,
           spreadGroupId: this.#spreadGroupId,
-        }),
+          savingsGoalId: kind === 'saving' ? lineDraft.savingsGoalId : null,
+          ...(mode === 'total'
+            ? { totalAmount: amount, totalOriginalAmount: originalAmount }
+            : {
+                perMonthAmount: amount,
+                perMonthOriginalAmount: originalAmount,
+              }),
+          ...(this.#isAssetLinkEnabled && {
+            assetId: lineDraft.assetId,
+            accountId: lineDraft.accountId,
+          }),
+          ...rate,
+        };
+      },
       onSuccess: (value) => this.#dialogRef.close({ mode: 'spread', value }),
     });
   }

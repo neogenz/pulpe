@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { FormField, form } from '@angular/forms/signals';
+import { FormField, form, maxLength } from '@angular/forms/signals';
 import {
   MAT_DIALOG_DATA,
   MatDialogModule,
@@ -28,7 +28,6 @@ import { UserSettingsStore } from '@core/user-settings';
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
 
 import { offsetMonth } from '../create/spread.utils';
-import { budgetLineSavingsWithdrawalFromFormSchema } from './dialog.schema';
 import { Amount, AMOUNT_SLOT } from '@ui/amount/amount';
 
 export interface SavingsWithdrawalDialogData {
@@ -276,6 +275,7 @@ export class SavingsWithdrawalDialog {
 
   protected readonly withdrawalForm = form(this.model, (path) => {
     applyAmountValidators(path.money);
+    maxLength(path.source, 100);
   });
 
   protected readonly step = signal<Step>(
@@ -338,27 +338,22 @@ export class SavingsWithdrawalDialog {
 
   protected async confirm(): Promise<void> {
     const m = this.model();
-    const source = m.source.trim();
     await this.#submitter.submit({
       form: this.withdrawalForm,
       money: m.money,
       conversionError: this.conversionError,
-      build: (amount, metadata) =>
-        budgetLineSavingsWithdrawalFromFormSchema.parse({
-          budgetId: this.#data.budgetId,
-          amount,
-          incomeName:
-            source.length > 0
-              ? source
-              : this.#transloco.translate(
-                  'budget.savingsWithdrawal.defaultSource',
-                ),
-          savingName: this.#transloco.translate(
-            'budget.savingsWithdrawal.savingLineName',
-          ),
-          groupId: this.#groupId,
-          conversion: metadata,
-        }),
+      build: (amount, fx): BudgetLineSavingsWithdrawalCreate => ({
+        budgetId: this.#data.budgetId,
+        amount,
+        incomeName:
+          m.source.trim() ||
+          this.#transloco.translate('budget.savingsWithdrawal.defaultSource'),
+        savingName: this.#transloco.translate(
+          'budget.savingsWithdrawal.savingLineName',
+        ),
+        groupId: this.#groupId,
+        ...fx,
+      }),
       onSuccess: (value) => this.#dialogRef.close(value),
     });
   }

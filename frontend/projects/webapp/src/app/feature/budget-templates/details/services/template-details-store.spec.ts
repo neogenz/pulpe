@@ -11,7 +11,7 @@ import type {
 import {
   TemplateDetailsStore,
   type BudgetTemplateDetailViewModel,
-  type TemplateLineFormInput,
+  type TemplateLineDraft,
 } from './template-details-store';
 import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
@@ -256,7 +256,7 @@ describe('TemplateDetailsStore', () => {
 describe('TemplateDetailsStore line writes', () => {
   const TEMPLATE_ID = 'template-1';
   const SEPARATED_ID = 'chantier';
-  const input: TemplateLineFormInput = {
+  const input: TemplateLineDraft = {
     name: 'Groceries',
     amount: 400,
     kind: 'expense',

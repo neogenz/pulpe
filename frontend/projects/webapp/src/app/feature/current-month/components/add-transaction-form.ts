@@ -7,7 +7,11 @@ import {
   viewChild,
   input,
 } from '@angular/core';
-import { FEATURE_FLAGS, type TransactionKind } from 'pulpe-shared';
+import {
+  FEATURE_FLAGS,
+  type TransactionCreate,
+  type TransactionKind,
+} from 'pulpe-shared';
 import {
   FormField,
   FormRoot,
@@ -47,14 +51,15 @@ import {
 } from '@core/currency';
 import { SavingsGoalPickerField } from '@app/pattern/savings-goal-picker/savings-goal-picker-field';
 import { PostHogService } from '@core/analytics/posthog';
+import { requiredText } from '@core/validators';
 import { UserSettingsStore } from '@core/user-settings';
 import { TransactionLabelPipe } from '@ui/transaction-display';
-import {
-  transactionFormDataSchema,
-  type TransactionFormData,
-} from './add-transaction-form.schema';
 
-export type { TransactionFormData } from './add-transaction-form.schema';
+/** The month in view gives the rest: the budget and the date. */
+export type TransactionFormData = Omit<
+  TransactionCreate,
+  'budgetId' | 'transactionDate'
+>;
 
 interface AddTransactionModel {
   name: string;
@@ -425,20 +430,12 @@ export class AddTransactionForm {
   });
 
   protected readonly transactionForm = form(this.model, (path) => {
-    required(path.name, {
+    requiredText(path.name, {
       message: 'currentMonth.addTransactionDescriptionRequired',
     });
     validate(path.name, ({ value }) => {
-      const name = value();
-      const length = name.trim().length;
-      if (length === 0) {
-        return name.length === 0
-          ? null
-          : {
-              kind: 'required',
-              message: 'currentMonth.addTransactionDescriptionRequired',
-            };
-      }
+      const length = value().trim().length;
+      if (length === 0) return null;
       if (length < 2) {
         return {
           kind: 'minLength',
@@ -487,28 +484,25 @@ export class AddTransactionForm {
 
   async submit(): Promise<void> {
     const m = this.model();
+    const sourceSavingsGoalId = this.sourceSavingsGoalId();
     await this.#submitter.submit({
       form: this.transactionForm,
       money: m.money,
       conversionError: this.conversionError,
-      build: (amount, metadata): TransactionFormData =>
-        transactionFormDataSchema.parse({
-          name: m.name,
-          amount,
-          kind: m.kind,
-          tagIds: m.tagIds,
-          isChecked: m.isChecked,
-          conversion: metadata,
-          sourceSavingsGoalId: this.isFromSavingsGoal()
-            ? this.sourceSavingsGoalId()
-            : null,
-          ...(this.#isAccountEnabled
-            ? {
-                accountId: m.accountId,
-                ...(m.kind !== 'income' ? { assetId: m.assetId } : {}),
-              }
-            : {}),
+      build: (amount, fx): TransactionFormData => ({
+        name: m.name.trim(),
+        amount,
+        kind: m.kind,
+        tagIds: m.tagIds.length ? m.tagIds : undefined,
+        checkedAt: m.isChecked ? new Date().toISOString() : null,
+        // The request refuses null here: no source means no key.
+        ...(sourceSavingsGoalId && { sourceSavingsGoalId }),
+        ...(this.#isAccountEnabled && {
+          accountId: m.accountId,
+          ...(m.kind !== 'income' && { assetId: m.assetId }),
         }),
+        ...fx,
+      }),
       onSuccess: (value) => this.created.emit(value),
     });
   }

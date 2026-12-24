@@ -60,6 +60,7 @@ function createDialog(currency: SupportedCurrency, deficitAmount = 0.3) {
     component: TestBed.createComponent(SavingsWithdrawalDialog)
       .componentInstance,
     close,
+    convertWithMetadata,
   };
 }
 
@@ -83,6 +84,37 @@ describe('SavingsWithdrawalDialog', () => {
       );
     },
   );
+
+  it('sends both names, one group id and the rate it was converted with', async () => {
+    const { component, close, convertWithMetadata } = createDialog('CHF');
+    convertWithMetadata.mockResolvedValue({
+      convertedAmount: 95,
+      metadata: {
+        originalAmount: 100,
+        originalCurrency: 'EUR',
+        targetCurrency: 'CHF',
+        exchangeRate: 0.95,
+      },
+    });
+    component['model'].set({
+      money: { amount: 100, inputCurrency: 'EUR' },
+      source: '  Livret  ',
+    });
+
+    await component['confirm']();
+
+    expect(close).toHaveBeenCalledWith({
+      budgetId: '00000000-0000-4000-8000-000000000123',
+      amount: 95,
+      incomeName: 'Livret',
+      savingName: expect.any(String),
+      groupId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      originalAmount: 100,
+      originalCurrency: 'EUR',
+      targetCurrency: 'CHF',
+      exchangeRate: 0.95,
+    });
+  });
 
   it('masks the amount alone in the deficit button', () => {
     createDialog('CHF');

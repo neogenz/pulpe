@@ -989,6 +989,46 @@ describe('AddBudgetLineDialog', () => {
       expect(dto.exchangeRate).toBe(1.2);
     });
 
+    it.each([
+      ['total', { totalAmount: 180, totalOriginalAmount: 150 }],
+      ['perMonth', { perMonthAmount: 180, perMonthOriginalAmount: 150 }],
+    ] as const)(
+      'should name both amounts of a spread after its mode: %s',
+      async (mode, amounts) => {
+        const { component, dialogRef, converter } = configureDialog({
+          userCurrency: 'CHF',
+        });
+        converter.convertWithMetadata.mockResolvedValue({
+          convertedAmount: 180,
+          metadata: {
+            originalAmount: 150,
+            originalCurrency: 'EUR',
+            targetCurrency: 'CHF',
+            exchangeRate: 1.2,
+          },
+        });
+        component['model'].update((m) => ({
+          ...m,
+          name: 'Assurance',
+          kind: 'expense',
+          money: { amount: 150, inputCurrency: 'EUR' },
+        }));
+        component['setMode']('spread');
+        component['setAmountMode'](mode);
+
+        await component['handleSubmit']();
+
+        const { value } = dialogRef.close.mock.calls[0][0];
+        expect(value).toMatchObject({
+          ...amounts,
+          originalCurrency: 'EUR',
+          targetCurrency: 'CHF',
+          exchangeRate: 1.2,
+        });
+        expect(value).not.toHaveProperty('originalAmount');
+      },
+    );
+
     it('should omit metadata fields from payload when inputCurrency equals userCurrency', async () => {
       const { component, dialogRef, converter } = configureDialog({
         userCurrency: 'CHF',

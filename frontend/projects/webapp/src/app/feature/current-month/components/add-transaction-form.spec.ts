@@ -185,7 +185,7 @@ describe('AddTransactionForm', () => {
           name: 'Courses Migros',
           amount: 45.5,
           kind: 'expense',
-          tagIds: [],
+          tagIds: undefined,
         }),
       );
     });
@@ -319,8 +319,9 @@ describe('AddTransactionForm', () => {
 
       await component.submit();
 
-      expect(createdSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ sourceSavingsGoalId: null }),
+      expect(createdSpy).toHaveBeenCalledOnce();
+      expect(createdSpy.mock.calls[0][0]).not.toHaveProperty(
+        'sourceSavingsGoalId',
       );
     });
   });
@@ -338,7 +339,7 @@ describe('AddTransactionForm', () => {
       await component.submit();
 
       expect(createdSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ isChecked: true }),
+        expect.objectContaining({ checkedAt: expect.any(String) }),
       );
     });
 
@@ -354,7 +355,7 @@ describe('AddTransactionForm', () => {
       await component.submit();
 
       expect(createdSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ isChecked: false }),
+        expect.objectContaining({ checkedAt: null }),
       );
     });
   });
@@ -465,12 +466,10 @@ describe('AddTransactionForm', () => {
       expect(createdSpy).toHaveBeenCalledWith(
         expect.objectContaining({
           amount: 108.97,
-          conversion: {
-            originalAmount: 100,
-            originalCurrency: 'EUR',
-            targetCurrency: 'CHF',
-            exchangeRate: 1.0897,
-          },
+          originalAmount: 100,
+          originalCurrency: 'EUR',
+          targetCurrency: 'CHF',
+          exchangeRate: 1.0897,
         }),
       );
     });

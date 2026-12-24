@@ -65,7 +65,6 @@ import { BudgetTagFilter } from './budget-table/budget-tag-filter';
 import { BudgetDetailsDialogService } from '../budget-details-dialog.service';
 import { type WithdrawalRealizationContext } from '../allocated-transactions/create-dialog/form';
 import { computeBudgetPeriodDateConstraints } from '../allocated-transactions/create-dialog/budget-period-date-constraints';
-import { transactionCreateFromFormSchema } from './edit-transaction-form';
 import { BudgetDetailsStore } from '../store/budget-details-store';
 import {
   computeEnvelopeSnackbarMessage,
@@ -934,19 +933,16 @@ export class BudgetItemsContainer {
       this.#userSettings.payDayOfMonth(),
     );
     const isRealized = await this.#toasts.attempt(() =>
-      this.store.createAllocatedTransaction(
-        transactionCreateFromFormSchema.parse({
-          budgetId: line.budgetId,
-          budgetLineId: line.id,
-          name: line.name,
-          amount,
-          kind: line.kind,
-          transactionDate: formatLocalDate(defaultDate),
-          isChecked: true,
-          tagIds: [],
-          conversion: null,
-        }),
-      ),
+      this.store.createAllocatedTransaction({
+        budgetId: line.budgetId,
+        budgetLineId: line.id,
+        name: line.name,
+        amount,
+        kind: line.kind,
+        transactionDate: formatLocalDate(defaultDate),
+        checkedAt: new Date().toISOString(),
+        tagIds: [],
+      }),
     );
     if (isRealized) return;
     // Solde insuffisant, conflit ou réseau : la boîte préremplie montre le

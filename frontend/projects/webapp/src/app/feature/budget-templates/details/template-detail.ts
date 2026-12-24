@@ -36,7 +36,7 @@ import { BudgetTemplatesStore } from '../services/budget-templates-store';
 import { BudgetTemplatesDialogService } from '../budget-templates-dialog.service';
 import {
   TemplateDetailsStore,
-  type TemplateLineFormInput,
+  type TemplateLineDraft,
 } from './services/template-details-store';
 
 @Component({
@@ -348,11 +348,11 @@ export default class TemplateDetail implements OnInit {
 
   async #openLineDialog(
     data: EditTemplateLineDialogData,
-  ): Promise<TemplateLineFormInput | undefined> {
+  ): Promise<TemplateLineDraft | undefined> {
     const dialogRef = this.#dialog.open<
       EditTemplateLineDialog,
       EditTemplateLineDialogData,
-      TemplateLineFormInput
+      TemplateLineDraft
     >(EditTemplateLineDialog, {
       data,
       width: '600px',

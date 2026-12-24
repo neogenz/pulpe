@@ -124,9 +124,7 @@ function aTransaction(): TransactionFormData {
     name: 'Courses',
     amount: 25,
     kind: 'expense',
-    tagIds: [],
-    isChecked: false,
-    conversion: null,
+    checkedAt: null,
   };
 }
 
