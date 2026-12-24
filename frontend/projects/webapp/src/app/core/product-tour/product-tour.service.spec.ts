@@ -235,13 +235,13 @@ describe('ProductTourService', () => {
       document.body.innerHTML = `
         <div data-tour="financial-overview"></div>
         <div data-tour="budget-table"></div>
-        <button data-testid="add-budget-line-fab"></button>
+        <button data-tour="add-budget-line-fab"></button>
       `;
 
       service.startPageTour('budget-details');
 
       const steps = driverMocks.instance.setSteps.mock.calls[0]![0];
-      expect(steps.at(-1)?.element).toBe('[data-testid="add-budget-line-fab"]');
+      expect(steps.at(-1)?.element).toBe('[data-tour="add-budget-line-fab"]');
     });
 
     it('disables animation when reduced motion is preferred', () => {
@@ -300,7 +300,7 @@ describe('ProductTourService', () => {
       document.body.innerHTML = `
         <div data-tour="financial-overview"></div>
         <div data-tour="budget-table"></div>
-        <button data-testid="add-budget-line-fab"></button>
+        <button data-tour="add-budget-line-fab"></button>
       `;
 
       service.startPageTour('budget-details');

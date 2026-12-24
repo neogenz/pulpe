@@ -2,9 +2,8 @@
  * Driver.js Material Design 3 Theme for Pulpe
  *
  * Customizes Driver.js to match Material Design 3 tokens and Pulpe's design system.
+ * Loaded after driver.css (styles.scss).
  */
-
-@import "driver.js/dist/driver.css";
 
 /* Prevent horizontal scroll when driver is active */
 body.driver-active {
@@ -59,26 +58,8 @@ body.driver-active {
   margin-bottom: 0 !important;
 }
 
-.driver-popover-description ul,
-.driver-popover-description ol {
-  margin-left: 0 !important;
-  padding-left: 20px !important;
-  list-style-position: outside !important;
-}
-
-.driver-popover-description li {
-  margin-bottom: 8px !important;
-  color: var(--mat-sys-on-surface) !important;
-}
-
 .driver-popover-description strong {
   font-weight: 600 !important;
-  color: var(--mat-sys-on-surface) !important;
-}
-
-/* Content boxes in description */
-.driver-popover-description .bg-surface-container {
-  background-color: var(--mat-sys-surface-container) !important;
   color: var(--mat-sys-on-surface) !important;
 }
 
@@ -90,88 +71,42 @@ body.driver-active {
   flex-shrink: 0 !important;
 }
 
-/* Buttons - M3 Filled & Outlined buttons (match Angular Material v20 exactly) */
-
-/* Next/Done button - M3 Filled Button */
+/* Buttons - M3 Filled (next, done) and Text (previous), as Angular Material draws them */
 .driver-popover-next-btn,
-.driver-popover-next-btn::before,
-.driver-popover-next-btn::after {
-  text-shadow: none !important;
+.driver-popover-prev-btn {
+  border: none !important;
+  border-radius: var(--mat-sys-corner-full) !important;
   box-shadow: none !important;
+  min-height: 44px !important;
+  font-family: var(--mat-sys-label-large-font) !important;
+  font-size: var(--mat-sys-label-large-size) !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.1px !important;
+  line-height: 20px !important;
+  text-transform: none !important;
+  text-align: center !important;
+  cursor: pointer !important;
+  position: relative !important;
 }
 
 .driver-popover-next-btn {
   background-color: var(--mat-sys-primary) !important;
   color: var(--mat-sys-on-primary) !important;
-  border: none !important;
-  border-radius: var(--mat-sys-corner-full) !important;
   padding: 10px 24px !important;
-  min-height: 44px !important;
-  font-family: var(--mat-sys-label-large-font) !important;
-  font-size: var(--mat-sys-label-large-size) !important;
-  font-weight: 500 !important;
-  letter-spacing: 0.1px !important;
-  line-height: 20px !important;
-  text-transform: none !important;
-  text-align: center !important;
-  cursor: pointer !important;
   transition: box-shadow var(--pulpe-motion-base) var(--pulpe-ease-standard) !important;
-  position: relative !important;
 }
 
-.driver-popover-next-btn:hover:not(:disabled) {
+.driver-popover-next-btn:hover {
   box-shadow: var(--mat-sys-level1) !important;
   filter: brightness(1.1);
-}
-
-.driver-popover-next-btn:disabled {
-  background-color: color-mix(
-    in srgb,
-    var(--mat-sys-on-surface) 12%,
-    transparent
-  ) !important;
-  color: color-mix(
-    in srgb,
-    var(--mat-sys-on-surface) 38%,
-    transparent
-  ) !important;
-  cursor: default !important;
-  box-shadow: none !important;
-}
-
-/* Remove pseudo-elements that could duplicate text */
-.driver-popover-next-btn::before,
-.driver-popover-next-btn::after {
-  content: none !important;
-  display: none !important;
-}
-
-/* Previous button - M3 Text Button (matches matButton) */
-.driver-popover-prev-btn,
-.driver-popover-prev-btn::before,
-.driver-popover-prev-btn::after {
-  text-shadow: none !important;
-  box-shadow: none !important;
 }
 
 .driver-popover-prev-btn {
   background-color: transparent !important;
   color: var(--mat-sys-primary) !important;
-  border: none !important;
-  border-radius: var(--mat-sys-corner-full) !important;
   padding: 10px 16px !important;
-  min-height: 44px !important;
-  font-family: var(--mat-sys-label-large-font) !important;
-  font-size: var(--mat-sys-label-large-size) !important;
-  font-weight: 500 !important;
-  letter-spacing: 0.1px !important;
-  line-height: 20px !important;
-  text-transform: none !important;
-  text-align: center !important;
-  cursor: pointer !important;
   transition: background-color var(--pulpe-motion-base)
     var(--pulpe-ease-standard) !important;
-  position: relative !important;
 }
 
 .driver-popover-prev-btn:hover:not(:disabled) {
@@ -182,6 +117,7 @@ body.driver-active {
   ) !important;
 }
 
+/* On the first step */
 .driver-popover-prev-btn:disabled {
   color: color-mix(
     in srgb,
@@ -189,41 +125,6 @@ body.driver-active {
     transparent
   ) !important;
   cursor: default !important;
-}
-
-/* Remove pseudo-elements */
-.driver-popover-prev-btn::before,
-.driver-popover-prev-btn::after {
-  content: none !important;
-  display: none !important;
-}
-
-/* Skip button - M3 Text Button (subdued variant) */
-.driver-popover-skip-btn {
-  background-color: transparent !important;
-  color: var(--mat-sys-on-surface-variant) !important;
-  border: none !important;
-  border-radius: var(--mat-sys-corner-full) !important;
-  padding: 10px 16px !important;
-  min-height: 44px !important;
-  font-family: var(--mat-sys-label-large-font) !important;
-  font-size: var(--mat-sys-label-large-size) !important;
-  font-weight: 500 !important;
-  letter-spacing: 0.1px !important;
-  line-height: 20px !important;
-  text-transform: none !important;
-  text-align: center !important;
-  cursor: pointer !important;
-  transition: background-color var(--pulpe-motion-base)
-    var(--pulpe-ease-standard) !important;
-}
-
-.driver-popover-skip-btn:hover {
-  background-color: color-mix(
-    in srgb,
-    var(--mat-sys-on-surface-variant) 8%,
-    transparent
-  ) !important;
 }
 
 /* Close button - positioned in top right corner */
@@ -269,16 +170,7 @@ body.driver-active {
 }
 
 /* Remove popover arrow (it's ugly) */
-.driver-popover-arrow,
-.driver-popover-arrow-side-left,
-.driver-popover-arrow-side-right,
-.driver-popover-arrow-side-top,
-.driver-popover-arrow-side-bottom,
-.driver-popover-arrow-side-over,
-.driver-popover-arrow-side-center,
-.driver-popover-arrow-align-start,
-.driver-popover-arrow-align-center,
-.driver-popover-arrow-align-end {
+.driver-popover-arrow {
   display: none !important;
 }
 
