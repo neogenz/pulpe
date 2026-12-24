@@ -369,14 +369,18 @@ function runStagingDeployments({
       if (error.code !== "ENOENT") throw error;
     }
     // The deployment ids and commits are only logged, the URLs reach the smoke step.
-    const output = Object.fromEntries(
-      [
-        ...(
-          result.stdout + readFileSync(join(directory, "output"), "utf8")
-        ).matchAll(/^(\w+)=(.*)$/gm),
-      ].map(([, key, value]) => [key, value]),
+    const assignments = (text) =>
+      Object.fromEntries(
+        [...text.matchAll(/^(\w+)=(.*)$/gm)].map(([, key, value]) => [
+          key,
+          value,
+        ]),
+      );
+    const output = assignments(result.stdout);
+    const published = assignments(
+      readFileSync(join(directory, "output"), "utf8"),
     );
-    return { ...result, ...shas, output, waited: sleeps.length > 0 };
+    return { ...result, ...shas, output, published, waited: sleeps.length > 0 };
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -451,10 +455,13 @@ test("staging deployments accept a landing build skipped on an unchanged tree", 
   assert.equal(result.waited, false);
   assert.equal(result.output.landing_id, "1");
   assert.equal(result.output.landing_build_sha, result.a);
-  assert.equal(result.output.landing_url, "https://deployment-1.example");
   assert.equal(result.output.frontend_id, "3");
   assert.equal(result.output.frontend_build_sha, result.m);
   assert.equal(result.output.railway_id, "4");
+  assert.deepEqual(result.published, {
+    frontend_url: "https://deployment-3.example",
+    landing_url: "https://deployment-1.example",
+  });
 });
 
 test("staging deployments accept two skipped projects, each on its own build", () => {

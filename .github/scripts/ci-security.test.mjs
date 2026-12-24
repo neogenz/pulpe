@@ -116,6 +116,22 @@ test("release jobs read secrets only inside their protected environment", () => 
         );
 });
 
+test("CI keeps a read-only token, the quality gate and the migration contract", () => {
+  assert.match(workflow, /^permissions:\n  contents: read\n(?! )/m);
+  assert.match(workflow, /^ {8}run: pnpm quality\n/m);
+  assert.match(
+    new Map(jobsOf(workflow)).get("migration-contract"),
+    /^ {8}run: node \.github\/scripts\/check-migration-contract\.cjs "\$BASE_SHA" "\$HEAD_SHA"$/m,
+  );
+});
+
+test("iOS distribution never runs twice at once, whatever the channel", () => {
+  assert.match(
+    iosDistribution,
+    /^concurrency:\n  group: ios-distribution\n  cancel-in-progress: false\n/m,
+  );
+});
+
 test("CI Success waits for every other job and judges each of them", () => {
   const jobs = new Map(jobsOf(workflow));
   const success = jobs.get("ci-success");
