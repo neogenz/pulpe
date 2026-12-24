@@ -1026,8 +1026,7 @@ const budgetLineCreateBaseSchema = z.strictObject({
 /**
  * Un retrait planifié est un revenu ponctuel encore à venir. Chacune de ces
  * gardes ferme un état dans lequel le montant serait compté deux fois ou
- * n'aurait pas de sens comptable — le domaine les rejoue côté serveur, car les
- * outils MCP appellent le cas d'usage sans passer par ce schéma.
+ * n'aurait pas de sens comptable.
  *
  * Le lissage (PUL-17) et « remettre le mois prochain » (PUL-292) n'ont pas
  * besoin de garde ici : leurs clés de groupe appartiennent à leurs endpoints
