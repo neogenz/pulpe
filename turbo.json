@@ -69,11 +69,6 @@
       "outputs": ["*.tsbuildinfo", "out-tsc/**"],
       "inputs": ["**/*.{ts,tsx}", "tsconfig*.json"]
     },
-    "type-check:full": {
-      "dependsOn": ["^build"],
-      "outputs": ["*.tsbuildinfo"],
-      "inputs": ["**/*.{ts,tsx}", "tsconfig*.json"]
-    },
     "typecheck:spec": {
       "dependsOn": ["^build"],
       "outputs": [],
@@ -93,6 +88,12 @@
         "lint",
         "format:check"
       ]
+    },
+    "backend-nest#quality": {
+      "dependsOn": ["^build"]
+    },
+    "pulpe-android#quality": {
+      "dependsOn": ["^build"]
     },
     "quality:fix": {
       "dependsOn": [

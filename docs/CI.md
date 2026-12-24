@@ -53,12 +53,12 @@ every PR.
 
 `classify`, `actionlint` and `migration-contract` run on every PR. Self-edits
 are `ci.yml`, the classifier and its test, and the CI security test. When the
-decision is routed, the workspace runs `build`, unit tests and `lint` with
+decision is routed, the workspace runs `build` and unit tests with
 `turbo --affected` against the PR base; full runs execute everything.
 
 - `workspace` is the single Node unit: one checkout, one frozen pnpm install,
-  then build, unit tests, lint, format, the root quality gate (repository
-  security and vocabulary tests included), `deps:check` (the frontend and
+  then build, unit tests, the root quality gate (types, lint and format of every
+  package, repository security and vocabulary tests), `deps:check` (the frontend and
   Android circularity graphs) and the critical audit as
   separate steps sharing the local Turbo cache, before uploading the build
   artifacts E2E consumes. There is no separate install prewarm job: every job

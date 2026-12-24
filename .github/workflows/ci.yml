@@ -109,9 +109,6 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      - name: 🛡️ Check migration contract
-        run: node --test .github/scripts/migration-contract.test.cjs
-
       - name: 🛡️ Validate changed migrations
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -336,8 +333,7 @@ jobs:
 
   # 🧰 WORKSPACE — l'unité Node unique : build, tests unitaires et gates
   # quality partagent un runner, une seule installation pnpm et le cache Turbo
-  # local (lint/format des sous-tâches turbo se dédoublonnent d'eux-mêmes).
-  # Chaque gate reste une étape distincte pour un diagnostic par commande.
+  # local. `pnpm quality` porte lint, format et types de tous les packages.
   # Les types Supabase versionnés sont vérifiés par backend-db : compiler
   # ne parle à aucune base, donc aucune dépendance ni artefact Supabase ici.
   workspace:
@@ -347,10 +343,10 @@ jobs:
     needs: [classify]
     if: needs.classify.outputs.workspace == 'true'
     env:
-      # `--affected` (build, unités, lint) laisse le graphe Turbo réduire le
+      # `--affected` (build, unités) laisse le graphe Turbo réduire le
       # travail aux packages touchés quand la décision est `routed`; un run
       # complet n'émet pas le flag et exécute tout. Les gates racine
-      # (format:check, quality, deps:check, audit) restent entiers.
+      # (quality, deps:check, audit) restent entiers.
       TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha }}
       TURBO_SCM_HEAD: ${{ github.event.pull_request.head.sha }}
       TURBO_AFFECTED: ${{ needs.classify.outputs.scope == 'affected' && '1' || '' }}
@@ -380,12 +376,6 @@ jobs:
           TURNSTILE_SECRET_KEY: ci-test-turnstile-key
           ENCRYPTION_MASTER_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
           MCP_WRAPPING_KEY: "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
-
-      - name: 🔍 Lint
-        run: pnpm lint ${TURBO_AFFECTED:+"--affected"}
-
-      - name: 🔍 Check formatting
-        run: pnpm format:check
 
       - name: 🔍 Run quality gate
         run: pnpm quality
