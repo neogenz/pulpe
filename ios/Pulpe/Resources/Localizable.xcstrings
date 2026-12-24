@@ -17169,28 +17169,6 @@
         }
       }
     },
-    "Liste complète des éléments rattachés" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vollständige Liste der verknüpften Elemente"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Full list of attached items"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elenco completo degli elementi collegati"
-          }
-        }
-      }
-    },
     "Logement" : {
       "localizations" : {
         "de" : {

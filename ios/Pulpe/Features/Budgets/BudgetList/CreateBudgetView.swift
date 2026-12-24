@@ -11,11 +11,17 @@ struct CreateBudgetView: View {
     @State private var showCreateTemplate = false
     @State private var showsMonthPicker = false
 
-    init(month: Int, year: Int, existingPeriods: Set<BudgetPeriod> = [], onCreate: @escaping (Budget) -> Void) {
+    init(
+        month: Int,
+        year: Int,
+        existingPeriods: Set<BudgetPeriod> = [],
+        templateService: any TemplateServicing = TemplateService.shared,
+        onCreate: @escaping (Budget) -> Void
+    ) {
         self.onCreate = onCreate
-        self._viewModel = State(
-            initialValue: CreateBudgetViewModel(month: month, year: year, existingPeriods: existingPeriods)
-        )
+        self._viewModel = State(initialValue: CreateBudgetViewModel(
+            month: month, year: year, existingPeriods: existingPeriods, templateService: templateService
+        ))
     }
 
     private var currency: SupportedCurrency { userSettingsStore.currency }
@@ -210,6 +216,8 @@ struct CreateBudgetView: View {
 /// One template to start from: its name, « Par défaut · 11 lignes », the disponible it
 /// opens with, and a check on the chosen one.
 struct TemplateChoiceRow: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     let template: BudgetTemplate
     let subtitle: String?
     let balance: Decimal?
@@ -217,31 +225,38 @@ struct TemplateChoiceRow: View {
     let isSelected: Bool
 
     var body: some View {
+        let layout = dynamicTypeSize.rowLayout()
         HStack(spacing: DesignTokens.Spacing.md) {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                Text(template.name)
-                    .font(PulpeTypography.rowTitle)
-                    .foregroundStyle(Color.textPrimary)
-                    .lineLimit(1)
-                if let subtitle {
-                    Text(subtitle)
-                        .font(PulpeTypography.captionRegular)
-                        .foregroundStyle(Color.textSecondary)
-                        .lineLimit(1)
+            layout {
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+                    Text(template.name)
+                        .font(PulpeTypography.rowTitle)
+                        .foregroundStyle(Color.textPrimary)
+                        .lineLimit(dynamicTypeSize.rowLineLimit)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(PulpeTypography.captionRegular)
+                            .foregroundStyle(Color.textSecondary)
+                            .lineLimit(dynamicTypeSize.rowLineLimit)
+                    }
                 }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-            if let balance {
-                VStack(alignment: .trailing, spacing: DesignTokens.Spacing.xxs) {
-                    Text(verbatim: balance.asAmount(for: currency))
-                        .font(PulpeTypography.rowAmount)
-                        .foregroundStyle(balance < 0 ? Color.financialOverBudget : Color.textPrimary)
-                        .lineLimit(1)
-                        .sensitiveAmount()
-                    Text("disponible")
-                        .font(PulpeTypography.captionRegular)
-                        .foregroundStyle(Color.textSecondary)
+                if let balance {
+                    VStack(
+                        alignment: dynamicTypeSize.rowValueAlignment.horizontal,
+                        spacing: DesignTokens.Spacing.xxs
+                    ) {
+                        Text(verbatim: balance.asAmount(for: currency))
+                            .font(PulpeTypography.rowAmount)
+                            .foregroundStyle(balance < 0 ? Color.financialOverBudget : Color.textPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(DesignTokens.TextScale.floor)
+                            .sensitiveAmount()
+                        Text("disponible")
+                            .font(PulpeTypography.captionRegular)
+                            .foregroundStyle(Color.textSecondary)
+                    }
                 }
             }
 

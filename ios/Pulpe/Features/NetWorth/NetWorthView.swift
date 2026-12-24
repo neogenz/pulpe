@@ -9,6 +9,7 @@ struct NetWorthView: View {
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @Environment(FeatureFlagsStore.self) private var featureFlags
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric private var nameMinWidth = DesignTokens.ListRow.nameMinWidth
     @State private var showsArchived = false
     @AppStorage(NetWorthSections.collapsedStorageKey) private var collapsedGroupIds = ""
     @State private var form: FormTarget?
@@ -230,7 +231,7 @@ struct NetWorthView: View {
         }
     }
 
-    /// At accessibility sizes the total goes under the name: beside it, both broke mid-word.
+    /// Where the total would break mid-number beside the name, it goes under it.
     @ViewBuilder
     private func groupTitle(_ group: NetWorthSections.Group, currency: SupportedCurrency) -> some View {
         let name = Text(group.name)
@@ -240,16 +241,21 @@ struct NetWorthView: View {
             .font(PulpeTypography.legendAmount)
             .foregroundStyle(Color.textSecondary)
             .sensitiveAmount()
-        if dynamicTypeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                name
-                total.lineLimit(1).minimumScaleFactor(DesignTokens.TextScale.floor)
-            }
-            Spacer(minLength: DesignTokens.Spacing.none)
-        } else {
+        let nameOverTotal = VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
             name
-            Spacer(minLength: DesignTokens.Spacing.sm)
-            total
+            total.lineLimit(1).minimumScaleFactor(DesignTokens.TextScale.floor)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        if dynamicTypeSize.isAccessibilitySize {
+            nameOverTotal
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: DesignTokens.Spacing.md) {
+                    name.frame(idealWidth: nameMinWidth, maxWidth: .infinity, alignment: .leading)
+                    total.fixedSize()
+                }
+                nameOverTotal
+            }
         }
     }
 

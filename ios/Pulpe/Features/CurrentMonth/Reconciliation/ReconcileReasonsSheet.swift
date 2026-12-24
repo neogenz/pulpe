@@ -238,6 +238,7 @@ struct ReconcileReasonsSheet: View {
                         .font(PulpeTypography.caption.weight(.semibold))
                         .foregroundStyle(Color.textSecondary)
                         .lineLimit(isStacked ? nil : 1)
+                        .minimumScaleFactor(DesignTokens.TextScale.floor)
                         .padding(.horizontal, DesignTokens.Spacing.sm)
                         .padding(.vertical, DesignTokens.Spacing.xxs)
                         .background(Color.surface, in: Capsule())
@@ -248,7 +249,7 @@ struct ReconcileReasonsSheet: View {
                     .monospacedDigit()
                     .foregroundStyle(Color.textPrimary)
                     .lineLimit(1)
-                    .minimumScaleFactor(DesignTokens.TextScale.compact)
+                    .minimumScaleFactor(DesignTokens.TextScale.floor)
                     .sensitiveAmount()
             }
         }

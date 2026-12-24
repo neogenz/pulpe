@@ -170,7 +170,7 @@ struct BudgetLineMixedRow: View {
             .font(PulpeTypography.rowAmount)
             .foregroundStyle(Color.textPrimary)
             .lineLimit(1)
-            .minimumScaleFactor(DesignTokens.TextScale.compact)
+            .minimumScaleFactor(DesignTokens.TextScale.floor)
             .sensitiveAmount()
     }
 

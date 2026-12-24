@@ -151,6 +151,8 @@ struct ForecastSection: View {
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
+        // Six columns have no room for more; the tapped month's figure, above, grows all the way.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .animation(DesignTokens.Animation.smoothEaseInOut, value: selectedID)
         .sensoryFeedback(.selection, trigger: selectedID)
     }
@@ -183,7 +185,7 @@ struct ForecastSection: View {
                     .foregroundStyle(isSelected ? Color.textPrimary : Color.textSecondary)
                     .monospacedDigit()
                     .lineLimit(1)
-                    .minimumScaleFactor(DesignTokens.TextScale.compact)
+                    .minimumScaleFactor(DesignTokens.TextScale.floor)
             }
             .font(PulpeTypography.caption2)
     }

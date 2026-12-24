@@ -82,6 +82,7 @@ struct SavingsGoalTile: View {
                     .font(PulpeTypography.captionRegular)
                     .foregroundStyle(Color.textSecondary)
                     .lineLimit(1)
+                    .minimumScaleFactor(DesignTokens.TextScale.floor)
                     .sensitiveAmount()
             }
         }
@@ -215,6 +216,8 @@ struct NewGoalTile: View {
 
 /// A paused or reached goal (V2 `Objectifs`, « Atteints »): name over its state, then the amount.
 struct SavingsGoalRow: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     let goal: SavingsGoal
     let progress: SavingsGoalProgress?
     let currency: SupportedCurrency
@@ -223,22 +226,26 @@ struct SavingsGoalRow: View {
 
     var body: some View {
         let fact = SavingsGoalRowFact(goal: goal, progress: progress)
+        let layout = dynamicTypeSize.rowLayout()
         HStack(spacing: DesignTokens.Spacing.md) {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                Text(goal.name)
-                    .font(PulpeTypography.rowTitle)
-                    .foregroundStyle(Color.textPrimary)
-                if let chip = fact.chip { FactChip(label: chip) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if let progress {
-                Text(progress.confirmed.asAmount(for: currency))
-                    .font(PulpeTypography.rowAmount)
-                    .foregroundStyle(Color.textPrimary)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .layoutPriority(1)
-                    .sensitiveAmount()
+            layout {
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+                    Text(goal.name)
+                        .font(PulpeTypography.rowTitle)
+                        .foregroundStyle(Color.textPrimary)
+                    if let chip = fact.chip { FactChip(label: chip) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let progress {
+                    Text(progress.confirmed.asAmount(for: currency))
+                        .font(PulpeTypography.rowAmount)
+                        .foregroundStyle(Color.textPrimary)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(DesignTokens.TextScale.floor)
+                        .layoutPriority(1)
+                        .sensitiveAmount()
+                }
             }
             if !isBesideDetail {
                 RowChevron()

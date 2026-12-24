@@ -8,6 +8,7 @@ struct CalculationSheet: View {
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @Environment(BudgetListStore.self) private var budgetListStore
     @Environment(\.amountsHidden) private var amountsHidden
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var isReconciling = false
 
     private var currency: SupportedCurrency { userSettingsStore.currency }
@@ -38,10 +39,13 @@ struct CalculationSheet: View {
                 .padding(.horizontal, DesignTokens.Spacing.xl)
                 .padding(.top, DesignTokens.Spacing.sm)
                 .padding(.bottom, DesignTokens.Spacing.xl)
+                if !dynamicTypeSize.pinsSheetActions { footer }
             }
             .scrollBounceBehavior(.basedOnSize)
             .background(Color.sheetBackground)
-            .safeAreaInset(edge: .bottom, spacing: DesignTokens.Spacing.none) { footer }
+            .safeAreaInset(edge: .bottom, spacing: DesignTokens.Spacing.none) {
+                if dynamicTypeSize.pinsSheetActions { footer }
+            }
             .barTitle("Le calcul")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

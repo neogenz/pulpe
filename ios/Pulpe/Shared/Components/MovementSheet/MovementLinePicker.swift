@@ -22,6 +22,7 @@ struct MovementLinePicker: View {
     let unplannedSubtitle: String
     let onPick: (MovementSheet.LinePick) -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var query = ""
 
     private var otherTitle: String {
@@ -92,9 +93,10 @@ struct MovementLinePicker: View {
         isPlannedList: Bool = false,
         isSeparated: Bool = false
     ) -> some View {
+        let headerLayout = dynamicTypeSize.rowLayout(spacing: DesignTokens.Spacing.xs)
         if !lines.isEmpty {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                HStack(spacing: DesignTokens.Spacing.xs) {
+                headerLayout {
                     Text(title)
                         .font(PulpeTypography.metricLabel)
                         .foregroundStyle(Color.textSecondary)
@@ -117,26 +119,34 @@ struct MovementLinePicker: View {
         let consumption = BudgetFormulas.calculateConsumption(for: line, transactions: transactions)
         let isOver = !isPlannedList && consumption.available < 0
         let isSelected = line.id == selectedLineId
+        let layout = dynamicTypeSize.rowLayout()
         return Button { onPick(.line(line.id)) } label: {
             HStack(spacing: DesignTokens.Spacing.md) {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
-                    Text(line.name)
-                        .font(PulpeTypography.rowTitle)
-                        .foregroundStyle(isSelected ? Color.accentInk : Color.textPrimary)
-                    Text(subtitle(for: line, isPlannedList: isPlannedList))
-                        .font(PulpeTypography.captionRegular)
-                        .foregroundStyle(Color.textSecondary)
-                        .modifier(OptionalSensitive(isActive: !isPlannedList))
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .trailing, spacing: DesignTokens.Spacing.dividerGap) {
-                    Text((isPlannedList ? line.amount : abs(consumption.available)).asAmount(for: currency))
-                        .font(PulpeTypography.rowAmount)
-                        .foregroundStyle(isOver ? Color.financialOverBudget : Color.textPrimary)
-                        .sensitiveAmount()
-                    Text(Self.trailingCaption(available: consumption.available, isPlannedList: isPlannedList))
-                        .font(PulpeTypography.captionRegular)
-                        .foregroundStyle(isOver ? Color.financialOverBudget : Color.textSecondary)
+                layout {
+                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
+                        Text(line.name)
+                            .font(PulpeTypography.rowTitle)
+                            .foregroundStyle(isSelected ? Color.accentInk : Color.textPrimary)
+                        Text(subtitle(for: line, isPlannedList: isPlannedList))
+                            .font(PulpeTypography.captionRegular)
+                            .foregroundStyle(Color.textSecondary)
+                            .modifier(OptionalSensitive(isActive: !isPlannedList))
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(
+                        alignment: dynamicTypeSize.rowValueAlignment.horizontal,
+                        spacing: DesignTokens.Spacing.dividerGap
+                    ) {
+                        Text((isPlannedList ? line.amount : abs(consumption.available)).asAmount(for: currency))
+                            .font(PulpeTypography.rowAmount)
+                            .foregroundStyle(isOver ? Color.financialOverBudget : Color.textPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(DesignTokens.TextScale.floor)
+                            .sensitiveAmount()
+                        Text(Self.trailingCaption(available: consumption.available, isPlannedList: isPlannedList))
+                            .font(PulpeTypography.captionRegular)
+                            .foregroundStyle(isOver ? Color.financialOverBudget : Color.textSecondary)
+                    }
                 }
                 Image(systemName: "checkmark")
                     .font(PulpeTypography.metricMini)

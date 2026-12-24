@@ -21,6 +21,7 @@ struct TransferFormSheet: View {
     @Environment(BudgetListStore.self) private var budgetListStore
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var draft: TransferFormDraft
     @State private var amountText: String
@@ -279,7 +280,8 @@ private extension TransferFormSheet {
             .frame(minHeight: DesignTokens.ListRow.minHeight)
             // Drawn above « Vers », which comes later in the stack and would otherwise cover the button's lower half.
             FormRowDivider()
-                .overlay { swapButton }
+                // In the middle it would sit on a name that takes several lines.
+                .overlay(alignment: dynamicTypeSize.isAccessibilitySize ? .trailing : .center) { swapButton }
                 .zIndex(1)
             AccountPickerField(
                 selection: Binding(get: { draft.toId }, set: { draft.selectTo($0) }),
@@ -315,14 +317,15 @@ private extension TransferFormSheet {
 
     /// An account that cannot change: a creation line's, or the one a deleted account left behind.
     func readOnlyRow(title: String, id: String?) -> some View {
-        HStack {
+        let layout = dynamicTypeSize.rowLayout()
+        return layout {
             Text(title)
                 .font(PulpeTypography.listRowTitle)
                 .foregroundStyle(Color.textPrimary)
-            Spacer(minLength: DesignTokens.Spacing.sm)
             Text(accounts.first { $0.id == id }?.name ?? AppLocale.string("Compte supprimé"))
                 .foregroundStyle(Color.onSurfaceVariant)
-                .lineLimit(1)
+                .lineLimit(dynamicTypeSize.rowLineLimit)
+                .frame(maxWidth: .infinity, alignment: dynamicTypeSize.rowValueAlignment)
         }
         .frame(minHeight: DesignTokens.ListRow.minHeight)
         .accessibilityElement(children: .combine)

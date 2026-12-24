@@ -7,6 +7,7 @@ struct ToastView: View {
     let onUndo: (() -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var offset: CGFloat = DesignTokens.Control.toastTravel
     @State private var opacity: Double = 0
 
@@ -44,23 +45,27 @@ struct ToastView: View {
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: DesignTokens.Spacing.md) {
-            icon
-                .accessibilityHidden(true)
+        // At accessibility sizes « Annuler » goes under the message: beside it, no word of it was left.
+        let layout = dynamicTypeSize.rowLayout()
+        layout {
+            HStack(spacing: DesignTokens.Spacing.md) {
+                icon
+                    .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                Text(toast.message)
-                    .font(PulpeTypography.buttonSecondary)
-                    .foregroundStyle(.primary)
-                    .multilineTextAlignment(.leading)
-                if let detail = toast.detail, !detail.isEmpty {
-                    Text(detail)
-                        .font(PulpeTypography.caption)
-                        .foregroundStyle(Color.onSurfaceVariant)
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+                    Text(toast.message)
+                        .font(PulpeTypography.buttonSecondary)
+                        .foregroundStyle(.primary)
                         .multilineTextAlignment(.leading)
+                    if let detail = toast.detail, !detail.isEmpty {
+                        Text(detail)
+                            .font(PulpeTypography.caption)
+                            .foregroundStyle(Color.onSurfaceVariant)
+                            .multilineTextAlignment(.leading)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
 
             // 16pt entre actions (Practical UI) ; « Annuler » = poids secondaire (lisible sur verre, pas seulement la couleur).
             HStack(spacing: DesignTokens.Spacing.xs) {

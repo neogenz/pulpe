@@ -211,6 +211,8 @@ enum DesignTokens {
         static let formRowHeight: CGFloat = 52
         /// A row « Comparer avec mes comptes » suggests to check: name, origin and amount.
         static let suggestionMinHeight: CGFloat = 64
+        /// What a name keeps beside a figure, scaled with the text; with less, the figure goes under it.
+        static let nameMinWidth: CGFloat = 80
         /// Leading inset of the hairline between two ledger rows: past the disc and its gap,
         /// so the rule starts where the text does.
         static let dividerInset: CGFloat = TapTarget.minimum + Spacing.sm
@@ -407,8 +409,9 @@ enum DesignTokens {
     /// Floors for `minimumScaleFactor` on text that must not wrap or truncate under
     /// Dynamic Type — amounts, units and compact controls that share a row with a sibling.
     enum TextScale {
-        /// Amounts and units held to a single line (hero figure, currency suffix).
-        static let floor: CGFloat = 0.6
+        /// Amounts and units held to a single line (hero figure, currency suffix). Low enough for
+        /// −123'456.78 on a 320pt screen at the largest text size: cut, it reads as another amount.
+        static let floor: CGFloat = 0.3
         /// Short labels that only need to give up a little (compact toggles, chips).
         static let compact: CGFloat = 0.8
     }

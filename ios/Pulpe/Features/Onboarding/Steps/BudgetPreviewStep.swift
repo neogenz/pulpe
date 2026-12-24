@@ -6,6 +6,7 @@ import SwiftUI
 struct BudgetPreviewStep: View {
     @Bindable var state: OnboardingState
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var isRevealed = false
 
     private var emotionState: BudgetFormulas.EmotionState { state.emotionState }
@@ -143,7 +144,7 @@ struct BudgetPreviewStep: View {
                     state.jumpToStepForEdit(fixesCharges ? .charges : .savings)
                 }
                 .secondaryButtonStyle(size: .small)
-                .fixedSize()
+                .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
                 .accessibilityIdentifier("onboardingReviewDeficitButton")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -166,24 +167,30 @@ struct BudgetPreviewStep: View {
         names: [String],
         amount: String
     ) -> some View {
-        Button { state.jumpToStepForEdit(step) } label: {
+        let layout = dynamicTypeSize.rowLayout()
+        return Button { state.jumpToStepForEdit(step) } label: {
             HStack(spacing: DesignTokens.Spacing.md) {
                 RowIcon(systemName: kind.icon, tint: kind.color)
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                    Text(title)
-                        .font(PulpeTypography.rowTitle)
-                        .foregroundStyle(Color.textPrimary)
-                    if let summary = Self.summary(of: names) {
-                        Text(summary)
-                            .font(PulpeTypography.captionRegular)
-                            .foregroundStyle(Color.textSecondary)
-                            .lineLimit(1)
+                layout {
+                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+                        Text(title)
+                            .font(PulpeTypography.rowTitle)
+                            .foregroundStyle(Color.textPrimary)
+                        if let summary = Self.summary(of: names) {
+                            Text(summary)
+                                .font(PulpeTypography.captionRegular)
+                                .foregroundStyle(Color.textSecondary)
+                                .lineLimit(dynamicTypeSize.rowLineLimit)
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(amount)
+                        .font(PulpeTypography.rowAmount)
+                        .foregroundStyle(Color.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(DesignTokens.TextScale.floor)
+                        .layoutPriority(1)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Text(amount)
-                    .font(PulpeTypography.rowAmount)
-                    .foregroundStyle(Color.textPrimary)
                 RowChevron()
             }
             .frame(minHeight: DesignTokens.ListRow.minHeight)

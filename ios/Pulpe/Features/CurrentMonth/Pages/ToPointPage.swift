@@ -9,6 +9,7 @@ struct ToPointPage: View {
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @Environment(ToastManager.self) private var toastManager
     @Environment(\.requestEditMovement) private var requestEditMovement
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// The pointed balance when the page opened: shown struck through once pointing moved it.
     @State private var openingBalance: Decimal?
     /// Ids pointed from this page; their rows stay until it is left.
@@ -60,15 +61,17 @@ struct ToPointPage: View {
         .sheet(isPresented: $isReconciling) { CurrentMonthReconcileSheet() }
     }
 
+    private var headerLayout: AnyLayout { dynamicTypeSize.rowLayout(.firstTextBaseline) }
+
     // MARK: - Balance
 
     private var balanceBlock: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-            HStack(alignment: .firstTextBaseline) {
+            headerLayout {
                 Text("Ton solde pointé")
                     .font(PulpeTypography.labelMedium)
                     .foregroundStyle(Color.textSecondary)
-                Spacer(minLength: DesignTokens.Spacing.sm)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Button { isReconciling = true } label: {
                     HStack(spacing: DesignTokens.Spacing.xxs) {
                         Text("Comparer")
@@ -263,12 +266,13 @@ struct ToPointPage: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                HStack(alignment: .firstTextBaseline) {
+                headerLayout {
                     Text(title)
                         .font(PulpeTypography.sectionTitle)
+                        .keepsWordsWhole(in: title)
                         .foregroundStyle(Color.textPrimary)
                         .accessibilityAddTraits(.isHeader)
-                    Spacer(minLength: DesignTokens.Spacing.sm)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Text(trailing)
                         .font(PulpeTypography.captionRegular)
                         .foregroundStyle(Color.textSecondary)

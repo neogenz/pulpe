@@ -1,5 +1,24 @@
 import SwiftUI
 
+extension DynamicTypeSize {
+    /// A name then its amount, side by side; the amount under the name at accessibility sizes, where
+    /// the column it leaves breaks « Report de novembre » letter by letter.
+    func rowLayout(
+        _ alignment: VerticalAlignment = .center, spacing: CGFloat = DesignTokens.Spacing.md
+    ) -> AnyLayout {
+        isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.xs))
+            : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
+    }
+
+    /// For a short label and a value that can be long (« Vers », then an account's name): the value then
+    /// fills the row. With the label filling it instead, the value never gets more than half.
+    var rowValueAlignment: Alignment { isAccessibilitySize ? .leading : .trailing }
+
+    /// One line for a row's name, every line it needs at accessibility sizes.
+    var rowLineLimit: Int? { isAccessibilitySize ? nil : 1 }
+}
+
 /// The V2 ledger row (`row`): optional leading slot (usually a `PointCircle`), a 16pt
 /// semibold title with one 13pt `ink2` fact under it, a trailing amount or slot, and a chevron
 /// when the row opens something. At least 60pt tall. No category icon, and a pointed row keeps
@@ -32,13 +51,8 @@ struct PulpeListRow<Leading: View, Trailing: View>: View {
     }
 
     var body: some View {
-        // At accessibility sizes one line left « Pas encore pointé dans ton budget » at « Pas e… »,
-        // and the amount beside the name cut both: it takes a line of its own.
-        let stacks = dynamicTypeSize.isAccessibilitySize
-        let layout = stacks
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.xs))
-            : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.md))
-        return HStack(spacing: DesignTokens.Spacing.md) {
+        let layout = dynamicTypeSize.rowLayout()
+        HStack(spacing: DesignTokens.Spacing.md) {
             leading
 
             layout {
@@ -46,13 +60,13 @@ struct PulpeListRow<Leading: View, Trailing: View>: View {
                     Text(title)
                         .font(PulpeTypography.rowTitle)
                         .foregroundStyle(Color.textPrimary)
-                        .lineLimit(stacks ? nil : 1)
+                        .lineLimit(dynamicTypeSize.rowLineLimit)
                         .truncationMode(.tail)
                     if let subtitle {
                         Text(subtitle)
                             .font(PulpeTypography.captionRegular)
                             .foregroundStyle(subtitleTint)
-                            .lineLimit(stacks ? nil : 1)
+                            .lineLimit(dynamicTypeSize.rowLineLimit)
                             .truncationMode(.tail)
                     }
                 }
@@ -62,6 +76,7 @@ struct PulpeListRow<Leading: View, Trailing: View>: View {
                     .font(PulpeTypography.rowAmount)
                     .foregroundStyle(Color.textPrimary)
                     .lineLimit(1)
+                    .minimumScaleFactor(DesignTokens.TextScale.floor)
             }
 
             if showsChevron {

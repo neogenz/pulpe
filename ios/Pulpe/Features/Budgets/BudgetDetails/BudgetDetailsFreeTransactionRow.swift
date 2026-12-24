@@ -16,6 +16,7 @@ struct BudgetDetailsFreeTransactionRow: View {
 
     @Environment(\.amountsHidden) private var amountsHidden
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var pointCompletionGate = PointCompletionGate()
 
@@ -34,6 +35,7 @@ struct BudgetDetailsFreeTransactionRow: View {
     }
 
     var body: some View {
+        let layout = dynamicTypeSize.rowLayout()
         Button(action: onTap) {
             HStack(spacing: DesignTokens.Spacing.md) {
                 PointCircle(
@@ -44,11 +46,10 @@ struct BudgetDetailsFreeTransactionRow: View {
                 )
                 .padding(.horizontal, -DesignTokens.Checkbox.touchOverhang)
 
-                centerColumn
-
-                Spacer(minLength: DesignTokens.Spacing.sm)
-
-                amountColumn
+                layout {
+                    centerColumn
+                    amountColumn
+                }
             }
             .padding(.vertical, DesignTokens.Spacing.md)
             .frame(maxWidth: .infinity, minHeight: DesignTokens.ListRow.minHeight, alignment: .leading)
@@ -85,14 +86,14 @@ struct BudgetDetailsFreeTransactionRow: View {
             Text(transaction.name)
                 .font(PulpeTypography.rowTitle)
                 .foregroundStyle(Color.textPrimary)
-                .lineLimit(1)
+                .lineLimit(dynamicTypeSize.rowLineLimit)
                 .truncationMode(.tail)
 
             HStack(spacing: DesignTokens.Spacing.xs) {
                 Text(Self.subtitle(for: transaction.transactionDate, kind: kind))
                     .font(PulpeTypography.captionRegular)
                     .foregroundStyle(Color.textSecondary)
-                    .lineLimit(1)
+                    .lineLimit(dynamicTypeSize.rowLineLimit)
 
                 // Where an income drawn from a savings goal came from (PUL-329) —
                 // the same metadata line as the date and the tag count.
@@ -113,6 +114,7 @@ struct BudgetDetailsFreeTransactionRow: View {
             .font(PulpeTypography.rowAmount)
             .foregroundStyle(Color.textPrimary)
             .lineLimit(1)
+            .minimumScaleFactor(DesignTokens.TextScale.floor)
             .sensitiveAmount()
             .layoutPriority(1)
     }

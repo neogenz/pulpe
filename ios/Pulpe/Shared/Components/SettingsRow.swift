@@ -29,6 +29,7 @@ struct SettingsRow: View {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
                 Text(title)
                     .font(PulpeTypography.rowTitle)
+                    .keepsWordsWhole(in: title)
                     .foregroundStyle(Color.textPrimary)
                 if let subtitle {
                     Text(subtitle)

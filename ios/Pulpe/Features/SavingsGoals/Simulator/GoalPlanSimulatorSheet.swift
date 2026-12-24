@@ -180,7 +180,9 @@ struct GoalPlanSimulatorSheet: View {
                 .font(viewModel.hasVariableMonthlyAmounts ? PulpeTypography.title3 : PulpeTypography.bigAmount)
                 .keyboardType(.decimalPad)
                 .monospacedDigit()
-                .fixedSize()
+                // At the largest text sizes the label is wider than the screen: it shrinks, nothing follows it.
+                .minimumScaleFactor(viewModel.hasVariableMonthlyAmounts ? DesignTokens.TextScale.floor : 1)
+                .fixedSize(horizontal: !viewModel.hasVariableMonthlyAmounts, vertical: true)
                 .frame(minHeight: DesignTokens.TapTarget.minimum)
                 .accessibilityLabel("Montant mensuel")
                 .sensitiveAmount()

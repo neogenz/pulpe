@@ -9,6 +9,7 @@ struct RealizedBalanceSheet: View {
     var period: BudgetPeriod?
     /// « Comparer avec mes comptes »: the pointed balance is what the bank should show.
     var onReconcile: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(DashboardStore.self) private var dashboardStore
     @Environment(UserSettingsStore.self) private var userSettingsStore
 
@@ -32,15 +33,11 @@ struct RealizedBalanceSheet: View {
                 .padding(.horizontal, DesignTokens.Spacing.xl)
                 .padding(.top, DesignTokens.Spacing.sm)
                 .padding(.bottom, DesignTokens.Spacing.xl)
+                if !dynamicTypeSize.pinsSheetActions { footer }
             }
             .background(Color.sheetBackground)
             .safeAreaInset(edge: .bottom, spacing: DesignTokens.Spacing.none) {
-                if let onReconcile {
-                    Button(AppLocale.string("Comparer avec mes comptes"), action: onReconcile)
-                        .secondaryButtonStyle()
-                        .accessibilityIdentifier("reconcileAccountsButton")
-                        .sheetFooter()
-                }
+                if dynamicTypeSize.pinsSheetActions { footer }
             }
             .barTitle("Suivi du budget")
             .toolbar {
@@ -56,6 +53,16 @@ struct RealizedBalanceSheet: View {
         }
     }
 
+    @ViewBuilder
+    private var footer: some View {
+        if let onReconcile {
+            Button(AppLocale.string("Comparer avec mes comptes"), action: onReconcile)
+                .secondaryButtonStyle()
+                .accessibilityIdentifier("reconcileAccountsButton")
+                .sheetFooter()
+        }
+    }
+
     /// "Les prochains mois" start at the month read here. A past month has none ahead.
     private var forecastStart: BudgetPeriod? {
         let current = BudgetPeriodCalculator.periodForDate(Date(), payDayOfMonth: userSettingsStore.payDayOfMonth)
@@ -68,6 +75,7 @@ struct RealizedBalanceSheet: View {
 
 /// Everything above the coming months.
 struct RealizedBalanceFigures: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let metrics: BudgetFormulas.Metrics
     let realizedMetrics: BudgetFormulas.RealizedMetrics
     let currency: SupportedCurrency
@@ -178,15 +186,16 @@ struct RealizedBalanceFigures: View {
         amount: Decimal,
         @ViewBuilder details: () -> some View
     ) -> some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
-            HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.md) {
+        let layout = dynamicTypeSize.rowLayout(.firstTextBaseline)
+        return VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
+            layout {
                 Text(title)
                     .font(PulpeTypography.rowTitle)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text(amount.asAmount(for: currency))
                     .font(PulpeTypography.rowAmount)
                     .lineLimit(1)
-                    .minimumScaleFactor(DesignTokens.TextScale.compact)
+                    .minimumScaleFactor(DesignTokens.TextScale.floor)
                     .layoutPriority(1)
                     .contentTransition(.numericText())
                     .sensitiveAmount()

@@ -86,7 +86,7 @@ struct AvailableSplit: View {
                     HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.md) {
                         engagedLabel
                         Spacer(minLength: DesignTokens.Spacing.none)
-                        figures(stacked: false)
+                        figures(stacked: false).fixedSize()
                     }
                     stackedLegend
                 }
@@ -124,9 +124,12 @@ struct AvailableSplit: View {
     private func figure(_ label: String, _ amount: Decimal) -> some View {
         HStack(spacing: DesignTokens.Spacing.xs) {
             Text(verbatim: label)
+                .fixedSize()
             Text(verbatim: amount.asAmount(for: currency))
                 .font(PulpeTypography.legendAmount)
                 .foregroundStyle(Color.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(DesignTokens.TextScale.floor)
                 .sensitiveAmount()
         }
         .accessibilityElement(children: .combine)

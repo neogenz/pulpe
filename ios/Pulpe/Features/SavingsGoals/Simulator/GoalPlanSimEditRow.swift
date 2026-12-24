@@ -15,6 +15,7 @@ struct GoalPlanSimEditRow: View {
     @Binding var amount: Decimal
 
     @FocusState private var isFocused: Bool
+    @ScaledMetric(relativeTo: .title3) private var amountWidth: CGFloat = 104
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -22,7 +23,7 @@ struct GoalPlanSimEditRow: View {
                 monthDescription
                     .fixedSize(horizontal: true, vertical: false)
                 Spacer(minLength: DesignTokens.Spacing.sm)
-                amountEditor(width: 104)
+                amountEditor(width: amountWidth)
             }
 
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
@@ -58,6 +59,7 @@ struct GoalPlanSimEditRow: View {
                 .multilineTextAlignment(.trailing)
                 .font(PulpeTypography.amountCard)
                 .monospacedDigit()
+                .minimumScaleFactor(width == nil ? DesignTokens.TextScale.floor : 1)
                 .tint(Color.pulpePrimary)
                 .focused($isFocused)
                 .frame(width: width)

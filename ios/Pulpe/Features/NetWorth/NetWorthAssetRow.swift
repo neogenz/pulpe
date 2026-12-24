@@ -79,6 +79,7 @@ struct NetWorthAssetRow: View {
     /// The element new movements start on (PUL-378).
     var isDefault = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric private var nameMinWidth = DesignTokens.ListRow.nameMinWidth
 
     var body: some View {
         HStack(alignment: .top, spacing: DesignTokens.Spacing.xs) {
@@ -113,25 +114,28 @@ struct NetWorthAssetRow: View {
     private var content: some View {
         // The caption runs under the whole row: beside the amount, it would wrap.
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-            // At accessibility sizes the amount goes under the name: beside it, it broke mid-number.
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                    name
-                    amounts(alignment: .leading)
-                }
-            } else {
-                HStack(alignment: .top, spacing: DesignTokens.Spacing.md) {
-                    name
-                    Spacer(minLength: DesignTokens.Spacing.sm)
-                    amounts(alignment: .trailing)
+            // Where the amount would break mid-number beside the name, it goes under it.
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    nameOverAmounts
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .top, spacing: DesignTokens.Spacing.md) {
+                            name.frame(idealWidth: nameMinWidth, maxWidth: .infinity, alignment: .leading)
+                            amounts(alignment: .trailing).fixedSize()
+                        }
+                        nameOverAmounts
+                    }
                 }
             }
+            // Without it, the amounts take the name's second line.
+            .fixedSize(horizontal: false, vertical: true)
             Text(asset.metaLine(categoryName: categoryName))
                 .font(PulpeTypography.captionRegular)
                 .foregroundStyle(Color.textSecondary)
                 .sensitiveAmount(asset.movedSinceEntry != nil)
             if isDefault || !asset.badges.isEmpty {
-                HStack(spacing: DesignTokens.Spacing.xs) {
+                ChipFlowLayout(spacing: DesignTokens.Spacing.xs) {
                     if isDefault { defaultBadge }
                     ForEach(asset.badges, id: \.self) { badge(for: $0) }
                 }
@@ -180,6 +184,15 @@ struct NetWorthAssetRow: View {
             .plainPressedButtonStyle()
             .accessibilityLabel(AppLocale.string("Compte par défaut, changer"))
             .accessibilityIdentifier("netWorthDefaultBadge")
+    }
+
+    private var nameOverAmounts: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            name
+            amounts(alignment: .leading)
+                .lineLimit(1)
+                .minimumScaleFactor(DesignTokens.TextScale.floor)
+        }
     }
 
     private var name: some View {

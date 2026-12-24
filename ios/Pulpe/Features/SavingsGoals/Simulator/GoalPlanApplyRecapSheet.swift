@@ -30,6 +30,7 @@ struct GoalPlanApplyRecapSheet: View {
     let onConfirm: (GoalPlanWithdrawalDestinations) async -> Bool
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(UserSettingsStore.self) var userSettingsStore
     @State private var isConfirming = false
     @Environment(BudgetListStore.self) var budgetListStore: BudgetListStore?
@@ -188,6 +189,7 @@ struct GoalPlanApplyRecapSheet: View {
                     impactCard
                 }
                 .padding(DesignTokens.Spacing.lg)
+                if !dynamicTypeSize.pinsSheetActions { confirmFooter }
             }
             .scrollContentBackground(.hidden)
             .background(Color.sheetBackground)
@@ -204,7 +206,7 @@ struct GoalPlanApplyRecapSheet: View {
                     }
                 }
             }
-            .safeAreaInset(edge: .bottom) { confirmFooter }
+            .safeAreaInset(edge: .bottom) { if dynamicTypeSize.pinsSheetActions { confirmFooter } }
         }
         .standardSheetPresentation(detents: [.large])
         .task { templateBalance = await GoalMonthAvailability.loadTemplateBalance() }

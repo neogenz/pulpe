@@ -80,9 +80,10 @@ extension TemplateDetailsView {
 
     /// A separated account's lines: edited like the others, never counted in the totals above.
     private func separatedSection(_ section: SeparatedTemplateLines) -> some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+        let headerLayout = dynamicTypeSize.rowLayout(.firstTextBaseline, spacing: DesignTokens.Spacing.sm)
+        return VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
+                headerLayout {
                     Text(section.accountName)
                         .font(PulpeTypography.sectionTitle)
                         .foregroundStyle(Color.textPrimary)

@@ -11,6 +11,7 @@ struct TemplateLineRow: View {
 
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @Environment(SavingsGoalStore.self) private var savingsGoalStore
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     static func goalName(for goalId: String?, in goals: [SavingsGoal]) -> String? {
         guard let goalId else { return nil }
@@ -32,40 +33,20 @@ struct TemplateLineRow: View {
     }
 
     var body: some View {
+        let layout = dynamicTypeSize.rowLayout()
         Button(action: onEdit) {
             HStack(spacing: DesignTokens.Spacing.md) {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
-                    Text(line.name)
-                        .font(PulpeTypography.rowTitle)
+                layout {
+                    nameColumn
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                    Text(amountText)
+                        .font(PulpeTypography.rowAmount)
                         .foregroundStyle(Color.textPrimary)
                         .lineLimit(1)
-
-                    let tagNames = TagChips.names(for: line.tagIds, namesById: tagNamesById)
-                    if subtitle != nil || !tagNames.isEmpty {
-                        HStack(spacing: DesignTokens.Spacing.xs) {
-                            if let subtitle {
-                                Text(subtitle)
-                                    .font(PulpeTypography.captionRegular)
-                                    .foregroundStyle(Color.textSecondary)
-                                    .lineLimit(1)
-                                    .ifLet(goalName) { view, _ in
-                                        view.accessibilityIdentifier("templateLineGoalChip-\(line.id)")
-                                    }
-                            }
-                            if !tagNames.isEmpty {
-                                TagChips(names: tagNames, presentation: .count, followsText: true)
-                            }
-                        }
-                    }
+                        .minimumScaleFactor(DesignTokens.TextScale.floor)
+                        .sensitiveAmount()
                 }
-
-                Spacer(minLength: DesignTokens.Spacing.sm)
-
-                Text(amountText)
-                    .font(PulpeTypography.rowAmount)
-                    .foregroundStyle(Color.textPrimary)
-                    .lineLimit(1)
-                    .sensitiveAmount()
 
                 RowChevron()
             }
@@ -75,5 +56,32 @@ struct TemplateLineRow: View {
         }
         .plainPressedButtonStyle()
         .accessibilityHint("Touche pour modifier")
+    }
+
+    private var nameColumn: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
+            Text(line.name)
+                .font(PulpeTypography.rowTitle)
+                .foregroundStyle(Color.textPrimary)
+                .lineLimit(dynamicTypeSize.rowLineLimit)
+
+            let tagNames = TagChips.names(for: line.tagIds, namesById: tagNamesById)
+            if subtitle != nil || !tagNames.isEmpty {
+                HStack(spacing: DesignTokens.Spacing.xs) {
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(PulpeTypography.captionRegular)
+                            .foregroundStyle(Color.textSecondary)
+                            .lineLimit(dynamicTypeSize.rowLineLimit)
+                            .ifLet(goalName) { view, _ in
+                                view.accessibilityIdentifier("templateLineGoalChip-\(line.id)")
+                            }
+                    }
+                    if !tagNames.isEmpty {
+                        TagChips(names: tagNames, presentation: .count, followsText: true)
+                    }
+                }
+            }
+        }
     }
 }

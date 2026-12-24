@@ -73,6 +73,8 @@ struct PayDayPickerSheet: View {
                 dayCell(day)
             }
         }
+        // Two digits outgrow their 44pt circle past this size, and « 28 » turned into « … ».
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     private func dayCell(_ day: Int) -> some View {

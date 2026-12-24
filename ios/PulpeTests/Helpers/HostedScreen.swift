@@ -50,6 +50,23 @@ final class HostedScreen {
         field.becomeFirstResponder()
     }
 
+    /// What scrolls on the screen, except a field, which scrolls its own text.
+    var scrollViews: [UIScrollView] {
+        func scrollViews(in view: UIView) -> [UIScrollView] {
+            guard !(view is UITextField) else { return [] }
+            return ((view as? UIScrollView).map { [$0] } ?? []) + view.subviews.flatMap(scrollViews)
+        }
+        return scrollViews(in: window)
+    }
+
+    /// The width the pages take: over the window's own, their sides are cut.
+    var widestPage: CGFloat {
+        scrollViews.map { page in
+            let scrollsSideways = page.contentSize.height <= page.bounds.height
+            return scrollsSideways ? page.frame.width : max(page.frame.width, page.contentSize.width)
+        }.max() ?? 0
+    }
+
     /// Runs what the first list on screen does when it is pulled down.
     func pullToRefresh() throws {
         func control(in view: UIView) -> UIRefreshControl? {

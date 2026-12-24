@@ -12,6 +12,7 @@ struct EditBudgetLineSheet: View {
     let onUpdate: (BudgetLine) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(ToastManager.self) private var toastManager
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @Environment(FeatureFlagsStore.self) private var featureFlags
@@ -358,14 +359,17 @@ struct EditBudgetLineSheet: View {
 extension EditBudgetLineSheet {
     /// The frequency belongs to the model: shown, locked.
     private var frequencyRow: some View {
-        HStack(spacing: DesignTokens.Spacing.sm) {
-            Text("Fréquence")
-                .font(PulpeTypography.body)
-                .foregroundStyle(Color.textPrimary)
-            Spacer()
-            Text(budgetLine.recurrence.label)
-                .font(PulpeTypography.body)
-                .foregroundStyle(Color.textSecondary)
+        let layout = dynamicTypeSize.rowLayout()
+        return HStack(spacing: DesignTokens.Spacing.sm) {
+            layout {
+                Text("Fréquence")
+                    .font(PulpeTypography.body)
+                    .foregroundStyle(Color.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(budgetLine.recurrence.label)
+                    .font(PulpeTypography.body)
+                    .foregroundStyle(Color.textSecondary)
+            }
             Image(systemName: "lock")
                 .font(PulpeTypography.metricMini)
                 .foregroundStyle(Color.textSecondary)

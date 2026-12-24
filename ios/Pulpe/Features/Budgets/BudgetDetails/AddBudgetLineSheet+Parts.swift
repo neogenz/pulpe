@@ -66,17 +66,20 @@ extension AddBudgetLineSheet {
     private var spreadStepper: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
             FormCard {
-                HStack {
+                let layout = dynamicTypeSize.rowLayout()
+                layout {
                     Text("Sur combien de mois")
                         .font(PulpeTypography.rowTitleRegular)
                         .foregroundStyle(Color.textPrimary)
-                    Spacer()
-                    stepButton(systemName: "minus", label: "Moins de mois", delta: -1)
-                    Text("\(spreadMonthCount)")
-                        .font(PulpeTypography.rowTitle.monospacedDigit())
-                        .frame(minWidth: DesignTokens.TapTarget.minimum / 2)
-                        .accessibilityIdentifier("spreadMonthCount")
-                    stepButton(systemName: "plus", label: "Plus de mois", delta: 1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack {
+                        stepButton(systemName: "minus", label: "Moins de mois", delta: -1)
+                        Text("\(spreadMonthCount)")
+                            .font(PulpeTypography.rowTitle.monospacedDigit())
+                            .frame(minWidth: DesignTokens.TapTarget.minimum / 2)
+                            .accessibilityIdentifier("spreadMonthCount")
+                        stepButton(systemName: "plus", label: "Plus de mois", delta: 1)
+                    }
                 }
                 .frame(minHeight: DesignTokens.ListRow.formRowHeight)
                 if let share = monthShare {

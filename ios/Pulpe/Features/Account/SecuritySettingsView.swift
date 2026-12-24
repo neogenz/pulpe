@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SecuritySettingsView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var biometricToggle = false
     @State private var showDisableBiometricConfirmation = false
     @State private var showChangePin = false
@@ -197,10 +198,12 @@ struct SecuritySettingsView: View {
 
     private var dangerGroup: some View {
         SettingsGroup(header: AppLocale.string("Zone de danger")) {
-            HStack(spacing: DesignTokens.Spacing.md) {
+            let layout = dynamicTypeSize.rowLayout()
+            layout {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
                     Text("Supprimer mon compte")
                         .font(PulpeTypography.rowTitle)
+                        .keepsWordsWhole(in: AppLocale.string("Supprimer mon compte"))
                         .foregroundStyle(Color.textPrimary)
                     Text("Tout est effacé après 3 jours")
                         .font(PulpeTypography.footnote)

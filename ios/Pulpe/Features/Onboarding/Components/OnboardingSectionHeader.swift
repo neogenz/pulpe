@@ -29,28 +29,33 @@ struct OnboardingAmountRow: View {
 
     @State private var text = ""
     @FocusState private var isFocused: Bool
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
+        let layout = dynamicTypeSize.rowLayout()
         HStack(spacing: DesignTokens.Spacing.md) {
             if let systemImage {
                 OnboardingRowIcon(systemName: systemImage)
             }
-            Text(label)
-                .font(PulpeTypography.rowTitleRegular)
-                .foregroundStyle(Color.textPrimary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            TextField("", text: $text, prompt: Text(verbatim: "0")
-                .font(PulpeTypography.amountPlaceholder)
-                .foregroundStyle(Color.textTertiary))
-                .keyboardType(.decimalPad)
-                .multilineTextAlignment(.trailing)
-                .font(PulpeTypography.subtitleFigure)
-                .foregroundStyle(Color.textPrimary)
-                .tint(Color.pulpePrimary)
-                .focused($isFocused)
-                .fixedSize()
-                .accessibilityLabel(label)
+            layout {
+                Text(label)
+                    .font(PulpeTypography.rowTitleRegular)
+                    .foregroundStyle(Color.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                TextField("", text: $text, prompt: Text(verbatim: "0")
+                    .font(PulpeTypography.amountPlaceholder)
+                    .foregroundStyle(Color.textTertiary))
+                    .keyboardType(.decimalPad)
+                    .multilineTextAlignment(.trailing)
+                    .font(PulpeTypography.subtitleFigure)
+                    .foregroundStyle(Color.textPrimary)
+                    .tint(Color.pulpePrimary)
+                    .focused($isFocused)
+                    .fixedSize()
+                    .accessibilityLabel(label)
+            }
         }
+        .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? DesignTokens.Spacing.sm : DesignTokens.Spacing.none)
         .frame(minHeight: DesignTokens.ListRow.formRowHeight)
         .contentShape(.interaction, Rectangle())
         .onTapGesture { isFocused = true }
@@ -103,6 +108,8 @@ struct OnboardingRowIcon: View {
     var body: some View {
         Image(systemName: systemName)
             .font(PulpeTypography.caption)
+            // The disc keeps its size: a larger glyph spills over the label.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .foregroundStyle(tint)
             .frame(width: DesignTokens.Entry.rowIconDisc, height: DesignTokens.Entry.rowIconDisc)
             .background(background, in: Circle())

@@ -3,12 +3,15 @@ import SwiftUI
 /// Display row of a custom transaction during onboarding: name and amount in ink; a tap edits,
 /// the × removes.
 struct OnboardingTransactionRow: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     let transaction: OnboardingTransaction
     let onEdit: () -> Void
     let onRemove: () -> Void
     var currency: SupportedCurrency = .chf
 
     var body: some View {
+        let layout = dynamicTypeSize.rowLayout()
         HStack(spacing: DesignTokens.Spacing.sm) {
             Button(action: onEdit) {
                 HStack(spacing: DesignTokens.Spacing.md) {
@@ -22,13 +25,18 @@ struct OnboardingTransactionRow: View {
                     } else {
                         OnboardingRowIcon(systemName: transaction.type.icon)
                     }
-                    Text(transaction.name)
-                        .font(PulpeTypography.rowTitleRegular)
-                        .foregroundStyle(Color.textPrimary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(transaction.amount.asAmount(for: currency))
-                        .font(PulpeTypography.subtitleFigure)
-                        .foregroundStyle(Color.textPrimary)
+                    layout {
+                        Text(transaction.name)
+                            .font(PulpeTypography.rowTitleRegular)
+                            .foregroundStyle(Color.textPrimary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(transaction.amount.asAmount(for: currency))
+                            .font(PulpeTypography.subtitleFigure)
+                            .foregroundStyle(Color.textPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(DesignTokens.TextScale.floor)
+                            .layoutPriority(1)
+                    }
                 }
                 .frame(minHeight: DesignTokens.ListRow.formRowHeight)
                 .contentShape(Rectangle())

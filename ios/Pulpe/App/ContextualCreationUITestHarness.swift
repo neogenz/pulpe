@@ -84,7 +84,7 @@ struct ContextualCreationUITestHarness: View {
         content
             .suppressesTips()
             .environment(\.amountsHidden, areAmountsHidden)
-            .environment(\.dynamicTypeSize, dynamicTypeSize)
+            .environment(\.dynamicTypeSize, .uiTest)
             .preferredColorScheme(preferredColorScheme)
             .environment(appState)
             .environment(uiPreferences)
@@ -105,12 +105,6 @@ struct ContextualCreationUITestHarness: View {
             // harness renders that view, so without this a test that taps a line would
             // fail with nothing on screen and no reason why. Mirrors `MainTabView:80`.
             .task { router.bind(to: appState) }
-    }
-
-    private var dynamicTypeSize: DynamicTypeSize {
-        ProcessInfo.processInfo.environment["UITEST_DYNAMIC_TYPE"] == "accessibility3"
-            ? .accessibility3
-            : .large
     }
 
     private var preferredColorScheme: ColorScheme? {

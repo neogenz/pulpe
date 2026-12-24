@@ -14,14 +14,17 @@ struct GoalPlanSimulatorTimeline: View {
     /// Already closes the sheet before it pushes: the caller owns the dismissal.
     let onOpenBudget: (String) -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
+        let layout = dynamicTypeSize.rowLayout(.firstTextBaseline)
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.md) {
+            layout {
                 Text("Ton plan")
                     .font(PulpeTypography.sectionTitle)
                     .foregroundStyle(Color.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: DesignTokens.Spacing.sm)
                 // Rien à annuler tant que rien n'a bougé : un lien grisé en
                 // permanence occupe la ligne du titre sans jamais servir.
                 if viewModel.isDirty { resetButton }

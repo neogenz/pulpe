@@ -48,6 +48,7 @@ struct GoalGenerationStopSheet: View {
     let onApply: (SavingsGoalGenerationStopMode) async throws -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(BudgetListStore.self) private var budgetListStore: BudgetListStore?
     /// The first month's disponible as it is and once the prévisions are gone; `nil` until it is read.
     @State private var available: (before: Decimal, after: Decimal)?
@@ -94,11 +95,12 @@ struct GoalGenerationStopSheet: View {
                     }
                 }
                 .padding(DesignTokens.Spacing.lg)
+                if !dynamicTypeSize.pinsSheetActions { decisionButtons }
             }
             // On the scroll view itself: placed after the inset, the id would replace the
             // decision buttons' own identifiers.
             .accessibilityIdentifier(context.rootIdentifier)
-            .safeAreaInset(edge: .bottom) { decisionButtons }
+            .safeAreaInset(edge: .bottom) { if dynamicTypeSize.pinsSheetActions { decisionButtons } }
             .scrollContentBackground(.hidden)
             .pulpeBackground()
             .barTitle(verbatim: context.title)
@@ -153,7 +155,8 @@ struct GoalGenerationStopSheet: View {
     }
 
     private func row(title: String, detail: String?, amount: Decimal) -> some View {
-        HStack {
+        let layout = dynamicTypeSize.rowLayout()
+        return layout {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
                 Text(title)
                     .font(PulpeTypography.rowTitle)
@@ -165,10 +168,12 @@ struct GoalGenerationStopSheet: View {
                         .sensitiveAmount()
                 }
             }
-            Spacer(minLength: DesignTokens.Spacing.sm)
+            .frame(maxWidth: .infinity, alignment: .leading)
             Text(amount.asAmount(for: currency))
                 .font(PulpeTypography.lineAmount)
                 .foregroundStyle(Color.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(DesignTokens.TextScale.floor)
                 .sensitiveAmount()
         }
         .frame(minHeight: DesignTokens.ListRow.minHeight)

@@ -16,6 +16,8 @@ struct SeparatedAccountSection: View {
     let onTapTransaction: (Transaction) -> Void
     let onToggleTransaction: (Transaction) -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     /// « Entrées 10 000 · Sorties 8 000 »
     private var totals: String {
         let income = section.income.asAmount(for: currency)
@@ -69,8 +71,9 @@ struct SeparatedAccountSection: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-            HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
+        let layout = dynamicTypeSize.rowLayout(.firstTextBaseline, spacing: DesignTokens.Spacing.sm)
+        return VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+            layout {
                 Text(section.name)
                     .font(PulpeTypography.sectionTitle)
                     .foregroundStyle(Color.textPrimary)

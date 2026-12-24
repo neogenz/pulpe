@@ -278,6 +278,7 @@ struct TemplateRow: View {
                     .font(PulpeTypography.rowAmount)
                     .foregroundStyle(available < 0 ? Color.financialOverBudget : Color.textPrimary)
                     .lineLimit(1)
+                    .minimumScaleFactor(DesignTokens.TextScale.floor)
                     .sensitiveAmount()
                 Text("disponible")
                     .font(PulpeTypography.captionRegular)

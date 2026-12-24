@@ -5,6 +5,8 @@ import SwiftUI
 struct NetWorthHero: View {
     let sections: NetWorthSections
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     private var isNegative: Bool { sections.net < 0 }
 
     var body: some View {
@@ -29,7 +31,8 @@ struct NetWorthHero: View {
                 .accessibilityLabel(sections.net.asCurrency(sections.baseCurrency))
                 .sensitiveAmount()
 
-                HStack(spacing: DesignTokens.Spacing.xl) {
+                let layout = dynamicTypeSize.rowLayout(spacing: DesignTokens.Spacing.xl)
+                layout {
                     figure(title: AppLocale.string("Ce que j'ai"), amount: sections.gross)
                     figure(title: AppLocale.string("Ce que je dois"), amount: sections.debtsTotal)
                 }
@@ -58,6 +61,8 @@ struct NetWorthHero: View {
             Text(amount.asCurrency(sections.baseCurrency))
                 .font(PulpeTypography.rowAmount)
                 .foregroundStyle(Color.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(DesignTokens.TextScale.floor)
                 .sensitiveAmount()
         }
     }

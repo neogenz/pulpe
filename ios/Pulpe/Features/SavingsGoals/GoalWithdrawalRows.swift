@@ -79,7 +79,7 @@ struct GoalPlannedWithdrawalRow: View {
 
     private func plannedAmount(_ item: GoalWithdrawals.PlannedItem) -> some View {
         VStack(
-            alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing,
+            alignment: dynamicTypeSize.rowValueAlignment.horizontal,
             spacing: DesignTokens.Spacing.xxs
         ) {
             Text((-item.primaryAmount).asMinusSignedAmount(for: currency))

@@ -5,6 +5,7 @@ import SwiftUI
 /// here: values, effects and order come from `GET /v1/assets/:id/history`.
 struct AssetDetailView: View {
     @Environment(AssetStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var model: AssetHistoryModel
     @State private var isEditing = false
     @State private var transferTarget: TransferTarget?
@@ -87,7 +88,10 @@ struct AssetDetailView: View {
 
     /// « Noter un virement » sits beside « Modifier » where the shared rule offers it (PUL-393).
     private func actions(_ asset: Asset) -> some View {
-        HStack(spacing: DesignTokens.Spacing.md) {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: DesignTokens.Spacing.md))
+            : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.md))
+        return layout {
             Button(AppLocale.string("Modifier")) { isEditing = true }
                 .secondaryButtonStyle()
                 .accessibilityIdentifier("assetDetailEdit")

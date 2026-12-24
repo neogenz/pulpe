@@ -11,8 +11,11 @@ struct FormulaRow: View {
     var tint: Color = .textPrimary
     var isTotal = false
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
-        HStack(spacing: DesignTokens.Spacing.md) {
+        let layout = dynamicTypeSize.rowLayout()
+        layout {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
                 Text(title)
                     .font(isTotal ? PulpeTypography.rowTitle : PulpeTypography.rowTitleRegular)
@@ -31,7 +34,7 @@ struct FormulaRow: View {
                 .font(isTotal ? PulpeTypography.totalAmount : PulpeTypography.rowAmount)
                 .foregroundStyle(tint)
                 .lineLimit(1)
-                .minimumScaleFactor(DesignTokens.TextScale.compact)
+                .minimumScaleFactor(DesignTokens.TextScale.floor)
                 .layoutPriority(1)
                 .sensitiveAmount()
         }

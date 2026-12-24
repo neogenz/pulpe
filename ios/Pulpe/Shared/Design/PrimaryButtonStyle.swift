@@ -61,6 +61,8 @@ struct CapsuleButtonBody: View {
         configuration.label
             .font(size.font)
             .multilineTextAlignment(.center)
+            // The height is fixed below accessibility sizes: a label too long for it shrinks, never « 12'34… ».
+            .minimumScaleFactor(grows ? 1 : DesignTokens.TextScale.floor)
             .padding(.horizontal, grows ? DesignTokens.Spacing.lg : size.horizontalPadding)
             .padding(.vertical, grows ? DesignTokens.Spacing.sm : DesignTokens.Spacing.none)
             .frame(maxWidth: size == .regular ? .infinity : nil)

@@ -177,6 +177,8 @@ private struct SectionRolloverRow: View {
     let rollover: SectionRollover
     let currency: SupportedCurrency
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     private var subtitle: String? {
         rollover.subtitle ?? rollover.sourceMonth.map {
             AppLocale.string("Ce qu'il te restait fin \(Formatters.monthNameInText(for: $0))")
@@ -189,36 +191,40 @@ private struct SectionRolloverRow: View {
     }
 
     var body: some View {
+        let layout = dynamicTypeSize.rowLayout()
         Button {
             rollover.onTap?()
         } label: {
             HStack(spacing: DesignTokens.Spacing.md) {
                 Image(systemName: "arrow.uturn.backward")
                     .font(PulpeTypography.metricMini)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(Color.textSecondary)
                     .frame(width: DesignTokens.Checkbox.size, height: DesignTokens.Checkbox.size)
                     .background(Color.sunk, in: Circle())
                     .accessibilityHidden(true)
 
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
-                    Text(ReportWording.reportTitle(of: rollover.sourceMonth))
-                        .font(PulpeTypography.rowTitle)
-                        .foregroundStyle(Color.textPrimary)
-                    if let subtitle {
-                        Text(subtitle)
-                            .font(PulpeTypography.captionRegular)
-                            .foregroundStyle(Color.textSecondary)
+                layout {
+                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
+                        Text(ReportWording.reportTitle(of: rollover.sourceMonth))
+                            .font(PulpeTypography.rowTitle)
+                            .foregroundStyle(Color.textPrimary)
+                        if let subtitle {
+                            Text(subtitle)
+                                .font(PulpeTypography.captionRegular)
+                                .foregroundStyle(Color.textSecondary)
+                        }
                     }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
-                Text(amountText)
-                    .font(PulpeTypography.rowAmount)
-                    .foregroundStyle(Color.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(DesignTokens.TextScale.compact)
-                    .layoutPriority(1)
-                    .sensitiveAmount()
+                    Text(amountText)
+                        .font(PulpeTypography.rowAmount)
+                        .foregroundStyle(Color.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(DesignTokens.TextScale.floor)
+                        .layoutPriority(1)
+                        .sensitiveAmount()
+                }
 
                 if rollover.onTap != nil { RowChevron() }
             }

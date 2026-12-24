@@ -43,6 +43,8 @@ struct TransactionDateSelector: View {
             DatePicker("", selection: $date, in: range, displayedComponents: .date)
                 .labelsHidden()
                 .datePickerStyle(.compact)
+                // Larger, « 24 sept. 2026 » alone is wider than the form.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 .environment(\.locale, Formatters.locale(for: currency))
                 .accessibilityLabel("Date")
         }

@@ -369,7 +369,7 @@ struct BudgetGoalSpreadUITestHarness: View {
             budgetLineService: routeService,
             savingsGoalService: savingsGoalService
         )
-        .environment(\.dynamicTypeSize, dynamicTypeSize)
+        .environment(\.dynamicTypeSize, .uiTest)
         .preferredColorScheme(preferredColorScheme)
         .environment(appState)
         .environment(uiPreferences)
@@ -387,16 +387,20 @@ struct BudgetGoalSpreadUITestHarness: View {
         }
     }
 
-    private var dynamicTypeSize: DynamicTypeSize {
-        ProcessInfo.processInfo.environment["UITEST_DYNAMIC_TYPE"] == "accessibility3"
-            ? .accessibility3
-            : .large
-    }
-
     private var preferredColorScheme: ColorScheme {
         ProcessInfo.processInfo.environment["UITEST_COLOR_SCHEME"] == "dark"
             ? .dark
             : .light
+    }
+}
+
+extension DynamicTypeSize {
+    /// The text size a UI test asks for with `UITEST_DYNAMIC_TYPE`.
+    static var uiTest: DynamicTypeSize {
+        switch ProcessInfo.processInfo.environment["UITEST_DYNAMIC_TYPE"] {
+        case "accessibility3": .accessibility3
+        default: .large
+        }
     }
 }
 

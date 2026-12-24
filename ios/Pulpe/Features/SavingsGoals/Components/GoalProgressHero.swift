@@ -84,7 +84,8 @@ struct GoalProgressHero: View {
     }
 
     private func progressBar(_ bar: GoalHeroPresentation.Bar) -> some View {
-        VStack(spacing: DesignTokens.Spacing.sm) {
+        let layout = dynamicTypeSize.rowLayout(.firstTextBaseline)
+        return VStack(spacing: DesignTokens.Spacing.sm) {
             GoalProgressTrack(
                 fraction: bar.fraction,
                 isMuted: bar.isMuted,
@@ -96,13 +97,15 @@ struct GoalProgressHero: View {
             .accessibilityElement()
             .accessibilityLabel(barAccessibilityLabel(bar))
             .accessibilityIdentifier("savingsGoalTargetProgressBar")
-            HStack(alignment: .firstTextBaseline) {
+            layout {
                 Text(bar.percent)
                     .font(PulpeTypography.legendAmount)
                     .foregroundStyle(Color.textPrimary)
+                    .fixedSize()
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityHidden(true)
-                Spacer(minLength: DesignTokens.Spacing.sm)
                 legend(bar)
+                    .layoutPriority(1)
                     .sensitiveAmount()
             }
             .monospacedDigit()
@@ -170,7 +173,9 @@ struct GoalHeroTile: View {
                 .foregroundStyle(Color.textPrimary)
                 .monospacedDigit()
                 .lineLimit(1)
-                .minimumScaleFactor(DesignTokens.TextScale.compact)
+                .minimumScaleFactor(DesignTokens.TextScale.floor)
+                // Half a point missing in height is enough to shrink it.
+                .fixedSize(horizontal: false, vertical: true)
                 .sensitiveAmount()
         }
         .padding(DesignTokens.Spacing.md)

@@ -5,6 +5,7 @@ import SwiftUI
 struct GoalHistoryView: View {
     let goal: SavingsGoal
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(AppState.self) private var appState
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @Environment(SavingsGoalStore.self) private var store
@@ -66,7 +67,8 @@ struct GoalHistoryView: View {
 
     /// Départ + versé − retiré = mis de côté: the detail's figure, checked at a glance.
     private func account(_ history: GoalHistoryPresentation) -> some View {
-        VStack(spacing: DesignTokens.Spacing.sm) {
+        let layout = dynamicTypeSize.rowLayout(.firstTextBaseline)
+        return VStack(spacing: DesignTokens.Spacing.sm) {
             if history.initialAmount > 0 {
                 accountLine(AppLocale.string("Départ"), history.initialAmount.asAmount(for: currency))
             }
@@ -80,13 +82,15 @@ struct GoalHistoryView: View {
                 accountLine(AppLocale.string("Retiré"), (-history.withdrawn).asAmount(for: currency))
             }
             Divider().overlay(Color.outlineVariant)
-            HStack(alignment: .firstTextBaseline) {
+            layout {
                 Text("Mis de côté")
                     .font(PulpeTypography.subheadline.weight(.semibold))
-                Spacer(minLength: DesignTokens.Spacing.sm)
                 Text(history.saved.asCurrency(currency))
                     .font(PulpeTypography.totalAmount)
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(DesignTokens.TextScale.floor)
+                    .frame(maxWidth: .infinity, alignment: dynamicTypeSize.rowValueAlignment)
                     .sensitiveAmount()
             }
             .foregroundStyle(Color.textPrimary)
@@ -99,13 +103,16 @@ struct GoalHistoryView: View {
     }
 
     private func accountLine(_ label: String, _ amount: String) -> some View {
-        HStack(alignment: .firstTextBaseline) {
+        let layout = dynamicTypeSize.rowLayout(.firstTextBaseline)
+        return layout {
             Text(label)
                 .foregroundStyle(Color.textSecondary)
-            Spacer(minLength: DesignTokens.Spacing.sm)
+                .frame(maxWidth: .infinity, alignment: .leading)
             Text(amount)
                 .foregroundStyle(Color.textPrimary)
                 .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(DesignTokens.TextScale.floor)
                 .sensitiveAmount()
         }
         .font(PulpeTypography.subheadline)
@@ -120,7 +127,7 @@ struct GoalHistoryView: View {
                     year: month.period.year,
                     capitalized: true
                 ),
-                trailingAmount: month.endBalance.map {
+                amountSubtitle: month.endBalance.map {
                     AppLocale.string("\($0.asAmount(for: currency)) à la fin du mois")
                 }
             )
@@ -159,23 +166,28 @@ struct GoalHistoryView: View {
     /// everything planned, the length tells the rest. The exact figure stays on the right.
     /// The circle reads « déjà pointé » and stays disabled: dépointer happens in the budget.
     private func contributionRow(_ contribution: GoalHistoryPresentation.Contribution) -> some View {
-        HStack(spacing: DesignTokens.Spacing.md) {
+        let layout = dynamicTypeSize.rowLayout()
+        return HStack(spacing: DesignTokens.Spacing.md) {
             PointCircle(isPointed: true, isSyncing: false) {}
                 .disabled(true)
                 .opacity(DesignTokens.Opacity.disabled)
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                Text("Versement")
-                    .font(PulpeTypography.rowTitle)
+            layout {
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+                    Text("Versement")
+                        .font(PulpeTypography.rowTitle)
+                        .foregroundStyle(Color.textPrimary)
+                    GoalProgressTrack(fraction: contribution.fraction)
+                        .frame(height: DesignTokens.ProgressBar.height)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text("+" + contribution.amount.asAmount(for: currency))
+                    .font(PulpeTypography.rowAmount)
                     .foregroundStyle(Color.textPrimary)
-                GoalProgressTrack(fraction: contribution.fraction)
-                    .frame(height: DesignTokens.ProgressBar.height)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(DesignTokens.TextScale.floor)
+                    .sensitiveAmount()
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Text("+" + contribution.amount.asAmount(for: currency))
-                .font(PulpeTypography.rowAmount)
-                .foregroundStyle(Color.textPrimary)
-                .monospacedDigit()
-                .sensitiveAmount()
         }
         .padding(.vertical, DesignTokens.ListRow.verticalPadding + DesignTokens.Spacing.xxs)
         .frame(minHeight: DesignTokens.ListRow.minHeight)

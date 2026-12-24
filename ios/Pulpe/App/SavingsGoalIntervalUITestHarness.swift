@@ -331,7 +331,7 @@ struct SavingsGoalIntervalUITestHarness: View {
 
     var body: some View {
         content
-            .environment(\.dynamicTypeSize, dynamicTypeSize)
+            .environment(\.dynamicTypeSize, .uiTest)
             .preferredColorScheme(preferredColorScheme)
             .environment(appState)
             .environment(store)
@@ -346,12 +346,6 @@ struct SavingsGoalIntervalUITestHarness: View {
             .task {
                 await store.forceRefresh()
             }
-    }
-
-    private var dynamicTypeSize: DynamicTypeSize {
-        ProcessInfo.processInfo.environment["UITEST_DYNAMIC_TYPE"] == "accessibility3"
-            ? .accessibility3
-            : .large
     }
 
     private var preferredColorScheme: ColorScheme? {

@@ -6,6 +6,7 @@ struct ConnectionDetailView: View {
     let store: ConnectionsStore
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var activity: [MCPActivity]?
     @State private var activityFailed = false
     @State private var showRevokeConfirmation = false
@@ -86,11 +87,12 @@ extension ConnectionDetailView {
     }
 
     private func activityRow(_ entry: MCPActivity) -> some View {
-        HStack(spacing: DesignTokens.Spacing.md) {
+        let layout = dynamicTypeSize.rowLayout()
+        return layout {
             Text(Self.name(for: entry))
                 .font(PulpeTypography.rowTitleRegular)
                 .foregroundStyle(Color.textPrimary)
-            Spacer(minLength: DesignTokens.Spacing.sm)
+                .frame(maxWidth: .infinity, alignment: .leading)
             if entry.outcome == .error {
                 Text("Échec")
                     .font(PulpeTypography.caption.weight(.bold))

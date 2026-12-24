@@ -254,8 +254,9 @@ private struct IntrinsicSheetPresentationModifier: ViewModifier {
     @State private var contentHeight: CGFloat = 0
 
     func body(content: Content) -> some View {
-        content
-            .background(
+        // Scrolls once the largest text sizes make it taller than the screen, so its buttons stay reachable.
+        ScrollView {
+            content.background(
                 GeometryReader { proxy in
                     Color.clear.preference(
                         key: IntrinsicSheetContentHeightKey.self,
@@ -263,14 +264,16 @@ private struct IntrinsicSheetPresentationModifier: ViewModifier {
                     )
                 }
             )
-            .onPreferenceChange(IntrinsicSheetContentHeightKey.self) { contentHeight = $0 }
-            // Fall back to a 1pt detent (effectively hidden) instead of `.medium`
-            // so the first frame doesn't flash to half-screen before the geometry
-            // preference resolves the intrinsic height.
-            .presentationDetents(contentHeight > 0 ? [.height(contentHeight)] : [.height(1)])
-            .presentationDragIndicator(.visible)
-            .presentationCornerRadius(DesignTokens.CornerRadius.xl)
-            .presentationBackground(Color.sheetBackground)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .onPreferenceChange(IntrinsicSheetContentHeightKey.self) { contentHeight = $0 }
+        // Fall back to a 1pt detent (effectively hidden) instead of `.medium`
+        // so the first frame doesn't flash to half-screen before the geometry
+        // preference resolves the intrinsic height.
+        .presentationDetents(contentHeight > 0 ? [.height(contentHeight)] : [.height(1)])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(DesignTokens.CornerRadius.xl)
+        .presentationBackground(Color.sheetBackground)
     }
 }
 

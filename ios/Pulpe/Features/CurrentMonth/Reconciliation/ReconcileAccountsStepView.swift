@@ -145,7 +145,7 @@ struct ReconcileAccountsStepView: View {
                     // Muted until a figure reads, as on the web: a grey 0.00 is not a balance.
                     .foregroundStyle(flow.total == nil ? Color.textSecondary : Color.textPrimary)
                     .lineLimit(1)
-                    .minimumScaleFactor(DesignTokens.TextScale.compact)
+                    .minimumScaleFactor(DesignTokens.TextScale.floor)
                     .layoutPriority(1)
                     .sensitiveAmount()
                     // The figure shows no symbol; VoiceOver still says the currency.

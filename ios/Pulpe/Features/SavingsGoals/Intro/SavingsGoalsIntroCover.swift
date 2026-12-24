@@ -21,7 +21,38 @@ struct SavingsGoalsIntroCover: View {
                     .sheetDismissLinkStyle()
                     .accessibilityHint("Ferme l'introduction")
             }
+            .padding(.horizontal, DesignTokens.Spacing.xl)
 
+            // A cover cannot be swiped away: at the largest text sizes the example scrolls between
+            // the two buttons, or neither can be reached and the page never closes.
+            ViewThatFits(in: .vertical) {
+                VStack(spacing: DesignTokens.Spacing.xxl) {
+                    pitch
+                    Spacer(minLength: 0)
+                }
+                ScrollView { pitch }
+                    .scrollBounceBehavior(.basedOnSize)
+            }
+
+            Button("Créer mon objectif") {
+                AnalyticsService.shared.capture(.savingsGoalsIntroCompleted)
+                onComplete(true)
+            }
+            .primaryButtonStyle()
+            .padding(.horizontal, DesignTokens.Spacing.xl)
+        }
+        .padding(.bottom, DesignTokens.Spacing.lg)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .pulpeBackground()
+        .trackScreen("SavingsGoals_Intro")
+        .onAppear {
+            AnalyticsService.shared.capture(.savingsGoalsIntroViewed)
+            hasAppeared = true
+        }
+    }
+
+    private var pitch: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxl) {
             IntroExampleGoalCard(currency: currency, filled: hasAppeared)
                 .opacity(hasAppeared ? 1 : 0)
                 .offset(y: hasAppeared || reduceMotion ? 0 : DesignTokens.Spacing.lg)
@@ -42,24 +73,8 @@ struct SavingsGoalsIntroCover: View {
             .accessibilityElement(children: .combine)
             .opacity(hasAppeared ? 1 : 0)
             .animation(entrance(step: 1), value: hasAppeared)
-
-            Spacer(minLength: 0)
-
-            Button("Créer mon objectif") {
-                AnalyticsService.shared.capture(.savingsGoalsIntroCompleted)
-                onComplete(true)
-            }
-            .primaryButtonStyle()
         }
         .padding(.horizontal, DesignTokens.Spacing.xl)
-        .padding(.bottom, DesignTokens.Spacing.lg)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .pulpeBackground()
-        .trackScreen("SavingsGoals_Intro")
-        .onAppear {
-            AnalyticsService.shared.capture(.savingsGoalsIntroViewed)
-            hasAppeared = true
-        }
     }
 
     /// Reduce Motion keeps a short fade, never a hard cut.
@@ -80,6 +95,8 @@ struct IntroExampleGoalCard: View {
     let currency: SupportedCurrency
     let filled: Bool
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     private let saved: Decimal = 2400
     private let target: Decimal = 6000
     private let monthly: Decimal = 400
@@ -96,11 +113,12 @@ struct IntroExampleGoalCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-            HStack(alignment: .firstTextBaseline) {
+            let layout = dynamicTypeSize.rowLayout(.firstTextBaseline)
+            layout {
                 Text("Voyage")
                     .font(PulpeTypography.cardTitle)
                     .foregroundStyle(Color.textPrimary)
-                Spacer(minLength: DesignTokens.Spacing.sm)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 FactChip(label: AppLocale.string("Exemple"))
             }
 

@@ -22,7 +22,8 @@ struct FactChip: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, DesignTokens.Spacing.sm)
             .padding(.vertical, DesignTokens.Spacing.xxs)
-            .background(surface, in: Capsule())
+            // A capsule on one line; on several, a true capsule's round ends would cut into the words.
+            .background(surface, in: .rect(cornerRadius: DesignTokens.CornerRadius.surface))
     }
 
     private var foreground: Color {

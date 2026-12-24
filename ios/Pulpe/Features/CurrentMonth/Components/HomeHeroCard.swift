@@ -28,6 +28,7 @@ struct HomeHeroCard: View {
     @Environment(\.amountsHidden) var amountsHidden
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.scenePhase) var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AppStorage(HomeHeroFollowUp.storageKey) private var lastFollowUp = HomeHeroFollowUp.sentence
     @State private var tapTrigger = false
     @State var settlePulse = false
@@ -112,7 +113,8 @@ struct HomeHeroCard: View {
             if let onCover, followUp == .cover {
                 Button(AppLocale.string("Couvrir avec mon épargne"), action: onCover)
                     .secondaryButtonStyle(size: .small)
-                    .fixedSize()
+                    // On one line, unless the text is too large for it: it would leave the screen.
+                    .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
                     .padding(.top, pane == nil ? DesignTokens.HomeHero.coverGap : DesignTokens.HomePane.sentenceGap)
                     .accessibilityIdentifier("homeCoverWithSavingsButton")
             }

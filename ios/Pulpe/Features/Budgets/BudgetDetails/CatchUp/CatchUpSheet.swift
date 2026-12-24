@@ -9,6 +9,7 @@ struct CatchUpSheet: View {
     let onUpdate: (BudgetLine) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(ToastManager.self) private var toastManager
     @FocusState private var focus: AmountDescriptionField?
     @State private var selectedId: String?
@@ -84,13 +85,16 @@ struct CatchUpSheet: View {
     }
 
     private var totalCard: some View {
-        FormCard {
-            HStack {
+        let layout = dynamicTypeSize.rowLayout()
+        return FormCard {
+            layout {
                 Text("À reprendre")
                     .font(PulpeTypography.body)
-                Spacer()
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Text(plan.total.asAmount(for: currency))
                     .font(PulpeTypography.rowAmount)
+                    .lineLimit(1)
+                    .minimumScaleFactor(DesignTokens.TextScale.floor)
             }
             .foregroundStyle(Color.textPrimary)
             .frame(minHeight: DesignTokens.ListRow.formRowHeight)

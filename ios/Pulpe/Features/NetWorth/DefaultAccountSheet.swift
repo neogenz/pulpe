@@ -47,15 +47,11 @@ struct DefaultAccountSheet: View {
     private var timeline: ReconcileGuideTimeline { .init(isPlaying: isPlaying, reduceMotion: reduceMotion) }
 
     var body: some View {
-        // Scrolls once the largest text sizes make it taller than the screen, so « Annuler » stays reachable.
-        ScrollView {
-            content
-                .padding(DesignTokens.Spacing.lg)
-                .padding(.top, DesignTokens.Spacing.md)
-                .intrinsicSheetPresentation()
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .onAppear { isPlaying = true }
+        content
+            .padding(DesignTokens.Spacing.lg)
+            .padding(.top, DesignTokens.Spacing.md)
+            .intrinsicSheetPresentation()
+            .onAppear { isPlaying = true }
     }
 
     private var content: some View {

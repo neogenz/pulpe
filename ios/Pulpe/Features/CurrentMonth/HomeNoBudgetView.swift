@@ -11,6 +11,7 @@ struct HomeNoBudgetView: View {
     let onCreated: (Budget) -> Void
     let onPickOtherTemplate: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @State private var viewModel: CreateBudgetViewModel
 
@@ -99,12 +100,13 @@ struct HomeNoBudgetView: View {
             }
 
             if let template {
+                let nameLayout = dynamicTypeSize.rowLayout()
                 VStack(spacing: DesignTokens.Spacing.none) {
-                    HStack {
+                    nameLayout {
                         Text(template.name)
                             .font(PulpeTypography.rowTitle)
                             .foregroundStyle(Color.textPrimary)
-                        Spacer(minLength: DesignTokens.Spacing.sm)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         if template.isDefaultTemplate {
                             FactChip(label: AppLocale.string("Par défaut"))
                         }
@@ -154,16 +156,19 @@ struct HomeNoBudgetView: View {
     }
 
     private func totalRow(_ title: String, _ amount: Decimal, isBold: Bool = false) -> some View {
-        VStack(spacing: DesignTokens.Spacing.none) {
+        let layout = dynamicTypeSize.rowLayout()
+        return VStack(spacing: DesignTokens.Spacing.none) {
             Divider().overlay(Color.outlineVariant)
-            HStack {
+            layout {
                 Text(title)
                     .font(isBold ? PulpeTypography.rowTitle : PulpeTypography.bodyLarge)
                     .foregroundStyle(Color.textPrimary)
-                Spacer(minLength: DesignTokens.Spacing.sm)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Text(amount.asAmount(for: currency))
                     .font(PulpeTypography.rowAmount)
                     .foregroundStyle(Color.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(DesignTokens.TextScale.floor)
                     .sensitiveAmount()
             }
             .frame(minHeight: DesignTokens.ListRow.formRowHeight)

@@ -4,6 +4,7 @@ import SwiftUI
 struct LoginView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var viewModel = LoginViewModel()
     @State private var isAppeared = false
     @State private var forgotPasswordPresentation: ForgotPasswordPresentation?
@@ -277,8 +278,15 @@ extension LoginView {
         .accessibilityIdentifier("loginButton")
     }
 
+    /// One centred line, stacked at accessibility sizes where it would break its words.
+    private var footerLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: DesignTokens.Spacing.xs))
+            : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.xs))
+    }
+
     private var termsFooter: some View {
-        HStack(spacing: DesignTokens.Spacing.xs) {
+        footerLayout {
             Link("CGU", destination: AppURLs.terms)
                 .underline()
             Text("et")
@@ -291,7 +299,7 @@ extension LoginView {
     }
 
     private var createAccountSection: some View {
-        HStack(spacing: DesignTokens.Spacing.xs) {
+        footerLayout {
             Text("Nouveau sur Pulpe ?")
                 .font(PulpeTypography.subheadline)
                 .foregroundStyle(Color.textSecondary)

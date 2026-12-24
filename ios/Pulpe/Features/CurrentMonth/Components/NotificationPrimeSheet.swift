@@ -13,31 +13,17 @@ struct NotificationPrimeSheet: View {
 
     var body: some View {
         VStack(spacing: DesignTokens.Spacing.xl) {
-            Spacer(minLength: 0)
-
-            VStack(spacing: DesignTokens.Spacing.compactGap) {
-                Image(systemName: "bell")
-                    .font(.system(size: DesignTokens.Control.emptyGlyph, weight: .regular))
-                    .foregroundStyle(Color.accentInk)
-                    .frame(width: DesignTokens.IconSize.statusDisc, height: DesignTokens.IconSize.statusDisc)
-                    .background(Color.accentWash, in: Circle())
-                    .accessibilityHidden(true)
-
-                Text("Je te fais signe ?")
-                    .font(PulpeTypography.statusTitle)
-                    .foregroundStyle(Color.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .accessibilityAddTraits(.isHeader)
-
-                Text("Le lundi matin, le récap de ta semaine. Le jour de paie, ton nouveau mois.")
-                    .font(PulpeTypography.bodyLarge)
-                    .foregroundStyle(Color.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, DesignTokens.Spacing.xxl)
+            ViewThatFits(in: .vertical) {
+                VStack(spacing: DesignTokens.Spacing.xl) {
+                    Spacer(minLength: 0)
+                    pitch
+                    Spacer(minLength: 0)
+                }
+                ScrollView {
+                    pitch.frame(maxWidth: .infinity)
+                }
+                .scrollBounceBehavior(.basedOnSize)
             }
-
-            Spacer(minLength: 0)
 
             VStack(spacing: DesignTokens.Spacing.sm) {
                 Button("Activer les rappels") {
@@ -49,9 +35,35 @@ struct NotificationPrimeSheet: View {
                 Button("Plus tard") { dismiss() }
                     .sheetDismissLinkStyle()
             }
+            // The labels whole first: the text scrolls in what is left.
+            .layoutPriority(1)
         }
         .padding(DesignTokens.Spacing.xl)
         .standardSheetPresentation(detents: [.medium, .large])
+    }
+
+    private var pitch: some View {
+        VStack(spacing: DesignTokens.Spacing.compactGap) {
+            Image(systemName: "bell")
+                .font(.system(size: DesignTokens.Control.emptyGlyph, weight: .regular))
+                .foregroundStyle(Color.accentInk)
+                .frame(width: DesignTokens.IconSize.statusDisc, height: DesignTokens.IconSize.statusDisc)
+                .background(Color.accentWash, in: Circle())
+                .accessibilityHidden(true)
+
+            Text("Je te fais signe ?")
+                .font(PulpeTypography.statusTitle)
+                .foregroundStyle(Color.textPrimary)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+
+            Text("Le lundi matin, le récap de ta semaine. Le jour de paie, ton nouveau mois.")
+                .font(PulpeTypography.bodyLarge)
+                .foregroundStyle(Color.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, DesignTokens.Spacing.xxl)
+        }
     }
 }
 

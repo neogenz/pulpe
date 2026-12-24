@@ -62,6 +62,7 @@ struct SectionHeader: View {
             HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.xxs) {
                 Text(title)
                     .font(PulpeTypography.sectionTitle)
+                    .keepsWordsWhole(in: title)
                     .foregroundStyle(Color.textPrimary)
                 if let count {
                     Text(" · \(count)")

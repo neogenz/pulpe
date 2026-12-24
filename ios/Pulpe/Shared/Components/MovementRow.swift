@@ -34,24 +34,29 @@ struct MovementRow: View {
     let onToggle: () -> Void
     let onOpen: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
+        let layout = dynamicTypeSize.rowLayout()
         HStack(spacing: DesignTokens.Spacing.xs) {
             PointCircle(isPointed: transaction.isChecked, isSyncing: isSyncing, onToggle: onToggle)
                 .accessibilityIdentifier("movementPointCircle-\(transaction.id)")
 
             Button(action: onOpen) {
                 HStack(spacing: DesignTokens.Spacing.md) {
-                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
-                        Text(transaction.name)
-                            .font(PulpeTypography.rowTitle)
-                            .foregroundStyle(Color.textPrimary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                        subtitleLine
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    layout {
+                        VStack(alignment: .leading, spacing: DesignTokens.Spacing.dividerGap) {
+                            Text(transaction.name)
+                                .font(PulpeTypography.rowTitle)
+                                .foregroundStyle(Color.textPrimary)
+                                .lineLimit(dynamicTypeSize.rowLineLimit)
+                                .truncationMode(.tail)
+                            subtitleLine
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
 
-                    amountColumn
+                        amountColumn
+                    }
 
                     if showsChevron { RowChevron() }
                 }
@@ -82,19 +87,21 @@ struct MovementRow: View {
                 Text(subtitle)
                     .font(PulpeTypography.captionRegular)
                     .foregroundStyle(Color.textSecondary)
-                    .lineLimit(1)
+                    .lineLimit(dynamicTypeSize.rowLineLimit)
                     .truncationMode(.tail)
             }
         }
     }
 
     private var amountColumn: some View {
-        VStack(alignment: .trailing, spacing: DesignTokens.Spacing.xxs) {
+        VStack(
+            alignment: dynamicTypeSize.rowValueAlignment.horizontal, spacing: DesignTokens.Spacing.xxs
+        ) {
             Text(MovementRowPresentation.amountText(for: transaction, in: currency))
                 .font(PulpeTypography.rowAmount)
                 .foregroundStyle(Color.textPrimary)
                 .lineLimit(1)
-                .minimumScaleFactor(DesignTokens.TextScale.compact)
+                .minimumScaleFactor(DesignTokens.TextScale.floor)
             if let secondary = transaction.originalAmountText(in: currency) {
                 Text(secondary)
                     .font(PulpeTypography.caption)

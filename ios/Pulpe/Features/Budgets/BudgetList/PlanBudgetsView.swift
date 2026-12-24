@@ -6,6 +6,7 @@ struct PlanBudgetsView: View {
     let onSuccess: (BudgetGenerateResponse) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @State private var viewModel: PlanBudgetsViewModel
     @State private var activePicker: PeriodPicker?
@@ -176,11 +177,12 @@ struct PlanBudgetsView: View {
 
     private var monthsGrid: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-            HStack {
+            let layout = dynamicTypeSize.rowLayout()
+            layout {
                 Text(AppLocale.string("\(viewModel.inclusiveCount) mois choisis"))
                     .font(PulpeTypography.labelMedium)
                     .foregroundStyle(Color.textSecondary)
-                Spacer(minLength: DesignTokens.Spacing.sm)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Text(AppLocale.string("\(PlanBudgetsViewModel.maximumCount) au maximum"))
                     .font(PulpeTypography.captionRegular)
                     .foregroundStyle(Color.textSecondary)
@@ -223,7 +225,7 @@ private struct PlannedMonthTile: View {
         }
         .foregroundStyle(month.exists ? Color.textSecondary : Color.accentInk)
         .lineLimit(1)
-        .minimumScaleFactor(DesignTokens.TextScale.compact)
+        .minimumScaleFactor(DesignTokens.TextScale.floor)
         .frame(maxWidth: .infinity)
         .padding(.vertical, DesignTokens.Spacing.sm)
         .background(

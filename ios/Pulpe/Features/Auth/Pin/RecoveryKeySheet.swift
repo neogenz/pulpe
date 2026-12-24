@@ -94,6 +94,7 @@ struct RecoveryKeySheet: View {
                 Text("Ta clé de récupération")
                     .font(PulpeTypography.recoveryKeyTitle)
                     .tracking(DesignTokens.Tracking.pinTitle)
+                    .keepsWordsWhole(in: AppLocale.string("Ta clé de récupération"))
                     .foregroundStyle(Color.textPrimary)
                     .multilineTextAlignment(.center)
 

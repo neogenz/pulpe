@@ -123,6 +123,7 @@ struct SpreadExistingSheet: View {
                 Text("De")
                 Spacer()
                 Text(calculator.start.longName)
+                    .keepsWordsWhole(in: calculator.start.longName)
                     .foregroundStyle(Color.textSecondary)
                 Image(systemName: "lock")
                     .font(PulpeTypography.metricMini)
@@ -139,6 +140,7 @@ struct SpreadExistingSheet: View {
                     Spacer()
                     Text(calculator.end.longName)
                         .font(PulpeTypography.rowTitle)
+                        .keepsWordsWhole(in: calculator.end.longName)
                     RowChevron()
                 }
                 .foregroundStyle(Color.textPrimary)

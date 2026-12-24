@@ -18,10 +18,15 @@ struct RecoveryKeyConsentDialog: View {
                     .transition(.opacity)
                     .accessibilityHidden(true)
 
-                card
-                    .transition(reduceMotion
-                        ? .opacity
-                        : .scale(scale: DesignTokens.Entry.dialogEntranceScale).combined(with: .opacity))
+                // At the largest text sizes the card is taller than the screen: it scrolls, or
+                // « Plus tard » stays out of reach and the app cannot be opened.
+                ViewThatFits(in: .vertical) {
+                    card
+                    ScrollView { card.frame(maxWidth: .infinity) }
+                }
+                .transition(reduceMotion
+                    ? .opacity
+                    : .scale(scale: DesignTokens.Entry.dialogEntranceScale).combined(with: .opacity))
             }
         }
         .animation(DesignTokens.Animation.smoothEaseOut, value: isPresented)
@@ -39,6 +44,7 @@ struct RecoveryKeyConsentDialog: View {
             VStack(spacing: DesignTokens.Spacing.sm) {
                 Text("Créer ta clé de récupération ?")
                     .font(PulpeTypography.cardTitle)
+                    .keepsWordsWhole(in: AppLocale.string("Créer ta clé de récupération ?"))
                     .foregroundStyle(Color.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                 Text("""

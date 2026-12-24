@@ -14,6 +14,7 @@ struct AddBudgetLineSheet: View {
     let onTemplateLineAdded: (() -> Void)?
 
     @Environment(\.dismiss) var dismiss
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @Environment(ToastManager.self) var toastManager
     @Environment(UserSettingsStore.self) var userSettingsStore
     @Environment(BudgetListStore.self) var budgetListStore

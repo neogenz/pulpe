@@ -111,6 +111,8 @@ struct StatusScreen: View {
                         .tertiaryButtonStyle()
                 }
             }
+            // The labels whole first: the message scrolls in what is left.
+            .layoutPriority(1)
         }
         .padding(.horizontal, DesignTokens.Spacing.xl)
         .padding(.bottom, DesignTokens.Spacing.lg)
@@ -131,6 +133,7 @@ struct StatusScreen: View {
                 Text(title)
                     .font(scale.titleFont)
                     .tracking(scale.titleTracking)
+                    .keepsWordsWhole(in: title)
                     .foregroundStyle(Color.textPrimary)
                     .multilineTextAlignment(.center)
                 if let caption {

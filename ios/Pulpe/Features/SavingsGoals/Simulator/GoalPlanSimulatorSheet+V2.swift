@@ -63,7 +63,7 @@ extension GoalPlanSimulatorSheet {
     var quickAmountChips: some View {
         let amounts = Self.quickAmounts(for: progress)
         if !amounts.isEmpty {
-            HStack(spacing: DesignTokens.Spacing.sm) {
+            ChipFlowLayout {
                 ForEach(amounts, id: \.amount) { quick in
                     let amount = quick.amount
                     Button {

@@ -89,6 +89,8 @@ struct GoalProjectionChart: View {
         .chartYAxis(.hidden)
         .chartLegend(.hidden)
         .chartYScale(domain: series.valueDomain)
+        // Like Accueil's plot: at a fixed height, larger dates write over each other.
+        .dynamicTypeSize(...DesignTokens.HomeChart.largestText)
         .frame(height: height)
         .animation(reduceMotion ? nil : DesignTokens.Animation.gentleSpring, value: series)
         .sensitiveAmount()
