@@ -47,7 +47,6 @@ jobs:
           echo "ios=$ios" >> "$GITHUB_OUTPUT"
 
       - name: Verify exact Vercel deployments and public services
-        id: providers
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
@@ -69,8 +68,6 @@ jobs:
           test "$frontend_state $landing_state" = "success success"
           curl --fail --silent --show-error --location --max-time 20 https://app.pulpe.app/ >/dev/null
           curl --fail --silent --show-error --location --max-time 20 https://pulpe.app/ >/dev/null
-          echo "frontend_deployment_id=$frontend_id" >> "$GITHUB_OUTPUT"
-          echo "landing_deployment_id=$landing_id" >> "$GITHUB_OUTPUT"
 
   publish:
     name: ✅ Publish proven production
@@ -104,7 +101,6 @@ jobs:
           echo "$bin_dir" >> "$GITHUB_PATH"
 
       - name: Verify active Railway production deployment
-        id: railway
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_PRODUCTION_TOKEN }}
         run: |

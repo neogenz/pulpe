@@ -352,18 +352,7 @@ jobs:
 
       - name: 🔧 Setup CI Environment
         working-directory: backend-nest
-        run: |
-          echo "📝 Creating CI environment file..."
-          cp .env.ci .env
-          # Get keys dynamically from local Supabase instance
-          echo "SUPABASE_URL=$(supabase status -o env 2>/dev/null | grep API_URL | cut -d'=' -f2 | tr -d '\"')" >> .env
-          echo "SUPABASE_ANON_KEY=$(supabase status -o env 2>/dev/null | grep ANON_KEY | cut -d'=' -f2 | tr -d '\"')" >> .env
-          echo "SUPABASE_SERVICE_ROLE_KEY=$(supabase status -o env 2>/dev/null | grep SERVICE_ROLE_KEY | cut -d'=' -f2 | tr -d '\"')" >> .env
-          # Turnstile verification is skipped in test environment, dummy value is sufficient
-          echo "TURNSTILE_SECRET_KEY=ci-test-turnstile-key" >> .env
-          echo "ENCRYPTION_MASTER_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" >> .env
-          echo "MCP_WRAPPING_KEY=fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210" >> .env
-          echo "✅ Environment ready"
+        run: cp .env.ci .env
 
       - name: 🔌 Run backend integration tests
         working-directory: backend-nest

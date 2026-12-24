@@ -84,16 +84,8 @@ jobs:
           set -euo pipefail
 
           case "$CHANNEL" in
-            internal)
-              expected_branch="main"
-              scheme="PulpeProd"
-              configuration="Prod"
-              ;;
-            release)
-              expected_branch="production"
-              scheme="PulpeProd"
-              configuration="Prod"
-              ;;
+            internal) expected_branch="main" ;;
+            release) expected_branch="production" ;;
             *)
               echo "::error::Unsupported distribution channel: $CHANNEL"
               exit 1
@@ -169,8 +161,6 @@ jobs:
 
           {
             echo "branch=$expected_branch"
-            echo "scheme=$scheme"
-            echo "configuration=$configuration"
             echo "marketing_version=$actual_marketing_version"
             echo "provenance_channel=$CHANNEL"
             echo "provenance_branch=$GITHUB_REF_NAME"
@@ -487,8 +477,8 @@ jobs:
           archive_path="$RUNNER_TEMP/Pulpe.xcarchive"
           xcodebuild archive \
             -project Pulpe.xcodeproj \
-            -scheme "${{ steps.release.outputs.scheme }}" \
-            -configuration "${{ steps.release.outputs.configuration }}" \
+            -scheme PulpeProd \
+            -configuration Prod \
             -destination 'generic/platform=iOS' \
             -archivePath "$archive_path" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
@@ -720,7 +710,6 @@ jobs:
         env:
           DISTRIBUTION_BRANCH: ${{ steps.release.outputs.branch }}
           DISTRIBUTION_MARKETING_VERSION: ${{ steps.release.outputs.marketing_version }}
-          DISTRIBUTION_SCHEME: ${{ steps.release.outputs.scheme }}
         run: |
           {
             echo "### iOS distribution valid"
@@ -730,7 +719,7 @@ jobs:
             echo "- Branch: \`$DISTRIBUTION_BRANCH\`"
             echo "- Marketing version: \`$DISTRIBUTION_MARKETING_VERSION\`"
             echo "- Build: \`$BUILD_NUMBER\`"
-            echo "- Scheme: \`$DISTRIBUTION_SCHEME\`"
+            echo "- Scheme: \`PulpeProd\`"
             echo ""
             echo "App Store Connect processing is verified here; App Store submission is verified for release; internal TestFlight group assignment remains separate."
           } >> "$GITHUB_STEP_SUMMARY"
@@ -763,8 +752,6 @@ jobs:
             "$RUNNER_TEMP/pulpe-widget-app-store.mobileprovision" \
             "$RUNNER_TEMP/pulpe-app-store.plist" \
             "$RUNNER_TEMP/pulpe-widget-app-store.plist" \
-            "$RUNNER_TEMP/ci-workflow-runs.json" \
-            "$RUNNER_TEMP/ci-workflow-jobs.json" \
             "$RUNNER_TEMP/original-keychains.txt" \
             "$RUNNER_TEMP/ios-distribution-intent.json" \
             "$RUNNER_TEMP/ios-distribution-proof.json" \
