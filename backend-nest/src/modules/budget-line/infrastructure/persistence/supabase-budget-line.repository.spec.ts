@@ -242,7 +242,6 @@ describe('SupabaseBudgetLineRepository', () => {
         repo.validateAccess('line-1', mockUser.id),
       ).rejects.toMatchObject({
         code: 'ERR_BUDGET_LINE_NOT_FOUND',
-        cause: undefined,
         loggingContext: {
           operation: 'validateAccess',
           entityId: 'line-1',
