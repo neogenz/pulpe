@@ -12,9 +12,7 @@ import { cachedMutation, cachedResource } from 'ngx-ziflux';
 import {
   BudgetCalculator,
   calculateAllConsumptions,
-  flattenSections,
   isLineEffectivelyChecked,
-  placeBySide,
 } from '@core/budget';
 import { PostHogService } from '@core/analytics/posthog';
 import { injectNetWorthResource } from '@core/asset/net-worth';
@@ -55,8 +53,10 @@ import {
   API_ERROR_CODES,
   BudgetFormulas,
   compareBudgetPeriods,
+  flattenSections,
   getBudgetPeriodForDate,
   moneyDifference,
+  placeBySide,
 } from 'pulpe-shared';
 import type {
   SpreadOccurrenceViewModel,

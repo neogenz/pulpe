@@ -1,31 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import {
-  createMockBudget,
-  createMockBudgetLine,
-  createMockTransaction,
-} from '@app/testing/mock-factories';
-import type { BudgetDetailsViewModel } from '@features/budget/budget-details/view-models/budget-details.view-model';
-import { flattenSections, placeBySide } from './budget-sections';
+
+import type { BudgetLine, Transaction } from '../../schemas.js';
+import { flattenSections, placeBySide } from './budget-sections.js';
+
+const line = (row: Partial<BudgetLine>) => row as BudgetLine;
+const transaction = (row: Partial<Transaction>) => row as Transaction;
 
 const DUPONT = 'dupont';
 const COMPTE = 'compte-courant';
 const names = new Map([[DUPONT, 'Chantier Dupont']]);
 
-const menuisier = createMockTransaction({
+const menuisier = transaction({
   id: 'menuisier',
   budgetLineId: null,
   amount: 5000,
   accountId: DUPONT,
 });
-const courses = createMockTransaction({
+const courses = transaction({
   id: 'courses',
   budgetLineId: null,
   amount: 80,
   accountId: null,
 });
-const details: BudgetDetailsViewModel = {
-  ...createMockBudget(),
-  budgetLines: [createMockBudgetLine({ id: 'salaire', accountId: COMPTE })],
+const details = {
+  budgetLines: [line({ id: 'salaire', accountId: COMPTE })],
   transactions: [courses],
   separatedAccounts: [
     {
@@ -75,7 +73,7 @@ describe('separated sections', () => {
   });
 
   it('lists the sections by account name', () => {
-    const lyon = createMockTransaction({ id: 'lyon', accountId: 'lyon' });
+    const lyon = transaction({ id: 'lyon', accountId: 'lyon' });
     const flat = flattenSections(details);
     flat.transactions.push(lyon);
     const placed = placeBySide(

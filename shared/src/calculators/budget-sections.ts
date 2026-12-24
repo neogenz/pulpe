@@ -1,9 +1,15 @@
-import {
-  splitBySide,
-  type BudgetLine,
-  type SeparatedAccountMovements,
-  type Transaction,
-} from 'pulpe-shared';
+/**
+ * @fileoverview The month as the API sends it, flat or by side. Not a mirrored
+ * formula: `splitBySide` decides the side, these only arrange the rows. iOS
+ * arranges its own shape in `ios/Pulpe/Domain/Store/MonthMovements.swift`.
+ */
+
+import type {
+  BudgetLine,
+  SeparatedAccountMovements,
+  Transaction,
+} from '../../schemas.js';
+import { splitBySide } from './account-sides.js';
 
 interface SectionedLedger {
   budgetLines: BudgetLine[];

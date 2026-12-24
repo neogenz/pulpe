@@ -8,8 +8,6 @@ import {
 import {
   BudgetApi,
   calculateAllConsumptions,
-  flattenSections,
-  placeBySide,
   type BudgetLineConsumption,
 } from '@core/budget';
 import { DOCUMENT } from '@angular/common';
@@ -29,10 +27,12 @@ import {
   BudgetFormulas,
   checkingPriority,
   FEATURE_FLAGS,
+  flattenSections,
   getBudgetPeriodDates,
   getBudgetPeriodForDate,
   isOutflowKind,
   moneyDifference,
+  placeBySide,
 } from 'pulpe-shared';
 import { isApiError } from '@core/api/api-error';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
