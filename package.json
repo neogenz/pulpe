@@ -40,11 +40,9 @@
     "deps:check:expo": "pnpm --dir android exec expo install --check",
     "deps:check:frontend": "madge --circular frontend/projects/webapp/src/app --extensions ts --ts-config frontend/projects/webapp/tsconfig.app.json",
     "deps:check:android": "madge --circular android/src --extensions ts,tsx --ts-config android/tsconfig.json",
-    "changeset": "changeset",
     "build:landing": "cd landing && pnpm build"
   },
   "devDependencies": {
-    "@changesets/cli": "^2.29.5",
     "@types/node": "^24.0.4",
     "bun": "1.4.3",
     "lefthook": "^1.9.2",

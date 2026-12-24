@@ -24,11 +24,9 @@ Les commits techniques (`chore:`, `refactor:`, `test:`, `ci:`, `docs:`, `style:`
 
 ## Sous-packages
 
-Les cinq sous-packages JS/TS sont dans le groupe `fixed` de
-[Changesets](https://github.com/changesets/changesets). À chaque release, frontend,
-landing, backend, shared et Android prennent tous la version produit racine, même si
-un seul package a changé. Le manifeste Expo `android/app.json` est ensuite synchronisé
-sur cette cible. Ils ne génèrent aucun tag séparé ; seul `vX.Y.Z` existe.
+À chaque release, frontend, landing, backend, shared, Android et le manifeste Expo
+`android/app.json` prennent tous la version produit racine, même si un seul package a
+changé. Ils ne génèrent aucun tag séparé ; seul `vX.Y.Z` existe.
 
 ## iOS
 
@@ -67,7 +65,7 @@ Règles :
 ## Workflow
 
 ```text
-git log → proposition approuvée → branche release/vX.Y.Z → bump fixed-mode
+git log → proposition approuvée → branche release/vX.Y.Z → bump des sept versions
 → PR de préparation vers main approuvée → preuve staging → publish
 → pointeur production + preuve production → tag vX.Y.Z + GitHub Release
 ```

@@ -7,7 +7,7 @@ description: Unified release workflow that analyzes git changes, bumps the produ
 
 Analyze code changes to produce a unified product release with clear, user-focused product copy in French, English, German, and Italian. French remains canonical and is the only copy published on GitHub.
 
-**Release model:** One SemVer version, one git tag (`vX.Y.Z`), one GitHub Release. Every npm sub-package in the workspace mirrors the root version via Changesets `fixed` mode — there is no per-package version drift.
+**Release model:** One SemVer version, one git tag (`vX.Y.Z`), one GitHub Release. Every npm sub-package and the Expo manifest carry the root version — there is no per-package version drift.
 
 **Source of truth:** the root `package.json` (`pulpe-workspace`). All decisions start from `version` in that file.
 
@@ -114,7 +114,7 @@ git diff $BASE_REF..HEAD --stat
 
 **Revert handling:** A `Revert "fix(...): ..."` cancels the original commit. Pair them up and exclude both from the changelog and bump calculation. Only count the net effect.
 
-**Stop immediately** if changes contain ONLY non-functional commits (`refactor:`, `test:`, `chore:`, `ci:`, `docs:`, `style:`, `build:`) or only reverted pairs. Output: "Aucun changeset nécessaire — modifications techniques uniquement."
+**Stop immediately** if changes contain ONLY non-functional commits (`refactor:`, `test:`, `chore:`, `ci:`, `docs:`, `style:`, `build:`) or only reverted pairs. Output: "Aucune release nécessaire — modifications techniques uniquement."
 
 ### Step 3: Detect affected packages
 
@@ -144,7 +144,7 @@ Only `feat:`, `fix:`, `feat!:`, `BREAKING CHANGE:`, `perf:` trigger version bump
 
 ### Step 4: Determine product version bump
 
-Read current version from root `package.json` (`version` field) — that is the only version that matters. All sub-packages already mirror it via Changesets fixed mode and will follow automatically in Step 6.
+Read current version from root `package.json` (`version` field) — that is the only version that matters. All sub-packages already mirror it and are bumped with it in Step 6.
 
 The product version bump is the **highest** across all affected packages:
 
@@ -394,7 +394,8 @@ For `silent` mode:
 
 1. Keep `LATEST_RELEASE` unchanged.
 2. Append one unique `{ version, reason }` entry for the exact Step 4 version.
-3. Reject an empty reason, a duplicate, or a version equal to `LATEST_RELEASE.version`.
+3. Add a `## X.Y.Z` heading followed by that reason at the top of `frontend/CHANGELOG.md`; the webapp release spec requires one per silent version.
+4. Reject an empty reason, a duplicate, or a version equal to `LATEST_RELEASE.version`.
 
 **Template:**
 
@@ -479,26 +480,19 @@ Execute ONLY after user confirms.
    git switch -c "release/vX.Y.Z"
    ```
 
-1. **Bump root product version** in root `package.json` — use the available file-editing tool to replace the `"version"` field with the target version computed in Step 4.
-
-2. **Bump all JS/TS sub-packages via Changesets fixed mode** — this is NOT optional and NOT conditional on which packages were touched. Fixed mode keeps all five npm packages in lockstep with root, including the private Android workspace. See [references/jsts-release.md](references/jsts-release.md) for the exact procedure (create one changeset file at the right bump level, then `pnpm changeset version`).
-
-3. **Sync the Expo manifest and sanity-check the lockstep** — after Step 6.2, copy the approved target version into `android/app.json`. All seven product-version fields MUST then match:
+1. **Bump the seven product version fields** to the target computed in Step 4, always all of them, whichever packages changed. The test fails when one is missed:
 
    ```bash
-   grep -H '"version"' package.json frontend/package.json landing/package.json backend-nest/package.json shared/package.json android/package.json android/app.json
+   VERSION=X.Y.Z
+   perl -pi -e "s/\"version\": \"[^\"]+\"/\"version\": \"$VERSION\"/" \
+     package.json {frontend,landing,backend-nest,shared,android}/package.json android/app.json
+   git diff --stat
+   pnpm test:ci-security
    ```
 
-   **If they don't match, recover before continuing:**
-   - **Diagnosis A — bump level mismatch.** Most common. The root was bumped to (say) `0.34.0` but the changeset said `patch`, so sub-packages went to `0.33.2`. Fix: re-edit root `package.json` to match what fixed mode produced (the five sub-package versions are the ground truth here, since they reflect the actual bump level in the changeset file). OR fix the changeset bump level and re-run `pnpm changeset version` — but only if the changeset hasn't been consumed yet.
-   - **Diagnosis B — `.changeset/config.json` lost its `fixed` group.** Rare, but possible if someone reset the file. Symptom: only ONE sub-package bumped. Fix: restore the `fixed` array (see `references/jsts-release.md`), reset all sub-package versions to match root manually, re-run.
-   - **Diagnosis C — packages were already drifted before the run.** Symptom: bump amounts look right but starting points were different. Fix: align all sub-packages to root's pre-bump version, then re-run from Step 6.1.
+2. **iOS** (only if `ios/**` files changed): Apply the decision approved in Step 5 using [references/ios-release.md](references/ios-release.md). After the command, verify the resulting `MARKETING_VERSION` equals `IOS_MARKETING_VERSION` when that value is set. The iOS version is independent of the product version.
 
-   In all three cases, end with a fresh sanity check and only continue when all seven version fields match.
-
-4. **iOS** (only if `ios/**` files changed): Apply the decision approved in Step 5 using [references/ios-release.md](references/ios-release.md). After the command, verify the resulting `MARKETING_VERSION` equals `IOS_MARKETING_VERSION` when that value is set. iOS is intentionally NOT in the Changesets fixed group — Changesets only sees npm packages.
-
-5. **App Store contract** (only for a new iOS marketing version): write the exact approved Step 5d object to `ios/app-store-release.json`, then validate it:
+3. **App Store contract** (only for a new iOS marketing version): write the exact approved Step 5d object to `ios/app-store-release.json`, then validate it:
 
    ```bash
    node .github/scripts/validate-app-store-release.mjs \
@@ -508,7 +502,7 @@ Execute ONLY after user confirms.
      --build-number N
    ```
 
-6. **GitHub Release manifest** (every release): write the exact approved French GitHub notes to `.release/manifest.json`, then validate it:
+4. **GitHub Release manifest** (every release): write the exact approved French GitHub notes to `.release/manifest.json`, then validate it:
 
    ```bash
    mkdir -p .release
@@ -519,7 +513,7 @@ Execute ONLY after user confirms.
      --file .release/manifest.json --product-version X.Y.Z
    ```
 
-7. **Play Store screenshots** (only if Step 3 found version-bumping commits under `android/` or `shared/`): regenerate them on the bumped version with the `refresh-pulpe-play-store-captures` skill, so the Play upload of Step 9.6 shows this app and passes its freshness check. It takes about 15 minutes and stops on a stale local database, which only Maxime resets.
+5. **Play Store screenshots** (only if Step 3 found version-bumping commits under `android/` or `shared/`): regenerate them on the bumped version with the `refresh-pulpe-play-store-captures` skill, so the Play upload of Step 9.6 shows this app and passes its freshness check. It takes about 15 minutes and stops on a stale local database, which only Maxime resets.
 
 ### Step 7: Quality check
 
@@ -565,19 +559,14 @@ Fix issues before proceeding.
 
 ### Step 8: Stage release files
 
-Stage only release files. Under fixed mode, **all five sub-packages always change** even when only one was named in the changeset, so always stage all of them:
+Stage only release files. All seven version files always change, so always stage all of them:
 
 ```bash
-# Always: root + all five sub-package versions and changelogs (fixed mode bumped them all)
+# Always: the notes and the seven version files
 git add \
   .release/manifest.json \
-  package.json \
-  frontend/package.json frontend/CHANGELOG.md \
-  landing/package.json landing/CHANGELOG.md \
-  backend-nest/package.json backend-nest/CHANGELOG.md \
-  shared/package.json shared/CHANGELOG.md \
-  android/package.json android/app.json android/CHANGELOG.md \
-  .changeset/
+  package.json {frontend,landing,backend-nest,shared,android}/package.json \
+  android/app.json
 
 # Only if Step 5b was NOT skipped (i.e. SKIP_WHATS_NEW=false):
 git add landing/data/releases.json
@@ -588,22 +577,22 @@ git add backend-nest/src/modules/whats-new/domain/releases-data.ts
 # Step 5c always records either the toast or the intentional silent release:
 git add frontend/projects/webapp/src/app/layout/whats-new/whats-new-releases.ts
 
+# Only if Step 5c recorded a silent release:
+git add frontend/CHANGELOG.md
+
 # Only if iOS files changed in this release:
 git add ios/project.yml
 
 # Only if a new iOS marketing version is approved:
 git add ios/app-store-release.json
 
-# Only if Step 6.7 regenerated the Play Store screenshots:
+# Only if Step 6.5 regenerated the Play Store screenshots:
 git add android/fastlane/metadata/android/
 ```
 
-Run `git status` and confirm only the expected files are staged. If anything unrelated landed in the staging area (an unrelated edit you forgot, an untracked file `git add .changeset/` accidentally picked up), unstage it before continuing — release commits should be 100% mechanical.
+Run `git status` and confirm only the expected files are staged. If anything unrelated landed in the staging area (an unrelated edit you forgot), unstage it before continuing — release commits should be 100% mechanical.
 
-**Notes:**
-
-- `ios/Pulpe.xcodeproj/` is gitignored (regenerated by xcodegen). Do NOT try to stage it.
-- Per-package `CHANGELOG.md` files all get new entries even for packages whose code didn't change — that's expected under fixed mode (see `references/jsts-release.md`).
+`ios/Pulpe.xcodeproj/` is gitignored (regenerated by xcodegen). Do NOT try to stage it.
 
 ### Step 9: Commit once and start the automatic release
 
