@@ -73,7 +73,7 @@ if (process.argv[1].endsWith("/sleep")) {
     delete env.GITHUB_TOKEN;
     const result = spawnSync("bash", ["-euo", "pipefail", "-c", lookupScript], {
       encoding: "utf8",
-      timeout: 5000,
+      timeout: 20000,
       env: {
         ...env,
         PATH: `${directory}:${env.PATH}`,

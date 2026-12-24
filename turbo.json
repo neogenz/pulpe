@@ -14,17 +14,7 @@
       "persistent": true,
       "dependsOn": ["^build"]
     },
-    "watch": {
-      "cache": false,
-      "persistent": true,
-      "dependsOn": ["^build"]
-    },
     "start": {
-      "cache": false,
-      "persistent": true,
-      "dependsOn": ["^build"]
-    },
-    "start:dev": {
       "cache": false,
       "persistent": true,
       "dependsOn": ["^build"]
@@ -74,13 +64,6 @@
       "outputs": [],
       "inputs": ["**/*.{ts,tsx,js,jsx,json,md,yml,yaml}"]
     },
-    "format:write": {
-      "cache": false,
-      "outputs": []
-    },
-    "format:test": {
-      "outputs": []
-    },
     "type-check": {
       "dependsOn": ["^build"],
       "outputs": ["*.tsbuildinfo", "out-tsc/**"],
@@ -119,14 +102,6 @@
         "lint:fix",
         "format"
       ],
-      "cache": false
-    },
-    "clean": {
-      "cache": false,
-      "outputs": []
-    },
-    "checks": {
-      "dependsOn": ["build", "quality:fix", "quality", "test", "test:e2e"],
       "cache": false
     }
   }

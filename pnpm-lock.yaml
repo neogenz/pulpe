@@ -65,10 +65,6 @@ overrides:
 importers:
 
   .:
-    dependencies:
-      driver.js:
-        specifier: ^1.8.0
-        version: 1.8.0
     devDependencies:
       '@changesets/cli':
         specifier: ^2.29.5
