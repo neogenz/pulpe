@@ -44,9 +44,6 @@ export type TransactionRecurrence = z.infer<typeof transactionRecurrenceSchema>;
 export const transactionKindSchema = z.enum(['income', 'expense', 'saving']);
 export type TransactionKind = z.infer<typeof transactionKindSchema>;
 
-export const priorityLevelSchema = z.enum(['HIGH', 'MEDIUM', 'LOW']);
-export type PriorityLevel = z.infer<typeof priorityLevelSchema>;
-
 export const savingsGoalStatusSchema = z.enum([
   'ACTIVE',
   'COMPLETED',
@@ -74,8 +71,6 @@ export const currencyRateQuerySchema = z.object({
   base: supportedCurrencySchema,
   target: supportedCurrencySchema,
 });
-export type CurrencyRateQuery = z.infer<typeof currencyRateQuerySchema>;
-
 export const currencyRateResponseSchema = z.object({
   success: z.literal(true),
   data: z.object({
@@ -491,8 +486,6 @@ export const budgetPeriodSchema = z.object({
   month: z.number().int().min(1).max(12),
   year: z.number().int(),
 });
-export type BudgetPeriodWire = z.infer<typeof budgetPeriodSchema>;
-
 /** État d'un mois de la timeline du plan (docs/SAVINGS.md §10.2). */
 export const savingsPlanMonthStateSchema = z.enum([
   'past',
@@ -701,10 +694,6 @@ export type SavingsGoalFutureLine = z.infer<typeof savingsGoalFutureLineSchema>;
 export const savingsGoalFutureLinesQuerySchema = z.strictObject({
   targetDate: z.iso.date().optional(),
 });
-export type SavingsGoalFutureLinesQuery = z.infer<
-  typeof savingsGoalFutureLinesQuerySchema
->;
-
 /**
  * Décision advisory à l'arrêt de génération
  * (`POST /savings-goals/:id/generation-stop`, PUL-285 CA5/CA8) :
@@ -827,10 +816,6 @@ export const savingsGoalDeletionRevisionEntrySchema = z.strictObject({
   id: z.uuid(),
   updatedAt: z.iso.datetime({ offset: true }),
 });
-export type SavingsGoalDeletionRevisionEntry = z.infer<
-  typeof savingsGoalDeletionRevisionEntrySchema
->;
-
 const uniqueDeletionRevisionEntries = z
   .array(savingsGoalDeletionRevisionEntrySchema)
   .refine(
@@ -845,10 +830,6 @@ export const savingsGoalDeletionRevisionSchema = z.strictObject({
   budgetLines: uniqueDeletionRevisionEntries,
   transactions: uniqueDeletionRevisionEntries,
 });
-export type SavingsGoalDeletionRevision = z.infer<
-  typeof savingsGoalDeletionRevisionSchema
->;
-
 export const savingsGoalDeletionModeSchema = z.enum([
   'goal_only',
   'goal_and_forecasts',
@@ -875,10 +856,6 @@ export const savingsGoalDeletionTemplateLineSchema = z.object({
   recurrence: transactionRecurrenceSchema,
   updatedAt: z.iso.datetime({ offset: true }),
 });
-export type SavingsGoalDeletionTemplateLine = z.infer<
-  typeof savingsGoalDeletionTemplateLineSchema
->;
-
 export const savingsGoalDeletionBudgetLineSchema = z.object({
   lineId: z.uuid(),
   name: z.string().min(1),
@@ -890,20 +867,12 @@ export const savingsGoalDeletionBudgetLineSchema = z.object({
   /** Sur un compte séparé du budget : supprimée, elle ne libère aucun disponible (PUL-389). */
   separated: z.boolean().default(false),
 });
-export type SavingsGoalDeletionBudgetLine = z.infer<
-  typeof savingsGoalDeletionBudgetLineSchema
->;
-
 export const savingsGoalDeletionBudgetSchema = z.object({
   budgetId: z.uuid(),
   month: z.number().int().min(MONTH_MIN).max(MONTH_MAX),
   year: z.number().int().min(MIN_YEAR),
   lines: z.array(savingsGoalDeletionBudgetLineSchema),
 });
-export type SavingsGoalDeletionBudget = z.infer<
-  typeof savingsGoalDeletionBudgetSchema
->;
-
 export const savingsGoalDeletionImpactSchema = z.object({
   goalId: z.uuid(),
   summary: z.object({
@@ -1696,8 +1665,6 @@ export type TransactionUpdate = z.infer<typeof transactionUpdateSchema>;
  * - year/month/monthLabel: Period info for breadcrumb display
  */
 const searchItemTypeSchema = z.enum(['transaction', 'budget_line']);
-export type SearchItemType = z.infer<typeof searchItemTypeSchema>;
-
 export const TRANSACTION_SEARCH_QUERY_MIN_LENGTH = 2;
 export const TRANSACTION_SEARCH_QUERY_MAX_LENGTH = 100;
 
@@ -1955,10 +1922,6 @@ export type TransactionImportResponse = z.infer<
 export const transactionImportRequestSchema = z.strictObject({
   budgetId: z.uuid(),
 });
-export type TransactionImportRequest = z.infer<
-  typeof transactionImportRequestSchema
->;
-
 /**
  * An attachment the user explicitly accepted or chose (CA5). The Réel created
  * for `position` is attached to `budgetLineId` and checked (CA6).
@@ -2002,10 +1965,6 @@ export const transactionImportConfirmRequestSchema =
       )
       .default([]),
   });
-export type TransactionImportConfirmRequest = z.infer<
-  typeof transactionImportConfirmRequestSchema
->;
-
 /** Whether the confirmation may run: no error and at least one operation to create. */
 export function canConfirmTransactionImport(
   preview: Pick<TransactionImportPreview, 'operations' | 'errors'>,
@@ -2081,8 +2040,6 @@ export const templateLineCreateSchema = z.strictObject({
   targetCurrency: supportedCurrencySchema.optional(),
   exchangeRate: exchangeRateWirePositive.optional(),
 });
-export type TemplateLineCreate = z.infer<typeof templateLineCreateSchema>;
-
 // Template line create without templateId (for batch creation)
 export const templateLineCreateWithoutTemplateIdSchema = z.strictObject({
   savingsGoalId: z.uuid().nullable().optional(),
@@ -2119,16 +2076,6 @@ export const budgetTemplateCreateSchema = z.strictObject({
 export type BudgetTemplateCreate = z.infer<typeof budgetTemplateCreateSchema>;
 
 // Schema for transactional template creation using RPC
-export const budgetTemplateCreateTransactionalSchema = z.object({
-  name: z.string().min(1).max(100).trim(),
-  description: z.string().max(500).trim().optional(),
-  isDefault: z.boolean().default(false),
-  lines: z.array(templateLineCreateWithoutTemplateIdSchema).default([]),
-});
-export type BudgetTemplateCreateTransactional = z.infer<
-  typeof budgetTemplateCreateTransactionalSchema
->;
-
 export const budgetTemplateUpdateSchema = z.strictObject({
   name: z.string().min(1).max(100).trim().optional(),
   description: z.string().max(500).trim().optional(),
@@ -2235,8 +2182,6 @@ export const errorResponseSchema = z.object({
   context: z.record(z.string(), z.unknown()).optional(),
   // Note: stack field from backend is intentionally not included as it's only for debugging
 });
-export type ErrorResponse = z.infer<typeof errorResponseSchema>;
-
 export const deleteResponseSchema = z.object({
   success: z.literal(true),
   message: z.string(),
@@ -2253,8 +2198,6 @@ export type BudgetListResponse = z.infer<typeof budgetListResponseSchema>;
 export const budgetExistsResponseSchema = z.object({
   hasBudget: z.boolean(),
 });
-export type BudgetExistsResponse = z.infer<typeof budgetExistsResponseSchema>;
-
 export const budgetDeleteResponseSchema = deleteResponseSchema;
 export type BudgetDeleteResponse = z.infer<typeof budgetDeleteResponseSchema>;
 
@@ -2262,15 +2205,6 @@ export type BudgetDeleteResponse = z.infer<typeof budgetDeleteResponseSchema>;
 export const budgetDeleteQuerySchema = z.strictObject({
   confirmLinks: z.enum(['true', 'false']).optional(),
 });
-export type BudgetDeleteQuery = z.infer<typeof budgetDeleteQuerySchema>;
-
-// Budget summary schema with rollover calculations
-export const budgetSummarySchema = z.object({
-  endingBalance: z.number(),
-  rollover: z.number(),
-});
-export type BudgetSummary = z.infer<typeof budgetSummarySchema>;
-
 /**
  * How the user's closed months (pay-day period ended, every prévision pointed)
  * usually drifted from their plan. Credibility prior for the home projection:
@@ -2388,9 +2322,6 @@ export const VALID_SPARSE_FIELDS = [
   'remaining',
   'rollover',
 ] as const;
-export const budgetFieldsEnum = z.enum(VALID_SPARSE_FIELDS);
-export type BudgetField = z.infer<typeof budgetFieldsEnum>;
-
 // Query parameters for sparse fieldsets
 export const listBudgetsQuerySchema = z
   .object({
@@ -2538,16 +2469,6 @@ export const templateUsageResponseSchema = createSuccessResponse(
 );
 export type TemplateUsageResponse = z.infer<typeof templateUsageResponseSchema>;
 
-// Response schema for transactional RPC function
-export const budgetTemplateCreateTransactionalResponseSchema = z.object({
-  success: z.literal(true),
-  template: budgetTemplateSchema,
-  lines_created: z.number(),
-});
-export type BudgetTemplateCreateTransactionalResponse = z.infer<
-  typeof budgetTemplateCreateTransactionalResponseSchema
->;
-
 // Template line response schemas
 export const templateLineResponseSchema =
   createSuccessResponse(templateLineSchema);
@@ -2611,8 +2532,6 @@ export const payDayOfMonthSchema = z
   .max(PAY_DAY_MAX)
   .nullable()
   .optional();
-export type PayDayOfMonth = z.infer<typeof payDayOfMonthSchema>;
-
 export const userProfileSchema = z.object({
   id: z.uuid(),
   email: z.email(),
@@ -2675,15 +2594,11 @@ export const userProfileResponseSchema = z.object({
   success: z.literal(true),
   user: userProfileSchema,
 });
-export type UserProfileResponse = z.infer<typeof userProfileResponseSchema>;
-
 export const publicInfoResponseSchema = z.object({
   success: z.literal(true),
   message: z.string(),
   authenticated: z.boolean(),
 });
-export type PublicInfoResponse = z.infer<typeof publicInfoResponseSchema>;
-
 export const deleteAccountResponseSchema = z.object({
   success: z.literal(true),
   message: z.string(),
@@ -2831,36 +2746,18 @@ export const userInfoSchema = z.object({
   id: z.uuid(),
   email: z.email(),
 });
-export type UserInfo = z.infer<typeof userInfoSchema>;
-
 export const authLoginSchema = z.object({
   email: z.email(),
   password: z.string().min(6),
 });
-export type AuthLogin = z.infer<typeof authLoginSchema>;
-
-export const authLoginResponseSchema = z.object({
-  success: z.literal(true),
-  user: userInfoSchema,
-  accessToken: z.string(),
-  refreshToken: z.string(),
-});
-export type AuthLoginResponse = z.infer<typeof authLoginResponseSchema>;
-
 export const authValidationResponseSchema = z.object({
   success: z.literal(true),
   user: userInfoSchema,
 });
-export type AuthValidationResponse = z.infer<
-  typeof authValidationResponseSchema
->;
-
 export const authErrorResponseSchema = z.object({
   success: z.literal(false),
   error: z.string(),
 });
-export type AuthErrorResponse = z.infer<typeof authErrorResponseSchema>;
-
 // Demo mode schemas
 export const demoSessionCreateSchema = z.strictObject({
   turnstileToken: z.string(),
@@ -2895,8 +2792,6 @@ export const demoCleanupResponseSchema = z.object({
   }),
   message: z.string(),
 });
-export type DemoCleanupResponse = z.infer<typeof demoCleanupResponseSchema>;
-
 // Encryption schemas
 
 // -- Request schemas --
@@ -3159,10 +3054,6 @@ export type McpConsentDetailsResponse = z.infer<
 export const mcpConsentApproveRequestSchema = z.strictObject({
   mode: mcpAccessModeSchema,
 });
-export type McpConsentApproveRequest = z.infer<
-  typeof mcpConsentApproveRequestSchema
->;
-
 /** approve and deny both answer with where to send the browser back */
 export const mcpConsentRedirectResponseSchema = z.object({
   redirectUrl: z.url(),
@@ -3200,8 +3091,6 @@ export const mcpActivityQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   before: z.iso.datetime({ offset: true }).optional(),
 });
-export type McpActivityQuery = z.infer<typeof mcpActivityQuerySchema>;
-
 export const mcpActivityListResponseSchema =
   createListResponse(mcpActivitySchema);
 export type McpActivityListResponse = z.infer<
@@ -3266,8 +3155,6 @@ export const assetSuggestionSchema = z.object({
   delta: z.number(),
   proposedValue: z.number(),
 });
-export type AssetSuggestion = z.infer<typeof assetSuggestionSchema>;
-
 /**
  * Avoir tel que lu sur la page, montants dans la devise de l'avoir.
  * `latestValue` est la valeur à jour : la dernière saisie (`recordedValue`,
@@ -3472,10 +3359,6 @@ export type AssetHistoryQuery = z.infer<typeof assetHistoryQuerySchema>;
 export const assetBudgetImpactQuerySchema = z.object({
   separatedFromBudget: z.enum(['true', 'false']),
 });
-export type AssetBudgetImpactQuery = z.infer<
-  typeof assetBudgetImpactQuerySchema
->;
-
 /**
  * `movementCount` compte les prévisions et les mouvements libres du compte,
  * tous mois confondus ; un réel rattaché à une prévision et une ligne de
@@ -3542,10 +3425,6 @@ export const assetMonthEndProjectionSchema = z.object({
   year: z.number().int(),
   value: z.number(),
 });
-export type AssetMonthEndProjection = z.infer<
-  typeof assetMonthEndProjectionSchema
->;
-
 /**
  * L'élément calculé (comme dans `GET /v1/assets`) et une page de son
  * historique. Les `effect` dont `supersededAt` est `null` ont pour somme

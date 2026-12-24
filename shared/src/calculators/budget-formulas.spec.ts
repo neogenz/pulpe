@@ -7,7 +7,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { BudgetFormulas, isOutflowKind } from './budget-formulas.js';
-import type { TransactionKind } from '../types.js';
+import type { TransactionKind } from '../../schemas.js';
 
 /**
  * Helper pour créer des items financiers de test (sans id)

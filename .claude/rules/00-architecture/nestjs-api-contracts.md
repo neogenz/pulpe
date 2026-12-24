@@ -17,7 +17,7 @@ shared/schemas.ts → createZodDto (nestjs-zod) → Controller @Body() dto
 ```
 
 1. **Define schemas** in `shared/schemas.ts` (single source of truth)
-2. **Export** from `shared/index.ts` (schema + inferred type)
+2. **Export** the schema and its inferred type from `shared/schemas.ts`; `shared/index.ts` re-exports whole modules (`export *`)
 3. **Create DTO class** in `backend-nest/src/modules/[domain]/infrastructure/http/dto/[domain]-swagger.dto.ts`
 4. **Use DTO** in controller with `@Body() dto: MyRequestDto`
 5. **Add response type** to `@ApiResponse({ type: MyResponseDto })`
@@ -58,7 +58,7 @@ async changePin(@Body() body: { oldKey: string; newKey: string }): Promise<{ suc
 ## Checklist for New Endpoints
 
 - [ ] Schema defined in `shared/schemas.ts`
-- [ ] Schema + type exported from `shared/index.ts`
+- [ ] Schema + type exported from `shared/schemas.ts`
 - [ ] `shared` rebuilt (`pnpm build:shared`)
 - [ ] DTO class in `modules/[domain]/infrastructure/http/dto/[domain]-swagger.dto.ts`
 - [ ] Controller uses DTO class for `@Body()`

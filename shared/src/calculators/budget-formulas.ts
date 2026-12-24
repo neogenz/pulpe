@@ -18,7 +18,7 @@
  * Voir shared/README.md section "Résolution des Modules ESM"
  */
 
-import type { TransactionKind } from '../types.js';
+import type { TransactionKind } from '../../schemas.js';
 import { moneyDifference } from '../money.js';
 
 /**

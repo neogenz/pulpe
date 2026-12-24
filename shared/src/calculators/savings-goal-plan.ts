@@ -34,10 +34,10 @@ import type {
 } from './savings-goal-progress.js';
 import { remainingPlannedWithdrawal } from './savings-goal-progress.js';
 import { splitTotalPreserving } from './spread-split.js';
-import { MAX_SAVINGS_GOAL_PLAN_PERIODS } from '../../schemas.js';
-
-/** État temporel/structurel d'un mois du plan (docs/SAVINGS.md §10.2). */
-export type SavingsPlanMonthState = 'past' | 'current' | 'future' | 'gap';
+import {
+  MAX_SAVINGS_GOAL_PLAN_PERIODS,
+  type SavingsPlanMonthState,
+} from '../../schemas.js';
 
 export interface SavingsPlanLine {
   budgetLineId: string;
@@ -782,10 +782,3 @@ export function allocateMonthAmountToLines(
     amount: cents[index] / CENTS_PER_UNIT,
   }));
 }
-
-export type {
-  LinkedPlannedWithdrawal,
-  LinkedSavingLine,
-  LinkedSavingTransaction,
-  LinkedSavingWithdrawal,
-};

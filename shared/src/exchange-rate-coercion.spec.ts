@@ -14,7 +14,6 @@ import {
   type Transaction,
   type TransactionCreate,
   type TemplateLine,
-  type TemplateLineCreate,
   type TemplateLineCreateWithoutTemplateId,
   type SavingsGoal,
   type SavingsGoalCreate,
@@ -82,7 +81,9 @@ const baseTransactionCreate: TransactionCreate = {
   amount: 1200,
   kind: 'expense',
 };
-const baseTemplateLineCreate: TemplateLineCreate = {
+const baseTemplateLineCreate: TemplateLineCreateWithoutTemplateId & {
+  templateId: string;
+} = {
   templateId: TEMPLATE_ID,
   name: 'Loyer',
   amount: 1200,

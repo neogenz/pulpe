@@ -115,27 +115,6 @@ export function getBudgetPeriodForDate(
 }
 
 /**
- * Détermine si une date donnée est dans la période budgétaire courante.
- *
- * @param date - La date à vérifier
- * @param payDayOfMonth - Le jour du mois où commence la nouvelle période
- * @returns true si la date est dans la période budgétaire courante
- */
-export function isInCurrentBudgetPeriod(
-  date: Date,
-  payDayOfMonth?: number | null,
-): boolean {
-  const today = new Date();
-  const currentPeriod = getBudgetPeriodForDate(today, payDayOfMonth);
-  const datePeriod = getBudgetPeriodForDate(date, payDayOfMonth);
-
-  return (
-    currentPeriod.month === datePeriod.month &&
-    currentPeriod.year === datePeriod.year
-  );
-}
-
-/**
  * Index de période comparable : `year * 12 + month` (month 1-12).
  * Deux périodes consécutives diffèrent de 1 — permet l'arithmétique d'horizon.
  */
@@ -177,21 +156,6 @@ export function compareBudgetPeriods(a: BudgetPeriod, b: BudgetPeriod): number {
     return a.month < b.month ? -1 : 1;
   }
   return 0;
-}
-
-/**
- * Vérifie si une période est dans le passé par rapport à la période courante.
- *
- * @param period - La période à vérifier
- * @param payDayOfMonth - Le jour du mois où commence la nouvelle période
- * @returns true si la période est dans le passé
- */
-export function isPastBudgetPeriod(
-  period: BudgetPeriod,
-  payDayOfMonth?: number | null,
-): boolean {
-  const currentPeriod = getBudgetPeriodForDate(new Date(), payDayOfMonth);
-  return compareBudgetPeriods(period, currentPeriod) < 0;
 }
 
 /**

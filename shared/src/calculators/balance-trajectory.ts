@@ -16,7 +16,7 @@
 
 import { getBudgetPeriodDates } from './budget-period.js';
 import { BudgetFormulas, isOutflowKind } from './budget-formulas.js';
-import type { TransactionKind } from '../types.js';
+import type { TransactionKind } from '../../schemas.js';
 import type { DriftHistory } from '../../schemas.js';
 
 const MILLISECONDS_PER_DAY = 86_400_000;
