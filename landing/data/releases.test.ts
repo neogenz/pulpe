@@ -11,6 +11,7 @@ type Release = {
   version: string;
   iosVersion?: string;
   iosSilence?: string;
+  date: string;
   platforms: string[];
   changes: Changes;
   translations?: Record<string, { changes: Changes }>;
@@ -70,13 +71,18 @@ describe("localized release data", () => {
         );
         for (const [category, items] of Object.entries(translation.changes)) {
           assert.equal(items.length, changes[category]?.length, version);
-          assert.ok(
-            items.every(
-              ({ title, description }) =>
-                title.trim().length > 0 && description.trim().length > 0,
-            ),
-            version,
-          );
+        }
+      }
+    }
+  });
+
+  it("gives every note a title and a description in every language", () => {
+    for (const { version, changes, translations } of releases) {
+      for (const copy of [{ changes }, ...Object.values(translations ?? {})]) {
+        for (const { title, description } of Object.values(
+          copy.changes,
+        ).flat()) {
+          assert.ok(title.trim() && description.trim(), version);
         }
       }
     }
@@ -93,6 +99,18 @@ describe("notes shown in the phone apps after an update", () => {
   it("lists each release once", () => {
     const versions = releases.map(({ version }) => version);
     assert.deepEqual(versions, [...new Set(versions)]);
+  });
+
+  // The phone feed leaves out, without an error, a release whose date or version it cannot read.
+  it("gives every release a real date, x.y.z versions and known platforms", () => {
+    for (const { version, iosVersion = version, date, platforms } of releases) {
+      assert.equal(new Date(date).toJSON(), `${date}T00:00:00.000Z`, version);
+      assert.match(version, /^\d+\.\d+\.\d+$/);
+      assert.match(iosVersion, /^\d+\.\d+\.\d+$/, version);
+      for (const platform of platforms) {
+        assert.ok(["web", ...phones].includes(platform), version);
+      }
+    }
   });
 
   it("gives every App Store release either iOS notes or a reason for silence", () => {
