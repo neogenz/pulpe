@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Buffer } from 'node:buffer';
-import { ZodError } from 'zod';
 import { BusinessException } from '@common/exceptions/business.exception';
+import { parseRpcPayload } from '@common/utils/rpc-payload';
 import {
   queryFailed,
   type LoggingContext,
@@ -66,6 +66,8 @@ type TransactionRowWithTags = TransactionRow & {
 // An account of 4 800 movements has 5 pages: read one after another, the budget
 // list and the month details wait 5 times.
 const PAGES_AT_ONCE = 4;
+
+const INVALID_RPC_RESULT = { reason: 'Invalid result structure from RPC' };
 
 interface RecalcRows {
   budgetLines: Pick<
@@ -649,24 +651,15 @@ export class SupabaseBudgetRepository {
       throw error;
     }
 
-    try {
-      const { budgets } = createBudgetsFromTemplateResponseSchema.parse(data);
-      const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-      return budgets.map((budget) => this.toEntity(budget as BudgetRow, dek));
-    } catch (err) {
-      if (err instanceof ZodError) {
-        throw queryFailed(
-          ERROR_DEFINITIONS.BUDGET_CREATE_FAILED,
-          err,
-          {
-            operation: 'createBudgetsFromTemplate',
-            validationErrors: err.issues,
-          },
-          { reason: 'Invalid result structure from RPC' },
-        );
-      }
-      throw err;
-    }
+    const { budgets } = parseRpcPayload(
+      createBudgetsFromTemplateResponseSchema,
+      data,
+      ERROR_DEFINITIONS.BUDGET_CREATE_FAILED,
+      { operation: 'createBudgetsFromTemplate' },
+      INVALID_RPC_RESULT,
+    );
+    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
+    return budgets.map((budget) => this.toEntity(budget as BudgetRow, dek));
   }
 
   async #callCreateBudgetFromTemplate(
@@ -685,27 +678,18 @@ export class SupabaseBudgetRepository {
       throw error;
     }
 
-    try {
-      const validated = createBudgetFromTemplateResponseSchema.parse(data);
-      return {
-        budget: validated.budget as BudgetRow,
-        budget_lines_created: validated.budget_lines_created,
-        template_name: validated.template_name,
-      };
-    } catch (err) {
-      if (err instanceof ZodError) {
-        throw queryFailed(
-          ERROR_DEFINITIONS.BUDGET_CREATE_FAILED,
-          err,
-          {
-            operation: 'createBudgetFromTemplateRpc',
-            validationErrors: err.issues,
-          },
-          { reason: 'Invalid result structure from RPC' },
-        );
-      }
-      throw err;
-    }
+    const validated = parseRpcPayload(
+      createBudgetFromTemplateResponseSchema,
+      data,
+      ERROR_DEFINITIONS.BUDGET_CREATE_FAILED,
+      { operation: 'createBudgetFromTemplateRpc' },
+      INVALID_RPC_RESULT,
+    );
+    return {
+      budget: validated.budget as BudgetRow,
+      budget_lines_created: validated.budget_lines_created,
+      template_name: validated.template_name,
+    };
   }
 
   async generateBudgetsFromTemplateAtomically(input: {
@@ -742,27 +726,20 @@ export class SupabaseBudgetRepository {
     }
 
     const createdBudgetIds = extractGeneratedBudgetIds(data);
-    try {
-      const result = generateBudgetsFromTemplateResponseSchema.parse(data);
-      return {
-        createdBudgetIds: result.created_budget_ids,
-        skippedMonths: result.skipped_months,
-      };
-    } catch (err) {
-      if (err instanceof ZodError) {
-        throw queryFailed(
-          ERROR_DEFINITIONS.BUDGET_GENERATE_FAILED,
-          err,
-          {
-            operation: 'generateBudgetsFromTemplateAtomically',
-            createdBudgetIds,
-            validationErrors: err.issues,
-          },
-          { reason: 'Invalid result structure from RPC' },
-        );
-      }
-      throw err;
-    }
+    const result = parseRpcPayload(
+      generateBudgetsFromTemplateResponseSchema,
+      data,
+      ERROR_DEFINITIONS.BUDGET_GENERATE_FAILED,
+      {
+        operation: 'generateBudgetsFromTemplateAtomically',
+        createdBudgetIds,
+      },
+      INVALID_RPC_RESULT,
+    );
+    return {
+      createdBudgetIds: result.created_budget_ids,
+      skippedMonths: result.skipped_months,
+    };
   }
 
   private async goalIdsExcludedFromPeriod(

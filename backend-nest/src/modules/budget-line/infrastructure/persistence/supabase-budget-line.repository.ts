@@ -1,7 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Buffer } from 'node:buffer';
 import type { PostgrestError } from '@supabase/supabase-js';
-import { ZodError } from 'zod';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
@@ -12,7 +11,8 @@ import {
 } from '@modules/encryption/domain/ports/encryption.port';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { mapCurrencyNonAmountMetadataToDb } from '@common/utils/currency-metadata.mapper';
-import { throwIfLineLinkRefused } from '@common/utils/line-link';
+import { throwIfLineWriteRefused } from '@common/utils/line-link';
+import { parseRpcPayload } from '@common/utils/rpc-payload';
 import { throwIfRetryableConflict } from '@common/utils/postgres-conflict';
 import * as tagLinks from '@common/utils/tag-links.util';
 import { InjectPinoLogger } from 'nestjs-pino';
@@ -249,16 +249,10 @@ export class SupabaseBudgetLineRepository {
     if (error || !row) {
       const loggingContext = { operation: 'createBudgetLine' };
 
-      if (error?.code === '23505') {
-        throw queryFailed(
-          ERROR_DEFINITIONS.BUDGET_LINE_ALREADY_EXISTS,
-          error,
-          loggingContext,
-          { id: input.id },
-        );
-      }
-
-      throwIfLineLinkRefused(error, loggingContext);
+      throwIfLineWriteRefused(error, 'budget_line', loggingContext, {
+        definition: ERROR_DEFINITIONS.BUDGET_LINE_ALREADY_EXISTS,
+        id: input.id,
+      });
 
       throw queryFailed(
         ERROR_DEFINITIONS.BUDGET_LINE_CREATE_FAILED,
@@ -333,7 +327,13 @@ export class SupabaseBudgetLineRepository {
     const rpcLines = await Promise.all(
       inputs.map((input) => this.toSpreadRpcLine(input, user)),
     );
-    const payload = this.parseSpreadPayload(rpcLines);
+    const payload = parseRpcPayload(
+      createBudgetLineSpreadListSchema,
+      rpcLines,
+      ERROR_DEFINITIONS.BUDGET_LINE_CREATE_FAILED,
+      { operation: 'createSpreadBudgetLines' },
+      { reason: 'Invalid spread RPC payload' },
+    );
 
     const { data, error } = await supabase.rpc('create_budget_lines_spread', {
       p_spread_group_id: spreadGroupId,
@@ -367,7 +367,9 @@ export class SupabaseBudgetLineRepository {
     error: PostgrestError | null,
     spreadGroupId: string,
   ): never {
-    throwIfLineLinkRefused(error, { operation: 'createSpreadBudgetLines' });
+    throwIfLineWriteRefused(error, 'budget_line', {
+      operation: 'createSpreadBudgetLines',
+    });
     if (error?.message?.includes(SPREAD_GROUP_EXISTS_RPC_MESSAGE)) {
       throw new SpreadGroupAlreadyExistsError(spreadGroupId);
     }
@@ -379,27 +381,6 @@ export class SupabaseBudgetLineRepository {
     throw queryFailed(ERROR_DEFINITIONS.BUDGET_LINE_CREATE_FAILED, error, {
       operation: 'createSpreadBudgetLines',
     });
-  }
-
-  private parseSpreadPayload(
-    rpcLines: CreateBudgetLineSpreadItem[],
-  ): CreateBudgetLineSpreadItem[] {
-    try {
-      return createBudgetLineSpreadListSchema.parse(rpcLines);
-    } catch (error) {
-      if (error instanceof ZodError) {
-        throw queryFailed(
-          ERROR_DEFINITIONS.BUDGET_LINE_CREATE_FAILED,
-          error,
-          {
-            operation: 'createSpreadBudgetLines',
-            validationErrors: error.issues,
-          },
-          { reason: 'Invalid spread RPC payload' },
-        );
-      }
-      throw error;
-    }
   }
 
   private async toSpreadRpcLine(
@@ -588,8 +569,6 @@ export class SupabaseBudgetLineRepository {
     if (error || !row) {
       const loggingContext = { operation: 'updateBudgetLine', entityId: id };
 
-      throwIfRetryableConflict(error, 'budget_line', loggingContext);
-
       // PGRST116 = "Searched for a single row but found 0 rows"
       if (!error || error.code === 'PGRST116') {
         throw queryFailed(
@@ -600,16 +579,10 @@ export class SupabaseBudgetLineRepository {
         );
       }
 
-      if (error.code === '23505') {
-        throw queryFailed(
-          ERROR_DEFINITIONS.BUDGET_LINE_ALREADY_EXISTS,
-          error,
-          loggingContext,
-          { id },
-        );
-      }
-
-      throwIfLineLinkRefused(error, loggingContext);
+      throwIfLineWriteRefused(error, 'budget_line', loggingContext, {
+        definition: ERROR_DEFINITIONS.BUDGET_LINE_ALREADY_EXISTS,
+        id,
+      });
 
       throw queryFailed(
         ERROR_DEFINITIONS.BUDGET_LINE_UPDATE_FAILED,

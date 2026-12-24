@@ -1,17 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
-import { ZodError } from 'zod';
 import {
   fetchSideAccounts,
   type NamedSideAccount,
 } from '@common/utils/side-accounts';
 import { BusinessException } from '@common/exceptions/business.exception';
+import { parseRpcPayload } from '@common/utils/rpc-payload';
 import { queryFailed } from '@common/exceptions/query-failed';
-import {
-  ERROR_DEFINITIONS,
-  type ErrorDefinition,
-} from '@common/constants/error-definitions';
+import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import {
   ENCRYPTION_PORT,
@@ -53,6 +50,8 @@ type TemplateLineRowWithTags = TemplateLineRow & {
 
 /** Select list embedding the tag junction so every read maps to tagIds. */
 const TEMPLATE_LINE_WITH_TAGS_SELECT = '*, template_line_tag(tag_id)';
+
+const INVALID_RPC_PAYLOAD = { reason: 'Invalid RPC payload structure' };
 
 @Injectable()
 export class SupabaseBudgetTemplateRepository {
@@ -494,10 +493,12 @@ export class SupabaseBudgetTemplateRepository {
     const user = this.supabaseProvider.user;
 
     const rpcLines = await this.encryptLinesForCreateRpc(input.lines, user);
-    const validated = this.parseRpcPayload(
+    const validated = parseRpcPayload(
       createTemplateLinesRpcPayloadSchema,
       rpcLines,
-      'createTemplateWithLines',
+      ERROR_DEFINITIONS.TEMPLATE_CREATE_FAILED,
+      { operation: 'createTemplateWithLines' },
+      INVALID_RPC_PAYLOAD,
     );
 
     const { data, error } = await supabase.rpc('create_template_with_lines', {
@@ -588,30 +589,33 @@ export class SupabaseBudgetTemplateRepository {
         ? ERROR_DEFINITIONS.TEMPLATE_CREATE_FAILED
         : ERROR_DEFINITIONS.TEMPLATE_UPDATE_FAILED;
 
-    const updatedLinesPayload = this.parseRpcPayload(
+    const updatedLinesPayload = parseRpcPayload(
       applyTemplateLineOperationsListSchema,
       updatedLinesRpc,
-      `${operation}.updated`,
       payloadErrorDefinition,
+      { operation: `${operation}.updated` },
+      INVALID_RPC_PAYLOAD,
     );
-    const createdLinesPayload = this.parseRpcPayload(
+    const createdLinesPayload = parseRpcPayload(
       applyTemplateLineOperationsListSchema,
       createdLinesRpc,
-      `${operation}.created`,
       payloadErrorDefinition,
+      { operation: `${operation}.created` },
+      INVALID_RPC_PAYLOAD,
     );
 
     const taggedLines = [...input.updatedLines, ...input.createdLines].filter(
       (line) => line.tagIds !== undefined,
     );
-    const tagPairs = this.parseRpcPayload(
+    const tagPairs = parseRpcPayload(
       bulkReplaceTemplateLineTagsListSchema,
       taggedLines.map((line) => ({
         template_line_id: line.id,
         tag_ids: line.tagIds ?? [],
       })),
-      `${operation}.tags`,
       payloadErrorDefinition,
+      { operation: `${operation}.tags` },
+      INVALID_RPC_PAYLOAD,
     );
 
     const { data, error } = await supabase.rpc(
@@ -850,26 +854,5 @@ export class SupabaseBudgetTemplateRepository {
         return payload;
       }),
     );
-  }
-
-  private parseRpcPayload<T>(
-    schema: { parse: (data: unknown) => T },
-    payload: unknown,
-    operation: string,
-    errorDefinition: ErrorDefinition = ERROR_DEFINITIONS.TEMPLATE_CREATE_FAILED,
-  ): T {
-    try {
-      return schema.parse(payload);
-    } catch (err) {
-      if (err instanceof ZodError) {
-        throw queryFailed(
-          errorDefinition,
-          err,
-          { operation, validationErrors: err.issues },
-          { reason: 'Invalid RPC payload structure' },
-        );
-      }
-      throw err;
-    }
   }
 }

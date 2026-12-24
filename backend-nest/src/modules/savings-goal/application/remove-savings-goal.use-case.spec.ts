@@ -7,7 +7,6 @@ import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/sup
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 
 const mockUser: AuthenticatedUser = {
   id: 'user-1',
@@ -88,27 +87,6 @@ describe('RemoveSavingsGoalUseCase', () => {
       ['budget-1'],
       ['budget-2'],
     ]);
-  });
-
-  it('maps a stale repository revision to the dedicated conflict', async () => {
-    mockRepo.applyDeletion.mockRejectedValueOnce(
-      new BusinessException(ERROR_DEFINITIONS.CONCURRENT_MODIFICATION),
-    );
-
-    await expect(
-      useCase.execute('goal-1', mockUser, {
-        mode: 'goal_only',
-        revision: { templateLines: [], budgetLines: [], transactions: [] },
-      }),
-    ).rejects.toMatchObject({
-      code: 'ERR_SAVINGS_GOAL_DELETION_IMPACT_CHANGED',
-      status: 409,
-      loggingContext: {
-        operation: 'savingsGoal.remove',
-        savingsGoalId: 'goal-1',
-      },
-    });
-    expect(budgetRecalculation.recalculate).not.toHaveBeenCalled();
   });
 
   it('marks a recalculation failure as post-commit and non-retentable', async () => {

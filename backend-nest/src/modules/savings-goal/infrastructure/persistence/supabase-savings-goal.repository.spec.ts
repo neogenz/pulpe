@@ -1692,6 +1692,7 @@ describe('SupabaseSavingsGoalRepository', () => {
       expect((caught as BusinessException).cause).toBe(dbError);
       expect((caught as BusinessException).loggingContext).toEqual({
         operation: 'reconcileSavingsGoalTargetDate',
+        savingsGoalId: goalId,
       });
     });
   });
@@ -2023,47 +2024,9 @@ describe('SupabaseSavingsGoalRepository', () => {
         },
       });
     });
-
-    it('maps a changed revision to a 409 concurrent modification', async () => {
-      const dbError = {
-        code: 'P0001',
-        message: 'Savings goal deletion impact changed',
-      };
-      const rpc = jest.fn().mockResolvedValue({
-        data: null,
-        error: dbError,
-      });
-      const provider = {
-        get client() {
-          return { rpc } as unknown as AuthenticatedSupabaseClient;
-        },
-        get user() {
-          return mockUser;
-        },
-      } as AuthenticatedSupabaseProvider;
-      const repo = new SupabaseSavingsGoalRepository(
-        provider,
-        createMockEncryption(),
-      );
-
-      await expect(
-        repo.applyDeletion(goalId, { mode: 'goal_only', revision }),
-      ).rejects.toMatchObject({
-        code: ERROR_DEFINITIONS.CONCURRENT_MODIFICATION.code,
-        status: 409,
-        cause: dbError,
-        loggingContext: {
-          operation: 'applySavingsGoalDeletion',
-        },
-      });
-    });
   });
 
-  // The goal RPCs lock the goal first, ordinary line and transaction writes
-  // reach it last through the balance-revision triggers: the two orders can
-  // meet and PostgreSQL rolls one side back whole (PUL-329 review). Nothing
-  // was written, so the client must be told to replay, not that we failed.
-  describe('PUL-329 lock arbitration', () => {
+  describe('failures of the write RPCs', () => {
     const goalId = '123e4567-e89b-42d3-a456-426614174001';
     const lineId = '123e4567-e89b-42d3-a456-426614174002';
 
@@ -2087,11 +2050,21 @@ describe('SupabaseSavingsGoalRepository', () => {
     const callers: [
       string,
       string,
+      { conflict: string; fallback: string; raised: Record<string, string> },
       (repo: SupabaseSavingsGoalRepository) => Promise<unknown>,
     ][] = [
       [
         'applyDeletion',
         'applySavingsGoalDeletion',
+        {
+          // Clients reload the deletion preview on this code.
+          conflict: 'ERR_SAVINGS_GOAL_DELETION_IMPACT_CHANGED 409',
+          fallback: 'ERR_SAVINGS_GOAL_DELETE_FAILED 500',
+          raised: {
+            'Savings goal deletion impact changed':
+              'ERR_SAVINGS_GOAL_DELETION_IMPACT_CHANGED 409',
+          },
+        },
         (repo) =>
           repo.applyDeletion(goalId, {
             mode: 'goal_only',
@@ -2105,6 +2078,21 @@ describe('SupabaseSavingsGoalRepository', () => {
       [
         'applyPlan',
         'applySavingsGoalPlan',
+        {
+          conflict: 'ERR_CONCURRENT_MODIFICATION 409',
+          fallback: 'ERR_SAVINGS_GOAL_PLAN_APPLY_FAILED 500',
+          raised: {
+            'Plan line already checked': 'ERR_SAVINGS_GOAL_PLAN_CONFLICT 409',
+            'Plan line in past period': 'ERR_SAVINGS_GOAL_PLAN_CONFLICT 409',
+            'Plan withdrawal already realized':
+              'ERR_SAVINGS_GOAL_PLAN_CONFLICT 409',
+            'Savings goal balance changed':
+              'ERR_SAVINGS_GOAL_PLAN_CONFLICT 409',
+            'Plan withdrawal budget missing':
+              'ERR_SAVINGS_GOAL_PLAN_MONTH_UNPROVISIONABLE 422',
+            'Plan line not linked': 'ERR_SAVINGS_GOAL_PLAN_LINE_INVALID 422',
+          },
+        },
         (repo) =>
           repo.applyPlan(
             goalId,
@@ -2117,11 +2105,33 @@ describe('SupabaseSavingsGoalRepository', () => {
       [
         'applyGenerationStop',
         'applySavingsGoalGenerationStop',
+        {
+          conflict: 'ERR_CONCURRENT_MODIFICATION 409',
+          fallback: 'ERR_SAVINGS_GOAL_GENERATION_STOP_FAILED 500',
+          raised: {
+            'Generation stop line already checked':
+              'ERR_SAVINGS_GOAL_GENERATION_STOP_CONFLICT 409',
+            'Generation stop line manually adjusted':
+              'ERR_SAVINGS_GOAL_GENERATION_STOP_CONFLICT 409',
+            'Generation stop line in past period':
+              'ERR_SAVINGS_GOAL_GENERATION_STOP_CONFLICT 409',
+            'Generation stop line not linked':
+              'ERR_SAVINGS_GOAL_GENERATION_STOP_LINE_INVALID 422',
+          },
+        },
         (repo) => repo.applyGenerationStop(goalId, 'freeze', [lineId], 0),
       ],
       [
         'reconcileTargetDate',
         'reconcileSavingsGoalTargetDate',
+        {
+          conflict: 'ERR_CONCURRENT_MODIFICATION 409',
+          fallback: 'ERR_SAVINGS_GOAL_RECONCILIATION_FAILED 500',
+          raised: {
+            'Savings goal reconciliation conflict':
+              'ERR_SAVINGS_GOAL_RECONCILIATION_CONFLICT 409',
+          },
+        },
         (repo) =>
           repo.reconcileTargetDate(goalId, {
             patch: { targetDate: '2030-03-15' },
@@ -2132,30 +2142,41 @@ describe('SupabaseSavingsGoalRepository', () => {
     ];
 
     it.each(callers)(
-      '%s maps an arbitrated deadlock to a 409 the client replays',
-      async (_name, operation, call) => {
-        const dbError = { code: '40P01', message: 'deadlock detected' };
+      '%s gives each refusal its own answer and keeps the database error',
+      async (_name, operation, { conflict, fallback, raised }, call) => {
+        const refusals: [string, string, string][] = [
+          ['40P01', 'deadlock detected', conflict],
+          ['40001', 'could not serialize access', conflict],
+          [
+            'P0001',
+            'Savings goal access denied',
+            'ERR_SAVINGS_GOAL_NOT_FOUND 404',
+          ],
+          ['P0001', 'Something else', fallback],
+          ['08006', 'connection lost', fallback],
+          ...Object.entries(raised).map(
+            ([message, answer]): [string, string, string] => [
+              'P0001',
+              message,
+              answer,
+            ],
+          ),
+        ];
+        for (const [code, message, answer] of refusals) {
+          const dbError = { code, message };
+          const error: BusinessException = await call(buildRepo(dbError)).then(
+            () => Promise.reject(new Error(`${message} was accepted`)),
+            (caught) => caught,
+          );
 
-        await expect(call(buildRepo(dbError))).rejects.toMatchObject({
-          code: ERROR_DEFINITIONS.CONCURRENT_MODIFICATION.code,
-          status: 409,
-          cause: dbError,
-          loggingContext: { operation },
-        });
+          expect(`${error.code} ${error.getStatus()}`).toBe(answer);
+          expect(error.cause).toBe(dbError);
+          expect(error.loggingContext).toEqual({
+            operation,
+            savingsGoalId: goalId,
+          });
+        }
       },
     );
-
-    it('leaves an ownership rejection on its own error', async () => {
-      const dbError = {
-        code: 'P0001',
-        message: 'Savings goal access denied',
-      };
-
-      await expect(
-        buildRepo(dbError).applyGenerationStop(goalId, 'freeze', [lineId], 0),
-      ).rejects.toMatchObject({
-        code: ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND.code,
-      });
-    });
   });
 });

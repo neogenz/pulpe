@@ -3,8 +3,7 @@ import {
   type ErrorDefinition,
 } from '@common/constants/error-definitions';
 import { queryFailed } from '@common/exceptions/query-failed';
-import { throwIfLineLinkRefused } from '@common/utils/line-link';
-import { throwIfRetryableConflict } from '@common/utils/postgres-conflict';
+import { throwIfLineWriteRefused } from '@common/utils/line-link';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 
 interface ReplaceTagLinksParams {
@@ -75,14 +74,15 @@ export async function updateTaggedEntity<Row>(
   if (isTagRefused(error)) {
     throw queryFailed(ERROR_DEFINITIONS.TAG_NOT_FOUND, error, context);
   }
-  if (error.code === '23505' && params.duplicateErrorDef) {
-    throw queryFailed(params.duplicateErrorDef, error, context, details);
-  }
-  throwIfLineLinkRefused(error, context);
-  // The RPC locks its row before updating it, and the savings-goal revision
-  // triggers then take the goal row — the opposite order from the goal RPCs,
-  // which lock the goal first. The loser is rolled back whole, so it replays.
-  throwIfRetryableConflict(error, params.resource, context);
+  throwIfLineWriteRefused(
+    error,
+    params.resource,
+    context,
+    params.duplicateErrorDef && {
+      definition: params.duplicateErrorDef,
+      id: params.entityId,
+    },
+  );
   throw queryFailed(params.fallbackErrorDef, error, context, details);
 }
 

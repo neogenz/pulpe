@@ -138,7 +138,7 @@ Supabase generate `Args` type of every RPC with `Json` (opaque, ≈ `any`) for J
 
 - Schema location: `backend-nest/src/modules/<module>/infrastructure/persistence/schemas/rpc-payload.schemas.ts`
 - Each object schema MUST use `.strict()` to reject extra keys
-- Wrap `ZodError` in `BusinessException` with `{ cause }` so no leak to client as generic 500
+- Check the payload with `parseRpcPayload` (`@common/utils/rpc-payload`): the client gets the error of the operation, the logs get the Zod issues
 - Add companion `.spec.ts` covering: valid payload, null ciphertext if column nullable, `.strict()` reject extras, UUID validation
 
 RPCs with only scalar params (`uuid`, `text`, `int`, `boolean`) are covered by generated

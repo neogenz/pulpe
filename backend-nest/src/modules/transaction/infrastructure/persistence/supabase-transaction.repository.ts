@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Buffer } from 'node:buffer';
 import type { PostgrestError } from '@supabase/supabase-js';
-import { z, ZodError } from 'zod';
 import { BusinessException } from '@common/exceptions/business.exception';
+import { parseRpcPayload } from '@common/utils/rpc-payload';
 import { queryFailed } from '@common/exceptions/query-failed';
 import {
   ERROR_DEFINITIONS,
@@ -527,7 +527,7 @@ export class SupabaseTransactionRepository {
   ): Promise<Transaction> {
     const user = this.supabaseProvider.user;
     const insertRow = await this.toInsertRow(input, user);
-    const payload = this.parseWithdrawalPayload(
+    const payload = parseRpcPayload(
       createSavingsGoalWithdrawalPayloadSchema,
       {
         ...(insertRow.id ? { id: insertRow.id } : {}),
@@ -544,8 +544,8 @@ export class SupabaseTransactionRepository {
         transaction_date: insertRow.transaction_date,
         checked_at: insertRow.checked_at ?? null,
       },
-      'createSavingsGoalWithdrawal',
       ERROR_DEFINITIONS.TRANSACTION_CREATE_FAILED,
+      { operation: 'createSavingsGoalWithdrawal' },
     );
 
     const { data: row, error } = await this.supabaseProvider.client
@@ -589,11 +589,11 @@ export class SupabaseTransactionRepository {
     // et la RPC n'écrit pas cette colonne, mais le client l'envoie à chaque
     // édition — le laisser passer ferait échouer le patch strict.
     delete updateRow.kind;
-    const payload = this.parseWithdrawalPayload(
+    const payload = parseRpcPayload(
       updateSavingsGoalWithdrawalPayloadSchema,
       updateRow,
-      'updateSavingsGoalWithdrawal',
       ERROR_DEFINITIONS.TRANSACTION_UPDATE_FAILED,
+      { operation: 'updateSavingsGoalWithdrawal' },
     );
 
     const { data: row, error } = await this.supabaseProvider.client
@@ -644,28 +644,6 @@ export class SupabaseTransactionRepository {
         ERROR_DEFINITIONS.TRANSACTION_DELETE_FAILED,
         id,
       );
-    }
-  }
-
-  /**
-   * Validates the JSONB the RPC will feed to `jsonb_populate_record`. A schema
-   * miss is a programming error, never client input, so it surfaces as the
-   * caller's generic failure with the Zod issues in the log context — the
-   * ciphertexts themselves never reach the message.
-   */
-  private parseWithdrawalPayload<T extends z.ZodType>(
-    schema: T,
-    candidate: unknown,
-    operation: string,
-    fallbackErrorDef: ErrorDefinition,
-  ): z.infer<T> {
-    try {
-      return schema.parse(candidate) as z.infer<T>;
-    } catch (error) {
-      throw queryFailed(fallbackErrorDef, error, {
-        operation,
-        validationErrors: error instanceof ZodError ? error.issues : undefined,
-      });
     }
   }
 

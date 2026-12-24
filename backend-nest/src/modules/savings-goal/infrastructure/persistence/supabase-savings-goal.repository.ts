@@ -18,8 +18,12 @@ import {
   queryFailed,
   type LoggingContext,
 } from '@common/exceptions/query-failed';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { throwIfRetryableConflict } from '@common/utils/postgres-conflict';
+import {
+  ERROR_DEFINITIONS,
+  type ErrorDefinition,
+} from '@common/constants/error-definitions';
+import { isRetryableTransactionConflict } from '@common/utils/postgres-conflict';
+import { parseRpcPayload } from '@common/utils/rpc-payload';
 import { fetchRowsByParentIds } from '@common/utils/postgrest-pagination';
 import { fetchSideAccounts } from '@common/utils/side-accounts';
 import { isSavingsGoalLinkDenied } from '@common/utils/savings-goal-link';
@@ -34,7 +38,7 @@ import {
   parseCurrency,
 } from '@common/utils/currency-metadata.mapper';
 import type { Transaction } from '@modules/transaction/domain/transaction.entity';
-import type { Database, Json, Tables } from '../../../../types/database.types';
+import type { Database, Tables } from '../../../../types/database.types';
 import type {
   SavingsGoal,
   SavingsGoalBalanceInputs,
@@ -58,22 +62,10 @@ import type {
 import {
   applySavingsGoalPlanLineListSchema,
   applySavingsGoalPlanWithdrawalListSchema,
-  GENERATION_STOP_ADJUSTED_RPC_MESSAGE,
-  GENERATION_STOP_CHECKED_RPC_MESSAGE,
-  GENERATION_STOP_NOT_LINKED_RPC_MESSAGE,
-  GENERATION_STOP_PAST_RPC_MESSAGE,
-  PLAN_LINE_CHECKED_RPC_MESSAGE,
-  PLAN_LINE_NOT_LINKED_RPC_MESSAGE,
-  PLAN_LINE_PAST_RPC_MESSAGE,
-  PLAN_WITHDRAWAL_BUDGET_MISSING_RPC_MESSAGE,
-  PLAN_WITHDRAWAL_REALIZED_RPC_MESSAGE,
-  PLAN_BALANCE_CHANGED_RPC_MESSAGE,
-  RECONCILIATION_CONFLICT_RPC_MESSAGE,
   reconcileSavingsGoalTargetDatePatchSchema,
   reconcileSavingsGoalTargetDateResponseSchema,
   savingsGoalDeletionImpactRpcSchema,
   savingsGoalDeletionResultRpcSchema,
-  SAVINGS_GOAL_DELETION_IMPACT_CHANGED_RPC_MESSAGE,
   type ApplySavingsGoalPlanLine,
   type ApplySavingsGoalPlanWithdrawal,
   type SavingsGoalDeletionImpactRpc,
@@ -85,6 +77,61 @@ type TransactionRowWithTags = TransactionRow & {
   transaction_tag?: { tag_id: string }[];
 };
 type BudgetLineRow = Tables<'budget_line'>;
+
+interface RpcFailures {
+  /** Answered when a concurrent write wins, instead of CONCURRENT_MODIFICATION. */
+  concurrent?: ErrorDefinition;
+  /** Message the SQL function RAISEs, word for word, and the error it means. */
+  raised: Record<string, ErrorDefinition>;
+  fallback: ErrorDefinition;
+}
+
+/** By RPC. A conflict means that what the user saw has changed since: refetch. */
+const RPC_FAILURES = {
+  applySavingsGoalPlan: {
+    raised: {
+      'Plan line already checked': ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_CONFLICT,
+      'Plan line in past period': ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_CONFLICT,
+      'Plan withdrawal already realized':
+        ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_CONFLICT,
+      'Savings goal balance changed':
+        ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_CONFLICT,
+      'Plan withdrawal budget missing':
+        ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_MONTH_UNPROVISIONABLE,
+      'Plan line not linked': ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_LINE_INVALID,
+    },
+    fallback: ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_APPLY_FAILED,
+  },
+  applySavingsGoalGenerationStop: {
+    raised: {
+      'Generation stop line already checked':
+        ERROR_DEFINITIONS.SAVINGS_GOAL_GENERATION_STOP_CONFLICT,
+      'Generation stop line manually adjusted':
+        ERROR_DEFINITIONS.SAVINGS_GOAL_GENERATION_STOP_CONFLICT,
+      'Generation stop line in past period':
+        ERROR_DEFINITIONS.SAVINGS_GOAL_GENERATION_STOP_CONFLICT,
+      'Generation stop line not linked':
+        ERROR_DEFINITIONS.SAVINGS_GOAL_GENERATION_STOP_LINE_INVALID,
+    },
+    fallback: ERROR_DEFINITIONS.SAVINGS_GOAL_GENERATION_STOP_FAILED,
+  },
+  reconcileSavingsGoalTargetDate: {
+    raised: {
+      'Savings goal reconciliation conflict':
+        ERROR_DEFINITIONS.SAVINGS_GOAL_RECONCILIATION_CONFLICT,
+    },
+    fallback: ERROR_DEFINITIONS.SAVINGS_GOAL_RECONCILIATION_FAILED,
+  },
+  applySavingsGoalDeletion: {
+    // Clients reload the deletion preview on this code.
+    concurrent: ERROR_DEFINITIONS.SAVINGS_GOAL_DELETION_IMPACT_CHANGED,
+    raised: {
+      'Savings goal deletion impact changed':
+        ERROR_DEFINITIONS.SAVINGS_GOAL_DELETION_IMPACT_CHANGED,
+    },
+    fallback: ERROR_DEFINITIONS.SAVINGS_GOAL_DELETE_FAILED,
+  },
+} satisfies Record<string, RpcFailures>;
 
 const sumAmounts = (rows: readonly { amount: number }[]): number =>
   rows.reduce((total, row) => total + row.amount, 0);
@@ -316,7 +363,14 @@ export class SupabaseSavingsGoalRepository {
     );
 
     if (error || !data) {
-      throw this.deletionImpactReadError(error, goalId);
+      throw queryFailed(
+        isSavingsGoalLinkDenied(error)
+          ? ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND
+          : ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
+        error,
+        { operation: 'getSavingsGoalDeletionImpact', entityId: goalId },
+        { id: goalId },
+      );
     }
 
     try {
@@ -382,26 +436,20 @@ export class SupabaseSavingsGoalRepository {
       },
     );
 
-    if (error || !data) this.throwDeletionRpcError(error);
-
-    try {
-      const rows = savingsGoalDeletionResultRpcSchema.parse(data);
-      return {
-        touchedBudgetIds: [...new Set(rows.map((row) => row.budget_id))],
-      };
-    } catch (error) {
-      throw queryFailed(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_DELETE_FAILED,
-        error,
-        {
-          operation: 'applySavingsGoalDeletion',
-          entityId: goalId,
-          validationErrors:
-            error instanceof ZodError ? error.issues : undefined,
-        },
-        { id: goalId },
-      );
+    if (error || !data) {
+      throw this.rpcFailure('applySavingsGoalDeletion', error, goalId);
     }
+
+    const rows = parseRpcPayload(
+      savingsGoalDeletionResultRpcSchema,
+      data,
+      ERROR_DEFINITIONS.SAVINGS_GOAL_DELETE_FAILED,
+      { operation: 'applySavingsGoalDeletion', entityId: goalId },
+      { id: goalId },
+    );
+    return {
+      touchedBudgetIds: [...new Set(rows.map((row) => row.budget_id))],
+    };
   }
 
   /**
@@ -700,14 +748,22 @@ export class SupabaseSavingsGoalRepository {
         this.toPlanRpcLine(adjustment, user),
       ),
     );
-    const linePayload = this.parsePlanPayload(lineUpdates);
+    const linePayload = parseRpcPayload(
+      applySavingsGoalPlanLineListSchema,
+      lineUpdates,
+      ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_APPLY_FAILED,
+      { operation: 'applySavingsGoalPlan' },
+    );
     const planWithdrawalUpdates = await Promise.all(
       planWithdrawalAdjustments.map((adjustment) =>
         this.toPlanWithdrawalRpcItem(adjustment, user),
       ),
     );
-    const planWithdrawalPayload = this.parsePlanWithdrawalPayload(
+    const planWithdrawalPayload = parseRpcPayload(
+      applySavingsGoalPlanWithdrawalListSchema,
       planWithdrawalUpdates,
+      ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_APPLY_FAILED,
+      { operation: 'applySavingsGoalPlan.withdrawalPayload' },
     );
 
     const { data, error } = await supabase.rpc(
@@ -721,26 +777,16 @@ export class SupabaseSavingsGoalRepository {
       },
     );
 
-    if (error || !data) {
-      this.throwPlanRpcError(error);
-    }
-
-    return this.toPlanApplyResult(data, user);
-  }
-
-  private async toPlanApplyResult(
-    data: Json,
-    user: AuthenticatedUser,
-  ): Promise<SavingsGoalPlanApplyResult> {
     const rpcResult = data as unknown as {
       updated_lines: Tables<'budget_line'>[];
       touched_budget_ids: string[];
-    };
+    } | null;
     if (
-      !Array.isArray(rpcResult.updated_lines) ||
+      error ||
+      !Array.isArray(rpcResult?.updated_lines) ||
       !Array.isArray(rpcResult.touched_budget_ids)
     ) {
-      this.throwPlanRpcError(null);
+      throw this.rpcFailure('applySavingsGoalPlan', error, goalId);
     }
     const dek = await this.encryption.getDekFor(user);
     return {
@@ -775,7 +821,7 @@ export class SupabaseSavingsGoalRepository {
     );
 
     if (error || !data) {
-      this.throwGenerationStopRpcError(error);
+      throw this.rpcFailure('applySavingsGoalGenerationStop', error, goalId);
     }
 
     return {
@@ -790,25 +836,12 @@ export class SupabaseSavingsGoalRepository {
   ): Promise<SavingsGoalTargetDateReconciliationResult> {
     const user = this.supabaseProvider.user;
     const encryptedPatch = await this.toUpdateRow(command.patch, user);
-    let patchPayload: ReturnType<
-      typeof reconcileSavingsGoalTargetDatePatchSchema.parse
-    >;
-    try {
-      patchPayload =
-        reconcileSavingsGoalTargetDatePatchSchema.parse(encryptedPatch);
-    } catch (cause) {
-      if (cause instanceof ZodError) {
-        throw queryFailed(
-          ERROR_DEFINITIONS.SAVINGS_GOAL_RECONCILIATION_FAILED,
-          cause,
-          {
-            operation: 'reconcileSavingsGoalTargetDate.payload',
-            validationErrors: cause.issues,
-          },
-        );
-      }
-      throw cause;
-    }
+    const patchPayload = parseRpcPayload(
+      reconcileSavingsGoalTargetDatePatchSchema,
+      encryptedPatch,
+      ERROR_DEFINITIONS.SAVINGS_GOAL_RECONCILIATION_FAILED,
+      { operation: 'reconcileSavingsGoalTargetDate.payload' },
+    );
 
     const { data, error } = await this.supabaseProvider.client.rpc(
       'reconcile_savings_goal_target_date',
@@ -821,158 +854,57 @@ export class SupabaseSavingsGoalRepository {
       },
     );
     if (error || !data) {
-      this.throwTargetDateReconciliationRpcError(error);
+      throw this.rpcFailure('reconcileSavingsGoalTargetDate', error, goalId);
     }
 
-    try {
-      const parsed = reconcileSavingsGoalTargetDateResponseSchema.parse(data);
-      const dek = await this.encryption.getDekFor(user);
-      return {
-        goal: this.toEntity(parsed.goal as unknown as SavingsGoalRow, dek),
-        affectedLineIds: parsed.affected_line_ids,
-        touchedBudgetIds: parsed.touched_budget_ids,
-      };
-    } catch (cause) {
-      if (cause instanceof ZodError) {
-        throw queryFailed(
-          ERROR_DEFINITIONS.SAVINGS_GOAL_RECONCILIATION_FAILED,
-          cause,
-          {
-            operation: 'reconcileSavingsGoalTargetDate.response',
-            validationErrors: cause.issues,
-          },
-        );
-      }
-      throw cause;
-    }
-  }
-
-  /**
-   * These RPCs take the goal lock first and the linked lines second, while any
-   * ordinary line or transaction write takes its own row first and reaches the
-   * goal through the balance-revision triggers. The two orders can meet, and
-   * PostgreSQL then rolls one side back whole (PUL-329 review). Nothing was
-   * written on the victim's side, so the caller reissues the same request.
-   */
-  private throwIfConcurrentWriteAborted(
-    error: PostgrestError | null,
-    operation: string,
-  ): void {
-    throwIfRetryableConflict(error, 'savings_goal', { operation });
-  }
-
-  private throwTargetDateReconciliationRpcError(
-    error: PostgrestError | null,
-  ): never {
-    this.throwIfConcurrentWriteAborted(error, 'reconcileSavingsGoalTargetDate');
-    if (isSavingsGoalLinkDenied(error)) {
-      throw queryFailed(ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND, error, {
-        operation: 'reconcileSavingsGoalTargetDate',
-      });
-    }
-    if ((error?.message ?? '').includes(RECONCILIATION_CONFLICT_RPC_MESSAGE)) {
-      throw queryFailed(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_RECONCILIATION_CONFLICT,
-        error,
-        { operation: 'reconcileSavingsGoalTargetDate' },
-      );
-    }
-    throw queryFailed(
+    const parsed = parseRpcPayload(
+      reconcileSavingsGoalTargetDateResponseSchema,
+      data,
       ERROR_DEFINITIONS.SAVINGS_GOAL_RECONCILIATION_FAILED,
-      error,
-      { operation: 'reconcileSavingsGoalTargetDate' },
+      { operation: 'reconcileSavingsGoalTargetDate.response' },
     );
+    const dek = await this.encryption.getDekFor(user);
+    return {
+      goal: this.toEntity(parsed.goal as unknown as SavingsGoalRow, dek),
+      affectedLineIds: parsed.affected_line_ids,
+      touchedBudgetIds: parsed.touched_budget_ids,
+    };
   }
 
-  /**
-   * Maps an `apply_savings_goal_generation_stop` RPC failure to the right
-   * business error (same idiom as `throwPlanRpcError`):
-   * - ownership → SAVINGS_GOAL_NOT_FOUND (404, RLS-hiding idiom);
-   * - checked / adjusted / past-period → 409 (candidates drifted — refetch);
-   * - not-linked → 422 (refetch the candidate list);
-   * - anything else → generic failure (500) : la RPC a tout rollback, un
-   *   retry complet ré-applique proprement. (La sémantique retry APRÈS commit
-   *   — 422 inoffensif — est documentée dans le use-case, à l'appel de
-   *   `recalculateAfterCommit`, pas ici.)
-   */
-  private throwGenerationStopRpcError(error: PostgrestError | null): never {
-    this.throwIfConcurrentWriteAborted(error, 'applySavingsGoalGenerationStop');
-    const context = { operation: 'applySavingsGoalGenerationStop' };
-    const options = { cause: error ?? undefined };
-    if (isSavingsGoalLinkDenied(error)) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
-        undefined,
-        context,
-        options,
-      );
-    }
-    const message = error?.message ?? '';
-    if (
-      message.includes(GENERATION_STOP_CHECKED_RPC_MESSAGE) ||
-      message.includes(GENERATION_STOP_ADJUSTED_RPC_MESSAGE) ||
-      message.includes(GENERATION_STOP_PAST_RPC_MESSAGE)
-    ) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_GENERATION_STOP_CONFLICT,
-        undefined,
-        context,
-        options,
-      );
-    }
-    if (message.includes(GENERATION_STOP_NOT_LINKED_RPC_MESSAGE)) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_GENERATION_STOP_LINE_INVALID,
-        undefined,
-        context,
-        options,
-      );
-    }
-    throw new BusinessException(
-      ERROR_DEFINITIONS.SAVINGS_GOAL_GENERATION_STOP_FAILED,
-      undefined,
-      { ...context },
-      options,
-    );
-  }
-
-  private throwDeletionRpcError(error: PostgrestError | null): never {
-    this.throwIfConcurrentWriteAborted(error, 'applySavingsGoalDeletion');
-    if (isSavingsGoalLinkDenied(error)) {
-      throw queryFailed(ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND, error, {
-        operation: 'applySavingsGoalDeletion',
-      });
-    }
-    if (
-      (error?.message ?? '').includes(
-        SAVINGS_GOAL_DELETION_IMPACT_CHANGED_RPC_MESSAGE,
-      )
-    ) {
-      throw queryFailed(
-        ERROR_DEFINITIONS.CONCURRENT_MODIFICATION,
-        error,
-        { operation: 'applySavingsGoalDeletion' },
-        { resource: 'savings_goal_deletion_impact' },
-      );
-    }
-    throw queryFailed(ERROR_DEFINITIONS.SAVINGS_GOAL_DELETE_FAILED, error, {
-      operation: 'applySavingsGoalDeletion',
-    });
-  }
-
-  private deletionImpactReadError(
+  private rpcFailure(
+    operation: keyof typeof RPC_FAILURES,
     error: PostgrestError | null,
     goalId: string,
   ): BusinessException {
-    const definition = isSavingsGoalLinkDenied(error)
-      ? ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND
-      : ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED;
-    return queryFailed(
-      definition,
-      error,
-      { operation: 'getSavingsGoalDeletionImpact', entityId: goalId },
-      { id: goalId },
+    const { concurrent, raised, fallback }: RpcFailures =
+      RPC_FAILURES[operation];
+    const context = { operation, savingsGoalId: goalId };
+    // These RPCs take the goal lock first and the linked lines second, while any
+    // ordinary line or transaction write takes its own row first and reaches the
+    // goal through the balance-revision triggers. The two orders can meet, and
+    // PostgreSQL then rolls one side back whole (PUL-329 review): the caller
+    // reissues the same request.
+    if (isRetryableTransactionConflict(error)) {
+      return concurrent
+        ? queryFailed(concurrent, error, context)
+        : queryFailed(
+            ERROR_DEFINITIONS.CONCURRENT_MODIFICATION,
+            error,
+            context,
+            { resource: 'savings_goal' },
+          );
+    }
+    if (isSavingsGoalLinkDenied(error)) {
+      return queryFailed(
+        ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
+        error,
+        context,
+      );
+    }
+    const refusal = Object.keys(raised).find((message) =>
+      error?.message?.includes(message),
     );
+    return queryFailed(refusal ? raised[refusal] : fallback, error, context);
   }
 
   private async toPlanRpcLine(
@@ -985,23 +917,6 @@ export class SupabaseSavingsGoalRepository {
       user.clientKey,
     );
     return { budget_line_id: adjustment.budgetLineId, amount };
-  }
-
-  private parsePlanPayload(
-    lineUpdates: ApplySavingsGoalPlanLine[],
-  ): ApplySavingsGoalPlanLine[] {
-    try {
-      return applySavingsGoalPlanLineListSchema.parse(lineUpdates);
-    } catch (error) {
-      if (error instanceof ZodError) {
-        throw queryFailed(
-          ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_APPLY_FAILED,
-          error,
-          { operation: 'applySavingsGoalPlan', validationErrors: error.issues },
-        );
-      }
-      throw error;
-    }
   }
 
   private async toPlanWithdrawalRpcItem(
@@ -1027,72 +942,6 @@ export class SupabaseSavingsGoalRepository {
       amount,
       destination: adjustment.destination ?? 'goal_only',
     };
-  }
-
-  private parsePlanWithdrawalPayload(
-    updates: ApplySavingsGoalPlanWithdrawal[],
-  ): ApplySavingsGoalPlanWithdrawal[] {
-    try {
-      return applySavingsGoalPlanWithdrawalListSchema.parse(updates);
-    } catch (error) {
-      if (error instanceof ZodError) {
-        throw queryFailed(
-          ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_APPLY_FAILED,
-          error,
-          {
-            operation: 'applySavingsGoalPlan.withdrawalPayload',
-            validationErrors: error.issues,
-          },
-        );
-      }
-      throw error;
-    }
-  }
-
-  /**
-   * Maps an `apply_savings_goal_plan_with_destinations` RPC failure to the right business error.
-   * Each branch matches an exact P0001 message the RPC RAISEs (named via a
-   * constant in rpc-payload.schemas so the SQL↔TS coupling is greppable):
-   * - ownership → SAVINGS_GOAL_NOT_FOUND (404, RLS-hiding idiom);
-   * - checked / past-period → 409 conflict (the plan drifted mid-simulation);
-   * - not-linked → 422 (refetch + resimulate);
-   * - anything else → generic apply failure (500, safe to retry — idempotent).
-   */
-  private throwPlanRpcError(error: PostgrestError | null): never {
-    this.throwIfConcurrentWriteAborted(error, 'applySavingsGoalPlan');
-    if (isSavingsGoalLinkDenied(error)) {
-      throw queryFailed(ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND, error, {
-        operation: 'applySavingsGoalPlan',
-      });
-    }
-    const message = error?.message ?? '';
-    if (
-      message.includes(PLAN_LINE_CHECKED_RPC_MESSAGE) ||
-      message.includes(PLAN_LINE_PAST_RPC_MESSAGE) ||
-      message.includes(PLAN_WITHDRAWAL_REALIZED_RPC_MESSAGE) ||
-      message.includes(PLAN_BALANCE_CHANGED_RPC_MESSAGE)
-    ) {
-      throw queryFailed(ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_CONFLICT, error, {
-        operation: 'applySavingsGoalPlan',
-      });
-    }
-    if (message.includes(PLAN_WITHDRAWAL_BUDGET_MISSING_RPC_MESSAGE)) {
-      throw queryFailed(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_MONTH_UNPROVISIONABLE,
-        error,
-        { operation: 'applySavingsGoalPlan' },
-      );
-    }
-    if (message.includes(PLAN_LINE_NOT_LINKED_RPC_MESSAGE)) {
-      throw queryFailed(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_LINE_INVALID,
-        error,
-        { operation: 'applySavingsGoalPlan' },
-      );
-    }
-    throw queryFailed(ERROR_DEFINITIONS.SAVINGS_GOAL_PLAN_APPLY_FAILED, error, {
-      operation: 'applySavingsGoalPlan',
-    });
   }
 
   private toBudgetLineEntity(row: BudgetLineRow, dek: Buffer): BudgetLine {

@@ -1,9 +1,13 @@
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
+import {
+  ERROR_DEFINITIONS,
+  type ErrorDefinition,
+} from '@common/constants/error-definitions';
 import {
   queryFailed,
   type LoggingContext,
 } from '@common/exceptions/query-failed';
 import { throwIfAssetLinkRefused } from './asset-link';
+import { throwIfRetryableConflict } from './postgres-conflict';
 import {
   isSavingsGoalLinkDenied,
   isSavingsGoalLinkOutsideHorizon,
@@ -27,4 +31,23 @@ export function throwIfLineLinkRefused(
   if (definition) {
     throw queryFailed(definition, error, loggingContext);
   }
+}
+
+/**
+ * Every refusal of a line write the client can act on: a concurrent write, an id
+ * already taken (only when `duplicate` says how to answer it), a refused link.
+ */
+export function throwIfLineWriteRefused(
+  error: unknown,
+  resource: string,
+  loggingContext: LoggingContext,
+  duplicate?: { definition: ErrorDefinition; id: string | undefined },
+): void {
+  throwIfRetryableConflict(error, resource, loggingContext);
+  if (duplicate && (error as { code?: string } | null)?.code === '23505') {
+    throw queryFailed(duplicate.definition, error, loggingContext, {
+      id: duplicate.id,
+    });
+  }
+  throwIfLineLinkRefused(error, loggingContext);
 }

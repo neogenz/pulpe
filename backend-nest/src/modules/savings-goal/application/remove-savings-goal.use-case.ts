@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { API_ERROR_CODES, type SavingsGoalDeletionCommand } from 'pulpe-shared';
+import type { SavingsGoalDeletionCommand } from 'pulpe-shared';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
@@ -24,7 +23,7 @@ export class RemoveSavingsGoalUseCase {
     command?: SavingsGoalDeletionCommand,
   ): Promise<void> {
     const touchedBudgetIds = command
-      ? await this.applyDeletion(id, command)
+      ? (await this.repo.applyDeletion(id, command)).touchedBudgetIds
       : await this.applyLegacyDeletion(id);
 
     await recalculateAfterCommit(
@@ -53,27 +52,5 @@ export class RemoveSavingsGoalUseCase {
     // Backward-compatible DELETE: FK SET NULL, no forecast is deleted.
     await this.repo.delete(id);
     return [];
-  }
-
-  private async applyDeletion(
-    id: string,
-    command: SavingsGoalDeletionCommand,
-  ): Promise<string[]> {
-    try {
-      return (await this.repo.applyDeletion(id, command)).touchedBudgetIds;
-    } catch (cause) {
-      if (
-        cause instanceof BusinessException &&
-        cause.code === API_ERROR_CODES.CONCURRENT_MODIFICATION
-      ) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.SAVINGS_GOAL_DELETION_IMPACT_CHANGED,
-          undefined,
-          { operation: 'savingsGoal.remove', savingsGoalId: id },
-          { cause },
-        );
-      }
-      throw cause;
-    }
   }
 }
