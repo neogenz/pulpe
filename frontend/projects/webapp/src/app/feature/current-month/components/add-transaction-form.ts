@@ -40,7 +40,7 @@ import {
   MovementEffectBlock,
   type MovementEffectMonth,
 } from '@app/pattern/movement-effect/movement-effect-block';
-import { injectKeptCounterpart } from '@core/asset/net-worth';
+import { injectMovementAccounts } from '@core/asset/movement-accounts';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
 import {
   AppCurrencyPipe,
@@ -316,8 +316,6 @@ export class AddTransactionForm {
     FEATURE_FLAGS.NET_WORTH,
   );
   readonly #initialAccountId = injectInitialAccountId();
-  readonly #keptCounterpart = injectKeptCounterpart();
-  #previousKind: TransactionKind = 'expense';
 
   /** The month the movement lands in; set by the shell that opens the form. */
   readonly effectMonth = input<MovementEffectMonth | null>(null);
@@ -369,42 +367,13 @@ export class AddTransactionForm {
     if (!isEnabled) this.sourceSavingsGoalId.set(null);
   }
 
-  protected onKindChange(kind: TransactionKind = this.model().kind): void {
-    const from = this.#previousKind;
-    this.#previousKind = kind;
-    this.toggleSavingsGoalSource(false);
-    this.model.update((m) => ({
-      ...m,
-      assetId:
-        kind === 'income'
-          ? null
-          : this.#keptCounterpart({
-              from: { kind: from, counterpartId: m.assetId },
-              to: { kind, accountId: m.accountId },
-              stored: null,
-            }),
-    }));
-  }
-
-  protected setKind(kind: TransactionKind): void {
-    this.model.update((m) => ({ ...m, kind }));
-    this.onKindChange(kind);
-  }
-
-  protected setAccount(accountId: string | null): void {
-    this.model.update((m) => ({
-      ...m,
-      accountId,
-      assetId:
-        m.kind === 'income'
-          ? null
-          : this.#keptCounterpart({
-              from: { kind: m.kind, counterpartId: m.assetId },
-              to: { kind: m.kind, accountId },
-              stored: null,
-            }),
-    }));
-  }
+  readonly #accounts = injectMovementAccounts({
+    model: this.model,
+    afterKindChange: () => this.toggleSavingsGoalSource(false),
+  });
+  protected readonly onKindChange = this.#accounts.onKindChange;
+  protected readonly setKind = this.#accounts.setKind;
+  protected readonly setAccount = this.#accounts.setAccount;
 
   protected readonly separatedAccountName = injectSeparatedAccountName(
     () => this.model().accountId,

@@ -47,7 +47,7 @@ import {
   injectSeparatedAccountName,
   MovementEffectBlock,
 } from '@app/pattern/movement-effect/movement-effect-block';
-import { injectKeptCounterpart } from '@core/asset/net-worth';
+import { injectMovementAccounts } from '@core/asset/movement-accounts';
 import { BudgetDetailsStore } from '../../store/budget-details-store';
 import { AccountPickerField } from '@app/pattern/account-picker/account-picker-field';
 import { ExpenseSuggestion } from '@app/pattern/account-picker/expense-suggestion';
@@ -321,12 +321,6 @@ export class EditTransactionForm {
       })),
   });
 
-  readonly #previousKind = linkedSignal({
-    source: this.transaction,
-    computation: (tx) => tx.kind,
-  });
-
-  readonly #keptCounterpart = injectKeptCounterpart();
   readonly #month = inject(BudgetDetailsStore, { optional: true });
   protected readonly baseAmount = injectBaseAmount(() => this.model().money);
   protected readonly separatedAccountName = injectSeparatedAccountName(
@@ -374,49 +368,14 @@ export class EditTransactionForm {
       this.transaction().sourceSavingsGoalName == null,
   );
 
-  protected onKindChange(kind: TransactionKind): void {
-    const from = this.#previousKind();
-    this.#previousKind.set(kind);
-    if (!this.hasCounterpartField()) return;
-    this.model.update((m) => ({
-      ...m,
-      assetId: this.#keptCounterpart({
-        from: { kind: from, counterpartId: m.assetId },
-        to: { kind, accountId: m.accountId },
-        stored: this.#storedCounterpart(),
-      }),
-    }));
-  }
-
-  protected setKind(kind: TransactionKind): void {
-    this.model.update((m) => ({ ...m, kind }));
-    this.onKindChange(kind);
-  }
-
-  protected setAccount(accountId: string | null): void {
-    this.model.update((m) => ({
-      ...m,
-      accountId,
-      ...(this.hasCounterpartField()
-        ? {
-            assetId: this.#keptCounterpart({
-              from: { kind: m.kind, counterpartId: m.assetId },
-              to: { kind: m.kind, accountId },
-              stored: this.#storedCounterpart(),
-            }),
-          }
-        : {}),
-    }));
-  }
-
-  #storedCounterpart() {
-    const tx = this.transaction();
-    return {
-      kind: tx.kind,
-      accountId: tx.accountId ?? null,
-      counterpartId: tx.assetId ?? null,
-    };
-  }
+  readonly #accounts = injectMovementAccounts({
+    model: this.model,
+    stored: this.transaction,
+    hasCounterpart: this.hasCounterpartField,
+  });
+  protected readonly onKindChange = this.#accounts.onKindChange;
+  protected readonly setKind = this.#accounts.setKind;
+  protected readonly setAccount = this.#accounts.setAccount;
 
   #initialMoneySlice(tx: Transaction): AmountFormSlice {
     return createInitialAmountSlice({

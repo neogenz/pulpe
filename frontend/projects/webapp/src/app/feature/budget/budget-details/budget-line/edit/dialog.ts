@@ -38,10 +38,8 @@ import { UserSettingsStore } from '@core/user-settings';
 import { requiredText, touchedFieldErrors } from '@core/validators';
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
-import {
-  injectKeptCounterpart,
-  injectNetWorthResource,
-} from '@core/asset/net-worth';
+import { injectMovementAccounts } from '@core/asset/movement-accounts';
+import { injectNetWorthResource } from '@core/asset/net-worth';
 import { AccountPickerField } from '@app/pattern/account-picker/account-picker-field';
 import { ExpenseSuggestion } from '@app/pattern/account-picker/expense-suggestion';
 import { SavingsGoalPickerField } from '@app/pattern/savings-goal-picker/savings-goal-picker-field';
@@ -353,7 +351,6 @@ export class EditBudgetLineDialog {
   });
 
   readonly #netWorth = injectNetWorthResource();
-  readonly #keptCounterpart = injectKeptCounterpart();
   protected readonly originAssetName = computed(() => {
     const { kind, assetId } = this.model();
     if (kind !== 'income') return null;
@@ -363,42 +360,13 @@ export class EditBudgetLineDialog {
     );
   });
 
-  #previousKind = this.#data.budgetLine.kind;
-
-  protected onKindChange(kind: TransactionKind): void {
-    const from = this.#previousKind;
-    this.#previousKind = kind;
-    this.model.update((model) => ({
-      ...model,
-      assetId: this.#keptCounterpart({
-        from: { kind: from, counterpartId: model.assetId },
-        to: { kind, accountId: model.accountId },
-        stored: this.#stored(),
-      }),
-    }));
-  }
-
-  protected setKind(kind: TransactionKind): void {
-    this.model.update((model) => ({ ...model, kind }));
-    this.onKindChange(kind);
-  }
-
-  protected setAccount(accountId: string | null): void {
-    this.model.update((model) => ({
-      ...model,
-      accountId,
-      assetId: this.#keptCounterpart({
-        from: { kind: model.kind, counterpartId: model.assetId },
-        to: { kind: model.kind, accountId },
-        stored: this.#stored(),
-      }),
-    }));
-  }
-
-  #stored() {
-    const { kind, accountId, assetId } = this.#data.budgetLine;
-    return { kind, accountId: accountId ?? null, counterpartId: assetId };
-  }
+  readonly #accounts = injectMovementAccounts({
+    model: this.model,
+    stored: () => this.#data.budgetLine,
+  });
+  protected readonly onKindChange = this.#accounts.onKindChange;
+  protected readonly setKind = this.#accounts.setKind;
+  protected readonly setAccount = this.#accounts.setAccount;
 
   protected readonly nameErrors = touchedFieldErrors(
     () => this.editForm.name,

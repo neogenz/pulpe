@@ -40,7 +40,7 @@ import { UserSettingsStore } from '@core/user-settings';
 import { requiredText, touchedFieldErrors } from '@core/validators';
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
-import { injectKeptCounterpart } from '@core/asset/net-worth';
+import { injectMovementAccounts } from '@core/asset/movement-accounts';
 import {
   AccountPickerField,
   injectInitialAccountId,
@@ -320,49 +320,13 @@ export class EditTemplateLineDialog {
     () => this.addForm().valid() && !this.addForm().submitting(),
   );
 
-  readonly #keptCounterpart = injectKeptCounterpart();
-  #previousKind = this.#data.line?.kind ?? 'expense';
-
-  protected onKindChange(kind: TransactionKind): void {
-    const from = this.#previousKind;
-    this.#previousKind = kind;
-    this.model.update((model) => ({
-      ...model,
-      assetId: this.#keptCounterpart({
-        from: { kind: from, counterpartId: model.assetId },
-        to: { kind, accountId: model.accountId },
-        stored: this.#stored(),
-      }),
-    }));
-  }
-
-  protected setKind(kind: TransactionKind): void {
-    this.model.update((model) => ({ ...model, kind }));
-    this.onKindChange(kind);
-  }
-
-  protected setAccount(accountId: string | null): void {
-    this.model.update((model) => ({
-      ...model,
-      accountId,
-      assetId: this.#keptCounterpart({
-        from: { kind: model.kind, counterpartId: model.assetId },
-        to: { kind: model.kind, accountId },
-        stored: this.#stored(),
-      }),
-    }));
-  }
-
-  #stored() {
-    const line = this.#data.line;
-    return line
-      ? {
-          kind: line.kind,
-          accountId: line.accountId ?? null,
-          counterpartId: line.assetId,
-        }
-      : null;
-  }
+  readonly #accounts = injectMovementAccounts({
+    model: this.model,
+    stored: () => this.#data.line,
+  });
+  protected readonly onKindChange = this.#accounts.onKindChange;
+  protected readonly setKind = this.#accounts.setKind;
+  protected readonly setAccount = this.#accounts.setAccount;
 
   protected readonly submitIcon = computed(() =>
     this.isEditMode() ? 'save' : 'add',

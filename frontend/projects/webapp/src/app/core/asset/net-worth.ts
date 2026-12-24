@@ -1,7 +1,7 @@
 import { computed, inject } from '@angular/core';
 import { cachedResource } from 'ngx-ziflux';
 import { firstValueFrom, map, type Observable } from 'rxjs';
-import { FEATURE_FLAGS, keptCounterpart, type NetWorth } from 'pulpe-shared';
+import { FEATURE_FLAGS, type NetWorth } from 'pulpe-shared';
 
 import { PostHogService } from '@core/analytics/posthog';
 
@@ -42,14 +42,4 @@ export function injectNetWorthResource() {
     params: () => (isEnabled() ? {} : undefined),
     loader: () => loadNetWorth(api),
   });
-}
-
-/**
- * `keptCounterpart` over the cached accounts, for a form whose nature or
- * « Compte » changes. Call it from an injection context.
- */
-export function injectKeptCounterpart() {
-  const netWorth = injectNetWorthResource();
-  return (change: Parameters<typeof keptCounterpart>[1]) =>
-    keptCounterpart(netWorth.value()?.assets ?? [], change);
 }

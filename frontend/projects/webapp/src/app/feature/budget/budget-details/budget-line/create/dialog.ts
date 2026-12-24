@@ -49,10 +49,8 @@ import { dateFnsLocaleFor } from '@core/locale';
 import { requiredText, touchedFieldErrors } from '@core/validators';
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
 import { TagPicker } from '@app/pattern/tag-picker/tag-picker';
-import {
-  injectKeptCounterpart,
-  injectNetWorthResource,
-} from '@core/asset/net-worth';
+import { injectMovementAccounts } from '@core/asset/movement-accounts';
+import { injectNetWorthResource } from '@core/asset/net-worth';
 import {
   AccountPickerField,
   injectInitialAccountId,
@@ -602,8 +600,6 @@ export class AddBudgetLineDialog {
 
   protected readonly currency = this.#settings.currency;
 
-  #previousKind: TransactionKind = 'expense';
-
   protected readonly model = signal<AddBudgetLineModel>({
     name: '',
     kind: 'expense',
@@ -652,7 +648,6 @@ export class AddBudgetLineDialog {
 
   // Same cached read as the picker: nothing to fetch with the flag off.
   readonly #netWorth = injectNetWorthResource();
-  readonly #keptCounterpart = injectKeptCounterpart();
 
   #isIncomeOriginOffered(accountId: string | null): boolean {
     const { own, owe, separated } = accountChoices(
@@ -829,36 +824,24 @@ export class AddBudgetLineDialog {
     this.#mode.set(mode);
   }
 
-  protected onKindChange(kind: TransactionKind): void {
-    const from = this.#previousKind;
-    this.#previousKind = kind;
-    if (kind !== 'saving') {
-      this.model.update((model) => ({ ...model, savingsGoalId: null }));
-    }
-    const counterpartId = this.#keptCounterpart({
-      from: { kind: from, counterpartId: this.model().assetId },
-      to: { kind, accountId: this.model().accountId },
-      stored: null,
-    });
-    if (kind !== 'income') this.setIncomeOrigin('regular');
-    this.model.update((model) => ({ ...model, assetId: counterpartId }));
-  }
-
-  protected setKind(kind: TransactionKind): void {
-    this.model.update((model) => ({ ...model, kind }));
-    this.onKindChange(kind);
-  }
+  readonly #accounts = injectMovementAccounts({
+    model: this.model,
+    afterKindChange: (kind) => {
+      // « regular » clears the counterpart that was just kept.
+      const { assetId } = this.model();
+      if (kind !== 'income') this.setIncomeOrigin('regular');
+      this.model.update((model) => ({
+        ...model,
+        assetId,
+        savingsGoalId: kind === 'saving' ? model.savingsGoalId : null,
+      }));
+    },
+  });
+  protected readonly onKindChange = this.#accounts.onKindChange;
+  protected readonly setKind = this.#accounts.setKind;
 
   protected setAccount(accountId: string | null): void {
-    this.model.update((model) => ({
-      ...model,
-      accountId,
-      assetId: this.#keptCounterpart({
-        from: { kind: model.kind, counterpartId: model.assetId },
-        to: { kind: model.kind, accountId },
-        stored: null,
-      }),
-    }));
+    this.#accounts.setAccount(accountId);
     if (
       this.#incomeOrigin() === 'asset' &&
       !this.#isIncomeOriginOffered(accountId)
