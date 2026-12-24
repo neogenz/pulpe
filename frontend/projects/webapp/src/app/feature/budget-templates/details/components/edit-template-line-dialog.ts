@@ -230,7 +230,6 @@ interface EditTemplateLineModel {
       </button>
       <button
         matButton="filled"
-        color="primary"
         (click)="handleSubmit()"
         [disabled]="!canSubmit()"
         [attr.aria-describedby]="effectBlockId"

@@ -506,14 +506,10 @@ export const sanitizeUrl = (url: string): string => {
       parsed = new URL(normalizedUrl);
       if (!['http:', 'https:'].includes(parsed.protocol)) return '';
     } else if (isProtocolRelative) {
-      const protocol =
-        typeof window !== 'undefined' ? window.location.protocol : 'https:';
+      const protocol = window.location.protocol;
       parsed = new URL(`${protocol}${normalizedUrl}`);
     } else {
-      const base =
-        typeof window !== 'undefined'
-          ? window.location.origin
-          : 'http://localhost';
+      const base = window.location.origin;
       parsed = new URL(normalizedUrl, base);
     }
 

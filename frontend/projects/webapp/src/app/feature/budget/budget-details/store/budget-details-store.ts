@@ -71,6 +71,7 @@ import {
   calculateTransactionToggle,
 } from './budget-details-check.utils';
 import { normalizeText } from '@core/normalize-text';
+import { TransactionApi } from '@core/transaction/transaction-api';
 import { offsetMonth } from '../budget-line/create/spread.utils';
 import { createInitialBudgetDetailsState } from './budget-details-state';
 import {
@@ -221,6 +222,7 @@ export class BudgetDetailsStore {
   // ── 1. Dependencies ──
   readonly #apiErrorLocalizer = inject(ApiErrorLocalizer);
   readonly #budgetApi = inject(BudgetApi);
+  readonly #transactionApi = inject(TransactionApi);
   readonly #savingsGoalApi = inject(SavingsGoalApi);
   readonly #budgetTemplatesApi = inject(BudgetTemplatesApi);
   readonly #transactionImportApi = inject(TransactionImportApi);
@@ -1126,8 +1128,7 @@ export class BudgetDetailsStore {
     >({
       cache: this.#budgetApi.cache,
       invalidateKeys: () => BUDGET_DETAIL_INVALIDATION_KEYS,
-      mutationFn: ({ id, data }) =>
-        this.#budgetApi.updateTransaction$(id, data),
+      mutationFn: ({ id, data }) => this.#transactionApi.update$(id, data),
       onMutate: ({ id, data }) => {
         const previous = this.budgetDetails();
         this.#updateDetails((details) => ({
@@ -1206,7 +1207,7 @@ export class BudgetDetailsStore {
       cache: this.#budgetApi.cache,
       invalidateKeys: () => BUDGET_DETAIL_INVALIDATION_KEYS,
       mutationFn: (id) =>
-        this.#budgetApi.deleteTransaction$(id).pipe(map(() => void 0 as void)),
+        this.#transactionApi.remove$(id).pipe(map(() => void 0 as void)),
       onMutate: (id) => {
         const previous = this.budgetDetails();
         this.#updateDetails((details) => ({
@@ -1241,7 +1242,7 @@ export class BudgetDetailsStore {
       cache: this.#budgetApi.cache,
       invalidateKeys: () => BUDGET_DETAIL_INVALIDATION_KEYS,
       mutationFn: (data) =>
-        this.#budgetApi.createTransaction$(data).pipe(
+        this.#transactionApi.create$(data).pipe(
           // A lost response or failed recalculation can follow a committed insert.
           catchError((error) =>
             this.#budgetApi.getBudgetWithDetails$(data.budgetId).pipe(
@@ -1403,7 +1404,7 @@ export class BudgetDetailsStore {
     cachedMutation<string, TransactionPostponeResponse, RewindPoint | null>({
       cache: this.#budgetApi.cache,
       invalidateKeys: () => BUDGET_DETAIL_INVALIDATION_KEYS,
-      mutationFn: (id) => this.#budgetApi.postponeTransaction$(id),
+      mutationFn: (id) => this.#transactionApi.postpone$(id),
       // Optimistically remove the transaction — it moved to next month's budget.
       onMutate: (id) => {
         const previous = this.budgetDetails();
@@ -1495,7 +1496,7 @@ export class BudgetDetailsStore {
     cachedMutation<string, { data: Transaction }, RewindPoint | null>({
       cache: this.#budgetApi.cache,
       invalidateKeys: () => BUDGET_DETAIL_INVALIDATION_KEYS,
-      mutationFn: (id) => this.#budgetApi.toggleTransactionCheck$(id),
+      mutationFn: (id) => this.#transactionApi.toggleCheck$(id),
       onMutate: (id) => {
         const details = this.ledger();
         if (!details) return null;

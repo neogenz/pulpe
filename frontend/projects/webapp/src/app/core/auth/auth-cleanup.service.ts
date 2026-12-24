@@ -42,18 +42,21 @@ export class AuthCleanupService {
       () => this.#demoModeService.deactivateDemoMode(),
       'demo mode',
     );
-    this.#safeCleanup(() => this.#budgetApi.clearCache(), 'budget data cache');
+    this.#safeCleanup(() => this.#budgetApi.cache.clear(), 'budget data cache');
     this.#safeCleanup(
-      () => this.#budgetTemplatesApi.clearCache(),
+      () => this.#budgetTemplatesApi.cache.clear(),
       'templates data cache',
     );
     this.#safeCleanup(
-      () => this.#savingsGoalApi.clearCache(),
+      () => this.#savingsGoalApi.cache.clear(),
       'savings goals data cache',
     );
-    this.#safeCleanup(() => this.#assetApi.clearCache(), 'assets data cache');
-    this.#safeCleanup(() => this.#tagApi.clearCache(), 'tags data cache');
-    this.#safeCleanup(() => this.#mcpApi.clearCache(), 'MCP connections cache');
+    this.#safeCleanup(() => this.#assetApi.cache.clear(), 'assets data cache');
+    this.#safeCleanup(() => this.#tagApi.cache.clear(), 'tags data cache');
+    this.#safeCleanup(
+      () => this.#mcpApi.cache.clear(),
+      'MCP connections cache',
+    );
     this.#safeCleanup(
       () => this.#firstTransactionTracker.reset(),
       'first transaction state',

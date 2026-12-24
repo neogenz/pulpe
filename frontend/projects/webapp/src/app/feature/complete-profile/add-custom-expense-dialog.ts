@@ -126,7 +126,6 @@ export interface AddCustomExpenseDialogData {
       </button>
       <button
         matButton="filled"
-        color="primary"
         (click)="submit()"
         [disabled]="!form.valid"
         data-testid="custom-expense-submit"

@@ -1,12 +1,10 @@
 import {
   Service,
-  PLATFORM_ID,
   inject,
   signal,
   computed,
   type OnDestroy,
 } from '@angular/core';
-import { isPlatformBrowser } from '@angular/common';
 import { NavigationEnd, Router } from '@angular/router';
 import type { Subscription } from 'rxjs';
 import type {
@@ -57,7 +55,6 @@ function expireLegacySharedCookie(apiKey: string): void {
 export class PostHogService implements OnDestroy {
   readonly #applicationConfiguration = inject(ApplicationConfiguration);
   readonly #logger = inject(Logger);
-  readonly #platformId = inject(PLATFORM_ID);
   readonly #storageService = inject(StorageService);
   readonly #router = inject(Router);
 
@@ -99,11 +96,6 @@ export class PostHogService implements OnDestroy {
    * Leverages PostHog's built-in privacy defaults.
    */
   async initialize(): Promise<void> {
-    if (!isPlatformBrowser(this.#platformId)) {
-      this.#logger.debug('PostHog initialization skipped - not in browser');
-      return;
-    }
-
     const config = this.#applicationConfiguration.postHogConfig();
 
     if (!config?.enabled || !config.apiKey) {
@@ -225,7 +217,6 @@ export class PostHogService implements OnDestroy {
 
   setDiagnosticSharingEnabled(enabled: boolean): void {
     if (
-      !isPlatformBrowser(this.#platformId) ||
       !this.#isInitialized() ||
       !this.isEnabled() ||
       enabled === this.#diagnosticSharingEnabled()
@@ -593,7 +584,6 @@ export class PostHogService implements OnDestroy {
 
   #canCapture(): boolean {
     return (
-      isPlatformBrowser(this.#platformId) &&
       this.#isInitialized() &&
       this.isEnabled() &&
       this.#diagnosticSharingEnabled()

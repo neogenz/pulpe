@@ -342,14 +342,6 @@ describe('AssetApi', () => {
     });
   });
 
-  it('clearCache wipes every cached entry', () => {
-    api.cache.set(['assets', 'net-worth'], netWorth);
-
-    api.clearCache();
-
-    expect(api.cache.get(['assets', 'net-worth'])).toBeNull();
-  });
-
   // Checking a prévision from the budget moves the asset's value (CA12).
   it('marks the asset cache stale when the budget cache version changes', () => {
     api.cache.set(['assets', 'net-worth'], netWorth);

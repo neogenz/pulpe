@@ -3,7 +3,7 @@ import { TranslocoService } from '@jsverse/transloco';
 
 import { ClientKeyService } from '@core/encryption';
 
-import { AuthSessionService } from './auth-session.service';
+import { AuthSessionService, type AuthResult } from './auth-session.service';
 import { AuthStore } from './auth-store';
 import { AuthErrorLocalizer } from './auth-error-localizer';
 import { Logger } from '../logging/logger';
@@ -49,7 +49,7 @@ export class AuthCredentialsService {
     email: string,
     password: string,
     options: CredentialFlowOptions,
-  ): Promise<{ success: boolean; error?: string }> {
+  ): Promise<AuthResult> {
     if (isE2EMode()) {
       this.#logger.info(`🎭 Mode test E2E: Simulation du ${options.logLabel}`);
       return { success: true };

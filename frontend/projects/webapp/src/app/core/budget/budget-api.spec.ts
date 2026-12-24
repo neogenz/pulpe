@@ -6,9 +6,8 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { firstValueFrom, of } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { BudgetApi } from './budget-api';
-import { TransactionApi } from '../transaction/transaction-api';
 import { ApplicationConfiguration } from '../config/application-configuration';
 import { Logger } from '../logging/logger';
 import { ApiError } from '../api/api-error';
@@ -35,13 +34,6 @@ describe('BudgetApi', () => {
   });
 
   function createTestBed() {
-    const mockTransactionApi = {
-      create$: vi.fn(),
-      update$: vi.fn(),
-      remove$: vi.fn(),
-      toggleCheck$: vi.fn(),
-    };
-
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
@@ -50,7 +42,6 @@ describe('BudgetApi', () => {
         BudgetApi,
         { provide: ApplicationConfiguration, useValue: mockApplicationConfig },
         { provide: Logger, useValue: mockLogger },
-        { provide: TransactionApi, useValue: mockTransactionApi },
       ],
     });
 
@@ -61,7 +52,6 @@ describe('BudgetApi', () => {
       service,
       httpTesting: TestBed.inject(HttpTestingController),
       cacheSetSpy,
-      mockTransactionApi,
     };
   }
 
@@ -91,9 +81,7 @@ describe('BudgetApi', () => {
       expect(req.request.method).toBe('POST');
       req.flush({ success: true, data: responseBudget });
 
-      expect(result).toEqual({
-        budget: responseBudget,
-      });
+      expect(result).toEqual(responseBudget);
     });
 
     it('should propagate HTTP error', () => {
@@ -371,11 +359,6 @@ describe('BudgetApi', () => {
     updatedAt: '2024-01-15T00:00:00+00:00',
   };
 
-  const TRANSACTION_RESPONSE = {
-    success: true as const,
-    data: TRANSACTION_DATA,
-  };
-
   describe('createBudgetLine$', () => {
     it('should create a budget line and invalidate cache', () => {
       const { service, httpTesting } = createTestBed();
@@ -620,74 +603,6 @@ describe('BudgetApi', () => {
       req.flush({ success: true, data: [occurrence] });
 
       expect(await resultPromise).toEqual([occurrence]);
-    });
-  });
-
-  describe('createTransaction$', () => {
-    it('should delegate to TransactionApi.create$ and invalidate', () => {
-      const { service, mockTransactionApi } = createTestBed();
-      mockTransactionApi.create$.mockReturnValue(of(TRANSACTION_RESPONSE));
-
-      let result: unknown;
-      service
-        .createTransaction$({
-          budgetId: '550e8400-e29b-41d4-a716-446655440000',
-          budgetLineId: '550e8400-e29b-41d4-a716-446655440010',
-          name: 'Courses',
-          amount: 50,
-          kind: 'expense',
-          transactionDate: '2024-01-15T00:00:00+00:00',
-        })
-        .subscribe((r) => (result = r));
-
-      expect(mockTransactionApi.create$).toHaveBeenCalled();
-      expect(result).toEqual(TRANSACTION_RESPONSE);
-    });
-  });
-
-  describe('updateTransaction$', () => {
-    it('should delegate to TransactionApi.update$ and invalidate', () => {
-      const { service, mockTransactionApi } = createTestBed();
-      mockTransactionApi.update$.mockReturnValue(of(TRANSACTION_RESPONSE));
-      const id = '550e8400-e29b-41d4-a716-446655440020';
-
-      let result: unknown;
-      service
-        .updateTransaction$(id, { name: 'Updated' })
-        .subscribe((r) => (result = r));
-
-      expect(mockTransactionApi.update$).toHaveBeenCalledWith(id, {
-        name: 'Updated',
-      });
-      expect(result).toEqual(TRANSACTION_RESPONSE);
-    });
-  });
-
-  describe('deleteTransaction$', () => {
-    it('should delegate to TransactionApi.remove$ and invalidate', () => {
-      const { service, mockTransactionApi } = createTestBed();
-      mockTransactionApi.remove$.mockReturnValue(of(void 0));
-      const id = '550e8400-e29b-41d4-a716-446655440020';
-
-      let result: unknown = 'not-called';
-      service.deleteTransaction$(id).subscribe((r) => (result = r));
-
-      expect(mockTransactionApi.remove$).toHaveBeenCalledWith(id);
-      expect(result).toBeUndefined();
-    });
-  });
-
-  describe('toggleTransactionCheck$', () => {
-    it('should delegate to TransactionApi.toggleCheck$', () => {
-      const { service, mockTransactionApi } = createTestBed();
-      mockTransactionApi.toggleCheck$.mockReturnValue(of(TRANSACTION_RESPONSE));
-      const id = '550e8400-e29b-41d4-a716-446655440020';
-
-      let result: unknown;
-      service.toggleTransactionCheck$(id).subscribe((r) => (result = r));
-
-      expect(mockTransactionApi.toggleCheck$).toHaveBeenCalledWith(id);
-      expect(result).toEqual(TRANSACTION_RESPONSE);
     });
   });
 });

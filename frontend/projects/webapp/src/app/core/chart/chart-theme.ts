@@ -53,7 +53,6 @@ export const CHART_FONT_FAMILY = 'DM Sans, sans-serif';
 // created. `undefined` leaves Chart.js on its own default, and the optional
 // call guards jsdom, which ships no `matchMedia`.
 export function resolveChartAnimation(): false | undefined {
-  if (typeof window === 'undefined') return undefined;
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     ? false
     : undefined;

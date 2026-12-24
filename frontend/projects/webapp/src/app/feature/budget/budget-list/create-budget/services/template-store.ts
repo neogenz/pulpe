@@ -16,11 +16,9 @@ import {
   type BudgetGenerateResponse,
   type TemplateLine,
   BudgetFormulas,
+  type Budget,
 } from 'pulpe-shared';
-import {
-  BudgetApi,
-  type CreateBudgetApiResponse,
-} from '@core/budget/budget-api';
+import { BudgetApi } from '@core/budget/budget-api';
 import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
 import { Logger } from '@core/logging/logger';
 
@@ -153,10 +151,7 @@ export class TemplateStore {
     this.#templatesResource.reload();
   }
 
-  readonly #createBudgetMutation = cachedMutation<
-    BudgetCreate,
-    CreateBudgetApiResponse
-  >({
+  readonly #createBudgetMutation = cachedMutation<BudgetCreate, Budget>({
     cache: this.#budgetApi.cache,
     invalidateKeys: () => [['budget']],
     mutationFn: (data) => this.#budgetApi.createBudget$(data),
@@ -166,9 +161,7 @@ export class TemplateStore {
   readonly isCreatingBudget = this.#createBudgetMutation.isPending;
   readonly createBudgetError = this.#createBudgetMutation.error;
 
-  async createBudget(
-    data: BudgetCreate,
-  ): Promise<CreateBudgetApiResponse | undefined> {
+  async createBudget(data: BudgetCreate): Promise<Budget | undefined> {
     return this.#createBudgetMutation.mutate(data);
   }
 

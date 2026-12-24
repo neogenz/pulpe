@@ -66,10 +66,6 @@ export class SavingsGoalApi {
     });
   }
 
-  clearCache(): void {
-    this.cache.clear();
-  }
-
   getAll$(): Observable<SavingsGoalListResponse> {
     return this.#api.get$('/savings-goals', savingsGoalListResponseSchema);
   }

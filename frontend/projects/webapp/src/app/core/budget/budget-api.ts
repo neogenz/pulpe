@@ -38,7 +38,6 @@ import {
   type BudgetLineSavingsWithdrawalDeleteQuery,
   type BudgetLinePostponeResponse,
   budgetLinePostponeResponseSchema,
-  type TransactionPostponeResponse,
   type BudgetLineSpreadCreate,
   budgetLineSpreadCreateSchema,
   type BudgetLineSpreadResponse,
@@ -51,10 +50,6 @@ import {
   type SpreadOccurrence,
   spreadOccurrencesResponseSchema,
   type Transaction,
-  type TransactionCreate,
-  type TransactionCreateResponse,
-  type TransactionUpdate,
-  type TransactionUpdateResponse,
   type TransactionListResponse,
   transactionListResponseSchema,
 } from 'pulpe-shared';
@@ -62,11 +57,6 @@ import { type Observable, of } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';
 import { ApiClient } from '../api/api-client';
 import { DataCache } from 'ngx-ziflux';
-import { TransactionApi } from '../transaction/transaction-api';
-
-export interface CreateBudgetApiResponse {
-  readonly budget: Budget;
-}
 
 /** `budgetLines` and `transactions` are the budget side; the rest sits in `separatedAccounts`. */
 export type BudgetDetailsViewModel = {
@@ -90,7 +80,6 @@ export function toBudgetDetailsViewModel({
 @Service()
 export class BudgetApi {
   readonly #api = inject(ApiClient);
-  readonly #transactionApi = inject(TransactionApi);
   readonly cache = new DataCache({
     staleTime: 30_000,
     expireTime: 600_000,
@@ -103,16 +92,10 @@ export class BudgetApi {
     return { data: listCache.data.length > 0, fresh: listCache.fresh };
   }
 
-  clearCache(): void {
-    this.cache.clear();
-  }
-
-  createBudget$(
-    templateData: BudgetCreate,
-  ): Observable<CreateBudgetApiResponse> {
+  createBudget$(templateData: BudgetCreate): Observable<Budget> {
     return this.#api
       .post$('/budgets', templateData, budgetResponseSchema, budgetCreateSchema)
-      .pipe(map((response) => ({ budget: response.data })));
+      .pipe(map((response) => response.data));
   }
 
   generateBudgets$(data: BudgetGenerate): Observable<BudgetGenerateResponse> {
@@ -140,12 +123,6 @@ export class BudgetApi {
     return this.#api
       .get$('/budgets/exists', budgetExistsResponseSchema)
       .pipe(map((response) => response.hasBudget));
-  }
-
-  getBudgetById$(budgetId: string): Observable<Budget> {
-    return this.#api
-      .get$(`/budgets/${budgetId}`, budgetResponseSchema)
-      .pipe(map((response) => response.data));
   }
 
   getBudgetWithDetails$(budgetId: string): Observable<BudgetDetailsResponse> {
@@ -428,30 +405,5 @@ export class BudgetApi {
       {},
       transactionListResponseSchema,
     );
-  }
-
-  createTransaction$(
-    data: TransactionCreate,
-  ): Observable<TransactionCreateResponse> {
-    return this.#transactionApi.create$(data);
-  }
-
-  updateTransaction$(
-    id: string,
-    data: TransactionUpdate,
-  ): Observable<TransactionUpdateResponse> {
-    return this.#transactionApi.update$(id, data);
-  }
-
-  deleteTransaction$(id: string): Observable<void> {
-    return this.#transactionApi.remove$(id);
-  }
-
-  toggleTransactionCheck$(id: string): Observable<TransactionUpdateResponse> {
-    return this.#transactionApi.toggleCheck$(id);
-  }
-
-  postponeTransaction$(id: string): Observable<TransactionPostponeResponse> {
-    return this.#transactionApi.postpone$(id);
   }
 }

@@ -5,6 +5,7 @@ import {
   isAuthRetryableFetchError,
   type Session,
   type SupabaseClient,
+  type AuthError,
 } from '@supabase/supabase-js';
 import { ANALYTICS_EVENTS } from 'pulpe-shared';
 import { ApplicationConfiguration } from '../config/application-configuration';
@@ -31,6 +32,11 @@ export type SignOutSource =
 interface DecodedJwt {
   readonly sub: string;
   readonly exp: number;
+}
+
+export interface AuthResult {
+  success: boolean;
+  error?: string;
 }
 
 @Service()
@@ -74,7 +80,7 @@ export class AuthSessionService {
   async setSession(session: {
     access_token: string;
     refresh_token: string;
-  }): Promise<{ success: boolean; error?: string }> {
+  }): Promise<AuthResult> {
     const decoded = this.#decodeJwt(session.access_token);
     if (!decoded) {
       this.#logger.warn('setSession rejected: malformed access token');
@@ -128,45 +134,21 @@ export class AuthSessionService {
     }
   }
 
-  async verifyPassword(
-    password: string,
-  ): Promise<{ success: boolean; error?: string }> {
-    try {
-      const email = this.#authStore.user()?.email;
-      if (!email) {
-        return {
-          success: false,
-          error: this.#transloco.translate(AUTH_ERROR_KEYS.USER_NOT_CONNECTED),
-        };
-      }
-
-      const { error } = await this.getClient().auth.signInWithPassword({
-        email,
-        password,
-      });
-
-      if (error) {
-        return {
-          success: false,
-          error: this.#errorLocalizer.localizeAuthError(error),
-        };
-      }
-
-      return { success: true };
-    } catch (error) {
-      this.#logger.error('Error verifying password:', error);
+  async verifyPassword(password: string): Promise<AuthResult> {
+    const email = this.#authStore.user()?.email;
+    if (!email) {
       return {
         success: false,
-        error: this.#transloco.translate(
-          AUTH_ERROR_KEYS.UNEXPECTED_SESSION_ERROR,
-        ),
+        error: this.#transloco.translate(AUTH_ERROR_KEYS.USER_NOT_CONNECTED),
       };
     }
+
+    return this.#run('Error verifying password:', (auth) =>
+      auth.signInWithPassword({ email, password }),
+    );
   }
 
-  async updatePassword(
-    newPassword: string,
-  ): Promise<{ success: boolean; error?: string }> {
+  async updatePassword(newPassword: string): Promise<AuthResult> {
     if (isE2EMode()) {
       this.#logger.info(
         '🎭 Mode test E2E: Simulation du changement de mot de passe',
@@ -174,28 +156,9 @@ export class AuthSessionService {
       return { success: true };
     }
 
-    try {
-      const { error } = await this.getClient().auth.updateUser({
-        password: newPassword,
-      });
-
-      if (error) {
-        return {
-          success: false,
-          error: this.#errorLocalizer.localizeAuthError(error),
-        };
-      }
-
-      return { success: true };
-    } catch (error) {
-      this.#logger.error('Error updating password:', error);
-      return {
-        success: false,
-        error: this.#transloco.translate(
-          AUTH_ERROR_KEYS.UNEXPECTED_SESSION_ERROR,
-        ),
-      };
-    }
+    return this.#run('Error updating password:', (auth) =>
+      auth.updateUser({ password: newPassword }),
+    );
   }
 
   signOut(source: SignOutSource): Promise<void> {
@@ -243,26 +206,30 @@ export class AuthSessionService {
     }
   }
 
-  async resetPasswordForEmail(
-    email: string,
-  ): Promise<{ success: boolean; error?: string }> {
+  resetPasswordForEmail(email: string): Promise<AuthResult> {
+    return this.#run('Error sending password reset email:', (auth) =>
+      auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      }),
+    );
+  }
+
+  async #run(
+    errorLog: string,
+    call: (
+      auth: SupabaseClient['auth'],
+    ) => Promise<{ error: AuthError | null }>,
+  ): Promise<AuthResult> {
     try {
-      const redirectTo = `${window.location.origin}/reset-password`;
-      const { error } = await this.getClient().auth.resetPasswordForEmail(
-        email,
-        { redirectTo },
-      );
-
-      if (error) {
-        return {
-          success: false,
-          error: this.#errorLocalizer.localizeAuthError(error),
-        };
-      }
-
-      return { success: true };
+      const { error } = await call(this.getClient().auth);
+      return error
+        ? {
+            success: false,
+            error: this.#errorLocalizer.localizeAuthError(error),
+          }
+        : { success: true };
     } catch (error) {
-      this.#logger.error('Error sending password reset email:', error);
+      this.#logger.error(errorLog, error);
       return {
         success: false,
         error: this.#transloco.translate(

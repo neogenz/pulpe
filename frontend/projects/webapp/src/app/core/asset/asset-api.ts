@@ -81,10 +81,6 @@ export class AssetApi {
     this.cache.invalidate(['assets']);
   }
 
-  clearCache(): void {
-    this.cache.clear();
-  }
-
   getNetWorth$(): Observable<NetWorthResponse> {
     return this.#api.get$('/assets', netWorthResponseSchema);
   }

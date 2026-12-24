@@ -23,12 +23,12 @@ import { type E2EWindow } from './e2e-window';
 describe('AuthCleanupService', () => {
   let service: AuthCleanupService;
   let mockState: Partial<AuthStore>;
-  let mockBudgetApi: { clearCache: ReturnType<typeof vi.fn> };
-  let mockBudgetTemplatesApi: { clearCache: ReturnType<typeof vi.fn> };
-  let mockSavingsGoalApi: { clearCache: ReturnType<typeof vi.fn> };
-  let mockAssetApi: { clearCache: ReturnType<typeof vi.fn> };
-  let mockTagApi: { clearCache: ReturnType<typeof vi.fn> };
-  let mockMcpApi: { clearCache: ReturnType<typeof vi.fn> };
+  let mockBudgetApi: { cache: { clear: ReturnType<typeof vi.fn> } };
+  let mockBudgetTemplatesApi: { cache: { clear: ReturnType<typeof vi.fn> } };
+  let mockSavingsGoalApi: { cache: { clear: ReturnType<typeof vi.fn> } };
+  let mockAssetApi: { cache: { clear: ReturnType<typeof vi.fn> } };
+  let mockTagApi: { cache: { clear: ReturnType<typeof vi.fn> } };
+  let mockMcpApi: { cache: { clear: ReturnType<typeof vi.fn> } };
   let mockFirstTransactionTracker: { reset: ReturnType<typeof vi.fn> };
   let mockClientKey: Partial<ClientKeyService>;
   let mockDemoMode: Partial<DemoModeService>;
@@ -46,12 +46,12 @@ describe('AuthCleanupService', () => {
       set: vi.fn(),
     };
 
-    mockBudgetApi = { clearCache: vi.fn() };
-    mockBudgetTemplatesApi = { clearCache: vi.fn() };
-    mockSavingsGoalApi = { clearCache: vi.fn() };
-    mockAssetApi = { clearCache: vi.fn() };
-    mockTagApi = { clearCache: vi.fn() };
-    mockMcpApi = { clearCache: vi.fn() };
+    mockBudgetApi = { cache: { clear: vi.fn() } };
+    mockBudgetTemplatesApi = { cache: { clear: vi.fn() } };
+    mockSavingsGoalApi = { cache: { clear: vi.fn() } };
+    mockAssetApi = { cache: { clear: vi.fn() } };
+    mockTagApi = { cache: { clear: vi.fn() } };
+    mockMcpApi = { cache: { clear: vi.fn() } };
     mockFirstTransactionTracker = { reset: vi.fn() };
     mockClientKey = {
       clear: vi.fn(),
@@ -108,12 +108,12 @@ describe('AuthCleanupService', () => {
 
     expect(mockClientKey.clearPreservingDeviceTrust).toHaveBeenCalled();
     expect(mockDemoMode.deactivateDemoMode).toHaveBeenCalled();
-    expect(mockBudgetApi.clearCache).toHaveBeenCalled();
-    expect(mockBudgetTemplatesApi.clearCache).toHaveBeenCalled();
-    expect(mockSavingsGoalApi.clearCache).toHaveBeenCalled();
-    expect(mockAssetApi.clearCache).toHaveBeenCalled();
-    expect(mockTagApi.clearCache).toHaveBeenCalled();
-    expect(mockMcpApi.clearCache).toHaveBeenCalled();
+    expect(mockBudgetApi.cache.clear).toHaveBeenCalled();
+    expect(mockBudgetTemplatesApi.cache.clear).toHaveBeenCalled();
+    expect(mockSavingsGoalApi.cache.clear).toHaveBeenCalled();
+    expect(mockAssetApi.cache.clear).toHaveBeenCalled();
+    expect(mockTagApi.cache.clear).toHaveBeenCalled();
+    expect(mockMcpApi.cache.clear).toHaveBeenCalled();
     expect(mockFirstTransactionTracker.reset).toHaveBeenCalled();
     expect(mockPreload.reset).toHaveBeenCalled();
     expect(mockUserSettings.reset).toHaveBeenCalled();
@@ -146,8 +146,8 @@ describe('AuthCleanupService', () => {
       expect(mockStorage.clearAllUserData).toHaveBeenCalled();
     });
 
-    it('should continue cleanup when budgetApi.clearCache() throws', () => {
-      mockBudgetApi.clearCache.mockImplementation(() => {
+    it('should continue cleanup when budgetApi.cache.clear() throws', () => {
+      mockBudgetApi.cache.clear.mockImplementation(() => {
         throw new Error('Cache clear failed');
       });
 
@@ -161,15 +161,15 @@ describe('AuthCleanupService', () => {
       expect(mockStorage.clearAllUserData).toHaveBeenCalled();
     });
 
-    it('should continue cleanup when tagApi.clearCache() throws', () => {
-      mockTagApi.clearCache.mockImplementation(() => {
+    it('should continue cleanup when tagApi.cache.clear() throws', () => {
+      mockTagApi.cache.clear.mockImplementation(() => {
         throw new Error('Tag cache clear failed');
       });
 
       service.performCleanup();
 
-      expect(mockBudgetApi.clearCache).toHaveBeenCalled();
-      expect(mockSavingsGoalApi.clearCache).toHaveBeenCalled();
+      expect(mockBudgetApi.cache.clear).toHaveBeenCalled();
+      expect(mockSavingsGoalApi.cache.clear).toHaveBeenCalled();
       expect(mockPreload.reset).toHaveBeenCalled();
       expect(mockUserSettings.reset).toHaveBeenCalled();
       expect(mockPostHog.reset).toHaveBeenCalled();

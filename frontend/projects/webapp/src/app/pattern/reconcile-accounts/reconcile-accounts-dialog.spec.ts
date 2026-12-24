@@ -23,6 +23,7 @@ import { PostHogService } from '@core/analytics/posthog';
 import { ApiError } from '@core/api/api-error';
 import { AssetApi } from '@core/asset/asset-api';
 import { BudgetApi } from '@core/budget/budget-api';
+import { TransactionApi } from '@core/transaction/transaction-api';
 import { STORAGE_KEYS } from '@core/storage';
 import { createMockDataCache } from '@core/testing';
 import { UserSettingsStore } from '@core/user-settings';
@@ -218,7 +219,9 @@ async function setup(
       return of(typeof earlier === 'function' ? earlier() : (earlier ?? []));
     }),
     toggleBudgetLineCheck$: vi.fn(() => of({ success: true as const })),
-    toggleTransactionCheck$: vi.fn(() => of({ success: true as const })),
+  };
+  const transactionApi = {
+    toggleCheck$: vi.fn(() => of({ success: true as const })),
   };
   const sheet = {
     open: vi.fn(() =>
@@ -242,6 +245,7 @@ async function setup(
       { provide: PostHogService, useValue: postHog },
       { provide: AssetApi, useValue: assetApi },
       { provide: BudgetApi, useValue: budgetApi },
+      { provide: TransactionApi, useValue: transactionApi },
       { provide: MatSnackBar, useValue: snackBar },
       { provide: ReconcileSheet, useValue: sheet },
       {
@@ -295,6 +299,7 @@ async function setup(
     postHog,
     assetApi,
     budgetApi,
+    transactionApi,
     snackBar,
     sheet,
     backdropClick,
@@ -2868,7 +2873,7 @@ describe('ReconcileAccountsDialog', () => {
           ],
           realized: pointed,
         });
-        view.budgetApi.toggleTransactionCheck$.mockImplementation(() => {
+        view.transactionApi.toggleCheck$.mockImplementation(() => {
           pointing.done = true;
           return of({ success: true as const });
         });
@@ -2876,7 +2881,7 @@ describe('ReconcileAccountsDialog', () => {
 
         await view.click(view.allByTestId('reconcile-suggestion')[0]);
 
-        expect(view.budgetApi.toggleTransactionCheck$).toHaveBeenCalledWith(
+        expect(view.transactionApi.toggleCheck$).toHaveBeenCalledWith(
           'tx-carreleur',
         );
         expect(view.data.checkItem).not.toHaveBeenCalled();
@@ -2900,7 +2905,7 @@ describe('ReconcileAccountsDialog', () => {
           earlier: withCarreleur,
           realized: pointed,
         });
-        view.budgetApi.toggleTransactionCheck$.mockReturnValue(
+        view.transactionApi.toggleCheck$.mockReturnValue(
           throwError(() => new ApiError('refused', undefined, 429, undefined)),
         );
         await compare(view, '22000');
@@ -2933,7 +2938,7 @@ describe('ReconcileAccountsDialog', () => {
           ],
           realized: pointed,
         });
-        view.budgetApi.toggleTransactionCheck$.mockImplementation(() => {
+        view.transactionApi.toggleCheck$.mockImplementation(() => {
           state.checked = !state.checked;
           return of({ success: true as const });
         });
@@ -2952,7 +2957,7 @@ describe('ReconcileAccountsDialog', () => {
 
         await view.click(view.allByTestId('reconcile-suggestion')[0]);
 
-        expect(view.budgetApi.toggleTransactionCheck$).toHaveBeenCalledTimes(2);
+        expect(view.transactionApi.toggleCheck$).toHaveBeenCalledTimes(2);
         expect(
           view
             .allByTestId('reconcile-suggestion')[0]
@@ -2975,7 +2980,7 @@ describe('ReconcileAccountsDialog', () => {
         expect(view.budgetApi.toggleBudgetLineCheck$).toHaveBeenCalledWith(
           'line-peinture',
         );
-        expect(view.budgetApi.toggleTransactionCheck$).not.toHaveBeenCalled();
+        expect(view.transactionApi.toggleCheck$).not.toHaveBeenCalled();
       });
 
       it('should show no earlier row, and block nothing, when the read fails', async () => {

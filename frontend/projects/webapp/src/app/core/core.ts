@@ -5,8 +5,6 @@ import {
   withComponentInputBinding,
   withInMemoryScrolling,
   withRouterConfig,
-  withPreloading,
-  NoPreloading,
   withViewTransitions,
   TitleStrategy,
 } from '@angular/router';
@@ -36,8 +34,6 @@ import { ApplicationConfiguration } from './config/application-configuration';
 import { PostHogService } from './analytics/posthog';
 import { AnalyticsService } from './analytics/analytics';
 import { provideGlobalErrorHandler } from './analytics/global-error-handler';
-import { buildInfo } from '@env/build-info';
-import { environment } from '@env/environment';
 import { Logger } from './logging/logger';
 import { StorageMigrationRunnerService } from './storage/storage-migration-runner.service';
 import { provideSplashRemoval } from './lifecycle/splash-removal';
@@ -48,10 +44,6 @@ import { ThemeService } from './theme/theme.service';
 import { provideAppTransloco } from './i18n/transloco-config';
 import { provideZiflux, withDevtools } from 'ngx-ziflux';
 
-export interface CoreOptions {
-  routes: Routes; // possible to extend options with more props in the future
-}
-
 function provideLottie() {
   return [
     provideLottieOptions({
@@ -61,43 +53,7 @@ function provideLottie() {
   ];
 }
 
-/**
- * Logger unifié pour les informations de build et configuration
- * Utilise le service Logger pour un logging approprié selon l'environnement
- */
-function logAppInfo(
-  applicationConfig: ApplicationConfiguration,
-  logger: Logger,
-) {
-  const appData = {
-    // Build Info
-    version: buildInfo.version,
-    commitHash: buildInfo.commitHash,
-    buildDate: buildInfo.buildDate,
-    buildTimestamp: buildInfo.buildTimestamp,
-
-    // Environment
-    environment:
-      applicationConfig.environment() ||
-      (environment.production ? 'production' : 'development'),
-
-    // Configuration - Données sécurisées pour production
-    supabaseUrl: applicationConfig.supabaseUrl(),
-    supabaseAnonKey: applicationConfig.supabaseAnonKey()
-      ? '***'
-      : 'Non configuré',
-    backendApiUrl: applicationConfig.backendApiUrl(),
-
-    // PostHog Configuration (securized)
-    postHogEnabled: applicationConfig.postHog().enabled,
-    postHogHost: applicationConfig.postHog().host,
-    postHogApiKey: applicationConfig.postHog().apiKey ? '***' : 'Non configuré',
-  };
-
-  logger.info('Pulpe Budget - Application Info', appData);
-}
-
-export function provideCore({ routes }: CoreOptions) {
+export function provideCore({ routes }: { routes: Routes }) {
   return [
     // zoneless change detection for better performance
     provideZonelessChangeDetection(),
@@ -120,7 +76,6 @@ export function provideCore({ routes }: CoreOptions) {
         anchorScrolling: 'enabled',
         scrollPositionRestoration: 'enabled',
       }),
-      withPreloading(NoPreloading),
       withViewTransitions({ skipInitialTransition: true }),
       withChunkReloadRecovery(),
     ),
@@ -175,10 +130,7 @@ export function provideCore({ routes }: CoreOptions) {
       // 1b. Force-update gate : non-bloquant, fail-open (requiert backendApiUrl)
       appVersionStore.initialize();
 
-      // 2. Logger les informations complètes après chargement
-      logAppInfo(applicationConfig, logger);
-
-      // 3. Initialiser PostHog et Auth en parallèle (les deux ne dépendent que de la config)
+      // 2. Initialiser PostHog et Auth en parallèle (les deux ne dépendent que de la config)
       const initPostHog = async () => {
         try {
           await postHogService.initialize();

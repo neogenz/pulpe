@@ -39,7 +39,6 @@ const PROVIDER_LABEL_KEYS: Record<OAuthProvider, string> = {
     @if (buttonType() === 'filled') {
       <button
         matButton="filled"
-        color="primary"
         type="button"
         class="w-full"
         [attr.data-testid]="resolvedTestId()"

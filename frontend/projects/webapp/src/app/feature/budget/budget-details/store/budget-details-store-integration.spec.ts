@@ -16,6 +16,7 @@ import {
 import { BudgetDetailsStore, type CheckOutcome } from './budget-details-store';
 import { TransactionImportApi } from '../transaction-import/transaction-import-api';
 import { BudgetApi } from '@core/budget/budget-api';
+import { TransactionApi } from '@core/transaction/transaction-api';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
 import { ApiError } from '@core/api/api-error';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
@@ -90,17 +91,19 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
     postponeBudgetLine$: ReturnType<typeof vi.fn>;
     toggleBudgetLineCheck$: ReturnType<typeof vi.fn>;
     checkBudgetLineTransactions$: ReturnType<typeof vi.fn>;
-    createTransaction$: ReturnType<typeof vi.fn>;
-    updateTransaction$: ReturnType<typeof vi.fn>;
-    deleteTransaction$: ReturnType<typeof vi.fn>;
-    toggleTransactionCheck$: ReturnType<typeof vi.fn>;
-    postponeTransaction$: ReturnType<typeof vi.fn>;
     createBudgetLineSpread$: ReturnType<typeof vi.fn>;
     spreadExistingBudgetLine$: ReturnType<typeof vi.fn>;
     spreadExistingTransaction$: ReturnType<typeof vi.fn>;
     createSavingsWithdrawal$: ReturnType<typeof vi.fn>;
     deleteSavingsWithdrawal$: ReturnType<typeof vi.fn>;
     cache: MockDataCache;
+  };
+  let mockTransactionApi: {
+    create$: ReturnType<typeof vi.fn>;
+    update$: ReturnType<typeof vi.fn>;
+    remove$: ReturnType<typeof vi.fn>;
+    toggleCheck$: ReturnType<typeof vi.fn>;
+    postpone$: ReturnType<typeof vi.fn>;
   };
   let mockTransactionImportApi: { import$: ReturnType<typeof vi.fn> };
   let mockLogger: {
@@ -143,17 +146,20 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       postponeBudgetLine$: vi.fn(),
       toggleBudgetLineCheck$: vi.fn(),
       checkBudgetLineTransactions$: vi.fn(),
-      createTransaction$: vi.fn(),
-      updateTransaction$: vi.fn(),
-      deleteTransaction$: vi.fn(),
-      toggleTransactionCheck$: vi.fn(),
-      postponeTransaction$: vi.fn(),
       createBudgetLineSpread$: vi.fn(),
       spreadExistingBudgetLine$: vi.fn(),
       spreadExistingTransaction$: vi.fn(),
       createSavingsWithdrawal$: vi.fn(),
       deleteSavingsWithdrawal$: vi.fn(),
       cache: createMockDataCache(),
+    };
+
+    mockTransactionApi = {
+      create$: vi.fn(),
+      update$: vi.fn(),
+      remove$: vi.fn(),
+      toggleCheck$: vi.fn(),
+      postpone$: vi.fn(),
     };
 
     mockTransactionImportApi = { import$: vi.fn() };
@@ -185,6 +191,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         BudgetDetailsStore,
         { provide: TransactionImportApi, useValue: mockTransactionImportApi },
         { provide: BudgetApi, useValue: mockBudgetApi },
+        { provide: TransactionApi, useValue: mockTransactionApi },
         {
           provide: SavingsGoalApi,
           useValue: {
@@ -895,7 +902,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       expect(transactions.length).toBeGreaterThan(0);
 
       const transactionToDelete = transactions[0];
-      mockBudgetApi.deleteTransaction$ = vi.fn().mockReturnValue(of({}));
+      mockTransactionApi.remove$ = vi.fn().mockReturnValue(of({}));
 
       // User deletes the transaction
       const error = await service.deleteTransaction(transactionToDelete.id);
@@ -1026,7 +1033,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
           kind: 'income',
           checkedAt: '2026-10-27T10:00:00Z',
         });
-        mockBudgetApi.createTransaction$ = vi
+        mockTransactionApi.create$ = vi
           .fn()
           .mockReturnValue(throwError(() => new Error(failure)));
         mockBudgetApi.getBudgetWithDetails$ = vi.fn().mockReturnValue(
@@ -1053,7 +1060,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
             .budgetDetails()
             ?.transactions.filter((tx) => tx.id === written.id),
         ).toEqual([written]);
-        expect(mockBudgetApi.createTransaction$).toHaveBeenCalledTimes(1);
+        expect(mockTransactionApi.create$).toHaveBeenCalledTimes(1);
       },
     );
 
@@ -1070,7 +1077,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         kind: 'expense',
         checkedAt: null,
       });
-      mockBudgetApi.createTransaction$ = vi
+      mockTransactionApi.create$ = vi
         .fn()
         .mockReturnValue(throwError(() => new Error('Lost response')));
       mockBudgetApi.getBudgetWithDetails$ = vi.fn().mockReturnValue(
@@ -1102,7 +1109,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
           checkedAt: null,
         }),
       ).toBeNull();
-      expect(mockBudgetApi.createTransaction$).toHaveBeenCalledTimes(1);
+      expect(mockTransactionApi.create$).toHaveBeenCalledTimes(1);
     });
 
     it.each(['absent', 'read failed', 'different amount'])(
@@ -1118,7 +1125,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
           amount: 25,
           kind: 'income' as const,
         };
-        mockBudgetApi.createTransaction$ = vi
+        mockTransactionApi.create$ = vi
           .fn()
           .mockReturnValue(throwError(() => new Error('Lost response')));
         mockBudgetApi.getBudgetWithDetails$ = vi.fn().mockReturnValue(
@@ -1135,7 +1142,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
               ),
         );
         expect(await service.createAllocatedTransaction(payload)).toBeTruthy();
-        expect(mockBudgetApi.createTransaction$).toHaveBeenCalledTimes(1);
+        expect(mockTransactionApi.create$).toHaveBeenCalledTimes(1);
       },
     );
 
@@ -1146,7 +1153,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
 
       // Capture the id sent in the create payload — server is expected to echo it back
       let capturedClientId: string | undefined;
-      mockBudgetApi.createTransaction$ = vi.fn((payload) => {
+      mockTransactionApi.create$ = vi.fn((payload) => {
         capturedClientId = payload.id;
         return of({
           data: createMockTransaction({
@@ -1182,7 +1189,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       const transactionIds =
         service.budgetDetails()?.transactions.map((tx) => tx.id) ?? [];
       expect(transactionIds).toContain(capturedClientId);
-      expect(mockBudgetApi.createTransaction$).toHaveBeenCalledTimes(1);
+      expect(mockTransactionApi.create$).toHaveBeenCalledTimes(1);
     });
 
     it('should create transaction unchecked without affecting parent budget line state', async () => {
@@ -1226,7 +1233,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         checkedAt: null,
       });
 
-      mockBudgetApi.createTransaction$ = vi
+      mockTransactionApi.create$ = vi
         .fn()
         .mockReturnValue(of({ data: serverTransaction }));
 
@@ -1251,7 +1258,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       expect(createdTx?.checkedAt).toBeNull();
 
       // Verify API was called with checkedAt: null
-      expect(mockBudgetApi.createTransaction$).toHaveBeenCalledWith(
+      expect(mockTransactionApi.create$).toHaveBeenCalledWith(
         expect.objectContaining({
           checkedAt: null,
         }),
@@ -1302,7 +1309,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         checkedAt: null,
       });
 
-      mockBudgetApi.createTransaction$ = vi
+      mockTransactionApi.create$ = vi
         .fn()
         .mockReturnValue(of({ data: serverTransaction }));
 
@@ -1369,10 +1376,10 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       TestBed.tick();
       await waitForResourceStable();
 
-      mockBudgetApi.deleteTransaction$ = vi.fn().mockReturnValue(of({}));
+      mockTransactionApi.remove$ = vi.fn().mockReturnValue(of({}));
       await service.deleteTransaction('tx-1');
 
-      expect(mockBudgetApi.deleteTransaction$).toHaveBeenCalledWith('tx-1');
+      expect(mockTransactionApi.remove$).toHaveBeenCalledWith('tx-1');
     });
   });
 
@@ -1623,7 +1630,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       expect(mockBudgetApi.checkBudgetLineTransactions$).toHaveBeenCalledWith(
         'line-parent',
       );
-      expect(mockBudgetApi.toggleTransactionCheck$).not.toHaveBeenCalled();
+      expect(mockTransactionApi.toggleCheck$).not.toHaveBeenCalled();
 
       const currentTransactions = service.budgetDetails()?.transactions ?? [];
       const realUncheckedAfter = currentTransactions.find(
@@ -1875,7 +1882,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
         amount: 999,
         kind: 'expense',
       });
-      mockBudgetApi.updateTransaction$ = vi
+      mockTransactionApi.update$ = vi
         .fn()
         .mockReturnValue(of({ data: updatedTx }));
 
@@ -1889,7 +1896,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
 
     it('stores the prefetched next month in the shape the budget page reads', async () => {
       const next = { id: nextBudgetId, month: 2, year: 2024 };
-      mockBudgetApi.updateTransaction$ = vi
+      mockTransactionApi.update$ = vi
         .fn()
         .mockReturnValue(of({ data: createMockTransaction({ id: 'tx-1' }) }));
       await service.updateTransaction('tx-1', { amount: 999 });
@@ -2036,7 +2043,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
     });
 
     it('free transaction disappears immediately when postponed', async () => {
-      mockBudgetApi.postponeTransaction$ = vi.fn().mockReturnValue(
+      mockTransactionApi.postpone$ = vi.fn().mockReturnValue(
         of({
           success: true,
           data: {
@@ -2055,7 +2062,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       const remaining = service.budgetDetails()?.transactions;
       expect(remaining?.length).toBe(initialCount - 1);
       expect(remaining?.find((t) => t.id === 'tx-1')).toBeUndefined();
-      expect(mockBudgetApi.postponeTransaction$).toHaveBeenCalledWith('tx-1');
+      expect(mockTransactionApi.postpone$).toHaveBeenCalledWith('tx-1');
     });
   });
 
@@ -2170,7 +2177,9 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
 
     const mutations: {
       name: string;
-      api: Exclude<keyof typeof mockBudgetApi, 'cache'>;
+      api:
+        | Exclude<keyof typeof mockBudgetApi, 'cache'>
+        | `transaction.${keyof typeof mockTransactionApi}`;
       run: () => Promise<string | null>;
     }[] = [
       {
@@ -2222,7 +2231,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       },
       {
         name: 'createAllocatedTransaction',
-        api: 'createTransaction$',
+        api: 'transaction.create$',
         run: () =>
           service.createAllocatedTransaction({
             budgetId: mockBudgetId,
@@ -2235,23 +2244,23 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       },
       {
         name: 'updateTransaction',
-        api: 'updateTransaction$',
+        api: 'transaction.update$',
         run: () => service.updateTransaction('tx-1', { amount: 60 }),
       },
       {
         name: 'deleteTransaction',
-        api: 'deleteTransaction$',
+        api: 'transaction.remove$',
         run: () => service.deleteTransaction('tx-1'),
       },
       {
         name: 'toggleTransactionCheck',
-        api: 'toggleTransactionCheck$',
+        api: 'transaction.toggleCheck$',
         run: async () =>
           checkOutcomeReason(await service.toggleTransactionCheck('tx-1')),
       },
       {
         name: 'postponeTransaction',
-        api: 'postponeTransaction$',
+        api: 'transaction.postpone$',
         run: () => service.postponeTransaction('tx-1'),
       },
       // The four below answer with a payload wrapper; `.error` is the same motive.
@@ -2348,12 +2357,21 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
       await waitForResourceStable();
     });
 
+    function failCall(api: (typeof mutations)[number]['api'], error: unknown) {
+      const fail = vi.fn().mockReturnValue(throwError(() => error));
+      if (api.startsWith('transaction.')) {
+        const name = api.slice('transaction.'.length);
+        mockTransactionApi[name as keyof typeof mockTransactionApi] = fail;
+      } else {
+        mockBudgetApi[api as Exclude<keyof typeof mockBudgetApi, 'cache'>] =
+          fail;
+      }
+    }
+
     it.each(mutations)(
       '$name hands its motive back and leaves the budget on screen',
       async ({ api, run }) => {
-        mockBudgetApi[api] = vi
-          .fn()
-          .mockReturnValue(throwError(() => new Error('Server down')));
+        failCall(api, new Error('Server down'));
 
         const error = await run();
 
@@ -2381,7 +2399,7 @@ describe('BudgetDetailsStore - User Behavior Tests', () => {
           422,
           undefined,
         );
-        mockBudgetApi[api] = vi.fn().mockReturnValue(throwError(() => refusal));
+        failCall(api, refusal);
         const localizer = TestBed.inject(ApiErrorLocalizer);
 
         const error = await run();

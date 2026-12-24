@@ -1,6 +1,6 @@
 import { Service, inject } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
-import { AuthSessionService } from './auth-session.service';
+import { AuthSessionService, type AuthResult } from './auth-session.service';
 import { AuthStore } from './auth-store';
 import { AuthErrorLocalizer } from './auth-error-localizer';
 import { Logger } from '../logging/logger';
@@ -49,7 +49,7 @@ export class AuthOAuthService {
   async signInWithOAuth(
     provider: OAuthProvider,
     returnUrl?: string,
-  ): Promise<{ success: boolean; error?: string }> {
+  ): Promise<AuthResult> {
     if (isE2EMode()) {
       this.#logger.info(`🎭 Mode test E2E: Simulation du signin ${provider}`);
       return { success: true };

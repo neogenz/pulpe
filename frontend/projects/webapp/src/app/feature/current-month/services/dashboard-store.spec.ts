@@ -4,6 +4,7 @@ import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { of, throwError, NEVER, Subject, type Observable } from 'rxjs';
 import { DashboardStore, DASHBOARD_NOW } from './dashboard-store';
 import { BudgetApi } from '@core/budget';
+import { TransactionApi } from '@core/transaction/transaction-api';
 import { AssetApi } from '@core/asset/asset-api';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
 import { UserSettingsStore } from '@core/user-settings';
@@ -101,12 +102,13 @@ function createMocks() {
           of({ budget: null, transactions: [], budgetLines: [] }),
         ),
       getHistoryData$: vi.fn().mockReturnValue(of([])),
-      getBudgetById$: vi.fn().mockReturnValue(of(createMockBudget())),
-      createTransaction$: vi.fn(),
-      deleteTransaction$: vi.fn(),
       toggleBudgetLineCheck$: vi.fn(),
-      toggleTransactionCheck$: vi.fn(),
       cache,
+    },
+    transactionApi: {
+      create$: vi.fn(),
+      remove$: vi.fn(),
+      toggleCheck$: vi.fn(),
     },
     savingsGoalApi: {
       cache: createMockDataCache(),
@@ -150,6 +152,7 @@ function setup(mocks = createMocks(), now: Date = FIXED_DATE) {
       provideZonelessChangeDetection(),
       ...provideTranslocoForTest(),
       { provide: BudgetApi, useValue: mocks.budgetApi },
+      { provide: TransactionApi, useValue: mocks.transactionApi },
       { provide: AssetApi, useValue: mocks.assetApi },
       { provide: SavingsGoalApi, useValue: mocks.savingsGoalApi },
       { provide: UserSettingsStore, useValue: mocks.userSettingsStore },
@@ -361,12 +364,12 @@ describe('DashboardStore - Business Scenarios', () => {
         amount: 49.65,
         checkedAt: '2025-06-15T10:00:00.000Z',
       });
-      const { store, budgetApi } = await setupWithBudgetAndWait(
+      const { store, budgetApi, transactionApi } = await setupWithBudgetAndWait(
         budget,
         lines,
         [],
       );
-      budgetApi.createTransaction$.mockReturnValue(
+      transactionApi.create$.mockReturnValue(
         of({ success: true, data: adjustment }),
       );
       // The refresh that follows the write fails: the write still happened.
@@ -383,7 +386,7 @@ describe('DashboardStore - Business Scenarios', () => {
       });
 
       expect(outcome).toEqual({ transactionId: 'adjustment' });
-      expect(budgetApi.createTransaction$).toHaveBeenCalledTimes(1);
+      expect(transactionApi.create$).toHaveBeenCalledTimes(1);
       expect(store.realizedBalance()).toBeCloseTo(4150.35, 10);
       expect(store.recentTransactions().map((tx) => tx.id)).toContain(
         'adjustment',
@@ -391,12 +394,12 @@ describe('DashboardStore - Business Scenarios', () => {
     });
 
     it('should keep an entry written to another month out of the loaded one', async () => {
-      const { store, budgetApi } = await setupWithBudgetAndWait(
+      const { store, budgetApi, transactionApi } = await setupWithBudgetAndWait(
         createMockBudget({ rollover: 0 }),
         [],
         [],
       );
-      budgetApi.createTransaction$.mockReturnValue(
+      transactionApi.create$.mockReturnValue(
         of({
           success: true,
           data: createMockTransaction({
@@ -440,10 +443,9 @@ describe('DashboardStore - Business Scenarios', () => {
       mocks.budgetApi.getDashboardData$.mockReturnValue(
         of({ budget, transactions: [], budgetLines: [] }),
       );
-      mocks.budgetApi.createTransaction$.mockReturnValue(
+      mocks.transactionApi.create$.mockReturnValue(
         of({ success: true, data: newTx }),
       );
-      mocks.budgetApi.getBudgetById$.mockReturnValue(of(budget));
       const { store } = setup(mocks);
 
       TestBed.tick();
@@ -458,7 +460,7 @@ describe('DashboardStore - Business Scenarios', () => {
         kind: 'expense',
       });
 
-      expect(mocks.budgetApi.createTransaction$).toHaveBeenCalled();
+      expect(mocks.transactionApi.create$).toHaveBeenCalled();
       expect(store.transactions().length).toBe(1);
       expect(store.transactions()[0].id).toBe('tx-new');
       expect(mocks.postHogService.captureEvent).not.toHaveBeenCalled();
@@ -487,7 +489,7 @@ describe('DashboardStore - Business Scenarios', () => {
           separatedAccounts: [section],
         }),
       );
-      mocks.budgetApi.createTransaction$.mockReturnValue(
+      mocks.transactionApi.create$.mockReturnValue(
         of({ success: true, data: newTx }),
       );
       const { store } = setup(mocks);
@@ -546,7 +548,7 @@ describe('DashboardStore - Business Scenarios', () => {
           separatedAccounts: [zeta],
         }),
       );
-      mocks.budgetApi.createTransaction$.mockReturnValue(
+      mocks.transactionApi.create$.mockReturnValue(
         of({ success: true, data: newTx }),
       );
       const { store } = setup(mocks);
@@ -582,7 +584,7 @@ describe('DashboardStore - Business Scenarios', () => {
           budgetLines: [],
         }),
       );
-      mocks.budgetApi.createTransaction$.mockReturnValue(
+      mocks.transactionApi.create$.mockReturnValue(
         throwError(() => new Error('API error')),
       );
       const { store } = setup(mocks);
@@ -623,9 +625,7 @@ describe('DashboardStore - Business Scenarios', () => {
       mocks.budgetApi.getDashboardData$.mockReturnValue(
         of({ budget, transactions: [], budgetLines: [] }),
       );
-      mocks.budgetApi.createTransaction$.mockReturnValue(
-        throwError(() => refusal),
-      );
+      mocks.transactionApi.create$.mockReturnValue(throwError(() => refusal));
       const { store } = setup(mocks);
 
       TestBed.tick();
@@ -657,10 +657,10 @@ describe('DashboardStore - Business Scenarios', () => {
       mocks.budgetApi.getDashboardData$.mockReturnValue(
         of({ budget, transactions: [], budgetLines: [] }),
       );
-      mocks.budgetApi.createTransaction$.mockReturnValue(
+      mocks.transactionApi.create$.mockReturnValue(
         of({ success: true, data: newTx }),
       );
-      mocks.budgetApi.deleteTransaction$.mockReturnValue(of(undefined));
+      mocks.transactionApi.remove$.mockReturnValue(of(undefined));
       const { store } = setup(mocks);
 
       TestBed.tick();
@@ -679,7 +679,7 @@ describe('DashboardStore - Business Scenarios', () => {
       const refusal = await store.deleteTransaction('tx-new');
 
       expect(refusal).toBeNull();
-      expect(mocks.budgetApi.deleteTransaction$).toHaveBeenCalledWith('tx-new');
+      expect(mocks.transactionApi.remove$).toHaveBeenCalledWith('tx-new');
       expect(store.transactions()).toEqual([]);
     });
 
@@ -705,21 +705,21 @@ describe('DashboardStore - Business Scenarios', () => {
             ],
           }),
         );
-        mocks.budgetApi.deleteTransaction$.mockReturnValue(deleteResult);
+        mocks.transactionApi.remove$.mockReturnValue(deleteResult);
         const { store } = setup(mocks);
         TestBed.tick();
         await vi.waitFor(() => {
           expect(store.separatedAccounts()).toHaveLength(1);
         });
-        return { store, sepTx, budgetApi: mocks.budgetApi };
+        return { store, sepTx, transactionApi: mocks.transactionApi };
       }
 
       it('should undo it from its section', async () => {
-        const { store, budgetApi } = await setupSeparated(of(undefined));
+        const { store, transactionApi } = await setupSeparated(of(undefined));
 
         expect(await store.deleteTransaction('tx-sep')).toBeNull();
 
-        expect(budgetApi.deleteTransaction$).toHaveBeenCalledWith('tx-sep');
+        expect(transactionApi.remove$).toHaveBeenCalledWith('tx-sep');
         expect(store.separatedAccounts()[0].transactions).toEqual([]);
       });
 
@@ -743,7 +743,7 @@ describe('DashboardStore - Business Scenarios', () => {
       mocks.budgetApi.getDashboardData$.mockReturnValue(
         of({ budget, transactions: [existingTx], budgetLines: [] }),
       );
-      mocks.budgetApi.deleteTransaction$.mockReturnValue(
+      mocks.transactionApi.remove$.mockReturnValue(
         throwError(() => new Error('API error')),
       );
       const { store } = setup(mocks);
@@ -767,24 +767,27 @@ describe('DashboardStore - Business Scenarios', () => {
       mocks.budgetApi.getDashboardData$.mockReturnValue(
         of({ budget: createMockBudget(), transactions: [tx], budgetLines: [] }),
       );
-      mocks.budgetApi.toggleTransactionCheck$.mockReturnValue(toggle);
+      mocks.transactionApi.toggleCheck$.mockReturnValue(toggle);
       const { store } = setup(mocks);
       TestBed.tick();
       await vi.waitFor(() => {
         expect(store.transactions().length).toBe(1);
       });
-      return { store, tx, budgetApi: mocks.budgetApi };
+      return {
+        store,
+        tx,
+        budgetApi: mocks.budgetApi,
+        transactionApi: mocks.transactionApi,
+      };
     }
 
     it('should point it through the transaction toggle', async () => {
-      const { store, budgetApi } = await setupWithMovement(
+      const { store, transactionApi } = await setupWithMovement(
         of({ success: true, data: {} }),
       );
 
       expect(await store.checkTransaction('tx-point')).toBeNull();
-      expect(budgetApi.toggleTransactionCheck$).toHaveBeenCalledWith(
-        'tx-point',
-      );
+      expect(transactionApi.toggleCheck$).toHaveBeenCalledWith('tx-point');
       expect(store.transactions()[0].checkedAt).not.toBeNull();
     });
 
@@ -810,7 +813,7 @@ describe('DashboardStore - Business Scenarios', () => {
           ],
         }),
       );
-      mocks.budgetApi.toggleTransactionCheck$.mockReturnValue(
+      mocks.transactionApi.toggleCheck$.mockReturnValue(
         of({ success: true, data: {} }),
       );
       const { store } = setup(mocks);
@@ -821,9 +824,7 @@ describe('DashboardStore - Business Scenarios', () => {
 
       expect(await store.checkTransaction('tx-sep')).toBeNull();
 
-      expect(mocks.budgetApi.toggleTransactionCheck$).toHaveBeenCalledWith(
-        'tx-sep',
-      );
+      expect(mocks.transactionApi.toggleCheck$).toHaveBeenCalledWith('tx-sep');
       expect(store.transactions()).toEqual([]);
       expect(
         store.separatedAccounts()[0].transactions[0].checkedAt,
@@ -850,33 +851,37 @@ describe('DashboardStore - Business Scenarios', () => {
       mocks.budgetApi.getDashboardData$.mockReturnValue(
         of({ budget: createMockBudget(), transactions: [tx], budgetLines: [] }),
       );
-      mocks.budgetApi.toggleTransactionCheck$.mockReturnValue(toggle);
+      mocks.transactionApi.toggleCheck$.mockReturnValue(toggle);
       const { store } = setup(mocks);
       TestBed.tick();
       await vi.waitFor(() => {
         expect(store.transactions().length).toBe(1);
       });
-      return { store, budgetApi: mocks.budgetApi };
+      return {
+        store,
+        budgetApi: mocks.budgetApi,
+        transactionApi: mocks.transactionApi,
+      };
     }
 
     it('should write the uncheck through the transaction toggle', async () => {
-      const { store, budgetApi } = await setupPointed(
+      const { store, transactionApi } = await setupPointed(
         of({ success: true, data: {} }),
       );
 
       expect(await store.uncheckTransaction('tx-undo')).toBeNull();
-      expect(budgetApi.toggleTransactionCheck$).toHaveBeenCalledWith('tx-undo');
+      expect(transactionApi.toggleCheck$).toHaveBeenCalledWith('tx-undo');
       expect(store.transactions()[0].checkedAt).toBeNull();
     });
 
     it('should ignore a movement that is not pointed', async () => {
-      const { store, budgetApi } = await setupPointed(
+      const { store, transactionApi } = await setupPointed(
         of({ success: true, data: {} }),
         null,
       );
 
       expect(await store.uncheckTransaction('tx-undo')).toBeNull();
-      expect(budgetApi.toggleTransactionCheck$).not.toHaveBeenCalled();
+      expect(transactionApi.toggleCheck$).not.toHaveBeenCalled();
     });
 
     it('should give the pointed state back and a reason when the toggle fails', async () => {
@@ -2531,6 +2536,7 @@ describe('DashboardStore - Upcoming Budgets Data', () => {
         provideZonelessChangeDetection(),
         ...provideTranslocoForTest(),
         { provide: BudgetApi, useValue: mocks.budgetApi },
+        { provide: TransactionApi, useValue: mocks.transactionApi },
         { provide: SavingsGoalApi, useValue: mocks.savingsGoalApi },
         { provide: UserSettingsStore, useValue: mocks.userSettingsStore },
         { provide: Logger, useValue: mocks.logger },

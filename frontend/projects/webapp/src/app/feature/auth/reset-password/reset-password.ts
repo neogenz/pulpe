@@ -60,7 +60,6 @@ import { resetPasswordFormSchema } from './reset-password-form.schema';
           <a
             [routerLink]="['/', ROUTES.FORGOT_PASSWORD]"
             matButton="filled"
-            color="primary"
             class="w-full"
             data-testid="back-to-forgot-password-button"
           >
@@ -83,7 +82,6 @@ import { resetPasswordFormSchema } from './reset-password-form.schema';
           <a
             [routerLink]="['/', ROUTES.LOGIN]"
             matButton="filled"
-            color="primary"
             class="w-full"
             data-testid="back-to-login-button"
           >

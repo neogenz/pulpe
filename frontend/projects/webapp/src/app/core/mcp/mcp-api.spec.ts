@@ -73,10 +73,4 @@ describe('McpApi', () => {
       .flush({ clientName: 'ChatGPT' });
     expect(await consent).toEqual({ clientName: 'ChatGPT' });
   });
-
-  it('clears connection metadata between authenticated sessions', () => {
-    api.cache.set(['connections'], [{ clientName: 'Previous owner' }]);
-    api.clearCache();
-    expect(api.cache.get(['connections'])).toBeNull();
-  });
 });

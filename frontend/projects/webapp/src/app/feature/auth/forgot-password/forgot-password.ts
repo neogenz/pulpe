@@ -121,7 +121,6 @@ import { LoadingButton } from '@ui/loading-button';
           <button
             [routerLink]="['/', ROUTES.LOGIN]"
             matButton
-            color="primary"
             class="w-full"
             data-testid="back-to-login-button"
           >

@@ -6,6 +6,7 @@ import { API_ERROR_CODES, type Asset, type NetWorth } from 'pulpe-shared';
 import { ApiError } from '@core/api/api-error';
 import { AssetApi } from '@core/asset/asset-api';
 import { BudgetApi } from '@core/budget';
+import { TransactionApi } from '@core/transaction/transaction-api';
 import { createMockDataCache } from '@core/testing';
 import { NetWorthStore, type TransferWrite } from './net-worth-store';
 
@@ -58,7 +59,7 @@ describe('NetWorthStore', () => {
   const cache = createMockDataCache();
   const budgetCache = createMockDataCache();
   let api: Record<string, ReturnType<typeof vi.fn>>;
-  let budgetApi: { createTransaction$: ReturnType<typeof vi.fn> };
+  let transactionApi: { create$: ReturnType<typeof vi.fn> };
   let store: NetWorthStore;
 
   beforeEach(() => {
@@ -68,10 +69,8 @@ describe('NetWorthStore', () => {
     budgetCache.get.mockReturnValue(null);
     budgetCache.set.mockClear();
     budgetCache.invalidate.mockClear();
-    budgetApi = {
-      createTransaction$: vi
-        .fn()
-        .mockReturnValue(of({ success: true, data: {} })),
+    transactionApi = {
+      create$: vi.fn().mockReturnValue(of({ success: true, data: {} })),
     };
 
     api = {
@@ -110,7 +109,8 @@ describe('NetWorthStore', () => {
         provideZonelessChangeDetection(),
         NetWorthStore,
         { provide: AssetApi, useValue: { ...api, cache } },
-        { provide: BudgetApi, useValue: { ...budgetApi, cache: budgetCache } },
+        { provide: BudgetApi, useValue: { cache: budgetCache } },
+        { provide: TransactionApi, useValue: transactionApi },
       ],
     });
     store = TestBed.inject(NetWorthStore);
@@ -363,7 +363,7 @@ describe('NetWorthStore', () => {
 
     await store.saveTransfer({ kind: 'createCrossSide', transaction });
 
-    expect(budgetApi.createTransaction$).toHaveBeenCalledWith(transaction);
+    expect(transactionApi.create$).toHaveBeenCalledWith(transaction);
     expect(budgetCache.invalidate).toHaveBeenCalledWith(['budget']);
     expect(cache.invalidate).toHaveBeenCalledWith(['assets']);
   });
@@ -379,7 +379,7 @@ describe('NetWorthStore', () => {
   };
 
   it('counts a retried cross-side transfer whose id is already saved as written, once', async () => {
-    budgetApi.createTransaction$.mockReturnValue(
+    transactionApi.create$.mockReturnValue(
       throwError(
         () =>
           new ApiError(
@@ -399,7 +399,7 @@ describe('NetWorthStore', () => {
   });
 
   it('still refuses a cross-side transfer the server rejects for another reason', async () => {
-    budgetApi.createTransaction$.mockReturnValue(
+    transactionApi.create$.mockReturnValue(
       throwError(() => new ApiError('refused', 'ERR_VALIDATION', 400, null)),
     );
 

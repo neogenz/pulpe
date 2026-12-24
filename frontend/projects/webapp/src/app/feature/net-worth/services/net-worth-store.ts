@@ -20,6 +20,7 @@ import {
 } from '@core/asset/asset-category';
 import { injectNetWorthResource } from '@core/asset/net-worth';
 import { BudgetApi } from '@core/budget';
+import { TransactionApi } from '@core/transaction/transaction-api';
 
 export interface AssetCreateRequest {
   asset: Omit<AssetCreate, 'categoryId'>;
@@ -53,6 +54,7 @@ export type TransferWrite =
 export class NetWorthStore {
   readonly #api = inject(AssetApi);
   readonly #budgetApi = inject(BudgetApi);
+  readonly #transactionApi = inject(TransactionApi);
 
   readonly netWorth = injectNetWorthResource();
 
@@ -148,7 +150,7 @@ export class NetWorthStore {
   addCrossSideTransfer(transaction: TransactionCreate): Promise<void> {
     return this.#run(async () => {
       try {
-        await firstValueFrom(this.#budgetApi.createTransaction$(transaction));
+        await firstValueFrom(this.#transactionApi.create$(transaction));
       } catch (error) {
         if (
           !isApiError(error) ||

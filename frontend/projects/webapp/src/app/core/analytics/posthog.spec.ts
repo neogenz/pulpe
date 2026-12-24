@@ -5,7 +5,6 @@ import {
   signal,
   computed,
 } from '@angular/core';
-import { PLATFORM_ID } from '@angular/core';
 import { NavigationEnd, Router, provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 import type { CaptureResult } from 'posthog-js';
@@ -123,7 +122,6 @@ describe('PostHogService', () => {
         PostHogService,
         { provide: ApplicationConfiguration, useValue: mockAppConfig },
         { provide: Logger, useValue: createMockLogger() },
-        { provide: PLATFORM_ID, useValue: 'browser' },
         {
           provide: Router,
           useValue: {
@@ -961,7 +959,6 @@ describe('PostHogService — Angular Router bootstrap', () => {
             remove: vi.fn(),
           },
         },
-        { provide: PLATFORM_ID, useValue: 'browser' },
       ],
     });
     const service = TestBed.inject(PostHogService);
@@ -1007,7 +1004,6 @@ describe('PostHogService — dev feature-flag override', () => {
             ),
           },
         },
-        { provide: PLATFORM_ID, useValue: 'browser' },
       ],
     });
   });

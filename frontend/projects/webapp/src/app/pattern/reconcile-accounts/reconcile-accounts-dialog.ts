@@ -52,6 +52,7 @@ import { readNetWorth } from '@core/asset/net-worth';
 import { BudgetApi } from '@core/budget/budget-api';
 import { StorageService } from '@core/storage';
 import { UserSettingsStore } from '@core/user-settings';
+import { TransactionApi } from '@core/transaction/transaction-api';
 import { Amount, AMOUNT_SLOT } from '@ui/amount/amount';
 import { LoadingButton } from '@ui/loading-button';
 import type { GuideSource } from './reconcile-guide.model';
@@ -195,6 +196,7 @@ export class ReconcileAccountsDialog {
   readonly #postHog = inject(PostHogService);
   readonly #assetApi = inject(AssetApi);
   readonly #budgetApi = inject(BudgetApi);
+  readonly #transactionApi = inject(TransactionApi);
   readonly #storage = inject(StorageService);
   readonly #snackBar = inject(MatSnackBar);
   readonly #apiErrorLocalizer = inject(ApiErrorLocalizer);
@@ -598,7 +600,7 @@ export class ReconcileAccountsDialog {
       if (source === 'budgetLine') {
         await firstValueFrom(this.#budgetApi.toggleBudgetLineCheck$(id));
       } else {
-        await firstValueFrom(this.#budgetApi.toggleTransactionCheck$(id));
+        await firstValueFrom(this.#transactionApi.toggleCheck$(id));
       }
     } catch (error: unknown) {
       this.#snackBar.open(

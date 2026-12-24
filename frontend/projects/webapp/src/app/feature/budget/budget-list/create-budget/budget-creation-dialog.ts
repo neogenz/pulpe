@@ -165,7 +165,6 @@ const DESCRIPTION_MAX_LENGTH = BUDGET_DESCRIPTION_MAX_LENGTH;
       </button>
       <button
         matButton="filled"
-        color="primary"
         [disabled]="
           budgetForm.invalid ||
           !templateStore.selectedTemplate() ||

@@ -36,7 +36,7 @@ import { TagStore } from '@core/tag';
 import { Logger } from '@core/logging/logger';
 import { UserSettingsStore } from '@core/user-settings';
 import { ApplicationConfiguration } from '@core/config/application-configuration';
-import { BudgetApi } from '@core/budget/budget-api';
+import { TransactionApi } from '@core/transaction/transaction-api';
 import { firstValueFrom, of } from 'rxjs';
 import {
   FEATURE_FLAGS,
@@ -1335,7 +1335,7 @@ describe('BudgetItemsContainer — PATCH transaction body contract', () => {
 
   beforeEach(() => {
     // Mock the store but route updateTransaction through the REAL
-    // BudgetApi -> TransactionApi -> ApiClient chain to assert on the actual
+    // TransactionApi -> ApiClient chain to assert on the actual
     // PATCH body. Keeps the TestBed free of BudgetDetailsStore's transitive
     // deps (PostHog, AmountsVisibility, UserSettings).
     mockStore = createMockStore();
@@ -1379,10 +1379,10 @@ describe('BudgetItemsContainer — PATCH transaction body contract', () => {
 
     httpTesting = TestBed.inject(HttpTestingController);
 
-    const realBudgetApi = TestBed.inject(BudgetApi);
+    const transactionApi = TestBed.inject(TransactionApi);
     mockStore.updateTransaction.mockImplementation(
       async (id: string, payload: TransactionUpdate): Promise<void> => {
-        await firstValueFrom(realBudgetApi.updateTransaction$(id, payload));
+        await firstValueFrom(transactionApi.update$(id, payload));
       },
     );
 

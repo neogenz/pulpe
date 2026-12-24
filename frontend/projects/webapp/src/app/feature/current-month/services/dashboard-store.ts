@@ -39,6 +39,7 @@ import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { TranslocoService } from '@jsverse/transloco';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
 import { FirstTransactionTracker } from '@core/transaction';
+import { TransactionApi } from '@core/transaction/transaction-api';
 import {
   type DashboardData,
   type HistoryDataPoint,
@@ -112,6 +113,7 @@ export type AddTransactionOutcome =
 export class DashboardStore {
   // ── 1. Dependencies ──
   readonly #budgetApi = inject(BudgetApi);
+  readonly #transactionApi = inject(TransactionApi);
   readonly #savingsGoalApi = inject(SavingsGoalApi);
   readonly #userSettingsStore = inject(UserSettingsStore);
   readonly #logger = inject(Logger);
@@ -741,7 +743,7 @@ export class DashboardStore {
     >({
       cache: this.#budgetApi.cache,
       invalidateKeys: () => DASHBOARD_INVALIDATION_KEYS,
-      mutationFn: (data) => this.#budgetApi.createTransaction$(data),
+      mutationFn: (data) => this.#transactionApi.create$(data),
       onSuccess: (response) => {
         // Only into the month it was written to: the page can load another one
         // while the request is out, and the patch lands in its cache entry too.
@@ -822,7 +824,7 @@ export class DashboardStore {
     }));
 
     try {
-      await firstValueFrom(this.#budgetApi.deleteTransaction$(transactionId));
+      await firstValueFrom(this.#transactionApi.remove$(transactionId));
       for (const key of DASHBOARD_INVALIDATION_KEYS) {
         this.#budgetApi.cache.invalidate(key);
       }
@@ -942,7 +944,7 @@ export class DashboardStore {
     try {
       await (row === 'budgetLine'
         ? firstValueFrom(this.#budgetApi.toggleBudgetLineCheck$(id))
-        : firstValueFrom(this.#budgetApi.toggleTransactionCheck$(id)));
+        : firstValueFrom(this.#transactionApi.toggleCheck$(id)));
       for (const key of CHECK_INVALIDATION_KEYS) {
         this.#budgetApi.cache.invalidate(key);
       }

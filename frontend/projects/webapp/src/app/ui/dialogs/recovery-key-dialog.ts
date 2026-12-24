@@ -91,7 +91,6 @@ export interface RecoveryKeyDialogData {
     <mat-dialog-actions align="end">
       <button
         matButton="filled"
-        color="primary"
         [disabled]="!isConfirmed()"
         (click)="onConfirm()"
         data-testid="recovery-key-confirm-button"

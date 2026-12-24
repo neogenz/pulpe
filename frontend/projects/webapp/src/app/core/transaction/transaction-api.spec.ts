@@ -109,6 +109,26 @@ describe('TransactionApi', () => {
     req.flush({}, { status: 500, statusText: 'Server Error' });
   });
 
+  it('should PATCH an update and DELETE a removal on the transaction', () => {
+    const id = '68c73361-c59b-4ce4-9e6a-0843505a08d5';
+    const url = `http://localhost:3000/api/v1/transactions/${id}`;
+
+    service
+      .update$(id, { name: 'Updated' })
+      .subscribe({ error: () => undefined });
+    const update = httpTesting.expectOne(url);
+    expect(update.request.method).toBe('PATCH');
+    expect(update.request.body).toEqual({ name: 'Updated' });
+    update.flush({}, { status: 500, statusText: 'Server Error' });
+
+    let removed = false;
+    service.remove$(id).subscribe(() => (removed = true));
+    const removal = httpTesting.expectOne(url);
+    expect(removal.request.method).toBe('DELETE');
+    removal.flush(null);
+    expect(removed).toBe(true);
+  });
+
   it('should serialize active search filters as repeated query parameters', async () => {
     const tagIds = [
       '4df3df43-2b73-467a-a7ac-322f3ab8ed49',
