@@ -57,7 +57,7 @@ Run this before modifying release files. A failed check stops the workflow witho
    BASE_BRANCH=$(git branch --show-current)
    test "$BASE_BRANCH" = main || test -z "$BASE_BRANCH"
    test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
-   node .github/scripts/check-release-lineage.mjs "$(git rev-parse origin/production)" "$(git rev-parse HEAD)"
+   git merge-base --is-ancestor origin/production HEAD
    ```
 
    A feature branch must reach `main` through its normal PR first. A hotfix present only on `production` must be reconciled through the normal branch flow before releasing.
@@ -618,7 +618,7 @@ The Step 5 approval already authorized this handoff. Do not ask again.
    test "$(git branch --show-current)" = "$BRANCH"
    git fetch origin main production --tags
    test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
-   node .github/scripts/check-release-lineage.mjs "$(git rev-parse origin/production)" "$(git rev-parse HEAD)"
+   git merge-base --is-ancestor origin/production HEAD
    test -z "$(git tag -l "v${VERSION}")"
    test -z "$(git ls-remote --tags origin "refs/tags/v${VERSION}")"
    git commit -m "chore(release): v${VERSION}"

@@ -25,7 +25,6 @@ const production = read(".github/workflows/production.yml");
 const iosDistribution = read(".github/workflows/ios-distribute.yml");
 const backendPackage = readPackage("backend-nest");
 const ciGuide = read("docs/CI.md");
-const releaseSkill = read(".claude/skills/release/SKILL.md");
 
 const jobsOf = (yaml) =>
   yaml
@@ -313,8 +312,10 @@ test("CI refuses tested-tree proof when the main lookup fails", () => {
   assert.equal(result.evidence, null);
 });
 
-test("production starts only from the last published release", () => {
-  const start = production.indexOf("          tag=$(gh api");
+test("production starts only from the tip of main and the last published release", () => {
+  const start = production.indexOf(
+    '          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main"',
+  );
   const script = production
     .slice(start, production.indexOf("\n          {\n", start))
     .replace(/^ {10}/gm, "");
@@ -324,6 +325,7 @@ gh() {
   case "$*" in
     *"/releases/latest "*) printf '%s\n' "$LATEST"; [ -n "$LATEST" ] ;;
     *"/branches/production "*) echo "$PRODUCTION" ;;
+    *"/branches/main "*) git rev-parse main ;;
     *) exit 90 ;;
   esac
 }
@@ -332,6 +334,7 @@ gh() {
     latest = "v1.2.3",
     publish = (git) => git("tag", "-a", "v1.2.3", "-m", "v1.2.3", "main~"),
     production = "main~",
+    candidate = "main",
   } = {}) => {
     const directory = mkdtempSync(join(tmpdir(), "ci-release-anchor-"));
     try {
@@ -343,7 +346,7 @@ gh() {
         env: {
           ...env,
           GITHUB_REPOSITORY: "fixture/repo",
-          GITHUB_SHA: git("rev-parse", "main"),
+          GITHUB_SHA: git("rev-parse", candidate),
           LATEST: latest,
           PRODUCTION: git("rev-parse", production),
         },
@@ -356,6 +359,7 @@ gh() {
 
   assert.equal(authorize(), true);
   for (const [name, options] of Object.entries({
+    "main moved past the candidate": { candidate: "main~" },
     "no published release": { latest: "" },
     "a release that is not a version": { latest: "nightly" },
     "a missing tag": { publish: () => {} },
@@ -392,25 +396,6 @@ test("production replays the migration contract, then the dry run, then applies"
     /migration repair|db reset|--include-seed|--include-roles|--force/,
   );
   assert.match(production, /refs\/heads\/production.*-F force=false/);
-});
-
-test("release lineage uses the shared content-integration check", () => {
-  // The workflows enforce candidate == main tip; only the skill's local
-  // pre-flight still needs the content-integration script.
-  assert.match(
-    releaseSkill,
-    /node \.github\/scripts\/check-release-lineage\.mjs/,
-  );
-  assert.match(
-    production,
-    /branches\/main" --jq \.commit\.sha\)" = "\$GITHUB_SHA"/,
-  );
-  for (const source of [production, releaseSkill]) {
-    assert.doesNotMatch(
-      source,
-      /behind_by\s*==\s*0|git\s+merge-base\s+--is-ancestor\s+origin\/main\b/,
-    );
-  }
 });
 
 test("the iOS archive uses the imported App Store profiles, never automatic provisioning", () => {

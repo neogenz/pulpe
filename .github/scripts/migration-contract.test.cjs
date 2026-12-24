@@ -36,10 +36,6 @@ test("expand fails closed on destructive or ambiguous SQL", () => {
 test("runtime changes may accompany expand", () => fixture(`${expand}alter table budgets add column note text;\n`, (r) => assert.equal(r.status, 0, r.stderr), (cwd) => writeFileSync(join(cwd, "runtime.ts"), "changed\n")));
 test("contract requires an ancestor safe-after", () => fixture("-- pulpe:migration-phase contract\n-- pulpe:safe-after v9.9.9\ndrop table budgets;\n", (r) => assert.match(r.stderr, /safe-after/i)));
 test("contract accepts a published ancestor", () => fixture("-- pulpe:migration-phase contract\n-- pulpe:safe-after v1.0.0\ndrop table budgets;\n", (r) => assert.equal(r.status, 0, r.stderr)));
-test("contract accepts published content integrated without raw ancestry", () => fixture("-- pulpe:migration-phase contract\n-- pulpe:safe-after v1.0.0\ndrop table budgets;\n", (r) => { assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /1 new file/); }, (cwd) => {
-  git(cwd, "switch", "-qc", "production"); writeFileSync(join(cwd, "release.txt"), "released\n"); git(cwd, "add", "."); git(cwd, "commit", "-qm", "production"); git(cwd, "tag", "-f", "v1.0.0");
-  git(cwd, "switch", "base"); writeFileSync(join(cwd, "release.txt"), "released\n"); git(cwd, "add", "."); git(cwd, "commit", "-qm", "integrate release content"); git(cwd, "switch", "-c", "candidate");
-}));
 test("contract rejects divergent or conflicting release tags", () => {
   for (const conflict of [false, true]) fixture("-- pulpe:migration-phase contract\n-- pulpe:safe-after v1.0.0\ndrop table budgets;\n", (r) => assert.match(r.stderr, /integrated/i), (cwd) => {
     git(cwd, "switch", "-qc", "production"); writeFileSync(join(cwd, "release.txt"), "production\n"); git(cwd, "add", "."); git(cwd, "commit", "-qm", "production"); git(cwd, "tag", "-f", "v1.0.0"); git(cwd, "switch", "base");

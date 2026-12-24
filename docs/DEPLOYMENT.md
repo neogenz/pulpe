@@ -77,7 +77,7 @@ by the protected release workflow described below.
 - Published migration files are immutable. Every new file starts, before any SQL, with
   `-- pulpe:migration-phase expand` or `-- pulpe:migration-phase contract`. Contract
   files also require `-- pulpe:safe-after vX.Y.Z`; that release tag must already be an
-  ancestor of, or content-integrated into, the release baseline.
+  ancestor of the release baseline.
 - Expand migrations reject destructive/security-weakening SQL, `DO`, dynamic
   `EXECUTE`, unsafe required columns and unclassified procedural bodies. Added
   `CHECK` and `FOREIGN KEY` table constraints require `NOT VALID`; `UNIQUE`,
