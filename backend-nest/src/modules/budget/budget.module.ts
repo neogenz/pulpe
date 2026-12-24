@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { EncryptionModule } from '@modules/encryption/encryption.module';
 import { BudgetController } from './infrastructure/http/budget.controller';
 import { SupabaseBudgetRepository } from './infrastructure/persistence/supabase-budget.repository';
 import { BudgetMapper } from './infrastructure/mappers/budget.mapper';
@@ -32,7 +31,6 @@ import { BUDGET_WRITE_PORT } from './domain/ports/budget-write.port';
 import { WriteBudgetsInProcessUseCase } from './application/write-budgets-in-process.use-case';
 
 @Module({
-  imports: [EncryptionModule],
   controllers: [BudgetController],
   providers: [
     HasBudgetsUseCase,

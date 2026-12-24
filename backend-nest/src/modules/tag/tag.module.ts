@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { SupabaseModule } from '@modules/supabase/supabase.module';
 import { TagController } from './infrastructure/http/tag.controller';
 import { SupabaseTagRepository } from './infrastructure/persistence/supabase-tag.repository';
 import { TagMapper } from './infrastructure/mappers/tag.mapper';
@@ -15,7 +14,6 @@ import { ReadTagsInProcessUseCase } from './application/read-tags-in-process.use
 import { WriteTagsInProcessUseCase } from './application/write-tags-in-process.use-case';
 
 @Module({
-  imports: [SupabaseModule],
   controllers: [TagController],
   providers: [
     FindAllTagsUseCase,

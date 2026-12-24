@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { SupabaseModule } from '@modules/supabase/supabase.module';
 import { SubmitSuggestionUseCase } from './application/submit-suggestion.use-case';
 import { CLOCK, type Clock } from './domain/ports/clock.port';
 import { ERROR_REPORTER } from './domain/ports/error-reporter.port';
@@ -11,7 +10,6 @@ import { HttpLinearIssueAdapter } from './infrastructure/linear/http-linear-issu
 import { SupabaseSuggestionRepository } from './infrastructure/persistence/supabase-suggestion.repository';
 
 @Module({
-  imports: [SupabaseModule],
   controllers: [SuggestionController],
   providers: [
     SubmitSuggestionUseCase,

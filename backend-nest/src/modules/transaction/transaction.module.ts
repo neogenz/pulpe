@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { BudgetModule } from '@modules/budget/budget.module';
 import { BudgetLineModule } from '@modules/budget-line/budget-line.module';
 import { CurrencyModule } from '@modules/currency/currency.module';
-import { EncryptionModule } from '@modules/encryption/encryption.module';
 import { SavingsGoalModule } from '@modules/savings-goal/savings-goal.module';
 import { UserModule } from '@modules/user/user.module';
 import { TransactionController } from './infrastructure/http/transaction.controller';
@@ -32,7 +31,6 @@ import { HasTransactionsUseCase } from './application/has-transactions.use-case'
     BudgetModule,
     BudgetLineModule,
     CurrencyModule,
-    EncryptionModule,
     SavingsGoalModule,
     UserModule,
   ],

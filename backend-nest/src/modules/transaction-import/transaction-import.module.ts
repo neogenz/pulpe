@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { BudgetModule } from '@modules/budget/budget.module';
-import { EncryptionModule } from '@modules/encryption/encryption.module';
 import { UserModule } from '@modules/user/user.module';
 import { TransactionImportController } from './infrastructure/http/transaction-import.controller';
 import { SupabaseTransactionImportRepository } from './infrastructure/persistence/supabase-transaction-import.repository';
@@ -16,7 +15,7 @@ import { ConfirmTransactionImportUseCase } from './application/confirm-transacti
  * appended to `STATEMENT_PARSERS`; nothing else changes.
  */
 @Module({
-  imports: [BudgetModule, EncryptionModule, UserModule],
+  imports: [BudgetModule, UserModule],
   controllers: [TransactionImportController],
   providers: [
     Camt053Parser,

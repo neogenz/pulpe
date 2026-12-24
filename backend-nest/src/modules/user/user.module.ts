@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { SupabaseModule } from '@modules/supabase/supabase.module';
 import { McpRevocationModule } from '@modules/mcp/mcp-revocation.module';
 import { UserController } from './infrastructure/http/user.controller';
 import { USER_REPOSITORY } from './domain/ports/user-repository.port';
@@ -11,7 +10,7 @@ import { UpdateUserSettingsUseCase } from './application/update-user-settings.us
 import { ScheduleAccountDeletionUseCase } from './application/schedule-account-deletion.use-case';
 
 @Module({
-  imports: [SupabaseModule, McpRevocationModule],
+  imports: [McpRevocationModule],
   controllers: [UserController],
   providers: [
     GetUserProfileUseCase,

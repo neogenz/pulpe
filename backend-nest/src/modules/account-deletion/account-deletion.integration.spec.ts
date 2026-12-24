@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { ConfigModule } from '@nestjs/config';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { LoggerModule } from 'nestjs-pino';
+import { SupabaseModule } from '@modules/supabase/supabase.module';
 import { AccountDeletionModule } from './account-deletion.module';
 import { CleanupExpiredDeletionsUseCase } from './application/cleanup-expired-deletions.use-case';
 import {
@@ -65,6 +66,7 @@ describe('AccountDeletionService Integration', () => {
         LoggerModule.forRoot({
           pinoHttp: { level: 'silent' },
         }),
+        SupabaseModule,
         AccountDeletionModule,
       ],
     })

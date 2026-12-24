@@ -1,8 +1,6 @@
 import { Module } from '@nestjs/common';
-import { SupabaseModule } from '@modules/supabase/supabase.module';
 import { BudgetModule } from '@modules/budget/budget.module';
 import { BudgetTemplateModule } from '@modules/budget-template/budget-template.module';
-import { EncryptionModule } from '@modules/encryption/encryption.module';
 import { CurrencyModule } from '@modules/currency/currency.module';
 import { UserModule } from '@modules/user/user.module';
 import { BudgetLineController } from './infrastructure/http/budget-line.controller';
@@ -32,14 +30,7 @@ import { WriteBudgetLinesInProcessUseCase } from './application/write-budget-lin
 import { BUDGET_LINE_WRITE_PORT } from './domain/ports/budget-line-write.port';
 
 @Module({
-  imports: [
-    SupabaseModule,
-    BudgetModule,
-    BudgetTemplateModule,
-    EncryptionModule,
-    CurrencyModule,
-    UserModule,
-  ],
+  imports: [BudgetModule, BudgetTemplateModule, CurrencyModule, UserModule],
   controllers: [BudgetLineController],
   providers: [
     FindBudgetLineUseCase,

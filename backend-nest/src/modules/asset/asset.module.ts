@@ -1,6 +1,4 @@
 import { Module } from '@nestjs/common';
-import { SupabaseModule } from '@modules/supabase/supabase.module';
-import { EncryptionModule } from '@modules/encryption/encryption.module';
 import { CurrencyModule } from '@modules/currency/currency.module';
 import { BudgetModule } from '@modules/budget/budget.module';
 import { AssetController } from './infrastructure/http/asset.controller';
@@ -24,7 +22,7 @@ import { UpdateAssetCategoryUseCase } from './application/update-asset-category.
 import { RemoveAssetCategoryUseCase } from './application/remove-asset-category.use-case';
 
 @Module({
-  imports: [SupabaseModule, EncryptionModule, CurrencyModule, BudgetModule],
+  imports: [CurrencyModule, BudgetModule],
   controllers: [AssetController, AssetCategoryController],
   providers: [
     GetNetWorthUseCase,

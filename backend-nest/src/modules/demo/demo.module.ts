@@ -1,8 +1,6 @@
 import { Module } from '@nestjs/common';
-import { SupabaseModule } from '@modules/supabase/supabase.module';
 import { BudgetModule } from '@modules/budget/budget.module';
 import { BudgetTemplateModule } from '@modules/budget-template/budget-template.module';
-import { EncryptionModule } from '@modules/encryption/encryption.module';
 import { DevOnlyGuard } from '@common/guards/dev-only.guard';
 import { DemoController } from './infrastructure/http/demo.controller';
 import { SupabaseDemoRepository } from './infrastructure/persistence/supabase-demo.repository';
@@ -16,12 +14,7 @@ import { DEMO_CREDENTIALS_PORT } from './domain/ports/demo-credentials.port';
 import { DEMO_REPOSITORY } from './domain/ports/demo-repository.port';
 
 @Module({
-  imports: [
-    SupabaseModule,
-    BudgetTemplateModule,
-    BudgetModule,
-    EncryptionModule,
-  ],
+  imports: [BudgetTemplateModule, BudgetModule],
   controllers: [DemoController],
   providers: [
     CreateDemoSessionUseCase,
