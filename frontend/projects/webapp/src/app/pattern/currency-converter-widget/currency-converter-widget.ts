@@ -1,6 +1,5 @@
 import { DecimalPipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -34,7 +33,6 @@ interface ConverterAmountModel {
  */
 @Component({
   selector: 'pulpe-currency-converter-widget',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'block',
   },

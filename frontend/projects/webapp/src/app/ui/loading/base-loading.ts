@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  input,
-  computed,
-} from '@angular/core';
+import { Component, input, computed } from '@angular/core';
 import { SpinnerComponent } from 'ngx-unicode-spinners';
 
 export type LoadingSize = 'medium' | 'large';
@@ -40,7 +35,6 @@ export type LoadingSize = 'medium' | 'large';
       </div>
     </div>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BaseLoading {
   readonly message = input.required<string>();

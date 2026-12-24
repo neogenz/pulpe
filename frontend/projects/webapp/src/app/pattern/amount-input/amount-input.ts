@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-} from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { type FieldTree } from '@angular/forms/signals';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -33,7 +27,6 @@ export type AmountInputMode = 'create' | 'edit';
  */
 @Component({
   selector: 'pulpe-amount-input',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   // The stepper arrows of a number input crowd the currency suffix.
   styles: `
     input[type='number'] {

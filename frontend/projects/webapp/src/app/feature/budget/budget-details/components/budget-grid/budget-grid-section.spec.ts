@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   provideZonelessChangeDetection,
   signal,
@@ -12,7 +11,6 @@ import { BudgetGridSection } from './budget-grid-section';
 
 @Component({
   imports: [BudgetGridSection],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <pulpe-budget-grid-section
       title="Dépenses"

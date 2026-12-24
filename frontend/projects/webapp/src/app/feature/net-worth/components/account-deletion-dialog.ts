@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -65,7 +65,6 @@ export type AccountDeletionChoice = 'delete' | 'archive' | undefined;
       display: block;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AccountDeletionDialog {
   readonly #dialogRef = inject(MatDialogRef<AccountDeletionDialog>);

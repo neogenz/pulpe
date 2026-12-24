@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -106,7 +106,6 @@ import { ListSettleDirective } from '@ui/list-settle';
       position: relative;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class SavingsGoalsListPage {
   protected readonly store = inject(SavingsGoalStore);

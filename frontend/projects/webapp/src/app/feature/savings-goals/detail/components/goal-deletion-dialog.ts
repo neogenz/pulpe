@@ -1,11 +1,5 @@
 import { DatePipe } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
@@ -53,7 +47,6 @@ type ForecastScope = 'goal_only' | 'goal_and_forecasts';
   ],
   templateUrl: './goal-deletion-dialog/goal-deletion-dialog.html',
   styleUrl: './goal-deletion-dialog/goal-deletion-dialog.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GoalDeletionDialog {
   readonly #store = inject(SavingsGoalStore);

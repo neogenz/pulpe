@@ -2,7 +2,6 @@ import { format } from 'date-fns';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import {
   afterNextRender,
-  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -573,7 +572,6 @@ type UndoableAction =
       }
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class Dashboard {
   protected readonly store = inject(DashboardStore);

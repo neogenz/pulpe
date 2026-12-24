@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   input,
   output,
@@ -45,7 +44,6 @@ const response: BudgetGenerateResponse = {
 @Component({
   selector: 'pulpe-templates-list',
   template: '',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class MockTemplatesList {
   readonly templates = input<TemplateViewModel[]>([]);

@@ -1,6 +1,5 @@
 import {
   afterNextRender,
-  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -90,7 +89,6 @@ export function summarizeRows(rows: readonly AccountRow[]) {
     MatInputModule,
     TranslocoPipe,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .amount {
       font: var(--mat-sys-title-large);

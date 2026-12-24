@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  LOCALE_ID,
-} from '@angular/core';
+import { Component, inject, LOCALE_ID } from '@angular/core';
 import {
   MAT_BOTTOM_SHEET_DATA,
   MatBottomSheetRef,
@@ -55,7 +50,6 @@ const MAX_REASONS = 3;
     MatProgressBarModule,
     TranslocoPipe,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <!-- A container: when large text leaves it under 20rem, the paddings tighten
          and the samples stack, as iOS and Android do at large sizes. In a dialog

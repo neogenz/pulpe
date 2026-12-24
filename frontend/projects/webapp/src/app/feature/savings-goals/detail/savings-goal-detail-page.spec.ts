@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import {
-  ChangeDetectionStrategy,
   Component,
   input,
   output,
@@ -50,7 +49,6 @@ registerLocaleData(localeDE);
 @Component({
   selector: 'pulpe-state-card',
   template: '<div [attr.data-testid]="testId()"></div>',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class StubStateCard {
   readonly variant = input<string>('error');
@@ -65,7 +63,6 @@ class StubStateCard {
 @Component({
   selector: 'pulpe-base-loading',
   template: '<div [attr.data-testid]="testId()"></div>',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class StubBaseLoading {
   readonly message = input<string>('');
@@ -79,7 +76,6 @@ class StubBaseLoading {
 @Component({
   selector: 'pulpe-goal-projection-chart',
   template: '<div data-testid="stub-chart"></div>',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class StubGoalProjectionChart {
   readonly months = input<unknown>();
@@ -93,7 +89,6 @@ class StubGoalProjectionChart {
 @Component({
   selector: 'pulpe-goal-month-timeline',
   template: '<div data-testid="stub-timeline"></div>',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class StubGoalMonthTimeline {
   readonly months = input<unknown>();
@@ -118,7 +113,6 @@ class StubGoalMonthTimeline {
 @Component({
   selector: 'pulpe-goal-plan-simulator-toolbar',
   template: '<div data-testid="stub-toolbar"></div>',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class StubGoalPlanSimulatorToolbar {
   readonly currency = input<string>('CHF');
@@ -130,7 +124,6 @@ class StubGoalPlanSimulatorToolbar {
 @Component({
   selector: 'pulpe-goal-plan-repair-callout',
   template: '<div data-testid="stub-repair-callout"></div>',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class StubGoalPlanRepairCallout {
   readonly count = input(0);

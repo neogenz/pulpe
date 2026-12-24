@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-  output,
-} from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
@@ -158,7 +152,6 @@ import {
       display: inline-block;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BudgetActionMenu {
   readonly item = input.required<BudgetLineTableItem>();

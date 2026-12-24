@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -269,7 +268,6 @@ interface DateOutOfRangeError {
       display: block;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EditTransactionForm {
   readonly #settings = inject(UserSettingsStore);

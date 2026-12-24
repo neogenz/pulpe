@@ -1,6 +1,6 @@
 # CLAUDE.md - Frontend
 
-Angular 22+, standalone, OnPush, Signals. Tailwind v4 + Material 22. Vitest + Playwright.
+Angular 22+, standalone, Signals. OnPush is the default: never write `changeDetection`, never use `Eager`. Tailwind v4 + Material 22. Vitest + Playwright.
 Data access goes through `ngx-ziflux` — `cachedResource()` / `cachedMutation()` over `ApiClient`.
 
 Use the Angular CLI MCP when available for Angular artifacts.

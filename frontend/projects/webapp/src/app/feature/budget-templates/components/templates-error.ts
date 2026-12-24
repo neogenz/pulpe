@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   output,
   input,
@@ -53,7 +52,6 @@ function isApiErrorWithStatus(err: unknown, status: number): boolean {
       display: block;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TemplatesError {
   readonly #destroyRef = inject(DestroyRef);

@@ -1,12 +1,5 @@
 import { CounterpartLine } from '../counterpart-line';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  output,
-} from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
@@ -302,7 +295,6 @@ import { BudgetActionMenu } from '../budget-action-menu';
       display: block;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BudgetGridMobileCard {
   protected readonly consumptionProgressMessage = consumptionProgressMessage;

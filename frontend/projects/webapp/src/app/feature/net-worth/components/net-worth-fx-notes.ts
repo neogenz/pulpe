@@ -1,6 +1,5 @@
 import { formatNumber } from '@angular/common';
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -22,7 +21,6 @@ import { CURRENCY_METADATA } from 'pulpe-shared';
 @Component({
   selector: 'pulpe-net-worth-fx-notes',
   imports: [MatIconModule, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @for (note of rates.value() ?? []; track note.currency) {
       <p

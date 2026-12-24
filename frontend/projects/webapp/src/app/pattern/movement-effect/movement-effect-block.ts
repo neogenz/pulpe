@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -185,7 +184,6 @@ const TEMPLATE_VERDICT_KEYS = {
   selector: 'pulpe-movement-effect-block',
   imports: [MatIconModule, TranslocoPipe],
   host: { class: 'block empty:hidden' },
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (view(); as view) {
       <div

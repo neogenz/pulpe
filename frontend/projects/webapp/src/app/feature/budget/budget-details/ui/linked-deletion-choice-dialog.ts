@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -71,7 +71,6 @@ export interface LinkedDeletionChoiceDialogData {
       align-items: stretch;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LinkedDeletionChoiceDialog {
   readonly #dialogRef =

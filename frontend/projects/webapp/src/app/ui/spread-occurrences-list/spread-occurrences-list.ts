@@ -1,10 +1,5 @@
 import { DatePipe } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-} from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { SupportedCurrency } from 'pulpe-shared';
@@ -200,7 +195,6 @@ import type {
       display: block;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SpreadOccurrencesList {
   readonly occurrences = input.required<readonly SpreadOccurrenceViewModel[]>();

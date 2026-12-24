@@ -2,7 +2,6 @@ import { DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
   afterRenderEffect,
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -44,7 +43,6 @@ import {
 @Component({
   selector: 'pulpe-goal-projection-chart',
   imports: [BaseChartDirective],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
       class="min-w-0 rounded-2xl bg-surface-container-low p-3 sm:p-4"

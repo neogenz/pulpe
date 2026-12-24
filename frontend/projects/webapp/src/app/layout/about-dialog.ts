@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -125,7 +124,6 @@ const LONG_PRESS_DURATION_MS = 10_000;
       }
     `,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AboutDialog {
   readonly #dialogRef = inject(MatDialogRef<AboutDialog>);

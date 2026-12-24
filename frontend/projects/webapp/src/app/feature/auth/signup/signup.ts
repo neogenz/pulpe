@@ -1,6 +1,5 @@
 import {
   afterNextRender,
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -68,7 +67,6 @@ function containsPattern(pattern: RegExp, errorKey: string) {
     PasswordCriteria,
     TranslocoPipe,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pulpe-entry-card w-full max-w-md">
       <button

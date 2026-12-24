@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -756,7 +755,6 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
       border: 0;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class SavingsGoalDetailPage {
   protected readonly statusLabelKeys = SAVINGS_GOAL_STATUS_LABEL_KEYS;

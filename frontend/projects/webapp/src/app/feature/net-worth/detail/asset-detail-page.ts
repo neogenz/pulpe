@@ -1,6 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   effect,
@@ -53,7 +52,6 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
     Amount,
   ],
   providers: [AssetHistoryStore, AppCurrencyPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex min-w-0 flex-col gap-6" data-testid="asset-detail-page">
       <header class="flex min-w-0 items-center gap-2">

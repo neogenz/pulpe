@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -30,7 +29,6 @@ type TagSuggestion =
 
 @Component({
   selector: 'pulpe-tag-picker',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     MatFormFieldModule,
     MatChipsModule,

@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   DestroyRef,
   inject,
@@ -69,7 +68,6 @@ import { UserSettingsStore } from '@core/user-settings';
       padding-bottom: 100px;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class BudgetDetailsPage {
   protected readonly store = inject(BudgetDetailsStore);

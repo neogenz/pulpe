@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -60,7 +59,6 @@ import { dateFnsLocaleFor } from '@core/locale';
  */
 @Component({
   selector: 'pulpe-savings-goal-picker-field',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   imports: [
     MatFormFieldModule,

@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   provideZonelessChangeDetection,
   signal,
@@ -11,7 +10,6 @@ import { CheckRewardDirective } from './check-reward.directive';
 
 @Component({
   imports: [MatSlideToggleModule, CheckRewardDirective],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <mat-slide-toggle [pulpeCheckReward]="checked()" data-testid="toggle" />
   `,

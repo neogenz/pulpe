@@ -1,6 +1,5 @@
 import {
   afterNextRender,
-  ChangeDetectionStrategy,
   Component,
   inject,
   signal,
@@ -36,7 +35,6 @@ import { LoadingButton } from '@ui/loading-button';
     LoadingButton,
     TranslocoPipe,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
       class="pulpe-entry-card w-full max-w-md"

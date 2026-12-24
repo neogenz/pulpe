@@ -1,7 +1,6 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { DatePipe } from '@angular/common';
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -59,7 +58,6 @@ const ARCHIVE_UNDO_MS = 6000;
     NetWorthSankey,
     NetWorthSection,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
       class="flex h-full min-w-0 flex-col gap-6"

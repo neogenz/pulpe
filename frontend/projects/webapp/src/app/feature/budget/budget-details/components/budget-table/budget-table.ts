@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  input,
-  output,
-} from '@angular/core';
+import { Component, inject, input, output } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 import { MatBadgeModule } from '@angular/material/badge';
@@ -320,7 +314,6 @@ import { BudgetDetailsDialogService } from '../../budget-details-dialog.service'
       opacity: 0.85;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BudgetTable {
   readonly #dialog = inject(MatDialog);

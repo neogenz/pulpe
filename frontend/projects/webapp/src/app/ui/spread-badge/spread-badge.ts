@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { Component } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -32,6 +32,5 @@ import { TranslocoPipe } from '@jsverse/transloco';
       display: inline-flex;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SpreadBadge {}

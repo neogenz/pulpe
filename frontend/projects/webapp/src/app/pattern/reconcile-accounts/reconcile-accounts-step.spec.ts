@@ -1,6 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import {
-  ChangeDetectionStrategy,
   Component,
   provideZonelessChangeDetection,
   signal,
@@ -88,7 +87,6 @@ describe('summarizeRows', () => {
 
 @Component({
   imports: [ReconcileAccountsStep],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<pulpe-reconcile-accounts-step
     [(accounts)]="rows"
     currency="CHF"

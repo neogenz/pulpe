@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  output,
-} from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -36,7 +29,6 @@ import { UserSettingsStore } from '@core/user-settings';
  */
 @Component({
   selector: 'pulpe-account-picker-field',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   // Rendering nothing, the host must not take a slot in the form's gap.
   host: { class: 'block empty:hidden' },
   imports: [MatFormFieldModule, MatSelectModule, TranslocoPipe],

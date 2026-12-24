@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-  output,
-} from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 import { MatRipple } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
 import {
@@ -39,7 +33,6 @@ interface MonthTileViewModel {
 
 @Component({
   selector: 'pulpe-month-tile',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Amount, MatIconModule],
   hostDirectives: [MatRipple],
   host: {

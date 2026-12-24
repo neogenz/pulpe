@@ -1,6 +1,5 @@
 import {
   Component,
-  ChangeDetectionStrategy,
   DestroyRef,
   afterNextRender,
   computed,
@@ -20,7 +19,6 @@ const COUNTER_DURATION_MS = 600;
 @Component({
   selector: 'pulpe-onboarding-live-preview',
   imports: [MatIconModule, TranslocoPipe, Amount],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
       class="onboarding-live-preview relative overflow-hidden p-8 rounded-3xl bg-surface-container border border-outline-variant/40"

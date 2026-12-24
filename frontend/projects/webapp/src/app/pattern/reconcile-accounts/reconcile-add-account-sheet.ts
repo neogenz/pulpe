@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import {
   MAT_BOTTOM_SHEET_DATA,
   MatBottomSheetRef,
@@ -25,7 +25,6 @@ export interface AddAccountSheetData {
 @Component({
   selector: 'pulpe-reconcile-add-account-sheet',
   imports: [MatButtonModule, MatIconModule, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
       class="flex flex-col gap-3 p-5"

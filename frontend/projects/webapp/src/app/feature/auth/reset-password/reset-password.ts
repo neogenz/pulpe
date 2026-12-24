@@ -1,11 +1,4 @@
-import {
-  Component,
-  ChangeDetectionStrategy,
-  signal,
-  inject,
-  computed,
-  effect,
-} from '@angular/core';
+import { Component, signal, inject, computed, effect } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -38,7 +31,6 @@ import { resetPasswordFormSchema } from './reset-password-form.schema';
     LoadingButton,
     TranslocoPipe,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
       class="pulpe-entry-card w-full max-w-md"

@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
@@ -44,7 +38,6 @@ export interface TagHistoryDialogData {
     TranslocoPipe,
     StateCard,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
       mat-dialog-title

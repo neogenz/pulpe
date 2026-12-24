@@ -1,6 +1,5 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -438,7 +437,6 @@ export function budgetDetailPanelLayout(
       display: block;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BudgetGrid {
   readonly #dialog = inject(MatDialog);

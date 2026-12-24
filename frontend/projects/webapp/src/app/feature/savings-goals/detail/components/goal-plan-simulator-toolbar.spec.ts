@@ -8,7 +8,6 @@ import {
   Output,
   provideZonelessChangeDetection,
   signal,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
@@ -30,7 +29,6 @@ registerLocaleData(localeDeCh, 'de-CH');
 @Component({
   selector: 'pulpe-currency-input',
   imports: [MatInputModule],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <input
       matInput

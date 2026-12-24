@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -33,7 +32,6 @@ const PROVIDER_LABEL_KEYS: Record<OAuthProvider, string> = {
     MatProgressSpinnerModule,
     TranslocoPipe,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'pulpe-button-48' },
   template: `
     @if (buttonType() === 'filled') {

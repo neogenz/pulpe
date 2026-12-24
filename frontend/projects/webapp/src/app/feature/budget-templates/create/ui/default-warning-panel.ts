@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  input,
-  output,
-} from '@angular/core';
+import { Component, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -12,7 +7,6 @@ import { TranslocoPipe } from '@jsverse/transloco';
   selector: 'pulpe-default-warning-panel',
 
   imports: [MatButtonModule, MatIconModule, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
       class="p-4 rounded-corner-medium bg-error-container text-on-error-container flex items-center gap-3"

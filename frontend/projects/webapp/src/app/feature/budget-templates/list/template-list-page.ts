@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  effect,
-  inject,
-} from '@angular/core';
+import { Component, DestroyRef, effect, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -122,7 +116,6 @@ import { LoadingIndicator } from '@core/loading/loading-indicator';
       position: relative;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class TemplateListPage {
   protected readonly store = inject(BudgetTemplatesStore);

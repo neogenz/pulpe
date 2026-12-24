@@ -1,7 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -386,7 +385,6 @@ export function buildComparison(input: ComparisonInput): Comparison {
     NgTemplateOutlet,
     TranslocoPipe,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let view = comparison();
     <p class="m-0 mt-3 text-sm text-on-surface-variant">

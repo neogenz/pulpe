@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-} from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatIconModule } from '@angular/material/icon';
 import { BudgetDetailsStore } from '../../store/budget-details-store';
@@ -60,7 +54,6 @@ import { BudgetDetailsStore } from '../../store/budget-details-store';
     }
   `,
   host: { class: 'pulpe-budget-grid-section' },
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BudgetGridSection {
   readonly title = input.required<string>();

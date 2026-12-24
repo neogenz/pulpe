@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  output,
-} from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
@@ -134,7 +127,6 @@ export const BUDGET_WARNING_THRESHOLD_PERCENT = 90;
         color-mix(in srgb, var(--mat-sys-error) 24%, transparent);
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BudgetFinancialOverview {
   readonly #transloco = inject(TranslocoService);

@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  resource,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, resource, signal } from '@angular/core';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -244,7 +237,6 @@ import { Amount } from '@ui/amount/amount';
         var(--pulpe-ease-standard);
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class SearchTransactionsDialogComponent {
   readonly #userSettings = inject(UserSettingsStore);

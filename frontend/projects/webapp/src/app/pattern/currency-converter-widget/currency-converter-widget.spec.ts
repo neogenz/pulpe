@@ -1,8 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  provideZonelessChangeDetection,
-} from '@angular/core';
+import { Component, provideZonelessChangeDetection } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -74,7 +70,6 @@ async function flushUi(fixture: ComponentFixture<unknown>): Promise<void> {
 @Component({
   standalone: true,
   imports: [CurrencyConverterWidget],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <pulpe-currency-converter-widget
       [savedCurrency]="'CHF'"

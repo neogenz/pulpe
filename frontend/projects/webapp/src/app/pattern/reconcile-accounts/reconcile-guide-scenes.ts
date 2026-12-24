@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { UserSettingsStore } from '@core/user-settings';
@@ -304,7 +304,6 @@ const TAP_STYLES = `
 @Component({
   selector: 'pulpe-guide-same-scene',
   imports: [MatIconModule, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pair">
       <div class="card rise">
@@ -353,7 +352,6 @@ export class GuideSameScene extends GuideScene {}
 @Component({
   selector: 'pulpe-guide-gap-scene',
   imports: [MatIconModule, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pair">
       <div class="card rise">
@@ -430,7 +428,6 @@ export class GuideGapScene extends GuideScene {}
 @Component({
   selector: 'pulpe-guide-card-scene',
   imports: [MatIconModule, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pair">
       <div class="card rise">

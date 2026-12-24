@@ -1,7 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import {
   afterRenderEffect,
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -63,7 +62,6 @@ const LABEL_HEIGHT = 32;
 @Component({
   selector: 'pulpe-net-worth-sankey',
   imports: [BaseChartDirective, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (hasFlows()) {
       <section

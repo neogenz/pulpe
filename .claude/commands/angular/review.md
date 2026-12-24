@@ -108,7 +108,7 @@ fixed code...
 | `*ngIf`, `*ngFor`                 | `@if`, `@for`  | angular.dev/guide/templates/control-flow                                     |
 | `[ngClass]`                       | `[class.name]` | `.claude/rules/06-templates-and-models/design-system.md`                     |
 | `constructor(private x)`          | `inject()`     | angular.dev/guide/di/dependency-injection                                    |
-| `ChangeDetectionStrategy.Default` | `OnPush`       | Same                                                                         |
+| `changeDetection: ...`            | nothing        | OnPush is the default: never write it, never use `Eager`                     |
 | `@Input` + `@Output` (2-way)      | `model()`      | angular.dev/guide/signals/inputs#model-inputs                                |
 
 ### 3. Signal Misuse

@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -583,7 +582,6 @@ let heroInstanceCount = 0;
       }
     `,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardHero {
   readonly #locale = inject(LOCALE_ID);

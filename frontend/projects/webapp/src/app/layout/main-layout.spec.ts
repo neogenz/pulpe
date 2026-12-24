@@ -7,7 +7,6 @@ import {
   signal,
   type Signal,
   type WritableSignal,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { Router, NavigationEnd, ActivatedRoute } from '@angular/router';
@@ -103,7 +102,6 @@ type MainLayoutWithPrivates = MainLayout & {
 // Mock PulpeBreadcrumb component
 @Component({
   selector: 'pulpe-breadcrumb',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: '<div>Mock Breadcrumb</div>',
 })
 class MockPulpeBreadcrumbComponent {

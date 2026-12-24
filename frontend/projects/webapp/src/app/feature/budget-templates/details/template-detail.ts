@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   effect,
@@ -236,7 +235,6 @@ import { TemplateLineStore } from './services/template-line-store';
       padding-bottom: 100px;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class TemplateDetail implements OnInit {
   protected readonly templateDetailsStore = inject(TemplateDetailsStore);

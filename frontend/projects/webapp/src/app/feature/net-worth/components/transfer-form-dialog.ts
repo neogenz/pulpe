@@ -1,6 +1,5 @@
 import {
   afterNextRender,
-  ChangeDetectionStrategy,
   Component,
   computed,
   ElementRef,
@@ -93,7 +92,6 @@ export type TransferFormDialogData = {
     DialogScrollEdges,
   ],
   host: { 'data-testid': 'transfer-form-dialog' },
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="flex items-start justify-between gap-2">
       <div class="flex flex-col">

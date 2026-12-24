@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import {
   MAT_BOTTOM_SHEET_DATA,
   MatBottomSheetRef,
@@ -27,7 +22,6 @@ export interface SeparatedSheetData {
 @Component({
   selector: 'pulpe-reconcile-separated-sheet',
   imports: [Amount, MatButtonModule, MatCheckboxModule, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
       class="flex flex-col gap-3 p-5"

@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
@@ -8,7 +8,6 @@ import { ROUTES } from '@core/routing';
 @Component({
   selector: 'pulpe-terms-of-service',
   imports: [MatButtonModule, MatIconModule, RouterLink, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="max-w-4xl mx-auto p-4 md:p-8">
       <article class="prose prose-lg max-w-none">

@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-} from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 
@@ -49,7 +44,6 @@ export function passwordCriteria(
   selector: 'pulpe-password-criteria',
   host: { class: 'block' },
   imports: [MatIconModule, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <!-- Zone live séparée : un lecteur d'écran entend l'évolution globale
          pendant la saisie, sans annonce par critère (verbosité). -->

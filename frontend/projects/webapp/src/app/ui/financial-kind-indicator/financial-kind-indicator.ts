@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-} from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type { TransactionKind } from 'pulpe-shared';
 import { TransactionLabelPipe } from '@ui/transaction-display';
@@ -30,7 +25,6 @@ const KIND_COLORS: Record<TransactionKind, string> = {
       display: inline-flex;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FinancialKindIndicator {
   readonly kind = input.required<TransactionKind>();

@@ -1,7 +1,6 @@
 import { DatePipe } from '@angular/common';
 import {
   afterNextRender,
-  ChangeDetectionStrategy,
   Component,
   computed,
   ElementRef,
@@ -667,7 +666,6 @@ const ACCEPTED_FILE_TYPES = '.xml,application/xml,text/xml';
       display: block;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TransactionImportDialog {
   readonly #dialogRef =

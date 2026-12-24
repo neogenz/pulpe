@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -26,7 +25,6 @@ import { AppCurrencyPipe } from '@core/currency';
     AppCurrencyPipe,
     StateCard,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex flex-col w-full h-full">
       <pulpe-section-header

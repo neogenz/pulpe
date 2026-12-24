@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -205,7 +204,6 @@ interface CreateAllocatedTransactionModel {
     }
   `,
   host: { class: 'block' },
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CreateAllocatedTransactionForm {
   readonly #settings = inject(UserSettingsStore);

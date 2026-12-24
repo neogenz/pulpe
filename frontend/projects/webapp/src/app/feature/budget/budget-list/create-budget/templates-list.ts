@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  input,
-  output,
-  computed,
-} from '@angular/core';
+import { Component, input, output, computed } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -113,7 +107,6 @@ import { SearchBar } from '@ui/search-bar';
       overflow-y: auto;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TemplatesList {
   // Inputs

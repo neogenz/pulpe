@@ -1,10 +1,4 @@
-import {
-  Component,
-  inject,
-  signal,
-  computed,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, inject, signal, computed } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import {
   MAT_BOTTOM_SHEET_DATA,
@@ -314,7 +308,6 @@ import { Amount } from '@ui/amount/amount';
       --mat-progress-bar-active-indicator-color: var(--mat-sys-error);
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AllocatedTransactionsBottomSheet {
   readonly #userSettings = inject(UserSettingsStore);

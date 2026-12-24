@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  input,
-} from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
 import { type BudgetTemplate } from 'pulpe-shared';
 import { StateCard } from '@ui/state-card/state-card';
@@ -43,7 +38,6 @@ import { ListSettleDirective } from '@ui/list-settle';
       display: block;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TemplateList {
   readonly #transloco = inject(TranslocoService);

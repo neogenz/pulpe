@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  input,
-  output,
-} from '@angular/core';
+import { Component, input, output } from '@angular/core';
 import {
   type MatButtonToggleChange,
   MatButtonToggleModule,
@@ -40,7 +35,6 @@ import { TranslocoPipe } from '@jsverse/transloco';
       display: block;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BudgetTableCheckedFilter {
   readonly isShowingOnlyUnchecked = input(true);

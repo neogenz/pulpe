@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -163,7 +157,6 @@ import { changePasswordFormSchema } from './change-password-dialog.schema';
       </pulpe-loading-button>
     </mat-dialog-actions>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChangePasswordDialog {
   protected readonly PASSWORD_MIN_LENGTH = PASSWORD_MIN_LENGTH;

@@ -1,10 +1,4 @@
-import {
-  Component,
-  ChangeDetectionStrategy,
-  signal,
-  inject,
-  computed,
-} from '@angular/core';
+import { Component, signal, inject, computed } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -60,7 +54,6 @@ import { ANALYTICS_EVENTS, API_ERROR_CODES } from 'pulpe-shared';
     OnboardingProgress,
     TranslocoPipe,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
       class="pulpe-entry-card w-full max-w-md"

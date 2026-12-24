@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -43,7 +42,6 @@ import {
     GuideCardScene,
   ],
   host: { 'data-testid': 'reconcile-guide' },
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <pulpe-step-guide
       [(step)]="step"

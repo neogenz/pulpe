@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  LOCALE_ID,
-} from '@angular/core';
+import { Component, inject, LOCALE_ID } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -36,7 +31,6 @@ export type MonthRecapDialogResult = 'details' | 'acknowledged';
     AppCurrencyPipe,
     Amount,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h2 mat-dialog-title>
       {{ 'currentMonth.monthRecap.dialogTitle' | transloco }}

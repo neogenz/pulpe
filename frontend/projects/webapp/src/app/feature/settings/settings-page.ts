@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -509,7 +508,6 @@ import { SettingsDialogService } from './settings-dialog.service';
       display: none;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class SettingsPage {
   readonly #logger = inject(Logger);

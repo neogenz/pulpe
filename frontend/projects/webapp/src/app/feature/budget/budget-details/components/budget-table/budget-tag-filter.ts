@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -102,7 +101,6 @@ interface TagFilterDialogData {
       </button>
     </mat-dialog-actions>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class BudgetTagFilterDialog {
   protected readonly data = inject<TagFilterDialogData>(MAT_DIALOG_DATA);
@@ -208,7 +206,6 @@ class BudgetTagFilterDialog {
       display: block;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BudgetTagFilter {
   readonly #dialog = inject(MatDialog);

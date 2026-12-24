@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -112,7 +107,6 @@ interface TemplatePropagationDialogData {
       background-color: var(--mat-sys-surface-container-highest);
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TemplatePropagationDialog {
   readonly #dialogRef = inject(

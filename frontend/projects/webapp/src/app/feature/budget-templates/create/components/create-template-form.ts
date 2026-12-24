@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   effect,
@@ -231,7 +230,6 @@ const MAX_TEMPLATES = 5;
       display: block;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CreateTemplateForm {
   readonly #fb = inject(FormBuilder);

@@ -7,7 +7,6 @@ import {
   signal,
   computed,
   Component,
-  ChangeDetectionStrategy,
   input,
   output,
   type WritableSignal,
@@ -48,7 +47,6 @@ registerLocaleData(localeDeCH, 'de-CH');
 @Component({
   selector: 'pulpe-template-lines-grid',
   template: '',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class StubTemplateLinesGrid {
   readonly lines = input.required<readonly TemplateLine[]>();
@@ -63,7 +61,6 @@ class StubTemplateLinesGrid {
 @Component({
   selector: 'pulpe-base-loading',
   template: '<div [attr.data-testid]="testId()"></div>',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class StubBaseLoading {
   readonly message = input.required<string>();
@@ -75,7 +72,6 @@ class StubBaseLoading {
 @Component({
   selector: 'pulpe-financial-pills',
   template: '',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class StubFinancialPills {
   readonly totals = input.required<{

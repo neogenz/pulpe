@@ -1,7 +1,6 @@
 import {
   afterNextRender,
   afterRenderEffect,
-  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -188,7 +187,6 @@ type Step = 1 | 2;
     class: 'pulpe-reconcile-dialog',
     '[class.guide-open]': 'guideSource() !== null',
   },
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ReconcileAccountsDialog {
   readonly #dialogRef = inject(MatDialogRef<ReconcileAccountsDialog>);

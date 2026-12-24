@@ -1,15 +1,10 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  provideZonelessChangeDetection,
-} from '@angular/core';
+import { Component, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { ListSettleDirective } from './list-settle.directive';
 
 @Component({
   hostDirectives: [ListSettleDirective],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: '',
 })
 class HostComponent {}

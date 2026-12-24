@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -60,7 +59,6 @@ const DAYS_PER_YEAR = 365;
     Amount,
   ],
   providers: [AppCurrencyPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <!-- The open button, the « Par défaut » badge and the menu are siblings: a button never holds a button. -->
     <div class="summary">

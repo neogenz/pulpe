@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { SupportedCurrency } from 'pulpe-shared';
@@ -14,7 +14,6 @@ import { CURRENCY_METADATA } from 'pulpe-shared';
 @Component({
   selector: 'pulpe-net-worth-update-scene',
   imports: [MatIconModule, TranslocoPipe, Amount],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
       class="s-rise mb-2 flex items-center justify-between gap-2"

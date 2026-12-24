@@ -1,6 +1,5 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -212,7 +211,6 @@ import { StateCard } from '@ui/state-card/state-card';
       display: block;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class BudgetListPage {
   protected readonly state = inject(BudgetListStore);

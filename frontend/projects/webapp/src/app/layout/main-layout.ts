@@ -3,7 +3,6 @@ import {
   afterNextRender,
   afterRenderEffect,
   ApplicationRef,
-  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -781,7 +780,6 @@ interface NavigationItem {
       }
     `,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class MainLayout {
   readonly #amountsVisibility = inject(AmountsVisibilityService);

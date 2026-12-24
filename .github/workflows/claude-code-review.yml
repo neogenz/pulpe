@@ -123,7 +123,7 @@ jobs:
             cat >> "$PROMPT_FILE" << 'ENDOFSTACK'
 
           ## Focus Angular
-          Verifie : OnPush, signals (pas @Input/@Output), pas dimport feature-to-feature, @if/@for (pas *ngIf/*ngFor). Regle : `.claude/rules/03-frameworks-and-libraries/angular-signals.md`.
+          Verifie : signals (pas @Input/@Output), pas dimport feature-to-feature, @if/@for (pas *ngIf/*ngFor). OnPush est le defaut : ne jamais ecrire changeDetection, jamais Eager. Regle : `.claude/rules/03-frameworks-and-libraries/angular-signals.md`.
           ENDOFSTACK
           fi
 

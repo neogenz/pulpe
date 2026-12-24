@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { LottieComponent, type AnimationOptions } from 'ngx-lottie';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { MaintenanceApi } from '@core/maintenance';
@@ -13,7 +8,6 @@ import { LoadingButton } from '@ui/loading-button';
 @Component({
   selector: 'pulpe-maintenance-page',
   imports: [LottieComponent, EntryHeader, LoadingButton, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pulpe-entry-shell pulpe-gradient">
       <div

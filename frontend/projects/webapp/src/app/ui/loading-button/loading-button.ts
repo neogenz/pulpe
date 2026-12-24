@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-} from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -11,7 +6,6 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 @Component({
   selector: 'pulpe-loading-button',
   imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'pulpe-button-48' },
   template: `
     <button

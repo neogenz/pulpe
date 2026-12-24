@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  input,
-  output,
-  computed,
-} from '@angular/core';
+import { Component, input, output, computed } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { type SupportedCurrency } from 'pulpe-shared';
 import { MonthTile } from './month-tile';
@@ -16,7 +10,6 @@ import {
 
 @Component({
   selector: 'pulpe-year-calendar',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MonthTile, TranslocoPipe],
   template: `
     <div

@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-} from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import type { BudgetConsumptionState } from '../view-models/budget-item-constants';
 
 const DEFAULT_SEGMENT_COUNT = 10;
@@ -42,7 +37,6 @@ const DEFAULT_SEGMENT_COUNT = 10;
       display: block;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SegmentedBudgetProgress {
   readonly percentage = input.required<number>();

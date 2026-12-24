@@ -1,10 +1,5 @@
 import { formatNumber } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-} from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import {
   CURRENCY_METADATA,
   hasCents,
@@ -14,7 +9,6 @@ import {
 @Component({
   selector: 'pulpe-amount',
   host: { class: 'whitespace-nowrap' },
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (parts(); as p) {
       <span class="tabular-nums">{{ p.number }}</span

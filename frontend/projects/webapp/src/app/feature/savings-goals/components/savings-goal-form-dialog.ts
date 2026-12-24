@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -334,7 +333,6 @@ function inputNumber(value: string): number | null {
       display: block;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SavingsGoalFormDialog {
   protected readonly statusLabelKeys = SAVINGS_GOAL_STATUS_LABEL_KEYS;

@@ -1,9 +1,4 @@
-import {
-  Component,
-  inject,
-  computed,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, inject, computed } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import {
   MAT_DIALOG_DATA,
@@ -321,7 +316,6 @@ export interface AllocatedTransactionsDialogResult {
       --mat-progress-bar-active-indicator-color: var(--mat-sys-error);
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AllocatedTransactionsDialog {
   readonly #userSettings = inject(UserSettingsStore);

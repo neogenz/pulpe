@@ -1,4 +1,4 @@
-import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import {
   MatDialogRef,
   MatDialogModule,
@@ -135,7 +135,6 @@ export interface AddCustomExpenseDialogData {
       </button>
     </mat-dialog-actions>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AddCustomExpenseDialog {
   readonly #dialogRef = inject(MatDialogRef<AddCustomExpenseDialog>);

@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -301,7 +300,6 @@ interface AddTransactionModel {
     }
   `,
   host: { class: 'block' },
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AddTransactionForm {
   readonly #userSettings = inject(UserSettingsStore);

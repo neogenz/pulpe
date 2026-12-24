@@ -1,6 +1,5 @@
 import { DatePipe, formatDate, NgTemplateOutlet } from '@angular/common';
 import {
-  ChangeDetectionStrategy,
   Component,
   type ElementRef,
   computed,
@@ -76,7 +75,6 @@ const SKELETON =
     Amount,
   ],
   providers: [AppCurrencyPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex flex-col gap-3" data-testid="goal-plan-timeline">
       @if (hasWithdrawalsError() && !editable()) {

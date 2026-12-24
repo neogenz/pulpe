@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -21,7 +20,6 @@ import type { MonthRecap } from '../services/dashboard-state';
 @Component({
   selector: 'pulpe-dashboard-month-recap',
   imports: [MatButtonModule, MatIconModule, TranslocoPipe, AppCurrencyPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section
       class="flex items-start gap-3 rounded-3xl bg-surface-container-low p-4"

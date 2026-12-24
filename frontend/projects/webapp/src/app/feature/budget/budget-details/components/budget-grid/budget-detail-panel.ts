@@ -1,11 +1,6 @@
 import { CounterpartLine } from '../counterpart-line';
 import { DatePipe } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-} from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -629,7 +624,6 @@ const DETAIL_SEGMENT_COUNT = 12;
       }
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BudgetDetailPanel {
   protected readonly consumptionProgressMessage = consumptionProgressMessage;

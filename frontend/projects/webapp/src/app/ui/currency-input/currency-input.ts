@@ -1,10 +1,4 @@
-import {
-  Component,
-  input,
-  output,
-  ChangeDetectionStrategy,
-  model,
-} from '@angular/core';
+import { Component, input, output, model } from '@angular/core';
 import type { SupportedCurrency } from 'pulpe-shared';
 import { FormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -21,7 +15,6 @@ import { CurrencySuffix } from '@ui/currency-suffix';
     MatIconModule,
     CurrencySuffix,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <mat-form-field class="w-full" appearance="outline">
       @if (icon()) {

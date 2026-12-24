@@ -2,7 +2,6 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   afterRenderEffect,
-  ChangeDetectionStrategy,
   Component,
   computed,
   contentChild,
@@ -26,7 +25,6 @@ import { TranslocoPipe } from '@jsverse/transloco';
 @Component({
   selector: 'pulpe-step-guide',
   imports: [NgTemplateOutlet, MatButtonModule, MatIconModule, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <!-- Rejouer sits above the drawing, not on it: on a short phone the drawing fills its frame, so a corner button would cover it. -->
     <div class="top">

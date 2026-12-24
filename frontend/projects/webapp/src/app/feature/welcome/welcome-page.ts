@@ -1,6 +1,5 @@
 import {
   afterNextRender,
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -39,7 +38,6 @@ import { ANALYTICS_EVENTS, type SupportedLocale } from 'pulpe-shared';
     LanguageSelector,
     LoadingButton,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section
       class="pulpe-welcome-stagger w-full max-w-md mx-auto flex flex-col items-center text-center px-2 md:px-0"

@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  LOCALE_ID,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, LOCALE_ID, signal } from '@angular/core';
 import { FormField, form, maxLength, required } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -110,7 +103,6 @@ export interface AssetFormDialogData {
   ],
   providers: [AppCurrencyPipe],
   host: { 'data-testid': 'asset-form-dialog' },
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="flex items-start justify-between gap-2">
       <h2 mat-dialog-title class="text-headline-small">

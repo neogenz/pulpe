@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -584,7 +583,6 @@ interface AddBudgetLineModel {
       }
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AddBudgetLineDialog {
   readonly #dialogRef =

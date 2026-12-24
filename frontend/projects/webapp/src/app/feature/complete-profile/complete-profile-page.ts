@@ -1,11 +1,4 @@
-import {
-  Component,
-  ChangeDetectionStrategy,
-  computed,
-  inject,
-  LOCALE_ID,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, LOCALE_ID, signal } from '@angular/core';
 import { ViewportScroller } from '@angular/common';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -64,7 +57,6 @@ import {
     OnboardingLivePreview,
   ],
   providers: [CompleteProfileStore],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     /* Outside the CDK Handset range the padded shell panel scrolls, so the bar
        cancels its padding; on a handset (landscape phones included) the document

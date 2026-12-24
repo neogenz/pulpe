@@ -1,6 +1,5 @@
 import {
   afterNextRender,
-  ChangeDetectionStrategy,
   Component,
   ElementRef,
   inject,
@@ -141,7 +140,6 @@ const SHEET_TITLE_ID = 'add-transaction-sheet-title';
     </div>
   `,
   host: { class: 'block' },
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AddTransactionBottomSheet {
   readonly #bottomSheetRef = inject(

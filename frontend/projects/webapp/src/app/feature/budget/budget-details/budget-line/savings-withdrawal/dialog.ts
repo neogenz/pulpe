@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormField, form } from '@angular/forms/signals';
 import {
   MAT_DIALOG_DATA,
@@ -257,7 +251,6 @@ interface SavingsWithdrawalModel {
       }
     </mat-dialog-actions>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SavingsWithdrawalDialog {
   readonly #dialogRef =

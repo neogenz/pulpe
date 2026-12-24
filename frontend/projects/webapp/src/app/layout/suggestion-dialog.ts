@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -127,7 +121,6 @@ const MAX_MESSAGE_CODE_POINTS = 2000;
       </mat-dialog-actions>
     </form>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SuggestionDialog {
   readonly #dialogRef = inject(MatDialogRef<SuggestionDialog>);

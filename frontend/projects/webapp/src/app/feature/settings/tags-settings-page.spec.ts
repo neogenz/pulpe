@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   input,
@@ -28,7 +27,6 @@ import TagsSettingsPage from './tags-settings-page';
 @Component({
   selector: 'pulpe-base-loading',
   template: '<div [attr.data-testid]="testId()"></div>',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class StubBaseLoading {
   readonly message = input('');
@@ -39,7 +37,6 @@ class StubBaseLoading {
 @Component({
   selector: 'pulpe-state-card',
   template: '<div [attr.data-testid]="testId()"></div>',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class StubStateCard {
   readonly variant = input('error');

@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  output,
-} from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
@@ -26,7 +19,6 @@ import { formatAmountNumber } from '@ui/amount/amount';
  */
 @Component({
   selector: 'pulpe-expense-suggestion',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatButtonModule, TranslocoPipe],
   template: `
     @if (isShown()) {

@@ -13,7 +13,6 @@ import { withChunkReloadRecovery } from './routing/navigation-error-handler';
 
 import {
   provideBrowserGlobalErrorListeners,
-  provideZonelessChangeDetection,
   provideAppInitializer,
   inject,
   Injector,
@@ -55,10 +54,7 @@ function provideLottie() {
 
 export function provideCore({ routes }: { routes: Routes }) {
   return [
-    // zoneless change detection for better performance
-    provideZonelessChangeDetection(),
-
-    // global error handling for zoneless apps
+    // global error handling: zoneless Angular has no zone.js to report them
     provideBrowserGlobalErrorListeners(),
 
     // Snackbars last 5s unless a call sets its own (undo window, long errors)

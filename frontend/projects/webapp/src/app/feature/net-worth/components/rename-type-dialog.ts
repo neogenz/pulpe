@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import {
@@ -33,7 +27,6 @@ export interface RenameTypeDialogData {
     TranslocoPipe,
   ],
   host: { 'data-testid': 'rename-type-dialog' },
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h2 mat-dialog-title class="text-headline-small">
       {{ 'netWorth.type.rename' | transloco }}

@@ -1,7 +1,6 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -406,7 +405,6 @@ import {
       }
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BudgetItemsContainer {
   readonly #breakpointObserver = inject(BreakpointObserver);

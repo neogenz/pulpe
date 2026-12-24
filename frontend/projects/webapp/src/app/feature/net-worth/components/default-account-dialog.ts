@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -21,7 +21,6 @@ export type DefaultAccountDialogResult = true | undefined;
   selector: 'pulpe-default-account-dialog',
   host: { 'data-testid': 'default-account-dialog' },
   imports: [MatDialogModule, MatButtonModule, TranslocoPipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h2 mat-dialog-title>{{ 'netWorth.account.defaultLabel' | transloco }}</h2>
 

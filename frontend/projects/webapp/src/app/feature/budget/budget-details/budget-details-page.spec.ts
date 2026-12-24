@@ -1,7 +1,6 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
-  ChangeDetectionStrategy,
   Component,
   DestroyRef,
   effect,
@@ -173,7 +172,6 @@ describe('BudgetDetailsPage — localized budget period', () => {
 @Component({
   selector: 'pulpe-budget-items',
   template: '',
-  changeDetection: ChangeDetectionStrategy.OnPush,
   // Found by the page's `viewChild(BudgetItemsContainer)`.
   providers: [
     {
@@ -187,7 +185,6 @@ class BudgetItemsStub {}
 @Component({
   selector: 'pulpe-budget-financial-overview',
   template: '',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class BudgetFinancialOverviewStub {
   readonly totals = input<unknown>();
@@ -201,7 +198,6 @@ class BudgetFinancialOverviewStub {
 @Component({
   selector: 'pulpe-base-loading',
   template: '',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class BaseLoadingStub {
   readonly message = input<string>();

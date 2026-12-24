@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -37,7 +31,6 @@ export type SeparatedGuideResult = 'completed' | undefined;
   selector: 'pulpe-separated-guide-dialog',
   imports: [StepGuide, MatIconModule, TranslocoPipe],
   host: { 'data-testid': 'separated-guide-dialog' },
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <pulpe-step-guide
       [(step)]="step"

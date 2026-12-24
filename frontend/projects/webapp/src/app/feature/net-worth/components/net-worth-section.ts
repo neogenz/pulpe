@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  input,
-  output,
-} from '@angular/core';
+import { Component, input, output } from '@angular/core';
 import { NgTemplateOutlet, PercentPipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -28,7 +23,6 @@ import { ListSettleDirective } from '@ui/list-settle';
     PercentPipe,
     NetWorthAssetRow,
   ],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section
       class="overflow-hidden rounded-2xl bg-surface-container-low"

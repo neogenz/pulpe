@@ -2,7 +2,6 @@ import { DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
   afterRenderEffect,
-  ChangeDetectionStrategy,
   Component,
   computed,
   inject,
@@ -138,7 +137,6 @@ export function buildTagHistoryChartOptions(
 @Component({
   selector: 'pulpe-tag-history-chart',
   imports: [BaseChartDirective],
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex min-w-0 flex-col gap-2">
       <div class="relative h-[260px] min-w-0 w-full">

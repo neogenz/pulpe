@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  LOCALE_ID,
-} from '@angular/core';
+import { Component, computed, inject, input, LOCALE_ID } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -87,7 +80,6 @@ import { formatAmount } from '@ui/amount/amount';
       color: var(--pulpe-amber-on-container);
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CurrencyConversionBadge {
   // Le libellé autour de la date vient du catalogue, la date elle-même suit la
