@@ -133,33 +133,6 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
     };
   }
 
-  async findByBudgetId(budgetId: string): Promise<BudgetLine[]> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
-      .from('budget_line')
-      .select(BUDGET_LINE_WITH_TAGS_SELECT)
-      .eq('budget_id', budgetId)
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_LINE_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'listBudgetLinesByBudget',
-          entityId: budgetId,
-          entityType: 'budget_line',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
-    }
-
-    if (!data?.length) return [];
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return data.map((row) => this.toEntity(row, dek));
-  }
-
   async findBySpreadGroupId(
     spreadGroupId: string,
   ): Promise<SpreadOccurrence[]> {

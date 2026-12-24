@@ -87,9 +87,9 @@ export class SupabaseBudgetLineRepository implements BudgetLineRepositoryPort {
     @Inject(ENCRYPTION_PORT) private readonly encryption: EncryptionPort,
   ) {}
 
-  async findByBudgetId(budgetId: string): Promise<BudgetLine[]> {
+  async findBySavingsWithdrawalGroupId(groupId: string): Promise<BudgetLine[]> {
     const { data } = await this.supabaseProvider.client
-      .from('budget_line').select('*').eq('budget_id', budgetId);
+      .from('budget_line').select('*').eq('savings_withdrawal_group_id', groupId);
     const dek = await this.getDek();
     return data.map(row => this.toEntity(row, dek));  // returns plain-number entities
   }

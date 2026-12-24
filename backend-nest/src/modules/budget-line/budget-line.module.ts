@@ -16,7 +16,6 @@ import {
   BUDGET_LINE_SPREAD_OCCURRENCES_PORT,
 } from './domain/ports/budget-line-allocation.port';
 import { FindBudgetLineUseCase } from './application/find-budget-line.use-case';
-import { FindBudgetLinesByBudgetUseCase } from './application/find-budget-lines-by-budget.use-case';
 import { CreateBudgetLineUseCase } from './application/create-budget-line.use-case';
 import { CreateBudgetLineSpreadUseCase } from './application/create-budget-line-spread.use-case';
 import { CreateSavingsWithdrawalUseCase } from './application/create-savings-withdrawal.use-case';
@@ -44,7 +43,6 @@ import { BUDGET_LINE_WRITE_PORT } from './domain/ports/budget-line-write.port';
   controllers: [BudgetLineController],
   providers: [
     FindBudgetLineUseCase,
-    FindBudgetLinesByBudgetUseCase,
     CreateBudgetLineUseCase,
     CreateBudgetLineSpreadUseCase,
     CreateSavingsWithdrawalUseCase,

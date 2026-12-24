@@ -12,8 +12,6 @@ import { TRANSACTION_REPOSITORY } from './domain/ports/transaction-repository.po
 import { TRANSACTION_SPREAD_FROM_TXN_PORT } from './domain/ports/transaction-spread-from-txn.port';
 import { TRANSACTION_CREATE_PORT } from './domain/ports/transaction-create.port';
 import { FindTransactionUseCase } from './application/find-transaction.use-case';
-import { FindTransactionsByBudgetUseCase } from './application/find-transactions-by-budget.use-case';
-import { FindTransactionsByBudgetLineUseCase } from './application/find-transactions-by-budget-line.use-case';
 import { CreateTransactionUseCase } from './application/create-transaction.use-case';
 import { UpdateTransactionUseCase } from './application/update-transaction.use-case';
 import { RemoveTransactionUseCase } from './application/remove-transaction.use-case';
@@ -41,8 +39,6 @@ import { HasTransactionsUseCase } from './application/has-transactions.use-case'
   controllers: [TransactionController],
   providers: [
     FindTransactionUseCase,
-    FindTransactionsByBudgetUseCase,
-    FindTransactionsByBudgetLineUseCase,
     CreateTransactionUseCase,
     UpdateTransactionUseCase,
     RemoveTransactionUseCase,

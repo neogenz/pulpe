@@ -2654,12 +2654,6 @@ export type SavingsGoalGenerationStopResponse = z.infer<
 export const budgetLineResponseSchema = createSuccessResponse(budgetLineSchema);
 export type BudgetLineResponse = z.infer<typeof budgetLineResponseSchema>;
 
-export const budgetLineListResponseSchema =
-  createListResponse(budgetLineSchema);
-export type BudgetLineListResponse = z.infer<
-  typeof budgetLineListResponseSchema
->;
-
 export const budgetLineDeleteResponseSchema = deleteResponseSchema;
 export type BudgetLineDeleteResponse = z.infer<
   typeof budgetLineDeleteResponseSchema

@@ -29,7 +29,6 @@ import {
   transactionSearchQuerySchema,
   type TransactionSearchQuery,
   type TransactionResponse,
-  type TransactionListResponse,
   type TransactionDeleteResponse,
   type TransactionPostponeResponse,
   type TransactionSearchResponse,
@@ -44,7 +43,6 @@ import {
   TransactionCreateDto,
   TransactionUpdateDto,
   TransactionResponseDto,
-  TransactionListResponseDto,
   TransactionDeleteResponseDto,
   TransactionExistsResponseDto,
   TransactionPostponeResponseDto,
@@ -52,8 +50,6 @@ import {
 } from './dto/transaction-swagger.dto';
 import { ErrorResponseDto } from '@common/dto/response.dto';
 import { FindTransactionUseCase } from '../../application/find-transaction.use-case';
-import { FindTransactionsByBudgetUseCase } from '../../application/find-transactions-by-budget.use-case';
-import { FindTransactionsByBudgetLineUseCase } from '../../application/find-transactions-by-budget-line.use-case';
 import { CreateTransactionUseCase } from '../../application/create-transaction.use-case';
 import { UpdateTransactionUseCase } from '../../application/update-transaction.use-case';
 import { RemoveTransactionUseCase } from '../../application/remove-transaction.use-case';
@@ -85,8 +81,6 @@ export class TransactionController {
   // eslint-disable-next-line max-params
   constructor(
     private readonly findOneUseCase: FindTransactionUseCase,
-    private readonly findByBudgetUseCase: FindTransactionsByBudgetUseCase,
-    private readonly findByBudgetLineUseCase: FindTransactionsByBudgetLineUseCase,
     private readonly createUseCase: CreateTransactionUseCase,
     private readonly updateUseCase: UpdateTransactionUseCase,
     private readonly removeUseCase: RemoveTransactionUseCase,
@@ -114,41 +108,6 @@ export class TransactionController {
   ): Promise<TransactionExistsResponse> {
     const hasTransaction = await this.hasTransactionsUseCase.execute(user);
     return { hasTransaction };
-  }
-
-  @Get('budget/:budgetId')
-  @ApiOperation({ summary: "Liste toutes les transactions d'un budget" })
-  @ApiResponse({
-    status: 200,
-    description: 'Liste des transactions récupérée avec succès',
-    type: TransactionListResponseDto,
-  })
-  async findByBudget(
-    @Param('budgetId') budgetId: string,
-    @User() user: AuthenticatedUser,
-  ): Promise<TransactionListResponse> {
-    const entities = await this.findByBudgetUseCase.execute(budgetId, user);
-    return { success: true, data: this.mapper.toApiList(entities) };
-  }
-
-  @Get('budget-line/:budgetLineId')
-  @ApiOperation({
-    summary: 'Liste les transactions allouées à une ligne budgétaire',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Liste des transactions allouées récupérée avec succès',
-    type: TransactionListResponseDto,
-  })
-  async findByBudgetLine(
-    @Param('budgetLineId') budgetLineId: string,
-    @User() user: AuthenticatedUser,
-  ): Promise<TransactionListResponse> {
-    const entities = await this.findByBudgetLineUseCase.execute(
-      budgetLineId,
-      user,
-    );
-    return { success: true, data: this.mapper.toApiList(entities) };
   }
 
   @Get('search')

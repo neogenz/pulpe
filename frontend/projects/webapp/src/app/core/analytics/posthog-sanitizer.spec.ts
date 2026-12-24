@@ -25,10 +25,6 @@ describe('posthog-sanitizer', () => {
       ],
       ['/api/v1/savings-goals/example-goal-id', '/api/v1/savings-goals/[id]'],
       [
-        '/api/v1/transactions/budget/example-budget-id',
-        '/api/v1/transactions/budget/[id]',
-      ],
-      [
         '/api/v1/budget-lines/example-line-id/toggle-check',
         '/api/v1/budget-lines/[id]/toggle-check',
       ],

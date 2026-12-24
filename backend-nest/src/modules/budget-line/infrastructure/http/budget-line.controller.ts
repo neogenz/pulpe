@@ -1,6 +1,5 @@
 import {
   Controller,
-  Get,
   Post,
   Patch,
   Delete,
@@ -24,7 +23,6 @@ import {
 } from '@nestjs/swagger';
 import {
   type BudgetLineResponse,
-  type BudgetLineListResponse,
   type BudgetLineDeleteResponse,
   type BudgetLinePostponeResponse,
   type BudgetLineSavingsWithdrawalResponse,
@@ -40,7 +38,6 @@ import {
   BudgetLineCreateDto,
   BudgetLineUpdateDto,
   BudgetLineResponseDto,
-  BudgetLineListResponseDto,
   BudgetLineDeleteResponseDto,
   BudgetLinePostponeResponseDto,
 } from './dto/budget-line-swagger.dto';
@@ -55,8 +52,6 @@ import {
   BudgetLineSavingsWithdrawalResponseDto,
 } from './dto/savings-withdrawal-swagger.dto';
 import { ErrorResponseDto } from '@common/dto/response.dto';
-import { FindBudgetLineUseCase } from '../../application/find-budget-line.use-case';
-import { FindBudgetLinesByBudgetUseCase } from '../../application/find-budget-lines-by-budget.use-case';
 import { CreateBudgetLineUseCase } from '../../application/create-budget-line.use-case';
 import { CreateBudgetLineSpreadUseCase } from '../../application/create-budget-line-spread.use-case';
 import { CreateSavingsWithdrawalUseCase } from '../../application/create-savings-withdrawal.use-case';
@@ -84,8 +79,6 @@ import { BudgetLineMapper } from '../mappers/budget-line.mapper';
 export class BudgetLineController {
   // eslint-disable-next-line max-params
   constructor(
-    private readonly findOneUseCase: FindBudgetLineUseCase,
-    private readonly findByBudgetUseCase: FindBudgetLinesByBudgetUseCase,
     private readonly createUseCase: CreateBudgetLineUseCase,
     private readonly createSpreadUseCase: CreateBudgetLineSpreadUseCase,
     private readonly createSavingsWithdrawalUseCase: CreateSavingsWithdrawalUseCase,
@@ -98,21 +91,6 @@ export class BudgetLineController {
     private readonly postponeUseCase: PostponeBudgetLineUseCase,
     private readonly mapper: BudgetLineMapper,
   ) {}
-
-  @Get('budget/:budgetId')
-  @ApiOperation({ summary: "Liste toutes les lignes budgétaires d'un budget" })
-  @ApiResponse({
-    status: 200,
-    description: 'Liste des lignes budgétaires récupérée avec succès',
-    type: BudgetLineListResponseDto,
-  })
-  async findByBudget(
-    @Param('budgetId') budgetId: string,
-    @User() user: AuthenticatedUser,
-  ): Promise<BudgetLineListResponse> {
-    const entities = await this.findByBudgetUseCase.execute(budgetId, user);
-    return { success: true, data: this.mapper.toApiList(entities) };
-  }
 
   @Post()
   @ApiOperation({ summary: 'Crée une nouvelle ligne budgétaire' })
@@ -277,23 +255,6 @@ export class BudgetLineController {
         skippedMonths: result.skippedMonths,
       },
     };
-  }
-
-  @Get(':id')
-  @ApiOperation({
-    summary: 'Récupère une ligne budgétaire spécifique par son ID',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Ligne budgétaire récupérée avec succès',
-    type: BudgetLineResponseDto,
-  })
-  async findOne(
-    @Param('id') id: string,
-    @User() user: AuthenticatedUser,
-  ): Promise<BudgetLineResponse> {
-    const entity = await this.findOneUseCase.execute(id, user);
-    return { success: true, data: this.mapper.toApi(entity) };
   }
 
   @Patch(':id')

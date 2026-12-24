@@ -22,8 +22,6 @@ export interface TransactionRepositoryPort {
   /** Whether the caller holds at least one transaction, in any budget (RLS-scoped). */
   hasAnyTransaction(): Promise<boolean>;
   findById(id: string): Promise<Transaction>;
-  findByBudgetId(budgetId: string): Promise<Transaction[]>;
-  findByBudgetLineId(budgetLineId: string): Promise<Transaction[]>;
   /**
    * PUL-17 v1.1: decrypted spread SOURCE (a transaction + its budget's
    * month/year M0). RLS scopes to the caller — throws NOT_FOUND for another
@@ -80,7 +78,6 @@ export interface TransactionRepositoryPort {
   fetchBudgetLineForAllocation(
     budgetLineId: string,
   ): Promise<BudgetLineForAllocation | null>;
-  assertBudgetLineExists(budgetLineId: string): Promise<void>;
   fetchBudgetIdsByYears(userId: string, years: number[]): Promise<string[]>;
   fetchTransactionsByPattern(
     criteria: TransactionSearchCriteria,

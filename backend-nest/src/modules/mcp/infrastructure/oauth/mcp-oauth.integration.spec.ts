@@ -605,11 +605,11 @@ describe.skipIf(!IS_DEDICATED_INTEGRATION_RUN)(
       expect(rows.data).toHaveLength(1);
       expect(rows.data![0].amount === '123.45').toBe(false);
       const normal = await request(app.getHttpServer())
-        .get(`/api/v1/transactions/budget/${owners[0].budgetId}`)
+        .get(`/api/v1/budgets/${owners[0].budgetId}/details`)
         .auth(owners[0].token, { type: 'bearer' })
         .set('X-Client-Key', clientKey)
         .expect(200);
-      expect(normal.body.data[0].amount).toBe(123.45);
+      expect(normal.body.data.transactions[0].amount).toBe(123.45);
       const report = await mcp(active.access_token, 'tools/call', {
         name: 'get_month',
         arguments: { month: 9, year: 2026 },
@@ -849,11 +849,11 @@ describe.skipIf(!IS_DEDICATED_INTEGRATION_RUN)(
         ),
       ).toBe(true);
       const normal = await request(app.getHttpServer())
-        .get(`/api/v1/transactions/budget/${owners[0].budgetId}`)
+        .get(`/api/v1/budgets/${owners[0].budgetId}/details`)
         .auth(owners[0].token, { type: 'bearer' })
         .set('X-Client-Key', clientKey)
         .expect(200);
-      expect(normal.body.data[0].amount).toBe(123.45);
+      expect(normal.body.data.transactions[0].amount).toBe(123.45);
     });
 
     it('allows a legitimate refresh retry after a transient upstream failure, without weakening completed-token replay detection', async () => {

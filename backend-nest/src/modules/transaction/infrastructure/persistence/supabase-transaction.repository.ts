@@ -184,60 +184,6 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
     return data !== null;
   }
 
-  async findByBudgetId(budgetId: string): Promise<Transaction[]> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
-      .from('transaction')
-      .select(TRANSACTION_WITH_TAGS_SELECT)
-      .eq('budget_id', budgetId)
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'listTransactionsByBudget',
-          entityId: budgetId,
-          entityType: 'budget',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
-    }
-
-    if (!data?.length) return [];
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return data.map((row) => this.toEntity(row, dek));
-  }
-
-  async findByBudgetLineId(budgetLineId: string): Promise<Transaction[]> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
-      .from('transaction')
-      .select(TRANSACTION_WITH_TAGS_SELECT)
-      .eq('budget_line_id', budgetLineId)
-      .order('transaction_date', { ascending: false });
-
-    if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'listTransactionsByBudgetLine',
-          entityId: budgetLineId,
-          entityType: 'budget_line',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
-    }
-
-    if (!data?.length) return [];
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return data.map((row) => this.toEntity(row, dek));
-  }
-
   async insert(input: TransactionCreateInput): Promise<Transaction> {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
@@ -812,28 +758,6 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
       sourceSavingsGoalId: data.source_savings_goal_id,
       sourceSavingsGoalName: data.source_savings_goal_name,
     };
-  }
-
-  async assertBudgetLineExists(budgetLineId: string): Promise<void> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
-      .from('budget_line')
-      .select('id')
-      .eq('id', budgetLineId)
-      .single();
-
-    if (error || !data) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_LINE_NOT_FOUND,
-        { id: budgetLineId },
-        {
-          operation: 'assertBudgetLineExists',
-          entityId: budgetLineId,
-          entityType: 'budget_line',
-          supabaseError: error,
-        },
-      );
-    }
   }
 
   async fetchBudgetIdsByYears(
