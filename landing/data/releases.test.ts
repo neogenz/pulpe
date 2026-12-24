@@ -7,14 +7,14 @@ type Changes = Record<
   string,
   { title: string; description: string; inApp?: string[] }[]
 >;
-type Release = {
+type Copy = { headline?: string; description?: string; changes: Changes };
+type Release = Copy & {
   version: string;
   iosVersion?: string;
   iosSilence?: string;
   date: string;
   platforms: string[];
-  changes: Changes;
-  translations?: Record<string, { changes: Changes }>;
+  translations?: Record<string, Copy>;
 };
 
 const releases = JSON.parse(
@@ -63,6 +63,11 @@ describe("localized release data", () => {
 
   it("keeps every translated category complete and aligned with French", () => {
     for (const { version, changes, translations } of releases) {
+      assert.deepEqual(
+        Object.keys(changes).sort(),
+        ["features", "fixes", "technical"],
+        version,
+      );
       for (const translation of Object.values(translations ?? {})) {
         assert.deepEqual(
           Object.keys(translation.changes).sort(),
@@ -83,6 +88,31 @@ describe("localized release data", () => {
           copy.changes,
         ).flat()) {
           assert.ok(title.trim() && description.trim(), version);
+        }
+      }
+    }
+  });
+
+  it("translates the headline and the description of a release that has them", () => {
+    for (const { version, headline, description, translations } of releases) {
+      for (const copy of Object.values(translations ?? {})) {
+        assert.ok(headline === undefined || copy.headline?.trim(), version);
+        assert.ok(
+          description === undefined || copy.description?.trim(),
+          version,
+        );
+      }
+    }
+  });
+
+  it("never repeats a note inside a category", () => {
+    for (const { version, changes, translations } of releases) {
+      for (const copy of [{ changes }, ...Object.values(translations ?? {})]) {
+        for (const items of Object.values(copy.changes)) {
+          const notes = items.map(
+            ({ title, description }) => `${title}\n${description}`,
+          );
+          assert.deepEqual(notes, [...new Set(notes)], version);
         }
       }
     }

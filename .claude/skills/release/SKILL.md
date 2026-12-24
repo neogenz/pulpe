@@ -387,8 +387,7 @@ For `silent` mode:
 
 1. Keep `LATEST_RELEASE` unchanged.
 2. Replace `SILENT_RELEASE` with `{ version, reason }` for the exact Step 4 version.
-3. Add a `## X.Y.Z` heading followed by that reason at the top of `frontend/CHANGELOG.md`; the webapp release spec requires it.
-4. Reject an empty reason or a version equal to `LATEST_RELEASE.version`.
+3. Reject an empty reason or a version equal to `LATEST_RELEASE.version`.
 
 **Template:**
 
@@ -541,7 +540,7 @@ bun .claude/skills/release/scripts/validate-whats-new-release.ts X.Y.Z build A.B
 bun .claude/skills/release/scripts/validate-whats-new-release.ts X.Y.Z skip
 ```
 
-Use `none` when iOS did not change; otherwise use exactly one mode from the decision table in [references/ios-release.md](references/ios-release.md). The validator checks locale completeness and the chosen mode across landing, webapp, and iOS; the landing test above checks the `inApp` phones, the four-note limit and that every iOS version has notes or a silence. Stop on any validation error; do not convert it into a warning.
+Use `none` when iOS did not change; otherwise use exactly one mode from the decision table in [references/ios-release.md](references/ios-release.md). The validator checks the chosen mode across landing, webapp, and iOS; the landing and webapp tests above check locale completeness, the `inApp` phones, the four-note limit and that every iOS version has notes or a silence. Stop on any validation error; do not convert it into a warning.
 
 ```bash
 pnpm quality
@@ -565,9 +564,6 @@ git add landing/data/releases.json
 
 # Step 5c always records either the toast or the intentional silent release:
 git add frontend/projects/webapp/src/app/layout/whats-new/whats-new-releases.ts
-
-# Only if Step 5c recorded a silent release:
-git add frontend/CHANGELOG.md
 
 # Only if iOS files changed in this release:
 git add ios/project.yml
