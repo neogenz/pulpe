@@ -6,7 +6,7 @@
 
 **Tu sais ce qu'il te reste ? Pulpe, oui.**
 
-Planification budgétaire personnelle pour la Suisse, sur le web et iOS.
+Planification budgétaire personnelle pour la Suisse, sur le web et iOS, et sur Android en test fermé. En français, allemand, anglais et italien.
 
 [![Angular](https://img.shields.io/badge/Angular-22.0-dd0031?logo=angular&logoColor=white)](https://angular.dev)
 [![NestJS](https://img.shields.io/badge/NestJS-11.1-e0234e?logo=nestjs&logoColor=white)](https://nestjs.com)
@@ -37,6 +37,7 @@ La stratégie produit et le vocabulaire de référence vivent dans [PRODUCT.md](
 | Web      | Angular 22, Signals, Material 22, Tailwind CSS v4 |
 | API      | NestJS 11, Bun, Supabase PostgreSQL/Auth/RLS      |
 | iOS      | SwiftUI, WidgetKit, iOS 18+                       |
+| Android  | Expo, React Native (en test fermé)                |
 | Landing  | Next.js 16, React 19, prerendered                 |
 | Partagé  | TypeScript 6, Zod 4                               |
 | Monorepo | pnpm, Turborepo                                   |
@@ -84,6 +85,7 @@ Les commandes ciblées et les contraintes critiques sont dans [AGENTS.md](AGENTS
 | [frontend](frontend/README.md)         | Application web Angular                      |
 | [backend-nest](backend-nest/README.md) | API NestJS et projet Supabase                |
 | [ios](ios/README.md)                   | Application SwiftUI et widget                |
+| [android](android/README.md)           | Application Android (Expo), en test fermé    |
 | [landing](landing/README.md)           | Site marketing Next.js                       |
 | [shared](shared/README.md)             | Contrats Zod et formules partagées           |
 | [aidd_docs](aidd_docs/README.md)       | Mémoire, spécifications et plans d'exécution |

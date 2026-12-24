@@ -10,6 +10,6 @@
 title: External integrations
 ---
 flowchart LR
-    Clients["Web and iOS"]; Api["Nest API"]; Auth["Supabase Auth and OAuth"]; Db["Supabase PostgreSQL"]; Fx["Frankfurter"]; Bot["Turnstile"]; Analytics["PostHog"]
+    Clients["Web, iOS and Android"]; Api["Nest API"]; Auth["Supabase Auth and OAuth"]; Db["Supabase PostgreSQL"]; Fx["Frankfurter"]; Bot["Turnstile"]; Analytics["PostHog"]
     Clients --> Auth; Clients --> Api; Clients --> Analytics; Api --> Db; Api --> Fx; Api -. demo verification .-> Bot; Api -. deletion cleanup .-> Analytics
 ```

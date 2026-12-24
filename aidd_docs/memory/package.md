@@ -5,7 +5,7 @@
 - It exports Zod wire schemas/types, error/header/analytics constants, response factories, budget/period/spread formulas, and currency helpers.
 
 ## Consumers
-- The project treats it as internal; in-repo consumers are Angular and NestJS through `workspace:*`, and no publish workflow is configured.
+- The project treats it as internal; in-repo consumers are Angular, NestJS and the Android app through `workspace:*`, and no publish workflow is configured.
 
 ## Versioning
 - Carries the product version like every package, not released independently. Relative ESM source imports retain `.js` suffixes.
