@@ -54,6 +54,7 @@ import {
   injectMovementEffect,
   MovementEffectBlock,
 } from '@pattern/movement-effect/movement-effect-block';
+import { injectDialogSave } from '@ui/dialogs/dialog-save';
 import { CurrencyInput } from '@ui/currency-input';
 import { DialogScrollEdges } from '@ui/dialogs/dialog-scroll-edges';
 import { TransactionLabelPipe } from '@ui/transaction-display';
@@ -450,7 +451,8 @@ export class TransferFormDialog {
   readonly #customDescription = signal<string | null>(null);
   protected readonly fxSubmitError = signal(false);
   protected readonly isConfirmingDelete = signal(false);
-  protected readonly isSaving = signal(false);
+  readonly #dialogSave = injectDialogSave();
+  protected readonly isSaving = this.#dialogSave.isSaving;
   protected readonly descriptionMaxLength = 100;
   // One per dialog and reused on retry: a write whose answer was lost lands only once.
   readonly #crossSideTransactionId = crypto.randomUUID();
@@ -925,22 +927,8 @@ export class TransferFormDialog {
     if (id) await this.#save(() => this.#data.save({ kind: 'delete', id }));
   }
 
-  // `disabledInteractive` keeps the keyboard focus on a busy button but lets its clicks
-  // through, and the sheet still takes clicks while it fades out: this check stops a
-  // second write, so it stays up once saved. Leaving is blocked meanwhile (Annuler,
-  // Échap, the backdrop): the write would land after the user thought it cancelled.
   async #save(write: () => Promise<boolean>): Promise<void> {
-    if (this.isSaving()) return;
-    this.isSaving.set(true);
-    this.#dialogRef.disableClose = true;
-    let isSaved = false;
-    try {
-      isSaved = await write();
-    } finally {
-      this.isSaving.set(isSaved);
-      this.#dialogRef.disableClose = isSaved;
-    }
-    if (isSaved) this.#dialogRef.close();
+    if (await this.#dialogSave.run(write)) this.#dialogRef.close();
   }
 
   protected cancel(): void {

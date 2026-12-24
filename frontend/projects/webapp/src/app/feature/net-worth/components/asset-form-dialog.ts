@@ -40,6 +40,7 @@ import { touchedFieldErrors } from '@core/validators';
 import { UserSettingsStore } from '@core/user-settings';
 import { formatEffectFigure } from '@pattern/movement-effect/movement-effect-block';
 import { AccountPickerField } from '@pattern/account-picker/account-picker-field';
+import { injectDialogSave } from '@ui/dialogs/dialog-save';
 import { Amount } from '@ui/amount/amount';
 import { CurrencyInput } from '@ui/currency-input';
 import { ConfirmationDialog } from '@ui/dialogs/confirmation-dialog';
@@ -460,7 +461,8 @@ export class AssetFormDialog {
 
   protected readonly model = signal<AssetFormValue>(this.#initialValue());
   protected readonly impactFailed = signal(false);
-  protected readonly isSaving = signal(false);
+  readonly #dialogSave = injectDialogSave();
+  protected readonly isSaving = this.#dialogSave.isSaving;
   #checking = false;
 
   readonly #netWorth = injectNetWorthResource();
@@ -732,20 +734,10 @@ export class AssetFormDialog {
     else await this.#save(edit);
   }
 
-  // Stays saving once saved: the sheet still takes clicks while it fades out. Leaving
-  // is blocked meanwhile (Annuler, Échap, the backdrop): the write would land after the
-  // user thought it cancelled.
   async #save(request: AssetCreateRequest | AssetEditRequest): Promise<void> {
-    this.isSaving.set(true);
-    this.#dialogRef.disableClose = true;
-    let isSaved = false;
-    try {
-      isSaved = await this.#data.save(request);
-    } finally {
-      this.isSaving.set(isSaved);
-      this.#dialogRef.disableClose = isSaved;
+    if (await this.#dialogSave.run(() => this.#data.save(request))) {
+      this.#dialogRef.close(true);
     }
-    if (isSaved) this.#dialogRef.close(true);
   }
 
   /** Announces what the side change does to the budget; nothing to announce without movements (CA8). */
