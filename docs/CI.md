@@ -5,12 +5,11 @@ requests targeting `main`, with one active run per ref. There is no push trigger
 staging proof and the release path reuse that immutable evidence instead of rebuilding
 the same tree.
 
-Security-sensitive workflow contracts are explicit: a read-only token
-(`contents: read` is the only workflow permission), `NODE_VERSION: "24.22.1"`, and
-CLI Supabase 3.5.0. E2E failures are diagnosed through the native Playwright
-reporters — GitHub annotations, JUnit and blob — plus the report and
-test-results artifacts uploaded on every outcome; no job writes checks or PR
-comments.
+The token is read-only (`contents: read` is the only workflow permission), Node comes
+from `.nvmrc` and the Supabase CLI version from `backend-nest/package.json`. E2E
+failures are diagnosed through the native Playwright reporters — GitHub
+annotations, JUnit and blob — plus the report and test-results artifacts uploaded
+on every outcome; no job writes checks or PR comments.
 
 ## Required jobs
 

@@ -1,11 +1,6 @@
 name: "Setup Supabase CLI"
 description: "Install a checksum-verified Supabase CLI archive with a resilient download cache"
 
-inputs:
-  version:
-    description: "Supabase CLI version (without leading v)"
-    required: true
-
 runs:
   using: "composite"
   steps:
@@ -14,6 +9,7 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
+        version=$(jq -er .devDependencies.supabase backend-nest/package.json)
         case "$(uname -m)" in
           x86_64) arch="amd64" ;;
           aarch64 | arm64) arch="arm64" ;;
@@ -22,7 +18,7 @@ runs:
 
         # Digests published by GitHub for the corresponding supabase/cli
         # release assets. A version bump must add both Linux architectures.
-        case "${{ inputs.version }}:${arch}" in
+        case "${version}:${arch}" in
           3.5.0:amd64)
             sha256="bde26c74b368a8f564e931fd2094c1549405ed62e047e42238eb8e38a9fa869c"
             ;;
@@ -30,11 +26,12 @@ runs:
             sha256="d2f9dff3c7f26f90f886df4ea5d9c3db49a9695a4df9a43c3582542c8c5187b8"
             ;;
           *)
-            echo "::error::No verified checksum for Supabase CLI ${{ inputs.version }} on ${arch}"
+            echo "::error::No verified checksum for Supabase CLI ${version} on ${arch}"
             exit 1
             ;;
         esac
 
+        echo "version=${version}" >> "$GITHUB_OUTPUT"
         echo "arch=${arch}" >> "$GITHUB_OUTPUT"
         echo "archive=supabase_linux_${arch}.tar.gz" >> "$GITHUB_OUTPUT"
         echo "sha256=${sha256}" >> "$GITHUB_OUTPUT"
@@ -46,7 +43,7 @@ runs:
       uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5 (was v4, aligned)
       with:
         path: ~/.cache/supabase-cli
-        key: supabase-cli-${{ inputs.version }}-${{ runner.os }}-${{ steps.release.outputs.arch }}-${{ steps.release.outputs.sha256 }}
+        key: supabase-cli-${{ steps.release.outputs.version }}-${{ runner.os }}-${{ steps.release.outputs.arch }}-${{ steps.release.outputs.sha256 }}
 
     - name: Download Supabase CLI archive
       if: steps.cache.outputs.cache-hit != 'true'
@@ -55,8 +52,8 @@ runs:
         set -euo pipefail
         archive="$HOME/.cache/supabase-cli/${{ steps.release.outputs.archive }}"
         temporary_archive="$RUNNER_TEMP/${{ steps.release.outputs.archive }}"
-        url="https://github.com/supabase/cli/releases/download/v${{ inputs.version }}/${{ steps.release.outputs.archive }}"
-        echo "Downloading Supabase CLI ${{ inputs.version }} from $url"
+        url="https://github.com/supabase/cli/releases/download/v${{ steps.release.outputs.version }}/${{ steps.release.outputs.archive }}"
+        echo "Downloading Supabase CLI ${{ steps.release.outputs.version }} from $url"
         curl -fSL --retry 6 --retry-all-errors --retry-delay 5 --connect-timeout 30 \
           -o "$temporary_archive" "$url"
         if ! printf '%s  %s\n' "${{ steps.release.outputs.sha256 }}" "$temporary_archive" \

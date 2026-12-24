@@ -23,8 +23,6 @@ const workflow = read(".github/workflows/ci.yml");
 const androidE2eWorkflow = read(".github/workflows/android-e2e.yml");
 const production = read(".github/workflows/production.yml");
 const iosDistribution = read(".github/workflows/ios-distribute.yml");
-const backendPackage = readPackage("backend-nest");
-const ciGuide = read("docs/CI.md");
 
 const jobsOf = (yaml) =>
   yaml
@@ -170,37 +168,19 @@ test("CI Success waits for every other job and judges each of them", () => {
   }
 });
 
-test("Supabase archives are pinned and verified before extraction", () => {
-  assert.match(
-    action,
-    /bde26c74b368a8f564e931fd2094c1549405ed62e047e42238eb8e38a9fa869c/,
-  );
-  assert.match(
-    action,
-    /d2f9dff3c7f26f90f886df4ea5d9c3db49a9695a4df9a43c3582542c8c5187b8/,
-  );
+test("the Supabase CLI of the backend is pinned and verified before extraction", () => {
+  const { supabase } = readPackage("backend-nest").devDependencies;
+  for (const arch of ["amd64", "arm64"])
+    assert.match(
+      action,
+      new RegExp(
+        `${supabase.replaceAll(".", "\\.")}:${arch}\\)\\n\\s+sha256="[0-9a-f]{64}"`,
+      ),
+    );
   assert.match(action, /key:.*sha256/);
 
   const verify = action.indexOf("sha256sum --check");
-  const extract = action.indexOf("tar -xzf");
-  assert.notEqual(verify, -1);
-  assert.notEqual(extract, -1);
-  assert.ok(verify < extract, "the archive must be verified before extraction");
-});
-
-test("Supabase CLI version stays aligned across CI, local tooling, and docs", () => {
-  const version = workflow.match(
-    /SUPABASE_CLI_VERSION:\s*["']([^"']+)["']/,
-  )?.[1];
-
-  assert.ok(version, "the CI Supabase version must be pinned");
-  assert.equal(backendPackage.devDependencies.supabase, version);
-  assert.match(action, new RegExp(`${version.replaceAll(".", "\\.")}:amd64`));
-  assert.match(action, new RegExp(`${version.replaceAll(".", "\\.")}:arm64`));
-  assert.match(
-    ciGuide,
-    new RegExp(`CLI Supabase ${version.replaceAll(".", "\\.")}`),
-  );
+  assert.ok(verify > 0 && verify < action.indexOf("tar -xzf"));
 });
 
 // Never let Git fixtures inherit the invoking checkout or hook context.

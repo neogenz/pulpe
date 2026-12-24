@@ -137,8 +137,6 @@ jobs:
 
       - name: 🗄️ Setup Supabase CLI
         uses: ./.github/actions/setup-supabase-cli
-        with:
-          version: "3.5.0"
 
       - name: 🔗 Link Supabase project
         working-directory: backend-nest
