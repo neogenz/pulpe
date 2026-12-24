@@ -60,12 +60,12 @@ export class ReconciliationController {
 
   @Put('state')
   @ApiOperation({
-    summary: 'Enregistre l’état de la comparaison',
+    summary: 'Répond que la comparaison est terminée',
     description: 'Le corps est validé puis ignoré : rien n’est enregistré.',
   })
   @ApiResponse({
     status: 200,
-    description: 'État enregistré avec succès',
+    description: 'Comparaison toujours terminée',
     type: ReconciliationStateResponseDto,
   })
   updateState(

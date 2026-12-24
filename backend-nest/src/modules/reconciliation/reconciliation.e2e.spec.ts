@@ -125,10 +125,6 @@ describe('Reconciliation E2E (local Supabase)', () => {
     await app?.close();
     if (hasSupabase && userId) {
       await adminClient
-        .from('user_reconciliation')
-        .delete()
-        .eq('user_id', userId);
-      await adminClient
         .from('user_encryption_key')
         .delete()
         .eq('user_id', userId);
@@ -171,7 +167,7 @@ describe('Reconciliation E2E (local Supabase)', () => {
     expect(res.body.code).toBe('ERR_RECONCILIATION_BUDGET_NOT_FOUND');
   });
 
-  it('ignores a starting amount sent by an old client and keeps the completion', async () => {
+  it('answers completed to an old client and saves nothing', async () => {
     if (!hasSupabase) return;
 
     const budgetId = randomUUID();
@@ -200,18 +196,18 @@ describe('Reconciliation E2E (local Supabase)', () => {
         hasCompletedComparison: true,
       });
 
-      const { data: row } = await adminClient
-        .from('user_reconciliation')
-        .select('starting_amount')
-        .eq('user_id', userId)
-        .single();
-      expect(row?.starting_amount ?? null).toBeNull();
-
       const completed = await put({ completed: true }).expect(200);
       expect(completed.body.data).toEqual({
         startingAmount: 0,
         hasCompletedComparison: true,
       });
+
+      const { data: rows, error: readError } = await adminClient
+        .from('user_reconciliation')
+        .select('user_id')
+        .eq('user_id', userId);
+      expect(readError).toBeNull();
+      expect(rows).toEqual([]);
 
       const res = await request(app.getHttpServer())
         .get(`/api/v1/reconciliation/${budgetId}`)

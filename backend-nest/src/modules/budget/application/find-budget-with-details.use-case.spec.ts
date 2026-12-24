@@ -315,16 +315,36 @@ describe('FindBudgetWithDetailsUseCase — drift history', () => {
     });
 
     it('learns the checking days from the budget side only', async () => {
+      const monthly = (id: string, accountId: string | null) => ({
+        ...line(id, accountId),
+        recurrence: 'fixed',
+      });
+      const budgetLines = [
+        monthly('loyer', null),
+        monthly('carreleur', 'chantier'),
+      ];
       repo.fetchBudgetData = mock(async () => ({
         budget: current,
-        budgetLines: [line('carreleur', 'chantier')],
+        budgetLines,
         transactions: [],
         accounts: [account('chantier', 'Chantier Dupont', true)],
       }));
+      repo.fetchHistoryData = mock(async () =>
+        [7, 6, 5].map((month) => ({
+          month,
+          year: 2026,
+          transactions: [],
+          budgetLines: budgetLines.map((l) => ({
+            ...l,
+            amount: 1000,
+            checkedAt: `2026-0${month}-05T12:00:00Z`,
+          })),
+        })),
+      );
 
       const result = await useCase.execute('cur', USER);
 
-      expect(result.checkingDays).toEqual({});
+      expect(result.checkingDays).toEqual({ loyer: 5 });
     });
   });
 });

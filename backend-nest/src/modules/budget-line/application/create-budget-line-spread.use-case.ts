@@ -76,8 +76,8 @@ export interface CreateSpreadResult {
  *   decides whether a skipped month is fatal (the Σ=T contract forbids dropping
  *   one silently).
  *
- * Atomicity boundary: budget auto-creation runs first in its own short
- * transactions (idempotent, kept even on later failure); the line fan-out is a
+ * Atomicity boundary: budget auto-creation runs first, all missing months in one
+ * transaction (idempotent, kept even on later failure); the line fan-out is a
  * single set-based RPC (all-or-nothing), then the touched budgets are
  * recalculated.
  */

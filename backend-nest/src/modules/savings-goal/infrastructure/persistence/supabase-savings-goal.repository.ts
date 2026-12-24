@@ -905,8 +905,8 @@ export class SupabaseSavingsGoalRepository implements SavingsGoalRepositoryPort 
    * - not-linked → 422 (refetch the candidate list);
    * - anything else → generic failure (500) : la RPC a tout rollback, un
    *   retry complet ré-applique proprement. (La sémantique retry APRÈS commit
-   *   — 422 inoffensif — est documentée sur `recalculateAfterCommit` côté
-   *   use-case, pas ici.)
+   *   — 422 inoffensif — est documentée dans le use-case, à l'appel de
+   *   `recalculateAfterCommit`, pas ici.)
    */
   private throwGenerationStopRpcError(error: PostgrestError | null): never {
     this.throwIfConcurrentWriteAborted(error, 'applySavingsGoalGenerationStop');
