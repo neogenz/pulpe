@@ -2,31 +2,20 @@
 # https://github.com/evilmartians/lefthook
 
 pre-commit:
+  skip: [merge, rebase]
   commands:
     quality:
       # `pnpm quality` would hand the filter to its last command, not to Turbo.
       run: pnpm exec turbo quality --filter="...[HEAD]"
-      skip:
-        - merge
-        - rebase
 
     repository:
       run: pnpm test:public-surface && pnpm test:lexicon
-      skip:
-        - merge
-        - rebase
 
     automation:
       glob: ".github/**"
       run: pnpm quality:automation
-      skip:
-        - merge
-        - rebase
 
     swiftlint:
       root: "ios/"
       glob: "*.swift"
       run: swiftlint lint --strict --quiet {staged_files}
-      skip:
-        - merge
-        - rebase

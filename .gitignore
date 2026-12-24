@@ -19,7 +19,6 @@ pnpm-debug.log
 **/.angular/cache
 .sass-cache/
 /connect.lock
-/coverage
 /libpeerconnection.log
 testem.log
 /typings
@@ -61,7 +60,6 @@ Thumbs.db
 
 # Turborepo
 .turbo/
-**/.turbo/
 
 backend-nest/supabase/.temp/*
 backend-nest/schema.sql
@@ -101,11 +99,6 @@ frontend/projects/webapp/src/environments/build-info.development.ts
 docs/angular-architecture-doc.md
 .vercel
 
-# PNPM store should not be versioned
-.pnpm-store/
-**/.pnpm-store/
-
-.pnpm-store/backend-nest/env.development
 **/env.development
 docs/angular-architecture-for-enterprise.md
 
@@ -144,10 +137,7 @@ icon/
 # Inspiration screenshots (licensing issues - local only)
 inspiration-screenshots/
 
-resources/*
 supabase-migration/
-
-supabase-migration-20260210/
 /resources/
 
 *.p8
