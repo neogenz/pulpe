@@ -1,10 +1,13 @@
 import { Component, inject, signal } from '@angular/core';
 import {
-  FormControl,
-  FormGroup,
-  ReactiveFormsModule,
-  Validators,
-} from '@angular/forms';
+  form,
+  FormField,
+  FormRoot,
+  minLength,
+  required,
+  submit,
+  type TreeValidationResult,
+} from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -19,16 +22,18 @@ import {
   AuthStore,
   PASSWORD_MIN_LENGTH,
   VAULT_CODE_LENGTH,
-  VAULT_CODE_VALIDATORS,
+  vaultCodeRules,
 } from '@core/auth';
 import { DERIVE_CLIENT_KEY, EncryptionApi } from '@core/encryption';
 import { Logger } from '@core/logging/logger';
+import { touchedFieldErrors } from '@core/validators';
 import { ErrorAlert } from '@ui/error-alert';
 
 @Component({
   selector: 'pulpe-delete-account-dialog',
   imports: [
-    ReactiveFormsModule,
+    FormField,
+    FormRoot,
     MatButtonModule,
     MatDialogModule,
     MatFormFieldModule,
@@ -62,7 +67,7 @@ import { ErrorAlert } from '@ui/error-alert';
       />
 
       @if (isOAuthOnly()) {
-        <form [formGroup]="vaultCodeForm" (ngSubmit)="onSubmit()">
+        <form [formRoot]="vaultCodeForm">
           <mat-form-field
             appearance="outline"
             class="w-full mb-2"
@@ -73,8 +78,7 @@ import { ErrorAlert } from '@ui/error-alert';
               matInput
               [type]="isVaultCodeHidden() ? 'password' : 'text'"
               inputmode="numeric"
-              [attr.maxlength]="VAULT_CODE_LENGTH"
-              formControlName="vaultCode"
+              [formField]="vaultCodeForm.vaultCode"
               data-testid="delete-confirm-vault-code-input"
             />
             <mat-icon matPrefix>lock</mat-icon>
@@ -90,19 +94,18 @@ import { ErrorAlert } from '@ui/error-alert';
                 isVaultCodeHidden() ? 'visibility_off' : 'visibility'
               }}</mat-icon>
             </button>
-            @if (vaultCodeForm.get('vaultCode')?.hasError('required')) {
+            @if (vaultCodeErrors().required) {
               <mat-error>{{
                 'settings.pinCodeRequired' | transloco
               }}</mat-error>
             } @else if (
-              vaultCodeForm.get('vaultCode')?.hasError('minlength') ||
-              vaultCodeForm.get('vaultCode')?.hasError('maxlength')
+              vaultCodeErrors().minLength || vaultCodeErrors().maxLength
             ) {
               <mat-error>{{
                 'settings.pinCodeLength'
                   | transloco: { length: VAULT_CODE_LENGTH }
               }}</mat-error>
-            } @else if (vaultCodeForm.get('vaultCode')?.hasError('pattern')) {
+            } @else if (vaultCodeErrors().pattern) {
               <mat-error>{{
                 'settings.pinCodeDigitsOnly' | transloco
               }}</mat-error>
@@ -110,7 +113,7 @@ import { ErrorAlert } from '@ui/error-alert';
           </mat-form-field>
         </form>
       } @else {
-        <form [formGroup]="deleteForm" (ngSubmit)="onSubmit()">
+        <form [formRoot]="deleteForm">
           <mat-form-field
             appearance="outline"
             class="w-full"
@@ -120,7 +123,7 @@ import { ErrorAlert } from '@ui/error-alert';
             <input
               matInput
               [type]="isPasswordHidden() ? 'password' : 'text'"
-              formControlName="password"
+              [formField]="deleteForm.password"
               autocomplete="current-password"
               data-testid="delete-confirm-password-input"
               [placeholder]="passwordPlaceholder"
@@ -138,19 +141,17 @@ import { ErrorAlert } from '@ui/error-alert';
                 isPasswordHidden() ? 'visibility_off' : 'visibility'
               }}</mat-icon>
             </button>
-            @if (deleteForm.get('password')?.hasError('required')) {
+            @if (passwordErrors().required) {
               <mat-error>{{
                 'settings.passwordRequired' | transloco
               }}</mat-error>
-            } @else if (deleteForm.get('password')?.hasError('minlength')) {
+            } @else if (passwordErrors().minLength) {
               <mat-error>{{
                 'settings.passwordMinLength'
                   | transloco: { min: PASSWORD_MIN_LENGTH }
               }}</mat-error>
-            } @else if (deleteForm.get('password')?.hasError('incorrect')) {
-              <mat-error>{{
-                deleteForm.get('password')?.getError('incorrect')
-              }}</mat-error>
+            } @else if (deleteForm.password().getError('incorrect'); as error) {
+              <mat-error>{{ error.message }}</mat-error>
             }
           </mat-form-field>
         </form>
@@ -166,10 +167,12 @@ import { ErrorAlert } from '@ui/error-alert';
         class="warn-theme"
         type="button"
         testId="confirm-delete-account-button"
-        [loading]="isSubmitting()"
-        [disabled]="isOAuthOnly() ? !vaultCodeForm.valid : !deleteForm.valid"
+        [loading]="vaultCodeForm().submitting() || deleteForm().submitting()"
+        [disabled]="
+          isOAuthOnly() ? !vaultCodeForm().valid() : !deleteForm().valid()
+        "
         [loadingText]="'common.loading' | transloco"
-        (click)="onSubmit()"
+        (click)="confirm()"
       >
         {{ 'settings.deleteAccountConfirm' | transloco }}
       </pulpe-loading-button>
@@ -201,7 +204,6 @@ export class DeleteAccountDialog {
   );
 
   protected readonly isOAuthOnly = this.#authStore.isOAuthOnly;
-  protected readonly isSubmitting = signal(false);
   protected readonly errorMessage = signal('');
   protected readonly isPasswordHidden = signal(true);
   protected readonly isVaultCodeHidden = signal(true);
@@ -209,36 +211,41 @@ export class DeleteAccountDialog {
   protected readonly PASSWORD_MIN_LENGTH = PASSWORD_MIN_LENGTH;
   protected readonly VAULT_CODE_LENGTH = VAULT_CODE_LENGTH;
 
-  protected readonly deleteForm = new FormGroup({
-    password: new FormControl('', {
-      nonNullable: true,
-      validators: [
-        Validators.required,
-        Validators.minLength(PASSWORD_MIN_LENGTH),
-      ],
-    }),
-  });
+  protected readonly deleteForm = form(
+    signal({ password: '' }),
+    (path) => {
+      required(path.password);
+      minLength(path.password, PASSWORD_MIN_LENGTH);
+    },
+    { submission: { action: () => this.#verifyPassword() } },
+  );
+  protected readonly passwordErrors = touchedFieldErrors(
+    () => this.deleteForm.password,
+    'required',
+    'minLength',
+  );
 
-  protected readonly vaultCodeForm = new FormGroup({
-    vaultCode: new FormControl('', {
-      nonNullable: true,
-      validators: VAULT_CODE_VALIDATORS,
-    }),
-  });
+  protected readonly vaultCodeForm = form(
+    signal({ vaultCode: '' }),
+    (path) => vaultCodeRules(path.vaultCode),
+    { submission: { action: () => this.#verifyVaultCode() } },
+  );
+  protected readonly vaultCodeErrors = touchedFieldErrors(
+    () => this.vaultCodeForm.vaultCode,
+    'required',
+    'minLength',
+    'maxLength',
+    'pattern',
+  );
 
-  protected async onSubmit(): Promise<void> {
-    if (this.isOAuthOnly()) {
-      await this.#submitWithVaultCode();
-    } else {
-      await this.#submitWithPassword();
-    }
+  protected confirm(): Promise<boolean> {
+    return this.isOAuthOnly()
+      ? submit(this.vaultCodeForm)
+      : submit(this.deleteForm);
   }
 
-  async #submitWithVaultCode(): Promise<void> {
-    if (this.isSubmitting() || !this.vaultCodeForm.valid) return;
-
-    const { vaultCode } = this.vaultCodeForm.getRawValue();
-    this.isSubmitting.set(true);
+  async #verifyVaultCode(): Promise<void> {
+    const { vaultCode } = this.vaultCodeForm().value();
     this.errorMessage.set('');
 
     try {
@@ -258,30 +265,23 @@ export class DeleteAccountDialog {
         error,
       );
       this.errorMessage.set(this.#transloco.translate('settings.pinIncorrect'));
-    } finally {
-      this.isSubmitting.set(false);
     }
   }
 
-  async #submitWithPassword(): Promise<void> {
-    const passwordControl = this.deleteForm.get('password');
-    passwordControl?.updateValueAndValidity();
-
-    if (this.isSubmitting() || !this.deleteForm.valid) return;
-
-    const { password } = this.deleteForm.getRawValue();
-
-    this.isSubmitting.set(true);
+  async #verifyPassword(): Promise<TreeValidationResult> {
+    const { password } = this.deleteForm().value();
     this.errorMessage.set('');
 
     try {
       const verifyResult = await this.#authSession.verifyPassword(password);
       if (!verifyResult.success) {
-        const message =
-          verifyResult.error ??
-          this.#transloco.translate('settings.passwordIncorrect');
-        passwordControl?.setErrors({ incorrect: message });
-        return;
+        return {
+          kind: 'incorrect',
+          message:
+            verifyResult.error ??
+            this.#transloco.translate('settings.passwordIncorrect'),
+          fieldTree: this.deleteForm.password,
+        };
       }
 
       this.#dialogRef.close(true);
@@ -290,8 +290,6 @@ export class DeleteAccountDialog {
       this.errorMessage.set(
         this.#transloco.translate('settings.deleteAccountVerificationFailed'),
       );
-    } finally {
-      this.isSubmitting.set(false);
     }
   }
 }

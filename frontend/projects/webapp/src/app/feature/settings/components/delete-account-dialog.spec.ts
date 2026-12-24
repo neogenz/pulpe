@@ -61,23 +61,23 @@ describe('DeleteAccountDialog', () => {
     });
 
     it('should have vault code form control', () => {
-      expect(component['vaultCodeForm'].get('vaultCode')).toBeTruthy();
+      expect(component['vaultCodeForm'].vaultCode).toBeTruthy();
     });
 
     it('should have invalid vault code form when empty', () => {
-      expect(component['vaultCodeForm'].valid).toBe(false);
+      expect(component['vaultCodeForm']().valid()).toBe(false);
     });
 
     it('should have valid vault code form with numeric PIN', () => {
-      component['vaultCodeForm'].patchValue({ vaultCode: '1234' });
-      expect(component['vaultCodeForm'].valid).toBe(true);
+      component['vaultCodeForm']().value.set({ vaultCode: '1234' });
+      expect(component['vaultCodeForm']().valid()).toBe(true);
     });
 
     it('should reject non-numeric vault code', () => {
-      component['vaultCodeForm'].patchValue({ vaultCode: 'abcd' });
+      component['vaultCodeForm']().value.set({ vaultCode: 'abcd' });
       expect(
-        component['vaultCodeForm'].get('vaultCode')?.hasError('pattern'),
-      ).toBe(true);
+        component['vaultCodeForm'].vaultCode().getError('pattern'),
+      ).toBeDefined();
     });
 
     it('should close dialog with true on correct vault code', async () => {
@@ -87,9 +87,9 @@ describe('DeleteAccountDialog', () => {
       deriveClientKeyMock.mockResolvedValue('test-client-key-hex');
       mockEncryptionApi.validateKey$.mockReturnValue(of(undefined));
 
-      component['vaultCodeForm'].patchValue({ vaultCode: '1234' });
+      component['vaultCodeForm']().value.set({ vaultCode: '1234' });
 
-      await component['onSubmit']();
+      await component['confirm']();
 
       expect(mockDialogRef.close).toHaveBeenCalledWith(true);
     });
@@ -103,9 +103,9 @@ describe('DeleteAccountDialog', () => {
         throwError(() => new Error('Invalid key')),
       );
 
-      component['vaultCodeForm'].patchValue({ vaultCode: '9999' });
+      component['vaultCodeForm']().value.set({ vaultCode: '9999' });
 
-      await component['onSubmit']();
+      await component['confirm']();
 
       expect(component['errorMessage']()).toBe('Code PIN incorrect');
       expect(mockDialogRef.close).not.toHaveBeenCalled();
@@ -118,20 +118,22 @@ describe('DeleteAccountDialog', () => {
       deriveClientKeyMock.mockResolvedValue('test-client-key-hex');
       mockEncryptionApi.validateKey$.mockReturnValue(of(undefined));
 
-      component['vaultCodeForm'].patchValue({ vaultCode: '1234' });
+      component['vaultCodeForm']().value.set({ vaultCode: '1234' });
 
-      await component['onSubmit']();
+      await component['confirm']();
 
       expect(mockAuthSession.verifyPassword).not.toHaveBeenCalled();
     });
 
-    it('should not submit when already submitting', async () => {
-      component['isSubmitting'].set(true);
-      component['vaultCodeForm'].patchValue({ vaultCode: '1234' });
+    it('should verify once when confirmed twice', async () => {
+      mockEncryptionApi.getSalt$.mockReturnValue(
+        throwError(() => new Error('Network error')),
+      );
+      component['vaultCodeForm']().value.set({ vaultCode: '1234' });
 
-      await component['onSubmit']();
+      await Promise.all([component['confirm'](), component['confirm']()]);
 
-      expect(mockEncryptionApi.getSalt$).not.toHaveBeenCalled();
+      expect(mockEncryptionApi.getSalt$).toHaveBeenCalledOnce();
     });
   });
 
@@ -145,31 +147,31 @@ describe('DeleteAccountDialog', () => {
     });
 
     it('should have password form control', () => {
-      expect(component['deleteForm'].get('password')).toBeTruthy();
+      expect(component['deleteForm'].password).toBeTruthy();
     });
 
     it('should have invalid password form when empty', () => {
-      expect(component['deleteForm'].valid).toBe(false);
+      expect(component['deleteForm']().valid()).toBe(false);
     });
 
     it.each(['', 'short'])(
       'does not verify an invalid password: %j',
       async (password) => {
-        component['deleteForm'].controls.password.setValue(password);
+        component['deleteForm'].password().value.set(password);
 
-        await component['onSubmit']();
+        await component['confirm']();
 
         expect(mockAuthSession.verifyPassword).not.toHaveBeenCalled();
-        expect(component['deleteForm'].invalid).toBe(true);
+        expect(component['deleteForm']().invalid()).toBe(true);
       },
     );
 
     it('should close dialog with true on correct password', async () => {
       mockAuthSession.verifyPassword.mockResolvedValue({ success: true });
 
-      component['deleteForm'].patchValue({ password: 'correctPass123' });
+      component['deleteForm']().value.set({ password: 'correctPass123' });
 
-      await component['onSubmit']();
+      await component['confirm']();
 
       expect(mockDialogRef.close).toHaveBeenCalledWith(true);
     });
@@ -180,33 +182,33 @@ describe('DeleteAccountDialog', () => {
         error: 'Mot de passe incorrect',
       });
 
-      component['deleteForm'].patchValue({ password: 'wrongPass123' });
+      component['deleteForm']().value.set({ password: 'wrongPass123' });
 
-      await component['onSubmit']();
+      await component['confirm']();
 
       expect(
-        component['deleteForm'].get('password')?.hasError('incorrect'),
-      ).toBe(true);
+        component['deleteForm'].password().getError('incorrect')?.message,
+      ).toBe('Mot de passe incorrect');
       expect(mockDialogRef.close).not.toHaveBeenCalled();
     });
 
     it('should not call validateKey$ for email user', async () => {
       mockAuthSession.verifyPassword.mockResolvedValue({ success: true });
 
-      component['deleteForm'].patchValue({ password: 'correctPass123' });
+      component['deleteForm']().value.set({ password: 'correctPass123' });
 
-      await component['onSubmit']();
+      await component['confirm']();
 
       expect(mockEncryptionApi.validateKey$).not.toHaveBeenCalled();
     });
 
-    it('should not submit when already submitting', async () => {
-      component['isSubmitting'].set(true);
-      component['deleteForm'].patchValue({ password: 'correctPass123' });
+    it('should verify once when confirmed twice', async () => {
+      mockAuthSession.verifyPassword.mockResolvedValue({ success: true });
+      component['deleteForm']().value.set({ password: 'correctPass123' });
 
-      await component['onSubmit']();
+      await Promise.all([component['confirm'](), component['confirm']()]);
 
-      expect(mockAuthSession.verifyPassword).not.toHaveBeenCalled();
+      expect(mockAuthSession.verifyPassword).toHaveBeenCalledOnce();
     });
 
     it('should show generic error on unexpected failure', async () => {
@@ -214,9 +216,9 @@ describe('DeleteAccountDialog', () => {
         new Error('Network error'),
       );
 
-      component['deleteForm'].patchValue({ password: 'correctPass123' });
+      component['deleteForm']().value.set({ password: 'correctPass123' });
 
-      await component['onSubmit']();
+      await component['confirm']();
 
       expect(component['errorMessage']()).toBe(
         'La vérification a échoué — réessaie plus tard',
