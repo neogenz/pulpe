@@ -78,13 +78,12 @@ final class WhatsNewStore {
         }
 
         do {
-            let response = try await service.fetch(
+            let entries = try await service.fetch(
                 currentVersion: currentVersion,
                 lastSeenVersion: lastSeenVersion,
                 locale: locale
-            )
+            ).entries
             guard generation == sessionGeneration else { return }
-            let entries = response.data.entries
             guard !entries.isEmpty else {
                 // Upgrade happened but nothing user-facing between the two
                 // versions: advance the marker silently so we don't re-query on
@@ -116,12 +115,12 @@ final class WhatsNewStore {
         currentVersion: String = AppConfiguration.appVersion,
         locale: SupportedLocale = AppLocale.current
     ) async -> WhatsNewEntry? {
-        let response = try? await service.fetch(
+        let data = try? await service.fetch(
             currentVersion: currentVersion,
             lastSeenVersion: "0.0.0",
             locale: locale
         )
-        return response?.data.entries.suffix(1).first
+        return data?.entries.last
     }
 
     func invalidateSession() {

@@ -24,7 +24,7 @@ struct APIClientClientKeyHeaderTests {
         defer { InterceptingURLProtocol.requestHandler = nil }
 
         let sut = makeSUT(token: authToken, clientKey: clientKey)
-        let _: UserPayload = try await sut.request(.userProfile)
+        let _: UserPayload = try await sut.request(.userSettings)
 
         let request = recorder.request
         #expect(request?.value(forHTTPHeaderField: "Authorization") == "Bearer \(authToken)")
@@ -42,7 +42,7 @@ struct APIClientClientKeyHeaderTests {
         defer { InterceptingURLProtocol.requestHandler = nil }
 
         let sut = makeSUT(token: authToken, clientKey: clientKey)
-        try await sut.requestVoid(.validateSession)
+        try await sut.requestVoid(.encryptionValidateKey, method: .post)
 
         let request = recorder.request
         #expect(request?.value(forHTTPHeaderField: "Authorization") == "Bearer \(authToken)")
@@ -61,7 +61,7 @@ struct APIClientClientKeyHeaderTests {
         defer { InterceptingURLProtocol.requestHandler = nil }
 
         let sut = makeSUT(token: authToken, clientKey: nil)
-        let _: UserPayload = try await sut.request(.userProfile)
+        let _: UserPayload = try await sut.request(.userSettings)
 
         let request = recorder.request
         #expect(request?.value(forHTTPHeaderField: "Authorization") == "Bearer \(authToken)")
@@ -110,7 +110,7 @@ struct APIClientClientKeyHeaderTests {
             invalidateSession: { invalidationCalled.set() }
         )
 
-        let payload: UserPayload = try await sut.request(.userProfile)
+        let payload: UserPayload = try await sut.request(.userSettings)
 
         #expect(payload.id == "user-refreshed")
         #expect(invalidationCalled.value == false)
@@ -142,7 +142,7 @@ struct APIClientClientKeyHeaderTests {
             invalidateSession: { invalidationCalled.set() }
         )
 
-        try await sut.requestVoid(.validateSession)
+        try await sut.requestVoid(.encryptionValidateKey, method: .post)
 
         #expect(invalidationCalled.value == false)
         #expect(recorder.requests.count == 2)
@@ -168,7 +168,7 @@ struct APIClientClientKeyHeaderTests {
         )
 
         await #expect(throws: APIError.self) {
-            let _: UserPayload = try await sut.request(.userProfile)
+            let _: UserPayload = try await sut.request(.userSettings)
         }
 
         #expect(invalidationCalled.value == false)
@@ -190,7 +190,7 @@ struct APIClientClientKeyHeaderTests {
         )
 
         do {
-            let _: UserPayload = try await sut.request(.userProfile)
+            let _: UserPayload = try await sut.request(.userSettings)
             Issue.record("Expected the request to fail")
         } catch let error as APIError {
             guard case .unauthorized = error else {
@@ -272,7 +272,7 @@ struct APIClientClientKeyHeaderTests {
 
     private func expectNetworkError(from sut: APIClient) async {
         do {
-            let _: UserPayload = try await sut.request(.userProfile)
+            let _: UserPayload = try await sut.request(.userSettings)
             Issue.record("Expected the request to fail")
         } catch let error as APIError {
             guard case .networkError = error else {
@@ -296,7 +296,7 @@ struct APIClientClientKeyHeaderTests {
         let sut = makeSUT(token: authToken, clientKey: clientKey)
 
         do {
-            let _: UserPayload = try await sut.request(.userProfile)
+            let _: UserPayload = try await sut.request(.userSettings)
             Issue.record("Expected the success:false envelope to fail")
         } catch let error as APIError {
             #expect(error.requiresSavingsGoalPlanRefresh == false)

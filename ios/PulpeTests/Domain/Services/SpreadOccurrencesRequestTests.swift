@@ -39,6 +39,8 @@ struct SpreadOccurrencesRequestTests {
         #expect(june.name == "Impôts")
         #expect(june.amount == 80)
         #expect(june.kind == .expense)
+        #expect(june.consumed == 30)
+        #expect(june.transactionCount == 2)
         #expect(june.period == BudgetPeriod(month: 6, year: 2026))
     }
 
@@ -101,17 +103,18 @@ struct SpreadOccurrencesRequestTests {
             {
               "budgetLineId": "line-jun", "budgetId": "budget-jun",
               "month": 6, "year": 2026, "name": "Impôts", "amount": 80,
-              "kind": "expense", "checkedAt": null
+              "kind": "expense", "checkedAt": null, "consumed": 30, "transactionCount": 2
             },
             {
               "budgetLineId": "line-jul", "budgetId": "budget-jul",
               "month": 7, "year": 2026, "name": "Impôts", "amount": 93,
-              "kind": "expense", "checkedAt": "2026-07-02T00:00:00Z", "originalAmount": 100
+              "kind": "expense", "checkedAt": "2026-07-02T00:00:00Z", "originalAmount": 100,
+              "consumed": 0, "transactionCount": 0
             },
             {
               "budgetLineId": "line-aug", "budgetId": "budget-aug",
               "month": 8, "year": 2026, "name": "Impôts", "amount": 80,
-              "kind": "expense", "checkedAt": null
+              "kind": "expense", "checkedAt": null, "consumed": 0, "transactionCount": 0
             }
           ]
         }

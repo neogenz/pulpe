@@ -78,7 +78,8 @@ struct SavingsGoalServiceTests {
                     "realizedAmount": 800,
                     "remainingAmount": 3700,
                     "status": "partially_realized"
-                  }]
+                  }],
+                  "planOnly": []
                 }
                 """.utf8)
             )

@@ -368,7 +368,7 @@ private actor StubChangePinEncryption: PinEncryptionChangePin {
     func changePin(oldClientKeyHex: String, newClientKeyHex: String) async throws -> ChangePinResponse {
         changePinCallCount += 1
         if let error = changePinError { throw error }
-        return ChangePinResponse(keyCheck: "mock-key-check", recoveryKey: recoveryKeyValue)
+        return ChangePinResponse(recoveryKey: recoveryKeyValue)
     }
 }
 

@@ -6,7 +6,6 @@ import Testing
 struct APIClientRetryTests {
     private let baseURL = URL(string: "https://pulpe.test") ?? URL(fileURLWithPath: "/")
 
-    // `.tags` is a GET endpoint sent as POST: the decision must follow the method on the wire.
     @Test(arguments: [URLError.Code.timedOut, .networkConnectionLost, .dataLengthExceedsMaximum])
     func request_postFailsAfterReachingServer_isSentOnceAndSurfacesNetworkError(code: URLError.Code) async {
         let attempts = AttemptCounter()
@@ -31,7 +30,7 @@ struct APIClientRetryTests {
         defer { InterceptingURLProtocol.requestHandler = nil }
 
         await expectNetworkError(.networkConnectionLost) {
-            try await makeSUT().requestVoid(.feedback, body: ["message": "Une idée"])
+            try await makeSUT().requestVoid(.feedback, body: ["message": "Une idée"], method: .post)
         }
         #expect(attempts.value == 1)
     }
@@ -59,7 +58,7 @@ struct APIClientRetryTests {
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let payload: Payload = try await makeSUT().request(.userProfile)
+        let payload: Payload = try await makeSUT().request(.userSettings)
 
         #expect(payload.id == "user-1")
         #expect(attempts.value == 2)

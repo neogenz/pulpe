@@ -35,16 +35,6 @@ actor TransactionService: TransactionServicing {
 
     // MARK: - CRUD Operations
 
-    /// Get all transactions for a budget
-    func getTransactions(budgetId: String) async throws -> [Transaction] {
-        try await apiClient.request(.transactionsByBudget(budgetId: budgetId), method: .get)
-    }
-
-    /// Get a specific transaction
-    func getTransaction(id: String) async throws -> Transaction {
-        try await apiClient.request(.transaction(id: id), method: .get)
-    }
-
     /// Whether the account has recorded at least one transaction, in any budget (PUL-306)
     func hasAnyTransaction() async throws -> Bool {
         let response: TransactionExistsResponse = try await apiClient.request(.transactionsExists, method: .get)
@@ -95,17 +85,5 @@ actor TransactionService: TransactionServicing {
     /// `targetBudgetId` fields are ignored by `Codable`.
     func postpone(id: String) async throws -> Transaction {
         try await apiClient.request(.transactionPostpone(id: id), method: .post)
-    }
-
-    // MARK: - Queries
-
-    /// Get transactions allocated to a specific budget line
-    func getAllocatedTransactions(budgetLineId: String, transactions: [Transaction]) -> [Transaction] {
-        transactions.filter { $0.budgetLineId == budgetLineId }
-    }
-
-    /// Get free (unallocated) transactions
-    func getFreeTransactions(_ transactions: [Transaction]) -> [Transaction] {
-        transactions.filter { $0.budgetLineId == nil }
     }
 }
