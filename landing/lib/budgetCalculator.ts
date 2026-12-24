@@ -1,7 +1,5 @@
 import type { LandingCurrency } from "./amount";
 
-export type LineKind = "expense" | "saving";
-
 export type FixedField =
   | "income"
   | "rent"
@@ -14,7 +12,6 @@ export type FixedField =
 export interface BudgetLine {
   id: string;
   label: string;
-  kind: LineKind;
   amount: number;
 }
 
@@ -45,22 +42,19 @@ export const CALCULATOR_CHIPS = [
     id: "groceries",
     label: "Courses / alimentation",
     amount: 600,
-    kind: "expense",
   },
   {
     id: "restaurants",
     label: "Restaurants & sorties",
     amount: 150,
-    kind: "expense",
   },
   {
     id: "leisure",
     label: "Loisirs & sport",
     amount: 100,
-    kind: "expense",
   },
-  { id: "saving", label: "Épargne", amount: 500, kind: "saving" },
-  { id: "pillar3", label: "3ème pilier", amount: 587, kind: "saving" },
+  { id: "saving", label: "Épargne", amount: 500 },
+  { id: "pillar3", label: "3ème pilier", amount: 587 },
 ] as const;
 
 export type CalculatorChip = (typeof CALCULATOR_CHIPS)[number];
@@ -127,7 +121,6 @@ export function toggleChip(
       {
         id: chip.id,
         label: chipLabel(chip, currency),
-        kind: chip.kind,
         amount: chip.amount,
       },
     ],

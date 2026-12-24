@@ -8,6 +8,7 @@ import { type Dictionary, getDictionary } from "@/content/dictionary";
 import { angularUrl, CONTACT_EMAIL, GITHUB_URL } from "@/lib/config";
 import type { Locale } from "@/lib/i18n";
 import { ASSISTANT_ROUTE, GUIDE_ROUTE, localizedPath } from "@/lib/routes";
+import { faqPage, JsonLd } from "@/components/JsonLd";
 
 const linkClass =
   "rounded-sm font-medium text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary";
@@ -97,25 +98,17 @@ export async function Support({ locale }: { locale: Locale }) {
 
   const faqJsonLd = {
     "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: faqs.map((faq) => ({
-      "@type": "Question",
-      name: faq.question,
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: faq.plainAnswer,
-      },
-    })),
+    ...faqPage(
+      faqs.map(({ question, plainAnswer }) => ({
+        question,
+        answer: plainAnswer,
+      })),
+    ),
   };
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(faqJsonLd).replace(/</g, "\\u003c"),
-        }}
-      />
+      <JsonLd data={faqJsonLd} />
 
       <PageShell locale={locale} route="/support">
         <section className="hero-mesh relative overflow-hidden pb-10 pt-[9rem] md:pb-16 md:pt-[10rem]">

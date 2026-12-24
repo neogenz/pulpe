@@ -9,6 +9,7 @@ import { socialPreviewImage } from "@/lib/metadata";
 import { ABOUT_ROUTE, localizedPath, SITE_URL } from "@/lib/routes";
 import { GUIDE_CHROMES, type GuideLocale } from "./chrome";
 import { type Article, type Guide, guidePath } from "./guides";
+import { faqPage, JsonLd } from "@/components/JsonLd";
 
 interface ArticleLayoutProps {
   guide: Guide;
@@ -70,30 +71,13 @@ export async function ArticleLayout({
           name: "Pulpe",
         },
       },
-      ...(faq && faq.length > 0
-        ? [
-            {
-              "@type": "FAQPage",
-              "@id": `${articleUrl}#faq`,
-              mainEntity: faq.map((entry) => ({
-                "@type": "Question",
-                name: entry.question,
-                acceptedAnswer: { "@type": "Answer", text: entry.answer },
-              })),
-            },
-          ]
-        : []),
+      ...(faq && faq.length > 0 ? [faqPage(faq, `${articleUrl}#faq`)] : []),
     ],
   };
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
-        }}
-      />
+      <JsonLd data={jsonLd} />
 
       <PageShell
         locale={locale}

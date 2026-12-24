@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Poppins } from "next/font/google";
 import { PostHogProvider } from "./PostHogProvider";
+import { JsonLd } from "@/components/JsonLd";
 import {
   DESKTOP_BREAKPOINT_PX,
   CONTACT_EMAIL,
@@ -185,12 +186,7 @@ export function RootDocument({
       <head>
         <link rel="describedby" href="/llms.txt" />
         <script dangerouslySetInnerHTML={{ __html: headerScript }} />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
-          }}
-        />
+        <JsonLd data={jsonLd} />
       </head>
       <body className="font-sans antialiased">
         {/* Rendered by the document and never recreated by client navigation,
