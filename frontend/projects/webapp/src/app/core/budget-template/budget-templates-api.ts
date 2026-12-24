@@ -3,14 +3,10 @@ import { type Observable } from 'rxjs';
 import {
   type BudgetTemplateCreate,
   budgetTemplateCreateSchema,
-  type BudgetTemplateCreateFromOnboarding,
-  budgetTemplateCreateFromOnboardingSchema,
   type BudgetTemplateCreateResponse,
   type BudgetTemplateListResponse,
   type BudgetTemplateResponse,
   type BudgetTemplateDeleteResponse,
-  type BudgetTemplateUpdate,
-  budgetTemplateUpdateSchema,
   type TemplateLinesResponse,
   type TemplateLinesBulkOperations,
   templateLinesBulkOperationsSchema,
@@ -52,29 +48,6 @@ export class BudgetTemplatesApi {
       template,
       budgetTemplateCreateResponseSchema,
       budgetTemplateCreateSchema,
-    );
-  }
-
-  createFromOnboarding$(
-    onboardingData: BudgetTemplateCreateFromOnboarding,
-  ): Observable<BudgetTemplateCreateResponse> {
-    return this.#api.post$(
-      '/budget-templates/from-onboarding',
-      onboardingData,
-      budgetTemplateCreateResponseSchema,
-      budgetTemplateCreateFromOnboardingSchema,
-    );
-  }
-
-  update$(
-    id: string,
-    updates: BudgetTemplateUpdate,
-  ): Observable<BudgetTemplateResponse> {
-    return this.#api.patch$(
-      `/budget-templates/${id}`,
-      updates,
-      budgetTemplateResponseSchema,
-      budgetTemplateUpdateSchema,
     );
   }
 

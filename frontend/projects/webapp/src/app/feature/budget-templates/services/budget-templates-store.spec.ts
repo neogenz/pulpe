@@ -37,7 +37,6 @@ describe('BudgetTemplatesStore', () => {
         .fn()
         .mockReturnValue(of({ data: mockTemplates, success: true })),
       create$: vi.fn(),
-      update$: vi.fn(),
       delete$: vi.fn(),
       checkUsage$: vi.fn(),
     };
@@ -180,7 +179,6 @@ describe('BudgetTemplatesStore', () => {
 
       await store.addTemplate(newTemplate);
 
-      expect(mockApi.update$).not.toHaveBeenCalled();
       expect(mockApi.create$).toHaveBeenCalledWith(newTemplate);
     });
 
@@ -209,7 +207,6 @@ describe('BudgetTemplatesStore', () => {
 
       await store.addTemplate(newTemplate);
 
-      expect(mockApi.update$).not.toHaveBeenCalled();
       expect(mockApi.create$).toHaveBeenCalledWith(newTemplate);
     });
 
