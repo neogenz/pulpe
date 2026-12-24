@@ -1,5 +1,6 @@
 import { LOCALE_ID, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { submit } from '@angular/forms/signals';
 import { By } from '@angular/platform-browser';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
@@ -140,12 +141,12 @@ describe('Login', () => {
     it('should navigate to dashboard on successful sign in', async () => {
       mockAuthCredentials.signInWithEmail.mockResolvedValue({ success: true });
 
-      component['loginForm'].patchValue({
+      component['loginForm']().value.set({
         email: 'test@example.com',
         password: 'password123',
       });
 
-      await component['signIn']();
+      await submit(component['loginForm']);
 
       expect(navigateSpy).toHaveBeenCalledWith('/dashboard');
     });
@@ -156,12 +157,12 @@ describe('Login', () => {
         error: 'Email ou mot de passe incorrect',
       });
 
-      component['loginForm'].patchValue({
+      component['loginForm']().value.set({
         email: 'test@example.com',
         password: 'password123',
       });
 
-      await component['signIn']();
+      await submit(component['loginForm']);
 
       expect(component['errorMessage']()).toBe(
         'Email ou mot de passe incorrect',
@@ -169,7 +170,7 @@ describe('Login', () => {
     });
 
     it('should set error message when form is invalid', async () => {
-      await component['signIn']();
+      await submit(component['loginForm']);
 
       expect(component['errorMessage']()).toBe(
         'Quelques champs à vérifier avant de continuer',
@@ -205,11 +206,11 @@ describe('Login', () => {
     async function signInWith(queryParams: Record<string, string>) {
       await setupComponent(queryParams);
       mockAuthCredentials.signInWithEmail.mockResolvedValue({ success: true });
-      component['loginForm'].patchValue({
+      component['loginForm']().value.set({
         email: 'test@example.com',
         password: 'password123',
       });
-      await component['signIn']();
+      await submit(component['loginForm']);
     }
 
     it('should return to the page the guard interrupted', async () => {

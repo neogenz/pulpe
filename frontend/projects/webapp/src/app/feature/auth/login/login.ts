@@ -9,7 +9,14 @@ import {
   type ElementRef,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
+import {
+  email,
+  form,
+  FormField,
+  FormRoot,
+  minLength,
+  required,
+} from '@angular/forms/signals';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
@@ -26,6 +33,7 @@ import {
 import { OAuthProviderButton } from '@app/pattern/oauth-provider';
 import { ROUTES } from '@core/routing/routes-constants';
 import { Logger } from '@core/logging/logger';
+import { touchedFieldErrors } from '@core/validators';
 import { EntryHeader } from '@ui/entry-header';
 import { ErrorAlert } from '@ui/error-alert';
 import { LoadingButton } from '@ui/loading-button';
@@ -34,7 +42,8 @@ import { LoadingButton } from '@ui/loading-button';
   selector: 'pulpe-login',
 
   imports: [
-    ReactiveFormsModule,
+    FormField,
+    FormRoot,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
@@ -91,35 +100,23 @@ import { LoadingButton } from '@ui/loading-button';
         <mat-divider class="flex-1" />
       </div>
 
-      <form
-        [formGroup]="loginForm"
-        (ngSubmit)="signIn()"
-        class="space-y-4"
-        data-testid="login-form"
-      >
+      <form [formRoot]="loginForm" class="space-y-4" data-testid="login-form">
         <mat-form-field appearance="outline" class="w-full">
           <mat-label>{{ 'form.emailLabel' | transloco }}</mat-label>
           <input
             #emailInput
             matInput
             type="email"
-            formControlName="email"
+            [formField]="loginForm.email"
             data-testid="email-input"
             (input)="clearMessages()"
             [placeholder]="'form.emailPlaceholder' | transloco"
-            [disabled]="isBusy()"
           />
           <mat-icon matPrefix>email</mat-icon>
-          @if (
-            loginForm.get('email')?.invalid && loginForm.get('email')?.touched
-          ) {
-            <mat-error>
-              @if (loginForm.get('email')?.hasError('required')) {
-                {{ 'form.emailRequired' | transloco }}
-              } @else if (loginForm.get('email')?.hasError('email')) {
-                {{ 'form.emailInvalid' | transloco }}
-              }
-            </mat-error>
+          @if (emailErrors().required) {
+            <mat-error>{{ 'form.emailRequired' | transloco }}</mat-error>
+          } @else if (emailErrors().email) {
+            <mat-error>{{ 'form.emailInvalid' | transloco }}</mat-error>
           }
         </mat-form-field>
 
@@ -128,11 +125,10 @@ import { LoadingButton } from '@ui/loading-button';
           <input
             matInput
             [type]="isPasswordHidden() ? 'password' : 'text'"
-            formControlName="password"
+            [formField]="loginForm.password"
             data-testid="password-input"
             (input)="clearMessages()"
             [placeholder]="'form.passwordPlaceholder' | transloco"
-            [disabled]="isBusy()"
           />
           <mat-icon matPrefix>lock</mat-icon>
           <button
@@ -147,17 +143,10 @@ import { LoadingButton } from '@ui/loading-button';
               isPasswordHidden() ? 'visibility_off' : 'visibility'
             }}</mat-icon>
           </button>
-          @if (
-            loginForm.get('password')?.invalid &&
-            loginForm.get('password')?.touched
-          ) {
-            <mat-error>
-              @if (loginForm.get('password')?.hasError('required')) {
-                {{ 'form.passwordRequired' | transloco }}
-              } @else if (loginForm.get('password')?.hasError('minlength')) {
-                {{ 'form.passwordMinLength' | transloco }}
-              }
-            </mat-error>
+          @if (passwordErrors().required) {
+            <mat-error>{{ 'form.passwordRequired' | transloco }}</mat-error>
+          } @else if (passwordErrors().minLength) {
+            <mat-error>{{ 'form.passwordMinLength' | transloco }}</mat-error>
           }
         </mat-form-field>
 
@@ -174,7 +163,7 @@ import { LoadingButton } from '@ui/loading-button';
         <pulpe-error-alert [message]="errorMessage()" />
 
         <pulpe-loading-button
-          [loading]="isSubmitting()"
+          [loading]="loginForm().submitting()"
           [disabled]="isBusy()"
           [loadingText]="'auth.login.submitting' | transloco"
           icon="login"
@@ -200,7 +189,6 @@ import { LoadingButton } from '@ui/loading-button';
 })
 export default class Login {
   readonly #authCredentials = inject(AuthCredentialsService);
-  readonly #formBuilder = inject(FormBuilder);
   readonly #locale = inject(LOCALE_ID);
   readonly #router = inject(Router);
   readonly #route = inject(ActivatedRoute);
@@ -209,14 +197,13 @@ export default class Login {
 
   protected readonly ROUTES = ROUTES;
   protected readonly isPasswordHidden = signal(true);
-  protected readonly isSubmitting = signal(false);
   protected readonly isOAuthLoading = signal(false);
   protected readonly errorMessage = signal('');
-  // Disables inputs + submit when EITHER email submit or Google OAuth is in
+  // Disables submit when EITHER email submit or Google OAuth is in
   // flight — prevents double-submit without freezing the form just because
   // Google redirect is briefly loading.
   protected readonly isBusy = computed(
-    () => this.isSubmitting() || this.isOAuthLoading(),
+    () => this.loginForm().submitting() || this.isOAuthLoading(),
   );
 
   private readonly emailInput =
@@ -248,13 +235,32 @@ export default class Login {
     });
   }
 
-  protected readonly loginForm = this.#formBuilder.nonNullable.group({
-    email: ['', [Validators.required, Validators.email]],
-    password: [
-      '',
-      [Validators.required, Validators.minLength(PASSWORD_MIN_LENGTH)],
-    ],
-  });
+  protected readonly loginForm = form(
+    signal({ email: '', password: '' }),
+    (path) => {
+      required(path.email);
+      email(path.email);
+      required(path.password);
+      minLength(path.password, PASSWORD_MIN_LENGTH);
+    },
+    {
+      submission: {
+        action: () => this.#signIn(),
+        onInvalid: () =>
+          this.errorMessage.set(this.#transloco.translate('common.formErrors')),
+      },
+    },
+  );
+  protected readonly emailErrors = touchedFieldErrors(
+    () => this.loginForm.email,
+    'required',
+    'email',
+  );
+  protected readonly passwordErrors = touchedFieldErrors(
+    () => this.loginForm.password,
+    'required',
+    'minLength',
+  );
 
   protected togglePasswordVisibility(): void {
     this.isPasswordHidden.set(!this.isPasswordHidden());
@@ -276,17 +282,10 @@ export default class Login {
       : `/${ROUTES.DASHBOARD}`;
   }
 
-  protected async signIn(): Promise<void> {
-    if (!this.loginForm.valid) {
-      this.loginForm.markAllAsTouched();
-      this.errorMessage.set(this.#transloco.translate('common.formErrors'));
-      return;
-    }
-
-    this.isSubmitting.set(true);
+  async #signIn(): Promise<void> {
     this.clearMessages();
 
-    const { email, password } = this.loginForm.getRawValue();
+    const { email, password } = this.loginForm().value();
 
     try {
       const result = await this.#authCredentials.signInWithEmail(
@@ -306,8 +305,6 @@ export default class Login {
       this.errorMessage.set(
         this.#transloco.translate('common.somethingWentWrong'),
       );
-    } finally {
-      this.isSubmitting.set(false);
     }
   }
 }
