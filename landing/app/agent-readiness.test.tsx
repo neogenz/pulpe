@@ -1,3 +1,4 @@
+import { GITHUB_URL, IOS_APP_URL } from "../lib/config";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it, mock } from "node:test";
@@ -370,5 +371,9 @@ describe("trust anchors", () => {
     });
     assert.equal("telephone" in organization, false);
     assert.equal("streetAddress" in organization.address, false);
+    const app = graph.find((node) => node["@type"] === "SoftwareApplication");
+    assert.ok(app);
+    assert.deepEqual(app.countriesSupported, ["FR", "CH"]);
+    assert.deepEqual(app.sameAs, [GITHUB_URL, IOS_APP_URL]);
   });
 });

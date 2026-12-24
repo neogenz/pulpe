@@ -64,7 +64,7 @@ const pages = await renderEveryPage();
 
 describe("every landing page", () => {
   it("renders every page of the sitemap", () => {
-    assert.ok(pages.length >= sitemap().length, `${pages.length} pages`);
+    assert.equal(pages.length, sitemap().length);
   });
 
   it("lets the keyboard skip the header", () => {

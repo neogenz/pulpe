@@ -3,100 +3,69 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { releasesForLocale } from "@/components/pages/Changelog";
 
+type Changes = Record<string, { title: string; description: string }[]>;
+
 const releases = JSON.parse(
   readFileSync(new URL("./releases.json", import.meta.url), "utf8"),
-) as Array<Record<string, unknown>>;
+) as {
+  version: string;
+  changes: Changes;
+  translations?: Record<string, { changes: Changes }>;
+}[];
 
-const localeMarkers = {
-  en: "Readable entry with very large text",
-  de: "Erfassung mit sehr grosser Schrift lesbar",
-  it: "Inserimento leggibile con testo molto grande",
-} as const;
+const TRANSLATED = ["de", "en", "it"] as const;
 
 describe("localized release data", () => {
   it("keeps the complete history on the canonical French page", () => {
     assert.equal(releasesForLocale("fr").length, releases.length);
   });
 
-  for (const [locale, marker] of Object.entries(localeMarkers)) {
-    it(`renders only fully translated releases on the ${locale} page`, () => {
-      const localized = releasesForLocale(locale as keyof typeof localeMarkers);
-
+  for (const locale of TRANSLATED) {
+    it(`shows the translated releases, translated, on the ${locale} page`, () => {
       assert.deepEqual(
-        localized.map(({ version }) => version),
-        [
-          "0.67.0",
-          "0.66.0",
-          "0.65.0",
-          "0.64.1",
-          "0.64.0",
-          "0.63.0",
-          "0.62.1",
-          "0.61.0",
-          "0.60.0",
-          "0.59.0",
-          "0.58.0",
-          "0.57.0",
-          "0.56.0",
-          "0.54.1",
-          "0.54.0",
-          "0.53.0",
-          "0.52.0",
-          "0.51.0",
-          "0.50.0",
-          "0.49.0",
-          "0.48.0",
-          "0.47.0",
-          "0.46.0",
-          "0.45.1",
-          "0.45.0",
-          "0.44.0",
-        ],
-      );
-      const [latest] = localized;
-      assert.equal(
-        [
-          ...(latest?.changes.features ?? []),
-          ...(latest?.changes.fixes ?? []),
-        ][0]?.title,
-        marker,
+        releasesForLocale(locale).map(({ version, changes }) => ({
+          version,
+          changes,
+        })),
+        releases.flatMap(({ version, translations }) =>
+          translations?.[locale]
+            ? [{ version, changes: translations[locale].changes }]
+            : [],
+        ),
       );
     });
   }
 
-  it("keeps every localized category complete and structurally aligned", () => {
-    const latest = releases[0] as {
-      changes: Record<string, Array<{ title: string; description: string }>>;
-      translations: Record<
-        string,
-        {
-          changes: Record<
-            string,
-            Array<{ title: string; description: string }>
-          >;
-        }
-      >;
-    };
-
-    assert.deepEqual(Object.keys(latest.translations).sort(), [
-      "de",
-      "en",
-      "it",
-    ]);
-    for (const translation of Object.values(latest.translations)) {
+  it("translates every release since 0.44.0 into the three languages", () => {
+    const first = releases.findIndex(({ version }) => version === "0.44.0");
+    assert.ok(first >= 0, "0.44.0 is missing from releases.json");
+    for (const { version, translations } of releases.slice(0, first + 1)) {
       assert.deepEqual(
-        Object.keys(translation.changes).sort(),
-        Object.keys(latest.changes).sort(),
+        Object.keys(translations ?? {}).sort(),
+        TRANSLATED,
+        version,
       );
-      for (const category of Object.keys(latest.changes)) {
-        const items = translation.changes[category] ?? [];
-        assert.equal(items.length, latest.changes[category]?.length);
-        assert.ok(
-          items.every(
-            ({ title, description }) =>
-              title.trim().length > 0 && description.trim().length > 0,
-          ),
+    }
+  });
+
+  it("keeps every translated category complete and aligned with French", () => {
+    for (const { version, changes, translations } of releases) {
+      for (const translation of Object.values(translations ?? {})) {
+        assert.deepEqual(
+          Object.keys(translation.changes).sort(),
+          Object.keys(changes).sort(),
+          version,
         );
+        for (const [category, items] of Object.entries(translation.changes)) {
+          assert.equal(items.length, changes[category]?.length, version);
+          assert.ok(
+            items.every(
+              ({ title, description }) =>
+                title.trim().length > 0 && description.trim().length > 0,
+            ),
+            version,
+          );
+        }
       }
     }
   });

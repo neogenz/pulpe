@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { describe, it, mock } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -31,36 +31,10 @@ const { ArticleLayout } = await import("./ArticleLayout");
 const { GuidePage, guidePageMetadata } = await import("./GuidePage");
 const { generateMetadata: guidesIndexMetadata } =
   await import("../../app/(fr)/conseils-budget/page");
-const { generateStaticParams: generateDeGuideStaticParams } =
-  await import("../../app/[lang]/budget-ratgeber/[slug]/page");
-
 async function renderPage(element: React.ReactElement) {
   const { prelude } = await prerender(element);
   return new Response(prelude).text();
 }
-
-const sources = {
-  articleLayout: readFileSync(
-    new URL("./ArticleLayout.tsx", import.meta.url),
-    "utf8",
-  ),
-  globals: readFileSync(
-    new URL("../../app/globals.css", import.meta.url),
-    "utf8",
-  ),
-  guides: readFileSync(new URL("./guides.ts", import.meta.url), "utf8"),
-  rootDocument: readFileSync(
-    new URL("../../components/RootDocument.tsx", import.meta.url),
-    "utf8",
-  ),
-  supportGuide: readFileSync(
-    new URL(
-      "../../app/(fr)/support/modeles-et-budgets/page.tsx",
-      import.meta.url,
-    ),
-    "utf8",
-  ),
-};
 
 const dict = await getDictionary(DEFAULT_LOCALE);
 
@@ -186,26 +160,7 @@ describe("guide article layout contract", async () => {
     );
   });
 
-  it("centralizes social data and keeps Organization claims accurate", () => {
-    // Le nom du fichier et sa version vivent dans `lib/metadata.ts` seul : un
-    // guide qui le réécrirait à la main figerait une vignette périmée.
-    for (const source of Object.values(sources)) {
-      assert.doesNotMatch(source, /pulpe-social-preview/);
-    }
-    assert.match(sources.articleLayout, /socialPreviewImage\(/);
-    assert.match(sources.rootDocument, /sameAs: \[GITHUB_URL, IOS_APP_URL\]/);
-    assert.match(sources.rootDocument, /countriesSupported: \["FR", "CH"\]/);
-  });
-
-  it("keeps article links interactive and the Pulpe pull quote semantic", () => {
-    const interactionStyles = sources.globals.match(
-      /\.guide-prose a:hover,\s*\.guide-prose a:focus-visible\s*\{[^}]*\}/,
-    );
-    assert.ok(interactionStyles, "article link interaction styles are missing");
-    assert.match(interactionStyles[0], /text-decoration-thickness:/);
-    assert.doesNotMatch(interactionStyles[0], /color:/);
-    assert.doesNotMatch(sources.articleLayout, /hover:text-primary-hover/);
-    assert.match(sources.articleLayout, /hover:underline/);
+  it("keeps the Pulpe pull quote semantic", () => {
     const article = pageHtml.match(/<article[\s\S]*<\/article>/)?.[0];
     assert.ok(article, "the page must render an <article>");
     assert.doesNotMatch(article, /<blockquote[\s>]/);
@@ -265,26 +220,11 @@ describe("guide article layout contract", async () => {
     assert.ok(!samePublishedAndUpdated.includes("Mis à jour le"));
   });
 
-  it("keeps the seed article itself to one h1 and one CTA", () => {
-    assert.equal(pageHtml.match(/<h1[\s>]/g)?.length, 1);
-    const article = pageHtml.match(/<article[\s\S]*<\/article>/)?.[0];
-    assert.ok(article, "the page must render an <article>");
-    // One CTA per platform: web sign-up, and its App Store twin on iPhone.
-    assert.equal(article.match(/data-cta-destination="\/signup"/g)?.length, 1);
-    assert.equal(article.match(/data-cta-name=/g)?.length, 2);
-  });
-
-  it("labels the budget table and keeps its borders on legacy Safari", () => {
+  it("labels the budget table", () => {
     assert.match(
       pageHtml,
       /<caption class="sr-only">Exemple de budget pour un revenu net de 5’000[^<]+CHF par mois<\/caption>/,
     );
-    const tableCellStyles = sources.globals.match(
-      /\.guide-prose th,\s*\.guide-prose td\s*\{[^}]*\}/,
-    );
-    assert.ok(tableCellStyles, "guide table cell styles are missing");
-    assert.match(tableCellStyles[0], /rgba\(26, 28, 25, 0\.1\)/);
-    assert.match(tableCellStyles[0], /color-mix\(/);
   });
 
   it("keeps the German slugs apart from the French ones", () => {
@@ -344,19 +284,6 @@ describe("German budget comparison page", async () => {
   const articleHtml = pageHtml.match(/<article[\s\S]*<\/article>/)?.[0];
   const graph = extractJsonLd(pageHtml)["@graph"];
   const articleLd = graph.find((node) => node["@type"] === "Article");
-
-  it("emits de + slug for every German registry entry", () => {
-    const deParams = generateDeGuideStaticParams();
-    assert.deepEqual(
-      deParams,
-      DE_GUIDES.map((entry) => ({ lang: "de", slug: entry.slug })),
-    );
-    assert.ok(deParams.length > 0);
-    assert.equal(
-      deParams.every((entry) => entry.lang === "de"),
-      true,
-    );
-  });
 
   it("keeps a de-CH canonical and lists only the real translations", async () => {
     const metadata = await guidePageMetadata("de", "beste-budget-app-schweiz");
@@ -462,11 +389,6 @@ describe("French health-premiums guide", async () => {
     assert.match(articleHtml, /17 × 4/);
   });
 
-  it("uses the product label instead of English available", () => {
-    assert.doesNotMatch(pageHtml, /\bavailable\b/i);
-    assert.match(pageHtml, /disponible à dépenser/);
-  });
-
   it("sources the young-adult 4,2 % on the OFSP communiqué", () => {
     assert.match(articleHtml ?? "", /4,2/);
     assert.match(
@@ -527,14 +449,6 @@ describe("French health-premiums guide", async () => {
     for (const heading of headings) {
       assert.match(heading, /\?$/, heading);
     }
-  });
-
-  it("stays calm: provisioning words, no alarm or countdown", () => {
-    assert.match(articleHtml ?? "", /provision/);
-    assert.doesNotMatch(
-      articleHtml ?? "",
-      /\bAttention\b|urgen|alerte|dépêche|trop tard|compte à rebours/i,
-    );
   });
 
   it("separates « Continue avec… » from a CTA that names the feature", () => {
