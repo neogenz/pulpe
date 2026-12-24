@@ -34,8 +34,11 @@ export class Toasts {
     return this.#snackBar.open(message, label ?? undefined, config);
   }
 
-  /** In the error color. Takes a ready-made text, or what a catch block holds. */
-  error(error: unknown, options?: ToastOptions): void {
+  /**
+   * In the error color. Takes a ready-made text, or what a catch block holds.
+   * No `panelClass`: the error color replaces it, so `ph-no-capture` would be lost.
+   */
+  error(error: unknown, options?: ToastOptions & { panelClass?: never }): void {
     const message =
       typeof error === 'string'
         ? error

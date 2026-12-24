@@ -145,7 +145,6 @@ export class AccountPickerField {
   readonly hintKey = input<string | null>(null);
   readonly valueChanged = output<string | null>();
 
-  // The resource is only created with the flag on: nothing to fetch otherwise.
   readonly #netWorth = injectNetWorthResource();
 
   protected readonly selectedName = computed(
