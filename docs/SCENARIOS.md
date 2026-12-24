@@ -825,6 +825,7 @@ OnboardingFlow (7 étapes) :
   4. IncomeStep        → Revenus
   5. ChargesStep       → Dépenses
   6. SavingsStep       → Épargne
+     PIN + clé de récupération (12.2), par-dessus l'aperçu
   7. BudgetPreviewStep → Aperçu du budget généré
 ```
 Avec Apple ou Google, l'inscription est sautée, et le prénom aussi quand le fournisseur le donne.
@@ -833,16 +834,16 @@ Avec Apple ou Google, l'inscription est sautée, et le prénom aussi quand le fo
 1. `AuthService.signup()` → Supabase crée le compte
 2. Tokens sauvegardés dans le Keychain régulier
 3. `completeOnboarding()` (dernière étape) → sauvegarde `last_used_email` + `hasReturningUser = true`
-4. `PostAuthResolver.resolve()` → `.needsPinSetup`
+4. `PostAuthResolver.resolve()` → `.authenticated` → création du budget, entrée directe dans l'app
 
 **Critères** :
 - L'inscription crée immédiatement une session (pas d'email de confirmation)
 - `last_used_email` est persisté dans le Keychain (survit à la désinstallation, sert d'indicateur "returning user")
-- L'utilisateur est redirigé vers le setup du code PIN (12.2)
+- Le code PIN est demandé avant l'aperçu du budget (12.2), et la fin de l'onboarding entre directement dans l'app
 
 ### 12.2 Configuration du code PIN et création du budget
 
-**Workflow** : Après inscription (12.1) > PinSetupView > Saisir un code PIN (4 chiffres) > Sauvegarder la recovery key > Arriver sur le dashboard
+**Workflow** : Onboarding (12.1), après l'épargne > PinSetupView > Saisir un code PIN (4 chiffres) > Sauvegarder la recovery key > Voir l'aperçu du budget > Arriver sur le dashboard
 
 **Détail technique** :
 1. PinSetupView → l'utilisateur crée son PIN (4 chiffres)
@@ -851,15 +852,15 @@ Avec Apple ou Google, l'inscription est sautée, et le prénom aussi quand le fo
 4. Validation de la clé avec le serveur (endpoint key_check)
 5. Stockage de la clé client dans le Keychain régulier + cache mémoire
 6. Génération de la recovery key (52 caractères) → l'utilisateur doit la sauvegarder
-7. Si onboarding : création du template + budget du mois courant depuis les données d'onboarding
-8. `transitionToAuthenticated()`
+7. Retour à l'aperçu du budget
+8. Dernière étape de l'onboarding : création du template + budget du mois courant, puis entrée dans l'app
 
 **Critères** :
 - Le PIN n'est jamais stocké, seule la clé dérivée est conservée
 - La recovery key doit être sauvegardée avant de continuer
 - Le template "Mois standard" et le budget du mois courant sont créés
 - Si la création du budget échoue, un toast d'erreur est affiché
-- L'alerte Face ID est proposée après le setup réussi (12.3)
+- L'alerte Face ID est proposée à l'entrée dans l'app (12.3)
 
 ### 12.3 Activation de Face ID après le setup du PIN
 
