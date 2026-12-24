@@ -45,4 +45,4 @@ heure. `vercel.json` déploie ce projet séparément et
 redirige `/app/*` vers `https://app.pulpe.app`.
 
 Voir [DESIGN.md](DESIGN.md) pour les règles visuelles et
-[VERCEL_ROUTING.md](../docs/VERCEL_ROUTING.md) pour la topologie de déploiement.
+[DEPLOYMENT.md](../docs/DEPLOYMENT.md) pour la topologie de déploiement.

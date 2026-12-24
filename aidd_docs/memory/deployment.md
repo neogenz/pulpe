@@ -15,7 +15,6 @@
 - Canonical operations and cutover settings: `docs/DEPLOYMENT.md#release-process`; canonical version/notes approval: `.claude/skills/release/SKILL.md`.
 - Native GitHub auto-merge applies only to the explicitly approved release PR. One main-push run sequences staging → reusable production → reusable finalization → optional iOS submission. Exact source, notes, deployments and terminal remote objects remain verified.
 - No lock branch, custom auto-merger or automatic recovery. Stop on main drift, partial production advance, existing automatic iOS build/version or ambiguous submission. Internal TestFlight is a separate dispatch.
-- Auto-merge enablement and production reviewer removal require a separately approved one-time settings change; repository YAML alone cannot enact them.
 
 ## Monitoring
 

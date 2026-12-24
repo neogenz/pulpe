@@ -72,8 +72,8 @@ and do not let a failed rerun hide an earlier immutable successful attempt.
 - Vercel: inspect the deployment attached to `landing/` or `frontend/` and its build logs.
 - Railway: inspect the deployment logs and `/health` before redeploying.
 - PostHog: verify release and sourcemap status using [MONITORING.md](MONITORING.md).
-- Routing/CSP: compare the deployed headers with [VERCEL_ROUTING.md](VERCEL_ROUTING.md) and
-  [CSP.md](CSP.md).
+- Routing/CSP: compare the deployed headers with [vercel.json](../vercel.json),
+  [landing/vercel.json](../landing/vercel.json) and [CSP.md](CSP.md).
 
 Rollback application code through the provider's deployment history. Database rollback is
 not automated; follow [DEPLOYMENT.md](DEPLOYMENT.md) and prefer a forward migration.

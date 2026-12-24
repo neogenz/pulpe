@@ -8,9 +8,8 @@ vivent dans `aidd_docs/tasks/`.
 
 - [PRODUCT.md](../PRODUCT.md) — stratégie, public et principes produit.
 - [DESIGN.md](../DESIGN.md) — règles visuelles communes.
-- [Design web](../frontend/DESIGN.md), [iOS](../ios/DESIGN.md) et
-  [landing](../landing/DESIGN.md) — extensions par plateforme.
-- [Principes UX/UI](ux-ui-principles.md) — recherche et heuristiques de conception.
+- [Design web](../frontend/DESIGN.md), [iOS](../ios/DESIGN.md),
+  [Android](../android/DESIGN.md) et [landing](../landing/DESIGN.md) — extensions par plateforme.
 
 ## Métier
 
@@ -27,7 +26,7 @@ vivent dans `aidd_docs/tasks/`.
   [ADRs](adr/README.md).
 - [Base de données](../backend-nest/docs/DATABASE.md).
 - [Logging backend](../backend-nest/docs/LOGGING.md).
-- [Cache SWR Angular](angular-cache-swr-pattern.md).
+- [Cache SWR Angular](../.claude/rules/03-frameworks-and-libraries/angular-cache-swr.md).
 - [Machine d'état d'authentification iOS](../ios/docs/auth-state-machine.md) et
   [guide d'extension](../ios/docs/auth-flow-extension-guide.md).
 
@@ -38,10 +37,8 @@ vivent dans `aidd_docs/tasks/`.
 - [CI](CI.md) — jobs et gates GitHub Actions.
 - [Déploiement](DEPLOYMENT.md) — preview, production et migrations.
 - [Troubleshooting](TROUBLESHOOTING.md).
-- [Routing Vercel](VERCEL_ROUTING.md).
 - [Configuration frontend](FRONTEND_CONFIG.md).
-- [Monitoring](MONITORING.md), [releases PostHog](POSTHOG_RELEASES.md) et
-  [upload des sourcemaps](../frontend/docs/sourcemaps-upload.md).
+- [Monitoring](MONITORING.md) — PostHog : collecte, releases et sourcemaps.
 - [Versioning produit](VERSIONING.md) et [versioning iOS](IOS_VERSIONING.md).
 
 ## Contexte agents

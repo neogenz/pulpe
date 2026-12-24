@@ -16,14 +16,6 @@ the only human release gate. Canonical CI then drives the native auto-merge, sta
 proof, migrations, `production` pointer advance, provider proofs, tag/Release and,
 when declared, strict App Store validation and review submission.
 
-## Prerequisites
-
-- Supabase account
-- Railway account (backend)
-- Vercel account (frontend + landing)
-- CLIs installed: `supabase`, `railway`, `vercel`
-- Domain `pulpe.app` (see [Custom domain](#custom-domain-pulpeapp))
-
 ## Architecture
 
 | Domain                        | Content        | Vercel Project   | Framework               |
@@ -32,19 +24,10 @@ when declared, strict App Store validation and review submission.
 | `app.pulpe.app`               | Angular webapp | `pulpe-frontend` | Angular                 |
 | `api.pulpe.app`               | Backend NestJS | Railway          | -                       |
 
-## Branch Model
+## Branches
 
-| Branch       | Role                                                                      | Environment                                     |
-| ------------ | ------------------------------------------------------------------------- | ----------------------------------------------- |
-| `main`       | **Default branch** — trunk + permanent staging. Feature branches PR here. | Staging (Vercel Preview, Railway `preview` env) |
-| `production` | **Production pointer** — advanced only by the release publish job.        | Production                                      |
-
-Day-to-day work branches off `main` and merges back via PR; every merge deploys
-staging. A release starts from the current `main` head, adds one version commit on
-`release/vX.Y.Z`, and merges it back into `main` through its preparation PR — that
-merge commit is the candidate. Publishing fast-forwards `production` onto it without
-another version change. Staging and production remain independent environments.
-Full contributor workflow: [../CONTRIBUTING.md](../CONTRIBUTING.md).
+`main` is permanent staging, `production` is the pointer that the release publish job
+advances. The branch model is in [../CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Initial Setup
 
@@ -53,7 +36,7 @@ Full contributor workflow: [../CONTRIBUTING.md](../CONTRIBUTING.md).
 #### Create project
 
 1. Go to https://supabase.com/dashboard
-2. **New Project** > `pulpe-production` > Region: `eu-central-1`
+2. **New Project** > `pulpe-production` > Region: `eu-central-2` (the region of the current production project)
 3. Get credentials from **Settings > API**: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
 
 #### Run migrations
@@ -103,34 +86,7 @@ by the protected release workflow described below.
 - Create locally with `supabase migration new [description]`. Never run `db push`
   against the linked production project outside the protected workflow.
 
-#### Pre-rollout data gates
-
-Run this aggregate-only query with read-only production access. It returns no
-identity or financial value:
-
-```sql
-WITH financial_users AS (
-  SELECT user_id FROM monthly_budget WHERE ending_balance IS NOT NULL
-  UNION SELECT mb.user_id FROM budget_line bl
-    JOIN monthly_budget mb ON mb.id = bl.budget_id
-    WHERE bl.amount IS NOT NULL OR bl.original_amount IS NOT NULL
-  UNION SELECT mb.user_id FROM transaction tx
-    JOIN monthly_budget mb ON mb.id = tx.budget_id
-    WHERE tx.amount IS NOT NULL OR tx.original_amount IS NOT NULL
-  UNION SELECT t.user_id FROM template_line tl
-    JOIN template t ON t.id = tl.template_id
-    WHERE tl.amount IS NOT NULL OR tl.original_amount IS NOT NULL
-  UNION SELECT user_id FROM savings_goal
-    WHERE target_amount IS NOT NULL OR initial_amount IS NOT NULL OR original_target_amount IS NOT NULL
-)
-SELECT
-  count(*) FILTER (WHERE k.user_id IS NULL OR k.key_check IS NULL) AS financial_users_without_key_check,
-  count(*) FILTER (WHERE k.user_id IS NOT NULL AND k.wrapped_dek IS NULL) AS vaults_without_wrapped_dek
-FROM financial_users f LEFT JOIN user_encryption_key k ON k.user_id = f.user_id;
-```
-
-`financial_users_without_key_check` must be zero before the strict backend rollout.
-Review `vaults_without_wrapped_dek` separately; never export the matching users.
+#### Maintenance window
 
 Railway `MAINTENANCE_MODE=true` freezes the API during a maintenance window: all
 non-exempt routes return `503 MAINTENANCE`, while `/health`, `/`,
@@ -149,27 +105,13 @@ Set `MAINTENANCE_MODE=false`, wait for Railway, then verify `maintenanceMode: fa
 and `/health`. Deletion claims live in server-owned `app_metadata`; the runtime has
 no fallback to client-writable `user_metadata`.
 
-For a strict vault rollout, publish the iOS client that creates a vault through
-`/encryption/setup-recovery` first and wait until it is downloadable from the App
-Store. Only then deploy an incompatible backend or raise `MIN_IOS_VERSION`; use the
-rollback procedure in [VERSIONING.md](./VERSIONING.md) if the gate was raised early.
-
 #### Export data (optional)
 
 ```bash
+cd backend-nest
 supabase link --project-ref [PROJECT_REF]
 supabase db dump -f supabase/[timestamp]_data.sql --data-only --use-copy --remote
 supabase unlink
-```
-
-#### Import data (optional)
-
-```bash
-psql "postgresql://postgres.uzsgvcwchwqcuwejjtdb:[PASSWORD]@aws-1-us-east-2.pooler.supabase.com:5432/postgres" \
-  --single-transaction \
-  --variable=ON_ERROR_STOP=1 \
-  --command 'SET session_replication_role = replica' \
-  --file ./supabase/data.sql
 ```
 
 ### Backend (Railway)
@@ -246,10 +188,21 @@ Environment variables:
 | `PUBLIC_POSTHOG_API_KEY`        | `phc_...`                  | PostHog project key (Pulpe Webapp, ID 87621)                                  |
 | `PUBLIC_POSTHOG_HOST`           | `/ph`                      | Reverse proxy (see landing/vercel.json)                                       |
 | `PUBLIC_POSTHOG_ENABLED`        | `true`                     | Enable analytics                                                              |
-| `POSTHOG_PERSONAL_API_KEY`      | `phx_...`                  | Release creation on deploy (see [POSTHOG_RELEASES.md](./POSTHOG_RELEASES.md)) |
+| `POSTHOG_PERSONAL_API_KEY`      | `phx_...`                  | Release creation on deploy (see [MONITORING.md](./MONITORING.md)) |
 | `POSTHOG_CLI_ENV_ID`            | `87621`                    | PostHog project ID (same as webapp)                                           |
 
 **Ignored Build Step**: `ignoreCommand` in [`landing/vercel.json`](../landing/vercel.json), same rule as the Angular app for `landing/` and the root build files.
+
+### PostHog proxy and identities
+
+Both Vercel projects proxy `/ph/*` to PostHog EU, to get past ad blockers
+([`vercel.json`](../vercel.json), [`landing/vercel.json`](../landing/vercel.json)).
+
+Les deux apps utilisent `cross_subdomain_cookie: false` et des
+`persistence_name` distincts. La landing et l'app authentifiée ne partagent donc
+ni `distinct_id`, ni appareil, ni session. Les anciens cookies partagés sont
+expirés avant l'initialisation du SDK. Les CTA conservent uniquement leurs
+paramètres UTM dans l'URL.
 
 ### Preview branches (Vercel)
 
@@ -357,18 +310,6 @@ borné au slug réel de l’équipe propriétaire, puis le consigner ici.
 - `https://pulpe.app`
 - `https://app.pulpe.app`
 
-#### Subdomain migration checklist
-
-- [ ] DNS: add CNAME `app` > `cname.vercel-dns.com`
-- [ ] Vercel: create `pulpe-landing` project, configure domains + env vars
-- [ ] Vercel: update `pulpe-frontend` project (domain `app.pulpe.app`, remove `pulpe.app`/`www.pulpe.app`)
-- [ ] Railway: `CORS_ORIGIN=https://app.pulpe.app`
-- [ ] Supabase: Site URL > `https://app.pulpe.app`, add redirect URLs
-- [ ] Google OAuth: add `https://app.pulpe.app` to authorized origins
-- [ ] Turnstile: add `app.pulpe.app`
-- [ ] PostHog: add `https://app.pulpe.app` to toolbar URLs
-- [ ] Test: landing on `pulpe.app`, app on `app.pulpe.app`, auth flow, Google OAuth, legal pages from iOS
-
 ### GitHub Actions Secrets
 
 > Production and signing credentials belong to their restricted GitHub Environments. Never expose them to PR jobs.
@@ -384,19 +325,17 @@ borné au slug réel de l’équipe propriétaire, puis le consigner ici.
 | `PULPE_RELEASE_APP_PRIVATE_KEY` | GitHub App private key   | Creates short-lived release tokens                         |
 | `RAILWAY_PRODUCTION_TOKEN`      | Railway project token    | Verifies the active production SHA                         |
 
-See [POSTHOG_RELEASES.md](./POSTHOG_RELEASES.md) for the full PostHog release architecture.
+See [MONITORING.md](./MONITORING.md) for what each release publishes to PostHog.
 
-### One-time automatic-release setup
+### Repository settings the release relies on
 
-This is an infrastructure change, not a release authorization. Merge its PR manually.
-Afterward, with explicit owner consent and no release running:
+Read back every changed repository, environment or ruleset setting before starting a release.
 
-- Enable the repository's native **Allow auto-merge** setting.
-- Keep `main` PR-only with required `✅ CI Success`, strict/up-to-date checks and no bypass.
-- The `production` environment has no required reviewer: the release approval replaces it. Keep its secrets and branch restrictions; the automatic caller runs on protected `main`.
-- Keep `ios-distribution` restricted to protected `main` for automatic release and internal TestFlight; no reviewer gate. Preserve temporary signing credentials and cleanup.
+- The repository's native **Allow auto-merge** setting is enabled.
+- `main` is PR-only with required `✅ CI Success`, strict/up-to-date checks and no bypass.
+- The `production` environment has no required reviewer: the release approval replaces it. Keep its secrets and branch restrictions (production secrets are limited to a branch); the automatic caller runs on protected `main`.
+- `ios-distribution` is restricted to protected `main` for automatic release and internal TestFlight; no reviewer gate. Preserve temporary signing credentials and cleanup.
 - The production GitHub App needs Contents write only, for fast-forward `production`, tags and releases. Native PR auto-merge uses the approving releaser's GitHub identity, not an App bypass.
-- Read back every changed repository/environment/ruleset setting before starting a release.
 
 ## Release Process
 
@@ -430,20 +369,5 @@ curl https://app.pulpe.app                       # Angular app accessible
 curl https://api.pulpe.app/health                # Backend API
 # PostHog sourcemaps > Vercel build logs: "PostHog source maps processing completed!"
 ```
-
-## Pre-Production Checklist
-
-- [ ] Supabase: project created + migrations applied
-- [ ] Railway: environment variables configured + backend deployed
-- [ ] Vercel (frontend): `PUBLIC_*` and PostHog variables configured
-- [ ] Vercel (landing): env vars configured (`NEXT_PUBLIC_ANGULAR_APP_URL`, etc.)
-- [ ] Custom domain configured (DNS, Vercel x2, Railway, Supabase)
-- [ ] E2E tests pass on staging
-- [ ] PostHog sourcemaps upload configured
-- [ ] Monitoring alerts configured
-- [ ] Documentation up to date
-- [ ] Recent database backup available
-
----
 
 **Production issue?** > [TROUBLESHOOTING.md](./TROUBLESHOOTING.md)
