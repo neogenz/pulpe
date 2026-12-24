@@ -71,7 +71,7 @@ export class CreateTemplateUseCase {
       await this.repo.resetDefaultTemplates(user.id, null);
     }
 
-    const template = await this.repo.createTemplateWithLines({
+    const created = await this.repo.createTemplateWithLines({
       userId: user.id,
       name: dto.name,
       description: dto.description,
@@ -79,18 +79,16 @@ export class CreateTemplateUseCase {
       lines: overriddenLines.map(toTemplateLineCreateInput),
     });
 
-    const lines = await this.repo.findLinesByTemplateId(template.id);
-
     this.logger.info(
       {
         operation: 'create',
         userId: user.id,
-        entityId: template.id,
+        entityId: created.template.id,
         duration: Date.now() - startTime,
       },
       'Template created successfully',
     );
 
-    return { template, lines };
+    return created;
   }
 }

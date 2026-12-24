@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
+import { BusinessException } from '@common/exceptions/business.exception';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
   type BudgetPeriod,
@@ -27,14 +28,21 @@ import { BudgetTemplateInvariants } from '../domain/budget-template.invariants';
 import {
   toTemplateLineCreateInput,
   type BulkTemplateLineOperationsResult,
+  type TemplateLine,
   type TemplateLineRpcUpdate,
 } from '../domain/budget-template.entity';
 
-const EMPTY_PROPAGATION_SUMMARY: TemplateLinesPropagationSummary = {
-  mode: 'propagate',
-  affectedBudgetIds: [],
-  affectedBudgetsCount: 0,
-};
+type StoredLines = ReadonlyMap<string, TemplateLine>;
+
+/** An id sent twice is refused like an unknown one. */
+function assertLinesExist(ids: string[], storedLines: StoredLines): void {
+  if (
+    new Set(ids).size !== ids.length ||
+    !ids.every((id) => storedLines.has(id))
+  ) {
+    throw new BusinessException(ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND);
+  }
+}
 
 @Injectable()
 export class BulkTemplateLineOperationsUseCase {
@@ -66,20 +74,22 @@ export class BulkTemplateLineOperationsUseCase {
       BudgetTemplateInvariants.validateLine(line),
     );
 
-    if (deleteIds.length) {
-      await this.repo.validateLinesExist(templateId, deleteIds);
-    }
+    const storedLines: StoredLines = new Map(
+      deleteIds.length || rawUpdates.length
+        ? (await this.repo.findLinesByTemplateId(templateId)).map(
+            (line) => [line.id, line] as const,
+          )
+        : [],
+    );
+    assertLinesExist(deleteIds, storedLines);
+    assertLinesExist(
+      rawUpdates.map((line) => line.id),
+      storedLines,
+    );
 
-    if (rawUpdates.length) {
-      await this.repo.validateLinesExist(
-        templateId,
-        rawUpdates.map((line) => line.id),
-      );
-    }
+    await this.assertAccountChoices(rawUpdates, rawCreates, storedLines);
 
-    await this.assertAccountChoices(templateId, rawUpdates, rawCreates);
-
-    let updatedLines = await this.toRpcUpdates(rawUpdates);
+    let updatedLines = await this.toRpcUpdates(rawUpdates, storedLines);
     let createdLines = await this.toRpcCreates(rawCreates);
 
     const propagationBudgets = dto.propagateToBudgets
@@ -112,10 +122,11 @@ export class BulkTemplateLineOperationsUseCase {
         })
       : { affectedBudgetIds: [], updatedLines: [], createdLines: [] };
 
-    const propagationSummary = this.buildPropagationSummary(
-      dto.propagateToBudgets,
-      repoResult.affectedBudgetIds,
-    );
+    const propagationSummary: TemplateLinesPropagationSummary = {
+      mode: dto.propagateToBudgets ? 'propagate' : 'template-only',
+      affectedBudgetIds: repoResult.affectedBudgetIds,
+      affectedBudgetsCount: repoResult.affectedBudgetIds.length,
+    };
 
     await recalculateAfterCommit(
       this.budgetRecalculation,
@@ -204,11 +215,11 @@ export class BulkTemplateLineOperationsUseCase {
     };
   }
 
-  /** Only a choice set or changed is checked; the accounts and the stored lines are read at most once. */
+  /** Only a choice set or changed is checked; the accounts are read at most once. */
   private async assertAccountChoices(
-    templateId: string,
     updates: NonNullable<TemplateLinesBulkOperations['update']>,
     creates: NonNullable<TemplateLinesBulkOperations['create']>,
+    storedLines: StoredLines,
   ): Promise<void> {
     const setsAPair = (line: {
       accountId?: string | null;
@@ -239,16 +250,8 @@ export class BulkTemplateLineOperationsUseCase {
         context,
       );
     }
-    if (!updates.length) return;
-    const storedById = new Map(
-      (await this.repo.findLinesByTemplateId(templateId)).map((line) => [
-        line.id,
-        line,
-      ]),
-    );
     for (const line of updates) {
-      const stored = storedById.get(line.id);
-      if (!stored) continue;
+      const stored = storedLines.get(line.id)!;
       await assertAccountChoice(
         loadAccounts,
         line.accountId,
@@ -272,46 +275,21 @@ export class BulkTemplateLineOperationsUseCase {
     }
   }
 
-  private async toRpcUpdates(
+  private toRpcUpdates(
     updates: TemplateLinesBulkOperations['update'],
+    storedLines: StoredLines,
   ): Promise<TemplateLineRpcUpdate[]> {
-    if (!updates?.length) return [];
-
-    const currentKindByLineId =
-      await this.fetchCurrentKindsForLinkUpdates(updates);
-
     return Promise.all(
-      updates.map(async (line) => {
-        const { id, ...rest } = line;
+      updates.map(async ({ id, ...rest }) => {
         const overridden =
           await this.currencyService.overrideExchangeRate(rest);
         return {
           id,
           ...overridden,
-          ...linkPatchForKind(overridden, currentKindByLineId.get(id)),
+          ...linkPatchForKind(overridden, storedLines.get(id)?.kind),
         };
       }),
     );
-  }
-
-  private async fetchCurrentKindsForLinkUpdates(
-    updates: NonNullable<TemplateLinesBulkOperations['update']>,
-  ): Promise<Map<string, TemplateLineRpcUpdate['kind']>> {
-    // The current kind only gates SETTING a goal link — an explicit untag
-    // (savingsGoalId: null) clears it whatever the kind, no fetch needed. It
-    // also tells a kind change (which clears the asset) from a repeated kind.
-    const linkUpdates = updates.filter(
-      (line) =>
-        (line.kind === undefined && typeof line.savingsGoalId === 'string') ||
-        (line.kind !== undefined && line.assetId === undefined),
-    );
-    if (!linkUpdates.length) return new Map();
-
-    const currentLines = await Promise.all(
-      linkUpdates.map((line) => this.repo.findLineById(line.id)),
-    );
-
-    return new Map(currentLines.map((line) => [line.id, line.kind] as const));
   }
 
   private async toRpcCreates(
@@ -327,25 +305,6 @@ export class BulkTemplateLineOperationsUseCase {
       id: randomUUID(),
       ...toTemplateLineCreateInput(line),
     }));
-  }
-
-  private buildPropagationSummary(
-    propagateToBudgets: boolean,
-    affectedBudgetIds: string[],
-  ): TemplateLinesPropagationSummary {
-    if (!propagateToBudgets) {
-      return {
-        mode: 'template-only',
-        affectedBudgetIds: [],
-        affectedBudgetsCount: 0,
-      };
-    }
-    if (!affectedBudgetIds.length) return EMPTY_PROPAGATION_SUMMARY;
-    return {
-      mode: 'propagate',
-      affectedBudgetIds,
-      affectedBudgetsCount: affectedBudgetIds.length,
-    };
   }
 
   private logBulkOperationsCompleted(

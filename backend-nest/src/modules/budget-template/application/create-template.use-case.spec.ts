@@ -40,7 +40,6 @@ describe('CreateTemplateUseCase', () => {
     countForUser: ReturnType<typeof jest.fn>;
     resetDefaultTemplates: ReturnType<typeof jest.fn>;
     createTemplateWithLines: ReturnType<typeof jest.fn>;
-    findLinesByTemplateId: ReturnType<typeof jest.fn>;
     findSideAccounts: ReturnType<typeof jest.fn>;
   };
   let mockCurrency: { overrideExchangeRate: ReturnType<typeof jest.fn> };
@@ -49,8 +48,9 @@ describe('CreateTemplateUseCase', () => {
     mockRepo = {
       countForUser: jest.fn().mockResolvedValue(0),
       resetDefaultTemplates: jest.fn().mockResolvedValue(undefined),
-      createTemplateWithLines: jest.fn().mockResolvedValue(mockTemplate),
-      findLinesByTemplateId: jest.fn().mockResolvedValue([]),
+      createTemplateWithLines: jest
+        .fn()
+        .mockResolvedValue({ template: mockTemplate, lines: [] }),
       findSideAccounts: jest.fn().mockResolvedValue([
         {
           id: '33333333-3333-4333-8333-333333333333',

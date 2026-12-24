@@ -33,6 +33,7 @@ import type {
   TemplateLineUpdatePatch,
   TemplateRow,
   TemplateUsageBudget,
+  TemplateWithLines,
   BulkTemplateLineOperationsRepoResult,
 } from '../../domain/budget-template.entity';
 import {
@@ -44,6 +45,11 @@ import {
 /** Template line row with its embedded tag junction (PUL-18). */
 type TemplateLineRowWithTags = TemplateLineRow & {
   template_line_tag?: { tag_id: string }[];
+};
+
+/** What `create_template_with_lines` answers. */
+type CreatedTemplateRow = TemplateRow & {
+  template_lines: (TemplateLineRow & { tag_ids: string[] })[];
 };
 
 /** Select list embedding the tag junction so every read maps to tagIds. */
@@ -391,26 +397,6 @@ export class SupabaseBudgetTemplateRepository {
     return (data ?? []) as TemplateUsageBudget[];
   }
 
-  async validateLinesExist(
-    templateId: string,
-    lineIds: string[],
-  ): Promise<string[]> {
-    if (!lineIds.length) return [];
-
-    const supabase = this.supabaseProvider.client;
-    const { data } = await supabase
-      .from('template_line')
-      .select('id')
-      .eq('template_id', templateId)
-      .in('id', lineIds);
-
-    if (!data || data.length !== lineIds.length) {
-      throw new BusinessException(ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND);
-    }
-
-    return data.map((row) => row.id);
-  }
-
   async fetchFutureBudgets(
     templateId: string,
     userId: string,
@@ -439,7 +425,7 @@ export class SupabaseBudgetTemplateRepository {
 
   async createTemplateWithLines(
     input: CreateTemplateWithLinesInput,
-  ): Promise<BudgetTemplate> {
+  ): Promise<TemplateWithLines> {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
 
@@ -482,7 +468,17 @@ export class SupabaseBudgetTemplateRepository {
       throw new BusinessException(ERROR_DEFINITIONS.TEMPLATE_CREATE_FAILED);
     }
 
-    return this.toTemplateEntity(data as unknown as TemplateRow);
+    const created = data as unknown as CreatedTemplateRow;
+    return {
+      template: this.toTemplateEntity(created),
+      lines: created.template_lines
+        .map((row) => ({
+          ...this.toEntity(row, encryptionKey),
+          tagIds: row.tag_ids,
+        }))
+        // The order `findLinesByTemplateId` gives the same lines.
+        .sort((a, b) => a.name.localeCompare(b.name, 'fr')),
+    };
   }
 
   private throwIfTemplateLimitExceeded(error: unknown): void {

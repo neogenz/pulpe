@@ -35,7 +35,7 @@ export class DuplicateTemplateUseCase {
     );
     const sourceLines = await this.repo.findLinesByTemplateId(sourceId);
 
-    const template = await this.repo.createTemplateWithLines({
+    const created = await this.repo.createTemplateWithLines({
       userId: user.id,
       name,
       description: source.description,
@@ -50,19 +50,18 @@ export class DuplicateTemplateUseCase {
         }) => toTemplateLineCreateInput(line),
       ),
     });
-    const lines = await this.repo.findLinesByTemplateId(template.id);
 
     this.logger.info(
       {
         operation: 'duplicate',
         userId: user.id,
-        entityId: template.id,
+        entityId: created.template.id,
         sourceId,
         duration: Date.now() - startTime,
       },
       'Template duplicated successfully',
     );
 
-    return { template, lines };
+    return created;
   }
 }

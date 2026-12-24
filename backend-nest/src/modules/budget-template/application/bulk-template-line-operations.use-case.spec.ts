@@ -41,10 +41,8 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
   let useCase: BulkTemplateLineOperationsUseCase;
   let mockRepo: {
     validateAccess: ReturnType<typeof jest.fn>;
-    validateLinesExist: ReturnType<typeof jest.fn>;
     findSideAccounts: ReturnType<typeof jest.fn>;
     findLinesByTemplateId: ReturnType<typeof jest.fn>;
-    findLineById: ReturnType<typeof jest.fn>;
     updateLine: ReturnType<typeof jest.fn>;
     insertLine: ReturnType<typeof jest.fn>;
     fetchFutureBudgets: ReturnType<typeof jest.fn>;
@@ -59,14 +57,6 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
   beforeEach(async () => {
     mockRepo = {
       validateAccess: jest.fn().mockResolvedValue(undefined),
-      validateLinesExist: jest
-        .fn()
-        .mockResolvedValue(['a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d']),
-      findLineById: jest
-        .fn()
-        .mockResolvedValue(
-          makeTemplateLine('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'),
-        ),
       updateLine: jest
         .fn()
         .mockResolvedValue(
@@ -288,9 +278,6 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
 
     await useCase.execute('template-1', payload, mockUser);
 
-    expect(mockRepo.findLineById).toHaveBeenCalledWith(
-      'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
-    );
     expect(mockRepo.bulkApplyTemplateLineOperations).toHaveBeenCalledWith(
       expect.objectContaining({
         updatedLines: [
@@ -303,7 +290,7 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
     );
   });
 
-  it('untags without fetching the current line or resolving a horizon', async () => {
+  it('untags without resolving a horizon', async () => {
     const payload: TemplateLinesBulkOperations = {
       update: [
         {
@@ -318,7 +305,6 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
 
     await useCase.execute('template-1', payload, mockUser);
 
-    expect(mockRepo.findLineById).not.toHaveBeenCalled();
     expect(
       mockSavingsGoalHorizon.periodsOutsideInterval,
     ).not.toHaveBeenCalled();
@@ -332,6 +318,68 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
         ],
       }),
     );
+  });
+
+  describe('lines of the template', () => {
+    const lineId = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
+    const unknownId = '8a0f6c80-1234-4e5f-89ab-999999999999';
+    const bulk = (operations: Partial<TemplateLinesBulkOperations>) =>
+      useCase.execute(
+        'template-1',
+        {
+          update: [],
+          create: [],
+          delete: [],
+          propagateToBudgets: true,
+          ...operations,
+        },
+        mockUser,
+      );
+
+    it.each<[string, Partial<TemplateLinesBulkOperations>]>([
+      ['an unknown line to update', { update: [{ id: unknownId }] }],
+      ['an unknown line to delete', { delete: [lineId, unknownId] }],
+      [
+        'the same line to update twice',
+        { update: [{ id: lineId }, { id: lineId }] },
+      ],
+      ['the same line to delete twice', { delete: [lineId, lineId] }],
+    ])(
+      'refuses %s before reading the accounts or writing',
+      async (_, operations) => {
+        await expect(bulk(operations)).rejects.toMatchObject({
+          code: 'ERR_TEMPLATE_LINE_NOT_FOUND',
+        });
+        expect(mockRepo.findSideAccounts).not.toHaveBeenCalled();
+        expect(mockRepo.bulkApplyTemplateLineOperations).not.toHaveBeenCalled();
+      },
+    );
+
+    it('reads them once for several updates and deletes, and not at all for a creation', async () => {
+      const others = ['line-2', 'line-3', 'line-4'];
+      mockRepo.findLinesByTemplateId.mockResolvedValue(
+        [lineId, ...others].map(makeTemplateLine),
+      );
+
+      await bulk({
+        update: [lineId, 'line-2'].map((id) => ({ id, kind: 'expense' })),
+        delete: ['line-3', 'line-4'],
+      });
+      expect(mockRepo.findLinesByTemplateId).toHaveBeenCalledTimes(1);
+
+      await bulk({
+        create: [
+          {
+            name: 'Loyer',
+            amount: 1,
+            kind: 'expense',
+            recurrence: 'fixed',
+            description: '',
+          },
+        ],
+      });
+      expect(mockRepo.findLinesByTemplateId).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('asset link', () => {
@@ -350,17 +398,15 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
         .updatedLines[0];
     };
 
-    it('keeps the asset of an update without assetId or kind, without fetching the line', async () => {
+    it('keeps the asset of an update without assetId or kind', async () => {
       const sent = await run({ id: lineId, name: 'Paie' });
 
       expect(sent.assetId).toBeUndefined();
-      expect(mockRepo.findLineById).not.toHaveBeenCalled();
     });
 
     it('keeps the asset when the line current kind is sent again', async () => {
       const sent = await run({ id: lineId, kind: 'income' });
 
-      expect(mockRepo.findLineById).toHaveBeenCalledWith(lineId);
       expect(sent.assetId).toBeUndefined();
     });
 
@@ -370,11 +416,10 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       expect(sent.assetId).toBeNull();
     });
 
-    it('writes the new asset on a kind change without fetching the line', async () => {
+    it('writes the new asset on a kind change', async () => {
       const sent = await run({ id: lineId, kind: 'expense', assetId });
 
       expect(sent.assetId).toBe(assetId);
-      expect(mockRepo.findLineById).not.toHaveBeenCalled();
     });
 
     it('passes the asset of a created line through', async () => {

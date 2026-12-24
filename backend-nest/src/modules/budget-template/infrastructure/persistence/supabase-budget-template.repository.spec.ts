@@ -329,9 +329,23 @@ describe('SupabaseBudgetTemplateRepository', () => {
 
   describe('createTemplateWithLines', () => {
     it('should encrypt amounts and validate RPC payload before invocation', async () => {
-      const rpc = jest
-        .fn()
-        .mockResolvedValue({ data: mockTemplateRow, error: null });
+      const createdLine = (name: string, tagIds: string[]) => ({
+        ...mockTemplateLineRow,
+        id: name,
+        name,
+        tag_ids: tagIds,
+      });
+      const rpc = jest.fn().mockResolvedValue({
+        data: {
+          ...mockTemplateRow,
+          template_lines: [
+            createdLine('Salaire', [TAG_ONE_ID]),
+            createdLine('Épargne', []),
+            createdLine('assurance', []),
+          ],
+        },
+        error: null,
+      });
       const provider = createMockProvider(
         () => ({}) as never,
         rpc as unknown as jest.Mock,
@@ -364,7 +378,12 @@ describe('SupabaseBudgetTemplateRepository', () => {
         ],
       });
 
-      expect(result.id).toBe('template-1');
+      expect(result.template.id).toBe('template-1');
+      expect(result.lines).toMatchObject([
+        { name: 'assurance', tagIds: [] },
+        { name: 'Épargne', tagIds: [] },
+        { name: 'Salaire', tagIds: [TAG_ONE_ID] },
+      ]);
       expect(encryption.ensureUserDEK).toHaveBeenCalledWith(
         mockUser.id,
         mockUser.clientKey,
@@ -522,9 +541,10 @@ describe('SupabaseBudgetTemplateRepository', () => {
 
     function createRepo() {
       const encryption = createMockEncryption();
-      const rpc = jest
-        .fn()
-        .mockResolvedValue({ data: mockTemplateRow, error: null });
+      const rpc = jest.fn().mockResolvedValue({
+        data: { ...mockTemplateRow, template_lines: [] },
+        error: null,
+      });
       const from = () => ({
         select: () => ({ in: async () => ({ data: [], error: null }) }),
       });

@@ -61,7 +61,10 @@ describe('DuplicateTemplateUseCase', () => {
       validateAccess: jest.fn().mockResolvedValue(source),
       countForUser: jest.fn().mockResolvedValue(1),
       findLinesByTemplateId: jest.fn().mockResolvedValue([]),
-      createTemplateWithLines: jest.fn().mockResolvedValue(copy),
+      createTemplateWithLines: jest.fn().mockResolvedValue({
+        template: copy,
+        lines: [line({ templateId: 'copy-1' })],
+      }),
     };
 
     const module = await Test.createTestingModule({
@@ -83,23 +86,21 @@ describe('DuplicateTemplateUseCase', () => {
     const goalId = '11111111-1111-4111-8111-111111111111';
     const debtId = '33333333-3333-4333-8333-333333333333';
     const accountId = '44444444-4444-4444-8444-444444444444';
-    mockRepo.findLinesByTemplateId
-      .mockResolvedValueOnce([
-        line({
-          name: 'Épargne voyage',
-          kind: 'saving',
-          savingsGoalId: goalId,
-          tagIds: [tagId],
-          originalAmount: 100,
-          originalCurrency: 'EUR',
-          targetCurrency: 'CHF',
-          exchangeRate: 0.93,
-          amount: 93,
-          description: 'Voyage',
-        }),
-        line({ id: 'line-2', assetId: debtId, accountId }),
-      ])
-      .mockResolvedValueOnce([line({ templateId: 'copy-1' })]);
+    mockRepo.findLinesByTemplateId.mockResolvedValue([
+      line({
+        name: 'Épargne voyage',
+        kind: 'saving',
+        savingsGoalId: goalId,
+        tagIds: [tagId],
+        originalAmount: 100,
+        originalCurrency: 'EUR',
+        targetCurrency: 'CHF',
+        exchangeRate: 0.93,
+        amount: 93,
+        description: 'Voyage',
+      }),
+      line({ id: 'line-2', assetId: debtId, accountId }),
+    ]);
 
     const result = await useCase.execute('source-1', 'Mois été', mockUser);
 
