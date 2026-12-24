@@ -1,10 +1,6 @@
 import { act, renderHook } from "@testing-library/react-native";
 
-import {
-  hasSeenReconcileGuide,
-  markReconcileGuideSeen,
-  useHasSeenReconcileGuide,
-} from "./reconcile-guide-gate";
+import { createSeenOnce } from "./seen-once";
 
 jest.mock("react-native-mmkv", () => {
   const storage = new Map<string, boolean>();
@@ -16,19 +12,21 @@ jest.mock("react-native-mmkv", () => {
   };
 });
 
-describe("reconcile guide gate", () => {
+describe("createSeenOnce", () => {
+  const { hasSeen, markSeen, useHasSeen } = createSeenOnce("guides", "seen");
+
   it("is unseen until marked, then tells every mounted reader at once", async () => {
-    expect(hasSeenReconcileGuide()).toBe(false);
-    const first = await renderHook(() => useHasSeenReconcileGuide());
-    const second = await renderHook(() => useHasSeenReconcileGuide());
+    expect(hasSeen()).toBe(false);
+    const first = await renderHook(() => useHasSeen());
+    const second = await renderHook(() => useHasSeen());
     expect([first.result.current, second.result.current]).toEqual([
       false,
       false,
     ]);
 
-    await act(() => markReconcileGuideSeen());
+    await act(() => markSeen());
 
-    expect(hasSeenReconcileGuide()).toBe(true);
+    expect(hasSeen()).toBe(true);
     expect([first.result.current, second.result.current]).toEqual([true, true]);
   });
 });
