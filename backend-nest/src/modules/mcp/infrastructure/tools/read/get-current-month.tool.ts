@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { getBudgetPeriodForDate, parseIsoDateLocal } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { formatBusinessCalendarDate } from '@common/utils/business-calendar-date';
+import { currentBudgetPeriod } from '@common/utils/business-calendar-date';
 import { ReadBudgetMonthUseCase } from '@modules/budget/application/read-budget-month.use-case';
 import { FindAllTagsUseCase } from '@modules/tag/application/find-all-tags.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
@@ -31,10 +30,7 @@ export class GetCurrentMonthTool implements McpTool {
     _args: unknown,
     user: AuthenticatedUser,
   ): Promise<McpToolResult> {
-    const { month, year } = getBudgetPeriodForDate(
-      parseIsoDateLocal(formatBusinessCalendarDate()),
-      user.payDayOfMonth,
-    );
+    const { month, year } = currentBudgetPeriod(user.payDayOfMonth);
     const [details, tags] = await Promise.all([
       this.budgets.readMonth(month, year, user),
       this.findTags.execute(user),

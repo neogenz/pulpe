@@ -1,11 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import {
-  type AssetHistoryQuery,
-  getBudgetPeriodForDate,
-  parseIsoDateLocal,
-} from 'pulpe-shared';
+import { type AssetHistoryQuery } from 'pulpe-shared';
 import { accountCurrency } from '@common/utils/account-currency';
-import { formatBusinessCalendarDate } from '@common/utils/business-calendar-date';
+import { currentBudgetPeriod } from '@common/utils/business-calendar-date';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
@@ -61,11 +57,7 @@ export class GetAssetHistoryUseCase {
     }
 
     const baseCurrency = accountCurrency(user.currency, this.logger);
-    // The current budget, as `get_current_month` reads it: today in Zurich.
-    const { month, year } = getBudgetPeriodForDate(
-      parseIsoDateLocal(formatBusinessCalendarDate()),
-      user.payDayOfMonth,
-    );
+    const { month, year } = currentBudgetPeriod(user.payDayOfMonth);
     const [movements, transfers, monthMovements, rate] = await Promise.all([
       this.repo.findMovementsSince(
         snapshots.at(0)?.recordedAt ?? asset.latestRecordedAt,

@@ -1,10 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import {
-  type AssetBudgetImpact,
-  getBudgetPeriodForDate,
-  parseIsoDateLocal,
-} from 'pulpe-shared';
-import { formatBusinessCalendarDate } from '@common/utils/business-calendar-date';
+import { type AssetBudgetImpact } from 'pulpe-shared';
+import { currentBudgetPeriod } from '@common/utils/business-calendar-date';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
@@ -42,11 +38,7 @@ export class GetAssetBudgetImpactUseCase {
       );
     }
 
-    // The current budget, as `get-asset-history` reads it.
-    const currentMonth = getBudgetPeriodForDate(
-      parseIsoDateLocal(formatBusinessCalendarDate()),
-      user.payDayOfMonth,
-    );
+    const currentMonth = currentBudgetPeriod(user.payDayOfMonth);
     const empty = {
       movementCount: 0,
       firstMonth: null,

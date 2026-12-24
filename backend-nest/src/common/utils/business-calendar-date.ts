@@ -1,5 +1,10 @@
 import { format } from 'date-fns';
 import { tz } from '@date-fns/tz';
+import {
+  getBudgetPeriodForDate,
+  parseIsoDateLocal,
+  type BudgetPeriod,
+} from 'pulpe-shared';
 
 /**
  * Fuseau IANA par défaut pour les dates « métier » Pulpe (CH, aligné Frankfurter / ECB).
@@ -20,4 +25,14 @@ export function formatBusinessCalendarDate(
   timeZone: string = DEFAULT_BUSINESS_TIMEZONE,
 ): string {
   return format(date, 'yyyy-MM-dd', { in: tz(timeZone) });
+}
+
+/** The budget month that contains today in Zurich, whatever the time zone of the server. */
+export function currentBudgetPeriod(
+  payDayOfMonth: number | null | undefined,
+): BudgetPeriod {
+  return getBudgetPeriodForDate(
+    parseIsoDateLocal(formatBusinessCalendarDate()),
+    payDayOfMonth,
+  );
 }
