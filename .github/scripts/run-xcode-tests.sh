@@ -26,7 +26,7 @@ NSUnbufferedIO=YES xcodebuild test "$@" \
   >> "$log" 2>&1 &
 xcode_pid=$!
 
-tail -f "$log" > >(grep --line-buffered -E '✔|✘|Test Case|Executed|passed|failed|error:|XCTAssert|Suite|TEST (SUCCEEDED|FAILED)') &
+tail -n +1 -f "$log" > >(grep --line-buffered -E '✔|✘|Test Case|Executed|passed|failed|error:|XCTAssert|Suite|TEST (SUCCEEDED|FAILED)') &
 tail_pid=$!
 stop() { kill "$tail_pid" "$xcode_pid" 2>/dev/null || true; }
 # A killed run must not leave xcodebuild and the log reader behind.

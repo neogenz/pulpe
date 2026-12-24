@@ -591,6 +591,7 @@ for (const [state, timesOut, reason] of [
     assert.equal(result.status, 1);
     assert.match(result.stdout, reason);
     assert.deepEqual(result.output, {});
+    assert.deepEqual(result.published, {});
     for (const line of [
       /Vercel frontend: state=success .* deployment=3 /,
       /Vercel landing: state=skipped .* deployment=none /,
