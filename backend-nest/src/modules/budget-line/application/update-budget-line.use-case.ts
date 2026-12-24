@@ -62,7 +62,7 @@ export class UpdateBudgetLineUseCase {
 
     const entity = await this.repo.update(id, patch);
 
-    await this.budgetRecalculation.recalculate(entity.budgetId);
+    await this.budgetRecalculation.recalculate([entity.budgetId]);
 
     this.logger.info(
       { budgetLineId: id, userId: user.id, operation: 'budgetLine.update' },

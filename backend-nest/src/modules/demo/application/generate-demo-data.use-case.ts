@@ -76,7 +76,7 @@ export class GenerateDemoDataUseCase {
       supabase,
     );
 
-    await this.recalculateAllBudgetBalances(budgets);
+    await this.budgetRecalculation.recalculate(budgets.map(({ id }) => id));
     this.logger.info(
       { userId, count: budgets.length },
       'Budget balances recalculated',
@@ -233,16 +233,6 @@ export class GenerateDemoDataUseCase {
       templateLines.filter(feedsGoal).map((line) => line.id),
       goal.id,
       supabase,
-    );
-  }
-
-  private async recalculateAllBudgetBalances(
-    budgets: DemoSeededBudget[],
-  ): Promise<void> {
-    // Each ending balance depends only on its own budget (the rollover is
-    // derived at read time), so the recalculations are independent.
-    await Promise.all(
-      budgets.map((budget) => this.budgetRecalculation.recalculate(budget.id)),
     );
   }
 }

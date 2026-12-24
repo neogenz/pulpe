@@ -101,7 +101,6 @@ describe('GetAssetBudgetImpactUseCase', () => {
 
     const input = preview.previewAvailable.mock.calls[0][0];
     expect(input).toMatchObject({
-      userId: 'user-1',
       month: 11,
       year: 2026,
       budgetIds: ['b-2026-10', 'b-2026-11'],

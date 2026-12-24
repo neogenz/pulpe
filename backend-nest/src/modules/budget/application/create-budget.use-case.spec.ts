@@ -23,7 +23,6 @@ const mockBudget: Budget = {
   month: 6,
   year: 2026,
   description: 'Test',
-  endingBalance: null,
   createdAt: '2026-06-01T00:00:00Z',
   updatedAt: '2026-06-01T00:00:00Z',
 };
@@ -31,23 +30,19 @@ const mockBudget: Budget = {
 describe('CreateBudgetUseCase', () => {
   let useCase: CreateBudgetUseCase;
   let mockRepo: {
-    fetchBudgetIdByPeriod: ReturnType<typeof jest.fn>;
-    createBudgetFromTemplateRpc: ReturnType<typeof jest.fn>;
-    fetchBudgetById: ReturnType<typeof jest.fn>;
+    createBudgetsFromTemplate: ReturnType<typeof jest.fn>;
   };
   let mockBudgetRecalc: { recalculate: ReturnType<typeof jest.fn> };
 
   beforeEach(async () => {
     mockRepo = {
-      fetchBudgetIdByPeriod: jest.fn().mockResolvedValue(null),
-      createBudgetFromTemplateRpc: jest.fn().mockResolvedValue({
-        budget: mockBudget,
-        budget_lines_created: 5,
-        template_name: 'Standard',
-      }),
-      fetchBudgetById: jest.fn().mockResolvedValue(mockBudget),
+      createBudgetsFromTemplate: jest.fn().mockResolvedValue([mockBudget]),
     };
-    mockBudgetRecalc = { recalculate: jest.fn().mockResolvedValue(undefined) };
+    mockBudgetRecalc = {
+      recalculate: jest
+        .fn()
+        .mockResolvedValue([{ budgetId: 'budget-1', endingBalance: 400 }]),
+    };
 
     const module = await Test.createTestingModule({
       providers: [
@@ -79,6 +74,22 @@ describe('CreateBudgetUseCase', () => {
     description: 'Test',
   };
 
+  it('creates the one month and answers it with the balance just stored', async () => {
+    const budget = await useCase.execute(dto, mockUser);
+
+    expect(budget).toEqual({ ...mockBudget, endingBalance: 400 });
+    expect(mockRepo.createBudgetsFromTemplate.mock.calls).toEqual([
+      [
+        {
+          userId: 'user-1',
+          templateId: dto.templateId,
+          periods: [{ month: 6, year: 2026, description: 'Test' }],
+        },
+      ],
+    ]);
+    expect(mockBudgetRecalc.recalculate.mock.calls).toEqual([[['budget-1']]]);
+  });
+
   it('reports a recalculation that fails after the write', async () => {
     mockBudgetRecalc.recalculate.mockRejectedValueOnce(
       new Error('DB unreachable'),
@@ -96,12 +107,17 @@ describe('CreateBudgetUseCase', () => {
   });
 
   it.each([
-    ['23505', 'duplicate key', 'ERR_BUDGET_ALREADY_EXISTS', undefined],
+    [
+      '23505',
+      'duplicate key',
+      'ERR_BUDGET_ALREADY_EXISTS',
+      { month: 6, year: 2026 },
+    ],
     [
       'P0001',
       'Budget already exists for this period',
       'ERR_BUDGET_ALREADY_EXISTS',
-      undefined,
+      { month: 6, year: 2026 },
     ],
     [
       '23503',
@@ -120,7 +136,7 @@ describe('CreateBudgetUseCase', () => {
     'translates the refusal %s "%s" to %s and keeps it as the cause',
     async (code, message, expected, details) => {
       const refusal = { code, message };
-      mockRepo.createBudgetFromTemplateRpc.mockRejectedValueOnce(refusal);
+      mockRepo.createBudgetsFromTemplate.mockRejectedValueOnce(refusal);
 
       const thrown = await useCase.execute(dto, mockUser).catch((e) => e);
 
@@ -151,6 +167,6 @@ describe('CreateBudgetUseCase', () => {
         reason: 'Budget date cannot be more than 2 years in the future',
       },
     });
-    expect(mockRepo.createBudgetFromTemplateRpc).not.toHaveBeenCalled();
+    expect(mockRepo.createBudgetsFromTemplate).not.toHaveBeenCalled();
   });
 });

@@ -29,8 +29,9 @@ function build(accounts: Asset[] = []) {
   const findBudgetId = mock(async (month: number, year: number) =>
     month === 11 && year === 2026 ? 'nov' : null,
   );
-  const recalculate = mock(async (budgetId: string) => {
-    calls.push(`recalculate ${budgetId}`);
+  const recalculate = mock(async (budgetIds: readonly string[]) => {
+    calls.push(`recalculate ${budgetIds.join()}`);
+    return [];
   });
   const logger = { info: mock(() => undefined), warn: mock(() => undefined) };
   const useCase = new CreateAssetUseCase(

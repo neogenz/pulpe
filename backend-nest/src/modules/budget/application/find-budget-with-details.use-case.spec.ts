@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import { toBudgetDetailsResponse } from '../infrastructure/mappers/budget.mapper';
 import { FindBudgetWithDetailsUseCase } from './find-budget-with-details.use-case';
-import type { Budget } from '../domain/budget.entity';
-import type { HistoryMonth } from '../domain/drift-history';
+import type { Budget, MonthMovements } from '../domain/budget.entity';
 
 const USER = {
   id: 'user-1',
@@ -22,9 +21,7 @@ const makeBudget = (id: string, month: number, year: number): Budget => ({
   updatedAt: '2026-01-01T00:00:00Z',
 });
 
-const closedMonth = (month: number, year: number): HistoryMonth => ({
-  month,
-  year,
+const closedMonth = ({ month, year }: Budget): MonthMovements => ({
   budgetLines: [
     {
       id: `l-${month}`,
@@ -41,6 +38,7 @@ const closedMonth = (month: number, year: number): HistoryMonth => ({
       transactionDate: `${year}-${String(month).padStart(2, '0')}-10`,
     },
   ],
+  hasUnreadableAmount: false,
 });
 
 describe('FindBudgetWithDetailsUseCase — drift history', () => {
@@ -51,10 +49,11 @@ describe('FindBudgetWithDetailsUseCase — drift history', () => {
     makeBudget('jul', 7, 2026),
     makeBudget('jun', 6, 2026),
   ];
+  const closedMonths = [...budgets.slice(2), makeBudget('may', 5, 2026)];
   let repo: {
     fetchBudgetData: ReturnType<typeof mock>;
-    fetchAllBudgetsForRollover: ReturnType<typeof mock>;
-    fetchHistoryData: ReturnType<typeof mock>;
+    fetchBudgets: ReturnType<typeof mock>;
+    fetchMonthMovements: ReturnType<typeof mock>;
   };
   let logger: { info: ReturnType<typeof mock>; warn: ReturnType<typeof mock> };
   let useCase: FindBudgetWithDetailsUseCase;
@@ -70,10 +69,14 @@ describe('FindBudgetWithDetailsUseCase — drift history', () => {
         transactions: [],
         accounts: [],
       })),
-      fetchAllBudgetsForRollover: mock(async () => budgets),
-      fetchHistoryData: mock(
-        async (previous: { month: number; year: number }[]) =>
-          previous.map((b) => closedMonth(b.month, b.year)),
+      fetchBudgets: mock(async () => budgets),
+      fetchMonthMovements: mock(
+        async ({ ids }: { ids: string[] }) =>
+          new Map(
+            budgets
+              .filter(({ id }) => ids.includes(id))
+              .map((b) => [b.id, closedMonth(b)]),
+          ),
       ),
     };
     logger = { info: mock(() => {}), warn: mock(() => {}) };
@@ -84,8 +87,8 @@ describe('FindBudgetWithDetailsUseCase — drift history', () => {
   it('attaches the history of the budgets strictly before this one, newest first', async () => {
     const result = await useCase.execute('cur', USER);
 
-    expect(repo.fetchHistoryData).toHaveBeenCalledWith(
-      [budgets[2], budgets[3]],
+    expect(repo.fetchMonthMovements).toHaveBeenCalledWith(
+      { ids: ['jul', 'jun'] },
       [],
     );
     expect(result.history).toEqual({
@@ -118,15 +121,24 @@ describe('FindBudgetWithDetailsUseCase — drift history', () => {
         transactions: [],
         accounts: [],
       }));
-      repo.fetchHistoryData = mock(async () =>
-        [7, 6, 5].map((month) => ({
-          month,
-          year: 2026,
-          transactions: [],
-          budgetLines: [
-            { ...rent, amount: 1000, checkedAt: `2026-0${month}-05T12:00:00Z` },
-          ],
-        })),
+      repo.fetchBudgets = mock(async () => closedMonths);
+      repo.fetchMonthMovements = mock(
+        async () =>
+          new Map(
+            closedMonths.map(({ id, month }) => [
+              id,
+              {
+                transactions: [],
+                budgetLines: [
+                  {
+                    ...rent,
+                    amount: 1000,
+                    checkedAt: `2026-0${month}-05T12:00:00Z`,
+                  },
+                ],
+              },
+            ]),
+          ),
       );
 
       const result = await useCase.execute('cur', USER);
@@ -135,12 +147,12 @@ describe('FindBudgetWithDetailsUseCase — drift history', () => {
       expect(toBudgetDetailsResponse(result).data.checkingDays).toEqual({
         rent: 5,
       });
-      expect(repo.fetchHistoryData).toHaveBeenCalledTimes(1);
+      expect(repo.fetchMonthMovements).toHaveBeenCalledTimes(1);
     },
   );
 
   it('history is null when no closed month precedes the budget', async () => {
-    repo.fetchHistoryData = mock(async () => []);
+    repo.fetchBudgets = mock(async () => budgets.slice(0, 2));
 
     const result = await useCase.execute('cur', USER);
 
@@ -171,11 +183,11 @@ describe('FindBudgetWithDetailsUseCase — drift history', () => {
     const result = await useCase.execute('past', USER);
 
     expect(result.history).toBeNull();
-    expect(repo.fetchHistoryData).not.toHaveBeenCalled();
+    expect(repo.fetchMonthMovements).not.toHaveBeenCalled();
   });
 
   it('degrades to a null history and a warn log when the history query fails', async () => {
-    repo.fetchHistoryData = mock(async () => {
+    repo.fetchMonthMovements = mock(async () => {
       throw new Error('boom');
     });
 
@@ -189,7 +201,7 @@ describe('FindBudgetWithDetailsUseCase — drift history', () => {
   });
 
   it('carries over the balances of the months before this one', async () => {
-    repo.fetchAllBudgetsForRollover = mock(async () => [
+    repo.fetchBudgets = mock(async () => [
       { id: 'next', month: 9, year: 2026, endingBalance: 1000 },
       { id: 'cur', month: 8, year: 2026, endingBalance: 100 },
       { id: 'jul', month: 7, year: 2026, endingBalance: 30 },
@@ -200,8 +212,7 @@ describe('FindBudgetWithDetailsUseCase — drift history', () => {
 
     expect(result.rollover).toBe(20);
     expect(result.previousBudgetId).toBe('jul');
-    expect(repo.fetchAllBudgetsForRollover).toHaveBeenCalledTimes(1);
-    expect(repo.fetchAllBudgetsForRollover).toHaveBeenCalledWith('user-1');
+    expect(repo.fetchBudgets).toHaveBeenCalledTimes(1);
   });
 
   it('reports the unknown budget first when the budget list fails too', async () => {
@@ -209,7 +220,7 @@ describe('FindBudgetWithDetailsUseCase — drift history', () => {
       await Bun.sleep(1);
       throw new Error('not found');
     });
-    repo.fetchAllBudgetsForRollover = mock(async () => {
+    repo.fetchBudgets = mock(async () => {
       throw new Error('list failed');
     });
 
@@ -217,7 +228,7 @@ describe('FindBudgetWithDetailsUseCase — drift history', () => {
   });
 
   it('fails when the budget list cannot be read, rather than showing no carry-over', async () => {
-    repo.fetchAllBudgetsForRollover = mock(async () => {
+    repo.fetchBudgets = mock(async () => {
       throw new Error('list failed');
     });
 
@@ -329,17 +340,22 @@ describe('FindBudgetWithDetailsUseCase — drift history', () => {
         transactions: [],
         accounts: [account('chantier', 'Chantier Dupont', true)],
       }));
-      repo.fetchHistoryData = mock(async () =>
-        [7, 6, 5].map((month) => ({
-          month,
-          year: 2026,
-          transactions: [],
-          budgetLines: budgetLines.map((l) => ({
-            ...l,
-            amount: 1000,
-            checkedAt: `2026-0${month}-05T12:00:00Z`,
-          })),
-        })),
+      repo.fetchBudgets = mock(async () => closedMonths);
+      repo.fetchMonthMovements = mock(
+        async () =>
+          new Map(
+            closedMonths.map(({ id, month }) => [
+              id,
+              {
+                transactions: [],
+                budgetLines: budgetLines.map((l) => ({
+                  ...l,
+                  amount: 1000,
+                  checkedAt: `2026-0${month}-05T12:00:00Z`,
+                })),
+              },
+            ]),
+          ),
       );
 
       const result = await useCase.execute('cur', USER);

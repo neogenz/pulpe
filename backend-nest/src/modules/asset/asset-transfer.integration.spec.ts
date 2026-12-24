@@ -111,7 +111,7 @@ async function available(): Promise<number> {
     data.accounts,
   );
   const { rollover } = BudgetFormulas.calculateRollover(
-    await budgets.fetchAllBudgetsForRollover(userId),
+    await budgets.fetchBudgets(),
     ids.november,
   );
   return BudgetFormulas.calculateAllMetrics(budgetLines, transactions, rollover)
@@ -303,7 +303,7 @@ beforeAll(async () => {
   updateTransfer = new UpdateAssetTransferUseCase(assets, logger);
   removeTransfer = new RemoveAssetTransferUseCase(assets, logger);
 
-  await recalculation.recalculate(ids.november);
+  await recalculation.recalculate([ids.november]);
 });
 
 afterAll(async () => {

@@ -212,10 +212,11 @@ describe('effects of a separated account (PUL-389)', () => {
     if (!env) return;
 
     const budgets = new SupabaseBudgetRepository(provider, encryption);
-    const recalc = await budgets.fetchBudgetDataForRecalc(ids.budget);
+    const movements = await budgets.fetchMonthMovements({ ids: [ids.budget] });
+    const budgetLines = movements.get(ids.budget)?.budgetLines ?? [];
     const page = await assetHistory(ids.chantier);
 
-    expect(recalc.budgetLines.map((l) => l.id)).toEqual([ids.salaire]);
+    expect(budgetLines.map((l) => l.id)).toEqual([ids.salaire]);
     expect(page.asset.value).toBe(20000);
     expect(page.monthEndProjection).toEqual({ month, year, value: 17000 });
   });
@@ -235,12 +236,13 @@ describe('effects of a separated account (PUL-389)', () => {
     const { computed } = await progress.execute(ids.voyage, authUser);
     const page = await assetHistory(ids.commun);
     const budgets = new SupabaseBudgetRepository(provider, encryption);
-    const recalc = await budgets.fetchBudgetDataForRecalc(ids.budget);
+    const movements = await budgets.fetchMonthMovements({ ids: [ids.budget] });
+    const budgetLines = movements.get(ids.budget)?.budgetLines ?? [];
 
     expect(computed.confirmed).toBe(500);
     expect(page.asset.value).toBe(3500);
     expect(
-      recalc.budgetLines.map((l) => ({ kind: l.kind, amount: l.amount })),
+      budgetLines.map((l) => ({ kind: l.kind, amount: l.amount })),
     ).toEqual([{ kind: 'income', amount: 6000 }]);
   });
 });

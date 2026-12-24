@@ -92,7 +92,7 @@ function updateUseCaseFor(user: SeededGoal['user']): {
     useCase: new UpdateSavingsGoalUseCase(
       repo,
       doubleOf<RecalculateBudgetBalancesUseCase>({
-        recalculate: async () => {},
+        recalculate: async () => [],
       }),
       logger,
     ),

@@ -23,16 +23,16 @@ const side = (
 
 function setup(accounts: NamedSideAccount[]) {
   const repo = {
-    validateBudgetExists: mock(async () => ({
+    fetchBudgetById: mock(async () => ({
       id: 'nov',
       month: 11,
       year: 2026,
     })),
     fetchSideAccounts: mock(async () => accounts),
-    fetchAllBudgetsForRollover: mock(async () => [
-      { id: 'oct', month: 10, year: 2026, endingBalance: null },
-      { id: 'nov', month: 11, year: 2026, endingBalance: null },
-      { id: 'dec', month: 12, year: 2026, endingBalance: null },
+    fetchBudgets: mock(async () => [
+      { id: 'oct', month: 10, year: 2026 },
+      { id: 'nov', month: 11, year: 2026 },
+      { id: 'dec', month: 12, year: 2026 },
     ]),
     fetchSeparatedMovements: mock(async () => ({
       budgetLines: [],
@@ -86,7 +86,7 @@ describe('ListEarlierSeparatedMovementsUseCase (PUL-391 decision D)', () => {
     const { useCase, repo } = setup([
       side('chantier', 'Chantier Dupont', true),
     ]);
-    repo.validateBudgetExists.mockImplementation(async () => ({
+    repo.fetchBudgetById.mockImplementation(async () => ({
       id: 'oct',
       month: 10,
       year: 2026,
@@ -105,7 +105,7 @@ describe('ListEarlierSeparatedMovementsUseCase (PUL-391 decision D)', () => {
 
   it('answers 404 for an unknown or another user’s budget, reading nothing else', async () => {
     const { useCase, repo } = setup([side('chantier', 'Chantier', true)]);
-    repo.validateBudgetExists.mockImplementation(async () => {
+    repo.fetchBudgetById.mockImplementation(async () => {
       throw new BusinessException(ERROR_DEFINITIONS.BUDGET_NOT_FOUND, {
         id: 'x',
       });

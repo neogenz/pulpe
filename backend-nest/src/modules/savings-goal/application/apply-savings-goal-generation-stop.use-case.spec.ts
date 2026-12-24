@@ -66,7 +66,7 @@ describe('ApplySavingsGoalGenerationStopUseCase', () => {
     );
 
     expect(result).toEqual({ affectedCount: 1 });
-    expect(budgetRecalculation.recalculate).toHaveBeenCalledWith('budget-1');
+    expect(budgetRecalculation.recalculate).toHaveBeenCalledWith(['budget-1']);
   });
 
   it('distinguishes a committed decision when recalculation fails', async () => {

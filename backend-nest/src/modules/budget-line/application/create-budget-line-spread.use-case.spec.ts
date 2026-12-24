@@ -210,7 +210,8 @@ describe('CreateBudgetLineSpreadUseCase', () => {
   it('should recalculate every touched budget once', async () => {
     await useCase.execute(makeDto(), mockUser);
 
-    expect(mockBudget.recalculate).toHaveBeenCalledTimes(3);
+    expect(mockBudget.recalculate).toHaveBeenCalledTimes(1);
+    expect(mockBudget.recalculate.mock.calls[0][0]).toHaveLength(3);
   });
 
   it('should NOT redistribute amounts across deselected months', async () => {
@@ -561,7 +562,7 @@ describe('CreateBudgetLineSpreadUseCase', () => {
         mockUser,
       );
 
-      expect(mockBudget.recalculate).toHaveBeenCalledTimes(3);
+      expect(mockBudget.recalculate).toHaveBeenCalledTimes(1);
     });
 
     it('heals the bug: first attempt commits but recalc throws, retry then succeeds without duplicating', async () => {

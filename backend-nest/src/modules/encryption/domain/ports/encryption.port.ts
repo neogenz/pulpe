@@ -37,7 +37,11 @@ export interface EncryptionPort {
     dek: Buffer,
     fallbackAmount: number,
   ): number;
-  tryDecryptAmount(ciphertext: string, dek: Buffer, fallbackAmount: null): null;
+  tryDecryptAmount(
+    ciphertext: string,
+    dek: Buffer,
+    fallbackAmount: null,
+  ): number | null;
   /** Encrypt amount as base64. */
   encryptAmount(amount: number, dek: Buffer): string;
 

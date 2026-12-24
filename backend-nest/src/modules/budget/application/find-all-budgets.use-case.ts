@@ -2,72 +2,27 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { BudgetFormulas, type ListBudgetsQuery } from 'pulpe-shared';
+import { BudgetFormulas } from 'pulpe-shared';
 import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
-import { FindAllSparseBudgetsUseCase } from './find-all-sparse-budgets.use-case';
-import { calculateEndingBalanceFromMetrics } from '../domain/budget.formulas';
 import type {
   Budget,
   BudgetWithRemaining,
-  SparseBudgetItem,
-  BudgetDataForRecalc,
+  MonthMovements,
 } from '../domain/budget.entity';
-
-type RolloverInput = {
-  id: string;
-  month: number;
-  year: number;
-  endingBalance: number;
-};
-
-export type FindAllBudgetsResult =
-  | { kind: 'list'; budgets: BudgetWithRemaining[] }
-  | { kind: 'sparse'; items: SparseBudgetItem[] };
 
 @Injectable()
 export class FindAllBudgetsUseCase {
   constructor(
     private readonly repo: SupabaseBudgetRepository,
-    private readonly findAllSparseUseCase: FindAllSparseBudgetsUseCase,
     @InjectPinoLogger(FindAllBudgetsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
-  async execute(
-    user: AuthenticatedUser,
-    query?: ListBudgetsQuery,
-  ): Promise<FindAllBudgetsResult> {
-    if (query?.fields) {
-      const items = await this.findAllSparseUseCase.execute(user, query);
-      return { kind: 'sparse', items };
-    }
-
-    const budgets = await this.repo.fetchAllBudgets();
-
-    const rolloverInputs: RolloverInput[] = budgets.map((b) => ({
-      id: b.id,
-      month: b.month,
-      year: b.year,
-      endingBalance: b.endingBalance ?? 0,
-    }));
-
-    const enrichedBudgets = await this.enrichBudgetsWithRemaining(
-      user,
-      budgets,
-      rolloverInputs,
-    );
-
-    return { kind: 'list', budgets: enrichedBudgets };
-  }
-
-  private async enrichBudgetsWithRemaining(
-    user: AuthenticatedUser,
-    budgets: Budget[],
-    rolloverInputs: RolloverInput[],
-  ): Promise<BudgetWithRemaining[]> {
-    const dataByBudget = await this.repo
-      .fetchBudgetsDataForRecalc(budgets.map((b) => b.id))
-      .catch((error: unknown) => {
+  /** Every month, newest first. The stored balance answers for a month whose movements cannot be read. */
+  async execute(user: AuthenticatedUser): Promise<BudgetWithRemaining[]> {
+    const [budgets, movements] = await Promise.all([
+      this.repo.fetchBudgets(),
+      this.repo.fetchMonthMovements().catch((error: unknown) => {
         this.logger.warn(
           {
             userId: user.id,
@@ -76,37 +31,35 @@ export class FindAllBudgetsUseCase {
           },
           'Failed to read the budget list movements, using stored ending balances',
         );
-        return null;
-      });
+        return new Map<string, MonthMovements>();
+      }),
+    ]);
 
     return budgets.map((budget) => {
-      const { rollover } = BudgetFormulas.calculateRollover(
-        rolloverInputs,
-        budget.id,
-      );
-      const balance = dataByBudget
-        ? this.#currentBalance(budget, dataByBudget.get(budget.id))
-        : (budget.endingBalance ?? 0);
+      const { rollover } = BudgetFormulas.calculateRollover(budgets, budget.id);
+      const balance = this.#currentBalance(budget, movements.get(budget.id));
       return { ...budget, remaining: balance + rollover };
     });
   }
 
-  #currentBalance(budget: Budget, data?: BudgetDataForRecalc): number {
-    if (data) {
-      return calculateEndingBalanceFromMetrics(
-        data.budgetLines,
-        data.transactions,
+  #currentBalance(budget: Budget, month?: MonthMovements): number {
+    if (month && !month.hasUnreadableAmount) {
+      return BudgetFormulas.calculateAllMetrics(
+        month.budgetLines,
+        month.transactions,
+      ).endingBalance;
+    }
+    if (month) {
+      this.logger.warn(
+        {
+          budgetId: budget.id,
+          month: budget.month,
+          year: budget.year,
+          operation: 'enrichBudgetsWithRemaining',
+        },
+        'Used the stored ending balance: an amount of this month could not be decrypted',
       );
     }
-    this.logger.warn(
-      {
-        budgetId: budget.id,
-        month: budget.month,
-        year: budget.year,
-        operation: 'enrichBudgetsWithRemaining',
-      },
-      'Used the stored ending balance: an amount of this month could not be decrypted',
-    );
     return budget.endingBalance ?? 0;
   }
 }

@@ -1,27 +1,19 @@
 import { z } from 'zod';
 
-/**
- * Schema for the create_budget_from_template RPC function response
- * Validates the structure returned by the PostgreSQL function
- */
-export const createBudgetFromTemplateResponseSchema = z.object({
-  budget: z.object({
-    id: z.string().uuid(),
-    user_id: z.string().uuid().nullable(),
-    template_id: z.string().uuid(),
-    month: z.number().int().min(1).max(12),
-    year: z.number().int(),
-    description: z.string(),
-    ending_balance: z.number().nullable(),
-    created_at: z.string(),
-    updated_at: z.string(),
-  }),
-  budget_lines_created: z.number().int().nonnegative(),
-  template_name: z.string().min(1),
+const createdBudgetSchema = z.object({
+  id: z.string().uuid(),
+  user_id: z.string().uuid().nullable(),
+  template_id: z.string().uuid(),
+  month: z.number().int().min(1).max(12),
+  year: z.number().int(),
+  description: z.string(),
+  ending_balance: z.number().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
 });
 
 export const createBudgetsFromTemplateResponseSchema = z.strictObject({
-  budgets: z.array(createBudgetFromTemplateResponseSchema.shape.budget),
+  budgets: z.array(createdBudgetSchema).min(1),
 });
 
 export const generateBudgetsFromTemplateResponseSchema = z.strictObject({

@@ -166,8 +166,9 @@ function applyPlanUseCaseFor(
   const provider = providerFor(user, authUser);
   const recalcCalls: string[] = [];
   const recalculation = doubleOf<RecalculateBudgetBalancesUseCase>({
-    recalculate: async (budgetId) => {
-      recalcCalls.push(budgetId);
+    recalculate: async (budgetIds) => {
+      recalcCalls.push(...budgetIds);
+      return [];
     },
   });
   const spread = useRealSpread

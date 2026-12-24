@@ -143,7 +143,7 @@ async function installedAppAvailable(budgetId: string) {
     data.accounts,
   );
   const { rollover } = BudgetFormulas.calculateRollover(
-    await budgets.fetchAllBudgetsForRollover(userId),
+    await budgets.fetchBudgets(),
     budgetId,
   );
   const metrics = BudgetFormulas.calculateAllMetrics(
@@ -338,7 +338,8 @@ beforeAll(async () => {
   budgets = new SupabaseBudgetRepository(provider, encryption);
   recalculation = new RecalculateBudgetBalancesUseCase(budgets, logger);
   const spy = {
-    recalculate: (budgetId: string) => recalculation.recalculate(budgetId),
+    recalculate: (budgetIds: readonly string[]) =>
+      recalculation.recalculate(budgetIds),
     computeEndingBalances: (
       ...args: Parameters<typeof recalculation.computeEndingBalances>
     ) => recalculation.computeEndingBalances(...args),
@@ -353,8 +354,7 @@ beforeAll(async () => {
   update = new UpdateAssetUseCase(assets, spy, logger);
   remove = new RemoveAssetUseCase(assets, spy, logger);
 
-  await recalculation.recalculate(ids.october);
-  await recalculation.recalculate(ids.november);
+  await recalculation.recalculate([ids.october, ids.november]);
   recalculated.length = 0;
   // The 12 November: November is the current budget.
   setSystemTime(new Date('2026-11-12T10:00:00+01:00'));

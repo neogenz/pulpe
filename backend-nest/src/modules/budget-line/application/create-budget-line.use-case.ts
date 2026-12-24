@@ -65,7 +65,7 @@ export class CreateBudgetLineUseCase {
       checkedAt: withRate.checkedAt ? new Date().toISOString() : null,
     });
 
-    await this.budgetRecalculation.recalculate(entity.budgetId);
+    await this.budgetRecalculation.recalculate([entity.budgetId]);
 
     this.logger.info(
       {

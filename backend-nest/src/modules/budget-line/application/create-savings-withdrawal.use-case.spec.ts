@@ -198,9 +198,9 @@ describe('CreateSavingsWithdrawalUseCase', () => {
   it('should recalculate both budgets once', async () => {
     await useCase.execute(makeDto(), mockUser);
 
-    expect(mockBudget.recalculate).toHaveBeenCalledTimes(2);
-    expect(mockBudget.recalculate).toHaveBeenCalledWith(SOURCE_BUDGET_ID);
-    expect(mockBudget.recalculate).toHaveBeenCalledWith(REPAYMENT_BUDGET_ID);
+    expect(mockBudget.recalculate.mock.calls).toEqual([
+      [[SOURCE_BUDGET_ID, REPAYMENT_BUDGET_ID]],
+    ]);
   });
 
   it('should freeze the same FX quad on both lines', async () => {
@@ -316,7 +316,7 @@ describe('CreateSavingsWithdrawalUseCase', () => {
 
       await useCase.execute(makeDto({ groupId: idempotencyKey }), mockUser);
 
-      expect(mockBudget.recalculate).toHaveBeenCalledTimes(2);
+      expect(mockBudget.recalculate).toHaveBeenCalledTimes(1);
     });
 
     it('surfaces a conflict when the existing group is not a complete pair for the caller', async () => {

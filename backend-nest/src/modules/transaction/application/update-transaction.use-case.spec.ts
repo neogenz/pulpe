@@ -200,7 +200,7 @@ describe('UpdateTransactionUseCase', () => {
 
     expect(result).toEqual(mockEntity);
     expect(mockRepo.update).toHaveBeenCalledTimes(1);
-    expect(mockBudget.recalculate).toHaveBeenCalledWith(mockEntity.budgetId);
+    expect(mockBudget.recalculate).toHaveBeenCalledWith([mockEntity.budgetId]);
   });
 
   describe('kind of an allocated movement', () => {

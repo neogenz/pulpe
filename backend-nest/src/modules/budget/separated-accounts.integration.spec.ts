@@ -5,6 +5,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import type { FindAllTagsUseCase } from '@modules/tag/application/find-all-tags.use-case';
+import { POSTGREST_PAGE_SIZE } from '@common/utils/postgrest-pagination';
 import { doubleOf } from '@/test/test-mocks';
 import { Buffer } from 'node:buffer';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
@@ -385,23 +386,56 @@ describe('separated accounts, server side (PUL-389)', () => {
     if (!env) return;
     const repo = new SupabaseBudgetRepository(provider(), encryption);
 
-    const recalc = await repo.fetchBudgetDataForRecalc(ids.november);
-    const grouped = await repo.fetchBudgetsDataForRecalc([
-      ids.october,
-      ids.november,
-    ]);
-    const aggregates = await repo.fetchBudgetAggregates([ids.november]);
+    const movements = await repo.fetchMonthMovements({
+      ids: [ids.october, ids.november],
+    });
 
-    expect(recalc.budgetLines).toEqual([
+    expect([...movements.keys()].sort()).toEqual(
+      [ids.october, ids.november].sort(),
+    );
+    const november = movements.get(ids.november);
+    expect(november?.budgetLines).toMatchObject([
       { id: ids.salaire, kind: 'income', amount: 6000 },
     ]);
-    expect(recalc.transactions).toEqual([]);
-    expect(grouped.get(ids.november)).toEqual(recalc);
-    expect(aggregates.get(ids.november)).toEqual({
-      totalIncome: 6000,
-      totalExpenses: 0,
-      totalSavings: 0,
+    expect(november?.transactions).toEqual([]);
+  });
+
+  it('counts every movement of a month past the row cap of an embedded table', async () => {
+    if (!env) return;
+    const april = crypto.randomUUID();
+    await ok(
+      admin.from('monthly_budget').insert({
+        id: april,
+        user_id: userId,
+        template_id: ids.template,
+        month: 4,
+        year: 2027,
+        description: '',
+      }),
+    );
+    await ok(
+      admin.from('transaction').insert(
+        Array.from({ length: POSTGREST_PAGE_SIZE + 1 }, (_, i) => ({
+          budget_id: april,
+          name: `Café ${i}`,
+          amount: 'enc:1',
+          kind: 'expense' as const,
+          transaction_date: '2027-04-10',
+        })),
+      ),
+    );
+    const repo = new SupabaseBudgetRepository(provider(), encryption);
+
+    const movements = await repo.fetchMonthMovements({
+      year: 2027,
+      limit: 1,
+      offset: 0,
     });
+
+    expect([...movements.keys()]).toEqual([april]);
+    expect(movements.get(april)?.transactions).toHaveLength(
+      POSTGREST_PAGE_SIZE + 1,
+    );
   });
 
   it('persists 6 000 as the November ending balance and hands it to December as rollover (CA19)', async () => {
@@ -420,14 +454,14 @@ describe('separated accounts, server side (PUL-389)', () => {
     const repo = new SupabaseBudgetRepository(provider(), encryption);
     const recalculation = new RecalculateBudgetBalancesUseCase(repo, logger);
 
-    await recalculation.recalculate(ids.november);
+    await recalculation.recalculate([ids.november]);
     const { data } = await admin
       .from('monthly_budget')
       .select('ending_balance')
       .eq('id', ids.november)
       .single();
     const { rollover, previousBudgetId } = BudgetFormulas.calculateRollover(
-      await repo.fetchAllBudgetsForRollover(userId),
+      await repo.fetchBudgets(),
       december,
     );
 
@@ -498,10 +532,8 @@ describe('separated accounts, server side (PUL-389)', () => {
     if (!env) return;
     const repo = new SupabaseBudgetRepository(provider(), encryption);
 
-    const [october] = await repo.fetchHistoryData(
-      [{ id: ids.october, month: 10, year: 2026 }],
-      await repo.fetchSideAccounts('test'),
-    );
+    const movements = await repo.fetchMonthMovements({ ids: [ids.october] });
+    const october = movements.get(ids.october);
     const tags = new SupabaseTagRepository(provider(), encryption);
     const contributions = await tags.findHistoryContributions(
       ids.tag,
@@ -509,9 +541,13 @@ describe('separated accounts, server side (PUL-389)', () => {
       { month: 10, year: 2026 },
     );
 
-    expect(isClosedMonth(october, 1, new Date('2026-11-12T00:00:00Z'))).toBe(
-      true,
-    );
+    expect(
+      isClosedMonth(
+        { month: 10, year: 2026, ...october! },
+        1,
+        new Date('2026-11-12T00:00:00Z'),
+      ),
+    ).toBe(true);
     expect(contributions).toEqual({ planned: [], actual: [] });
   });
 

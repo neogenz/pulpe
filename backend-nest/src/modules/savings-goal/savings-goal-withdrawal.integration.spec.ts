@@ -92,7 +92,7 @@ const noopLogger = {
 } as unknown as InfoLogger;
 
 const recalcStub = doubleOf<RecalculateBudgetBalancesUseCase>({
-  recalculate: async () => {},
+  recalculate: async () => [],
 });
 const currencyStub = {
   overrideExchangeRate: async <T>(dto: T) => dto,

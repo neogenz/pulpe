@@ -1,5 +1,6 @@
 import type { ErrorDefinition } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
+import type { EndingBalanceResult } from '../domain/budget.entity';
 import type { RecalculateBudgetBalancesUseCase } from './recalculate-budget-balances.use-case';
 
 /**
@@ -13,9 +14,9 @@ export async function recalculateAfterCommit(
   errorDefinition: ErrorDefinition,
   context: Record<string, unknown>,
   details?: Record<string, unknown>,
-): Promise<void> {
+): Promise<EndingBalanceResult[]> {
   try {
-    await Promise.all(budgetIds.map((id) => recalculation.recalculate(id)));
+    return await recalculation.recalculate(budgetIds);
   } catch (cause) {
     throw new BusinessException(
       errorDefinition,

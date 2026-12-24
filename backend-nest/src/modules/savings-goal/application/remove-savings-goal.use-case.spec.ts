@@ -62,7 +62,7 @@ describe('RemoveSavingsGoalUseCase', () => {
 
     expect(mockRepo.delete).toHaveBeenCalledWith('goal-1');
     expect(mockRepo.applyDeletion).not.toHaveBeenCalled();
-    expect(budgetRecalculation.recalculate).not.toHaveBeenCalled();
+    expect(budgetRecalculation.recalculate).toHaveBeenCalledWith([]);
   });
 
   it('recalculates nothing when the delete fails', async () => {
@@ -84,8 +84,7 @@ describe('RemoveSavingsGoalUseCase', () => {
 
     expect(mockRepo.applyDeletion).toHaveBeenCalledWith('goal-1', command);
     expect(budgetRecalculation.recalculate.mock.calls).toEqual([
-      ['budget-1'],
-      ['budget-2'],
+      [['budget-1', 'budget-2']],
     ]);
   });
 

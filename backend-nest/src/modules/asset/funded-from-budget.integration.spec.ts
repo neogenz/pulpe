@@ -120,7 +120,7 @@ async function november() {
     data.accounts,
   );
   const { rollover } = BudgetFormulas.calculateRollover(
-    await budgets.fetchAllBudgetsForRollover(userId),
+    await budgets.fetchBudgets(),
     ids.november,
   );
   return {
@@ -332,7 +332,7 @@ beforeAll(async () => {
   budgetDetails = new FindBudgetWithDetailsUseCase(budgets, logger);
   createAsset = new CreateAssetUseCase(assets, recalculation, logger);
 
-  await recalculation.recalculate(ids.november);
+  await recalculation.recalculate([ids.november]);
   setSystemTime(new Date('2026-11-12T10:00:00+01:00'));
 });
 

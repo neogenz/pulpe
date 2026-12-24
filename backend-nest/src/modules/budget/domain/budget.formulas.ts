@@ -1,17 +1,3 @@
-import { BudgetFormulas, type TransactionKind } from 'pulpe-shared';
-
-export function calculateEndingBalanceFromMetrics(
-  budgetLines: { id: string; kind: TransactionKind; amount: number }[],
-  transactions: {
-    kind: TransactionKind;
-    amount: number;
-    budgetLineId: string | null;
-  }[],
-): number {
-  const metrics = BudgetFormulas.calculateAllMetrics(budgetLines, transactions);
-  return metrics.endingBalance;
-}
-
 export function computeTargetMonths(
   startMonth: number,
   startYear: number,
@@ -33,12 +19,12 @@ export function computeTargetMonths(
   return targets;
 }
 
-export function fieldsRequireAggregates(fields: string[]): boolean {
+export function fieldsRequireAggregates(fields: readonly string[]): boolean {
   return fields.some((f) =>
     ['totalExpenses', 'totalSavings', 'totalIncome', 'remaining'].includes(f),
   );
 }
 
-export function fieldsRequireRollover(fields: string[]): boolean {
+export function fieldsRequireRollover(fields: readonly string[]): boolean {
   return fields.includes('rollover') || fields.includes('remaining');
 }

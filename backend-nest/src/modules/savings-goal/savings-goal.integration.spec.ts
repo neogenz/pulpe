@@ -141,8 +141,9 @@ function createUseCaseFor(user: {
   } as unknown as CreateBudgetLineSpreadUseCase;
   const recalculatedBudgetIds: string[] = [];
   const recalculation = doubleOf<RecalculateBudgetBalancesUseCase>({
-    recalculate: async (budgetId) => {
-      recalculatedBudgetIds.push(budgetId);
+    recalculate: async (budgetIds) => {
+      recalculatedBudgetIds.push(...budgetIds);
+      return [];
     },
   });
   const bulkOperations = new BulkTemplateLineOperationsUseCase(

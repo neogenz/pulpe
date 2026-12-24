@@ -1,10 +1,14 @@
 import { describe, expect, it, jest } from 'bun:test';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { BusinessException } from '@common/exceptions/business.exception';
+import type { RecalculateBudgetBalancesUseCase } from './recalculate-budget-balances.use-case';
 import { recalculateAfterCommit } from './recalculate-after-commit';
 
 describe('recalculateAfterCommit', () => {
-  const run = (recalculate: (id: string) => Promise<void>, ids: string[]) =>
+  const run = (
+    recalculate: RecalculateBudgetBalancesUseCase['recalculate'],
+    ids: string[],
+  ) =>
     recalculateAfterCommit(
       { recalculate },
       ids,
@@ -13,13 +17,13 @@ describe('recalculateAfterCommit', () => {
       { id: 'template-1' },
     );
 
-  it('recalculates each month once, and nothing without a month', async () => {
-    const recalculate = jest.fn().mockResolvedValue(undefined);
+  it('recalculates the months together and answers what was stored', async () => {
+    const stored = [{ budgetId: 'oct', endingBalance: 400 }];
+    const recalculate = jest.fn().mockResolvedValue(stored);
 
-    await run(recalculate, []);
-    await run(recalculate, ['oct', 'nov']);
+    expect(await run(recalculate, ['oct', 'nov'])).toEqual(stored);
 
-    expect(recalculate.mock.calls).toEqual([['oct'], ['nov']]);
+    expect(recalculate.mock.calls).toEqual([[['oct', 'nov']]]);
   });
 
   it('reports a failure as a critical partial failure, with what the caller knows', async () => {

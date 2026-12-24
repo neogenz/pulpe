@@ -99,9 +99,9 @@ describe('DeleteSavingsWithdrawalUseCase', () => {
       GROUP_ID,
       'pair',
     );
-    expect(mockBudget.recalculate).toHaveBeenCalledTimes(2);
-    expect(mockBudget.recalculate).toHaveBeenCalledWith('budget-july');
-    expect(mockBudget.recalculate).toHaveBeenCalledWith('budget-august');
+    expect(mockBudget.recalculate.mock.calls).toEqual([
+      [['budget-july', 'budget-august']],
+    ]);
   });
 
   it('should delete only the saving and recalculate only its budget for scope repayment', async () => {
@@ -112,7 +112,7 @@ describe('DeleteSavingsWithdrawalUseCase', () => {
       'repayment',
     );
     expect(mockBudget.recalculate).toHaveBeenCalledTimes(1);
-    expect(mockBudget.recalculate).toHaveBeenCalledWith('budget-august');
+    expect(mockBudget.recalculate).toHaveBeenCalledWith(['budget-august']);
   });
 
   it('should throw 404 without deleting when the group is unknown or not owned', async () => {
@@ -139,7 +139,7 @@ describe('DeleteSavingsWithdrawalUseCase', () => {
       GROUP_ID,
       'repayment',
     );
-    expect(mockBudget.recalculate).not.toHaveBeenCalled();
+    expect(mockBudget.recalculate).toHaveBeenCalledWith([]);
   });
 
   it('should expose a partial failure when recalculation fails after the delete committed', async () => {

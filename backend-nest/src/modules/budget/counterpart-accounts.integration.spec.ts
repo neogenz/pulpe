@@ -197,11 +197,9 @@ async function value(assetId: string): Promise<number> {
 }
 
 async function budgetSide() {
-  const recalc = await new SupabaseBudgetRepository(
-    provider,
-    encryption,
-  ).fetchBudgetDataForRecalc(budgetId);
-  return recalc.budgetLines;
+  const budgets = new SupabaseBudgetRepository(provider, encryption);
+  const months = await budgets.fetchMonthMovements({ ids: [budgetId] });
+  return months.get(budgetId)?.budgetLines ?? [];
 }
 
 const salaire: Line = {

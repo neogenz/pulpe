@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { waitForAll } from '@common/utils/wait-for-all';
 import {
   BudgetFormulas,
   PAY_DAY_MIN,
@@ -10,7 +11,7 @@ import {
 } from 'pulpe-shared';
 import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import type {
-  BudgetForRollover,
+  Budget,
   BudgetWithDetails,
   BudgetWithRelations,
 } from '../domain/budget.entity';
@@ -34,15 +35,11 @@ export class FindBudgetWithDetailsUseCase {
     user: AuthenticatedUser,
   ): Promise<BudgetWithDetails> {
     const payDayOfMonth = user.payDayOfMonth ?? PAY_DAY_MIN;
-    const [dataRead, budgetsRead] = await Promise.allSettled([
-      this.repo.fetchBudgetData(budgetId),
-      this.repo.fetchAllBudgetsForRollover(user.id),
-    ]);
     // In this order: an unknown budget answers 404 even when the list also fails.
-    if (dataRead.status === 'rejected') throw dataRead.reason;
-    if (budgetsRead.status === 'rejected') throw budgetsRead.reason;
-    const data = dataRead.value;
-    const budgets = budgetsRead.value;
+    const [data, budgets] = await waitForAll([
+      this.repo.fetchBudgetData(budgetId),
+      this.repo.fetchBudgets(),
+    ]);
 
     const { budgetLines, transactions, separatedAccounts } = separatedSections(
       data.budgetLines,
@@ -92,13 +89,13 @@ export class FindBudgetWithDetailsUseCase {
    * returns null rather than throwing.
    *
    * All previous budgets (not just the newest 12) are handed to
-   * `fetchHistoryData` — `driftHistory` slices to the newest 12 CLOSED months
+   * `driftHistory`, which slices to the newest 12 CLOSED months
    * after filtering, so an unchecked recent budget never evicts an older
    * closed one from the sample.
    */
   private async computeHistory(
     { budget, budgetLines, accounts }: BudgetWithRelations,
-    budgets: BudgetForRollover[],
+    budgets: Budget[],
     payDayOfMonth: number,
   ): Promise<Pick<BudgetWithDetails, 'history' | 'checkingDays'>> {
     const empty = { history: null, checkingDays: {} };
@@ -113,10 +110,17 @@ export class FindBudgetWithDetailsUseCase {
     if (today < startDate || today > endDate) return empty;
 
     try {
-      const previous = budgets
-        .filter((b) => compareBudgetPeriods(b, budget) < 0)
-        .sort((a, b) => compareBudgetPeriods(b, a));
-      const months = await this.repo.fetchHistoryData(previous, accounts);
+      const previous = budgets.filter(
+        (b) => compareBudgetPeriods(b, budget) < 0,
+      );
+      const movements = await this.repo.fetchMonthMovements(
+        { ids: previous.map(({ id }) => id) },
+        accounts,
+      );
+      const months = previous.flatMap(({ id, month, year }) => {
+        const own = movements.get(id);
+        return own ? [{ month, year, ...own }] : [];
+      });
       return {
         history: driftHistory(months, payDayOfMonth, now),
         checkingDays: checkingDays(budgetLines, months, budget, payDayOfMonth),

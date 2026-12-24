@@ -1,57 +1,25 @@
-import {
-  type BudgetSparse,
-  type BudgetDetailsResponse,
-  type BudgetWithDetails as BudgetWithDetailsApi,
-  type BudgetExportResponse,
-  BudgetFormulas,
+import type {
+  BudgetSparse,
+  BudgetDetailsResponse,
+  BudgetWithDetails as BudgetWithDetailsApi,
+  BudgetExportResponse,
 } from 'pulpe-shared';
 import type {
   BudgetWithDetails,
   BudgetForExport,
-  SparseBudgetItem,
+  BudgetMonthSummary,
 } from '../../domain/budget.entity';
 
-function toSparseApi({
-  budget,
-  requestedFields,
-  aggregates,
-  rollover,
-}: SparseBudgetItem): BudgetSparse {
-  const sparse: BudgetSparse = { id: budget.id };
-
-  if (requestedFields.includes('month')) sparse.month = budget.month;
-  if (requestedFields.includes('year')) sparse.year = budget.year;
-  if (requestedFields.includes('rollover') && rollover !== undefined) {
-    sparse.rollover = rollover;
-  }
-
-  if (aggregates) {
-    if (requestedFields.includes('totalExpenses')) {
-      sparse.totalExpenses = aggregates.totalExpenses;
-    }
-    if (requestedFields.includes('totalSavings')) {
-      sparse.totalSavings = aggregates.totalSavings;
-    }
-    if (requestedFields.includes('totalIncome')) {
-      sparse.totalIncome = aggregates.totalIncome;
-    }
-    if (requestedFields.includes('remaining')) {
-      const available = BudgetFormulas.calculateAvailable(
-        aggregates.totalIncome,
-        rollover ?? 0,
-      );
-      sparse.remaining = BudgetFormulas.calculateEndingBalance(
-        available,
-        aggregates.totalExpenses,
-      );
-    }
-  }
-
-  return sparse;
-}
-
-export function toSparseApiList(items: SparseBudgetItem[]): BudgetSparse[] {
-  return items.map(toSparseApi);
+/** The fields a client asked for, and `id`: the others were not computed. */
+export function toSparseApi(
+  summary: BudgetMonthSummary,
+  fields: readonly string[],
+): BudgetSparse {
+  const { id, ...totals } = summary;
+  const requested = Object.entries(totals).filter(([field]) =>
+    fields.includes(field),
+  );
+  return { id, ...Object.fromEntries(requested) };
 }
 
 export function toBudgetDetailsResponse(

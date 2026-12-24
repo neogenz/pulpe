@@ -115,9 +115,9 @@ describe('PostponeBudgetLineUseCase', () => {
   it('recalculates BOTH the source and target budgets', async () => {
     await useCase.execute('line-1', mockUser);
 
-    expect(mockRecalc.recalculate).toHaveBeenCalledTimes(2);
-    expect(mockRecalc.recalculate).toHaveBeenCalledWith(SOURCE_BUDGET_ID);
-    expect(mockRecalc.recalculate).toHaveBeenCalledWith(TARGET_BUDGET_ID);
+    expect(mockRecalc.recalculate.mock.calls).toEqual([
+      [[SOURCE_BUDGET_ID, TARGET_BUDGET_ID]],
+    ]);
   });
 
   it('rejects a checked line without mutating', async () => {

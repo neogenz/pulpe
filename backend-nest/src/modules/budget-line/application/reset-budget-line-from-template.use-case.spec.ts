@@ -105,7 +105,7 @@ describe('ResetBudgetLineFromTemplateUseCase', () => {
       mockEntity.id,
       expect.objectContaining({ savingsGoalId: null }),
     );
-    expect(mockBudget.recalculate).toHaveBeenCalledWith(mockEntity.budgetId);
+    expect(mockBudget.recalculate).toHaveBeenCalledWith([mockEntity.budgetId]);
   });
 
   it('should restore the asset link of the template line', async () => {

@@ -1,20 +1,23 @@
 import { Injectable } from '@nestjs/common';
-import { BudgetFormulas } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import type {
   BudgetWithDetails,
-  SparseBudgetItem,
   BudgetMonthSummary,
 } from '../domain/budget.entity';
 import { FindBudgetWithDetailsUseCase } from './find-budget-with-details.use-case';
 import { FindAllSparseBudgetsUseCase } from './find-all-sparse-budgets.use-case';
 
 /** Every total the list serves; the sparse read only computes what is asked. */
-const SUMMARY_FIELDS =
-  'month,year,totalIncome,totalExpenses,totalSavings,rollover,remaining';
+const SUMMARY_FIELDS = [
+  'totalIncome',
+  'totalExpenses',
+  'totalSavings',
+  'rollover',
+  'remaining',
+];
 
 /** Finds a budget by its month and year, for callers that hold no budget id. */
 @Injectable()
@@ -56,38 +59,6 @@ export class ReadBudgetMonthUseCase {
     limit: number,
     user: AuthenticatedUser,
   ): Promise<BudgetMonthSummary[]> {
-    const items = await this.findAllSparse.execute(user, {
-      fields: SUMMARY_FIELDS,
-      limit,
-    });
-    return items.map((item) => this.#toSummary(item));
-  }
-
-  // Same two formulas as the sparse HTTP mapper, so a month reads identically
-  // whether it reaches the user through the app or through an agent.
-  #toSummary(item: SparseBudgetItem): BudgetMonthSummary {
-    const totals = item.aggregates ?? {
-      totalIncome: 0,
-      totalExpenses: 0,
-      totalSavings: 0,
-    };
-    const rollover = item.rollover ?? 0;
-    const available = BudgetFormulas.calculateAvailable(
-      totals.totalIncome,
-      rollover,
-    );
-    return {
-      id: item.budget.id,
-      month: item.budget.month,
-      year: item.budget.year,
-      totalIncome: totals.totalIncome,
-      totalExpenses: totals.totalExpenses,
-      totalSavings: totals.totalSavings,
-      rollover,
-      remaining: BudgetFormulas.calculateEndingBalance(
-        available,
-        totals.totalExpenses,
-      ),
-    };
+    return this.findAllSparse.execute(user, SUMMARY_FIELDS, { limit });
   }
 }

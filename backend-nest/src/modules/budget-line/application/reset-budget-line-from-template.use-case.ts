@@ -34,7 +34,7 @@ export class ResetBudgetLineFromTemplateUseCase {
     const patch = this.buildResetPatch(templateLine);
     const entity = await this.repo.update(id, patch);
 
-    await this.budgetRecalculation.recalculate(entity.budgetId);
+    await this.budgetRecalculation.recalculate([entity.budgetId]);
 
     this.logger.info(
       {

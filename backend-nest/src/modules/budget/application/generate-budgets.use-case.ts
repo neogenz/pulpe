@@ -50,16 +50,7 @@ export class GenerateBudgetsUseCase {
       createdBudgetIds = generated.createdBudgetIds;
       skippedMonths = generated.skippedMonths;
 
-      // Each ending balance depends only on its own budget (the rollover is
-      // derived at read time), so the recalculations are independent. Wait for
-      // all of them before failing, so the rollback never races a write.
-      const recalculations = await Promise.allSettled(
-        createdBudgetIds.map((budgetId) =>
-          this.budgetRecalculation.recalculate(budgetId),
-        ),
-      );
-      const failed = recalculations.find((r) => r.status === 'rejected');
-      if (failed) throw failed.reason;
+      await this.budgetRecalculation.recalculate(createdBudgetIds);
     } catch (error) {
       if (createdBudgetIds.length === 0) {
         createdBudgetIds = this.createdBudgetIdsFrom(error);
@@ -80,8 +71,9 @@ export class GenerateBudgetsUseCase {
       );
     }
 
-    const createdBudgets = await Promise.all(
-      createdBudgetIds.map((id) => this.repo.fetchBudgetById(id, user.id)),
+    const stored = await this.repo.fetchBudgets({ ids: createdBudgetIds });
+    const createdBudgets = createdBudgetIds.flatMap(
+      (id) => stored.find((budget) => budget.id === id) ?? [],
     );
 
     this.logger.info(

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, mock } from 'bun:test';
 import { FindAllBudgetsUseCase } from './find-all-budgets.use-case';
 import type { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
-import type { Budget, BudgetDataForRecalc } from '../domain/budget.entity';
+import type { Budget, MonthMovements } from '../domain/budget.entity';
 
 /**
  * Behaviour spec — locks the **persist-delta / read-time-rollover** contract.
@@ -49,10 +49,9 @@ const makeBudget = (
 describe('FindAllBudgetsUseCase — persist-delta / read-time-rollover contract', () => {
   let useCase: FindAllBudgetsUseCase;
   let mockRepo: {
-    fetchAllBudgets: ReturnType<typeof mock>;
-    fetchBudgetsDataForRecalc: ReturnType<typeof mock>;
+    fetchBudgets: ReturnType<typeof mock>;
+    fetchMonthMovements: ReturnType<typeof mock>;
   };
-  let mockSparse: { execute: ReturnType<typeof mock> };
   let mockLogger: {
     info: ReturnType<typeof mock>;
     debug: ReturnType<typeof mock>;
@@ -73,30 +72,33 @@ describe('FindAllBudgetsUseCase — persist-delta / read-time-rollover contract'
     'budget-mar': -100,
   };
 
-  const monthEndingOn = (delta: number): BudgetDataForRecalc => ({
+  const monthEndingOn = (delta: number): MonthMovements => ({
     budgetLines: [],
     transactions: [
       {
         kind: delta < 0 ? 'expense' : 'income',
         amount: Math.abs(delta),
         budgetLineId: null,
+        transactionDate: '2026-01-10',
       },
     ],
+    hasUnreadableAmount: false,
   });
 
   beforeEach(() => {
     mockRepo = {
-      fetchAllBudgets: mock(() => Promise.resolve([JAN, FEB, MAR])),
-      fetchBudgetsDataForRecalc: mock((budgetIds: string[]) =>
+      fetchBudgets: mock(() => Promise.resolve([JAN, FEB, MAR])),
+      fetchMonthMovements: mock(() =>
         Promise.resolve(
           new Map(
-            budgetIds.map((id) => [id, monthEndingOn(DELTA_BY_BUDGET[id])]),
+            Object.entries(DELTA_BY_BUDGET).map(([id, delta]) => [
+              id,
+              monthEndingOn(delta),
+            ]),
           ),
         ),
       ),
     };
-
-    mockSparse = { execute: mock(() => Promise.resolve([])) };
 
     mockLogger = {
       info: mock(() => {}),
@@ -107,7 +109,6 @@ describe('FindAllBudgetsUseCase — persist-delta / read-time-rollover contract'
 
     useCase = new FindAllBudgetsUseCase(
       mockRepo as unknown as SupabaseBudgetRepository,
-      mockSparse as never,
       mockLogger as never,
     );
   });
@@ -120,32 +121,28 @@ describe('FindAllBudgetsUseCase — persist-delta / read-time-rollover contract'
   };
 
   it('should return remaining = persisted delta + rollover for each month (live recompute path)', async () => {
-    const result = await useCase.execute(fakeUser as never);
+    const budgets = await useCase.execute(fakeUser as never);
 
-    if (result.kind !== 'list') throw new Error('expected list result');
-
-    const byId = Object.fromEntries(result.budgets.map((b) => [b.id, b]));
+    const byId = Object.fromEntries(budgets.map((b) => [b.id, b]));
     expect(byId['budget-jan'].remaining).toBe(500); // 500 + 0
     expect(byId['budget-feb'].remaining).toBe(900); // 400 + 500
     expect(byId['budget-mar'].remaining).toBe(800); // -100 + 900
   });
 
   it('should never store rollover into endingBalance — persisted column stays the month delta', async () => {
-    const result = await useCase.execute(fakeUser as never);
-
-    if (result.kind !== 'list') throw new Error('expected list result');
+    const budgets = await useCase.execute(fakeUser as never);
 
     // Stored endingBalance per row equals the month delta returned by the formula
     // (mock matches DB). It must NOT equal the read-time `remaining`. If a future
     // change persists `delta + rollover`, this assertion fails for Feb / Mar.
-    for (const budget of result.budgets) {
+    for (const budget of budgets) {
       expect(budget.endingBalance).toBe(DELTA_BY_BUDGET[budget.id]);
     }
 
     // Sanity: Feb / Mar remaining differ from their persisted value because rollover
     // is non-zero. If they ever match, rollover got merged into the column.
-    const feb = result.budgets.find((b) => b.id === 'budget-feb');
-    const mar = result.budgets.find((b) => b.id === 'budget-mar');
+    const feb = budgets.find((b) => b.id === 'budget-feb');
+    const mar = budgets.find((b) => b.id === 'budget-mar');
     expect(feb?.remaining).not.toBe(feb?.endingBalance);
     expect(mar?.remaining).not.toBe(mar?.endingBalance);
   });
@@ -154,15 +151,13 @@ describe('FindAllBudgetsUseCase — persist-delta / read-time-rollover contract'
     // The last month's `remaining` MUST equal the running sum of
     // every month's persisted `endingBalance` (plus initial rollover, which is 0
     // here since Jan has no prior month).
-    const result = await useCase.execute(fakeUser as never);
+    const budgets = await useCase.execute(fakeUser as never);
 
-    if (result.kind !== 'list') throw new Error('expected list result');
-
-    const totalPersistedDelta = result.budgets.reduce(
+    const totalPersistedDelta = budgets.reduce(
       (sum, b) => sum + (b.endingBalance ?? 0),
       0,
     );
-    const lastMonthRemaining = result.budgets.find(
+    const lastMonthRemaining = budgets.find(
       (b) => b.id === 'budget-mar',
     )!.remaining;
 

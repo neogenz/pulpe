@@ -123,7 +123,7 @@ describe('ApplySavingsGoalPlanUseCase provisioning', () => {
       [{ ...periods[0], amount: -4_500 }],
       7,
     );
-    expect(recalculation.recalculate).not.toHaveBeenCalled();
+    expect(recalculation.recalculate).toHaveBeenCalledWith([]);
   });
 
   it('routes zero as removal of an existing plan-only withdrawal', async () => {
@@ -278,7 +278,8 @@ describe('ApplySavingsGoalPlanUseCase provisioning', () => {
     );
     expect(repo.applyPlan).toHaveBeenCalledTimes(1);
     expect(repo.applyPlan.mock.calls[0][1]).toHaveLength(24);
-    expect(recalculation.recalculate).toHaveBeenCalledTimes(24);
+    expect(recalculation.recalculate).toHaveBeenCalledTimes(1);
+    expect(recalculation.recalculate.mock.calls[0][0]).toHaveLength(24);
   });
 
   it('fills a missing month with a linked forecast, no Mois Type line involved', async () => {

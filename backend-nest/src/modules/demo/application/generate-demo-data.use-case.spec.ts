@@ -223,8 +223,8 @@ describe('GenerateDemoDataUseCase', () => {
       expect((budgetsInserted as unknown[]).length).toBe(12);
     });
 
-    it('should call recalculate for each budget', async () => {
-      const mockRecalc = mock(async () => {});
+    it('should recalculate every budget', async () => {
+      const mockRecalc = mock(async (_budgetIds: string[]) => []);
       module = await Test.createTestingModule({
         imports: [ConfigModule.forRoot({ isGlobal: true, load: [() => ({})] })],
         providers: [
@@ -244,7 +244,7 @@ describe('GenerateDemoDataUseCase', () => {
       const uc = module.get(GenerateDemoDataUseCase);
       await uc.execute('user-1', {} as never);
 
-      expect(mockRecalc.mock.calls.length).toBe(12);
+      expect(mockRecalc.mock.calls[0][0]).toHaveLength(12);
     });
 
     it('should pass userId to repo encryption-aware methods', async () => {

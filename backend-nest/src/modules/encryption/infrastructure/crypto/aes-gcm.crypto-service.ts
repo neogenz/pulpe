@@ -150,7 +150,11 @@ export class AesGcmCryptoService {
     dek: Buffer,
     fallbackAmount: number,
   ): number;
-  tryDecryptAmount(ciphertext: string, dek: Buffer, fallbackAmount: null): null;
+  tryDecryptAmount(
+    ciphertext: string,
+    dek: Buffer,
+    fallbackAmount: null,
+  ): number | null;
   tryDecryptAmount(
     ciphertext: string,
     dek: Buffer,

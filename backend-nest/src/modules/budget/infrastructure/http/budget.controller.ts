@@ -48,6 +48,7 @@ import {
 } from './dto/budget-swagger.dto';
 import { HasBudgetsUseCase } from '../../application/has-budgets.use-case';
 import { FindAllBudgetsUseCase } from '../../application/find-all-budgets.use-case';
+import { FindAllSparseBudgetsUseCase } from '../../application/find-all-sparse-budgets.use-case';
 import { FindBudgetUseCase } from '../../application/find-budget.use-case';
 import { FindBudgetWithDetailsUseCase } from '../../application/find-budget-with-details.use-case';
 import { CreateBudgetUseCase } from '../../application/create-budget.use-case';
@@ -59,7 +60,7 @@ import { ListEarlierSeparatedMovementsUseCase } from '../../application/list-ear
 import {
   toBudgetDetailsResponse,
   toExportResponse,
-  toSparseApiList,
+  toSparseApi,
 } from '../mappers/budget.mapper';
 
 @ApiTags('Budgets')
@@ -79,6 +80,7 @@ export class BudgetController {
   constructor(
     private readonly hasBudgetsUseCase: HasBudgetsUseCase,
     private readonly findAllBudgetsUseCase: FindAllBudgetsUseCase,
+    private readonly findAllSparseBudgetsUseCase: FindAllSparseBudgetsUseCase,
     private readonly findBudgetUseCase: FindBudgetUseCase,
     private readonly findBudgetWithDetailsUseCase: FindBudgetWithDetailsUseCase,
     private readonly createBudgetUseCase: CreateBudgetUseCase,
@@ -133,21 +135,21 @@ export class BudgetController {
     @Query() query: ListBudgetsQueryDto,
     @User() user: AuthenticatedUser,
   ): Promise<BudgetListResponse | BudgetSparseListResponseDto> {
-    const result = await this.findAllBudgetsUseCase.execute(
-      user,
-      query as ListBudgetsQuery,
-    );
-
-    if (result.kind === 'sparse') {
-      return {
-        success: true as const,
-        data: toSparseApiList(result.items),
-      };
+    const { fields: fieldList, ...filter } = query as ListBudgetsQuery;
+    if (!fieldList) {
+      const budgets = await this.findAllBudgetsUseCase.execute(user);
+      return { success: true, data: budgets };
     }
 
+    const fields = fieldList.split(',').map((field) => field.trim());
+    const months = await this.findAllSparseBudgetsUseCase.execute(
+      user,
+      fields,
+      filter,
+    );
     return {
-      success: true as const,
-      data: result.budgets,
+      success: true,
+      data: months.map((month) => toSparseApi(month, fields)),
     };
   }
 

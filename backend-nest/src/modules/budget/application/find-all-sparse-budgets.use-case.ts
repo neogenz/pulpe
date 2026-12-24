@@ -2,9 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { BusinessException } from '@common/exceptions/business.exception';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { BudgetFormulas, type ListBudgetsQuery } from 'pulpe-shared';
+import { waitForAll } from '@common/utils/wait-for-all';
+import { BudgetFormulas } from 'pulpe-shared';
 import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import {
   fieldsRequireAggregates,
@@ -12,19 +11,10 @@ import {
 } from '../domain/budget.formulas';
 import type {
   Budget,
-  BudgetAggregates,
-  SparseBudgetItem,
+  BudgetMonthSummary,
+  MonthFilter,
+  MonthMovements,
 } from '../domain/budget.entity';
-
-const ALLOWED_SPARSE_FIELDS = [
-  'month',
-  'year',
-  'rollover',
-  'totalExpenses',
-  'totalSavings',
-  'totalIncome',
-  'remaining',
-];
 
 @Injectable()
 export class FindAllSparseBudgetsUseCase {
@@ -34,76 +24,62 @@ export class FindAllSparseBudgetsUseCase {
     private readonly logger: InfoLogger,
   ) {}
 
+  /**
+   * The months of the filter with their totals. Only what `fields` need is read:
+   * a total outside `fields` is 0 and must not be shown.
+   */
   async execute(
     user: AuthenticatedUser,
-    query: ListBudgetsQuery,
-  ): Promise<SparseBudgetItem[]> {
-    const requestedFields = query.fields!.split(',').map((f) => f.trim());
-    const invalidFields = requestedFields.filter(
-      (f) => !ALLOWED_SPARSE_FIELDS.includes(f),
-    );
-
-    if (invalidFields.length > 0) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_UNKNOWN_SPARSE_FIELDS,
-        { fields: invalidFields.join(', ') },
-        { operation: 'findAllSparse' },
-      );
-    }
-
-    const needsAggregates = fieldsRequireAggregates(requestedFields);
-    const needsRollover = fieldsRequireRollover(requestedFields);
-
-    const budgetsList = await this.repo.fetchBudgetsWithFilters({
-      limit: query.limit,
-      offset: query.offset,
-      year: query.year,
-    });
-    const budgetIds = budgetsList.map((b) => b.id);
-
-    const [aggregatesMap, rolloversMap] = await Promise.all([
-      needsAggregates
-        ? this.repo.fetchBudgetAggregates(budgetIds)
-        : new Map<string, BudgetAggregates>(),
-      needsRollover
-        ? this.fetchRolloversForBudgets(budgetsList, user)
-        : new Map<string, number>(),
+    fields: readonly string[],
+    filter: MonthFilter,
+  ): Promise<BudgetMonthSummary[]> {
+    const [budgets, movements, budgetsForRollover] = await waitForAll([
+      this.repo.fetchBudgets(filter),
+      fieldsRequireAggregates(fields)
+        ? this.repo.fetchMonthMovements(filter)
+        : new Map<string, MonthMovements>(),
+      fieldsRequireRollover(fields) ? this.#budgetsForRollover(user) : [],
     ]);
 
-    const items: SparseBudgetItem[] = budgetsList.map((budget) => ({
-      budget,
-      requestedFields,
-      aggregates: aggregatesMap.get(budget.id),
-      rollover: rolloversMap.get(budget.id),
-    }));
+    const summaries = budgets.map(({ id, month, year }) => {
+      const { rollover } = BudgetFormulas.calculateRollover(
+        budgetsForRollover,
+        id,
+      );
+      const { budgetLines = [], transactions = [] } = movements.get(id) ?? {};
+      const totals = BudgetFormulas.calculateAllMetrics(
+        budgetLines,
+        transactions,
+        rollover,
+      );
+      return {
+        id,
+        month,
+        year,
+        rollover,
+        totalExpenses: totals.totalExpenses,
+        totalSavings: totals.totalSavings,
+        totalIncome: totals.totalIncome,
+        remaining: totals.remaining,
+      };
+    });
 
     this.logger.info(
       {
         userId: user.id,
-        count: items.length,
+        count: summaries.length,
         operation: 'budget.listSparse',
       },
       'Sparse budgets fetched',
     );
 
-    return items;
+    return summaries;
   }
 
-  private async fetchRolloversForBudgets(
-    budgets: Budget[],
-    user: AuthenticatedUser,
-  ): Promise<Map<string, number>> {
-    if (budgets.length === 0) return new Map();
-
+  /** Every month of the user, not only the filtered ones: a filtered-out month still carries over. */
+  async #budgetsForRollover(user: AuthenticatedUser): Promise<Budget[]> {
     try {
-      // Every budget of the user, not only this page: a filtered-out month still carries over.
-      const allBudgets = await this.repo.fetchAllBudgetsForRollover(user.id);
-      return new Map(
-        budgets.map(({ id }) => [
-          id,
-          BudgetFormulas.calculateRollover(allBudgets, id).rollover,
-        ]),
-      );
+      return await this.repo.fetchBudgets();
     } catch (error) {
       this.logger.warn(
         {
@@ -113,7 +89,7 @@ export class FindAllSparseBudgetsUseCase {
         },
         'Failed to fetch rollovers, using fallback of 0',
       );
-      return new Map(budgets.map(({ id }) => [id, 0]));
+      return [];
     }
   }
 }

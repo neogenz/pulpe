@@ -70,7 +70,7 @@ describe('RemoveBudgetLineUseCase', () => {
       'delete',
       'recalculate',
     ]);
-    expect(mockBudget.recalculate).toHaveBeenCalledWith('budget-1');
+    expect(mockBudget.recalculate).toHaveBeenCalledWith(['budget-1']);
   });
 
   it('should skip recalculate when budgetId is null (genuine not-found)', async () => {

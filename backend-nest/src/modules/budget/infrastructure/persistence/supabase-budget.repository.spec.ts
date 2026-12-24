@@ -12,8 +12,6 @@ import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.ser
 import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { POSTGREST_PAGE_SIZE } from '@common/utils/postgrest-pagination';
-import { isClosedMonth } from '../../domain/drift-history';
 
 const mockUser: AuthenticatedUser = {
   id: 'user-1',
@@ -109,21 +107,13 @@ function pagedRowsQuery(
 }
 
 /** `.from('asset').select(...)`: the accounts that tell a movement's side. */
-function accountsQuery(rows: unknown[] = []) {
+function accountsQuery() {
   return {
     select: () => ({
-      eq: () => Promise.resolve({ data: rows, error: null }),
+      eq: () => Promise.resolve({ data: [], error: null }),
     }),
   };
 }
-
-const assetRow = (id: string, name: string, separated: boolean) => ({
-  id,
-  name,
-  direction: 'own',
-  archived_at: null,
-  separated_from_budget: separated,
-});
 
 function fetchBudgetDataProvider(
   lineRow: BudgetLineRow,
@@ -239,156 +229,7 @@ describe('SupabaseBudgetRepository fetchBudgetById error mapping', () => {
   });
 });
 
-describe('SupabaseBudgetRepository fetchBudgetDataForRecalc (strict decrypt)', () => {
-  // The genuine cross-DEK GCM failure is proven in
-  // encryption/infrastructure/crypto/cross-dek-budget-line.spec.ts; here the
-  // port stub reproduces its observable contract: decryptAmount throws.
-  const FOREIGN_CIPHERTEXT = 'ciphertext-under-another-dek';
-  const OWNED_CIPHERTEXT = 'ciphertext-under-own-dek';
-
-  function createStrictEncryption(): EncryptionPort {
-    return {
-      getDekFor: jest.fn().mockResolvedValue(Buffer.from('dek')),
-      decryptAmount: jest.fn().mockImplementation((ciphertext: string) => {
-        if (ciphertext === OWNED_CIPHERTEXT) return 500;
-        throw new Error('Unsupported state or unable to authenticate data');
-      }),
-    } as unknown as EncryptionPort;
-  }
-
-  function recalcProvider(
-    lineRows: unknown[],
-    txRows: unknown[],
-    accountRows: unknown[] = [],
-  ): AuthenticatedSupabaseProvider {
-    return createMockProvider((table: string) => {
-      if (table === 'asset') return accountsQuery(accountRows);
-      if (table === 'budget_line') {
-        return {
-          select: () => ({ in: () => pagedRowsQuery(lineRows) }),
-        };
-      }
-      if (table === 'transaction') {
-        return {
-          select: () => ({ in: () => pagedRowsQuery(txRows) }),
-        };
-      }
-      throw new Error(`unexpected table: ${table}`);
-    });
-  }
-
-  it('throws ENCRYPTION_DECRYPT_FAILED when a non-null amount fails decryption', async () => {
-    // Arrange: one undecryptable ciphertext — the exact silent-zero scenario
-    // that used to persist a wrong ending_balance.
-    const provider = recalcProvider(
-      [{ id: 'line-1', kind: 'expense', amount: FOREIGN_CIPHERTEXT }],
-      [],
-    );
-    const repo = new SupabaseBudgetRepository(
-      provider,
-      createStrictEncryption(),
-    );
-
-    // Act
-    let caught: unknown;
-    try {
-      await repo.fetchBudgetDataForRecalc('budget-1');
-    } catch (error) {
-      caught = error;
-    }
-
-    // Assert
-    expect(caught).toBeInstanceOf(BusinessException);
-    expect((caught as BusinessException).code).toBe(
-      ERROR_DEFINITIONS.ENCRYPTION_DECRYPT_FAILED.code,
-    );
-    expect((caught as BusinessException).getStatus()).toBe(500);
-  });
-
-  it('maps null amounts to 0 and decrypts valid ciphertexts without throwing', async () => {
-    // Arrange
-    const provider = recalcProvider(
-      [
-        { id: 'line-1', kind: 'income', amount: OWNED_CIPHERTEXT },
-        { id: 'line-2', kind: 'expense', amount: null },
-      ],
-      [{ kind: 'expense', amount: null, budget_line_id: null }],
-    );
-    const repo = new SupabaseBudgetRepository(
-      provider,
-      createStrictEncryption(),
-    );
-
-    // Act
-    const result = await repo.fetchBudgetDataForRecalc('budget-1');
-
-    // Assert
-    expect(result.budgetLines).toEqual([
-      { id: 'line-1', kind: 'income', amount: 500 },
-      { id: 'line-2', kind: 'expense', amount: 0 },
-    ]);
-    expect(result.transactions).toEqual([
-      { kind: 'expense', amount: 0, budgetLineId: null },
-    ]);
-  });
-
-  // CA19: the month ends on 6 000, whatever moved on Chantier Dupont.
-  it('leaves out the movements of a separated account, reals of its prévisions included', async () => {
-    const provider = recalcProvider(
-      [
-        {
-          id: 'salaire',
-          kind: 'income',
-          amount: OWNED_CIPHERTEXT,
-          account_id: 'courant',
-        },
-        {
-          id: 'carreleur',
-          kind: 'expense',
-          amount: OWNED_CIPHERTEXT,
-          account_id: 'chantier',
-        },
-      ],
-      [
-        {
-          kind: 'expense',
-          amount: OWNED_CIPHERTEXT,
-          budget_line_id: null,
-          account_id: 'chantier',
-        },
-        {
-          kind: 'expense',
-          amount: OWNED_CIPHERTEXT,
-          budget_line_id: 'carreleur',
-          account_id: null,
-        },
-        {
-          kind: 'expense',
-          amount: OWNED_CIPHERTEXT,
-          budget_line_id: null,
-          account_id: 'courant',
-        },
-      ],
-      [
-        assetRow('courant', 'Compte courant', false),
-        assetRow('chantier', 'Chantier Dupont', true),
-      ],
-    );
-    const repo = new SupabaseBudgetRepository(
-      provider,
-      createStrictEncryption(),
-    );
-
-    const result = await repo.fetchBudgetDataForRecalc('budget-1');
-
-    expect(result.budgetLines.map((l) => l.id)).toEqual(['salaire']);
-    expect(result.transactions).toEqual([
-      { kind: 'expense', amount: 500, budgetLineId: null },
-    ]);
-  });
-});
-
-describe('SupabaseBudgetRepository createBudgetFromTemplateRpc — savings goal horizon (PUL-311)', () => {
+describe('SupabaseBudgetRepository createBudgetsFromTemplate — savings goal horizon (PUL-311)', () => {
   beforeAll(() => jest.setSystemTime(new Date('2026-07-15T12:00:00Z')));
   afterAll(() => jest.useRealTimers());
 
@@ -399,21 +240,18 @@ describe('SupabaseBudgetRepository createBudgetFromTemplateRpc — savings goal 
   const OVERDUE_GOAL_UUID = '11111111-2222-4333-8444-555555555555';
   const ON_TIME_GOAL_UUID = '66666666-7777-4888-8999-aaaaaaaaaaaa';
 
-  const rpcResponse = {
-    budget: {
-      id: BUDGET_UUID,
-      user_id: USER_UUID,
-      template_id: TEMPLATE_UUID,
-      month: 11,
-      year: 2026,
-      description: '',
-      ending_balance: null,
-      created_at: '2026-10-27T00:00:00Z',
-      updated_at: '2026-10-27T00:00:00Z',
-    },
-    budget_lines_created: 1,
-    template_name: 'Mois type',
+  const november = {
+    id: BUDGET_UUID,
+    user_id: USER_UUID,
+    template_id: TEMPLATE_UUID,
+    month: 11,
+    year: 2026,
+    description: '',
+    ending_balance: null,
+    created_at: '2026-10-27T00:00:00Z',
+    updated_at: '2026-10-27T00:00:00Z',
   };
+  const rpcResponse = { budgets: [november] };
 
   /**
    * Provider exposing the two surfaces the generation path touches: the
@@ -460,11 +298,9 @@ describe('SupabaseBudgetRepository createBudgetFromTemplateRpc — savings goal 
   }
 
   const payload = {
-    p_user_id: USER_UUID,
-    p_template_id: TEMPLATE_UUID,
-    p_month: 11,
-    p_year: 2026,
-    p_description: '',
+    userId: USER_UUID,
+    templateId: TEMPLATE_UUID,
+    periods: [{ month: 11, year: 2026, description: '' }],
   };
 
   it('excludes a goal whose target period precedes the budget period, payDay-aware', async () => {
@@ -487,12 +323,14 @@ describe('SupabaseBudgetRepository createBudgetFromTemplateRpc — savings goal 
       createMockEncryption(),
     );
 
-    await repo.createBudgetFromTemplateRpc(payload);
+    await repo.createBudgetsFromTemplate(payload);
 
     expect(rpc).toHaveBeenCalledWith(
-      'create_budget_from_template',
+      'create_budgets_from_template',
       expect.objectContaining({
-        p_excluded_savings_goal_ids: [OVERDUE_GOAL_UUID],
+        p_excluded_savings_goal_ids_by_period: {
+          '11/2026': [OVERDUE_GOAL_UUID],
+        },
       }),
     );
   });
@@ -517,11 +355,13 @@ describe('SupabaseBudgetRepository createBudgetFromTemplateRpc — savings goal 
       createMockEncryption(),
     );
 
-    await repo.createBudgetFromTemplateRpc(payload);
+    await repo.createBudgetsFromTemplate(payload);
 
     expect(rpc).toHaveBeenCalledWith(
-      'create_budget_from_template',
-      expect.objectContaining({ p_excluded_savings_goal_ids: [] }),
+      'create_budgets_from_template',
+      expect.objectContaining({
+        p_excluded_savings_goal_ids_by_period: { '11/2026': [] },
+      }),
     );
   });
 
@@ -543,11 +383,13 @@ describe('SupabaseBudgetRepository createBudgetFromTemplateRpc — savings goal 
       createMockEncryption(),
     );
 
-    await repo.createBudgetFromTemplateRpc(payload);
+    await repo.createBudgetsFromTemplate(payload);
 
     expect(rpc).toHaveBeenCalledWith(
-      'create_budget_from_template',
-      expect.objectContaining({ p_excluded_savings_goal_ids: [] }),
+      'create_budgets_from_template',
+      expect.objectContaining({
+        p_excluded_savings_goal_ids_by_period: { '11/2026': [] },
+      }),
     );
   });
 
@@ -569,12 +411,14 @@ describe('SupabaseBudgetRepository createBudgetFromTemplateRpc — savings goal 
       createMockEncryption(),
     );
 
-    await repo.createBudgetFromTemplateRpc(payload);
+    await repo.createBudgetsFromTemplate(payload);
 
     expect(rpc).toHaveBeenCalledWith(
-      'create_budget_from_template',
+      'create_budgets_from_template',
       expect.objectContaining({
-        p_excluded_savings_goal_ids: [ON_TIME_GOAL_UUID],
+        p_excluded_savings_goal_ids_by_period: {
+          '11/2026': [ON_TIME_GOAL_UUID],
+        },
       }),
     );
   });
@@ -601,13 +445,15 @@ describe('SupabaseBudgetRepository createBudgetFromTemplateRpc — savings goal 
       createMockEncryption(),
     );
 
-    await repo.createBudgetFromTemplateRpc(payload);
+    await repo.createBudgetsFromTemplate(payload);
 
     expect(getUser).not.toHaveBeenCalled();
     expect(rpc).toHaveBeenCalledWith(
-      'create_budget_from_template',
+      'create_budgets_from_template',
       expect.objectContaining({
-        p_excluded_savings_goal_ids: [OVERDUE_GOAL_UUID],
+        p_excluded_savings_goal_ids_by_period: {
+          '11/2026': [OVERDUE_GOAL_UUID],
+        },
       }),
     );
   });
@@ -620,16 +466,15 @@ describe('SupabaseBudgetRepository createBudgetFromTemplateRpc — savings goal 
       createMockEncryption(),
     );
 
-    const result = await repo.createBudgetFromTemplateRpc(payload);
+    const [budget] = await repo.createBudgetsFromTemplate(payload);
 
-    expect(result.budget.id).toBe(BUDGET_UUID);
+    expect(budget.id).toBe(BUDGET_UUID);
     expect(getUser).not.toHaveBeenCalled();
     expect(rpc).toHaveBeenCalledWith(
-      'create_budget_from_template',
+      'create_budgets_from_template',
       expect.objectContaining({
-        p_excluded_savings_goal_ids: [],
-        p_month: 11,
-        p_year: 2026,
+        p_excluded_savings_goal_ids_by_period: { '11/2026': [] },
+        p_periods: payload.periods,
       }),
     );
   });
@@ -689,9 +534,9 @@ describe('SupabaseBudgetRepository createBudgetFromTemplateRpc — savings goal 
   });
 
   it('creates every period in one RPC call, loading goal horizons once', async () => {
-    const october = { ...rpcResponse.budget, id: OTHER_BUDGET_UUID, month: 10 };
+    const october = { ...november, id: OTHER_BUDGET_UUID, month: 10 };
     const rpc = jest.fn().mockResolvedValue({
-      data: { budgets: [october, rpcResponse.budget] },
+      data: { budgets: [october, november] },
       error: null,
     });
     const provider = generationProvider(
@@ -1127,305 +972,6 @@ describe('SupabaseBudgetRepository toTransaction (PUL-329)', () => {
 
     expect(result.transactions[0].sourceSavingsGoalId).toBeNull();
     expect(result.transactions[0].sourceSavingsGoalName).toBeNull();
-  });
-});
-
-describe('SupabaseBudgetRepository sparse pagination', () => {
-  it('orders deterministically before applying non-overlapping ranges', async () => {
-    const result = Promise.resolve({ data: [budgetRow], error: null });
-    const order = jest.fn();
-    const range = jest.fn();
-    const query = {
-      order,
-      range,
-      then: result.then.bind(result),
-    };
-    order.mockReturnValue(query);
-    range.mockReturnValue(query);
-    const provider = createMockProvider(() => ({ select: () => query }));
-    const repo = new SupabaseBudgetRepository(provider, createMockEncryption());
-
-    await repo.fetchBudgetsWithFilters({ limit: 36, offset: 0 });
-    await repo.fetchBudgetsWithFilters({ limit: 36, offset: 36 });
-
-    expect(order.mock.calls).toEqual([
-      ['year', { ascending: false }],
-      ['month', { ascending: false }],
-      ['year', { ascending: false }],
-      ['month', { ascending: false }],
-    ]);
-    expect(range.mock.calls).toEqual([
-      [0, 35],
-      [36, 71],
-    ]);
-  });
-
-  it('combines a year filter with an offset range', async () => {
-    const result = Promise.resolve({ data: [budgetRow], error: null });
-    const order = jest.fn();
-    const eq = jest.fn();
-    const range = jest.fn();
-    const query = {
-      order,
-      eq,
-      range,
-      then: result.then.bind(result),
-    };
-    order.mockReturnValue(query);
-    eq.mockReturnValue(query);
-    range.mockReturnValue(query);
-    const provider = createMockProvider(() => ({ select: () => query }));
-    const repo = new SupabaseBudgetRepository(provider, createMockEncryption());
-
-    await repo.fetchBudgetsWithFilters({ limit: 12, offset: 12, year: 2026 });
-
-    expect(eq).toHaveBeenCalledWith('year', 2026);
-    expect(range).toHaveBeenCalledWith(12, 23);
-  });
-});
-
-describe('SupabaseBudgetRepository row cap', () => {
-  /**
-   * Stands in for PostgREST: `.range(from, to)` slices, and nothing warns when the
-   * slice is short. Before the fix the repository issued no range at all, so the
-   * rows past the cap never reached the aggregation and the budgets holding them
-   * came back at zero.
-   */
-  function pagedTableProvider(
-    lines: BudgetLineRow[],
-    transactions: TransactionRow[],
-  ) {
-    const orderCalls: Array<[string, string, { ascending: boolean }]> = [];
-    const build = (table: string, rows: unknown[]) => {
-      // Awaiting the chain without a range is what production did, and PostgREST
-      // answers it with the first `max_rows` rows and no warning — so a query that
-      // stops paging silently loses everything past the cap.
-      const truncated = Promise.resolve({
-        data: rows.slice(0, POSTGREST_PAGE_SIZE),
-        error: null,
-      });
-      const chain: Record<string, unknown> = {
-        then: truncated.then.bind(truncated),
-      };
-      chain.select = () => chain;
-      chain.in = () => chain;
-      chain.eq = () => chain;
-      chain.order = (column: string, opts: { ascending: boolean }) => {
-        orderCalls.push([table, column, opts]);
-        return chain;
-      };
-      chain.range = (from: number, to: number) =>
-        Promise.resolve({ data: rows.slice(from, to + 1), error: null });
-      return chain;
-    };
-
-    return {
-      orderCalls,
-      provider: createMockProvider((table: string) =>
-        build(table, table === 'budget_line' ? lines : transactions),
-      ),
-    };
-  }
-
-  it('aggregates the rows sitting past the first page', async () => {
-    // One budget fills the first page on its own; the next budget's line only
-    // exists on page two.
-    const filler: BudgetLineRow[] = Array.from(
-      { length: POSTGREST_PAGE_SIZE },
-      (_, i) => ({
-        ...budgetLineRow,
-        id: `filler-${i}`,
-        budget_id: 'budget-noise',
-        amount: null,
-      }),
-    );
-    const lines: BudgetLineRow[] = [
-      ...filler,
-      { ...budgetLineRow, id: 'line-late', budget_id: 'budget-late' },
-    ];
-    const { provider } = pagedTableProvider(lines, []);
-    const encryption = createMockEncryption();
-    (encryption.tryDecryptAmount as ReturnType<typeof jest.fn>).mockReturnValue(
-      250,
-    );
-    const repo = new SupabaseBudgetRepository(provider, encryption);
-
-    const aggregates = await repo.fetchBudgetAggregates([
-      'budget-noise',
-      'budget-late',
-    ]);
-
-    expect(aggregates.get('budget-late')?.totalExpenses).toBe(250);
-  });
-
-  it('orders on a stable key so pages never overlap or skip', async () => {
-    const { provider, orderCalls } = pagedTableProvider([], []);
-    const repo = new SupabaseBudgetRepository(provider, createMockEncryption());
-
-    await repo.fetchBudgetAggregates(['budget-1']);
-
-    expect(orderCalls).toEqual([
-      ['budget_line', 'id', { ascending: true }],
-      ['transaction', 'id', { ascending: true }],
-    ]);
-  });
-
-  it('recalculates from the rows sitting past the first page', async () => {
-    // A balance computed from a truncated read does not just display wrong, it
-    // gets persisted — so this read has to page like the aggregate one.
-    const filler: BudgetLineRow[] = Array.from(
-      { length: POSTGREST_PAGE_SIZE },
-      (_, i) => ({
-        ...budgetLineRow,
-        id: `filler-${i}`,
-        budget_id: 'budget-1',
-        amount: null,
-      }),
-    );
-    const lines: BudgetLineRow[] = [
-      ...filler,
-      { ...budgetLineRow, id: 'line-late', budget_id: 'budget-1' },
-    ];
-    const { provider } = pagedTableProvider(lines, []);
-    const encryption = createMockEncryption();
-    (encryption as unknown as { decryptAmount: unknown }).decryptAmount = jest
-      .fn()
-      .mockReturnValue(250);
-    const repo = new SupabaseBudgetRepository(provider, encryption);
-
-    const data = await repo.fetchBudgetDataForRecalc('budget-1');
-
-    expect(data.budgetLines).toHaveLength(POSTGREST_PAGE_SIZE + 1);
-    expect(data.budgetLines.at(-1)?.id).toBe('line-late');
-  });
-
-  it('raises instead of aggregating a failed read as zeros', async () => {
-    const provider = createMockProvider(() => {
-      const chain: Record<string, unknown> = {};
-      chain.select = () => chain;
-      chain.in = () => chain;
-      chain.order = () => chain;
-      chain.range = () =>
-        Promise.resolve({ data: null, error: new Error('read failed') });
-      return chain;
-    });
-    const repo = new SupabaseBudgetRepository(provider, createMockEncryption());
-
-    await expect(repo.fetchBudgetAggregates(['budget-1'])).rejects.toThrow(
-      BusinessException,
-    );
-  });
-});
-
-describe('SupabaseBudgetRepository totals with a separated account (PUL-388)', () => {
-  const CHANTIER = 'chantier';
-  const COURANT = 'courant';
-  const plain = (n: string) => Number(n.replace('enc:', ''));
-  const encryption = () =>
-    ({
-      getDekFor: jest.fn().mockResolvedValue(Buffer.from('dek')),
-      decryptAmount: jest.fn((c: string) => plain(c)),
-      tryDecryptAmount: jest.fn((c: string) => plain(c)),
-    }) as unknown as EncryptionPort;
-
-  function providerOf(lines: unknown[], transactions: unknown[]) {
-    return createMockProvider((table: string) => {
-      if (table === 'asset') {
-        return accountsQuery([
-          assetRow(COURANT, 'Compte courant', false),
-          assetRow(CHANTIER, 'Chantier Dupont', true),
-        ]);
-      }
-      const rows = table === 'budget_line' ? lines : transactions;
-      return { select: () => ({ in: () => pagedRowsQuery(rows) }) };
-    });
-  }
-
-  // CA19, CA20: the list shows 6 000 left, not the 3 000 plus 5 000 of Chantier.
-  it('computes the list totals from the budget side only', async () => {
-    const repo = new SupabaseBudgetRepository(
-      providerOf(
-        [
-          {
-            id: 'salaire',
-            budget_id: 'nov',
-            kind: 'income',
-            amount: 'enc:6000',
-            account_id: COURANT,
-          },
-          {
-            id: 'carreleur',
-            budget_id: 'nov',
-            kind: 'expense',
-            amount: 'enc:3000',
-            account_id: CHANTIER,
-          },
-        ],
-        [
-          {
-            budget_id: 'nov',
-            kind: 'expense',
-            amount: 'enc:5000',
-            budget_line_id: null,
-            account_id: CHANTIER,
-          },
-          {
-            budget_id: 'nov',
-            kind: 'expense',
-            amount: 'enc:1000',
-            budget_line_id: 'carreleur',
-            account_id: null,
-          },
-        ],
-      ),
-      encryption(),
-    );
-
-    const aggregates = await repo.fetchBudgetAggregates(['nov']);
-
-    expect(aggregates.get('nov')).toEqual({
-      totalIncome: 6000,
-      totalExpenses: 0,
-      totalSavings: 0,
-    });
-  });
-
-  // CA20: October stays closed although the Chantier prévision is not checked.
-  it('closes a past month whose only unchecked prévision is separated', async () => {
-    const repo = new SupabaseBudgetRepository(
-      providerOf(
-        [
-          {
-            id: 'salaire',
-            budget_id: 'oct',
-            kind: 'income',
-            amount: 'enc:6000',
-            checked_at: '2026-10-28T10:00:00Z',
-            account_id: COURANT,
-          },
-          {
-            id: 'bois',
-            budget_id: 'oct',
-            kind: 'expense',
-            amount: 'enc:4000',
-            checked_at: null,
-            account_id: CHANTIER,
-          },
-        ],
-        [],
-      ),
-      encryption(),
-    );
-
-    const [october] = await repo.fetchHistoryData(
-      [{ id: 'oct', month: 10, year: 2026 }],
-      await repo.fetchSideAccounts('test'),
-    );
-
-    expect(october.budgetLines.map((l) => l.id)).toEqual(['salaire']);
-    expect(isClosedMonth(october, 1, new Date('2026-11-12T00:00:00Z'))).toBe(
-      true,
-    );
   });
 });
 

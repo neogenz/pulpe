@@ -113,11 +113,9 @@ export class PostponeTransactionUseCase {
       shiftedDate,
     );
 
-    // Independent budgets, disjoint rows — recalc in parallel (one round-trip
-    // instead of two), matching the spread / bulk-template multi-budget pattern.
-    await Promise.all([
-      this.budgetRecalculation.recalculate(sourceBudgetId),
-      this.budgetRecalculation.recalculate(targetBudgetId),
+    await this.budgetRecalculation.recalculate([
+      sourceBudgetId,
+      targetBudgetId,
     ]);
 
     this.logger.info(

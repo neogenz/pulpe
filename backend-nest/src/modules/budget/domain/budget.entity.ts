@@ -2,33 +2,36 @@ import type { Budget, BudgetPeriod } from 'pulpe-shared';
 import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
 import type { Transaction } from '@modules/transaction/domain/transaction.entity';
 import type { NamedSideAccount } from '@common/utils/side-accounts';
-import type { DriftHistory } from './drift-history';
-import type { Database, Tables } from '../../../types/database.types';
+import type {
+  DriftHistory,
+  HistoryLine,
+  HistoryTransaction,
+} from './drift-history';
+import type { Tables } from '../../../types/database.types';
 
 export type BudgetRow = Tables<'monthly_budget'>;
 export type BudgetLineRow = Tables<'budget_line'>;
 export type TransactionRow = Tables<'transaction'>;
 
-type TransactionKind = Database['public']['Enums']['transaction_kind'];
-
-export interface BudgetAggregates {
-  totalExpenses: number;
-  totalSavings: number;
-  totalIncome: number;
-}
-
 /** The API shape itself: the repository decrypts `endingBalance` and leaves it out when none is stored. */
 export type { Budget };
 
-/**
- * Lightweight budget shape used for rollover computation.
- * `endingBalance` is decrypted by the repo before return.
- */
-export interface BudgetForRollover {
-  id: string;
-  month: number;
-  year: number;
-  endingBalance: number | null;
+/** Which months of the session user a list reads: all of them when empty. */
+export interface MonthFilter {
+  /** Used alone: the other fields are ignored. */
+  ids?: readonly string[];
+  year?: number;
+  /** Newest first. */
+  limit?: number;
+  offset?: number;
+}
+
+/** What counts in the totals of a month, separated accounts left out. */
+export interface MonthMovements {
+  budgetLines: HistoryLine[];
+  transactions: HistoryTransaction[];
+  /** An amount could not be decrypted and counts 0: do not store a total of this month. */
+  hasUnreadableAmount: boolean;
 }
 
 /**
@@ -88,17 +91,6 @@ export interface BudgetForExport extends BudgetWithDetails {
   remaining: number;
 }
 
-/**
- * Domain item for the sparse budget endpoint — bundles a budget with the field
- * selection requested and the (optional) precomputed aggregates / rollover.
- */
-export interface SparseBudgetItem {
-  budget: Budget;
-  requestedFields: string[];
-  aggregates?: BudgetAggregates;
-  rollover?: number;
-}
-
 /** One month seen from the outside: the five totals the app puts on screen. */
 export interface BudgetMonthSummary {
   readonly id: string;
@@ -123,16 +115,6 @@ export interface EnsureBudgetsResult {
 export interface EndingBalanceResult {
   budgetId: string;
   endingBalance: number;
-}
-
-/** Slim strict-decrypt projection consumed by the recalculation formula. */
-export interface BudgetDataForRecalc {
-  budgetLines: { id: string; kind: TransactionKind; amount: number }[];
-  transactions: {
-    kind: TransactionKind;
-    amount: number;
-    budgetLineId: string | null;
-  }[];
 }
 
 export interface GenerateBudgetsAtomicallyResult {

@@ -299,7 +299,9 @@ describe('SpreadTransactionFromTxnUseCase', () => {
       mockUser,
     );
 
-    const recalculated = mockBudget.recalculate.mock.calls.map((c) => c[0]);
+    const recalculated = mockBudget.recalculate.mock.calls.flatMap(
+      ([ids]) => ids,
+    );
     expect(recalculated).toContain('b-1-2026');
     expect(recalculated).toContain('b-2-2026');
   });

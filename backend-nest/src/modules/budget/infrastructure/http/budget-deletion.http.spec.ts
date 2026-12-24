@@ -19,6 +19,7 @@ import { RemoveBudgetUseCase } from '../../application/remove-budget.use-case';
 import { GetBudgetDeletionImpactUseCase } from '../../application/get-budget-deletion-impact.use-case';
 import { HasBudgetsUseCase } from '../../application/has-budgets.use-case';
 import { FindAllBudgetsUseCase } from '../../application/find-all-budgets.use-case';
+import { FindAllSparseBudgetsUseCase } from '../../application/find-all-sparse-budgets.use-case';
 import { FindBudgetUseCase } from '../../application/find-budget.use-case';
 import { FindBudgetWithDetailsUseCase } from '../../application/find-budget-with-details.use-case';
 import { CreateBudgetUseCase } from '../../application/create-budget.use-case';
@@ -87,6 +88,7 @@ beforeAll(async () => {
       { provide: GetBudgetDeletionImpactUseCase, useValue: getDeletionImpact },
       { provide: HasBudgetsUseCase, ...unused },
       { provide: FindAllBudgetsUseCase, ...unused },
+      { provide: FindAllSparseBudgetsUseCase, ...unused },
       { provide: FindBudgetUseCase, ...unused },
       { provide: FindBudgetWithDetailsUseCase, ...unused },
       { provide: CreateBudgetUseCase, ...unused },

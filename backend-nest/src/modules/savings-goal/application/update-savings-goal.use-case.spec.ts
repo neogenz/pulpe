@@ -187,7 +187,7 @@ describe('UpdateSavingsGoalUseCase', () => {
       }),
     );
     expect(repo.update).not.toHaveBeenCalled();
-    expect(recalculate).toHaveBeenCalledWith('budget-1');
+    expect(recalculate).toHaveBeenCalledWith(['budget-1']);
   });
 
   it.each([
@@ -245,7 +245,7 @@ describe('UpdateSavingsGoalUseCase', () => {
       reconciliation: { mode: 'freeze', budgetLineIds: [] },
       expectedTargetDate: '2030-05-15',
     });
-    expect(recalculate).not.toHaveBeenCalled();
+    expect(recalculate).toHaveBeenCalledWith([]);
   });
 
   it('reports recalculation failure as critical after the transaction committed', async () => {

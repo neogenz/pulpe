@@ -124,7 +124,7 @@ describe('UpdateBudgetLineUseCase', () => {
 
     expect(result).toEqual(mockEntity);
     expect(mockRepo.update).toHaveBeenCalledTimes(1);
-    expect(mockBudget.recalculate).toHaveBeenCalledWith(mockEntity.budgetId);
+    expect(mockBudget.recalculate).toHaveBeenCalledWith([mockEntity.budgetId]);
   });
 
   it('should override exchange rate before calling repo.update', async () => {

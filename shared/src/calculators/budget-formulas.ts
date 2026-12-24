@@ -419,7 +419,7 @@ export class BudgetFormulas {
       id: string;
       month: number;
       year: number;
-      endingBalance: number | null;
+      endingBalance?: number | null;
     }[],
     targetBudgetId: string,
   ): {

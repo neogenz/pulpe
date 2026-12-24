@@ -45,7 +45,7 @@ describe('GenerateBudgetsUseCase', () => {
   let useCase: GenerateBudgetsUseCase;
   let repo: {
     generateBudgetsFromTemplateAtomically: ReturnType<typeof jest.fn>;
-    fetchBudgetById: ReturnType<typeof jest.fn>;
+    fetchBudgets: ReturnType<typeof jest.fn>;
     deleteBudgetsByIds: ReturnType<typeof jest.fn>;
   };
   let recalculate: ReturnType<typeof jest.fn>;
@@ -57,14 +57,11 @@ describe('GenerateBudgetsUseCase', () => {
         createdBudgetIds: ['budget-1', 'budget-2'],
         skippedMonths: [{ month: 2, year: 2027 }],
       }),
-      fetchBudgetById: jest
-        .fn()
-        .mockImplementation((id: string) =>
-          Promise.resolve(budgets.find((budget) => budget.id === id)),
-        ),
+      // Newest first, as the repository answers.
+      fetchBudgets: jest.fn().mockResolvedValue([...budgets].reverse()),
       deleteBudgetsByIds: jest.fn().mockResolvedValue(true),
     };
-    recalculate = jest.fn().mockResolvedValue(undefined);
+    recalculate = jest.fn().mockResolvedValue([]);
     warn = jest.fn();
 
     const module = await Test.createTestingModule({
@@ -102,7 +99,10 @@ describe('GenerateBudgetsUseCase', () => {
       startYear: 2026,
       count: 3,
     });
-    expect(recalculate.mock.calls).toEqual([['budget-1'], ['budget-2']]);
+    expect(recalculate.mock.calls).toEqual([[['budget-1', 'budget-2']]]);
+    expect(repo.fetchBudgets.mock.calls).toEqual([
+      [{ ids: ['budget-1', 'budget-2'] }],
+    ]);
     expect(result).toEqual({
       budgets,
       skippedMonths: [{ month: 2, year: 2027 }],
@@ -111,9 +111,7 @@ describe('GenerateBudgetsUseCase', () => {
 
   it('deletes the whole created batch when an encrypted recalculation fails', async () => {
     const recalculationError = new Error('decrypt failed');
-    recalculate
-      .mockResolvedValueOnce(undefined)
-      .mockRejectedValueOnce(recalculationError);
+    recalculate.mockRejectedValueOnce(recalculationError);
 
     let caught: unknown;
     try {
@@ -139,7 +137,7 @@ describe('GenerateBudgetsUseCase', () => {
       'budget-1',
       'budget-2',
     ]);
-    expect(repo.fetchBudgetById).not.toHaveBeenCalled();
+    expect(repo.fetchBudgets).not.toHaveBeenCalled();
   });
 
   it('deletes committed budgets when the RPC response fails validation', async () => {
@@ -168,34 +166,6 @@ describe('GenerateBudgetsUseCase', () => {
       'budget-1',
       'budget-2',
     ]);
-  });
-
-  it('rolls back only once every recalculation has settled', async () => {
-    const calls: string[] = [];
-    recalculate
-      .mockRejectedValueOnce(new Error('decrypt failed'))
-      .mockImplementationOnce(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 10));
-        calls.push('slow recalculation');
-      });
-    repo.deleteBudgetsByIds.mockImplementationOnce(async () => {
-      calls.push('rollback');
-      return true;
-    });
-
-    await expect(
-      useCase.execute(
-        {
-          templateId: '11111111-1111-4111-8111-111111111111',
-          startMonth: 12,
-          startYear: 2026,
-          count: 2,
-        },
-        user,
-      ),
-    ).rejects.toBeInstanceOf(BusinessException);
-
-    expect(calls).toEqual(['slow recalculation', 'rollback']);
   });
 
   it('reports every created budget as orphaned when rollback fails', async () => {

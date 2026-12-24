@@ -24,16 +24,16 @@ export class ListEarlierSeparatedMovementsUseCase {
     budgetId: string,
     user: AuthenticatedUser,
   ): Promise<EarlierSeparatedMonth[]> {
-    const budget = await this.repo.validateBudgetExists(budgetId);
+    const budget = await this.repo.fetchBudgetById(budgetId, user.id);
     const accounts = await this.repo.fetchSideAccounts(
       'listEarlierSeparatedMovements',
     );
     const separatedIds = [...separatedAccountIds(accounts)];
     if (separatedIds.length === 0) return [];
 
-    const budgets = (
-      await this.repo.fetchAllBudgetsForRollover(user.id)
-    ).filter((earlier) => periodIndex(earlier) < periodIndex(budget));
+    const budgets = (await this.repo.fetchBudgets()).filter(
+      (earlier) => periodIndex(earlier) < periodIndex(budget),
+    );
     if (budgets.length === 0) return [];
     const { budgetLines, transactions } =
       await this.repo.fetchSeparatedMovements(

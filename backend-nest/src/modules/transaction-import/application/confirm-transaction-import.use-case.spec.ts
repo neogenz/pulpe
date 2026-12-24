@@ -101,7 +101,7 @@ function setup(
     })),
     findDefaultAccountId: mock(async () => options.defaultAccountId ?? null),
   } as unknown as SupabaseUserRepository;
-  const recalculation = { recalculate: mock(async () => {}) };
+  const recalculation = { recalculate: mock(async () => []) };
 
   const repository = doubleOf<SupabaseTransactionImportRepository>(repo);
   const analyzer = new TransactionImportAnalyzer(
@@ -341,7 +341,7 @@ describe('ConfirmTransactionImportUseCase', () => {
     expect(ctx.inserted[0].map((candidate) => candidate.position)).toEqual([
       1, 3, 4, 5,
     ]);
-    expect(ctx.recalculation.recalculate).toHaveBeenCalledWith(BUDGET_ID);
+    expect(ctx.recalculation.recalculate).toHaveBeenCalledWith([BUDGET_ID]);
   });
 
   it('attaches and checks only the decisions the user sent (CA5, CA6)', async () => {

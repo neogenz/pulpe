@@ -119,7 +119,7 @@ export class CreateAssetUseCase {
     user: AuthenticatedUser,
   ): Promise<void> {
     try {
-      await this.budgetRecalculation.recalculate(budgetId);
+      await this.budgetRecalculation.recalculate([budgetId]);
     } catch (err) {
       this.logger.warn(
         {

@@ -121,7 +121,7 @@ function progressUseCaseFor(
     updateUseCase: new UpdateSavingsGoalUseCase(
       repo,
       doubleOf<RecalculateBudgetBalancesUseCase>({
-        recalculate: async () => {},
+        recalculate: async () => [],
       }),
       noopLogger,
     ),

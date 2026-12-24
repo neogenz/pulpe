@@ -58,7 +58,6 @@ export class GetAssetBudgetImpactUseCase {
       .sort((a, b) => rank(a) - rank(b));
 
     const available = await this.preview.previewAvailable({
-      userId: user.id,
       ...currentMonth,
       budgetIds: [...new Set(movements.map((movement) => movement.budgetId))],
       sideAccounts: assets.map((candidate) =>

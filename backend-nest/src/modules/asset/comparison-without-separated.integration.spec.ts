@@ -128,7 +128,7 @@ async function november() {
     data.accounts,
   );
   const { rollover } = BudgetFormulas.calculateRollover(
-    await budgets.fetchAllBudgetsForRollover(userId),
+    await budgets.fetchBudgets(),
     ids.november,
   );
   return {
@@ -303,7 +303,8 @@ beforeAll(async () => {
   budgets = new SupabaseBudgetRepository(provider, encryption);
   recalculation = new RecalculateBudgetBalancesUseCase(budgets, logger);
   const spy = {
-    recalculate: (budgetId: string) => recalculation.recalculate(budgetId),
+    recalculate: (budgetIds: readonly string[]) =>
+      recalculation.recalculate(budgetIds),
     computeEndingBalances: (
       ...args: Parameters<typeof recalculation.computeEndingBalances>
     ) => recalculation.computeEndingBalances(...args),
@@ -344,7 +345,7 @@ beforeAll(async () => {
   );
   recordSnapshots = new RecordAssetSnapshotsUseCase(assets, logger);
 
-  await recalculation.recalculate(ids.november);
+  await recalculation.recalculate([ids.november]);
   setSystemTime(new Date('2026-11-24T10:00:00+01:00'));
 });
 

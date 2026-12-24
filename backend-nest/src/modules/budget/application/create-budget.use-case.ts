@@ -5,7 +5,7 @@ import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { type BudgetCreate } from 'pulpe-shared';
+import type { BudgetCreate } from 'pulpe-shared';
 import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import { RecalculateBudgetBalancesUseCase } from './recalculate-budget-balances.use-case';
 import { recalculateAfterCommit } from './recalculate-after-commit';
@@ -23,8 +23,6 @@ export class CreateBudgetUseCase {
   async execute(dto: BudgetCreate, user: AuthenticatedUser): Promise<Budget> {
     this.validateNotTooFarAhead(dto.month, dto.year);
 
-    await this.validateNoDuplicatePeriod(dto.month, dto.year);
-
     const startTime = Date.now();
     this.logger.info(
       {
@@ -36,22 +34,16 @@ export class CreateBudgetUseCase {
       'Starting budget creation from template',
     );
 
-    const rpcResult = await this.executeBudgetCreationRpc(dto, user);
-
-    await recalculateAfterCommit(
+    const budget = await this.createFromTemplate(dto, user);
+    const [recalculated] = await recalculateAfterCommit(
       this.budgetRecalculation,
-      [rpcResult.budget.id],
+      [budget.id],
       ERROR_DEFINITIONS.BUDGET_CREATE_FAILED,
       {
         operation: 'budget.create.recalcAfterRpc',
-        budgetId: rpcResult.budget.id,
+        budgetId: budget.id,
         templateId: dto.templateId,
       },
-    );
-
-    const budget = await this.repo.fetchBudgetById(
-      rpcResult.budget.id,
-      user.id,
     );
 
     this.logger.info(
@@ -60,36 +52,35 @@ export class CreateBudgetUseCase {
         budgetId: budget.id,
         templateId: dto.templateId,
         period: `${dto.month}/${dto.year}`,
-        linesCreated: rpcResult.budget_lines_created,
         duration: Date.now() - startTime,
         operation: 'budget.create.success',
       },
       'Budget created from template with atomic transaction',
     );
 
-    return budget;
+    return { ...budget, endingBalance: recalculated?.endingBalance };
   }
 
-  private async executeBudgetCreationRpc(
+  private async createFromTemplate(
     dto: BudgetCreate,
     user: AuthenticatedUser,
-  ) {
+  ): Promise<Budget> {
+    const { month, year, description, templateId } = dto;
     try {
-      return await this.repo.createBudgetFromTemplateRpc({
-        p_user_id: user.id,
-        p_template_id: dto.templateId!,
-        p_month: dto.month,
-        p_year: dto.year,
-        p_description: dto.description,
+      const [budget] = await this.repo.createBudgetsFromTemplate({
+        userId: user.id,
+        templateId,
+        periods: [{ month, year, description }],
       });
+      return budget;
     } catch (error) {
-      throw this.mapPostgreSQLErrorToBusinessException(error, dto.templateId!);
+      throw this.mapPostgreSQLErrorToBusinessException(error, dto);
     }
   }
 
   private mapPostgreSQLErrorToBusinessException(
     error: unknown,
-    templateId: string,
+    { templateId, month, year }: BudgetCreate,
   ): BusinessException {
     if (error instanceof BusinessException) {
       return error;
@@ -111,6 +102,7 @@ export class CreateBudgetUseCase {
         ERROR_DEFINITIONS.BUDGET_ALREADY_EXISTS,
         error,
         context,
+        { month, year },
       );
     }
     if (
@@ -131,19 +123,6 @@ export class CreateBudgetUseCase {
     if (new Date(year, month - 1) > maxFutureDate) {
       throw new BusinessException(ERROR_DEFINITIONS.VALIDATION_FAILED, {
         reason: 'Budget date cannot be more than 2 years in the future',
-      });
-    }
-  }
-
-  private async validateNoDuplicatePeriod(
-    month: number,
-    year: number,
-  ): Promise<void> {
-    const existingId = await this.repo.fetchBudgetIdByPeriod(month, year);
-    if (existingId) {
-      throw new BusinessException(ERROR_DEFINITIONS.BUDGET_ALREADY_EXISTS, {
-        month,
-        year,
       });
     }
   }

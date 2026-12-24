@@ -148,11 +148,6 @@ export const ERROR_DEFINITIONS = defineErrors({
         : 'A budget already exists for this month',
     httpStatus: HttpStatus.CONFLICT,
   },
-  BUDGET_UNKNOWN_SPARSE_FIELDS: {
-    message: (details) =>
-      `Unknown sparse fields: ${details?.fields ?? 'unknown'}`,
-    httpStatus: HttpStatus.BAD_REQUEST,
-  },
   BUDGET_GENERATE_FAILED: {
     message: () => 'Failed to generate budgets',
     httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
