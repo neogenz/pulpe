@@ -1,8 +1,11 @@
 import type {
-  AssetDirection,
-  AssetHistoryTransfer,
-  NetWorthTotals,
-  SupportedCurrency,
+  AssetCategoryRecord,
+  AssetCreate,
+  AssetHistory,
+  AssetRecord,
+  AssetSnapshotsCreate,
+  AssetUpdate,
+  NetWorth as NetWorthApi,
   TransactionKind,
 } from 'pulpe-shared';
 import type { Tables } from '../../../types/database.types';
@@ -10,6 +13,7 @@ import type { Tables } from '../../../types/database.types';
 // The value rules and the movements they read live in `pulpe-shared`, where
 // the effect of a movement reads them too.
 export type {
+  AssetHistoryEntry,
   AssetMovements,
   AssetTransfer,
   CheckedReal,
@@ -20,25 +24,10 @@ export type {
 export type AssetRow = Tables<'asset'>;
 export type AssetCategoryRow = Tables<'asset_category'>;
 
-export interface AssetCategory {
-  id: string;
-  name: string;
-}
+export type AssetCategory = AssetCategoryRecord;
 
-/** An asset or a debt (`direction: 'owe'`), without any amount. */
-export interface Asset {
-  id: string;
-  categoryId: string;
-  name: string;
-  currency: SupportedCurrency;
-  direction: AssetDirection;
-  inPulpe: boolean;
-  archivedAt: string | null;
-  /** Its movements move only its own value, never a budget total (PUL-388). */
-  separatedFromBudget: boolean;
-  /** « Son argent est sur » (PUL-391): the budget account holding its money. */
-  holdingAccountId?: string | null;
-}
+/** An asset or a debt (`direction: 'owe'`), without any amount: the `AssetRecord` of the API, whose own `Asset` is the valued one. */
+export type Asset = AssetRecord;
 
 /**
  * An asset with its last entry: the latest snapshot, decrypted, in the asset's
@@ -92,13 +81,6 @@ export interface MovementBudget {
   year: number;
 }
 
-/** The value of an asset once the current budget is all checked, own currency. */
-export interface MonthEndProjection {
-  month: number;
-  year: number;
-  value: number;
-}
-
 /** A value typed by the user (edit or reconciliation), in the asset's currency. */
 export interface AssetSnapshot {
   id: string;
@@ -106,65 +88,24 @@ export interface AssetSnapshot {
   recordedAt: string;
 }
 
-/**
- * One line of an asset's history, in its own currency. A movement is a
- * prévision or a free movement over one period between two entries, dated by
- * its last check in that period; `effect` is what it retained on the value
- * (`null` without a rate). `supersededAt` is the entry that closes the period,
- * `null` while the movement still counts in the value. A transfer is a
- * movement carrying `transfer`.
- */
-export type AssetHistoryEntry =
-  | { type: 'snapshot'; id: string; at: string; value: number }
-  | {
-      type: 'movement';
-      id: string;
-      at: string;
-      name: string;
-      effect: number | null;
-      supersededAt: string | null;
-      transfer?: AssetHistoryTransfer;
-    };
-
-export interface AssetCreateInput {
-  name: string;
-  categoryId: string;
-  currency: SupportedCurrency;
-  direction: AssetDirection;
-  inPulpe: boolean;
-  separatedFromBudget: boolean;
-  /** First snapshot; the creation line's amount when funded (CA11). */
-  value: number;
-  /** « Son argent est sur » (PUL-391). */
-  holdingAccountId?: string;
+export type AssetCreateInput = Omit<
+  AssetCreate,
+  'fundedFromAssetId' | 'fundedFromBudget'
+> & {
   /**
    * The budget account the money comes from: the first snapshot is then 0.
    * With `budgetId`, a checked Dépense of that budget replaces the creation
    * line (« Cet argent compte-t-il déjà dans ton budget ? » answered yes).
    */
   funding?: { fromAssetId: string; budgetId?: string };
-}
+};
 
 /** `undefined` means "do not touch"; `archivedAt: null` unarchives. */
-export interface AssetUpdatePatch {
-  name?: string;
-  categoryId?: string;
-  inPulpe?: boolean;
-  separatedFromBudget?: boolean;
-  /** `null` clears the link. */
-  holdingAccountId?: string | null;
+export type AssetUpdatePatch = Omit<AssetUpdate, 'archived'> & {
   archivedAt?: string | null;
-}
+};
 
-export interface AssetSnapshotInput {
-  assetId: string;
-  value: number;
-}
-
-/** Category with its total in base currency, computed by the net-worth formula. */
-export interface NetWorthCategory extends AssetCategory {
-  total: number;
-}
+export type AssetSnapshotInput = AssetSnapshotsCreate['items'][number];
 
 /**
  * Asset with its up-to-date `value` (last entry plus what was checked since,
@@ -176,19 +117,11 @@ export interface NetWorthAsset extends AssetWithValue {
   convertedValue: number | null;
 }
 
-export interface NetWorth {
-  totals: NetWorthTotals;
-  categories: NetWorthCategory[];
+export type NetWorth = Omit<NetWorthApi, 'assets'> & {
   assets: NetWorthAsset[];
-  /** Today's rate per foreign currency, as given to the formula. */
-  rates: Partial<Record<SupportedCurrency, number>>;
-}
+};
 
 /** The asset as `GET /v1/assets` values it, and one page of its history. */
-export interface AssetHistoryPage {
+export type AssetHistoryPage = Omit<AssetHistory, 'asset'> & {
   asset: NetWorthAsset;
-  /** `null` when nothing is left to come this month. */
-  monthEndProjection: MonthEndProjection | null;
-  entries: AssetHistoryEntry[];
-  nextCursor: string | null;
-}
+};

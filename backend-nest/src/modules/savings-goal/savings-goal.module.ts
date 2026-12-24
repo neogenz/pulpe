@@ -4,7 +4,6 @@ import { BudgetLineModule } from '@modules/budget-line/budget-line.module';
 import { BudgetTemplateModule } from '@modules/budget-template/budget-template.module';
 import { SavingsGoalController } from './infrastructure/http/savings-goal.controller';
 import { SupabaseSavingsGoalRepository } from './infrastructure/persistence/supabase-savings-goal.repository';
-import { SavingsGoalMapper } from './infrastructure/mappers/savings-goal.mapper';
 import { FindAllSavingsGoalsUseCase } from './application/find-all-savings-goals.use-case';
 import { FindSavingsGoalUseCase } from './application/find-savings-goal.use-case';
 import { CreateSavingsGoalUseCase } from './application/create-savings-goal.use-case';
@@ -39,7 +38,6 @@ import { SavingsGoalWithdrawalPolicyService } from './application/savings-goal-w
     GetSavingsGoalWithdrawalsUseCase,
     SavingsGoalWithdrawalPolicyService,
     SupabaseSavingsGoalRepository,
-    SavingsGoalMapper,
   ],
   exports: [
     FindAllSavingsGoalsUseCase,

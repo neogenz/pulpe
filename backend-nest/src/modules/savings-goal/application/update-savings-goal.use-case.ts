@@ -38,15 +38,16 @@ export class UpdateSavingsGoalUseCase {
       current = await this.repo.findById(id);
       this.validateMergedInterval(current, dto);
     }
-    const patch = this.buildPatch(dto);
+    const { reconciliation, ...patch } = dto;
     const entity =
-      current &&
-      this.isTargetPeriodAdvance(current, dto, user.payDayOfMonth ?? null)
+      current?.targetDate &&
+      patch.targetDate &&
+      this.isEarlierPeriod(patch.targetDate, current.targetDate, user)
         ? await this.updateWithDeadlineReconciliation(
             id,
-            current,
-            dto,
-            patch,
+            { ...patch, targetDate: patch.targetDate },
+            reconciliation,
+            current.targetDate,
             user,
           )
         : await this.repo.update(id, patch);
@@ -59,54 +60,38 @@ export class UpdateSavingsGoalUseCase {
     return entity;
   }
 
-  private isTargetPeriodAdvance(
-    current: SavingsGoal,
-    dto: SavingsGoalUpdate,
-    payDayOfMonth: number | null,
-  ): dto is SavingsGoalUpdate & { targetDate: string } {
-    if (
-      typeof current.targetDate !== 'string' ||
-      typeof dto.targetDate !== 'string'
-    ) {
-      return false;
-    }
-    const currentTargetPeriodIndex = periodIndex(
-      getBudgetPeriodForDate(
-        parseIsoDateLocal(current.targetDate),
-        payDayOfMonth,
-      ),
-    );
-    const nextTargetPeriodIndex = periodIndex(
-      getBudgetPeriodForDate(parseIsoDateLocal(dto.targetDate), payDayOfMonth),
-    );
-    return nextTargetPeriodIndex < currentTargetPeriodIndex;
+  private isEarlierPeriod(
+    date: string,
+    than: string,
+    user: AuthenticatedUser,
+  ): boolean {
+    const indexOf = (value: string) =>
+      periodIndex(
+        getBudgetPeriodForDate(parseIsoDateLocal(value), user.payDayOfMonth),
+      );
+    return indexOf(date) < indexOf(than);
   }
 
   private async updateWithDeadlineReconciliation(
     id: string,
-    current: SavingsGoal,
-    dto: SavingsGoalUpdate & { targetDate: string },
-    patch: SavingsGoalUpdatePatch,
+    patch: SavingsGoalUpdatePatch & { targetDate: string },
+    reconciliation: SavingsGoalUpdate['reconciliation'],
+    expectedTargetDate: string,
     user: AuthenticatedUser,
   ): Promise<SavingsGoal> {
-    const expectedTargetDate = current.targetDate;
-    if (expectedTargetDate === null) {
-      return this.repo.update(id, patch);
-    }
-    const payDayOfMonth = user.payDayOfMonth ?? null;
     const lines = await this.repo.findLinkedSavingLines(id);
     const candidates = selectEligibleSavingsGoalFutureLines(
       lines,
-      payDayOfMonth,
-      dto.targetDate,
+      user.payDayOfMonth ?? null,
+      patch.targetDate,
     );
-    if (candidates.length > 0 && !dto.reconciliation) {
+    if (candidates.length > 0 && !reconciliation) {
       throw new BusinessException(
         ERROR_DEFINITIONS.SAVINGS_GOAL_RECONCILIATION_REQUIRED,
         undefined,
         {
           operation: 'savingsGoal.update.reconciliationRequired',
-          entityId: current.id,
+          entityId: id,
           candidateLineIds: candidates.map((line) => line.id),
         },
       );
@@ -114,7 +99,7 @@ export class UpdateSavingsGoalUseCase {
 
     const result = await this.repo.reconcileTargetDate(id, {
       patch,
-      reconciliation: dto.reconciliation ?? {
+      reconciliation: reconciliation ?? {
         mode: 'freeze',
         budgetLineIds: [],
       },
@@ -132,29 +117,6 @@ export class UpdateSavingsGoalUseCase {
       },
     );
     return result.goal;
-  }
-
-  private buildPatch(dto: SavingsGoalUpdate): SavingsGoalUpdatePatch {
-    const patch: SavingsGoalUpdatePatch = {};
-    if (dto.name !== undefined) patch.name = dto.name;
-    if (dto.startDate !== undefined) patch.startDate = dto.startDate;
-    if (dto.targetAmount !== undefined) patch.targetAmount = dto.targetAmount;
-    if (dto.targetDate !== undefined) patch.targetDate = dto.targetDate;
-    if (dto.status !== undefined) patch.status = dto.status;
-    if (dto.originalTargetAmount !== undefined) {
-      patch.originalTargetAmount = dto.originalTargetAmount;
-    }
-    if (dto.initialAmount !== undefined) {
-      patch.initialAmount = dto.initialAmount;
-    }
-    if (dto.originalCurrency !== undefined) {
-      patch.originalCurrency = dto.originalCurrency;
-    }
-    if (dto.targetCurrency !== undefined) {
-      patch.targetCurrency = dto.targetCurrency;
-    }
-    if (dto.exchangeRate !== undefined) patch.exchangeRate = dto.exchangeRate;
-    return patch;
   }
 
   private validateMergedInterval(

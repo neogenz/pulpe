@@ -31,24 +31,14 @@ export class CreateSavingsGoalUseCase {
     dto: SavingsGoalCreate,
     user: AuthenticatedUser,
   ): Promise<SavingsGoal> {
-    const entity = await this.repo.insert({
-      name: dto.name,
-      startDate: dto.startDate ?? null,
-      targetAmount: dto.targetAmount ?? null,
-      targetDate: dto.targetDate ?? null,
-      status: dto.status ?? 'ACTIVE',
-      originalTargetAmount: dto.originalTargetAmount ?? null,
-      originalCurrency: dto.originalCurrency ?? null,
-      targetCurrency: dto.targetCurrency ?? null,
-      exchangeRate: dto.exchangeRate ?? null,
-      initialAmount: dto.initialAmount ?? null,
-    });
+    const { monthlyContribution, ...input } = dto;
+    const entity = await this.repo.insert(input);
 
     let baselineCreated = false;
-    if (dto.monthlyContribution != null) {
+    if (monthlyContribution != null) {
       baselineCreated = await this.createContributionPlan(
         entity,
-        dto.monthlyContribution,
+        monthlyContribution,
         user,
       );
     }
@@ -58,7 +48,7 @@ export class CreateSavingsGoalUseCase {
         savingsGoalId: entity.id,
         userId: user.id,
         operation: 'savingsGoal.create',
-        autoDecompose: dto.monthlyContribution != null,
+        autoDecompose: monthlyContribution != null,
         baselineCreated,
       },
       'Savings goal created',

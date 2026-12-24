@@ -9,6 +9,7 @@ import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.ser
 import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import type { AssetRow } from '../../domain/asset.entity';
+import { assetRecordSchema } from 'pulpe-shared';
 import { SupabaseAssetRepository } from './supabase-asset.repository';
 
 const mockUser: AuthenticatedUser = {
@@ -918,11 +919,15 @@ describe('SupabaseAssetRepository', () => {
       const update = query(() => ({ data: assetRow('a'), error: null }));
       const { repo } = createRepository({ asset: [update] });
 
-      await repo.update('a', { name: 'Livret B' });
+      const updated = await repo.update('a', { name: 'Livret B' });
 
       expect(
         JSON.parse(JSON.stringify(update.argsOf('update')[0]?.[0])),
       ).toEqual({ name: 'Livret B' });
+      // The answer of the write routes: every field, no internal column.
+      expect(Object.keys(updated).sort()).toEqual(
+        Object.keys(assetRecordSchema.shape).sort(),
+      );
     });
 
     it('writes and reads « Son argent est sur », and clears it with null (PUL-391)', async () => {

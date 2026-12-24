@@ -23,7 +23,6 @@ import { DismissAssetSuggestionUseCase } from '../../application/dismiss-asset-s
 import { CreateAssetTransferUseCase } from '../../application/create-asset-transfer.use-case';
 import { UpdateAssetTransferUseCase } from '../../application/update-asset-transfer.use-case';
 import { RemoveAssetTransferUseCase } from '../../application/remove-asset-transfer.use-case';
-import { AssetMapper } from '../mappers/asset.mapper';
 import type { AssetHistoryPage } from '../../domain/asset.entity';
 import { GlobalExceptionFilter } from '@common/filters/global-exception.filter';
 import { AuthGuard } from '@common/guards/auth.guard';
@@ -106,7 +105,6 @@ beforeAll(async () => {
       { provide: CreateAssetTransferUseCase, ...unused },
       { provide: UpdateAssetTransferUseCase, ...unused },
       { provide: RemoveAssetTransferUseCase, ...unused },
-      AssetMapper,
       { provide: APP_PIPE, useClass: ZodValidationPipe },
       {
         provide: APP_FILTER,
@@ -139,10 +137,15 @@ describe('GET /api/v1/assets/:id/history', () => {
       .expect(200);
 
     const body = assetHistoryResponseSchema.parse(res.body);
-    expect(body.data.asset).toMatchObject({
-      latestValue: 9_420,
-      recordedValue: 5_000,
-      suggestion: null,
+    const { value: latestValue, ...asset } = page.asset;
+    expect(res.body.data).toEqual({
+      ...page,
+      asset: {
+        ...asset,
+        holdingAccountId: null,
+        latestValue,
+        suggestion: null,
+      },
     });
     expect(body.data.entries).toEqual(page.entries);
     expect(body.data.nextCursor).toBe(CURSOR);

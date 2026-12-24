@@ -4,7 +4,6 @@ import { BudgetModule } from '@modules/budget/budget.module';
 import { AssetController } from './infrastructure/http/asset.controller';
 import { AssetCategoryController } from './infrastructure/http/asset-category.controller';
 import { SupabaseAssetRepository } from './infrastructure/persistence/supabase-asset.repository';
-import { AssetMapper } from './infrastructure/mappers/asset.mapper';
 import { GetNetWorthUseCase } from './application/get-net-worth.use-case';
 import { GetAssetHistoryUseCase } from './application/get-asset-history.use-case';
 import { GetAssetBudgetImpactUseCase } from './application/get-asset-budget-impact.use-case';
@@ -39,7 +38,6 @@ import { RemoveAssetCategoryUseCase } from './application/remove-asset-category.
     UpdateAssetCategoryUseCase,
     RemoveAssetCategoryUseCase,
     SupabaseAssetRepository,
-    AssetMapper,
   ],
 })
 export class AssetModule {}

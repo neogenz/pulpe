@@ -1,14 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
-import { computeSavingsGoalProgress, moneyDifference } from 'pulpe-shared';
+import {
+  computeSavingsGoalProgress,
+  moneyDifference,
+  type SavingsGoalWithdrawalOption,
+} from 'pulpe-shared';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { accountCurrency } from '@common/utils/account-currency';
 import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
-import type {
-  SavingsGoalBalanceInputs,
-  SavingsGoalWithdrawalOptionResult,
-} from '../domain/savings-goal.entity';
+import type { SavingsGoalBalanceInputs } from '../domain/savings-goal.entity';
 
 /**
  * Les objectifs proposables comme origine d'un revenu (PUL-329).
@@ -29,7 +30,7 @@ export class GetSavingsGoalWithdrawalOptionsUseCase {
 
   async execute(
     user: AuthenticatedUser,
-  ): Promise<SavingsGoalWithdrawalOptionResult[]> {
+  ): Promise<SavingsGoalWithdrawalOption[]> {
     const inputs = await this.repo.findAllBalanceInputs();
     const currency = accountCurrency(user.currency, this.logger);
 

@@ -11,6 +11,7 @@ import type {
   AssetWithValue,
   FreeMovement,
 } from '../domain/asset.entity';
+import { toNetWorthApi } from '../infrastructure/mappers/asset.mapper';
 import { GetNetWorthUseCase } from './get-net-worth.use-case';
 
 const user: AuthenticatedUser = {
@@ -106,6 +107,18 @@ describe('GetNetWorthUseCase', () => {
     expect(getRate).toHaveBeenCalledWith('EUR', 'CHF');
     expect(result.assets.map((a) => a.convertedValue)).toEqual([100, 930]);
     expect(result.totals).toMatchObject({ gross: 1030, incomplete: false });
+    expect(toNetWorthApi(result)).toEqual({
+      totals: result.totals,
+      categories: [{ ...category, total: 1030 }],
+      assets: assets.map((entry, index) => ({
+        ...entry,
+        holdingAccountId: null,
+        latestValue: entry.recordedValue,
+        convertedValue: [100, 930][index],
+        suggestion: null,
+      })),
+      rates: { EUR: 0.93 },
+    });
   });
 
   it('counts a separated account in the net worth and returns the rates it used', async () => {

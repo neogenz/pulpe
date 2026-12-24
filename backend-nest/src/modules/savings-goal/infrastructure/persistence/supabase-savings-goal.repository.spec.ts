@@ -323,9 +323,38 @@ describe('SupabaseSavingsGoalRepository', () => {
     const result = await repo.findById('goal-1');
 
     expect(result.targetAmount).toBe(5000); // decrypted from 'enc:5000'
-    expect(result.originalTargetAmount).toBeNull();
     expect(result.status).toBe('ACTIVE');
     expect(result.initialAmount).toBeNull();
+    // Without a conversion the four FX keys are absent from the answer.
+    expect(result.originalTargetAmount).toBeUndefined();
+    expect(result.originalCurrency).toBeUndefined();
+    expect(result.targetCurrency).toBeUndefined();
+    expect(result.exchangeRate).toBeUndefined();
+  });
+
+  it('findById reads the converted target from its own column', async () => {
+    const { provider } = createFindByIdProvider({
+      data: {
+        ...mockRow,
+        original_target_amount: 'enc:4800',
+        original_currency: 'EUR',
+        target_currency: 'CHF',
+        exchange_rate: 0.96,
+      },
+      error: null,
+    });
+
+    const result = await new SupabaseSavingsGoalRepository(
+      provider,
+      createMockEncryption(),
+    ).findById('goal-1');
+
+    expect(result).toMatchObject({
+      originalTargetAmount: 4800,
+      originalCurrency: 'EUR',
+      targetCurrency: 'CHF',
+      exchangeRate: 0.96,
+    });
   });
 
   it('findById preserves an absent target as null instead of a fictitious zero', async () => {
@@ -450,7 +479,6 @@ describe('SupabaseSavingsGoalRepository', () => {
 
     await repo.insert({
       name: 'Maison',
-      startDate: null,
       targetAmount: 5000,
       targetDate: '2099-01-01',
       status: 'ACTIVE',
@@ -488,9 +516,6 @@ describe('SupabaseSavingsGoalRepository', () => {
 
     await repo.insert({
       name: 'Matelas',
-      startDate: null,
-      targetAmount: null,
-      targetDate: null,
       status: 'ACTIVE',
     });
 
@@ -521,7 +546,6 @@ describe('SupabaseSavingsGoalRepository', () => {
 
     await repo.insert({
       name: 'Maison',
-      startDate: null,
       targetAmount: 5000,
       targetDate: '2099-01-01',
       status: 'ACTIVE',
@@ -551,7 +575,6 @@ describe('SupabaseSavingsGoalRepository', () => {
 
     await repo.insert({
       name: 'Maison',
-      startDate: null,
       targetAmount: 5000,
       targetDate: '2099-01-01',
       status: 'ACTIVE',

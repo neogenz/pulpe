@@ -11,7 +11,9 @@ import {
   type LinkedPlannedWithdrawal,
   type LinkedSavingWithdrawal,
   type SavingsGoalDeletionCommand,
+  type SavingsGoalDeletionImpact,
   type SavingsGoalGenerationStop,
+  type SavingsGoalWithdrawal,
 } from 'pulpe-shared';
 import { BusinessException } from '@common/exceptions/business.exception';
 import {
@@ -49,7 +51,6 @@ import type {
   SavingsGoalBalanceInputs,
   SavingsGoalContribution,
   SavingsGoalCreateInput,
-  SavingsGoalDeletionImpactResult,
   SavingsGoalDeletionResult,
   SavingsGoalGenerationStopResult,
   SavingsGoalInsert,
@@ -61,7 +62,6 @@ import type {
   SavingsGoalTargetDateReconciliationCommand,
   SavingsGoalTargetDateReconciliationResult,
   SavingsGoalUpdatePatch,
-  SavingsGoalWithdrawalRecord,
   SavingsGoalPlannedWithdrawalRecord,
 } from '../../domain/savings-goal.entity';
 import {
@@ -355,9 +355,7 @@ export class SupabaseSavingsGoalRepository {
     }
   }
 
-  async getDeletionImpact(
-    goalId: string,
-  ): Promise<SavingsGoalDeletionImpactResult> {
+  async getDeletionImpact(goalId: string): Promise<SavingsGoalDeletionImpact> {
     const { data, error } = await this.supabaseProvider.client.rpc(
       'get_savings_goal_deletion_impact',
       { p_goal_id: goalId },
@@ -578,9 +576,7 @@ export class SupabaseSavingsGoalRepository {
    * Sépare de `findLinkedWithdrawals` : la chronologie du plan a besoin de la
    * période budgétaire, la liste affichée a besoin du libellé et de la date.
    */
-  async findWithdrawals(
-    goalId: string,
-  ): Promise<SavingsGoalWithdrawalRecord[]> {
+  async findWithdrawals(goalId: string): Promise<SavingsGoalWithdrawal[]> {
     const rows = await this.fetchWithdrawalRows([goalId]);
     if (!rows.length) return [];
 
@@ -1175,7 +1171,7 @@ export class SupabaseSavingsGoalRepository {
 
   private async toDeletionImpact(
     raw: SavingsGoalDeletionImpactRpc,
-  ): Promise<SavingsGoalDeletionImpactResult> {
+  ): Promise<SavingsGoalDeletionImpact> {
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
     const templateLines = raw.templateLines.map((line) => ({
       ...line,
@@ -1258,15 +1254,15 @@ export class SupabaseSavingsGoalRepository {
       createdAt: row.created_at,
       updatedAt: row.updated_at,
       originalTargetAmount: row.original_target_amount
-        ? this.encryption.tryDecryptAmount(
+        ? (this.encryption.tryDecryptAmount(
             row.original_target_amount,
             dek,
             null,
-          )
-        : null,
-      originalCurrency: row.original_currency,
-      targetCurrency: row.target_currency,
-      exchangeRate: row.exchange_rate,
+          ) ?? undefined)
+        : undefined,
+      originalCurrency: parseCurrency(row.original_currency),
+      targetCurrency: parseCurrency(row.target_currency),
+      exchangeRate: row.exchange_rate ?? undefined,
       initialAmount: row.initial_amount
         ? this.encryption.tryDecryptAmount(row.initial_amount, dek, null)
         : null,
@@ -1296,11 +1292,11 @@ export class SupabaseSavingsGoalRepository {
     return {
       user_id: user.id,
       name: input.name,
-      start_date: input.startDate,
+      start_date: input.startDate ?? null,
       target_amount: targetAmount,
       original_target_amount: originalTargetAmount,
       initial_amount: initialAmount,
-      target_date: input.targetDate,
+      target_date: input.targetDate ?? null,
       status: input.status,
       ...mapCurrencyNonAmountMetadataToDb({
         originalCurrency: input.originalCurrency,

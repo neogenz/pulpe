@@ -14,15 +14,15 @@ import {
   periodIndex,
   separatedAccountIds,
   type BudgetPeriod,
+  type TagCreate,
+  type TagUpdate,
 } from 'pulpe-shared';
 import type {
   Tag,
-  TagCreateInput,
   TagHistoryContribution,
   TagHistoryContributions,
   TagInsert,
   TagRow,
-  TagUpdatePatch,
 } from '../../domain/tag.entity';
 
 const POSTGRES_UNIQUE_VIOLATION = '23505';
@@ -165,7 +165,7 @@ export class SupabaseTagRepository {
     };
   }
 
-  async insert(input: TagCreateInput): Promise<Tag> {
+  async insert(input: TagCreate): Promise<Tag> {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
     const row: TagInsert = { user_id: user.id, name: input.name };
@@ -194,7 +194,7 @@ export class SupabaseTagRepository {
     return this.toEntity(data);
   }
 
-  async update(id: string, patch: TagUpdatePatch): Promise<Tag> {
+  async update(id: string, patch: TagUpdate): Promise<Tag> {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
     const updateRow: Partial<TagInsert> = {};

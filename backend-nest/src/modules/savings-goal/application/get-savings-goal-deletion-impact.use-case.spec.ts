@@ -4,10 +4,7 @@ import { Test } from '@nestjs/testing';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { GetSavingsGoalDeletionImpactUseCase } from './get-savings-goal-deletion-impact.use-case';
 import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
-import type {
-  SavingsGoal,
-  SavingsGoalDeletionImpactResult,
-} from '../domain/savings-goal.entity';
+import type { SavingsGoal, SavingsGoalDeletionImpact } from 'pulpe-shared';
 
 const user = {
   id: 'user-1',
@@ -34,7 +31,7 @@ const impact = {
   budgets: [],
   withdrawals: [],
   revision: { templateLines: [], budgetLines: [], transactions: [] },
-} satisfies SavingsGoalDeletionImpactResult;
+} satisfies SavingsGoalDeletionImpact;
 
 describe('GetSavingsGoalDeletionImpactUseCase', () => {
   let useCase: GetSavingsGoalDeletionImpactUseCase;

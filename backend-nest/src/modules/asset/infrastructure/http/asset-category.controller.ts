@@ -35,7 +35,6 @@ import {
 import { CreateAssetCategoryUseCase } from '../../application/create-asset-category.use-case';
 import { UpdateAssetCategoryUseCase } from '../../application/update-asset-category.use-case';
 import { RemoveAssetCategoryUseCase } from '../../application/remove-asset-category.use-case';
-import { AssetMapper } from '../mappers/asset.mapper';
 
 @ApiTags('Asset categories')
 @ApiBearerAuth()
@@ -54,7 +53,6 @@ export class AssetCategoryController {
     private readonly createUseCase: CreateAssetCategoryUseCase,
     private readonly updateUseCase: UpdateAssetCategoryUseCase,
     private readonly removeUseCase: RemoveAssetCategoryUseCase,
-    private readonly mapper: AssetMapper,
   ) {}
 
   @Post()
@@ -71,7 +69,7 @@ export class AssetCategoryController {
     @User() user: AuthenticatedUser,
   ): Promise<AssetCategoryResponse> {
     const entity = await this.createUseCase.execute(createDto, user);
-    return { success: true, data: this.mapper.toCategoryApi(entity) };
+    return { success: true, data: entity };
   }
 
   @Patch(':id')
@@ -87,7 +85,7 @@ export class AssetCategoryController {
     @User() user: AuthenticatedUser,
   ): Promise<AssetCategoryResponse> {
     const entity = await this.updateUseCase.execute(id, updateDto, user);
-    return { success: true, data: this.mapper.toCategoryApi(entity) };
+    return { success: true, data: entity };
   }
 
   @Delete(':id')

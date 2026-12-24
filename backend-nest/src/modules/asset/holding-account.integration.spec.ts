@@ -21,7 +21,7 @@ import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-s
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import { SupabaseAssetRepository } from './infrastructure/persistence/supabase-asset.repository';
-import { AssetMapper } from './infrastructure/mappers/asset.mapper';
+import { toNetWorthApi } from './infrastructure/mappers/asset.mapper';
 import { GetNetWorthUseCase } from './application/get-net-worth.use-case';
 import { UpdateAssetUseCase } from './application/update-asset.use-case';
 import { createMockCurrencyService } from '@/test/test-mocks';
@@ -75,7 +75,7 @@ async function storedLink(id: string): Promise<string | null> {
 
 /** `GET /v1/assets` as the controller maps it. */
 async function listedLinks(): Promise<Record<string, string | null>> {
-  const api = new AssetMapper().toNetWorthApi(await netWorth.execute(authUser));
+  const api = toNetWorthApi(await netWorth.execute(authUser));
   return Object.fromEntries(
     api.assets.map((asset) => [asset.name, asset.holdingAccountId ?? null]),
   );
@@ -208,7 +208,7 @@ describe('« Son argent est sur » (PUL-391)', () => {
       authUser,
     );
 
-    expect(new AssetMapper().toApi(linked).holdingAccountId).toBe(ids.pro);
+    expect(linked.holdingAccountId).toBe(ids.pro);
     expect(await listedLinks()).toMatchObject({
       'Chantier Dupont': ids.pro,
       'Compte pro': null,

@@ -15,7 +15,7 @@ export class CreateTagUseCase {
   ) {}
 
   async execute(dto: TagCreate, user: AuthenticatedUser): Promise<Tag> {
-    const entity = await this.repo.insert({ name: dto.name });
+    const entity = await this.repo.insert(dto);
 
     this.logger.info(
       { tagId: entity.id, userId: user.id, operation: 'tag.create' },

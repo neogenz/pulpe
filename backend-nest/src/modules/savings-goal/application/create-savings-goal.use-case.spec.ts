@@ -248,7 +248,7 @@ describe('CreateSavingsGoalUseCase — contribution plans', () => {
     expect(repo.findMaterializedPeriods).not.toHaveBeenCalled();
   });
 
-  it('should create a name-only objective with a null interval', async () => {
+  it('should create a name-only objective', async () => {
     repo.insert.mockResolvedValue({
       ...goalWithTargetDate('2099-01-01'),
       name: 'Matelas',
@@ -260,15 +260,7 @@ describe('CreateSavingsGoalUseCase — contribution plans', () => {
 
     expect(repo.insert).toHaveBeenCalledWith({
       name: 'Matelas',
-      startDate: null,
-      targetAmount: null,
-      targetDate: null,
       status: 'ACTIVE',
-      originalTargetAmount: null,
-      originalCurrency: null,
-      targetCurrency: null,
-      exchangeRate: null,
-      initialAmount: null,
     });
     expect(spread.fanOut).not.toHaveBeenCalled();
   });

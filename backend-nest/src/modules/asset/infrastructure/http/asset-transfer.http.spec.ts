@@ -26,7 +26,6 @@ import { DismissAssetSuggestionUseCase } from '../../application/dismiss-asset-s
 import { CreateAssetTransferUseCase } from '../../application/create-asset-transfer.use-case';
 import { UpdateAssetTransferUseCase } from '../../application/update-asset-transfer.use-case';
 import { RemoveAssetTransferUseCase } from '../../application/remove-asset-transfer.use-case';
-import { AssetMapper } from '../mappers/asset.mapper';
 import type { AssetTransfer } from '../../domain/asset.entity';
 import { GlobalExceptionFilter } from '@common/filters/global-exception.filter';
 import { AuthGuard } from '@common/guards/auth.guard';
@@ -90,7 +89,6 @@ beforeAll(async () => {
       { provide: RemoveAssetUseCase, ...unused },
       { provide: RecordAssetSnapshotsUseCase, ...unused },
       { provide: DismissAssetSuggestionUseCase, ...unused },
-      AssetMapper,
       { provide: APP_PIPE, useClass: ZodValidationPipe },
       {
         provide: APP_FILTER,

@@ -4,7 +4,7 @@ import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { type TagUpdate } from 'pulpe-shared';
 import { SupabaseTagRepository } from '../infrastructure/persistence/supabase-tag.repository';
-import type { Tag, TagUpdatePatch } from '../domain/tag.entity';
+import type { Tag } from '../domain/tag.entity';
 
 @Injectable()
 export class UpdateTagUseCase {
@@ -19,10 +19,7 @@ export class UpdateTagUseCase {
     dto: TagUpdate,
     user: AuthenticatedUser,
   ): Promise<Tag> {
-    const patch: TagUpdatePatch = {};
-    if (dto.name !== undefined) patch.name = dto.name;
-
-    const entity = await this.repo.update(id, patch);
+    const entity = await this.repo.update(id, dto);
 
     this.logger.info(
       { tagId: id, userId: user.id, operation: 'tag.update' },

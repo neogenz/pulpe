@@ -64,7 +64,7 @@ import { DismissAssetSuggestionUseCase } from '../../application/dismiss-asset-s
 import { CreateAssetTransferUseCase } from '../../application/create-asset-transfer.use-case';
 import { UpdateAssetTransferUseCase } from '../../application/update-asset-transfer.use-case';
 import { RemoveAssetTransferUseCase } from '../../application/remove-asset-transfer.use-case';
-import { AssetMapper } from '../mappers/asset.mapper';
+import { toAssetApi, toNetWorthApi } from '../mappers/asset.mapper';
 
 @ApiTags('Assets')
 @ApiBearerAuth()
@@ -91,7 +91,6 @@ export class AssetController {
     private readonly createTransferUseCase: CreateAssetTransferUseCase,
     private readonly updateTransferUseCase: UpdateAssetTransferUseCase,
     private readonly removeTransferUseCase: RemoveAssetTransferUseCase,
-    private readonly mapper: AssetMapper,
   ) {}
 
   @Get()
@@ -109,7 +108,7 @@ export class AssetController {
     @User() user: AuthenticatedUser,
   ): Promise<NetWorthResponse> {
     const netWorth = await this.getNetWorthUseCase.execute(user);
-    return { success: true, data: this.mapper.toNetWorthApi(netWorth) };
+    return { success: true, data: toNetWorthApi(netWorth) };
   }
 
   @Post('transfers')
@@ -207,7 +206,7 @@ export class AssetController {
     @User() user: AuthenticatedUser,
   ): Promise<AssetHistoryResponse> {
     const page = await this.getHistoryUseCase.execute(id, query, user);
-    return { success: true, data: this.mapper.toAssetHistoryApi(page) };
+    return { success: true, data: { ...page, asset: toAssetApi(page.asset) } };
   }
 
   @Get(':id/budget-impact')
@@ -258,7 +257,7 @@ export class AssetController {
     @User() user: AuthenticatedUser,
   ): Promise<AssetResponse> {
     const entity = await this.createUseCase.execute(createDto, user);
-    return { success: true, data: this.mapper.toApi(entity) };
+    return { success: true, data: entity };
   }
 
   @Post('snapshots')
@@ -304,7 +303,7 @@ export class AssetController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<AssetResponse> {
     const entity = await this.dismissSuggestionUseCase.execute(id);
-    return { success: true, data: this.mapper.toApi(entity) };
+    return { success: true, data: entity };
   }
 
   @Patch(':id')
@@ -324,7 +323,7 @@ export class AssetController {
     @User() user: AuthenticatedUser,
   ): Promise<AssetResponse> {
     const entity = await this.updateUseCase.execute(id, updateDto, user);
-    return { success: true, data: this.mapper.toApi(entity) };
+    return { success: true, data: entity };
   }
 
   @Delete(':id')

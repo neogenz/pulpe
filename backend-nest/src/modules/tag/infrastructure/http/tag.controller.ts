@@ -44,7 +44,6 @@ import { CreateTagUseCase } from '../../application/create-tag.use-case';
 import { UpdateTagUseCase } from '../../application/update-tag.use-case';
 import { RemoveTagUseCase } from '../../application/remove-tag.use-case';
 import { GetTagHistoryUseCase } from '../../application/get-tag-history.use-case';
-import { TagMapper } from '../mappers/tag.mapper';
 
 @ApiTags('Tags')
 @ApiBearerAuth()
@@ -65,7 +64,6 @@ export class TagController {
     private readonly updateUseCase: UpdateTagUseCase,
     private readonly removeUseCase: RemoveTagUseCase,
     private readonly historyUseCase: GetTagHistoryUseCase,
-    private readonly mapper: TagMapper,
   ) {}
 
   @Get()
@@ -77,7 +75,7 @@ export class TagController {
   })
   async findAll(@User() user: AuthenticatedUser): Promise<TagListResponse> {
     const entities = await this.findAllUseCase.execute(user);
-    return { success: true, data: this.mapper.toApiList(entities) };
+    return { success: true, data: entities };
   }
 
   @Post()
@@ -92,7 +90,7 @@ export class TagController {
     @User() user: AuthenticatedUser,
   ): Promise<TagResponse> {
     const entity = await this.createUseCase.execute(createDto, user);
-    return { success: true, data: this.mapper.toApi(entity) };
+    return { success: true, data: entity };
   }
 
   @Get(':id/history')
@@ -111,7 +109,7 @@ export class TagController {
     @User() user: AuthenticatedUser,
   ): Promise<TagHistoryResponse> {
     const history = await this.historyUseCase.execute(id, query, user);
-    return { success: true, data: this.mapper.toHistoryApi(history) };
+    return { success: true, data: history };
   }
 
   @Patch(':id')
@@ -127,7 +125,7 @@ export class TagController {
     @User() user: AuthenticatedUser,
   ): Promise<TagResponse> {
     const entity = await this.updateUseCase.execute(id, updateDto, user);
-    return { success: true, data: this.mapper.toApi(entity) };
+    return { success: true, data: entity };
   }
 
   @Delete(':id')

@@ -34,7 +34,7 @@ import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/re
 import { FindBudgetWithDetailsUseCase } from '@modules/budget/application/find-budget-with-details.use-case';
 import { separatedSections } from '@modules/budget/domain/separated-sections';
 import { SupabaseAssetRepository } from './infrastructure/persistence/supabase-asset.repository';
-import { AssetMapper } from './infrastructure/mappers/asset.mapper';
+import { toNetWorthApi } from './infrastructure/mappers/asset.mapper';
 import type { AssetHistoryEntry } from './domain/asset.entity';
 import { GetNetWorthUseCase } from './application/get-net-worth.use-case';
 import { GetAssetHistoryUseCase } from './application/get-asset-history.use-case';
@@ -372,10 +372,10 @@ describe('a separated account at creation (PUL-391, PUL-393)', () => {
     );
 
     const of = await values();
-    const listed = new AssetMapper()
-      .toNetWorthApi(await netWorth.execute(authUser))
-      .assets.find((asset) => asset.id === dupont.id);
-    expect(new AssetMapper().toApi(dupont).holdingAccountId).toBe(ids.pro);
+    const listed = toNetWorthApi(await netWorth.execute(authUser)).assets.find(
+      (asset) => asset.id === dupont.id,
+    );
+    expect(dupont.holdingAccountId).toBe(ids.pro);
     expect(listed?.holdingAccountId).toBe(ids.pro);
     expect([of(dupont.id), of(ids.pro)]).toEqual([20000, 5000]);
     expect((await november()).available).toBe(6000);

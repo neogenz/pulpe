@@ -69,7 +69,10 @@ import { ApplySavingsGoalGenerationStopUseCase } from '../../application/apply-s
 import { GetSavingsGoalDeletionImpactUseCase } from '../../application/get-savings-goal-deletion-impact.use-case';
 import { GetSavingsGoalWithdrawalOptionsUseCase } from '../../application/get-savings-goal-withdrawal-options.use-case';
 import { GetSavingsGoalWithdrawalsUseCase } from '../../application/get-savings-goal-withdrawals.use-case';
-import { SavingsGoalMapper } from '../mappers/savings-goal.mapper';
+import {
+  toFutureLinesApi,
+  toProgressApi,
+} from '../mappers/savings-goal.mapper';
 
 @ApiTags('Savings Goals')
 @ApiBearerAuth()
@@ -98,7 +101,6 @@ export class SavingsGoalController {
     private readonly deletionImpactUseCase: GetSavingsGoalDeletionImpactUseCase,
     private readonly withdrawalOptionsUseCase: GetSavingsGoalWithdrawalOptionsUseCase,
     private readonly withdrawalsUseCase: GetSavingsGoalWithdrawalsUseCase,
-    private readonly mapper: SavingsGoalMapper,
   ) {}
 
   @Get()
@@ -112,7 +114,7 @@ export class SavingsGoalController {
     @User() user: AuthenticatedUser,
   ): Promise<SavingsGoalListResponse> {
     const entities = await this.findAllUseCase.execute(user);
-    return { success: true, data: this.mapper.toApiList(entities) };
+    return { success: true, data: entities };
   }
 
   @Post()
@@ -127,7 +129,7 @@ export class SavingsGoalController {
     @User() user: AuthenticatedUser,
   ): Promise<SavingsGoalResponse> {
     const entity = await this.createUseCase.execute(createDto, user);
-    return { success: true, data: this.mapper.toApi(entity) };
+    return { success: true, data: entity };
   }
 
   // DÉCLARÉE AVANT toute route paramétrée : `:id` avalerait
@@ -186,7 +188,7 @@ export class SavingsGoalController {
     @User() user: AuthenticatedUser,
   ): Promise<SavingsGoalProgressResponse> {
     const computation = await this.progressUseCase.execute(id, user);
-    return { success: true, data: this.mapper.toProgressApi(computation) };
+    return { success: true, data: toProgressApi(computation) };
   }
 
   @Get(':id/contributions')
@@ -204,10 +206,7 @@ export class SavingsGoalController {
     @User() user: AuthenticatedUser,
   ): Promise<SavingsGoalContributionsResponse> {
     const contributions = await this.contributionsUseCase.execute(id, user);
-    return {
-      success: true,
-      data: this.mapper.toContributionsApi(contributions),
-    };
+    return { success: true, data: contributions };
   }
 
   @Post(':id/plan')
@@ -260,7 +259,7 @@ export class SavingsGoalController {
       user,
       query.targetDate,
     );
-    return { success: true, data: this.mapper.toFutureLinesApi(lines) };
+    return { success: true, data: toFutureLinesApi(lines) };
   }
 
   @Post(':id/generation-stop')
@@ -297,7 +296,7 @@ export class SavingsGoalController {
     @User() user: AuthenticatedUser,
   ): Promise<SavingsGoalDeletionImpactResponse> {
     const impact = await this.deletionImpactUseCase.execute(id, user);
-    return { success: true, data: this.mapper.toDeletionImpactApi(impact) };
+    return { success: true, data: impact };
   }
 
   @Post(':id/deletion')
@@ -331,7 +330,7 @@ export class SavingsGoalController {
     @User() user: AuthenticatedUser,
   ): Promise<SavingsGoalResponse> {
     const entity = await this.findOneUseCase.execute(id, user);
-    return { success: true, data: this.mapper.toApi(entity) };
+    return { success: true, data: entity };
   }
 
   @Patch(':id')
@@ -349,7 +348,7 @@ export class SavingsGoalController {
     @User() user: AuthenticatedUser,
   ): Promise<SavingsGoalResponse> {
     const entity = await this.updateUseCase.execute(id, updateDto, user);
-    return { success: true, data: this.mapper.toApi(entity) };
+    return { success: true, data: entity };
   }
 
   @Delete(':id')

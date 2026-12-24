@@ -3,7 +3,7 @@ import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
-import type { SavingsGoalDeletionImpactResult } from '../domain/savings-goal.entity';
+import type { SavingsGoalDeletionImpact } from 'pulpe-shared';
 
 @Injectable()
 export class GetSavingsGoalDeletionImpactUseCase {
@@ -16,7 +16,7 @@ export class GetSavingsGoalDeletionImpactUseCase {
   async execute(
     id: string,
     user: AuthenticatedUser,
-  ): Promise<SavingsGoalDeletionImpactResult> {
+  ): Promise<SavingsGoalDeletionImpact> {
     await this.repo.findById(id);
     const impact = await this.repo.getDeletionImpact(id);
     // A separated line frees no disponible when it is deleted.

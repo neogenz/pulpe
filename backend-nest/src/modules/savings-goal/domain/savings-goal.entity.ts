@@ -4,85 +4,28 @@ import type {
   LinkedSavingLine,
   LinkedSavingTransaction,
   LinkedSavingWithdrawal,
-  SavingsGoalDeletionImpact,
+  SavingsGoal,
+  SavingsGoalCreate,
   SavingsGoalPlanApply,
   SavingsGoalProgressResult,
   SavingsGoalReconciliation,
-  SavingsGoalWithdrawal,
-  SavingsGoalWithdrawalOption,
+  SavingsGoalUpdate,
   SavingsPlanTimelineMonth,
-  SupportedCurrency,
 } from 'pulpe-shared';
-import type { Transaction } from '@modules/transaction/domain/transaction.entity';
-import type {
-  Database,
-  Tables,
-  TablesInsert,
-} from '../../../types/database.types';
+import type { Tables, TablesInsert } from '../../../types/database.types';
+
+export type { SavingsGoal, SavingsGoalContribution } from 'pulpe-shared';
 
 export type SavingsGoalRow = Tables<'savings_goal'>;
 export type SavingsGoalInsert = TablesInsert<'savings_goal'>;
 
-type SavingsGoalStatus = Database['public']['Enums']['savings_goal_status'];
+export type SavingsGoalCreateInput = Omit<
+  SavingsGoalCreate,
+  'monthlyContribution'
+>;
 
-/**
- * Domain entity for a savings goal — camelCase, decrypted plain numbers.
- *
- * Repos return this shape. Use cases work with this. The mapper converts to API DTOs.
- * `targetAmount` / `originalTargetAmount` are decrypted (the DB stores AES-256-GCM
- * ciphertext text in `target_amount` / `original_target_amount`).
- */
-export interface SavingsGoal {
-  id: string;
-  userId: string;
-  name: string;
-  startDate: string | null;
-  targetAmount: number | null;
-  targetDate: string | null;
-  status: SavingsGoalStatus;
-  createdAt: string;
-  updatedAt: string;
-  originalTargetAmount: number | null;
-  originalCurrency: string | null;
-  targetCurrency: string | null;
-  exchangeRate: number | null;
-  /** Stock déjà épargné avant le suivi (PUL-293), déchiffré. */
-  initialAmount: number | null;
-}
-
-/**
- * Repo write input for inserts. Plain numbers — repo encrypts internally.
- */
-export interface SavingsGoalCreateInput {
-  name: string;
-  startDate: string | null;
-  targetAmount: number | null;
-  targetDate: string | null;
-  status: SavingsGoalStatus;
-  originalTargetAmount?: number | null;
-  originalCurrency?: SupportedCurrency | null;
-  targetCurrency?: SupportedCurrency | null;
-  exchangeRate?: number | null;
-  initialAmount?: number | null;
-}
-
-/**
- * Repo write patch for partial updates. Plain numbers — repo encrypts internally.
- *
- * Currency metadata fields use `undefined` to mean "do not touch", `null` to mean "clear".
- */
-export interface SavingsGoalUpdatePatch {
-  name?: string;
-  startDate?: string | null;
-  targetAmount?: number | null;
-  targetDate?: string | null;
-  status?: SavingsGoalStatus;
-  originalTargetAmount?: number | null;
-  originalCurrency?: SupportedCurrency | null;
-  targetCurrency?: SupportedCurrency | null;
-  exchangeRate?: number | null;
-  initialAmount?: number | null;
-}
+/** `undefined` means "do not touch", `null` means "clear". */
+export type SavingsGoalUpdatePatch = Omit<SavingsGoalUpdate, 'reconciliation'>;
 
 /**
  * Read model for progress (PUL-8): the prévisions Épargne linked to a goal
@@ -106,23 +49,6 @@ export interface SavingsGoalProgressComputation {
   goal: SavingsGoal;
   computed: SavingsGoalProgressResult;
   months: SavingsPlanTimelineMonth[];
-}
-
-/**
- * A goal-linked saving prévision with its parent budget period and the
- * transactions allocated to it (PUL-12). Checking the prévision (`checkedAt`)
- * is a contribution WITHOUT a transaction — the tracking list is therefore
- * line-first, not transaction-first. Amounts are plain numbers — the repo
- * decrypts internally.
- */
-export interface SavingsGoalContribution {
-  lineId: string;
-  name: string;
-  amount: number;
-  checkedAt: string | null;
-  budgetMonth: number;
-  budgetYear: number;
-  transactions: Transaction[];
 }
 
 /** One line-scoped month adjustment of an applied plan (PUL-12, §4.3). */
@@ -167,19 +93,6 @@ export interface SavingsGoalTargetDateReconciliationResult {
   affectedLineIds: string[];
   touchedBudgetIds: string[];
 }
-
-/** Impact déchiffré présenté avant suppression (PUL-319). */
-export type SavingsGoalDeletionImpactResult = SavingsGoalDeletionImpact;
-
-/**
- * Un objectif proposable comme origine d'un revenu (PUL-329). Le serveur ne
- * renvoie que ceux dont le solde est strictement positif : le client choisit
- * dans une liste déjà filtrée et n'a aucun calcul d'éligibilité à refaire.
- */
-export type SavingsGoalWithdrawalOptionResult = SavingsGoalWithdrawalOption;
-
-/** Une sortie de stock déchiffrée, montant POSITIF (PUL-329). */
-export type SavingsGoalWithdrawalRecord = SavingsGoalWithdrawal;
 
 /** Prévision Revenu liée, déchiffrée, avant agrégation avec ses Réels. */
 export interface SavingsGoalPlannedWithdrawalRecord {

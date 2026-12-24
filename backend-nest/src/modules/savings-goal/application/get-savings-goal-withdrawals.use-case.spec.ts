@@ -2,10 +2,7 @@ import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { GetSavingsGoalWithdrawalsUseCase } from './get-savings-goal-withdrawals.use-case';
 import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
-import type {
-  SavingsGoal,
-  SavingsGoalWithdrawalRecord,
-} from '../domain/savings-goal.entity';
+import type { SavingsGoal, SavingsGoalWithdrawal } from 'pulpe-shared';
 
 const goal: SavingsGoal = {
   id: 'goal-1',
@@ -24,7 +21,7 @@ const goal: SavingsGoal = {
   initialAmount: null,
 };
 
-const withdrawal: SavingsGoalWithdrawalRecord = {
+const withdrawal: SavingsGoalWithdrawal = {
   transactionId: '123e4567-e89b-12d3-a456-426614174000',
   budgetId: '123e4567-e89b-12d3-a456-426614174001',
   name: 'Apport travaux',
