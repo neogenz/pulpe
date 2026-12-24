@@ -1,6 +1,5 @@
 #!/usr/bin/env tsx
 
-import { config } from "dotenv";
 import { writeFileSync, mkdirSync, existsSync } from "fs";
 import { dirname, join } from "path";
 import {
@@ -22,7 +21,7 @@ import {
 // Charger les variables d'environnement
 const envPath = process.env.DOTENV_CONFIG_PATH || ".env";
 console.log(`📁 Loading config from: ${envPath}`);
-config({ path: envPath });
+if (existsSync(envPath)) process.loadEnvFile(envPath);
 
 const outputPath = join(
   __dirname,

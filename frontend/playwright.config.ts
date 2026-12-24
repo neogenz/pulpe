@@ -81,8 +81,6 @@ export default defineConfig({
     reuseExistingServer: false,
     stdout: 'pipe',
     stderr: 'pipe',
-    // Environment variables are now loaded via dotenv from .env.test
-    // This fixes the issue where webServer.env variables weren't passed to npm scripts chained
     timeout: 120000,
     cwd: __dirname,
     env: {

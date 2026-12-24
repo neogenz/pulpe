@@ -83,7 +83,6 @@
     "@posthog/cli": "^0.6.1",
     "@vitest/coverage-v8": "^4.1.12",
     "angular-eslint": "22.1.0",
-    "dotenv": "^17.2.1",
     "eslint": "^9.28.0",
     "eslint-import-resolver-typescript": "^4.4.3",
     "eslint-plugin-boundaries": "^6.0.2",
