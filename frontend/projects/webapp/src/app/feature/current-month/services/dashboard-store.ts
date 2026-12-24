@@ -18,7 +18,6 @@ import { Logger } from '@core/logging/logger';
 import { cachedMutation, cachedResource } from 'ngx-ziflux';
 import { filter, firstValueFrom, fromEvent } from 'rxjs';
 import { UserSettingsStore } from '@core/user-settings';
-import { PostHogService } from '@core/analytics/posthog';
 import { injectNetWorthResource } from '@core/asset/net-worth';
 import {
   type BudgetLine,
@@ -28,7 +27,6 @@ import {
   API_ERROR_CODES,
   BudgetFormulas,
   checkingPriority,
-  FEATURE_FLAGS,
   getBudgetPeriodDates,
   getBudgetPeriodForDate,
   isOutflowKind,
@@ -121,11 +119,7 @@ export class DashboardStore {
   readonly #transloco = inject(TranslocoService);
   readonly #firstTransactionTracker = inject(FirstTransactionTracker);
   // Nothing to fetch with the flag off: only the sections tell which accounts are separated.
-  readonly #netWorth = inject(PostHogService).isFeatureEnabled(
-    FEATURE_FLAGS.NET_WORTH,
-  )
-    ? injectNetWorthResource()
-    : null;
+  readonly #netWorth = injectNetWorthResource();
 
   // ── 2. State ──
   readonly #pendingChecks = signal(new Set<string>());
@@ -978,7 +972,7 @@ export class DashboardStore {
   ): DashboardData {
     const sections = data.separatedAccounts ?? [];
     const names = new Map(
-      (this.#netWorth?.value()?.assets ?? [])
+      (this.#netWorth.value()?.assets ?? [])
         .filter((asset) => asset.separatedFromBudget)
         .map((asset) => [asset.id, asset.name]),
     );

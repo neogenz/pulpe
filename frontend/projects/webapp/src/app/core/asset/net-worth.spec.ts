@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { ApplicationRef, provideZonelessChangeDetection } from '@angular/core';
+import {
+  ApplicationRef,
+  provideZonelessChangeDetection,
+  signal,
+} from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -45,16 +49,24 @@ const netWorthOf = (value: number): NetWorth => ({
   rates: {},
 });
 
-describe('readNetWorth', () => {
+describe('the shared net-worth read', () => {
   let httpTesting: HttpTestingController;
+  const isFlagOn = signal(true);
+  const flagsVersion = signal(0);
 
   beforeEach(() => {
+    isFlagOn.set(true);
+    const postHog = createMockPostHogService();
+    postHog.isFeatureEnabled.mockImplementation(() => {
+      flagsVersion();
+      return isFlagOn();
+    });
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: PostHogService, useValue: createMockPostHogService() },
+        { provide: PostHogService, useValue: postHog },
         {
           provide: ApplicationConfiguration,
           useValue: { backendApiUrl: () => 'http://localhost:3000/api/v1' },
@@ -66,6 +78,37 @@ describe('readNetWorth', () => {
 
   afterEach(() => {
     httpTesting.verify();
+  });
+
+  it('asks for nothing while the flag is off, then loads when it turns on', async () => {
+    isFlagOn.set(false);
+    const page = TestBed.runInInjectionContext(() => injectNetWorthResource());
+    TestBed.tick();
+    httpTesting.expectNone(ASSETS_URL);
+    expect(page.value()).toBeUndefined();
+
+    isFlagOn.set(true);
+    TestBed.tick();
+    httpTesting
+      .expectOne(ASSETS_URL)
+      .flush({ success: true, data: netWorthOf(20_000) });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(page.value()?.totals.net).toBe(20_000);
+  });
+
+  it('keeps its request in flight when PostHog refreshes unchanged flags', async () => {
+    const page = TestBed.runInInjectionContext(() => injectNetWorthResource());
+    TestBed.tick();
+    const request = httpTesting.expectOne(ASSETS_URL);
+
+    flagsVersion.update((version) => version + 1);
+    TestBed.tick();
+
+    expect(request.cancelled).toBe(false);
+    httpTesting.expectNone(ASSETS_URL);
+    request.flush({ success: true, data: netWorthOf(20_000) });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(page.value()?.totals.net).toBe(20_000);
   });
 
   it('joins the page re-read after a pointing: one GET /assets, with the new values', async () => {

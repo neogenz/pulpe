@@ -352,15 +352,13 @@ export class EditBudgetLineDialog {
     };
   });
 
-  readonly #netWorth = this.#isAssetLinkEnabled
-    ? injectNetWorthResource()
-    : null;
+  readonly #netWorth = injectNetWorthResource();
   readonly #keptCounterpart = injectKeptCounterpart();
   protected readonly originAssetName = computed(() => {
     const { kind, assetId } = this.model();
     if (kind !== 'income') return null;
     return (
-      this.#netWorth?.value()?.assets.find((asset) => asset.id === assetId)
+      this.#netWorth.value()?.assets.find((asset) => asset.id === assetId)
         ?.name ?? null
     );
   });

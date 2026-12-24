@@ -425,11 +425,9 @@ export class BudgetItemsContainer {
   });
 
   protected readonly currency = this.#userSettings.currency;
-  protected readonly isTransactionImportEnabled = computed(() => {
-    // Re-evaluates when PostHog resolves or refreshes its flags.
-    this.#postHog.flagsVersion();
-    return this.#postHog.isFeatureEnabled(FEATURE_FLAGS.TRANSACTION_IMPORT);
-  });
+  protected readonly isTransactionImportEnabled = computed(() =>
+    this.#postHog.isFeatureEnabled(FEATURE_FLAGS.TRANSACTION_IMPORT),
+  );
 
   // Tag filter (PUL-18) — local UI state; applied on the built rows so the
   // consumption figures baked into each row stay correct.

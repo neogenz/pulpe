@@ -825,57 +825,53 @@ export default class MainLayout {
   // Route to settings page
   protected readonly settingsRoute = `/${ROUTES.SETTINGS}`;
 
-  // Navigation items configuration. « Patrimoine » ships behind a rollout flag;
-  // `flagsVersion()` re-runs the read once PostHog resolves the flags.
+  // Navigation items configuration. « Patrimoine » ships behind a rollout flag.
   protected readonly navigationItems = computed<readonly NavigationItem[]>(
-    () => {
-      this.#postHog.flagsVersion();
-      return [
-        {
-          route: ROUTES.DASHBOARD,
-          labelKey: 'navigation.dashboard',
-          icon: 'space_dashboard',
-          tooltipKey: 'navigation.dashboardTooltip',
-        },
-        {
-          route: ROUTES.BUDGET,
-          labelKey: 'navigation.budgetsShort',
-          icon: 'calendar_month',
-          tooltipKey: 'navigation.budgetsTooltip',
-        },
-        {
-          route: ROUTES.BUDGET_TEMPLATES,
-          labelKey: 'navigation.templatesShort',
-          icon: 'view_quilt',
-          tooltipKey: 'navigation.templatesTooltip',
-        },
-        {
-          route: ROUTES.SAVINGS_GOALS,
-          labelKey: 'navigation.savingsGoalsShort',
-          icon: 'savings',
-          tooltipKey: 'navigation.savingsGoalsTooltip',
-        },
-        ...(this.#postHog.isFeatureEnabled(FEATURE_FLAGS.NET_WORTH)
-          ? [
-              {
-                route: ROUTES.NET_WORTH,
-                labelKey: 'navigation.netWorthShort',
-                icon: 'account_balance_wallet',
-                tooltipKey: 'navigation.netWorthTooltip',
-              },
-            ]
-          : []),
-        ...(isDevMode()
-          ? [
-              {
-                route: ROUTES.DESIGN_SYSTEM,
-                labelKey: 'navigation.designSystem',
-                icon: 'palette',
-              },
-            ]
-          : []),
-      ];
-    },
+    () => [
+      {
+        route: ROUTES.DASHBOARD,
+        labelKey: 'navigation.dashboard',
+        icon: 'space_dashboard',
+        tooltipKey: 'navigation.dashboardTooltip',
+      },
+      {
+        route: ROUTES.BUDGET,
+        labelKey: 'navigation.budgetsShort',
+        icon: 'calendar_month',
+        tooltipKey: 'navigation.budgetsTooltip',
+      },
+      {
+        route: ROUTES.BUDGET_TEMPLATES,
+        labelKey: 'navigation.templatesShort',
+        icon: 'view_quilt',
+        tooltipKey: 'navigation.templatesTooltip',
+      },
+      {
+        route: ROUTES.SAVINGS_GOALS,
+        labelKey: 'navigation.savingsGoalsShort',
+        icon: 'savings',
+        tooltipKey: 'navigation.savingsGoalsTooltip',
+      },
+      ...(this.#postHog.isFeatureEnabled(FEATURE_FLAGS.NET_WORTH)
+        ? [
+            {
+              route: ROUTES.NET_WORTH,
+              labelKey: 'navigation.netWorthShort',
+              icon: 'account_balance_wallet',
+              tooltipKey: 'navigation.netWorthTooltip',
+            },
+          ]
+        : []),
+      ...(isDevMode()
+        ? [
+            {
+              route: ROUTES.DESIGN_SYSTEM,
+              labelKey: 'navigation.designSystem',
+              icon: 'palette',
+            },
+          ]
+        : []),
+    ],
   );
 
   // Responsive breakpoint detection

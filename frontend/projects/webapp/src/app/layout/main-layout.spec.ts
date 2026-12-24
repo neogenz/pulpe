@@ -371,9 +371,10 @@ describe('MainLayout', () => {
     });
 
     it('shows the entry once PostHog resolves the flag', () => {
+      const isResolved = signal(false);
+      mockPostHog.isFeatureEnabled.mockImplementation(() => isResolved());
       fixture.detectChanges();
-      mockPostHog.isFeatureEnabled.mockReturnValue(true);
-      mockPostHog.flagsVersion.update((version) => version + 1);
+      isResolved.set(true);
       fixture.detectChanges();
 
       expect(

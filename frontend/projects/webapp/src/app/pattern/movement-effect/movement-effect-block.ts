@@ -83,15 +83,11 @@ export interface MovementEffectSource extends MovementEffectMonth {
 export function injectMovementEffect(
   source: () => MovementEffectSource | null,
 ): Signal<MovementEffect | null> {
-  const netWorth = inject(PostHogService).isFeatureEnabled(
-    FEATURE_FLAGS.NET_WORTH,
-  )
-    ? injectNetWorthResource()
-    : null;
+  const netWorth = injectNetWorthResource();
   const baseCurrency = inject(UserSettingsStore).currency;
   return computed(() => {
     const current = source();
-    const worth = netWorth?.value();
+    const worth = netWorth.value();
     if (!current || !worth) return null;
     return movementEffect({
       ledger: current.ledger,
@@ -120,14 +116,13 @@ export function injectTemplateLineEffect(
     after: TemplateLineChange | null;
   } | null,
 ): Signal<AvailableEffect | null> {
-  const netWorth = inject(PostHogService).isFeatureEnabled(
-    FEATURE_FLAGS.NET_WORTH,
-  )
-    ? injectNetWorthResource()
-    : null;
+  const postHog = inject(PostHogService);
+  const netWorth = injectNetWorthResource();
   return computed(() => {
     const current = source();
-    if (!netWorth || !current) return null;
+    if (!current || !postHog.isFeatureEnabled(FEATURE_FLAGS.NET_WORTH)) {
+      return null;
+    }
     return templateLineEffect({
       lines: current.lines,
       separatedIds: new Set([
@@ -144,15 +139,11 @@ export function injectTemplateLineEffect(
 export function injectSeparatedAccountName(
   accountId: () => string | null,
 ): Signal<string | null> {
-  const netWorth = inject(PostHogService).isFeatureEnabled(
-    FEATURE_FLAGS.NET_WORTH,
-  )
-    ? injectNetWorthResource()
-    : null;
+  const netWorth = injectNetWorthResource();
   return computed(() => {
     const id = accountId();
     if (!id) return null;
-    const account = netWorth?.value()?.assets.find((asset) => asset.id === id);
+    const account = netWorth.value()?.assets.find((asset) => asset.id === id);
     return account?.separatedFromBudget ? account.name : null;
   });
 }

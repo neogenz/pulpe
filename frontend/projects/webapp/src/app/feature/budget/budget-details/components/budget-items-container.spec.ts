@@ -530,7 +530,11 @@ describe('BudgetItemsContainer — bank statement import flag (PUL-25)', () => {
   });
 
   it('offers the import once PostHog resolves the flag for the user', () => {
+    const isResolved = signal(false);
     const postHog = createMockPostHogService();
+    postHog.isFeatureEnabled.mockImplementation(
+      (key: string) => key === FEATURE_FLAGS.TRANSACTION_IMPORT && isResolved(),
+    );
     const fixture = setupComponent(
       createMockStore(),
       createMockDialogService(),
@@ -541,10 +545,7 @@ describe('BudgetItemsContainer — bank statement import flag (PUL-25)', () => {
     fixture.detectChanges();
     expect(importButton(fixture)).toBeNull();
 
-    postHog.isFeatureEnabled.mockImplementation(
-      (key: string) => key === FEATURE_FLAGS.TRANSACTION_IMPORT,
-    );
-    postHog.flagsVersion.set(1);
+    isResolved.set(true);
     fixture.detectChanges();
 
     expect(importButton(fixture)).not.toBeNull();

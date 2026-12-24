@@ -85,9 +85,8 @@ export class PostHogService implements OnDestroy {
   });
 
   /**
-   * Signal bumped every time PostHog resolves or refreshes feature flags.
-   * Used as a reactive dependency by `isFeatureEnabled()` consumers so that
-   * `computed()` re-evaluates when the flag payload changes.
+   * Bumped every time PostHog resolves or refreshes feature flags: 0 means the
+   * flags are not known yet.
    */
   readonly flagsVersion = this.#flagsVersion.asReadonly();
 
@@ -200,13 +199,15 @@ export class PostHogService implements OnDestroy {
   /**
    * Returns true when the given feature flag is enabled for the current user.
    * Safe default: returns false before PostHog initializes or if the flag is
-   * missing. Pair with `flagsVersion` signal in computeds for reactive gating.
+   * missing. A `computed()` that calls it follows the flags. The effect that
+   * identifies the user must not: `identify` refreshes the flags.
    *
    * Flags still evaluate with diagnostics off, so a feature rolled out to
    * everyone reaches every user. The person is then anonymous: a condition on a
    * person property cannot match them.
    */
   isFeatureEnabled(key: string): boolean {
+    this.#flagsVersion();
     const overrides = this.#readFlagOverrides();
     if (overrides && key in overrides) return overrides[key] === true;
     if (!this.#isInitialized()) {

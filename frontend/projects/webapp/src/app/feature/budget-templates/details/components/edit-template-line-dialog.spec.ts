@@ -802,9 +802,9 @@ describe('EditTemplateLineDialog — counterpart account (PUL-392)', () => {
 describe('EditTemplateLineDialog — movement effect (PUL-389)', () => {
   beforeEach(() => TestBed.resetTestingModule());
 
-  const open = async (options: SetupOptions) => {
+  const open = async (options: SetupOptions, isFlagOn = true) => {
     const postHog = createMockPostHogService();
-    postHog.isFeatureEnabled.mockReturnValue(true);
+    postHog.isFeatureEnabled.mockReturnValue(isFlagOn);
     const context = setup({
       ...options,
       providers: [
@@ -856,6 +856,18 @@ describe('EditTemplateLineDialog — movement effect (PUL-389)', () => {
       'Le disponible de départ du modèle ne bouge pas',
     ]);
     expect(lines(context, 'movement-effect-account')).toEqual([]);
+  });
+
+  it('announces nothing while the net worth flag is off', async () => {
+    const context = await open({ line: baseLine }, false);
+
+    context.component['model'].update((m) => ({
+      ...m,
+      money: { amount: 200, inputCurrency: 'CHF' },
+    }));
+    context.fixture.detectChanges();
+
+    expect(lines(context, 'movement-effect-verdict')).toEqual([]);
   });
 
   it('CA27: editing shows nothing until the account changes, then only that change', async () => {

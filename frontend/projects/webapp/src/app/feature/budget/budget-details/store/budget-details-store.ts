@@ -15,7 +15,6 @@ import {
   isLineEffectivelyChecked,
   placeBySide,
 } from '@core/budget';
-import { PostHogService } from '@core/analytics/posthog';
 import { injectNetWorthResource } from '@core/asset/net-worth';
 import { BudgetApi, toBudgetDetailsViewModel } from '@core/budget/budget-api';
 import { SavingsGoalApi } from '@core/savings-goal/savings-goal-api';
@@ -29,7 +28,6 @@ import { STORAGE_KEYS } from '@core/storage/storage-keys';
 import { UserSettingsStore } from '@core/user-settings';
 import { FirstTransactionTracker } from '@core/transaction/first-transaction-tracker';
 import {
-  FEATURE_FLAGS,
   type BudgetDeletionImpact,
   type BudgetLine,
   type BudgetLineCreate,
@@ -274,23 +272,19 @@ export class BudgetDetailsStore {
   // ── 3. Data loading (resource) ──
   // Separated accounts of « Mon patrimoine »: a movement filed on one by a form
   // belongs in its section before the reload. Absent with the flag off.
-  readonly #netWorth = inject(PostHogService).isFeatureEnabled(
-    FEATURE_FLAGS.NET_WORTH,
-  )
-    ? injectNetWorthResource()
-    : null;
+  readonly #netWorth = injectNetWorthResource();
   // Every account of Mon patrimoine by id: a line names the one it pays into.
   readonly linkedAssets = computed(
     () =>
       new Map(
-        (this.#netWorth?.value()?.assets ?? []).map((asset) => [
+        (this.#netWorth.value()?.assets ?? []).map((asset) => [
           asset.id,
           asset,
         ]),
       ),
   );
   readonly #separatedAccountNames = computed<[string, string][]>(() =>
-    (this.#netWorth?.value()?.assets ?? [])
+    (this.#netWorth.value()?.assets ?? [])
       .filter((asset) => asset.separatedFromBudget)
       .map((asset) => [asset.id, asset.name]),
   );

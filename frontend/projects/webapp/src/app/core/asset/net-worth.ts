@@ -1,4 +1,4 @@
-import { inject } from '@angular/core';
+import { computed, inject } from '@angular/core';
 import { cachedResource } from 'ngx-ziflux';
 import { firstValueFrom, map, type Observable } from 'rxjs';
 import { FEATURE_FLAGS, keptCounterpart, type NetWorth } from 'pulpe-shared';
@@ -29,13 +29,20 @@ export function readNetWorth(api: AssetApi): Promise<NetWorth> {
 
 /**
  * The net-worth read the page, the picker and the prévision dialogs share: one
- * key, one loader, one request. Call it from an injection context.
+ * key, one loader, one request, and none while the `net_worth` flag is off.
+ * Call it from an injection context.
  */
 export function injectNetWorthResource() {
   const api = inject(AssetApi);
+  const postHog = inject(PostHogService);
+  // PostHog refreshes its flags often: only a flag that changes may reload.
+  const isEnabled = computed(() =>
+    postHog.isFeatureEnabled(FEATURE_FLAGS.NET_WORTH),
+  );
   return cachedResource({
     cache: api.cache,
     cacheKey: NET_WORTH_CACHE_KEY,
+    params: () => (isEnabled() ? {} : undefined),
     loader: () => loadNetWorth(api),
   });
 }
@@ -45,11 +52,7 @@ export function injectNetWorthResource() {
  * « Compte » changes. Call it from an injection context.
  */
 export function injectKeptCounterpart() {
-  const netWorth = inject(PostHogService).isFeatureEnabled(
-    FEATURE_FLAGS.NET_WORTH,
-  )
-    ? injectNetWorthResource()
-    : null;
+  const netWorth = injectNetWorthResource();
   return (change: Parameters<typeof keptCounterpart>[1]) =>
-    keptCounterpart(netWorth?.value()?.assets ?? [], change);
+    keptCounterpart(netWorth.value()?.assets ?? [], change);
 }

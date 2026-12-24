@@ -293,6 +293,19 @@ describe('PostHogService', () => {
     expect(posthog.capture).toHaveBeenCalledWith('$pageview');
   });
 
+  it('lets a computed follow a flag that PostHog resolves late', async () => {
+    const posthog = (await import('posthog-js')).default;
+    vi.mocked(posthog.isFeatureEnabled).mockReturnValue(false);
+    await service.initialize();
+    const isOn = computed(() => service.isFeatureEnabled('net_worth'));
+    expect(isOn()).toBe(false);
+
+    vi.mocked(posthog.isFeatureEnabled).mockReturnValue(true);
+    vi.mocked(posthog.onFeatureFlags).mock.calls[0][0]([], {});
+
+    expect(isOn()).toBe(true);
+  });
+
   it('starts tracking once, however often it is asked to', async () => {
     const posthog = (await import('posthog-js')).default;
 

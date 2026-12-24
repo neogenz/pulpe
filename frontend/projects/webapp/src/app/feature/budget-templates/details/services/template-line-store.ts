@@ -3,10 +3,8 @@ import { cachedMutation } from 'ngx-ziflux';
 import { BudgetApi } from '@core/budget/budget-api';
 import { BudgetTemplatesApi } from '@core/budget-template/budget-templates-api';
 import { Logger } from '@core/logging/logger';
-import { PostHogService } from '@core/analytics/posthog';
 import { injectNetWorthResource } from '@core/asset/net-worth';
 import {
-  FEATURE_FLAGS,
   movementSide,
   separatedAccountIds,
   type TemplateLine,
@@ -52,11 +50,7 @@ export class TemplateLineStore {
   readonly #templateDetailsStore = inject(TemplateDetailsStore);
   readonly #logger = inject(Logger);
   // Nothing to fetch with the flag off: only the sections tell which accounts are separated.
-  readonly #netWorth = inject(PostHogService).isFeatureEnabled(
-    FEATURE_FLAGS.NET_WORTH,
-  )
-    ? injectNetWorthResource()
-    : null;
+  readonly #netWorth = injectNetWorthResource();
 
   readonly #createMutation = cachedMutation<
     {
@@ -251,7 +245,7 @@ export class TemplateLineStore {
       );
       lines.splice(index < 0 ? lines.length : index, 0, placed);
     };
-    const assets = this.#netWorth?.value()?.assets ?? [];
+    const assets = this.#netWorth.value()?.assets ?? [];
     const sections = (current.separatedAccounts ?? []).map((section) => ({
       ...section,
       lines: keep(section.lines),

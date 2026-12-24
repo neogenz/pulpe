@@ -146,20 +146,16 @@ export class AccountPickerField {
   readonly valueChanged = output<string | null>();
 
   // The resource is only created with the flag on: nothing to fetch otherwise.
-  readonly #netWorth = inject(PostHogService).isFeatureEnabled(
-    FEATURE_FLAGS.NET_WORTH,
-  )
-    ? injectNetWorthResource()
-    : null;
+  readonly #netWorth = injectNetWorthResource();
 
   protected readonly selectedName = computed(
     () =>
-      this.#netWorth?.value()?.assets.find((asset) => asset.id === this.value())
+      this.#netWorth.value()?.assets.find((asset) => asset.id === this.value())
         ?.name ?? '',
   );
 
   readonly #choices = computed(() => {
-    const assets = this.#netWorth?.value()?.assets ?? [];
+    const assets = this.#netWorth.value()?.assets ?? [];
     const request = this.request();
     if (request !== null) return accountChoices(assets, request);
     const kind = this.kind();
@@ -193,11 +189,11 @@ export class AccountPickerField {
     // Every account separated: the default setting still reads « Aucun ».
     const onlySeparated =
       this.list() === 'defaultAccount' &&
-      (this.#netWorth?.value()?.assets ?? []).some(
+      (this.#netWorth.value()?.assets ?? []).some(
         (asset) => asset.archivedAt === null,
       );
     if (total === 0 && this.emptyKey() !== null) {
-      return this.#netWorth?.value() ? choices : null;
+      return this.#netWorth.value() ? choices : null;
     }
     return total === 0 && !onlySeparated ? null : choices;
   });

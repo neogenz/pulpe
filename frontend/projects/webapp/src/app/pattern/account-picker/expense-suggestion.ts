@@ -1,13 +1,8 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslocoPipe } from '@jsverse/transloco';
-import {
-  CURRENCY_METADATA,
-  FEATURE_FLAGS,
-  type TransactionKind,
-} from 'pulpe-shared';
+import { CURRENCY_METADATA, type TransactionKind } from 'pulpe-shared';
 
-import { PostHogService } from '@core/analytics/posthog';
 import { injectNetWorthResource } from '@core/asset/net-worth';
 import { UserSettingsStore } from '@core/user-settings';
 import { formatAmountNumber } from '@ui/amount/amount';
@@ -53,11 +48,7 @@ export class ExpenseSuggestion {
   readonly convert = output();
 
   readonly #baseCurrency = inject(UserSettingsStore).currency;
-  readonly #netWorth = inject(PostHogService).isFeatureEnabled(
-    FEATURE_FLAGS.NET_WORTH,
-  )
-    ? injectNetWorthResource()
-    : null;
+  readonly #netWorth = injectNetWorthResource();
 
   protected readonly isShown = computed(() => {
     const amount = this.amount();
@@ -68,7 +59,7 @@ export class ExpenseSuggestion {
       amount !== null &&
       amount > 0 &&
       counterpartId !== null &&
-      (this.#netWorth?.value()?.assets ?? []).some(
+      (this.#netWorth.value()?.assets ?? []).some(
         (asset) => asset.id === counterpartId && asset.separatedFromBudget,
       )
     );

@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { of, Subject, throwError } from 'rxjs';
 import { API_ERROR_CODES, type Asset, type NetWorth } from 'pulpe-shared';
+import { PostHogService } from '@core/analytics/posthog';
 import { ApiError } from '@core/api/api-error';
 import { AssetApi } from '@core/asset/asset-api';
 import { BudgetApi } from '@core/budget';
@@ -111,6 +112,10 @@ describe('NetWorthStore', () => {
         { provide: AssetApi, useValue: { ...api, cache } },
         { provide: BudgetApi, useValue: { cache: budgetCache } },
         { provide: TransactionApi, useValue: transactionApi },
+        {
+          provide: PostHogService,
+          useValue: { isFeatureEnabled: () => true },
+        },
       ],
     });
     store = TestBed.inject(NetWorthStore);

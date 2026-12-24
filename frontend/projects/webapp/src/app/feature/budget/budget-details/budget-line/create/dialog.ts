@@ -649,14 +649,12 @@ export class AddBudgetLineDialog {
   });
 
   // Same cached read as the picker: nothing to fetch with the flag off.
-  readonly #netWorth = this.#isAssetLinkEnabled
-    ? injectNetWorthResource()
-    : null;
+  readonly #netWorth = injectNetWorthResource();
   readonly #keptCounterpart = injectKeptCounterpart();
 
   #isIncomeOriginOffered(accountId: string | null): boolean {
     const { own, owe, separated } = accountChoices(
-      this.#netWorth?.value()?.assets ?? [],
+      this.#netWorth.value()?.assets ?? [],
       { list: 'counterpart', kind: 'income', accountId },
     );
     return own.length + owe.length + separated.length > 0;

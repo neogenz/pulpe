@@ -101,14 +101,12 @@ export class AndroidBetaInvite {
   protected readonly groupUrl = TESTER_GROUP_URL;
   protected readonly playUrl = PLAY_OPT_IN_URL;
 
-  protected readonly isVisible = computed(() => {
-    this.#postHog.flagsVersion();
-    return (
+  protected readonly isVisible = computed(
+    () =>
       this.#isAndroid &&
       !this.#isDismissed() &&
-      this.#postHog.isFeatureEnabled(FEATURE_FLAGS.ANDROID_BETA_INVITE)
-    );
-  });
+      this.#postHog.isFeatureEnabled(FEATURE_FLAGS.ANDROID_BETA_INVITE),
+  );
 
   protected trackStep(step: 'group' | 'install'): void {
     this.#postHog.captureEvent(ANALYTICS_EVENTS.ANDROID_BETA_INVITE_CLICKED, {
