@@ -156,30 +156,28 @@ describe('EnterVaultCode', () => {
   describe('Form Validation', () => {
     it('should be invalid when vaultCode is empty', () => {
       fillFormViaDom('');
-      expect(component['form'].valid).toBe(false);
+      expect(component['form']().valid()).toBe(false);
     });
 
     it('should be invalid when vaultCode is too short', () => {
       fillFormViaDom('123');
-      expect(component['form'].valid).toBe(false);
+      expect(component['form']().valid()).toBe(false);
     });
 
     it('should be valid when vaultCode is exactly 4 digits', () => {
-      component['form'].controls.vaultCode.setValue('1234', {
-        emitEvent: false,
-      });
-      expect(component['form'].valid).toBe(true);
+      component['form'].vaultCode().value.set('1234');
+      expect(component['form']().valid()).toBe(true);
     });
 
     it('should be invalid for non-numeric vaultCode', () => {
       fillFormViaDom('abcd');
-      expect(component['form'].valid).toBe(false);
+      expect(component['form']().valid()).toBe(false);
     });
   });
 
   describe('Auto-submit', () => {
     it('should auto-submit when 4 digits are entered', async () => {
-      component['form'].controls.vaultCode.setValue('1234');
+      component['form'].vaultCode().value.set('1234');
       fixture.detectChanges();
       await fixture.whenStable();
 
@@ -189,7 +187,7 @@ describe('EnterVaultCode', () => {
     });
 
     it('should not auto-submit for less than 4 digits', async () => {
-      component['form'].controls.vaultCode.setValue('123');
+      component['form'].vaultCode().value.set('123');
       fixture.detectChanges();
       await fixture.whenStable();
 
@@ -205,7 +203,7 @@ describe('EnterVaultCode', () => {
   });
 
   async function triggerAutoSubmit(): Promise<void> {
-    component['form'].controls.vaultCode.setValue('1234');
+    component['form'].vaultCode().value.set('1234');
     fixture.detectChanges();
     await fixture.whenStable();
   }
@@ -283,7 +281,9 @@ describe('EnterVaultCode', () => {
 
     it('should reset isSubmitting after onSubmit completes', async () => {
       await triggerAutoSubmit();
-      await vi.waitFor(() => expect(component['isSubmitting']()).toBe(false));
+      await vi.waitFor(() =>
+        expect(component['form']().submitting()).toBe(false),
+      );
     });
   });
 
@@ -331,7 +331,7 @@ describe('EnterVaultCode', () => {
 
       await vi.waitFor(() => expect(component['errorMessage']()).not.toBe(''));
 
-      expect(component['form'].controls.vaultCode.value).toBe('');
+      expect(component['form'].vaultCode().value()).toBe('');
     });
 
     it('should allow retry after error (error then re-enter succeeds)', async () => {

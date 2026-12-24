@@ -1,21 +1,13 @@
 # Frontend Developer Memory
 
-## Reactive Forms: valueChanges Timing with Form Group Validity
-
-When subscribing to a **control's** `valueChanges` and then checking the **parent form group's** `valid` property inside the subscription, the form group status may not yet be recalculated. Angular updates control validity first, then emits `valueChanges`, then recalculates parent form group validity.
-
-**Fix:** Call `this.form.updateValueAndValidity({ emitEvent: false })` before checking `this.form.valid` in the subscription callback. The `emitEvent: false` prevents infinite loops from re-triggering `valueChanges`.
-
-This was encountered in the auto-submit pattern on `enter-vault-code.ts`.
-
 ## Signal Forms: `FieldTree` leaf access is `control()().value()`, not `control().value()`
 
 A reusable component that takes a signal-forms field as `readonly control = input.required<FieldTree<T>>()` (the pattern `pulpe-amount-input` and `pulpe-tag-picker` use, bound with `[control]="form.someField"`) must **invoke the field to get its `FieldState` before reading `.value`**:
 
 ```typescript
 // read  — control() is the FieldTree; call it to get FieldState, then value()
-this.control()().value();          // ✅ leaf field
-this.control().child().value();    // ✅ nested field (amount-input does this)
+this.control()().value(); // ✅ leaf field
+this.control().child().value(); // ✅ nested field (amount-input does this)
 // write
 this.control()().value.set(next);
 ```
