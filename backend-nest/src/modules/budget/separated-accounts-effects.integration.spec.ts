@@ -19,12 +19,12 @@ import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-s
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import { SupabaseAssetRepository } from '@modules/asset/infrastructure/persistence/supabase-asset.repository';
-import type { ExchangeRatePort } from '@modules/asset/domain/ports/exchange-rate.port';
 import { GetAssetHistoryUseCase } from '@modules/asset/application/get-asset-history.use-case';
 import { SupabaseSavingsGoalRepository } from '@modules/savings-goal/infrastructure/persistence/supabase-savings-goal.repository';
 import { GetSavingsGoalProgressUseCase } from '@modules/savings-goal/application/get-savings-goal-progress.use-case';
 import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
 import { SupabaseBudgetRepository } from './infrastructure/persistence/supabase-budget.repository';
+import { createMockCurrencyService } from '@/test/test-mocks';
 
 const PASSWORD = 'test-password-123';
 const encryption = {
@@ -201,7 +201,7 @@ afterAll(async () => {
 function assetHistory(assetId: string) {
   const useCase = new GetAssetHistoryUseCase(
     new SupabaseAssetRepository(provider, encryption, logger),
-    { getRate: async () => 1 } as unknown as ExchangeRatePort,
+    createMockCurrencyService(),
     logger,
   );
   return useCase.execute(assetId, { limit: 10 }, authUser);

@@ -23,9 +23,9 @@ import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-s
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import { SupabaseAssetRepository } from '@modules/asset/infrastructure/persistence/supabase-asset.repository';
-import type { ExchangeRatePort } from '@modules/asset/domain/ports/exchange-rate.port';
 import { GetAssetHistoryUseCase } from '@modules/asset/application/get-asset-history.use-case';
 import { SupabaseBudgetRepository } from './infrastructure/persistence/supabase-budget.repository';
+import { createMockCurrencyService } from '@/test/test-mocks';
 
 const PASSWORD = 'test-password-123';
 const encryption = {
@@ -190,7 +190,7 @@ async function setLines(lines: (Line & { checked?: boolean })[]) {
 async function value(assetId: string): Promise<number> {
   const useCase = new GetAssetHistoryUseCase(
     new SupabaseAssetRepository(provider, encryption, logger),
-    { getRate: async () => 1 } as unknown as ExchangeRatePort,
+    createMockCurrencyService(),
     logger,
   );
   return (await useCase.execute(assetId, { limit: 10 }, authUser)).asset.value;

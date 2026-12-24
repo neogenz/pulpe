@@ -6,12 +6,14 @@ import {
   it,
   jest,
   setSystemTime,
+  type Mock,
 } from 'bun:test';
 import { Buffer } from 'node:buffer';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AssetRepositoryPort } from '../domain/ports/asset-repository.port';
-import type { ExchangeRatePort } from '../domain/ports/exchange-rate.port';
+import type { CurrencyService } from '@modules/currency/currency.service';
+import { createMockExchangeRate } from '@/test/test-mocks';
 import type {
   AssetHistoryEntry,
   AssetMovements,
@@ -111,7 +113,7 @@ describe('GetAssetHistoryUseCase', () => {
   let transfers: AssetTransfer[];
   let findTransfers: ReturnType<typeof jest.fn>;
   let findMonthMovements: ReturnType<typeof jest.fn>;
-  let getRate: ReturnType<typeof jest.fn>;
+  let getRate: Mock<CurrencyService['getRate']>;
   let logger: {
     info: jest.Mock;
     debug: jest.Mock;
@@ -150,7 +152,10 @@ describe('GetAssetHistoryUseCase', () => {
     } as unknown as AssetRepositoryPort;
     useCase = new GetAssetHistoryUseCase(
       repo,
-      { getRate } as unknown as ExchangeRatePort,
+      { getRate } satisfies Pick<
+        CurrencyService,
+        'getRate'
+      > as unknown as CurrencyService,
       logger,
     );
   });
@@ -161,7 +166,10 @@ describe('GetAssetHistoryUseCase', () => {
   it('CA2: the header is the Compte courant at 9 420, last entry 5 000 on 1 November, as on Mon patrimoine', async () => {
     const netWorth = await new GetNetWorthUseCase(
       repo,
-      { getRate } as unknown as ExchangeRatePort,
+      { getRate } satisfies Pick<
+        CurrencyService,
+        'getRate'
+      > as unknown as CurrencyService,
       logger,
     ).execute(user);
 
@@ -255,7 +263,7 @@ describe('GetAssetHistoryUseCase', () => {
   });
 
   it('converts into the currency of the signed-in account', async () => {
-    getRate.mockResolvedValue(1.05);
+    getRate.mockResolvedValue(createMockExchangeRate(1.05));
 
     const { asset: header } = await useCase.execute(
       COURANT_ID,
@@ -270,7 +278,7 @@ describe('GetAssetHistoryUseCase', () => {
 
   it("CA14: a EUR asset shows its effects in euros at today's rate", async () => {
     assets = [asset({ currency: 'EUR' })];
-    getRate.mockResolvedValue(0.8);
+    getRate.mockResolvedValue(createMockExchangeRate(0.8));
 
     const { entries } = await read();
 

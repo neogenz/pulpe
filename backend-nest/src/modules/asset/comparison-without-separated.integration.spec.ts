@@ -45,12 +45,12 @@ import { SupabaseTransactionRepository } from '@modules/transaction/infrastructu
 import { CreateTransactionUseCase } from '@modules/transaction/application/create-transaction.use-case';
 import { ToggleTransactionCheckUseCase } from '@modules/transaction/application/toggle-transaction-check.use-case';
 import { SupabaseAssetRepository } from './infrastructure/persistence/supabase-asset.repository';
-import type { ExchangeRatePort } from './domain/ports/exchange-rate.port';
 import { CreateAssetUseCase } from './application/create-asset.use-case';
 import { GetAssetBudgetImpactUseCase } from './application/get-asset-budget-impact.use-case';
 import { GetNetWorthUseCase } from './application/get-net-worth.use-case';
 import { RecordAssetSnapshotsUseCase } from './application/record-asset-snapshots.use-case';
 import { UpdateAssetUseCase } from './application/update-asset.use-case';
+import { createMockCurrencyService } from '@/test/test-mocks';
 
 const PASSWORD = 'test-password-123';
 const encryption = {
@@ -327,7 +327,7 @@ beforeAll(async () => {
   impact = new GetAssetBudgetImpactUseCase(assets, recalculation, logger);
   netWorth = new GetNetWorthUseCase(
     assets,
-    { getRate: async () => 1 } as unknown as ExchangeRatePort,
+    createMockCurrencyService(),
     logger,
   );
   createTransaction = new CreateTransactionUseCase(

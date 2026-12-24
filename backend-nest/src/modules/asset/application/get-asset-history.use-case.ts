@@ -11,14 +11,11 @@ import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
+import { CurrencyService } from '@modules/currency/currency.service';
 import {
   ASSET_REPOSITORY,
   type AssetRepositoryPort,
 } from '../domain/ports/asset-repository.port';
-import {
-  EXCHANGE_RATE_PORT,
-  type ExchangeRatePort,
-} from '../domain/ports/exchange-rate.port';
 import {
   assetHistory,
   computeNetWorth,
@@ -37,8 +34,7 @@ export class GetAssetHistoryUseCase {
   constructor(
     @Inject(ASSET_REPOSITORY)
     private readonly repo: AssetRepositoryPort,
-    @Inject(EXCHANGE_RATE_PORT)
-    private readonly exchangeRates: ExchangeRatePort,
+    private readonly currencyService: CurrencyService,
     @InjectPinoLogger(GetAssetHistoryUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -145,7 +141,11 @@ export class GetAssetHistoryUseCase {
     user: AuthenticatedUser,
   ): Promise<number | undefined> {
     try {
-      return await this.exchangeRates.getRate(asset.currency, baseCurrency);
+      const { rate } = await this.currencyService.getRate(
+        asset.currency,
+        baseCurrency,
+      );
+      return rate;
     } catch (error) {
       // No rate: the value stays the last entry and the effects are null.
       this.logger.warn(

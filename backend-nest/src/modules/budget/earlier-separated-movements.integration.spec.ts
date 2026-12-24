@@ -23,7 +23,6 @@ import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-s
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import { SupabaseAssetRepository } from '@modules/asset/infrastructure/persistence/supabase-asset.repository';
-import type { ExchangeRatePort } from '@modules/asset/domain/ports/exchange-rate.port';
 import { GetNetWorthUseCase } from '@modules/asset/application/get-net-worth.use-case';
 import { SupabaseTransactionRepository } from '@modules/transaction/infrastructure/persistence/supabase-transaction.repository';
 import { ToggleTransactionCheckUseCase } from '@modules/transaction/application/toggle-transaction-check.use-case';
@@ -33,6 +32,7 @@ import { ToggleBudgetLineCheckUseCase } from '@modules/budget-line/application/t
 import { SupabaseBudgetRepository } from './infrastructure/persistence/supabase-budget.repository';
 import { BudgetMapper } from './infrastructure/mappers/budget.mapper';
 import { ListEarlierSeparatedMovementsUseCase } from './application/list-earlier-separated-movements.use-case';
+import { createMockCurrencyService } from '@/test/test-mocks';
 
 const PASSWORD = 'test-password-123';
 const encryption = {
@@ -306,7 +306,7 @@ beforeAll(async () => {
   earlier = new ListEarlierSeparatedMovementsUseCase(budgets, logger);
   netWorth = new GetNetWorthUseCase(
     new SupabaseAssetRepository(provider, encryption, logger),
-    { getRate: async () => 1 } as unknown as ExchangeRatePort,
+    createMockCurrencyService(),
     logger,
   );
   toggleMovement = new ToggleTransactionCheckUseCase(

@@ -22,9 +22,9 @@ import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.ser
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import { SupabaseAssetRepository } from './infrastructure/persistence/supabase-asset.repository';
 import { AssetMapper } from './infrastructure/mappers/asset.mapper';
-import type { ExchangeRatePort } from './domain/ports/exchange-rate.port';
 import { GetNetWorthUseCase } from './application/get-net-worth.use-case';
 import { UpdateAssetUseCase } from './application/update-asset.use-case';
+import { createMockCurrencyService } from '@/test/test-mocks';
 
 const PASSWORD = 'test-password-123';
 const encryption = {
@@ -189,7 +189,7 @@ beforeAll(async () => {
   );
   netWorth = new GetNetWorthUseCase(
     assets,
-    { getRate: async () => 1 } as unknown as ExchangeRatePort,
+    createMockCurrencyService(),
     logger,
   );
 });

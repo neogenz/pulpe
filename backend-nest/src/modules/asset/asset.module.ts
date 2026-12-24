@@ -6,10 +6,8 @@ import { BudgetModule } from '@modules/budget/budget.module';
 import { AssetController } from './infrastructure/http/asset.controller';
 import { AssetCategoryController } from './infrastructure/http/asset-category.controller';
 import { SupabaseAssetRepository } from './infrastructure/persistence/supabase-asset.repository';
-import { CurrencyExchangeRateAdapter } from './infrastructure/adapters/currency-exchange-rate.adapter';
 import { AssetMapper } from './infrastructure/mappers/asset.mapper';
 import { ASSET_REPOSITORY } from './domain/ports/asset-repository.port';
-import { EXCHANGE_RATE_PORT } from './domain/ports/exchange-rate.port';
 import { GetNetWorthUseCase } from './application/get-net-worth.use-case';
 import { GetAssetHistoryUseCase } from './application/get-asset-history.use-case';
 import { GetAssetBudgetImpactUseCase } from './application/get-asset-budget-impact.use-case';
@@ -26,9 +24,6 @@ import { UpdateAssetCategoryUseCase } from './application/update-asset-category.
 import { RemoveAssetCategoryUseCase } from './application/remove-asset-category.use-case';
 
 @Module({
-  // CurrencyModule exports the FX service, reached only through the
-  // exchange-rate adapter; BudgetModule exports the recalculation and
-  // available-preview ports.
   imports: [SupabaseModule, EncryptionModule, CurrencyModule, BudgetModule],
   controllers: [AssetController, AssetCategoryController],
   providers: [
@@ -47,7 +42,6 @@ import { RemoveAssetCategoryUseCase } from './application/remove-asset-category.
     UpdateAssetCategoryUseCase,
     RemoveAssetCategoryUseCase,
     { provide: ASSET_REPOSITORY, useClass: SupabaseAssetRepository },
-    { provide: EXCHANGE_RATE_PORT, useClass: CurrencyExchangeRateAdapter },
     AssetMapper,
   ],
 })

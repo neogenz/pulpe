@@ -25,7 +25,6 @@ import { SupabaseBudgetRepository } from '@modules/budget/infrastructure/persist
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { separatedSections } from '@modules/budget/domain/separated-sections';
 import { SupabaseAssetRepository } from './infrastructure/persistence/supabase-asset.repository';
-import type { ExchangeRatePort } from './domain/ports/exchange-rate.port';
 import type { AssetHistoryEntry } from './domain/asset.entity';
 import { GetNetWorthUseCase } from './application/get-net-worth.use-case';
 import { GetAssetHistoryUseCase } from './application/get-asset-history.use-case';
@@ -34,6 +33,7 @@ import { RemoveAssetUseCase } from './application/remove-asset.use-case';
 import { CreateAssetTransferUseCase } from './application/create-asset-transfer.use-case';
 import { UpdateAssetTransferUseCase } from './application/update-asset-transfer.use-case';
 import { RemoveAssetTransferUseCase } from './application/remove-asset-transfer.use-case';
+import { createMockCurrencyService } from '@/test/test-mocks';
 
 const PASSWORD = 'test-password-123';
 const encryption = {
@@ -297,7 +297,7 @@ beforeAll(async () => {
   assets = new SupabaseAssetRepository(provider, encryption, logger);
   budgets = new SupabaseBudgetRepository(provider, encryption);
   recalculation = new RecalculateBudgetBalancesUseCase(budgets, logger);
-  const rates = { getRate: async () => 0.94 } as unknown as ExchangeRatePort;
+  const rates = createMockCurrencyService(0.94);
   netWorth = new GetNetWorthUseCase(assets, rates, logger);
   assetHistory = new GetAssetHistoryUseCase(assets, rates, logger);
   createAsset = new CreateAssetUseCase(assets, recalculation, logger);

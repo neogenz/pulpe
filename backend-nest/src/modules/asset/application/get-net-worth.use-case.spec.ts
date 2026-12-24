@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it, jest } from 'bun:test';
+import { beforeEach, describe, expect, it, jest, type Mock } from 'bun:test';
 import { Buffer } from 'node:buffer';
 import type { SupportedCurrency } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { AssetRepositoryPort } from '../domain/ports/asset-repository.port';
-import type { ExchangeRatePort } from '../domain/ports/exchange-rate.port';
+import type { CurrencyService } from '@modules/currency/currency.service';
+import { createMockExchangeRate } from '@/test/test-mocks';
 import type {
   AssetMovements,
   AssetTransfer,
@@ -47,7 +48,7 @@ describe('GetNetWorthUseCase', () => {
   let findMovementsSince: ReturnType<typeof jest.fn>;
   let transfers: AssetTransfer[];
   let findTransfers: ReturnType<typeof jest.fn>;
-  let getRate: ReturnType<typeof jest.fn>;
+  let getRate: Mock<CurrencyService['getRate']>;
   let logger: {
     info: jest.Mock;
     debug: jest.Mock;
@@ -77,7 +78,10 @@ describe('GetNetWorthUseCase', () => {
     } as unknown as AssetRepositoryPort;
     useCase = new GetNetWorthUseCase(
       repo,
-      { getRate } as unknown as ExchangeRatePort,
+      { getRate } satisfies Pick<
+        CurrencyService,
+        'getRate'
+      > as unknown as CurrencyService,
       logger,
     );
   });
@@ -97,7 +101,7 @@ describe('GetNetWorthUseCase', () => {
 
   it('converts a foreign asset at the rate of the foreign currency into the base currency', async () => {
     assets = [asset('chf', 'CHF', 100), asset('eur', 'EUR', 1000)];
-    getRate.mockResolvedValue(0.93);
+    getRate.mockResolvedValue(createMockExchangeRate(0.93));
 
     const result = await useCase.execute(user);
 
@@ -113,7 +117,7 @@ describe('GetNetWorthUseCase', () => {
       asset('chantier', 'CHF', 20000, true),
       asset('lyon', 'EUR', 1000, true),
     ];
-    getRate.mockResolvedValue(0.95);
+    getRate.mockResolvedValue(createMockExchangeRate(0.95));
 
     const result = await useCase.execute(user);
 
@@ -127,7 +131,7 @@ describe('GetNetWorthUseCase', () => {
       asset('b', 'CHF', 200),
       asset('c', 'EUR', 50),
     ];
-    getRate.mockResolvedValue(1.07);
+    getRate.mockResolvedValue(createMockExchangeRate(1.07));
 
     const result = await useCase.execute({ ...user, currency: 'EUR' });
 
@@ -182,7 +186,7 @@ describe('GetNetWorthUseCase', () => {
     it('PUL-378 CA16: converts a CHF movement into a EUR account at the rate of the day', async () => {
       assets = [asset('eur', 'EUR', 1000)];
       movements.freeMovements = [revenu('eur', 93)];
-      getRate.mockResolvedValue(0.93);
+      getRate.mockResolvedValue(createMockExchangeRate(0.93));
 
       const result = await useCase.execute(user);
 

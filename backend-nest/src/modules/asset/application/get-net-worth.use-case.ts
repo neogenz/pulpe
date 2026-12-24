@@ -4,14 +4,11 @@ import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { accountCurrency } from '@common/utils/account-currency';
+import { CurrencyService } from '@modules/currency/currency.service';
 import {
   ASSET_REPOSITORY,
   type AssetRepositoryPort,
 } from '../domain/ports/asset-repository.port';
-import {
-  EXCHANGE_RATE_PORT,
-  type ExchangeRatePort,
-} from '../domain/ports/exchange-rate.port';
 import { computeNetWorth, movementsSince } from '../domain/asset.formulas';
 import type { AssetMovements, NetWorth } from '../domain/asset.entity';
 
@@ -22,8 +19,7 @@ export class GetNetWorthUseCase {
   constructor(
     @Inject(ASSET_REPOSITORY)
     private readonly repo: AssetRepositoryPort,
-    @Inject(EXCHANGE_RATE_PORT)
-    private readonly exchangeRates: ExchangeRatePort,
+    private readonly currencyService: CurrencyService,
     @InjectPinoLogger(GetNetWorthUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -50,10 +46,11 @@ export class GetNetWorthUseCase {
     await Promise.all(
       foreignCurrencies.map(async (currency) => {
         try {
-          rates[currency] = await this.exchangeRates.getRate(
+          const { rate } = await this.currencyService.getRate(
             currency,
             baseCurrency,
           );
+          rates[currency] = rate;
         } catch (error) {
           // No rate: the formula leaves these assets out and flags `incomplete`.
           this.logger.warn(

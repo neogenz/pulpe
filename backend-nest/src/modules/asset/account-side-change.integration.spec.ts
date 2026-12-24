@@ -39,11 +39,11 @@ import { separatedSections } from '@modules/budget/domain/separated-sections';
 import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
 import { FindTemplateLinesUseCase } from '@modules/budget-template/application/find-template-lines.use-case';
 import { SupabaseAssetRepository } from './infrastructure/persistence/supabase-asset.repository';
-import type { ExchangeRatePort } from './domain/ports/exchange-rate.port';
 import { GetAssetHistoryUseCase } from './application/get-asset-history.use-case';
 import { GetAssetBudgetImpactUseCase } from './application/get-asset-budget-impact.use-case';
 import { UpdateAssetUseCase } from './application/update-asset.use-case';
 import { RemoveAssetUseCase } from './application/remove-asset.use-case';
+import { createMockCurrencyService } from '@/test/test-mocks';
 
 const PASSWORD = 'test-password-123';
 const encryption = {
@@ -160,7 +160,7 @@ async function installedAppAvailable(budgetId: string) {
 async function history() {
   const useCase = new GetAssetHistoryUseCase(
     assets,
-    { getRate: async () => 1 } as unknown as ExchangeRatePort,
+    createMockCurrencyService(),
     logger,
   );
   const page = await useCase.execute(ids.chantier, { limit: 10 }, authUser);
