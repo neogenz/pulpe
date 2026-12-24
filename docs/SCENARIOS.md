@@ -867,12 +867,11 @@ Avec Apple ou Google, l'inscription est sautée, et le prénom aussi quand le fo
 **Workflow** : Après le setup PIN (12.2) > Une alerte "Activer Face ID ?" apparaît
 
 **Détail technique** :
-- `enterAuthenticated(context: .pinSetup)` → `BiometricAutomaticEnrollmentPolicy.shouldAttempt(...)` vérifie (par ordre) :
-  1. `attemptedThisTransition == false` (politique par transition, pas globale)
-  2. `inFlight == false` (pas d'enrollment concurrent en cours)
-  3. `biometricCapable == true` (appareil compatible Face ID / Touch ID)
-  4. `biometricEnabled == false` (pas déjà activé)
-  5. `recoveryFlowState.isModalActive == false` (pas de modale recovery visible)
+- `enterAuthenticated(context: .pinSetup)` → `runEnrollmentPipeline(context:hasActiveModal:)` ne propose Face ID que si :
+  1. Le contexte le permet (`allowsAutomaticEnrollment` : tous sauf `.directAuthenticated`)
+  2. L'utilisateur n'a pas désactivé Face ID lui-même (`enrollmentPolicy.userExplicitlyDisabled == false`)
+  3. Aucune modale recovery n'est visible (`recoveryFlowCoordinator.isModalActive == false`)
+- `BiometricManager.enable(source:reason:)` vérifie ensuite (par ordre) : appareil compatible Face ID / Touch ID, Face ID pas déjà activé, aucun prompt en cours
 - "Activer" → `biometric.enable(source: .automatic, reason: "pin_setup")` :
   1. Prompt Face ID via `BiometricService.authenticate()`
   2. Sauvegarde des tokens biométriques (access + refresh) dans le Keychain biométrique
@@ -883,7 +882,7 @@ Avec Apple ou Google, l'inscription est sautée, et le prénom aussi quand le fo
 **Critères** :
 - L'alerte est présentée automatiquement si Face ID est disponible et pas encore activé
 - "Activer" : Face ID est configuré, 3 éléments sauvés dans le Keychain biométrique (tokens + clé client)
-- "Plus tard" : pas d'activation, PIN requis à chaque retour ; la proposition réapparaît à la prochaine session (politique par transition)
+- "Plus tard" : pas d'activation, PIN requis à chaque retour ; la proposition réapparaît à la prochaine saisie du PIN
 - Stockage biométrique protégé par `SecAccessControl(.biometryCurrentSet)` + `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`
 
 ### 12.4 Connexion email/mot de passe
@@ -931,8 +930,7 @@ Avec Apple ou Google, l'inscription est sautée, et le prénom aussi quand le fo
 **Workflow** : Saisie du PIN réussie (12.5) > L'alerte "Activer Face ID ?" apparaît
 
 **Détail technique** :
-- `enterAuthenticated(context: .pinEntry)` déclenche `BiometricAutomaticEnrollmentPolicy.shouldAttempt(...)` (mêmes règles que 12.3)
-- Politique par transition (in-memory) : la proposition réapparaît à chaque nouvelle session d'authentification
+- `enterAuthenticated(context: .pinEntry)` déclenche `runEnrollmentPipeline(context:hasActiveModal:)` (mêmes règles que 12.3)
 - Si une modale recovery key est visible au moment de la transition, l'enrollment est différé jusqu'à la fermeture de la modale
 
 **Critères** :
@@ -1248,7 +1246,7 @@ Ce qui est **perdu** :
 1. `resetSession(_:scope)` dans `AppState+SessionReset.swift` :
    a. `currentUser = nil`, `authState = .unauthenticated`
    b. `sessionDataResetter?.resetStores()` — reset atomique des 3 feature stores (`CurrentMonthStore`, `BudgetListStore`, `DashboardStore`) via le protocole `SessionDataResetting`
-   c. Reset coordinators (`RecoveryFlowCoordinator.reset()`, `BiometricAutomaticEnrollmentPolicy.resetForNewTransition()`)
+   c. Reset coordinator (`RecoveryFlowCoordinator.reset()`)
    d. Reset navigation (`budgetPath`, `templatePath`, `selectedTab`) selon le scope
    e. Widget data cleared selon le scope
 2. `LiveSessionDataResetter` est injecte dans `AppState` dans `PulpeApp.init()` apres creation des stores

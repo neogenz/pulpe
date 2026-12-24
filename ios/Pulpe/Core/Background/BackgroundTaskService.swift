@@ -52,7 +52,8 @@ actor BackgroundTaskService {
         }
     }
 
-    /// A failed read throws before anything is written, so the widgets keep their last amounts.
+    /// A failed read of the current budget or its details throws before anything is written, so the widgets
+    /// keep their last amounts; a failed export alone still empties the year widget.
     func refreshWidgetData() async throws {
         // Background refresh requires the SDK-owned Supabase session. The Face ID
         // client-key slot is deliberately unrelated to authentication.
