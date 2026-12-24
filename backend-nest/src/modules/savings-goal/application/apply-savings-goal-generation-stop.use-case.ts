@@ -4,7 +4,8 @@ import {
   periodIndex,
   type SavingsGoalGenerationStop,
 } from 'pulpe-shared';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
@@ -32,7 +33,7 @@ export class ApplySavingsGoalGenerationStopUseCase {
     @Inject(BUDGET_RECALCULATION_PORT)
     private readonly budgetRecalculation: BudgetRecalculationPort,
     private readonly cacheService: CacheService,
-    @InjectInfoLogger(ApplySavingsGoalGenerationStopUseCase.name)
+    @InjectPinoLogger(ApplySavingsGoalGenerationStopUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

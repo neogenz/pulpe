@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
@@ -46,7 +47,7 @@ export class SupabaseUserRepository implements UserRepositoryPort {
   constructor(
     private readonly authenticatedProvider: AuthenticatedSupabaseProvider,
     private readonly supabaseService: SupabaseService,
-    @InjectInfoLogger(SupabaseUserRepository.name)
+    @InjectPinoLogger(SupabaseUserRepository.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -127,8 +128,8 @@ export class SupabaseUserRepository implements UserRepositoryPort {
   }
 
   /**
-   * Legacy budget settings still use user_metadata. Locale is application
-   * data and is upserted through the JWT-scoped client with owner-only RLS.
+   * Pay day and currency live in user_metadata. Locale is application data and
+   * is upserted through the JWT-scoped client with owner-only RLS.
    */
   async updateSettings(
     userId: string,
@@ -151,7 +152,7 @@ export class SupabaseUserRepository implements UserRepositoryPort {
       patch.currency !== undefined ||
       patch.showCurrencySelector !== undefined
     ) {
-      updatedMetadata = await this.#updateLegacySettings(
+      updatedMetadata = await this.#updateMetadataSettings(
         userId,
         currentMetadata,
         patch,
@@ -238,7 +239,7 @@ export class SupabaseUserRepository implements UserRepositoryPort {
     return assetId;
   }
 
-  async #updateLegacySettings(
+  async #updateMetadataSettings(
     userId: string,
     current: SupabaseUserMetadata,
     patch: UpdateUserSettingsInput,

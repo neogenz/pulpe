@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
@@ -42,7 +43,7 @@ export class PostponeBudgetLineUseCase {
     @Inject(BUDGET_RECALCULATION_PORT)
     private readonly budgetRecalculation: BudgetRecalculationPort,
     private readonly cacheService: CacheService,
-    @InjectInfoLogger(PostponeBudgetLineUseCase.name)
+    @InjectPinoLogger(PostponeBudgetLineUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

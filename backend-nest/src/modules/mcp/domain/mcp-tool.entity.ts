@@ -1,4 +1,4 @@
-import type { AccessMode } from './access-mode';
+import type { McpAccessMode } from 'pulpe-shared';
 
 /** MCP `ToolAnnotations`, declared per tool, never inferred. */
 export interface McpToolAnnotations {
@@ -21,7 +21,7 @@ export interface McpTool<Args = Record<string, unknown>> {
   readonly title: string;
   readonly description: string;
   /** Minimal connection mode required to list and call this tool. */
-  readonly mode: AccessMode;
+  readonly mode: McpAccessMode;
   readonly annotations: McpToolAnnotations;
   /** Zod raw shape, typed loosely so the domain stays free of zod. */
   readonly inputSchema: Record<string, unknown>;

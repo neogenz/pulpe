@@ -1,14 +1,10 @@
 import type { NamedSideAccount } from '@common/utils/side-accounts';
 import type { DriftHistory } from './drift-history';
-import type { Database } from '../../../types/database.types';
+import type { Database, Tables } from '../../../types/database.types';
 
-export type BudgetRow = Database['public']['Tables']['monthly_budget']['Row'];
-export type BudgetInsert =
-  Database['public']['Tables']['monthly_budget']['Insert'];
-export type BudgetUpdate =
-  Database['public']['Tables']['monthly_budget']['Update'];
-export type BudgetLineRow = Database['public']['Tables']['budget_line']['Row'];
-export type TransactionRow = Database['public']['Tables']['transaction']['Row'];
+export type BudgetRow = Tables<'monthly_budget'>;
+export type BudgetLineRow = Tables<'budget_line'>;
+export type TransactionRow = Tables<'transaction'>;
 
 type TransactionKind = Database['public']['Enums']['transaction_kind'];
 type TransactionRecurrence =
@@ -49,18 +45,8 @@ export interface BudgetForRollover {
 }
 
 /**
- * Repo write patch for partial updates.
- */
-export interface BudgetUpdatePatch {
-  month?: number;
-  year?: number;
-  description?: string;
-  templateId?: string;
-}
-
-/**
  * Composite read result for a single budget plus its decrypted lines + transactions.
- * Used by `find-budget-with-details`, `export-all-budgets`, and `recalculate-budget-balances`.
+ * Used by `find-budget-with-details` and `export-all-budgets`.
  */
 export interface BudgetWithRelations {
   budget: Budget;

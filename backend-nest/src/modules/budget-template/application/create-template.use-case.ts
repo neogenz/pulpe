@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
   type BudgetTemplateCreate,
@@ -28,7 +29,7 @@ export class CreateTemplateUseCase {
     @Inject(BUDGET_TEMPLATE_REPOSITORY)
     private readonly repo: BudgetTemplateRepositoryPort,
     private readonly currencyService: CurrencyService,
-    @InjectInfoLogger(CreateTemplateUseCase.name)
+    @InjectPinoLogger(CreateTemplateUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

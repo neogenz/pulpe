@@ -63,7 +63,7 @@ export interface SavingsGoalRepositoryPort {
   /** Périodes possédant déjà un budget pour l'utilisateur authentifié. */
   findMaterializedPeriods(): Promise<BudgetPeriod[]>;
   /**
-   * Applique un plan simulé (PUL-12) via la RPC atomique `apply_savings_goal_plan`.
+   * Applique un plan simulé (PUL-12) via la RPC atomique `apply_savings_goal_plan_with_destinations`.
    * Chiffre chaque montant, écrit les prévisions liées non pointées du cycle
    * courant ou futur (`is_manually_adjusted = true`). Tout écart de garde
    * → RAISE → rollback total (rien de partiel). Le

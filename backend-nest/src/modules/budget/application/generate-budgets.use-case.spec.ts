@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { beforeEach, describe, expect, it, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { CacheService } from '@modules/cache/cache.service';
@@ -82,7 +83,7 @@ describe('GenerateBudgetsUseCase', () => {
           useValue: { invalidateForUser },
         },
         {
-          provide: `INFO_LOGGER:${GenerateBudgetsUseCase.name}`,
+          provide: getLoggerToken(GenerateBudgetsUseCase.name),
           useValue: { info: () => {}, warn },
         },
       ],

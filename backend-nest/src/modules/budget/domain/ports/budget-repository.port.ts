@@ -4,7 +4,6 @@ import type {
   BudgetForRollover,
   BudgetLineDecrypted,
   BudgetRow,
-  BudgetUpdatePatch,
   BudgetWithRelations,
   BudgetAggregates,
   TransactionDecrypted,
@@ -44,7 +43,6 @@ export interface BudgetRepositoryPort {
   validateBudgetExists(id: string): Promise<Budget>;
   fetchBudgetUserId(id: string): Promise<string>;
 
-  updateBudget(id: string, patch: BudgetUpdatePatch): Promise<Budget>;
   deleteBudget(id: string): Promise<void>;
   deleteBudgetsByIds(ids: string[]): Promise<boolean>;
 
@@ -114,8 +112,8 @@ export interface BudgetRepositoryPort {
 
   /**
    * Lines and transactions of past budgets, decrypted, with the two dates the
-   * drift history needs (`checkedAt`, `transactionDate`). Same two selects as
-   * `fetchBudgetAggregates`; returns one entry per budget in `budgets` order.
+   * drift history needs (`checkedAt`, `transactionDate`). Returns one entry per
+   * budget in `budgets` order.
    */
   fetchHistoryData(
     budgets: { id: string; month: number; year: number }[],
@@ -168,15 +166,6 @@ export interface BudgetRepositoryPort {
    */
   fetchAllBudgetsForRollover(userId: string): Promise<BudgetForRollover[]>;
 
-  /**
-   * Existence check for duplicate-period validation. Returns the colliding
-   * budget id, or `null` if no duplicate exists. RLS scopes the query to the
-   * authenticated user.
-   */
+  /** The authenticated user's budget id for that period, or `null`. */
   fetchBudgetIdByPeriod(month: number, year: number): Promise<string | null>;
-  fetchBudgetIdByPeriodExcluding(
-    month: number,
-    year: number,
-    excludeId: string,
-  ): Promise<string | null>;
 }

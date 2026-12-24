@@ -307,9 +307,6 @@ const API_ROUTE_TEMPLATES: readonly RouteTemplate[] = [
   ['users', 'settings'],
   ['users', 'account'],
   ['whats-new', 'ios'],
-  ['debug', 'test-service-error'],
-  ['debug', 'test-log-levels'],
-  ['debug', 'test-error', ':type'],
 
   // Static collection and action routes precede overlapping dynamic routes.
   ['budget-templates'],
@@ -333,8 +330,6 @@ const API_ROUTE_TEMPLATES: readonly RouteTemplate[] = [
   ['transactions'],
   ['transactions', 'search'],
   ['transactions', 'exists'],
-  ['transactions', 'budget', ':budgetId'],
-  ['transactions', 'budget-line', ':budgetLineId'],
   ['transactions', ':id', 'toggle-check'],
   ['transactions', ':id', 'postpone'],
   ['transactions', ':id', 'spread'],
@@ -344,7 +339,6 @@ const API_ROUTE_TEMPLATES: readonly RouteTemplate[] = [
   ['budget-lines', 'savings-withdrawal', ':groupId'],
   ['budget-lines', 'spread'],
   ['budget-lines', 'spread', ':spreadGroupId'],
-  ['budget-lines', 'budget', ':budgetId'],
   ['budget-lines', ':id', 'reset-from-template'],
   ['budget-lines', ':id', 'toggle-check'],
   ['budget-lines', ':id', 'postpone'],

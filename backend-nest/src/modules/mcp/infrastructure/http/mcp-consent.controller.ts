@@ -54,13 +54,10 @@ export class McpConsentController {
   })
   @ApiResponse({ status: 200, type: McpConsentDetailsResponseDto })
   async getDetails(
-    @User() user: AuthenticatedUser,
     @Param('authorizationId') authorizationId: string,
   ): Promise<McpConsentDetailsResponse> {
-    const { clientName, redirectHost } = await this.authorizations.getDetails(
-      authorizationId,
-      user.accessToken,
-    );
+    const { clientName, redirectHost } =
+      await this.authorizations.getDetails(authorizationId);
     return { clientName, redirectHost };
   }
 
@@ -89,14 +86,10 @@ export class McpConsentController {
   @ApiOperation({ summary: 'Refuse the request; nothing is stored' })
   @ApiResponse({ status: 201, type: McpConsentRedirectResponseDto })
   async deny(
-    @User() user: AuthenticatedUser,
     @Param('authorizationId') authorizationId: string,
   ): Promise<McpConsentRedirectResponse> {
     return {
-      redirectUrl: await this.denyConnection.execute(
-        authorizationId,
-        user.accessToken,
-      ),
+      redirectUrl: await this.denyConnection.execute(authorizationId),
     };
   }
 }

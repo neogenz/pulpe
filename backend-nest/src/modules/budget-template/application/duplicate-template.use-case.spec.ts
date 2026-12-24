@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { DuplicateTemplateUseCase } from './duplicate-template.use-case';
@@ -71,7 +72,7 @@ describe('DuplicateTemplateUseCase', () => {
         DuplicateTemplateUseCase,
         { provide: BUDGET_TEMPLATE_REPOSITORY, useValue: mockRepo },
         {
-          provide: `INFO_LOGGER:${DuplicateTemplateUseCase.name}`,
+          provide: getLoggerToken(DuplicateTemplateUseCase.name),
           useValue: { info: () => {} },
         },
       ],

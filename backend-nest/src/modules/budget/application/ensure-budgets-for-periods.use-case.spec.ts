@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { BUDGET_REPOSITORY } from '../domain/ports/budget-repository.port';
@@ -36,7 +37,7 @@ describe('EnsureBudgetsForPeriodsUseCase', () => {
         EnsureBudgetsForPeriodsUseCase,
         { provide: BUDGET_REPOSITORY, useValue: mockRepo },
         {
-          provide: `INFO_LOGGER:${EnsureBudgetsForPeriodsUseCase.name}`,
+          provide: getLoggerToken(EnsureBudgetsForPeriodsUseCase.name),
           useValue: {
             error: () => {},
             warn: () => {},

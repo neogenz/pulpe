@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { CreateBudgetUseCase } from './create-budget.use-case';
@@ -58,7 +59,7 @@ describe('CreateBudgetUseCase — cache invalidation ordering (R1)', () => {
         { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudgetRecalc },
         { provide: CacheService, useValue: mockCache },
         {
-          provide: `INFO_LOGGER:${CreateBudgetUseCase.name}`,
+          provide: getLoggerToken(CreateBudgetUseCase.name),
           useValue: {
             info: () => {},
             debug: () => {},
@@ -109,5 +110,23 @@ describe('CreateBudgetUseCase — cache invalidation ordering (R1)', () => {
     }
 
     expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
+  });
+
+  it('should refuse a month more than 2 years ahead before writing', async () => {
+    const now = new Date();
+    const tooFar = new Date(now.getFullYear() + 2, now.getMonth() + 1);
+
+    await expect(
+      useCase.execute(
+        { ...dto, month: tooFar.getMonth() + 1, year: tooFar.getFullYear() },
+        mockUser,
+      ),
+    ).rejects.toMatchObject({
+      code: 'ERR_VALIDATION_FAILED',
+      details: {
+        reason: 'Budget date cannot be more than 2 years in the future',
+      },
+    });
+    expect(mockRepo.createBudgetFromTemplateRpc).not.toHaveBeenCalled();
   });
 });

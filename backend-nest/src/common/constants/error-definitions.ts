@@ -25,12 +25,6 @@ export const ERROR_DEFINITIONS = {
         : 'Required data missing',
     httpStatus: HttpStatus.BAD_REQUEST,
   },
-  INVALID_ID_FORMAT: {
-    code: API_ERROR_CODES.INVALID_ID_FORMAT,
-    message: (details?: Record<string, unknown>) =>
-      details?.id ? `Invalid ID format: '${details.id}'` : 'Invalid ID format',
-    httpStatus: HttpStatus.BAD_REQUEST,
-  },
   UNKNOWN_EXCEPTION: {
     code: API_ERROR_CODES.UNKNOWN,
     message: () => 'An unknown error occurred',
@@ -52,16 +46,6 @@ export const ERROR_DEFINITIONS = {
     code: API_ERROR_CODES.AUTH_UNAUTHORIZED,
     message: () => 'Unauthorized',
     httpStatus: HttpStatus.UNAUTHORIZED,
-  },
-  AUTH_SESSION_EXPIRED: {
-    code: API_ERROR_CODES.AUTH_SESSION_EXPIRED,
-    message: () => 'Session expired',
-    httpStatus: HttpStatus.UNAUTHORIZED,
-  },
-  AUTH_USER_FETCH_FAILED: {
-    code: API_ERROR_CODES.AUTH_USER_FETCH_FAILED,
-    message: () => 'Failed to fetch user information',
-    httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
   },
   AUTH_CLIENT_KEY_MISSING: {
     code: API_ERROR_CODES.AUTH_CLIENT_KEY_MISSING,
@@ -164,14 +148,6 @@ export const ERROR_DEFINITIONS = {
         : 'Failed to update budget',
     httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
   },
-  BUDGET_DELETE_FAILED: {
-    code: API_ERROR_CODES.BUDGET_DELETE_FAILED,
-    message: (details?: Record<string, unknown>) =>
-      details?.id
-        ? `Failed to delete budget with ID '${details.id}'`
-        : 'Failed to delete budget',
-    httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
-  },
   BUDGET_FETCH_FAILED: {
     code: API_ERROR_CODES.BUDGET_FETCH_FAILED,
     message: () => 'Failed to fetch budgets',
@@ -215,14 +191,6 @@ export const ERROR_DEFINITIONS = {
       "Ce mois est lié à d'autres mois ou à un objectif d'épargne : confirme la suppression de ces liens",
     httpStatus: HttpStatus.CONFLICT,
   },
-  BUDGET_INVALID_MONTH_FORMAT: {
-    code: API_ERROR_CODES.BUDGET_INVALID_MONTH,
-    message: (details?: Record<string, unknown>) =>
-      details?.value
-        ? `Invalid month format '${details.value}'. Use YYYY-MM format`
-        : 'Invalid month format. Use YYYY-MM format',
-    httpStatus: HttpStatus.BAD_REQUEST,
-  },
 
   // Template Errors
   TEMPLATE_NOT_FOUND: {
@@ -246,27 +214,9 @@ export const ERROR_DEFINITIONS = {
         : 'Failed to update template',
     httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
   },
-  TEMPLATE_DELETE_FAILED: {
-    code: API_ERROR_CODES.TEMPLATE_DELETE_FAILED,
-    message: (details?: Record<string, unknown>) =>
-      details?.id
-        ? `Failed to delete template with ID '${details.id}'`
-        : 'Failed to delete template',
-    httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
-  },
   TEMPLATE_FETCH_FAILED: {
     code: API_ERROR_CODES.TEMPLATE_FETCH_FAILED,
     message: () => 'Failed to fetch templates',
-    httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
-  },
-  TEMPLATE_LINES_CREATE_FAILED: {
-    code: API_ERROR_CODES.TEMPLATE_LINES_CREATE_FAILED,
-    message: () => 'Failed to create template lines',
-    httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
-  },
-  TEMPLATE_LINES_FETCH_FAILED: {
-    code: API_ERROR_CODES.TEMPLATE_LINES_FETCH_FAILED,
-    message: () => 'Failed to fetch template lines',
     httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
   },
   TEMPLATE_LINE_NOT_FOUND: {
@@ -285,14 +235,6 @@ export const ERROR_DEFINITIONS = {
         : 'Failed to update template line',
     httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
   },
-  TEMPLATE_LINE_DELETE_FAILED: {
-    code: API_ERROR_CODES.TEMPLATE_LINE_DELETE_FAILED,
-    message: (details?: Record<string, unknown>) =>
-      details?.id
-        ? `Failed to delete template line with ID '${details.id}'`
-        : 'Failed to delete template line',
-    httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
-  },
   TEMPLATE_ACCESS_FORBIDDEN: {
     code: API_ERROR_CODES.TEMPLATE_ACCESS_FORBIDDEN,
     message: (details?: Record<string, unknown>) =>
@@ -308,11 +250,6 @@ export const ERROR_DEFINITIONS = {
         ? `Access forbidden to template line with ID '${details.id}'`
         : 'Access forbidden to template line',
     httpStatus: HttpStatus.FORBIDDEN,
-  },
-  TEMPLATE_LINE_CREATE_FAILED: {
-    code: API_ERROR_CODES.TEMPLATE_LINE_CREATE_FAILED,
-    message: () => 'Failed to create template line',
-    httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
   },
   TEMPLATE_LINE_FETCH_FAILED: {
     code: API_ERROR_CODES.TEMPLATE_LINE_FETCH_FAILED,
@@ -335,27 +272,6 @@ export const ERROR_DEFINITIONS = {
         : 'Template is in use and cannot be deleted';
       return details?.months ? `${base}. Used by: ${details.months}` : base;
     },
-    httpStatus: HttpStatus.BAD_REQUEST,
-  },
-  TEMPLATE_LINES_BULK_OPERATIONS_FAILED: {
-    code: API_ERROR_CODES.TEMPLATE_LINES_BULK_OPERATIONS_FAILED,
-    message: () => 'Failed to perform bulk operations on template lines',
-    httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
-  },
-  TEMPLATE_LINES_VALIDATION_FAILED: {
-    code: API_ERROR_CODES.TEMPLATE_LINES_VALIDATION_FAILED,
-    message: (details?: Record<string, unknown>) =>
-      details?.reason
-        ? `Template lines validation failed: ${details.reason}`
-        : 'Template lines validation failed',
-    httpStatus: HttpStatus.BAD_REQUEST,
-  },
-  TEMPLATE_LINE_TEMPLATE_MISMATCH: {
-    code: API_ERROR_CODES.TEMPLATE_LINE_TEMPLATE_MISMATCH,
-    message: (details?: Record<string, unknown>) =>
-      details?.lineId && details?.templateId
-        ? `Template line '${details.lineId}' does not belong to template '${details.templateId}'`
-        : 'Template line does not belong to the specified template',
     httpStatus: HttpStatus.BAD_REQUEST,
   },
 
@@ -393,22 +309,6 @@ export const ERROR_DEFINITIONS = {
     code: API_ERROR_CODES.TRANSACTION_FETCH_FAILED,
     message: () => 'Failed to fetch transactions',
     httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
-  },
-  TRANSACTION_BUDGET_MISMATCH: {
-    code: API_ERROR_CODES.TRANSACTION_BUDGET_MISMATCH,
-    message: (details?: Record<string, unknown>) =>
-      details?.transactionBudgetId && details?.providedBudgetId
-        ? `Transaction budget ID '${details.transactionBudgetId}' does not match provided budget ID '${details.providedBudgetId}'`
-        : 'Transaction budget does not match the provided budget ID',
-    httpStatus: HttpStatus.BAD_REQUEST,
-  },
-  TRANSACTION_BUDGET_LINE_MISMATCH: {
-    code: API_ERROR_CODES.TRANSACTION_BUDGET_LINE_MISMATCH,
-    message: (details?: Record<string, unknown>) =>
-      details?.budgetLineId && details?.budgetId
-        ? `Budget line '${details.budgetLineId}' does not belong to budget '${details.budgetId}'`
-        : 'Budget line does not belong to the specified budget',
-    httpStatus: HttpStatus.BAD_REQUEST,
   },
   TRANSACTION_VALIDATION_FAILED: {
     code: API_ERROR_CODES.TRANSACTION_VALIDATION_FAILED,
@@ -600,16 +500,6 @@ export const ERROR_DEFINITIONS = {
         : 'Budget not found',
     httpStatus: HttpStatus.NOT_FOUND,
   },
-  RECONCILIATION_FETCH_FAILED: {
-    code: API_ERROR_CODES.RECONCILIATION_FETCH_FAILED,
-    message: () => 'Failed to fetch the reconciliation state',
-    httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
-  },
-  RECONCILIATION_UPDATE_FAILED: {
-    code: API_ERROR_CODES.RECONCILIATION_UPDATE_FAILED,
-    message: () => 'Failed to update the reconciliation state',
-    httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
-  },
 
   // Budget Line Errors
   BUDGET_LINE_NOT_FOUND: {
@@ -799,22 +689,6 @@ export const ERROR_DEFINITIONS = {
       'The deadline reconciliation was saved, but budget balances could not be refreshed. Reload without retrying.',
     httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
   },
-  BUDGET_LINE_BUDGET_MISMATCH: {
-    code: API_ERROR_CODES.BUDGET_LINE_BUDGET_MISMATCH,
-    message: (details?: Record<string, unknown>) =>
-      details?.budgetLineId && details?.budgetId
-        ? `Budget line '${details.budgetLineId}' does not belong to budget '${details.budgetId}'`
-        : 'Budget line does not belong to the specified budget',
-    httpStatus: HttpStatus.BAD_REQUEST,
-  },
-  BUDGET_LINE_WITH_TRANSACTIONS: {
-    code: API_ERROR_CODES.BUDGET_LINE_WITH_TRANSACTIONS,
-    message: (details?: Record<string, unknown>) =>
-      details?.transactionCount
-        ? `Cannot delete budget line with ${details.transactionCount} associated transaction(s)`
-        : 'Cannot delete budget line with associated transactions',
-    httpStatus: HttpStatus.CONFLICT,
-  },
   BUDGET_LINE_VALIDATION_FAILED: {
     code: API_ERROR_CODES.BUDGET_LINE_VALIDATION_FAILED,
     message: (details?: Record<string, unknown>) =>
@@ -916,20 +790,6 @@ export const ERROR_DEFINITIONS = {
   },
 
   // User Errors
-  USER_NOT_FOUND: {
-    code: API_ERROR_CODES.USER_NOT_FOUND,
-    message: (details?: Record<string, unknown>) =>
-      details?.id ? `User with ID '${details.id}' not found` : 'User not found',
-    httpStatus: HttpStatus.NOT_FOUND,
-  },
-  USER_UPDATE_FAILED: {
-    code: API_ERROR_CODES.USER_UPDATE_FAILED,
-    message: (details?: Record<string, unknown>) =>
-      details?.id
-        ? `Failed to update user with ID '${details.id}'`
-        : 'Failed to update user',
-    httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
-  },
   USER_FETCH_FAILED: {
     code: API_ERROR_CODES.USER_FETCH_FAILED,
     message: () => 'Failed to fetch user',
@@ -943,11 +803,6 @@ export const ERROR_DEFINITIONS = {
   USER_SETTINGS_UPDATE_FAILED: {
     code: API_ERROR_CODES.USER_SETTINGS_UPDATE_FAILED,
     message: () => 'Failed to update user settings',
-    httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
-  },
-  USER_SETTINGS_FETCH_FAILED: {
-    code: API_ERROR_CODES.USER_SETTINGS_FETCH_FAILED,
-    message: () => 'Failed to fetch user settings',
     httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
   },
   USER_ACCOUNT_DELETION_FAILED: {
@@ -1006,11 +861,6 @@ export const ERROR_DEFINITIONS = {
   },
 
   // Database Errors
-  DATABASE_CONNECTION_FAILED: {
-    code: API_ERROR_CODES.DATABASE_CONNECTION_FAILED,
-    message: () => 'Database connection failed',
-    httpStatus: HttpStatus.SERVICE_UNAVAILABLE,
-  },
   DATABASE_QUERY_FAILED: {
     code: API_ERROR_CODES.DATABASE_QUERY_FAILED,
     message: (details?: Record<string, unknown>) =>
@@ -1018,31 +868,6 @@ export const ERROR_DEFINITIONS = {
         ? `Database query failed during ${details.operation}`
         : 'Database query failed',
     httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
-  },
-  DATABASE_TRANSACTION_FAILED: {
-    code: API_ERROR_CODES.DATABASE_TRANSACTION_FAILED,
-    message: () => 'Database transaction failed',
-    httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
-  },
-
-  // Data Integrity Errors
-  DATA_INTEGRITY_VIOLATION: {
-    code: API_ERROR_CODES.DATA_INTEGRITY_VIOLATION,
-    message: (details?: Record<string, unknown>) =>
-      details?.constraint
-        ? `Data integrity violation: ${details.constraint}`
-        : 'Data integrity violation',
-    httpStatus: HttpStatus.CONFLICT,
-  },
-
-  // Resource State Errors
-  RESOURCE_STATE_INVALID: {
-    code: API_ERROR_CODES.RESOURCE_STATE_INVALID,
-    message: (details?: Record<string, unknown>) =>
-      details?.currentState && details?.expectedState
-        ? `Resource is in state '${details.currentState}' but operation requires '${details.expectedState}'`
-        : 'Resource is in invalid state for this operation',
-    httpStatus: HttpStatus.CONFLICT,
   },
 
   // Business Rule Violations
@@ -1065,44 +890,6 @@ export const ERROR_DEFINITIONS = {
     httpStatus: HttpStatus.CONFLICT,
   },
 
-  // Missing Dependency Errors
-  DEPENDENCY_NOT_FOUND: {
-    code: API_ERROR_CODES.DEPENDENCY_NOT_FOUND,
-    message: (details?: Record<string, unknown>) =>
-      details?.dependency && details?.dependencyId
-        ? `Required dependency '${details.dependency}' with ID '${details.dependencyId}' not found`
-        : 'Required dependency not found',
-    httpStatus: HttpStatus.BAD_REQUEST,
-  },
-
-  // Rate Limiting (General)
-  RATE_LIMIT_EXCEEDED: {
-    code: API_ERROR_CODES.RATE_LIMIT_EXCEEDED,
-    message: (details?: Record<string, unknown>) =>
-      details?.operation && details?.limit
-        ? `Rate limit exceeded for ${details.operation}: ${details.limit}`
-        : 'Rate limit exceeded',
-    httpStatus: HttpStatus.TOO_MANY_REQUESTS,
-  },
-
-  // Import/Export Errors
-  IMPORT_VALIDATION_FAILED: {
-    code: API_ERROR_CODES.IMPORT_VALIDATION_FAILED,
-    message: (details?: Record<string, unknown>) =>
-      details?.errors
-        ? `Import validation failed: ${details.errors}`
-        : 'Import data validation failed',
-    httpStatus: HttpStatus.BAD_REQUEST,
-  },
-  EXPORT_GENERATION_FAILED: {
-    code: API_ERROR_CODES.EXPORT_GENERATION_FAILED,
-    message: (details?: Record<string, unknown>) =>
-      details?.format
-        ? `Failed to generate export in ${details.format} format`
-        : 'Export generation failed',
-    httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
-  },
-
   // Currency Errors
   CURRENCY_RATE_FETCH_FAILED: {
     code: API_ERROR_CODES.CURRENCY_RATE_FETCH_FAILED,
@@ -1112,27 +899,6 @@ export const ERROR_DEFINITIONS = {
         : 'Failed to fetch currency exchange rate',
     httpStatus: HttpStatus.SERVICE_UNAVAILABLE,
   },
-
-  // Configuration Errors
-  CONFIGURATION_INVALID: {
-    code: API_ERROR_CODES.CONFIGURATION_INVALID,
-    message: (details?: Record<string, unknown>) =>
-      details?.setting
-        ? `Invalid configuration for ${details.setting}`
-        : 'Invalid configuration detected',
-    httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
-  },
-
-  // External Service Errors
-  EXTERNAL_SERVICE_UNAVAILABLE: {
-    code: API_ERROR_CODES.EXTERNAL_SERVICE_UNAVAILABLE,
-    message: (details?: Record<string, unknown>) =>
-      details?.service
-        ? `External service '${details.service}' is unavailable`
-        : 'External service unavailable',
-    httpStatus: HttpStatus.SERVICE_UNAVAILABLE,
-  },
 } as const satisfies Record<string, ErrorDefinition>;
 
 // Type for error definition keys
-export type ErrorDefinitionKey = keyof typeof ERROR_DEFINITIONS;

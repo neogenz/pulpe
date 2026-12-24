@@ -8,6 +8,7 @@ import {
   type WhatsNewReleaseEntry,
   type WhatsNewTranslatedLocale,
 } from './releases-data';
+import { SEMVER_PATTERN } from '@common/utils/semver-compare';
 
 type ChangeItem = { title: string; description: string };
 type LandingPlatform = 'android' | 'ios' | 'web';
@@ -29,8 +30,6 @@ type LandingRelease = {
 };
 
 type IosMarketingRelease = LandingRelease & { iosVersion: string };
-
-const SEMVER_PATTERN = /^\d+\.\d+\.\d+$/;
 
 function invalidLandingData(path: string, expected: string): never {
   throw new Error(

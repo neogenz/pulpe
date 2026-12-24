@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { AesGcmCryptoService } from '../infrastructure/crypto/aes-gcm.crypto-service';
 
 @Injectable()
 export class RegenerateRecoveryKeyUseCase {
   constructor(
     private readonly cryptoService: AesGcmCryptoService,
-    @InjectInfoLogger(RegenerateRecoveryKeyUseCase.name)
+    @InjectPinoLogger(RegenerateRecoveryKeyUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { createInfoLoggerProvider } from '@common/logger';
 import { SupabaseModule } from '@modules/supabase/supabase.module';
 import { GetFeedbackStatusUseCase } from './application/get-feedback-status.use-case';
 import { SubmitFeedbackUseCase } from './application/submit-feedback.use-case';
@@ -17,7 +16,6 @@ import { SupabaseFeedbackRepository } from './infrastructure/persistence/supabas
       provide: FEEDBACK_REPOSITORY,
       useClass: SupabaseFeedbackRepository,
     },
-    createInfoLoggerProvider(SubmitFeedbackUseCase.name),
   ],
 })
 export class FeedbackModule {}

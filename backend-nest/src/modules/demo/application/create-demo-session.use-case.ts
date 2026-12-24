@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { SupabaseService } from '@modules/supabase/supabase.service';
 import type { DemoSessionResponse } from 'pulpe-shared';
 import {
@@ -15,7 +16,7 @@ export class CreateDemoSessionUseCase {
     private readonly creds: DemoCredentialsPort,
     private readonly generateDemoData: GenerateDemoDataUseCase,
     private readonly supabaseService: SupabaseService,
-    @InjectInfoLogger(CreateDemoSessionUseCase.name)
+    @InjectPinoLogger(CreateDemoSessionUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { BudgetFormulas } from 'pulpe-shared';
 import type { NamedSideAccount } from '@common/utils/side-accounts';
 import {
@@ -13,10 +14,7 @@ import type {
   EndingBalanceResult,
 } from '../domain/ports/budget-recalculation.port';
 import type { BudgetAvailablePreviewPort } from '../domain/ports/budget-available-preview.port';
-import {
-  calculateEndingBalanceFromMetrics,
-  calculateRolloverFromBudgets,
-} from '../domain/budget.formulas';
+import { calculateEndingBalanceFromMetrics } from '../domain/budget.formulas';
 
 @Injectable()
 export class RecalculateBudgetBalancesUseCase
@@ -25,7 +23,7 @@ export class RecalculateBudgetBalancesUseCase
   constructor(
     @Inject(BUDGET_REPOSITORY)
     private readonly repo: BudgetRepositoryPort,
-    @InjectInfoLogger(RecalculateBudgetBalancesUseCase.name)
+    @InjectPinoLogger(RecalculateBudgetBalancesUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -107,7 +105,6 @@ export class RecalculateBudgetBalancesUseCase
     userId: string;
     month: number;
     year: number;
-    payDayOfMonth: number;
     budgetIds: readonly string[];
     sideAccounts: readonly NamedSideAccount[];
   }): Promise<{ before: number; after: number } | null> {
@@ -132,11 +129,8 @@ export class RecalculateBudgetBalancesUseCase
             : budget.endingBalance,
         })),
       );
-      return BudgetFormulas.calculateRollover(
-        rows,
-        current.id,
-        input.payDayOfMonth,
-      ).availableToSpend;
+      return BudgetFormulas.calculateRollover(rows, current.id)
+        .availableToSpend;
     };
 
     const [before, after] = await Promise.all([
@@ -151,26 +145,13 @@ export class RecalculateBudgetBalancesUseCase
 
   async getRollover(
     budgetId: string,
-    payDayOfMonth: number,
   ): Promise<{ rollover: number; previousBudgetId: string | null }> {
     const userId = await this.repo.fetchBudgetUserId(budgetId);
     const allBudgets = await this.repo.fetchAllBudgetsForRollover(userId);
-
-    if (!allBudgets.length) {
-      return { rollover: 0, previousBudgetId: null };
-    }
-
-    const budgetsForFormula = allBudgets.map((b) => ({
-      id: b.id,
-      month: b.month,
-      year: b.year,
-      endingBalance: b.endingBalance ?? 0,
-    }));
-
-    return calculateRolloverFromBudgets(
-      budgetsForFormula,
+    const { rollover, previousBudgetId } = BudgetFormulas.calculateRollover(
+      allBudgets,
       budgetId,
-      payDayOfMonth,
     );
+    return { rollover, previousBudgetId };
   }
 }

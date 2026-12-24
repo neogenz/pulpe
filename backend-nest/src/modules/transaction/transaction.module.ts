@@ -5,7 +5,6 @@ import { CurrencyModule } from '@modules/currency/currency.module';
 import { EncryptionModule } from '@modules/encryption/encryption.module';
 import { SavingsGoalModule } from '@modules/savings-goal/savings-goal.module';
 import { UserModule } from '@modules/user/user.module';
-import { createInfoLoggerProvider } from '@common/logger';
 import { TransactionController } from './infrastructure/http/transaction.controller';
 import { SupabaseTransactionRepository } from './infrastructure/persistence/supabase-transaction.repository';
 import { TransactionMapper } from './infrastructure/mappers/transaction.mapper';
@@ -13,8 +12,6 @@ import { TRANSACTION_REPOSITORY } from './domain/ports/transaction-repository.po
 import { TRANSACTION_SPREAD_FROM_TXN_PORT } from './domain/ports/transaction-spread-from-txn.port';
 import { TRANSACTION_CREATE_PORT } from './domain/ports/transaction-create.port';
 import { FindTransactionUseCase } from './application/find-transaction.use-case';
-import { FindTransactionsByBudgetUseCase } from './application/find-transactions-by-budget.use-case';
-import { FindTransactionsByBudgetLineUseCase } from './application/find-transactions-by-budget-line.use-case';
 import { CreateTransactionUseCase } from './application/create-transaction.use-case';
 import { UpdateTransactionUseCase } from './application/update-transaction.use-case';
 import { RemoveTransactionUseCase } from './application/remove-transaction.use-case';
@@ -42,8 +39,6 @@ import { HasTransactionsUseCase } from './application/has-transactions.use-case'
   controllers: [TransactionController],
   providers: [
     FindTransactionUseCase,
-    FindTransactionsByBudgetUseCase,
-    FindTransactionsByBudgetLineUseCase,
     CreateTransactionUseCase,
     UpdateTransactionUseCase,
     RemoveTransactionUseCase,
@@ -72,19 +67,6 @@ import { HasTransactionsUseCase } from './application/has-transactions.use-case'
       useExisting: WriteTransactionsInProcessUseCase,
     },
     TransactionMapper,
-    createInfoLoggerProvider(TransactionController.name),
-    createInfoLoggerProvider(SupabaseTransactionRepository.name),
-    createInfoLoggerProvider(FindTransactionUseCase.name),
-    createInfoLoggerProvider(FindTransactionsByBudgetUseCase.name),
-    createInfoLoggerProvider(FindTransactionsByBudgetLineUseCase.name),
-    createInfoLoggerProvider(CreateTransactionUseCase.name),
-    createInfoLoggerProvider(UpdateTransactionUseCase.name),
-    createInfoLoggerProvider(RemoveTransactionUseCase.name),
-    createInfoLoggerProvider(ToggleTransactionCheckUseCase.name),
-    createInfoLoggerProvider(SearchTransactionsUseCase.name),
-    createInfoLoggerProvider(PostponeTransactionUseCase.name),
-    createInfoLoggerProvider(SpreadTransactionFromTxnUseCase.name),
-    createInfoLoggerProvider(HasTransactionsUseCase.name),
   ],
   exports: [
     TRANSACTION_SPREAD_FROM_TXN_PORT,

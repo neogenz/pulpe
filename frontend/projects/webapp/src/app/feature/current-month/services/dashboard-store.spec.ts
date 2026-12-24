@@ -101,7 +101,6 @@ function createMocks() {
           of({ budget: null, transactions: [], budgetLines: [] }),
         ),
       getHistoryData$: vi.fn().mockReturnValue(of([])),
-      getBudgetById$: vi.fn().mockReturnValue(of(createMockBudget())),
       createTransaction$: vi.fn(),
       deleteTransaction$: vi.fn(),
       toggleBudgetLineCheck$: vi.fn(),
@@ -443,7 +442,6 @@ describe('DashboardStore - Business Scenarios', () => {
       mocks.budgetApi.createTransaction$.mockReturnValue(
         of({ success: true, data: newTx }),
       );
-      mocks.budgetApi.getBudgetById$.mockReturnValue(of(budget));
       const { store } = setup(mocks);
 
       TestBed.tick();

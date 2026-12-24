@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest, mock } from 'bun:test';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { ConfigModule } from '@nestjs/config';
@@ -194,7 +195,7 @@ describe('GenerateDemoDataUseCase', () => {
           useValue: { recalculate: mock(async () => {}) },
         },
         {
-          provide: `INFO_LOGGER:${GenerateDemoDataUseCase.name}`,
+          provide: getLoggerToken(GenerateDemoDataUseCase.name),
           useValue: { info: mock(() => {}), warn: mock(() => {}) },
         },
       ],
@@ -234,7 +235,7 @@ describe('GenerateDemoDataUseCase', () => {
             useValue: { recalculate: mockRecalc },
           },
           {
-            provide: `INFO_LOGGER:${GenerateDemoDataUseCase.name}`,
+            provide: getLoggerToken(GenerateDemoDataUseCase.name),
             useValue: { info: mock(() => {}), warn: mock(() => {}) },
           },
         ],

@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { BudgetDeletionImpact } from 'pulpe-shared';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
@@ -22,7 +23,7 @@ export class RemoveBudgetUseCase {
     @Inject(BUDGET_REPOSITORY)
     private readonly repo: BudgetRepositoryPort,
     private readonly cacheService: CacheService,
-    @InjectInfoLogger(RemoveBudgetUseCase.name)
+    @InjectPinoLogger(RemoveBudgetUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

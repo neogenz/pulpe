@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { BusinessException } from '@common/exceptions/business.exception';
@@ -151,7 +152,7 @@ describe('SpreadBudgetLineFromLineUseCase', () => {
     mockCache = { invalidateForUser: jest.fn().mockResolvedValue(undefined) };
 
     const loggerProvider = (name: string) => ({
-      provide: `INFO_LOGGER:${name}`,
+      provide: getLoggerToken(name),
       useValue: {
         error: () => {},
         warn: () => {},

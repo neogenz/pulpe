@@ -13,12 +13,14 @@ import type {
   SupportedCurrency,
 } from 'pulpe-shared';
 import type { Transaction } from '@modules/transaction/domain/transaction.entity';
-import type { Database } from '../../../types/database.types';
+import type {
+  Database,
+  Tables,
+  TablesInsert,
+} from '../../../types/database.types';
 
-export type SavingsGoalRow =
-  Database['public']['Tables']['savings_goal']['Row'];
-export type SavingsGoalInsert =
-  Database['public']['Tables']['savings_goal']['Insert'];
+export type SavingsGoalRow = Tables<'savings_goal'>;
+export type SavingsGoalInsert = TablesInsert<'savings_goal'>;
 
 type SavingsGoalStatus = Database['public']['Enums']['savings_goal_status'];
 

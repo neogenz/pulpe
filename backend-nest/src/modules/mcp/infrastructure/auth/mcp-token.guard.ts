@@ -7,14 +7,18 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
+import { getOAuthProtectedResourceMetadataUrl } from '@modelcontextprotocol/sdk/server/auth/router.js';
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
 import type { User } from '@supabase/supabase-js';
 import { ClsService } from 'nestjs-cls';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { resolvePayDayOfMonth } from '@common/utils/pay-day';
-import { SupabaseService } from '@modules/supabase/supabase.service';
-import type { SupabaseClient } from '@/types/supabase-helpers';
+import {
+  SupabaseService,
+  type AuthenticatedSupabaseClient,
+} from '@modules/supabase/supabase.service';
 import {
   ENCRYPTION_PORT,
   type EncryptionPort,
@@ -25,42 +29,11 @@ import {
   type McpConnectionRepositoryPort,
 } from '../../mcp.tokens';
 
-/** RFC 9728, path-suffixed form: `<origin>/.well-known/oauth-protected-resource/mcp`. */
-export function protectedResourceMetadataUrl(resourceUrl: string): string {
-  const { origin, pathname } = new URL(resourceUrl);
-  return `${origin}/.well-known/oauth-protected-resource${pathname.replace(/\/$/, '')}`;
-}
-
 export interface McpRequest extends Request {
   auth?: AuthInfo;
   user?: AuthenticatedUser;
-  supabase?: SupabaseClient;
+  supabase?: AuthenticatedSupabaseClient;
   mcpConnection?: ActiveMcpConnection;
-}
-
-/**
- * Decoded Supabase JWT payload. The OAuth 2.1 server adds `client_id`;
- * `aud` stays `authenticated` unless a token hook sets the resource URL.
- */
-export interface SupabaseTokenClaims {
-  client_id?: unknown;
-  aud?: unknown;
-}
-
-export function decodeJwtClaims(token: string): SupabaseTokenClaims | null {
-  const payload = token.split('.')[1];
-  if (!payload) return null;
-  try {
-    return JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-  } catch {
-    return null;
-  }
-}
-
-/** The REST API must never accept a token minted for an agent. */
-export function isAgentToken(token: string): boolean {
-  const claims = decodeJwtClaims(token);
-  return typeof claims?.client_id === 'string' && claims.client_id !== '';
 }
 
 /**
@@ -72,7 +45,7 @@ export class McpTokenGuard implements CanActivate {
   readonly #resourceUrl: string;
 
   constructor(
-    @InjectInfoLogger(McpTokenGuard.name)
+    @InjectPinoLogger(McpTokenGuard.name)
     private readonly logger: InfoLogger,
     private readonly supabaseService: SupabaseService,
     private readonly cls: ClsService,
@@ -135,7 +108,7 @@ export class McpTokenGuard implements CanActivate {
     user: User,
     token: string,
     connection: ActiveMcpConnection,
-    supabase: SupabaseClient,
+    supabase: AuthenticatedSupabaseClient,
   ): void {
     const authenticatedUser: AuthenticatedUser = {
       id: user.id,
@@ -184,7 +157,7 @@ export class McpTokenGuard implements CanActivate {
     this.logger.warn({ reason }, 'MCP request rejected');
     response.setHeader(
       'WWW-Authenticate',
-      `Bearer resource_metadata="${protectedResourceMetadataUrl(this.#resourceUrl)}"`,
+      `Bearer resource_metadata="${getOAuthProtectedResourceMetadataUrl(new URL(this.#resourceUrl))}"`,
     );
     // One generic message: the reason is logged, never leaked to the caller.
     return new UnauthorizedException('Unauthorized');

@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { BulkTemplateLineOperationsUseCase } from './bulk-template-line-operations.use-case';
@@ -143,7 +144,7 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
           useValue: mockSavingsGoalHorizon,
         },
         {
-          provide: `INFO_LOGGER:${BulkTemplateLineOperationsUseCase.name}`,
+          provide: getLoggerToken(BulkTemplateLineOperationsUseCase.name),
           useValue: {
             info: () => {},
             debug: () => {},

@@ -65,8 +65,7 @@ export class BusinessException extends HttpException {
       // Support for Error.cause (ES2022) and common patterns
       if (current && typeof current === 'object') {
         const errorLike = current as Record<string, unknown>;
-        current =
-          errorLike.cause || errorLike.originalError || errorLike.parentError;
+        current = errorLike.cause || errorLike.originalError;
       } else {
         break;
       }

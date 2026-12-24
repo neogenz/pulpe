@@ -1,5 +1,7 @@
+import type { BudgetPeriod } from 'pulpe-shared';
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import {
   BUDGET_REPOSITORY,
   type BudgetRepositoryPort,
@@ -7,7 +9,6 @@ import {
 import type {
   BudgetProvisioningPort,
   EnsureBudgetsResult,
-  SpreadPeriod,
 } from '../domain/ports/budget-provisioning.port';
 import type { Budget } from '../domain/budget.entity';
 
@@ -16,18 +17,18 @@ export class EnsureBudgetsForPeriodsUseCase implements BudgetProvisioningPort {
   constructor(
     @Inject(BUDGET_REPOSITORY)
     private readonly repo: BudgetRepositoryPort,
-    @InjectInfoLogger(EnsureBudgetsForPeriodsUseCase.name)
+    @InjectPinoLogger(EnsureBudgetsForPeriodsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
   async ensureBudgetsForPeriods(
-    periods: SpreadPeriod[],
+    periods: BudgetPeriod[],
     templateId: string | null,
     userId: string,
   ): Promise<EnsureBudgetsResult> {
     const budgetIdByPeriod = new Map<string, string>();
-    const missingPeriods = new Map<string, SpreadPeriod>();
-    const skippedMonths: SpreadPeriod[] = [];
+    const missingPeriods = new Map<string, BudgetPeriod>();
+    const skippedMonths: BudgetPeriod[] = [];
 
     if (periods.length === 0) {
       return { budgetIdByPeriod, createdBudgets: [], skippedMonths };
@@ -71,7 +72,7 @@ export class EnsureBudgetsForPeriodsUseCase implements BudgetProvisioningPort {
   }
 
   private async createFromTemplate(
-    periods: SpreadPeriod[],
+    periods: BudgetPeriod[],
     templateId: string | null,
     userId: string,
   ): Promise<Budget[]> {

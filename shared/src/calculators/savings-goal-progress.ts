@@ -11,6 +11,7 @@
 
 import type {
   SavingsGoalPaceStatus,
+  SavingsGoalProgress,
   SavingsGoalStatus,
   TransactionKind,
 } from '../../schemas.js';
@@ -23,6 +24,7 @@ import {
   periodIndex,
   type BudgetPeriod,
 } from './budget-period.js';
+import { savingsGoalPeriods } from './savings-goal-periods.js';
 
 /** Tolérance ±5 % du statut de rythme (docs/SAVINGS.md §4.2, formule 7). */
 export const PACE_TOLERANCE_PERCENT = 5;
@@ -162,29 +164,19 @@ export interface SavingsGoalProgressInput {
   plannedWithdrawals?: LinkedPlannedWithdrawal[];
 }
 
-export interface SavingsGoalProgressResult {
-  plannedCumulative: number;
-  /** Montant de départ + prévisions liées dans la fenêtre de contribution. */
-  plannedProjection: number;
-  confirmed: number;
-  achievementPercent: number | null;
-  monthsElapsed: number;
-  monthsRemaining: number | null;
-  isOverdue: boolean;
-  pace: number;
-  confirmedPace: number;
-  required: number | null;
-  projected: number | null;
-  paceStatus: SavingsGoalPaceStatus | null;
-  suggestCompletion: boolean | null;
-  linkedLineCount: number;
-  /** Formule 10 — écart cumulé `plannedCumulative − confirmed` (signé, jamais clampé). */
-  cumulativeGap: number;
-  /** Formule 11 — date d'atteinte au rythme confirmé, `null` si non projetable. */
-  estimatedCompletion: BudgetPeriod | null;
-  /** Écho de `input.initialAmount` (stock de départ), défaut 0. */
-  initialAmount: number;
-}
+export type SavingsGoalProgressResult = Omit<
+  SavingsGoalProgress,
+  | 'goalId'
+  | 'status'
+  | 'startDate'
+  | 'targetAmount'
+  | 'targetDate'
+  | 'months'
+  | 'originalTargetAmount'
+  | 'originalCurrency'
+  | 'targetCurrency'
+  | 'exchangeRate'
+>;
 
 /**
  * Date d'atteinte estimée au rythme CONFIRMÉ (docs/SAVINGS.md §10.2).
@@ -298,27 +290,11 @@ export function suggestedMonthlyContribution(
 export function computeSavingsGoalProgress(
   input: SavingsGoalProgressInput,
 ): SavingsGoalProgressResult {
-  const now = input.now ?? new Date();
-  const payDay = input.payDayOfMonth;
-
-  const indexCreated = periodIndex(
-    getBudgetPeriodForDate(new Date(input.createdAt), payDay),
-  );
-  const indexCurrent = periodIndex(getBudgetPeriodForDate(now, payDay));
-  const indexStart =
-    input.startDate == null
-      ? indexCreated
-      : periodIndex(
-          getBudgetPeriodForDate(parseIsoDateLocal(input.startDate), payDay),
-        );
-  const historicalAnchorIndex = Math.max(indexCreated, indexStart);
-  const remainingStartIndex = Math.max(indexCurrent, historicalAnchorIndex);
-  const indexTarget =
-    input.targetDate == null
-      ? null
-      : periodIndex(
-          getBudgetPeriodForDate(parseIsoDateLocal(input.targetDate), payDay),
-        );
+  const periods = savingsGoalPeriods(input, input.payDayOfMonth, input.now);
+  const indexCurrent = periods.current;
+  const historicalAnchorIndex = Math.max(periods.created, periods.start);
+  const remainingStartIndex = periods.first;
+  const indexTarget = periods.target;
 
   const monthsElapsed = Math.max(1, indexCurrent - historicalAnchorIndex + 1);
   const monthsRemaining =

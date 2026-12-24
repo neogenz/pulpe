@@ -1,7 +1,7 @@
 /**
  * PUL-8 — savings-goal progress DATA-PATH on the real local Postgres.
  *
- * The 9 formulas are unit-tested in shared/src/calculators/savings-goal-progress.spec.ts;
+ * The progress formulas are unit-tested in shared/src/calculators/savings-goal-progress.spec.ts;
  * this suite proves the SERVER WIRING those formulas depend on against real RLS:
  *   - the budget_line → monthly_budget!inner join scopes to the owner and the goal,
  *     so plannedCumulative counts only linked, in-period lines (a future-period line

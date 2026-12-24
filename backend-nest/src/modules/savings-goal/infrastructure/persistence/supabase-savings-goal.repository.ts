@@ -30,7 +30,7 @@ import {
   parseCurrency,
 } from '@common/utils/currency-metadata.mapper';
 import type { Transaction } from '@modules/transaction/domain/transaction.entity';
-import type { Database, Json } from '../../../../types/database.types';
+import type { Database, Json, Tables } from '../../../../types/database.types';
 import type { SavingsGoalRepositoryPort } from '../../domain/ports/savings-goal-repository.port';
 import type {
   SavingsGoal,
@@ -77,11 +77,11 @@ import {
 } from './schemas/rpc-payload.schemas';
 
 type TransactionKindEnum = Database['public']['Enums']['transaction_kind'];
-type TransactionRow = Database['public']['Tables']['transaction']['Row'];
+type TransactionRow = Tables<'transaction'>;
 type TransactionRowWithTags = TransactionRow & {
   transaction_tag?: { tag_id: string }[];
 };
-type BudgetLineRow = Database['public']['Tables']['budget_line']['Row'];
+type BudgetLineRow = Tables<'budget_line'>;
 
 const sumAmounts = (rows: readonly { amount: number }[]): number =>
   rows.reduce((total, row) => total + row.amount, 0);
@@ -733,7 +733,7 @@ export class SupabaseSavingsGoalRepository implements SavingsGoalRepositoryPort 
     user: AuthenticatedUser,
   ): Promise<SavingsGoalPlanApplyResult> {
     const rpcResult = data as unknown as {
-      updated_lines: Database['public']['Tables']['budget_line']['Row'][];
+      updated_lines: Tables<'budget_line'>[];
       touched_budget_ids: string[];
     };
     if (
@@ -1096,7 +1096,7 @@ export class SupabaseSavingsGoalRepository implements SavingsGoalRepositoryPort 
   }
 
   /**
-   * Maps an `apply_savings_goal_plan` RPC failure to the right business error.
+   * Maps an `apply_savings_goal_plan_with_destinations` RPC failure to the right business error.
    * Each branch matches an exact P0001 message the RPC RAISEs (named via a
    * constant in rpc-payload.schemas so the SQL↔TS coupling is greppable):
    * - ownership → SAVINGS_GOAL_NOT_FOUND (404, RLS-hiding idiom);

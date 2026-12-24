@@ -17,7 +17,6 @@ import {
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
-  ApiParam,
   ApiNotFoundResponse,
   ApiBadRequestResponse,
   ApiUnauthorizedResponse,
@@ -142,7 +141,6 @@ export class AssetController {
     description:
       "Seul un compte changé est vérifié : un compte archivé ou passé de l'autre côté garde son virement, mais changer « De » revérifie la paire. `transferredAt: null` date le virement de maintenant. Une ligne de création ne change que de montant.",
   })
-  @ApiParam({ name: 'id', description: 'Identifiant unique du virement' })
   @ApiResponse({
     status: 200,
     description: 'Virement modifié avec succès',
@@ -167,7 +165,6 @@ export class AssetController {
 
   @Delete('transfers/:id')
   @ApiOperation({ summary: 'Supprime un virement ou une ligne de création' })
-  @ApiParam({ name: 'id', description: 'Identifiant unique du virement' })
   @ApiResponse({
     status: 200,
     description: 'Virement supprimé avec succès',
@@ -191,7 +188,6 @@ export class AssetController {
     description:
       "L'avoir calculé comme dans `GET /v1/assets` et une page de son historique, du plus récent au plus ancien : les saisies et, entre elles, l'effet de chaque mouvement pointé dans la devise de l'avoir. Passer `nextCursor` en `cursor` pour la page suivante.",
   })
-  @ApiParam({ name: 'id', description: "Identifiant unique de l'avoir" })
   @ApiResponse({
     status: 200,
     description: 'Historique récupéré avec succès',
@@ -220,7 +216,6 @@ export class AssetController {
     description:
       "Avant d'enregistrer `separatedFromBudget` (ou de supprimer l'avoir, demandé avec `false`) : le nombre de prévisions et de mouvements libres de l'avoir qui changent de côté, le premier et le dernier mois concernés, et « Disponible à dépenser » du mois en cours avant et après. Ne modifie rien. Un avoir archivé est accepté.",
   })
-  @ApiParam({ name: 'id', description: "Identifiant unique de l'avoir" })
   @ApiResponse({
     status: 200,
     description: 'Effet calculé avec succès',
@@ -296,7 +291,6 @@ export class AssetController {
     description:
       "Depuis que la valeur d'un avoir suit ce qui est pointé, il n'y a plus de proposition à écarter. Gardée pour iOS 1.14.x et Android : renvoie l'avoir sans rien écrire.",
   })
-  @ApiParam({ name: 'id', description: "Identifiant unique de l'avoir" })
   @ApiResponse({
     status: 200,
     description: "L'avoir, inchangé",
@@ -320,7 +314,6 @@ export class AssetController {
     description:
       'Nom, catégorie, marqueur « dans Pulpe », archivage ou côté du budget. La devise et le sens sont figés à la création. Changer `separatedFromBudget` déplace tous les mouvements du compte, mois passés compris, et recalcule le résultat de chaque mois touché ; un compte archivé ne change pas de côté (400).',
   })
-  @ApiParam({ name: 'id', description: "Identifiant unique de l'avoir" })
   @ApiResponse({
     status: 200,
     description: 'Avoir modifié avec succès',
@@ -341,7 +334,6 @@ export class AssetController {
     description:
       "Les mouvements d'un compte séparé perdent leur compte et reviennent dans le budget : le résultat de chaque mois touché est recalculé.",
   })
-  @ApiParam({ name: 'id', description: "Identifiant unique de l'avoir" })
   @ApiResponse({
     status: 200,
     description: 'Avoir supprimé avec succès',

@@ -1,20 +1,20 @@
-const SEMVER_SEGMENT_COUNT = 3;
-
-/** Shape every version string must match before `isVersionAtMost` compares it. */
+/** Shape every configured or published version must match before it is compared. */
 export const SEMVER_PATTERN = /^\d+\.\d+\.\d+$/;
 
 /**
- * Returns true when `version <= ceiling`, comparing the three numeric
- * `MAJOR.MINOR.PATCH` segments. Callers shape-validate inputs with
- * `SEMVER_PATTERN` first, so each split yields exactly three numbers.
+ * Compares two `MAJOR.MINOR.PATCH` versions numerically, so `0.9.0 < 0.10.0`.
+ * Negative when `a < b`, zero when equal, positive when `a > b`.
  */
-export function isVersionAtMost(version: string, ceiling: string): boolean {
-  const parts = version.split('.').map(Number);
-  const ceilingParts = ceiling.split('.').map(Number);
-  for (let i = 0; i < SEMVER_SEGMENT_COUNT; i++) {
-    if (parts[i] !== ceilingParts[i]) {
-      return parts[i] < ceilingParts[i];
+export function compareSemver(a: string, b: string): number {
+  const partsA = a.split('.').map(Number);
+  const partsB = b.split('.').map(Number);
+
+  for (let i = 0; i < 3; i++) {
+    const diff = (partsA[i] ?? 0) - (partsB[i] ?? 0);
+    if (diff !== 0) {
+      return diff;
     }
   }
-  return true;
+
+  return 0;
 }

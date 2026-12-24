@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { createInfoLoggerProvider } from '@common/logger';
 import { BudgetModule } from '@modules/budget/budget.module';
 import { EncryptionModule } from '@modules/encryption/encryption.module';
 import { UserModule } from '@modules/user/user.module';
@@ -33,8 +32,6 @@ import { ConfirmTransactionImportUseCase } from './application/confirm-transacti
     TransactionImportAnalyzer,
     PreviewTransactionImportUseCase,
     ConfirmTransactionImportUseCase,
-    createInfoLoggerProvider(TransactionImportAnalyzer.name),
-    createInfoLoggerProvider(ConfirmTransactionImportUseCase.name),
   ],
 })
 export class TransactionImportModule {}

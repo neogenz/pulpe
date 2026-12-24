@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { periodIndex, separatedAccountIds } from 'pulpe-shared';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
   BUDGET_REPOSITORY,
@@ -19,7 +20,7 @@ export class ListEarlierSeparatedMovementsUseCase {
   constructor(
     @Inject(BUDGET_REPOSITORY)
     private readonly repo: BudgetRepositoryPort,
-    @InjectInfoLogger(ListEarlierSeparatedMovementsUseCase.name)
+    @InjectPinoLogger(ListEarlierSeparatedMovementsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

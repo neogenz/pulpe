@@ -2,10 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   allocateMonthAmountToLines,
   buildSavingsGoalTimeline,
-  getBudgetPeriodForDate,
+  savingsGoalPeriods,
   MAX_SAVINGS_GOAL_PLAN_PERIODS,
   moneyDifference,
-  parseIsoDateLocal,
   periodIndex,
   type BudgetPeriod,
   type LinkedSavingLine,
@@ -14,7 +13,8 @@ import {
   type LinkedSavingWithdrawal,
   type SavingsGoalPlanApply,
 } from 'pulpe-shared';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
@@ -77,7 +77,7 @@ export class ApplySavingsGoalPlanUseCase {
     @Inject(BUDGET_LINE_SPREAD_PORT)
     private readonly spread: BudgetLineSpreadPort,
     private readonly cacheService: CacheService,
-    @InjectInfoLogger(ApplySavingsGoalPlanUseCase.name)
+    @InjectPinoLogger(ApplySavingsGoalPlanUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -92,35 +92,9 @@ export class ApplySavingsGoalPlanUseCase {
     const payDayOfMonth = user.payDayOfMonth ?? null;
     // The current cycle stays editable while unchecked; everything strictly
     // before it is locked. Same period helper the client simulates with.
-    const currentPeriodIndex = periodIndex(
-      getBudgetPeriodForDate(new Date(), payDayOfMonth),
-    );
-    const createdPeriodIndex = periodIndex(
-      getBudgetPeriodForDate(new Date(goal.createdAt), payDayOfMonth),
-    );
-    const startPeriodIndex =
-      goal.startDate == null
-        ? createdPeriodIndex
-        : periodIndex(
-            getBudgetPeriodForDate(
-              parseIsoDateLocal(goal.startDate),
-              payDayOfMonth,
-            ),
-          );
-    const minPeriodIndex = Math.max(
-      currentPeriodIndex,
-      createdPeriodIndex,
-      startPeriodIndex,
-    );
-    const targetPeriodIndex =
-      goal.targetDate == null
-        ? null
-        : periodIndex(
-            getBudgetPeriodForDate(
-              parseIsoDateLocal(goal.targetDate),
-              payDayOfMonth,
-            ),
-          );
+    const periods = savingsGoalPeriods(goal, payDayOfMonth);
+    const minPeriodIndex = periods.first;
+    const targetPeriodIndex = periods.target;
     // A zero-amount gap describes nothing to create, so it is dropped before
     // any check rather than rejected: a client published before PUL-316 emits
     // one whenever the target is already met, and failing here would discard

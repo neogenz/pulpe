@@ -11,7 +11,7 @@ import {
   ENCRYPTION_PORT,
   type EncryptionPort,
 } from '@modules/encryption/encryption.tokens';
-import type { Database } from '../../../../types/database.types';
+import type { TablesInsert } from '../../../../types/database.types';
 import type { TransactionImportRepositoryPort } from '../../domain/ports/transaction-import-repository.port';
 import type {
   AttachableLine,
@@ -20,7 +20,7 @@ import type {
 } from '../../domain/transaction-import.entity';
 import { toTransactionDate } from '../../domain/transaction-import.formulas';
 
-type TransactionInsert = Database['public']['Tables']['transaction']['Insert'];
+type TransactionInsert = TablesInsert<'transaction'>;
 
 const UNIQUE_VIOLATION = '23505';
 

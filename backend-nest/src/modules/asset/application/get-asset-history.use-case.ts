@@ -5,7 +5,8 @@ import {
   parseIsoDateLocal,
 } from 'pulpe-shared';
 import { formatBusinessCalendarDate } from '@common/utils/business-calendar-date';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
@@ -43,7 +44,7 @@ export class GetAssetHistoryUseCase {
     private readonly userRepo: UserRepositoryPort,
     @Inject(EXCHANGE_RATE_PORT)
     private readonly exchangeRates: ExchangeRatePort,
-    @InjectInfoLogger(GetAssetHistoryUseCase.name)
+    @InjectPinoLogger(GetAssetHistoryUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

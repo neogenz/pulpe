@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import {
   BUDGET_RECALCULATION_PORT,
@@ -31,7 +32,7 @@ export class GenerateDemoDataUseCase {
     @Inject(DEMO_REPOSITORY) private readonly repo: DemoRepositoryPort,
     @Inject(BUDGET_RECALCULATION_PORT)
     private readonly budgetRecalculation: BudgetRecalculationPort,
-    @InjectInfoLogger(GenerateDemoDataUseCase.name)
+    @InjectPinoLogger(GenerateDemoDataUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

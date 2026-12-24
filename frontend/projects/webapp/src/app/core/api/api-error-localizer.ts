@@ -13,7 +13,6 @@ const CODE_KEY_MAP = {
   [API_ERROR_CODES.BUDGET_NOT_FOUND]: 'apiError.budgetNotFound',
   [API_ERROR_CODES.BUDGET_CREATE_FAILED]: 'apiError.budgetCreationFailed',
   [API_ERROR_CODES.BUDGET_UPDATE_FAILED]: 'apiError.budgetUpdateFailed',
-  [API_ERROR_CODES.BUDGET_DELETE_FAILED]: 'apiError.budgetDeleteFailed',
   [API_ERROR_CODES.BUDGET_ALREADY_EXISTS]: 'apiError.budgetAlreadyExists',
   [API_ERROR_CODES.TARGET_BUDGET_NOT_FOUND]: 'apiError.targetBudgetNotFound',
   [API_ERROR_CODES.BUDGET_LINE_NOT_FOUND]: 'apiError.budgetLineNotFound',
@@ -63,7 +62,6 @@ const CODE_KEY_MAP = {
   [API_ERROR_CODES.TEMPLATE_NOT_FOUND]: 'apiError.templateNotFound',
   [API_ERROR_CODES.TEMPLATE_CREATE_FAILED]: 'apiError.templateCreationFailed',
   [API_ERROR_CODES.TEMPLATE_UPDATE_FAILED]: 'apiError.templateUpdateFailed',
-  [API_ERROR_CODES.TEMPLATE_DELETE_FAILED]: 'apiError.templateDeleteFailed',
   [API_ERROR_CODES.SAVINGS_GOAL_BASELINE_RECALCULATION_FAILED]:
     'apiError.savingsGoalBaselineRecalculationFailed',
   [API_ERROR_CODES.SAVINGS_GOAL_LINE_OUTSIDE_HORIZON]:
@@ -112,7 +110,6 @@ const CODE_KEY_MAP = {
   [API_ERROR_CODES.ASSET_FUNDING_NEEDS_BUDGET]:
     'apiError.assetFundingNeedsBudget',
   [API_ERROR_CODES.TAG_ALREADY_EXISTS]: 'apiError.tagAlreadyExists',
-  [API_ERROR_CODES.USER_NOT_FOUND]: 'apiError.profileNotFound',
   [API_ERROR_CODES.USER_PROFILE_UPDATE_FAILED]: 'apiError.profileUpdateFailed',
   [API_ERROR_CODES.VALIDATION_FAILED]: 'apiError.validationFailed',
   [API_ERROR_CODES.AUTH_UNAUTHORIZED]: 'apiError.unauthorized',

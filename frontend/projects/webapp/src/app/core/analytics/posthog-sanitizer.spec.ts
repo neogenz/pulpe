@@ -25,10 +25,6 @@ describe('posthog-sanitizer', () => {
       ],
       ['/api/v1/savings-goals/example-goal-id', '/api/v1/savings-goals/[id]'],
       [
-        '/api/v1/transactions/budget/example-budget-id',
-        '/api/v1/transactions/budget/[id]',
-      ],
-      [
         '/api/v1/budget-lines/example-line-id/toggle-check',
         '/api/v1/budget-lines/[id]/toggle-check',
       ],
@@ -58,10 +54,6 @@ describe('posthog-sanitizer', () => {
         '/api/v1/transactions/[id]',
       ],
       ['/budget/example-budget-id', '/budget/[id]'],
-      [
-        '/api/v1/debug/test-error/example-type',
-        '/api/v1/debug/test-error/[id]',
-      ],
       ['/api/v1/tags/example-tag-id/history', '/api/v1/tags/[id]/history'],
     ])(
       'masks identifiers across web and API resource routes',

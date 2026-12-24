@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
@@ -13,7 +14,6 @@ import {
   BUDGET_RECALCULATION_PORT,
   type BudgetRecalculationPort,
 } from '../domain/ports/budget-recalculation.port';
-import { BudgetInvariants } from '../domain/budget.invariants';
 import type { Budget } from '../domain/budget.entity';
 
 @Injectable()
@@ -24,12 +24,12 @@ export class CreateBudgetUseCase {
     @Inject(BUDGET_RECALCULATION_PORT)
     private readonly budgetRecalculation: BudgetRecalculationPort,
     private readonly cacheService: CacheService,
-    @InjectInfoLogger(CreateBudgetUseCase.name)
+    @InjectPinoLogger(CreateBudgetUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
   async execute(dto: BudgetCreate, user: AuthenticatedUser): Promise<Budget> {
-    BudgetInvariants.validateCreate(dto);
+    this.validateNotTooFarAhead(dto.month, dto.year);
 
     await this.validateNoDuplicatePeriod(dto.month, dto.year);
 
@@ -162,6 +162,16 @@ export class CreateBudgetUseCase {
       { userId, templateId },
       { cause: error },
     );
+  }
+
+  private validateNotTooFarAhead(month: number, year: number): void {
+    const now = new Date();
+    const maxFutureDate = new Date(now.getFullYear() + 2, now.getMonth());
+    if (new Date(year, month - 1) > maxFutureDate) {
+      throw new BusinessException(ERROR_DEFINITIONS.VALIDATION_FAILED, {
+        reason: 'Budget date cannot be more than 2 years in the future',
+      });
+    }
   }
 
   private async validateNoDuplicatePeriod(

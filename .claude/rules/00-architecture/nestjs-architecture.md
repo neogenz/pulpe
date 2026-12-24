@@ -32,9 +32,7 @@ Each domain in `src/modules/[domain]/`:
 │   │   └── schemas/               # Zod for RPC JSONB params
 │   └── mappers/
 │       └── [domain].mapper.ts
-├── [domain].module.ts
-├── [domain].tokens.ts
-└── index.ts
+└── [domain].module.ts
 ```
 
 ## Layer Responsibilities
@@ -78,7 +76,7 @@ export class CreateBudgetLineUseCase {
     private readonly repo: BudgetLineRepositoryPort,
     @Inject(BUDGET_RECALCULATION_PORT)
     private readonly budgetRecalculation: BudgetRecalculationPort,
-    @InjectInfoLogger(CreateBudgetLineUseCase.name)
+    @InjectPinoLogger(CreateBudgetLineUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -94,7 +92,7 @@ export class CreateBudgetLineUseCase {
 
 ## Module Pattern
 
-**MANDATORY:** Every class using `@InjectInfoLogger` MUST have matching `createInfoLoggerProvider` entry.
+`@InjectPinoLogger(X.name)` is all it takes: `nestjs-pino` registers the provider itself, so modules declare nothing.
 
 ```typescript
 @Module({
@@ -102,8 +100,6 @@ export class CreateBudgetLineUseCase {
   providers: [
     CreateBudgetLineUseCase,
     { provide: BUDGET_LINE_REPOSITORY, useClass: SupabaseBudgetLineRepository },
-    createInfoLoggerProvider(CreateBudgetLineUseCase.name),
-    createInfoLoggerProvider(BudgetLineController.name),
   ],
   controllers: [BudgetLineController],
 })

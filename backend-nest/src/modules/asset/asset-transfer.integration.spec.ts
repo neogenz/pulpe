@@ -115,7 +115,7 @@ async function available(): Promise<number> {
     data.transactions,
     data.accounts,
   );
-  const { rollover } = await recalculation.getRollover(ids.november, 1);
+  const { rollover } = await recalculation.getRollover(ids.november);
   return BudgetFormulas.calculateAllMetrics(budgetLines, transactions, rollover)
     .remaining;
 }

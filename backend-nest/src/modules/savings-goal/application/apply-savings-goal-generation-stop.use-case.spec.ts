@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { beforeEach, describe, expect, it, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
@@ -45,7 +46,7 @@ describe('ApplySavingsGoalGenerationStopUseCase', () => {
         { provide: BUDGET_RECALCULATION_PORT, useValue: budgetRecalculation },
         { provide: CacheService, useValue: cache },
         {
-          provide: `INFO_LOGGER:${ApplySavingsGoalGenerationStopUseCase.name}`,
+          provide: getLoggerToken(ApplySavingsGoalGenerationStopUseCase.name),
           useValue: {
             error: () => {},
             warn: () => {},

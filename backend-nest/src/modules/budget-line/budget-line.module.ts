@@ -5,7 +5,6 @@ import { BudgetTemplateModule } from '@modules/budget-template/budget-template.m
 import { EncryptionModule } from '@modules/encryption/encryption.module';
 import { CurrencyModule } from '@modules/currency/currency.module';
 import { UserModule } from '@modules/user/user.module';
-import { createInfoLoggerProvider } from '@common/logger';
 import { BudgetLineController } from './infrastructure/http/budget-line.controller';
 import { SupabaseBudgetLineRepository } from './infrastructure/persistence/supabase-budget-line.repository';
 import { SupabaseBudgetLineSpreadReader } from './infrastructure/persistence/supabase-budget-line-spread.reader';
@@ -17,7 +16,6 @@ import {
   BUDGET_LINE_SPREAD_OCCURRENCES_PORT,
 } from './domain/ports/budget-line-allocation.port';
 import { FindBudgetLineUseCase } from './application/find-budget-line.use-case';
-import { FindBudgetLinesByBudgetUseCase } from './application/find-budget-lines-by-budget.use-case';
 import { CreateBudgetLineUseCase } from './application/create-budget-line.use-case';
 import { CreateBudgetLineSpreadUseCase } from './application/create-budget-line-spread.use-case';
 import { CreateSavingsWithdrawalUseCase } from './application/create-savings-withdrawal.use-case';
@@ -45,7 +43,6 @@ import { BUDGET_LINE_WRITE_PORT } from './domain/ports/budget-line-write.port';
   controllers: [BudgetLineController],
   providers: [
     FindBudgetLineUseCase,
-    FindBudgetLinesByBudgetUseCase,
     CreateBudgetLineUseCase,
     CreateBudgetLineSpreadUseCase,
     CreateSavingsWithdrawalUseCase,
@@ -78,22 +75,6 @@ import { BUDGET_LINE_WRITE_PORT } from './domain/ports/budget-line-write.port';
       useExisting: WriteBudgetLinesInProcessUseCase,
     },
     BudgetLineMapper,
-    createInfoLoggerProvider(BudgetLineController.name),
-    createInfoLoggerProvider(SupabaseBudgetLineRepository.name),
-    createInfoLoggerProvider(FindBudgetLineUseCase.name),
-    createInfoLoggerProvider(FindBudgetLinesByBudgetUseCase.name),
-    createInfoLoggerProvider(CreateBudgetLineUseCase.name),
-    createInfoLoggerProvider(CreateBudgetLineSpreadUseCase.name),
-    createInfoLoggerProvider(CreateSavingsWithdrawalUseCase.name),
-    createInfoLoggerProvider(DeleteSavingsWithdrawalUseCase.name),
-    createInfoLoggerProvider(SpreadBudgetLineFromLineUseCase.name),
-    createInfoLoggerProvider(FindBudgetLinesBySpreadGroupUseCase.name),
-    createInfoLoggerProvider(UpdateBudgetLineUseCase.name),
-    createInfoLoggerProvider(RemoveBudgetLineUseCase.name),
-    createInfoLoggerProvider(ResetBudgetLineFromTemplateUseCase.name),
-    createInfoLoggerProvider(ToggleBudgetLineCheckUseCase.name),
-    createInfoLoggerProvider(CheckTransactionsUseCase.name),
-    createInfoLoggerProvider(PostponeBudgetLineUseCase.name),
   ],
   exports: [
     BUDGET_LINE_SPREAD_PORT,

@@ -35,7 +35,7 @@ export function summarizeDeletionImpact(
   const withdrawalForecastIds = new Set<string>();
 
   for (const line of rows.lines) {
-    // ponytail: first match wins, so a forecast counts once. Goal-generated
+    // First match wins, so a forecast counts once. Goal-generated
     // lines carry spread_group_id = the goal id, so they count as goal; a
     // spread the user aimed at a goal carries its own group id, so spread.
     if (line.savingsWithdrawalGroupId || line.sourceSavingsGoalId) {

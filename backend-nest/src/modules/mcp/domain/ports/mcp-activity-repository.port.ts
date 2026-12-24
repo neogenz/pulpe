@@ -4,8 +4,6 @@ export const MCP_ACTIVITY_REPOSITORY = Symbol('MCP_ACTIVITY_REPOSITORY');
 
 export interface McpActivityPage {
   readonly limit: number;
-  /** Keyset cursor: only entries strictly older than this ISO date. */
-  readonly before?: string;
 }
 
 export interface McpActivityRepositoryPort {

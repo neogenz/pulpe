@@ -29,7 +29,7 @@ export class McpConsentStore {
       this.#api.getConsent$(this.#requestId()),
     );
     this.clientName.set(clientName);
-    this.redirectHost.set(redirectHost ?? null);
+    this.redirectHost.set(redirectHost);
   }
 
   /** @returns the URL the client expects the browser back on (carries the code). */

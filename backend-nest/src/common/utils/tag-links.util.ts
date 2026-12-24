@@ -3,29 +3,12 @@ import {
   type ErrorDefinition,
 } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { throwIfAssetLinkRefused } from '@common/utils/asset-link';
+import { throwIfLineLinkRefused } from '@common/utils/line-link';
 import { isRetryableTransactionConflict } from '@common/utils/postgres-conflict';
-import {
-  isSavingsGoalLinkDenied,
-  isSavingsGoalLinkOutsideHorizon,
-} from '@common/utils/savings-goal-link';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
-import type { Json } from '../../types/database.types';
-
-type TagRpcName =
-  | 'replace_transaction_tags'
-  | 'replace_budget_line_tags'
-  | 'replace_template_line_tags';
-
-type AtomicTaggedUpdateRpcName =
-  | 'update_transaction_with_tags'
-  | 'update_budget_line_with_tags'
-  | 'update_template_line_with_tags';
 
 interface ReplaceTagLinksParams {
-  rpcName: TagRpcName;
   entityId: string;
-  tagIds: string[];
   operation: string;
   entityType: string;
   userId: string;
@@ -33,10 +16,7 @@ interface ReplaceTagLinksParams {
 }
 
 interface AtomicTaggedUpdateParams {
-  rpcName: AtomicTaggedUpdateRpcName;
   entityId: string;
-  patch: Json;
-  tagIds: string[];
   operation: string;
   entityType: string;
   parentNotFoundMessage: string;
@@ -45,7 +25,7 @@ interface AtomicTaggedUpdateParams {
   duplicateErrorDef?: ErrorDefinition;
 }
 
-interface AtomicTaggedUpdateError {
+interface TagRpcError {
   code?: string;
   message?: string;
 }
@@ -60,37 +40,11 @@ type TagJunctionConfig =
       fkColumn: 'budget_line_id';
     };
 
-async function callReplaceTagLinks(
-  supabase: AuthenticatedSupabaseClient,
-  params: ReplaceTagLinksParams,
-) {
-  if (params.rpcName === 'replace_transaction_tags') {
-    return supabase.rpc('replace_transaction_tags', {
-      p_transaction_id: params.entityId,
-      p_tag_ids: params.tagIds,
-    });
-  }
-  if (params.rpcName === 'replace_budget_line_tags') {
-    return supabase.rpc('replace_budget_line_tags', {
-      p_budget_line_id: params.entityId,
-      p_tag_ids: params.tagIds,
-    });
-  }
-  if (params.rpcName === 'replace_template_line_tags') {
-    return supabase.rpc('replace_template_line_tags', {
-      p_template_line_id: params.entityId,
-      p_tag_ids: params.tagIds,
-    });
-  }
-  const unhandledRpcName: never = params.rpcName;
-  throw new Error(`Unhandled tag replacement RPC: ${unhandledRpcName}`);
-}
-
 export async function replaceTagLinks(
-  supabase: AuthenticatedSupabaseClient,
+  rpc: PromiseLike<{ error: TagRpcError | null }>,
   params: ReplaceTagLinksParams,
 ): Promise<void> {
-  const { error } = await callReplaceTagLinks(supabase, params);
+  const { error } = await rpc;
 
   if (!error) return;
 
@@ -118,40 +72,11 @@ export async function replaceTagLinks(
   );
 }
 
-async function callAtomicTaggedUpdate(
-  supabase: AuthenticatedSupabaseClient,
-  params: AtomicTaggedUpdateParams,
-): Promise<{ data: unknown; error: AtomicTaggedUpdateError | null }> {
-  if (params.rpcName === 'update_transaction_with_tags') {
-    return supabase.rpc('update_transaction_with_tags', {
-      p_transaction_id: params.entityId,
-      p_patch: params.patch,
-      p_tag_ids: params.tagIds,
-    });
-  }
-  if (params.rpcName === 'update_budget_line_with_tags') {
-    return supabase.rpc('update_budget_line_with_tags', {
-      p_budget_line_id: params.entityId,
-      p_patch: params.patch,
-      p_tag_ids: params.tagIds,
-    });
-  }
-  if (params.rpcName === 'update_template_line_with_tags') {
-    return supabase.rpc('update_template_line_with_tags', {
-      p_template_line_id: params.entityId,
-      p_patch: params.patch,
-      p_tag_ids: params.tagIds,
-    });
-  }
-  const unhandledRpcName: never = params.rpcName;
-  throw new Error(`Unhandled atomic tagged update RPC: ${unhandledRpcName}`);
-}
-
 function throwTaggedBusinessError(
   errorDef: ErrorDefinition,
   details: Record<string, unknown> | undefined,
   params: AtomicTaggedUpdateParams,
-  error: AtomicTaggedUpdateError | null,
+  error: TagRpcError | null,
 ): never {
   throw new BusinessException(
     errorDef,
@@ -168,7 +93,7 @@ function throwTaggedBusinessError(
 
 function throwAtomicTaggedUpdateError(
   params: AtomicTaggedUpdateParams,
-  error: AtomicTaggedUpdateError | null,
+  error: TagRpcError | null,
 ): never {
   const details = { id: params.entityId };
   const isParentNotFound =
@@ -191,30 +116,12 @@ function throwAtomicTaggedUpdateError(
   if (error.code === '23505' && params.duplicateErrorDef) {
     throwTaggedBusinessError(params.duplicateErrorDef, details, params, error);
   }
-  throwIfAssetLinkRefused(error, {
+  throwIfLineLinkRefused(error, {
     operation: params.operation,
     entityId: params.entityId,
     entityType: params.entityType,
     supabaseError: error,
   });
-  if (isSavingsGoalLinkDenied(error)) {
-    throwTaggedBusinessError(
-      ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
-      undefined,
-      params,
-      error,
-    );
-  }
-  // Same trigger, horizon branch. Only budget_line carries the deadline bound,
-  // so template-line callers simply never raise it.
-  if (isSavingsGoalLinkOutsideHorizon(error)) {
-    throwTaggedBusinessError(
-      ERROR_DEFINITIONS.SAVINGS_GOAL_LINE_OUTSIDE_HORIZON,
-      undefined,
-      params,
-      error,
-    );
-  }
   // The RPC locks its row before updating it, and the savings-goal revision
   // triggers then take the goal row — the opposite order from the goal RPCs,
   // which lock the goal first. The loser is rolled back whole, so it replays.
@@ -230,12 +137,12 @@ function throwAtomicTaggedUpdateError(
 }
 
 export async function updateTaggedEntity<Row>(
-  supabase: AuthenticatedSupabaseClient,
+  rpc: PromiseLike<{ data: Row | null; error: TagRpcError | null }>,
   params: AtomicTaggedUpdateParams,
 ): Promise<Row> {
-  const { data, error } = await callAtomicTaggedUpdate(supabase, params);
+  const { data, error } = await rpc;
 
-  if (!error && data) return data as Row;
+  if (!error && data) return data;
   throwAtomicTaggedUpdateError(params, error);
 }
 

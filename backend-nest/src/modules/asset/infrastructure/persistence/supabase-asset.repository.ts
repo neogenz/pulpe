@@ -11,7 +11,8 @@ import {
   type ErrorDefinition,
 } from '@common/constants/error-definitions';
 import { fetchAllPages } from '@common/utils/postgrest-pagination';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import {
   ENCRYPTION_PORT,
@@ -38,9 +39,9 @@ import type {
   MovementBudget,
   MovementLine,
 } from '../../domain/asset.entity';
-import type { Database } from '../../../../types/database.types';
+import type { Database, Tables } from '../../../../types/database.types';
 
-type AssetTransferRow = Database['public']['Tables']['asset_transfer']['Row'];
+type AssetTransferRow = Tables<'asset_transfer'>;
 type ListedMovement =
   Database['public']['Functions']['list_asset_movements_for']['Returns'][number];
 /** The generated type says every column is set; a row only fills those of its `movement`. */
@@ -57,7 +58,7 @@ export class SupabaseAssetRepository implements AssetRepositoryPort {
   constructor(
     private readonly supabaseProvider: AuthenticatedSupabaseProvider,
     @Inject(ENCRYPTION_PORT) private readonly encryption: EncryptionPort,
-    @InjectInfoLogger(SupabaseAssetRepository.name)
+    @InjectPinoLogger(SupabaseAssetRepository.name)
     private readonly logger: InfoLogger,
   ) {}
 

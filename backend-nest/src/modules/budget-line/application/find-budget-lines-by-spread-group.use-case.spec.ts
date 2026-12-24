@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { BusinessException } from '@common/exceptions/business.exception';
@@ -42,7 +43,7 @@ describe('FindBudgetLinesBySpreadGroupUseCase', () => {
         FindBudgetLinesBySpreadGroupUseCase,
         { provide: BUDGET_LINE_REPOSITORY, useValue: mockRepo },
         {
-          provide: `INFO_LOGGER:${FindBudgetLinesBySpreadGroupUseCase.name}`,
+          provide: getLoggerToken(FindBudgetLinesBySpreadGroupUseCase.name),
           useValue: {
             error: () => {},
             warn: () => {},

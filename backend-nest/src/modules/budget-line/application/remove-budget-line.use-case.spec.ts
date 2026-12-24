@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { Buffer } from 'node:buffer';
@@ -54,7 +55,7 @@ describe('RemoveBudgetLineUseCase', () => {
         { provide: CacheService, useValue: mockCache },
         { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudget },
         {
-          provide: `INFO_LOGGER:${RemoveBudgetLineUseCase.name}`,
+          provide: getLoggerToken(RemoveBudgetLineUseCase.name),
           useValue: {
             error: () => {},
             warn: () => {},

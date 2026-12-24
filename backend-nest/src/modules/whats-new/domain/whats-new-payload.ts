@@ -8,28 +8,9 @@ import {
   type WhatsNewReleaseEntry,
   type WhatsNewTranslatedLocale,
 } from './releases-data';
+import { SEMVER_PATTERN, compareSemver } from '@common/utils/semver-compare';
 
-const semverPattern = /^\d+\.\d+\.\d+$/;
 const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
-
-/**
- * Compares two 3-part `X.Y.Z` versions numerically, left-to-right.
- * Returns a negative number when `a < b`, zero when equal, positive when
- * `a > b`. Numeric (not lexicographic) so `0.9.0 < 0.10.0` holds.
- */
-export function compareSemver(a: string, b: string): number {
-  const partsA = a.split('.').map(Number);
-  const partsB = b.split('.').map(Number);
-
-  for (let i = 0; i < 3; i++) {
-    const diff = (partsA[i] ?? 0) - (partsB[i] ?? 0);
-    if (diff !== 0) {
-      return diff;
-    }
-  }
-
-  return 0;
-}
 
 export type WhatsNewPlatform = 'android' | 'ios';
 
@@ -59,7 +40,7 @@ export function isUserFacing(
 }
 
 function hasValidReleaseMetadata(clientVersion: string, date: string): boolean {
-  if (!semverPattern.test(clientVersion) || !isoDatePattern.test(date)) {
+  if (!SEMVER_PATTERN.test(clientVersion) || !isoDatePattern.test(date)) {
     return false;
   }
 

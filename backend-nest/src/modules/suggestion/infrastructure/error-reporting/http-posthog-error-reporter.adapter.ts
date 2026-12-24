@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type {
   ErrorReportContext,
   ErrorReporterPort,
@@ -26,7 +27,7 @@ export class HttpPostHogErrorReporterAdapter implements ErrorReporterPort {
   readonly #config: { projectToken: string; captureUrl: string } | null;
 
   constructor(
-    @InjectInfoLogger(HttpPostHogErrorReporterAdapter.name)
+    @InjectPinoLogger(HttpPostHogErrorReporterAdapter.name)
     private readonly logger: InfoLogger,
     configService: ConfigService,
   ) {

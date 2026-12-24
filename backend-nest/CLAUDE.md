@@ -17,7 +17,7 @@ bun run generate-types:local   # Generate types from local Supabase
 
 ## Testing
 
-- Mock Supabase client: `createMockSupabaseClient()` in `src/test/test-mocks.ts`
+- Shared mocks in `src/test/test-mocks.ts` (its Supabase client only mocks `auth.getUser`, for guard specs)
 - Swagger docs: `http://localhost:3000/docs`
 
 ## Tables

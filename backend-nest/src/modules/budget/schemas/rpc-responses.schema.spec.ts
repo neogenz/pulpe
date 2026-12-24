@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'bun:test';
-import { validateGenerateBudgetsResponse } from './rpc-responses.schema';
+import { generateBudgetsFromTemplateResponseSchema } from './rpc-responses.schema';
 
 const budgetId = '11111111-1111-4111-8111-111111111111';
 
-describe('validateGenerateBudgetsResponse', () => {
+describe('generateBudgetsFromTemplateResponseSchema', () => {
   it('accepts the exact atomic generation result', () => {
     expect(
-      validateGenerateBudgetsResponse({
+      generateBudgetsFromTemplateResponseSchema.parse({
         created_budget_ids: [budgetId],
         skipped_months: [{ month: 2, year: 2026 }],
       }),
@@ -22,6 +22,8 @@ describe('validateGenerateBudgetsResponse', () => {
     { created_budget_ids: [], skipped_months: [{ month: 13, year: 2026 }] },
     { created_budget_ids: [], skipped_months: [], extra: true },
   ])('rejects incomplete or malformed results', (result) => {
-    expect(() => validateGenerateBudgetsResponse(result)).toThrow();
+    expect(() =>
+      generateBudgetsFromTemplateResponseSchema.parse(result),
+    ).toThrow();
   });
 });

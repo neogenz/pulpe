@@ -19,7 +19,7 @@ Constructor parameters are dependencies only (ports, common services, logger). `
 export class CreateBudgetLineUseCase {
   constructor(
     @Inject(BUDGET_LINE_REPOSITORY) private readonly repo: BudgetLineRepositoryPort,
-    @InjectInfoLogger(CreateBudgetLineUseCase.name) private readonly logger: InfoLogger,
+    @InjectPinoLogger(CreateBudgetLineUseCase.name) private readonly logger: InfoLogger,
   ) {}
 
   async execute(dto: BudgetLineCreate, user: AuthenticatedUser): Promise<BudgetLine> {

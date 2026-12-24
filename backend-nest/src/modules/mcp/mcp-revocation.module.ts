@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { createInfoLoggerProvider } from '@common/logger';
 import { RevokeConnectionUseCase } from './application/revoke-connection.use-case';
 import { SupabaseMcpConnectionRepository } from './infrastructure/persistence/supabase-mcp-connection.repository';
 import { SupabaseOAuthAuthorizationAdapter } from './infrastructure/oauth/supabase-oauth-authorization.adapter';
@@ -35,7 +34,6 @@ import {
       provide: REVOKE_AGENT_CONNECTIONS_PORT,
       useExisting: RevokeConnectionUseCase,
     },
-    createInfoLoggerProvider(RevokeConnectionUseCase.name),
   ],
   exports: [
     SupabaseMcpOAuthRepository,

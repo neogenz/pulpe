@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
@@ -17,7 +18,7 @@ export class RecoverWithRecoveryKeyUseCase {
     private readonly cacheService: CacheService,
     @Inject(REVOKE_AGENT_CONNECTIONS_PORT)
     private readonly agentConnections: RevokeAgentConnectionsPort,
-    @InjectInfoLogger(RecoverWithRecoveryKeyUseCase.name)
+    @InjectPinoLogger(RecoverWithRecoveryKeyUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

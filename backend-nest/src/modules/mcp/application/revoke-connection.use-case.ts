@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import {
@@ -25,7 +26,7 @@ export class RevokeConnectionUseCase implements RevokeAgentConnectionsPort {
     private readonly connections: McpConnectionRepositoryPort,
     @Inject(OAUTH_AUTHORIZATION_PORT)
     private readonly authorizations: OAuthAuthorizationPort,
-    @InjectInfoLogger(RevokeConnectionUseCase.name)
+    @InjectPinoLogger(RevokeConnectionUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

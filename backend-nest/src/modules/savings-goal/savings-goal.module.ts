@@ -5,7 +5,6 @@ import { BudgetModule } from '@modules/budget/budget.module';
 import { BudgetLineModule } from '@modules/budget-line/budget-line.module';
 import { BudgetTemplateModule } from '@modules/budget-template/budget-template.module';
 import { UserModule } from '@modules/user/user.module';
-import { createInfoLoggerProvider } from '@common/logger';
 import { SavingsGoalController } from './infrastructure/http/savings-goal.controller';
 import { SupabaseSavingsGoalRepository } from './infrastructure/persistence/supabase-savings-goal.repository';
 import { SavingsGoalMapper } from './infrastructure/mappers/savings-goal.mapper';
@@ -71,16 +70,6 @@ import { SavingsGoalWithdrawalPolicyService } from './application/savings-goal-w
       useExisting: SavingsGoalWithdrawalPolicyService,
     },
     SavingsGoalMapper,
-    createInfoLoggerProvider(FindAllSavingsGoalsUseCase.name),
-    createInfoLoggerProvider(FindSavingsGoalUseCase.name),
-    createInfoLoggerProvider(CreateSavingsGoalUseCase.name),
-    createInfoLoggerProvider(UpdateSavingsGoalUseCase.name),
-    createInfoLoggerProvider(RemoveSavingsGoalUseCase.name),
-    createInfoLoggerProvider(GetSavingsGoalProgressUseCase.name),
-    createInfoLoggerProvider(GetSavingsGoalContributionsUseCase.name),
-    createInfoLoggerProvider(ApplySavingsGoalPlanUseCase.name),
-    createInfoLoggerProvider(ApplySavingsGoalGenerationStopUseCase.name),
-    createInfoLoggerProvider(GetSavingsGoalDeletionImpactUseCase.name),
   ],
   // La règle de solde des retraits reste la propriété de l'objectif ; le
   // module transaction l'appelle par ce seul port (PUL-329).

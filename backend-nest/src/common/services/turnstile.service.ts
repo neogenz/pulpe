@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { isProductionLike } from '@config/environment';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { sanitizeLogTechnicalValue } from '@common/utils/log-anonymization';
 
 interface TurnstileVerifyResponse {
@@ -23,7 +24,7 @@ export class TurnstileService {
   private readonly skipVerification: boolean;
 
   constructor(
-    @InjectInfoLogger(TurnstileService.name)
+    @InjectPinoLogger(TurnstileService.name)
     private readonly logger: InfoLogger,
     private readonly configService: ConfigService,
   ) {
@@ -70,11 +71,6 @@ export class TurnstileService {
         'Empty Turnstile token accepted (rate-limited endpoint)',
       );
       return true;
-    }
-
-    if (!this.secretKey) {
-      this.logger.warn({}, 'TURNSTILE_SECRET_KEY not configured');
-      return false;
     }
 
     return this.verifyWithCloudflare(token, ip);

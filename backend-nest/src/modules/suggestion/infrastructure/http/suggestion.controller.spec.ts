@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import {
   afterAll,
   beforeAll,
@@ -86,12 +87,12 @@ async function createApp(
       { provide: ERROR_REPORTER, useValue: new FakeErrorReporter() },
       { provide: CLOCK, useValue: now },
       {
-        provide: `INFO_LOGGER:${SubmitSuggestionUseCase.name}`,
+        provide: getLoggerToken(SubmitSuggestionUseCase.name),
         useValue: createMockPinoLogger(),
       },
       { provide: SupabaseService, useValue: supabaseServiceStub },
       {
-        provide: `INFO_LOGGER:${AuthGuard.name}`,
+        provide: getLoggerToken(AuthGuard.name),
         useValue: createMockPinoLogger(),
       },
       { provide: ClsService, useValue: { set: () => {} } },

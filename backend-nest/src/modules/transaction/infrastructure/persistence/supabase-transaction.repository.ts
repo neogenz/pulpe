@@ -18,7 +18,8 @@ import {
   replaceTagLinks as replaceTagLinksWithRpc,
   updateTaggedEntity,
 } from '@common/utils/tag-links.util';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type {
   TransactionRepositoryPort,
   TransactionSearchCriteria,
@@ -82,7 +83,7 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
   constructor(
     private readonly supabaseProvider: AuthenticatedSupabaseProvider,
     @Inject(ENCRYPTION_PORT) private readonly encryption: EncryptionPort,
-    @InjectInfoLogger(SupabaseTransactionRepository.name)
+    @InjectPinoLogger(SupabaseTransactionRepository.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -183,60 +184,6 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
     return data !== null;
   }
 
-  async findByBudgetId(budgetId: string): Promise<Transaction[]> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
-      .from('transaction')
-      .select(TRANSACTION_WITH_TAGS_SELECT)
-      .eq('budget_id', budgetId)
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'listTransactionsByBudget',
-          entityId: budgetId,
-          entityType: 'budget',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
-    }
-
-    if (!data?.length) return [];
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return data.map((row) => this.toEntity(row, dek));
-  }
-
-  async findByBudgetLineId(budgetLineId: string): Promise<Transaction[]> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
-      .from('transaction')
-      .select(TRANSACTION_WITH_TAGS_SELECT)
-      .eq('budget_line_id', budgetLineId)
-      .order('transaction_date', { ascending: false });
-
-    if (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED,
-        undefined,
-        {
-          operation: 'listTransactionsByBudgetLine',
-          entityId: budgetLineId,
-          entityType: 'budget_line',
-          supabaseError: error,
-        },
-        { cause: error },
-      );
-    }
-
-    if (!data?.length) return [];
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return data.map((row) => this.toEntity(row, dek));
-  }
-
   async insert(input: TransactionCreateInput): Promise<Transaction> {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
@@ -315,17 +262,21 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
     const updateRow = await this.toUpdateRow(patch, user);
 
     if (patch.tagIds !== undefined) {
-      const row = await updateTaggedEntity<TransactionRow>(supabase, {
-        rpcName: 'update_transaction_with_tags',
-        entityId: id,
-        patch: updateRow,
-        tagIds: patch.tagIds,
-        operation: 'updateTransaction',
-        entityType: 'transaction',
-        parentNotFoundMessage: 'Transaction not found',
-        notFoundErrorDef: ERROR_DEFINITIONS.TRANSACTION_NOT_FOUND,
-        fallbackErrorDef: ERROR_DEFINITIONS.TRANSACTION_UPDATE_FAILED,
-      });
+      const row = await updateTaggedEntity(
+        supabase.rpc('update_transaction_with_tags', {
+          p_transaction_id: id,
+          p_patch: updateRow,
+          p_tag_ids: patch.tagIds,
+        }),
+        {
+          entityId: id,
+          operation: 'updateTransaction',
+          entityType: 'transaction',
+          parentNotFoundMessage: 'Transaction not found',
+          notFoundErrorDef: ERROR_DEFINITIONS.TRANSACTION_NOT_FOUND,
+          fallbackErrorDef: ERROR_DEFINITIONS.TRANSACTION_UPDATE_FAILED,
+        },
+      );
       const dek = await this.encryption.getDekFor(user);
       return { ...this.toEntity(row, dek), tagIds: patch.tagIds };
     }
@@ -380,10 +331,12 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
     tagIds: string[],
     operation: string,
   ): Promise<void> {
-    await replaceTagLinksWithRpc(this.supabaseProvider.client, {
-      rpcName: 'replace_transaction_tags',
+    const rpc = this.supabaseProvider.client.rpc('replace_transaction_tags', {
+      p_transaction_id: transactionId,
+      p_tag_ids: tagIds,
+    });
+    await replaceTagLinksWithRpc(rpc, {
       entityId: transactionId,
-      tagIds,
       operation,
       entityType: 'transaction_tag',
       userId: this.supabaseProvider.user.id,
@@ -805,28 +758,6 @@ export class SupabaseTransactionRepository implements TransactionRepositoryPort 
       sourceSavingsGoalId: data.source_savings_goal_id,
       sourceSavingsGoalName: data.source_savings_goal_name,
     };
-  }
-
-  async assertBudgetLineExists(budgetLineId: string): Promise<void> {
-    const supabase = this.supabaseProvider.client;
-    const { data, error } = await supabase
-      .from('budget_line')
-      .select('id')
-      .eq('id', budgetLineId)
-      .single();
-
-    if (error || !data) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.BUDGET_LINE_NOT_FOUND,
-        { id: budgetLineId },
-        {
-          operation: 'assertBudgetLineExists',
-          entityId: budgetLineId,
-          entityType: 'budget_line',
-          supabaseError: error,
-        },
-      );
-    }
   }
 
   async fetchBudgetIdsByYears(

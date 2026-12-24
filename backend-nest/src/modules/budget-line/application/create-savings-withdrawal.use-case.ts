@@ -1,10 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { type BudgetLineSavingsWithdrawalCreate } from 'pulpe-shared';
+import {
+  type BudgetLineSavingsWithdrawalCreate,
+  type BudgetPeriod,
+} from 'pulpe-shared';
 import { CacheService } from '@modules/cache/cache.service';
 import {
   BUDGET_RECALCULATION_PORT,
@@ -17,7 +21,6 @@ import {
 } from '@modules/budget/domain/ports/budget-provisioning.port';
 import {
   BUDGET_PERIOD_LOOKUP_PORT,
-  type BudgetPeriod,
   type BudgetPeriodLookupPort,
 } from '@modules/budget/domain/ports/budget-period-lookup.port';
 import {
@@ -73,7 +76,7 @@ export class CreateSavingsWithdrawalUseCase {
     @Inject(BUDGET_RECALCULATION_PORT)
     private readonly budgetRecalculation: BudgetRecalculationPort,
     private readonly cacheService: CacheService,
-    @InjectInfoLogger(CreateSavingsWithdrawalUseCase.name)
+    @InjectPinoLogger(CreateSavingsWithdrawalUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

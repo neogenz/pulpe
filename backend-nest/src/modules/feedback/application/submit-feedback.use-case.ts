@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { FeedbackCreate } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import {
   FEEDBACK_REPOSITORY,
   type FeedbackRepositoryPort,
@@ -12,7 +13,7 @@ export class SubmitFeedbackUseCase {
   constructor(
     @Inject(FEEDBACK_REPOSITORY)
     private readonly repository: FeedbackRepositoryPort,
-    @InjectInfoLogger(SubmitFeedbackUseCase.name)
+    @InjectPinoLogger(SubmitFeedbackUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

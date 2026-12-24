@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { EncryptionModule } from '@modules/encryption/encryption.module';
-import { createInfoLoggerProvider } from '@common/logger';
 import { BudgetController } from './infrastructure/http/budget.controller';
 import { SupabaseBudgetRepository } from './infrastructure/persistence/supabase-budget.repository';
 import { BudgetMapper } from './infrastructure/mappers/budget.mapper';
@@ -20,7 +19,6 @@ import { GenerateBudgetsUseCase } from './application/generate-budgets.use-case'
 import { FindBudgetUseCase } from './application/find-budget.use-case';
 import { FindBudgetWithDetailsUseCase } from './application/find-budget-with-details.use-case';
 import { ListEarlierSeparatedMovementsUseCase } from './application/list-earlier-separated-movements.use-case';
-import { UpdateBudgetUseCase } from './application/update-budget.use-case';
 import { RemoveBudgetUseCase } from './application/remove-budget.use-case';
 import { GetBudgetDeletionImpactUseCase } from './application/get-budget-deletion-impact.use-case';
 import { RecalculateBudgetBalancesUseCase } from './application/recalculate-budget-balances.use-case';
@@ -46,7 +44,6 @@ import { WriteBudgetsInProcessUseCase } from './application/write-budgets-in-pro
     FindBudgetUseCase,
     FindBudgetWithDetailsUseCase,
     ListEarlierSeparatedMovementsUseCase,
-    UpdateBudgetUseCase,
     RemoveBudgetUseCase,
     GetBudgetDeletionImpactUseCase,
     RecalculateBudgetBalancesUseCase,
@@ -83,21 +80,6 @@ import { WriteBudgetsInProcessUseCase } from './application/write-budgets-in-pro
     { provide: BUDGET_MONTH_READ_PORT, useExisting: ReadBudgetMonthUseCase },
     { provide: BUDGET_WRITE_PORT, useExisting: WriteBudgetsInProcessUseCase },
     BudgetMapper,
-    createInfoLoggerProvider(BudgetController.name),
-    createInfoLoggerProvider(HasBudgetsUseCase.name),
-    createInfoLoggerProvider(FindAllBudgetsUseCase.name),
-    createInfoLoggerProvider(FindAllSparseBudgetsUseCase.name),
-    createInfoLoggerProvider(ExportAllBudgetsUseCase.name),
-    createInfoLoggerProvider(CreateBudgetUseCase.name),
-    createInfoLoggerProvider(GenerateBudgetsUseCase.name),
-    createInfoLoggerProvider(FindBudgetUseCase.name),
-    createInfoLoggerProvider(FindBudgetWithDetailsUseCase.name),
-    createInfoLoggerProvider(ListEarlierSeparatedMovementsUseCase.name),
-    createInfoLoggerProvider(UpdateBudgetUseCase.name),
-    createInfoLoggerProvider(RemoveBudgetUseCase.name),
-    createInfoLoggerProvider(RecalculateBudgetBalancesUseCase.name),
-    createInfoLoggerProvider(EnsureBudgetsForPeriodsUseCase.name),
-    createInfoLoggerProvider(SupabaseBudgetRepository.name),
   ],
   exports: [
     BUDGET_RECALCULATION_PORT,

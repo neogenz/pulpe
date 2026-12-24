@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { CreateTemplateLineUseCase } from './create-template-line.use-case';
@@ -92,7 +93,7 @@ describe('CreateTemplateLineUseCase', () => {
         { provide: BUDGET_TEMPLATE_REPOSITORY, useValue: mockRepo },
         { provide: CurrencyService, useValue: mockCurrency },
         {
-          provide: `INFO_LOGGER:${CreateTemplateLineUseCase.name}`,
+          provide: getLoggerToken(CreateTemplateLineUseCase.name),
           useValue: {
             info: () => {},
             debug: () => {},

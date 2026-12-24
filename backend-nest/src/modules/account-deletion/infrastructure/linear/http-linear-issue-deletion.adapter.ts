@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type {
   LinearIssueDeletionPort,
   LinearIssueDeletionResult,
@@ -36,7 +37,7 @@ export class HttpLinearIssueDeletionAdapter implements LinearIssueDeletionPort {
   readonly #apiKey: string | undefined;
 
   constructor(
-    @InjectInfoLogger(HttpLinearIssueDeletionAdapter.name)
+    @InjectPinoLogger(HttpLinearIssueDeletionAdapter.name)
     private readonly logger: InfoLogger,
     configService: ConfigService,
   ) {

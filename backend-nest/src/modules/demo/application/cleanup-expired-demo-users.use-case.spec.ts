@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, mock } from 'bun:test';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { DEMO_CREDENTIALS_PORT } from '../domain/ports/demo-credentials.port';
@@ -30,7 +31,7 @@ describe('CleanupExpiredDemoUsersUseCase', () => {
         CleanupExpiredDemoUsersUseCase,
         { provide: DEMO_CREDENTIALS_PORT, useValue: mockCreds },
         {
-          provide: `INFO_LOGGER:${CleanupExpiredDemoUsersUseCase.name}`,
+          provide: getLoggerToken(CleanupExpiredDemoUsersUseCase.name),
           useValue: { info: mock(() => {}), warn: mock(() => {}) },
         },
       ],

@@ -1,7 +1,7 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, afterEach, jest } from 'bun:test';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { INFO_LOGGER_TOKEN } from '@common/logger/info-logger.provider';
 import { CurrencyService } from './currency.service';
 
 const TTL_MS = 24 * 60 * 60 * 1000;
@@ -31,7 +31,7 @@ describe('CurrencyService', () => {
       providers: [
         CurrencyService,
         {
-          provide: `${INFO_LOGGER_TOKEN}:${CurrencyService.name}`,
+          provide: getLoggerToken(CurrencyService.name),
           useValue: {
             info: jest.fn(),
             warn: jest.fn(),

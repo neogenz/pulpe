@@ -53,7 +53,7 @@ const MONTH = {
 function setup() {
   const budgets = {
     readMonth: async () => MONTH,
-    readBudget: async () => null,
+    budgetExists: async () => false,
     listMonths: async () => [],
   } satisfies BudgetMonthReadPort;
   const list = mock(

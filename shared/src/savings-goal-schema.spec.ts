@@ -653,63 +653,35 @@ describe('PUL-12 — savingsGoalPlanApplySchema final contract', () => {
 });
 
 describe('PUL-12 — template line schemas carry savingsGoalId', () => {
-  test('templateLineCreateSchema accepts a uuid savingsGoalId', () => {
-    const result = templateLineCreateSchema.safeParse({
-      templateId: UUID,
-      savingsGoalId: UUID,
-      name: 'Épargne maison',
-      amount: 500,
-      kind: 'saving',
-      recurrence: 'fixed',
-      description: '',
-    });
-    expect(result.success).toBe(true);
-  });
+  const line = {
+    name: 'Épargne',
+    amount: 200,
+    kind: 'saving',
+    recurrence: 'fixed',
+    description: '',
+  };
 
-  test('templateLineCreateSchema accepts a null savingsGoalId', () => {
-    const result = templateLineCreateSchema.safeParse({
-      templateId: UUID,
+  // `null` is how a client unlinks a line from its goal.
+  test.each([
+    [
+      'templateLineCreateSchema',
+      templateLineCreateSchema,
+      { templateId: UUID, ...line },
+    ],
+    [
+      'templateLineCreateWithoutTemplateIdSchema',
+      templateLineCreateWithoutTemplateIdSchema,
+      line,
+    ],
+    ['templateLineUpdateSchema', templateLineUpdateSchema, {}],
+  ])('%s keeps a uuid, null or no savingsGoalId', (_name, schema, base) => {
+    expect(schema.parse({ ...base, savingsGoalId: UUID })).toMatchObject({
+      savingsGoalId: UUID,
+    });
+    expect(schema.parse({ ...base, savingsGoalId: null })).toMatchObject({
       savingsGoalId: null,
-      name: 'Loyer',
-      amount: 1500,
-      kind: 'expense',
-      recurrence: 'fixed',
-      description: '',
     });
-    expect(result.success).toBe(true);
-  });
-
-  test('templateLineCreateSchema omitting savingsGoalId is valid', () => {
-    const result = templateLineCreateSchema.safeParse({
-      templateId: UUID,
-      name: 'Salaire',
-      amount: 5000,
-      kind: 'income',
-      recurrence: 'fixed',
-      description: '',
-    });
-    expect(result.success).toBe(true);
-  });
-
-  test('templateLineCreateWithoutTemplateIdSchema accepts savingsGoalId', () => {
-    const result = templateLineCreateWithoutTemplateIdSchema.safeParse({
-      savingsGoalId: UUID,
-      name: 'Épargne',
-      amount: 200,
-      kind: 'saving',
-      recurrence: 'fixed',
-      description: '',
-    });
-    expect(result.success).toBe(true);
-  });
-
-  test('templateLineUpdateSchema accepts savingsGoalId (incl. null to untag)', () => {
-    expect(
-      templateLineUpdateSchema.safeParse({ savingsGoalId: UUID }).success,
-    ).toBe(true);
-    expect(
-      templateLineUpdateSchema.safeParse({ savingsGoalId: null }).success,
-    ).toBe(true);
+    expect(schema.safeParse(base).success).toBe(true);
   });
 
   test('templateLineSchema (read) includes savingsGoalId', () => {

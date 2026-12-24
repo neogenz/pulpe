@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, mock } from 'bun:test';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { SupabaseService } from '@modules/supabase/supabase.service';
@@ -24,7 +25,7 @@ describe('SupabaseAccountDeletionRepository', () => {
           },
         },
         {
-          provide: `INFO_LOGGER:${SupabaseAccountDeletionRepository.name}`,
+          provide: getLoggerToken(SupabaseAccountDeletionRepository.name),
           useValue: mockLogger,
         },
       ],

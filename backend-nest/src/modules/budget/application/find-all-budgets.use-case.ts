@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { type ListBudgetsQuery, PAY_DAY_MIN } from 'pulpe-shared';
+import { BudgetFormulas, type ListBudgetsQuery } from 'pulpe-shared';
 import { CacheService } from '@modules/cache/cache.service';
 import {
   BUDGET_REPOSITORY,
@@ -9,10 +10,7 @@ import {
   type BudgetRepositoryPort,
 } from '../domain/ports/budget-repository.port';
 import { FindAllSparseBudgetsUseCase } from './find-all-sparse-budgets.use-case';
-import {
-  calculateEndingBalanceFromMetrics,
-  calculateRolloverFromBudgets,
-} from '../domain/budget.formulas';
+import { calculateEndingBalanceFromMetrics } from '../domain/budget.formulas';
 import type {
   Budget,
   BudgetWithRemaining,
@@ -37,7 +35,7 @@ export class FindAllBudgetsUseCase {
     private readonly repo: BudgetRepositoryPort,
     private readonly cacheService: CacheService,
     private readonly findAllSparseUseCase: FindAllSparseBudgetsUseCase,
-    @InjectInfoLogger(FindAllBudgetsUseCase.name)
+    @InjectPinoLogger(FindAllBudgetsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -90,7 +88,6 @@ export class FindAllBudgetsUseCase {
     budgets: Budget[],
     rolloverInputs: RolloverInput[],
   ): Promise<BudgetWithRemaining[]> {
-    const payDayOfMonth = user.payDayOfMonth ?? PAY_DAY_MIN;
     const dataByBudget = await this.repo
       .fetchBudgetsDataForRecalc(budgets.map((b) => b.id))
       .catch((error: unknown) => {
@@ -106,10 +103,9 @@ export class FindAllBudgetsUseCase {
       });
 
     return budgets.map((budget) => {
-      const { rollover } = calculateRolloverFromBudgets(
+      const { rollover } = BudgetFormulas.calculateRollover(
         rolloverInputs,
         budget.id,
-        payDayOfMonth,
       );
       const balance = dataByBudget
         ? this.#currentBalance(budget, dataByBudget.get(budget.id))

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
@@ -14,7 +15,7 @@ import {
   USER_REPOSITORY,
   type UserRepositoryPort,
 } from '@modules/user/domain/ports/user-repository.port';
-import { type BudgetLineSpreadCreate } from 'pulpe-shared';
+import { type BudgetLineSpreadCreate, type BudgetPeriod } from 'pulpe-shared';
 import { CacheService } from '@modules/cache/cache.service';
 import {
   BUDGET_RECALCULATION_PORT,
@@ -24,7 +25,6 @@ import {
   BUDGET_PROVISIONING_PORT,
   type BudgetProvisioningPort,
   type EnsureBudgetsResult,
-  type SpreadPeriod,
 } from '@modules/budget/domain/ports/budget-provisioning.port';
 import {
   BUDGET_TEMPLATE_REPOSITORY,
@@ -95,7 +95,7 @@ export class CreateBudgetLineSpreadUseCase implements BudgetLineSpreadPort {
     private readonly cacheService: CacheService,
     @Inject(USER_REPOSITORY)
     private readonly userRepo: UserRepositoryPort,
-    @InjectInfoLogger(CreateBudgetLineSpreadUseCase.name)
+    @InjectPinoLogger(CreateBudgetLineSpreadUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
@@ -435,9 +435,9 @@ export class CreateBudgetLineSpreadUseCase implements BudgetLineSpreadPort {
 
   private dedupePeriods(
     tranches: SpreadFanOutInput['tranches'],
-  ): SpreadPeriod[] {
+  ): BudgetPeriod[] {
     const seen = new Set<string>();
-    const periods: SpreadPeriod[] = [];
+    const periods: BudgetPeriod[] = [];
     for (const tranche of tranches) {
       const key = `${tranche.month}/${tranche.year}`;
       if (seen.has(key)) continue;

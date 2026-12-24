@@ -4,7 +4,7 @@ import {
   ENCRYPTION_PORT,
   type EncryptionPort,
 } from '@modules/encryption/encryption.tokens';
-import type { AccessMode } from '../domain/access-mode';
+import type { McpAccessMode } from 'pulpe-shared';
 import {
   OAUTH_AUTHORIZATION_PORT,
   type OAuthAuthorizationPort,
@@ -12,7 +12,7 @@ import {
 
 export interface ApproveConnectionInput {
   readonly authorizationId: string;
-  readonly mode: AccessMode;
+  readonly mode: McpAccessMode;
   readonly user: {
     readonly id: string;
     readonly accessToken: string;
@@ -39,10 +39,8 @@ export class ApproveConnectionUseCase {
     mode,
     user,
   }: ApproveConnectionInput): Promise<string> {
-    const { clientId, clientName } = await this.authorizations.getDetails(
-      authorizationId,
-      user.accessToken,
-    );
+    const { clientId, clientName } =
+      await this.authorizations.getDetails(authorizationId);
     return this.authorizations.approve(authorizationId, user.accessToken, {
       userId: user.id,
       clientId,

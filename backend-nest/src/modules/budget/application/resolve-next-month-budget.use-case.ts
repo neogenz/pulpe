@@ -3,10 +3,8 @@ import {
   BUDGET_REPOSITORY,
   type BudgetRepositoryPort,
 } from '../domain/ports/budget-repository.port';
-import type {
-  BudgetPeriod,
-  BudgetPeriodLookupPort,
-} from '../domain/ports/budget-period-lookup.port';
+import type { BudgetPeriod } from 'pulpe-shared';
+import type { BudgetPeriodLookupPort } from '../domain/ports/budget-period-lookup.port';
 
 const DECEMBER = 12;
 

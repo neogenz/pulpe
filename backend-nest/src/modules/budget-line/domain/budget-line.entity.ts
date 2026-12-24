@@ -1,12 +1,15 @@
 import type { SupportedCurrency } from 'pulpe-shared';
-import type { Database } from '../../../types/database.types';
+import type {
+  Database,
+  Tables,
+  TablesInsert,
+  TablesUpdate,
+} from '../../../types/database.types';
 
-export type BudgetLineRow = Database['public']['Tables']['budget_line']['Row'];
-export type BudgetLineInsert =
-  Database['public']['Tables']['budget_line']['Insert'];
-export type BudgetLineUpdate =
-  Database['public']['Tables']['budget_line']['Update'];
-export type TransactionRow = Database['public']['Tables']['transaction']['Row'];
+export type BudgetLineRow = Tables<'budget_line'>;
+export type BudgetLineInsert = TablesInsert<'budget_line'>;
+export type BudgetLineUpdate = TablesUpdate<'budget_line'>;
+export type TransactionRow = Tables<'transaction'>;
 
 type TransactionKind = Database['public']['Enums']['transaction_kind'];
 type TransactionRecurrence =

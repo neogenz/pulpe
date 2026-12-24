@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
   periodFromIndex,
@@ -22,7 +23,7 @@ export class GetTagHistoryUseCase {
   constructor(
     @Inject(TAG_REPOSITORY)
     private readonly repo: TagRepositoryPort,
-    @InjectInfoLogger(GetTagHistoryUseCase.name)
+    @InjectPinoLogger(GetTagHistoryUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

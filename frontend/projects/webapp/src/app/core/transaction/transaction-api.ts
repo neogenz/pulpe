@@ -5,7 +5,6 @@ import {
   type TransactionCreate,
   type TransactionCreateResponse,
   type TransactionFindOneResponse,
-  type TransactionListResponse,
   type TransactionPostponeResponse,
   type TransactionSearchQuery,
   type TransactionSearchResponse,
@@ -13,7 +12,6 @@ import {
   type TransactionUpdateResponse,
   transactionCreateSchema,
   transactionExistsResponseSchema,
-  transactionListResponseSchema,
   transactionPostponeResponseSchema,
   transactionResponseSchema,
   transactionSearchResponseSchema,
@@ -27,13 +25,6 @@ import { PostHogService } from '@core/analytics/posthog';
 export class TransactionApi {
   readonly #api = inject(ApiClient);
   readonly #postHog = inject(PostHogService);
-
-  findByBudget$(budgetId: string): Observable<TransactionListResponse> {
-    return this.#api.get$(
-      `/transactions/budget/${budgetId}`,
-      transactionListResponseSchema,
-    );
-  }
 
   create$(
     transaction: TransactionCreate,

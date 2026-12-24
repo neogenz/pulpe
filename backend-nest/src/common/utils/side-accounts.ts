@@ -9,7 +9,7 @@ import {
 } from 'pulpe-shared';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
-import type { SupabaseClient } from '../../types/supabase-helpers';
+import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 
 /** A side account with the name its section is titled with. */
 export type NamedSideAccount = SideAccount & { name: string };
@@ -20,7 +20,7 @@ export type NamedSideAccount = SideAccount & { name: string };
  * read which movements are on the budget side.
  */
 export async function fetchSideAccounts(
-  client: SupabaseClient,
+  client: AuthenticatedSupabaseClient,
   userId: string,
 ): Promise<NamedSideAccount[]> {
   const { data, error } = await client

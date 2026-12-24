@@ -13,7 +13,6 @@ import {
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
-  ApiParam,
   ApiNotFoundResponse,
   ApiUnauthorizedResponse,
   ApiInternalServerErrorResponse,
@@ -65,11 +64,6 @@ export class AllocationBudgetLineController {
   @ApiOperation({
     summary: "Liste les occurrences d'une dépense lissée sur tous ses mois",
   })
-  @ApiParam({
-    name: 'spreadGroupId',
-    description: 'Identifiant du groupe de lissage',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
   @ApiResponse({
     status: 200,
     description: 'Occurrences de la dépense lissée récupérées avec succès',
@@ -96,11 +90,6 @@ export class AllocationBudgetLineController {
   @Post(':id/check-transactions')
   @ApiOperation({
     summary: 'Check all unchecked transactions for a budget line',
-  })
-  @ApiParam({
-    name: 'id',
-    description: 'Identifiant unique de la ligne budgétaire',
-    example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @ApiResponse({
     status: 200,

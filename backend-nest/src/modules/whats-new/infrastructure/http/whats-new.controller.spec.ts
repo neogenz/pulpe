@@ -1,3 +1,4 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { type INestApplication, VersioningType } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -36,7 +37,7 @@ beforeAll(async () => {
       { provide: SupabaseService, useValue: supabaseServiceStub },
       { provide: Reflector, useValue: { getAllAndOverride: () => false } },
       {
-        provide: `INFO_LOGGER:${AuthGuard.name}`,
+        provide: getLoggerToken(AuthGuard.name),
         useValue: createMockPinoLogger(),
       },
       { provide: ClsService, useValue: { set: () => {} } },

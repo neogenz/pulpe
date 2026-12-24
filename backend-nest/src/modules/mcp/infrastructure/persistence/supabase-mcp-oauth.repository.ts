@@ -16,7 +16,7 @@ import type { AuthorizationParams } from '@modelcontextprotocol/sdk/server/auth/
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { SupabaseService } from '@modules/supabase/supabase.service';
-import type { TableRows } from '@/types/supabase-helpers';
+import type { Tables } from '@/types/database.types';
 import type { NewMcpConnection } from '../../domain/mcp-connection.entity';
 
 const privateSessionSchema = z.object({
@@ -38,7 +38,7 @@ const refreshClaimSchema = z.object({
 });
 export type McpOAuthGrant = z.infer<typeof grantSchema>;
 type Session = z.infer<typeof privateSessionSchema>;
-type Authorization = TableRows<'mcp_oauth_authorization'>;
+type Authorization = Tables<'mcp_oauth_authorization'>;
 type TokenPair = { accessHash: string; refreshHash: string; expiresAt: string };
 
 export const hashMcpCredential = (value: string): string =>
@@ -335,7 +335,7 @@ export class SupabaseMcpOAuthRepository {
   }
 
   #active(
-    connection: TableRows<'mcp_connection'>,
+    connection: Tables<'mcp_connection'>,
     generation: string | null,
   ): boolean {
     return (

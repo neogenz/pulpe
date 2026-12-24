@@ -46,7 +46,7 @@ export interface SpreadFanOutInput {
 
 /**
  * Canonical budget projection returned by the budget-line fan-out. Transaction
- * keeps a local mirror to avoid a domain-to-domain cross-module import.
+ * declares its own copy (`TransactionSpreadBudget`): change both.
  */
 export interface SpreadFanOutBudget {
   id: string;

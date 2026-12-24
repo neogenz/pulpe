@@ -1,8 +1,8 @@
+import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, afterEach, jest } from 'bun:test';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { TurnstileService } from './turnstile.service';
-import { INFO_LOGGER_TOKEN } from '@common/logger';
 
 const createMockInfoLogger = () => ({
   info: jest.fn(),
@@ -26,7 +26,7 @@ describe('TurnstileService', () => {
       providers: [
         TurnstileService,
         {
-          provide: `${INFO_LOGGER_TOKEN}:${TurnstileService.name}`,
+          provide: getLoggerToken(TurnstileService.name),
           useValue: mockLogger,
         },
         {
@@ -144,14 +144,6 @@ describe('TurnstileService', () => {
         expect(fetchMock).not.toHaveBeenCalled();
       });
 
-      it('should return false if secret key is missing', async () => {
-        const module = await createTestingModule('production', '');
-        const serviceNoSecret = module.get<TurnstileService>(TurnstileService);
-        const result = await serviceNoSecret.verify('valid-token');
-        expect(result).toBe(false);
-        expect(fetchMock).not.toHaveBeenCalled();
-      });
-
       it('should call Cloudflare API with correct parameters', async () => {
         fetchMock.mockResolvedValueOnce({
           json: async () => ({ success: true, hostname: 'example.com' }),
@@ -236,7 +228,7 @@ describe('TurnstileService', () => {
   describe('InfoLogger Migration (to be implemented)', () => {
     // These tests document the expected behavior after migrating from NestJS Logger to InfoLogger
     // Currently TurnstileService uses: private readonly logger = new Logger(TurnstileService.name);
-    // After migration, it should use: @InjectInfoLogger(TurnstileService.name) private readonly logger: InfoLogger
+    // After migration, it should use: @InjectPinoLogger(TurnstileService.name) private readonly logger: InfoLogger
 
     it('should document that TurnstileService will use InfoLogger type without error method', () => {
       // EXPECTED BEHAVIOR (after migration):
@@ -249,7 +241,7 @@ describe('TurnstileService', () => {
       //
       // After migration:
       //   constructor(
-      //     @InjectInfoLogger(TurnstileService.name)
+      //     @InjectPinoLogger(TurnstileService.name)
       //     private readonly logger: InfoLogger,
       //     private readonly configService: ConfigService,
       //   ) {}

@@ -9,8 +9,6 @@ import type {
 } from '../../../types/database.types';
 
 export type TemplateRow = Tables<'template'>;
-export type TemplateInsert = TablesInsert<'template'>;
-export type TemplateUpdate = Partial<TablesInsert<'template'>>;
 
 export type TemplateLineRow = Tables<'template_line'>;
 export type TemplateLineInsert = TablesInsert<'template_line'>;

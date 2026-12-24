@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import type { EncryptionChangePinResponse } from 'pulpe-shared';
 import { CacheService } from '@modules/cache/cache.service';
@@ -16,7 +17,7 @@ export class ChangePinUseCase {
     private readonly cacheService: CacheService,
     @Inject(REVOKE_AGENT_CONNECTIONS_PORT)
     private readonly agentConnections: RevokeAgentConnectionsPort,
-    @InjectInfoLogger(ChangePinUseCase.name)
+    @InjectPinoLogger(ChangePinUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

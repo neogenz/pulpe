@@ -11,18 +11,10 @@ const BUDGET_ID = 'budget-current';
 const USER_ID = 'user-abc';
 
 /**
- * Persisted `monthly_budget.ending_balance` is the CURRENT-MONTH DELTA only —
- * `income − expenses` for the month. Rollover from prior months is added at
- * READ time by `find-all-budgets.use-case.ts:117/131`. Storing rollover into
- * the column would compound across months on every read path that adds
- * rollover, double-counting the carry-over.
- *
- * Cross-stack contract:
- *   - frontend `excel-export.service.ts:103` displays `endingBalance` as the
- *     month's "Solde final" delta;
- *   - iOS `BudgetListView+YearComponents.swift:13` documents the contract
- *     verbatim: "Sum of endingBalance per month (remaining - rollover) to
- *     avoid double-counting rollover across months".
+ * Persisted `monthly_budget.ending_balance` is the CURRENT-MONTH DELTA only:
+ * `income − expenses`. Rollover from prior months is added at READ time, so
+ * storing it in the column would double-count the carry-over on every read.
+ * iOS relies on the same contract.
  */
 
 const MOCK_BUDGET_DATA: BudgetDataForRecalc = {
@@ -228,7 +220,6 @@ describe('RecalculateBudgetBalancesUseCase', () => {
       userId: USER_ID,
       month: 11,
       year: 2026,
-      payDayOfMonth: 1,
       budgetIds: ['oct', 'nov'],
       sideAccounts: [CHANTIER],
     };

@@ -142,12 +142,6 @@ export class BudgetApi {
       .pipe(map((response) => response.hasBudget));
   }
 
-  getBudgetById$(budgetId: string): Observable<Budget> {
-    return this.#api
-      .get$(`/budgets/${budgetId}`, budgetResponseSchema)
-      .pipe(map((response) => response.data));
-  }
-
   getBudgetWithDetails$(budgetId: string): Observable<BudgetDetailsResponse> {
     return this.#api.get$(
       `/budgets/${budgetId}/details`,

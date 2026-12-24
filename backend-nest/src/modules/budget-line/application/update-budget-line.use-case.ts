@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { type BudgetLineUpdate } from 'pulpe-shared';
 import { CacheService } from '@modules/cache/cache.service';
@@ -54,7 +55,7 @@ export class UpdateBudgetLineUseCase {
     private readonly budgetRecalculation: BudgetRecalculationPort,
     @Inject(USER_REPOSITORY)
     private readonly userRepo: UserRepositoryPort,
-    @InjectInfoLogger(UpdateBudgetLineUseCase.name)
+    @InjectPinoLogger(UpdateBudgetLineUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 

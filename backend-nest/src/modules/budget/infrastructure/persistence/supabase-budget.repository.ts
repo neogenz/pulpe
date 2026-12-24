@@ -18,10 +18,9 @@ import {
 } from '@modules/encryption/encryption.tokens';
 import {
   BudgetFormulas,
-  getBudgetPeriodForDate,
   movementSide,
-  parseIsoDateLocal,
   periodIndex,
+  savingsGoalPeriods,
   separatedAccountIds,
   type BudgetPeriod,
   type TransactionKind,
@@ -32,7 +31,6 @@ import type {
   BudgetLineDecrypted,
   BudgetLineRow,
   BudgetRow,
-  BudgetUpdatePatch,
   BudgetWithRelations,
   TransactionDecrypted,
   TransactionRow,
@@ -52,9 +50,9 @@ import type {
 } from '../../domain/ports/savings-goal-horizon.port';
 import {
   extractGeneratedBudgetIds,
-  validateCreateBudgetResponse,
-  validateCreateBudgetsResponse,
-  validateGenerateBudgetsResponse,
+  createBudgetFromTemplateResponseSchema,
+  createBudgetsFromTemplateResponseSchema,
+  generateBudgetsFromTemplateResponseSchema,
 } from '../../schemas/rpc-responses.schema';
 
 export type { BudgetAggregates };
@@ -260,28 +258,6 @@ export class SupabaseBudgetRepository
     if (error || !data) {
       throw this.budgetReadError(error, id, {
         operation: 'getBudgetWithDetails',
-        entityId: id,
-        entityType: 'budget',
-      });
-    }
-
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return this.toEntity(data, dek);
-  }
-
-  async updateBudget(id: string, patch: BudgetUpdatePatch): Promise<Budget> {
-    const supabase = this.supabaseProvider.client;
-    const updateRow = this.toUpdateRow(patch);
-    const { data, error } = await supabase
-      .from('monthly_budget')
-      .update(updateRow)
-      .eq('id', id)
-      .select()
-      .single();
-
-    if (error || !data) {
-      throw this.budgetReadError(error, id, {
-        operation: 'updateBudgetInDb',
         entityId: id,
         entityType: 'budget',
       });
@@ -721,7 +697,7 @@ export class SupabaseBudgetRepository
     }
 
     try {
-      const { budgets } = validateCreateBudgetsResponse(data);
+      const { budgets } = createBudgetsFromTemplateResponseSchema.parse(data);
       const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
       return budgets.map((budget) => this.toEntity(budget as BudgetRow, dek));
     } catch (err) {
@@ -756,7 +732,7 @@ export class SupabaseBudgetRepository
     }
 
     try {
-      const validated = validateCreateBudgetResponse(data);
+      const validated = createBudgetFromTemplateResponseSchema.parse(data);
       return {
         budget: validated.budget as BudgetRow,
         budget_lines_created: validated.budget_lines_created,
@@ -809,7 +785,7 @@ export class SupabaseBudgetRepository
 
     const createdBudgetIds = extractGeneratedBudgetIds(data);
     try {
-      const result = validateGenerateBudgetsResponse(data);
+      const result = generateBudgetsFromTemplateResponseSchema.parse(data);
       return {
         createdBudgetIds: result.created_budget_ids,
         skippedMonths: result.skipped_months,
@@ -831,7 +807,9 @@ export class SupabaseBudgetRepository
     }
   }
 
-  async goalIdsExcludedFromPeriod(period: BudgetPeriod): Promise<string[]> {
+  private async goalIdsExcludedFromPeriod(
+    period: BudgetPeriod,
+  ): Promise<string[]> {
     const exclusions = await this.goalIdsExcludedByPeriod([period]);
     return exclusions[`${period.month}/${period.year}`] ?? [];
   }
@@ -851,26 +829,12 @@ export class SupabaseBudgetRepository
     const goals = await this.fetchGoalHorizons();
     const payDayOfMonth = this.supabaseProvider.user.payDayOfMonth ?? null;
     return Object.fromEntries(
-      periods.map((period) => {
-        const budgetPeriodIndex = periodIndex(period);
-        return [
-          `${period.month}/${period.year}`,
-          goals
-            .filter(
-              (goal) =>
-                budgetPeriodIndex <
-                  this.goalStartPeriodIndex(goal, payDayOfMonth) ||
-                (goal.target_date != null &&
-                  periodIndex(
-                    getBudgetPeriodForDate(
-                      parseIsoDateLocal(goal.target_date),
-                      payDayOfMonth,
-                    ),
-                  ) < budgetPeriodIndex),
-            )
-            .map((goal) => goal.id),
-        ];
-      }),
+      periods.map((period) => [
+        `${period.month}/${period.year}`,
+        goals
+          .filter((goal) => this.isOutsideGoal(period, goal, payDayOfMonth))
+          .map((goal) => goal.id),
+      ]),
     );
   }
 
@@ -884,32 +848,35 @@ export class SupabaseBudgetRepository
     const goals = await this.fetchGoalHorizons(uniqueGoalIds);
     const payDayOfMonth = this.supabaseProvider.user.payDayOfMonth ?? null;
 
-    const exclusions: [string, string[]][] = goals.map((goal) => {
-      const startPeriodIndex = this.goalStartPeriodIndex(goal, payDayOfMonth);
-      const targetPeriodIndex =
-        goal.target_date == null
-          ? null
-          : periodIndex(
-              getBudgetPeriodForDate(
-                parseIsoDateLocal(goal.target_date),
-                payDayOfMonth,
-              ),
-            );
-      return [
+    return new Map(
+      goals.map((goal) => [
         goal.id,
         periods
-          .filter((period) => {
-            const index = periodIndex(period);
-            return (
-              index < startPeriodIndex ||
-              (targetPeriodIndex != null && targetPeriodIndex < index)
-            );
-          })
+          .filter((period) => this.isOutsideGoal(period, goal, payDayOfMonth))
           .map((period) => period.id),
-      ];
-    });
+      ]),
+    );
+  }
 
-    return new Map(exclusions);
+  private isOutsideGoal(
+    period: BudgetPeriod,
+    goal: {
+      created_at: string;
+      start_date: string | null;
+      target_date: string | null;
+    },
+    payDayOfMonth: number | null,
+  ): boolean {
+    const { first, target } = savingsGoalPeriods(
+      {
+        createdAt: goal.created_at,
+        startDate: goal.start_date,
+        targetDate: goal.target_date,
+      },
+      payDayOfMonth,
+    );
+    const index = periodIndex(period);
+    return index < first || (target != null && target < index);
   }
 
   private async fetchGoalHorizons(goalIds?: string[]): Promise<
@@ -944,31 +911,6 @@ export class SupabaseBudgetRepository
     }
 
     return data ?? [];
-  }
-
-  private goalStartPeriodIndex(
-    goal: {
-      created_at: string;
-      start_date: string | null;
-    },
-    payDayOfMonth: number | null,
-  ): number {
-    const currentIndex = periodIndex(
-      getBudgetPeriodForDate(new Date(), payDayOfMonth),
-    );
-    const createdIndex = periodIndex(
-      getBudgetPeriodForDate(new Date(goal.created_at), payDayOfMonth),
-    );
-    const explicitStartIndex =
-      goal.start_date == null
-        ? createdIndex
-        : periodIndex(
-            getBudgetPeriodForDate(
-              parseIsoDateLocal(goal.start_date),
-              payDayOfMonth,
-            ),
-          );
-    return Math.max(currentIndex, createdIndex, explicitStartIndex);
   }
 
   async persistEndingBalance(
@@ -1229,24 +1171,6 @@ export class SupabaseBudgetRepository
     return data?.id ?? null;
   }
 
-  async fetchBudgetIdByPeriodExcluding(
-    month: number,
-    year: number,
-    excludeId: string,
-  ): Promise<string | null> {
-    const supabase = this.supabaseProvider.client;
-    const { data } = await supabase
-      .from('monthly_budget')
-      .select('id')
-      .eq('month', month)
-      .eq('year', year)
-      .eq('user_id', this.supabaseProvider.user.id)
-      .neq('id', excludeId)
-      .maybeSingle();
-
-    return data?.id ?? null;
-  }
-
   /**
    * PostgREST returns code `PGRST116` when a `.single()` matched zero rows — a
    * genuine 404. Any other error (statement timeout, PostgREST saturation,
@@ -1377,17 +1301,6 @@ export class SupabaseBudgetRepository
         sourceSavingsGoalId: row.source_savings_goal_id,
       })),
     };
-  }
-
-  private toUpdateRow(patch: BudgetUpdatePatch): Record<string, unknown> {
-    const updateData: Record<string, unknown> = {};
-    if (patch.month !== undefined) updateData.month = patch.month;
-    if (patch.year !== undefined) updateData.year = patch.year;
-    if (patch.description !== undefined)
-      updateData.description = patch.description;
-    if (patch.templateId !== undefined)
-      updateData.template_id = patch.templateId;
-    return updateData;
   }
 
   async fetchSideAccounts(operation: string): Promise<NamedSideAccount[]> {

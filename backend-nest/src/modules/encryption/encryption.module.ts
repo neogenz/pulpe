@@ -1,5 +1,4 @@
 import { Global, Module } from '@nestjs/common';
-import { createInfoLoggerProvider } from '@common/logger';
 import { McpRevocationModule } from '@modules/mcp/mcp-revocation.module';
 import { EncryptionController } from './infrastructure/http/encryption.controller';
 import { AesGcmCryptoService } from './infrastructure/crypto/aes-gcm.crypto-service';
@@ -35,12 +34,6 @@ import { ChangePinUseCase } from './application/change-pin.use-case';
       provide: ENCRYPTION_KEY_REPOSITORY,
       useExisting: SupabaseEncryptionKeyRepository,
     },
-    createInfoLoggerProvider(AesGcmCryptoService.name),
-    createInfoLoggerProvider(ValidateUserKeyUseCase.name),
-    createInfoLoggerProvider(SetupRecoveryKeyUseCase.name),
-    createInfoLoggerProvider(RegenerateRecoveryKeyUseCase.name),
-    createInfoLoggerProvider(RecoverWithRecoveryKeyUseCase.name),
-    createInfoLoggerProvider(ChangePinUseCase.name),
   ],
   exports: [ENCRYPTION_PORT],
 })

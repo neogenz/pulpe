@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { createInfoLoggerProvider } from '@common/logger';
 import { SupabaseModule } from '@modules/supabase/supabase.module';
 import { ACCOUNT_DELETION_REPOSITORY } from './domain/ports/account-deletion-repository.port';
 import { POSTHOG_PERSON_DELETION_PORT } from './domain/ports/posthog-person-deletion.port';
@@ -27,10 +26,6 @@ import { AccountDeletionCron } from './infrastructure/scheduler/account-deletion
       provide: LINEAR_ISSUE_DELETION_PORT,
       useClass: HttpLinearIssueDeletionAdapter,
     },
-    createInfoLoggerProvider(CleanupExpiredDeletionsUseCase.name),
-    createInfoLoggerProvider(SupabaseAccountDeletionRepository.name),
-    createInfoLoggerProvider(HttpPostHogPersonDeletionAdapter.name),
-    createInfoLoggerProvider(HttpLinearIssueDeletionAdapter.name),
   ],
   exports: [],
 })

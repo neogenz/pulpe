@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { type InfoLogger, InjectInfoLogger } from '@common/logger';
+import { InjectPinoLogger } from 'nestjs-pino';
+import type { InfoLogger } from '@common/logger';
 import { SupabaseService } from '@modules/supabase/supabase.service';
 import { fetchAllPages } from '@common/utils/postgrest-pagination';
 import type { AccountDeletionRepositoryPort } from '../../domain/ports/account-deletion-repository.port';
@@ -14,7 +15,7 @@ const MAX_PAGES = 100;
 export class SupabaseAccountDeletionRepository implements AccountDeletionRepositoryPort {
   constructor(
     private readonly supabaseService: SupabaseService,
-    @InjectInfoLogger(SupabaseAccountDeletionRepository.name)
+    @InjectPinoLogger(SupabaseAccountDeletionRepository.name)
     private readonly logger: InfoLogger,
   ) {}
 
