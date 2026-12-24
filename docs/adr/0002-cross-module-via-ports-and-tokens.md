@@ -35,7 +35,7 @@ Ports present when this ADR was accepted:
 - Positive: zero circular imports; cross-module surface is explicit and minimal.
 - Positive: tests substitute implementations via `{ provide: TOKEN, useValue: fake }` without monkey-patching.
 - Negative: every cross-module call requires an extra interface file. Cost is small — most ports are short.
-- Negative: tokens are nominal (Symbol), not structural — a typo on the token import is a runtime DI error, not a compile error. Mitigated by token re-exports in `<module>.tokens.ts`.
+- Negative: tokens are nominal (Symbol), not structural — a typo on the token import is a runtime DI error, not a compile error.
 
 ## Alternatives considered
 
