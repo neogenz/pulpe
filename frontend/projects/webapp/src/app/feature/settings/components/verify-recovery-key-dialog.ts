@@ -14,7 +14,6 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { firstValueFrom } from 'rxjs';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
-import { isApiError } from '@core/api/api-error';
 import { isExpectedBusinessApiError } from '@core/api/http-expected-business-noise';
 import { EncryptionApi } from '@core/encryption';
 import { Logger } from '@core/logging/logger';
@@ -155,9 +154,7 @@ export class VerifyRecoveryKeyDialog {
       );
       this.#dialogRef.close(true);
     } catch (error) {
-      const message = isApiError(error)
-        ? this.#apiErrorLocalizer.localizeApiError(error)
-        : this.#transloco.translate('apiError.generic');
+      const message = this.#apiErrorLocalizer.localizeApiError(error);
       this.errorMessage.set(message);
       if (!isExpectedBusinessApiError(error)) {
         this.#logger.error('Recovery key verification failed', error);

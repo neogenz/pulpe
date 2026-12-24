@@ -250,9 +250,7 @@ describe('PlanBudgetsDialog', () => {
     await component['submit']();
 
     expect(close).not.toHaveBeenCalled();
-    expect(component['submissionError']()).toBe(
-      'La planification des budgets a échoué — réessaie',
-    );
+    expect(component['submissionError']()).toBe('Erreur localisée');
   });
 
   it('reports a template details loading failure without opening the dialog', async () => {
@@ -267,10 +265,9 @@ describe('PlanBudgetsDialog', () => {
     });
 
     expect(dialogOpen).not.toHaveBeenCalled();
-    expect(snackBarOpen).toHaveBeenCalledWith(
-      "Quelque chose n'a pas fonctionné — réessaie",
-      'Fermer',
-      { duration: 8000, panelClass: ['pulpe-snackbar-error'] },
-    );
+    expect(snackBarOpen).toHaveBeenCalledWith('Erreur localisée', 'Fermer', {
+      duration: 8000,
+      panelClass: ['pulpe-snackbar-error'],
+    });
   });
 });

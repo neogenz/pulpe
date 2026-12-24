@@ -250,4 +250,12 @@ describe('ApiErrorLocalizer', () => {
       'Une erreur est survenue — réessaie',
     );
   });
+
+  it('should return generic message for what is not an ApiError', () => {
+    for (const error of [new Error('Another write is in flight'), undefined]) {
+      expect(service.localizeApiError(error)).toBe(
+        'Une erreur est survenue — réessaie',
+      );
+    }
+  });
 });

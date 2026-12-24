@@ -25,7 +25,6 @@ import { type TemplateViewModel } from './template-view-model';
 import { TemplateDetailsDialog } from './template-details-dialog';
 import { TemplateStore } from './services/template-store';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
-import { isApiError } from '@core/api/api-error';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   getDateDisplayFormats,
@@ -327,9 +326,7 @@ export class CreateBudgetDialogComponent {
       );
     } else {
       const error = this.templateStore.createBudgetError();
-      const errorMessage = isApiError(error)
-        ? this.#apiErrorLocalizer.localizeApiError(error)
-        : this.#transloco.translate('budget.createError');
+      const errorMessage = this.#apiErrorLocalizer.localizeApiError(error);
 
       this.#snackBar.open(
         errorMessage,

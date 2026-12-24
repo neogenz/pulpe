@@ -755,11 +755,7 @@ export class DashboardStore {
         succeed(response.data.id);
       },
       onError: (error) => {
-        fail(
-          isApiError(error)
-            ? this.#apiErrorLocalizer.localizeApiError(error)
-            : this.#transloco.translate('currentMonth.addError'),
-        );
+        fail(this.#apiErrorLocalizer.localizeApiError(error));
         // Un refus de retrait (PUL-329) veut dire que le solde affiché au moment
         // du choix ne vaut plus rien : la prochaine ouverture du formulaire doit
         // relire les options, jamais réafficher le disponible périmé.
@@ -839,9 +835,7 @@ export class DashboardStore {
         transactionId,
         error,
       });
-      return isApiError(error)
-        ? this.#apiErrorLocalizer.localizeApiError(error)
-        : deleteFailed();
+      return this.#apiErrorLocalizer.localizeApiError(error);
     }
   }
 
@@ -855,12 +849,7 @@ export class DashboardStore {
     const budgetLine = this.#findBudgetLine(budgetLineId);
     if (!budgetLine || budgetLine.checkedAt !== null) return null;
 
-    return this.#sendCheckToggle(
-      budgetLineId,
-      new Date().toISOString(),
-      null,
-      'currentMonth.updateError',
-    );
+    return this.#sendCheckToggle(budgetLineId, new Date().toISOString(), null);
   }
 
   // The reversal behind the confirmation toast. Same endpoint — the route is a
@@ -875,12 +864,7 @@ export class DashboardStore {
     const budgetLine = this.#findBudgetLine(budgetLineId);
     if (!budgetLine || budgetLine.checkedAt === null) return undoFailed();
 
-    return this.#sendCheckToggle(
-      budgetLineId,
-      null,
-      budgetLine.checkedAt,
-      'currentMonth.undoError',
-    );
+    return this.#sendCheckToggle(budgetLineId, null, budgetLine.checkedAt);
   }
 
   // Pointing a movement from the reconciliation, guarded like
@@ -898,7 +882,6 @@ export class DashboardStore {
       transactionId,
       new Date().toISOString(),
       null,
-      'currentMonth.updateError',
       'transaction',
     );
   }
@@ -918,7 +901,6 @@ export class DashboardStore {
       transactionId,
       null,
       transaction.checkedAt,
-      'currentMonth.updateError',
       'transaction',
     );
   }
@@ -926,12 +908,11 @@ export class DashboardStore {
   // ── 6. Private utils ──
   // The server refuses some toggles on business grounds and says why: reporting
   // "vérifie ta connexion" over a considered refusal sends the user to their
-  // wifi for a rule the response spelled out. The generic line is the fallback.
+  // wifi for a rule the response spelled out.
   async #sendCheckToggle(
     id: string,
     optimisticCheckedAt: string | null,
     rollbackCheckedAt: string | null,
-    transportErrorKey: string,
     row: 'budgetLine' | 'transaction' = 'budgetLine',
   ): Promise<string | null> {
     const patch = (checkedAt: string | null) =>
@@ -955,9 +936,7 @@ export class DashboardStore {
         id,
         error,
       });
-      return isApiError(error)
-        ? this.#apiErrorLocalizer.localizeApiError(error)
-        : this.#transloco.translate(transportErrorKey);
+      return this.#apiErrorLocalizer.localizeApiError(error);
     } finally {
       this.#pendingChecks.update((s) => {
         if (!s.has(id)) return s;

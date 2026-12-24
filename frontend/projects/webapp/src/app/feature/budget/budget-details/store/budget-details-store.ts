@@ -881,7 +881,7 @@ export class BudgetDetailsStore {
       },
       onError: (error, _args, rewind) => {
         this.#rollback(rewind);
-        fail(this.#localizeError(error, 'budget.forecastCreateError'));
+        fail(this.#apiErrorLocalizer.localizeApiError(error));
         this.#logUnexpectedFailure('Budget line create failed', error);
       },
     });
@@ -981,7 +981,7 @@ export class BudgetDetailsStore {
     }
 
     const error = failure.error;
-    const message = this.#localizeError(error, 'transactionImport.failedTitle');
+    const message = this.#apiErrorLocalizer.localizeApiError(error);
     const code = isApiError(error) ? (error.code ?? null) : null;
     if (isImportRecalculationFailure(error)) {
       for (const key of BUDGET_DETAIL_INVALIDATION_KEYS) {
@@ -1007,7 +1007,7 @@ export class BudgetDetailsStore {
         this.#budgetApi.deleteSavingsWithdrawal$(groupId, scope),
       onSuccess: () => this.#onFinancialMutationSuccess(),
       onError: (error) => {
-        fail(this.#localizeError(error, 'budget.savingsWithdrawal.error'));
+        fail(this.#apiErrorLocalizer.localizeApiError(error));
         this.#logUnexpectedFailure('Savings withdrawal delete failed', error);
       },
     });
@@ -1106,7 +1106,7 @@ export class BudgetDetailsStore {
       onSuccess: () => this.#onFinancialMutationSuccess(),
       onError: (error, _args, rewind) => {
         this.#rollback(rewind);
-        fail(this.#localizeError(error, 'budget.forecastUpdateError'));
+        fail(this.#apiErrorLocalizer.localizeApiError(error));
         this.#logUnexpectedFailure('Budget line update failed', error);
       },
     });
@@ -1144,7 +1144,7 @@ export class BudgetDetailsStore {
       onSuccess: () => this.#onFinancialMutationSuccess(),
       onError: (error, _args, rewind) => {
         this.#rollback(rewind);
-        fail(this.#localizeError(error, 'budget.transactionUpdateError'));
+        fail(this.#apiErrorLocalizer.localizeApiError(error));
         this.#logUnexpectedFailure('Transaction update failed', error);
       },
     });
@@ -1219,7 +1219,7 @@ export class BudgetDetailsStore {
       onSuccess: () => this.#onFinancialMutationSuccess(),
       onError: (error, _args, rewind) => {
         this.#rollback(rewind);
-        fail(this.#localizeError(error, 'budget.transactionDeleteError'));
+        fail(this.#apiErrorLocalizer.localizeApiError(error));
         this.#logUnexpectedFailure('Transaction delete failed', error);
       },
     });
@@ -1305,7 +1305,7 @@ export class BudgetDetailsStore {
         // PUL-329 v2 — réaliser un retrait annoncé débite l'objectif : le refus
         // du serveur porte la vraie raison (solde insuffisant, conflit) et
         // périme le solde affiché, qu'il faut relire avant la prochaine saisie.
-        fail(this.#localizeError(error, 'budget.transactionCreateError'));
+        fail(this.#apiErrorLocalizer.localizeApiError(error));
         if (isApiError(error) && WITHDRAWAL_ERROR_CODES.has(error.code ?? '')) {
           this.#savingsGoalApi.cache.invalidate(['savings-goals']);
         }
@@ -1344,7 +1344,7 @@ export class BudgetDetailsStore {
         this.#onFinancialMutationSuccess();
       },
       onError: (error) => {
-        fail(this.#localizeError(error, 'budget.forecastResetError'));
+        fail(this.#apiErrorLocalizer.localizeApiError(error));
         this.#logUnexpectedFailure(
           'Error resetting budget line from template',
           error,
@@ -1754,22 +1754,14 @@ export class BudgetDetailsStore {
   }
 
   // Shared failure path for the 2 postpone mutations (mirrors #handleSpreadError):
-  // localize via the common helper, then log only UNEXPECTED (non-API) errors —
+  // localize, then log only UNEXPECTED (non-API) errors —
   // expected business errors (already-checked, concurrent-mod) are surfaced to
   // the user, not logged as noise.
   #handlePostponeError(fail: FailSink, error: unknown): void {
-    fail(this.#localizeError(error, 'budget.postponeError'));
+    fail(this.#apiErrorLocalizer.localizeApiError(error));
     if (!isApiError(error)) {
       this.#logger.error('Error postponing item to next month', error);
     }
-  }
-
-  // Localize a mutation error: a typed ApiError's code maps to a precise
-  // message; anything else falls back to the operation's generic key.
-  #localizeError(error: unknown, fallbackKey: string): string {
-    return isApiError(error)
-      ? this.#apiErrorLocalizer.localizeApiError(error)
-      : this.#transloco.translate(fallbackKey);
   }
 
   // A 4xx is the server's verdict on this exact body — a business refusal the
@@ -1783,7 +1775,7 @@ export class BudgetDetailsStore {
   // Shared failure path for the 3 spread mutations (identical key + log).
   #handleSpreadError(fail: FailSink, error: unknown): void {
     fail(
-      this.#localizeError(error, 'budgetLine.spread.error'),
+      this.#apiErrorLocalizer.localizeApiError(error),
       isRetryableFailure(error),
     );
     this.#logUnexpectedFailure('Spread mutation failed', error);
@@ -1793,7 +1785,7 @@ export class BudgetDetailsStore {
   // localize a typed ApiError via its code, else fall back to the generic key.
   #handleSavingsWithdrawalError(fail: FailSink, error: unknown): void {
     fail(
-      this.#localizeError(error, 'budget.savingsWithdrawal.error'),
+      this.#apiErrorLocalizer.localizeApiError(error),
       isRetryableFailure(error),
     );
     this.#logUnexpectedFailure('Savings withdrawal mutation failed', error);

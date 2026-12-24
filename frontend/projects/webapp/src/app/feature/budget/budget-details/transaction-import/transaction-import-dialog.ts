@@ -19,9 +19,8 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
-import { isApiError } from '@core/api/api-error';
 import { AppCurrencyPipe } from '@core/currency';
 import { getDateDisplayFormats } from '@core/date/date-display-formats';
 import { LoadingButton } from '@ui/loading-button';
@@ -679,7 +678,6 @@ export class TransactionImportDialog {
   readonly #api = inject(TransactionImportApi);
   readonly #store = inject(BudgetDetailsStore);
   readonly #apiErrorLocalizer = inject(ApiErrorLocalizer);
-  readonly #transloco = inject(TranslocoService);
   readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly #injector = inject(Injector);
 
@@ -903,7 +901,7 @@ export class TransactionImportDialog {
         file,
         preview: null,
         stage: 'preview',
-        message: this.#localize(error),
+        message: this.#apiErrorLocalizer.localizeApiError(error),
       });
     }
   }
@@ -941,11 +939,5 @@ export class TransactionImportDialog {
 
     this.#state.set({ step: 'done', result: outcome });
     this.#dialogRef.close(outcome);
-  }
-
-  #localize(error: unknown): string {
-    return isApiError(error)
-      ? this.#apiErrorLocalizer.localizeApiError(error)
-      : this.#transloco.translate('apiError.generic');
   }
 }

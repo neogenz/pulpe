@@ -21,7 +21,6 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
-import { isApiError } from '@core/api/api-error';
 import { getMonthYearDateFormats } from '@core/date/date-display-formats';
 import { UserSettingsStore } from '@core/user-settings';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
@@ -298,9 +297,7 @@ export class PlanBudgetsDialog {
       });
     } catch (error) {
       this.#snackBar.open(
-        isApiError(error)
-          ? this.#apiErrorLocalizer.localizeApiError(error)
-          : this.#transloco.translate('common.somethingWentWrong'),
+        this.#apiErrorLocalizer.localizeApiError(error),
         this.#transloco.translate('common.close'),
         { duration: 8000, panelClass: ['pulpe-snackbar-error'] },
       );
@@ -324,10 +321,6 @@ export class PlanBudgetsDialog {
 
     this.#dialogRef.disableClose = false;
     const error = this.templateStore.generateBudgetsError();
-    this.submissionError.set(
-      isApiError(error)
-        ? this.#apiErrorLocalizer.localizeApiError(error)
-        : this.#transloco.translate('budget.planError'),
-    );
+    this.submissionError.set(this.#apiErrorLocalizer.localizeApiError(error));
   }
 }

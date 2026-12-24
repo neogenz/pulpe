@@ -45,7 +45,6 @@ import {
 import { filter, firstValueFrom, merge } from 'rxjs';
 
 import { PostHogService } from '@core/analytics/posthog';
-import { isApiError } from '@core/api/api-error';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { AssetApi } from '@core/asset/asset-api';
 import { readNetWorth } from '@core/asset/net-worth';
@@ -604,9 +603,7 @@ export class ReconcileAccountsDialog {
       }
     } catch (error: unknown) {
       this.#snackBar.open(
-        isApiError(error)
-          ? this.#apiErrorLocalizer.localizeApiError(error)
-          : this.#transloco.translate('apiError.generic'),
+        this.#apiErrorLocalizer.localizeApiError(error),
         this.#transloco.translate('currentMonth.close'),
         // Top, so the toast stays clear of the full-height dialog's actions.
         { verticalPosition: 'top', panelClass: 'pulpe-snackbar-top' },

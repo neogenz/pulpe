@@ -1,7 +1,6 @@
 import { inject } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslocoService } from '@jsverse/transloco';
-import { isApiError } from '@core/api/api-error';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 
 /**
@@ -21,9 +20,7 @@ export function injectWriteAttempt(): (
       await write();
       return true;
     } catch (error) {
-      const message = isApiError(error)
-        ? errorLocalizer.localizeApiError(error)
-        : transloco.translate('common.error');
+      const message = errorLocalizer.localizeApiError(error);
       snackBar.open(message, transloco.translate('common.close'), {
         panelClass: ['pulpe-snackbar-error'],
       });

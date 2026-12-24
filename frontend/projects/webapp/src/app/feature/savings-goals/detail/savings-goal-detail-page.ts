@@ -1355,10 +1355,7 @@ export default class SavingsGoalDetailPage {
 
   #showLocalizedApiError(error: unknown): void {
     // Domain error codes are localized centrally in ApiErrorLocalizer.
-    const message = isApiError(error)
-      ? this.#errorLocalizer.localizeApiError(error)
-      : this.#transloco.translate('common.error');
-    this.#openSnackBar(message);
+    this.#openSnackBar(this.#errorLocalizer.localizeApiError(error));
   }
 
   #showStatusError(): void {

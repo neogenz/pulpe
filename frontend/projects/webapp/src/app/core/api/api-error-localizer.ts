@@ -3,7 +3,7 @@ import { TranslocoService } from '@jsverse/transloco';
 import { API_ERROR_CODES, type ApiErrorCode } from 'pulpe-shared';
 import {
   CLIENT_ERROR_CODES,
-  type ApiError,
+  isApiError,
   type ClientErrorCode,
 } from './api-error';
 
@@ -126,7 +126,11 @@ const CODE_KEY_MAP = {
 export class ApiErrorLocalizer {
   readonly #transloco = inject(TranslocoService);
 
-  localizeApiError(error: ApiError): string {
+  /** Takes whatever a catch block holds: what is not an ApiError gets the generic text. */
+  localizeApiError(error: unknown): string {
+    if (!isApiError(error)) {
+      return this.#transloco.translate('apiError.generic');
+    }
     if (error.status === 429) {
       return this.#transloco.translate('apiError.rateLimited');
     }

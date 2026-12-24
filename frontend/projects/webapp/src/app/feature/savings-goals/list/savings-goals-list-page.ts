@@ -3,7 +3,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { isApiError } from '@core/api/api-error';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { BaseLoading } from '@ui/loading';
 import { StateCard } from '@ui/state-card/state-card';
@@ -131,9 +130,7 @@ export default class SavingsGoalsListPage {
   }
 
   #showError(error: unknown): void {
-    const message = isApiError(error)
-      ? this.#errorLocalizer.localizeApiError(error)
-      : this.#transloco.translate('common.error');
+    const message = this.#errorLocalizer.localizeApiError(error);
     this.#snackBar.open(message, this.#transloco.translate('common.close'), {
       panelClass: ['pulpe-snackbar-error'],
     });

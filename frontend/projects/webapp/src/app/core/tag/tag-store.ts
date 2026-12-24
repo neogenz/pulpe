@@ -6,7 +6,6 @@ import {
   type TagDeleteResponse,
   type TagResponse,
 } from 'pulpe-shared';
-import { TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom, map } from 'rxjs';
 import { cachedMutation, cachedResource } from 'ngx-ziflux';
 import { TagApi } from '@core/tag/tag-api';
@@ -26,7 +25,6 @@ export class TagStore {
   readonly #tagApi = inject(TagApi);
   readonly #logger = inject(Logger);
   readonly #errorLocalizer = inject(ApiErrorLocalizer);
-  readonly #transloco = inject(TranslocoService);
   readonly #budgetApi = inject(BudgetApi);
   readonly #budgetTemplatesApi = inject(BudgetTemplatesApi);
 
@@ -153,8 +151,6 @@ export class TagStore {
       // Not `invalidate`: it empties a list loaded more than 10 minutes ago.
       this.tags.reload();
     }
-    return isApiError(error)
-      ? this.#errorLocalizer.localizeApiError(error)
-      : this.#transloco.translate('apiError.generic');
+    return this.#errorLocalizer.localizeApiError(error);
   }
 }
