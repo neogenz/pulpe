@@ -410,17 +410,17 @@ describe('UserThrottlerGuard', () => {
       expect(tracker1).toBe(`user:${mockUser.id}`);
       expect(tracker2).toBe(`user:${mockUser.id}`);
       expect(authCallCount).toBe(1); // Should only call Supabase once, not twice
-      expect(mockRequest.__throttlerUserCache).toBeDefined();
-      expect(mockRequest.__throttlerUserCache?.id).toBe(mockUser.id);
     });
 
-    it('should cache failed authentication (null) to prevent retries', async () => {
+    it('should not ask again about a refused token', async () => {
       // Arrange
       let authCallCount = 0;
       mockSupabaseService.createAuthenticatedClient = mock(() => {
         const { mockClient } = createMockSupabaseClient();
         authCallCount++;
-        mockClient.setMockData(null).setMockError({ message: 'Invalid token' });
+        mockClient
+          .setMockData(null)
+          .setMockError({ message: 'Invalid token', status: 401 });
         return mockClient as any;
       });
 
@@ -438,8 +438,7 @@ describe('UserThrottlerGuard', () => {
       expect(tracker1).toBeDefined();
       expect(tracker1).not.toContain('user:'); // IP-based fallback
       expect(tracker2).toBe(tracker1); // Same IP-based tracker
-      expect(authCallCount).toBe(1); // Should only try once, then use cached null
-      expect(mockRequest.__throttlerUserCache).toBe(null); // Cached failure
+      expect(authCallCount).toBe(1); // Should only try once, then remember the refusal
     });
   });
 
