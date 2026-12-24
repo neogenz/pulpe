@@ -540,6 +540,5 @@ Symétriquement, au bord des 120 périodes du plan : seuls les retraits **réels
 
 ## Références
 
-- Workflows modélisés : `docs/diagrams/savings-goals.c4`.
 - Formules : `shared/src/calculators/budget-formulas.ts`, `shared/src/calculators/budget-period.ts`, `shared/src/calculators/savings-goal-progress.ts` et `shared/src/calculators/savings-goal-plan.ts`.
 - Chiffrement : `docs/ENCRYPTION.md`. Couleurs : `DESIGN.md`. Sync template↔budget : `docs/BUSINESS_RULES.md` § Propagation du Mois Type.

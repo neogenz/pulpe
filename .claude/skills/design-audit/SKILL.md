@@ -61,7 +61,7 @@ Follow the complete audit protocol in `references/audit-protocol.md`. Summary:
 
 ## Output Format
 
-Produce a `DESIGN_AUDIT_[YYYYMMDD].md` file. Structure:
+Produce a `aidd_docs/tasks/<year>_<month>/DESIGN_AUDIT_[YYYYMMDD].md` file. Structure:
 
 1. **Overall Assessment** — 1-2 sentences on current design state
 2. **Phase 1 — Critical** — Hierarchy, usability, responsiveness, or consistency issues that hurt the experience
