@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { getDictionary } from "@/content/dictionary";
-import { socialMetadata } from "@/lib/metadata";
+import { pageMetadata } from "@/lib/metadata";
 import { localizedPath } from "@/lib/routes";
 import { GUIDE_CHROMES, type GuideLocale } from "./chrome";
-import { DE_GUIDES, type DE_GUIDE_LIST } from "./guides.de";
-import { IT_GUIDES, type IT_GUIDE_LIST } from "./guides.it";
+import { DE_GUIDES } from "./guides.de";
+import { IT_GUIDES } from "./guides.it";
 
 // Single source of truth: the /conseils-budget index, sitemap, and article
 // metadata all read this registry. Publishing requires an entry here and an
@@ -125,12 +124,10 @@ const FR_GUIDES = [
   },
 ] as const satisfies readonly Guide[];
 
-export const GUIDES: readonly Guide[] = FR_GUIDES;
-
 export type GuideSlug<Locale extends GuideLocale> = {
   fr: (typeof FR_GUIDES)[number]["slug"];
-  de: (typeof DE_GUIDE_LIST)[number]["slug"];
-  it: (typeof IT_GUIDE_LIST)[number]["slug"];
+  de: (typeof DE_GUIDES)[number]["slug"];
+  it: (typeof IT_GUIDES)[number]["slug"];
 }[Locale];
 
 export interface Article {
@@ -144,7 +141,7 @@ export interface Article {
 }
 
 export const GUIDES_BY_LOCALE: Record<GuideLocale, readonly Guide[]> = {
-  fr: GUIDES,
+  fr: FR_GUIDES,
   de: DE_GUIDES,
   it: IT_GUIDES,
 };
@@ -189,23 +186,21 @@ export async function guideMetadata(
   locale: GuideLocale = "fr",
 ): Promise<Metadata> {
   const chrome = GUIDE_CHROMES[locale];
-  const path = guidePath(locale, guide.slug);
-  const social = socialMetadata({
+  const metadata = await pageMetadata({
     locale,
-    path,
-    title: `${guide.title} | Pulpe`,
+    title: guide.title,
     description: guide.description,
-    imageAlt: (await getDictionary(locale)).site.socialImageAlt,
+    alternates: {
+      canonical: guidePath(locale, guide.slug),
+      languages: guideLanguages(guide),
+    },
     type: "article",
     alternateLocale: [...(chrome.alternateLocale ?? [])],
   });
   return {
-    title: guide.title,
-    description: guide.description,
-    alternates: { canonical: path, languages: guideLanguages(guide) },
-    ...social,
+    ...metadata,
     openGraph: {
-      ...social.openGraph,
+      ...metadata.openGraph,
       type: "article",
       // Swiss readers: `OPEN_GRAPH_LOCALE` says de_DE and it_IT.
       locale: chrome.inLanguage.replace("-", "_"),

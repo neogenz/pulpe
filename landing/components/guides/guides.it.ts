@@ -1,6 +1,6 @@
 import type { Guide } from "./guides";
 
-export const IT_GUIDE_LIST = [
+export const IT_GUIDES = [
   {
     slug: "modello-budget-excel-svizzera",
     translationKey: "excel-template",
@@ -22,5 +22,3 @@ export const IT_GUIDE_LIST = [
     readingMinutes: 7,
   },
 ] as const satisfies readonly Guide[];
-
-export const IT_GUIDES: readonly Guide[] = IT_GUIDE_LIST;

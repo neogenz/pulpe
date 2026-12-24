@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { GuidePage, guidePageMetadata } from "@/components/guides/GuidePage";
-import { IT_GUIDES } from "@/components/guides/guides.it";
+import { GUIDES_BY_LOCALE } from "@/components/guides/guides";
 
 type Params = { params: Promise<{ lang: string; slug: string }> };
 
 // These pages exist in Italian only, so this route emits `[lang]` itself.
 export function generateStaticParams() {
-  return IT_GUIDES.map(({ slug }) => ({ lang: "it", slug }));
+  return GUIDES_BY_LOCALE.it.map(({ slug }) => ({ lang: "it", slug }));
 }
 
 async function itSlug({ params }: Params) {

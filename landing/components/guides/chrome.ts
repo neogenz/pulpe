@@ -21,7 +21,7 @@ interface GuideChrome {
   alternateLocale?: readonly string[];
 }
 
-export const FR_GUIDE_CHROME: GuideChrome = {
+const FR_GUIDE_CHROME: GuideChrome = {
   sectionPath: ADVICE_INDEX_ROUTE,
   backLabel: ADVICE_LABEL_FR,
   publishedPrefix: "Publié le",
@@ -35,7 +35,7 @@ export const FR_GUIDE_CHROME: GuideChrome = {
   alternateLocale: ["fr_FR"],
 };
 
-export const DE_GUIDE_CHROME: GuideChrome = {
+const DE_GUIDE_CHROME: GuideChrome = {
   sectionPath: DE_ADVICE_SECTION_PATH,
   backLabel: DE_ADVICE_LABEL,
   publishedPrefix: "Veröffentlicht am",

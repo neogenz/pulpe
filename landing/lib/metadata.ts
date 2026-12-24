@@ -74,6 +74,7 @@ export function rootMetadata(
   locale: Locale,
   site: Dictionary["site"],
 ): Metadata {
+  const alternates = alternatesFor(locale, "/");
   return {
     metadataBase: new URL(SITE_URL),
     title: {
@@ -89,23 +90,15 @@ export function rootMetadata(
       index: true,
       follow: true,
     },
-    alternates: alternatesFor(locale, "/"),
-    openGraph: {
+    alternates,
+    ...socialMetadata({
+      locale,
+      path: alternates.canonical,
       title: site.titleDefault,
       description: site.description,
-      siteName: "Pulpe",
+      imageAlt: site.socialImageAlt,
       type: "website",
-      url: alternatesFor(locale, "/").canonical,
-      locale: OPEN_GRAPH_LOCALE[locale],
-      alternateLocale: openGraphAlternates(locale),
-      images: socialImages(locale, site.socialImageAlt),
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: site.titleDefault,
-      description: site.description,
-      images: socialImages(locale, site.socialImageAlt),
-    },
+    }),
     icons: APP_ICONS,
   };
 }
@@ -146,12 +139,8 @@ export async function pageMetadata({
   };
 }
 
-/**
- * Les métadonnées sociales d'une page qui parle d'elle-même plutôt que du site,
- * comme le guide. Les pages qui n'en déclarent pas héritent de celles du
- * layout, ce qui reste le comportement d'origine.
- */
-export function socialMetadata({
+/** A page that declares no social tags inherits those of its root layout. */
+function socialMetadata({
   locale,
   path,
   title,

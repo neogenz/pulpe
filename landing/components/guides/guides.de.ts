@@ -4,7 +4,7 @@ export const DE_COMPARISON_SLUG = "beste-budget-app-schweiz";
 export const DE_PREMIUMS_SLUG = "krankenkassenpraemien-budgetieren";
 export const DE_TEMPLATE_SLUG = "budget-vorlage-excel-schweiz";
 
-export const DE_GUIDE_LIST = [
+export const DE_GUIDES = [
   {
     slug: DE_COMPARISON_SLUG,
     translationKey: "best-app",
@@ -55,5 +55,3 @@ export const DE_GUIDE_LIST = [
     readingMinutes: 8,
   },
 ] as const satisfies readonly Guide[];
-
-export const DE_GUIDES: readonly Guide[] = DE_GUIDE_LIST;
