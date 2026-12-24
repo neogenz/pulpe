@@ -14,7 +14,7 @@ const USER_ID = 'user-abc';
  * Persisted `monthly_budget.ending_balance` is the CURRENT-MONTH DELTA only:
  * `income − expenses`. Rollover from prior months is added at READ time, so
  * storing it in the column would double-count the carry-over on every read.
- * iOS relies on the same contract.
+ * The web Excel export prints the column as is.
  */
 
 const MOCK_BUDGET_DATA: BudgetDataForRecalc = {
