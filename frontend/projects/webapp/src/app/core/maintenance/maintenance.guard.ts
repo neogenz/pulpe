@@ -2,7 +2,7 @@ import { inject } from '@angular/core';
 import type { CanActivateFn } from '@angular/router';
 import { Logger } from '../logging/logger';
 import { ROUTES } from '../routing/routes-constants';
-import { MaintenanceApi } from './maintenance-api';
+import { MaintenanceStatus } from './maintenance-status';
 
 /**
  * Guard that checks if the application is in maintenance mode.
@@ -11,7 +11,7 @@ import { MaintenanceApi } from './maintenance-api';
  */
 export const maintenanceGuard: CanActivateFn = async () => {
   const logger = inject(Logger);
-  const maintenanceApi = inject(MaintenanceApi);
+  const maintenanceStatus = inject(MaintenanceStatus);
 
   // Skip check if already on maintenance page to prevent loops
   if (window.location.pathname.startsWith('/' + ROUTES.MAINTENANCE)) {
@@ -19,8 +19,7 @@ export const maintenanceGuard: CanActivateFn = async () => {
   }
 
   try {
-    const data = await maintenanceApi.checkStatus();
-    if (data.maintenanceMode) {
+    if (await maintenanceStatus.isActive()) {
       logger.info('Maintenance mode active, redirecting...');
       window.location.href = '/' + ROUTES.MAINTENANCE;
       return false;

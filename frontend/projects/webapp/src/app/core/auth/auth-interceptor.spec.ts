@@ -19,61 +19,6 @@ import { AuthStore } from './auth-store';
 import { ApplicationConfiguration } from '../config/application-configuration';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
-function shouldInterceptRequest(url: string, backendApiUrl: string): boolean {
-  if (!backendApiUrl) return false;
-  if (url.includes('/config.json')) return false;
-  return url.startsWith(backendApiUrl);
-}
-
-describe('shouldInterceptRequest', () => {
-  it('should return true for backend URLs', () => {
-    const backendUrl = 'https://api.pulpe.ch';
-
-    expect(
-      shouldInterceptRequest('https://api.pulpe.ch/users', backendUrl),
-    ).toBe(true);
-    expect(
-      shouldInterceptRequest('https://api.pulpe.ch/auth/login', backendUrl),
-    ).toBe(true);
-    expect(shouldInterceptRequest('https://api.pulpe.ch', backendUrl)).toBe(
-      true,
-    );
-  });
-
-  it('should return false for non-backend URLs', () => {
-    const backendUrl = 'https://api.pulpe.ch';
-
-    expect(
-      shouldInterceptRequest('https://external-api.com/data', backendUrl),
-    ).toBe(false);
-    expect(shouldInterceptRequest('https://google.com', backendUrl)).toBe(
-      false,
-    );
-    expect(shouldInterceptRequest('http://localhost:3000', backendUrl)).toBe(
-      false,
-    );
-  });
-
-  it('should return false for any URL when backendApiUrl is empty (pre-config bootstrap)', () => {
-    expect(shouldInterceptRequest('https://api.pulpe.ch/users', '')).toBe(
-      false,
-    );
-    expect(shouldInterceptRequest('/i18n/fr.json', '')).toBe(false);
-  });
-
-  it('should exclude /config.json even when backendApiUrl is set', () => {
-    expect(shouldInterceptRequest('/config.json', 'https://api.pulpe.ch')).toBe(
-      false,
-    );
-    expect(
-      shouldInterceptRequest(
-        'https://api.pulpe.ch/config.json',
-        'https://api.pulpe.ch',
-      ),
-    ).toBe(false);
-  });
-});
-
 describe('authInterceptor', () => {
   const BACKEND_URL = 'https://api.pulpe.ch';
 
@@ -89,9 +34,11 @@ describe('authInterceptor', () => {
     session: ReturnType<typeof signal>;
   };
   let refreshResolvers: ((value: boolean) => void)[];
+  const backendApiUrl = signal(BACKEND_URL);
 
   beforeEach(() => {
     refreshResolvers = [];
+    backendApiUrl.set(BACKEND_URL);
 
     mockAuthSession = {
       refreshSession: vi.fn().mockImplementation(
@@ -113,10 +60,6 @@ describe('authInterceptor', () => {
       url: '/dashboard',
     };
 
-    const mockApplicationConfig = {
-      backendApiUrl: vi.fn().mockReturnValue(BACKEND_URL),
-    };
-
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
@@ -125,7 +68,7 @@ describe('authInterceptor', () => {
         provideHttpClientTesting(),
         { provide: AuthSessionService, useValue: mockAuthSession },
         { provide: AuthStore, useValue: mockAuthStore },
-        { provide: ApplicationConfiguration, useValue: mockApplicationConfig },
+        { provide: ApplicationConfiguration, useValue: { backendApiUrl } },
         { provide: Router, useValue: mockRouter },
       ],
     });
@@ -137,6 +80,27 @@ describe('authInterceptor', () => {
   async function flushMicrotasks() {
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
+
+  describe('which requests carry the session', () => {
+    it('should send the token to the backend', () => {
+      http.get(`${BACKEND_URL}/api/data`).subscribe();
+
+      const { request } = httpTesting.expectOne(`${BACKEND_URL}/api/data`);
+      expect(request.headers.get('Authorization')).toBe('Bearer valid-token');
+    });
+
+    it.each([
+      ['another host', BACKEND_URL, 'https://external-api.com/data'],
+      ['any host before config.json is loaded', '', `${BACKEND_URL}/api/data`],
+      ['config.json', BACKEND_URL, `${BACKEND_URL}/config.json`],
+    ])('should not send the token to %s', (_case, backend, url) => {
+      backendApiUrl.set(backend);
+      http.get(url).subscribe();
+
+      const { request } = httpTesting.expectOne(url);
+      expect(request.headers.has('Authorization')).toBe(false);
+    });
+  });
 
   describe('concurrent 401 refresh lock', () => {
     it('should only call refreshSession once for concurrent 401 responses', async () => {

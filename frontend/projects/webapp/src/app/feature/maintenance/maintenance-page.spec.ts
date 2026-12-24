@@ -7,7 +7,7 @@ import {
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import MaintenancePage from './maintenance-page';
-import { MaintenanceApi } from '@core/maintenance';
+import { MaintenanceStatus } from '@core/maintenance';
 import { LottieComponent, type AnimationOptions } from 'ngx-lottie';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
@@ -24,12 +24,12 @@ class MockLottieComponent {
 describe('MaintenancePage', () => {
   let fixture: ComponentFixture<MaintenancePage>;
   let component: MaintenancePage;
-  let mockMaintenanceApi: { checkStatus: ReturnType<typeof vi.fn> };
+  let mockMaintenanceStatus: { ask: ReturnType<typeof vi.fn> };
   let originalLocation: Location;
 
   beforeEach(async () => {
-    mockMaintenanceApi = {
-      checkStatus: vi.fn(),
+    mockMaintenanceStatus = {
+      ask: vi.fn(),
     };
 
     // Save and mock window.location
@@ -49,7 +49,7 @@ describe('MaintenancePage', () => {
         provideZonelessChangeDetection(),
         provideAnimationsAsync(),
         ...provideTranslocoForTest(),
-        { provide: MaintenanceApi, useValue: mockMaintenanceApi },
+        { provide: MaintenanceStatus, useValue: mockMaintenanceStatus },
       ],
     })
       .overrideComponent(MaintenancePage, {
@@ -91,9 +91,9 @@ describe('MaintenancePage', () => {
     it('should set isChecking to true during API call', async () => {
       // Arrange
       let isCheckingDuringCall = false;
-      mockMaintenanceApi.checkStatus.mockImplementation(() => {
+      mockMaintenanceStatus.ask.mockImplementation(() => {
         isCheckingDuringCall = component['isChecking']();
-        return Promise.resolve({ maintenanceMode: true });
+        return Promise.resolve(true);
       });
 
       // Act
@@ -107,9 +107,7 @@ describe('MaintenancePage', () => {
     it('should clear statusMessage before checking', async () => {
       // Arrange
       component['statusMessage'].set('Previous message');
-      mockMaintenanceApi.checkStatus.mockResolvedValue({
-        maintenanceMode: true,
-      });
+      mockMaintenanceStatus.ask.mockResolvedValue(true);
 
       // Act
       await component['checkAndReload']();
@@ -122,9 +120,7 @@ describe('MaintenancePage', () => {
 
     it('should redirect to home when maintenance mode is off', async () => {
       // Arrange
-      mockMaintenanceApi.checkStatus.mockResolvedValue({
-        maintenanceMode: false,
-      });
+      mockMaintenanceStatus.ask.mockResolvedValue(false);
 
       // Act
       await component['checkAndReload']();
@@ -135,9 +131,7 @@ describe('MaintenancePage', () => {
 
     it('should show maintenance message when still in maintenance', async () => {
       // Arrange
-      mockMaintenanceApi.checkStatus.mockResolvedValue({
-        maintenanceMode: true,
-      });
+      mockMaintenanceStatus.ask.mockResolvedValue(true);
 
       // Act
       await component['checkAndReload']();
@@ -151,9 +145,7 @@ describe('MaintenancePage', () => {
 
     it('should show connection error message on API failure', async () => {
       // Arrange
-      mockMaintenanceApi.checkStatus.mockRejectedValue(
-        new Error('Network error'),
-      );
+      mockMaintenanceStatus.ask.mockRejectedValue(new Error('Network error'));
 
       // Act
       await component['checkAndReload']();
@@ -166,9 +158,7 @@ describe('MaintenancePage', () => {
 
     it('should set isChecking to false after successful check', async () => {
       // Arrange
-      mockMaintenanceApi.checkStatus.mockResolvedValue({
-        maintenanceMode: true,
-      });
+      mockMaintenanceStatus.ask.mockResolvedValue(true);
 
       // Act
       await component['checkAndReload']();
@@ -179,9 +169,7 @@ describe('MaintenancePage', () => {
 
     it('should set isChecking to false after failed check', async () => {
       // Arrange
-      mockMaintenanceApi.checkStatus.mockRejectedValue(
-        new Error('Network error'),
-      );
+      mockMaintenanceStatus.ask.mockRejectedValue(new Error('Network error'));
 
       // Act
       await component['checkAndReload']();

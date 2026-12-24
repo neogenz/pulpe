@@ -5,12 +5,12 @@ import type {
 } from '@angular/router';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { maintenanceGuard } from './maintenance.guard';
-import { MaintenanceApi } from './maintenance-api';
+import { MaintenanceStatus } from './maintenance-status';
 import { Logger } from '../logging/logger';
 import { ROUTES } from '../routing/routes-constants';
 
 describe('maintenanceGuard', () => {
-  let mockMaintenanceApi: { checkStatus: ReturnType<typeof vi.fn> };
+  let mockMaintenanceStatus: { isActive: ReturnType<typeof vi.fn> };
   let mockLogger: {
     info: ReturnType<typeof vi.fn>;
     warn: ReturnType<typeof vi.fn>;
@@ -21,8 +21,8 @@ describe('maintenanceGuard', () => {
   const mockState = {} as RouterStateSnapshot;
 
   beforeEach(() => {
-    mockMaintenanceApi = {
-      checkStatus: vi.fn(),
+    mockMaintenanceStatus = {
+      isActive: vi.fn(),
     };
 
     mockLogger = {
@@ -43,7 +43,7 @@ describe('maintenanceGuard', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        { provide: MaintenanceApi, useValue: mockMaintenanceApi },
+        { provide: MaintenanceStatus, useValue: mockMaintenanceStatus },
         { provide: Logger, useValue: mockLogger },
       ],
     });
@@ -68,14 +68,12 @@ describe('maintenanceGuard', () => {
 
     // Assert
     expect(result).toBe(true);
-    expect(mockMaintenanceApi.checkStatus).not.toHaveBeenCalled();
+    expect(mockMaintenanceStatus.isActive).not.toHaveBeenCalled();
   });
 
   it('should return true when maintenance mode is off', async () => {
     // Arrange
-    mockMaintenanceApi.checkStatus.mockResolvedValue({
-      maintenanceMode: false,
-    });
+    mockMaintenanceStatus.isActive.mockResolvedValue(false);
 
     // Act
     const result = await TestBed.runInInjectionContext(() =>
@@ -89,7 +87,7 @@ describe('maintenanceGuard', () => {
 
   it('should redirect to maintenance page when maintenance mode is on', async () => {
     // Arrange
-    mockMaintenanceApi.checkStatus.mockResolvedValue({ maintenanceMode: true });
+    mockMaintenanceStatus.isActive.mockResolvedValue(true);
 
     // Act
     const result = await TestBed.runInInjectionContext(() =>
@@ -106,7 +104,7 @@ describe('maintenanceGuard', () => {
 
   it('should allow access on network error (fail-open)', async () => {
     // Arrange
-    mockMaintenanceApi.checkStatus.mockRejectedValue(
+    mockMaintenanceStatus.isActive.mockRejectedValue(
       new Error('Network error'),
     );
 
@@ -126,7 +124,7 @@ describe('maintenanceGuard', () => {
 
   it('should allow access on fetch failure (fail-open)', async () => {
     // Arrange
-    mockMaintenanceApi.checkStatus.mockRejectedValue(
+    mockMaintenanceStatus.isActive.mockRejectedValue(
       new TypeError('Failed to fetch'),
     );
 

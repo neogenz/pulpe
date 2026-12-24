@@ -1,7 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { LottieComponent, type AnimationOptions } from 'ngx-lottie';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { MaintenanceApi } from '@core/maintenance';
+import { MaintenanceStatus } from '@core/maintenance';
 import { EntryHeader } from '@ui/entry-header';
 import { LoadingButton } from '@ui/loading-button';
 
@@ -43,7 +43,7 @@ import { LoadingButton } from '@ui/loading-button';
   `,
 })
 export default class MaintenancePage {
-  readonly #maintenanceApi = inject(MaintenanceApi);
+  readonly #maintenanceStatus = inject(MaintenanceStatus);
   readonly #transloco = inject(TranslocoService);
 
   protected readonly isChecking = signal(false);
@@ -61,8 +61,7 @@ export default class MaintenancePage {
     this.statusMessage.set('');
 
     try {
-      const data = await this.#maintenanceApi.checkStatus();
-      if (!data.maintenanceMode) {
+      if (!(await this.#maintenanceStatus.ask())) {
         window.location.href = '/';
         return;
       }

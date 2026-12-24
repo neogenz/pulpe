@@ -252,7 +252,7 @@ export class AuthSessionService {
       throw new Error('Configuration Supabase manquante après initialisation');
     }
 
-    this.#supabaseClient = await this.#createSupabaseClient(url, key);
+    this.#supabaseClient = this.#createSupabaseClient(url, key);
 
     if (isE2EMode()) {
       const mockState = this.#getE2EMockState();

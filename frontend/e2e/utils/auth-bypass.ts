@@ -290,7 +290,7 @@ export async function setupApiMocks(page: Page) {
       });
     }
 
-    // App version endpoint - polled on bootstrap by AppVersionApi via native fetch.
+    // App version endpoint - read on bootstrap by AppVersionStore via native fetch.
     // Left unmocked it reaches a real backend, whose published minVersion would
     // raise the force-update wall over every test.
     if (url.includes('app/version')) {

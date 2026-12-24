@@ -135,7 +135,7 @@ describe('AuthSessionService', () => {
         { provide: Router, useValue: mockRouter },
         {
           provide: SUPABASE_CLIENT_FACTORY,
-          useValue: () => Promise.resolve(mockSupabaseClient),
+          useValue: () => mockSupabaseClient,
         },
       ],
     });
