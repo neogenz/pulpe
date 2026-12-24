@@ -46,16 +46,30 @@ describe('VerifyRecoveryKeyDialog', () => {
   });
 
   it('should have invalid form when empty', () => {
-    expect(component['verifyRecoveryForm'].valid).toBe(false);
+    expect(component['verifyRecoveryForm']().valid()).toBe(false);
+  });
+
+  it('should take a refused character off the input', async () => {
+    const fixture = TestBed.createComponent(VerifyRecoveryKeyDialog);
+    await fixture.whenStable();
+    const input: HTMLInputElement =
+      fixture.nativeElement.querySelector('input');
+    for (const typed of ['ABCD', 'ABCD1']) {
+      input.value = typed;
+      input.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+    }
+
+    expect(input.value).toBe('ABCD');
   });
 
   it('should close dialog and show snackbar on success', async () => {
     mockEncryptionApi.verifyRecoveryKey$.mockReturnValue(of(undefined));
-    component['verifyRecoveryForm'].patchValue({
+    component['verifyRecoveryForm']().value.set({
       recoveryKey: 'AAAA-BBBB-CCCC-DDDD',
     });
 
-    await component['verifyRecoveryKey']();
+    await component['confirm']();
 
     expect(mockSnackBar.open).toHaveBeenCalled();
     expect(mockDialogRef.close).toHaveBeenCalledWith(true);
@@ -72,11 +86,11 @@ describe('VerifyRecoveryKeyDialog', () => {
     mockEncryptionApi.verifyRecoveryKey$.mockReturnValue(
       throwError(() => apiError),
     );
-    component['verifyRecoveryForm'].patchValue({
+    component['verifyRecoveryForm']().value.set({
       recoveryKey: 'AAAA-BBBB-CCCC-DDDD',
     });
 
-    await component['verifyRecoveryKey']();
+    await component['confirm']();
 
     expect(component['errorMessage']()).toBeTruthy();
     expect(mockDialogRef.close).not.toHaveBeenCalled();

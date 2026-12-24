@@ -1,5 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { form, FormField, FormRoot, submit } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -14,14 +14,16 @@ import { EncryptionApi } from '@core/encryption';
 import { Logger } from '@core/logging/logger';
 import {
   formatRecoveryKeyInput,
-  recoveryKeyValidators,
+  recoveryKeyRules,
+  touchedFieldErrors,
 } from '@core/validators';
 import { ErrorAlert } from '@ui/error-alert';
 
 @Component({
   selector: 'pulpe-verify-recovery-key-dialog',
   imports: [
-    ReactiveFormsModule,
+    FormField,
+    FormRoot,
     MatButtonModule,
     MatDialogModule,
     MatFormFieldModule,
@@ -45,7 +47,7 @@ import { ErrorAlert } from '@ui/error-alert';
         data-testid="verify-recovery-key-dialog-error"
       />
 
-      <form [formGroup]="verifyRecoveryForm" (ngSubmit)="verifyRecoveryKey()">
+      <form [formRoot]="verifyRecoveryForm">
         <mat-form-field
           appearance="outline"
           class="w-full"
@@ -56,19 +58,17 @@ import { ErrorAlert } from '@ui/error-alert';
           }}</mat-label>
           <input
             matInput
-            formControlName="recoveryKey"
+            [formField]="verifyRecoveryForm.recoveryKey"
             data-testid="verify-recovery-key-dialog-input"
             autocomplete="off"
             spellcheck="false"
             (input)="formatRecoveryKeyAsUserTypes($event)"
           />
-          @if (verifyRecoveryForm.controls.recoveryKey.hasError('pattern')) {
+          @if (recoveryKeyErrors().pattern) {
             <mat-error>{{
               'auth.recoverVaultCode.recoveryKeyInvalidFormat' | transloco
             }}</mat-error>
-          } @else if (
-            verifyRecoveryForm.controls.recoveryKey.hasError('required')
-          ) {
+          } @else if (recoveryKeyErrors().required) {
             <mat-error>{{
               'auth.recoverVaultCode.recoveryKeyRequired' | transloco
             }}</mat-error>
@@ -89,10 +89,10 @@ import { ErrorAlert } from '@ui/error-alert';
         [fullWidth]="false"
         testId="verify-recovery-key-dialog-submit"
         type="button"
-        [loading]="isVerifyingRecoveryKey()"
-        [disabled]="verifyRecoveryForm.invalid"
+        [loading]="verifyRecoveryForm().submitting()"
+        [disabled]="verifyRecoveryForm().invalid()"
         [loadingText]="'common.loading' | transloco"
-        (click)="verifyRecoveryKey()"
+        (click)="confirm()"
       >
         {{ 'settings.verifyRecoveryKeySubmit' | transloco }}
       </pulpe-loading-button>
@@ -107,35 +107,34 @@ export class VerifyRecoveryKeyDialog {
   readonly #transloco = inject(TranslocoService);
   readonly #toasts = inject(Toasts);
 
-  protected readonly verifyRecoveryForm = new FormGroup({
-    recoveryKey: new FormControl('', {
-      nonNullable: true,
-      validators: recoveryKeyValidators,
-    }),
-  });
-  protected readonly isVerifyingRecoveryKey = signal(false);
+  protected readonly verifyRecoveryForm = form(
+    signal({ recoveryKey: '' }),
+    (path) => recoveryKeyRules(path.recoveryKey),
+    { submission: { action: () => this.#verifyRecoveryKey() } },
+  );
+  protected readonly recoveryKeyErrors = touchedFieldErrors(
+    () => this.verifyRecoveryForm.recoveryKey,
+    'required',
+    'pattern',
+  );
   protected readonly errorMessage = signal('');
 
   protected formatRecoveryKeyAsUserTypes(event: Event): void {
     const input = event.target as HTMLInputElement;
-    const formatted = formatRecoveryKeyInput(input.value);
-    if (formatted !== input.value) {
-      this.verifyRecoveryForm.controls.recoveryKey.setValue(formatted, {
-        emitEvent: false,
-      });
-      input.value = formatted;
-    }
+    // Written on the input too: a refused character leaves the model as it was,
+    // so the field alone would keep showing it.
+    input.value = formatRecoveryKeyInput(input.value);
+    this.verifyRecoveryForm.recoveryKey().value.set(input.value);
   }
 
-  protected async verifyRecoveryKey(): Promise<void> {
-    if (this.isVerifyingRecoveryKey() || !this.verifyRecoveryForm.valid) {
-      return;
-    }
+  protected confirm(): Promise<boolean> {
+    return submit(this.verifyRecoveryForm);
+  }
 
+  async #verifyRecoveryKey(): Promise<void> {
     this.errorMessage.set('');
-    this.isVerifyingRecoveryKey.set(true);
 
-    const { recoveryKey } = this.verifyRecoveryForm.getRawValue();
+    const { recoveryKey } = this.verifyRecoveryForm().value();
 
     try {
       await firstValueFrom(this.#encryptionApi.verifyRecoveryKey$(recoveryKey));
@@ -150,8 +149,6 @@ export class VerifyRecoveryKeyDialog {
       if (!isExpectedBusinessApiError(error)) {
         this.#logger.error('Recovery key verification failed', error);
       }
-    } finally {
-      this.isVerifyingRecoveryKey.set(false);
     }
   }
 }

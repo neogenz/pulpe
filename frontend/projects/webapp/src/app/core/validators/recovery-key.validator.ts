@@ -1,4 +1,3 @@
-import { Validators } from '@angular/forms';
 import { pattern, required, type SchemaPath } from '@angular/forms/signals';
 
 /**
@@ -7,14 +6,6 @@ import { pattern, required, type SchemaPath } from '@angular/forms/signals';
  * Example: XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX
  */
 export const RECOVERY_KEY_PATTERN = /^[A-Za-z2-7\-\s]+$/;
-
-/**
- * Validators for recovery key form controls
- */
-export const recoveryKeyValidators = [
-  Validators.required,
-  Validators.pattern(RECOVERY_KEY_PATTERN),
-];
 
 export function recoveryKeyRules(path: SchemaPath<string>): void {
   required(path);
