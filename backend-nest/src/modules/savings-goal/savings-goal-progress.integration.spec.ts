@@ -34,7 +34,6 @@ import type { InfoLogger } from '@common/logger';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { BudgetRecalculationPort } from '@modules/budget/domain/ports/budget-recalculation.port';
-import type { CacheService } from '@modules/cache/cache.service';
 import { SupabaseSavingsGoalRepository } from './infrastructure/persistence/supabase-savings-goal.repository';
 import { GetSavingsGoalProgressUseCase } from './application/get-savings-goal-progress.use-case';
 import { UpdateSavingsGoalUseCase } from './application/update-savings-goal.use-case';
@@ -121,7 +120,6 @@ function progressUseCaseFor(
     updateUseCase: new UpdateSavingsGoalUseCase(
       repo,
       { recalculate: async () => {} } as BudgetRecalculationPort,
-      { invalidateForUser: async () => {} } as unknown as CacheService,
       noopLogger,
     ),
     authUser,

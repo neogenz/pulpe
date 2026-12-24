@@ -38,7 +38,6 @@ import type { InfoLogger } from '@common/logger';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { BudgetRecalculationPort } from '@modules/budget/domain/ports/budget-recalculation.port';
-import type { CacheService } from '@modules/cache/cache.service';
 import type { CurrencyService } from '@modules/currency/currency.service';
 import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
 import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
@@ -94,9 +93,6 @@ const noopLogger = {
   trace: () => {},
 } as unknown as InfoLogger;
 
-const cacheStub = {
-  invalidateForUser: async () => {},
-} as unknown as CacheService;
 const recalcStub = { recalculate: async () => {} } as BudgetRecalculationPort;
 const currencyStub = {
   overrideExchangeRate: async <T>(dto: T) => dto,
@@ -145,7 +141,6 @@ function buildSuite(client: SupabaseClient<Database>, id: string) {
     goalRepo,
     create: new CreateTransactionUseCase(
       txRepo,
-      cacheStub,
       currencyStub,
       recalcStub,
       policy,
@@ -154,7 +149,6 @@ function buildSuite(client: SupabaseClient<Database>, id: string) {
     ),
     update: new UpdateTransactionUseCase(
       txRepo,
-      cacheStub,
       currencyStub,
       recalcStub,
       policy,
@@ -163,12 +157,11 @@ function buildSuite(client: SupabaseClient<Database>, id: string) {
     ),
     remove: new RemoveTransactionUseCase(
       txRepo,
-      cacheStub,
       recalcStub,
       policy,
       noopLogger,
     ),
-    toggle: new ToggleTransactionCheckUseCase(txRepo, cacheStub, noopLogger),
+    toggle: new ToggleTransactionCheckUseCase(txRepo, noopLogger),
     progress: new GetSavingsGoalProgressUseCase(
       goalRepo,
       new SupabaseBudgetTemplateRepository(

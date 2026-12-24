@@ -4,7 +4,6 @@ import type { InfoLogger } from '@common/logger';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { CacheService } from '@modules/cache/cache.service';
 import {
   BUDGET_RECALCULATION_PORT,
   type BudgetRecalculationPort,
@@ -32,7 +31,6 @@ export class DeleteSavingsWithdrawalUseCase {
   constructor(
     @Inject(BUDGET_LINE_REPOSITORY)
     private readonly repo: BudgetLineRepositoryPort,
-    private readonly cacheService: CacheService,
     @Inject(BUDGET_RECALCULATION_PORT)
     private readonly budgetRecalculation: BudgetRecalculationPort,
     @InjectPinoLogger(DeleteSavingsWithdrawalUseCase.name)
@@ -58,10 +56,6 @@ export class DeleteSavingsWithdrawalUseCase {
     }
 
     await this.repo.deleteSavingsWithdrawalGroup(groupId, scope);
-
-    // Cache invalidation BEFORE recalc — if recalc fails, the about-to-be-stale
-    // balances won't be locked in as the new cached authoritative read.
-    await this.cacheService.invalidateForUser(user.id);
 
     const touchedBudgetIds = this.touchedBudgetIds(lines, scope);
     try {

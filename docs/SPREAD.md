@@ -47,7 +47,7 @@ L'utilisateur choisit le mode via un toggle (défaut `total`), saisit le montant
 1. **Auto-création des mois manquants** _(scope caché majeur)_ : pour chaque `{year, month}` sans budget, on crée le `monthly_budget` depuis le **template par défaut** (`is_default`) de l'utilisateur. Tous les mois manquants sont créés dans **une seule transaction** (idempotente : un mois existant est réutilisé), **hors** de la transaction du fan-out. Pas de template par défaut → le mois part dans `skippedMonths` et ne reçoit aucune ligne.
 2. **Fan-out atomique** : un **seul** `INSERT … SELECT FROM jsonb_to_recordset(p_lines)` **set-based** (jamais une boucle PL/pgSQL) dans la RPC `SECURITY INVOKER` `create_budget_lines_spread` → **tout-ou-rien**, sous les droits de l'appelant et l'isolation des policies RLS existantes. Chaque tranche est chiffrée via `ENCRYPTION_PORT` **dans le repository** avant l'appel ; `spread_group_id` (uuid partagé, issu de la clé d'idempotence client ou généré serveur) ne l'est jamais. Si une Épargne liée dépasse l'échéance payDay-aware de son objectif, le trigger annule tout le groupe et retourne `ERR_SAVINGS_GOAL_LINE_OUTSIDE_HORIZON` (422).
 3. **FX figé** : un **seul** `exchangeRate` saisi à la création est partagé par toutes les tranches.
-4. **Effets** : `recalculate(budgetId)` **par budget touché**, puis `cacheService.invalidateForUser(userId)` **une fois** (une écriture lissée touche N mois — l'invalidation cross-budget est le bug le plus probable à shipper si oubliée).
+4. **Effets** : `recalculate(budgetId)` **par budget touché** (une écriture lissée touche N mois).
 
 ### Frontière d'atomicité (assumée)
 
@@ -55,7 +55,7 @@ Le fan-out des tranches est tout-ou-rien. L'auto-création des budgets est **bes
 
 ### Idempotence (retry-safe)
 
-Le fan-out est tout-ou-rien, mais l'écriture lissée fait **plusieurs** mutations (auto-création des budgets, INSERT set-based, recalculs, invalidation cache). Une étape **post-commit** qui échoue (ex. un recalcul qui throw après que l'INSERT a committé) renvoie une erreur au client alors que le groupe **existe déjà** → un retry naïf insérerait un **second groupe** (doublon).
+Le fan-out est tout-ou-rien, mais l'écriture lissée fait **plusieurs** mutations (auto-création des budgets, INSERT set-based, recalculs). Une étape **post-commit** qui échoue (ex. un recalcul qui throw après que l'INSERT a committé) renvoie une erreur au client alors que le groupe **existe déjà** → un retry naïf insérerait un **second groupe** (doublon).
 
 Fix = la clé d'idempotence façon Stripe :
 
@@ -81,7 +81,7 @@ Distinct du fan-out de création additif ci-dessus. Ici la source **existe déj�
 
 **Fenêtre** : démarre à M0 vers le **futur** uniquement (jamais réécrire un mois clôturé). N ≥ 2 (lisser sur 1 mois = no-op).
 
-**Atomicité (renforcée vs le create additif)** : `delete(source)` + `insert(N tranches)` sont **une seule** transaction dans la RPC `SECURITY INVOKER` `create_budget_lines_spread`, sous les droits de l'appelant et l'isolation des policies RLS existantes — la suppression de la source est **repliée dans la RPC** (`p_source_budget_line_id` / `p_source_transaction_id`). Le `DELETE` consomme et verrouille logiquement la source avant l'`INSERT` : un appel concurrent ou rejoué échoue avant de créer un second groupe. Toute erreur d'insertion rollbacke aussi la suppression. Après commit, chaque budget touché est recalculé une seule fois ; une erreur est signalée comme `partialFailure`, puis le cache utilisateur est invalidé.
+**Atomicité (renforcée vs le create additif)** : `delete(source)` + `insert(N tranches)` sont **une seule** transaction dans la RPC `SECURITY INVOKER` `create_budget_lines_spread`, sous les droits de l'appelant et l'isolation des policies RLS existantes — la suppression de la source est **repliée dans la RPC** (`p_source_budget_line_id` / `p_source_transaction_id`). Le `DELETE` consomme et verrouille logiquement la source avant l'`INSERT` : un appel concurrent ou rejoué échoue avant de créer un second groupe. Toute erreur d'insertion rollbacke aussi la suppression. Après commit, chaque budget touché est recalculé une seule fois ; une erreur est signalée comme `partialFailure`.
 
 **Endpoints** : `POST /v1/budget-lines/:id/spread` (source = prévision `one_off`, `kind ≠ income`, pas déjà lissée) et `POST /v1/transactions/:id/spread` (source = transaction **libre** `budgetLineId = null`, `kind ≠ income` ; une transaction allouée renvoie vers le lissage de sa prévision parente). Cross-module via `BUDGET_LINE_SPREAD_PORT` (+ `forwardRef` entre modules) : `fanOutStrict` (tout-ou-rien, échoue si un mois est non-provisionnable — contrat Σ=T) vs `fanOut` (tolérant — le create additif).
 

@@ -16,7 +16,6 @@ import {
   type UserRepositoryPort,
 } from '@modules/user/domain/ports/user-repository.port';
 import { type BudgetLineSpreadCreate, type BudgetPeriod } from 'pulpe-shared';
-import { CacheService } from '@modules/cache/cache.service';
 import {
   BUDGET_RECALCULATION_PORT,
   type BudgetRecalculationPort,
@@ -78,8 +77,8 @@ export interface CreateSpreadResult {
  *
  * Atomicity boundary: budget auto-creation runs first in its own short
  * transactions (idempotent, kept even on later failure); the line fan-out is a
- * single set-based RPC (all-or-nothing). Touched budgets are recalculated, then
- * the user cache is invalidated ONCE (a spread crosses N months).
+ * single set-based RPC (all-or-nothing), then the touched budgets are
+ * recalculated.
  */
 @Injectable()
 export class CreateBudgetLineSpreadUseCase implements BudgetLineSpreadPort {
@@ -92,7 +91,6 @@ export class CreateBudgetLineSpreadUseCase implements BudgetLineSpreadPort {
     private readonly templateRepo: BudgetTemplateRepositoryPort,
     @Inject(BUDGET_RECALCULATION_PORT)
     private readonly budgetRecalculation: BudgetRecalculationPort,
-    private readonly cacheService: CacheService,
     @Inject(USER_REPOSITORY)
     private readonly userRepo: UserRepositoryPort,
     @InjectPinoLogger(CreateBudgetLineSpreadUseCase.name)
@@ -129,7 +127,7 @@ export class CreateBudgetLineSpreadUseCase implements BudgetLineSpreadPort {
     // Total mode DIVIDES a typed total (Σ === total), so a month that cannot be
     // provisioned must fail the whole op — dropping one would break the sum.
     if (dto.mode === 'total') {
-      return this.fanOutStrictAdditive(
+      return this.fanOutStrict(
         {
           name: dto.name,
           kind: dto.kind,
@@ -170,63 +168,37 @@ export class CreateBudgetLineSpreadUseCase implements BudgetLineSpreadPort {
   }
 
   /**
-   * Terminal tolerant fan-out: provisions, inserts, recalculates, then
-   * invalidates the user cache (this IS the last mutation of the additive flow).
-   * No source to delete — the additive create flow only inserts.
+   * Tolerant fan-out: provisions, inserts, recalculates. No source to delete —
+   * the additive create flow only inserts.
    */
   async fanOut(
     input: SpreadFanOutInput,
     user: AuthenticatedUser,
   ): Promise<SpreadFanOutResult> {
     try {
-      const result = await this.provisionAndInsert(input, user, false);
-      await this.cacheService.invalidateForUser(user.id);
-      return result;
+      return await this.provisionAndInsert(input, user, false);
     } catch (error) {
-      await this.cacheService.invalidateForUser(user.id);
       throw this.toFanOutError(error, user);
     }
   }
 
   /**
-   * Non-terminal strict fan-out for the spread-from flows: fails entirely if any
-   * month is unprovisionable, and does NOT invalidate the cache — the caller
-   * performs further mutations and owns the single terminal `invalidateForUser`.
+   * Strict fan-out: fails entirely (HTTP 422) if any month is unprovisionable —
+   * the total divided over the months (Σ === total) must not lose one silently.
    *
-   * `source` is deleted ATOMICALLY inside the same RPC as the insert (PUL-17 v1.1
-   * Defect 2): a fan-out failure leaves the source intact with nothing created
-   * (no double-count, no money loss, no duplicate-on-retry).
+   * `source`, for the spread-from flows, is deleted ATOMICALLY inside the same
+   * RPC as the insert (PUL-17 v1.1 Defect 2): a fan-out failure leaves the source
+   * intact with nothing created (no double-count, no money loss, no
+   * duplicate-on-retry).
    */
   async fanOutStrict(
     input: SpreadFanOutInput,
     user: AuthenticatedUser,
-    source: SpreadDeleteSource,
+    source?: SpreadDeleteSource,
   ): Promise<SpreadFanOutResult> {
     try {
       return await this.provisionAndInsert(input, user, true, source);
     } catch (error) {
-      throw this.toFanOutError(error, user);
-    }
-  }
-
-  /**
-   * Terminal STRICT fan-out for the additive total-mode create flow: like
-   * `fanOut` it is the last mutation of the request (invalidates the cache on
-   * both success and failure), but like `fanOutStrict` it fails the whole op if
-   * ANY month is unprovisionable (HTTP 422) — total mode divides a typed total
-   * (Σ === total), so silently dropping a month would break the sum. No source
-   * to delete: the additive create flow only inserts.
-   */
-  private async fanOutStrictAdditive(
-    input: SpreadFanOutInput,
-    user: AuthenticatedUser,
-  ): Promise<SpreadFanOutResult> {
-    try {
-      const result = await this.provisionAndInsert(input, user, true);
-      await this.cacheService.invalidateForUser(user.id);
-      return result;
-    } catch (error) {
-      await this.cacheService.invalidateForUser(user.id);
       throw this.toFanOutError(error, user);
     }
   }

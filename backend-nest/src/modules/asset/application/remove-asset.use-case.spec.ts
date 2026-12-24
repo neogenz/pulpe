@@ -1,7 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { CacheService } from '@modules/cache/cache.service';
 import type { PrecomputedBudgetRecalculationPort } from '@modules/budget/domain/ports/budget-recalculation.port';
 import type { AssetRepositoryPort } from '../domain/ports/asset-repository.port';
 import type { Asset } from '../domain/asset.entity';
@@ -34,11 +33,6 @@ function setup(separatedFromBudget: boolean) {
       calls.push('delete');
     }),
   };
-  const cacheService = {
-    invalidateForUser: mock(async () => {
-      calls.push('invalidate');
-    }),
-  };
   const computeEndingBalances = mock(async (budgetIds: readonly string[]) => {
     calls.push(`compute ${budgetIds.join(',')}`);
     return budgetIds.map((budgetId) => ({ budgetId, endingBalance: 11000 }));
@@ -48,7 +42,6 @@ function setup(separatedFromBudget: boolean) {
   });
   const useCase = new RemoveAssetUseCase(
     repo as unknown as AssetRepositoryPort,
-    cacheService as unknown as CacheService,
     {
       computeEndingBalances,
       persistEndingBalances,
@@ -59,7 +52,6 @@ function setup(separatedFromBudget: boolean) {
     useCase,
     calls,
     repo,
-    cacheService,
     computeEndingBalances,
     persistEndingBalances,
   };
@@ -68,13 +60,12 @@ function setup(separatedFromBudget: boolean) {
 const user = { id: 'user-1' } as AuthenticatedUser;
 
 describe('RemoveAssetUseCase', () => {
-  it('should invalidate the user cache after deleting, since linked prévisions lose their asset', async () => {
-    const { useCase, calls, cacheService } = setup(false);
+  it('should delete an account of the budget', async () => {
+    const { useCase, calls } = setup(false);
 
     await useCase.execute('asset-1', user);
 
-    expect(calls).toEqual(['compute ', 'delete', 'invalidate', 'persist']);
-    expect(cacheService.invalidateForUser).toHaveBeenCalledWith('user-1');
+    expect(calls).toEqual(['compute ', 'delete', 'persist']);
   });
 
   it('should read and compute the months before deleting a separated account and persist them after (CA10)', async () => {
@@ -86,7 +77,6 @@ describe('RemoveAssetUseCase', () => {
       'read months',
       'compute oct,nov',
       'delete',
-      'invalidate',
       'persist',
     ]);
   });
@@ -101,14 +91,13 @@ describe('RemoveAssetUseCase', () => {
   });
 
   it('should delete nothing when a month cannot be computed', async () => {
-    const { useCase, repo, cacheService, computeEndingBalances } = setup(true);
+    const { useCase, repo, computeEndingBalances } = setup(true);
     computeEndingBalances.mockImplementation(async () => {
       throw new Error('down');
     });
 
     await expect(useCase.execute('asset-1', user)).rejects.toThrow('down');
     expect(repo.delete).not.toHaveBeenCalled();
-    expect(cacheService.invalidateForUser).not.toHaveBeenCalled();
   });
 
   it('should answer a critical partial failure when persisting fails after the delete', async () => {

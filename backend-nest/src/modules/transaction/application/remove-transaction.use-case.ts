@@ -4,7 +4,6 @@ import type { InfoLogger } from '@common/logger';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { CacheService } from '@modules/cache/cache.service';
 import {
   BUDGET_RECALCULATION_PORT,
   type BudgetRecalculationPort,
@@ -24,7 +23,6 @@ export class RemoveTransactionUseCase {
   constructor(
     @Inject(TRANSACTION_REPOSITORY)
     private readonly repo: TransactionRepositoryPort,
-    private readonly cacheService: CacheService,
     @Inject(BUDGET_RECALCULATION_PORT)
     private readonly budgetRecalculation: BudgetRecalculationPort,
     @Inject(SAVINGS_GOAL_WITHDRAWAL_POLICY)
@@ -59,10 +57,6 @@ export class RemoveTransactionUseCase {
     const budgetId = context?.budgetId ?? null;
 
     await this.#deleteRow(id, context, user);
-
-    // Cache invalidation BEFORE recalc — if recalc fails, the about-to-be-stale
-    // ending_balance won't be locked in as the new cached authoritative read.
-    await this.cacheService.invalidateForUser(user.id);
 
     if (budgetId) {
       try {

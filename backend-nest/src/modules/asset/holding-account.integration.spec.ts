@@ -16,7 +16,6 @@ import {
 import type { Database } from '@/types/database.types';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { InfoLogger } from '@common/logger';
-import type { CacheService } from '@modules/cache/cache.service';
 import type { PrecomputedBudgetRecalculationPort } from '@modules/budget/domain/ports/budget-recalculation.port';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
@@ -185,7 +184,6 @@ beforeAll(async () => {
   const assets = new SupabaseAssetRepository(provider, encryption, logger);
   update = new UpdateAssetUseCase(
     assets,
-    { invalidateForUser: async () => {} } as unknown as CacheService,
     {} as PrecomputedBudgetRecalculationPort,
     logger,
   );

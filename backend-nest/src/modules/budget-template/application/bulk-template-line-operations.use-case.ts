@@ -23,7 +23,6 @@ import {
   savingsGoalIdForKind,
   savingsGoalIdPatchForKind,
 } from '@common/utils/savings-goal-link';
-import { CacheService } from '@modules/cache/cache.service';
 import {
   BUDGET_RECALCULATION_PORT,
   type BudgetRecalculationPort,
@@ -54,7 +53,6 @@ export class BulkTemplateLineOperationsUseCase {
     @Inject(BUDGET_TEMPLATE_REPOSITORY)
     private readonly repo: BudgetTemplateRepositoryPort,
     private readonly currencyService: CurrencyService,
-    private readonly cacheService: CacheService,
     @Inject(BUDGET_RECALCULATION_PORT)
     private readonly budgetRecalculation: BudgetRecalculationPort,
     @Inject(SAVINGS_GOAL_HORIZON_PORT)
@@ -134,13 +132,6 @@ export class BulkTemplateLineOperationsUseCase {
       validated.propagateToBudgets,
       repoResult.affectedBudgetIds,
     );
-
-    // Cache invalidation BEFORE recalc — if any recalc fails, the stale list
-    // cache won't be locked in across the affected budgets while DB rows
-    // already changed via the atomic RPC.
-    if (propagationSummary.affectedBudgetsCount > 0) {
-      await this.cacheService.invalidateForUser(user.id);
-    }
 
     if (repoResult.affectedBudgetIds.length) {
       try {

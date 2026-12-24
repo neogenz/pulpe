@@ -18,7 +18,6 @@ import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { CacheService } from '@modules/cache/cache.service';
 import {
   BUDGET_RECALCULATION_PORT,
   type BudgetRecalculationPort,
@@ -76,7 +75,6 @@ export class ApplySavingsGoalPlanUseCase {
     private readonly budgetRecalculation: BudgetRecalculationPort,
     @Inject(BUDGET_LINE_SPREAD_PORT)
     private readonly spread: BudgetLineSpreadPort,
-    private readonly cacheService: CacheService,
     @InjectPinoLogger(ApplySavingsGoalPlanUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -177,33 +175,17 @@ export class ApplySavingsGoalPlanUseCase {
       });
     }
 
-    let result: SavingsGoalPlanApplyResult;
-    try {
-      const lineAdjustments = [
-        ...dto.monthAdjustments,
-        ...this.allocateMissingMonths(
-          missing,
-          linkedForApply.lines,
-          id,
-          user.id,
-        ),
-      ];
-      result = await this.repo.applyPlan(
-        id,
-        lineAdjustments,
-        minPeriodIndex,
-        planWithdrawals,
-        expectedRevision,
-      );
-    } catch (error) {
-      if (missing.length > 0) {
-        await this.cacheService.invalidateForUser(user.id);
-      }
-      throw error;
-    }
-
-    // Invalidate ONCE, post-RPC, pre-recalc: the plan touched budget lines.
-    await this.cacheService.invalidateForUser(user.id);
+    const lineAdjustments = [
+      ...dto.monthAdjustments,
+      ...this.allocateMissingMonths(missing, linkedForApply.lines, id, user.id),
+    ];
+    const result = await this.repo.applyPlan(
+      id,
+      lineAdjustments,
+      minPeriodIndex,
+      planWithdrawals,
+      expectedRevision,
+    );
 
     // Recalculate only the touched budgets (rollover is derived at read).
     await this.recalculateAfterCommit(result.touchedBudgetIds, id, user.id);
@@ -270,32 +252,25 @@ export class ApplySavingsGoalPlanUseCase {
     // no zero-amount fallback can ever reach a budget.
     const provisionKeys = new Set(periodsToProvision.map(this.periodKey));
 
-    try {
-      // No `spreadGroupId` on purpose: this flow is retry-safe by re-reading,
-      // not by replay. A retry re-derives `periodsToProvision` from freshly
-      // fetched linked lines, so a period the failed attempt already filled is
-      // simply no longer missing.
-      const result = await this.spread.fanOut(
-        {
-          name: goal.name,
-          kind: 'saving',
-          savingsGoalId: goal.id,
-          tranches: missing
-            .filter((adjustment) =>
-              provisionKeys.has(this.periodKey(adjustment)),
-            )
-            .map(({ year, month, amount }) => ({ year, month, amount })),
-        },
-        user,
-      );
-      if (result.skippedMonths.length > 0) {
-        this.throwMonthUnprovisionable(goal.id, user.id);
-      }
-      return result.createdBudgets.length;
-    } catch (error) {
-      await this.cacheService.invalidateForUser(user.id);
-      throw error;
+    // No `spreadGroupId` on purpose: this flow is retry-safe by re-reading,
+    // not by replay. A retry re-derives `periodsToProvision` from freshly
+    // fetched linked lines, so a period the failed attempt already filled is
+    // simply no longer missing.
+    const result = await this.spread.fanOut(
+      {
+        name: goal.name,
+        kind: 'saving',
+        savingsGoalId: goal.id,
+        tranches: missing
+          .filter((adjustment) => provisionKeys.has(this.periodKey(adjustment)))
+          .map(({ year, month, amount }) => ({ year, month, amount })),
+      },
+      user,
+    );
+    if (result.skippedMonths.length > 0) {
+      this.throwMonthUnprovisionable(goal.id, user.id);
     }
+    return result.createdBudgets.length;
   }
 
   private findPeriodsToProvision(

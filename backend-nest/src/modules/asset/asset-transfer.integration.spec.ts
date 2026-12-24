@@ -18,7 +18,6 @@ import {
 import type { Database } from '@/types/database.types';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { InfoLogger } from '@common/logger';
-import type { CacheService } from '@modules/cache/cache.service';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
@@ -299,13 +298,10 @@ beforeAll(async () => {
   budgets = new SupabaseBudgetRepository(provider, encryption);
   recalculation = new RecalculateBudgetBalancesUseCase(budgets, logger);
   const rates = { getRate: async () => 0.94 } as unknown as ExchangeRatePort;
-  const cache = {
-    invalidateForUser: async () => {},
-  } as unknown as CacheService;
   netWorth = new GetNetWorthUseCase(assets, rates, logger);
   assetHistory = new GetAssetHistoryUseCase(assets, rates, logger);
-  createAsset = new CreateAssetUseCase(assets, recalculation, cache, logger);
-  removeAsset = new RemoveAssetUseCase(assets, cache, recalculation, logger);
+  createAsset = new CreateAssetUseCase(assets, recalculation, logger);
+  removeAsset = new RemoveAssetUseCase(assets, recalculation, logger);
   createTransfer = new CreateAssetTransferUseCase(assets, logger);
   updateTransfer = new UpdateAssetTransferUseCase(assets, logger);
   removeTransfer = new RemoveAssetTransferUseCase(assets, logger);

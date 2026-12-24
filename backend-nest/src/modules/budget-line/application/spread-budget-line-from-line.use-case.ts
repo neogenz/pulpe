@@ -3,7 +3,6 @@ import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { BudgetLineSpreadFromLineCreate } from 'pulpe-shared';
-import { CacheService } from '@modules/cache/cache.service';
 import {
   BUDGET_LINE_REPOSITORY,
   type BudgetLineRepositoryPort,
@@ -27,8 +26,7 @@ import { buildSpreadFromExistingPlan } from '../domain/spread-from-existing.form
  * strict fan-out RPC — insert(N tranches) + delete(source) are one all-or-nothing
  * transaction. A failure leaves the source intact with nothing created (no
  * double-count, no money loss), and a retry can't duplicate (the source is gone
- * on success). The fan-out core recalculates every touched budget once; this
- * terminal use case owns the single cache invalidation.
+ * on success). The fan-out core recalculates every touched budget once.
  */
 @Injectable()
 export class SpreadBudgetLineFromLineUseCase {
@@ -37,7 +35,6 @@ export class SpreadBudgetLineFromLineUseCase {
     private readonly repo: BudgetLineRepositoryPort,
     @Inject(BUDGET_LINE_SPREAD_PORT)
     private readonly spread: BudgetLineSpreadPort,
-    private readonly cacheService: CacheService,
     @InjectPinoLogger(SpreadBudgetLineFromLineUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -53,33 +50,21 @@ export class SpreadBudgetLineFromLineUseCase {
 
     const plan = buildSpreadFromExistingPlan(source, dto.periods);
 
-    // fanOutStrict provisions budgets for the missing months before the strict
-    // RPC. If it throws AFTER creating some, those budgets are committed but the
-    // success-path invalidate is never reached → GET /budgets serves a 30s-stale
-    // list. Invalidate on the failure path too (the rule: any mutation invalidates).
-    let result: SpreadFanOutResult;
-    try {
-      result = await this.spread.fanOutStrict(
-        {
-          name: source.name,
-          kind: source.kind,
-          savingsGoalId: source.savingsGoalId,
-          assetId: source.assetId,
-          accountId: source.accountId,
-          tranches: plan.tranches,
-          originalCurrency: plan.originalCurrency,
-          targetCurrency: plan.targetCurrency,
-          exchangeRate: plan.exchangeRate,
-        },
-        user,
-        { type: 'budget_line', id: source.id },
-      );
-    } catch (error) {
-      await this.cacheService.invalidateForUser(user.id);
-      throw error;
-    }
-
-    await this.cacheService.invalidateForUser(user.id);
+    const result = await this.spread.fanOutStrict(
+      {
+        name: source.name,
+        kind: source.kind,
+        savingsGoalId: source.savingsGoalId,
+        assetId: source.assetId,
+        accountId: source.accountId,
+        tranches: plan.tranches,
+        originalCurrency: plan.originalCurrency,
+        targetCurrency: plan.targetCurrency,
+        exchangeRate: plan.exchangeRate,
+      },
+      user,
+      { type: 'budget_line', id: source.id },
+    );
 
     this.logger.info(
       {

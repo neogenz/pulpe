@@ -20,7 +20,7 @@ export interface LinkedTemplateLineCreateInput {
 /**
  * Crée une template_line sur le Mois Type et la propage aux budgets
  * matérialisés courant+futurs. Le bulk existant conserve la responsabilité du
- * chiffrement, de RG-001, des recalculs et de l'invalidation du cache.
+ * chiffrement, de RG-001 et des recalculs.
  */
 export interface TemplateLinePropagationPort {
   createLineAndPropagate(

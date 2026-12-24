@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { CacheService } from '@modules/cache/cache.service';
 import type { BudgetRecalculationPort } from '@modules/budget/domain/ports/budget-recalculation.port';
 import type { UserRepositoryPort } from '@modules/user/domain/ports/user-repository.port';
 import { BusinessException } from '@common/exceptions/business.exception';
@@ -102,7 +101,6 @@ function setup(
     })),
     findDefaultAccountId: mock(async () => options.defaultAccountId ?? null),
   } as unknown as UserRepositoryPort;
-  const cache = { invalidateForUser: mock(async () => {}) };
   const recalculation = { recalculate: mock(async () => {}) };
 
   const analyzer = new TransactionImportAnalyzer(
@@ -113,14 +111,12 @@ function setup(
   );
   return {
     repo,
-    cache,
     recalculation,
     inserted,
     preview: new PreviewTransactionImportUseCase(analyzer),
     confirm: new ConfirmTransactionImportUseCase(
       analyzer,
       repo,
-      cache as unknown as CacheService,
       recalculation as BudgetRecalculationPort,
       users,
       logger,
@@ -338,7 +334,6 @@ describe('ConfirmTransactionImportUseCase', () => {
     expect(ctx.inserted[0].map((candidate) => candidate.position)).toEqual([
       1, 3, 4, 5,
     ]);
-    expect(ctx.cache.invalidateForUser).toHaveBeenCalledWith('user-1');
     expect(ctx.recalculation.recalculate).toHaveBeenCalledWith(BUDGET_ID);
   });
 
@@ -509,6 +504,5 @@ describe('ConfirmTransactionImportUseCase', () => {
     expect(error.code).toBe(
       ERROR_DEFINITIONS.TRANSACTION_IMPORT_RECALCULATION_FAILED.code,
     );
-    expect(ctx.cache.invalidateForUser).toHaveBeenCalled();
   });
 });

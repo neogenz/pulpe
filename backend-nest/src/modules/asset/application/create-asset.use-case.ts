@@ -17,7 +17,6 @@ import {
   assertFundingAccount,
   assertHoldingAccount,
 } from '@common/utils/side-accounts';
-import { CacheService } from '@modules/cache/cache.service';
 import {
   BUDGET_RECALCULATION_PORT,
   type BudgetRecalculationPort,
@@ -36,7 +35,6 @@ export class CreateAssetUseCase {
     private readonly repo: AssetRepositoryPort,
     @Inject(BUDGET_RECALCULATION_PORT)
     private readonly budgetRecalculation: BudgetRecalculationPort,
-    private readonly cacheService: CacheService,
     @InjectPinoLogger(CreateAssetUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -129,8 +127,7 @@ export class CreateAssetUseCase {
    * The Dépense is committed with the account: a failed recalculation leaves
    * it written, and the next one fixes the month. It is logged, not answered as
    * a failure, because asset creation has no idempotency id and a retry would
-   * create the account and its Dépense twice. The cache is cleared either way,
-   * so the month never hides the line for 30 s.
+   * create the account and its Dépense twice.
    */
   async #refreshBudget(
     budgetId: string,
@@ -152,8 +149,6 @@ export class CreateAssetUseCase {
         },
         'Asset created, budget not recalculated',
       );
-    } finally {
-      await this.cacheService.invalidateForUser(user.id);
     }
   }
 

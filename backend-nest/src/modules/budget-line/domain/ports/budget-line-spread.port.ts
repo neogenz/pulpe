@@ -73,7 +73,7 @@ export interface SpreadFanOutResult {
  * consumers (the transaction spread-from flow) can drive it WITHOUT importing
  * the concrete use case (ADR-0002). Provisions missing budgets from the default
  * template, inserts N `one_off` sibling lines sharing one `spread_group_id`,
- * recalculates each touched budget, and invalidates the user cache once.
+ * and recalculates each touched budget.
  */
 export interface BudgetLineSpreadPort {
   /**

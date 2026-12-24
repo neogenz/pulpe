@@ -4,7 +4,6 @@ import type { InfoLogger } from '@common/logger';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { CacheService } from '@modules/cache/cache.service';
 import {
   BUDGET_RECALCULATION_PORT,
   type BudgetRecalculationPort,
@@ -19,7 +18,6 @@ export class RemoveBudgetLineUseCase {
   constructor(
     @Inject(BUDGET_LINE_REPOSITORY)
     private readonly repo: BudgetLineRepositoryPort,
-    private readonly cacheService: CacheService,
     @Inject(BUDGET_RECALCULATION_PORT)
     private readonly budgetRecalculation: BudgetRecalculationPort,
     @InjectPinoLogger(RemoveBudgetLineUseCase.name)
@@ -30,10 +28,6 @@ export class RemoveBudgetLineUseCase {
     // HI-09 contract: throws on real error, returns null only for genuine PGRST116 not-found.
     const budgetId = await this.repo.fetchBudgetIdForLine(id);
     await this.repo.delete(id);
-
-    // Cache invalidation BEFORE recalc — if recalc fails, the about-to-be-stale
-    // ending_balance won't be locked in as the new cached authoritative read.
-    await this.cacheService.invalidateForUser(user.id);
 
     if (budgetId !== null) {
       try {

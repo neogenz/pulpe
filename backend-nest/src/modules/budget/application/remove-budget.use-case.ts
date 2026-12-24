@@ -6,7 +6,6 @@ import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { formatBusinessCalendarDate } from '@common/utils/business-calendar-date';
-import { CacheService } from '@modules/cache/cache.service';
 import {
   BUDGET_REPOSITORY,
   type BudgetRepositoryPort,
@@ -22,7 +21,6 @@ export class RemoveBudgetUseCase {
   constructor(
     @Inject(BUDGET_REPOSITORY)
     private readonly repo: BudgetRepositoryPort,
-    private readonly cacheService: CacheService,
     @InjectPinoLogger(RemoveBudgetUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -56,8 +54,6 @@ export class RemoveBudgetUseCase {
     }
 
     await this.repo.deleteBudget(id);
-    await this.cacheService.invalidateForUser(user.id);
-
     this.logger.info(
       {
         budgetId: id,

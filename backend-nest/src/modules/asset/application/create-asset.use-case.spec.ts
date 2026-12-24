@@ -10,7 +10,6 @@ import {
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AssetCreate } from 'pulpe-shared';
-import type { CacheService } from '@modules/cache/cache.service';
 import type { BudgetRecalculationPort } from '@modules/budget/domain/ports/budget-recalculation.port';
 import type { AssetRepositoryPort } from '../domain/ports/asset-repository.port';
 import type { Asset } from '../domain/asset.entity';
@@ -32,14 +31,10 @@ function build(accounts: Asset[] = []) {
   const recalculate = mock(async (budgetId: string) => {
     calls.push(`recalculate ${budgetId}`);
   });
-  const invalidateForUser = mock(async () => {
-    calls.push('invalidate');
-  });
   const logger = { info: mock(() => undefined), warn: mock(() => undefined) };
   const useCase = new CreateAssetUseCase(
     { insertAsset, findAll, findBudgetId } as unknown as AssetRepositoryPort,
     { recalculate } as unknown as BudgetRecalculationPort,
-    { invalidateForUser } as unknown as CacheService,
     logger as never,
   );
   return {
@@ -49,7 +44,6 @@ function build(accounts: Asset[] = []) {
     findAll,
     findBudgetId,
     recalculate,
-    invalidateForUser,
     logger,
   };
 }
@@ -186,7 +180,7 @@ describe('CreateAssetUseCase', () => {
       // November has a budget: a refusal below comes from its own rule.
       beforeEach(() => setSystemTime(new Date('2026-11-12T10:00:00+01:00')));
 
-      it('« Oui »: writes the Dépense into the current budget, then recalculates it and clears the cache', async () => {
+      it('« Oui »: writes the Dépense into the current budget, then recalculates it', async () => {
         const { useCase, calls, insertAsset, findBudgetId } = setup();
 
         await useCase.execute(yes, user);
@@ -198,10 +192,10 @@ describe('CreateAssetUseCase', () => {
             funding: { fromAssetId: 'compte-courant', budgetId: 'nov' },
           }),
         );
-        expect(calls).toEqual(['insert', 'recalculate nov', 'invalidate']);
+        expect(calls).toEqual(['insert', 'recalculate nov']);
       });
 
-      it('« Non »: keeps the creation line, with no budget read, recalculation nor cache clear', async () => {
+      it('« Non »: keeps the creation line, with no budget read nor recalculation', async () => {
         const { useCase, calls, insertAsset, findBudgetId } = setup();
 
         await useCase.execute(chantierMartin, user);
@@ -259,7 +253,7 @@ describe('CreateAssetUseCase', () => {
       });
 
       it('returns the created account when the recalculation fails, so a retry never creates it twice', async () => {
-        const { useCase, recalculate, invalidateForUser, logger } = setup();
+        const { useCase, recalculate, logger } = setup();
         recalculate.mockImplementation(async () => {
           throw new Error('down');
         });
@@ -274,7 +268,6 @@ describe('CreateAssetUseCase', () => {
           }),
           expect.any(String),
         );
-        expect(invalidateForUser).toHaveBeenCalledWith('user-1');
       });
     });
 

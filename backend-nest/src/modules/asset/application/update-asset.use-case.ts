@@ -13,7 +13,6 @@ import {
   BUDGET_PRECOMPUTED_RECALCULATION_PORT,
   type PrecomputedBudgetRecalculationPort,
 } from '@modules/budget/domain/ports/budget-recalculation.port';
-import { CacheService } from '@modules/cache/cache.service';
 import {
   assertFollowable,
   assertHoldingAccount,
@@ -26,7 +25,6 @@ export class UpdateAssetUseCase {
   constructor(
     @Inject(ASSET_REPOSITORY)
     private readonly repo: AssetRepositoryPort,
-    private readonly cacheService: CacheService,
     @Inject(BUDGET_PRECOMPUTED_RECALCULATION_PORT)
     private readonly budgetRecalculation: PrecomputedBudgetRecalculationPort,
     @InjectPinoLogger(UpdateAssetUseCase.name)
@@ -53,7 +51,7 @@ export class UpdateAssetUseCase {
         entityId: id,
       };
       assertFollowable(stored, dto, context);
-      // The link changes no total: no recalculation nor cache clear for it.
+      // The link changes no total: no recalculation for it.
       await assertHoldingAccount(
         async () => assets,
         {
@@ -82,12 +80,6 @@ export class UpdateAssetUseCase {
         archivedAt: archived ? new Date().toISOString() : null,
       }),
     });
-
-    // The month details are cached 30 s, split by the account's side and
-    // titled with the name of a separated account (cleared on any rename).
-    if (dto.separatedFromBudget !== undefined || dto.name !== undefined) {
-      await this.cacheService.invalidateForUser(user.id);
-    }
 
     if (endingBalances.length > 0) {
       try {

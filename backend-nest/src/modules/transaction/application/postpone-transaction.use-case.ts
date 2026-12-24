@@ -4,7 +4,6 @@ import type { InfoLogger } from '@common/logger';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { CacheService } from '@modules/cache/cache.service';
 import {
   BUDGET_RECALCULATION_PORT,
   type BudgetRecalculationPort,
@@ -72,7 +71,6 @@ export class PostponeTransactionUseCase {
     private readonly periodLookup: BudgetPeriodLookupPort,
     @Inject(BUDGET_RECALCULATION_PORT)
     private readonly budgetRecalculation: BudgetRecalculationPort,
-    private readonly cacheService: CacheService,
     @InjectPinoLogger(PostponeTransactionUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -127,9 +125,6 @@ export class PostponeTransactionUseCase {
       shiftedDate,
     );
 
-    // Cache invalidation BEFORE recalc — a stale cached list must not be locked
-    // in as authoritative against the just-moved row.
-    await this.cacheService.invalidateForUser(user.id);
     // Independent budgets, disjoint rows — recalc in parallel (one round-trip
     // instead of two), matching the spread / bulk-template multi-budget pattern.
     await Promise.all([

@@ -4,7 +4,6 @@ import { Test } from '@nestjs/testing';
 import { Buffer } from 'node:buffer';
 import { RemoveSavingsGoalUseCase } from './remove-savings-goal.use-case';
 import { SAVINGS_GOAL_REPOSITORY } from '../domain/ports/savings-goal-repository.port';
-import { CacheService } from '@modules/cache/cache.service';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
 import { BusinessException } from '@common/exceptions/business.exception';
@@ -23,7 +22,6 @@ describe('RemoveSavingsGoalUseCase', () => {
     delete: ReturnType<typeof jest.fn>;
     applyDeletion: ReturnType<typeof jest.fn>;
   };
-  let mockCache: { invalidateForUser: ReturnType<typeof jest.fn> };
   let budgetRecalculation: { recalculate: ReturnType<typeof jest.fn> };
 
   beforeEach(async () => {
@@ -33,7 +31,6 @@ describe('RemoveSavingsGoalUseCase', () => {
         touchedBudgetIds: ['budget-1', 'budget-2'],
       }),
     };
-    mockCache = { invalidateForUser: jest.fn().mockResolvedValue(undefined) };
     budgetRecalculation = {
       recalculate: jest.fn().mockResolvedValue(undefined),
     };
@@ -43,7 +40,6 @@ describe('RemoveSavingsGoalUseCase', () => {
         RemoveSavingsGoalUseCase,
         { provide: SAVINGS_GOAL_REPOSITORY, useValue: mockRepo },
         { provide: BUDGET_RECALCULATION_PORT, useValue: budgetRecalculation },
-        { provide: CacheService, useValue: mockCache },
         {
           provide: getLoggerToken(RemoveSavingsGoalUseCase.name),
           useValue: {
@@ -59,26 +55,24 @@ describe('RemoveSavingsGoalUseCase', () => {
     useCase = module.get(RemoveSavingsGoalUseCase);
   });
 
-  it('invalidates the user cache after FK unlink side effects', async () => {
+  it('deletes without a scope and recalculates nothing', async () => {
     await useCase.execute('goal-1', mockUser);
 
     expect(mockRepo.delete).toHaveBeenCalledWith('goal-1');
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
     expect(mockRepo.applyDeletion).not.toHaveBeenCalled();
     expect(budgetRecalculation.recalculate).not.toHaveBeenCalled();
   });
 
-  it('does not invalidate cache when delete fails', async () => {
+  it('recalculates nothing when the delete fails', async () => {
     const error = new Error('delete failed');
     mockRepo.delete.mockRejectedValueOnce(error);
 
     await expect(useCase.execute('goal-1', mockUser)).rejects.toThrow(error);
 
-    expect(mockCache.invalidateForUser).not.toHaveBeenCalled();
     expect(budgetRecalculation.recalculate).not.toHaveBeenCalled();
   });
 
-  it('applies an explicit scope, invalidates cache and recalculates touched budgets', async () => {
+  it('applies an explicit scope and recalculates the touched budgets', async () => {
     const command = {
       mode: 'goal_and_forecasts' as const,
       revision: { templateLines: [], budgetLines: [], transactions: [] },
@@ -87,7 +81,6 @@ describe('RemoveSavingsGoalUseCase', () => {
     await useCase.execute('goal-1', mockUser, command);
 
     expect(mockRepo.applyDeletion).toHaveBeenCalledWith('goal-1', command);
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
     expect(budgetRecalculation.recalculate.mock.calls).toEqual([
       ['budget-1'],
       ['budget-2'],
@@ -113,7 +106,6 @@ describe('RemoveSavingsGoalUseCase', () => {
         userId: mockUser.id,
       },
     });
-    expect(mockCache.invalidateForUser).not.toHaveBeenCalled();
     expect(budgetRecalculation.recalculate).not.toHaveBeenCalled();
   });
 
@@ -140,50 +132,5 @@ describe('RemoveSavingsGoalUseCase', () => {
         'budget-2',
       ]);
     }
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
-  });
-
-  it('marks a cache invalidation failure as post-commit and non-retentable', async () => {
-    const cacheError = new Error('cache invalidation failed');
-    mockCache.invalidateForUser.mockRejectedValueOnce(cacheError);
-
-    try {
-      await useCase.execute('goal-1', mockUser, {
-        mode: 'goal_forecasts_and_transactions',
-        revision: { templateLines: [], budgetLines: [], transactions: [] },
-      });
-      throw new Error('expected to throw');
-    } catch (error) {
-      expect(error).toBeInstanceOf(BusinessException);
-      const businessError = error as BusinessException;
-      expect(businessError.code).toBe(
-        'ERR_SAVINGS_GOAL_DELETION_RECALCULATION_FAILED',
-      );
-      expect(businessError.cause).toBe(cacheError);
-      expect(businessError.loggingContext.partialFailure).toBe(true);
-      expect(businessError.loggingContext.affectedBudgetIds).toEqual([
-        'budget-1',
-        'budget-2',
-      ]);
-    }
-    expect(budgetRecalculation.recalculate).not.toHaveBeenCalled();
-  });
-
-  it('marks a cache invalidation failure after legacy deletion as post-commit', async () => {
-    const cacheError = new Error('cache invalidation failed');
-    mockCache.invalidateForUser.mockRejectedValueOnce(cacheError);
-
-    await expect(useCase.execute('goal-1', mockUser)).rejects.toMatchObject({
-      code: 'ERR_SAVINGS_GOAL_DELETION_RECALCULATION_FAILED',
-      cause: cacheError,
-      loggingContext: {
-        partialFailure: true,
-        affectedBudgetIds: [],
-        savingsGoalId: 'goal-1',
-        userId: mockUser.id,
-      },
-    });
-    expect(mockRepo.delete).toHaveBeenCalledWith('goal-1');
-    expect(budgetRecalculation.recalculate).not.toHaveBeenCalled();
   });
 });

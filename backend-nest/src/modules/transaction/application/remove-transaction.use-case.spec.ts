@@ -3,7 +3,6 @@ import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { RemoveTransactionUseCase } from './remove-transaction.use-case';
 import { TRANSACTION_REPOSITORY } from '../domain/ports/transaction-repository.port';
-import { CacheService } from '@modules/cache/cache.service';
 import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
 import { SAVINGS_GOAL_WITHDRAWAL_POLICY } from '@modules/savings-goal/domain/ports/savings-goal-withdrawal-policy.port';
 import { BusinessException } from '@common/exceptions/business.exception';
@@ -16,7 +15,7 @@ const mockUser: AuthenticatedUser = {
   clientKey: Buffer.from('key'),
 };
 
-describe('RemoveTransactionUseCase — cache invalidation ordering (R1)', () => {
+describe('RemoveTransactionUseCase', () => {
   let useCase: RemoveTransactionUseCase;
   let mockRepo: {
     findMutationContext: ReturnType<typeof jest.fn>;
@@ -24,7 +23,6 @@ describe('RemoveTransactionUseCase — cache invalidation ordering (R1)', () => 
     deleteWithdrawal: ReturnType<typeof jest.fn>;
   };
   let mockWithdrawalPolicy: { runAgainstBalance: ReturnType<typeof jest.fn> };
-  let mockCache: { invalidateForUser: ReturnType<typeof jest.fn> };
   let mockBudget: { recalculate: ReturnType<typeof jest.fn> };
 
   beforeEach(async () => {
@@ -45,14 +43,12 @@ describe('RemoveTransactionUseCase — cache invalidation ordering (R1)', () => 
         .fn()
         .mockImplementation((input) => input.write(3)),
     };
-    mockCache = { invalidateForUser: jest.fn().mockResolvedValue(undefined) };
     mockBudget = { recalculate: jest.fn().mockResolvedValue(undefined) };
 
     const module = await Test.createTestingModule({
       providers: [
         RemoveTransactionUseCase,
         { provide: TRANSACTION_REPOSITORY, useValue: mockRepo },
-        { provide: CacheService, useValue: mockCache },
         { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudget },
         {
           provide: SAVINGS_GOAL_WITHDRAWAL_POLICY,
@@ -73,21 +69,7 @@ describe('RemoveTransactionUseCase — cache invalidation ordering (R1)', () => 
     useCase = module.get(RemoveTransactionUseCase);
   });
 
-  it('should invalidate cache BEFORE recalc — proven by call order', async () => {
-    const callOrder: string[] = [];
-    mockCache.invalidateForUser.mockImplementationOnce(async () => {
-      callOrder.push('invalidate');
-    });
-    mockBudget.recalculate.mockImplementationOnce(async () => {
-      callOrder.push('recalculate');
-    });
-
-    await useCase.execute('txn-1', mockUser);
-
-    expect(callOrder).toEqual(['invalidate', 'recalculate']);
-  });
-
-  it('should still invalidate cache when recalc throws (no stale 30s window)', async () => {
+  it('reports a recalculation that fails after the write', async () => {
     mockBudget.recalculate.mockRejectedValueOnce(new Error('DB unreachable'));
 
     try {
@@ -99,17 +81,14 @@ describe('RemoveTransactionUseCase — cache invalidation ordering (R1)', () => 
         'ERR_TRANSACTION_DELETE_FAILED',
       );
     }
-
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
 
-  it('should not invalidate cache when transaction has no budget_id (PGRST116 path)', async () => {
+  it('should not recalculate when the transaction has no budget_id (PGRST116 path)', async () => {
     mockRepo.findMutationContext.mockResolvedValueOnce(null);
 
     await useCase.execute('orphan-txn', mockUser);
 
     expect(mockBudget.recalculate).not.toHaveBeenCalled();
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
 
   it('should refuse an id that is not a movement when the caller requires one', async () => {
@@ -124,7 +103,6 @@ describe('RemoveTransactionUseCase — cache invalidation ordering (R1)', () => 
     );
     expect(mockRepo.delete).not.toHaveBeenCalled();
     expect(mockRepo.deleteWithdrawal).not.toHaveBeenCalled();
-    expect(mockCache.invalidateForUser).not.toHaveBeenCalled();
   });
 
   describe('savings-goal withdrawal (PUL-329)', () => {

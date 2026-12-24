@@ -2,7 +2,6 @@ import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { CacheService } from '@modules/cache/cache.service';
 import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
 import { BUDGET_PROVISIONING_PORT } from '@modules/budget/domain/ports/budget-provisioning.port';
 import { BUDGET_PERIOD_LOOKUP_PORT } from '@modules/budget/domain/ports/budget-period-lookup.port';
@@ -83,7 +82,6 @@ describe('CreateSavingsWithdrawalUseCase', () => {
   let mockPeriodLookup: { findNextMonthPeriod: ReturnType<typeof jest.fn> };
   let mockTemplateRepo: { findDefaultTemplateId: ReturnType<typeof jest.fn> };
   let mockBudget: { recalculate: ReturnType<typeof jest.fn> };
-  let mockCache: { invalidateForUser: ReturnType<typeof jest.fn> };
 
   beforeEach(async () => {
     captured = [];
@@ -130,7 +128,6 @@ describe('CreateSavingsWithdrawalUseCase', () => {
       findDefaultTemplateId: jest.fn().mockResolvedValue('template-1'),
     };
     mockBudget = { recalculate: jest.fn().mockResolvedValue(undefined) };
-    mockCache = { invalidateForUser: jest.fn().mockResolvedValue(undefined) };
 
     const module = await Test.createTestingModule({
       providers: [
@@ -140,7 +137,6 @@ describe('CreateSavingsWithdrawalUseCase', () => {
         { provide: BUDGET_PERIOD_LOOKUP_PORT, useValue: mockPeriodLookup },
         { provide: BUDGET_TEMPLATE_REPOSITORY, useValue: mockTemplateRepo },
         { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudget },
-        { provide: CacheService, useValue: mockCache },
         {
           provide: getLoggerToken(CreateSavingsWithdrawalUseCase.name),
           useValue: {
@@ -196,14 +192,12 @@ describe('CreateSavingsWithdrawalUseCase', () => {
     );
   });
 
-  it('should recalculate both budgets and invalidate the cache once', async () => {
+  it('should recalculate both budgets once', async () => {
     await useCase.execute(makeDto(), mockUser);
 
     expect(mockBudget.recalculate).toHaveBeenCalledTimes(2);
     expect(mockBudget.recalculate).toHaveBeenCalledWith(SOURCE_BUDGET_ID);
     expect(mockBudget.recalculate).toHaveBeenCalledWith(REPAYMENT_BUDGET_ID);
-    expect(mockCache.invalidateForUser).toHaveBeenCalledTimes(1);
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
 
   it('should freeze the same FX quad on both lines', async () => {
@@ -245,7 +239,6 @@ describe('CreateSavingsWithdrawalUseCase', () => {
       );
     }
     expect(mockRepo.createSavingsWithdrawalPair).not.toHaveBeenCalled();
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
 
   it('should surface the auto-created M+1 budget in the result', async () => {
@@ -286,7 +279,6 @@ describe('CreateSavingsWithdrawalUseCase', () => {
       );
       expect(businessError.loggingContext.partialFailure).toBe(true);
     }
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
 
   describe('idempotency / replay', () => {

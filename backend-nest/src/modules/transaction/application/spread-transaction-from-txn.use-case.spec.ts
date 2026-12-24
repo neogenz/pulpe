@@ -2,7 +2,6 @@ import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { CacheService } from '@modules/cache/cache.service';
 import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
 import { BUDGET_PROVISIONING_PORT } from '@modules/budget/domain/ports/budget-provisioning.port';
 import { BUDGET_TEMPLATE_REPOSITORY } from '@modules/budget-template/domain/ports/budget-template-repository.port';
@@ -100,7 +99,6 @@ describe('SpreadTransactionFromTxnUseCase', () => {
   let mockProvisioning: { ensureBudgetsForPeriods: ReturnType<typeof jest.fn> };
   let mockTemplateRepo: { findDefaultTemplateId: ReturnType<typeof jest.fn> };
   let mockBudget: { recalculate: ReturnType<typeof jest.fn> };
-  let mockCache: { invalidateForUser: ReturnType<typeof jest.fn> };
 
   const mapPeriods = (
     periods: { month: number; year: number }[],
@@ -148,7 +146,6 @@ describe('SpreadTransactionFromTxnUseCase', () => {
       findDefaultTemplateId: jest.fn().mockResolvedValue('template-1'),
     };
     mockBudget = { recalculate: jest.fn().mockResolvedValue(undefined) };
-    mockCache = { invalidateForUser: jest.fn().mockResolvedValue(undefined) };
 
     const loggerProvider = (name: string) => ({
       provide: getLoggerToken(name),
@@ -183,7 +180,6 @@ describe('SpreadTransactionFromTxnUseCase', () => {
         { provide: BUDGET_PROVISIONING_PORT, useValue: mockProvisioning },
         { provide: BUDGET_TEMPLATE_REPOSITORY, useValue: mockTemplateRepo },
         { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudget },
-        { provide: CacheService, useValue: mockCache },
         loggerProvider(SpreadTransactionFromTxnUseCase.name),
         loggerProvider(CreateBudgetLineSpreadUseCase.name),
       ],
@@ -278,7 +274,7 @@ describe('SpreadTransactionFromTxnUseCase', () => {
     expect(mockTxnRepo.delete).not.toHaveBeenCalled();
   });
 
-  it('invalidates the cache when the fan-out fails, so provisioned budgets are not left 30s-stale', async () => {
+  it('fails without recalculating when the fan-out fails', async () => {
     mockBudgetLineRepo.createSpread.mockRejectedValueOnce(
       new Error('rpc boom'),
     );
@@ -287,12 +283,11 @@ describe('SpreadTransactionFromTxnUseCase', () => {
       useCase.execute('txn-source', { periods: eightPeriods }, mockUser),
     ).rejects.toThrow();
 
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
     expect(mockBudget.recalculate).not.toHaveBeenCalled();
     expect(mockTxnRepo.delete).not.toHaveBeenCalled();
   });
 
-  it('recalculates the touched budgets + source budget and invalidates cache once', async () => {
+  it('recalculates the touched budgets + source budget', async () => {
     await useCase.execute(
       'txn-source',
       {
@@ -307,11 +302,9 @@ describe('SpreadTransactionFromTxnUseCase', () => {
     const recalculated = mockBudget.recalculate.mock.calls.map((c) => c[0]);
     expect(recalculated).toContain('b-1-2026');
     expect(recalculated).toContain('b-2-2026');
-    expect(mockCache.invalidateForUser).toHaveBeenCalledTimes(1);
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
 
-  it('throws a partialFailure BusinessException and invalidates cache when a touched-budget recalc fails after commit', async () => {
+  it('throws a partialFailure BusinessException when a touched-budget recalc fails after commit', async () => {
     const recalcError = new Error('transient recalc failure');
     mockBudget.recalculate.mockRejectedValue(recalcError);
 
@@ -335,15 +328,12 @@ describe('SpreadTransactionFromTxnUseCase', () => {
       );
     }
 
-    // The fan-out folded in the atomic réel delete; the cache was invalidated
-    // BEFORE the failing recalc, so it is not left holding a stale read.
+    // The fan-out folded in the atomic réel delete.
     expect(captured[0].source).toEqual({
       type: 'transaction',
       id: 'txn-source',
     });
     expect(mockTxnRepo.delete).not.toHaveBeenCalled();
-    expect(mockCache.invalidateForUser).toHaveBeenCalledTimes(1);
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
 
   it('inherits the frozen FX rate on every tranche and preserves Σ originalAmount', async () => {

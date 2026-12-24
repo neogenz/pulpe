@@ -13,7 +13,6 @@ import { RemoveBudgetUseCase } from './remove-budget.use-case';
 import { BUDGET_REPOSITORY } from '../domain/ports/budget-repository.port';
 import type { BudgetDeletionLinkRows } from '../domain/budget-deletion';
 import type { Budget } from '../domain/budget.entity';
-import { CacheService } from '@modules/cache/cache.service';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
@@ -87,7 +86,6 @@ describe('RemoveBudgetUseCase', () => {
     fetchDeletionLinkRows: ReturnType<typeof jest.fn>;
     deleteBudget: ReturnType<typeof jest.fn>;
   };
-  let mockCache: { invalidateForUser: ReturnType<typeof jest.fn> };
   let mockLogger: { info: ReturnType<typeof jest.fn> };
 
   beforeEach(async () => {
@@ -97,14 +95,12 @@ describe('RemoveBudgetUseCase', () => {
       fetchDeletionLinkRows: jest.fn().mockResolvedValue(noLinks),
       deleteBudget: jest.fn().mockResolvedValue(undefined),
     };
-    mockCache = { invalidateForUser: jest.fn().mockResolvedValue(undefined) };
     mockLogger = { info: jest.fn() };
 
     const module = await Test.createTestingModule({
       providers: [
         RemoveBudgetUseCase,
         { provide: BUDGET_REPOSITORY, useValue: mockRepo },
-        { provide: CacheService, useValue: mockCache },
         {
           provide: getLoggerToken(RemoveBudgetUseCase.name),
           useValue: mockLogger,
@@ -118,12 +114,11 @@ describe('RemoveBudgetUseCase', () => {
   afterEach(() => setSystemTime());
 
   describe('execute', () => {
-    it('deletes a future month with no links and invalidates the cache', async () => {
+    it('deletes a future month with no links', async () => {
       const impact = await useCase.execute('budget-1', user);
 
       expect(mockRepo.deleteBudget).toHaveBeenCalledTimes(1);
       expect(mockRepo.deleteBudget).toHaveBeenCalledWith('budget-1');
-      expect(mockCache.invalidateForUser).toHaveBeenCalledWith('user-1');
       expect(impact.forecastCount).toBe(1);
       expect(mockLogger.info).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -141,7 +136,6 @@ describe('RemoveBudgetUseCase', () => {
       const impact = await useCase.execute('budget-1', user, true);
 
       expect(mockRepo.deleteBudget).toHaveBeenCalledTimes(1);
-      expect(mockCache.invalidateForUser).toHaveBeenCalledWith('user-1');
       expect(impact.links.spreadForecasts).toBe(1);
       expect(mockLogger.info).toHaveBeenCalledWith(
         expect.objectContaining({ confirmLinks: true }),
@@ -174,7 +168,6 @@ describe('RemoveBudgetUseCase', () => {
           },
         });
         expect(mockRepo.deleteBudget).not.toHaveBeenCalled();
-        expect(mockCache.invalidateForUser).not.toHaveBeenCalled();
       },
     );
 
@@ -197,7 +190,6 @@ describe('RemoveBudgetUseCase', () => {
         entityId: 'budget-1',
       });
       expect(mockRepo.deleteBudget).not.toHaveBeenCalled();
-      expect(mockCache.invalidateForUser).not.toHaveBeenCalled();
     });
 
     it('allows January of next year while December is the live period', async () => {

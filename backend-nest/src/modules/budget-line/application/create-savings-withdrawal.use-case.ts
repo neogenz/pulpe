@@ -9,7 +9,6 @@ import {
   type BudgetLineSavingsWithdrawalCreate,
   type BudgetPeriod,
 } from 'pulpe-shared';
-import { CacheService } from '@modules/cache/cache.service';
 import {
   BUDGET_RECALCULATION_PORT,
   type BudgetRecalculationPort,
@@ -54,9 +53,7 @@ export interface SavingsWithdrawalResult {
  * 3. atomic pair insert (one multi-row statement); a replayed client `groupId`
  *    trips the partial UNIQUE index and REPLAYS the original result instead of
  *    duplicating (Stripe-style idempotency, constraint-guarded);
- * 4. recalculate BOTH budgets, then invalidate the user cache ONCE on success
- *    AND failure (the mutation crosses two months — cross-budget invalidation
- *    is the most likely bug to ship if forgotten).
+ * 4. recalculate BOTH budgets (the mutation crosses two months).
  *
  * Atomicity boundary (same as PUL-17): the M+1 budget auto-creation runs in its
  * own short idempotent transaction and is deliberately NOT rolled back if the
@@ -75,7 +72,6 @@ export class CreateSavingsWithdrawalUseCase {
     private readonly templateRepo: BudgetTemplateRepositoryPort,
     @Inject(BUDGET_RECALCULATION_PORT)
     private readonly budgetRecalculation: BudgetRecalculationPort,
-    private readonly cacheService: CacheService,
     @InjectPinoLogger(CreateSavingsWithdrawalUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -85,11 +81,8 @@ export class CreateSavingsWithdrawalUseCase {
     user: AuthenticatedUser,
   ): Promise<SavingsWithdrawalResult> {
     try {
-      const result = await this.provisionAndInsert(dto, user);
-      await this.cacheService.invalidateForUser(user.id);
-      return result;
+      return await this.provisionAndInsert(dto, user);
     } catch (error) {
-      await this.cacheService.invalidateForUser(user.id);
       throw this.toCreateError(error, user);
     }
   }

@@ -8,7 +8,6 @@ import {
   BUDGET_PRECOMPUTED_RECALCULATION_PORT,
   type PrecomputedBudgetRecalculationPort,
 } from '@modules/budget/domain/ports/budget-recalculation.port';
-import { CacheService } from '@modules/cache/cache.service';
 import {
   ASSET_REPOSITORY,
   type AssetRepositoryPort,
@@ -19,7 +18,6 @@ export class RemoveAssetUseCase {
   constructor(
     @Inject(ASSET_REPOSITORY)
     private readonly repo: AssetRepositoryPort,
-    private readonly cacheService: CacheService,
     @Inject(BUDGET_PRECOMPUTED_RECALCULATION_PORT)
     private readonly budgetRecalculation: PrecomputedBudgetRecalculationPort,
     @InjectPinoLogger(RemoveAssetUseCase.name)
@@ -44,10 +42,6 @@ export class RemoveAssetUseCase {
     );
 
     await this.repo.delete(id);
-    // The delete unlinks its prévisions (`ON DELETE SET NULL`): cached budget
-    // details would still carry the asset id.
-    await this.cacheService.invalidateForUser(user.id);
-
     try {
       // shortcut: the account is deleted before the months are written, without a transaction, so a retried delete gets 404 and past balances stay wrong; upgrade if wrong past balances show up.
       await this.budgetRecalculation.persistEndingBalances(endingBalances);

@@ -3,7 +3,6 @@ import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { type TransactionCreate, type TransactionKind } from 'pulpe-shared';
-import { CacheService } from '@modules/cache/cache.service';
 import { CurrencyService } from '@modules/currency/currency.service';
 import {
   BUDGET_RECALCULATION_PORT,
@@ -40,7 +39,6 @@ export class CreateTransactionUseCase {
   constructor(
     @Inject(TRANSACTION_REPOSITORY)
     private readonly repo: TransactionRepositoryPort,
-    private readonly cacheService: CacheService,
     private readonly currencyService: CurrencyService,
     @Inject(BUDGET_RECALCULATION_PORT)
     private readonly budgetRecalculation: BudgetRecalculationPort,
@@ -113,10 +111,6 @@ export class CreateTransactionUseCase {
     };
 
     const entity = await this.insertUnderPolicy(input, user);
-
-    // Cache invalidation BEFORE recalc — if recalc fails, the stale list
-    // cache (missing the new transaction) won't survive the failed write.
-    await this.cacheService.invalidateForUser(user.id);
 
     try {
       await this.budgetRecalculation.recalculate(entity.budgetId);

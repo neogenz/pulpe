@@ -8,7 +8,6 @@ import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
-import { CacheService } from '@modules/cache/cache.service';
 import {
   USER_REPOSITORY,
   type UserRepositoryPort,
@@ -39,7 +38,6 @@ export class ConfirmTransactionImportUseCase {
     private readonly analyzer: TransactionImportAnalyzer,
     @Inject(TRANSACTION_IMPORT_REPOSITORY)
     private readonly repo: TransactionImportRepositoryPort,
-    private readonly cacheService: CacheService,
     @Inject(BUDGET_RECALCULATION_PORT)
     private readonly budgetRecalculation: BudgetRecalculationPort,
     @Inject(USER_REPOSITORY)
@@ -101,9 +99,6 @@ export class ConfirmTransactionImportUseCase {
     }
 
     await this.insertAll(budgetId, planned);
-    // Before the recalculation: if it fails, no cached list may hide the rows.
-    await this.cacheService.invalidateForUser(user.id);
-
     try {
       await this.budgetRecalculation.recalculate(budgetId);
     } catch (cause) {

@@ -20,7 +20,6 @@ import type { Database } from '@/types/database.types';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { InfoLogger } from '@common/logger';
 import type { BudgetRecalculationPort } from '@modules/budget/domain/ports/budget-recalculation.port';
-import type { CacheService } from '@modules/cache/cache.service';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
@@ -91,7 +90,6 @@ function updateUseCaseFor(user: SeededGoal['user']): {
     useCase: new UpdateSavingsGoalUseCase(
       repo,
       { recalculate: async () => {} } as BudgetRecalculationPort,
-      { invalidateForUser: async () => {} } as unknown as CacheService,
       logger,
     ),
     repo,

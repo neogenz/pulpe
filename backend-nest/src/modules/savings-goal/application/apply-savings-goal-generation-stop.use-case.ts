@@ -9,7 +9,6 @@ import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { CacheService } from '@modules/cache/cache.service';
 import {
   BUDGET_RECALCULATION_PORT,
   type BudgetRecalculationPort,
@@ -32,7 +31,6 @@ export class ApplySavingsGoalGenerationStopUseCase {
     private readonly repo: SavingsGoalRepositoryPort,
     @Inject(BUDGET_RECALCULATION_PORT)
     private readonly budgetRecalculation: BudgetRecalculationPort,
-    private readonly cacheService: CacheService,
     @InjectPinoLogger(ApplySavingsGoalGenerationStopUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -55,9 +53,6 @@ export class ApplySavingsGoalGenerationStopUseCase {
       minPeriodIndex,
     );
 
-    // Invalidate BEFORE recalc (cache-invalidation-backend rule): budget lines
-    // changed; a recalc failure must not lock in a stale list cache.
-    await this.cacheService.invalidateForUser(user.id);
     await this.recalculateAfterCommit(result.touchedBudgetIds, id, user.id);
 
     this.logger.info(

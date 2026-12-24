@@ -6,7 +6,6 @@ import { BUDGET_TEMPLATE_REPOSITORY } from '../domain/ports/budget-template-repo
 import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
 import { SAVINGS_GOAL_HORIZON_PORT } from '@modules/budget/domain/ports/savings-goal-horizon.port';
 import { CurrencyService } from '@modules/currency/currency.service';
-import { CacheService } from '@modules/cache/cache.service';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { TemplateLine } from '../domain/budget-template.entity';
 import type { TemplateLinesBulkOperations } from 'pulpe-shared';
@@ -52,7 +51,6 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
     bulkApplyTemplateLineOperations: ReturnType<typeof jest.fn>;
   };
   let mockCurrency: { overrideExchangeRate: ReturnType<typeof jest.fn> };
-  let mockCache: { invalidateForUser: ReturnType<typeof jest.fn> };
   let mockBudgetRecalculation: { recalculate: ReturnType<typeof jest.fn> };
   let mockSavingsGoalHorizon: {
     periodsOutsideInterval: ReturnType<typeof jest.fn>;
@@ -121,7 +119,6 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
         .fn()
         .mockImplementation((dto) => Promise.resolve(dto)),
     };
-    mockCache = { invalidateForUser: jest.fn().mockResolvedValue(undefined) };
     mockBudgetRecalculation = {
       recalculate: jest.fn().mockResolvedValue(undefined),
     };
@@ -134,7 +131,6 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
         BulkTemplateLineOperationsUseCase,
         { provide: BUDGET_TEMPLATE_REPOSITORY, useValue: mockRepo },
         { provide: CurrencyService, useValue: mockCurrency },
-        { provide: CacheService, useValue: mockCache },
         {
           provide: BUDGET_RECALCULATION_PORT,
           useValue: mockBudgetRecalculation,
@@ -797,7 +793,7 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
     );
   });
 
-  describe('cache invalidation ordering (R1)', () => {
+  describe('failed recalculation', () => {
     const buildPropagationPayload = (): TemplateLinesBulkOperations => ({
       update: [
         {
@@ -814,23 +810,7 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       propagateToBudgets: true,
     });
 
-    it('should invalidate cache BEFORE recalc — proven by call order', async () => {
-      const callOrder: string[] = [];
-      mockCache.invalidateForUser.mockImplementationOnce(async () => {
-        callOrder.push('invalidate');
-      });
-      mockBudgetRecalculation.recalculate.mockImplementationOnce(async () => {
-        callOrder.push('recalculate');
-      });
-
-      await useCase.execute('template-1', buildPropagationPayload(), mockUser);
-
-      expect(callOrder.indexOf('invalidate')).toBeLessThan(
-        callOrder.indexOf('recalculate'),
-      );
-    });
-
-    it('should still invalidate cache when recalc throws (no stale 30s window)', async () => {
+    it('reports a recalculation that fails after the write', async () => {
       mockBudgetRecalculation.recalculate.mockRejectedValueOnce(
         new Error('DB unreachable'),
       );
@@ -847,8 +827,6 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
           'ERR_TEMPLATE_UPDATE_FAILED',
         );
       }
-
-      expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
     });
   });
 

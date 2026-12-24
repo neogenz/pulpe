@@ -3,7 +3,6 @@ import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { type BudgetLineCreate } from 'pulpe-shared';
-import { CacheService } from '@modules/cache/cache.service';
 import { CurrencyService } from '@modules/currency/currency.service';
 import { savingsGoalIdForKind } from '@common/utils/savings-goal-link';
 import { accountIdForCreate } from '@common/utils/asset-link';
@@ -34,7 +33,6 @@ export class CreateBudgetLineUseCase {
   constructor(
     @Inject(BUDGET_LINE_REPOSITORY)
     private readonly repo: BudgetLineRepositoryPort,
-    private readonly cacheService: CacheService,
     private readonly currencyService: CurrencyService,
     @Inject(BUDGET_RECALCULATION_PORT)
     private readonly budgetRecalculation: BudgetRecalculationPort,
@@ -97,9 +95,6 @@ export class CreateBudgetLineUseCase {
 
     const entity = await this.repo.insert(input);
 
-    // Cache invalidation BEFORE recalc — if recalc fails, the stale cached
-    // list won't be locked in as authoritative against the just-mutated row.
-    await this.cacheService.invalidateForUser(user.id);
     await this.budgetRecalculation.recalculate(entity.budgetId);
 
     this.logger.info(

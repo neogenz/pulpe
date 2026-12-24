@@ -23,7 +23,6 @@ import type { BudgetRecalculationPort } from '@modules/budget/domain/ports/budge
 import { BulkTemplateLineOperationsUseCase } from '@modules/budget-template/application/bulk-template-line-operations.use-case';
 import { TemplateLinePropagationAdapter } from '@modules/budget-template/infrastructure/adapters/template-line-propagation.adapter';
 import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
-import type { CacheService } from '@modules/cache/cache.service';
 import { CurrencyService } from '@modules/currency/currency.service';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
@@ -142,13 +141,9 @@ function createUseCaseFor(user: {
       recalculatedBudgetIds.push(budgetId);
     },
   } as BudgetRecalculationPort;
-  const cache = {
-    invalidateForUser: async () => {},
-  } as unknown as CacheService;
   const bulkOperations = new BulkTemplateLineOperationsUseCase(
     templateRepo,
     new CurrencyService(noopLogger),
-    cache,
     recalculation,
     budgetRepo,
     noopLogger,

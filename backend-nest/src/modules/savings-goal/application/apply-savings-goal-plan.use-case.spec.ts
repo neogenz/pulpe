@@ -2,7 +2,6 @@ import { getLoggerToken } from 'nestjs-pino';
 import { beforeEach, describe, expect, it, jest } from 'bun:test';
 import { Buffer } from 'node:buffer';
 import { Test } from '@nestjs/testing';
-import { CacheService } from '@modules/cache/cache.service';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
 import { BUDGET_LINE_SPREAD_PORT } from '@modules/budget-line/domain/ports/budget-line-spread.port';
@@ -29,7 +28,6 @@ describe('ApplySavingsGoalPlanUseCase provisioning', () => {
   let repo: Record<string, ReturnType<typeof jest.fn>>;
   let spread: { fanOut: ReturnType<typeof jest.fn> };
   let recalculation: { recalculate: ReturnType<typeof jest.fn> };
-  let cache: { invalidateForUser: ReturnType<typeof jest.fn> };
   let logger: { info: ReturnType<typeof jest.fn> };
 
   beforeEach(async () => {
@@ -85,7 +83,6 @@ describe('ApplySavingsGoalPlanUseCase provisioning', () => {
       }),
     };
     recalculation = { recalculate: jest.fn().mockResolvedValue(undefined) };
-    cache = { invalidateForUser: jest.fn().mockResolvedValue(undefined) };
     logger = { info: jest.fn() };
 
     const module = await Test.createTestingModule({
@@ -94,7 +91,6 @@ describe('ApplySavingsGoalPlanUseCase provisioning', () => {
         { provide: SAVINGS_GOAL_REPOSITORY, useValue: repo },
         { provide: BUDGET_LINE_SPREAD_PORT, useValue: spread },
         { provide: BUDGET_RECALCULATION_PORT, useValue: recalculation },
-        { provide: CacheService, useValue: cache },
         {
           provide: getLoggerToken(ApplySavingsGoalPlanUseCase.name),
           useValue: logger,
@@ -425,7 +421,7 @@ describe('ApplySavingsGoalPlanUseCase provisioning', () => {
     expect(spread.fanOut).not.toHaveBeenCalled();
   });
 
-  it('invalidates after partial provisioning when one period is skipped', async () => {
+  it('writes no plan when one period could not be provisioned', async () => {
     spread.fanOut.mockResolvedValue({
       spreadGroupId: 'group-1',
       lines: [],
@@ -448,11 +444,10 @@ describe('ApplySavingsGoalPlanUseCase provisioning', () => {
     ).rejects.toMatchObject({
       code: 'ERR_SAVINGS_GOAL_PLAN_MONTH_UNPROVISIONABLE',
     });
-    expect(cache.invalidateForUser).toHaveBeenCalledTimes(1);
     expect(repo.applyPlan).not.toHaveBeenCalled();
   });
 
-  it('keeps provisioned budgets visible when the final amount RPC fails', async () => {
+  it('recalculates nothing when the final amount RPC fails', async () => {
     repo.applyPlan.mockRejectedValueOnce(new Error('rpc failed'));
 
     await expect(
@@ -467,7 +462,6 @@ describe('ApplySavingsGoalPlanUseCase provisioning', () => {
     ).rejects.toThrow('rpc failed');
 
     expect(spread.fanOut).toHaveBeenCalledTimes(1);
-    expect(cache.invalidateForUser).toHaveBeenCalledWith(user.id);
     expect(recalculation.recalculate).not.toHaveBeenCalled();
   });
 

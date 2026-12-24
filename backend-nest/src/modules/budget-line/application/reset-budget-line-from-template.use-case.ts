@@ -2,7 +2,6 @@ import { Inject, Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { CacheService } from '@modules/cache/cache.service';
 import {
   BUDGET_RECALCULATION_PORT,
   type BudgetRecalculationPort,
@@ -23,7 +22,6 @@ export class ResetBudgetLineFromTemplateUseCase {
   constructor(
     @Inject(BUDGET_LINE_REPOSITORY)
     private readonly repo: BudgetLineRepositoryPort,
-    private readonly cacheService: CacheService,
     @Inject(BUDGET_RECALCULATION_PORT)
     private readonly budgetRecalculation: BudgetRecalculationPort,
     @InjectPinoLogger(ResetBudgetLineFromTemplateUseCase.name)
@@ -43,9 +41,6 @@ export class ResetBudgetLineFromTemplateUseCase {
     const patch = this.buildResetPatch(templateLine);
     const entity = await this.repo.update(id, patch);
 
-    // Cache invalidation BEFORE recalc — if recalc fails, the stale cached
-    // list won't be locked in as authoritative against the just-mutated row.
-    await this.cacheService.invalidateForUser(user.id);
     await this.budgetRecalculation.recalculate(entity.budgetId);
 
     this.logger.info(

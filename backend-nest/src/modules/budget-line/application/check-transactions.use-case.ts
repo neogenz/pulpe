@@ -2,7 +2,6 @@ import { Inject, Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import { CacheService } from '@modules/cache/cache.service';
 import {
   BUDGET_LINE_REPOSITORY,
   type BudgetLineRepositoryPort,
@@ -15,7 +14,6 @@ export class CheckTransactionsUseCase implements BudgetLineCheckTransactionsPort
   constructor(
     @Inject(BUDGET_LINE_REPOSITORY)
     private readonly repo: BudgetLineRepositoryPort,
-    private readonly cacheService: CacheService,
     @InjectPinoLogger(CheckTransactionsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -26,8 +24,6 @@ export class CheckTransactionsUseCase implements BudgetLineCheckTransactionsPort
   ): Promise<BudgetLineCheckedTransaction[]> {
     await this.repo.validateAccess(id, user.id);
     const entities = await this.repo.checkUncheckedTransactionsRpc(id);
-
-    await this.cacheService.invalidateForUser(user.id);
 
     this.logger.info(
       {

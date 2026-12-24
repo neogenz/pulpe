@@ -2,7 +2,6 @@ import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { CacheService } from '@modules/cache/cache.service';
 import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
 import { BUDGET_PROVISIONING_PORT } from '@modules/budget/domain/ports/budget-provisioning.port';
 import { BUDGET_TEMPLATE_REPOSITORY } from '@modules/budget-template/domain/ports/budget-template-repository.port';
@@ -87,7 +86,6 @@ describe('CreateBudgetLineSpreadUseCase', () => {
   };
   let mockTemplateRepo: { findDefaultTemplateId: ReturnType<typeof jest.fn> };
   let mockBudget: { recalculate: ReturnType<typeof jest.fn> };
-  let mockCache: { invalidateForUser: ReturnType<typeof jest.fn> };
   let mockUserRepo: {
     findDefaultAccountId: ReturnType<typeof jest.fn>;
     findSideAccounts: ReturnType<typeof jest.fn>;
@@ -137,7 +135,6 @@ describe('CreateBudgetLineSpreadUseCase', () => {
       findDefaultTemplateId: jest.fn().mockResolvedValue('template-1'),
     };
     mockBudget = { recalculate: jest.fn().mockResolvedValue(undefined) };
-    mockCache = { invalidateForUser: jest.fn().mockResolvedValue(undefined) };
     mockUserRepo = {
       findDefaultAccountId: jest.fn().mockResolvedValue(null),
       findSideAccounts: jest.fn().mockResolvedValue([
@@ -176,7 +173,6 @@ describe('CreateBudgetLineSpreadUseCase', () => {
         { provide: BUDGET_PROVISIONING_PORT, useValue: mockProvisioning },
         { provide: BUDGET_TEMPLATE_REPOSITORY, useValue: mockTemplateRepo },
         { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudget },
-        { provide: CacheService, useValue: mockCache },
         {
           provide: getLoggerToken(CreateBudgetLineSpreadUseCase.name),
           useValue: {
@@ -208,12 +204,10 @@ describe('CreateBudgetLineSpreadUseCase', () => {
     );
   });
 
-  it('should recalculate every touched budget once and invalidate cache once', async () => {
+  it('should recalculate every touched budget once', async () => {
     await useCase.execute(makeDto(), mockUser);
 
     expect(mockBudget.recalculate).toHaveBeenCalledTimes(3);
-    expect(mockCache.invalidateForUser).toHaveBeenCalledTimes(1);
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
 
   it('should NOT redistribute amounts across deselected months', async () => {
@@ -366,13 +360,12 @@ describe('CreateBudgetLineSpreadUseCase', () => {
     );
   });
 
-  it('should invalidate cache and rethrow when the fan-out fails', async () => {
+  it('should rethrow when the fan-out fails', async () => {
     mockRepo.createSpread.mockRejectedValue(new Error('rpc boom'));
 
     await expect(useCase.execute(makeDto(), mockUser)).rejects.toThrow(
       BusinessException,
     );
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
 
   it('should expose a partial failure when recalculation fails after the spread committed', async () => {
@@ -398,7 +391,6 @@ describe('CreateBudgetLineSpreadUseCase', () => {
     }
 
     expect(mockRepo.createSpread).toHaveBeenCalledTimes(1);
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
 
   describe('total mode', () => {
@@ -467,13 +459,6 @@ describe('CreateBudgetLineSpreadUseCase', () => {
       expect(inputs.every((i) => i.targetCurrency === 'CHF')).toBe(true);
     });
 
-    it('should invalidate the cache once on success', async () => {
-      await useCase.execute(makeTotalDto({ totalAmount: 100 }), mockUser);
-
-      expect(mockCache.invalidateForUser).toHaveBeenCalledTimes(1);
-      expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
-    });
-
     it('should fail the whole op without inserting when any month is unprovisionable', async () => {
       mockProvisioning.ensureBudgetsForPeriods.mockResolvedValue({
         budgetIdByPeriod: new Map([['1/2026', 'b-1-2026']]),
@@ -493,7 +478,6 @@ describe('CreateBudgetLineSpreadUseCase', () => {
         BusinessException,
       );
       expect(mockRepo.createSpread).not.toHaveBeenCalled();
-      expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
     });
 
     it('reports every unprovisionable month, not just the first', async () => {

@@ -10,7 +10,6 @@ import {
 } from 'pulpe-shared';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { CacheService } from '@modules/cache/cache.service';
 import {
   BUDGET_RECALCULATION_PORT,
   type BudgetRecalculationPort,
@@ -32,7 +31,6 @@ export class UpdateSavingsGoalUseCase {
     private readonly repo: SavingsGoalRepositoryPort,
     @Inject(BUDGET_RECALCULATION_PORT)
     private readonly budgetRecalculation: BudgetRecalculationPort,
-    private readonly cacheService: CacheService,
     @InjectPinoLogger(UpdateSavingsGoalUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -143,7 +141,6 @@ export class UpdateSavingsGoalUseCase {
     if (budgetIds.length === 0) return;
 
     try {
-      await this.cacheService.invalidateForUser(userId);
       await Promise.all(
         budgetIds.map((budgetId) =>
           this.budgetRecalculation.recalculate(budgetId),

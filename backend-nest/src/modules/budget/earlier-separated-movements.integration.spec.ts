@@ -19,7 +19,6 @@ import {
 import type { Database } from '@/types/database.types';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { InfoLogger } from '@common/logger';
-import type { CacheService } from '@modules/cache/cache.service';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
@@ -54,7 +53,6 @@ const logger = {
   warn: () => {},
   trace: () => {},
 } as unknown as InfoLogger;
-const cache = { invalidateForUser: async () => {} } as unknown as CacheService;
 
 let env: SupabaseEnv | null = null;
 let admin: SupabaseClient<Database>;
@@ -313,7 +311,6 @@ beforeAll(async () => {
   );
   toggleMovement = new ToggleTransactionCheckUseCase(
     new SupabaseTransactionRepository(provider, encryption, logger),
-    cache,
     logger,
   );
   togglePrevision = new ToggleBudgetLineCheckUseCase(
@@ -323,7 +320,6 @@ beforeAll(async () => {
       logger,
       new SupabaseBudgetLineSpreadReader(provider, encryption),
     ),
-    cache,
     logger,
   );
 });

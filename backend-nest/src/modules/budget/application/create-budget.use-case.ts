@@ -5,7 +5,6 @@ import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { type BudgetCreate } from 'pulpe-shared';
-import { CacheService } from '@modules/cache/cache.service';
 import {
   BUDGET_REPOSITORY,
   type BudgetRepositoryPort,
@@ -23,7 +22,6 @@ export class CreateBudgetUseCase {
     private readonly repo: BudgetRepositoryPort,
     @Inject(BUDGET_RECALCULATION_PORT)
     private readonly budgetRecalculation: BudgetRecalculationPort,
-    private readonly cacheService: CacheService,
     @InjectPinoLogger(CreateBudgetUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -45,11 +43,6 @@ export class CreateBudgetUseCase {
     );
 
     const rpcResult = await this.executeBudgetCreationRpc(dto, user);
-
-    // Cache invalidation BEFORE recalc — if recalc fails, the stale list
-    // cache (without the new budget) won't survive the failed write while
-    // the budget already exists in DB via the atomic RPC.
-    await this.cacheService.invalidateForUser(user.id);
 
     try {
       await this.budgetRecalculation.recalculate(rpcResult.budget.id);

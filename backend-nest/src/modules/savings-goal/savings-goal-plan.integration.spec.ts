@@ -36,7 +36,6 @@ import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption
 import type { InfoLogger } from '@common/logger';
 import type { BudgetRecalculationPort } from '@modules/budget/domain/ports/budget-recalculation.port';
 import type { BudgetLineSpreadPort } from '@modules/budget-line/domain/ports/budget-line-spread.port';
-import type { CacheService } from '@modules/cache/cache.service';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { SupabaseSavingsGoalRepository } from './infrastructure/persistence/supabase-savings-goal.repository';
@@ -172,9 +171,6 @@ function applyPlanUseCaseFor(
       recalcCalls.push(budgetId);
     },
   } as unknown as BudgetRecalculationPort;
-  const cacheStub = {
-    invalidateForUser: async () => {},
-  } as unknown as CacheService;
   const spread = useRealSpread
     ? new CreateBudgetLineSpreadUseCase(
         new SupabaseBudgetLineRepository(
@@ -193,7 +189,6 @@ function applyPlanUseCaseFor(
           noopLogger,
         ),
         recalcPort,
-        cacheStub,
         {
           findDefaultAccountId: async () => null,
         } as unknown as UserRepositoryPort,
@@ -212,7 +207,6 @@ function applyPlanUseCaseFor(
       repo,
       recalcPort,
       spread,
-      cacheStub,
       noopLogger,
     ),
     authUser,

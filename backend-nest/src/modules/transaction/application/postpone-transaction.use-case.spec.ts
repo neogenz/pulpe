@@ -7,7 +7,6 @@ import { PostponeTransactionUseCase } from './postpone-transaction.use-case';
 import { TRANSACTION_REPOSITORY } from '../domain/ports/transaction-repository.port';
 import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
 import { BUDGET_PERIOD_LOOKUP_PORT } from '@modules/budget/domain/ports/budget-period-lookup.port';
-import { CacheService } from '@modules/cache/cache.service';
 import { BusinessException } from '@common/exceptions/business.exception';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { Transaction } from '../domain/transaction.entity';
@@ -52,7 +51,6 @@ describe('PostponeTransactionUseCase', () => {
   };
   let mockLookup: { findNextMonthBudgetId: ReturnType<typeof jest.fn> };
   let mockRecalc: { recalculate: ReturnType<typeof jest.fn> };
-  let mockCache: { invalidateForUser: ReturnType<typeof jest.fn> };
 
   beforeEach(async () => {
     mockRepo = {
@@ -76,7 +74,6 @@ describe('PostponeTransactionUseCase', () => {
       findNextMonthBudgetId: jest.fn().mockResolvedValue(TARGET_BUDGET_ID),
     };
     mockRecalc = { recalculate: jest.fn().mockResolvedValue(undefined) };
-    mockCache = { invalidateForUser: jest.fn().mockResolvedValue(undefined) };
 
     const module = await Test.createTestingModule({
       providers: [
@@ -84,7 +81,6 @@ describe('PostponeTransactionUseCase', () => {
         { provide: TRANSACTION_REPOSITORY, useValue: mockRepo },
         { provide: BUDGET_PERIOD_LOOKUP_PORT, useValue: mockLookup },
         { provide: BUDGET_RECALCULATION_PORT, useValue: mockRecalc },
-        { provide: CacheService, useValue: mockCache },
         {
           provide: getLoggerToken(PostponeTransactionUseCase.name),
           useValue: {
@@ -113,7 +109,6 @@ describe('PostponeTransactionUseCase', () => {
       TARGET_BUDGET_ID,
       '2026-07-20T10:00:00.000Z',
     );
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
 
   it('clamps the shifted date at end of month (Jan 31 -> Feb 28)', async () => {

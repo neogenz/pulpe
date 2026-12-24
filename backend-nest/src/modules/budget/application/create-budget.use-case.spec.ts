@@ -4,7 +4,6 @@ import { Test } from '@nestjs/testing';
 import { CreateBudgetUseCase } from './create-budget.use-case';
 import { BUDGET_REPOSITORY } from '../domain/ports/budget-repository.port';
 import { BUDGET_RECALCULATION_PORT } from '../domain/ports/budget-recalculation.port';
-import { CacheService } from '@modules/cache/cache.service';
 import { BusinessException } from '@common/exceptions/business.exception';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { Budget } from '../domain/budget.entity';
@@ -29,14 +28,13 @@ const mockBudget: Budget = {
   updatedAt: '2026-06-01T00:00:00Z',
 };
 
-describe('CreateBudgetUseCase — cache invalidation ordering (R1)', () => {
+describe('CreateBudgetUseCase', () => {
   let useCase: CreateBudgetUseCase;
   let mockRepo: {
     fetchBudgetIdByPeriod: ReturnType<typeof jest.fn>;
     createBudgetFromTemplateRpc: ReturnType<typeof jest.fn>;
     fetchBudgetById: ReturnType<typeof jest.fn>;
   };
-  let mockCache: { invalidateForUser: ReturnType<typeof jest.fn> };
   let mockBudgetRecalc: { recalculate: ReturnType<typeof jest.fn> };
 
   beforeEach(async () => {
@@ -49,7 +47,6 @@ describe('CreateBudgetUseCase — cache invalidation ordering (R1)', () => {
       }),
       fetchBudgetById: jest.fn().mockResolvedValue(mockBudget),
     };
-    mockCache = { invalidateForUser: jest.fn().mockResolvedValue(undefined) };
     mockBudgetRecalc = { recalculate: jest.fn().mockResolvedValue(undefined) };
 
     const module = await Test.createTestingModule({
@@ -57,7 +54,6 @@ describe('CreateBudgetUseCase — cache invalidation ordering (R1)', () => {
         CreateBudgetUseCase,
         { provide: BUDGET_REPOSITORY, useValue: mockRepo },
         { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudgetRecalc },
-        { provide: CacheService, useValue: mockCache },
         {
           provide: getLoggerToken(CreateBudgetUseCase.name),
           useValue: {
@@ -80,21 +76,7 @@ describe('CreateBudgetUseCase — cache invalidation ordering (R1)', () => {
     description: 'Test',
   };
 
-  it('should invalidate cache BEFORE recalc — proven by call order', async () => {
-    const callOrder: string[] = [];
-    mockCache.invalidateForUser.mockImplementationOnce(async () => {
-      callOrder.push('invalidate');
-    });
-    mockBudgetRecalc.recalculate.mockImplementationOnce(async () => {
-      callOrder.push('recalculate');
-    });
-
-    await useCase.execute(dto, mockUser);
-
-    expect(callOrder).toEqual(['invalidate', 'recalculate']);
-  });
-
-  it('should still invalidate cache when recalc throws (no stale 30s window)', async () => {
+  it('reports a recalculation that fails after the write', async () => {
     mockBudgetRecalc.recalculate.mockRejectedValueOnce(
       new Error('DB unreachable'),
     );
@@ -108,8 +90,6 @@ describe('CreateBudgetUseCase — cache invalidation ordering (R1)', () => {
         'ERR_BUDGET_CREATE_FAILED',
       );
     }
-
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
 
   it('should refuse a month more than 2 years ahead before writing', async () => {

@@ -5,7 +5,6 @@ import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { type BudgetGenerate } from 'pulpe-shared';
-import { CacheService } from '@modules/cache/cache.service';
 import {
   BUDGET_REPOSITORY,
   type BudgetRepositoryPort,
@@ -23,7 +22,6 @@ export class GenerateBudgetsUseCase {
     private readonly repo: BudgetRepositoryPort,
     @Inject(BUDGET_RECALCULATION_PORT)
     private readonly budgetRecalculation: BudgetRecalculationPort,
-    private readonly cacheService: CacheService,
     @InjectPinoLogger(GenerateBudgetsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -79,20 +77,6 @@ export class GenerateBudgetsUseCase {
         user.id,
         error,
       );
-      try {
-        await this.cacheService.invalidateForUser(user.id);
-      } catch (cacheError) {
-        this.logger.warn(
-          {
-            userId: user.id,
-            err: cacheError,
-            originalErrMessage:
-              error instanceof Error ? error.message : String(error),
-            operation: 'budget.generate.cache-invalidation.failed',
-          },
-          'Cache invalidation failed after budget generation rollback',
-        );
-      }
       throw new BusinessException(
         ERROR_DEFINITIONS.BUDGET_GENERATE_FAILED,
         undefined,
@@ -104,8 +88,6 @@ export class GenerateBudgetsUseCase {
         { cause: error },
       );
     }
-
-    await this.cacheService.invalidateForUser(user.id);
 
     const createdBudgets = await Promise.all(
       createdBudgetIds.map((id) => this.repo.fetchBudgetById(id, user.id)),

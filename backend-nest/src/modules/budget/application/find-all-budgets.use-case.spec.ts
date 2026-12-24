@@ -55,7 +55,6 @@ describe('FindAllBudgetsUseCase — persist-delta / read-time-rollover contract'
     fetchAllBudgets: ReturnType<typeof mock>;
     fetchBudgetsDataForRecalc: ReturnType<typeof mock>;
   };
-  let mockCache: { getOrSet: ReturnType<typeof mock> };
   let mockSparse: { execute: ReturnType<typeof mock> };
   let mockLogger: {
     info: ReturnType<typeof mock>;
@@ -100,10 +99,6 @@ describe('FindAllBudgetsUseCase — persist-delta / read-time-rollover contract'
       ),
     };
 
-    mockCache = {
-      getOrSet: mock((_userId, _key, _ttl, fn) => fn()),
-    };
-
     mockSparse = { execute: mock(() => Promise.resolve([])) };
 
     mockLogger = {
@@ -115,7 +110,6 @@ describe('FindAllBudgetsUseCase — persist-delta / read-time-rollover contract'
 
     useCase = new FindAllBudgetsUseCase(
       mockRepo as unknown as BudgetRepositoryPort,
-      mockCache as never,
       mockSparse as never,
       mockLogger as never,
     );
@@ -176,37 +170,5 @@ describe('FindAllBudgetsUseCase — persist-delta / read-time-rollover contract'
     )!.remaining;
 
     expect(totalPersistedDelta).toBe(lastMonthRemaining);
-  });
-
-  it('uses a distinct cache entry for each sparse page', async () => {
-    await useCase.execute(fakeUser as never, {
-      fields: 'month,year',
-      limit: 36,
-      offset: 0,
-    });
-    await useCase.execute(fakeUser as never, {
-      fields: 'month,year',
-      limit: 36,
-      offset: 36,
-    });
-
-    const keys = mockCache.getOrSet.mock.calls.map((call) => call[1]);
-    expect(keys[0]).not.toBe(keys[1]);
-    expect(String(keys[1]).endsWith(':month,year:36:36:')).toBe(true);
-  });
-
-  it('shares the first sparse page cache entry with an explicit zero offset', async () => {
-    await useCase.execute(fakeUser as never, {
-      fields: 'month,year',
-      limit: 36,
-    });
-    await useCase.execute(fakeUser as never, {
-      fields: 'month,year',
-      limit: 36,
-      offset: 0,
-    });
-
-    const keys = mockCache.getOrSet.mock.calls.map((call) => call[1]);
-    expect(keys[0]).toBe(keys[1]);
   });
 });

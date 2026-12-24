@@ -38,9 +38,9 @@ export interface AssetRepositoryPort {
   findMovementsSince(since: string, assetId?: string): Promise<AssetMovements>;
   /**
    * What the budget of `month`/`year` plans or holds for an asset, checked or
-   * not, amounts decrypted, uncached: its prévisions linked by `account_id` or
-   * `asset_id` with all their movements, and its free movements. Empty without
-   * a budget that month.
+   * not, amounts decrypted: its prévisions linked by `account_id` or `asset_id`
+   * with all their movements, and its free movements. Empty without a budget
+   * that month.
    */
   findMonthMovements(
     assetId: string,

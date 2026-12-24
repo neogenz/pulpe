@@ -5,7 +5,6 @@ import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { CacheService } from '@modules/cache/cache.service';
 import {
   BUDGET_RECALCULATION_PORT,
   type BudgetRecalculationPort,
@@ -22,7 +21,6 @@ export class RemoveSavingsGoalUseCase {
     private readonly repo: SavingsGoalRepositoryPort,
     @Inject(BUDGET_RECALCULATION_PORT)
     private readonly budgetRecalculation: BudgetRecalculationPort,
-    private readonly cacheService: CacheService,
     @InjectPinoLogger(RemoveSavingsGoalUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -88,7 +86,6 @@ export class RemoveSavingsGoalUseCase {
     userId: string,
   ): Promise<void> {
     try {
-      await this.cacheService.invalidateForUser(userId);
       await Promise.all(
         budgetIds.map((budgetId) =>
           this.budgetRecalculation.recalculate(budgetId),

@@ -11,7 +11,7 @@ import {
 import { AssetInvariants } from '../domain/asset.invariants';
 import type { AssetTransfer } from '../domain/asset.entity';
 
-// A transfer moves no budget figure: no cached budget to invalidate.
+// A transfer moves no budget figure: no recalculation.
 @Injectable()
 export class CreateAssetTransferUseCase {
   constructor(

@@ -8,7 +8,6 @@ import {
   compareBudgetPeriods,
   getBudgetPeriodDates,
 } from 'pulpe-shared';
-import { CacheService } from '@modules/cache/cache.service';
 import {
   BUDGET_REPOSITORY,
   type BudgetRepositoryPort,
@@ -27,7 +26,6 @@ export class FindBudgetWithDetailsUseCase {
   constructor(
     @Inject(BUDGET_REPOSITORY)
     private readonly repo: BudgetRepositoryPort,
-    private readonly cacheService: CacheService,
     @InjectPinoLogger(FindBudgetWithDetailsUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -36,17 +34,6 @@ export class FindBudgetWithDetailsUseCase {
   now: () => Date = () => new Date();
 
   async execute(
-    budgetId: string,
-    user: AuthenticatedUser,
-  ): Promise<BudgetWithDetails> {
-    const clientKeyHash = user.clientKey.toString('hex').slice(0, 16);
-    const cacheKey = `budgets:detail:${clientKeyHash}:${budgetId}`;
-    return this.cacheService.getOrSet(user.id, cacheKey, 30_000, () =>
-      this.fetchBudgetWithDetails(budgetId, user),
-    );
-  }
-
-  private async fetchBudgetWithDetails(
     budgetId: string,
     user: AuthenticatedUser,
   ): Promise<BudgetWithDetails> {

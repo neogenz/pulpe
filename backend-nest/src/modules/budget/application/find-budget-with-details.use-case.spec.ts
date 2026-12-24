@@ -77,14 +77,7 @@ describe('FindBudgetWithDetailsUseCase — drift history', () => {
       ),
     };
     logger = { info: mock(() => {}), warn: mock(() => {}) };
-    useCase = new FindBudgetWithDetailsUseCase(
-      repo as never,
-      {
-        getOrSet: (_u: string, _k: string, _ttl: number, fn: () => unknown) =>
-          fn(),
-      } as never,
-      logger as never,
-    );
+    useCase = new FindBudgetWithDetailsUseCase(repo as never, logger as never);
     useCase.now = () => now;
   });
 

@@ -12,8 +12,8 @@ import { earlierSeparatedMonths } from '../domain/separated-sections';
 
 /**
  * What is left to point on the separated accounts in the months before a
- * budget, for its comparison (PUL-391 decision D). Not cached: read when the
- * comparison opens and after each pointing.
+ * budget, for its comparison (PUL-391 decision D). Read when the comparison
+ * opens and after each pointing.
  */
 @Injectable()
 export class ListEarlierSeparatedMovementsUseCase {

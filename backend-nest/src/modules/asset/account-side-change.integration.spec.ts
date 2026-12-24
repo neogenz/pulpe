@@ -26,7 +26,6 @@ import {
 import type { Database } from '@/types/database.types';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { InfoLogger } from '@common/logger';
-import type { CacheService } from '@modules/cache/cache.service';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type {
   AuthenticatedSupabaseClient,
@@ -353,12 +352,9 @@ beforeAll(async () => {
       await recalculation.persistEndingBalances(results);
     },
   };
-  const cache = {
-    invalidateForUser: async () => {},
-  } as unknown as CacheService;
   impact = new GetAssetBudgetImpactUseCase(assets, recalculation, logger);
-  update = new UpdateAssetUseCase(assets, cache, spy, logger);
-  remove = new RemoveAssetUseCase(assets, cache, spy, logger);
+  update = new UpdateAssetUseCase(assets, spy, logger);
+  remove = new RemoveAssetUseCase(assets, spy, logger);
 
   await recalculation.recalculate(ids.october);
   await recalculation.recalculate(ids.november);

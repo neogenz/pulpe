@@ -30,7 +30,6 @@ import { SavingsGoalWithdrawalPolicyService } from './application/savings-goal-w
   // BudgetModule provides BUDGET_RECALCULATION_PORT (plan apply recalculates the
   // touched budgets); BudgetLineModule provides BUDGET_LINE_SPREAD_PORT, which
   // materializes a dated goal as bounded linked forecasts (PUL-316).
-  // CacheService is @Global — no import needed.
   imports: [
     SupabaseModule,
     EncryptionModule,

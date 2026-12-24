@@ -27,7 +27,6 @@ import {
 import type { Database } from '@/types/database.types';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { InfoLogger } from '@common/logger';
-import type { CacheService } from '@modules/cache/cache.service';
 import type { CurrencyService } from '@modules/currency/currency.service';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type {
@@ -76,7 +75,6 @@ const logger = {
   warn: () => {},
   trace: () => {},
 } as unknown as InfoLogger;
-const cache = { invalidateForUser: async () => {} } as unknown as CacheService;
 
 /** Past months with an unchecked prévision on Compte pro. */
 const HISTORY_MONTHS = 36;
@@ -324,8 +322,8 @@ beforeAll(async () => {
     encryption,
     logger,
   );
-  createAsset = new CreateAssetUseCase(assets, recalculation, cache, logger);
-  update = new UpdateAssetUseCase(assets, cache, spy, logger);
+  createAsset = new CreateAssetUseCase(assets, recalculation, logger);
+  update = new UpdateAssetUseCase(assets, spy, logger);
   impact = new GetAssetBudgetImpactUseCase(assets, recalculation, logger);
   netWorth = new GetNetWorthUseCase(
     assets,
@@ -334,7 +332,6 @@ beforeAll(async () => {
   );
   createTransaction = new CreateTransactionUseCase(
     transactions,
-    cache,
     {
       overrideExchangeRate: async <T>(dto: T) => dto,
     } as unknown as CurrencyService,
@@ -343,14 +340,9 @@ beforeAll(async () => {
     new SupabaseUserRepository(provider, {} as SupabaseService, logger),
     logger,
   );
-  toggleTransaction = new ToggleTransactionCheckUseCase(
-    transactions,
-    cache,
-    logger,
-  );
+  toggleTransaction = new ToggleTransactionCheckUseCase(transactions, logger);
   toggleLine = new ToggleBudgetLineCheckUseCase(
     new SupabaseBudgetLineRepository(provider, encryption, logger, {} as never),
-    cache,
     logger,
   );
   recordSnapshots = new RecordAssetSnapshotsUseCase(assets, logger);

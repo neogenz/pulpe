@@ -7,7 +7,7 @@ import {
   type AssetRepositoryPort,
 } from '../domain/ports/asset-repository.port';
 
-// A transfer moves no budget figure: no cached budget to invalidate.
+// A transfer moves no budget figure: no recalculation.
 @Injectable()
 export class RemoveAssetTransferUseCase {
   constructor(

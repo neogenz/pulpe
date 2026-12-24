@@ -5,7 +5,6 @@ import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { TransactionSpreadFromTxnCreate } from 'pulpe-shared';
-import { CacheService } from '@modules/cache/cache.service';
 import {
   BUDGET_LINE_SPREAD_PORT,
   type BudgetLineSpreadPort,
@@ -37,8 +36,7 @@ import type {
  * transaction. Critical for a RÉEL: delete-then-fanout is NOT a safe fallback (a
  * fan-out failure after delete would LOSE the actual). A failure now leaves the
  * réel intact with nothing created; a retry can't duplicate (the réel is gone on
- * success). The fan-out core recalculates every touched budget once; this
- * terminal use case owns the single cache invalidation.
+ * success). The fan-out core recalculates every touched budget once.
  */
 @Injectable()
 export class SpreadTransactionFromTxnUseCase implements TransactionSpreadFromTxnPort {
@@ -47,7 +45,6 @@ export class SpreadTransactionFromTxnUseCase implements TransactionSpreadFromTxn
     private readonly repo: TransactionRepositoryPort,
     @Inject(BUDGET_LINE_SPREAD_PORT)
     private readonly spread: BudgetLineSpreadPort,
-    private readonly cacheService: CacheService,
     @InjectPinoLogger(SpreadTransactionFromTxnUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -79,32 +76,20 @@ export class SpreadTransactionFromTxnUseCase implements TransactionSpreadFromTxn
 
     const plan = buildSpreadFromExistingPlan(source, dto.periods);
 
-    // fanOutStrict provisions budgets for the missing months before the strict
-    // RPC. If it throws AFTER creating some, those budgets are committed but the
-    // success-path invalidate is never reached → GET /budgets serves a 30s-stale
-    // list. Invalidate on the failure path too (the rule: any mutation invalidates).
-    let result: TransactionSpreadFanOutResult;
-    try {
-      result = await this.spread.fanOutStrict(
-        {
-          name: source.name,
-          kind: source.kind,
-          accountId: source.accountId,
-          assetId: source.assetId,
-          tranches: plan.tranches,
-          originalCurrency: plan.originalCurrency,
-          targetCurrency: plan.targetCurrency,
-          exchangeRate: plan.exchangeRate,
-        },
-        user,
-        { type: 'transaction', id: source.id },
-      );
-    } catch (error) {
-      await this.cacheService.invalidateForUser(user.id);
-      throw error;
-    }
-
-    await this.cacheService.invalidateForUser(user.id);
+    const result = await this.spread.fanOutStrict(
+      {
+        name: source.name,
+        kind: source.kind,
+        accountId: source.accountId,
+        assetId: source.assetId,
+        tranches: plan.tranches,
+        originalCurrency: plan.originalCurrency,
+        targetCurrency: plan.targetCurrency,
+        exchangeRate: plan.exchangeRate,
+      },
+      user,
+      { type: 'transaction', id: source.id },
+    );
 
     this.logger.info(
       {

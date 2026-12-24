@@ -5,7 +5,6 @@ import { Buffer } from 'node:buffer';
 import { UpdateBudgetLineUseCase } from './update-budget-line.use-case';
 import { BUDGET_LINE_REPOSITORY } from '../domain/ports/budget-line-repository.port';
 import { USER_REPOSITORY } from '@modules/user/domain/ports/user-repository.port';
-import { CacheService } from '@modules/cache/cache.service';
 import { CurrencyService } from '@modules/currency/currency.service';
 import { BUDGET_RECALCULATION_PORT } from '@modules/budget/domain/ports/budget-recalculation.port';
 import { BusinessException } from '@common/exceptions/business.exception';
@@ -80,7 +79,6 @@ describe('UpdateBudgetLineUseCase', () => {
     findById: ReturnType<typeof jest.fn>;
     update: ReturnType<typeof jest.fn>;
   };
-  let mockCache: { invalidateForUser: ReturnType<typeof jest.fn> };
   let mockCurrency: { overrideExchangeRate: ReturnType<typeof jest.fn> };
   let mockBudget: { recalculate: ReturnType<typeof jest.fn> };
 
@@ -89,7 +87,6 @@ describe('UpdateBudgetLineUseCase', () => {
       findById: jest.fn().mockResolvedValue(mockEntity),
       update: jest.fn().mockResolvedValue(mockEntity),
     };
-    mockCache = { invalidateForUser: jest.fn().mockResolvedValue(undefined) };
     mockCurrency = {
       overrideExchangeRate: jest.fn().mockImplementation((dto) => dto),
     };
@@ -99,7 +96,6 @@ describe('UpdateBudgetLineUseCase', () => {
       providers: [
         UpdateBudgetLineUseCase,
         { provide: BUDGET_LINE_REPOSITORY, useValue: mockRepo },
-        { provide: CacheService, useValue: mockCache },
         { provide: CurrencyService, useValue: mockCurrency },
         { provide: BUDGET_RECALCULATION_PORT, useValue: mockBudget },
         {
@@ -129,7 +125,6 @@ describe('UpdateBudgetLineUseCase', () => {
     expect(result).toEqual(mockEntity);
     expect(mockRepo.update).toHaveBeenCalledTimes(1);
     expect(mockBudget.recalculate).toHaveBeenCalledWith(mockEntity.budgetId);
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
 
   it('should override exchange rate before calling repo.update', async () => {
@@ -427,7 +422,6 @@ describe('UpdateBudgetLineUseCase', () => {
       ),
     ).rejects.toThrow(repoError);
     expect(mockBudget.recalculate).not.toHaveBeenCalled();
-    expect(mockCache.invalidateForUser).not.toHaveBeenCalled();
   });
 
   it('should call recalculate AFTER repo.update succeeds', async () => {
@@ -449,7 +443,7 @@ describe('UpdateBudgetLineUseCase', () => {
     expect(callOrder).toEqual(['repo', 'recalculate']);
   });
 
-  it('should invalidate cache even when recalculate rejects', async () => {
+  it('should fail when recalculate rejects', async () => {
     mockBudget.recalculate.mockRejectedValueOnce(new Error('recalc failed'));
 
     await expect(
@@ -459,8 +453,6 @@ describe('UpdateBudgetLineUseCase', () => {
         mockUser,
       ),
     ).rejects.toThrow('recalc failed');
-
-    expect(mockCache.invalidateForUser).toHaveBeenCalledWith(mockUser.id);
   });
 
   describe('counterpart (PUL-392)', () => {
