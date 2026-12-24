@@ -1,5 +1,4 @@
 import { provideZonelessChangeDetection } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -305,10 +304,7 @@ describe('RecoverVaultCode', () => {
 
     it('should show specific error message on 400 response (invalid recovery key)', async () => {
       mockEncryptionApi.recover$.mockReturnValue(
-        throwError(
-          () =>
-            new HttpErrorResponse({ status: 400, statusText: 'Bad Request' }),
-        ),
+        throwError(() => new ApiError('Bad Request', undefined, 400, null)),
       );
       await submitFormViaDom();
       await vi.waitFor(() =>
@@ -320,10 +316,7 @@ describe('RecoverVaultCode', () => {
 
     it('should show generic error message on non-400 error', async () => {
       mockEncryptionApi.recover$.mockReturnValue(
-        throwError(
-          () =>
-            new HttpErrorResponse({ status: 500, statusText: 'Server Error' }),
-        ),
+        throwError(() => new ApiError('Server Error', undefined, 500, null)),
       );
       await submitFormViaDom();
       await vi.waitFor(() =>
@@ -335,10 +328,7 @@ describe('RecoverVaultCode', () => {
 
     it('should not call setDirectKey on recover$ failure', async () => {
       mockEncryptionApi.recover$.mockReturnValue(
-        throwError(
-          () =>
-            new HttpErrorResponse({ status: 400, statusText: 'Bad Request' }),
-        ),
+        throwError(() => new ApiError('Bad Request', undefined, 400, null)),
       );
       await submitFormViaDom();
       await vi.waitFor(() => expect(component['errorMessage']()).not.toBe(''));
@@ -347,10 +337,7 @@ describe('RecoverVaultCode', () => {
 
     it('should not navigate on error', async () => {
       mockEncryptionApi.recover$.mockReturnValue(
-        throwError(
-          () =>
-            new HttpErrorResponse({ status: 400, statusText: 'Bad Request' }),
-        ),
+        throwError(() => new ApiError('Bad Request', undefined, 400, null)),
       );
       await submitFormViaDom();
       await vi.waitFor(() => expect(component['errorMessage']()).not.toBe(''));

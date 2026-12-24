@@ -167,21 +167,6 @@ export class BudgetDetailsPage {
     await deleteMenuItem.click();
   }
 
-  async clickEditBudgetLine(lineName: string): Promise<void> {
-    // Find the row with the budget line
-    const row = this.page.getByTestId(`budget-line-${lineName}`);
-
-    // The edit action is inside a menu - first open the menu
-    const menuButton = row.locator('[data-testid^="actions-menu-"]');
-    await menuButton.click();
-
-    // Then click the edit menu item
-    const editMenuItem = this.page
-      .locator('button[mat-menu-item]')
-      .filter({ hasText: 'Modifier' });
-    await editMenuItem.click();
-  }
-
   async confirmDelete(): Promise<void> {
     await this.page.getByTestId('confirmation-confirm-button').click();
   }

@@ -182,7 +182,6 @@
       "submit": "Reimposta la password",
       "submitting": "Reimpostazione...",
       "backToLogin": "Torna all'accesso",
-      "checkingSession": "Verifico il tuo link...",
       "invalidLink": "Link non valido o scaduto",
       "invalidLinkMessage": "Questo link non è più valido. Chiedine uno nuovo.",
       "requestNewLink": "Chiedi un nuovo link",

@@ -34,7 +34,7 @@ async function setup(apiSend: () => Promise<void> = () => Promise.resolve()) {
       ...provideTranslocoForTest(),
       AnalyticsService,
       { provide: PostHogService, useValue: posthog },
-      { provide: AuthStore, useValue: { authState: signal({}) } },
+      { provide: AuthStore, useValue: {} },
       { provide: Logger, useValue: createMockLogger() },
       { provide: DemoModeService, useValue: { isDemoMode: signal(false) } },
       { provide: UserSettingsStore, useValue: { settings: signal(null) } },

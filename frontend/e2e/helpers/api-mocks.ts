@@ -36,9 +36,7 @@ export const TEST_UUIDS = {
   TRANSACTION_1: '00000000-0000-4000-a000-000000002001',
   TRANSACTION_2: '00000000-0000-4000-a000-000000002002',
   TRANSACTION_3: '00000000-0000-4000-a000-000000002003',
-  TRANSACTION_4: '00000000-0000-4000-a000-000000002004',
   GOAL_1: '00000000-0000-4000-a000-000000003001',
-  GOAL_2: '00000000-0000-4000-a000-000000003002',
 } as const;
 
 export function createBudgetDetailsMock(
@@ -103,24 +101,6 @@ export function createBudgetLineResponseMock(
     success: true,
     data: budgetLine,
   };
-}
-
-export function createMultipleBudgetLinesMock(
-  budgetId: string,
-  lines: {
-    id: string;
-    name: string;
-    amount: number;
-    kind?: BudgetLine['kind'];
-  }[],
-): BudgetLine[] {
-  return lines.map((line) =>
-    createBudgetLineMock(line.id, budgetId, {
-      name: line.name,
-      amount: line.amount,
-      kind: line.kind || 'expense',
-    }),
-  );
 }
 
 export function createTransactionMock(
@@ -260,24 +240,4 @@ export function createSavingsGoalDeletionImpactMock(
     withdrawals,
     revision: { templateLines: [], budgetLines: [], transactions: [] },
   };
-}
-
-export function createMultipleTransactionsMock(
-  budgetId: string,
-  transactions: {
-    id: string;
-    name: string;
-    amount: number;
-    kind?: Transaction['kind'];
-    budgetLineId?: string | null;
-  }[],
-): Transaction[] {
-  return transactions.map((tx) =>
-    createTransactionMock(tx.id, budgetId, {
-      name: tx.name,
-      amount: tx.amount,
-      kind: tx.kind || 'expense',
-      budgetLineId: tx.budgetLineId ?? null,
-    }),
-  );
 }

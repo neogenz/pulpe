@@ -40,7 +40,6 @@ test.describe('Google OAuth', () => {
     // addInitScript fires on every page load, so /dashboard will get the full mock auth state.
     await setupAuthBypass(page, {
       includeApiMocks: true,
-      setLocalStorage: true,
       provider: 'google',
       vaultCodeConfigured: false,
     });
@@ -64,7 +63,6 @@ test.describe('Google OAuth', () => {
     // Simulate user metadata update after vault setup (E2E mock state is static otherwise)
     await setupAuthBypass(page, {
       includeApiMocks: false,
-      setLocalStorage: false,
       provider: 'google',
       vaultCodeConfigured: true,
     });
@@ -83,7 +81,6 @@ test.describe('Google OAuth', () => {
 
     await setupAuthBypass(page, {
       includeApiMocks: true,
-      setLocalStorage: false,
       provider: 'google',
       vaultCodeConfigured: true,
     });

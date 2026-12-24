@@ -42,34 +42,19 @@ export default defineConfig({
 
   projects: [
     {
-      name: 'setup',
-      testMatch: /.*\.setup\.ts/,
-    },
-    {
       name: 'Critical User Journeys (Mocked)',
-      dependencies: ['setup'],
       testMatch: '**/critical-path/**/*.spec.ts',
-      use: {
-        ...devices['Desktop Chrome'],
-        storageState: 'playwright/.auth/user.json',
-      },
+      use: { ...devices['Desktop Chrome'] },
     },
     {
       name: 'Feature Tests (Mocked)',
       testMatch: '**/features/**/*.spec.ts',
-      use: {
-        ...devices['Desktop Chrome'],
-        // Features use authenticatedPage fixture, no storageState needed
-      },
+      use: { ...devices['Desktop Chrome'] },
     },
     {
       name: 'Chromium - Smoke',
-      dependencies: ['setup'],
       testMatch: '**/smoke/**/*.spec.ts',
-      use: {
-        ...devices['Desktop Chrome'],
-        storageState: 'playwright/.auth/user.json',
-      },
+      use: { ...devices['Desktop Chrome'] },
     },
   ],
 

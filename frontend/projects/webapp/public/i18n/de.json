@@ -182,7 +182,6 @@
       "submit": "Passwort zurücksetzen",
       "submitting": "Wird zurückgesetzt...",
       "backToLogin": "Zurück zur Anmeldung",
-      "checkingSession": "Dein Link wird geprüft...",
       "invalidLink": "Link ungültig oder abgelaufen",
       "invalidLinkMessage": "Dieser Link zum Zurücksetzen gilt nicht mehr. Fordere einen neuen an.",
       "requestNewLink": "Neuen Link anfordern",

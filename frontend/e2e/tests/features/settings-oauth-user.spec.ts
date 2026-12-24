@@ -23,7 +23,6 @@ test.describe('Settings OAuth User', () => {
   test('hides change password button for OAuth-only user', async ({ page }) => {
     await setupAuthBypass(page, {
       includeApiMocks: true,
-      setLocalStorage: true,
       provider: 'google',
       vaultCodeConfigured: true,
     });
@@ -44,7 +43,6 @@ test.describe('Settings OAuth User', () => {
   }) => {
     await setupAuthBypass(page, {
       includeApiMocks: true,
-      setLocalStorage: true,
       provider: 'google',
       vaultCodeConfigured: true,
     });

@@ -7,13 +7,6 @@ import { Page, expect } from '@playwright/test';
 export class MainLayoutPage {
   constructor(private page: Page) {}
 
-  async expectLayoutLoaded() {
-    // Wait for the main layout header to be visible
-    await expect(
-      this.page.locator('mat-toolbar').or(this.page.locator('header')),
-    ).toBeVisible();
-  }
-
   async openUserMenu() {
     // Wait for user menu trigger to be visible before clicking
     const userMenuTrigger = this.page.getByTestId('user-menu-trigger');

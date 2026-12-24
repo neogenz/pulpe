@@ -1,7 +1,5 @@
 import { inject } from '@angular/core';
 import { type CanActivateFn, Router } from '@angular/router';
-import { toObservable } from '@angular/core/rxjs-interop';
-import { filter, map, take } from 'rxjs/operators';
 
 import { AuthStore } from './auth-store';
 import { ROUTES } from '@core/routing/routes-constants';
@@ -17,14 +15,7 @@ export const publicGuard: CanActivateFn = () => {
   const authStore = inject(AuthStore);
   const router = inject(Router);
 
-  return toObservable(authStore.authState).pipe(
-    filter((state) => !state.isLoading),
-    take(1),
-    map((state) => {
-      if (state.isAuthenticated) {
-        return router.createUrlTree(['/', ROUTES.DASHBOARD]);
-      }
-      return true;
-    }),
-  );
+  return authStore.isAuthenticated()
+    ? router.createUrlTree(['/', ROUTES.DASHBOARD])
+    : true;
 };

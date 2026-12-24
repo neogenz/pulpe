@@ -39,7 +39,6 @@ test.describe('Settings Change Password', () => {
   }) => {
     await setupAuthBypass(page, {
       includeApiMocks: true,
-      setLocalStorage: true,
       vaultCodeConfigured: true,
     });
 
@@ -75,7 +74,6 @@ test.describe('Settings Change Password', () => {
   }) => {
     await setupAuthBypass(page, {
       includeApiMocks: true,
-      setLocalStorage: true,
       vaultCodeConfigured: true,
     });
 
@@ -117,7 +115,6 @@ test.describe('Settings Change Password', () => {
   }) => {
     await setupAuthBypass(page, {
       includeApiMocks: true,
-      setLocalStorage: true,
       vaultCodeConfigured: true,
     });
 

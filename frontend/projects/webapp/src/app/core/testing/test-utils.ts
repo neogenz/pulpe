@@ -1,9 +1,4 @@
-import {
-  computed,
-  signal,
-  type ResourceRef,
-  type WritableSignal,
-} from '@angular/core';
+import { signal, type WritableSignal } from '@angular/core';
 import { vi, type Mock } from 'vitest';
 import type { Session, User } from '@supabase/supabase-js';
 
@@ -116,39 +111,6 @@ export function createMockDataCache(): MockDataCache {
     }),
     version: signal(0),
     _dataVersion: signal(0),
-  };
-  return mock;
-}
-
-/**
- * Creates a type-safe mock ResourceRef for testing
- * @param initialValue The initial value for the resource
- * @returns A mocked ResourceRef with all required methods
- */
-export function createMockResourceRef<T>(initialValue: T): ResourceRef<T> {
-  const valueSignal = signal(initialValue) as WritableSignal<T>;
-  const mock: ResourceRef<T> = {
-    // From Resource<T>
-    value: valueSignal,
-    status: signal('idle' as const),
-    error: signal(undefined),
-    isLoading: signal(false),
-    snapshot: computed(() => ({
-      status: 'idle' as const,
-      value: valueSignal(),
-    })),
-
-    // From WritableResource<T>
-    hasValue: function (): this is ResourceRef<Exclude<T, undefined>> {
-      return valueSignal() !== undefined;
-    },
-    set: vi.fn((value: T) => valueSignal.set(value)),
-    update: vi.fn((updater: (value: T) => T) => valueSignal.update(updater)),
-    asReadonly: vi.fn(() => mock),
-
-    // From ResourceRef<T>
-    destroy: vi.fn(),
-    reload: vi.fn(),
   };
   return mock;
 }

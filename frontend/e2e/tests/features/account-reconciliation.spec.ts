@@ -1,4 +1,4 @@
-import { createMockBudgetDetailsResponse } from '../../mocks/api-responses';
+import { TEST_CONFIG } from '../../config/test-config';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../fixtures/test-fixtures';
 import {
@@ -7,6 +7,11 @@ import {
   createTransactionMock,
   TEST_UUIDS,
 } from '../../helpers/api-mocks';
+
+const mockMonth = () =>
+  createBudgetDetailsMock(TEST_CONFIG.BUDGETS.CURRENT_MONTH.id, {
+    budget: TEST_CONFIG.BUDGETS.CURRENT_MONTH,
+  });
 import { enableFeatureFlags } from '../../utils/feature-flags';
 
 const GUIDE_SEEN_KEY = 'pulpe-reconcile-guide-seen';
@@ -491,7 +496,7 @@ for (const viewport of VIEWPORTS) {
     await markGuideSeen(page);
     await mockNetWorth(page);
     await page.setViewportSize(viewport);
-    const response = structuredClone(createMockBudgetDetailsResponse());
+    const response = structuredClone(mockMonth());
     const stamp = new Date().toISOString();
     response.data.budget.year = new Date().getFullYear();
     response.data.budget.month = new Date().getMonth() + 1;
@@ -537,7 +542,7 @@ for (const [name, year, month, isCurrent] of [
     // The month above comes from the Node clock: the browser reads the same instant.
     await page.clock.setFixedTime(now);
     await markGuideSeen(page);
-    const response = structuredClone(createMockBudgetDetailsResponse());
+    const response = structuredClone(mockMonth());
     response.data.budget.year = year;
     response.data.budget.month = month;
     response.data.budget.rollover = -20;
@@ -588,7 +593,7 @@ for (const [name, year, month, isCurrent] of [
 // checked: Assurance 100, Essence 60, Pharmacie 40. Each check answers
 // like the server and the details follow it.
 async function mockMonthToCheck(page: Page): Promise<void> {
-  const response = structuredClone(createMockBudgetDetailsResponse());
+  const response = structuredClone(mockMonth());
   const budgetId = response.data.budget.id;
   const today = new Date().toISOString();
   const checked = new Set<string>();

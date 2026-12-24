@@ -136,67 +136,6 @@ export function createMockTemplateLine(
 }
 
 // ============================================================================
-// Convenience Factory Functions
-// ============================================================================
-
-/**
- * Creates multiple mock BudgetLines with sequential IDs
- * @param count Number of budget lines to create
- * @param baseOverrides Base properties to apply to all lines
- * @returns Array of BudgetLine objects
- */
-export function createMockBudgetLines(
-  count: number,
-  baseOverrides?: Partial<BudgetLine>,
-): BudgetLine[] {
-  return Array.from({ length: count }, (_, index) =>
-    createMockBudgetLine({
-      ...baseOverrides,
-      id: `budget-line-${index + 1}`,
-      name: `Budget Line ${index + 1}`,
-    }),
-  );
-}
-
-/**
- * Creates multiple mock Transactions with sequential IDs
- * @param count Number of transactions to create
- * @param baseOverrides Base properties to apply to all transactions
- * @returns Array of Transaction objects
- */
-export function createMockTransactions(
-  count: number,
-  baseOverrides?: Partial<Transaction>,
-): Transaction[] {
-  return Array.from({ length: count }, (_, index) =>
-    createMockTransaction({
-      ...baseOverrides,
-      id: `transaction-${index + 1}`,
-      name: `Transaction ${index + 1}`,
-    }),
-  );
-}
-
-/**
- * Creates multiple mock TemplateLines with sequential IDs
- * @param count Number of template lines to create
- * @param baseOverrides Base properties to apply to all lines
- * @returns Array of TemplateLine objects
- */
-export function createMockTemplateLines(
-  count: number,
-  baseOverrides?: Partial<TemplateLine>,
-): TemplateLine[] {
-  return Array.from({ length: count }, (_, index) =>
-    createMockTemplateLine({
-      ...baseOverrides,
-      id: `template-line-${index + 1}`,
-      name: `Template Line ${index + 1}`,
-    }),
-  );
-}
-
-// ============================================================================
 // Specialized Factory Functions
 // ============================================================================
 
@@ -220,20 +159,6 @@ export function createMockRolloverBudgetLine(
     ...line,
     isRollover: true as const,
   };
-}
-
-/**
- * Creates a mock out-of-budget Transaction
- * @param overrides Additional properties to override
- * @returns Transaction configured as out-of-budget
- */
-export function createMockOutOfBudgetTransaction(
-  overrides?: Partial<Transaction>,
-): Transaction {
-  return createMockTransaction({
-    name: 'Emergency Expense',
-    ...overrides,
-  });
 }
 
 /**

@@ -199,7 +199,6 @@ test.describe('Authentication', () => {
   }) => {
     await setupAuthBypass(page, {
       includeApiMocks: true,
-      setLocalStorage: true,
       vaultCodeConfigured: true,
     });
 

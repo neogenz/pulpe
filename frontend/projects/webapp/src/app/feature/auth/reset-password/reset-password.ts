@@ -21,7 +21,6 @@ import { Logger } from '@core/logging/logger';
 import { EntryHeader } from '@ui/entry-header';
 import { ErrorAlert } from '@ui/error-alert';
 import { LoadingButton } from '@ui/loading-button';
-import { BaseLoading } from '@ui/loading';
 import { createFieldsMatchValidator } from '@core/validators';
 import { resetPasswordFormSchema } from './reset-password-form.schema';
 
@@ -33,7 +32,6 @@ import { resetPasswordFormSchema } from './reset-password-form.schema';
     MatInputModule,
     MatButtonModule,
     MatIconModule,
-    BaseLoading,
     RouterLink,
     EntryHeader,
     ErrorAlert,
@@ -46,12 +44,7 @@ import { resetPasswordFormSchema } from './reset-password-form.schema';
       class="pulpe-entry-card w-full max-w-md"
       data-testid="reset-password-page"
     >
-      @if (isCheckingSession()) {
-        <pulpe-base-loading
-          [message]="'auth.resetPassword.checkingSession' | transloco"
-          testId="reset-password-loading"
-        />
-      } @else if (!isSessionValid()) {
+      @if (!isSessionValid()) {
         <div class="text-center space-y-6" data-testid="invalid-link-message">
           <mat-icon class="text-6xl! w-auto! h-auto! warn-theme"
             >link_off</mat-icon
@@ -228,12 +221,7 @@ export default class ResetPassword {
   protected readonly isPasswordHidden = signal(true);
   protected readonly isConfirmPasswordHidden = signal(true);
 
-  protected readonly isCheckingSession = computed(() =>
-    this.#authStore.isLoading(),
-  );
-  protected readonly isSessionValid = computed(
-    () => !this.#authStore.isLoading() && this.#authStore.isAuthenticated(),
-  );
+  protected readonly isSessionValid = this.#authStore.isAuthenticated;
   protected readonly isOAuthOnly = this.#authStore.isOAuthOnly;
 
   protected readonly form = this.#formBuilder.nonNullable.group(
@@ -263,7 +251,7 @@ export default class ResetPassword {
 
   constructor() {
     effect(() => {
-      if (!this.#authStore.isLoading() && !this.#authStore.isAuthenticated()) {
+      if (!this.#authStore.isAuthenticated()) {
         this.#logger.warn(
           'Reset password: no valid session after token exchange',
         );

@@ -5,7 +5,6 @@ import {
   inject,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { HttpErrorResponse } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -248,10 +247,7 @@ export default class EnterVaultCode {
     } catch (error) {
       this.#logger.error('Enter vault code failed:', error);
 
-      if (
-        (error instanceof HttpErrorResponse && error.status === 429) ||
-        (isApiError(error) && error.status === 429)
-      ) {
+      if (isApiError(error) && error.status === 429) {
         this.errorMessage.set(
           this.#transloco.translate('auth.vaultCode.rateLimited'),
         );
@@ -262,10 +258,7 @@ export default class EnterVaultCode {
         this.errorMessage.set(
           this.#transloco.translate('auth.vaultCode.incorrectPin'),
         );
-      } else if (
-        (error instanceof HttpErrorResponse && error.status === 400) ||
-        (isApiError(error) && error.status === 400)
-      ) {
+      } else if (isApiError(error) && error.status === 400) {
         this.errorMessage.set(
           this.#transloco.translate('auth.vaultCode.invalidCode'),
         );

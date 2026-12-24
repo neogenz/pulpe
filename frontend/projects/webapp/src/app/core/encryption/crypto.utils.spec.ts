@@ -3,7 +3,6 @@ import {
   uint8ArrayToHex,
   hexToUint8Array,
   deriveClientKey,
-  generateRandomKeyHex,
   isValidClientKeyHex,
 } from './crypto.utils';
 
@@ -114,30 +113,6 @@ describe('deriveClientKey', () => {
   });
 });
 
-describe('generateRandomKeyHex', () => {
-  it('returns 64-character hex string', () => {
-    const key = generateRandomKeyHex();
-
-    expect(key).toHaveLength(64);
-    expect(/^[0-9a-f]{64}$/i.test(key)).toBe(true);
-  });
-
-  it('returns valid hex characters only', () => {
-    const key = generateRandomKeyHex();
-    expect(/^[0-9a-f]+$/i.test(key)).toBe(true);
-  });
-
-  it('produces different output on each call', () => {
-    const key1 = generateRandomKeyHex();
-    const key2 = generateRandomKeyHex();
-    const key3 = generateRandomKeyHex();
-
-    expect(key1).not.toBe(key2);
-    expect(key2).not.toBe(key3);
-    expect(key1).not.toBe(key3);
-  });
-});
-
 describe('isValidClientKeyHex', () => {
   it('accepts valid 64-character hex string', () => {
     const validKey = 'a'.repeat(64);
@@ -174,8 +149,8 @@ describe('isValidClientKeyHex', () => {
     expect(isValidClientKeyHex(allZeros)).toBe(false);
   });
 
-  it('accepts valid key from generateRandomKeyHex', () => {
-    const key = generateRandomKeyHex();
+  it('accepts a mixed hex key', () => {
+    const key = 'a1b2c3d4'.repeat(8);
     expect(isValidClientKeyHex(key)).toBe(true);
   });
 });

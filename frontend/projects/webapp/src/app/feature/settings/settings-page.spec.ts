@@ -1,5 +1,4 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -455,44 +454,6 @@ describe('SettingsPage', () => {
 
       expect(mockAnalytics.setDiagnosticSharingEnabled).toHaveBeenCalledWith(
         false,
-      );
-    });
-  });
-
-  describe('onDeleteAccount - HttpErrorResponse handling', () => {
-    it('should show network error message when HttpErrorResponse has status 0', async () => {
-      mockUserSettingsStore.deleteAccount.mockRejectedValue(
-        new HttpErrorResponse({ status: 0 }),
-      );
-      await clickDeleteAccount();
-      expect(mockSnackBar.open).toHaveBeenCalledWith(
-        'Erreur réseau — vérifie ta connexion',
-        'OK',
-      );
-    });
-
-    it('should show blocked message when HttpErrorResponse contains ERR_USER_ACCOUNT_BLOCKED', async () => {
-      mockUserSettingsStore.deleteAccount.mockRejectedValue(
-        new HttpErrorResponse({
-          status: 403,
-          error: { code: 'ERR_USER_ACCOUNT_BLOCKED' },
-        }),
-      );
-      await clickDeleteAccount();
-      expect(mockSnackBar.open).toHaveBeenCalledWith(
-        'Ton compte est déjà programmé pour suppression',
-        'OK',
-      );
-    });
-
-    it('should show generic error message for other HttpErrorResponse', async () => {
-      mockUserSettingsStore.deleteAccount.mockRejectedValue(
-        new HttpErrorResponse({ status: 500 }),
-      );
-      await clickDeleteAccount();
-      expect(mockSnackBar.open).toHaveBeenCalledWith(
-        'La suppression a échoué — réessaie plus tard',
-        'OK',
       );
     });
   });

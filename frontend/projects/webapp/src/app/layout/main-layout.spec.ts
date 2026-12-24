@@ -112,7 +112,6 @@ class MockPulpeBreadcrumbComponent {
 
 interface MockAuthStore {
   signOut: ReturnType<typeof vi.fn>;
-  authState: ReturnType<typeof vi.fn>;
   user: WritableSignal<unknown>;
   session: Signal<null>;
   isLoading: Signal<boolean>;
@@ -183,12 +182,6 @@ describe('MainLayout', () => {
     // Create mocks
     mockAuthStore = {
       signOut: vi.fn().mockResolvedValue(undefined),
-      authState: vi.fn().mockReturnValue({
-        user: { email: 'test@example.com' },
-        session: null,
-        isLoading: false,
-        isAuthenticated: true,
-      }),
       user: signal({ email: 'test@example.com' } as unknown),
       session: signal(null),
       isLoading: signal(false),

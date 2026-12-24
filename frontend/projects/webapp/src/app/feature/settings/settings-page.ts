@@ -19,7 +19,6 @@ import {
   MatSelectModule,
 } from '@angular/material/select';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { TranslocoService, TranslocoPipe } from '@jsverse/transloco';
@@ -40,6 +39,7 @@ import { LanguageService } from '@core/i18n/language.service';
 import { AccountPickerField } from '@pattern/account-picker/account-picker-field';
 import { CurrencyConverterWidget } from '@pattern/currency-converter-widget';
 import {
+  API_ERROR_CODES,
   ANALYTICS_EVENTS,
   ANALYTICS_PROPERTIES,
   CURRENCY_METADATA,
@@ -874,20 +874,7 @@ export default class SettingsPage {
         return this.#transloco.translate('common.networkError');
       }
 
-      if (error.code === 'ERR_USER_ACCOUNT_BLOCKED') {
-        return this.#transloco.translate(
-          'settings.alreadyScheduledForDeletion',
-        );
-      }
-    }
-
-    if (error instanceof HttpErrorResponse) {
-      if (error.status === 0) {
-        return this.#transloco.translate('common.networkError');
-      }
-
-      const errorCode = error.error?.code;
-      if (errorCode === 'ERR_USER_ACCOUNT_BLOCKED') {
+      if (error.code === API_ERROR_CODES.USER_ACCOUNT_BLOCKED) {
         return this.#transloco.translate(
           'settings.alreadyScheduledForDeletion',
         );

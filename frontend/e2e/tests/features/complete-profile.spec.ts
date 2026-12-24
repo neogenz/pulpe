@@ -98,7 +98,6 @@ base.describe('Complete Profile Flow', () => {
 
       await setupAuthBypass(page, {
         includeApiMocks: false,
-        setLocalStorage: true,
         vaultCodeConfigured: true,
       });
 
@@ -165,7 +164,6 @@ base.describe('Complete Profile Flow', () => {
 
       await setupAuthBypass(page, {
         includeApiMocks: false,
-        setLocalStorage: true,
         vaultCodeConfigured: true,
       });
 
@@ -309,7 +307,6 @@ base.describe('Complete Profile Flow', () => {
 
       await setupAuthBypass(page, {
         includeApiMocks: false,
-        setLocalStorage: true,
         vaultCodeConfigured: true,
       });
 

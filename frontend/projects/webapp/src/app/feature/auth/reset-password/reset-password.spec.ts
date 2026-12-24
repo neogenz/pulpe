@@ -17,7 +17,6 @@ describe('ResetPassword', () => {
   let mockAuthStore: {
     isLoading: ReturnType<typeof vi.fn>;
     isAuthenticated: ReturnType<typeof vi.fn>;
-    authState: ReturnType<typeof vi.fn>;
     isOAuthOnly: ReturnType<typeof vi.fn>;
   };
   let mockLogger: {
@@ -34,12 +33,6 @@ describe('ResetPassword', () => {
     mockAuthStore = {
       isLoading: vi.fn().mockReturnValue(false),
       isAuthenticated: vi.fn().mockReturnValue(true),
-      authState: vi.fn().mockReturnValue({
-        user: { user_metadata: {} },
-        session: {},
-        isLoading: false,
-        isAuthenticated: true,
-      }),
       isOAuthOnly: vi.fn().mockReturnValue(false),
     };
 

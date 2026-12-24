@@ -69,7 +69,6 @@ export const test = base.extend<AppFixtures>({
   authenticatedPage: async ({ page }, use) => {
     await setupAuthBypass(page, {
       includeApiMocks: true,
-      setLocalStorage: true,
       vaultCodeConfigured: true,
     });
 

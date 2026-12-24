@@ -29,7 +29,6 @@ test.describe('Vault Code', () => {
     }) => {
       await setupAuthBypass(page, {
         includeApiMocks: true,
-        setLocalStorage: true,
         provider: 'google',
         vaultCodeConfigured: false,
       });
@@ -46,7 +45,6 @@ test.describe('Vault Code', () => {
     }) => {
       await setupAuthBypass(page, {
         includeApiMocks: true,
-        setLocalStorage: true,
         vaultCodeConfigured: false,
       });
 
@@ -67,7 +65,6 @@ test.describe('Vault Code', () => {
     }) => {
       await setupAuthBypass(page, {
         includeApiMocks: true,
-        setLocalStorage: true,
         vaultCodeConfigured: false,
       });
 
@@ -89,7 +86,6 @@ test.describe('Vault Code', () => {
     }) => {
       await setupAuthBypass(page, {
         includeApiMocks: true,
-        setLocalStorage: true,
         vaultCodeConfigured: false,
       });
 
@@ -110,7 +106,6 @@ test.describe('Vault Code', () => {
     }) => {
       await setupAuthBypass(page, {
         includeApiMocks: true,
-        setLocalStorage: true,
         vaultCodeConfigured: false,
       });
 
@@ -230,7 +225,6 @@ test.describe('Vault Code', () => {
 
       await setupAuthBypass(page, {
         includeApiMocks: true,
-        setLocalStorage: true,
         vaultCodeConfigured: false,
       });
 
@@ -296,7 +290,6 @@ test.describe('Vault Code', () => {
     }) => {
       await setupAuthBypass(page, {
         includeApiMocks: true,
-        setLocalStorage: true,
         provider: 'google',
         vaultCodeConfigured: true,
       });
@@ -313,7 +306,6 @@ test.describe('Vault Code', () => {
     }) => {
       await setupAuthBypass(page, {
         includeApiMocks: true,
-        setLocalStorage: true,
         vaultCodeConfigured: true,
       });
 
@@ -333,7 +325,6 @@ test.describe('Vault Code', () => {
     }) => {
       await setupAuthBypass(page, {
         includeApiMocks: true,
-        setLocalStorage: true,
         vaultCodeConfigured: true,
       });
 
@@ -363,7 +354,6 @@ test.describe('Vault Code', () => {
     }) => {
       await setupAuthBypass(page, {
         includeApiMocks: true,
-        setLocalStorage: true,
         vaultCodeConfigured: true,
       });
 
@@ -380,7 +370,6 @@ test.describe('Vault Code', () => {
     }) => {
       await setupAuthBypass(page, {
         includeApiMocks: true,
-        setLocalStorage: true,
         vaultCodeConfigured: true,
       });
 
@@ -398,7 +387,6 @@ test.describe('Vault Code', () => {
 
       await setupAuthBypass(page, {
         includeApiMocks: true,
-        setLocalStorage: true,
         vaultCodeConfigured: true,
       });
 
@@ -443,7 +431,6 @@ test.describe('Vault Code', () => {
     }) => {
       await setupAuthBypass(page, {
         includeApiMocks: true,
-        setLocalStorage: true,
         vaultCodeConfigured: true,
       });
 
@@ -482,7 +469,6 @@ test.describe('Vault Code', () => {
     }) => {
       await setupAuthBypass(page, {
         includeApiMocks: true,
-        setLocalStorage: true,
         vaultCodeConfigured: true,
       });
 
@@ -511,7 +497,6 @@ test.describe('Vault Code', () => {
     }) => {
       await setupAuthBypass(page, {
         includeApiMocks: true,
-        setLocalStorage: true,
         vaultCodeConfigured: true,
       });
 
@@ -529,7 +514,6 @@ test.describe('Vault Code', () => {
     }) => {
       await setupAuthBypass(page, {
         includeApiMocks: true,
-        setLocalStorage: true,
         vaultCodeConfigured: true,
       });
 
@@ -561,7 +545,6 @@ test.describe('Vault Code', () => {
     }) => {
       await setupAuthBypass(page, {
         includeApiMocks: true,
-        setLocalStorage: true,
         vaultCodeConfigured: true,
       });
 
@@ -583,7 +566,6 @@ test.describe('Vault Code', () => {
     }) => {
       await setupAuthBypass(page, {
         includeApiMocks: true,
-        setLocalStorage: true,
         vaultCodeConfigured: true,
       });
 
@@ -612,7 +594,6 @@ test.describe('Vault Code', () => {
     }) => {
       await setupAuthBypass(page, {
         includeApiMocks: true,
-        setLocalStorage: true,
         vaultCodeConfigured: true,
       });
 
@@ -641,7 +622,6 @@ test.describe('Vault Code', () => {
     }) => {
       await setupAuthBypass(page, {
         includeApiMocks: true,
-        setLocalStorage: true,
         vaultCodeConfigured: true,
       });
 
@@ -658,7 +638,6 @@ test.describe('Vault Code', () => {
 
       await setupAuthBypass(newPage, {
         includeApiMocks: true,
-        setLocalStorage: true,
         vaultCodeConfigured: true,
       });
       await setupMaintenanceMock(newPage);
@@ -675,7 +654,6 @@ test.describe('Vault Code', () => {
     }) => {
       await setupAuthBypass(page, {
         includeApiMocks: true,
-        setLocalStorage: true,
         vaultCodeConfigured: true,
       });
 
@@ -688,7 +666,6 @@ test.describe('Vault Code', () => {
       const secondPage = await page.context().newPage();
       await setupAuthBypass(secondPage, {
         includeApiMocks: true,
-        setLocalStorage: true,
         vaultCodeConfigured: true,
       });
       await setupMaintenanceMock(secondPage);
@@ -743,7 +720,6 @@ test.describe('Vault Code', () => {
     }) => {
       await setupAuthBypass(page, {
         includeApiMocks: true,
-        setLocalStorage: true,
         vaultCodeConfigured: true,
       });
 

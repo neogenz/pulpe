@@ -1,5 +1,4 @@
 import { provideZonelessChangeDetection } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideRouter, Router } from '@angular/router';
@@ -347,10 +346,7 @@ describe('EnterVaultCode', () => {
   describe('onSubmit - HTTP errors', () => {
     it('should show specific error when validateKey$ returns HTTP 400', async () => {
       mockEncryptionApi.validateKey$.mockReturnValue(
-        throwError(
-          () =>
-            new HttpErrorResponse({ status: 400, statusText: 'Bad Request' }),
-        ),
+        throwError(() => new ApiError('Bad Request', undefined, 400, null)),
       );
       await triggerAutoSubmit();
 
@@ -363,10 +359,7 @@ describe('EnterVaultCode', () => {
 
     it('should not store key or navigate when validateKey$ returns HTTP 400', async () => {
       mockEncryptionApi.validateKey$.mockReturnValue(
-        throwError(
-          () =>
-            new HttpErrorResponse({ status: 400, statusText: 'Bad Request' }),
-        ),
+        throwError(() => new ApiError('Bad Request', undefined, 400, null)),
       );
       await triggerAutoSubmit();
 
@@ -381,13 +374,7 @@ describe('EnterVaultCode', () => {
 
     it('should show generic error when getSalt$ returns HTTP 500', async () => {
       mockEncryptionApi.getSalt$.mockReturnValue(
-        throwError(
-          () =>
-            new HttpErrorResponse({
-              status: 500,
-              statusText: 'Server Error',
-            }),
-        ),
+        throwError(() => new ApiError('Server Error', undefined, 500, null)),
       );
       await triggerAutoSubmit();
 
@@ -401,11 +388,7 @@ describe('EnterVaultCode', () => {
     it('should show rate-limit error when validateKey$ returns HTTP 429', async () => {
       mockEncryptionApi.validateKey$.mockReturnValue(
         throwError(
-          () =>
-            new HttpErrorResponse({
-              status: 429,
-              statusText: 'Too Many Requests',
-            }),
+          () => new ApiError('Too Many Requests', undefined, 429, null),
         ),
       );
       await triggerAutoSubmit();

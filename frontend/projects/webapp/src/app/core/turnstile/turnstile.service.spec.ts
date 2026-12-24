@@ -215,10 +215,4 @@ describe('TurnstileService', () => {
       expect(service.shouldRender()).toBe(false);
     });
   });
-
-  describe('isSafariIOS', () => {
-    it('should return false in non-browser environment', () => {
-      expect(service.isSafariIOS()).toBe(false);
-    });
-  });
 });

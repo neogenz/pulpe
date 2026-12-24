@@ -2,17 +2,8 @@ import { Service, signal, computed } from '@angular/core';
 import type { Session, User } from '@supabase/supabase-js';
 import { ANALYTICS_PROPERTIES } from 'pulpe-shared';
 
-/** Derived view for templates: user, session, loading / authenticated flags. */
-export interface AuthState {
-  readonly user: User | null;
-  readonly session: Session | null;
-  readonly isLoading: boolean;
-  readonly isAuthenticated: boolean;
-}
-
 /**
  * Source of truth for where the auth session stands, with optional Supabase {@link Session} payload.
- * Distinct from {@link AuthState}, the flattened UI-facing aggregate (`authState`).
  */
 export type AuthSessionState =
   | { readonly phase: 'booting' }
@@ -55,13 +46,6 @@ export class AuthStore {
 
     return providers.length > 0 && providers.every((p) => p !== 'email');
   });
-
-  readonly authState = computed<AuthState>(() => ({
-    user: this.user(),
-    session: this.session(),
-    isLoading: this.isLoading(),
-    isAuthenticated: this.isAuthenticated(),
-  }));
 
   /** Atomically replaces session state (same idea as `cachedResource.set()` / single signal write). */
   set(next: AuthSessionState): void {

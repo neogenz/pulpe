@@ -72,7 +72,6 @@ test.describe('Template Details View', () => {
     // Setup auth bypass with full API mocks for bootstrap
     await setupAuthBypass(page, {
       includeApiMocks: true,
-      setLocalStorage: true,
       vaultCodeConfigured: true,
     });
 

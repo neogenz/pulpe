@@ -1,6 +1,6 @@
 import { Service, inject, computed, signal } from '@angular/core';
 
-import { DERIVE_CLIENT_KEY, isValidClientKeyHex } from './crypto.utils';
+import { isValidClientKeyHex } from './crypto.utils';
 import { STORAGE_KEYS } from '../storage/storage-keys';
 import { StorageService } from '../storage/storage.service';
 
@@ -11,7 +11,6 @@ const VALIDATION_CACHE_DURATION_MS = 5 * 60 * 1000;
 @Service()
 export class ClientKeyService {
   readonly #storage = inject(StorageService);
-  readonly #deriveClientKey = inject(DERIVE_CLIENT_KEY);
   readonly #clientKeyHex = signal<string | null>(null);
   readonly #needsServerValidation = signal(false);
 
@@ -50,16 +49,6 @@ export class ClientKeyService {
       Date.now(),
       'session',
     );
-  }
-
-  async deriveAndStore(
-    password: string,
-    saltHex: string,
-    iterations: number,
-    useLocalStorage = false,
-  ): Promise<void> {
-    const keyHex = await this.#deriveClientKey(password, saltHex, iterations);
-    this.#setAndPersist(keyHex, useLocalStorage);
   }
 
   setDirectKey(keyHex: string, useLocalStorage = false): void {

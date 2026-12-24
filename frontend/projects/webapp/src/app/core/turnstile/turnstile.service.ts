@@ -1,7 +1,6 @@
 import { Service, inject, signal, computed } from '@angular/core';
 import { ApplicationConfiguration } from '@core/config/application-configuration';
 import { Logger } from '@core/logging/logger';
-import { type E2EWindow } from '@core/auth';
 import { TranslocoService } from '@jsverse/transloco';
 import type { NgxTurnstileComponent } from 'ngx-turnstile';
 
@@ -37,12 +36,6 @@ export class TurnstileService {
     this.#resolutionHandled = false;
     this.#onTokenCallback = onToken;
     this.#onErrorCallback = onError;
-
-    if (this.#isE2EBypass()) {
-      this.#logger.debug('E2E demo bypass detected, skipping Turnstile');
-      this.#resolveWithToken('');
-      return;
-    }
 
     if (!this.shouldUseTurnstile()) {
       this.#logger.debug('Turnstile skipped in local environment');
@@ -103,20 +96,7 @@ export class TurnstileService {
     this.#onErrorCallback = null;
   }
 
-  isSafariIOS(): boolean {
-    return this.#isSafariIOS();
-  }
-
-  #isE2EBypass(): boolean {
-    return (
-      typeof window !== 'undefined' &&
-      (window as E2EWindow).__E2E_DEMO_BYPASS__ === true
-    );
-  }
-
   #isSafariIOS(): boolean {
-    if (typeof navigator === 'undefined') return false;
-
     const ua = navigator.userAgent;
     const isTouchCapable =
       'maxTouchPoints' in navigator && navigator.maxTouchPoints > 1;

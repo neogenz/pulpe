@@ -4,21 +4,16 @@ import { ClientKeyService } from './client-key.service';
 import { StorageService } from '../storage/storage.service';
 import { STORAGE_KEYS } from '../storage/storage-keys';
 
-import { DERIVE_CLIENT_KEY } from './crypto.utils';
-
 // Real 64-char hex keys: the service validates through the real
 // `isValidClientKeyHex`, so a placeholder like 'local-key' would be rejected
 // for the wrong reason and hide what each test is actually asserting.
 const SESSION_KEY = 'a1'.repeat(32);
 const LOCAL_KEY = 'b2'.repeat(32);
-const DERIVED_KEY = 'c3'.repeat(32);
 const DIRECT_KEY = 'd4'.repeat(32);
-const OTHER_KEY = 'e5'.repeat(32);
 const MALFORMED_KEY = 'not-a-hex-key';
 
 describe('ClientKeyService', () => {
   let service: ClientKeyService;
-  let mockedDeriveClientKey: Mock;
   let mockStorageService: {
     getString: Mock;
     setString: Mock;
@@ -36,18 +31,12 @@ describe('ClientKeyService', () => {
       remove: vi.fn(),
     };
 
-    mockedDeriveClientKey = vi.fn();
-
     TestBed.configureTestingModule({
       providers: [
         ClientKeyService,
         {
           provide: StorageService,
           useValue: mockStorageService,
-        },
-        {
-          provide: DERIVE_CLIENT_KEY,
-          useValue: mockedDeriveClientKey,
         },
       ],
     });
@@ -179,56 +168,6 @@ describe('ClientKeyService', () => {
     });
   });
 
-  describe('deriveAndStore()', () => {
-    it('should derive key and persist to sessionStorage by default', async () => {
-      const derivedKey = DERIVED_KEY;
-      mockedDeriveClientKey.mockResolvedValue(derivedKey);
-
-      await service.deriveAndStore('password', 'salt', 100000);
-
-      expect(mockedDeriveClientKey).toHaveBeenCalledWith(
-        'password',
-        'salt',
-        100000,
-      );
-      expect(service.clientKeyHex()).toBe(derivedKey);
-      expect(mockStorageService.setString).toHaveBeenCalledWith(
-        STORAGE_KEYS.VAULT_CLIENT_KEY_SESSION,
-        derivedKey,
-        'session',
-      );
-      expect(mockStorageService.remove).toHaveBeenCalledWith(
-        STORAGE_KEYS.VAULT_CLIENT_KEY_LOCAL,
-        'local',
-      );
-    });
-
-    it('should not need server validation (key was just derived from user input)', async () => {
-      mockedDeriveClientKey.mockResolvedValue(DERIVED_KEY);
-
-      await service.deriveAndStore('password', 'salt', 100000);
-
-      expect(service.needsServerValidation()).toBe(false);
-    });
-
-    it('should persist to localStorage when useLocalStorage=true', async () => {
-      const derivedKey = DERIVED_KEY;
-      mockedDeriveClientKey.mockResolvedValue(derivedKey);
-
-      await service.deriveAndStore('password', 'salt', 100000, true);
-
-      expect(mockStorageService.setString).toHaveBeenCalledWith(
-        STORAGE_KEYS.VAULT_CLIENT_KEY_LOCAL,
-        derivedKey,
-        'local',
-      );
-      expect(mockStorageService.remove).toHaveBeenCalledWith(
-        STORAGE_KEYS.VAULT_CLIENT_KEY_SESSION,
-        'session',
-      );
-    });
-  });
-
   describe('setDirectKey()', () => {
     it('should store in sessionStorage by default', () => {
       service.setDirectKey(DIRECT_KEY);
@@ -268,13 +207,14 @@ describe('ClientKeyService', () => {
       expect(() => service.setDirectKey(MALFORMED_KEY)).toThrow(
         'Invalid client key hex',
       );
+      expect(service.clientKeyHex()).toBeNull();
+      expect(mockStorageService.setString).not.toHaveBeenCalled();
     });
   });
 
   describe('clear()', () => {
-    it('should reset signal and remove from both storages', async () => {
-      mockedDeriveClientKey.mockResolvedValue(DERIVED_KEY);
-      await service.deriveAndStore('p', 's', 1);
+    it('should reset signal and remove from both storages', () => {
+      service.setDirectKey(DIRECT_KEY);
 
       service.clear();
 
@@ -302,11 +242,8 @@ describe('ClientKeyService', () => {
   });
 
   describe('clearPreservingDeviceTrust()', () => {
-    it('should reset signal and remove from sessionStorage only, preserving localStorage', async () => {
-      const derivedKey = DERIVED_KEY;
-      mockedDeriveClientKey.mockResolvedValue(derivedKey);
-
-      await service.deriveAndStore('password', 'salt', 100000, true);
+    it('should reset signal and remove from sessionStorage only, preserving localStorage', () => {
+      service.setDirectKey(DIRECT_KEY, true);
 
       service.clearPreservingDeviceTrust();
 
@@ -364,58 +301,6 @@ describe('ClientKeyService', () => {
       service.initialize();
 
       expect(service.clientKeyHex()).toBe(localKey);
-    });
-  });
-
-  describe('deriveAndStore() - error paths', () => {
-    it('should throw for invalid derived key', async () => {
-      mockedDeriveClientKey.mockResolvedValue(MALFORMED_KEY);
-
-      await expect(
-        service.deriveAndStore('password', 'salt', 100000),
-      ).rejects.toThrow('Invalid client key hex');
-
-      expect(service.clientKeyHex()).toBeNull();
-      expect(mockStorageService.setString).not.toHaveBeenCalled();
-    });
-
-    it('should not persist key when deriveClientKey rejects', async () => {
-      mockedDeriveClientKey.mockRejectedValue(new Error('Derivation failed'));
-
-      await expect(
-        service.deriveAndStore('password', 'salt', 100000),
-      ).rejects.toThrow('Derivation failed');
-
-      expect(service.clientKeyHex()).toBeNull();
-      expect(mockStorageService.setString).not.toHaveBeenCalled();
-    });
-
-    it('should resolve both promises when two deriveAndStore calls race', async () => {
-      let resolveFirst!: (v: string) => void;
-      let resolveSecond!: (v: string) => void;
-
-      mockedDeriveClientKey
-        .mockReturnValueOnce(
-          new Promise<string>((r) => {
-            resolveFirst = r;
-          }),
-        )
-        .mockReturnValueOnce(
-          new Promise<string>((r) => {
-            resolveSecond = r;
-          }),
-        );
-
-      const first = service.deriveAndStore('pw1', 'salt', 1);
-      const second = service.deriveAndStore('pw2', 'salt', 1);
-
-      resolveSecond(OTHER_KEY);
-      resolveFirst(DERIVED_KEY);
-
-      await Promise.all([first, second]);
-
-      // Last write wins: first resolved after second, so first-key is final
-      expect(service.clientKeyHex()).toBe(DERIVED_KEY);
     });
   });
 

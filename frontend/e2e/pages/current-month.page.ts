@@ -89,12 +89,6 @@ export class CurrentMonthPage {
     await expect(this.page.getByTestId('dashboard-page')).toBeVisible();
   }
 
-  async getRemainingAmount(): Promise<string> {
-    const element = this.page.getByTestId('hero-remaining-amount');
-    await expect(element).toBeVisible();
-    return (await element.textContent()) ?? '';
-  }
-
   // The hero no longer prints total expenses as one figure. Its legend splits
   // the month into two disjoint shares — Dépensé (recorded) and Engagé (planned
   // and not yet recorded) — and their sum is what "total expenses" means here.
@@ -143,31 +137,5 @@ export class CurrentMonthPage {
       .replace(/[\u2019\u0027\u2018\u202F\u00A0]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
-  }
-
-  /**
-   * Demo Mode Methods
-   */
-
-  async expectDemoModeActive() {
-    // Check localStorage for demo mode flag
-    const isDemoMode = await this.page.evaluate(() => {
-      return localStorage.getItem('pulpe-demo-mode');
-    });
-    expect(isDemoMode).toBe('true');
-  }
-
-  async expectDemoData() {
-    // Verify page has budget-related content
-    const bodyContent = this.page.locator('body');
-    await expect(bodyContent).toContainText(/(CHF|budget|disponible|dépens)/i, {
-      timeout: 5000,
-    });
-  }
-
-  async getDemoUserEmail(): Promise<string | null> {
-    return this.page.evaluate(() => {
-      return localStorage.getItem('pulpe-demo-user-email');
-    });
   }
 }

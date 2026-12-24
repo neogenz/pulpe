@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import {
+  provideZonelessChangeDetection,
+  signal,
+  computed,
+} from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { ANALYTICS_EVENTS, type UserSettings } from 'pulpe-shared';
 import { AnalyticsService } from './analytics';
@@ -46,15 +50,22 @@ function expectedIdentifyProperties(
   return props;
 }
 
+interface MockAuthState {
+  user: unknown;
+  session: unknown;
+  isLoading: boolean;
+  isAuthenticated: boolean;
+}
+
 describe('User consent and tracking behavior', () => {
   let analyticsService: AnalyticsService;
-  let mockAuthState: ReturnType<typeof signal>;
+  let mockAuthState: WritableSignal<MockAuthState>;
   let mockPostHogService: ReturnType<typeof createMockPostHogService>;
   let mockUserSettingsStore: ReturnType<typeof createMockUserSettingsStore>;
 
   beforeEach(() => {
     // Create mock auth state signal
-    mockAuthState = signal({
+    mockAuthState = signal<MockAuthState>({
       user: null,
       session: null,
       isLoading: false,
@@ -67,7 +78,9 @@ describe('User consent and tracking behavior', () => {
 
     // Mock AuthStore
     const mockAuthStore = {
-      authState: mockAuthState,
+      user: computed(() => mockAuthState().user),
+      isAuthenticated: computed(() => mockAuthState().isAuthenticated),
+      isLoading: computed(() => mockAuthState().isLoading),
       isEarlyAdopter: signal(false),
     };
 
@@ -569,17 +582,12 @@ describe('User consent and tracking behavior', () => {
 describe('captureEvent', () => {
   let analyticsService: AnalyticsService;
   let mockPostHogService: ReturnType<typeof createMockPostHogService>;
-  let mockAuthState: WritableSignal<{
-    user: { id: string; email: string } | null;
-    session: { access_token: string; refresh_token: string } | null;
-    isLoading: boolean;
-    isAuthenticated: boolean;
-  }>;
+  let mockAuthState: WritableSignal<MockAuthState>;
 
   beforeEach(() => {
     mockPostHogService = createMockPostHogService();
 
-    mockAuthState = signal({
+    mockAuthState = signal<MockAuthState>({
       user: null,
       session: null,
       isLoading: false,
@@ -587,7 +595,9 @@ describe('captureEvent', () => {
     });
 
     const mockAuthStore = {
-      authState: mockAuthState,
+      user: computed(() => mockAuthState().user),
+      isAuthenticated: computed(() => mockAuthState().isAuthenticated),
+      isLoading: computed(() => mockAuthState().isLoading),
       isEarlyAdopter: signal(false),
     };
 
@@ -670,13 +680,13 @@ describe('captureEvent', () => {
 
 describe('Demo mode tracking', () => {
   let analyticsService: AnalyticsService;
-  let mockAuthState: ReturnType<typeof signal>;
+  let mockAuthState: WritableSignal<MockAuthState>;
   let mockPostHogService: ReturnType<typeof createMockPostHogService>;
   let mockDemoModeService: { isDemoMode: WritableSignal<boolean> };
 
   beforeEach(() => {
     // Create mock auth state signal
-    mockAuthState = signal({
+    mockAuthState = signal<MockAuthState>({
       user: null,
       session: null,
       isLoading: false,
@@ -694,7 +704,9 @@ describe('Demo mode tracking', () => {
 
     // Mock AuthStore
     const mockAuthStore = {
-      authState: mockAuthState,
+      user: computed(() => mockAuthState().user),
+      isAuthenticated: computed(() => mockAuthState().isAuthenticated),
+      isLoading: computed(() => mockAuthState().isLoading),
       isEarlyAdopter: signal(false),
     };
 

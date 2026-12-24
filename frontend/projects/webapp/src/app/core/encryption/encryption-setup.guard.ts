@@ -1,8 +1,7 @@
 import { inject } from '@angular/core';
-import { toObservable } from '@angular/core/rxjs-interop';
 import { type CanActivateFn, Router, type UrlTree } from '@angular/router';
 import { type Observable, of } from 'rxjs';
-import { catchError, filter, map, switchMap, take } from 'rxjs/operators';
+import { catchError, map } from 'rxjs/operators';
 
 import { ClientKeyService } from './client-key.service';
 import { EncryptionApi } from './encryption-api';
@@ -77,16 +76,7 @@ export const encryptionSetupGuard: CanActivateFn = () => {
     );
   };
 
-  const currentState = authStore.authState();
-  if (!currentState.isLoading) {
-    return ensureKeyValid(evaluate(currentState.user));
-  }
-
-  return toObservable(authStore.authState).pipe(
-    filter((state) => !state.isLoading),
-    take(1),
-    switchMap((state) => ensureKeyValid(evaluate(state.user))),
-  );
+  return ensureKeyValid(evaluate(authStore.user()));
 };
 
 function evaluateUser(

@@ -182,7 +182,6 @@
       "submit": "Reset the password",
       "submitting": "Resetting...",
       "backToLogin": "Back to sign-in",
-      "checkingSession": "Checking your link...",
       "invalidLink": "Invalid or expired link",
       "invalidLinkMessage": "This reset link isn't valid any more. Ask for a new one.",
       "requestNewLink": "Ask for a new link",

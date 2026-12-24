@@ -6,7 +6,6 @@ import {
   computed,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { HttpErrorResponse } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -414,17 +413,11 @@ export default class RecoverVaultCode {
         return;
       }
 
-      if (
-        (error instanceof HttpErrorResponse && error.status === 429) ||
-        (isApiError(error) && error.status === 429)
-      ) {
+      if (isApiError(error) && error.status === 429) {
         this.errorMessage.set(
           this.#transloco.translate('auth.vaultCode.rateLimited'),
         );
-      } else if (
-        (error instanceof HttpErrorResponse && error.status === 400) ||
-        (isApiError(error) && error.status === 400)
-      ) {
+      } else if (isApiError(error) && error.status === 400) {
         this.errorMessage.set(
           this.#transloco.translate('auth.vaultCode.invalidRecoveryKey'),
         );

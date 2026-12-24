@@ -73,9 +73,11 @@ export class AnalyticsService implements OnDestroy {
     try {
       this.#authEffect = effect(() => {
         const active = this.isActive();
-        const authState = this.#authStore.authState();
+        const isAuthenticated = this.#authStore.isAuthenticated();
+        const isLoading = this.#authStore.isLoading();
+        const user = this.#authStore.user();
 
-        if (active && authState.isAuthenticated && authState.user) {
+        if (active && isAuthenticated && user) {
           if (!this.#trackingEnabledForSession) {
             this.#postHogService.enableTracking();
             this.#trackingEnabledForSession = true;
@@ -89,7 +91,7 @@ export class AnalyticsService implements OnDestroy {
           // would otherwise re-fire identify on every settings tick or PostHog
           // `flagsVersion` bump (feedback loop with this same identify call).
           const isDemoMode = this.#demoModeService.isDemoMode();
-          const userMetadata = authState.user.user_metadata as
+          const userMetadata = user.user_metadata as
             | Record<string, unknown>
             | undefined;
 
@@ -98,10 +100,10 @@ export class AnalyticsService implements OnDestroy {
           // to `full_name`/`name` from OAuth providers: Google returns the
           // full given+family name there, which would breach the policy.
           const firstName = pickNonEmptyString(userMetadata?.['firstName']);
-          const userEmail = pickNonEmptyString(authState.user.email);
+          const userEmail = pickNonEmptyString(user.email);
 
           const identifyProperties: Properties = {
-            [ANALYTICS_PROPERTIES.SUPABASE_USER_ID]: authState.user.id,
+            [ANALYTICS_PROPERTIES.SUPABASE_USER_ID]: user.id,
             [ANALYTICS_PROPERTIES.EARLY_ADOPTER]:
               this.#authStore.isEarlyAdopter(),
             ...(userEmail && { [ANALYTICS_PROPERTIES.EMAIL]: userEmail }),
@@ -109,17 +111,14 @@ export class AnalyticsService implements OnDestroy {
             ...(isDemoMode && { is_demo: true }),
           };
 
-          this.#postHogService.identify(authState.user.id, identifyProperties);
+          this.#postHogService.identify(user.id, identifyProperties);
           this.#isIdentified.set(true);
           this.#postHogService.capturePendingSignupCompleted();
           this.#logger.debug('User identified for analytics', {
-            userId: authState.user.id,
+            userId: user.id,
             isDemoMode,
           });
-        } else if (
-          !active ||
-          (!authState.isAuthenticated && !authState.isLoading)
-        ) {
+        } else if (!active || (!isAuthenticated && !isLoading)) {
           // Identity reset belongs to explicit logout or the local opt-out.
           this.#trackingEnabledForSession = false;
           this.#isIdentified.set(false);

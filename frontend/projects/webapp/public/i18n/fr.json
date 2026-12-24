@@ -182,7 +182,6 @@
       "submit": "Réinitialiser le mot de passe",
       "submitting": "Réinitialisation...",
       "backToLogin": "Retour à la connexion",
-      "checkingSession": "Vérification de ton lien...",
       "invalidLink": "Lien invalide ou expiré",
       "invalidLinkMessage": "Ce lien de réinitialisation n'est plus valide. Demande-en un nouveau.",
       "requestNewLink": "Demander un nouveau lien",

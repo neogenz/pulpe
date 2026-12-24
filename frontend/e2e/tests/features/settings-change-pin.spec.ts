@@ -22,7 +22,6 @@ const VALID_NEW_PIN = '4321';
 const navigateToSettings = async (page: Page): Promise<void> => {
   await setupAuthBypass(page, {
     includeApiMocks: true,
-    setLocalStorage: true,
     vaultCodeConfigured: true,
   });
   await injectClientKey(page);

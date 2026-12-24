@@ -12,7 +12,7 @@ Ce dossier contient tous les tests E2E pour l'application Pulpe, organisés selo
 
 ### 🔐 10% Critical User Journeys
 
-- **Session persistée** via storageState
+- **Session simulée** par `setupAuthBypass` dans chaque test
 - **Parcours critiques** validés de bout en bout
 - **Tests de non-régression** sur les fonctionnalités vitales
 
@@ -20,11 +20,10 @@ Ce dossier contient tous les tests E2E pour l'application Pulpe, organisés selo
 
 ```
 e2e/
-├── auth.setup.ts          # Setup de session mockée persistée (exécuté une fois)
 ├── fixtures/               # Fixtures personnalisées et données de test
 ├── pages/                  # Page Objects pour l'encapsulation des pages
 ├── tests/
-│   ├── critical-path/      # Tests avec session persistée (parcours critiques)
+│   ├── critical-path/      # Parcours critiques
 │   │   ├── session.spec.ts         # Gestion de session
 │   │   └── core-navigation.spec.ts # Navigation principale
 │   └── features/           # Tests avec mocks (28 tests)
@@ -34,7 +33,7 @@ e2e/
 │       ├── navigation.spec.ts
 │       └── user-onboarding-flow.spec.ts
 ├── utils/                  # Utilitaires et helpers
-└── playwright/.auth/       # Sessions sauvegardées (ignoré par git)
+└── mocks/                  # Réponses API par défaut
 ```
 
 ## ⚡ Commandes essentielles
@@ -62,11 +61,10 @@ TEST_PASSWORD="test-password"
 
 ## Projets Playwright configurés
 
-| Projet            | Tests | Authentification      | Utilisation     |
-| ----------------- | ----- | --------------------- | --------------- |
-| **setup**         | 1     | Session mockée       | Génère session  |
-| **Critical Path** | 6     | Session sauvegardée  | Chemin critique |
-| **Features**      | 28    | Mocks complets       | Développement   |
+| Projet            | Tests | Authentification | Utilisation     |
+| ----------------- | ----- | ---------------- | --------------- |
+| **Critical Path** | 6     | Session simulée  | Chemin critique |
+| **Features**      | 28    | Mocks complets   | Développement   |
 
 ## 🎯 Standards et bonnes pratiques
 
@@ -190,9 +188,6 @@ pnpm test:e2e --ui
 ```bash
 # Vérifier que l'app tourne
 pnpm run start:ci
-
-# Régénérer la session auth
-rm -rf playwright/.auth && pnpm test:e2e
 
 # Mode debug pour investiguer
 pnpm test:e2e --debug

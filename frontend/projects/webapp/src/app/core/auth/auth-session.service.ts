@@ -421,7 +421,6 @@ export class AuthSessionService {
   }
 
   #getE2EMockState() {
-    if (typeof window === 'undefined') return undefined;
     return (window as E2EWindow).__E2E_MOCK_AUTH_STATE__;
   }
 

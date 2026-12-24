@@ -25,18 +25,16 @@ export async function setupAuthBypass(
   page: Page,
   options: {
     includeApiMocks?: boolean;
-    setLocalStorage?: boolean;
     provider?: 'email' | 'google' | 'apple';
     vaultCodeConfigured?: boolean;
-    featureFlags?: Record<string, boolean>;
+    isDemo?: boolean;
   } = {},
 ) {
   const {
     includeApiMocks = true,
-    setLocalStorage = false,
     provider,
     vaultCodeConfigured,
-    featureFlags,
+    isDemo = false,
   } = options;
 
   // Inject E2E auth bypass
@@ -89,11 +87,6 @@ export async function setupAuthBypass(
         isAuthenticated: true,
       };
 
-      // Only set localStorage if explicitly requested (for fixtures)
-      if (config.setLocalStorage) {
-        localStorage.setItem('auth_token', config.TOKENS.ACCESS);
-      }
-
       // Disable product tours in E2E tests by marking them as already seen
       // Key format matches ProductTourService: pulpe-tour-{tourId} (device-scoped)
       // Uses versioned storage format matching StorageService
@@ -130,7 +123,6 @@ export async function setupAuthBypass(
     },
     {
       ...TEST_CONFIG,
-      setLocalStorage,
       tourIds: TOUR_IDS,
       provider,
       vaultCodeConfigured,
@@ -138,12 +130,19 @@ export async function setupAuthBypass(
     },
   );
 
-  if (featureFlags) {
-    await page.addInitScript((flags) => {
-      (
-        window as unknown as { __E2E_POSTHOG_FLAGS__: Record<string, boolean> }
-      ).__E2E_POSTHOG_FLAGS__ = flags;
-    }, featureFlags);
+  // As DemoModeService stores it
+  if (isDemo) {
+    await page.addInitScript(() => {
+      const updatedAt = new Date().toISOString();
+      localStorage.setItem(
+        'pulpe-demo-mode',
+        JSON.stringify({ version: 2, data: true, updatedAt }),
+      );
+      localStorage.setItem(
+        'pulpe-demo-user-email',
+        JSON.stringify({ version: 1, data: 'demo@e2e.test', updatedAt }),
+      );
+    });
   }
 
   // Setup API mocks if requested
