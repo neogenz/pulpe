@@ -67,7 +67,6 @@
     "zod": "4.6.6"
   },
   "devDependencies": {
-    "@darraghor/eslint-plugin-nestjs-typed": "^6.7.0",
     "@eslint/js": "^9.15.0",
     "@nestjs/cli": "^11.0.7",
     "@nestjs/testing": "^11.2.3",
@@ -80,7 +79,6 @@
     "dependency-cruiser": "^17.4.0",
     "eslint": "^9.0.0",
     "eslint-config-prettier": "^10.1.5",
-    "eslint-plugin-boundaries": "^4.2.2",
     "eslint-plugin-prettier": "^5.5.1",
     "supabase": "3.5.0",
     "supertest": "^7.1.1",
