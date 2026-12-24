@@ -36,7 +36,7 @@ struct LargestTextTests {
         #expect(window.scrollViews.contains { $0.contentSize.height > $0.bounds.height })
     }
 
-    @Test("A confirmation keeps its words beside « Annuler », and leaves room for the page")
+    @Test("A confirmation with « Annuler » leaves room for the page")
     func undoToastFitsTheScreen() {
         let toast = UIHostingController(rootView: ToastView(
             toast: .init(message: "Dépense supprimée", detail: "Courses · 12'345.60 CHF", type: .undo, undoAction: {}),

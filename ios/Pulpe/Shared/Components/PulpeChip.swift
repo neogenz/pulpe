@@ -111,6 +111,8 @@ struct PulpeChip<Trailing: View>: View {
     var body: some View {
         content
             .padding(.horizontal, size.horizontalPadding)
+            // Keeps a label of two lines off the ring; on one line, the floor below decides.
+            .padding(.vertical, DesignTokens.Spacing.xs)
             // A floor, not a fixed height: at accessibility sizes the label outgrows 36pt.
             .frame(minHeight: DesignTokens.FrameHeight.chip)
             .background(shape.fill(backgroundFill))
