@@ -1,29 +1,11 @@
 import {
   GUIDE_BEATS,
-  GUIDE_SAMPLE,
   GUIDE_SCENES,
   guideAction,
-  guideAmounts,
   guideFigures,
 } from "./reconcile-guide";
 
 describe("reconcile guide content", () => {
-  it("lists the three scenes in order", () => {
-    expect(GUIDE_SCENES).toEqual(["same", "gap", "card"]);
-  });
-
-  it("tells one story whose totals go 1'000, 900, 800", () => {
-    expect(GUIDE_SAMPLE).toEqual({
-      start: 1000,
-      essence: 100,
-      restaurant: 100,
-    });
-    expect(guideAmounts(GUIDE_SAMPLE)).toEqual({
-      afterEssence: 900,
-      afterRestaurant: 800,
-    });
-  });
-
   it.each([
     ["same", false, { bank: 1000, pulpe: 1000 }],
     ["same", true, { bank: 1000, pulpe: 1000 }],

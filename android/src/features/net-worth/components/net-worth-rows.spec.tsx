@@ -5,6 +5,8 @@ import { PaperProvider } from "react-native-paper";
 import {
   COMPTE_COURANT,
   contractAssets,
+  LIVRET,
+  REVOLUT,
   transferAccounts,
 } from "@/core/testing/net-worth-accounts";
 
@@ -211,6 +213,98 @@ describe("a row opens the element's detail (PUL-379)", () => {
 
     expect(view.getByLabelText(/^Livret, /)).toBeTruthy();
     expect(view.queryByRole("button", { name: /^Livret, / })).toBeNull();
+  });
+});
+
+describe("default account in the row (PUL-378)", () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it("CA47 leaves « Utiliser par défaut… » off the menu of the default one", async () => {
+    const view = await card([], LIVRET);
+    await fireEvent.press(view.getByLabelText("Actions pour Livret"));
+
+    expect(view.queryByText("Utiliser par défaut…")).toBeNull();
+    expect(view.queryByText("Ne plus utiliser par défaut")).toBeNull();
+  });
+
+  it("CA47 offers « Utiliser par défaut… » on another element", async () => {
+    const view = await card([], COMPTE_COURANT);
+    await fireEvent.press(view.getByLabelText("Actions pour Revolut"));
+    await fireEvent.press(view.getByText("Utiliser par défaut…"));
+
+    expect(actions.toggleDefault).toHaveBeenCalledWith(
+      expect.objectContaining({ id: REVOLUT }),
+    );
+  });
+
+  it("CA35 neither badges nor offers the entry on an archived element", async () => {
+    const view = await card(
+      [{ archivedAt: "2026-11-02T00:00:00.000Z" }],
+      COMPTE_COURANT,
+    );
+    await fireEvent.press(view.getByLabelText("Actions pour Compte courant"));
+
+    expect(view.queryByText("Par défaut")).toBeNull();
+    expect(view.queryByText("Utiliser par défaut…")).toBeNull();
+  });
+
+  it("CA47 badges the default account and no other", async () => {
+    const view = await card([], COMPTE_COURANT);
+
+    expect(view.getAllByText("Par défaut")).toHaveLength(1);
+  });
+
+  it("makes the « Par défaut » badge its own button, which opens the dialog", async () => {
+    const view = await card([], LIVRET);
+
+    const badge = view.getByTestId("default-badge");
+    expect(badge.props.accessibilityRole).toBe("button");
+    expect(badge.props.accessibilityLabel).toBe("Compte par défaut, changer");
+    await fireEvent.press(badge);
+
+    expect(actions.toggleDefault).toHaveBeenCalledWith(
+      expect.objectContaining({ id: LIVRET }),
+    );
+  });
+
+  it("CA30 sets the badge beside the name, outside the row's button", async () => {
+    const view = await card([], LIVRET);
+    const hidden = { includeHiddenElements: true };
+
+    const badge = view.getByTestId("default-badge");
+    // The nearest view holding both the badge and the name lays them out side by side.
+    let line = badge.parent;
+    while (line !== null && !within(line).queryByText("Livret", hidden)) {
+      line = line.parent;
+    }
+    expect(StyleSheet.flatten(line?.props.style)?.flexDirection).toBe("row");
+    const row = view.getByLabelText(/^Livret, /);
+    expect(within(row).queryByTestId("default-badge")).toBeNull();
+  });
+
+  it("keeps the badge out of the row's own label", async () => {
+    const view = await card([], LIVRET);
+
+    const row = view.getByLabelText(/^Livret, /);
+    expect(row.props.accessibilityLabel).not.toMatch(/Par défaut/);
+  });
+});
+
+describe("the row menu next to the detail (PUL-379)", () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it("CA12 keeps Modifier, Archiver and Supprimer in the row's menu", async () => {
+    const view = await card();
+
+    await fireEvent.press(view.getByLabelText("Actions pour Compte courant"));
+    expect(view.getByText("Archiver")).toBeTruthy();
+    expect(view.getByText("Supprimer")).toBeTruthy();
+    await fireEvent.press(view.getByText("Modifier"));
+
+    expect(actions.edit).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Compte courant" }),
+    );
+    expect(actions.open).not.toHaveBeenCalled();
   });
 });
 
