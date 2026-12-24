@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { WriteTransactionsInProcessUseCase } from '@modules/transaction/application/write-transactions-in-process.use-case';
-import { WriteBudgetLinesInProcessUseCase } from '@modules/budget-line/application/write-budget-lines-in-process.use-case';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { ToggleTransactionCheckUseCase } from '@modules/transaction/application/toggle-transaction-check.use-case';
+import { ToggleBudgetLineCheckUseCase } from '@modules/budget-line/application/toggle-budget-line-check.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 
 const inputSchema = {
@@ -30,15 +31,15 @@ export class ToggleCheckTool implements McpTool<Args> {
   readonly inputSchema = inputSchema;
 
   constructor(
-    private readonly movements: WriteTransactionsInProcessUseCase,
-    private readonly forecasts: WriteBudgetLinesInProcessUseCase,
+    private readonly toggleMovement: ToggleTransactionCheckUseCase,
+    private readonly toggleForecast: ToggleBudgetLineCheckUseCase,
   ) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
     const entity =
       args.target === 'movement'
-        ? await this.movements.toggleCheck(args.id)
-        : await this.forecasts.toggleCheck(args.id);
+        ? await this.toggleMovement.execute(args.id, user)
+        : await this.toggleForecast.execute(args.id, user);
     const label = args.target === 'movement' ? 'Mouvement' : 'Prévision';
     return {
       text: `${label} « ${entity.name} » : ${entity.checkedAt ? 'Pointé' : 'À pointer'}.`,

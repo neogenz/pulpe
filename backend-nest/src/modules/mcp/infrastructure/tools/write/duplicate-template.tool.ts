@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { WriteTemplatesInProcessUseCase } from '@modules/budget-template/application/write-templates-in-process.use-case';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { DuplicateTemplateUseCase } from '@modules/budget-template/application/duplicate-template.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 
 const inputSchema = {
@@ -25,12 +26,13 @@ export class DuplicateTemplateTool implements McpTool<Args> {
   };
   readonly inputSchema = inputSchema;
 
-  constructor(private readonly templates: WriteTemplatesInProcessUseCase) {}
+  constructor(private readonly duplicateTemplate: DuplicateTemplateUseCase) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
-    const { template, lines } = await this.templates.duplicate(
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
+    const { template, lines } = await this.duplicateTemplate.execute(
       args.templateId,
       args.name,
+      user,
     );
     return {
       text: `Modèle dupliqué (id ${template.id}) : ${template.name}. Prévisions copiées : ${lines.length}. La copie n’est pas le modèle par défaut.`,

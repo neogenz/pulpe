@@ -13,8 +13,6 @@ import { UpdateTransactionUseCase } from './application/update-transaction.use-c
 import { RemoveTransactionUseCase } from './application/remove-transaction.use-case';
 import { ToggleTransactionCheckUseCase } from './application/toggle-transaction-check.use-case';
 import { SearchTransactionsUseCase } from './application/search-transactions.use-case';
-import { SearchTransactionsInProcessUseCase } from './application/search-transactions-in-process.use-case';
-import { WriteTransactionsInProcessUseCase } from './application/write-transactions-in-process.use-case';
 import { PostponeTransactionUseCase } from './application/postpone-transaction.use-case';
 import { SpreadTransactionFromTxnUseCase } from './application/spread-transaction-from-txn.use-case';
 import { HasTransactionsUseCase } from './application/has-transactions.use-case';
@@ -37,19 +35,20 @@ import { HasTransactionsUseCase } from './application/has-transactions.use-case'
     RemoveTransactionUseCase,
     ToggleTransactionCheckUseCase,
     SearchTransactionsUseCase,
-    SearchTransactionsInProcessUseCase,
     PostponeTransactionUseCase,
     SpreadTransactionFromTxnUseCase,
     HasTransactionsUseCase,
     SupabaseTransactionRepository,
-    WriteTransactionsInProcessUseCase,
     TransactionMapper,
   ],
   exports: [
-    SpreadTransactionFromTxnUseCase,
+    FindTransactionUseCase,
     CreateTransactionUseCase,
-    SearchTransactionsInProcessUseCase,
-    WriteTransactionsInProcessUseCase,
+    UpdateTransactionUseCase,
+    RemoveTransactionUseCase,
+    ToggleTransactionCheckUseCase,
+    SearchTransactionsUseCase,
+    SpreadTransactionFromTxnUseCase,
   ],
 })
 export class TransactionModule {}

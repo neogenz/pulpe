@@ -4,7 +4,7 @@
  * separated, a November and an October budget. Amounts stay opaque (`enc:N`).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import type { ReadTagsInProcessUseCase } from '@modules/tag/application/read-tags-in-process.use-case';
+import type { FindAllTagsUseCase } from '@modules/tag/application/find-all-tags.use-case';
 import { doubleOf } from '@/test/test-mocks';
 import { Buffer } from 'node:buffer';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
@@ -37,7 +37,6 @@ import { SupabaseBudgetLineRepository } from '@modules/budget-line/infrastructur
 import { SupabaseBudgetLineSpreadReader } from '@modules/budget-line/infrastructure/persistence/supabase-budget-line-spread.reader';
 import { SupabaseTransactionRepository } from '@modules/transaction/infrastructure/persistence/supabase-transaction.repository';
 import { SearchTransactionsUseCase } from '@modules/transaction/application/search-transactions.use-case';
-import { SearchTransactionsInProcessUseCase } from '@modules/transaction/application/search-transactions-in-process.use-case';
 import { SearchMovementsTool } from '@modules/mcp/infrastructure/tools/read/search-movements.tool';
 import { separatedSections } from './domain/separated-sections';
 import { isClosedMonth } from './domain/drift-history';
@@ -350,20 +349,25 @@ describe('separated accounts, server side (PUL-389)', () => {
 
   it('marks a free and an allocated separated movement in the assistant search and keeps them out of its count (CA20)', async () => {
     if (!env) return;
-    const search = new SearchTransactionsInProcessUseCase(
+    const tool = new SearchMovementsTool(
       new SearchTransactionsUseCase(
         new SupabaseTransactionRepository(provider(), encryption, logger),
         logger,
       ),
-      provider(),
+      doubleOf<FindAllTagsUseCase>({ execute: async () => [] }),
       new SupabaseUserRepository(provider(), {} as SupabaseService, logger),
     );
-    const accountOf = async (q: string) =>
+    const textOf = async (query: string) =>
+      (await tool.execute({ query }, authUser())).text;
+    const accountOf = async (query: string) =>
       Object.fromEntries(
-        (await search.search({ q })).map((r) => [
-          r.name,
-          r.separatedAccount?.name ?? null,
-        ]),
+        (await textOf(query))
+          .split('\n')
+          .filter((row) => row.startsWith('- ['))
+          .map((row) => [
+            row.split(' · ')[2],
+            row.split('Compte séparé : ')[1] ?? null,
+          ]),
       );
 
     expect(await accountOf('Menuisier')).toEqual({
@@ -375,11 +379,7 @@ describe('separated accounts, server side (PUL-389)', () => {
     });
     expect((await accountOf('Salaire')).Salaire).toBeNull();
 
-    const tool = new SearchMovementsTool(
-      search,
-      doubleOf<ReadTagsInProcessUseCase>({ list: async () => [] }),
-    );
-    const { text } = await tool.execute({ query: 'carreleur' });
+    const text = await textOf('carreleur');
     expect(text.split('\n')[0]).toBe('Résultats pour « carreleur » (0)');
     expect(text).toContain('Compte séparé : Chantier Dupont');
   });

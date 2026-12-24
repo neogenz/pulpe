@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { budgetSchema } from 'pulpe-shared';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ReadBudgetMonthUseCase } from '@modules/budget/application/read-budget-month.use-case';
-import { ReadTagsInProcessUseCase } from '@modules/tag/application/read-tags-in-process.use-case';
+import { FindAllTagsUseCase } from '@modules/tag/application/find-all-tags.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 import { renderMonth, tagNames } from './month-report';
 
@@ -32,13 +33,13 @@ export class GetMonthTool implements McpTool<Args> {
 
   constructor(
     private readonly budgets: ReadBudgetMonthUseCase,
-    private readonly tags: ReadTagsInProcessUseCase,
+    private readonly findTags: FindAllTagsUseCase,
   ) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
     const [details, tags] = await Promise.all([
-      this.budgets.readMonth(args.month, args.year),
-      this.tags.list(),
+      this.budgets.readMonth(args.month, args.year, user),
+      this.findTags.execute(user),
     ]);
     if (!details) {
       return { text: `Aucun budget pour ${args.month}/${args.year}.` };

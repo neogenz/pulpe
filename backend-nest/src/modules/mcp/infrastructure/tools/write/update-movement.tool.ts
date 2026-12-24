@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { supportedCurrencySchema, transactionKindSchema } from 'pulpe-shared';
-import { WriteTransactionsInProcessUseCase } from '@modules/transaction/application/write-transactions-in-process.use-case';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { UpdateTransactionUseCase } from '@modules/transaction/application/update-transaction.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 import { ResolveCurrencyUseCase } from '../../../application/resolve-currency.use-case';
 import { askUser } from './elicitation';
@@ -44,11 +45,11 @@ export class UpdateMovementTool implements McpTool<Args> {
   readonly inputSchema = inputSchema;
 
   constructor(
-    private readonly movements: WriteTransactionsInProcessUseCase,
+    private readonly updateMovement: UpdateTransactionUseCase,
     private readonly resolveCurrency: ResolveCurrencyUseCase,
   ) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
     const { movementId, currency, amount, ...rest } = args;
     if (currency !== undefined && amount === undefined) {
       return askUser(
@@ -68,10 +69,11 @@ export class UpdateMovementTool implements McpTool<Args> {
       amount == null
         ? {}
         : await this.resolveCurrency.execute(amount, currency);
-    const updated = await this.movements.update(movementId, {
-      ...rest,
-      ...money,
-    });
+    const updated = await this.updateMovement.execute(
+      movementId,
+      { ...rest, ...money },
+      user,
+    );
     return {
       text: `Mouvement modifié (id ${updated.id}) : ${updated.name}, ${updated.amount}.`,
     };

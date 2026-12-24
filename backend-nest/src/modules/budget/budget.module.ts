@@ -17,7 +17,6 @@ import { RecalculateBudgetBalancesUseCase } from './application/recalculate-budg
 import { ResolveNextMonthBudgetUseCase } from './application/resolve-next-month-budget.use-case';
 import { EnsureBudgetsForPeriodsUseCase } from './application/ensure-budgets-for-periods.use-case';
 import { ReadBudgetMonthUseCase } from './application/read-budget-month.use-case';
-import { WriteBudgetsInProcessUseCase } from './application/write-budgets-in-process.use-case';
 
 @Module({
   controllers: [BudgetController],
@@ -37,16 +36,17 @@ import { WriteBudgetsInProcessUseCase } from './application/write-budgets-in-pro
     ResolveNextMonthBudgetUseCase,
     EnsureBudgetsForPeriodsUseCase,
     ReadBudgetMonthUseCase,
-    WriteBudgetsInProcessUseCase,
     SupabaseBudgetRepository,
     BudgetMapper,
   ],
   exports: [
+    CreateBudgetUseCase,
+    RemoveBudgetUseCase,
+    GetBudgetDeletionImpactUseCase,
     RecalculateBudgetBalancesUseCase,
     ResolveNextMonthBudgetUseCase,
     EnsureBudgetsForPeriodsUseCase,
     ReadBudgetMonthUseCase,
-    WriteBudgetsInProcessUseCase,
     SupabaseBudgetRepository,
   ],
 })

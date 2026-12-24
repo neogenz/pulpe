@@ -1,13 +1,25 @@
-import { describe, expect, it } from 'bun:test';
-import { doubleOf } from '@/test/test-mocks';
-import type { ReadTemplatesInProcessUseCase } from '@modules/budget-template/application/read-templates-in-process.use-case';
-import type { ReadTagsInProcessUseCase } from '@modules/tag/application/read-tags-in-process.use-case';
-import type { TemplateDetails } from '@modules/budget-template/domain/budget-template.entity';
+import { describe, expect, it, mock } from 'bun:test';
+import { createMockAuthenticatedUser, doubleOf } from '@/test/test-mocks';
+import type { FindTemplateUseCase } from '@modules/budget-template/application/find-template.use-case';
+import type { FindTemplateLinesUseCase } from '@modules/budget-template/application/find-template-lines.use-case';
+import type { CheckTemplateUsageUseCase } from '@modules/budget-template/application/check-template-usage.use-case';
+import type { FindAllTagsUseCase } from '@modules/tag/application/find-all-tags.use-case';
+import type {
+  BudgetTemplate,
+  TemplateLinesBySide,
+  TemplateUsageBudget,
+} from '@modules/budget-template/domain/budget-template.entity';
 import type { Tag } from '@modules/tag/domain/tag.entity';
 import { GetTemplateTool } from './get-template.tool';
 
 const TEMPLATE_ID = '11111111-1111-4111-8111-111111111111';
+const user = createMockAuthenticatedUser();
 const TAG_ID = '22222222-2222-4222-8222-222222222222';
+
+type TemplateDetails = TemplateLinesBySide & {
+  template: BudgetTemplate;
+  months: TemplateUsageBudget[];
+};
 
 const details = (overrides: Partial<TemplateDetails> = {}): TemplateDetails =>
   ({
@@ -40,22 +52,31 @@ const details = (overrides: Partial<TemplateDetails> = {}): TemplateDetails =>
     ...overrides,
   }) as TemplateDetails;
 
-const toolFor = (value: TemplateDetails) =>
+const toolFor = (
+  { template, months, ...lines }: TemplateDetails,
+  findTemplate = mock(async (..._args: unknown[]) => template),
+) =>
   new GetTemplateTool(
-    doubleOf<ReadTemplatesInProcessUseCase>({
-      list: async () => [],
-      get: async () => value,
+    { execute: findTemplate } as unknown as FindTemplateUseCase,
+    doubleOf<FindTemplateLinesUseCase>({ execute: async () => lines }),
+    doubleOf<CheckTemplateUsageUseCase>({
+      execute: async () => ({
+        isUsed: months.length > 0,
+        budgetCount: months.length,
+        budgets: months,
+      }),
     }),
-    doubleOf<ReadTagsInProcessUseCase>({
-      list: async () => [{ id: TAG_ID, name: 'Logement' }] as Tag[],
+    doubleOf<FindAllTagsUseCase>({
+      execute: async () => [{ id: TAG_ID, name: 'Logement' }] as Tag[],
     }),
   );
 
 describe('GetTemplateTool', () => {
   it('should list one line per forecast with id, nature, amount, frequency and tag names', async () => {
-    const { text } = await toolFor(details()).execute({
-      templateId: TEMPLATE_ID,
-    });
+    const { text } = await toolFor(details()).execute(
+      { templateId: TEMPLATE_ID },
+      user,
+    );
 
     expect(text).toContain(
       `Modèle « Mois standard » (id ${TEMPLATE_ID}) · par défaut`,
@@ -76,7 +97,7 @@ describe('GetTemplateTool', () => {
           { id: 'b2', month: 10, year: 2026, description: '' },
         ],
       }),
-    ).execute({ templateId: TEMPLATE_ID });
+    ).execute({ templateId: TEMPLATE_ID }, user);
 
     expect(text).toContain(
       'Mois créés depuis ce modèle (2) : 11/2026, 10/2026',
@@ -84,9 +105,10 @@ describe('GetTemplateTool', () => {
   });
 
   it('should say when no month was built from the template', async () => {
-    const { text } = await toolFor(details()).execute({
-      templateId: TEMPLATE_ID,
-    });
+    const { text } = await toolFor(details()).execute(
+      { templateId: TEMPLATE_ID },
+      user,
+    );
 
     expect(text).toContain('Aucun mois créé depuis ce modèle.');
   });
@@ -112,7 +134,7 @@ describe('GetTemplateTool', () => {
           },
         ],
       }),
-    ).execute({ templateId: TEMPLATE_ID });
+    ).execute({ templateId: TEMPLATE_ID }, user);
 
     expect(text).toContain('Séparés du budget (hors des totaux du modèle)');
     expect(text).toContain('Chantier Dupont (id chantier) · Prévisions (1)');
@@ -122,6 +144,21 @@ describe('GetTemplateTool', () => {
     expect(text.indexOf('Assurance chantier')).toBeGreaterThan(
       text.indexOf('Voyage'),
     );
+  });
+
+  it('should reject when the template is unknown or foreign', async () => {
+    const failure = new Error('TEMPLATE_NOT_FOUND');
+    const findTemplate = mock(async (..._args: unknown[]) => {
+      throw failure;
+    });
+
+    await expect(
+      toolFor(details(), findTemplate).execute(
+        { templateId: TEMPLATE_ID },
+        user,
+      ),
+    ).rejects.toBe(failure);
+    expect(findTemplate).toHaveBeenCalledWith(TEMPLATE_ID, user);
   });
 
   it('should be a read tool, hence listed for read-only connections', () => {

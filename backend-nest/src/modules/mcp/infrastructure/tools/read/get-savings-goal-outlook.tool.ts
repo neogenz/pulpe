@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { ReadSavingsGoalsInProcessUseCase } from '@modules/savings-goal/application/read-savings-goals-in-process.use-case';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { GetSavingsGoalProgressUseCase } from '@modules/savings-goal/application/get-savings-goal-progress.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 import { round } from './month-report';
 
@@ -31,10 +32,13 @@ export class GetSavingsGoalOutlookTool implements McpTool<Args> {
   };
   readonly inputSchema = inputSchema;
 
-  constructor(private readonly goals: ReadSavingsGoalsInProcessUseCase) {}
+  constructor(private readonly goalProgress: GetSavingsGoalProgressUseCase) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
-    const { goal, computed } = await this.goals.outlook(args.savingsGoalId);
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
+    const { goal, computed } = await this.goalProgress.execute(
+      args.savingsGoalId,
+      user,
+    );
     const lines = [
       `Objectif « ${goal.name} » (id ${goal.id})`,
       `Cible ${goal.targetAmount == null ? 'non définie' : round(goal.targetAmount)}${goal.targetDate ? ` · échéance ${goal.targetDate.slice(0, 10)}` : ''}`,

@@ -1,31 +1,28 @@
 import { describe, expect, it, mock } from 'bun:test';
+import { createMockAuthenticatedUser } from '@/test/test-mocks';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
-import type { WriteTemplatesInProcessUseCase } from '@modules/budget-template/application/write-templates-in-process.use-case';
+import type { RemoveTemplateUseCase } from '@modules/budget-template/application/remove-template.use-case';
 import { DeleteTemplateTool } from './delete-template.tool';
 
 const ID = '11111111-1111-4111-8111-111111111111';
+const user = createMockAuthenticatedUser();
 
-function setup(remove: WriteTemplatesInProcessUseCase['remove']) {
-  const port = {
-    create: mock(async () => ({})),
-    update: mock(async () => ({})),
-    remove: mock(remove),
-    duplicate: mock(async () => ({})),
-    editLines: mock(async () => ({})),
-  } as unknown as WriteTemplatesInProcessUseCase & {
-    remove: ReturnType<typeof mock>;
+function setup(execute: () => Promise<void>) {
+  const useCase = { execute: mock(execute) };
+  return {
+    useCase,
+    tool: new DeleteTemplateTool(useCase as unknown as RemoveTemplateUseCase),
   };
-  return { port, tool: new DeleteTemplateTool(port) };
 }
 
 describe('DeleteTemplateTool', () => {
   it('should delete the template and confirm it', async () => {
-    const { port, tool } = setup(async () => {});
+    const { useCase, tool } = setup(async () => {});
 
-    const result = await tool.execute({ templateId: ID });
+    const result = await tool.execute({ templateId: ID }, user);
 
-    expect(port.remove).toHaveBeenCalledWith(ID);
+    expect(useCase.execute).toHaveBeenCalledWith(ID, user);
     expect(result.text).toBe(`Modèle supprimé (id ${ID}).`);
   });
 
@@ -37,7 +34,9 @@ describe('DeleteTemplateTool', () => {
       });
     });
 
-    const failure = await tool.execute({ templateId: ID }).catch((e) => e);
+    const failure = await tool
+      .execute({ templateId: ID }, user)
+      .catch((e) => e);
 
     expect(failure).toBeInstanceOf(BusinessException);
     expect(failure.message).toContain('10/2026, 11/2026');

@@ -5,11 +5,12 @@ import {
   type BudgetPeriod,
   type SupportedCurrency,
 } from 'pulpe-shared';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ReadBudgetMonthUseCase } from '@modules/budget/application/read-budget-month.use-case';
-import { WriteBudgetLinesInProcessUseCase } from '@modules/budget-line/application/write-budget-lines-in-process.use-case';
-import { WriteTransactionsInProcessUseCase } from '@modules/transaction/application/write-transactions-in-process.use-case';
+import { UpdateBudgetLineUseCase } from '@modules/budget-line/application/update-budget-line.use-case';
+import { UpdateTransactionUseCase } from '@modules/transaction/application/update-transaction.use-case';
 import type { BudgetWithDetails } from '@modules/budget/domain/budget.entity';
 import type { Transaction } from '@modules/transaction/domain/transaction.entity';
 import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
@@ -136,18 +137,21 @@ function withSeparatedAccounts(details: BudgetWithDetails): BudgetWithDetails {
 export class AdjustOverMonthsUseCase {
   constructor(
     private readonly monthRead: ReadBudgetMonthUseCase,
-    private readonly forecasts: WriteBudgetLinesInProcessUseCase,
-    private readonly movements: WriteTransactionsInProcessUseCase,
+    private readonly updateForecast: UpdateBudgetLineUseCase,
+    private readonly updateMovement: UpdateTransactionUseCase,
     private readonly resolveCurrency: ResolveCurrencyUseCase,
   ) {}
 
-  async execute(input: AdjustOverMonthsInput): Promise<AdjustOverMonthsResult> {
+  async execute(
+    input: AdjustOverMonthsInput,
+    user: AuthenticatedUser,
+  ): Promise<AdjustOverMonthsResult> {
     const periods = Array.from({ length: input.count }, (_, i) =>
       periodFromIndex(periodIndex(input.from) + i),
     );
     const months = (
       await Promise.all(
-        periods.map((p) => this.monthRead.readMonth(p.month, p.year)),
+        periods.map((p) => this.monthRead.readMonth(p.month, p.year, user)),
       )
     ).map((details) => details && withSeparatedAccounts(details));
 
@@ -155,7 +159,7 @@ export class AdjustOverMonthsUseCase {
     if (plan.ambiguous.length > 0) {
       return { status: 'ambiguous', months: plan.ambiguous };
     }
-    const { updated, failed } = await this.#write(input, plan.targets);
+    const { updated, failed } = await this.#write(input, plan.targets, user);
     return {
       status: 'done',
       updated,
@@ -221,6 +225,7 @@ export class AdjustOverMonthsUseCase {
   async #write(
     input: AdjustOverMonthsInput,
     targets: { period: BudgetPeriod; id: string }[],
+    user: AuthenticatedUser,
   ) {
     const money =
       input.amount == null
@@ -239,10 +244,13 @@ export class AdjustOverMonthsUseCase {
     for (const { period, id } of [...others, reference]) {
       try {
         if (input.target === 'forecast') {
-          // The write marks a value edit as manually adjusted.
-          await this.forecasts.update(id, { id, ...name, ...money });
+          await this.updateForecast.execute(
+            id,
+            { id, ...name, ...money, isManuallyAdjusted: true },
+            user,
+          );
         } else {
-          await this.movements.update(id, { ...name, ...money });
+          await this.updateMovement.execute(id, { ...name, ...money }, user);
         }
         updated.push(period);
       } catch (error) {

@@ -72,6 +72,11 @@ In a spec, type a double of a class with `doubleOf<Class>({ ... })` from `@/test
 
 ## Use Case Pattern
 
+Write a use case for a rule, a composition or a log line. When the action is one repository or service
+call with none of these, the controller makes the call. The user is an argument of `execute()`: a
+controller passes `@User()`, and `CallToolUseCase`, the only use case that reads the session, passes it
+to every MCP tool.
+
 Use cases work with plain numbers — repositories own the encryption boundary (decrypt on read, encrypt on write). Use cases never inject `ENCRYPTION_PORT` for read paths. See [ADR-0004](../../../docs/adr/0004-repos-return-decrypted-entities.md).
 
 ```typescript

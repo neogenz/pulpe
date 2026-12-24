@@ -22,8 +22,8 @@ export class RemoveTransactionUseCase {
 
   /**
    * `DELETE /transactions/:id` is idempotent: an unknown id succeeds. An
-   * in-process caller that must not report a deletion that never happened
-   * passes `mustExist`.
+   * MCP tool, which must not report a deletion that never happened, passes
+   * `mustExist`.
    */
   async execute(
     id: string,

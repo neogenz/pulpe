@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ReadBudgetMonthUseCase } from '@modules/budget/application/read-budget-month.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 import { round } from './month-report';
@@ -38,8 +39,11 @@ export class ListMonthsTool implements McpTool<Args> {
 
   constructor(private readonly budgets: ReadBudgetMonthUseCase) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
-    const months = await this.budgets.listMonths(args.limit ?? DEFAULT_LIMIT);
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
+    const months = await this.budgets.listMonths(
+      args.limit ?? DEFAULT_LIMIT,
+      user,
+    );
     if (months.length === 0) {
       return { text: 'Aucun mois budgété.' };
     }

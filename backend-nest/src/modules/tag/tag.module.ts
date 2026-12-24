@@ -7,8 +7,6 @@ import { CreateTagUseCase } from './application/create-tag.use-case';
 import { UpdateTagUseCase } from './application/update-tag.use-case';
 import { RemoveTagUseCase } from './application/remove-tag.use-case';
 import { GetTagHistoryUseCase } from './application/get-tag-history.use-case';
-import { ReadTagsInProcessUseCase } from './application/read-tags-in-process.use-case';
-import { WriteTagsInProcessUseCase } from './application/write-tags-in-process.use-case';
 
 @Module({
   controllers: [TagController],
@@ -18,11 +16,14 @@ import { WriteTagsInProcessUseCase } from './application/write-tags-in-process.u
     UpdateTagUseCase,
     RemoveTagUseCase,
     GetTagHistoryUseCase,
-    ReadTagsInProcessUseCase,
-    WriteTagsInProcessUseCase,
     SupabaseTagRepository,
     TagMapper,
   ],
-  exports: [ReadTagsInProcessUseCase, WriteTagsInProcessUseCase],
+  exports: [
+    FindAllTagsUseCase,
+    CreateTagUseCase,
+    UpdateTagUseCase,
+    RemoveTagUseCase,
+  ],
 })
 export class TagModule {}

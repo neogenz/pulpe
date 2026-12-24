@@ -64,7 +64,7 @@ The encryption module is stricter: everything outside it goes through `ENCRYPTIO
 
 ## Use case pattern
 
-One `@Injectable` class per file, with a single `execute()` method. See [ADR-0003](../../docs/adr/0003-use-case-single-execute-method.md).
+One `@Injectable` class per file, with a single `execute()` method, for an action that has a rule, a composition or a log line. When there is none, the controller calls the repository or the service. The user is an argument of `execute()`: a controller passes `@User()`, `CallToolUseCase` passes it to every MCP tool. See [ADR-0003](../../docs/adr/0003-use-case-single-execute-method.md) and [ADR-0020](../../docs/adr/0020-class-as-injection-token.md).
 
 ```typescript
 @Injectable()
@@ -119,7 +119,7 @@ The authenticated Supabase client is read lazily from CLS by `AuthenticatedSupab
 1. Create the folder structure above. Mirror an existing module like `backend-nest/src/modules/budget-line/`.
 2. Define entities + invariants in `domain/` (pure TS, no framework imports).
 3. Write the repository in `infrastructure/persistence/`. If it touches encrypted columns, inject `ENCRYPTION_PORT` and decrypt before returning entities.
-4. Write use cases in `application/` (one verb per file, single `execute()`). Throw `BusinessException` with `ERROR_DEFINITIONS` on invariant failures. See [ADR-0005](../../docs/adr/0005-error-handling-business-exception.md).
+4. Write use cases in `application/` (one verb per file, single `execute()`) for the actions that have a rule, a composition or a log line. Throw `BusinessException` with `ERROR_DEFINITIONS` on invariant failures. See [ADR-0005](../../docs/adr/0005-error-handling-business-exception.md).
 5. Add controller(s) in `infrastructure/http/`. Use `createZodDto()` from shared schemas for request DTOs. Map entities to API DTOs with mappers in `infrastructure/mappers/`.
 6. If a controller calls an RPC with JSONB ciphertexts, add a strict Zod schema in `infrastructure/persistence/schemas/`. See [ADR-0007](../../docs/adr/0007-zod-rpc-payload-schemas.md).
 7. Wire the module: list the use cases, the repository and the mappers in `providers`, and in `exports` the use cases other modules call.

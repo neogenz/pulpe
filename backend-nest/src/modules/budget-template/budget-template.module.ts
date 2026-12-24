@@ -5,8 +5,6 @@ import { CurrencyModule } from '@modules/currency/currency.module';
 import { SupabaseBudgetTemplateRepository } from './infrastructure/persistence/supabase-budget-template.repository';
 import { BudgetTemplateMapper } from './infrastructure/mappers/budget-template.mapper';
 import { FindAllTemplatesUseCase } from './application/find-all-templates.use-case';
-import { ReadTemplatesInProcessUseCase } from './application/read-templates-in-process.use-case';
-import { WriteTemplatesInProcessUseCase } from './application/write-templates-in-process.use-case';
 import { DuplicateTemplateUseCase } from './application/duplicate-template.use-case';
 import { FindTemplateUseCase } from './application/find-template.use-case';
 import { CreateTemplateUseCase } from './application/create-template.use-case';
@@ -28,8 +26,6 @@ import { BulkTemplateLineOperationsUseCase } from './application/bulk-template-l
     BudgetTemplateMapper,
     SupabaseBudgetTemplateRepository,
     FindAllTemplatesUseCase,
-    ReadTemplatesInProcessUseCase,
-    WriteTemplatesInProcessUseCase,
     FindTemplateUseCase,
     CreateTemplateUseCase,
     CreateTemplateFromOnboardingUseCase,
@@ -46,9 +42,15 @@ import { BulkTemplateLineOperationsUseCase } from './application/bulk-template-l
   ],
   exports: [
     SupabaseBudgetTemplateRepository,
+    FindAllTemplatesUseCase,
+    FindTemplateUseCase,
+    FindTemplateLinesUseCase,
+    CheckTemplateUsageUseCase,
+    CreateTemplateUseCase,
+    UpdateTemplateUseCase,
+    RemoveTemplateUseCase,
+    DuplicateTemplateUseCase,
     BulkTemplateLineOperationsUseCase,
-    ReadTemplatesInProcessUseCase,
-    WriteTemplatesInProcessUseCase,
   ],
 })
 export class BudgetTemplateModule {}

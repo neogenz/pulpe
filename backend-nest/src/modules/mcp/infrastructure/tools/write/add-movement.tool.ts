@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { supportedCurrencySchema, transactionKindSchema } from 'pulpe-shared';
-import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { CreateTransactionUseCase } from '@modules/transaction/application/create-transaction.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 import { ResolveCurrencyUseCase } from '../../../application/resolve-currency.use-case';
@@ -52,10 +52,9 @@ export class AddMovementTool implements McpTool<Args> {
   constructor(
     private readonly createTransaction: CreateTransactionUseCase,
     private readonly resolveCurrency: ResolveCurrencyUseCase,
-    private readonly session: AuthenticatedSupabaseProvider,
   ) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
     // An épargne that lands nowhere is money the user cannot follow: which
     // prévision it feeds is a decision, not a default.
     if (args.kind === 'saving' && !args.budgetLineId) {
@@ -68,7 +67,7 @@ export class AddMovementTool implements McpTool<Args> {
     const money = await this.resolveCurrency.execute(args.amount, currency);
     const created = await this.createTransaction.execute(
       { ...rest, ...money },
-      this.session.user,
+      user,
     );
     const converted =
       money.originalCurrency == null

@@ -1,5 +1,7 @@
 import { describe, expect, it, mock } from 'bun:test';
-import type { McpTool, McpToolResult } from '../domain/mcp-tool.entity';
+import { createMockAuthenticatedUser } from '@/test/test-mocks';
+import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
+import type { McpTool } from '../domain/mcp-tool.entity';
 import type { SupabaseMcpActivityRepository } from '../infrastructure/persistence/supabase-mcp-activity.repository';
 import type { ActiveMcpConnection } from '../domain/mcp-connection.entity';
 import {
@@ -13,29 +15,31 @@ const connection = {
   mode: 'read_write',
 } as ActiveMcpConnection;
 
-function setup(execute: () => Promise<McpToolResult>, mode = 'read_write') {
+const user = createMockAuthenticatedUser({ id: 'owner' });
+
+function setup(execute: McpTool['execute'], mode = 'read_write') {
   const tool = { name: 'add_movement', mode, execute } as unknown as McpTool;
   const record = mock(async (..._args: unknown[]) => undefined);
-  const useCase = new CallToolUseCase(new ListToolsUseCase([tool]), {
-    record,
-  } as unknown as SupabaseMcpActivityRepository);
+  const useCase = new CallToolUseCase(
+    new ListToolsUseCase([tool]),
+    { record } as unknown as SupabaseMcpActivityRepository,
+    { user } as unknown as AuthenticatedSupabaseProvider,
+  );
   const outcomes = () =>
     record.mock.calls.map((call) => (call[0] as { outcome: string }).outcome);
-  return { useCase, outcomes };
+  return { useCase, record, outcomes };
 }
 
 describe('CallToolUseCase', () => {
   it('records a write once, as ok, and returns the tool reply', async () => {
-    const { useCase, outcomes } = setup(async () => ({ text: 'Ajouté.' }));
+    const execute = mock(async (..._args: unknown[]) => ({ text: 'Ajouté.' }));
+    const { useCase, record, outcomes } = setup(execute);
 
-    const result = await useCase.execute(
-      connection,
-      'owner',
-      'add_movement',
-      {},
-    );
+    const result = await useCase.execute(connection, 'add_movement', {});
 
     expect(result.text).toBe('Ajouté.');
+    expect(execute).toHaveBeenCalledWith({}, user);
+    expect(record.mock.calls[0][0]).toMatchObject({ userId: 'owner' });
     expect(outcomes()).toEqual(['ok']);
   });
 
@@ -45,9 +49,9 @@ describe('CallToolUseCase', () => {
       throw refusal;
     });
 
-    await expect(
-      useCase.execute(connection, 'owner', 'add_movement', {}),
-    ).rejects.toBe(refusal);
+    await expect(useCase.execute(connection, 'add_movement', {})).rejects.toBe(
+      refusal,
+    );
     expect(outcomes()).toEqual(['error']);
   });
 
@@ -57,7 +61,7 @@ describe('CallToolUseCase', () => {
       wrote: false,
     }));
 
-    await useCase.execute(connection, 'owner', 'add_movement', {});
+    await useCase.execute(connection, 'add_movement', {});
 
     expect(outcomes()).toEqual([]);
   });
@@ -65,7 +69,7 @@ describe('CallToolUseCase', () => {
   it('records nothing for a read tool', async () => {
     const { useCase, outcomes } = setup(async () => ({ text: 'Mois' }), 'read');
 
-    await useCase.execute(connection, 'owner', 'add_movement', {});
+    await useCase.execute(connection, 'add_movement', {});
 
     expect(outcomes()).toEqual([]);
   });
@@ -74,7 +78,7 @@ describe('CallToolUseCase', () => {
     const { useCase } = setup(async () => ({ text: '' }));
 
     await expect(
-      useCase.execute(connection, 'owner', 'delete_tag', {}),
+      useCase.execute(connection, 'delete_tag', {}),
     ).rejects.toBeInstanceOf(McpToolNotAvailableError);
   });
 });

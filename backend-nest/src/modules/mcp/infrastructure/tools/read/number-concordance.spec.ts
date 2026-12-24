@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'bun:test';
-import { doubleOf } from '@/test/test-mocks';
+import { createMockAuthenticatedUser, doubleOf } from '@/test/test-mocks';
 import { BudgetFormulas, computeSavingsGoalProgress } from 'pulpe-shared';
 import type { BudgetWithDetails } from '@modules/budget/domain/budget.entity';
 import type { ReadBudgetMonthUseCase } from '@modules/budget/application/read-budget-month.use-case';
-import type { ReadTagsInProcessUseCase } from '@modules/tag/application/read-tags-in-process.use-case';
-import type { ReadSavingsGoalsInProcessUseCase } from '@modules/savings-goal/application/read-savings-goals-in-process.use-case';
+import type { FindAllTagsUseCase } from '@modules/tag/application/find-all-tags.use-case';
+import type { GetSavingsGoalProgressUseCase } from '@modules/savings-goal/application/get-savings-goal-progress.use-case';
 import type {
   SavingsGoal,
   SavingsGoalProgressComputation,
@@ -14,6 +14,8 @@ import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity'
 import { GetMonthTool } from './get-month.tool';
 import { GetSavingsGoalOutlookTool } from './get-savings-goal-outlook.tool';
 import { renderMonth, round } from './month-report';
+
+const user = createMockAuthenticatedUser();
 
 /**
  * The whole point of the connector is that an agent quotes the same figures the
@@ -231,14 +233,15 @@ describe('read tools · number concordance', () => {
   it('prints the month totals the shared budget formulas produce', async () => {
     const budgets = doubleOf<ReadBudgetMonthUseCase>({
       readMonth: async () => MONTH,
-      budgetExists: async () => false,
-      listMonths: async () => [],
     });
 
-    const tags = doubleOf<ReadTagsInProcessUseCase>({ list: async () => [] });
+    const tags = doubleOf<FindAllTagsUseCase>({ execute: async () => [] });
 
     const text = (
-      await new GetMonthTool(budgets, tags).execute({ month: 3, year: 2026 })
+      await new GetMonthTool(budgets, tags).execute(
+        { month: 3, year: 2026 },
+        user,
+      )
     ).text;
 
     const expected = BudgetFormulas.calculateAllMetrics(
@@ -316,15 +319,15 @@ describe('read tools · number concordance', () => {
       computed,
       months: [],
     };
-    const goals = doubleOf<ReadSavingsGoalsInProcessUseCase>({
-      list: async () => [goal],
-      outlook: async () => outlook,
+    const goalProgress = doubleOf<GetSavingsGoalProgressUseCase>({
+      execute: async () => outlook,
     });
 
     const text = (
-      await new GetSavingsGoalOutlookTool(goals).execute({
-        savingsGoalId: 'goal-1',
-      })
+      await new GetSavingsGoalOutlookTool(goalProgress).execute(
+        { savingsGoalId: 'goal-1' },
+        user,
+      )
     ).text;
 
     expect(text).toContain(

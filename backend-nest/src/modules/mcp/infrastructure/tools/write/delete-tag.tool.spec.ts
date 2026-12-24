@@ -1,32 +1,28 @@
 import { describe, expect, it, mock } from 'bun:test';
-import { doubleOf } from '@/test/test-mocks';
+import { createMockAuthenticatedUser, doubleOf } from '@/test/test-mocks';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
-import type { Tag } from '@modules/tag/domain/tag.entity';
-import type { WriteTagsInProcessUseCase } from '@modules/tag/application/write-tags-in-process.use-case';
+import type { RemoveTagUseCase } from '@modules/tag/application/remove-tag.use-case';
 import { DeleteTagTool } from './delete-tag.tool';
 
 const ID = '11111111-1111-4111-8111-111111111111';
+const user = createMockAuthenticatedUser();
 
-function setup(remove: WriteTagsInProcessUseCase['remove']) {
-  const port = {
-    create: mock(async () => ({}) as Tag),
-    rename: mock(async () => ({}) as Tag),
-    remove: mock(remove),
-  };
+function setup(execute: RemoveTagUseCase['execute']) {
+  const useCase = { execute: mock(execute) };
   return {
-    port,
-    tool: new DeleteTagTool(doubleOf<WriteTagsInProcessUseCase>(port)),
+    useCase,
+    tool: new DeleteTagTool(doubleOf<RemoveTagUseCase>(useCase)),
   };
 }
 
 describe('DeleteTagTool', () => {
-  it('should delete the tag and confirm it', async () => {
-    const { port, tool } = setup(async () => {});
+  it('should delete a tag that must exist and confirm it', async () => {
+    const { useCase, tool } = setup(async () => {});
 
-    const result = await tool.execute({ tagId: ID });
+    const result = await tool.execute({ tagId: ID }, user);
 
-    expect(port.remove).toHaveBeenCalledWith(ID);
+    expect(useCase.execute).toHaveBeenCalledWith(ID, user, { mustExist: true });
     expect(result.text).toBe(`Tag supprimé (id ${ID}).`);
   });
 
@@ -36,7 +32,7 @@ describe('DeleteTagTool', () => {
       throw failure;
     });
 
-    await expect(tool.execute({ tagId: ID })).rejects.toBe(failure);
+    await expect(tool.execute({ tagId: ID }, user)).rejects.toBe(failure);
   });
 
   it('should warn that the tag leaves every prévision and mouvement, and be destructive and idempotent', () => {

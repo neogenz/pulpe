@@ -28,7 +28,7 @@ const MONTHS = [
   'Décembre',
 ] as const;
 
-/** The HTTP contract plus the account, which in-process readers need. */
+/** The HTTP contract plus the account, which the MCP search needs. */
 export type TransactionSearchHit = TransactionSearchResult & {
   accountId: string | null;
 };

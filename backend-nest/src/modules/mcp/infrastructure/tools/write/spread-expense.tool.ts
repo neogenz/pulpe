@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { budgetLineSpreadFromLineCreateSchema } from 'pulpe-shared';
-import { WriteBudgetLinesInProcessUseCase } from '@modules/budget-line/application/write-budget-lines-in-process.use-case';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { SpreadBudgetLineFromLineUseCase } from '@modules/budget-line/application/spread-budget-line-from-line.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 
 const inputSchema = {
@@ -29,10 +30,16 @@ export class SpreadExpenseTool implements McpTool<Args> {
   };
   readonly inputSchema = inputSchema;
 
-  constructor(private readonly forecasts: WriteBudgetLinesInProcessUseCase) {}
+  constructor(
+    private readonly spreadForecast: SpreadBudgetLineFromLineUseCase,
+  ) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
-    const result = await this.forecasts.spread(args.forecastId, args.months);
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
+    const result = await this.spreadForecast.execute(
+      args.forecastId,
+      { periods: args.months },
+      user,
+    );
     const skipped = result.skippedMonths.length
       ? ` Mois laissés de côté faute de modèle : ${result.skippedMonths.map((p) => `${p.month}/${p.year}`).join(', ')}.`
       : '';

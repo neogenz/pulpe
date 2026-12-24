@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { WriteTemplatesInProcessUseCase } from '@modules/budget-template/application/write-templates-in-process.use-case';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { RemoveTemplateUseCase } from '@modules/budget-template/application/remove-template.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 
 const inputSchema = {
@@ -24,12 +25,12 @@ export class DeleteTemplateTool implements McpTool<Args> {
   };
   readonly inputSchema = inputSchema;
 
-  constructor(private readonly templates: WriteTemplatesInProcessUseCase) {}
+  constructor(private readonly removeTemplate: RemoveTemplateUseCase) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
     // A used template makes the use case reject with TEMPLATE_IN_USE (months
     // listed): the error reaches the model and the activity log says `error`.
-    await this.templates.remove(args.templateId);
+    await this.removeTemplate.execute(args.templateId, user);
     return { text: `Modèle supprimé (id ${args.templateId}).` };
   }
 }

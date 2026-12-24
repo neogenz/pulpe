@@ -30,16 +30,21 @@ anything, while the ESLint copy of the layer rules resolved no import without ex
   `ENCRYPTION_KEY_REPOSITORY` and `OAUTH_AUTHORIZATION_PORT` hide key and session primitives,
   `CLOCK` is a function, `MCP_TOOLS` and `STATEMENT_PARSERS` are lists. Those interfaces live in
   `domain/ports/`.
-- **A use case that only forwards one repository call may go**, its controller then calls the
-  repository, unless that would lose a log line. A route lives with the module that owns the use
-  case it calls, so a module made only to combine two others (`allocation`, ADR-0011) is not
-  needed.
+- **A use case exists for a rule, a composition or a log line.** One that only forwards a call goes,
+  and its controller calls the repository or the service. One that writes a log line stays, because
+  operators read it.
+- **A route lives with the module that owns the use case it calls**, so a module made only to
+  combine two others (`allocation`, ADR-0011) goes.
+- **The caller gives the user.** A use case takes the signed-in user as an argument: a controller
+  passes `@User()`, and `CallToolUseCase` reads the session once and hands the user to every MCP
+  tool. What only an assistant needs (an id that must exist, a forecast marked as adjusted by hand,
+  the name of a separated account) is written in the tool, not in a facade of the other module.
 - **`dependency-cruiser` is the only enforcer of these import rules**, cycles included. ESLint keeps
   `no-restricted-imports` for the frameworks banned from `domain/`.
 
-Still true: the three layers and a pure `domain/` (ADR-0001), one use case per business action
-(ADR-0003), repositories that return decrypted entities (ADR-0004), a signed-in user that comes
-from the session.
+Still true: the three layers and a pure `domain/` (ADR-0001), one file per use case with a single
+`execute()` (ADR-0003), repositories that return decrypted entities (ADR-0004), a signed-in user
+that comes from the session.
 
 ## Consequences
 
@@ -63,6 +68,8 @@ from the session.
 - Supersedes [ADR-0002](0002-cross-module-via-ports-and-tokens.md) and
   [ADR-0011](0011-allocation-read-side-boundary.md).
 - Replaces the port and import rules of [ADR-0001](0001-three-layer-clean-architecture.md), the
-  `@Inject(TOKEN)` of [ADR-0003](0003-use-case-single-execute-method.md), and the ESLint half and
-  the encryption exception of [ADR-0009](0009-dependency-cruiser-and-eslint-boundaries.md).
+  `@Inject(TOKEN)` and the forwarding use case of
+  [ADR-0003](0003-use-case-single-execute-method.md), the list of eight use cases of
+  [ADR-0008](0008-encryption-service-decomposition.md), and the ESLint half and the encryption
+  exception of [ADR-0009](0009-dependency-cruiser-and-eslint-boundaries.md).
 - `backend-nest/.dependency-cruiser.cjs`, `backend-nest/docs/ARCHITECTURE.md`

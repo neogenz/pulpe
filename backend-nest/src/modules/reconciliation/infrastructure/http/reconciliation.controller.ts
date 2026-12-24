@@ -21,6 +21,10 @@ import type {
   ReconciliationStateResponse,
 } from 'pulpe-shared';
 import { AuthGuard } from '@common/guards/auth.guard';
+import {
+  User,
+  type AuthenticatedUser,
+} from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { ErrorResponseDto } from '@common/dto/response.dto';
@@ -86,8 +90,9 @@ export class ReconciliationController {
   })
   async getContext(
     @Param('budgetId', ParseUUIDPipe) budgetId: string,
+    @User() user: AuthenticatedUser,
   ): Promise<ReconciliationContextResponse> {
-    if (!(await this.budgets.budgetExists(budgetId))) {
+    if (!(await this.budgets.budgetExists(budgetId, user))) {
       throw new BusinessException(
         ERROR_DEFINITIONS.RECONCILIATION_BUDGET_NOT_FOUND,
         { id: budgetId },

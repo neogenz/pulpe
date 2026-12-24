@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { tagCreateSchema } from 'pulpe-shared';
-import { WriteTagsInProcessUseCase } from '@modules/tag/application/write-tags-in-process.use-case';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { CreateTagUseCase } from '@modules/tag/application/create-tag.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 
 const inputSchema = {
@@ -26,10 +27,10 @@ export class CreateTagTool implements McpTool<Args> {
   };
   readonly inputSchema = inputSchema;
 
-  constructor(private readonly tags: WriteTagsInProcessUseCase) {}
+  constructor(private readonly createTag: CreateTagUseCase) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
-    const tag = await this.tags.create(args.name);
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
+    const tag = await this.createTag.execute({ name: args.name }, user);
     return { text: `Tag créé (id ${tag.id}) : « ${tag.name} ».` };
   }
 }

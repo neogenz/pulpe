@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, mock, setSystemTime } from 'bun:test';
-import { doubleOf } from '@/test/test-mocks';
+import { createMockAuthenticatedUser, doubleOf } from '@/test/test-mocks';
 import type { ReadBudgetMonthUseCase } from '@modules/budget/application/read-budget-month.use-case';
-import type { ReadTagsInProcessUseCase } from '@modules/tag/application/read-tags-in-process.use-case';
-import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
+import type { FindAllTagsUseCase } from '@modules/tag/application/find-all-tags.use-case';
 import { GetCurrentMonthTool } from './get-current-month.tool';
 
 afterEach(() => setSystemTime());
@@ -20,23 +19,15 @@ describe('GetCurrentMonthTool business timezone', () => {
     'should resolve %s with payday %s as %s/%s in Zurich',
     async (instant, payDayOfMonth, month, year) => {
       setSystemTime(new Date(instant));
-      const budgets = {
-        readMonth: mock(async () => null),
-        budgetExists: async () => false,
-        listMonths: async () => [],
-      };
-      const tags = doubleOf<ReadTagsInProcessUseCase>({ list: async () => [] });
-      const session = {
-        user: { payDayOfMonth },
-      } as unknown as AuthenticatedSupabaseProvider;
+      const readMonth = mock(async () => null);
+      const user = createMockAuthenticatedUser({ payDayOfMonth });
 
       const result = await new GetCurrentMonthTool(
-        doubleOf<ReadBudgetMonthUseCase>(budgets),
-        tags,
-        session,
-      ).execute();
+        doubleOf<ReadBudgetMonthUseCase>({ readMonth }),
+        doubleOf<FindAllTagsUseCase>({ execute: async () => [] }),
+      ).execute({}, user);
 
-      expect(budgets.readMonth).toHaveBeenCalledWith(month, year);
+      expect(readMonth).toHaveBeenCalledWith(month, year, user);
       expect(result.text).toBe(`Aucun budget pour ${month}/${year}.`);
     },
   );

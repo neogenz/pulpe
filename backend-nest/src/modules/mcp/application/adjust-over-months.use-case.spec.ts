@@ -1,16 +1,18 @@
 import { describe, expect, it, mock } from 'bun:test';
+import { createMockAuthenticatedUser } from '@/test/test-mocks';
 import { API_ERROR_CODES } from 'pulpe-shared';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
 import type { BudgetWithDetails } from '@modules/budget/domain/budget.entity';
 import type { ReadBudgetMonthUseCase } from '@modules/budget/application/read-budget-month.use-case';
-import type { WriteBudgetLinesInProcessUseCase } from '@modules/budget-line/application/write-budget-lines-in-process.use-case';
-import type { WriteTransactionsInProcessUseCase } from '@modules/transaction/application/write-transactions-in-process.use-case';
+import type { UpdateBudgetLineUseCase } from '@modules/budget-line/application/update-budget-line.use-case';
+import type { UpdateTransactionUseCase } from '@modules/transaction/application/update-transaction.use-case';
 import type { Transaction } from '@modules/transaction/domain/transaction.entity';
 import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
 import { AdjustOverMonthsUseCase } from './adjust-over-months.use-case';
 import type { ResolveCurrencyUseCase } from './resolve-currency.use-case';
 
+const user = createMockAuthenticatedUser();
 const TEMPLATE_LINE = 'tl-rent';
 
 const line = (id: string, over: Partial<BudgetLine> = {}): BudgetLine =>
@@ -59,8 +61,8 @@ function setup(months: (BudgetWithDetails | null)[]) {
   }));
   const useCase = new AdjustOverMonthsUseCase(
     { readMonth } as unknown as ReadBudgetMonthUseCase,
-    { update: updateLine } as unknown as WriteBudgetLinesInProcessUseCase,
-    { update: updateMovement } as unknown as WriteTransactionsInProcessUseCase,
+    { execute: updateLine } as unknown as UpdateBudgetLineUseCase,
+    { execute: updateMovement } as unknown as UpdateTransactionUseCase,
     { execute: resolve } as unknown as ResolveCurrencyUseCase,
   );
   return { useCase, updateLine, updateMovement, resolve };
@@ -92,13 +94,16 @@ describe('AdjustOverMonthsUseCase', () => {
       month([line('c', { name: 'Charges', templateLineId: 'other' })]),
     ]);
 
-    const result = await useCase.execute({
-      target: 'forecast',
-      id: 'a',
-      from,
-      count: 3,
-      amount: 1650,
-    });
+    const result = await useCase.execute(
+      {
+        target: 'forecast',
+        id: 'a',
+        from,
+        count: 3,
+        amount: 1650,
+      },
+      user,
+    );
 
     expect(result).toEqual({
       status: 'done',
@@ -109,11 +114,11 @@ describe('AdjustOverMonthsUseCase', () => {
       failed: [],
     });
     expect(updateLine.mock.calls.map((c) => c[0])).toEqual(['b', 'a']);
-    // The write marks a value edit as manually adjusted on its own.
     expect(updateLine.mock.calls[1][1]).toEqual({
       id: 'a',
       amount: 1650,
       targetCurrency: 'CHF',
+      isManuallyAdjusted: true,
     });
     expect(resolve).toHaveBeenCalledTimes(1);
   });
@@ -129,13 +134,16 @@ describe('AdjustOverMonthsUseCase', () => {
       }),
     ]);
 
-    const result = await useCase.execute({
-      target: 'forecast',
-      id: 'a',
-      from,
-      count: 2,
-      amount: 1650,
-    });
+    const result = await useCase.execute(
+      {
+        target: 'forecast',
+        id: 'a',
+        from,
+        count: 2,
+        amount: 1650,
+      },
+      user,
+    );
 
     expect(result).toMatchObject({ status: 'done', updated: periods(3, 4) });
     expect(updateLine.mock.calls.map((c) => c[0])).toEqual(['b', 'a']);
@@ -148,13 +156,16 @@ describe('AdjustOverMonthsUseCase', () => {
       month([line('c', { kind: 'saving', templateLineId: 'summer-rent' })]),
     ]);
 
-    const result = await useCase.execute({
-      target: 'forecast',
-      id: 'a',
-      from,
-      count: 3,
-      amount: 1800,
-    });
+    const result = await useCase.execute(
+      {
+        target: 'forecast',
+        id: 'a',
+        from,
+        count: 3,
+        amount: 1800,
+      },
+      user,
+    );
 
     expect(result).toMatchObject({
       updated: periods(3, 4),
@@ -170,13 +181,16 @@ describe('AdjustOverMonthsUseCase', () => {
       month([line('c', { kind: 'saving' })]),
     ]);
 
-    const result = await useCase.execute({
-      target: 'forecast',
-      id: 'a',
-      from,
-      count: 3,
-      name: 'Loyer 2027',
-    });
+    const result = await useCase.execute(
+      {
+        target: 'forecast',
+        id: 'a',
+        from,
+        count: 3,
+        name: 'Loyer 2027',
+      },
+      user,
+    );
 
     expect(result).toMatchObject({
       updated: periods(3, 4),
@@ -186,6 +200,7 @@ describe('AdjustOverMonthsUseCase', () => {
     expect(updateLine.mock.calls[0][1]).toEqual({
       id: 'b',
       name: 'Loyer 2027',
+      isManuallyAdjusted: true,
     });
   });
 
@@ -196,13 +211,16 @@ describe('AdjustOverMonthsUseCase', () => {
       month([line('c')]),
     ]);
 
-    const result = await useCase.execute({
-      target: 'forecast',
-      id: 'a',
-      from,
-      count: 3,
-      amount: 10,
-    });
+    const result = await useCase.execute(
+      {
+        target: 'forecast',
+        id: 'a',
+        from,
+        count: 3,
+        amount: 10,
+      },
+      user,
+    );
 
     expect(result).toMatchObject({
       updated: periods(3, 5),
@@ -224,7 +242,7 @@ describe('AdjustOverMonthsUseCase', () => {
       amount: 10,
     };
 
-    const first = await useCase.execute(input);
+    const first = await useCase.execute(input, user);
 
     expect(first).toEqual({
       status: 'ambiguous',
@@ -242,7 +260,10 @@ describe('AdjustOverMonthsUseCase', () => {
     expect(updateMovement).not.toHaveBeenCalled();
     expect(resolve).not.toHaveBeenCalled();
 
-    const answered = await useCase.execute({ ...input, chosenIds: ['b2'] });
+    const answered = await useCase.execute(
+      { ...input, chosenIds: ['b2'] },
+      user,
+    );
 
     expect(answered).toMatchObject({ status: 'done', updated: periods(3, 4) });
     expect(updateLine.mock.calls.map((c) => c[0])).toEqual(['b2', 'a']);
@@ -263,13 +284,16 @@ describe('AdjustOverMonthsUseCase', () => {
       ),
     ]);
 
-    const result = await useCase.execute({
-      target: 'movement',
-      id: 'ma',
-      from,
-      count: 2,
-      amount: 90,
-    });
+    const result = await useCase.execute(
+      {
+        target: 'movement',
+        id: 'ma',
+        from,
+        count: 2,
+        amount: 90,
+      },
+      user,
+    );
 
     expect(result).toMatchObject({ status: 'done', updated: periods(3, 4) });
     expect(updateMovement.mock.calls.map((c) => c[0])).toEqual(['mb', 'ma']);
@@ -280,7 +304,10 @@ describe('AdjustOverMonthsUseCase', () => {
     const { useCase, updateMovement } = setup([month([], [movement('ma')])]);
 
     const error = await useCase
-      .execute({ target: 'movement', id: 'ma', from, count: 1, amount: 1 })
+      .execute(
+        { target: 'movement', id: 'ma', from, count: 1, amount: 1 },
+        user,
+      )
       .catch((e) => e);
 
     expect(error).toBeInstanceOf(BusinessException);
@@ -292,10 +319,16 @@ describe('AdjustOverMonthsUseCase', () => {
     const { useCase } = setup([month([line('a')])]);
 
     const noForecast = await useCase
-      .execute({ target: 'forecast', id: 'zzz', from, count: 1, amount: 1 })
+      .execute(
+        { target: 'forecast', id: 'zzz', from, count: 1, amount: 1 },
+        user,
+      )
       .catch((e) => e);
     const noMovement = await useCase
-      .execute({ target: 'movement', id: 'zzz', from, count: 1, amount: 1 })
+      .execute(
+        { target: 'movement', id: 'zzz', from, count: 1, amount: 1 },
+        user,
+      )
       .catch((e) => e);
 
     expect(noForecast.code).toBe(ERROR_DEFINITIONS.BUDGET_LINE_NOT_FOUND.code);
@@ -307,7 +340,7 @@ describe('AdjustOverMonthsUseCase', () => {
 
     for (const target of ['forecast', 'movement'] as const) {
       const error = await useCase
-        .execute({ target, id: 'a', from, count: 2, amount: 1 })
+        .execute({ target, id: 'a', from, count: 2, amount: 1 }, user)
         .catch((e) => e);
 
       expect(error.code).toBe(ERROR_DEFINITIONS.BUDGET_NOT_FOUND.code);
@@ -321,14 +354,17 @@ describe('AdjustOverMonthsUseCase', () => {
     ]);
 
     const error = await useCase
-      .execute({
-        target: 'forecast',
-        id: 'a',
-        from,
-        count: 2,
-        amount: 10,
-        chosenIds: ['b1', 'b2'],
-      })
+      .execute(
+        {
+          target: 'forecast',
+          id: 'a',
+          from,
+          count: 2,
+          amount: 10,
+          chosenIds: ['b1', 'b2'],
+        },
+        user,
+      )
       .catch((e) => e);
 
     expect(error.code).toBe(API_ERROR_CODES.VALIDATION_FAILED);
@@ -351,13 +387,16 @@ describe('AdjustOverMonthsUseCase', () => {
       return { id };
     });
 
-    const result = await useCase.execute({
-      target: 'forecast',
-      id: 'a',
-      from,
-      count: 3,
-      amount: 5,
-    });
+    const result = await useCase.execute(
+      {
+        target: 'forecast',
+        id: 'a',
+        from,
+        count: 3,
+        amount: 5,
+      },
+      user,
+    );
 
     expect(result).toMatchObject({
       updated: periods(3, 5),
@@ -374,13 +413,16 @@ describe('AdjustOverMonthsUseCase', () => {
       throw new BusinessException(ERROR_DEFINITIONS.REQUIRED_DATA_MISSING);
     });
 
-    const result = await useCase.execute({
-      target: 'forecast',
-      id: 'a',
-      from,
-      count: 2,
-      amount: 5,
-    });
+    const result = await useCase.execute(
+      {
+        target: 'forecast',
+        id: 'a',
+        from,
+        count: 2,
+        amount: 5,
+      },
+      user,
+    );
 
     expect(result).toMatchObject({ updated: [] });
     expect(
@@ -401,13 +443,13 @@ describe('AdjustOverMonthsUseCase', () => {
       name: 'Loyer 2027',
     };
 
-    await expect(useCase.execute(input)).rejects.toThrow('db down');
+    await expect(useCase.execute(input, user)).rejects.toThrow('db down');
     // The reference month, matched on by name, is still untouched.
     expect(updateLine.mock.calls.map((c) => c[0])).toEqual(['b', 'c']);
 
     down.clear();
     updateLine.mockClear();
-    const retried = await useCase.execute(input);
+    const retried = await useCase.execute(input, user);
 
     // April was renamed by the failed attempt: said so, not called unmatched.
     expect(retried).toMatchObject({
@@ -436,10 +478,10 @@ describe('AdjustOverMonthsUseCase', () => {
       chosenIds: ['b2'],
     };
 
-    await expect(useCase.execute(input)).rejects.toThrow('db down');
+    await expect(useCase.execute(input, user)).rejects.toThrow('db down');
     down.clear();
     updateLine.mockClear();
-    const retried = await useCase.execute(input);
+    const retried = await useCase.execute(input, user);
 
     expect(retried).toMatchObject({ updated: periods(3, 4, 5) });
     expect(updateLine.mock.calls.map((c) => c[0])).toEqual(['b2', 'c', 'a']);
@@ -479,10 +521,10 @@ describe('AdjustOverMonthsUseCase', () => {
       chosenIds: ['mb2'],
     };
 
-    await expect(useCase.execute(input)).rejects.toThrow('db down');
+    await expect(useCase.execute(input, user)).rejects.toThrow('db down');
     down.clear();
     updateMovement.mockClear();
-    await useCase.execute(input);
+    await useCase.execute(input, user);
 
     expect(updateMovement.mock.calls.map((c) => c[0])).toEqual([
       'mb2',
@@ -501,14 +543,17 @@ describe('AdjustOverMonthsUseCase', () => {
       month([line('b'), line('x', { name: 'Loyer 2027', amount: 9 })]),
     ]);
 
-    const result = await useCase.execute({
-      target: 'forecast',
-      id: 'a',
-      from,
-      count: 2,
-      name: 'Loyer 2027',
-      amount: 1700,
-    });
+    const result = await useCase.execute(
+      {
+        target: 'forecast',
+        id: 'a',
+        from,
+        count: 2,
+        name: 'Loyer 2027',
+        amount: 1700,
+      },
+      user,
+    );
 
     expect(result).toMatchObject({ status: 'done', updated: periods(3, 4) });
     expect(updateLine.mock.calls.map((c) => c[0])).toEqual(['b', 'a']);
@@ -521,13 +566,16 @@ describe('AdjustOverMonthsUseCase', () => {
     });
 
     await expect(
-      useCase.execute({
-        target: 'forecast',
-        id: 'a',
-        from,
-        count: 1,
-        amount: 5,
-      }),
+      useCase.execute(
+        {
+          target: 'forecast',
+          id: 'a',
+          from,
+          count: 1,
+          amount: 5,
+        },
+        user,
+      ),
     ).rejects.toThrow('boom');
   });
 });

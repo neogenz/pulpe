@@ -9,8 +9,9 @@ import {
   transactionRecurrenceSchema,
   type TemplateLinesBulkOperations,
 } from 'pulpe-shared';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { WriteTemplatesInProcessUseCase } from '@modules/budget-template/application/write-templates-in-process.use-case';
+import { BulkTemplateLineOperationsUseCase } from '@modules/budget-template/application/bulk-template-line-operations.use-case';
 import { agentError } from '../../../domain/agent-error';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 import { ResolveCurrencyUseCase } from '../../../application/resolve-currency.use-case';
@@ -122,11 +123,11 @@ export class EditTemplateLinesTool implements McpTool<Args> {
   readonly inputSchema = inputSchema;
 
   constructor(
-    private readonly templates: WriteTemplatesInProcessUseCase,
+    private readonly editLines: BulkTemplateLineOperationsUseCase,
     private readonly resolveCurrency: ResolveCurrencyUseCase,
   ) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
     const { templateId, scope, from, to } = args;
     const missing = this.#missingInput(args);
     if (missing) return missing;
@@ -151,9 +152,10 @@ export class EditTemplateLinesTool implements McpTool<Args> {
     }
 
     const ops = await this.#operations(args);
-    const result = await this.templates.editLines(
+    const result = await this.editLines.execute(
       templateId,
       ops,
+      user,
       scope === 'range' ? { from: from!, to: to! } : undefined,
     );
 

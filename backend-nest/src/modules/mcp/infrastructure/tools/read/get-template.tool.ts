@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { ReadTemplatesInProcessUseCase } from '@modules/budget-template/application/read-templates-in-process.use-case';
-import { ReadTagsInProcessUseCase } from '@modules/tag/application/read-tags-in-process.use-case';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { FindTemplateUseCase } from '@modules/budget-template/application/find-template.use-case';
+import { FindTemplateLinesUseCase } from '@modules/budget-template/application/find-template-lines.use-case';
+import { CheckTemplateUsageUseCase } from '@modules/budget-template/application/check-template-usage.use-case';
+import { FindAllTagsUseCase } from '@modules/tag/application/find-all-tags.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 import { KIND_LABEL, round, tagNames, tagSuffix } from './month-report';
 
@@ -29,15 +32,20 @@ export class GetTemplateTool implements McpTool<Args> {
   readonly inputSchema = inputSchema;
 
   constructor(
-    private readonly templates: ReadTemplatesInProcessUseCase,
-    private readonly tags: ReadTagsInProcessUseCase,
+    private readonly findTemplate: FindTemplateUseCase,
+    private readonly findLines: FindTemplateLinesUseCase,
+    private readonly checkUsage: CheckTemplateUsageUseCase,
+    private readonly findTags: FindAllTagsUseCase,
   ) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
-    const [{ template, lines, separatedAccounts, months }, tags] =
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
+    const { templateId } = args;
+    const [template, { lines, separatedAccounts }, { budgets: months }, tags] =
       await Promise.all([
-        this.templates.get(args.templateId),
-        this.tags.list(),
+        this.findTemplate.execute(templateId, user),
+        this.findLines.execute(templateId, user),
+        this.checkUsage.execute(templateId, user),
+        this.findTags.execute(user),
       ]);
     const names = tagNames(tags);
     const renderLine = (l: (typeof lines)[number]) =>

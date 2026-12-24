@@ -1,10 +1,11 @@
 import { getLoggerToken } from 'nestjs-pino';
-import { doubleOf } from '@/test/test-mocks';
+import { createMockAuthenticatedUser, doubleOf } from '@/test/test-mocks';
 import { describe, expect, it } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host';
 import { ClsService } from 'nestjs-cls';
+import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import { SupabaseService } from '@modules/supabase/supabase.service';
 import { ENCRYPTION_PORT } from '@modules/encryption/domain/ports/encryption.port';
 import { SupabaseMcpConnectionRepository } from '../persistence/supabase-mcp-connection.repository';
@@ -134,6 +135,7 @@ describe('tool catalog by access mode', () => {
         recorded.push(`${a.tool}:${a.outcome}`);
       },
     }),
+    { user: createMockAuthenticatedUser() } as AuthenticatedSupabaseProvider,
   );
   const conn = (mode: 'read' | 'read_write') => ({
     id: 'conn-1',
@@ -149,26 +151,24 @@ describe('tool catalog by access mode', () => {
       'w',
       'q',
     ]);
-    expect(call.execute(conn('read'), 'u', 'w', {})).rejects.toBeInstanceOf(
+    expect(call.execute(conn('read'), 'w', {})).rejects.toBeInstanceOf(
       McpToolNotAvailableError,
     );
-    expect((await call.execute(conn('read_write'), 'u', 'w', {})).text).toBe(
-      'w',
-    );
+    expect((await call.execute(conn('read_write'), 'w', {})).text).toBe('w');
   });
 
   it('logs write tool calls only, with their outcome and nothing else', async () => {
     recorded.length = 0;
-    await call.execute(conn('read_write'), 'u', 'r', {});
-    await call.execute(conn('read_write'), 'u', 'w', { amount: 1234.56 });
+    await call.execute(conn('read_write'), 'r', {});
+    await call.execute(conn('read_write'), 'w', { amount: 1234.56 });
     expect(recorded).toEqual(['w:ok']);
   });
 
   it('keeps a question back to the user out of the activity log', async () => {
     recorded.length = 0;
-    await call.execute(conn('read_write'), 'u', 'q', {});
+    await call.execute(conn('read_write'), 'q', {});
     expect(recorded).toEqual([]);
-    await call.execute(conn('read_write'), 'u', 'w', {});
+    await call.execute(conn('read_write'), 'w', {});
     expect(recorded).toEqual(['w:ok']);
   });
 });

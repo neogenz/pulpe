@@ -20,7 +20,6 @@ import { ResetBudgetLineFromTemplateUseCase } from './application/reset-budget-l
 import { ToggleBudgetLineCheckUseCase } from './application/toggle-budget-line-check.use-case';
 import { CheckTransactionsUseCase } from './application/check-transactions.use-case';
 import { PostponeBudgetLineUseCase } from './application/postpone-budget-line.use-case';
-import { WriteBudgetLinesInProcessUseCase } from './application/write-budget-lines-in-process.use-case';
 
 @Module({
   imports: [BudgetModule, BudgetTemplateModule, CurrencyModule, UserModule],
@@ -39,16 +38,19 @@ import { WriteBudgetLinesInProcessUseCase } from './application/write-budget-lin
     ToggleBudgetLineCheckUseCase,
     CheckTransactionsUseCase,
     PostponeBudgetLineUseCase,
-    WriteBudgetLinesInProcessUseCase,
     SupabaseBudgetLineSpreadReader,
     SupabaseBudgetLineRepository,
     BudgetLineMapper,
   ],
   exports: [
+    FindBudgetLineUseCase,
+    CreateBudgetLineUseCase,
     CreateBudgetLineSpreadUseCase,
+    SpreadBudgetLineFromLineUseCase,
     FindBudgetLinesBySpreadGroupUseCase,
+    UpdateBudgetLineUseCase,
+    ToggleBudgetLineCheckUseCase,
     CheckTransactionsUseCase,
-    WriteBudgetLinesInProcessUseCase,
   ],
 })
 export class BudgetLineModule {}

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { ReadSavingsGoalsInProcessUseCase } from '@modules/savings-goal/application/read-savings-goals-in-process.use-case';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { FindAllSavingsGoalsUseCase } from '@modules/savings-goal/application/find-all-savings-goals.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 import { round } from './month-report';
 
@@ -24,10 +25,13 @@ export class ListSavingsGoalsTool implements McpTool {
   };
   readonly inputSchema = {};
 
-  constructor(private readonly goals: ReadSavingsGoalsInProcessUseCase) {}
+  constructor(private readonly findGoals: FindAllSavingsGoalsUseCase) {}
 
-  async execute(): Promise<McpToolResult> {
-    const goals = await this.goals.list();
+  async execute(
+    _args: unknown,
+    user: AuthenticatedUser,
+  ): Promise<McpToolResult> {
+    const goals = await this.findGoals.execute(user);
     if (goals.length === 0) {
       return { text: 'Aucun objectif d’épargne.' };
     }

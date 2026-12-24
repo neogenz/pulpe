@@ -47,7 +47,7 @@ export class McpController {
     @Body() body: unknown,
   ): Promise<void> {
     const connection = request.mcpConnection!;
-    const server = this.#buildServer(connection, request.user!.id);
+    const server = this.#buildServer(connection);
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
@@ -65,10 +65,10 @@ export class McpController {
     );
   }
 
-  #buildServer(connection: ActiveMcpConnection, userId: string): McpServer {
+  #buildServer(connection: ActiveMcpConnection): McpServer {
     const server = new McpServer({ name: 'pulpe', version: '1' });
     for (const tool of this.listTools.execute(connection.mode)) {
-      this.#register(server, connection, userId, tool);
+      this.#register(server, connection, tool);
     }
     return server;
   }
@@ -76,7 +76,6 @@ export class McpController {
   #register(
     server: McpServer,
     connection: ActiveMcpConnection,
-    userId: string,
     tool: McpTool,
   ): void {
     const callback: ToolCallback<ZodRawShapeCompat> = async (args) => {
@@ -85,7 +84,6 @@ export class McpController {
         const { currency } = await this.users.findSettings();
         const { text } = await this.callTool.execute(
           connection,
-          userId,
           tool.name,
           args,
         );

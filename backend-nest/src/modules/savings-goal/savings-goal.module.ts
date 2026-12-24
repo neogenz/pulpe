@@ -6,7 +6,6 @@ import { SavingsGoalController } from './infrastructure/http/savings-goal.contro
 import { SupabaseSavingsGoalRepository } from './infrastructure/persistence/supabase-savings-goal.repository';
 import { SavingsGoalMapper } from './infrastructure/mappers/savings-goal.mapper';
 import { FindAllSavingsGoalsUseCase } from './application/find-all-savings-goals.use-case';
-import { ReadSavingsGoalsInProcessUseCase } from './application/read-savings-goals-in-process.use-case';
 import { FindSavingsGoalUseCase } from './application/find-savings-goal.use-case';
 import { CreateSavingsGoalUseCase } from './application/create-savings-goal.use-case';
 import { UpdateSavingsGoalUseCase } from './application/update-savings-goal.use-case';
@@ -26,7 +25,6 @@ import { SavingsGoalWithdrawalPolicyService } from './application/savings-goal-w
   controllers: [SavingsGoalController],
   providers: [
     FindAllSavingsGoalsUseCase,
-    ReadSavingsGoalsInProcessUseCase,
     FindSavingsGoalUseCase,
     CreateSavingsGoalUseCase,
     UpdateSavingsGoalUseCase,
@@ -44,8 +42,9 @@ import { SavingsGoalWithdrawalPolicyService } from './application/savings-goal-w
     SavingsGoalMapper,
   ],
   exports: [
+    FindAllSavingsGoalsUseCase,
+    GetSavingsGoalProgressUseCase,
     SavingsGoalWithdrawalPolicyService,
-    ReadSavingsGoalsInProcessUseCase,
   ],
 })
 export class SavingsGoalModule {}

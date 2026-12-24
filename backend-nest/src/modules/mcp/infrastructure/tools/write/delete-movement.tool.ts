@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { WriteTransactionsInProcessUseCase } from '@modules/transaction/application/write-transactions-in-process.use-case';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { RemoveTransactionUseCase } from '@modules/transaction/application/remove-transaction.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 
 const inputSchema = {
@@ -28,10 +29,12 @@ export class DeleteMovementTool implements McpTool<Args> {
   };
   readonly inputSchema = inputSchema;
 
-  constructor(private readonly movements: WriteTransactionsInProcessUseCase) {}
+  constructor(private readonly removeMovement: RemoveTransactionUseCase) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
-    await this.movements.remove(args.movementId);
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
+    await this.removeMovement.execute(args.movementId, user, {
+      mustExist: true,
+    });
     return { text: `Mouvement supprimé (id ${args.movementId}).` };
   }
 }

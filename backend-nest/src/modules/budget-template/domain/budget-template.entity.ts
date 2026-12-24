@@ -231,15 +231,6 @@ export interface TemplateLinesBySide {
   separatedAccounts: SeparatedTemplateLines[];
 }
 
-/** A template, its lines (tags included) and every month built from it. */
-export interface TemplateDetails {
-  template: BudgetTemplate;
-  /** The budget side only; a separated account's lines are in `separatedAccounts`. */
-  lines: TemplateLine[];
-  separatedAccounts: SeparatedTemplateLines[];
-  months: TemplateUsageBudget[];
-}
-
 /**
  * Result of a bulk template-line operations RPC. The repo encrypts inputs,
  * invokes the RPC atomically (all template + budget writes in a single SQL

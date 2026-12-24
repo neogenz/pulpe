@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { ReadTemplatesInProcessUseCase } from '@modules/budget-template/application/read-templates-in-process.use-case';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { FindAllTemplatesUseCase } from '@modules/budget-template/application/find-all-templates.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 
 @Injectable()
@@ -17,10 +18,13 @@ export class ListTemplatesTool implements McpTool {
   };
   readonly inputSchema = {};
 
-  constructor(private readonly templates: ReadTemplatesInProcessUseCase) {}
+  constructor(private readonly findTemplates: FindAllTemplatesUseCase) {}
 
-  async execute(): Promise<McpToolResult> {
-    const templates = await this.templates.list();
+  async execute(
+    _args: unknown,
+    user: AuthenticatedUser,
+  ): Promise<McpToolResult> {
+    const templates = await this.findTemplates.execute(user);
     if (templates.length === 0) {
       return { text: 'Aucun modèle de mois.' };
     }

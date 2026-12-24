@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { WriteTagsInProcessUseCase } from '@modules/tag/application/write-tags-in-process.use-case';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { RemoveTagUseCase } from '@modules/tag/application/remove-tag.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 
 const inputSchema = {
@@ -24,10 +25,10 @@ export class DeleteTagTool implements McpTool<Args> {
   };
   readonly inputSchema = inputSchema;
 
-  constructor(private readonly tags: WriteTagsInProcessUseCase) {}
+  constructor(private readonly removeTag: RemoveTagUseCase) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
-    await this.tags.remove(args.tagId);
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
+    await this.removeTag.execute(args.tagId, user, { mustExist: true });
     return { text: `Tag supprimé (id ${args.tagId}).` };
   }
 }

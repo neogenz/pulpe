@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { ReadTagsInProcessUseCase } from '@modules/tag/application/read-tags-in-process.use-case';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { FindAllTagsUseCase } from '@modules/tag/application/find-all-tags.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 
 @Injectable()
@@ -17,10 +18,13 @@ export class ListTagsTool implements McpTool {
   };
   readonly inputSchema = {};
 
-  constructor(private readonly tags: ReadTagsInProcessUseCase) {}
+  constructor(private readonly findTags: FindAllTagsUseCase) {}
 
-  async execute(): Promise<McpToolResult> {
-    const tags = await this.tags.list();
+  async execute(
+    _args: unknown,
+    user: AuthenticatedUser,
+  ): Promise<McpToolResult> {
+    const tags = await this.findTags.execute(user);
     if (tags.length === 0) {
       return { text: 'Aucun tag.' };
     }

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { WriteTemplatesInProcessUseCase } from '@modules/budget-template/application/write-templates-in-process.use-case';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { UpdateTemplateUseCase } from '@modules/budget-template/application/update-template.use-case';
 import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
 import { askUser } from './elicitation';
 
@@ -33,9 +34,9 @@ export class UpdateTemplateTool implements McpTool<Args> {
   };
   readonly inputSchema = inputSchema;
 
-  constructor(private readonly templates: WriteTemplatesInProcessUseCase) {}
+  constructor(private readonly updateTemplate: UpdateTemplateUseCase) {}
 
-  async execute(args: Args): Promise<McpToolResult> {
+  async execute(args: Args, user: AuthenticatedUser): Promise<McpToolResult> {
     const { templateId, name, description, isDefault } = args;
     if (
       name === undefined &&
@@ -47,11 +48,11 @@ export class UpdateTemplateTool implements McpTool<Args> {
       );
     }
 
-    const template = await this.templates.update(templateId, {
-      name,
-      description,
-      isDefault,
-    });
+    const template = await this.updateTemplate.execute(
+      templateId,
+      { name, description, isDefault },
+      user,
+    );
     return {
       text: `Modèle modifié (id ${template.id}) : ${template.name}${template.isDefault ? ' · par défaut' : ''}.`,
     };

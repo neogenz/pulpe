@@ -1,18 +1,18 @@
 import { describe, expect, it, mock } from 'bun:test';
-import { doubleOf } from '@/test/test-mocks';
+import { createMockAuthenticatedUser, doubleOf } from '@/test/test-mocks';
 import { ForbiddenException } from '@nestjs/common';
 import { z } from 'zod';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
-import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
-import type { WriteTransactionsInProcessUseCase } from '@modules/transaction/application/write-transactions-in-process.use-case';
-import type { WriteBudgetLinesInProcessUseCase } from '@modules/budget-line/application/write-budget-lines-in-process.use-case';
-import type { ReadTagsInProcessUseCase } from '@modules/tag/application/read-tags-in-process.use-case';
+import type { FindTransactionUseCase } from '@modules/transaction/application/find-transaction.use-case';
+import type { UpdateTransactionUseCase } from '@modules/transaction/application/update-transaction.use-case';
+import type { FindBudgetLineUseCase } from '@modules/budget-line/application/find-budget-line.use-case';
+import type { UpdateBudgetLineUseCase } from '@modules/budget-line/application/update-budget-line.use-case';
+import type { FindAllTagsUseCase } from '@modules/tag/application/find-all-tags.use-case';
 import type { Tag } from '@modules/tag/domain/tag.entity';
-import type { Transaction } from '@modules/transaction/domain/transaction.entity';
-import type { SpreadFanOutResult } from '@modules/budget-line/domain/spread-fan-out.entity';
 import { TagItemsTool } from './tag-items.tool';
 
+const user = createMockAuthenticatedUser();
 const uuid = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const [A, B, C] = [uuid(1), uuid(2), uuid(3)];
@@ -39,34 +39,22 @@ function setup(items: Entity[]) {
     }
     return found;
   };
-  const movements = {
-    find: mock(find as unknown as WriteTransactionsInProcessUseCase['find']),
-    update: mock((async (id: string, patch: { tagIds: string[] }) => {
-      const entity = await find(id);
-      entity.tagIds = patch.tagIds;
-      return entity;
-    }) as unknown as WriteTransactionsInProcessUseCase['update']),
-    remove: mock(async () => {}),
-    toggleCheck: mock(async () => ({}) as Transaction),
+  const update = async (id: string, patch: { tagIds: string[] }) => {
+    const entity = await find(id);
+    entity.tagIds = patch.tagIds;
+    return entity;
   };
-  const forecasts = {
-    find: mock(find as unknown as WriteBudgetLinesInProcessUseCase['find']),
-    create: mock(async () => ({}) as BudgetLine),
-    update: mock((async (id: string, patch: { tagIds: string[] }) => {
-      const entity = await find(id);
-      entity.tagIds = patch.tagIds;
-      return entity;
-    }) as unknown as WriteBudgetLinesInProcessUseCase['update']),
-    toggleCheck: mock(async () => ({}) as BudgetLine),
-    spread: mock(async () => ({}) as SpreadFanOutResult),
-  };
-  const tags = { list: mock(async () => TAGS) };
+  const movements = { find: mock(find), update: mock(update) };
+  const forecasts = { find: mock(find), update: mock(update) };
+  const findTags = mock(async () => TAGS);
   const tool = new TagItemsTool(
-    doubleOf<ReadTagsInProcessUseCase>(tags),
-    doubleOf<WriteTransactionsInProcessUseCase>(movements),
-    doubleOf<WriteBudgetLinesInProcessUseCase>(forecasts),
+    doubleOf<FindAllTagsUseCase>({ execute: findTags }),
+    { execute: movements.find } as unknown as FindTransactionUseCase,
+    { execute: movements.update } as unknown as UpdateTransactionUseCase,
+    { execute: forecasts.find } as unknown as FindBudgetLineUseCase,
+    { execute: forecasts.update } as unknown as UpdateBudgetLineUseCase,
   );
-  return { tool, store, tags, movements, forecasts };
+  return { tool, store, findTags, movements, forecasts };
 }
 
 describe('TagItemsTool', () => {
@@ -76,20 +64,31 @@ describe('TagItemsTool', () => {
       { id: FORECAST, name: 'Loyer', tagIds: [] },
     ]);
 
-    const { text, wrote } = await tool.execute({
-      items: [
-        { target: 'movement', id: MOVEMENT },
-        { target: 'forecast', id: FORECAST },
-      ],
-      addTagIds: [A],
-    });
+    const { text, wrote } = await tool.execute(
+      {
+        items: [
+          { target: 'movement', id: MOVEMENT },
+          { target: 'forecast', id: FORECAST },
+        ],
+        addTagIds: [A],
+      },
+      user,
+    );
 
-    expect(movements.update).toHaveBeenCalledWith(MOVEMENT, { tagIds: [B, A] });
+    expect(movements.update).toHaveBeenCalledWith(
+      MOVEMENT,
+      { tagIds: [B, A] },
+      user,
+    );
     // A tags-only patch: the forecast is not flagged as manually adjusted.
-    expect(forecasts.update).toHaveBeenCalledWith(FORECAST, {
-      id: FORECAST,
-      tagIds: [A],
-    });
+    expect(forecasts.update).toHaveBeenCalledWith(
+      FORECAST,
+      {
+        id: FORECAST,
+        tagIds: [A],
+      },
+      user,
+    );
     expect(text).toContain('Tags posés : Tag1');
     expect(wrote).toBeUndefined();
     expect(text).toContain('Appliqués (2)');
@@ -104,13 +103,20 @@ describe('TagItemsTool', () => {
       { id: MOVEMENT, name: 'Migros', tagIds: [A, B] },
     ]);
 
-    await tool.execute({
-      items: [{ target: 'movement', id: MOVEMENT }],
-      addTagIds: [C],
-      removeTagIds: [B],
-    });
+    await tool.execute(
+      {
+        items: [{ target: 'movement', id: MOVEMENT }],
+        addTagIds: [C],
+        removeTagIds: [B],
+      },
+      user,
+    );
 
-    expect(movements.update).toHaveBeenCalledWith(MOVEMENT, { tagIds: [A, C] });
+    expect(movements.update).toHaveBeenCalledWith(
+      MOVEMENT,
+      { tagIds: [A, C] },
+      user,
+    );
   });
 
   it('should end a tag that is in both lists removed', async () => {
@@ -118,13 +124,20 @@ describe('TagItemsTool', () => {
       { id: MOVEMENT, name: 'Migros', tagIds: [A, C] },
     ]);
 
-    await tool.execute({
-      items: [{ target: 'movement', id: MOVEMENT }],
-      addTagIds: [C],
-      removeTagIds: [C],
-    });
+    await tool.execute(
+      {
+        items: [{ target: 'movement', id: MOVEMENT }],
+        addTagIds: [C],
+        removeTagIds: [C],
+      },
+      user,
+    );
 
-    expect(movements.update).toHaveBeenCalledWith(MOVEMENT, { tagIds: [A] });
+    expect(movements.update).toHaveBeenCalledWith(
+      MOVEMENT,
+      { tagIds: [A] },
+      user,
+    );
   });
 
   it('should not write an item that already carries the requested tags', async () => {
@@ -132,11 +145,14 @@ describe('TagItemsTool', () => {
       { id: MOVEMENT, name: 'Migros', tagIds: [A, B] },
     ]);
 
-    const { text, wrote } = await tool.execute({
-      items: [{ target: 'movement', id: MOVEMENT }],
-      addTagIds: [A],
-      removeTagIds: [C],
-    });
+    const { text, wrote } = await tool.execute(
+      {
+        items: [{ target: 'movement', id: MOVEMENT }],
+        addTagIds: [A],
+        removeTagIds: [C],
+      },
+      user,
+    );
 
     expect(movements.update).not.toHaveBeenCalled();
     expect(wrote).toBe(false);
@@ -160,8 +176,8 @@ describe('TagItemsTool', () => {
       removeTagIds: [B],
     };
 
-    expect((await tool.execute(call)).wrote).toBeUndefined();
-    const { text, wrote } = await tool.execute(call);
+    expect((await tool.execute(call, user)).wrote).toBeUndefined();
+    const { text, wrote } = await tool.execute(call, user);
 
     expect(wrote).toBe(false);
     expect(text).toContain('Inchangés (2)');
@@ -175,19 +191,26 @@ describe('TagItemsTool', () => {
       { id: MOVEMENT_2, name: 'Libre', tagIds: [] },
     ]);
 
-    const { text, wrote } = await tool.execute({
-      items: [
-        { target: 'movement', id: MOVEMENT },
-        { target: 'movement', id: MOVEMENT_2 },
-      ],
-      addTagIds: [uuid(11)],
-    });
+    const { text, wrote } = await tool.execute(
+      {
+        items: [
+          { target: 'movement', id: MOVEMENT },
+          { target: 'movement', id: MOVEMENT_2 },
+        ],
+        addTagIds: [uuid(11)],
+      },
+      user,
+    );
 
     expect(wrote).toBeUndefined();
     expect(movements.update).toHaveBeenCalledTimes(1);
-    expect(movements.update).toHaveBeenCalledWith(MOVEMENT_2, {
-      tagIds: [uuid(11)],
-    });
+    expect(movements.update).toHaveBeenCalledWith(
+      MOVEMENT_2,
+      {
+        tagIds: [uuid(11)],
+      },
+      user,
+    );
     expect(text).toContain(`- [${MOVEMENT}] Mouvement : dépasserait 10 tags`);
     expect(text).toContain('Appliqués (1)');
   });
@@ -195,13 +218,16 @@ describe('TagItemsTool', () => {
   it('should list an unknown item as failed introuvable and apply the others', async () => {
     const { tool } = setup([{ id: MOVEMENT, name: 'Migros', tagIds: [] }]);
 
-    const { text } = await tool.execute({
-      items: [
-        { target: 'forecast', id: FORECAST },
-        { target: 'movement', id: MOVEMENT },
-      ],
-      addTagIds: [A],
-    });
+    const { text } = await tool.execute(
+      {
+        items: [
+          { target: 'forecast', id: FORECAST },
+          { target: 'movement', id: MOVEMENT },
+        ],
+        addTagIds: [A],
+      },
+      user,
+    );
 
     expect(text).toContain(
       `En échec (1)\n- [${FORECAST}] Prévision : introuvable`,
@@ -215,13 +241,16 @@ describe('TagItemsTool', () => {
       { id: MOVEMENT, name: 'Chargé', tagIds: full },
     ]);
 
-    const { text, wrote } = await tool.execute({
-      items: [
-        { target: 'movement', id: MOVEMENT },
-        { target: 'forecast', id: FORECAST },
-      ],
-      addTagIds: [uuid(11)],
-    });
+    const { text, wrote } = await tool.execute(
+      {
+        items: [
+          { target: 'movement', id: MOVEMENT },
+          { target: 'forecast', id: FORECAST },
+        ],
+        addTagIds: [uuid(11)],
+      },
+      user,
+    );
 
     expect(movements.update).not.toHaveBeenCalled();
     expect(wrote).toBe(false);
@@ -235,10 +264,13 @@ describe('TagItemsTool', () => {
     ]);
 
     const failure = await tool
-      .execute({
-        items: [{ target: 'movement', id: MOVEMENT }],
-        addTagIds: [A, UNKNOWN_TAG],
-      })
+      .execute(
+        {
+          items: [{ target: 'movement', id: MOVEMENT }],
+          addTagIds: [A, UNKNOWN_TAG],
+        },
+        user,
+      )
       .catch((e) => e);
 
     expect(failure.getStatus()).toBe(400);
@@ -249,16 +281,19 @@ describe('TagItemsTool', () => {
   });
 
   it('should ask what to do, touching nothing, when no tag is given', async () => {
-    const { tool, tags, movements } = setup([]);
+    const { tool, findTags, movements } = setup([]);
 
-    const result = await tool.execute({
-      items: [{ target: 'movement', id: MOVEMENT }],
-      addTagIds: [],
-    });
+    const result = await tool.execute(
+      {
+        items: [{ target: 'movement', id: MOVEMENT }],
+        addTagIds: [],
+      },
+      user,
+    );
 
     expect(result.text.startsWith('Information manquante')).toBe(true);
     expect(result.wrote).toBe(false);
-    expect(tags.list).not.toHaveBeenCalled();
+    expect(findTags).not.toHaveBeenCalled();
     expect(movements.find).not.toHaveBeenCalled();
   });
 
@@ -272,10 +307,13 @@ describe('TagItemsTool', () => {
     movements.update.mockRejectedValue(failure);
 
     await expect(
-      tool.execute({
-        items: [{ target: 'movement', id: MOVEMENT }],
-        addTagIds: [A],
-      }),
+      tool.execute(
+        {
+          items: [{ target: 'movement', id: MOVEMENT }],
+          addTagIds: [A],
+        },
+        user,
+      ),
     ).rejects.toBe(failure);
   });
 
@@ -288,13 +326,16 @@ describe('TagItemsTool', () => {
     movements.update.mockRejectedValueOnce(denied);
 
     await expect(
-      tool.execute({
-        items: [
-          { target: 'movement', id: MOVEMENT },
-          { target: 'movement', id: MOVEMENT_2 },
-        ],
-        addTagIds: [A],
-      }),
+      tool.execute(
+        {
+          items: [
+            { target: 'movement', id: MOVEMENT },
+            { target: 'movement', id: MOVEMENT_2 },
+          ],
+          addTagIds: [A],
+        },
+        user,
+      ),
     ).rejects.toBe(denied);
     expect(movements.update).toHaveBeenCalledTimes(1);
   });
