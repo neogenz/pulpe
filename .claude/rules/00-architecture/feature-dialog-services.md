@@ -24,7 +24,7 @@ If **NONE** apply: open `MatDialog` directly in the consumer with `inject(MatDia
 | Don't                                                                       | Why                                                                   |
 | --------------------------------------------------------------------------- | --------------------------------------------------------------------- |
 | Method called from a single consumer with no polymorphism, no shared config | Indirection without value — adds to god service                       |
-| Method that parses Zod / transforms form value into wire DTO                | DTO transform belongs in the form's `onSubmit` (form owns its schema) |
+| Method that parses Zod / transforms form value into wire DTO                | The form builds the shared request type when it submits               |
 | Method that decides routing or store mutations after dialog closes          | Service opens dialogs and returns results — caller decides what to do |
 | Adding `isMobile` flag where the SAME dialog is used regardless of viewport | Service should branch on viewport ONLY when dialog↔sheet differs      |
 
