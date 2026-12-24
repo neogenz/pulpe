@@ -1,7 +1,6 @@
 import { PageShell } from "@/components/PageShell";
 import type { Metadata } from "next";
 import { Container } from "@/components/ui";
-import { getDictionary } from "@/content/dictionary";
 import { GITHUB_URL } from "@/lib/config";
 import { DEFAULT_LOCALE } from "@/lib/i18n";
 import { pageMetadata } from "@/lib/metadata";
@@ -20,10 +19,7 @@ export const generateMetadata = (): Promise<Metadata> =>
     alternateLocale: ["fr_FR"],
   });
 
-export default async function AboutPage() {
-  const dict = await getDictionary(DEFAULT_LOCALE);
-  const { whyFree } = dict.home;
-
+export default function AboutPage() {
   return (
     <PageShell
       locale={DEFAULT_LOCALE}
@@ -34,7 +30,7 @@ export default async function AboutPage() {
         <article className="mx-auto max-w-3xl">
           <header className="mb-14 md:mb-18">
             <p className="text-sm font-semibold uppercase tracking-[0.14em] text-primary">
-              {whyFree.eyebrow}
+              Une note du créateur
             </p>
             <h1 className="mt-4 text-4xl font-bold leading-[1.05] tracking-[-0.035em] text-text sm:text-5xl lg:text-6xl">
               {title}
@@ -54,11 +50,17 @@ export default async function AboutPage() {
               >
                 Pourquoi Pulpe existe
               </h2>
-              {whyFree.paragraphs.map((paragraph) => (
-                <p key={paragraph} className="mt-4">
-                  {paragraph}
-                </p>
-              ))}
+              <p className="mt-4">
+                J’ai créé Pulpe après avoir passé trop de temps à tenir mes
+                tableurs à jour. Je voulais savoir ce qu’une décision changerait
+                dans les mois suivants, pas seulement comprendre où mon argent
+                était parti.
+              </p>
+              <p className="mt-4">
+                Le projet est gratuit aujourd’hui, sans publicité ni abonnement.
+                Son code reste public pour que tu puisses vérifier son
+                fonctionnement.
+              </p>
             </section>
 
             <section aria-labelledby="model-heading">
@@ -81,7 +83,7 @@ export default async function AboutPage() {
                 rel="noopener noreferrer"
                 className="mt-4 inline-flex min-h-11 items-center rounded-sm font-medium text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
-                {whyFree.sourceLink}
+                Voir le code source
               </a>
             </section>
 

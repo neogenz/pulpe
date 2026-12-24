@@ -36,7 +36,7 @@ production sont injectées par Vercel.
 
 - [`app/`](app/) : pages, styles globaux et métadonnées ;
 - [`components/`](components/) : sections marketing et primitives UI ;
-- [`lib/`](lib/) : helpers de devise, montants et verrouillage du scroll ;
+- [`lib/`](lib/) : helpers de devise et de montants ;
 - [`public/`](public/) : assets statiques ;
 - [`scripts/`](scripts/) : génération Open Graph et publication des releases PostHog.
 

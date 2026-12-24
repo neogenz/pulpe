@@ -170,12 +170,6 @@ const it: Dictionary = {
 
     whyFree: {
       portraitAlt: "Maxime, il creatore di Pulpe",
-      eyebrow: "Una nota dal creatore",
-      paragraphs: [
-        "Ho creato Pulpe dopo aver passato troppo tempo a tenere aggiornati i miei fogli di calcolo. Volevo sapere che cosa una decisione avrebbe cambiato nei mesi successivi, non solo capire dove erano finiti i miei soldi.",
-        "Il progetto oggi è gratis, senza pubblicità né abbonamento. Il suo codice resta pubblico perché tu possa verificare come funziona.",
-      ],
-      sourceLink: "Vedi il codice sorgente",
       heading: "Perché ho creato Pulpe",
       intro:
         "Mi chiamo Maxime. Volevo vedere quanto mi sarebbe rimasto nei mesi successivi senza passare così tanto tempo sui fogli di calcolo. Pulpe è gratuita, senza pubblicità né abbonamenti, e",
@@ -350,13 +344,6 @@ const it: Dictionary = {
   },
 
   assistant: {
-    promo: {
-      status: "Connessione in preparazione",
-      heading: "Il tuo budget, nella conversazione.",
-      intro:
-        "Con ChatGPT o Claude, fai una domanda sul tuo mese, ritrova una spesa o chiedi all’assistente di registrarla in Pulpe.",
-      cta: "Scopri la connessione",
-    },
     dataSharing:
       "Scegli cosa l’assistente può leggere o modificare. I dati utilizzati gli vengono inviati e trattati dal suo fornitore. Puoi interrompere l’accesso in qualsiasi momento.",
     metaTitle: "Collegare Pulpe a un assistente IA",
