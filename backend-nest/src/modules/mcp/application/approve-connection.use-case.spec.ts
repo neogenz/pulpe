@@ -75,7 +75,7 @@ describe('consent decision', () => {
 
   it('deny stores nothing and returns the OAuth error redirect', async () => {
     const h = harness();
-    const url = await h.deny.execute('auth-1', 'jwt');
+    const url = await h.deny.execute('auth-1');
     expect(url).toContain('error=access_denied');
     expect(h.calls).toEqual(['deny']);
     expect(h.saved).toHaveLength(0);

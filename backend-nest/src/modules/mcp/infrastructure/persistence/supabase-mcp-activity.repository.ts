@@ -11,8 +11,6 @@ import type {
   McpActivityRepositoryPort,
 } from '../../domain/ports/mcp-activity-repository.port';
 
-const MAX_PAGE = 100;
-
 /** Service-role table. A failed write is logged, never surfaced: the tool call already happened. */
 @Injectable()
 export class SupabaseMcpActivityRepository implements McpActivityRepositoryPort {
@@ -44,14 +42,12 @@ export class SupabaseMcpActivityRepository implements McpActivityRepositoryPort 
     connectionId: string,
     page: McpActivityPage,
   ): Promise<McpActivity[]> {
-    let query = this.#table()
+    const { data, error } = await this.#table()
       .select('tool, outcome, created_at')
       .eq('user_id', userId)
       .eq('connection_id', connectionId)
       .order('created_at', { ascending: false })
-      .limit(Math.min(page.limit, MAX_PAGE));
-    if (page.before) query = query.lt('created_at', page.before);
-    const { data, error } = await query;
+      .limit(page.limit);
     if (error) {
       this.logger.warn(
         { operation: 'mcpActivity.list', userId },

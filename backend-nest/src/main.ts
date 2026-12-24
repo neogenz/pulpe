@@ -24,14 +24,16 @@ import { REQUEST_ID_HEADER } from 'pulpe-shared';
 import type { NextFunction, Request, Response } from 'express';
 import type { CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface';
 import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
-import { mcpAuthRouter } from '@modelcontextprotocol/sdk/server/auth/router.js';
+import {
+  mcpAuthRouter,
+  getOAuthProtectedResourceMetadataUrl,
+} from '@modelcontextprotocol/sdk/server/auth/router.js';
 import { requireBearerAuth } from '@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js';
 import { McpOAuthProvider } from '@modules/mcp/infrastructure/oauth/mcp-oauth.provider';
 import {
   isRailwayProxyTrusted,
   proxyClientIp,
 } from '@common/utils/proxy-client-ip';
-import { protectedResourceMetadataUrl } from '@modules/mcp/infrastructure/auth/mcp-token.guard';
 import { createRequestIdGenerator } from '@common/utils/request-id';
 
 // ValidationPipe removed - using ZodValidationPipe from app.module.ts instead
@@ -247,7 +249,9 @@ function setupMcpBearer(app: INestApplication): void {
     }),
     requireBearerAuth({
       verifier: provider,
-      resourceMetadataUrl: protectedResourceMetadataUrl(provider.resource.href),
+      resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(
+        provider.resource,
+      ),
     }),
   );
 }

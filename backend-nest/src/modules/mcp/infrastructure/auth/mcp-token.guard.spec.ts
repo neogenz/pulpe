@@ -8,12 +8,7 @@ import { SupabaseService } from '@modules/supabase/supabase.service';
 import { ENCRYPTION_PORT } from '@modules/encryption/encryption.tokens';
 import { MCP_CONNECTION_REPOSITORY } from '../../mcp.tokens';
 import { ProtectedResourceMetadataController } from '../http/protected-resource-metadata.controller';
-import {
-  McpTokenGuard,
-  decodeJwtClaims,
-  isAgentToken,
-  protectedResourceMetadataUrl,
-} from './mcp-token.guard';
+import { McpTokenGuard } from './mcp-token.guard';
 import { ListToolsUseCase } from '../../application/list-tools.use-case';
 import {
   CallToolUseCase,
@@ -24,13 +19,7 @@ import { askUser } from '../tools/write/elicitation';
 
 const RESOURCE = 'https://api.pulpe.app/mcp';
 
-function token(claims: Record<string, unknown>): string {
-  const b64 = (o: unknown) =>
-    Buffer.from(JSON.stringify(o)).toString('base64url');
-  return `${b64({ alg: 'HS256' })}.${b64(claims)}.sig`;
-}
-
-describe('MCP token claims', () => {
+describe('MCP token resource', () => {
   it.each([
     [RESOURCE, true],
     ['https://API.PULPE.APP:443/mcp', true],
@@ -105,19 +94,6 @@ describe('MCP token claims', () => {
       }
     },
   );
-
-  it('flags agent tokens so the REST API refuses them', () => {
-    expect(isAgentToken(token({ client_id: 'c' }))).toBe(true);
-    expect(isAgentToken(token({ sub: 'u' }))).toBe(false);
-    expect(isAgentToken('not-a-jwt')).toBe(false);
-    expect(decodeJwtClaims('a.%%%.c')).toBeNull();
-  });
-
-  it('derives the RFC 9728 metadata URL from the resource URL', () => {
-    expect(protectedResourceMetadataUrl(RESOURCE)).toBe(
-      'https://api.pulpe.app/.well-known/oauth-protected-resource/mcp',
-    );
-  });
 });
 
 describe('tool catalog by access mode', () => {

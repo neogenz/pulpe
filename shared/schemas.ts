@@ -3019,10 +3019,9 @@ export const mcpActivitySchema = z.object({
 });
 export type McpActivity = z.infer<typeof mcpActivitySchema>;
 
-/** GET /mcp/connections/:id/activity — newest first, keyset on `before` */
+/** GET /mcp/connections/:id/activity — newest first */
 export const mcpActivityQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
-  before: z.iso.datetime({ offset: true }).optional(),
 });
 export const mcpActivityListResponseSchema =
   createListResponse(mcpActivitySchema);

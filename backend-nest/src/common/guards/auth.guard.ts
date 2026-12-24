@@ -23,7 +23,7 @@ import {
 } from '@modules/encryption/encryption.tokens';
 import { ALLOW_VAULT_BOOTSTRAP } from '@common/decorators/allow-vault-bootstrap.decorator';
 import { bearerToken, resolveRequestUser } from './resolve-request-user';
-import { isAgentToken } from '@modules/mcp/infrastructure/auth/mcp-token.guard';
+import { isAgentToken } from '@common/utils/agent-token';
 
 const SAFE_HTTP_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 

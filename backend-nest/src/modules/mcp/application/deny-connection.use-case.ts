@@ -13,7 +13,7 @@ export class DenyConnectionUseCase {
   ) {}
 
   /** @returns the URL the browser must be sent back to (carries `error=access_denied`). */
-  execute(authorizationId: string, accessToken: string): Promise<string> {
-    return this.authorizations.deny(authorizationId, accessToken);
+  execute(authorizationId: string): Promise<string> {
+    return this.authorizations.deny(authorizationId);
   }
 }

@@ -1,5 +1,5 @@
 import type { Buffer } from 'node:buffer';
-import type { AccessMode } from '../access-mode';
+import type { McpAccessMode } from 'pulpe-shared';
 
 export const MCP_CONNECTION_REPOSITORY = Symbol('MCP_CONNECTION_REPOSITORY');
 
@@ -7,7 +7,7 @@ export const MCP_CONNECTION_REPOSITORY = Symbol('MCP_CONNECTION_REPOSITORY');
 export interface ActiveMcpConnection {
   readonly id: string;
   readonly clientId: string;
-  readonly mode: AccessMode;
+  readonly mode: McpAccessMode;
   /** 32-byte vault key, already unwrapped. Zeroed by the caller after the request. */
   readonly clientKey: Buffer;
 }
@@ -16,7 +16,7 @@ export interface ActiveMcpConnection {
 export interface McpConnectionSummary {
   readonly id: string;
   readonly clientName: string;
-  readonly mode: AccessMode;
+  readonly mode: McpAccessMode;
   readonly authorizedAt: string;
 }
 
