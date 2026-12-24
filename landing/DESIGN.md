@@ -78,12 +78,6 @@ components:
     rounded: "{rounded.full}"
     padding: "12px 20px"
     height: "48px"
-  badge-primary:
-    backgroundColor: "{colors.surface-alt}"
-    textColor: "{colors.primary}"
-    typography: "{typography.label}"
-    rounded: "{rounded.full}"
-    padding: "4px 12px"
   editorial-card:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
@@ -123,7 +117,7 @@ La palette repose sur la Forêt Pulpe, une toile chaude et des accents naturels.
 
 ### Tertiary
 
-- **Lac informatif** : variante de badge et information secondaire ; il ne concurrence jamais le CTA vert.
+- **Lac informatif** : capsule « Web » des notes de version et information secondaire ; il ne concurrence jamais le CTA vert.
 
 ### Neutral
 
@@ -167,7 +161,7 @@ Le landing suit le réglage clair ou sombre de l'appareil, comme l'app web. En s
 - **Headline** : titres de sections, échelle fluide jusqu'à `3rem`, graisse 700.
 - **Title** : titres des cartes de preuve et plateformes, autour de `1.875rem`, graisse 600.
 - **Body** : récit et explications, généralement `1rem` à `1.25rem`, interligne relâché.
-- **Label** : navigation, badges et micro-preuves, `0.875rem`, graisse 500–600.
+- **Label** : navigation et micro-preuves, `0.875rem`, graisse 500–600.
 
 Les titres utilisent `text-wrap: balance` et les paragraphes éditoriaux `text-wrap: pretty`. Les lignes de texte longues restent entre 65 et 75 caractères lorsque la composition le permet. Tous les montants utilisent des chiffres tabulaires.
 
@@ -234,7 +228,7 @@ Sur l’accueil, la navigation reste dans une capsule opaque et fixe pendant que
 
 ### Badges
 
-Les badges sont des capsules petites et informatives, en vert ou bleu à faible opacité. Ils ne servent ni de titres de section ni de décoration répétitive.
+Les seuls badges sont les petites capsules Web, iOS et Android des notes de version, en `0.75rem`, sur la couleur de la plateforme à 10 %. Un badge ne sert ni de titre de section ni de décoration répétitive.
 
 ### Editorial Cards
 

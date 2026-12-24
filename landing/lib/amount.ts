@@ -13,10 +13,10 @@
 // de trace dans le diff.
 const CURRENCIES = {
   CHF: { group: "’", unit: "CHF" },
-  EUR: { group: " ", unit: "€" },
+  EUR: { group: "\u202f", unit: "€" },
 } as const;
 
-const NON_BREAKING_SPACE = " ";
+const NON_BREAKING_SPACE = "\u00a0";
 
 export type LandingCurrency = keyof typeof CURRENCIES;
 

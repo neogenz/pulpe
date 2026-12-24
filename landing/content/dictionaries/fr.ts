@@ -1,10 +1,8 @@
-// Catalogue source. Les trois autres langues sont typées contre celui-ci.
+// Source catalogue: the three other languages are typed against it.
 //
-// Ce fichier porte deux espaces invisibles, reprises telles quelles du markup
-// d’origine : une insécable fine U+202F devant les `?` des questions de la page
-// support, et une insécable pleine U+00A0 dans les titres qui portaient un
-// `&nbsp;`. Elles ne se voient pas dans un diff, donc un test les compte.
-// Aucune des trois autres langues n’en met.
+// It is the only one that holds non-breaking spaces, which a diff does not
+// show: U+202F or U+00A0 before `?`, U+00A0 before `:` and `;` and inside « ».
+// `every-page.test.tsx` fails when a page shows an ordinary space there instead.
 
 interface Testimonial {
   lead: string;
