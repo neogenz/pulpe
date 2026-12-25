@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
 
+import { ANALYTICS_EVENTS } from "../../shared/src/feature-flags.ts";
+
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const read = (path) =>
   readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
@@ -154,6 +156,22 @@ test("CLAUDE.md links every file at the root of the project memory", () => {
     links.sort(),
     files.sort(),
     "CLAUDE.md, Memory Management: add the link of each new aidd_docs/memory/*.md file, remove the link of a deleted one",
+  );
+});
+
+test("every event iOS sends has its name in ANALYTICS_EVENTS", () => {
+  const cases = read("ios/Pulpe/Core/Analytics/AnalyticsEvent.swift").matchAll(
+    /^\s*case (\w+)(?: = "([^"]*)")?/gm,
+  );
+  // Swift uses the case name as the event name when none is written.
+  const names = [...cases].map(([, name, rawValue]) => rawValue ?? name);
+  const shared = new Set(Object.values(ANALYTICS_EVENTS));
+
+  assert.notEqual(names.length, 0, "no case read from AnalyticsEvent.swift");
+  assert.deepEqual(
+    names.filter((name) => !shared.has(name)),
+    [],
+    "add these events to shared/src/feature-flags.ts, or fix their name in AnalyticsEvent.swift",
   );
 });
 

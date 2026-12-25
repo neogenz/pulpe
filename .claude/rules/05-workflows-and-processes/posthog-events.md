@@ -27,10 +27,11 @@ paths:
   `ios/PulpeTests/Core/Analytics/AnalyticsServiceTests.swift`, and
   `ios/PulpeTests/App/AppStateLogoutScopeTests.swift`.
 
-When iOS emits a shared event, update `ANALYTICS_EVENTS`, the iOS mirror and their tests in the
-same change. The JSDoc on `ANALYTICS_EVENTS` owns the event purpose and property names. Allowed
-values and idempotency guarantees live beside the platform code and focused tests; do not copy
-the full catalog into documentation.
+When iOS emits a shared event, update `ANALYTICS_EVENTS`, the iOS mirror and its test in the
+same change; `pnpm test:public-surface` fails when iOS holds a name the map lacks. The JSDoc on
+`ANALYTICS_EVENTS` owns the event purpose and property names. Allowed values and idempotency
+guarantees live beside the platform code and focused tests; do not copy the full catalog into
+documentation.
 
 ## Naming
 
