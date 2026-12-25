@@ -1,6 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test';
 import type { SideAccount } from 'pulpe-shared';
-import { BusinessException } from '@common/exceptions/business.exception';
 import {
   assertAccountChoice,
   assertAccountsForUpdate,
@@ -27,6 +26,12 @@ const account = (
   ...overrides,
 });
 
+const refusedFor = (rule: string) => ({
+  code: 'ERR_BUSINESS_RULE_VIOLATION',
+  status: 400,
+  details: { rule },
+});
+
 const accounts = [
   account('courant'),
   account('chantier', { separatedFromBudget: true }),
@@ -43,12 +48,9 @@ describe('assertAccountChoice', () => {
   });
 
   it('refuses an archived account being set', async () => {
-    const error = await check('ancien', null).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(BusinessException);
-    expect((error as BusinessException).code).toBe(
-      'ERR_BUSINESS_RULE_VIOLATION',
+    await expect(check('ancien', null)).rejects.toMatchObject(
+      refusedFor('this account cannot be chosen'),
     );
-    expect((error as BusinessException).getStatus()).toBe(400);
   });
 
   it('keeps an archived account that is already stored', async () => {
@@ -56,8 +58,8 @@ describe('assertAccountChoice', () => {
   });
 
   it('refuses an archived account when another one was stored', async () => {
-    await expect(check('ancien', 'courant')).rejects.toBeInstanceOf(
-      BusinessException,
+    await expect(check('ancien', 'courant')).rejects.toMatchObject(
+      refusedFor('this account cannot be chosen'),
     );
   });
 
@@ -69,8 +71,8 @@ describe('assertAccountChoice', () => {
   });
 
   it('refuses an account the caller does not own', async () => {
-    await expect(check('inconnu', null)).rejects.toBeInstanceOf(
-      BusinessException,
+    await expect(check('inconnu', null)).rejects.toMatchObject(
+      refusedFor('this account cannot be chosen'),
     );
   });
 });
@@ -96,14 +98,10 @@ describe('assertCounterpartChoice (PUL-392)', () => {
   ): CounterpartChoice => ({ kind, accountId, assetId });
   const check = (after: CounterpartChoice, stored: CounterpartChoice | null) =>
     assertCounterpartChoice(async () => sides, after, stored, {});
-  const refusal = async (promise: Promise<void>) => {
-    const error = await promise.catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(BusinessException);
-    expect((error as BusinessException).code).toBe(
-      'ERR_BUSINESS_RULE_VIOLATION',
+  const refusal = (promise: Promise<void>) =>
+    expect(promise).rejects.toMatchObject(
+      refusedFor('this counterpart cannot be chosen'),
     );
-    expect((error as BusinessException).getStatus()).toBe(400);
-  };
 
   it('accepts what the list offers', async () => {
     await check(choice('expense', 'courant', 'commun'), null);
@@ -191,8 +189,6 @@ describe('assertCounterpartChoice (PUL-392)', () => {
 });
 
 describe('the accounts of a line', () => {
-  const refusedFor = (rule: string) => ({ details: { rule } });
-
   it('reads the accounts once for a line that names an account and a counterpart', async () => {
     const load = mock(async () => accounts);
 
@@ -278,7 +274,9 @@ describe('assertFollowable (PUL-391 CA1)', () => {
 
   it('refuses to follow a separated account', () => {
     expect(follow(chantier, { inPulpe: true })).toThrow(
-      expect.objectContaining({ code: 'ERR_BUSINESS_RULE_VIOLATION' }),
+      expect.objectContaining(
+        refusedFor('a separated account cannot be followed'),
+      ),
     );
   });
 
@@ -306,9 +304,15 @@ describe('assertFollowable (PUL-391 CA1)', () => {
   it('refuses to keep following an account the same patch separates or archives', () => {
     expect(
       follow(comptePro, { separatedFromBudget: true, inPulpe: true }),
-    ).toThrow(BusinessException);
+    ).toThrow(
+      expect.objectContaining(
+        refusedFor('a separated account cannot be followed'),
+      ),
+    );
     expect(follow(comptePro, { archived: true, inPulpe: true })).toThrow(
-      BusinessException,
+      expect.objectContaining(
+        refusedFor('a separated account cannot be followed'),
+      ),
     );
   });
 
@@ -333,14 +337,6 @@ describe('transfer and funding choices (PUL-393)', () => {
     account('ancien', { archivedAt: '2026-10-01T00:00:00Z' }),
   ];
   const load = async () => accounts;
-  const refusal = async (promise: Promise<void>) => {
-    const error = await promise.catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(BusinessException);
-    expect((error as BusinessException).code).toBe(
-      'ERR_BUSINESS_RULE_VIOLATION',
-    );
-    expect((error as BusinessException).getStatus()).toBe(400);
-  };
 
   describe('assertTransferAccounts', () => {
     const create = (from: string, to: string) =>
@@ -362,7 +358,9 @@ describe('transfer and funding choices (PUL-393)', () => {
       ['the same account twice', 'courant', 'courant'],
       ['an account the caller does not own', 'courant', 'inconnu'],
     ])('refuses %s', async (_, from, to) => {
-      await refusal(create(from, to));
+      await expect(create(from, to)).rejects.toMatchObject(
+        refusedFor('this transfer account cannot be chosen'),
+      );
     });
 
     it('reads no account when neither account changes', async () => {
@@ -392,22 +390,26 @@ describe('transfer and funding choices (PUL-393)', () => {
     });
 
     it('refuses a changed « Vers » the list does not offer, with « De » unchanged (CA4)', async () => {
-      await refusal(
+      await expect(
         assertTransferAccounts(
           load,
           { from: 'courant', to: 'dupont', stored },
           {},
         ),
+      ).rejects.toMatchObject(
+        refusedFor('this transfer account cannot be chosen'),
       );
     });
 
     it('checks the whole pair when « De » changes: the stored « Vers » would cross the sides', async () => {
-      await refusal(
+      await expect(
         assertTransferAccounts(
           load,
           { from: 'dupont', to: 'revolut', stored },
           {},
         ),
+      ).rejects.toMatchObject(
+        refusedFor('this transfer account cannot be chosen'),
       );
     });
 
@@ -421,17 +423,21 @@ describe('transfer and funding choices (PUL-393)', () => {
           { from, to: 'revolut', stored },
           {},
         );
-      await refusal(pair('ancien'));
+      await expect(pair('ancien')).rejects.toMatchObject(
+        refusedFor('this transfer account cannot be chosen'),
+      );
       await pair('dupont');
     });
 
     it('refuses a changed account on a transfer whose other account was deleted', async () => {
-      await refusal(
+      await expect(
         assertTransferAccounts(
           load,
           { from: 'revolut', to: null, stored: { from: 'courant', to: null } },
           {},
         ),
+      ).rejects.toMatchObject(
+        refusedFor('this transfer account cannot be chosen'),
       );
     });
   });
@@ -480,7 +486,9 @@ describe('transfer and funding choices (PUL-393)', () => {
       ['from a separated account', {}, 'dupont'],
       ['from an archived account', {}, 'ancien'],
     ])('refuses funding %s', async (_, overrides, from) => {
-      await refusal(fund(from, overrides));
+      await expect(fund(from, overrides)).rejects.toMatchObject(
+        refusedFor('this funding account cannot be chosen'),
+      );
     });
   });
 });
@@ -544,11 +552,8 @@ describe('assertHoldingAccount (PUL-391, PUL-393)', () => {
     ['on an account of the budget', 'pro', { separatedFromBudget: false }],
     ['on a separated debt', 'pro', { direction: 'owe' as const }],
   ])('refuses %s', async (_, holder, overrides) => {
-    const error = await hold(holder, overrides).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(BusinessException);
-    expect((error as BusinessException).code).toBe(
-      'ERR_BUSINESS_RULE_VIOLATION',
+    await expect(hold(holder, overrides)).rejects.toMatchObject(
+      refusedFor('this holding account cannot be chosen'),
     );
-    expect((error as BusinessException).getStatus()).toBe(400);
   });
 });

@@ -19,25 +19,19 @@ import {
   transferLabel,
   type NetWorthInput,
 } from './asset.formulas';
+import { anAsset } from '@/test/builders';
 
 const COMPTES = { id: 'cat-comptes', name: 'Comptes' };
 const BIENS = { id: 'cat-biens', name: 'Biens' };
 const VIDE = { id: 'cat-vide', name: 'Vide' };
 
 function asset(overrides: Partial<AssetWithValue>): AssetWithValue {
-  return {
-    id: 'asset-1',
+  return anAsset({
     categoryId: COMPTES.id,
     name: 'Compte',
-    currency: 'CHF',
-    direction: 'own',
-    separatedFromBudget: false,
-    inPulpe: false,
-    archivedAt: null,
-    recordedValue: 0,
     latestRecordedAt: '2026-11-03T10:00:00.000Z',
     ...overrides,
-  };
+  });
 }
 
 function compute(

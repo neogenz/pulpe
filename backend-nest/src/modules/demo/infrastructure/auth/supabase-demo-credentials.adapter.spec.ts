@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'bun:test';
+import type { ClsService } from 'nestjs-cls';
+import type { SupabaseService } from '@modules/supabase/supabase.service';
 import { SupabaseDemoCredentialsAdapter } from './supabase-demo-credentials.adapter';
+import { createMockPinoLogger, doubleOf } from '@/test/test-mocks';
 
 describe('SupabaseDemoCredentialsAdapter', () => {
   it('lists for deletion only the demo accounts older than the cutoff', async () => {
@@ -20,9 +23,9 @@ describe('SupabaseDemoCredentialsAdapter', () => {
     const adapter = new SupabaseDemoCredentialsAdapter(
       {
         getServiceRoleClient: () => ({ auth: { admin: { listUsers } } }),
-      } as never,
-      {} as never,
-      {} as never,
+      } as unknown as SupabaseService,
+      doubleOf<ClsService>({}),
+      createMockPinoLogger(),
     );
 
     const expired = await adapter.listExpiredDemoUsers(

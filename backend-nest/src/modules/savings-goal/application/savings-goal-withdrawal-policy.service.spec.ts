@@ -1,23 +1,16 @@
-import { describe, it, expect, beforeEach, jest } from 'bun:test';
-import { Test } from '@nestjs/testing';
-import { Buffer } from 'node:buffer';
+import { describe, it, expect, mock } from 'bun:test';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { SavingsGoalWithdrawalPolicyService } from './savings-goal-withdrawal-policy.service';
-import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import type { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
 import type { SavingsGoalLedger } from '../domain/savings-goal.entity';
 import { savingsGoalLedger } from '@/test/fixtures/savings-goal-ledger.fixture';
+import { createMockAuthenticatedUser } from '@/test/test-mocks';
 
 const GOAL_ID = 'goal-1';
 const REVISION = 7;
 
-const mockUser: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('key'),
-};
+const mockUser = createMockAuthenticatedUser();
 
 /**
  * Pot de 10'000 sans aucune prévision liée : `confirmed = initialAmount − Σ
@@ -50,25 +43,19 @@ function conflict(): BusinessException {
   );
 }
 
+function build() {
+  const mockRepo = { findLedger: mock().mockResolvedValue(ledgerAfter()) };
+  const service = new SavingsGoalWithdrawalPolicyService(
+    mockRepo as unknown as SupabaseSavingsGoalRepository,
+  );
+  return { mockRepo, service };
+}
+
 describe('SavingsGoalWithdrawalPolicyService', () => {
-  let service: SavingsGoalWithdrawalPolicyService;
-  let mockRepo: { findLedger: ReturnType<typeof jest.fn> };
-
-  beforeEach(async () => {
-    mockRepo = { findLedger: jest.fn().mockResolvedValue(ledgerAfter()) };
-
-    const module = await Test.createTestingModule({
-      providers: [
-        SavingsGoalWithdrawalPolicyService,
-        { provide: SupabaseSavingsGoalRepository, useValue: mockRepo },
-      ],
-    }).compile();
-
-    service = module.get(SavingsGoalWithdrawalPolicyService);
-  });
-
   it('hands the balance revision it read to the write', async () => {
-    const write = jest.fn().mockResolvedValue('written');
+    const { service } = build();
+
+    const write = mock().mockResolvedValue('written');
 
     const result = await service.runAgainstBalance({
       goalId: GOAL_ID,
@@ -82,12 +69,14 @@ describe('SavingsGoalWithdrawalPolicyService', () => {
   });
 
   it('refuses a missing or foreign goal without writing', async () => {
+    const { mockRepo, service } = build();
+
     const notFound = new BusinessException(
       ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
       { id: GOAL_ID },
     );
     mockRepo.findLedger.mockRejectedValueOnce(notFound);
-    const write = jest.fn();
+    const write = mock();
 
     await expect(
       service.runAgainstBalance({
@@ -102,7 +91,9 @@ describe('SavingsGoalWithdrawalPolicyService', () => {
 
   describe('balance rule', () => {
     it('allows a withdrawal equal to the whole balance', async () => {
-      const write = jest.fn().mockResolvedValue(undefined);
+      const { service } = build();
+
+      const write = mock().mockResolvedValue(undefined);
 
       await service.runAgainstBalance({
         goalId: GOAL_ID,
@@ -115,8 +106,9 @@ describe('SavingsGoalWithdrawalPolicyService', () => {
     });
 
     it('accepts the exact cent balance despite JavaScript sum noise', async () => {
+      const { mockRepo, service } = build();
       mockRepo.findLedger.mockResolvedValueOnce(ledgerAfter(0, 0.1 + 0.2));
-      const write = jest.fn().mockResolvedValue(undefined);
+      const write = mock().mockResolvedValue(undefined);
 
       await service.runAgainstBalance({
         goalId: GOAL_ID,
@@ -129,30 +121,33 @@ describe('SavingsGoalWithdrawalPolicyService', () => {
     });
 
     it('refuses an overshoot of one cent without writing', async () => {
-      const write = jest.fn();
+      const { service } = build();
 
-      const caught = await service
-        .runAgainstBalance({
+      const write = mock();
+
+      await expect(
+        service.runAgainstBalance({
           goalId: GOAL_ID,
           debit: 10_000.01,
           user: mockUser,
           write,
-        })
-        .catch((error: unknown) => error);
-
-      expect((caught as BusinessException).code).toBe(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE.code,
-      );
+        }),
+      ).rejects.toMatchObject({
+        code: ERROR_DEFINITIONS.SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE
+          .code,
+      });
       expect(write).not.toHaveBeenCalled();
     });
 
     it('never carries a figure into the error message', async () => {
+      const { service } = build();
+
       const caught = await service
         .runAgainstBalance({
           goalId: GOAL_ID,
           debit: 99_999,
           user: mockUser,
-          write: jest.fn(),
+          write: mock(),
         })
         .catch((error: unknown) => error);
 
@@ -160,30 +155,32 @@ describe('SavingsGoalWithdrawalPolicyService', () => {
     });
 
     it('counts existing withdrawals against the balance', async () => {
+      const { mockRepo, service } = build();
       mockRepo.findLedger.mockResolvedValue(ledgerAfter(4_500));
-      const write = jest.fn();
+      const write = mock();
 
-      const caught = await service
-        .runAgainstBalance({
+      await expect(
+        service.runAgainstBalance({
           goalId: GOAL_ID,
           debit: 5_500.01,
           user: mockUser,
           write,
-        })
-        .catch((error: unknown) => error);
-
-      expect((caught as BusinessException).code).toBe(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE.code,
-      );
+        }),
+      ).rejects.toMatchObject({
+        code: ERROR_DEFINITIONS.SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE
+          .code,
+      });
       expect(write).not.toHaveBeenCalled();
     });
 
     it('lets a write through when nothing is drawn, even under a negative stock', async () => {
+      const { mockRepo, service } = build();
+
       // Dépointer une prévision déjà retirée creuse le stock sous zéro — état
       // légitime, non clampé côté calcul. Supprimer le retrait est le geste qui
       // le répare : le refuser laisse la transaction en cul-de-sac.
       mockRepo.findLedger.mockResolvedValue(ledgerAfter(12_000));
-      const write = jest.fn().mockResolvedValue(undefined);
+      const write = mock().mockResolvedValue(undefined);
 
       await service.runAgainstBalance({
         goalId: GOAL_ID,
@@ -196,8 +193,9 @@ describe('SavingsGoalWithdrawalPolicyService', () => {
     });
 
     it('gives an edited withdrawal its own amount back before arbitrating', async () => {
+      const { mockRepo, service } = build();
       mockRepo.findLedger.mockResolvedValue(ledgerAfter(10_000));
-      const write = jest.fn().mockResolvedValue(undefined);
+      const write = mock().mockResolvedValue(undefined);
 
       await service.runAgainstBalance({
         goalId: GOAL_ID,
@@ -213,8 +211,9 @@ describe('SavingsGoalWithdrawalPolicyService', () => {
 
   describe('conflict handling', () => {
     it('re-reads and retries once when the revision went stale', async () => {
-      const write = jest
-        .fn()
+      const { mockRepo, service } = build();
+
+      const write = mock()
         .mockRejectedValueOnce(conflict())
         .mockResolvedValueOnce('written');
       mockRepo.findLedger
@@ -233,47 +232,50 @@ describe('SavingsGoalWithdrawalPolicyService', () => {
     });
 
     it('surfaces the conflict when the second attempt fails too', async () => {
-      const write = jest.fn().mockRejectedValue(conflict());
+      const { service } = build();
 
-      const caught = await service
-        .runAgainstBalance({
+      const write = mock().mockRejectedValue(conflict());
+
+      await expect(
+        service.runAgainstBalance({
           goalId: GOAL_ID,
           debit: 100,
           user: mockUser,
           write,
-        })
-        .catch((error: unknown) => error);
-
-      expect((caught as BusinessException).code).toBe(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_WITHDRAWAL_CONFLICT.code,
-      );
+        }),
+      ).rejects.toMatchObject({
+        code: ERROR_DEFINITIONS.SAVINGS_GOAL_WITHDRAWAL_CONFLICT.code,
+      });
       expect(write).toHaveBeenCalledTimes(2);
     });
 
     it('reports an insufficient balance when the retry finds the pot drained', async () => {
-      const write = jest.fn().mockRejectedValueOnce(conflict());
+      const { mockRepo, service } = build();
+
+      const write = mock().mockRejectedValueOnce(conflict());
       mockRepo.findLedger
         .mockResolvedValueOnce(ledgerAfter())
         .mockResolvedValueOnce(ledgerAfter(10_000));
 
-      const caught = await service
-        .runAgainstBalance({
+      await expect(
+        service.runAgainstBalance({
           goalId: GOAL_ID,
           debit: 6_000,
           user: mockUser,
           write,
-        })
-        .catch((error: unknown) => error);
-
-      expect((caught as BusinessException).code).toBe(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE.code,
-      );
+        }),
+      ).rejects.toMatchObject({
+        code: ERROR_DEFINITIONS.SAVINGS_GOAL_WITHDRAWAL_INSUFFICIENT_BALANCE
+          .code,
+      });
       expect(write).toHaveBeenCalledTimes(1);
     });
 
     it('does not retry an error that is not a balance conflict', async () => {
+      const { service } = build();
+
       const failure = new Error('constraint violation');
-      const write = jest.fn().mockRejectedValue(failure);
+      const write = mock().mockRejectedValue(failure);
 
       await expect(
         service.runAgainstBalance({

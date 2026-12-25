@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from 'bun:test';
+import { describe, expect, it, mock } from 'bun:test';
 import { accountCurrency } from './account-currency';
 
 describe('accountCurrency', () => {
@@ -9,7 +9,7 @@ describe('accountCurrency', () => {
     ['USD', 'CHF', 1],
     [null, 'CHF', 1],
   ])('reads %p as %s with %i warning', (raw, expected, warnings) => {
-    const warn = jest.fn();
+    const warn = mock();
 
     expect(accountCurrency(raw, { warn })).toBe(expected as 'CHF' | 'EUR');
     expect(warn).toHaveBeenCalledTimes(warnings);

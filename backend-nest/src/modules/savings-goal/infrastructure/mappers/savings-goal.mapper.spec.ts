@@ -4,20 +4,13 @@ import type {
   SavingsGoalProgressResult,
 } from 'pulpe-shared';
 import { toProgressApi } from './savings-goal.mapper';
-import type { SavingsGoal } from '../../domain/savings-goal.entity';
+import { aSavingsGoal } from '@/test/builders';
 
-const base: SavingsGoal = {
-  id: 'goal-1',
-  userId: 'user-1',
+const base = aSavingsGoal({
   name: 'Maison',
-  startDate: null,
   targetAmount: 5000,
   targetDate: '2099-01-01',
-  status: 'ACTIVE',
-  createdAt: '2024-01-01T00:00:00Z',
-  updatedAt: '2024-01-01T00:00:00Z',
-  initialAmount: null,
-};
+});
 
 describe('toProgressApi', () => {
   const computed: SavingsGoalProgressResult = {

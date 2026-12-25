@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from 'bun:test';
+import { describe, expect, it, mock } from 'bun:test';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import type { BusinessException } from '@common/exceptions/business.exception';
 import type { RecalculateBudgetBalancesUseCase } from './recalculate-budget-balances.use-case';
@@ -19,7 +19,7 @@ describe('recalculateAfterCommit', () => {
 
   it('recalculates the months together and answers what was stored', async () => {
     const stored = [{ budgetId: 'oct', endingBalance: 400 }];
-    const recalculate = jest.fn().mockResolvedValue(stored);
+    const recalculate = mock().mockResolvedValue(stored);
 
     expect(await run(recalculate, ['oct', 'nov'])).toEqual(stored);
 

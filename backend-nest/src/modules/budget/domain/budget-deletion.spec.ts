@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'bun:test';
-import { BusinessException } from '@common/exceptions/business.exception';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import {
   assertDeletableMonth,
   hasDeletionLinks,
@@ -190,24 +188,19 @@ describe('assertDeletableMonth', () => {
     operation: 'budget.remove',
     entityId: 'budget-1',
   };
+  const notDeletable = expect.objectContaining({
+    code: 'ERR_BUDGET_NOT_DELETABLE',
+    loggingContext,
+  });
 
   it.each([
     ['the current month', 10, 2026],
     ['the previous month', 9, 2026],
     ['a month of last year', 12, 2025],
   ])('refuses %s with the log context', (_label, month, year) => {
-    let error: unknown;
-    try {
-      assertDeletableMonth({ month, year }, '2026-10-20', null, loggingContext);
-    } catch (caught) {
-      error = caught;
-    }
-
-    expect(error).toBeInstanceOf(BusinessException);
-    expect((error as BusinessException).code).toBe(
-      ERROR_DEFINITIONS.BUDGET_NOT_DELETABLE.code,
-    );
-    expect((error as BusinessException).loggingContext).toEqual(loggingContext);
+    expect(() =>
+      assertDeletableMonth({ month, year }, '2026-10-20', null, loggingContext),
+    ).toThrow(notDeletable);
   });
 
   it('allows a month after the live period, across the year end', () => {
@@ -237,7 +230,7 @@ describe('assertDeletableMonth', () => {
         25,
         loggingContext,
       ),
-    ).toThrow(BusinessException);
+    ).toThrow(notDeletable);
     expect(() =>
       assertDeletableMonth(
         { month: 12, year: 2026 },

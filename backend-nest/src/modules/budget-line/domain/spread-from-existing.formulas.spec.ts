@@ -12,19 +12,22 @@ const source = (overrides: Partial<SpreadSource> = {}): SpreadSource => ({
 });
 
 describe('buildSpreadTranchesFromSource', () => {
-  it('splits the source total across the window, source month first, sum preserved', () => {
-    const tranches = buildSpreadTranchesFromSource(source({ amount: 300 }), [
-      { year: 2026, month: 5 },
-      { year: 2026, month: 3 },
-      { year: 2026, month: 4 },
-    ]);
+  it('splits both totals across the window, source month first, with the remainder cent', () => {
+    const tranches = buildSpreadTranchesFromSource(
+      source({ amount: 100, originalAmount: 200 }),
+      [
+        { year: 2026, month: 5 },
+        { year: 2026, month: 3 },
+        { year: 2026, month: 4 },
+        { year: 2026, month: 4 },
+      ],
+    );
 
-    expect(tranches.map((t) => `${t.month}/${t.year}`)).toEqual([
-      '3/2026',
-      '4/2026',
-      '5/2026',
+    expect(tranches).toEqual([
+      { year: 2026, month: 3, amount: 33.34, originalAmount: 66.67 },
+      { year: 2026, month: 4, amount: 33.33, originalAmount: 66.67 },
+      { year: 2026, month: 5, amount: 33.33, originalAmount: 66.66 },
     ]);
-    expect(tranches.reduce((sum, t) => sum + t.amount, 0)).toBe(300);
   });
 
   it('rejects a window that omits the source month', () => {

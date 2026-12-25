@@ -5,15 +5,13 @@ import type { BudgetWithDetails } from '@modules/budget/domain/budget.entity';
 import type { ReadBudgetMonthUseCase } from '@modules/budget/application/read-budget-month.use-case';
 import type { FindAllTagsUseCase } from '@modules/tag/application/find-all-tags.use-case';
 import type { GetSavingsGoalProgressUseCase } from '@modules/savings-goal/application/get-savings-goal-progress.use-case';
-import type {
-  SavingsGoal,
-  SavingsGoalProgressComputation,
-} from '@modules/savings-goal/domain/savings-goal.entity';
+import type { SavingsGoalProgressComputation } from '@modules/savings-goal/domain/savings-goal.entity';
 import type { Transaction } from '@modules/transaction/domain/transaction.entity';
 import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
 import { GetMonthTool } from './get-month.tool';
 import { GetSavingsGoalOutlookTool } from './get-savings-goal-outlook.tool';
 import { renderMonth, round } from './month-report';
+import { aSavingsGoal, aTransaction, aBudgetLine } from '@/test/builders';
 
 const user = createMockAuthenticatedUser();
 
@@ -25,57 +23,17 @@ const user = createMockAuthenticatedUser();
  */
 
 function line(over: Partial<BudgetLine>): BudgetLine {
-  return {
-    id: 'line',
-    budgetId: 'budget-1',
-    templateLineId: null,
-    savingsGoalId: null,
-    assetId: null,
-    accountId: null,
-    spreadGroupId: null,
-    savingsWithdrawalGroupId: null,
-    sourceSavingsGoalId: null,
-    sourceSavingsGoalName: null,
-    name: 'Ligne',
-    amount: 0,
-    originalAmount: null,
-    originalCurrency: null,
-    targetCurrency: null,
-    exchangeRate: null,
-    kind: 'expense',
-    recurrence: 'one_off',
-    tagIds: [],
-    isManuallyAdjusted: false,
-    checkedAt: null,
-    createdAt: '2026-03-01T00:00:00.000Z',
-    updatedAt: '2026-03-01T00:00:00.000Z',
-    ...over,
-  };
+  return aBudgetLine({ id: 'line', name: 'Ligne', amount: 0, ...over });
 }
 
 function movement(over: Partial<Transaction>): Transaction {
-  return {
+  return aTransaction({
     id: 'movement',
-    budgetId: 'budget-1',
-    budgetLineId: null,
-    accountId: null,
-    assetId: null,
     name: 'Mouvement',
     amount: 0,
-    originalAmount: null,
-    originalCurrency: null,
-    targetCurrency: null,
-    exchangeRate: null,
-    kind: 'expense',
     transactionDate: '2026-03-12',
-    tagIds: [],
-    checkedAt: null,
-    createdAt: '2026-03-12T00:00:00.000Z',
-    updatedAt: '2026-03-12T00:00:00.000Z',
-    sourceSavingsGoalId: null,
-    sourceSavingsGoalName: null,
     ...over,
-  };
+  });
 }
 
 /** A month carrying a spread: three slices of one 2 400 insurance premium. */
@@ -270,22 +228,12 @@ describe('read tools · number concordance', () => {
   });
 
   it('prints the savings goal figures the shared progress calculator produces', async () => {
-    const goal: SavingsGoal = {
-      id: 'goal-1',
-      userId: 'user-1',
+    const goal = aSavingsGoal({
       name: 'Vacances',
       startDate: '2026-01-01',
       targetAmount: 4000,
       targetDate: '2026-08-01',
-      status: 'ACTIVE',
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-03-01T00:00:00.000Z',
-      originalTargetAmount: null,
-      originalCurrency: null,
-      targetCurrency: null,
-      exchangeRate: null,
-      initialAmount: null,
-    };
+    });
     const computed = computeSavingsGoalProgress({
       targetAmount: goal.targetAmount,
       status: goal.status,

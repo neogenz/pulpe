@@ -7,6 +7,7 @@ import type { Tag } from '@modules/tag/domain/tag.entity';
 import type { Transaction } from '@modules/transaction/domain/transaction.entity';
 import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
 import { GetMonthTool } from './get-month.tool';
+import { aBudgetLine } from '@/test/builders';
 
 const user = createMockAuthenticatedUser();
 const COURSES = '11111111-1111-4111-8111-111111111111';
@@ -14,15 +15,7 @@ const LOISIRS = '22222222-2222-4222-8222-222222222222';
 const DELETED = '33333333-3333-4333-8333-333333333333';
 
 const line = (over: Partial<BudgetLine>) =>
-  ({
-    kind: 'expense',
-    recurrence: 'one_off',
-    amount: 10,
-    checkedAt: null,
-    sourceSavingsGoalId: null,
-    tagIds: [],
-    ...over,
-  }) as BudgetLine;
+  aBudgetLine({ amount: 10, ...over }) as BudgetLine;
 
 const movement = (over: Partial<Transaction>) =>
   ({

@@ -1,138 +1,128 @@
-import { describe, it, expect } from 'bun:test';
-import { BudgetLineInvariants } from './budget-line.invariants';
-import { BusinessException } from '@common/exceptions/business.exception';
+import { describe, expect, it } from 'bun:test';
+import { aBudgetLine } from '@/test/builders';
 import type { BudgetLine, SpreadSourceLine } from './budget-line.entity';
+import { BudgetLineInvariants } from './budget-line.invariants';
 
-const spreadSourceLine = (
-  overrides: Partial<SpreadSourceLine> = {},
-): SpreadSourceLine => ({
-  id: 'line-1',
-  budgetId: 'budget-1',
-  savingsGoalId: null,
-  assetId: null,
-  accountId: null,
-  month: 3,
-  year: 2026,
-  name: 'Assurance',
-  amount: 300,
-  kind: 'expense',
-  recurrence: 'one_off',
-  spreadGroupId: null,
-  savingsWithdrawalGroupId: null,
-  templateLineId: null,
-  isManuallyAdjusted: false,
-  sourceSavingsGoalId: null,
-  sourceSavingsGoalName: null,
-  checkedAt: null,
-  createdAt: '2026-01-01T00:00:00Z',
-  updatedAt: '2026-01-01T00:00:00Z',
-  ...overrides,
-});
+const refusal = (code: string, details: object | undefined) =>
+  expect.objectContaining({ code, details });
 
 describe('BudgetLineInvariants', () => {
   describe('validateMergedUpdate', () => {
-    const plannedWithdrawal = (overrides: Partial<BudgetLine> = {}) => ({
-      id: 'line-1',
-      budgetId: 'budget-1',
-      templateLineId: null,
-      savingsGoalId: null,
-      assetId: null,
-      tagIds: [],
-      spreadGroupId: null,
-      savingsWithdrawalGroupId: null,
-      sourceSavingsGoalId: 'goal-1',
-      sourceSavingsGoalName: 'Vacances',
-      name: 'Retrait vacances',
-      amount: 500,
-      originalAmount: null,
-      originalCurrency: null,
-      targetCurrency: null,
-      exchangeRate: null,
-      kind: 'income' as const,
-      recurrence: 'one_off' as const,
-      accountId: null,
-      isManuallyAdjusted: false,
-      checkedAt: null,
-      createdAt: '2026-08-01T00:00:00.000Z',
-      updatedAt: '2026-08-01T00:00:00.000Z',
-      ...overrides,
-    });
+    const validateWithdrawal = (overrides: Partial<BudgetLine>) =>
+      BudgetLineInvariants.validateMergedUpdate(
+        aBudgetLine({
+          kind: 'income',
+          recurrence: 'one_off',
+          sourceSavingsGoalId: 'goal-1',
+          sourceSavingsGoalName: 'Vacances',
+          ...overrides,
+        }),
+      );
+    const notAnIncome = 'only an income can be drawn from a savings goal';
 
     // Chaque état fermé ici est un état où le montant serait compté deux fois
     // ou n'aurait pas de sens comptable.
-    it.each<[string, Partial<BudgetLine>]>([
-      ['an expense', { kind: 'expense' }],
-      ['a saving', { kind: 'saving' }],
-      ['a recurring line', { recurrence: 'fixed' }],
-      ['an already-checked line', { checkedAt: '2026-08-01T00:00:00.000Z' }],
-      ['a contribution to another goal', { savingsGoalId: 'goal-2' }],
-      ['a negative amount', { amount: -1 }],
-      ['an empty name', { name: '' }],
-    ])('should reject %s as a planned withdrawal', (_label, overrides) => {
-      expect(() =>
-        BudgetLineInvariants.validateMergedUpdate(plannedWithdrawal(overrides)),
-      ).toThrow(BusinessException);
+    it.each<[string, Partial<BudgetLine>, string]>([
+      ['an expense', { kind: 'expense' }, notAnIncome],
+      ['a saving', { kind: 'saving' }, notAnIncome],
+      [
+        'a recurring line',
+        { recurrence: 'fixed' },
+        'a planned withdrawal is one-off, never recurring',
+      ],
+      [
+        'an already-checked line',
+        { checkedAt: '2026-08-01T00:00:00.000Z' },
+        'a planned withdrawal starts unchecked; it is realized by creating the real income',
+      ],
+      [
+        'a contribution to another goal',
+        { savingsGoalId: 'goal-2' },
+        'a forecast cannot both feed a savings goal and draw from it',
+      ],
+    ])('refuses %s as a planned withdrawal', (_, overrides, reason) => {
+      expect(() => validateWithdrawal(overrides)).toThrow(
+        refusal('ERR_SAVINGS_GOAL_WITHDRAWAL_TRANSACTION_INVALID', { reason }),
+      );
     });
 
-    it('should leave a recurring income without a source goal alone', () => {
+    it('refuses a negative amount and an empty name on any line', () => {
       expect(() =>
-        BudgetLineInvariants.validateMergedUpdate(
-          plannedWithdrawal({
-            sourceSavingsGoalId: null,
-            sourceSavingsGoalName: null,
-            recurrence: 'fixed',
-            amount: 0,
-          }),
-        ),
-      ).not.toThrow();
+        BudgetLineInvariants.validateMergedUpdate(aBudgetLine({ amount: -1 })),
+      ).toThrow(
+        refusal('ERR_BUDGET_LINE_VALIDATION_FAILED', {
+          reason: 'Amount must be greater than or equal to 0',
+        }),
+      );
+      expect(() =>
+        BudgetLineInvariants.validateMergedUpdate(aBudgetLine({ name: '' })),
+      ).toThrow(refusal('ERR_REQUIRED_DATA_MISSING', { fields: ['name'] }));
     });
 
-    it('should accept a merged planned withdrawal metadata change', () => {
-      expect(() =>
-        BudgetLineInvariants.validateMergedUpdate(
-          plannedWithdrawal({ name: 'Retrait voyage', amount: 450 }),
-        ),
-      ).not.toThrow();
+    it('accepts a planned withdrawal, and a recurring income of zero without a source goal', () => {
+      validateWithdrawal({ name: 'Retrait voyage', amount: 450 });
+      validateWithdrawal({
+        sourceSavingsGoalId: null,
+        sourceSavingsGoalName: null,
+        recurrence: 'fixed',
+        amount: 0,
+      });
     });
   });
 
-  describe('validateTemplateLineIdExists', () => {
-    it('should throw when templateLineId is null', () => {
-      expect(() =>
-        BudgetLineInvariants.validateTemplateLineIdExists(null),
-      ).toThrow(BusinessException);
-    });
+  it('validateTemplateLineIdExists refuses a line without a template', () => {
+    BudgetLineInvariants.validateTemplateLineIdExists('template-line-1');
 
-    it('should not throw when templateLineId is a valid string', () => {
-      expect(() =>
-        BudgetLineInvariants.validateTemplateLineIdExists(
-          '123e4567-e89b-12d3-a456-426614174000',
-        ),
-      ).not.toThrow();
-    });
+    expect(() =>
+      BudgetLineInvariants.validateTemplateLineIdExists(null),
+    ).toThrow(
+      refusal('ERR_BUDGET_LINE_VALIDATION_FAILED', {
+        reason: 'Budget line has no associated template',
+      }),
+    );
   });
 
   describe('validateSpreadFromLineSource', () => {
-    it('rejects a zero-amount line (clean 400, not a 500 from splitTotalPreserving)', () => {
-      expect(() =>
-        BudgetLineInvariants.validateSpreadFromLineSource(
-          spreadSourceLine({ amount: 0 }),
-        ),
-      ).toThrow(BusinessException);
+    const validate = (overrides: Partial<SpreadSourceLine>) =>
+      BudgetLineInvariants.validateSpreadFromLineSource({
+        ...aBudgetLine({ kind: 'expense', recurrence: 'one_off', amount: 300 }),
+        month: 3,
+        year: 2026,
+        ...overrides,
+      });
+
+    it.each<[string, Partial<SpreadSourceLine>, string]>([
+      [
+        'a recurring line',
+        { recurrence: 'fixed' },
+        'only a one-off (Prévu) line can be smoothed',
+      ],
+      ['an income', { kind: 'income' }, 'income lines cannot be smoothed'],
+      [
+        'half of a savings withdrawal',
+        { savingsWithdrawalGroupId: 'pair-1' },
+        'line belongs to a savings withdrawal pair',
+      ],
+      [
+        // The split throws a raw error on it, which would answer a 500.
+        'an amount of zero',
+        { amount: 0 },
+        'only a line with a positive amount can be smoothed',
+      ],
+    ])('refuses %s', (_, overrides, reason) => {
+      expect(() => validate(overrides)).toThrow(
+        refusal('ERR_BUDGET_LINE_NOT_SPREADABLE', { reason }),
+      );
     });
 
-    it('rejects a line already part of a spread group', () => {
-      expect(() =>
-        BudgetLineInvariants.validateSpreadFromLineSource(
-          spreadSourceLine({ spreadGroupId: 'grp-1' }),
-        ),
-      ).toThrow(BusinessException);
+    it('refuses a line already spread', () => {
+      expect(() => validate({ spreadGroupId: 'group-1' })).toThrow(
+        refusal('ERR_BUDGET_LINE_ALREADY_SPREAD', undefined),
+      );
     });
 
-    it('accepts a positive one-off expense line', () => {
-      expect(() =>
-        BudgetLineInvariants.validateSpreadFromLineSource(spreadSourceLine()),
-      ).not.toThrow();
+    it('accepts a one-off expense', () => {
+      validate({});
     });
   });
 });

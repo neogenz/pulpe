@@ -1,7 +1,8 @@
-import { getLoggerToken } from 'nestjs-pino';
-import { describe, it, expect, beforeEach, afterEach, jest } from 'bun:test';
-import { ConfigService } from '@nestjs/config';
-import { Test, type TestingModule } from '@nestjs/testing';
+import { describe, it, expect, beforeEach, afterEach, mock } from 'bun:test';
+import {
+  createMockConfigService,
+  createMockPinoLogger,
+} from '@/test/test-mocks';
 import { IosVersionGateService } from './ios-version-gate.service';
 
 const BASE_ENV = {
@@ -22,51 +23,28 @@ async function flushPendingRefresh(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
+const createService = (env: Record<string, string> = BASE_ENV) =>
+  new IosVersionGateService(
+    createMockConfigService(env),
+    createMockPinoLogger(),
+  );
+
 describe('IosVersionGateService', () => {
-  let module: TestingModule;
-  let service: IosVersionGateService;
-  const mockFetch = jest.fn();
-
-  async function createService(
-    env: Record<string, string> = BASE_ENV,
-  ): Promise<IosVersionGateService> {
-    module = await Test.createTestingModule({
-      providers: [
-        IosVersionGateService,
-        {
-          provide: ConfigService,
-          useValue: { get: (key: string) => env[key] },
-        },
-        {
-          provide: getLoggerToken(IosVersionGateService.name),
-          useValue: {
-            info: jest.fn(),
-            warn: jest.fn(),
-            debug: jest.fn(),
-            trace: jest.fn(),
-          },
-        },
-      ],
-    }).compile();
-
-    return module.get(IosVersionGateService);
-  }
-
+  const mockFetch = mock();
   const originalFetch = global.fetch;
 
   beforeEach(() => {
     global.fetch = mockFetch as unknown as typeof fetch;
   });
 
-  afterEach(async () => {
+  afterEach(() => {
     global.fetch = originalFetch;
     mockFetch.mockReset();
-    await module?.close();
   });
 
   it('should serve the configured versions without waiting for the App Store lookup', async () => {
     mockFetch.mockResolvedValue(lookupResponse('1.3.1'));
-    service = await createService();
+    const service = createService();
 
     const gate = service.resolve();
 
@@ -76,7 +54,7 @@ describe('IosVersionGateService', () => {
 
   it('should pin the lookup to a storefront, since the country-less one lags behind', async () => {
     mockFetch.mockResolvedValue(lookupResponse('1.3.1'));
-    service = await createService();
+    const service = createService();
 
     service.resolve();
     await flushPendingRefresh();
@@ -89,7 +67,7 @@ describe('IosVersionGateService', () => {
 
   it('should prime the App Store version at bootstrap, before any request', async () => {
     mockFetch.mockResolvedValue(lookupResponse('1.3.1'));
-    service = await createService();
+    const service = createService();
 
     service.onApplicationBootstrap();
     await flushPendingRefresh();
@@ -100,7 +78,7 @@ describe('IosVersionGateService', () => {
 
   it('should adopt the App Store version once the lookup resolves', async () => {
     mockFetch.mockResolvedValue(lookupResponse('1.3.1'));
-    service = await createService();
+    const service = createService();
 
     service.resolve();
     await flushPendingRefresh();
@@ -111,7 +89,7 @@ describe('IosVersionGateService', () => {
 
   it('should keep the configured version when the App Store lookup fails', async () => {
     mockFetch.mockRejectedValue(new Error('network down'));
-    service = await createService();
+    const service = createService();
 
     service.resolve();
     await flushPendingRefresh();
@@ -121,7 +99,7 @@ describe('IosVersionGateService', () => {
 
   it('should keep the configured version when the App Store reports an older one', async () => {
     mockFetch.mockResolvedValue(lookupResponse('1.2.1'));
-    service = await createService();
+    const service = createService();
 
     service.resolve();
     await flushPendingRefresh();
@@ -130,7 +108,7 @@ describe('IosVersionGateService', () => {
   });
 
   it('should skip the lookup when IOS_STORE_URL carries no App Store identifier', async () => {
-    service = await createService({
+    const service = createService({
       ...BASE_ENV,
       IOS_STORE_URL: 'https://apps.apple.com/app/pulpe',
     });
@@ -144,7 +122,7 @@ describe('IosVersionGateService', () => {
 
   it('should ignore an App Store version that is not semver-shaped', async () => {
     mockFetch.mockResolvedValue(lookupResponse('1.3'));
-    service = await createService();
+    const service = createService();
 
     service.resolve();
     await flushPendingRefresh();
@@ -154,7 +132,7 @@ describe('IosVersionGateService', () => {
 
   it('should clamp the floor to the version the App Store actually serves', async () => {
     mockFetch.mockResolvedValue(lookupResponse('1.3.0'));
-    service = await createService({ ...BASE_ENV, MIN_IOS_VERSION: '1.4.0' });
+    const service = createService({ ...BASE_ENV, MIN_IOS_VERSION: '1.4.0' });
 
     service.resolve();
     await flushPendingRefresh();
@@ -167,7 +145,7 @@ describe('IosVersionGateService', () => {
 
   it('should apply the floor as soon as the App Store catches up', async () => {
     mockFetch.mockResolvedValue(lookupResponse('1.4.0'));
-    service = await createService({ ...BASE_ENV, MIN_IOS_VERSION: '1.4.0' });
+    const service = createService({ ...BASE_ENV, MIN_IOS_VERSION: '1.4.0' });
 
     service.resolve();
     await flushPendingRefresh();

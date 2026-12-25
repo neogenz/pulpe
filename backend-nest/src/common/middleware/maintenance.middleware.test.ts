@@ -119,23 +119,5 @@ describe('MaintenanceMiddleware', () => {
         message: 'Application en maintenance — réessaie plus tard',
       });
     });
-
-    it('should return maintenance response with correct structure', () => {
-      // Arrange
-      mockConfigService.get = () => 'true';
-
-      // Act
-      middleware.use(
-        mockRequest as Request,
-        mockResponse as Response,
-        mockNext,
-      );
-
-      // Assert
-      const responseBody = jsonCalls[0] as Record<string, unknown>;
-      expect(responseBody).toHaveProperty('statusCode', 503);
-      expect(responseBody).toHaveProperty('code', 'MAINTENANCE');
-      expect(responseBody).toHaveProperty('message');
-    });
   });
 });

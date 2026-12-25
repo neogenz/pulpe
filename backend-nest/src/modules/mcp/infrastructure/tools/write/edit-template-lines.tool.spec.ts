@@ -220,8 +220,8 @@ describe('EditTemplateLinesTool', () => {
   it('rejects a range that ends before it starts and writes nothing', async () => {
     const { tool, editLines } = setup();
 
-    const failure = await tool
-      .execute(
+    await expect(
+      tool.execute(
         {
           templateId: TEMPLATE,
           scope: 'range',
@@ -230,10 +230,8 @@ describe('EditTemplateLinesTool', () => {
           update: [{ id: LINE, amount: 1600 }],
         },
         user,
-      )
-      .catch((e) => e);
-
-    expect(failure.code).toBe(ERROR_DEFINITIONS.VALIDATION_FAILED.code);
+      ),
+    ).rejects.toMatchObject({ code: ERROR_DEFINITIONS.VALIDATION_FAILED.code });
     expect(editLines).not.toHaveBeenCalled();
   });
 
@@ -262,8 +260,8 @@ describe('EditTemplateLinesTool', () => {
   it('refuses a forecast both updated and deleted and writes nothing', async () => {
     const { tool, editLines } = setup();
 
-    const failure = await tool
-      .execute(
+    await expect(
+      tool.execute(
         {
           templateId: TEMPLATE,
           scope: 'template_only',
@@ -271,10 +269,8 @@ describe('EditTemplateLinesTool', () => {
           delete: [LINE],
         },
         user,
-      )
-      .catch((e) => e);
-
-    expect(failure.code).toBe(ERROR_DEFINITIONS.VALIDATION_FAILED.code);
+      ),
+    ).rejects.toMatchObject({ code: ERROR_DEFINITIONS.VALIDATION_FAILED.code });
     expect(editLines).not.toHaveBeenCalled();
   });
 

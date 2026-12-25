@@ -7,7 +7,6 @@ import { Buffer } from 'node:buffer';
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import type { ListBudgetsQuery } from 'pulpe-shared';
 import { createMockAuthenticatedUser } from '@/test/test-mocks';
-import { BusinessException } from '@common/exceptions/business.exception';
 import type { InfoLogger } from '@common/logger';
 import { POSTGREST_PAGE_SIZE } from '@common/utils/postgrest-pagination';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
@@ -461,7 +460,9 @@ it.each([
   addMonths(1);
   isFailing = (table) => table === 'monthly_budget';
 
-  await expect(list()).rejects.toThrow(BusinessException);
+  await expect(list()).rejects.toMatchObject({
+    code: 'ERR_BUDGET_FETCH_FAILED',
+  });
 });
 
 describe('sparse budget list', () => {

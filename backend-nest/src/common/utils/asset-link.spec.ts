@@ -149,7 +149,7 @@ describe('throwIfAccountLinkRefused (account link refusals)', () => {
         { code: 'P0001', message: 'Account access denied' },
         { operation: 'test' },
       ),
-    ).toThrow(BusinessException);
+    ).toThrow(expect.objectContaining({ code: 'ERR_ASSET_NOT_FOUND' }));
   });
 
   it('lets other errors fall through', () => {

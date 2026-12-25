@@ -1,16 +1,18 @@
 import { UserThrottlerGuard } from './user-throttler.guard';
+import type { PinoLogger } from 'nestjs-pino';
 import { describe, it, expect, afterEach, beforeEach, mock } from 'bun:test';
 import {
   createMockAuthenticatedUser,
+  createMockPinoLogger,
   createMockSupabaseClient,
-} from '../../test/test-mocks';
+} from '@/test/test-mocks';
 import type { SupabaseService } from '@modules/supabase/supabase.service';
 import { PUBLIC_THROTTLER_NAME } from '@config/throttler.config';
 
 describe('UserThrottlerGuard', () => {
   let guard: UserThrottlerGuard;
   let mockSupabaseService: SupabaseService;
-  let mockLogger: any;
+  let mockLogger: ReturnType<typeof createMockPinoLogger>;
   let mockSupabaseClient: ReturnType<
     typeof createMockSupabaseClient
   >['mockClient'];
@@ -28,15 +30,7 @@ describe('UserThrottlerGuard', () => {
       getServiceRoleClient: mock(() => mockSupabaseClient as any),
     } as any;
 
-    // Mock Pino logger
-    mockLogger = {
-      error: mock(() => {}),
-      warn: mock(() => {}),
-      info: mock(() => {}),
-      debug: mock(() => {}),
-      trace: mock(() => {}),
-      fatal: mock(() => {}),
-    };
+    mockLogger = createMockPinoLogger();
 
     // Mock ThrottlerGuard dependencies
     const mockThrottlerOptions = {} as any;
@@ -48,7 +42,7 @@ describe('UserThrottlerGuard', () => {
       mockThrottlerOptions,
       mockThrottlerStorage,
       mockReflector,
-      mockLogger,
+      mockLogger as unknown as PinoLogger,
       mockSupabaseService,
     );
   });

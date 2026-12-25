@@ -13,11 +13,12 @@ import { PAY_DAY_MAX } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
   createMockAuthenticatedUser,
+  createMockPinoLogger,
   createMockSupabaseClient,
   expectErrorThrown,
   MOCK_USER_ID,
   MockSupabaseClient,
-} from '../../test/test-mocks';
+} from '@/test/test-mocks';
 import { ENCRYPTION_PORT } from '@modules/encryption/domain/ports/encryption.port';
 import { SKIP_CLIENT_KEY } from '@common/decorators/skip-client-key.decorator';
 import { ALLOW_VAULT_BOOTSTRAP } from '@common/decorators/allow-vault-bootstrap.decorator';
@@ -51,15 +52,6 @@ describe('AuthGuard', () => {
       },
     };
 
-    const mockPinoLogger = {
-      error: () => {},
-      warn: () => {},
-      info: () => {},
-      debug: () => {},
-      trace: () => {},
-      fatal: () => {},
-    };
-
     const mockClsService = {
       get: () => false,
       set: () => {},
@@ -79,7 +71,7 @@ describe('AuthGuard', () => {
         },
         {
           provide: getLoggerToken(AuthGuard.name),
-          useValue: mockPinoLogger,
+          useValue: createMockPinoLogger(),
         },
         {
           provide: ClsService,
@@ -395,10 +387,7 @@ describe('AuthGuard', () => {
           },
           {
             provide: getLoggerToken(AuthGuard.name),
-            useValue: {
-              error: () => {},
-              debug: () => {},
-            },
+            useValue: createMockPinoLogger(),
           },
           {
             provide: ClsService,

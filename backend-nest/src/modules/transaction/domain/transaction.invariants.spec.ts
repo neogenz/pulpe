@@ -1,110 +1,126 @@
-import { describe, it, expect } from 'bun:test';
-import { TransactionInvariants } from './transaction.invariants';
-import { BusinessException } from '@common/exceptions/business.exception';
+import { describe, expect, it } from 'bun:test';
 import type { TransactionUpdate } from 'pulpe-shared';
+import { aTransaction } from '@/test/builders';
 import type { SpreadSourceTransaction } from './transaction.entity';
+import { TransactionInvariants } from './transaction.invariants';
 
-const spreadSourceTransaction = (
-  overrides: Partial<SpreadSourceTransaction> = {},
-): SpreadSourceTransaction => ({
-  id: 'txn-1',
-  budgetId: 'budget-1',
-  userId: 'user-1',
-  budgetLineId: null,
-  accountId: null,
-  assetId: null,
-  month: 3,
-  year: 2026,
-  name: 'Resto',
-  amount: 120,
-  kind: 'expense',
-  transactionDate: '2026-01-05T00:00:00Z',
-  sourceSavingsGoalId: null,
-  sourceSavingsGoalName: null,
-  checkedAt: null,
-  createdAt: '2026-01-01T00:00:00Z',
-  updatedAt: '2026-01-01T00:00:00Z',
-  ...overrides,
-});
+const refusal = (code: string, details: object) =>
+  expect.objectContaining({ code, details });
 
 describe('TransactionInvariants', () => {
   describe('validateAmountAndName', () => {
+    const tooLow = refusal('ERR_TRANSACTION_VALIDATION_FAILED', {
+      reason: 'Amount must be greater than 0',
+    });
+    const noName = refusal('ERR_REQUIRED_DATA_MISSING', { fields: ['name'] });
+
     it.each([
-      ['an amount rounded to zero', { amount: 0 }],
-      ['a negative amount', { amount: -10 }],
-      ['an amount over the maximum', { amount: 1_000_001 }],
-      ['a name of spaces, trimmed to an empty string', { name: '' }],
-      ['a name of spaces', { name: '   ' }],
-    ])('refuses %s', (_label, write) => {
+      ['an amount rounded to zero', { amount: 0 }, tooLow],
+      ['a negative amount', { amount: -10 }, tooLow],
+      [
+        'an amount over the maximum',
+        { amount: 1_000_001 },
+        refusal('ERR_TRANSACTION_VALIDATION_FAILED', {
+          reason: 'Amount cannot exceed 1000000',
+        }),
+      ],
+      ['a name trimmed to an empty string', { name: '' }, noName],
+      ['a name of spaces', { name: '   ' }, noName],
+    ])('refuses %s', (_, write, expected) => {
       expect(() => TransactionInvariants.validateAmountAndName(write)).toThrow(
-        BusinessException,
+        expected,
       );
     });
 
     it.each([
       ['a full write', { name: 'Restaurant', amount: 50 }],
+      ['the maximum', { amount: 1_000_000 }],
       ['a patch that names neither', {}],
-    ])('accepts %s', (_label, write) => {
-      expect(() =>
-        TransactionInvariants.validateAmountAndName(write),
-      ).not.toThrow();
+    ])('accepts %s', (_, write) => {
+      TransactionInvariants.validateAmountAndName(write);
     });
   });
 
   describe('validateSpreadFromTransactionSource', () => {
-    it('rejects a zero-amount transaction (clean 400, not a 500 from splitTotalPreserving)', () => {
-      expect(() =>
-        TransactionInvariants.validateSpreadFromTransactionSource(
-          spreadSourceTransaction({ amount: 0 }),
-        ),
-      ).toThrow(BusinessException);
+    const validate = (overrides: Partial<SpreadSourceTransaction>) =>
+      TransactionInvariants.validateSpreadFromTransactionSource({
+        ...aTransaction(),
+        userId: 'user-1',
+        month: 3,
+        year: 2026,
+        ...overrides,
+      });
+
+    it.each<[string, Partial<SpreadSourceTransaction>, string]>([
+      [
+        'a movement of a forecast',
+        { budgetLineId: 'line-1' },
+        'this transaction is allocated to an envelope; smooth the envelope line instead',
+      ],
+      [
+        'an income',
+        { kind: 'income' },
+        'income transactions cannot be smoothed',
+      ],
+      [
+        // The split throws a raw error on it, which would answer a 500.
+        'an amount of zero',
+        { amount: 0 },
+        'only a transaction with a positive amount can be smoothed',
+      ],
+    ])('refuses %s', (_, overrides, reason) => {
+      expect(() => validate(overrides)).toThrow(
+        refusal('ERR_TRANSACTION_NOT_SPREADABLE', { reason }),
+      );
     });
 
-    it('rejects an allocated transaction', () => {
-      expect(() =>
-        TransactionInvariants.validateSpreadFromTransactionSource(
-          spreadSourceTransaction({ budgetLineId: 'line-1' }),
-        ),
-      ).toThrow(BusinessException);
-    });
-
-    it('accepts a positive free expense transaction', () => {
-      expect(() =>
-        TransactionInvariants.validateSpreadFromTransactionSource(
-          spreadSourceTransaction(),
-        ),
-      ).not.toThrow();
+    it('accepts a free expense', () => {
+      validate({ kind: 'expense', amount: 120 });
     });
   });
 
   describe('validateWithdrawalUpdate', () => {
-    it('rejects turning a goal-sourced income into an expense', () => {
-      const dto = { kind: 'expense' } as TransactionUpdate;
+    const keepsItsKind =
+      'a savings-goal-sourced income cannot change kind, only a new transaction can';
 
-      expect(() => TransactionInvariants.validateWithdrawalUpdate(dto)).toThrow(
-        BusinessException,
+    it.each<[string, TransactionUpdate, string]>([
+      ['a change to an expense', { kind: 'expense' }, keepsItsKind],
+      // A saving would count the contribution twice.
+      ['a change to a saving', { kind: 'saving' }, keepsItsKind],
+      [
+        'a counterpart account',
+        { assetId: 'asset-1' },
+        'a savings-goal withdrawal cannot carry a counterpart account',
+      ],
+    ])('refuses %s', (_, patch, reason) => {
+      expect(() =>
+        TransactionInvariants.validateWithdrawalUpdate(patch),
+      ).toThrow(
+        refusal('ERR_SAVINGS_GOAL_WITHDRAWAL_TRANSACTION_INVALID', { reason }),
       );
     });
 
-    it('rejects turning it into a saving — that would double the contributions', () => {
-      const dto = { kind: 'saving' } as TransactionUpdate;
-
-      expect(() => TransactionInvariants.validateWithdrawalUpdate(dto)).toThrow(
-        BusinessException,
-      );
-    });
-
-    it('accepts editing name, amount, date and tags', () => {
-      const dto = {
+    it('accepts a new name, amount, date and tags', () => {
+      TransactionInvariants.validateWithdrawalUpdate({
         name: 'Apport cuisine',
         amount: 3500,
         transactionDate: '2026-08-01T10:00:00Z',
         tagIds: [],
-      } as TransactionUpdate;
-
-      expect(() =>
-        TransactionInvariants.validateWithdrawalUpdate(dto),
-      ).not.toThrow();
+      });
     });
+  });
+
+  it('validateKindMatchesLine keeps the kind of the forecast', () => {
+    TransactionInvariants.validateKindMatchesLine('expense', 'expense');
+
+    expect(() =>
+      TransactionInvariants.validateKindMatchesLine('expense', 'income'),
+    ).toThrow(
+      refusal('ERR_TRANSACTION_VALIDATION_FAILED', {
+        reason:
+          'Transaction kind must match budget line kind (expected: expense, got: income)',
+        lineKind: 'expense',
+      }),
+    );
   });
 });

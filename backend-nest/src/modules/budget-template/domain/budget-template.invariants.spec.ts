@@ -1,71 +1,48 @@
-import { describe, it, expect } from 'bun:test';
+import { describe, expect, it } from 'bun:test';
 import { BudgetTemplateInvariants } from './budget-template.invariants';
-import { BusinessException } from '@common/exceptions/business.exception';
+
+const refusal = (code: string, details: object) =>
+  expect.objectContaining({ code, details });
 
 describe('BudgetTemplateInvariants', () => {
-  describe('validateTemplateLimit', () => {
-    it('should throw when count equals the limit (5)', () => {
-      expect(() => BudgetTemplateInvariants.validateTemplateLimit(5)).toThrow(
-        BusinessException,
-      );
-    });
+  it('validateTemplateLimit allows five templates', () => {
+    BudgetTemplateInvariants.validateTemplateLimit(4);
 
-    it('should throw when count exceeds the limit', () => {
-      expect(() => BudgetTemplateInvariants.validateTemplateLimit(6)).toThrow(
-        BusinessException,
-      );
-    });
-
-    it('should not throw when count is below the limit', () => {
-      expect(() =>
-        BudgetTemplateInvariants.validateTemplateLimit(4),
-      ).not.toThrow();
-    });
-
-    it('should not throw when count is zero', () => {
-      expect(() =>
-        BudgetTemplateInvariants.validateTemplateLimit(0),
-      ).not.toThrow();
-    });
+    expect(() => BudgetTemplateInvariants.validateTemplateLimit(5)).toThrow(
+      refusal('ERR_TEMPLATE_LIMIT_EXCEEDED', { limit: 5 }),
+    );
   });
 
-  describe('validateLine', () => {
-    it.each([
-      ['a converted amount rounded to 0', { name: 'Loyer', amount: 0 }],
-      ['a name of spaces, trimmed to an empty string', { name: '', amount: 1 }],
-    ])('refuses %s', (_label, line) => {
-      expect(() => BudgetTemplateInvariants.validateLine(line)).toThrow(
-        BusinessException,
-      );
-    });
+  it('validateLine refuses an amount of zero, a negative one and an empty name', () => {
+    BudgetTemplateInvariants.validateLine({});
 
-    it('accepts a patch that names neither', () => {
-      expect(() => BudgetTemplateInvariants.validateLine({})).not.toThrow();
-    });
+    for (const amount of [0, -1])
+      expect(() =>
+        BudgetTemplateInvariants.validateLine({ name: 'Loyer', amount }),
+      ).toThrow(
+        refusal('ERR_VALIDATION_FAILED', {
+          reason: 'Amount must be greater than 0',
+        }),
+      );
+    expect(() =>
+      BudgetTemplateInvariants.validateLine({ name: '', amount: 1 }),
+    ).toThrow(refusal('ERR_REQUIRED_DATA_MISSING', { fields: ['name'] }));
   });
 
-  describe('validateTemplateNotUsed', () => {
-    it('should throw when template is used in at least one budget', () => {
-      expect(() =>
-        BudgetTemplateInvariants.validateTemplateNotUsed('template-1', [
-          { month: 10, year: 2026 },
-        ]),
-      ).toThrow(BusinessException);
-    });
+  it('validateTemplateNotUsed names every month built from the template', () => {
+    BudgetTemplateInvariants.validateTemplateNotUsed('template-1', []);
 
-    it('should name every month built from the template in the message', () => {
-      expect(() =>
-        BudgetTemplateInvariants.validateTemplateNotUsed('template-1', [
-          { month: 10, year: 2026 },
-          { month: 11, year: 2026 },
-        ]),
-      ).toThrow('Used by: 10/2026, 11/2026');
-    });
-
-    it('should not throw when template is not used in any budget', () => {
-      expect(() =>
-        BudgetTemplateInvariants.validateTemplateNotUsed('template-1', []),
-      ).not.toThrow();
-    });
+    const validate = () =>
+      BudgetTemplateInvariants.validateTemplateNotUsed('template-1', [
+        { month: 10, year: 2026 },
+        { month: 11, year: 2026 },
+      ]);
+    expect(validate).toThrow('Used by: 10/2026, 11/2026');
+    expect(validate).toThrow(
+      refusal('ERR_TEMPLATE_IN_USE', {
+        id: 'template-1',
+        months: '10/2026, 11/2026',
+      }),
+    );
   });
 });
