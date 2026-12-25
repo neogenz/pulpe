@@ -1,6 +1,5 @@
 import { describe, expect, it, setSystemTime, mock } from 'bun:test';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { POSTGREST_PAGE_SIZE } from '@common/utils/postgrest-pagination';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import type { AssetRow } from '../../domain/asset.entity';
@@ -75,7 +74,7 @@ describe('SupabaseAssetRepository', () => {
       await expect(
         repo.insertSnapshots([{ assetId: 'gone', value: 1 }]),
       ).rejects.toMatchObject({
-        code: ERROR_DEFINITIONS.ASSET_NOT_FOUND.code,
+        code: 'ERR_ASSET_NOT_FOUND',
       });
     });
   });
@@ -333,7 +332,7 @@ describe('SupabaseAssetRepository', () => {
       });
 
       await expect(repo.findMovementsSince(SINCE)).rejects.toMatchObject({
-        code: ERROR_DEFINITIONS.ASSET_FETCH_FAILED.code,
+        code: 'ERR_ASSET_FETCH_FAILED',
       });
     });
   });
@@ -388,7 +387,7 @@ describe('SupabaseAssetRepository', () => {
       });
 
       await expect(repo.findMovementBudgets('cc')).rejects.toMatchObject({
-        code: ERROR_DEFINITIONS.ASSET_FETCH_FAILED.code,
+        code: 'ERR_ASSET_FETCH_FAILED',
       });
     });
   });
@@ -574,7 +573,7 @@ describe('SupabaseAssetRepository', () => {
       await expect(
         repo.findMonthMovements('cc', 11, 2026),
       ).rejects.toMatchObject({
-        code: ERROR_DEFINITIONS.ASSET_FETCH_FAILED.code,
+        code: 'ERR_ASSET_FETCH_FAILED',
       });
     });
   });
@@ -631,7 +630,7 @@ describe('SupabaseAssetRepository', () => {
       });
 
       await expect(repo.findSnapshots('a')).rejects.toMatchObject({
-        code: ERROR_DEFINITIONS.ASSET_FETCH_FAILED.code,
+        code: 'ERR_ASSET_FETCH_FAILED',
       });
     });
   });
@@ -727,7 +726,7 @@ describe('SupabaseAssetRepository', () => {
       });
 
       await expect(repo.insertAsset(input)).rejects.toMatchObject({
-        code: ERROR_DEFINITIONS.ASSET_CATEGORY_NOT_FOUND.code,
+        code: 'ERR_ASSET_CATEGORY_NOT_FOUND',
       });
     });
 
@@ -739,7 +738,7 @@ describe('SupabaseAssetRepository', () => {
       });
 
       await expect(repo.insertAsset(input)).rejects.toMatchObject({
-        code: ERROR_DEFINITIONS.ASSET_CREATE_FAILED.code,
+        code: 'ERR_ASSET_CREATE_FAILED',
       });
     });
   });
@@ -773,7 +772,7 @@ describe('SupabaseAssetRepository', () => {
       });
 
       await expect(repo.findBudgetId(11, 2026)).rejects.toMatchObject({
-        code: ERROR_DEFINITIONS.ASSET_FETCH_FAILED.code,
+        code: 'ERR_ASSET_FETCH_FAILED',
       });
     });
   });
@@ -829,7 +828,7 @@ describe('SupabaseAssetRepository', () => {
       await expect(
         repo.update('other', { inPulpe: true }),
       ).rejects.toMatchObject({
-        code: ERROR_DEFINITIONS.ASSET_NOT_FOUND.code,
+        code: 'ERR_ASSET_NOT_FOUND',
       });
     });
 
@@ -870,7 +869,7 @@ describe('SupabaseAssetRepository', () => {
 
       await expect(result).rejects.toBeInstanceOf(BusinessException);
       await expect(result).rejects.toMatchObject({
-        code: ERROR_DEFINITIONS.ASSET_NOT_FOUND.code,
+        code: 'ERR_ASSET_NOT_FOUND',
       });
     });
 
@@ -880,7 +879,7 @@ describe('SupabaseAssetRepository', () => {
       });
 
       await expect(repo.insertCategory('Comptes')).rejects.toMatchObject({
-        code: ERROR_DEFINITIONS.ASSET_CATEGORY_DUPLICATE.code,
+        code: 'ERR_ASSET_CATEGORY_DUPLICATE',
       });
     });
 
@@ -890,7 +889,7 @@ describe('SupabaseAssetRepository', () => {
       });
 
       await expect(repo.deleteCategory('cat-1')).rejects.toMatchObject({
-        code: ERROR_DEFINITIONS.ASSET_CATEGORY_NOT_EMPTY.code,
+        code: 'ERR_ASSET_CATEGORY_NOT_EMPTY',
       });
     });
 
@@ -900,7 +899,7 @@ describe('SupabaseAssetRepository', () => {
       });
 
       await expect(repo.deleteCategory('other')).rejects.toMatchObject({
-        code: ERROR_DEFINITIONS.ASSET_CATEGORY_NOT_FOUND.code,
+        code: 'ERR_ASSET_CATEGORY_NOT_FOUND',
       });
     });
   });
@@ -1024,9 +1023,9 @@ describe('SupabaseAssetRepository', () => {
 
       await expect(
         repo.updateTransfer('other', { amount: 1 }),
-      ).rejects.toMatchObject({ code: ERROR_DEFINITIONS.ASSET_NOT_FOUND.code });
+      ).rejects.toMatchObject({ code: 'ERR_ASSET_NOT_FOUND' });
       await expect(repo.deleteTransfer('other')).rejects.toMatchObject({
-        code: ERROR_DEFINITIONS.ASSET_NOT_FOUND.code,
+        code: 'ERR_ASSET_NOT_FOUND',
       });
     });
   });
