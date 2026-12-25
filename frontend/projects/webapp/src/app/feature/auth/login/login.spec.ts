@@ -1,12 +1,11 @@
 import { LOCALE_ID, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { submit } from '@angular/forms/signals';
-import { By } from '@angular/platform-browser';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { AuthCredentialsService, AuthOAuthService } from '@core/auth';
-import { OAuthProviderButton } from '@app/pattern/oauth-provider';
+import { PostHogService } from '@core/analytics/posthog';
 import { Logger } from '@core/logging/logger';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
@@ -28,6 +27,10 @@ describe('Login', () => {
   let mockAuthCredentials: { signInWithEmail: ReturnType<typeof vi.fn> };
   let mockAuthOAuth: { signInWithOAuth: ReturnType<typeof vi.fn> };
   let mockLogger: { error: ReturnType<typeof vi.fn> };
+  let mockPostHog: Record<
+    'captureEvent' | 'setPendingSignupMethod',
+    ReturnType<typeof vi.fn>
+  >;
   let navigateSpy: ReturnType<typeof vi.fn>;
 
   async function setupComponent(
@@ -38,6 +41,7 @@ describe('Login', () => {
       signInWithOAuth: vi.fn().mockResolvedValue({ success: true }),
     };
     mockLogger = { error: vi.fn() };
+    mockPostHog = { captureEvent: vi.fn(), setPendingSignupMethod: vi.fn() };
 
     await TestBed.configureTestingModule({
       imports: [Login],
@@ -49,6 +53,7 @@ describe('Login', () => {
         { provide: AuthCredentialsService, useValue: mockAuthCredentials },
         { provide: AuthOAuthService, useValue: mockAuthOAuth },
         { provide: Logger, useValue: mockLogger },
+        { provide: PostHogService, useValue: mockPostHog },
         {
           provide: ActivatedRoute,
           useValue: createMockActivatedRoute(queryParams),
@@ -181,14 +186,13 @@ describe('Login', () => {
     it('should pass the pending consent URL through both provider buttons', async () => {
       const returnUrl = '/mcp-consent?authorization_id=abc';
       await setupComponent({ returnUrl });
-      fixture.detectChanges();
-      const buttons = fixture.debugElement.queryAll(
-        By.directive(OAuthProviderButton),
-      );
-      expect(buttons).toHaveLength(2);
+      await fixture.whenStable();
 
-      for (const button of buttons) {
-        await (button.componentInstance as OAuthProviderButton)['signIn']();
+      for (const provider of ['apple', 'google']) {
+        fixture.nativeElement
+          .querySelector(`[data-testid="${provider}-login-button"]`)
+          .click();
+        await fixture.whenStable();
       }
 
       expect(mockAuthOAuth.signInWithOAuth).toHaveBeenCalledWith(
@@ -199,6 +203,9 @@ describe('Login', () => {
         'google',
         returnUrl,
       );
+      // Signing in is not a signup: it must stay out of that funnel.
+      expect(mockPostHog.captureEvent).not.toHaveBeenCalled();
+      expect(mockPostHog.setPendingSignupMethod).not.toHaveBeenCalled();
     });
 
     async function signInWith(queryParams: Record<string, string>) {

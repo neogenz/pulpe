@@ -27,16 +27,12 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { ANALYTICS_EVENTS } from 'pulpe-shared';
 import * as z from 'zod';
 
-import {
-  AuthCredentialsService,
-  PASSWORD_MIN_LENGTH,
-  type OAuthProvider,
-} from '@core/auth';
+import { AuthCredentialsService, PASSWORD_MIN_LENGTH } from '@core/auth';
 import { PostHogService } from '@core/analytics/posthog';
 import { Logger } from '@core/logging/logger';
 import { ROUTES } from '@core/routing/routes-constants';
 import { touchedFieldErrors } from '@core/validators';
-import { OAuthProviderButton } from '@app/pattern/oauth-provider';
+import { OAuthButtons } from '@app/pattern/oauth-provider';
 import { EntryHeader } from '@ui/entry-header';
 import { ErrorAlert } from '@ui/error-alert';
 import { LoadingButton } from '@ui/loading-button';
@@ -46,6 +42,7 @@ import {
   PASSWORD_HAS_NUMBER,
   PasswordCriteria,
 } from '@ui/password-criteria';
+import { SecretField } from '@ui/secret-field';
 
 @Component({
   selector: 'pulpe-signup',
@@ -58,12 +55,13 @@ import {
     MatIconModule,
     MatDividerModule,
     RouterLink,
-    OAuthProviderButton,
+    OAuthButtons,
     EntryHeader,
     ErrorAlert,
     LoadingButton,
     OnboardingProgress,
     PasswordCriteria,
+    SecretField,
     TranslocoPipe,
   ],
   template: `
@@ -84,22 +82,13 @@ import {
         [subtitle]="'auth.signup.subtitle' | transloco"
       />
 
-      <div class="flex flex-col gap-3">
-        <pulpe-oauth-provider-button
-          [provider]="'apple'"
-          testId="apple-signup-button"
-          [disabled]="isBusy()"
-          (authError)="onOAuthError($event)"
-          (loadingChange)="onOAuthLoadingChange('apple', $event)"
-        />
-        <pulpe-oauth-provider-button
-          [provider]="'google'"
-          testId="google-signup-button"
-          [disabled]="isBusy()"
-          (authError)="onOAuthError($event)"
-          (loadingChange)="onOAuthLoadingChange('google', $event)"
-        />
-      </div>
+      <pulpe-oauth-buttons
+        testIdSuffix="signup-button"
+        [tracksSignup]="true"
+        [disabled]="isBusy()"
+        (authError)="errorMessage.set($event)"
+        (busyChange)="isOAuthLoading.set($event)"
+      />
 
       <div class="flex items-center gap-4 my-6">
         <mat-divider class="flex-1" />
@@ -130,38 +119,18 @@ import {
           }
         </mat-form-field>
 
-        <mat-form-field appearance="outline" class="w-full">
-          <mat-label>{{ 'form.passwordLabel' | transloco }}</mat-label>
-          <input
-            matInput
-            [type]="isPasswordHidden() ? 'password' : 'text'"
-            autocomplete="new-password"
-            [formField]="signupForm.password"
-            data-testid="password-input"
-            (input)="clearMessages()"
-            [placeholder]="'form.passwordPlaceholder' | transloco"
-          />
-          <mat-icon matPrefix>lock</mat-icon>
-          <button
-            type="button"
-            matIconButton
-            matSuffix
-            (click)="togglePasswordVisibility()"
-            [attr.aria-label]="'form.showPassword' | transloco"
-            [attr.aria-pressed]="!isPasswordHidden()"
-          >
-            <mat-icon>{{
-              isPasswordHidden() ? 'visibility_off' : 'visibility'
-            }}</mat-icon>
-          </button>
-          <!-- Seule l'erreur required a un message ici : minlength/hasNumber/
-               hasLetter sont portées par la checklist pulpe-password-criteria
-               ci-dessous. Le gate sur required évite un mat-error vide (région
-               live annoncée sans contenu) pour ces erreurs-là. -->
-          @if (passwordErrors().required) {
-            <mat-error>{{ 'form.passwordRequired' | transloco }}</mat-error>
-          }
-        </mat-form-field>
+        <!-- Seule l'erreur required a un message ici : minlength/hasNumber/hasLetter
+             sont portées par la checklist pulpe-password-criteria ci-dessous. -->
+        <pulpe-secret-field
+          [field]="signupForm.password"
+          [label]="'form.passwordLabel' | transloco"
+          [placeholder]="'form.passwordPlaceholder' | transloco"
+          [toggleLabel]="'form.showPassword' | transloco"
+          [errors]="{ required: 'form.passwordRequired' | transloco }"
+          (input)="clearMessages()"
+          autocomplete="new-password"
+          testId="password-input"
+        />
 
         <pulpe-password-criteria
           [password]="signupForm.password().value()"
@@ -235,7 +204,6 @@ export default class Signup {
 
   protected readonly ROUTES = ROUTES;
 
-  protected readonly isPasswordHidden = signal(true);
   protected readonly isOAuthLoading = signal(false);
   protected readonly errorMessage = signal('');
   // Disables submit when EITHER email submit or an OAuth redirect is
@@ -285,40 +253,6 @@ export default class Signup {
     'required',
     'email',
   );
-  protected readonly passwordErrors = touchedFieldErrors(
-    () => this.signupForm.password,
-    'required',
-  );
-
-  // Same contract as the welcome page: stores the pending method so
-  // `capturePendingSignupCompleted` can emit signup_completed after the
-  // OAuth redirect — without it, an OAuth signup from /signup is invisible
-  // to the funnel.
-  protected onOAuthLoadingChange(
-    method: OAuthProvider,
-    isLoading: boolean,
-  ): void {
-    this.isOAuthLoading.set(isLoading);
-    if (isLoading) {
-      this.#postHogService.setPendingSignupMethod(method);
-      this.#postHogService.captureEvent(ANALYTICS_EVENTS.SIGNUP_STARTED, {
-        method,
-      });
-    }
-    // Pas de clear sur `false` : le succès OAuth émet loadingChange(false)
-    // avant que le redirect n'emporte la page — effacer ici tue le
-    // signup_completed lu au retour. La clé est consommée à la lecture
-    // (capturePendingSignupCompleted) ; l'échec avéré passe par onOAuthError.
-  }
-
-  protected onOAuthError(message: string): void {
-    this.errorMessage.set(message);
-    this.#postHogService.clearPendingSignupMethod();
-  }
-
-  protected togglePasswordVisibility(): void {
-    this.isPasswordHidden.set(!this.isPasswordHidden());
-  }
 
   protected clearMessages(): void {
     this.errorMessage.set('');

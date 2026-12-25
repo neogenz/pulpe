@@ -4,7 +4,12 @@ import { submit } from '@angular/forms/signals';
 import { provideRouter, Router } from '@angular/router';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-import { AuthCredentialsService, PASSWORD_MIN_LENGTH } from '@core/auth';
+import { ANALYTICS_EVENTS } from 'pulpe-shared';
+import {
+  AuthCredentialsService,
+  AuthOAuthService,
+  PASSWORD_MIN_LENGTH,
+} from '@core/auth';
 import { PostHogService } from '@core/analytics/posthog';
 import { Logger } from '@core/logging/logger';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
@@ -23,9 +28,11 @@ describe('Signup', () => {
   let mockPostHogService: {
     captureEvent: ReturnType<typeof vi.fn>;
     enableTracking: ReturnType<typeof vi.fn>;
+    setPendingSignupMethod: ReturnType<typeof vi.fn>;
     clearPendingSignupMethod: ReturnType<typeof vi.fn>;
   };
   let navigateSpy: ReturnType<typeof vi.fn>;
+  const authOAuth = { signInWithOAuth: vi.fn() };
 
   beforeEach(async () => {
     mockAuthCredentials = {
@@ -41,6 +48,7 @@ describe('Signup', () => {
     mockPostHogService = {
       captureEvent: vi.fn(),
       enableTracking: vi.fn(),
+      setPendingSignupMethod: vi.fn(),
       clearPendingSignupMethod: vi.fn(),
     };
 
@@ -51,6 +59,7 @@ describe('Signup', () => {
         provideRouter([]),
         ...provideTranslocoForTest(),
         { provide: AuthCredentialsService, useValue: mockAuthCredentials },
+        { provide: AuthOAuthService, useValue: authOAuth },
         { provide: Logger, useValue: mockLogger },
         { provide: PostHogService, useValue: mockPostHogService },
       ],
@@ -73,11 +82,6 @@ describe('Signup', () => {
   describe('Component Structure', () => {
     it('should create successfully', () => {
       expect(component).toBeTruthy();
-    });
-
-    it('should have signal properties defined', () => {
-      expect(component['isPasswordHidden']).toBeDefined();
-      expect(component['errorMessage']).toBeDefined();
     });
 
     it('should disclose the three onboarding stages with account active', () => {
@@ -106,10 +110,6 @@ describe('Signup', () => {
   });
 
   describe('Default Values', () => {
-    it('should have isPasswordHidden true by default', () => {
-      expect(component['isPasswordHidden']()).toBe(true);
-    });
-
     it('should have isSubmitting false by default', () => {
       expect(component['signupForm']().submitting()).toBe(false);
     });
@@ -152,20 +152,6 @@ describe('Signup', () => {
     });
   });
 
-  describe('togglePasswordVisibility', () => {
-    it('should toggle isPasswordHidden from true to false', () => {
-      expect(component['isPasswordHidden']()).toBe(true);
-      component['togglePasswordVisibility']();
-      expect(component['isPasswordHidden']()).toBe(false);
-    });
-
-    it('should toggle isPasswordHidden from false to true', () => {
-      component['isPasswordHidden'].set(false);
-      component['togglePasswordVisibility']();
-      expect(component['isPasswordHidden']()).toBe(true);
-    });
-  });
-
   describe('clearMessages', () => {
     it('should reset errorMessage to empty string', () => {
       component['errorMessage'].set('Some error');
@@ -183,8 +169,15 @@ describe('Signup', () => {
     it('should show the error of each field when invalid', async () => {
       await submit(component['signupForm']);
 
-      expect(component['emailErrors']().required).toBe(true);
-      expect(component['passwordErrors']().required).toBe(true);
+      await fixture.whenStable();
+
+      const errors = [
+        ...fixture.nativeElement.querySelectorAll('mat-error'),
+      ].map((error: Element) => error.textContent?.trim());
+      expect(errors).toEqual([
+        'Ton email est nécessaire pour continuer',
+        'Ton mot de passe est nécessaire',
+      ]);
     });
 
     it('should set error message when form is invalid', async () => {
@@ -353,6 +346,25 @@ describe('Signup', () => {
   });
 
   describe('signUp - PostHog tracking', () => {
+    it('counts a signup started with a provider, and shows its refusal', async () => {
+      authOAuth.signInWithOAuth.mockResolvedValue({
+        success: false,
+        error: 'provider indisponible',
+      });
+      await fixture.whenStable();
+
+      fixture.nativeElement
+        .querySelector('[data-testid="google-signup-button"]')
+        .click();
+      await fixture.whenStable();
+
+      expect(mockPostHogService.captureEvent).toHaveBeenCalledWith(
+        ANALYTICS_EVENTS.SIGNUP_STARTED,
+        { method: 'google' },
+      );
+      expect(component['errorMessage']()).toBe('provider indisponible');
+    });
+
     beforeEach(() => {
       fillValidForm();
     });

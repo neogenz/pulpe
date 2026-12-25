@@ -1,10 +1,8 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { form, FormField, FormRoot } from '@angular/forms/signals';
+import { form, FormRoot } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { MatRadioModule } from '@angular/material/radio';
 import { SpinnerComponent } from 'ngx-unicode-spinners';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
@@ -16,6 +14,7 @@ import { ROUTES } from '@core/routing/routes-constants';
 import { EntryHeader } from '@ui/entry-header';
 import { ErrorAlert } from '@ui/error-alert';
 import { BaseLoading } from '@ui/loading';
+import { SecretField } from '@ui/secret-field';
 import { McpConsentStore } from './mcp-consent-store';
 
 /**
@@ -27,18 +26,16 @@ import { McpConsentStore } from './mcp-consent-store';
 @Component({
   selector: 'pulpe-mcp-consent',
   imports: [
-    FormField,
     FormRoot,
     MatButtonModule,
-    MatFormFieldModule,
     MatIconModule,
-    MatInputModule,
     MatRadioModule,
     SpinnerComponent,
     BaseLoading,
     RouterLink,
     EntryHeader,
     ErrorAlert,
+    SecretField,
     TranslocoPipe,
   ],
   providers: [McpConsentStore],
@@ -130,26 +127,16 @@ import { McpConsentStore } from './mcp-consent-store';
             </ul>
           </section>
 
-          <mat-form-field
-            appearance="outline"
+          <pulpe-secret-field
+            [field]="form.vaultCode"
+            [label]="'auth.mcpConsent.pinLabel' | transloco"
+            [hint]="'auth.mcpConsent.pinHint' | transloco: { client }"
+            (input)="errorMessage.set('')"
+            autocomplete="off"
             subscriptSizing="dynamic"
-            class="w-full"
-          >
-            <mat-label>{{ 'auth.mcpConsent.pinLabel' | transloco }}</mat-label>
-            <input
-              matInput
-              type="password"
-              inputmode="numeric"
-              autocomplete="off"
-              [formField]="form.vaultCode"
-              data-testid="mcp-consent-pin"
-              (input)="errorMessage.set('')"
-            />
-            <mat-icon matPrefix>lock</mat-icon>
-            <mat-hint>{{
-              'auth.mcpConsent.pinHint' | transloco: { client }
-            }}</mat-hint>
-          </mat-form-field>
+            testId="mcp-consent-pin"
+            numeric
+          />
 
           <pulpe-error-alert [message]="errorMessage()" />
 

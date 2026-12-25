@@ -168,7 +168,6 @@
       "privacyAcknowledgement": "and confirm you have read the"
     },
     "forgotPassword": {
-      "title": "Forgotten password",
       "subtitle": "It happens. Type your email and we'll send a link straight away.",
       "submit": "Send the link",
       "submitting": "Sending...",
@@ -178,7 +177,6 @@
       "errorDefault": "Sending failed — try again in a moment"
     },
     "resetPassword": {
-      "title": "Reset the password",
       "subtitle": "Type your new password",
       "submit": "Reset the password",
       "submitting": "Resetting...",
@@ -470,7 +468,6 @@
       "hidePin": "Hide the PIN",
       "oldPinRequired": "Your PIN is required",
       "newPinRequired": "Your new PIN is required",
-      "next": "Next",
       "incorrectPin": "Wrong PIN",
       "incorrectOldPin": "Current PIN is wrong",
       "samePin": "The new PIN has to be different from the old one",

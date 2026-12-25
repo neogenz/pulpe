@@ -1,16 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import {
-  form,
-  FormField,
-  FormRoot,
-  maxLength,
-  required,
-} from '@angular/forms/signals';
+import { form, FormRoot, maxLength, required } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { LoadingButton } from '@ui/loading-button/loading-button';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
@@ -21,29 +12,27 @@ import { isApiError } from '@core/api/api-error';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { VAULT_CODE_LENGTH, vaultCodeRules } from '@core/auth';
 import {
-  DERIVE_CLIENT_KEY,
-  EncryptionApi,
   ClientKeyService,
+  EncryptionApi,
+  VaultCodeService,
 } from '@core/encryption';
 import { Logger } from '@core/logging/logger';
 import { STORAGE_KEYS } from '@core/storage/storage-keys';
 import { StorageService } from '@core/storage/storage.service';
 import { ErrorAlert } from '@ui/error-alert';
-import { fieldsMatch, touchedFieldErrors } from '@core/validators';
+import { SecretField } from '@ui/secret-field';
+import { fieldsMatch } from '@core/validators';
 
 @Component({
   selector: 'pulpe-change-pin-dialog',
   imports: [
-    FormField,
     FormRoot,
     MatButtonModule,
     MatDialogModule,
-    MatFormFieldModule,
-    MatIconModule,
-    MatInputModule,
     LoadingButton,
     TranslocoPipe,
     ErrorAlert,
+    SecretField,
   ],
   template: `
     <h2 mat-dialog-title class="pb-2!">
@@ -57,15 +46,9 @@ import { fieldsMatch, touchedFieldErrors } from '@core/validators';
     <mat-dialog-content>
       <p class="text-body-medium text-on-surface-variant mb-4">
         @if (step() === 1) {
-          {{
-            'settings.changePin.descriptionStep1'
-              | transloco: { length: VAULT_CODE_LENGTH }
-          }}
+          {{ 'settings.changePin.descriptionStep1' | transloco: pinLength }}
         } @else {
-          {{
-            'settings.changePin.descriptionStep2'
-              | transloco: { length: VAULT_CODE_LENGTH }
-          }}
+          {{ 'settings.changePin.descriptionStep2' | transloco: pinLength }}
         }
       </p>
 
@@ -76,53 +59,26 @@ import { fieldsMatch, touchedFieldErrors } from '@core/validators';
 
       @if (step() === 1) {
         <form id="change-old-pin-form" [formRoot]="oldPinForm">
-          <mat-form-field
-            appearance="outline"
-            class="w-full"
+          <pulpe-secret-field
+            [field]="oldPinForm.oldPin"
+            [label]="'settings.changePin.oldPinLabel' | transloco"
+            [toggleLabel]="
+              (isOldPinHidden()
+                ? 'settings.changePin.showPin'
+                : 'settings.changePin.hidePin'
+              ) | transloco
+            "
+            [(masked)]="isOldPinHidden"
+            [errors]="{
+              required: 'settings.changePin.oldPinRequired' | transloco,
+              minLength: 'settings.pinCodeLength' | transloco: pinLength,
+              maxLength: 'settings.pinCodeLength' | transloco: pinLength,
+              pattern: 'settings.pinCodeDigitsOnly' | transloco,
+            }"
             subscriptSizing="dynamic"
-          >
-            <mat-label>{{
-              'settings.changePin.oldPinLabel' | transloco
-            }}</mat-label>
-            <input
-              matInput
-              [type]="isOldPinHidden() ? 'password' : 'text'"
-              inputmode="numeric"
-              [formField]="oldPinForm.oldPin"
-              data-testid="change-pin-old-pin-input"
-            />
-            <mat-icon matPrefix>lock</mat-icon>
-            <button
-              type="button"
-              matIconButton
-              matSuffix
-              (click)="isOldPinHidden.set(!isOldPinHidden())"
-              [attr.aria-label]="
-                isOldPinHidden()
-                  ? ('settings.changePin.showPin' | transloco)
-                  : ('settings.changePin.hidePin' | transloco)
-              "
-              [attr.aria-pressed]="!isOldPinHidden()"
-            >
-              <mat-icon>{{
-                isOldPinHidden() ? 'visibility_off' : 'visibility'
-              }}</mat-icon>
-            </button>
-            @if (oldPinErrors().required) {
-              <mat-error>{{
-                'settings.changePin.oldPinRequired' | transloco
-              }}</mat-error>
-            } @else if (oldPinErrors().minLength || oldPinErrors().maxLength) {
-              <mat-error>{{
-                'settings.pinCodeLength'
-                  | transloco: { length: VAULT_CODE_LENGTH }
-              }}</mat-error>
-            } @else if (oldPinErrors().pattern) {
-              <mat-error>{{
-                'settings.pinCodeDigitsOnly' | transloco
-              }}</mat-error>
-            }
-          </mat-form-field>
+            testId="change-pin-old-pin-input"
+            numeric
+          />
         </form>
       } @else {
         <form
@@ -130,79 +86,38 @@ import { fieldsMatch, touchedFieldErrors } from '@core/validators';
           class="space-y-4"
           [formRoot]="newPinForm"
         >
-          <mat-form-field
-            appearance="outline"
-            class="w-full"
+          <pulpe-secret-field
+            [field]="newPinForm.newPin"
+            [label]="'settings.changePin.newPinLabel' | transloco"
+            [toggleLabel]="
+              (isNewPinHidden()
+                ? 'settings.changePin.showPin'
+                : 'settings.changePin.hidePin'
+              ) | transloco
+            "
+            [(masked)]="isNewPinHidden"
+            [errors]="{
+              required: 'settings.changePin.newPinRequired' | transloco,
+              minLength: 'settings.pinCodeLength' | transloco: pinLength,
+              maxLength: 'settings.pinCodeLength' | transloco: pinLength,
+              pattern: 'settings.pinCodeDigitsOnly' | transloco,
+            }"
             subscriptSizing="dynamic"
-          >
-            <mat-label>{{
-              'settings.changePin.newPinLabel' | transloco
-            }}</mat-label>
-            <input
-              matInput
-              [type]="isNewPinHidden() ? 'password' : 'text'"
-              inputmode="numeric"
-              [formField]="newPinForm.newPin"
-              data-testid="change-pin-new-pin-input"
-            />
-            <mat-icon matPrefix>lock</mat-icon>
-            <button
-              type="button"
-              matIconButton
-              matSuffix
-              (click)="isNewPinHidden.set(!isNewPinHidden())"
-              [attr.aria-label]="
-                isNewPinHidden()
-                  ? ('settings.changePin.showPin' | transloco)
-                  : ('settings.changePin.hidePin' | transloco)
-              "
-              [attr.aria-pressed]="!isNewPinHidden()"
-            >
-              <mat-icon>{{
-                isNewPinHidden() ? 'visibility_off' : 'visibility'
-              }}</mat-icon>
-            </button>
-            @if (newPinErrors().required) {
-              <mat-error>{{
-                'settings.changePin.newPinRequired' | transloco
-              }}</mat-error>
-            } @else if (newPinErrors().minLength || newPinErrors().maxLength) {
-              <mat-error>{{
-                'settings.pinCodeLength'
-                  | transloco: { length: VAULT_CODE_LENGTH }
-              }}</mat-error>
-            } @else if (newPinErrors().pattern) {
-              <mat-error>{{
-                'settings.pinCodeDigitsOnly' | transloco
-              }}</mat-error>
-            }
-          </mat-form-field>
-          <mat-form-field
-            appearance="outline"
-            class="w-full"
+            testId="change-pin-new-pin-input"
+            numeric
+          />
+          <pulpe-secret-field
+            [field]="newPinForm.confirmPin"
+            [label]="'auth.vaultCode.confirmPinLabel' | transloco"
+            [masked]="isNewPinHidden()"
+            [errors]="{
+              required: 'auth.vaultCode.confirmPinRequired' | transloco,
+              pinsMismatch: 'auth.vaultCode.pinsMismatch' | transloco,
+            }"
             subscriptSizing="dynamic"
-          >
-            <mat-label>{{
-              'auth.vaultCode.confirmPinLabel' | transloco
-            }}</mat-label>
-            <input
-              matInput
-              [type]="isNewPinHidden() ? 'password' : 'text'"
-              inputmode="numeric"
-              [formField]="newPinForm.confirmPin"
-              data-testid="change-pin-confirm-pin-input"
-            />
-            <mat-icon matPrefix>lock</mat-icon>
-            @if (confirmPinErrors().required) {
-              <mat-error>{{
-                'auth.vaultCode.confirmPinRequired' | transloco
-              }}</mat-error>
-            } @else if (confirmPinErrors().pinsMismatch) {
-              <mat-error>{{
-                'auth.vaultCode.pinsMismatch' | transloco
-              }}</mat-error>
-            }
-          </mat-form-field>
+            testId="change-pin-confirm-pin-input"
+            numeric
+          />
         </form>
       }
     </mat-dialog-content>
@@ -225,7 +140,7 @@ import { fieldsMatch, touchedFieldErrors } from '@core/validators';
           [disabled]="!oldPinForm().valid()"
           [loadingText]="'common.loading' | transloco"
         >
-          {{ 'settings.changePin.next' | transloco }}
+          {{ 'common.next' | transloco }}
         </pulpe-loading-button>
       } @else {
         <pulpe-loading-button
@@ -250,7 +165,7 @@ export class ChangePinDialog {
   readonly #storage = inject(StorageService);
   readonly #transloco = inject(TranslocoService);
   readonly #errorLocalizer = inject(ApiErrorLocalizer);
-  readonly #deriveClientKey = inject(DERIVE_CLIENT_KEY);
+  readonly #vaultCode = inject(VaultCodeService);
 
   protected readonly step = signal<1 | 2>(1);
   protected readonly isSubmitting = computed(
@@ -260,23 +175,14 @@ export class ChangePinDialog {
   protected readonly isOldPinHidden = signal(true);
   protected readonly isNewPinHidden = signal(true);
 
-  #salt = '';
-  #kdfIterations = 0;
   #oldClientKey = '';
 
-  protected readonly VAULT_CODE_LENGTH = VAULT_CODE_LENGTH;
+  protected readonly pinLength = { length: VAULT_CODE_LENGTH };
 
   protected readonly oldPinForm = form(
     signal({ oldPin: '' }),
     (path) => vaultCodeRules(path.oldPin),
     { submission: { action: () => this.#verifyOldPin() } },
-  );
-  protected readonly oldPinErrors = touchedFieldErrors(
-    () => this.oldPinForm.oldPin,
-    'required',
-    'minLength',
-    'maxLength',
-    'pattern',
   );
 
   protected readonly newPinForm = form(
@@ -289,18 +195,6 @@ export class ChangePinDialog {
     },
     { submission: { action: () => this.#changePin() } },
   );
-  protected readonly newPinErrors = touchedFieldErrors(
-    () => this.newPinForm.newPin,
-    'required',
-    'minLength',
-    'maxLength',
-    'pattern',
-  );
-  protected readonly confirmPinErrors = touchedFieldErrors(
-    () => this.newPinForm.confirmPin,
-    'required',
-    'pinsMismatch',
-  );
 
   async #verifyOldPin(): Promise<void> {
     const { oldPin } = this.oldPinForm().value();
@@ -308,23 +202,10 @@ export class ChangePinDialog {
     this.errorMessage.set('');
 
     try {
-      const { salt, kdfIterations } = await firstValueFrom(
-        this.#encryptionApi.getSalt$(),
-      );
-      this.#salt = salt;
-      this.#kdfIterations = kdfIterations;
-      this.#oldClientKey = await this.#deriveClientKey(
-        oldPin,
-        salt,
-        kdfIterations,
-      );
-      await firstValueFrom(
-        this.#encryptionApi.validateKey$(this.#oldClientKey),
-      );
+      this.#oldClientKey = await this.#vaultCode.verify(oldPin);
       this.oldPinForm().reset({ oldPin: '' });
       this.step.set(2);
     } catch (error) {
-      this.#clearSensitiveState();
       const isExpected =
         isApiError(error) &&
         (error.code === API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED ||
@@ -344,7 +225,7 @@ export class ChangePinDialog {
   }
 
   async #changePin(): Promise<void> {
-    if (!this.#salt || !this.#kdfIterations || !this.#oldClientKey) {
+    if (!this.#oldClientKey) {
       this.errorMessage.set(
         this.#transloco.translate('settings.changePin.genericError'),
       );
@@ -363,11 +244,7 @@ export class ChangePinDialog {
     );
 
     try {
-      newClientKey = await this.#deriveClientKey(
-        newPin,
-        this.#salt,
-        this.#kdfIterations,
-      );
+      newClientKey = await this.#vaultCode.deriveKey(newPin);
 
       const response = await firstValueFrom(
         this.#encryptionApi.changePin$(this.#oldClientKey, newClientKey),
@@ -376,7 +253,7 @@ export class ChangePinDialog {
       this.#clientKeyService.setDirectKey(newClientKey, hasLocalKey);
 
       this.newPinForm().reset({ newPin: '', confirmPin: '' });
-      this.#clearSensitiveState();
+      this.#oldClientKey = '';
       this.#dialogRef.close({ recoveryKey: response.recoveryKey });
     } catch (error) {
       this.#handlePinChangeError(error, newClientKey, hasLocalKey);
@@ -397,7 +274,7 @@ export class ChangePinDialog {
       newClientKey
     ) {
       this.#clientKeyService.setDirectKey(newClientKey, hasLocalKey);
-      this.#clearSensitiveState();
+      this.#oldClientKey = '';
       this.#dialogRef.close({ recoveryKey: null });
       return;
     }
@@ -420,18 +297,12 @@ export class ChangePinDialog {
       status === 429;
     if (canRetryFromHere) return;
 
-    this.#clearSensitiveState();
+    this.#oldClientKey = '';
     this.step.set(1);
     if (code === API_ERROR_CODES.ENCRYPTION_KEY_CHECK_FAILED) {
       this.oldPinForm().reset({ oldPin: '' });
     } else {
       this.#logger.error('PIN change failed', error);
     }
-  }
-
-  #clearSensitiveState(): void {
-    this.#oldClientKey = '';
-    this.#salt = '';
-    this.#kdfIterations = 0;
   }
 }

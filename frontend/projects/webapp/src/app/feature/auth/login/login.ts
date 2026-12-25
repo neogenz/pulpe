@@ -30,13 +30,14 @@ import {
   SCHEDULED_DELETION_PARAMS,
   SIGNED_OUT_REASON_KEYS,
 } from '@core/auth';
-import { OAuthProviderButton } from '@app/pattern/oauth-provider';
+import { OAuthButtons } from '@app/pattern/oauth-provider';
 import { ROUTES } from '@core/routing/routes-constants';
 import { Logger } from '@core/logging/logger';
 import { touchedFieldErrors } from '@core/validators';
 import { EntryHeader } from '@ui/entry-header';
 import { ErrorAlert } from '@ui/error-alert';
 import { LoadingButton } from '@ui/loading-button';
+import { SecretField } from '@ui/secret-field';
 
 @Component({
   selector: 'pulpe-login',
@@ -50,10 +51,11 @@ import { LoadingButton } from '@ui/loading-button';
     MatIconModule,
     MatDividerModule,
     RouterLink,
-    OAuthProviderButton,
+    OAuthButtons,
     EntryHeader,
     ErrorAlert,
     LoadingButton,
+    SecretField,
     TranslocoPipe,
   ],
   template: `
@@ -73,24 +75,13 @@ import { LoadingButton } from '@ui/loading-button';
         [subtitle]="'auth.login.subtitle' | transloco"
       />
 
-      <div class="flex flex-col gap-3">
-        <pulpe-oauth-provider-button
-          [provider]="'apple'"
-          testId="apple-login-button"
-          [returnUrl]="destination()"
-          [disabled]="isBusy()"
-          (authError)="errorMessage.set($event)"
-          (loadingChange)="isOAuthLoading.set($event)"
-        />
-        <pulpe-oauth-provider-button
-          [provider]="'google'"
-          testId="google-login-button"
-          [returnUrl]="destination()"
-          [disabled]="isBusy()"
-          (authError)="errorMessage.set($event)"
-          (loadingChange)="isOAuthLoading.set($event)"
-        />
-      </div>
+      <pulpe-oauth-buttons
+        testIdSuffix="login-button"
+        [returnUrl]="destination()"
+        [disabled]="isBusy()"
+        (authError)="errorMessage.set($event)"
+        (busyChange)="isOAuthLoading.set($event)"
+      />
 
       <div class="flex items-center gap-4 my-6">
         <mat-divider class="flex-1" />
@@ -120,35 +111,18 @@ import { LoadingButton } from '@ui/loading-button';
           }
         </mat-form-field>
 
-        <mat-form-field appearance="outline" class="w-full">
-          <mat-label>{{ 'form.passwordLabel' | transloco }}</mat-label>
-          <input
-            matInput
-            [type]="isPasswordHidden() ? 'password' : 'text'"
-            [formField]="loginForm.password"
-            data-testid="password-input"
-            (input)="clearMessages()"
-            [placeholder]="'form.passwordPlaceholder' | transloco"
-          />
-          <mat-icon matPrefix>lock</mat-icon>
-          <button
-            type="button"
-            matIconButton
-            matSuffix
-            (click)="togglePasswordVisibility()"
-            [attr.aria-label]="'form.showPassword' | transloco"
-            [attr.aria-pressed]="!isPasswordHidden()"
-          >
-            <mat-icon>{{
-              isPasswordHidden() ? 'visibility_off' : 'visibility'
-            }}</mat-icon>
-          </button>
-          @if (passwordErrors().required) {
-            <mat-error>{{ 'form.passwordRequired' | transloco }}</mat-error>
-          } @else if (passwordErrors().minLength) {
-            <mat-error>{{ 'form.passwordMinLength' | transloco }}</mat-error>
-          }
-        </mat-form-field>
+        <pulpe-secret-field
+          [field]="loginForm.password"
+          [label]="'form.passwordLabel' | transloco"
+          [placeholder]="'form.passwordPlaceholder' | transloco"
+          [toggleLabel]="'form.showPassword' | transloco"
+          [errors]="{
+            required: 'form.passwordRequired' | transloco,
+            minLength: 'form.passwordMinLength' | transloco,
+          }"
+          (input)="clearMessages()"
+          testId="password-input"
+        />
 
         <div class="flex justify-end -mt-4">
           <a
@@ -196,7 +170,6 @@ export default class Login {
   readonly #transloco = inject(TranslocoService);
 
   protected readonly ROUTES = ROUTES;
-  protected readonly isPasswordHidden = signal(true);
   protected readonly isOAuthLoading = signal(false);
   protected readonly errorMessage = signal('');
   // Disables submit when EITHER email submit or Google OAuth is in
@@ -256,15 +229,6 @@ export default class Login {
     'required',
     'email',
   );
-  protected readonly passwordErrors = touchedFieldErrors(
-    () => this.loginForm.password,
-    'required',
-    'minLength',
-  );
-
-  protected togglePasswordVisibility(): void {
-    this.isPasswordHidden.set(!this.isPasswordHidden());
-  }
 
   protected clearMessages(): void {
     this.errorMessage.set('');

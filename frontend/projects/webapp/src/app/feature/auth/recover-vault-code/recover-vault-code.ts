@@ -12,7 +12,6 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Toasts } from '@core/toasts/toasts';
@@ -22,8 +21,8 @@ import { API_ERROR_CODES } from 'pulpe-shared';
 
 import {
   ClientKeyService,
-  DERIVE_CLIENT_KEY,
   EncryptionApi,
+  VaultCodeService,
 } from '@core/encryption';
 import { isApiError } from '@core/api/api-error';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
@@ -39,10 +38,12 @@ import {
 import { EntryHeader } from '@ui/entry-header';
 import { ErrorAlert } from '@ui/error-alert';
 import { LoadingButton } from '@ui/loading-button';
+import { SecretField } from '@ui/secret-field';
 import {
   RecoveryKeyDialog,
   type RecoveryKeyDialogData,
 } from '@ui/dialogs/recovery-key-dialog';
+import { RememberDeviceField } from '../components/remember-device-field';
 
 export const SUPPORT_URL = 'https://pulpe.app/support';
 
@@ -55,12 +56,13 @@ export const SUPPORT_URL = 'https://pulpe.app/support';
     MatInputModule,
     MatButtonModule,
     MatIconModule,
-    MatCheckboxModule,
     MatProgressSpinnerModule,
     RouterLink,
     EntryHeader,
     ErrorAlert,
     LoadingButton,
+    RememberDeviceField,
+    SecretField,
     TranslocoPipe,
   ],
   template: `
@@ -136,107 +138,42 @@ export const SUPPORT_URL = 'https://pulpe.app/support';
             }
           </mat-form-field>
 
-          <mat-form-field appearance="outline" class="w-full">
-            <mat-label>{{
-              'auth.recoverVaultCode.newPinLabel' | transloco
-            }}</mat-label>
-            <input
-              matInput
-              [type]="isVaultCodeHidden() ? 'password' : 'text'"
-              inputmode="numeric"
-              [formField]="form.newVaultCode"
-              data-testid="new-vault-code-input"
-              (input)="clearError()"
-              [placeholder]="
-                'auth.recoverVaultCode.newPinPlaceholder' | transloco
-              "
-            />
-            <mat-icon matPrefix>lock</mat-icon>
-            <button
-              type="button"
-              matIconButton
-              matSuffix
-              (click)="isVaultCodeHidden.set(!isVaultCodeHidden())"
-              [attr.aria-label]="'form.showPassword' | transloco"
-              [attr.aria-pressed]="!isVaultCodeHidden()"
-            >
-              <mat-icon>{{
-                isVaultCodeHidden() ? 'visibility_off' : 'visibility'
-              }}</mat-icon>
-            </button>
-            <mat-hint>{{ 'auth.vaultCode.pinHint' | transloco }}</mat-hint>
-            @if (newVaultCodeErrors().required) {
-              <mat-error>{{
-                'auth.recoverVaultCode.newPinRequired' | transloco
-              }}</mat-error>
-            } @else if (
-              newVaultCodeErrors().minLength || newVaultCodeErrors().maxLength
-            ) {
-              <mat-error>{{
-                'auth.vaultCode.pinLength' | transloco
-              }}</mat-error>
-            } @else if (newVaultCodeErrors().pattern) {
-              <mat-error>{{
-                'auth.vaultCode.pinPattern' | transloco
-              }}</mat-error>
-            }
-          </mat-form-field>
+          <pulpe-secret-field
+            [field]="form.newVaultCode"
+            [label]="'auth.recoverVaultCode.newPinLabel' | transloco"
+            [placeholder]="
+              'auth.recoverVaultCode.newPinPlaceholder' | transloco
+            "
+            [hint]="'auth.vaultCode.pinHint' | transloco"
+            [toggleLabel]="'form.showPassword' | transloco"
+            [errors]="{
+              required: 'auth.recoverVaultCode.newPinRequired' | transloco,
+              minLength: 'auth.vaultCode.pinLength' | transloco,
+              maxLength: 'auth.vaultCode.pinLength' | transloco,
+              pattern: 'auth.vaultCode.pinPattern' | transloco,
+            }"
+            (input)="clearError()"
+            testId="new-vault-code-input"
+            numeric
+          />
 
-          <mat-form-field appearance="outline" class="w-full">
-            <mat-label>{{
-              'auth.recoverVaultCode.confirmPinLabel' | transloco
-            }}</mat-label>
-            <input
-              matInput
-              [type]="isConfirmCodeHidden() ? 'password' : 'text'"
-              inputmode="numeric"
-              [formField]="form.confirmCode"
-              data-testid="confirm-vault-code-input"
-              (input)="clearError()"
-              [placeholder]="
-                'auth.recoverVaultCode.confirmPinPlaceholder' | transloco
-              "
-            />
-            <mat-icon matPrefix>lock</mat-icon>
-            <button
-              type="button"
-              matIconButton
-              matSuffix
-              (click)="isConfirmCodeHidden.set(!isConfirmCodeHidden())"
-              [attr.aria-label]="'form.showPassword' | transloco"
-              [attr.aria-pressed]="!isConfirmCodeHidden()"
-            >
-              <mat-icon>{{
-                isConfirmCodeHidden() ? 'visibility_off' : 'visibility'
-              }}</mat-icon>
-            </button>
-            @if (confirmCodeErrors().required) {
-              <mat-error>{{
-                'auth.recoverVaultCode.confirmPinRequired' | transloco
-              }}</mat-error>
-            } @else if (confirmCodeErrors().pinsMismatch) {
-              <mat-error>{{
-                'auth.recoverVaultCode.pinsMismatch' | transloco
-              }}</mat-error>
-            }
-          </mat-form-field>
+          <pulpe-secret-field
+            [field]="form.confirmCode"
+            [label]="'auth.recoverVaultCode.confirmPinLabel' | transloco"
+            [placeholder]="
+              'auth.recoverVaultCode.confirmPinPlaceholder' | transloco
+            "
+            [toggleLabel]="'form.showPassword' | transloco"
+            [errors]="{
+              required: 'auth.recoverVaultCode.confirmPinRequired' | transloco,
+              pinsMismatch: 'auth.recoverVaultCode.pinsMismatch' | transloco,
+            }"
+            (input)="clearError()"
+            testId="confirm-vault-code-input"
+            numeric
+          />
 
-          <div class="flex flex-col">
-            <mat-checkbox
-              [formField]="form.rememberDevice"
-              data-testid="remember-device-checkbox"
-            >
-              <span class="text-body-medium text-on-surface">
-                {{ 'auth.vaultCode.rememberDevice' | transloco }}
-              </span>
-            </mat-checkbox>
-            <p
-              class="pl-10 text-body-small text-on-surface-variant"
-              data-testid="remember-device-hint"
-            >
-              {{ 'auth.vaultCode.rememberDeviceHint' | transloco }}
-            </p>
-          </div>
+          <pulpe-remember-device-field [field]="form.rememberDevice" />
 
           <pulpe-error-alert [message]="errorMessage()" />
 
@@ -274,7 +211,7 @@ export const SUPPORT_URL = 'https://pulpe.app/support';
 export default class RecoverVaultCode {
   readonly #clientKeyService = inject(ClientKeyService);
   readonly #encryptionApi = inject(EncryptionApi);
-  readonly #deriveClientKey = inject(DERIVE_CLIENT_KEY);
+  readonly #vaultCode = inject(VaultCodeService);
   readonly #router = inject(Router);
   readonly #dialog = inject(MatDialog);
   readonly #toasts = inject(Toasts);
@@ -286,8 +223,6 @@ export default class RecoverVaultCode {
   protected readonly supportUrl = SUPPORT_URL;
   protected readonly isRedirecting = signal(false);
   protected readonly errorMessage = signal('');
-  protected readonly isVaultCodeHidden = signal(true);
-  protected readonly isConfirmCodeHidden = signal(true);
 
   protected readonly form = form(
     signal({
@@ -311,18 +246,6 @@ export default class RecoverVaultCode {
     'required',
     'pattern',
   );
-  protected readonly newVaultCodeErrors = touchedFieldErrors(
-    () => this.form.newVaultCode,
-    'required',
-    'minLength',
-    'maxLength',
-    'pattern',
-  );
-  protected readonly confirmCodeErrors = touchedFieldErrors(
-    () => this.form.confirmCode,
-    'required',
-    'pinsMismatch',
-  );
 
   protected onRecoveryKeyInput(event: Event): void {
     const input = event.target as HTMLInputElement;
@@ -345,15 +268,8 @@ export default class RecoverVaultCode {
     let newClientKeyHex: string | undefined;
 
     try {
-      // 1. Get current salt and derive new client key
-      const { salt, kdfIterations } = await firstValueFrom(
-        this.#encryptionApi.getSalt$(),
-      );
-      newClientKeyHex = await this.#deriveClientKey(
-        newVaultCode,
-        salt,
-        kdfIterations,
-      );
+      // 1. Derive the new client key
+      newClientKeyHex = await this.#vaultCode.deriveKey(newVaultCode);
 
       // 2. Recover encryption: unwrap DEK with recovery key, rekey with new client key.
       await firstValueFrom(

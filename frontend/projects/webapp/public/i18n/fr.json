@@ -168,7 +168,6 @@
       "privacyAcknowledgement": "et confirmes avoir pris connaissance de la"
     },
     "forgotPassword": {
-      "title": "Mot de passe oublié",
       "subtitle": "Ça arrive. Entre ton email, on te renvoie un lien tout de suite.",
       "submit": "Envoyer le lien",
       "submitting": "Envoi en cours...",
@@ -178,7 +177,6 @@
       "errorDefault": "L'envoi a échoué — réessaie dans quelques instants"
     },
     "resetPassword": {
-      "title": "Réinitialiser le mot de passe",
       "subtitle": "Entre ton nouveau mot de passe",
       "submit": "Réinitialiser le mot de passe",
       "submitting": "Réinitialisation...",
@@ -470,7 +468,6 @@
       "hidePin": "Masquer le code PIN",
       "oldPinRequired": "Ton code PIN est requis",
       "newPinRequired": "Ton nouveau code PIN est requis",
-      "next": "Suivant",
       "incorrectPin": "Code PIN incorrect",
       "incorrectOldPin": "Code PIN actuel incorrect",
       "samePin": "Le nouveau code PIN doit être différent de l'ancien",

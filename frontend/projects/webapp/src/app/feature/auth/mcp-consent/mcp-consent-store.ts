@@ -3,7 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import { ANALYTICS_EVENTS, type McpAccessMode } from 'pulpe-shared';
 import { PostHogService } from '@core/analytics/posthog';
 import { McpApi } from '@core/mcp/mcp-api';
-import { DERIVE_CLIENT_KEY, EncryptionApi } from '@core/encryption';
+import { VaultCodeService } from '@core/encryption';
 
 /**
  * State of one OAuth consent request. The vault code is turned into the
@@ -14,8 +14,7 @@ import { DERIVE_CLIENT_KEY, EncryptionApi } from '@core/encryption';
 @Service({ autoProvided: false })
 export class McpConsentStore {
   readonly #api = inject(McpApi);
-  readonly #encryptionApi = inject(EncryptionApi);
-  readonly #deriveClientKey = inject(DERIVE_CLIENT_KEY);
+  readonly #vaultCode = inject(VaultCodeService);
   readonly #postHog = inject(PostHogService);
 
   readonly authorizationId = signal<string | null>(null);
@@ -34,14 +33,7 @@ export class McpConsentStore {
 
   /** @returns the URL the client expects the browser back on (carries the code). */
   async approve(vaultCode: string): Promise<string> {
-    const { salt, kdfIterations } = await firstValueFrom(
-      this.#encryptionApi.getSalt$(),
-    );
-    const clientKeyHex = await this.#deriveClientKey(
-      vaultCode,
-      salt,
-      kdfIterations,
-    );
+    const clientKeyHex = await this.#vaultCode.deriveKey(vaultCode);
     const mode = this.mode();
     const { redirectUrl } = await firstValueFrom(
       this.#api.approve$(this.#requestId(), mode, clientKeyHex),

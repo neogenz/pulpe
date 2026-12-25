@@ -4,6 +4,7 @@ import { RouterModule } from '@angular/router';
 import { ANIMATION_MODULE_TYPE, NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import WelcomePage from './welcome-page';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
+import { AuthOAuthService } from '@core/auth';
 import { DemoInitializerService } from '@core/demo/demo-initializer.service';
 import { Logger } from '@core/logging/logger';
 import { TurnstileService } from '@core/turnstile';
@@ -33,6 +34,7 @@ describe('WelcomePage', () => {
     handleError: Mock;
     reset: Mock;
   };
+  const authOAuth = { signInWithOAuth: vi.fn() };
   let mockPostHogService: {
     captureEvent: Mock;
     setPendingSignupMethod: Mock;
@@ -76,6 +78,7 @@ describe('WelcomePage', () => {
         ...provideTranslocoForTest(),
         { provide: DemoInitializerService, useValue: mockDemoInitializer },
         { provide: Logger, useValue: mockLogger },
+        { provide: AuthOAuthService, useValue: authOAuth },
         { provide: TurnstileService, useValue: mockTurnstileService },
         { provide: PostHogService, useValue: mockPostHogService },
       ],
@@ -230,53 +233,27 @@ describe('WelcomePage', () => {
   });
 
   describe('analytics', () => {
-    it('should track signup_started with google method when OAuth loading', () => {
-      component['onOAuthLoadingChange']('google', true);
-
-      expect(mockPostHogService.captureEvent).toHaveBeenCalledWith(
-        ANALYTICS_EVENTS.SIGNUP_STARTED,
-        { method: 'google' },
-      );
-    });
-
-    it('should track signup_started with apple method when OAuth loading', () => {
-      component['onOAuthLoadingChange']('apple', true);
-
-      expect(mockPostHogService.captureEvent).toHaveBeenCalledWith(
-        'signup_started',
-        { method: 'apple' },
-      );
-    });
-
     it('should track welcome_viewed on render', () => {
       expect(mockPostHogService.captureEvent).toHaveBeenCalledWith(
         ANALYTICS_EVENTS.WELCOME_VIEWED,
       );
     });
 
-    it('should not track signup_started when OAuth stops loading', () => {
-      mockPostHogService.captureEvent.mockClear();
-      component['onOAuthLoadingChange']('google', false);
+    it('counts a signup started with a provider, and shows its refusal', async () => {
+      authOAuth.signInWithOAuth.mockResolvedValue({
+        success: false,
+        error: 'provider indisponible',
+      });
 
-      expect(mockPostHogService.captureEvent).not.toHaveBeenCalled();
-    });
+      fixture.nativeElement
+        .querySelector('[data-testid="apple-oauth-button"]')
+        .click();
+      await fixture.whenStable();
 
-    it('should keep the pending signup method when OAuth stops loading (survives the redirect)', () => {
-      // Le succès OAuth émet loadingChange(false) avant la navigation : un
-      // clear ici effacerait la clé avant que /dashboard ne la consomme.
-      component['onOAuthLoadingChange']('apple', true);
-      component['onOAuthLoadingChange']('apple', false);
-
-      expect(
-        mockPostHogService.clearPendingSignupMethod,
-      ).not.toHaveBeenCalled();
-    });
-
-    it('should clear the pending signup method on OAuth error', () => {
-      component['onOAuthLoadingChange']('apple', true);
-      component['onOAuthError']('provider indisponible');
-
-      expect(mockPostHogService.clearPendingSignupMethod).toHaveBeenCalled();
+      expect(mockPostHogService.captureEvent).toHaveBeenCalledWith(
+        ANALYTICS_EVENTS.SIGNUP_STARTED,
+        { method: 'apple' },
+      );
       expect(component['errorMessage']()).toBe('provider indisponible');
     });
 

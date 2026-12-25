@@ -59,7 +59,7 @@ import { LoadingButton } from '@ui/loading-button';
 
       <pulpe-entry-header
         class="mt-4"
-        [title]="'auth.forgotPassword.title' | transloco"
+        [title]="'pageTitle.forgotPassword' | transloco"
         [subtitle]="
           isSuccess() ? '' : ('auth.forgotPassword.subtitle' | transloco)
         "

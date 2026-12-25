@@ -168,7 +168,6 @@
       "privacyAcknowledgement": "und bestätigst, Kenntnis genommen zu haben von der"
     },
     "forgotPassword": {
-      "title": "Passwort vergessen",
       "subtitle": "Passiert. Gib deine E-Mail ein, wir schicken dir sofort einen Link.",
       "submit": "Link senden",
       "submitting": "Wird gesendet...",
@@ -178,7 +177,6 @@
       "errorDefault": "Das Senden ist fehlgeschlagen — versuch es gleich nochmal"
     },
     "resetPassword": {
-      "title": "Passwort zurücksetzen",
       "subtitle": "Gib dein neues Passwort ein",
       "submit": "Passwort zurücksetzen",
       "submitting": "Wird zurückgesetzt...",
@@ -470,7 +468,6 @@
       "hidePin": "PIN ausblenden",
       "oldPinRequired": "Dein PIN ist nötig",
       "newPinRequired": "Dein neuer PIN ist nötig",
-      "next": "Weiter",
       "incorrectPin": "Falscher PIN",
       "incorrectOldPin": "Aktueller PIN falsch",
       "samePin": "Der neue PIN muss sich vom alten unterscheiden",

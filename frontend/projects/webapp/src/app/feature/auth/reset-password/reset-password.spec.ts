@@ -329,7 +329,7 @@ describe('ResetPassword', () => {
       const passwordInput = fixture.nativeElement.querySelector(
         '[data-testid="new-password-input"]',
       ) as HTMLInputElement;
-      passwordInput.dispatchEvent(new Event('input'));
+      passwordInput.dispatchEvent(new Event('input', { bubbles: true }));
 
       expect(component['errorMessage']()).toBe('');
     });

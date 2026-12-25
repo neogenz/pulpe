@@ -168,7 +168,6 @@
       "privacyAcknowledgement": "e confermi di aver preso visione dell'"
     },
     "forgotPassword": {
-      "title": "Password dimenticata",
       "subtitle": "Capita. Scrivi la tua email, ti rimandiamo subito un link.",
       "submit": "Invia il link",
       "submitting": "Invio in corso...",
@@ -178,7 +177,6 @@
       "errorDefault": "L'invio non è riuscito — riprova tra qualche istante"
     },
     "resetPassword": {
-      "title": "Reimposta la password",
       "subtitle": "Scrivi la tua nuova password",
       "submit": "Reimposta la password",
       "submitting": "Reimpostazione...",
@@ -470,7 +468,6 @@
       "hidePin": "Nascondi il codice PIN",
       "oldPinRequired": "Il tuo codice PIN è obbligatorio",
       "newPinRequired": "Il tuo nuovo codice PIN è obbligatorio",
-      "next": "Avanti",
       "incorrectPin": "Codice PIN sbagliato",
       "incorrectOldPin": "Codice PIN attuale sbagliato",
       "samePin": "Il nuovo codice PIN deve essere diverso dal vecchio",
