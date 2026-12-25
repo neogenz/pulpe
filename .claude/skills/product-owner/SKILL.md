@@ -94,8 +94,8 @@ Use these terms consistently in issues and stories:
 | Code | French (UI/issues) |
 |------|-------------------|
 | `budget_lines` | Prévisions |
-| `fixed` | Mensuel |
-| `one_off` | Ponctuel |
+| `fixed` | Chaque mois (web : Mensuel) |
+| `one_off` | Une fois (web : Ponctuel) |
 | `transaction` | Réel |
 | `income` | Revenu |
 | `expense` | Dépense |

@@ -38,6 +38,7 @@ export function RouteErrorBoundary({ error, retry }: ErrorBoundaryProps) {
     >
       <PlaceholderScreen
         icon="alert-circle-outline"
+        tone="neutral"
         title={t("common.screenError.title")}
         hint={t("common.screenError.hint")}
         action={{ label: t("common.retry"), onPress: () => void retry() }}

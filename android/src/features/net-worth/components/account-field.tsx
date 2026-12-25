@@ -1,11 +1,10 @@
 import type { AccountChoices, Asset, TransactionKind } from "pulpe-shared";
 import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
-import { TextInput } from "react-native-paper";
+import { StyleSheet, View } from "react-native";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { useRipple } from "@/core/ui/ripple";
 import { FormModal } from "@/core/ui/sheet";
+import { FormCard, FormRow } from "@/core/ui/sheet-parts";
 import { SPACING } from "@/core/ui/theme";
 
 import { accountLabelKey } from "../account-link";
@@ -29,12 +28,14 @@ interface AccountFieldProps {
   disabled?: boolean;
   /** Shown for a value that is no longer in the list (a deleted account). */
   valueLabel?: string;
+  /** Left as a bare row, for a card the form builds around it. */
+  isInCard?: boolean;
 }
 
 /**
- * Which element a movement moves once checked: one dropdown field that opens
- * the list in a sheet over the form, as iOS pushes its list. A Paper menu
- * would open behind the native modal the form lives in.
+ * Which element a movement moves once checked: one row, its value and a
+ * chevron, that opens the list in a sheet over the form, as iOS pushes its
+ * list. A Paper menu would open behind the native modal the form lives in.
  */
 export function AccountField({
   choices,
@@ -47,9 +48,9 @@ export function AccountField({
   emptyLabel,
   disabled = false,
   valueLabel,
+  isInCard = false,
 }: AccountFieldProps) {
   const { t } = useTranslation();
-  const ripple = useRipple();
   const [isPicking, setPicking] = useState(false);
   const label =
     customLabel ??
@@ -65,34 +66,21 @@ export function AccountField({
       t("common.choose"));
   const isClosed = disabled || isEmpty;
 
+  const row = (
+    <FormRow
+      testID={testID}
+      label={label}
+      value={shown}
+      hasChevron={!isClosed}
+      onPress={isClosed ? undefined : () => setPicking(true)}
+      accessibilityLabel={`${label}, ${shown}`}
+      accessibilityState={{ disabled: isClosed }}
+    />
+  );
+
   return (
     <View style={styles.field}>
-      <Pressable
-        testID={testID}
-        accessibilityRole="button"
-        accessibilityLabel={`${label}, ${shown}`}
-        accessibilityState={{ disabled: isClosed }}
-        disabled={isClosed}
-        onPress={() => setPicking(true)}
-        // Over the field, which would otherwise paint over its own ripple.
-        android_ripple={{ ...ripple, foreground: true }}
-      >
-        {/* Read-only: the whole field is the button that opens the list. Hidden
-            from TalkBack too, or it stops again on the value and on an unlabelled arrow. */}
-        <View
-          pointerEvents="none"
-          importantForAccessibility="no-hide-descendants"
-          accessibilityElementsHidden
-        >
-          <TextInput
-            mode="outlined"
-            label={label}
-            value={shown}
-            editable={false}
-            right={<TextInput.Icon icon="menu-down" />}
-          />
-        </View>
-      </Pressable>
+      {isInCard ? row : <FormCard>{row}</FormCard>}
 
       <FormModal
         isVisible={isPicking}

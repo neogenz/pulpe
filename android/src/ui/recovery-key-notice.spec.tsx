@@ -1,4 +1,5 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 import { PaperProvider } from "react-native-paper";
 
 import { RecoveryKeyNotice } from "./recovery-key-notice";
@@ -28,7 +29,7 @@ jest.mock("@/core/vault/vault-store", () => {
     pendingRecoveryNotice: {
       kind: "minted",
       recoveryKey: "AAAABBBBCCCCDDDD",
-    } as { kind: "minted"; recoveryKey: string } | null,
+    } as { kind: "minted"; recoveryKey: string } | { kind: string } | null,
   }));
   return {
     useVaultStore,
@@ -65,6 +66,31 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+it("asks nothing when the new key could not be made: one button, no refusal", async () => {
+  const { useVaultStore } = jest.requireMock<
+    typeof import("@/core/vault/vault-store")
+  >("@/core/vault/vault-store");
+  useVaultStore.setState({ pendingRecoveryNotice: { kind: "mintFailed" } });
+  const view = await render(
+    <PaperProvider>
+      <RecoveryKeyNotice />
+    </PaperProvider>,
+  );
+
+  expect(view.getAllByRole("button")).toHaveLength(1);
+  await fireEvent.press(view.getByText("vault.notice.understood"));
+  expect(useVaultStore.getState().pendingRecoveryNotice).toBeNull();
+});
+
+it("shrinks the title instead of breaking German's long word mid-word", async () => {
+  const view = await renderNotice();
+
+  const title = view.getByText("vault.notice.title");
+  expect(title.props.adjustsFontSizeToFit).toBe(true);
+  // On two lines there: centred like the text under it.
+  expect(StyleSheet.flatten(title.props.style).textAlign).toBe("center");
+});
+
 it("takes the key back off the clipboard after two minutes", async () => {
   await renderNotice();
 
@@ -94,4 +120,50 @@ it("keeps the two-minute promise after the notice is acknowledged", async () => 
   expect(mockClipboard).toBe(RECOVERY_KEY);
   await act(() => jest.advanceTimersByTimeAsync(1_000));
   expect(mockClipboard).toBe("");
+});
+
+it("cannot be dismissed by a tap outside or by Back", async () => {
+  const view = await render(
+    <PaperProvider>
+      <RecoveryKeyNotice />
+    </PaperProvider>,
+  );
+  const { useVaultStore } = jest.requireMock<
+    typeof import("@/core/vault/vault-store")
+  >("@/core/vault/vault-store");
+
+  await act(() => fireEvent(view.getByTestId("form-modal"), "requestClose"));
+  await fireEvent.press(
+    view.getByTestId("form-modal-backdrop", { includeHiddenElements: true }),
+  );
+  expect(useVaultStore.getState().pendingRecoveryNotice).not.toBeNull();
+
+  expect(view.queryByLabelText("common.close")).toBeNull();
+
+  await fireEvent.press(view.getByText("vault.notice.acknowledge"));
+  expect(useVaultStore.getState().pendingRecoveryNotice).toBeNull();
+});
+
+it("shows the whole key as one selectable text", async () => {
+  const view = await render(
+    <PaperProvider>
+      <RecoveryKeyNotice />
+    </PaperProvider>,
+  );
+
+  expect(view.getByText(/AAAA\s+BBBB\s+CCCC\s+DDDD/).props.selectable).toBe(
+    true,
+  );
+});
+
+it("writes the key in bold monospace, as the board draws it", async () => {
+  const view = await render(
+    <PaperProvider>
+      <RecoveryKeyNotice />
+    </PaperProvider>,
+  );
+
+  const style = StyleSheet.flatten(view.getByText(/AAAA/).props.style);
+
+  expect(style).toMatchObject({ fontFamily: "monospace", fontWeight: "700" });
 });

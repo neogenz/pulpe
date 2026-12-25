@@ -15,10 +15,10 @@ import { IconDisc } from "@/core/ui/icon-disc";
 import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
-import { useFinancialColors } from "@/core/ui/scheme-colors";
+import { useCardSurface, useFinancialColors } from "@/core/ui/scheme-colors";
 import { ScreenAppBar } from "@/core/ui/screen-app-bar";
 import { SectionHeader } from "@/core/ui/section-header";
-import { RADIUS, SPACING } from "@/core/ui/theme";
+import { RADIUS, SPACING, TOUCH_BOX } from "@/core/ui/theme";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { GoalProgressTrack } from "@/features/savings-goals/components/goal-progress-track";
 import { GoalWithdrawalRow } from "@/features/savings-goals/components/goal-withdrawal-row";
@@ -41,6 +41,7 @@ export default function GoalHistoryScreen() {
   useAmountMasking();
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
+  const cardSurface = useCardSurface();
   const financial = useFinancialColors();
   const queryClient = useQueryClient();
   const { locale, t } = useTranslation();
@@ -68,6 +69,7 @@ export default function GoalHistoryScreen() {
   const bar = (
     <ScreenAppBar>
       <Appbar.BackAction
+        style={TOUCH_BOX}
         onPress={() => router.back()}
         accessibilityLabel={t("common.back")}
       />
@@ -124,9 +126,7 @@ export default function GoalHistoryScreen() {
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl {...pull} />}
       >
-        <View
-          style={[styles.account, { backgroundColor: theme.colors.surface }]}
-        >
+        <View style={[styles.account, cardSurface]}>
           {accountRows.map((row) => (
             <View key={row.label} style={styles.accountLine}>
               <Text
@@ -228,9 +228,10 @@ const styles = StyleSheet.create({
   account: { borderRadius: RADIUS.card, padding: SPACING.md, gap: SPACING.sm },
   accountLine: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: SPACING.md,
+    columnGap: SPACING.md,
   },
   group: { gap: SPACING.sm },
 });

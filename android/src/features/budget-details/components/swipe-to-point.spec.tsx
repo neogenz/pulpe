@@ -34,7 +34,6 @@ async function renderRow(
     <PaperProvider>
       <SwipeToPoint
         isChecked={false}
-        tint="#B35800"
         isEnabled
         onPoint={onPoint}
         {...overrides}

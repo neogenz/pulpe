@@ -5,12 +5,13 @@ import {
 } from "pulpe-shared";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { Button, Icon, useTheme } from "react-native-paper";
+import { Icon, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { captureEvent } from "@/core/observability/analytics";
 import { Amount } from "@/core/ui/amount";
-import { useV2Colors } from "@/core/ui/scheme-colors";
+import { useCardSurface, useV2Colors } from "@/core/ui/scheme-colors";
 import { FormModal } from "@/core/ui/sheet";
 import { StateChip } from "@/core/ui/state-chip";
 import {
@@ -111,14 +112,14 @@ export function SeparatedGuideSheet({
     primaryTestID: "separated-guide-primary",
     onComplete: () => finish(true),
     exit: (
-      <Button
-        mode="text"
+      <ActionButton
+        variant="text"
         onPress={() => finish(false)}
         contentStyle={styles.buttonContent}
         testID="separated-guide-skip"
       >
         {t(`${BASE}.skip`)}
-      </Button>
+      </ActionButton>
     ),
     scene: (step) => (
       <Scene step={SEPARATED_GUIDE_STEPS[step]} figure={figure} />
@@ -130,7 +131,6 @@ export function SeparatedGuideSheet({
     <FormModal
       isVisible
       holdsHeight
-      hasBodyHeading
       onDismiss={() => finish(false)}
       showsCloseButton={false}
       page={index}
@@ -181,11 +181,10 @@ function FigureCard({
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const cardSurface = useCardSurface();
   const value = useReached(beat) ? to : from;
   return (
-    <View
-      style={[styles.figureCard, { backgroundColor: theme.colors.surface }]}
-    >
+    <View style={[styles.figureCard, cardSurface]}>
       <View style={styles.labels}>
         <SampleText
           variant="bodySmall"

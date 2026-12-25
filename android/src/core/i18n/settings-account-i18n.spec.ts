@@ -25,7 +25,7 @@ describe("settings account localization", () => {
 
   it("keeps the touched presentation surfaces behind catalog keys", () => {
     const account = readFileSync(
-      "src/app/(main)/(tabs)/(home)/settings/index.tsx",
+      "src/app/(main)/(tabs)/(home,budgets,goals,templates)/settings/index.tsx",
       "utf8",
     );
     const profile = readFileSync(

@@ -139,9 +139,22 @@ jest.mock("@/core/ui/vocabulary", () => ({
   ],
 }));
 jest.mock("@/core/ui/theme", () => ({
+  BRAND_TYPE: new Proxy({}, { get: () => ({}) }),
+  ICON_SIZE: { sm: 16, md: 20, lg: 24 },
+  LEGEND_LABEL: {},
+  SHEET: {
+    gutter: 20,
+    gap: 18,
+    fieldHeight: 50,
+    rowHeight: 52,
+  },
+  TABULAR_DIGITS: {},
+  ACTION_HEIGHT: { text: 48 },
+  EMPHASIS: { pending: 0.5, disabled: 0.38 },
+  ALERT: { inset: 45, maxWidth: 360, bodyMaxHeight: 0.6 },
+  TOUCH_TARGET: 48,
   SPACING: { xs: 4, sm: 8, md: 16 },
-  ICON_SIZE: { md: 20 },
-  RADIUS: { card: 16, full: 999 },
+  RADIUS: { card: 16, full: 999, field: 14, formCard: 18, tile: 16 },
   V2_COLORS: {
     light: { card: "white", ink: "black", muted: "gray" },
     dark: { card: "black", ink: "white", muted: "gray" },
@@ -379,6 +392,8 @@ it("waits for an explicit template-only choice before updating", async () => {
   expect(mockBulk.mutate).not.toHaveBeenCalled();
 
   await fireEvent.press(view.getByText("templates.lines.templateOnly"));
+  expect(mockUpdate.mutate).not.toHaveBeenCalled();
+  await fireEvent.press(view.getByText("templates.lines.saveTemplateOnly"));
   expect(mockUpdate.mutate).toHaveBeenCalledTimes(1);
 });
 
@@ -392,7 +407,7 @@ it("propagates exact edited values only after explicit confirmation", async () =
   );
   await editFields(view);
   await fireEvent.press(view.getByText("templates.lines.save"));
-  await fireEvent.press(view.getByText("templates.lines.apply"));
+  await fireEvent.press(view.getByText("templates.lines.saveBoth"));
 
   expect(mockBulk.mutate).toHaveBeenCalledWith(
     {
@@ -436,7 +451,7 @@ it("says so when applying to the budgets fails, with the values kept", async () 
   );
   await editFields(view);
   await fireEvent.press(view.getByText("templates.lines.save"));
-  await fireEvent.press(view.getByText("templates.lines.apply"));
+  await fireEvent.press(view.getByText("templates.lines.saveBoth"));
   expect(mockUpdate.reset).toHaveBeenCalled();
 
   mockBulk.isError = true;
@@ -470,6 +485,52 @@ it("keeps rejected values editable and blocks dismissal while pending", async ()
   expect(baseProps.onDismiss).not.toHaveBeenCalled();
 });
 
+/** November's budget, holding the copy of `line-1`. */
+function novemberWith(
+  copy: { isManuallyAdjusted?: boolean; amount?: number } = {},
+) {
+  return {
+    lines: [
+      {
+        id: "month-line",
+        budgetId: "budget-1",
+        templateLineId: "line-1",
+        savingsGoalId: null,
+        assetId: null,
+        name: "Ancien nom",
+        amount: 100,
+        kind: "expense",
+        recurrence: "fixed",
+        isManuallyAdjusted: false,
+        checkedAt: "2026-11-10T10:00:00.000Z",
+        ...copy,
+      },
+    ],
+    transactions: [],
+    rollover: 0,
+  } as unknown as MonthLedger;
+}
+
+it("says no amount of a month whose copy was changed by hand", async () => {
+  const view = await render(
+    <TemplateLineSheet
+      {...baseProps}
+      line={existingLine}
+      propagationCount={3}
+      propagationMonth="novembre"
+      monthLedger={novemberWith({ isManuallyAdjusted: true })}
+    />,
+  );
+  await editFields(view);
+  await fireEvent.press(view.getByText("templates.lines.save"));
+
+  expect(
+    view.queryByText(/^templates\.lines\.(becomes|keeps)(All)?:/),
+  ).toBeNull();
+  expect(view.getByText("templates.lines.applyHint")).toBeTruthy();
+  expect(view.getByText("templates.lines.templateOnlyHint")).toBeTruthy();
+});
+
 it("names the current month in the propagation step", async () => {
   const view = await render(
     <TemplateLineSheet
@@ -477,6 +538,7 @@ it("names the current month in the propagation step", async () => {
       line={existingLine}
       propagationCount={3}
       propagationMonth="novembre"
+      monthLedger={novemberWith()}
     />,
   );
   await editFields(view);
@@ -486,7 +548,40 @@ it("names the current month in the propagation step", async () => {
     view.getByText("templates.lines.propagationTitleMonth:novembre"),
   ).toBeTruthy();
   expect(view.getByText("templates.lines.applyMonth:novembre")).toBeTruthy();
+  // The two sentences that open with the month capitalise it.
+  expect(
+    view.getByText(/^templates\.lines\.propagationIntro:Novembre\|/),
+  ).toBeTruthy();
+  expect(
+    view.getByText("templates.lines.keepsAll:Novembre", { exact: true }),
+  ).toBeTruthy();
 });
+
+it.each([
+  [1, "becomes", "keeps:Novembre|150"],
+  [2, "becomesAll", "keepsAll:Novembre"],
+])(
+  "says what %i budget reached becomes and what the month itself holds",
+  async (propagationCount, becomes, keeps) => {
+    // The model went to 180 alone first: November still holds 150.
+    const view = await render(
+      <TemplateLineSheet
+        {...baseProps}
+        line={{ ...existingLine, amount: 180 }}
+        propagationCount={propagationCount}
+        propagationMonth="novembre"
+        monthLedger={novemberWith({ amount: 150 })}
+      />,
+    );
+    await editFields(view, "Loisirs");
+    await fireEvent.press(view.getByText("templates.lines.save"));
+
+    expect(
+      view.getByText(`templates.lines.${becomes}:Loisirs|250|novembre`),
+    ).toBeTruthy();
+    expect(view.getByText(`templates.lines.${keeps}`)).toBeTruthy();
+  },
+);
 
 it("captions what « Quand ? » means for the model's months", async () => {
   const view = await render(<TemplateLineSheet {...baseProps} />);
@@ -571,11 +666,13 @@ describe("« Compte » (PUL-378)", () => {
     await fireEvent.press(view.getByText("Livret"));
     await fireEvent.press(view.getByText("templates.lines.save"));
     await fireEvent.press(view.getByText("templates.lines.templateOnly"));
+    await fireEvent.press(view.getByText("templates.lines.saveTemplateOnly"));
     expect(mockUpdate.mutate.mock.calls[0][0].changes).toMatchObject({
       accountId: LIVRET,
     });
 
     await fireEvent.press(view.getByText("templates.lines.apply"));
+    await fireEvent.press(view.getByText("templates.lines.saveBoth"));
     expect(mockBulk.mutate.mock.calls[0][0].operations.update[0]).toMatchObject(
       { accountId: LIVRET },
     );
@@ -638,11 +735,13 @@ describe("Compte d'en face (PUL-392)", () => {
     await pickCounterpart(view, COMPTE_COMMUN);
     await fireEvent.press(view.getByText("templates.lines.save"));
     await fireEvent.press(view.getByText("templates.lines.templateOnly"));
+    await fireEvent.press(view.getByText("templates.lines.saveTemplateOnly"));
     expect(mockUpdate.mutate.mock.calls[0][0].changes).toMatchObject({
       assetId: COMPTE_COMMUN,
     });
 
     await fireEvent.press(view.getByText("templates.lines.apply"));
+    await fireEvent.press(view.getByText("templates.lines.saveBoth"));
     expect(mockBulk.mutate.mock.calls[0][0].operations.update[0]).toMatchObject(
       { assetId: COMPTE_COMMUN },
     );
@@ -650,31 +749,12 @@ describe("Compte d'en face (PUL-392)", () => {
 
   it("announces the opposite account a propagation moves on a pointed forecast", async () => {
     const line = { ...existingLine, assetId: null } as TemplateLine;
-    const monthLedger = {
-      lines: [
-        {
-          id: "month-line",
-          budgetId: "budget-1",
-          templateLineId: "line-1",
-          savingsGoalId: null,
-          assetId: null,
-          name: "Ancien nom",
-          amount: 100,
-          kind: "expense",
-          recurrence: "fixed",
-          isManuallyAdjusted: false,
-          checkedAt: "2026-11-10T10:00:00.000Z",
-        },
-      ],
-      transactions: [],
-      rollover: 0,
-    } as unknown as MonthLedger;
     const view = await render(
       <TemplateLineSheet
         {...baseProps}
         line={line}
         propagationCount={3}
-        monthLedger={monthLedger}
+        monthLedger={novemberWith()}
       />,
     );
     await pickCounterpart(view, COMPTE_COMMUN);

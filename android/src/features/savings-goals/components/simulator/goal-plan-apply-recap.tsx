@@ -1,25 +1,53 @@
 import type {
+  SavingsGoalProgress,
   SavingsPlanSimulatedMonth,
   SupportedCurrency,
 } from "pulpe-shared";
-import { currentPlanMovement } from "pulpe-shared";
-import { StyleSheet, View } from "react-native";
-import { Button, Icon, Text, useTheme } from "react-native-paper";
+import {
+  currentPlanMovement,
+  getBudgetPeriodForDate,
+  periodIndex,
+} from "pulpe-shared";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { StyleSheet, Text, View } from "react-native";
+import { useTheme } from "react-native-paper";
 
-import { Card } from "@/core/ui/card";
 import { useTranslation } from "@/core/i18n/locale-store";
-import { Amount } from "@/core/ui/amount";
-import { formatCurrency } from "@/core/ui/amount-format";
-import { formatMonthLabel } from "@/core/ui/date-format";
-import { FormModal } from "@/core/ui/sheet";
-import { ICON_SIZE, SPACING } from "@/core/ui/theme";
+import { ActionButton } from "@/core/ui/action-button";
+import { formatAmount } from "@/core/ui/amount-format";
+import {
+  capitalizeFirst,
+  formatMonthLabel,
+  formatMonthName,
+} from "@/core/ui/date-format";
 import { FieldError } from "@/core/ui/field-error";
+import { InfoBanner } from "@/core/ui/info-banner";
+import { useV2Colors } from "@/core/ui/scheme-colors";
+import {
+  availableOfTitle,
+  ImpactBlock,
+  impactBlockFor,
+} from "@/features/budget-details/components/impact-confirm-sheet";
+import { FormModal } from "@/core/ui/sheet";
+import { FormCard, FormRow, SheetLabel } from "@/core/ui/sheet-parts";
+import {
+  BRAND_TYPE,
+  ICON_SIZE,
+  SPACING,
+  TABULAR_DIGITS,
+} from "@/core/ui/theme";
+
+import { useAvailableAfterSaving } from "../../goal-impact";
+import { readRecap } from "../../plan-simulator";
 
 interface GoalPlanApplyRecapProps {
   isVisible: boolean;
   onDismiss: () => void;
   changes: SavingsPlanSimulatedMonth[];
+  goalName: string;
+  progress: Pick<SavingsGoalProgress, "targetAmount" | "targetDate" | "months">;
   currency: SupportedCurrency;
+  payDayOfMonth: number | null;
   isApplying: boolean;
   hasFailed: boolean;
   onConfirm: () => void;
@@ -34,18 +62,55 @@ export function GoalPlanApplyRecap({
   isVisible,
   onDismiss,
   changes,
+  goalName,
+  progress,
   currency,
+  payDayOfMonth,
   isApplying,
   hasFailed,
   onConfirm,
 }: GoalPlanApplyRecapProps) {
   const theme = useTheme();
+  const v2 = useV2Colors();
   const { locale, t } = useTranslation();
+  const reading = readRecap(changes, progress);
+  const first = changes[0];
+  const impact = useAvailableAfterSaving(
+    {
+      month: first?.month ?? 1,
+      year: first?.year ?? 0,
+      hasBudget: first?.hasBudget === true,
+    },
+    first === undefined
+      ? 0
+      : first.simulatedAmount - currentPlanMovement(first),
+  );
+  const created = reading.created;
+  const lastMonth = changes.at(-1);
+  const current = getBudgetPeriodForDate(new Date(), payDayOfMonth);
+  const notes = [
+    reading.isSameEffect && lastMonth !== undefined
+      ? t("goals.recap.sameEffect", {
+          last: formatMonthName(lastMonth.month, lastMonth.year, locale),
+        })
+      : null,
+    changes.some((month) => periodIndex(month) === periodIndex(current))
+      ? null
+      : t("goals.recap.currentUntouched", {
+          month: capitalizeFirst(
+            formatMonthName(current.month, current.year, locale),
+            locale,
+          ),
+        }),
+  ].filter((note) => note !== null);
 
   return (
     <FormModal
       isVisible={isVisible}
       onDismiss={onDismiss}
+      // A step over the simulator, as the board draws it: back, not out.
+      onBack={onDismiss}
+      showsBackButton
       isBusy={isApplying}
       title={t("goals.recap.title")}
       // The month-by-month list is the whole point of the recap and runs long,
@@ -56,74 +121,143 @@ export function GoalPlanApplyRecap({
             <FieldError visible>{t("goals.recap.error")}</FieldError>
           )}
 
-          <Button
-            mode="contained"
+          <ActionButton
             onPress={onConfirm}
             disabled={isApplying}
             loading={isApplying}
           >
             {t(`goals.recap.${isApplying ? "applying" : "confirm"}`)}
-          </Button>
-          <Button mode="text" onPress={onDismiss} disabled={isApplying}>
-            {t("goals.recap.back")}
-          </Button>
+          </ActionButton>
+          <ActionButton
+            variant="text"
+            onPress={onDismiss}
+            disabled={isApplying}
+          >
+            {t("common.cancel")}
+          </ActionButton>
         </>
       }
     >
-      <Text
-        variant="bodyMedium"
-        style={{ color: theme.colors.onSurfaceVariant }}
-      >
-        {t("goals.recap.intro", { count: changes.length })}
-      </Text>
+      {created === null ? (
+        <InfoBanner>
+          {t("goals.recap.intro", { count: changes.length })}
+        </InfoBanner>
+      ) : (
+        <InfoBanner icon="calendar-blank-outline">
+          {t(
+            created.amount === null
+              ? "goals.recap.createsVaried"
+              : "goals.recap.creates",
+            {
+              count: created.count,
+              from: capitalizeFirst(
+                formatMonthName(
+                  created.first.month,
+                  created.first.year,
+                  locale,
+                ),
+                locale,
+              ),
+              to: formatMonthName(
+                created.last.month,
+                created.last.year,
+                locale,
+              ),
+              amount:
+                created.amount === null
+                  ? ""
+                  : formatAmount(created.amount, currency),
+              goal: goalName,
+            },
+          )}
+        </InfoBanner>
+      )}
 
-      <Card mode="contained">
-        <Card.Content style={styles.card}>
-          {changes.map((month) => (
-            <View key={`${month.year}-${month.month}`} style={styles.row}>
-              <View style={styles.label}>
-                <Text variant="bodyLarge">
-                  {formatMonthLabel(month.month, month.year, locale)}
-                </Text>
-                {month.isProvisionable === true && (
-                  <Text
-                    variant="labelSmall"
-                    style={{ color: theme.colors.onSurfaceVariant }}
-                  >
-                    {t("goals.simulator.toCreate")}
-                  </Text>
-                )}
-              </View>
-              <View style={styles.amounts}>
-                <Amount size="meta" tone="muted">
-                  {formatCurrency(currentPlanMovement(month), currency)}
-                </Amount>
-                <Icon
-                  source="arrow-right"
-                  size={ICON_SIZE.sm}
-                  color={theme.colors.onSurfaceVariant}
-                />
-                <Amount size="meta">
-                  {formatCurrency(month.simulatedAmount, currency)}
-                </Amount>
-              </View>
-            </View>
-          ))}
-        </Card.Content>
-      </Card>
+      <View style={styles.list}>
+        <SheetLabel>
+          {t(
+            reading.isAllNew ? "goals.recap.additions" : "goals.recap.changes",
+            {
+              count: changes.length,
+            },
+          )}
+        </SheetLabel>
+        <FormCard>
+          {changes.map((month, index) => {
+            const before = currentPlanMovement(month);
+            const note = reading.notes[index];
+            return (
+              <FormRow
+                key={`${month.year}-${month.month}`}
+                isBold
+                label={formatMonthLabel(month.month, month.year, locale)}
+                caption={
+                  note === null
+                    ? undefined
+                    : note.kind === "toCreate"
+                      ? t("goals.simulator.toCreate")
+                      : note.kind === "target"
+                        ? t("goals.recap.targetPassed")
+                        : t("goals.recap.deadline", {
+                            total: formatAmount(note.total, currency),
+                          })
+                }
+                trailing={
+                  <View style={styles.amounts}>
+                    {before !== 0 && (
+                      <>
+                        <Text
+                          style={[
+                            BRAND_TYPE.rowAmount,
+                            TABULAR_DIGITS,
+                            { color: v2.ink3 },
+                          ]}
+                        >
+                          {formatAmount(before, currency)}
+                        </Text>
+                        <MaterialCommunityIcons
+                          name="arrow-right"
+                          size={ICON_SIZE.sm}
+                          color={theme.colors.onSurfaceVariant}
+                          importantForAccessibility="no"
+                        />
+                      </>
+                    )}
+                    <Text
+                      style={[
+                        BRAND_TYPE.rowAmount,
+                        TABULAR_DIGITS,
+                        { color: theme.colors.onSurface },
+                      ]}
+                    >
+                      {formatAmount(month.simulatedAmount, currency)}
+                    </Text>
+                  </View>
+                }
+              />
+            );
+          })}
+        </FormCard>
+      </View>
+
+      {first !== undefined && impact !== null && (
+        <ImpactBlock
+          {...impactBlockFor(
+            impact,
+            availableOfTitle(
+              t,
+              formatMonthName(first.month, first.year, locale),
+            ),
+            notes.length === 0 ? undefined : notes.join(" "),
+          )}
+          currency={currency}
+        />
+      )}
     </FormModal>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: SPACING.xxs },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: SPACING.md,
-    paddingVertical: SPACING.sm,
-  },
-  label: { flex: 1, gap: SPACING.xxs },
+  list: { gap: SPACING.xs },
   amounts: { flexDirection: "row", alignItems: "center", gap: SPACING.xs },
 });

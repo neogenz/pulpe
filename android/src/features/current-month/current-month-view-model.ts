@@ -9,6 +9,7 @@ import {
   checkingPriority,
   type Consumption,
   getBudgetPeriodDates,
+  moneyDifference,
   trendBalance,
   type Transaction,
   type TransactionKind,
@@ -25,7 +26,6 @@ const ROLLOVER_LINE_ID_PREFIX = "rollover-";
 const MAX_UNCHECKED_ITEMS = 5;
 
 const MILLISECONDS_PER_DAY = 86_400_000;
-const PERCENT = 100;
 
 /** Mirror of `DesignTokens.Chart.trendPriorDays` on iOS. */
 const TREND_PRIOR_DAYS = 7;
@@ -52,7 +52,11 @@ export interface CheckableItem extends CheckTarget {
   /** Stable data rendered as a localized date or recurrence by the card. */
   subtitle:
     | { kind: "date"; value: string }
-    | { kind: "recurrence"; value: BudgetLine["recurrence"] };
+    | {
+        kind: "recurrence";
+        value: BudgetLine["recurrence"];
+        spreadGroupId: BudgetLine["spreadGroupId"];
+      };
 }
 
 export interface SeparatedToPoint {
@@ -93,7 +97,6 @@ export interface TrendedTrajectory extends BalanceTrajectory {
 export interface CurrentMonthViewModel {
   metrics: ReturnType<typeof BudgetFormulas.calculateAllMetrics>;
   driftLines: DriftLine[];
-  driftTotal: number;
   uncheckedCount: number;
   /** The part of `uncheckedCount` that is movements; the rest are forecasts. */
   uncheckedMovementCount: number;
@@ -208,10 +211,6 @@ export function buildCurrentMonthViewModel(
   return {
     metrics,
     driftLines,
-    driftTotal: driftLines.reduce(
-      (total, drift) => total - drift.consumption.available,
-      0,
-    ),
     uncheckedCount:
       countUnchecked(budgetLines, transactions) +
       separatedToPoint.reduce((sum, { items }) => sum + items.length, 0),
@@ -268,10 +267,7 @@ function summarizeRealized(
     displayLines,
     transactions,
   );
-  const realizedSavings = BudgetFormulas.calculateRealizedSavings(
-    displayLines,
-    transactions,
-  );
+  const realizedSavings = realizedSavingsOf(displayLines, transactions);
 
   return {
     realizedIncome,
@@ -370,7 +366,11 @@ function selectUncheckedItems(
     amount: line.amount,
     consumption: BudgetFormulas.calculateConsumption(line, transactions),
     envelopeName: null,
-    subtitle: { kind: "recurrence" as const, value: line.recurrence },
+    subtitle: {
+      kind: "recurrence" as const,
+      value: line.recurrence,
+      spreadGroupId: line.spreadGroupId,
+    },
   }));
 
   return [
@@ -404,18 +404,21 @@ function summarizeSavings(
     (line) => line.kind === "saving" && line.isRollover !== true,
   );
   const totalPlanned = savingLines.reduce((sum, line) => sum + line.amount, 0);
-  const totalRealized = BudgetFormulas.calculateRealizedSavings(
-    budgetLines,
-    transactions,
-  );
-  const progressPercentage =
-    totalPlanned > 0
-      ? Math.max(0, Math.min((totalRealized / totalPlanned) * PERCENT, PERCENT))
-      : 0;
+  const totalRealized = realizedSavingsOf(budgetLines, transactions);
 
   return {
     totalRealized,
-    isComplete: totalPlanned > 0 && progressPercentage >= PERCENT,
+    // One by one: neither a free saving nor more put into one goal makes the
+    // transfer another still waits for.
+    isComplete:
+      totalPlanned > 0 &&
+      savingLines.every(
+        (line) =>
+          moneyDifference(
+            BudgetFormulas.calculateRealizedSavings([line], transactions),
+            line.amount,
+          ) >= 0,
+      ),
   };
 }
 
@@ -486,4 +489,22 @@ function byTransactionDateDesc(a: Transaction, b: Transaction): number {
 function byKindThenNewest(a: BudgetLine, b: BudgetLine): number {
   const kindDelta = KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind);
   return kindDelta !== 0 ? kindDelta : b.createdAt.localeCompare(a.createdAt);
+}
+
+/** The shared formula reads the prévisions alone: a pointed saving without one adds to it. */
+function realizedSavingsOf(
+  budgetLines: BudgetLine[],
+  transactions: Transaction[],
+): number {
+  return transactions
+    .filter(
+      (transaction) =>
+        transaction.kind === "saving" &&
+        !transaction.budgetLineId &&
+        !isUnchecked(transaction),
+    )
+    .reduce(
+      (sum, transaction) => sum + transaction.amount,
+      BudgetFormulas.calculateRealizedSavings(budgetLines, transactions),
+    );
 }

@@ -1,7 +1,7 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
-import { Button, Text, TextInput, useTheme } from "react-native-paper";
+import { StyleSheet, Text, View } from "react-native";
+import { useTheme } from "react-native-paper";
 
 import {
   isAcceptablePassword,
@@ -12,9 +12,12 @@ import { isInvalidCredentials } from "@/core/auth/auth-error";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { hapticSuccess } from "@/core/ui/haptics";
 import { updatePassword, verifyPassword } from "@/core/auth/supabase";
+import { ActionButton } from "@/core/ui/action-button";
+import { EntryError } from "@/core/ui/entry-error";
+import { FieldBlock } from "@/core/ui/keyboard-scroll";
 import { FormModal } from "@/core/ui/sheet";
-import { ICON_SIZE, SPACING } from "@/core/ui/theme";
-import { FieldError } from "@/core/ui/field-error";
+import { SheetLabel, SheetTextField } from "@/core/ui/sheet-parts";
+import { ICON_SIZE, LEGEND_LABEL, SPACING } from "@/core/ui/theme";
 
 /**
  * Changing the password asks for the current one first — Supabase would let an
@@ -38,6 +41,7 @@ export function ChangePasswordSheet({
   const [newPassword, setNewPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isCredentialError, setCredentialError] = useState(false);
   const [isSubmitting, setSubmitting] = useState(false);
 
   const isConfirmed = newPassword.length > 0 && newPassword === confirmation;
@@ -52,12 +56,14 @@ export function ChangePasswordSheet({
 
     setSubmitting(true);
     setErrorMessage(null);
+    setCredentialError(false);
     try {
       await verifyPassword(email, currentPassword);
       await updatePassword(newPassword);
       hapticSuccess();
       onChanged();
     } catch (error) {
+      setCredentialError(isInvalidCredentials(error));
       setErrorMessage(
         t(
           isInvalidCredentials(error)
@@ -76,89 +82,102 @@ export function ChangePasswordSheet({
       onDismiss={onDismiss}
       isBusy={isSubmitting}
       title={t("settings.security.changePasswordTitle")}
-      subtitle={t("settings.security.changePasswordSubtitle")}
       footer={
-        <>
-          {errorMessage !== null && (
-            <FieldError visible>{errorMessage}</FieldError>
-          )}
-
-          <Button
-            mode="contained"
-            onPress={() => void submit()}
-            disabled={!isSubmittable}
-            loading={isSubmitting}
-          >
-            {t("settings.security.changePasswordAction")}
-          </Button>
-          <Button mode="text" onPress={onDismiss} disabled={isSubmitting}>
-            {t("common.cancel")}
-          </Button>
-        </>
+        <ActionButton
+          onPress={() => void submit()}
+          disabled={!isSubmittable}
+          loading={isSubmitting}
+        >
+          {t("settings.security.changePasswordAction")}
+        </ActionButton>
       }
     >
-      <TextInput
-        mode="outlined"
-        label={t("settings.security.changePasswordCurrent")}
-        value={currentPassword}
-        onChangeText={setCurrentPassword}
-        secureTextEntry
-        autoCapitalize="none"
-        autoComplete="current-password"
-      />
+      <Text style={[styles.intro, { color: theme.colors.onSurfaceVariant }]}>
+        {t("settings.security.changePasswordSubtitle")}
+      </Text>
 
-      <TextInput
-        mode="outlined"
-        label={t("settings.security.changePasswordNew")}
-        value={newPassword}
-        onChangeText={setNewPassword}
-        secureTextEntry
-        autoCapitalize="none"
-        autoComplete="new-password"
-      />
+      <FieldBlock>
+        <SheetLabel>{t("settings.security.changePasswordCurrent")}</SheetLabel>
+        <SheetTextField
+          label={t("settings.security.changePasswordCurrent")}
+          value={currentPassword}
+          onChangeText={setCurrentPassword}
+          secureTextEntry
+          autoCapitalize="none"
+          autoComplete="current-password"
+          isInvalid={isCredentialError}
+        />
+        {isCredentialError && errorMessage !== null && (
+          <EntryError>{errorMessage}</EntryError>
+        )}
+      </FieldBlock>
 
-      <View style={styles.criteria}>
-        {PASSWORD_CRITERIA.map((criterion) => {
-          const isMet = criterion.isMet(newPassword);
-          const color = isMet
-            ? theme.colors.primary
-            : theme.colors.onSurfaceVariant;
+      <FieldBlock>
+        <SheetLabel>{t("settings.security.changePasswordNew")}</SheetLabel>
+        <SheetTextField
+          label={t("settings.security.changePasswordNew")}
+          value={newPassword}
+          onChangeText={setNewPassword}
+          secureTextEntry
+          autoCapitalize="none"
+          autoComplete="new-password"
+        />
+        <View style={styles.criteria}>
+          {PASSWORD_CRITERIA.map((criterion) => {
+            const isMet = criterion.isMet(newPassword);
+            const color = isMet
+              ? theme.colors.primary
+              : theme.colors.onSurfaceVariant;
 
-          return (
-            <View key={criterion.key} style={styles.criterion}>
-              <MaterialCommunityIcons
-                name={isMet ? "check-circle" : "circle-outline"}
-                size={ICON_SIZE.sm}
-                color={color}
-              />
-              <Text variant="labelMedium" style={{ color }}>
-                {t(`onboarding.registration.criteria.${criterion.key}`, {
-                  count: PASSWORD_MIN_LENGTH,
-                })}
-              </Text>
-            </View>
-          );
-        })}
-      </View>
+            return (
+              <View key={criterion.key} style={styles.criterion}>
+                <MaterialCommunityIcons
+                  name={isMet ? "check" : "circle-small"}
+                  size={ICON_SIZE.sm}
+                  color={color}
+                  importantForAccessibility="no"
+                />
+                <Text style={[LEGEND_LABEL, { color }]}>
+                  {t(`onboarding.registration.criteria.${criterion.key}`, {
+                    count: PASSWORD_MIN_LENGTH,
+                  })}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      </FieldBlock>
 
-      <TextInput
-        mode="outlined"
-        label={t("settings.security.changePasswordConfirm")}
-        value={confirmation}
-        onChangeText={setConfirmation}
-        secureTextEntry
-        autoCapitalize="none"
-        autoComplete="new-password"
-        error={confirmation.length > 0 && !isConfirmed}
-      />
-      {confirmation.length > 0 && !isConfirmed && (
-        <FieldError visible>{t("auth.reset.mismatch")}</FieldError>
-      )}
+      <FieldBlock>
+        <SheetLabel>{t("settings.security.changePasswordConfirm")}</SheetLabel>
+        <SheetTextField
+          label={t("settings.security.changePasswordConfirm")}
+          value={confirmation}
+          onChangeText={setConfirmation}
+          secureTextEntry
+          autoCapitalize="none"
+          autoComplete="new-password"
+          isInvalid={confirmation.length > 0 && !isConfirmed}
+        />
+        {confirmation.length > 0 && !isConfirmed && (
+          <EntryError>
+            {t("settings.security.changePasswordMismatch")}
+          </EntryError>
+        )}
+        {!isCredentialError && errorMessage !== null && (
+          <EntryError>{errorMessage}</EntryError>
+        )}
+      </FieldBlock>
     </FormModal>
   );
 }
 
 const styles = StyleSheet.create({
-  criteria: { gap: SPACING.xxs },
-  criterion: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
+  intro: { fontSize: 16, lineHeight: 23 },
+  criteria: { gap: SPACING.xxs, paddingHorizontal: SPACING.xs },
+  criterion: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.sm - 2,
+  },
 });

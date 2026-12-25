@@ -3,6 +3,7 @@ import { createRef } from "react";
 import { act, fireEvent, render } from "@testing-library/react-native";
 import { PaperProvider } from "react-native-paper";
 
+import { clearRemovedLine, useRemovedLineNotice } from "../removed-line-notice";
 import {
   BudgetLineDetailOverlays,
   type BudgetLineDetailOverlaysHandle,
@@ -33,7 +34,13 @@ const mockRemoval = {
 };
 
 jest.mock("@/core/i18n/locale-store", () => ({
-  useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
+  useTranslation: () => ({
+    locale: "fr",
+    t: (key: string, options?: object) =>
+      key === "budgets.postpone.nextMonth"
+        ? `${key} ${JSON.stringify(options)}`
+        : key,
+  }),
 }));
 jest.mock("@/features/net-worth/use-effect-context", () => ({
   useEffectContext: () => ({
@@ -43,6 +50,12 @@ jest.mock("@/features/net-worth/use-effect-context", () => ({
     separatedIds: new Set(),
     accountNames: new Map(),
   }),
+}));
+let mockBudgets: unknown[] | undefined;
+const mockRefetchStaleBudgets = jest.fn();
+jest.mock("@/features/budgets/budget-queries", () => ({
+  useBudgetList: () => ({ data: mockBudgets }),
+  refetchStaleBudgetList: () => mockRefetchStaleBudgets(),
 }));
 jest.mock("../budget-line-mutations", () => ({
   useDeleteBudgetLine: () => ({ mutate: mockDeleteLine, ...mockMutationState }),
@@ -124,6 +137,7 @@ async function renderOverlays(overrides: Partial<BudgetLine> = {}) {
           lines: [{ ...line, ...overrides }],
           transactions: [],
           rollover: 0,
+          separatedIds: new Set(["dupont"]),
         }}
         onLeave={onLeave}
       />
@@ -134,6 +148,7 @@ async function renderOverlays(overrides: Partial<BudgetLine> = {}) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockBudgets = undefined;
   mockRemoval.last = null;
   mockRemoval.undoable = [];
   mockRemoval.failure = null;
@@ -183,6 +198,11 @@ it("says what a deletion does to the disponible before it happens", async () => 
   };
   await act(() => callbacks.onSuccess());
   expect(onLeave).toHaveBeenCalledTimes(1);
+  // The page closes, so the month underneath is left the words to confirm it.
+  expect(useRemovedLineNotice.getState().notice?.caption).toMatch(
+    /^budgets\.actions\.line\.removedCaption(Neutral)?/,
+  );
+  clearRemovedLine();
 });
 
 it("surfaces a failed simple deletion in the sheet", async () => {
@@ -208,6 +228,34 @@ it("asks before postponing, then leaves the detail", async () => {
     (mockPostpone.mock.calls[0][1] as { onSuccess: () => void }).onSuccess(),
   );
   expect(onLeave).toHaveBeenCalledTimes(1);
+});
+
+it("says next month keeps its figure when the budget's own money moves to it", async () => {
+  mockBudgets = [
+    { id: "b", year: 2026, month: 10, remaining: 12 },
+    { id: "a", year: 2026, month: 9, remaining: 2345.7 },
+  ];
+  const { ref, view } = await renderOverlays({ amount: 80 });
+  await act(() => ref.current?.postpone());
+
+  expect(mockRefetchStaleBudgets).toHaveBeenCalledTimes(1);
+  expect(
+    view.getByText(
+      'budgets.postpone.nextMonth {"month":"Septembre","remaining":"2’345.70","amount":"80"}',
+    ),
+  ).toBeTruthy();
+});
+
+it.each([
+  ["a separated account's forecast", 2345.7, { accountId: "dupont" }],
+  ["a next month whose figure is not known", undefined, {}],
+])("promises nothing of next month for %s", async (_, remaining, overrides) => {
+  mockBudgets = [{ id: "a", year: 2026, month: 9, remaining }];
+  const { ref, view } = await renderOverlays(overrides);
+  await act(() => ref.current?.postpone());
+
+  expect(view.getByText("budgets.postpone.title")).toBeTruthy();
+  expect(view.queryByText(/budgets\.postpone\.nextMonth/)).toBeNull();
 });
 
 it("surfaces a failed postpone in the sheet", async () => {
@@ -241,4 +289,58 @@ it("keeps both scopes of a linked savings deletion explicit", async () => {
     groupId: "withdrawal-1",
     scope: "pair",
   });
+});
+
+it.each([
+  ["delete", "budgets.mutations.removal.deleteError"],
+  ["undo", "budgets.mutations.removal.undoError"],
+] as const)(
+  "says a movement's %s failed instead of offering to undo",
+  async (failure, message) => {
+    mockRemoval.failure = failure;
+    mockRemoval.last = transaction;
+    mockRemoval.undoable = [transaction];
+
+    const { view } = await renderOverlays();
+
+    expect(view.getByText(message)).toBeTruthy();
+    expect(view.queryByText("budgets.mutations.undo")).toBeNull();
+  },
+);
+
+it("says a pointing was not saved", async () => {
+  const { ref, view } = await renderOverlays();
+
+  await act(() => ref.current?.showToggleFailure());
+
+  expect(view.getByText("budgets.mutations.toggleError")).toBeTruthy();
+});
+
+it.each([
+  ["confirmDelete", "budgets.actions.line.deleteConfirm", mockDeleteLine],
+  ["postpone", "budgets.postpone.confirm", mockPostpone],
+] as const)(
+  "changes nothing when %s is called off",
+  async (open, confirm, mutation) => {
+    const { ref, view, onLeave } = await renderOverlays();
+    await act(() => ref.current?.[open]());
+
+    await fireEvent.press(view.getByText("common.cancel"));
+
+    expect(view.queryByText(confirm)).toBeNull();
+    expect(mutation).not.toHaveBeenCalled();
+    expect(onLeave).not.toHaveBeenCalled();
+    expect(mockMutationState.reset).toHaveBeenCalled();
+  },
+);
+
+it("warns that deleting keeps the movements and leaves the template alone", async () => {
+  const { ref, view } = await renderOverlays({ templateLineId: "template-1" });
+
+  await act(() => ref.current?.confirmDelete());
+
+  expect(
+    view.getByText("budgets.actions.line.deleteMovements", { exact: false }),
+  ).toBeTruthy();
+  expect(view.getByText("budgets.actions.line.deleteTemplate")).toBeTruthy();
 });

@@ -7,8 +7,8 @@ import type {
   TransactionKind,
 } from "pulpe-shared";
 
-import { formatCurrency } from "@/core/ui/amount-format";
-import { formatDayMonth, formatRelativeDay } from "@/core/ui/date-format";
+import { formatAmount } from "@/core/ui/amount-format";
+import { formatRelativeDay } from "@/core/ui/date-format";
 import { recurrenceLabel } from "@/core/ui/vocabulary";
 
 import type { PeriodProgress } from "./current-month-view-model";
@@ -20,35 +20,22 @@ import type { PeriodProgress } from "./current-month-view-model";
  */
 type Translate = (key: string, options?: TranslateOptions) => string;
 
-/** « Jour 10 sur 31 · jusqu'au 24 novembre ». */
-export function periodCaption(
-  t: Translate,
-  locale: string,
-  progress: PeriodProgress,
-  periodEnd: Date,
-): string {
+/** « Jour 10 sur 31 »: under the month's name, in the bar. */
+export function periodCaption(t: Translate, progress: PeriodProgress): string {
   return t("home.periodCaption", {
     day: progress.day,
     total: progress.totalDays,
-    date: formatDayMonth(periodEnd, locale),
   });
 }
 
-/** « Courses et Sorties dépassent »: the two worst overruns, the rest counted. */
-export function driftTitle(t: Translate, names: string[]): string {
-  switch (names.length) {
-    case 0:
-      return "";
-    case 1:
-      return t("home.todo.driftOne", { name: names[0] });
-    case 2:
-      return t("home.todo.driftTwo", { first: names[0], second: names[1] });
-    default:
-      return t("home.todo.driftMany", {
-        name: names[0],
-        count: names.length - 1,
-      });
-  }
+/** « 2 prévisions dépassées »: the overruns, counted. */
+export function driftTitle(t: Translate, count: number): string {
+  return t("home.todo.drift", { count });
+}
+
+/** « Courses, Sorties »: which ones, under the count. */
+export function driftNames(names: string[]): string {
+  return names.join(", ");
 }
 
 /** « Salaire, Loyer et 11 autres prévisions »: what waits on a first month. */
@@ -93,7 +80,7 @@ export function lineFact(
   if (consumption.available < 0) {
     return {
       text: t("home.toPoint.over", {
-        amount: formatCurrency(-consumption.available, currency),
+        amount: formatAmount(-consumption.available, currency),
       }),
       isOverrun: true,
       hasAmount: true,
@@ -102,7 +89,7 @@ export function lineFact(
   if (consumption.allocated > 0) {
     return {
       text: t("home.toPoint.left", {
-        amount: formatCurrency(consumption.available, currency),
+        amount: formatAmount(consumption.available, currency),
       }),
       isOverrun: false,
       hasAmount: true,
@@ -120,7 +107,7 @@ export function lineFact(
   };
 }
 
-/** Where a movement was counted: its forecast, else « Hors prévision ». */
+/** Where a movement was counted: its forecast, else « Épargne » or « Imprévu ». */
 export function movementPlace(
   t: Translate,
   kind: TransactionKind,
@@ -128,13 +115,15 @@ export function movementPlace(
 ): string {
   if (lineName !== undefined) return lineName;
   return t(
-    kind === "saving" ? "home.movements.saving" : "home.movements.unplanned",
+    kind === "saving"
+      ? "home.movements.saving"
+      : "budgets.detail.row.unplanned",
   );
 }
 
 /**
- * « Courses · pointé à l'instant », « Hors prévision · Aujourd'hui ». Unlike
- * the home's list, an unallocated saving reads « Hors prévision » here too.
+ * « Courses à l'instant », « Imprévu · aujourd'hui », « Sorties · 31 oct. »:
+ * the tick already says « pointé ».
  */
 export function toPointMovementFact(
   t: Translate,
@@ -144,22 +133,15 @@ export function toPointMovementFact(
   isPointedNow: boolean,
   now: Date,
 ): string {
-  const tail = isPointedNow
-    ? t("home.toPoint.pointedNow")
-    : formatRelativeDay(new Date(transaction.transactionDate), now, locale);
-  return `${lineName ?? t("home.movements.unplanned")} · ${tail}`;
-}
-
-/** What a row of the latest movements says under its name. */
-export function movementSubtitle(
-  t: Translate,
-  transaction: Transaction,
-  lineName: string | undefined,
-): string {
   const place = movementPlace(t, transaction.kind, lineName);
-  return transaction.checkedAt === null
-    ? place
-    : `${place} · ${t("home.movements.pointed")}`;
+  if (isPointedNow) return `${place} ${t("home.toPoint.pointedNow")}`;
+  const day = formatRelativeDay(
+    new Date(transaction.transactionDate),
+    now,
+    locale,
+    "short",
+  );
+  return `${place} · ${day}`;
 }
 
 /** Just pointed from the page and still pointed: an undo ends the « à l'instant ». */

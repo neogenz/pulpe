@@ -1,11 +1,12 @@
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { StyleSheet, View } from "react-native";
-import { ActivityIndicator, Switch, Text, useTheme } from "react-native-paper";
+import { ActivityIndicator, Switch } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { formatCurrency } from "@/core/ui/amount-format";
-import { FadingRail } from "@/core/ui/fading-rail";
-import { FilterChip } from "@/core/ui/filter-chip";
-import { SPACING } from "@/core/ui/theme";
+import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
+import { useV2Colors } from "@/core/ui/scheme-colors";
+import { FormCard, FormRow, SheetCaption } from "@/core/ui/sheet-parts";
+import { ICON_SIZE, SPACING } from "@/core/ui/theme";
 import type { useSavingsGoalWithdrawalOptions } from "@/features/savings-goals/goals-queries";
 
 type WithdrawalOptions = ReturnType<typeof useSavingsGoalWithdrawalOptions>;
@@ -20,8 +21,6 @@ interface MovementOriginProps {
   onPick: (goalId: string) => void;
   /** What the chosen goal has left once this income is taken out of it. */
   remaining: number | null;
-  /** The sheet gutter, given back by the rail so chips scroll edge to edge. */
-  railInset: number;
 }
 
 /**
@@ -37,94 +36,84 @@ export function MovementOrigin({
   chosenOption,
   onPick,
   remaining,
-  railInset,
 }: MovementOriginProps) {
-  const theme = useTheme();
+  const v2 = useV2Colors();
   const { t } = useTranslation();
+  const goals = options.data ?? [];
+
   return (
     <View style={styles.origin}>
-      <View style={styles.checkedRow}>
-        <View style={styles.checkedLabels}>
-          <Text variant="bodyLarge">
-            {t("budgets.mutations.activity.originTitle")}
-          </Text>
-          {isFromSavingsGoal && (
-            <Text
-              variant="labelMedium"
-              style={{ color: theme.colors.onSurfaceVariant }}
-            >
-              {t("budgets.mutations.activity.originHint")}
-            </Text>
-          )}
-        </View>
-        <Switch
-          value={isFromSavingsGoal}
-          onValueChange={onToggle}
-          accessibilityLabel={t(
-            "budgets.mutations.activity.originAccessibility",
-          )}
+      <FormCard>
+        <FormRow
+          label={t("budgets.mutations.activity.originTitle")}
+          trailing={
+            <Switch
+              value={isFromSavingsGoal}
+              onValueChange={onToggle}
+              accessibilityLabel={t(
+                "budgets.mutations.activity.originAccessibility",
+              )}
+            />
+          }
         />
-      </View>
+        {isFromSavingsGoal && options.isPending && (
+          <ActivityIndicator
+            style={styles.loading}
+            accessibilityLabel={t("common.loading")}
+          />
+        )}
+        {isFromSavingsGoal &&
+          !options.isPending &&
+          goals.map((option) => (
+            <FormRow
+              key={option.goalId}
+              label={option.name}
+              value={t("budgets.mutations.activity.originSaved", {
+                amount: formatAmount(option.availableAmount, option.currency),
+              })}
+              valueColor={
+                option.goalId === selectedGoalId ? v2.accentInk : undefined
+              }
+              trailing={
+                option.goalId === selectedGoalId ? (
+                  <MaterialCommunityIcons
+                    name="check"
+                    size={ICON_SIZE.md}
+                    color={v2.accentInk}
+                    importantForAccessibility="no"
+                  />
+                ) : (
+                  <View style={styles.checkSlot} />
+                )
+              }
+              onPress={() => onPick(option.goalId)}
+              accessibilityState={{
+                selected: option.goalId === selectedGoalId,
+              }}
+            />
+          ))}
+      </FormCard>
 
-      {isFromSavingsGoal &&
-        (options.isPending ? (
-          <ActivityIndicator accessibilityLabel={t("common.loading")} />
-        ) : (options.data ?? []).length === 0 ? (
-          <Text
-            variant="labelMedium"
-            style={{ color: theme.colors.onSurfaceVariant }}
-          >
-            {t("budgets.mutations.activity.noGoals")}
-          </Text>
-        ) : (
-          <FadingRail
-            inset={railInset}
-            background={theme.colors.surface}
-            accessibilityLabel={t("budgets.mutations.activity.goalsAvailable")}
-          >
-            {(options.data ?? []).map((option) => (
-              <FilterChip
-                key={option.goalId}
-                selected={option.goalId === selectedGoalId}
-                icon="piggy-bank-outline"
-                onPress={() => onPick(option.goalId)}
-                accessibilityState={{
-                  selected: option.goalId === selectedGoalId,
-                }}
-              >
-                {`${option.name} · ${formatCurrency(
-                  option.availableAmount,
-                  option.currency,
-                )}`}
-              </FilterChip>
-            ))}
-          </FadingRail>
-        ))}
+      {isFromSavingsGoal && !options.isPending && goals.length === 0 && (
+        <SheetCaption>{t("budgets.mutations.activity.noGoals")}</SheetCaption>
+      )}
 
       {/* What the goal has left afterwards, which is the number the
           choice is actually made on. */}
       {isFromSavingsGoal && chosenOption !== null && remaining !== null && (
-        <Text
-          variant="labelMedium"
-          style={{ color: theme.colors.onSurfaceVariant }}
-        >
+        <SheetCaption>
           {`${chosenOption.name} · ${formatCurrency(
             chosenOption.availableAmount,
             chosenOption.currency,
           )} → ${formatCurrency(remaining, chosenOption.currency)}`}
-        </Text>
+        </SheetCaption>
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  checkedRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: SPACING.md,
-  },
-  checkedLabels: { flex: 1, gap: SPACING.xxs },
   origin: { gap: SPACING.sm },
+  loading: { paddingVertical: SPACING.md },
+  checkSlot: { width: ICON_SIZE.md, height: ICON_SIZE.md },
 });

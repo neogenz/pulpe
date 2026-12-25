@@ -72,8 +72,8 @@ async function open(onSent = jest.fn()) {
 }
 
 function selected(view: Awaited<ReturnType<typeof render>>, label: string) {
-  return view.getByText(label).parent?.parent?.props.accessibilityState
-    ?.selected;
+  return view.getByRole("button", { name: new RegExp(label) }).props
+    .accessibilityState?.selected;
 }
 
 beforeEach(() => jest.clearAllMocks());

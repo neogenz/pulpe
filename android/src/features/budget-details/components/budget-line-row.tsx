@@ -4,14 +4,17 @@ import { Icon, Text, useTheme } from "react-native-paper";
 
 import { KIND_ICONS, recurrenceLabel } from "@/core/ui/vocabulary";
 import { useTranslation } from "@/core/i18n/locale-store";
+import { HandTick } from "@/core/ui/hand-marks";
 import { IconDisc } from "@/core/ui/icon-disc";
-import { useFinancialColors } from "@/core/ui/scheme-colors";
-import { formatCurrency } from "@/core/ui/amount-format";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
+import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
 import { useRipple } from "@/core/ui/ripple";
 import {
   ACCESSIBLE_FONT_SCALE,
   BRAND_TYPE,
   ICON_SIZE,
+  RADIUS,
   ROW,
   SPACING,
   TABULAR_DIGITS,
@@ -32,14 +35,15 @@ interface BudgetLineRowProps {
   counterpart?: LinkedCounterpart | null;
   onPress: () => void;
   onToggle: () => void;
+  /** The disclosure mark of a row that opens a page, drawn on a month still to come. */
+  hasChevron?: boolean;
 }
 
 /**
  * One envelope: what it plans, what it has absorbed, and whether it has been
  * pointed — `BudgetLineMixedRow` on iOS. The disc says the nature and is the
  * pointing control; the metadata line says how it recurs and what it is tied
- * to; the amount is already resolved by the selector, and the row only
- * decides which ink it wears.
+ * to.
  */
 export function BudgetLineRow({
   item,
@@ -49,31 +53,23 @@ export function BudgetLineRow({
   counterpart = null,
   onPress,
   onToggle,
+  hasChevron = false,
 }: BudgetLineRowProps) {
   const theme = useTheme();
+  const v2 = useV2Colors();
   const { t } = useTranslation();
   const ripple = useRipple();
   const financial = useFinancialColors();
   const stacksAmount = useWindowDimensions().fontScale >= ACCESSIBLE_FONT_SCALE;
   const muted = theme.colors.onSurfaceVariant;
-  // The disc wears the nature, whatever the amount beside it says: an income
-  // is blue, a saving green, an expense amber — burnt once it has overrun.
-  const discColor =
-    item.line.kind === "income"
-      ? financial.income
-      : item.line.kind === "saving"
-        ? financial.savings
-        : item.isOverBudget
-          ? financial.overBudget
-          : financial.expense;
   const { line, consumed } = item;
   // Consumption speaks first (« Reste 188.50 »); an untouched line names where
-  // it comes from instead, then whether it is pointed.
+  // it comes from instead.
   const fact =
-    line.spreadGroupId != null
-      ? t("budgets.detail.spread")
-      : line.savingsGoalId != null
-        ? t("budgets.detail.goalShort")
+    line.savingsGoalId != null
+      ? t("budgets.detail.goalShort")
+      : line.spreadGroupId != null
+        ? t("budgets.detail.spread")
         : line.kind === "income" && line.savingsWithdrawalGroupId != null
           ? t("budgets.detail.withdrawal")
           : line.sourceSavingsGoalName != null
@@ -83,10 +79,10 @@ export function BudgetLineRow({
             : recurrenceLabel(t, line.recurrence);
   const subtitle =
     consumed === null
-      ? [fact, item.isChecked ? t("budgets.detail.pointed") : null, tagSummary]
+      ? [fact, tagSummary]
       : [
           t(`budgets.detail.row.${consumed.kind}`, {
-            amount: formatCurrency(Math.abs(consumed.amount), currency),
+            amount: formatAmount(Math.abs(consumed.amount), currency),
           }),
           tagSummary,
         ];
@@ -100,7 +96,18 @@ export function BudgetLineRow({
     line.sourceSavingsGoalName == null
       ? `${t(counterpart.labelKey)} · ${counterpart.name}`
       : null;
-  const formattedAmount = `${line.kind === "income" ? "+" : ""}${formatCurrency(item.shownAmount, currency)}`;
+  // Printed without its currency, which the hero says once. An expense keeps its
+  // plan, its subtitle says what went past it; an income or a saving has no such
+  // subtitle, so its row carries the amount the section's total counts.
+  const amountShown = line.kind === "expense" ? line.amount : item.shownAmount;
+  const formattedAmount = `${line.kind === "income" ? "+" : ""}${formatAmount(amountShown, currency)}`;
+  // How much of the plan the movements have used; full, and ochre, past it.
+  const usedShare =
+    consumed === null || line.amount <= 0
+      ? null
+      : item.isOverBudget
+        ? 1
+        : Math.min(item.consumption.allocated / line.amount, 1);
 
   const isPointable = line.sourceSavingsGoalId == null;
   const amount = (
@@ -123,7 +130,6 @@ export function BudgetLineRow({
   return (
     <SwipeToPoint
       isChecked={item.isChecked}
-      tint={discColor}
       isEnabled={isPointable}
       onPoint={onToggle}
     >
@@ -149,35 +155,62 @@ export function BudgetLineRow({
               line.name,
               metadata,
               counterpartText,
-              formatCurrency(item.shownAmount, currency),
+              formatCurrency(amountShown, currency),
+              !isPointable && item.isChecked
+                ? t("budgets.detail.filters.checked")
+                : null,
             ]
               .filter((part) => part !== null)
               .join(" · ")}
             accessibilityHint={t("budgets.detail.openForecast")}
           >
-            {/* Planned withdrawals are pointed from their goal. */}
+            {/* Planned withdrawals are pointed by the money they receive. */}
             {!isPointable && (
               <View style={styles.plainDisc}>
-                <IconDisc name={KIND_ICONS[line.kind]} tint={discColor} />
+                {item.isChecked ? (
+                  <HandTick />
+                ) : (
+                  <IconDisc
+                    name={KIND_ICONS[line.kind]}
+                    tint={theme.colors.onSurface}
+                  />
+                )}
               </View>
             )}
             <View style={styles.labels}>
               <Text
                 variant="titleMedium"
                 numberOfLines={stacksAmount ? undefined : 2}
-                style={[
-                  { color: item.isChecked ? muted : theme.colors.onSurface },
-                  item.isChecked && styles.struck,
-                ]}
+                style={{ color: theme.colors.onSurface }}
               >
                 {line.name}
               </Text>
+              {usedShare !== null && (
+                <View
+                  testID="budget-row-meter"
+                  style={[styles.meter, { backgroundColor: v2.sunk }]}
+                >
+                  <View
+                    style={{
+                      width: `${usedShare * 100}%`,
+                      height: METER_HEIGHT,
+                      backgroundColor: item.isOverBudget
+                        ? financial.overBudget
+                        : muted,
+                    }}
+                  />
+                </View>
+              )}
               <Text
                 variant="bodySmall"
                 numberOfLines={stacksAmount ? undefined : 1}
-                style={{
-                  color: item.isOverBudget ? financial.overBudget : muted,
-                }}
+                style={[
+                  { color: muted },
+                  item.isOverBudget && {
+                    color: financial.overBudget,
+                    fontWeight: "700",
+                  },
+                ]}
               >
                 {metadata}
               </Text>
@@ -205,6 +238,15 @@ export function BudgetLineRow({
               {stacksAmount && amount}
             </View>
             {!stacksAmount && amount}
+            {hasChevron && (
+              <MaterialCommunityIcons
+                name="chevron-right"
+                size={ICON_SIZE.lg}
+                color={v2.ink3}
+                testID="budget-row-chevron"
+                importantForAccessibility="no"
+              />
+            )}
           </Pressable>
         </View>
       )}
@@ -219,7 +261,15 @@ export function BudgetLineRow({
 const TARGET_INSET = (TOUCH_TARGET - ROW.disc) / 2;
 const DISC_GAP = SPACING.sm + SPACING.xs - TARGET_INSET;
 
+const METER_HEIGHT = 4;
+
 const styles = StyleSheet.create({
+  meter: {
+    height: METER_HEIGHT,
+    borderRadius: RADIUS.full,
+    overflow: "hidden",
+    marginVertical: SPACING.xxs,
+  },
   row: { flexDirection: "row", alignItems: "center" },
   counterpart: {
     flexDirection: "row",
@@ -242,7 +292,6 @@ const styles = StyleSheet.create({
     width: TOUCH_TARGET,
     alignItems: "center",
   },
-  struck: { textDecorationLine: "line-through" },
   labels: { flex: 1, gap: SPACING.xxs, paddingVertical: SPACING.sm },
   // The row's gap is shaved for the disc's touch target; the amount takes the
   // shave back, or a long name ellipsized 6dp from it and the two read as one.

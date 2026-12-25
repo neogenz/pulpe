@@ -6,16 +6,15 @@ const { readFileSync } = jest.requireActual<{
 
 describe("phase 4 current-month activity localization", () => {
   it.each([
-    ["fr", "Jour 3 sur 30 · jusqu'au 24 août", "2 mouvements"],
-    ["en", "Day 3 of 30 · until 24 August", "2 movements"],
-    ["de", "Tag 3 von 30 · bis 24 August", "2 Bewegungen"],
-    ["it", "Giorno 3 di 30 · fino al 24 August", "2 movimenti"],
+    ["fr", "Jour 3 sur 30", "2 mouvements"],
+    ["en", "Day 3 of 30", "2 movements"],
+    ["de", "Tag 3 von 30", "2 Bewegungen"],
+    ["it", "Giorno 3 di 30", "2 movimenti"],
   ])(
     "serves the period caption and plurals in %s",
     (locale, caption, count) => {
       i18n.locale = locale;
-      const date = locale === "fr" ? "24 août" : "24 August";
-      expect(translate("home.periodCaption", { day: 3, total: 30, date })).toBe(
+      expect(translate("home.periodCaption", { day: 3, total: 30 })).toBe(
         caption,
       );
       expect(

@@ -1,11 +1,14 @@
-import { useEffect } from "react";
+import { Canvas, Group, Path, Skia } from "@shopify/react-native-skia";
+import { useEffect, useMemo } from "react";
+import type { WhatsNewEntry } from "pulpe-shared";
 import { StyleSheet, View } from "react-native";
-import { Button, Text, useTheme } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 
 import { useSessionStore } from "@/core/auth/session-store";
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { FormModal } from "@/core/ui/sheet";
-import { SPACING } from "@/core/ui/theme";
+import { BRAND_TYPE, RADIUS, SPACING } from "@/core/ui/theme";
 import { useVaultStore } from "@/core/vault/vault-store";
 
 import {
@@ -18,6 +21,11 @@ import {
 } from "./whats-new-store";
 import { CURRENT_APP_VERSION } from "./system-store";
 
+/** The leaf and its vein, in a 24-unit box. */
+const LEAF_OUTLINE =
+  "M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12";
+const LEAF_GRID = 24;
+
 /**
  * What changed since the last version this device ran. Checked once the vault
  * is open, because the feed is authenticated and because a user still staring
@@ -27,7 +35,7 @@ import { CURRENT_APP_VERSION } from "./system-store";
  * to land on.
  */
 export function WhatsNewSheet() {
-  const { locale, t } = useTranslation();
+  const { locale } = useTranslation();
   const isAuthenticated = useSessionStore(
     (state) => state.status === "authenticated",
   );
@@ -50,26 +58,95 @@ export function WhatsNewSheet() {
   if (!canShowWhatsNew(whatsNew, identity)) return null;
 
   return (
+    <WhatsNewModal
+      version={CURRENT_APP_VERSION}
+      entries={whatsNew.entries}
+      onDismiss={acknowledgeWhatsNew}
+    />
+  );
+}
+
+/**
+ * The sheet itself, shared by the launch check and by Compte, which opens the
+ * latest note on demand. Only the launch check marks a version as seen.
+ */
+export function WhatsNewModal({
+  version,
+  entries,
+  onDismiss,
+}: {
+  version: string;
+  entries: WhatsNewEntry[];
+  onDismiss: () => void;
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+
+  return (
     <FormModal
       isVisible
-      onDismiss={acknowledgeWhatsNew}
-      title={t("system.whatsNew.title")}
-      subtitle={t("system.whatsNew.version", { version: CURRENT_APP_VERSION })}
+      onDismiss={onDismiss}
+      showsCloseButton={false}
       footer={
-        <Button mode="contained" onPress={acknowledgeWhatsNew}>
+        <ActionButton onPress={onDismiss}>
           {t("system.whatsNew.acknowledge")}
-        </Button>
+        </ActionButton>
       }
     >
-      {whatsNew.entries.map((entry) => (
+      <View style={styles.hero}>
+        <View style={styles.heroText}>
+          <Text
+            style={[styles.version, { color: theme.colors.onSurfaceVariant }]}
+          >
+            {t("system.whatsNew.version", { version })}
+          </Text>
+          <Text
+            accessibilityRole="header"
+            style={[BRAND_TYPE.pageTitle, { color: theme.colors.onSurface }]}
+          >
+            {t("system.whatsNew.title")}
+          </Text>
+        </View>
+        <View style={[styles.badge, { backgroundColor: theme.colors.primary }]}>
+          <LeafGlyph size={28} color={theme.colors.onPrimary} />
+        </View>
+      </View>
+      <Text style={[styles.lead, { color: theme.colors.onSurfaceVariant }]}>
+        {t("system.whatsNew.lead")}
+      </Text>
+      {entries.map((entry) => (
         <Release
           key={entry.version}
           version={entry.version}
           body={entry.body}
-          showVersion={whatsNew.entries.length > 1}
+          showVersion={entries.length > 1}
         />
       ))}
     </FormModal>
+  );
+}
+
+/** The board's leaf in outline: the icon font only has a filled one. */
+function LeafGlyph({ size, color }: { size: number; color: string }) {
+  const path = useMemo(() => Skia.Path.MakeFromSVGString(LEAF_OUTLINE), []);
+  return (
+    <Canvas
+      style={{ width: size, height: size }}
+      importantForAccessibility="no-hide-descendants"
+    >
+      {path !== null && (
+        <Group transform={[{ scale: size / LEAF_GRID }]}>
+          <Path
+            path={path}
+            style="stroke"
+            strokeWidth={2}
+            strokeCap="round"
+            strokeJoin="round"
+            color={color}
+          />
+        </Group>
+      )}
+    </Canvas>
   );
 }
 
@@ -92,7 +169,7 @@ export function Release({ version, body, showVersion }: ReleaseProps) {
   return (
     <View style={styles.release}>
       {showVersion && (
-        <Text variant="labelLarge">
+        <Text style={styles.version}>
           {t("system.whatsNew.version", { version })}
         </Text>
       )}
@@ -104,16 +181,22 @@ export function Release({ version, body, showVersion }: ReleaseProps) {
           return (
             <View key={index} style={styles.note}>
               {title !== undefined && (
-                <Text variant="titleMedium">{title}</Text>
+                <Text
+                  style={[styles.noteTitle, { color: theme.colors.onSurface }]}
+                >
+                  {title}
+                </Text>
               )}
               <Text
-                variant="bodyMedium"
-                style={{
-                  color:
-                    title === undefined
-                      ? theme.colors.onSurface
-                      : theme.colors.onSurfaceVariant,
-                }}
+                style={[
+                  styles.noteDetail,
+                  {
+                    color:
+                      title === undefined
+                        ? theme.colors.onSurface
+                        : theme.colors.onSurfaceVariant,
+                  },
+                ]}
               >
                 {detail}
               </Text>
@@ -132,6 +215,19 @@ export function parseNote(line: string): { title?: string; detail: string } {
 }
 
 const styles = StyleSheet.create({
-  release: { gap: SPACING.md },
-  note: { gap: SPACING.xxs },
+  hero: { flexDirection: "row", alignItems: "center", gap: SPACING.md },
+  heroText: { flex: 1, gap: SPACING.xs },
+  version: { fontSize: 13, lineHeight: 18, fontWeight: "600" },
+  badge: {
+    width: 56,
+    height: 56,
+    borderRadius: RADIUS.tile,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  lead: { fontSize: 15, lineHeight: 22 },
+  release: { gap: SPACING.lg },
+  note: { gap: SPACING.xs },
+  noteTitle: { fontSize: 18, lineHeight: 24, fontWeight: "700" },
+  noteDetail: { fontSize: 15, lineHeight: 22 },
 });

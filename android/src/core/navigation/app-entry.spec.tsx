@@ -1,8 +1,9 @@
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import * as SplashScreen from "expo-splash-screen";
 
 import RootLayout from "@/app/_layout";
 import IndexRoute from "@/app/index";
+import { useSystemStore } from "@/core/system/system-store";
 import { bootstrapVault } from "@/core/vault/vault-store";
 
 const mockRetrySession = jest.fn();
@@ -122,6 +123,9 @@ jest.mock("@/core/system/privacy-shield", () => ({
 jest.mock("@/core/system/system-gate-screen", () => ({
   SystemGateScreen: () => null,
 }));
+jest.mock("@/core/system/system-store", () => ({
+  useSystemStore: jest.requireActual("zustand").create(() => ({ gate: "ok" })),
+}));
 jest.mock("@/core/system/whats-new-sheet", () => ({
   WhatsNewSheet: () => null,
 }));
@@ -155,7 +159,12 @@ jest.mock("@/core/ui/theme", () => ({
   pulpeDarkTheme: {},
   pulpeLightTheme: {},
   SPACING: { lg: 24, md: 16 },
-  DISPLAY_FAMILY: { extraBold: "Manrope-ExtraBold", bold: "Manrope-Bold" },
+  DISPLAY_FAMILY: {
+    medium: "Poppins-Medium",
+    semiBold: "Poppins-SemiBold",
+    bold: "Poppins-Bold",
+    extraBold: "Poppins-ExtraBold",
+  },
 }));
 jest.mock("@/core/vault/auto-lock", () => ({ armAutoLock: jest.fn() }));
 jest.mock("@/core/vault/key-invalidation", () => ({
@@ -246,6 +255,18 @@ it("holds loading and makes a failed vault bootstrap retryable", async () => {
   expect(mockSignOut).toHaveBeenCalledTimes(1);
 });
 
+it("asks for the vault again by itself once a maintenance lifts", async () => {
+  Object.assign(mockSession, { status: "authenticated" });
+  Object.assign(mockVault, { bootstrapFailure: "unavailable" });
+  await render(<IndexRoute />);
+
+  await act(async () => useSystemStore.setState({ gate: "maintenance" }));
+  expect(mockedBootstrapVault).not.toHaveBeenCalled();
+
+  await act(async () => useSystemStore.setState({ gate: "ok" }));
+  expect(mockedBootstrapVault).toHaveBeenCalledTimes(1);
+});
+
 it("tells an account scheduled for deletion why retrying will not help", async () => {
   Object.assign(mockSession, { status: "authenticated" });
   Object.assign(mockVault, { bootstrapFailure: "accountBlocked" });
@@ -263,7 +284,7 @@ it("lets a session that cannot be read be signed out of", async () => {
   Object.assign(mockSession, { status: "error" });
 
   const view = await render(<RootLayout />);
-  await fireEvent.press(view.getByText("common.signOut"));
+  await fireEvent.press(view.getByText("common.backToSignIn"));
 
   expect(mockSignOut).toHaveBeenCalledTimes(1);
 });

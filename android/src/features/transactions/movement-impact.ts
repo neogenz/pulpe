@@ -78,10 +78,9 @@ export function computeMovementImpact(input: {
       accountId: draft.accountId ?? null,
       assetId: draft.assetId ?? null,
       budgetLineId: draft.lineId,
-      checkedAt: stored
-        ? stored.checkedAt
-        : draft.isChecked === true
-          ? new Date().toISOString()
+      checkedAt:
+        draft.isChecked === true
+          ? (stored?.checkedAt ?? new Date().toISOString())
           : null,
     },
   );
@@ -123,6 +122,13 @@ export function impactNote(
     impact.lineBefore !== null &&
     impact.lineAfter !== null
   ) {
+    const before = Math.max(impact.lineBefore, 0);
+    const after = Math.max(impact.lineAfter, 0);
+    // Pointing alone leaves what remains as it was: nothing to say of it.
+    const covered: ImpactNote | null =
+      before === after
+        ? null
+        : { kind: "covered", lineName: line.name, before, after };
     if (separatedAccountName !== undefined) {
       return impact.lineAfter < 0
         ? {
@@ -130,21 +136,9 @@ export function impactNote(
             lineName: line.name,
             accountName: separatedAccountName,
           }
-        : {
-            kind: "covered",
-            lineName: line.name,
-            before: Math.max(impact.lineBefore, 0),
-            after: Math.max(impact.lineAfter, 0),
-          };
+        : covered;
     }
-    if (impact.tone === "neutral") {
-      return {
-        kind: "covered",
-        lineName: line.name,
-        before: Math.max(impact.lineBefore, 0),
-        after: Math.max(impact.lineAfter, 0),
-      };
-    }
+    if (impact.tone === "neutral") return covered;
     return impact.tone === "over"
       ? { kind: "overLine", lineName: line.name }
       : null;

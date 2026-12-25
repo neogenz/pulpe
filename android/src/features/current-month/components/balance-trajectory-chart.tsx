@@ -9,32 +9,36 @@ import { useState } from "react";
 import { type LayoutChangeEvent, StyleSheet, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { Text } from "react-native-paper";
-import { CartesianChart, Line } from "victory-native";
+import { Area, CartesianChart, Line } from "victory-native";
 
-import { formatDayMonth } from "@/core/ui/date-format";
-import { useHeroColors } from "@/core/ui/scheme-colors";
-import { SPACING } from "@/core/ui/theme";
+import { formatDayMonthShort } from "@/core/ui/date-format";
+import { HandNote } from "@/core/ui/hand-marks";
+import { useHeroColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { useTranslation } from "@/core/i18n/locale-store";
 
 import { scrubDayAt, scrubFigure, type ScrubReading } from "../balance-scrub";
 import {
-  type CaptionWidths,
-  chartPlan,
+  balanceShare,
+  chartHasStroke,
+  chartLine,
   chartProjection,
   chartYDomain,
-  todayCaptionLeft,
+  DATE_INSET,
+  endDateBox,
+  startDateBox,
+  todayLabelPosition,
 } from "../balance-chart-scale";
 import type { TrendedTrajectory } from "../current-month-view-model";
 
-const CHART_HEIGHT = 120;
-const LINE_WIDTH = 2;
+const CHART_HEIGHT = 150;
+const LINE_WIDTH = 4;
 const RULE_WIDTH = 1;
-const DOT_RADIUS = 4;
-const DOT_HALO_RADIUS = 6;
-const RULE_DASH = 3;
-const PROJECTION_DASH = 5;
-const PROJECTION_GAP = 4;
-const CAPTION_GAP = SPACING.sm;
+const DOT_RADIUS = 4.5;
+const TREND_WIDTH = 2.5;
+/** Round dots: a dash one unit long drawn with round caps. */
+const TREND_DASH = 1;
+const TREND_GAP = 9;
+const UNMEASURED = { width: 0, height: 0 };
 // A bare drag would take the page's vertical scroll with it; a short hold first keeps the two apart.
 const SCRUB_HOLD_MS = 150;
 
@@ -42,8 +46,8 @@ interface BalanceTrajectoryChartProps {
   trajectory: TrendedTrajectory;
   /** The dates the captions print at either end of the plot. */
   period: BudgetPeriodDates;
-  /** The ink of the projection: the hero's own accent. */
-  accent: string;
+  /** A month that is short draws its area in grey: the month is not « all good ». */
+  isShort?: boolean;
   /** What the finger reads while scrubbing, null at rest. */
   reading: ScrubReading | null;
   /** What a screen reader says about the whole trajectory. */
@@ -52,55 +56,50 @@ interface BalanceTrajectoryChartProps {
 }
 
 /**
- * The month as a burn-down of what it has: the plan falls in a straight dashed
- * line from the opening amount to what it meant to keep, the real stroke falls
- * by every outflow pointed so far, and from today a dashed stroke in the accent
- * carries it to where the month lands if it keeps its pace. Port of
- * `balanceChart` in `HomeHeroCard+Chart.swift`.
+ * The month as it flows, edge to edge with no frame: the real stroke falls by
+ * every outflow pointed so far over an area of the highlight green, and from
+ * today a dotted line carries it to where the month lands if it keeps its pace.
+ * The plan has no stroke of its own. Port of `balanceChart` in
+ * `HomeHeroCard+Chart.swift`.
  *
- * Unlike the iOS twin the labels are not drawn inside the plot — printing text
- * on a Skia canvas means shipping and loading a font file. The scale is a row
- * of ordinary text under the canvas instead: the period's first and last day
- * at the edges, "today" under the marker.
+ * Unlike the iOS twin the words are not drawn on the Skia canvas — printing
+ * text there means shipping and loading a font file. The « today » word is a hand
+ * note placed over the plot, and the period's two dates sit at its bottom
+ * corners.
  */
 export function BalanceTrajectoryChart({
   trajectory,
   period,
-  accent,
+  isShort = false,
   reading,
   accessibilityLabel,
   onScrub,
 }: BalanceTrajectoryChartProps) {
   const hero = useHeroColors();
+  const v2 = useV2Colors();
   const { locale, t } = useTranslation();
-  const data = trajectory.real.map(({ day, balance }) => ({
-    day,
-    real: balance,
-  }));
-  const plan = chartPlan(trajectory);
   const projection = chartProjection(trajectory);
   const domain = chartYDomain(trajectory);
+  // The chart library rounds any vertical range to « nice » numbers, which would move the
+  // line away from the words placed around it: 0 to 100 is already round, so it stays.
+  const share = (balance: number) => balanceShare(balance, domain);
+  const data = trajectory.real.map(({ day, balance }) => ({
+    day,
+    real: share(balance),
+  }));
   const lastReal = trajectory.real[trajectory.real.length - 1];
+  const hasStroke = chartHasStroke(trajectory);
   // The dot sits on the stroke the finger reads, else on today's reading.
   const dot =
     reading === null
       ? lastReal
       : { day: reading.day, balance: scrubFigure(reading) };
-  const [widths, setWidths] = useState<CaptionWidths>({
-    row: 0,
-    start: 0,
-    today: 0,
-    end: 0,
-  });
-  const measure = (key: keyof CaptionWidths) => (event: LayoutChangeEvent) => {
-    const { width } = event.nativeEvent.layout;
-    setWidths((current) =>
-      current[key] === width ? current : { ...current, [key]: width },
-    );
-  };
-  const todayFraction =
-    trajectory.totalDays > 0 ? trajectory.today / trajectory.totalDays : 0;
   const [plotWidth, setPlotWidth] = useState(0);
+  const [sizes, setSizes] = useState({
+    today: UNMEASURED,
+    start: UNMEASURED,
+    end: UNMEASURED,
+  });
   const read = (event: { x: number }) =>
     onScrub?.(scrubDayAt(event.x, plotWidth, trajectory.totalDays));
   // `onStart` too: a hold that activates on its timer sends no update until the
@@ -112,139 +111,152 @@ export function BalanceTrajectoryChart({
     .onStart(read)
     .onUpdate(read)
     .onFinalize(() => onScrub?.(null));
-  const captionStyle = { color: hero.muted };
+  const areaColor = isShort ? v2.sunk : v2.chartArea;
+  // The dark board draws the curve in plain ink once the month is short.
+  const lineColor = isShort ? hero.ink : v2.handMark;
+  const measure =
+    (word: keyof typeof sizes) =>
+    ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+      const { width, height } = layout;
+      setSizes((current) =>
+        current[word].width === width && current[word].height === height
+          ? current
+          : { ...current, [word]: { width, height } },
+      );
+    };
+  const plot = { width: plotWidth, height: CHART_HEIGHT };
+  const line = chartLine(trajectory, plot);
+  const endDate = endDateBox(sizes.end, plot, line);
+  const today = line[trajectory.real.length - 1];
 
   return (
-    <View style={styles.chart}>
-      <GestureDetector gesture={scrub}>
-        <View
-          style={{ height: CHART_HEIGHT }}
-          onLayout={(event) => setPlotWidth(event.nativeEvent.layout.width)}
-          accessible
-          accessibilityRole="image"
-          accessibilityLabel={accessibilityLabel}
+    <GestureDetector gesture={scrub}>
+      <View
+        style={{ height: CHART_HEIGHT }}
+        onLayout={(event) => setPlotWidth(event.nativeEvent.layout.width)}
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={accessibilityLabel}
+      >
+        <CartesianChart
+          data={data}
+          xKey="day"
+          yKeys={["real"]}
+          domain={{ x: [0, trajectory.totalDays], y: [0, 100] }}
+          // No axes and no grid: the area and the stroke are the whole drawing.
+          xAxis={{ lineWidth: 0 }}
+          yAxis={[{ lineWidth: 0 }]}
         >
-          <CartesianChart
-            data={data}
-            xKey="day"
-            yKeys={["real"]}
-            domain={{ x: [0, trajectory.totalDays], y: domain }}
-            // No axes and no grid. The plan is the only reference this plot
-            // needs, and it is drawn below: a lattice of unlabelled lines
-            // behind it would only compete with the one line that means
-            // something.
-            xAxis={{ lineWidth: 0 }}
-            yAxis={[{ lineWidth: 0 }]}
-          >
-            {({ points, chartBounds, xScale, yScale }) => {
-              const [planStart, planEnd] = plan;
-              const [from, to] = projection;
-              return (
-                <>
-                  {planStart !== undefined && planEnd !== undefined && (
-                    <SkiaLine
-                      p1={vec(xScale(planStart.day), yScale(planStart.balance))}
-                      p2={vec(xScale(planEnd.day), yScale(planEnd.balance))}
-                      color={hero.muted}
-                      strokeWidth={RULE_WIDTH}
-                    >
-                      <DashPathEffect intervals={[RULE_DASH, RULE_DASH]} />
-                    </SkiaLine>
-                  )}
-
-                  <Line
-                    points={points.real}
-                    color={hero.ink}
-                    strokeWidth={LINE_WIDTH}
-                    curveType="monotoneX"
-                  />
-
-                  {from !== undefined && to !== undefined && (
-                    <SkiaLine
-                      p1={vec(xScale(from.day), yScale(from.balance))}
-                      p2={vec(xScale(to.day), yScale(to.balance))}
-                      color={accent}
-                      strokeWidth={LINE_WIDTH}
-                    >
-                      <DashPathEffect
-                        intervals={[PROJECTION_DASH, PROJECTION_GAP]}
-                      />
-                    </SkiaLine>
-                  )}
-
-                  {reading !== null && (
-                    <SkiaLine
-                      p1={vec(xScale(reading.day), chartBounds.top)}
-                      p2={vec(xScale(reading.day), chartBounds.bottom)}
-                      color={hero.muted}
-                      strokeWidth={RULE_WIDTH}
+          {({ points, chartBounds, xScale, yScale }) => {
+            const [from, to] = projection;
+            return (
+              <>
+                {hasStroke && (
+                  <>
+                    <Area
+                      points={points.real}
+                      y0={chartBounds.bottom}
+                      color={areaColor}
+                      curveType="monotoneX"
                     />
-                  )}
+                    <Line
+                      points={points.real}
+                      color={lineColor}
+                      strokeWidth={LINE_WIDTH}
+                      curveType="monotoneX"
+                    />
+                  </>
+                )}
 
-                  {dot !== undefined && (
-                    <>
-                      <Circle
-                        cx={xScale(dot.day)}
-                        cy={yScale(dot.balance)}
-                        r={DOT_HALO_RADIUS}
-                        color={hero.surface}
-                      />
-                      <Circle
-                        cx={xScale(dot.day)}
-                        cy={yScale(dot.balance)}
-                        r={DOT_RADIUS}
-                        color={hero.ink}
-                      />
-                    </>
-                  )}
-                </>
-              );
-            }}
-          </CartesianChart>
-        </View>
-      </GestureDetector>
+                {from !== undefined && to !== undefined && (
+                  <SkiaLine
+                    p1={vec(xScale(from.day), yScale(share(from.balance)))}
+                    p2={vec(xScale(to.day), yScale(share(to.balance)))}
+                    color={v2.ink3}
+                    strokeWidth={TREND_WIDTH}
+                    strokeCap="round"
+                  >
+                    <DashPathEffect intervals={[TREND_DASH, TREND_GAP]} />
+                  </SkiaLine>
+                )}
 
-      <View style={styles.captions} onLayout={measure("row")}>
+                {reading !== null && (
+                  <SkiaLine
+                    p1={vec(xScale(reading.day), chartBounds.top)}
+                    p2={vec(xScale(reading.day), chartBounds.bottom)}
+                    color={hero.muted}
+                    strokeWidth={RULE_WIDTH}
+                  />
+                )}
+
+                {dot !== undefined && (
+                  <Circle
+                    cx={xScale(dot.day)}
+                    cy={yScale(share(dot.balance))}
+                    r={DOT_RADIUS}
+                    color={lineColor}
+                  />
+                )}
+              </>
+            );
+          }}
+        </CartesianChart>
+
+        {reading === null && today !== undefined && plotWidth > 0 && (
+          <View
+            testID="chart-caption-today"
+            pointerEvents="none"
+            onLayout={measure("today")}
+            style={[
+              styles.today,
+              todayLabelPosition({
+                dot: today,
+                label: sizes.today,
+                plot,
+                line,
+                dates: [startDateBox(sizes.start, plot), endDate],
+              }),
+              // Parked off-screen until measured: the first frame would
+              // otherwise paint it at the left edge and then jump it into place.
+              sizes.today.width === 0 && { left: -plotWidth },
+            ]}
+          >
+            <HandNote>{t("home.hero.chart.today")}</HandNote>
+          </View>
+        )}
+
         <Text
-          variant="labelSmall"
-          style={captionStyle}
+          variant="bodyMedium"
           onLayout={measure("start")}
-        >
-          {formatDayMonth(period.startDate, locale)}
-        </Text>
-        <Text
-          testID="chart-caption-today"
-          variant="labelSmall"
-          onLayout={measure("today")}
-          // Invisible until the row has been measured: the first frame would
-          // otherwise paint it at the left edge and then jump it into place.
           style={[
-            styles.today,
-            {
-              left: todayCaptionLeft(widths, todayFraction, CAPTION_GAP),
-              color: widths.row === 0 ? "transparent" : hero.ink,
-            },
+            styles.date,
+            styles.start,
+            { color: hasStroke && !isShort ? v2.accentInk : hero.support },
           ]}
         >
-          {t("home.hero.chart.today")}
+          {formatDayMonthShort(period.startDate, locale)}
         </Text>
         <Text
-          variant="labelSmall"
-          style={captionStyle}
+          variant="bodyMedium"
           onLayout={measure("end")}
+          style={[
+            styles.date,
+            styles.end,
+            // Never `top`: Android keeps the previous `bottom` beside it and stretches the text.
+            { bottom: CHART_HEIGHT - endDate.top - endDate.height },
+            { color: hero.support },
+          ]}
         >
-          {formatDayMonth(period.endDate, locale)}
+          {formatDayMonthShort(period.endDate, locale)}
         </Text>
       </View>
-    </View>
+    </GestureDetector>
   );
 }
 
 const styles = StyleSheet.create({
-  chart: { gap: SPACING.xs },
-  captions: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  today: { position: "absolute", top: 0, fontWeight: "700" },
+  today: { position: "absolute" },
+  date: { position: "absolute", bottom: DATE_INSET.bottom },
+  start: { left: DATE_INSET.side },
+  end: { right: DATE_INSET.side },
 });

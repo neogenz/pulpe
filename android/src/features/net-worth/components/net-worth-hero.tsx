@@ -1,24 +1,18 @@
-import { CURRENCY_METADATA } from "pulpe-shared";
 import { StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
-import {
-  HeroFigure,
-  HeroTile,
-  HeroTileRow,
-  HeroVerdict,
-  HeroZone,
-} from "@/core/ui/hero";
+import { formatCurrency } from "@/core/ui/amount-format";
+import { HeroAmount } from "@/core/ui/hero-amount";
 import { useFinancialColors, useHeroColors } from "@/core/ui/scheme-colors";
-import { SPACING } from "@/core/ui/theme";
+import { SCREEN_PADDING, SPACING, TABULAR_DIGITS } from "@/core/ui/theme";
 
 import type { NetWorthSections } from "../net-worth-sections";
 
 /**
- * Net worth as the dominant figure, with what I have and what I owe beside it.
- * A negative net reads in the warning ink, never an error red.
+ * Net worth as the figure of the screen, flat on the paper, with what I have
+ * and what I owe under it. A negative net reads in the warning ink, never an
+ * error red.
  */
 export function NetWorthHero({ sections }: { sections: NetWorthSections }) {
   const { t } = useTranslation();
@@ -36,28 +30,42 @@ export function NetWorthHero({ sections }: { sections: NetWorthSections }) {
     .join(", ");
 
   return (
-    <HeroZone>
-      <HeroFigure
-        eyebrow={t("netWorth.net")}
-        amount={formatAmount(sections.net, baseCurrency)}
-        currency={CURRENCY_METADATA[baseCurrency].symbol}
-      />
-      <HeroTileRow>
-        <HeroTile
-          label={t("netWorth.have")}
-          value={formatCurrency(sections.gross, baseCurrency)}
-        />
-        <HeroTile
-          label={t("netWorth.owe")}
-          value={formatCurrency(sections.debtsTotal, baseCurrency)}
-        />
-      </HeroTileRow>
+    <View style={styles.hero}>
+      <Text variant="labelLarge" style={{ color: hero.support }}>
+        {t("netWorth.net")}
+      </Text>
+      <HeroAmount value={sections.net} currency={baseCurrency} />
+      <View style={styles.sides}>
+        {(
+          [
+            ["netWorth.have", sections.gross],
+            ["netWorth.owe", sections.debtsTotal],
+          ] as const
+        ).map(([label, value]) => (
+          <View
+            key={label}
+            style={styles.side}
+            accessible
+            accessibilityLabel={`${t(label)} ${formatCurrency(value, baseCurrency)}`}
+          >
+            <Text variant="bodySmall" style={{ color: hero.support }}>
+              {t(label)}
+            </Text>
+            <Text
+              variant="titleMedium"
+              numberOfLines={1}
+              style={[TABULAR_DIGITS, { color: hero.ink }]}
+            >
+              {formatCurrency(value, baseCurrency)}
+            </Text>
+          </View>
+        ))}
+      </View>
       <View style={styles.notes}>
         {isNegative && (
-          <HeroVerdict
-            sentence={t("netWorth.negativeNote")}
-            tint={financial.overBudget}
-          />
+          <Text variant="bodyLarge" style={{ color: financial.overBudget }}>
+            {t("netWorth.negativeNote")}
+          </Text>
         )}
         {sections.hasForeignValues && (
           <Text variant="bodySmall" style={{ color: hero.support }}>
@@ -71,10 +79,23 @@ export function NetWorthHero({ sections }: { sections: NetWorthSections }) {
           </Text>
         )}
       </View>
-    </HeroZone>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  notes: { gap: SPACING.sm },
+  hero: {
+    paddingHorizontal: SCREEN_PADDING,
+    paddingTop: SPACING.xs,
+    gap: SPACING.xs,
+  },
+  sides: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: SPACING.xl,
+    rowGap: SPACING.xs,
+    paddingTop: SPACING.sm,
+  },
+  side: { gap: SPACING.xxs },
+  notes: { gap: SPACING.sm, paddingTop: SPACING.sm },
 });

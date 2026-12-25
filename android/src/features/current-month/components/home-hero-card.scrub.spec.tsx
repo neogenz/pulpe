@@ -20,7 +20,8 @@ jest.mock("@/core/ui/haptics", () => ({
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({
     locale: "fr",
-    t: (key: string) => key,
+    t: (key: string, options?: Record<string, unknown>) =>
+      options === undefined ? key : `${key}:${JSON.stringify(options)}`,
   }),
 }));
 
@@ -49,7 +50,6 @@ function renderHero() {
         estimatedBalance: 1240.5,
         variance: 240.5,
         verdict: "gain",
-        tone: "favorable",
         driftDate: null,
       }}
       trajectory={trajectory}
@@ -58,20 +58,21 @@ function renderHero() {
         endDate: new Date(2026, 7, 24),
       }}
       currency="CHF"
+      overrunCount={0}
       onPressCalculation={jest.fn()}
     />,
   );
 }
 
-it("swaps figure and eyebrow to the scrubbed day, ticking once per day crossed and on release", async () => {
+it("swaps figure and caption to the scrubbed day, ticking once per day crossed and on release", async () => {
   useAmountVisibility.setState({ areAmountsHidden: false });
   const view = await renderHero();
-  expect(view.getByText("home.hero.eyebrow")).toBeTruthy();
+  expect(view.getByText(/^home\.hero\.caption/)).toBeTruthy();
   expect(view.getByText(/1.?240\.50/)).toBeTruthy();
 
   await act(() => onScrub(10));
-  expect(view.queryByText("home.hero.eyebrow")).toBeNull();
-  expect(view.getByText("home.hero.scrub.realWithPlan")).toBeTruthy();
+  expect(view.queryByText(/^home\.hero\.caption/)).toBeNull();
+  expect(view.getByText(/^home\.hero\.scrub\.realWithPlan/)).toBeTruthy();
   expect(view.getByText(/700/)).toBeTruthy();
   expect(hapticSelection).toHaveBeenCalledTimes(1);
 
@@ -79,7 +80,7 @@ it("swaps figure and eyebrow to the scrubbed day, ticking once per day crossed a
   expect(hapticSelection).toHaveBeenCalledTimes(1);
 
   await act(() => onScrub(null));
-  expect(view.getByText("home.hero.eyebrow")).toBeTruthy();
+  expect(view.getByText(/^home\.hero\.caption/)).toBeTruthy();
   expect(view.getByText(/1.?240\.50/)).toBeTruthy();
   expect(hapticSelection).toHaveBeenCalledTimes(2);
 });

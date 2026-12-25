@@ -110,6 +110,35 @@ export function replacingAmount(
   };
 }
 
+/**
+ * The same month without some of its prévisions. Their movements stay, free, on
+ * the account the prévision was on: `carry_account_to_freed_transactions`.
+ */
+export function withoutLines(
+  ledger: MonthLedger,
+  lineIds: ReadonlySet<string>,
+): MonthLedger {
+  const removed = new Map(
+    ledger.lines
+      .filter((line) => lineIds.has(line.id))
+      .map((line) => [line.id, line]),
+  );
+  return {
+    ...ledger,
+    lines: ledger.lines.filter((line) => !removed.has(line.id)),
+    transactions: ledger.transactions.map((transaction) => {
+      const line = removed.get(transaction.budgetLineId ?? "");
+      return line === undefined
+        ? transaction
+        : {
+            ...transaction,
+            budgetLineId: null,
+            accountId: line.accountId ?? transaction.accountId,
+          };
+    }),
+  };
+}
+
 /** What the announcements know of the accounts: empty with the flag off. */
 export interface EffectContext {
   accounts: readonly Asset[];
@@ -178,6 +207,39 @@ export function effectOf(
     tone: delta === 0 ? "neutral" : delta < 0 ? "over" : "ok",
     accounts: effect.accounts,
     onceChecked: effect.onceChecked,
+  };
+}
+
+/**
+ * What spreading a prévision does to its month: the server deletes it, its
+ * movements stay without a prévision, and its first share is a new one. The
+ * calculator keeps those movements inside the share, so once there are some its
+ * account figures are wrong: none is announced.
+ */
+export function spreadEffect(
+  ledger: MonthLedger,
+  context: EffectContext,
+  line: BudgetLine,
+  share: number,
+): MonthEffect | null {
+  const source = lineItem(line);
+  const effect = effectOf(ledger, context, source, {
+    ...source,
+    amount: share,
+  });
+  if (effect === null) return null;
+  const freed = withoutLines(ledger, new Set([line.id]));
+  const after = {
+    ...freed,
+    lines: [...freed.lines, { ...line, amount: share }],
+  };
+  const hasMovements = ledger.transactions.some(
+    (transaction) => transaction.budgetLineId === line.id,
+  );
+  return {
+    ...effect,
+    ...impactBetween(ledger, after),
+    accounts: hasMovements ? [] : effect.accounts,
   };
 }
 

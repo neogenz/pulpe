@@ -4,7 +4,6 @@ import { Linking } from "react-native";
 import { SystemGateScreen } from "./system-gate-screen";
 import { checkSystemGate } from "./system-store";
 
-const mockReducedMotion = { value: false };
 const mockSystem = {
   gate: "ok",
   storeUrl: null as string | null,
@@ -16,23 +15,6 @@ jest.mock("./system-store", () => ({
   useSystemStore: (selector: (state: typeof mockSystem) => unknown) =>
     selector(mockSystem),
 }));
-jest.mock("react-native-reanimated", () => ({
-  useReducedMotion: () => mockReducedMotion.value,
-}));
-jest.mock("lottie-react-native", () => {
-  const { View } = jest.requireActual("react-native");
-  return function LottieMock({
-    autoPlay,
-    loop,
-  }: {
-    autoPlay: boolean;
-    loop: boolean;
-  }) {
-    return (
-      <View testID="maintenance-animation" autoPlay={autoPlay} loop={loop} />
-    );
-  };
-});
 jest.mock("react-native-safe-area-context", () => ({
   SafeAreaView: jest.requireActual("react-native").View,
 }));
@@ -45,16 +27,14 @@ const mockedCheckSystemGate = jest.mocked(checkSystemGate);
 beforeEach(() => {
   jest.clearAllMocks();
   Object.assign(mockSystem, { gate: "ok", storeUrl: null, isChecking: false });
-  mockReducedMotion.value = false;
 });
 
-it("keeps maintenance blocking and respects reduced motion", async () => {
+it("keeps maintenance blocking until the backend answers again", async () => {
   Object.assign(mockSystem, { gate: "maintenance" });
-  mockReducedMotion.value = true;
   const view = await render(<SystemGateScreen />);
 
   expect(view.getByText("system.gate.maintenance.title")).toBeTruthy();
-  expect(view.getByTestId("maintenance-animation").props.autoPlay).toBe(false);
+  expect(view.getByText("system.gate.maintenance.hint")).toBeTruthy();
   await fireEvent.press(view.getByText("common.retry"));
   expect(mockedCheckSystemGate).toHaveBeenCalledTimes(1);
 });

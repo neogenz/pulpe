@@ -1,10 +1,14 @@
 import {
   allocateMonthAmountToLines,
+  type BudgetPeriod,
   currentPlanMovement,
   isContributivePlanMonth,
   isOpenPlanMonth,
+  moneyDifference,
+  periodIndex,
   redistributeRemainingEffort,
   type SavingsGoalPlanApply,
+  type SavingsGoalPlanMonth,
   type SavingsGoalProgress,
   type SavingsPlanAdjustment,
   type SavingsPlanSimulatedMonth,
@@ -58,49 +62,65 @@ export function pinnedAdjustments(
 
 export type PlanOverrides = Readonly<Record<number, number>>;
 
-export function simulatePlan(
+function adjustmentsOf(
   timeline: SavingsPlanTimelineMonth[],
-  progress: SavingsGoalProgress,
   overrides: PlanOverrides,
-): SavingsPlanSimulationResult {
-  const edits: SavingsPlanAdjustment[] = timeline
+): SavingsPlanAdjustment[] {
+  return timeline
     .filter((month) => overrides[monthKey(month)] !== undefined)
     .map((month) => ({
       month: month.month,
       year: month.year,
       amount: overrides[monthKey(month)],
     }));
+}
 
+export function simulatePlan(
+  timeline: SavingsPlanTimelineMonth[],
+  progress: SavingsGoalProgress,
+  overrides: PlanOverrides,
+): SavingsPlanSimulationResult {
   return simulateSavingsPlan({
     timeline,
     targetAmount: progress.targetAmount,
-    adjustments: [...pinnedAdjustments(timeline), ...edits],
+    adjustments: [
+      ...pinnedAdjustments(timeline),
+      ...adjustmentsOf(timeline, overrides),
+    ],
     initialAmount: progress.initialAmount,
   });
 }
 
 /**
- * « Réajuster la suite » — spreads what is left to save over the editable
- * months, cent-exact. Months carrying a withdrawal keep their movement.
+ * « Répartir le reste »: spreads what is left to save over the editable months,
+ * cent-exact. Months carrying a withdrawal keep their movement, and the months
+ * the user typed an amount into keep theirs.
  */
 export function redistributedOverrides(
   timeline: SavingsPlanTimelineMonth[],
   progress: SavingsGoalProgress,
-): PlanOverrides | null {
+  typed: PlanOverrides,
+): { overrides: PlanOverrides; perMonth: number } | null {
   const result = redistributeRemainingEffort({
     timeline,
     targetAmount: progress.targetAmount,
-    pinnedAdjustments: pinnedAdjustments(timeline),
+    pinnedAdjustments: [
+      ...pinnedAdjustments(timeline),
+      ...adjustmentsOf(timeline, typed),
+    ],
     initialAmount: progress.initialAmount,
   });
   if (!result.isDistributable) return null;
 
-  return Object.fromEntries(
-    result.adjustments.map((adjustment) => [
-      monthKey(adjustment),
-      adjustment.amount,
-    ]),
-  );
+  return {
+    overrides: Object.fromEntries(
+      result.adjustments.map((adjustment) => [
+        monthKey(adjustment),
+        adjustment.amount,
+      ]),
+    ),
+    perMonth: result.perRemainingMonth,
+  };
 }
 
 /**
@@ -180,11 +200,19 @@ export function repairAmount(progress: SavingsGoalProgress): number | null {
   return amount > 0 ? amount : null;
 }
 
-function repairableTimeline(
-  progress: SavingsGoalProgress,
-): SavingsPlanTimelineMonth[] {
-  return progress.months.filter(
-    (month) => month.hasBudget === true && month.isProvisionable === true,
+/**
+ * The months the repair can write a linked forecast into. The server also calls
+ * provisionable a month that holds a planned withdrawal: the simulation pins it,
+ * and throws on it once the withdrawal has started.
+ */
+export function repairableMonths(
+  months: SavingsGoalPlanMonth[],
+): SavingsGoalPlanMonth[] {
+  return months.filter(
+    (month) =>
+      month.hasBudget === true &&
+      month.isProvisionable === true &&
+      isEditablePlanMonth(month),
   );
 }
 
@@ -193,7 +221,7 @@ export function canRepairPlan(progress: SavingsGoalProgress): boolean {
   return (
     progress.status === "ACTIVE" &&
     repairAmount(progress) !== null &&
-    repairableTimeline(progress).length > 0
+    repairableMonths(progress.months).length > 0
   );
 }
 
@@ -208,7 +236,189 @@ export function repairChanges(
   const amount = repairAmount(progress);
   if (amount === null) return [];
   const overrides = Object.fromEntries(
-    repairableTimeline(progress).map((month) => [monthKey(month), amount]),
+    repairableMonths(progress.months).map((month) => [monthKey(month), amount]),
   );
   return planChanges(simulatePlan(progress.months, progress, overrides));
+}
+
+/** What the apply recap says around the list of months. */
+export interface RecapReading {
+  /** No month holds a forecast yet: the list then says « à ajouter ». */
+  isAllNew: boolean;
+  /** The months without a budget, which the banner names. `amount` is null when they differ. */
+  created: {
+    first: BudgetPeriod;
+    last: BudgetPeriod;
+    count: number;
+    amount: number | null;
+  } | null;
+  /** The note under each month, in the order of `changes`. */
+  notes: RecapNote[];
+  /** The same movement in every month, so one block speaks for all. */
+  isSameEffect: boolean;
+}
+
+export type RecapNote =
+  | { kind: "deadline"; total: number }
+  | { kind: "target" }
+  | { kind: "toCreate" }
+  | null;
+
+export function readRecap(
+  changes: SavingsPlanSimulatedMonth[],
+  progress: Pick<SavingsGoalProgress, "targetAmount" | "targetDate" | "months">,
+): RecapReading {
+  // A forecast can also be created in a month whose budget already exists.
+  const isNew = (month: SavingsPlanSimulatedMonth) =>
+    month.isProvisionable === true && month.hasBudget !== true;
+  const created = changes.filter(isNew);
+  const isAllNew = changes.every((month) => month.isProvisionable === true);
+  // The months go on past the deadline while a withdrawal is planned there.
+  const deadline =
+    progress.targetDate === null
+      ? undefined
+      : progress.months.findLast(
+          (month) => month.isContributionEligible !== false,
+        );
+  const target = progress.targetAmount;
+  const attained = changes.find(
+    (month) => target !== null && month.simulatedCumulative >= target,
+  );
+  const increases = changes.map(
+    (month) => month.simulatedAmount - currentPlanMovement(month),
+  );
+
+  return {
+    isAllNew,
+    created:
+      created.length === 0
+        ? null
+        : {
+            first: created[0],
+            last: created[created.length - 1],
+            count: created.length,
+            amount: created.every(
+              (month) => month.simulatedAmount === created[0].simulatedAmount,
+            )
+              ? created[0].simulatedAmount
+              : null,
+          },
+    notes: changes.map((month) => {
+      if (
+        deadline !== undefined &&
+        month.month === deadline.month &&
+        month.year === deadline.year
+      ) {
+        return { kind: "deadline", total: month.simulatedCumulative };
+      }
+      if (month === attained) return { kind: "target" };
+      return created.length < changes.length && isNew(month)
+        ? { kind: "toCreate" }
+        : null;
+    }),
+    isSameEffect:
+      changes.length > 1 &&
+      increases.every((increase) => increase === increases[0]) &&
+      changes.every(
+        (month, index) =>
+          index === 0 ||
+          periodIndex(month) === periodIndex(changes[index - 1]) + 1,
+      ),
+  };
+}
+
+/** The one monthly amount the slider and its chips move. */
+export interface AmountScale {
+  max: number;
+  step: number;
+  /** Ascending, without duplicates; the one the target needs is flagged. */
+  chips: { amount: number; isRequired: boolean }[];
+}
+
+function roundUpTo(value: number, unit: number): number {
+  return Math.ceil(value / unit) * unit;
+}
+
+/** What every editable month holds, or null when they differ: no month holds their mean. */
+export function uniformAmount(
+  months: SavingsPlanSimulatedMonth[],
+): number | null {
+  const amounts = months
+    .filter(isEditablePlanMonth)
+    .map((month) => month.simulatedAmount);
+  return amounts.every((amount) => amount === amounts[0])
+    ? (amounts[0] ?? 0)
+    : null;
+}
+
+/**
+ * The slider's range and the three amounts offered as chips: the one that just
+ * reaches the target, the one the plan holds, and a firmer pace than either.
+ * « Just reaches » is worked out on the shared simulation, so it is the figure
+ * the verdict will confirm.
+ */
+export function amountScale(
+  timeline: SavingsPlanTimelineMonth[],
+  progress: SavingsGoalProgress,
+  current: number | null,
+): AmountScale | null {
+  const editable = timeline.filter(isEditablePlanMonth);
+  if (editable.length === 0) return null;
+
+  let required: number | null = null;
+  if (progress.targetAmount !== null) {
+    const none = simulatePlan(
+      timeline,
+      progress,
+      Object.fromEntries(editable.map((month) => [monthKey(month), 0])),
+    );
+    // What a month already holds pointed is part of its amount, not on top of it.
+    const confirmed = editable.reduce(
+      (sum, month) => sum + month.confirmedAmount,
+      0,
+    );
+    required = Math.max(
+      0,
+      Math.ceil(
+        moneyDifference(
+          progress.targetAmount,
+          none.simulatedFinal - confirmed,
+        ) / editable.length,
+      ),
+    );
+  }
+  const highest = current ?? Math.max(...editable.map(currentPlanMovement));
+  const firm = roundUpTo(Math.max(required ?? 0, highest) * 1.4, 50);
+  const amounts = [...new Set([required, current, firm])]
+    .filter((amount): amount is number => amount !== null && amount > 0)
+    .sort((left, right) => left - right);
+  const max = roundUpTo(Math.max(...amounts, 100) * 1.5, 100);
+
+  return {
+    max,
+    step: max >= 200 ? 10 : 1,
+    chips: amounts.map((amount) => ({
+      amount,
+      isRequired: amount === required,
+    })),
+  };
+}
+
+/**
+ * The plan being tried, month after month from the current one: what came
+ * before no longer moves. A plan with nothing left ahead is drawn whole.
+ */
+export function simulatedBalances(simulation: SavingsPlanSimulationResult) {
+  const current = simulation.months.findIndex(
+    (month) => month.state === "current",
+  );
+  const from =
+    current >= 0 && current < simulation.months.length - 1 ? current : 0;
+  return simulation.months
+    .slice(from)
+    .map(({ month, year, simulatedCumulative }) => ({
+      month,
+      year,
+      balance: simulatedCumulative,
+    }));
 }

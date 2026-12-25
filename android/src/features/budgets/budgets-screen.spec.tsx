@@ -6,12 +6,13 @@ import {
 } from "@testing-library/react-native";
 import { router } from "expo-router";
 import type { BudgetSparse } from "pulpe-shared";
+import { StyleSheet } from "react-native";
 import { PaperProvider } from "react-native-paper";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import BudgetsScreen from "@/app/(main)/(tabs)/(budgets)/budgets";
 import { useAmountVisibility } from "@/core/ui/amount-visibility";
-import { pulpeLightTheme } from "@/core/ui/theme";
+import { HERO_COLORS, pulpeLightTheme } from "@/core/ui/theme";
 
 import { uniqueBudgets } from "./budget-list-selectors";
 
@@ -50,6 +51,10 @@ jest.mock("expo-router", () => {
     useLocalSearchParams: () => mockGenerationResult,
   };
 });
+jest.mock("@/core/auth/session-store", () => ({
+  useSessionStore: (select: (state: { user: unknown }) => unknown) =>
+    select({ user: null }),
+}));
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({
     locale: "fr",
@@ -173,11 +178,11 @@ it("renders loading, retryable failure and empty creation states", async () => {
   expect(router.push).toHaveBeenCalledWith("/budget/create");
 });
 
-it("keeps planning in its bar, even when the list failed", async () => {
-  mockBudgets.isError = true;
+it("plans several months from the card that offers the next free one", async () => {
+  mockBudgets.data = [budget(2026, 10)];
   const view = await renderScreen();
 
-  await fireEvent.press(view.getByLabelText("budgets.list.planAccessibility"));
+  await fireEvent.press(view.getByText("budgets.list.planMany"));
 
   expect(router.push).toHaveBeenCalledWith("/budget/plan");
 });
@@ -214,24 +219,13 @@ it("reads the month in progress first, then the ones ahead, and opens a month", 
   ];
   const view = await renderScreen();
 
+  // The closed month lives in the grid only: no « Mois clos » block.
   const names = view
     .getAllByText(/^(Janvier|Octobre|Novembre|Décembre)$/)
     .map((node) => node.props.children);
-  // December is the next month still missing, slotted in among the ones ahead.
-  expect(names).toEqual(["Octobre", "Novembre", "Décembre"]);
+  expect(names).toEqual(["Octobre", "Novembre"]);
   expect(view.getByText("budgets.list.current")).toBeTruthy();
-  expect(view.getByText(/^budgets\.list\.upcoming/)).toBeTruthy();
-  // The year closes on its last month's remaining.
-  expect(
-    view.getByLabelText(/budgets\.list\.yearBalance:\{"year":2026\} 300 CHF$/),
-  ).toBeTruthy();
-  // The count is the verdict's to say; the only bar left is the current month's.
-  expect(
-    view.getByText(
-      /^budgets\.list\.verdict\.estimated budgets\.list\.verdict\.some/,
-    ),
-  ).toBeTruthy();
-  expect(view.queryByText("3 / 12")).toBeNull();
+  expect(view.getByText("budgets.list.upcoming")).toBeTruthy();
   // The month in progress carries the budget page's consumption: 500 of 1000.
   expect(
     view.getByText(`budgets.list.usage:${JSON.stringify({ percent: 50 })}`),
@@ -239,6 +233,22 @@ it("reads the month in progress first, then the ones ahead, and opens a month", 
 
   await fireEvent.press(view.getByTestId("budget-row-budget-2026-10"));
   expect(router.push).toHaveBeenCalledWith("/budget/budget-2026-10");
+});
+
+it("dates the month in progress by day, and the ones ahead by their span", async () => {
+  mockBudgets.data = [budget(2026, 10), budget(2026, 11)];
+  const view = await renderScreen();
+
+  expect(
+    within(view.getByTestId("budget-row-budget-2026-10")).getByText(
+      /budgets\.list\.periodDay:.*"day":12,"total":31/,
+    ),
+  ).toBeTruthy();
+  expect(
+    within(view.getByTestId("budget-row-budget-2026-11")).getByText(
+      /^budgets\.list\.period:/,
+    ),
+  ).toBeTruthy();
 });
 
 it.each([200, -200, 0, undefined])(
@@ -260,35 +270,84 @@ it.each([200, -200, 0, undefined])(
   },
 );
 
-it("folds the closed months of the year being lived in until asked", async () => {
-  mockBudgets.data = [budget(2026, 1, 50), budget(2026, 10)];
+it("draws the twelve months and opens a closed one from its cell", async () => {
+  mockBudgets.data = [budget(2026, 2, 180), budget(2026, 10), budget(2026, 11)];
   const view = await renderScreen();
 
-  expect(view.getByText(/^budgets\.list\.closed(?!Subtitle)/)).toBeTruthy();
-  expect(view.queryByText("Janvier")).toBeNull();
+  expect(view.getByText("budgets.list.yearCaption")).toBeTruthy();
+  expect(view.getByText("janv.")).toBeTruthy();
+  expect(view.getByText("déc.")).toBeTruthy();
+  expect(
+    view.getByTestId("hand-ring", { includeHiddenElements: true }),
+  ).toBeTruthy();
 
-  await fireEvent.press(
-    view.getByLabelText("budgets.list.showClosedAccessibility"),
-  );
-  expect(view.getByText("Janvier")).toBeTruthy();
-  const closed = within(view.getByTestId("budget-row-budget-2026-1"));
-  expect(closed.queryByText(/^budgets\.list\.available/)).toBeNull();
+  await fireEvent.press(view.getByTestId("budget-cell-budget-2026-2"));
+  expect(router.push).toHaveBeenCalledWith("/budget/budget-2026-2");
+});
 
-  await fireEvent.press(
-    view.getByLabelText("budgets.list.hideClosedAccessibility"),
-  );
-  expect(view.queryByText("Janvier")).toBeNull();
+it("inks the month in progress and the ones ahead, and quiets only a closed one", async () => {
+  mockBudgets.data = [
+    budget(2026, 2, 180),
+    budget(2026, 10, 250),
+    budget(2026, 11, 320),
+  ];
+  const view = await renderScreen();
+  const inkOf = (id: string, amount: RegExp) =>
+    StyleSheet.flatten(
+      within(view.getByTestId(`budget-cell-budget-2026-${id}`)).getByText(
+        amount,
+        { includeHiddenElements: true },
+      ).props.style,
+    ).color;
+
+  expect(inkOf("2", /180/)).toBe(HERO_COLORS.light.support);
+  expect(inkOf("10", /250/)).toBe(HERO_COLORS.light.ink);
+  expect(inkOf("11", /320/)).toBe(HERO_COLORS.light.ink);
+});
+
+it("keeps a month's amount on one line, shrinking it instead of breaking it at large text sizes", async () => {
+  mockBudgets.data = [budget(2026, 2, 180)];
+  const view = await renderScreen();
+
+  const cell = within(view.getByTestId("budget-cell-budget-2026-2"));
+  const amount = cell.getByText(/180/, { includeHiddenElements: true });
+  expect(amount.props.numberOfLines).toBe(1);
+  expect(amount.props.adjustsFontSizeToFit).toBe(true);
+});
+
+it("opens the creation form from an empty month that can still be created", async () => {
+  mockBudgets.data = [budget(2026, 10)];
+  const view = await renderScreen();
+
+  await fireEvent.press(view.getByTestId("budget-cell-new-12"));
+
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: "/budget/create",
+    params: { month: 12, year: 2026 },
+  });
+});
+
+it("leaves an empty month already behind us as a plain outline", async () => {
+  mockBudgets.data = [budget(2026, 10)];
+  const view = await renderScreen();
+
+  expect(view.queryByTestId("budget-cell-new-1")).toBeNull();
+  expect(
+    view.getByLabelText('budgets.list.cell.none:{"month":"janv."}'),
+  ).toBeTruthy();
 });
 
 it.each([300, -300, 0])(
-  "masks the yearly balance and its sign for a balance of %s",
+  "masks the amount of a cell for a remaining of %s",
   async (remaining) => {
     mockBudgets.data = [budget(2026, 10, remaining)];
     useAmountVisibility.setState({ areAmountsHidden: true });
     const view = await renderScreen();
 
     expect(
-      view.getByLabelText(`budgets.list.yearBalance:{"year":2026} ••• CHF`),
+      view.getByLabelText(
+        'budgets.list.cell.current:{"month":"oct.","amount":"•••"}',
+      ),
     ).toBeTruthy();
     expect(view.queryByText(/[+-]•••/)).toBeNull();
   },
@@ -306,19 +365,30 @@ it("offers to create the next month still missing, with that month", async () =>
   });
 });
 
-it("moves to another year from the picker, which closes as a review", async () => {
+it("offers the next free month even when it falls in the next year", async () => {
+  mockBudgets.data = [10, 11, 12].map((month) => budget(2026, month));
+  const view = await renderScreen();
+
+  expect(
+    view.getByText(/^budgets\.list\.nextFree:.*janvier 2027/),
+  ).toBeTruthy();
+  await fireEvent.press(view.getByTestId("budgets-create-missing"));
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: "/budget/create",
+    params: { month: 1, year: 2027 },
+  });
+});
+
+it("moves to another year from the picker, a year behind us with nothing to create", async () => {
   mockBudgets.data = [budget(2025, 6, 40), budget(2026, 10)];
   const view = await renderScreen();
 
-  await fireEvent.press(view.getByRole("tab", { name: "2025" }));
+  await fireEvent.press(view.getByRole("radio", { name: "2025" }));
 
-  expect(view.getByText("Juin")).toBeTruthy();
+  expect(view.getByTestId("budget-cell-budget-2025-6")).toBeTruthy();
   expect(view.queryByText("Octobre")).toBeNull();
-  expect(view.getByLabelText(/budgets\.list\.yearReview/)).toBeTruthy();
-  // A closed year has no projection to caveat.
-  expect(view.queryByText(/verdict\.estimated/)).toBeNull();
-  // A year behind us has nothing left to create.
   expect(view.queryByTestId("budgets-create-missing")).toBeNull();
+  expect(view.queryByText("budgets.list.upcoming")).toBeNull();
 });
 
 it("reads every page, since a year cut at a page boundary closes wrong", async () => {

@@ -171,18 +171,33 @@ jest.mock("@/core/i18n/locale-store", () => ({
 }));
 jest.mock("@/core/ui/theme", () => ({
   ACCESSIBLE_FONT_SCALE: 1.5,
+  HAND_MARKS: { tickSize: 26, lineWidth: 2 },
   ICON_SIZE: { xs: 12, sm: 16, md: 20, lg: 24, xl: 32 },
-  RADIUS: { card: 18 },
+  RADIUS: { card: 18, field: 14, formCard: 18, full: 999 },
   SPACING: { lg: 24, md: 16, sm: 8, xs: 4, xxs: 2 },
+  SHEET: {
+    gutter: 20,
+    gap: 18,
+    fieldHeight: 50,
+    rowHeight: 52,
+  },
   TOUCH_TARGET: 48,
+  EMPHASIS: { pending: 0.5, disabled: 0.38 },
   TABULAR_DIGITS: {},
   DISPLAY_FAMILY: {},
+  BRAND_TYPE: new Proxy({}, { get: () => ({}) }),
+  LEGEND_LABEL: {},
+  ACTION_HEIGHT: 52,
 }));
 jest.mock("@/core/ui/scheme-colors", () => ({
+  useCardSurface: () => ({ backgroundColor: "white" }),
   useV2Colors: () => ({
     accentWash: "mint",
     accentInk: "green",
     overWash: "sand",
+    ink3: "grey",
+    line: "line",
+    line2: "line",
   }),
   useFinancialColors: () => ({ overBudget: "ochre" }),
 }));
@@ -352,8 +367,8 @@ jest.mock("./reconcile-guide-page", () => {
 const mockReveal = jest.fn();
 jest.mock("@/core/ui/sheet", () => {
   const { Pressable, Text, View } = jest.requireActual("react-native");
+  const { RevealContext } = jest.requireActual("@/core/ui/keyboard-scroll");
   return {
-    useRevealInSheet: () => mockReveal,
     FormModal: ({
       title,
       subtitle,
@@ -381,7 +396,9 @@ jest.mock("@/core/ui/sheet", () => {
           <Text>{subtitle}</Text>
           <Text>{`busy:${isBusy}`}</Text>
           {headerAction}
-          {children}
+          <RevealContext.Provider value={mockReveal}>
+            {children}
+          </RevealContext.Provider>
           {footer}
           <Pressable
             accessibilityLabel="scrim"
@@ -471,7 +488,7 @@ async function tapTwiceInOneFrame(label: { parent: unknown }) {
 
 // Read out with the account it belongs to.
 const AMOUNT = /^home\.reconcile\.accounts\.amountOf:/;
-const STEP_2 = "home.reconcile.compare.stepLabel";
+const STEP_2 = "reconcile-step-heading";
 const NOTE_INCOME = /home\.reconcile\.compare\.yesNoteIncome/;
 const NOTE_EXPENSE = /home\.reconcile\.compare\.yesNoteExpense/;
 
@@ -647,16 +664,15 @@ describe("guide", () => {
   });
 });
 
-it("brings a focused row above the footer and the keyboard, and lets go on blur", async () => {
+it("brings a focused row above the footer and the keyboard, and keeps the focus from the scroll", async () => {
+  const stopPropagation = jest.fn();
   const view = await renderSheet().view;
-  const amount = view.getByLabelText(AMOUNT);
 
-  await fireEvent(amount, "focus");
+  await fireEvent(view.getByLabelText(AMOUNT), "focus", { stopPropagation });
+
   expect(mockReveal).toHaveBeenLastCalledWith(expect.anything());
-  expect(mockReveal.mock.lastCall?.[0]).not.toBeNull();
-
-  await fireEvent(amount, "blur");
-  expect(mockReveal).toHaveBeenLastCalledWith(null);
+  // Reaching the scroll, the event would let go of the row it has just held.
+  expect(stopPropagation).toHaveBeenCalledTimes(1);
 });
 
 describe("with Mon patrimoine", () => {
@@ -836,7 +852,7 @@ it("walks back one step at a time from the Android back action, then leaves", as
   const view = await pending;
   await fireEvent.changeText(view.getByLabelText(AMOUNT), "1500");
   await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
-  expect(view.getByText(STEP_2)).toBeTruthy();
+  expect(view.getByTestId(STEP_2)).toBeTruthy();
 
   await fireEvent.press(view.getByLabelText("android-back"));
   expect(view.getByLabelText(AMOUNT).props.value).toBe("1500");
@@ -993,7 +1009,7 @@ describe("a drafted Mon patrimoine row while the read is unavailable", () => {
     ).toBeNull();
     await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
     // The press went through: an inactive « Comparer » would leave the memory empty too.
-    expect(view.getByText(STEP_2)).toBeTruthy();
+    expect(view.getByTestId(STEP_2)).toBeTruthy();
     expect(readFreeAccounts()).toEqual([]);
   });
 
@@ -1022,7 +1038,7 @@ it("refuses an unreadable amount even beside a valid one", async () => {
 
   expect(view.getByText("home.reconcile.accounts.invalidAmount")).toBeTruthy();
   await fireEvent.press(view.getByText("home.reconcile.accounts.compare"));
-  expect(view.queryByText(STEP_2)).toBeNull();
+  expect(view.queryByTestId(STEP_2)).toBeNull();
 });
 
 describe("step 2", () => {
@@ -1087,7 +1103,7 @@ describe("step 2", () => {
     await fireEvent.press(view.getByLabelText("android-back"));
     await fireEvent.press(view.getByLabelText("scrim"));
     expect(props.onDismiss).not.toHaveBeenCalled();
-    expect(view.getByText(STEP_2)).toBeTruthy();
+    expect(view.getByTestId(STEP_2)).toBeTruthy();
 
     // The month comes back with Essence checked, then the check settles.
     const checkedMonth = {
@@ -1353,7 +1369,7 @@ describe("step 2", () => {
       view.getByText("home.reconcile.compare.removeOwe:100 CHF"),
     );
 
-    expect(view.getByText(STEP_2)).toBeTruthy();
+    expect(view.getByTestId(STEP_2)).toBeTruthy();
     expect(view.queryByTestId("reconcile-owe-box")).toBeNull();
     expect(view.queryByText("home.reconcile.compare.leadCard")).toBeNull();
   });
@@ -1514,7 +1530,7 @@ describe("step 2", () => {
     const addOwe = view.getByText("home.reconcile.accounts.addOwe");
     await tapTwiceInOneFrame(addOwe);
 
-    expect(view.queryByText(STEP_2)).toBeNull();
+    expect(view.queryByTestId(STEP_2)).toBeNull();
     expect(view.getAllByLabelText(AMOUNT)).toHaveLength(2);
   });
 

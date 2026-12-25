@@ -93,6 +93,27 @@ export async function checkWhatsNew(
   }
 }
 
+/**
+ * The newest published release note, read on demand from Compte. Leaves the
+ * seen marker and the launch presentation untouched, like
+ * `WhatsNewStore.latestEntry` on iOS; `undefined` when offline or when nothing
+ * is published for Android.
+ */
+export async function fetchLatestWhatsNew(
+  locale: SupportedLocale,
+): Promise<WhatsNewEntry | undefined> {
+  try {
+    const response = await api.get(
+      ENDPOINTS.whatsNewAndroid,
+      whatsNewResponseSchema,
+      { currentVersion: CURRENT_APP_VERSION, lastSeenVersion: "0.0.0", locale },
+    );
+    return response.data.entries.at(-1);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Dismissing is what marks the version as seen — not showing it. */
 export function acknowledgeWhatsNew(): void {
   requestGeneration += 1;

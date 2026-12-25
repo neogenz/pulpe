@@ -230,6 +230,8 @@ it("draws the card scene with the debt line tied to the pointed restaurant", asy
       view.getByText(`home.reconcile.guide.sample.${key}`, hidden),
     ).toBeTruthy();
   }
+  // The same hand-drawn tick as a pointed row, not a redrawn green disc.
+  expect(view.getByTestId("hand-tick", hidden)).toBeTruthy();
 });
 
 it("goes back from the second scene, and shows no « Retour » on the first", async () => {

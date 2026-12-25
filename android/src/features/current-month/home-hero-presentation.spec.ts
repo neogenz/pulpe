@@ -7,6 +7,7 @@ import {
   chartAccessibilityLabel,
   heroPresentation,
   rhythmSentence,
+  showsVerdict,
   verdictSentence,
 } from "./home-hero-presentation";
 
@@ -58,17 +59,6 @@ describe("heroPresentation", () => {
     expect(presentation.plannedBalance).toBe(2500);
     expect(presentation.driftDate).toBeNull();
   });
-
-  it("calls a month in the red a deficit even when it beat its plan", () => {
-    const presentation = heroPresentation({
-      estimatedBalance: -120,
-      fallbackPlannedBalance: -400,
-      trajectory: null,
-    });
-
-    expect(presentation.verdict).toBe("gain");
-    expect(presentation.tone).toBe("deficit");
-  });
 });
 
 describe("verdictSentence", () => {
@@ -107,20 +97,28 @@ describe("verdictSentence", () => {
     expect(sentence).toBe("Il te reste plus que prévu.");
   });
 
-  it("says so plainly when nothing moved", () => {
-    i18n.locale = "fr";
-    const sentence = verdictSentence(
-      translate,
-      "fr",
-      heroPresentation({
-        estimatedBalance: 2500,
-        fallbackPlannedBalance: 2500,
-        trajectory: null,
-      }),
-    );
+  it.each([
+    ["fr", "Tu es <mark>pile sur ton plan</mark>."],
+    ["en", "You're <mark>right on plan</mark>."],
+    ["de", "Du bist <mark>genau auf Plan</mark>."],
+    ["it", "Sei <mark>perfettamente in linea col piano</mark>."],
+  ])(
+    "marks the piece to highlight when nothing moved, in %s",
+    (locale, expected) => {
+      i18n.locale = locale;
+      const sentence = verdictSentence(
+        translate,
+        locale,
+        heroPresentation({
+          estimatedBalance: 2500,
+          fallbackPlannedBalance: 2500,
+          trajectory: null,
+        }),
+      );
 
-    expect(sentence).toBe("Tu es pile sur ton plan.");
-  });
+      expect(sentence).toBe(expected);
+    },
+  );
 });
 
 describe("rhythmSentence", () => {
@@ -154,13 +152,8 @@ describe("rhythmSentence", () => {
     );
   });
 
-  it("keeps the direction and drops both figures when amounts are hidden", () => {
-    expect(sentence({}, true)).toBe(
-      "Le 24 août, il te restera moins que prévu.",
-    );
-    expect(
-      sentence({ estimatedBalance: 3200, drift: 700, trend: 3300 }, true),
-    ).toBe("Le 24 août, il te restera plus que prévu.");
+  it("says nothing while amounts are hidden: the state pill already does", () => {
+    expect(sentence({}, true)).toBeNull();
   });
 
   it("says nothing on the last day or when the pace lands on the plan", () => {
@@ -218,5 +211,27 @@ describe("chartAccessibilityLabel", () => {
     expect(label({}, true)).toBe(
       "Trajectoire d'atterrissage de la période, montants masqués.",
     );
+  });
+});
+
+describe("showsVerdict", () => {
+  const held = heroPresentation({
+    estimatedBalance: 100,
+    fallbackPlannedBalance: 100,
+    trajectory: null,
+  });
+
+  it("speaks while no forecast is overrun and the month holds", () => {
+    expect(showsVerdict(held, 0)).toBe(true);
+  });
+
+  it("goes quiet when forecasts are overrun or the month is short", () => {
+    expect(showsVerdict(held, 2)).toBe(false);
+    const short = heroPresentation({
+      estimatedBalance: -71.5,
+      fallbackPlannedBalance: 100,
+      trajectory: null,
+    });
+    expect(showsVerdict(short, 0)).toBe(false);
   });
 });

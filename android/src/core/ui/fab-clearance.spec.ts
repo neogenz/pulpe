@@ -22,21 +22,17 @@ describe("floating action buttons", () => {
 
   /**
    * M3 spends the extended form on the action a screen is *for*, and the width
-   * it costs is the reason there is only ever one. Adding an operation is what
-   * the app is opened for, and noting an amount is what a line's page is for;
-   * writing a budget, a model or a goal happens once and then rarely, and each
-   * of those screens names the action in its own empty state, where a newcomer
-   * actually is. So the plus sign carries them.
+   * it costs is the reason there is only ever one. The boards draw every
+   * floating button as a plain plus, and the one screen that used to name its
+   * button (a line's page) now carries the name in a « Ajouter » link beside
+   * « Mouvements »: no floating button says anything but its accessibility label.
    */
-  it("say what they do only where that act is the screen's purpose", () => {
+  it("carry a plus sign and no label", () => {
     const labelled = sourceFiles("src").filter((path) => {
       const source = readFileSync(path, "utf8");
       return /<FAB\b[^>]*\slabel=/s.test(source);
     });
 
-    expect(labelled.sort()).toEqual([
-      "src/app/(main)/(tabs)/(home)/home.tsx",
-      "src/app/(main)/(tabs)/(home,budgets,goals,templates)/budget/[id]/line/[lineId].tsx",
-    ]);
+    expect(labelled).toEqual([]);
   });
 });

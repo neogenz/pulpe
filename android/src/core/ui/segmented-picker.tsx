@@ -23,12 +23,6 @@ interface SegmentedPickerProps<T extends string> {
   onValueChange: (value: T) => void;
   buttons: readonly Segment<T>[];
   accessibilityLabel?: string;
-  /**
-   * Drawn on a recessed card, which already has the track's colour: the track
-   * turns into an outline, each segment a full 48dp target, and the chosen one
-   * takes the selected-chip fill, which still reads on the dark card.
-   */
-  isOnCard?: boolean;
 }
 
 // From Android's 1.3 text size, three German labels behind their check no longer fit a 360 dp phone,
@@ -36,23 +30,31 @@ interface SegmentedPickerProps<T extends string> {
 // threshold sits below 1.3 because Android hands that size over as the float 1.2999999…
 const STACKED_FONT_SCALE = 1.25;
 
+// « 2026 » or « CHF »: up to three of them share a line at any text size, and stacking the years
+// pushed the current month out of the budget list's first screen.
+const SHORT_LABEL_LENGTH = 4;
+const MAX_SHORT_SEGMENTS = 3;
+
 /**
  * A choice among two or three, on the V2 board: a recessed capsule track and a
  * white capsule under the one in force — `SegmentedPicker` on iOS. Takes the
  * props of Paper's `SegmentedButtons`, which it replaces. At large font sizes the
- * segments stack, one per line as on iOS, so a label is never cut mid-word.
+ * segments stack, one per line as on iOS, so a label is never cut mid-word; a few
+ * short labels stay side by side.
  */
 export function SegmentedPicker<T extends string>({
   value,
   onValueChange,
   buttons,
   accessibilityLabel,
-  isOnCard = false,
 }: SegmentedPickerProps<T>) {
   const theme = useTheme();
   const v2 = useV2Colors();
   const fontScale = useWindowDimensions().fontScale;
-  const isStacked = fontScale >= STACKED_FONT_SCALE;
+  const fitsOneLine =
+    buttons.length <= MAX_SHORT_SEGMENTS &&
+    buttons.every(({ label }) => label.length <= SHORT_LABEL_LENGTH);
+  const isStacked = fontScale >= STACKED_FONT_SCALE && !fitsOneLine;
   // The check grows with the text, as the iOS symbol does.
   const checkSize = Math.round(ICON_SIZE.sm * fontScale);
 
@@ -63,19 +65,15 @@ export function SegmentedPicker<T extends string>({
       style={[
         styles.track,
         isStacked && styles.stackedTrack,
-        isOnCard
-          ? { ...styles.outlined, borderColor: theme.colors.outline }
-          : { backgroundColor: v2.sunk },
+        { backgroundColor: v2.sunk },
       ]}
     >
       {buttons.map((segment) => {
         const isSelected = segment.value === value;
         const isDisabled = segment.disabled === true;
-        const color = !isSelected
-          ? theme.colors.onSurfaceVariant
-          : isOnCard
-            ? theme.colors.onSecondaryContainer
-            : theme.colors.onSurface;
+        const color = isSelected
+          ? theme.colors.onSurface
+          : theme.colors.onSurfaceVariant;
         return (
           <Pressable
             key={segment.value}
@@ -97,15 +95,7 @@ export function SegmentedPicker<T extends string>({
             style={[
               styles.segment,
               isStacked && styles.stackedSegment,
-              isOnCard && styles.fullTarget,
-              isSelected &&
-                (isOnCard
-                  ? { backgroundColor: theme.colors.secondaryContainer }
-                  : {
-                      backgroundColor: theme.colors.surface,
-                      borderColor: theme.colors.outline,
-                      elevation: 1,
-                    }),
+              isSelected && { backgroundColor: v2.segmentOn, elevation: 1 },
               isDisabled && { opacity: EMPHASIS.disabled },
             ]}
           >
@@ -124,7 +114,6 @@ export function SegmentedPicker<T extends string>({
                 )}
               </View>
               <Text
-                variant="labelLarge"
                 numberOfLines={isStacked ? undefined : 1}
                 adjustsFontSizeToFit={!isStacked}
                 minimumFontScale={0.8}
@@ -143,29 +132,33 @@ export function SegmentedPicker<T extends string>({
 const styles = StyleSheet.create({
   track: {
     flexDirection: "row",
-    padding: SPACING.xs,
+    padding: 3,
     borderRadius: RADIUS.full,
   },
   stackedTrack: { flexDirection: "column", borderRadius: RADIUS.card },
-  outlined: { borderWidth: 1 },
+  // Each segment starts from its own label: equal shares would shrink « Chaque mois » beside « Une fois ».
   segment: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
     minHeight: TOUCH_TARGET - SPACING.sm,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: SPACING.xs,
     paddingVertical: SPACING.xs,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "transparent",
     borderRadius: RADIUS.full,
     overflow: "hidden",
   },
   stackedSegment: {
-    flex: 0,
+    flexGrow: 0,
     minHeight: TOUCH_TARGET,
     borderRadius: RADIUS.card - SPACING.xs,
   },
-  fullTarget: { minHeight: TOUCH_TARGET },
   content: { flexDirection: "row", alignItems: "center", gap: SPACING.xxs },
-  label: { flexShrink: 1, textAlign: "center" },
+  label: {
+    flexShrink: 1,
+    textAlign: "center",
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "600",
+  },
 });

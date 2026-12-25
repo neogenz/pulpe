@@ -1,4 +1,6 @@
+import type MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import type { SupportedCurrency } from "pulpe-shared";
+import type { ComponentProps } from "react";
 
 import type { OnboardingTransaction } from "./onboarding-transaction";
 
@@ -47,6 +49,28 @@ export function savingSuggestions(
       currency === "CHF" ? names.retirementSwiss : names.retirement,
     ),
   ];
+}
+
+type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
+
+/** The glyph of the line a chip adds, the same one its chip stands for. */
+const SUGGESTION_ICONS: Readonly<Record<string, IconName>> = {
+  [CHARGE_IDS[0]]: "basket-outline",
+  [CHARGE_IDS[1]]: "silverware-fork-knife",
+  [CHARGE_IDS[2]]: "tennis",
+  [SAVINGS_ID]: "piggy-bank-outline",
+  [RETIREMENT_ID]: "piggy-bank-outline",
+};
+
+const KIND_ICONS: Readonly<Record<OnboardingTransaction["type"], IconName>> = {
+  income: "cash-plus",
+  expense: "receipt-text-outline",
+  saving: "piggy-bank-outline",
+};
+
+/** What a line of the cards shows before its name: its chip's glyph, else its kind's. */
+export function lineIcon(transaction: OnboardingTransaction): IconName {
+  return SUGGESTION_ICONS[transaction.id] ?? KIND_ICONS[transaction.type];
 }
 
 const SUGGESTION_IDS: ReadonlySet<string> = new Set([

@@ -13,18 +13,18 @@ import { useTranslation } from "@/core/i18n/locale-store";
 import { formatCurrency } from "@/core/ui/amount-format";
 import { areAmountsHidden } from "@/core/ui/amount-visibility";
 import { formatMonthYearShort } from "@/core/ui/date-format";
-import { useFinancialColors } from "@/core/ui/scheme-colors";
+import { useHeroColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { SPACING } from "@/core/ui/theme";
 
 import { projectionYDomain, type ProjectionSeries } from "../projection-series";
 
 const CHART_HEIGHT = 180;
-const LINE_WIDTH = 3;
+const LINE_WIDTH = 4;
 const RULE_WIDTH = 1;
-const RULE_DASH = 4;
-const PROJECTION_DASH = 5;
-const PROJECTION_GAP = 4;
-const AREA_OPACITY = 0.18;
+/** Round dots: a dash one unit long drawn with round caps, as on the home chart. */
+const PROJECTION_WIDTH = 2.5;
+const PROJECTION_DASH = 1;
+const PROJECTION_GAP = 9;
 
 interface GoalProjectionChartProps {
   series: ProjectionSeries;
@@ -45,9 +45,8 @@ export function GoalProjectionChart({
 }: GoalProjectionChartProps) {
   const theme = useTheme();
   const { locale, t } = useTranslation();
-  const financial = useFinancialColors();
-  const savings = financial.savings;
-  const income = financial.income;
+  const hero = useHeroColors();
+  const v2 = useV2Colors();
 
   if (series.points.length === 0) return null;
 
@@ -84,25 +83,22 @@ export function GoalProjectionChart({
                 <SkiaLine
                   p1={vec(chartBounds.left, yScale(series.target))}
                   p2={vec(chartBounds.right, yScale(series.target))}
-                  color={theme.colors.outline}
+                  color={v2.line2}
                   strokeWidth={RULE_WIDTH}
-                >
-                  <DashPathEffect intervals={[RULE_DASH, RULE_DASH]} />
-                </SkiaLine>
+                />
               )}
 
               <Area
                 points={points.confirmed}
                 y0={chartBounds.bottom}
-                color={savings}
-                opacity={AREA_OPACITY}
+                color={v2.chartArea}
                 curveType="monotoneX"
                 connectMissingData={false}
               />
 
               <Line
                 points={points.confirmed}
-                color={savings}
+                color={hero.ink}
                 strokeWidth={LINE_WIDTH}
                 curveType="monotoneX"
                 connectMissingData={false}
@@ -110,8 +106,9 @@ export function GoalProjectionChart({
 
               <Line
                 points={points.projection}
-                color={income}
-                strokeWidth={LINE_WIDTH}
+                color={v2.ink3}
+                strokeWidth={PROJECTION_WIDTH}
+                strokeCap="round"
                 curveType="monotoneX"
                 connectMissingData={false}
               >
@@ -135,11 +132,11 @@ export function GoalProjectionChart({
       </View>
 
       <View style={styles.legend}>
-        <LegendEntry color={savings} label={t("goals.progress.saved")} />
-        <LegendEntry color={income} label={t("goals.progress.projection")} />
+        <LegendEntry color={hero.ink} label={t("goals.progress.saved")} />
+        <LegendEntry color={v2.ink3} label={t("goals.progress.projection")} />
         {series.target !== null && (
           <LegendEntry
-            color={theme.colors.outline}
+            color={v2.line2}
             label={t("goals.progress.target", {
               amount: formatCurrency(series.target, currency),
             })}

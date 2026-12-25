@@ -3,15 +3,15 @@ import { i18n, translate } from "./i18n";
 
 describe("phase 7 budget action localization", () => {
   it.each([
-    ["fr", "Un mois un peu juste ?", "Sélectionne au moins un mois"],
-    ["en", "A tight month?", "Select at least one month"],
-    ["de", "Ein knapper Monat?", "Wähle mindestens einen Monat"],
-    ["it", "Un mese un po' stretto?", "Seleziona almeno un mese"],
+    ["fr", "Couvrir avec mon épargne", "Sélectionne au moins un mois"],
+    ["en", "Cover with my savings", "Select at least one month"],
+    ["de", "Mit meinen Ersparnissen decken", "Wähle mindestens einen Monat"],
+    ["it", "Copri con i miei risparmi", "Seleziona almeno un mese"],
   ])(
     "resolves action copy from the live %s catalog",
     (locale, card, problem) => {
       i18n.locale = locale;
-      expect(translate("budgets.actions.withdrawal.cardTitle")).toBe(card);
+      expect(translate("budgets.actions.withdrawal.cover")).toBe(card);
       expect(
         translate("budgets.actions.spread.problem.min", { count: 1 }),
       ).toBe(problem);
@@ -23,6 +23,6 @@ describe("phase 7 budget action localization", () => {
       "src/features/budget-details/components/budget-line-sheet.tsx",
       "utf8",
     );
-    expect(sheet.match(/disabled: isPlannedWithdrawal/g)).toHaveLength(3);
+    expect(sheet.match(/disabled:\s+isPlannedWithdrawal/g)).toHaveLength(3);
   });
 });

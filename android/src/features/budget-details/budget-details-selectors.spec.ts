@@ -10,8 +10,8 @@ import {
   DEFAULT_FILTERS,
   detailsSections,
   freeTransactions,
-  kindCounts,
-  pointedAllocatedTransactions,
+  overrunTotal,
+  sectionTotals,
   separatedSections,
   type DetailsFilters,
 } from "./budget-details-selectors";
@@ -217,13 +217,36 @@ describe("over filter", () => {
     expect(freeTransactions(transactions, filter)).toEqual([]);
   });
 
-  it("counts each state chip against the kind in force", () => {
+  it("counts each state chip against the kind in force, loose movements included", () => {
     expect(checkedCounts(lines, transactions, "all")).toEqual({
-      unchecked: 3,
-      all: 3,
+      unchecked: 4,
+      all: 4,
       over: 1,
     });
     expect(checkedCounts(lines, transactions, "income").over).toBe(0);
+  });
+});
+
+describe("a withdrawal announced from a goal", () => {
+  const withdrawal = line("retrait", "income", 500, {
+    sourceSavingsGoalId: "voyage",
+  });
+  const received = (amount: number) => [
+    transaction("t1", amount, { budgetLineId: "retrait", kind: "income" }),
+  ];
+  const isLeft = (movements: Transaction[]) =>
+    detailsSections([withdrawal], movements, filters({ checked: "unchecked" }))
+      .length > 0;
+
+  it.each([
+    [499.99, 1],
+    [500, 0],
+  ])("once %d of 500 came in, leaves %d to point", (amount, left) => {
+    const movements = received(amount);
+
+    expect(checkedCounts([withdrawal], movements, "all").unchecked).toBe(left);
+    expect(isLeft(movements)).toBe(left === 1);
+    expect(firstItem([withdrawal], movements)?.isChecked).toBe(left === 0);
   });
 });
 
@@ -239,62 +262,72 @@ describe("freeTransactions", () => {
       freeTransactions(transactions, filters()).map((row) => row.id),
     ).toEqual(["newer", "older"]);
   });
-});
 
-describe("pointedAllocatedTransactions", () => {
-  const checkedAt = "2026-08-06T00:00:00.000Z";
-  const lines = [
-    line("courses", "expense", 400, { name: "Courses" }),
-    line("loyer", "expense", 1500, { checkedAt }),
-  ];
-  const transactions = [
-    transaction("visible", 50, { budgetLineId: "courses", checkedAt }),
-    transaction("unpointed", 20, { budgetLineId: "courses" }),
-    transaction("covered", 1500, { budgetLineId: "loyer", checkedAt }),
-    transaction("free", 10, { checkedAt }),
-  ];
-  const ids = (overrides: Partial<DetailsFilters>) =>
-    pointedAllocatedTransactions(lines, transactions, filters(overrides)).map(
-      (item) => item.transaction.id,
-    );
-
-  it("surfaces pointed operations of envelopes still to point, with their envelope", () => {
-    expect(
-      pointedAllocatedTransactions(
-        lines,
-        transactions,
-        filters({ checked: "checked" }),
-      ),
-    ).toEqual([{ transaction: transactions[0], envelopeName: "Courses" }]);
-  });
-
-  it("stays empty outside the Pointé filter", () => {
-    expect(ids({ checked: "all" })).toEqual([]);
-    expect(ids({ checked: "unchecked" })).toEqual([]);
-  });
-
-  it("follows the kind filter and searches the envelope name too", () => {
-    expect(ids({ checked: "checked", kind: "income" })).toEqual([]);
-    expect(ids({ checked: "checked", search: "courses" })).toEqual(["visible"]);
-    expect(ids({ checked: "checked", search: "loyer" })).toEqual([]);
-  });
-});
-
-describe("kindCounts", () => {
-  it("counts what the checked filter leaves visible", () => {
-    const lines = [
-      line("a", "expense", 100),
-      line("b", "expense", 100, { checkedAt: "2026-08-06T00:00:00.000Z" }),
-      line("c", "income", 200),
+  it("follows the kind filter, so a nature's section shows only its own", () => {
+    const transactions = [
+      transaction("coffee", 6.5),
+      transaction("gift", 40, { kind: "income" }),
     ];
 
-    expect(kindCounts(lines, [], "unchecked")).toEqual({
-      all: 2,
-      income: 1,
-      saving: 0,
-      expense: 1,
-    });
-    expect(kindCounts(lines, [], "all").all).toBe(3);
+    expect(
+      freeTransactions(transactions, filters({ kind: "income" })).map(
+        (row) => row.id,
+      ),
+    ).toEqual(["gift"]);
+  });
+});
+
+describe("overrunTotal", () => {
+  it("sums what each overrun envelope went past", () => {
+    const lines = [
+      line("courses", "expense", 600),
+      line("sorties", "expense", 200),
+      line("transport", "expense", 120),
+    ];
+    const transactions = [
+      transaction("a", 664.2, { budgetLineId: "courses" }),
+      transaction("b", 238, { budgetLineId: "sorties" }),
+      transaction("c", 32, { budgetLineId: "transport" }),
+    ];
+
+    expect(overrunTotal(lines, transactions)).toBeCloseTo(102.2);
+  });
+
+  it("adds the unplanned expenses, as the month's board does, and no other nature", () => {
+    const lines = [
+      line("courses", "expense", 600),
+      line("sorties", "expense", 200),
+    ];
+    const transactions = [
+      transaction("a", 664.2, { budgetLineId: "courses" }),
+      transaction("b", 238, { budgetLineId: "sorties" }),
+      transaction("cafe-lomi", 6.5),
+      transaction("gift", 40, { kind: "income" }),
+      transaction("jar", 25, { kind: "saving" }),
+    ];
+
+    expect(overrunTotal(lines, transactions)).toBeCloseTo(108.7);
+    expect(checkedCounts(lines, transactions, "all").over).toBe(2);
+  });
+
+  it("is zero when no envelope overran", () => {
+    expect(overrunTotal([line("loyer", "expense", 1850)], [])).toBe(0);
+  });
+});
+
+describe("sectionTotals", () => {
+  it("gives each section the total the boards print beside its title", () => {
+    expect(
+      sectionTotals({
+        totalIncome: 6200,
+        totalExpenses: 5182.8,
+        totalSavings: 1088,
+        available: 6540,
+        endingBalance: 1357.2,
+        remaining: 1357.2,
+        rollover: 340,
+      }),
+    ).toEqual({ income: 6540, saving: 1088, expense: 4094.8 });
   });
 });
 

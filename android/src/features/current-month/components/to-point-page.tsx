@@ -11,20 +11,23 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { router } from "expo-router";
 import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { Amount } from "@/core/ui/amount";
-import { formatCurrency } from "@/core/ui/amount-format";
+import { HeroAmount } from "@/core/ui/hero-amount";
+import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
 import { areAmountsHidden } from "@/core/ui/amount-visibility";
 import { LedgerCard } from "@/core/ui/ledger";
 import { Notice } from "@/core/ui/notice";
+import { useFabOnScroll } from "@/core/ui/fab-on-scroll";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { useRipple } from "@/core/ui/ripple";
 import { SectionHeader } from "@/core/ui/section-header";
 import { useV2Colors } from "@/core/ui/scheme-colors";
-import { RADIUS, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
+import { ICON_SIZE, RADIUS, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
 
 import { SeparatedAccountHeader } from "@/features/budget-details/components/separated-account-section";
 
@@ -37,6 +40,7 @@ import {
 } from "../home-presentation";
 import { useMovementEditor } from "../use-movement-editor";
 import { usePointingNotice } from "../use-pointing-notice";
+import { MONTH_FAB_CLEARANCE, MonthAddFab } from "./month-add-fab";
 import { type LoadedMonth, MonthPage } from "./month-page";
 import { PointRow } from "./point-row";
 import { ReconcileAccountsSheet } from "./reconcile-accounts-sheet";
@@ -61,6 +65,7 @@ function ToPoint({ month }: { month: LoadedMonth }) {
   const v2 = useV2Colors();
   const ripple = useRipple();
   const { locale, t } = useTranslation();
+  const fab = useFabOnScroll();
   const pull = usePullToRefresh(() => month.refresh());
   const pointing = usePointingNotice(month.budgetId);
   const editor = useMovementEditor(
@@ -170,13 +175,15 @@ function ToPoint({ month }: { month: LoadedMonth }) {
           isPointedNow(pointedHere, transaction.id, isChecked),
           now,
         )}
-        amount={formatCurrency(transaction.amount, currency)}
+        amount={formatAmount(transaction.amount, currency)}
+        amountLabel={formatCurrency(transaction.amount, currency)}
         isIncome={transaction.kind === "income"}
         isPointed={isChecked}
         isSyncing={pointing.isPending({
           source: "transaction",
           sourceId: transaction.id,
         })}
+        hasChevron
         onToggle={() =>
           toggle(
             {
@@ -206,13 +213,15 @@ function ToPoint({ month }: { month: LoadedMonth }) {
         title={line.name}
         subtitle={fact.hasAmount && areAmountsHidden() ? undefined : fact.text}
         isOverrun={fact.isOverrun}
-        amount={formatCurrency(line.amount, currency)}
+        amount={formatAmount(line.amount, currency)}
+        amountLabel={formatCurrency(line.amount, currency)}
         isIncome={line.kind === "income"}
         isPointed={isChecked}
         isSyncing={pointing.isPending({
           source: "budgetLine",
           sourceId: line.id,
         })}
+        hasChevron
         onToggle={() =>
           toggle(
             {
@@ -232,22 +241,10 @@ function ToPoint({ month }: { month: LoadedMonth }) {
     <>
       <ScrollView
         contentContainerStyle={styles.content}
+        {...fab.scrollProps}
         refreshControl={<RefreshControl {...pull} />}
       >
-        <Text
-          variant="bodyLarge"
-          style={{ color: theme.colors.onSurfaceVariant }}
-        >
-          {t("home.toPoint.subtitle")}
-        </Text>
-
-        <View
-          testID="to-point-balance-card"
-          style={[
-            styles.balanceCard,
-            { backgroundColor: theme.colors.surface },
-          ]}
-        >
+        <View testID="to-point-balance-card" style={styles.balance}>
           <View style={styles.balanceHeader}>
             <Text
               variant="labelLarge"
@@ -261,24 +258,33 @@ function ToPoint({ month }: { month: LoadedMonth }) {
               testID="to-point-compare"
               android_ripple={ripple}
               onPress={() => setReconcileBudgetId(budget.id)}
+              accessibilityLabel={t("home.reconcile.title")}
               style={styles.compare}
             >
               <Text
                 variant="labelLarge"
-                style={{ color: theme.colors.primary }}
+                style={{ color: theme.colors.primary, fontWeight: "600" }}
                 textBreakStrategy="balanced"
               >
                 {t("home.toPoint.compare")}
               </Text>
+              <MaterialCommunityIcons
+                name="chevron-right"
+                size={ICON_SIZE.md}
+                color={theme.colors.primary}
+              />
             </Pressable>
           </View>
           <View style={styles.balanceFigure}>
-            <Amount size="hero" numberOfLines={1} style={styles.balanceAmount}>
-              {formatCurrency(balance, currency)}
-            </Amount>
+            <HeroAmount
+              value={balance}
+              currency={currency}
+              size="balance"
+              isHighlighted
+            />
             {openingBalance !== balance && !areAmountsHidden() && (
               <Amount size="row" tone="muted" style={styles.struck}>
-                {formatCurrency(openingBalance, currency)}
+                {formatAmount(openingBalance, currency)}
               </Amount>
             )}
           </View>
@@ -294,10 +300,10 @@ function ToPoint({ month }: { month: LoadedMonth }) {
           <View style={styles.section}>
             <SectionHeader
               title={t("home.movements.title")}
-              subtitle={t("home.toPoint.remaining", { count: remaining })}
+              caption={t("home.toPoint.remaining", { count: remaining })}
             />
             {movements.length > 0 && (
-              <LedgerCard>
+              <LedgerCard dividerInset={SPACING.md}>
                 {movements.map((transaction) => movementRow(transaction))}
               </LedgerCard>
             )}
@@ -308,10 +314,9 @@ function ToPoint({ month }: { month: LoadedMonth }) {
           <View style={styles.section}>
             <SectionHeader
               title={t("home.toPoint.forecasts")}
-              count={lines.length}
-              subtitle={t("home.toPoint.forecastsHint")}
+              caption={String(lines.length)}
             />
-            <LedgerCard>
+            <LedgerCard dividerInset={SPACING.md}>
               {lines.map((line) => lineRow(line, transactions))}
             </LedgerCard>
           </View>
@@ -331,7 +336,7 @@ function ToPoint({ month }: { month: LoadedMonth }) {
               )}
               currency={currency}
             />
-            <LedgerCard>
+            <LedgerCard dividerInset={SPACING.md}>
               {group.movements.map((transaction) => movementRow(transaction))}
               {group.lines.map((line) => lineRow(line, group.transactions))}
             </LedgerCard>
@@ -387,6 +392,11 @@ function ToPoint({ month }: { month: LoadedMonth }) {
       >
         {reconcileNotice === null ? "" : t(reconcileNotice)}
       </Notice>
+      <MonthAddFab
+        month={month}
+        isVisible={fab.isFabVisible}
+        isCovered={editor.isOpen}
+      />
       {pointing.element}
       {editor.element}
     </>
@@ -394,12 +404,12 @@ function ToPoint({ month }: { month: LoadedMonth }) {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: SPACING.md, gap: SPACING.lg, paddingBottom: SPACING.xl },
-  balanceCard: {
-    borderRadius: RADIUS.zone,
-    padding: SPACING.md + SPACING.xs,
-    gap: SPACING.sm,
+  content: {
+    padding: SPACING.md,
+    gap: SPACING.lg,
+    paddingBottom: MONTH_FAB_CLEARANCE,
   },
+  balance: { gap: SPACING.sm, paddingHorizontal: SPACING.xs },
   balanceHeader: {
     flexDirection: "row",
     // A long label (German, large font) drops the button under it.
@@ -408,10 +418,11 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   // Its padding hangs outside on both sides: beside the label its text ends
-  // on the card's edge, and dropped under it, it starts on the label's.
+  // on the content's edge, and dropped under it, it starts on the label's.
   compare: {
+    flexDirection: "row",
+    alignItems: "center",
     minHeight: TOUCH_TARGET,
-    justifyContent: "center",
     paddingHorizontal: SPACING.sm,
     marginHorizontal: -SPACING.sm,
     maxWidth: "100%",
@@ -421,7 +432,6 @@ const styles = StyleSheet.create({
     alignItems: "baseline",
     gap: SPACING.sm,
   },
-  balanceAmount: { flexShrink: 1 },
   struck: { textDecorationLine: "line-through" },
   section: { gap: SPACING.sm + SPACING.xs },
   done: { borderRadius: RADIUS.card, padding: SPACING.xl },

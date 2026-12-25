@@ -17,6 +17,11 @@ afterEach(() => {
 });
 
 describe("amount formatting", () => {
+  it("writes a true minus, not a hyphen", () => {
+    expect(formatAmount(-1234.5, "CHF")).toBe("\u22121’234.50");
+    expect(formatAmount(-80, "EUR")).toBe("\u221280");
+  });
+
   it("should group Swiss thousands with a typographic apostrophe", () => {
     expect(formatCurrency(1234.5, "CHF")).toBe("1’234.50 CHF");
   });
@@ -29,7 +34,7 @@ describe("amount formatting", () => {
     expect(formatAmount(4414.34, "CHF")).toBe("4’414.34");
     expect(formatSignedCurrency(1960, "CHF")).toBe("+1’960 CHF");
     expect(formatSignedCurrency(1960.5, "CHF")).toBe("+1’960.50 CHF");
-    expect(formatSignedCurrency(-0.05, "CHF")).toBe("-0.05 CHF");
+    expect(formatSignedCurrency(-0.05, "CHF")).toBe("−0.05 CHF");
   });
 
   /**
@@ -41,7 +46,7 @@ describe("amount formatting", () => {
     expect(formatCurrency(3675.02, "CHF")).toBe("3’675.02 CHF");
     expect(formatAmount(0.4, "CHF")).toBe("0.40");
     expect(formatSignedCurrency(0.3, "CHF")).toBe("+0.30 CHF");
-    expect(formatSignedCurrency(-0.4, "CHF")).toBe("-0.40 CHF");
+    expect(formatSignedCurrency(-0.4, "CHF")).toBe("−0.40 CHF");
   });
 
   it("should decide the centimes at the centime, not on a float residue", () => {
@@ -58,8 +63,8 @@ describe("amount formatting", () => {
   it("should never print a sign before a zero", () => {
     expect(formatCurrency(0.3 - 0.1 - 0.2, "CHF")).toBe("0 CHF");
     expect(formatCurrency(-0.004, "CHF")).toBe("0 CHF");
-    expect(formatCurrency(-0.4, "CHF")).toBe("-0.40 CHF");
-    expect(formatCurrency(-0.005, "CHF")).toBe("-0.01 CHF");
+    expect(formatCurrency(-0.4, "CHF")).toBe("−0.40 CHF");
+    expect(formatCurrency(-0.005, "CHF")).toBe("−0.01 CHF");
     expect(formatSignedCurrency(0.3 - 0.2 - 0.1 + 1e-16, "CHF")).toBe("0 CHF");
     expect(formatSignedCurrency(0.001, "CHF")).toBe("0 CHF");
     expect(formatSignedCurrency(1e-17, "CHF")).toBe("0 CHF");
@@ -67,7 +72,7 @@ describe("amount formatting", () => {
 
   it("should sign only what went up", () => {
     expect(formatSignedCurrency(120, "CHF")).toBe("+120 CHF");
-    expect(formatSignedCurrency(-120, "CHF")).toBe("-120 CHF");
+    expect(formatSignedCurrency(-120, "CHF")).toBe("−120 CHF");
   });
 
   it("should mask every shape once amounts are hidden", () => {

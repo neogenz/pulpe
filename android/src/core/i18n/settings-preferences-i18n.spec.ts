@@ -53,17 +53,17 @@ describe("settings preferences localization", () => {
 
   it("keeps the existing language row and localizes both touched surfaces", () => {
     const preferences = readFileSync(
-      "src/app/(main)/(tabs)/(home)/settings/preferences.tsx",
+      "src/app/(main)/(tabs)/(home,budgets,goals,templates)/settings/preferences.tsx",
       "utf8",
     );
     const payDay = readFileSync(
-      "src/app/(main)/(tabs)/(home)/settings/pay-day.tsx",
+      "src/features/account/components/pay-day-sheet.tsx",
       "utf8",
     );
 
     expect(preferences).toContain('t("settings.language.title")');
-    expect(preferences).toContain('t("settings.preferences.currencyTitle")');
-    expect(payDay).toContain('t("settings.payDay.dayLabel", { day })');
+    expect(preferences).toContain("<CurrencyChoice");
+    expect(payDay).toContain('t("settings.payDay.dayLabel", {');
     expect(payDay).toContain("`${locale}-CH`");
     expect(`${preferences}\n${payDay}`).not.toMatch(
       /title="Préférences"|title="Jour de paie"|accessibilityLabel={`Le/,

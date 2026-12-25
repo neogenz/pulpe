@@ -1,5 +1,10 @@
 import {
+  type BudgetPeriod,
+  getBudgetPeriodForDate,
   MAX_SAVINGS_GOAL_PLAN_PERIODS,
+  parseIsoDateLocal,
+  periodFromIndex,
+  periodIndex,
   type SavingsGoal,
   type SavingsGoalCreate,
   type SavingsGoalStatus,
@@ -73,6 +78,73 @@ export function suggestedMonthly(
     initialAmount: draft.initialAmount ?? 0,
     now,
   });
+}
+
+/**
+ * The months a decomposed goal is spread over, as `suggestedMonthly` counts
+ * them: from the start (never earlier than this month) to the deadline's month.
+ */
+export function decompositionWindow(
+  draft: SavingsGoalDraft,
+  payDayOfMonth: number | null,
+  now: Date = new Date(),
+): { count: number; from: BudgetPeriod; to: BudgetPeriod } | null {
+  if (draft.targetDate === null) return null;
+  const current = periodIndex(getBudgetPeriodForDate(now, payDayOfMonth));
+  const start =
+    draft.startDate === null
+      ? current
+      : periodIndex(
+          getBudgetPeriodForDate(
+            parseIsoDateLocal(draft.startDate),
+            payDayOfMonth,
+          ),
+        );
+  const from = Math.max(current, start);
+  const to = periodIndex(
+    getBudgetPeriodForDate(parseIsoDateLocal(draft.targetDate), payDayOfMonth),
+  );
+  if (to < from) return null;
+  return {
+    count: to - from + 1,
+    from: periodFromIndex(from),
+    to: periodFromIndex(to),
+  };
+}
+
+/**
+ * The months after `from`, up to `to`, that have no budget yet, as one range:
+ * « Décembre à juin n'ont pas encore de budget ». `null` when every month has
+ * one, or when the gaps are not one stretch (a sentence cannot name them).
+ */
+export function missingBudgetRange(
+  window: { from: BudgetPeriod; to: BudgetPeriod },
+  budgets: readonly { month?: number; year?: number }[],
+): { first: BudgetPeriod; last: BudgetPeriod; count: number } | null {
+  const existing = new Set(
+    budgets.flatMap(({ month, year }) =>
+      month === undefined || year === undefined
+        ? []
+        : [periodIndex({ month, year })],
+    ),
+  );
+  const missing: number[] = [];
+  for (
+    let at = periodIndex(window.from) + 1;
+    at <= periodIndex(window.to);
+    at += 1
+  ) {
+    if (!existing.has(at)) missing.push(at);
+  }
+  if (missing.length === 0) return null;
+  const first = missing[0];
+  const last = missing[missing.length - 1];
+  if (last - first + 1 !== missing.length) return null;
+  return {
+    first: periodFromIndex(first),
+    last: periodFromIndex(last),
+    count: missing.length,
+  };
 }
 
 /**

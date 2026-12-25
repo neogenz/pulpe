@@ -23,4 +23,14 @@ describe("the financial and hero palettes", () => {
 
     expect(indexed).toEqual([]);
   });
+
+  it("colours a nature only in the onboarding preview, the one board that draws it", () => {
+    const coloured = sourceFiles("src").filter((path) =>
+      /financial\.(income|expense)\b/.test(readFileSync(path, "utf8")),
+    );
+
+    expect(coloured).toEqual([
+      "src/features/onboarding/steps/budget-preview-step.tsx",
+    ]);
+  });
 });

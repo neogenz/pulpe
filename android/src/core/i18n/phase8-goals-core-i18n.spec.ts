@@ -13,7 +13,12 @@ describe("phase 8 savings goal localization", () => {
     expect(translate("goals.list.title")).toBe(title);
     expect(formatIsoDate("2026-11-30", locale)).toBe(date);
     expect(
-      translate("goals.form.suggestion", { amount: "100 CHF" }),
+      translate("goals.form.suggestion", {
+        target: "2’400",
+        count: 8,
+        from: "novembre",
+        to: "juin",
+      }),
     ).not.toContain("%{");
     expect(translate("goals.list.fact.toPlan", { count: 2 })).not.toContain(
       "%{",

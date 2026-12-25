@@ -1,17 +1,30 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { router } from "expo-router";
-import type { BudgetPeriodDates, SupportedCurrency } from "pulpe-shared";
-import { ScrollView, StyleSheet, View } from "react-native";
-import { ActivityIndicator, Button, Text, useTheme } from "react-native-paper";
+import type { SupportedCurrency } from "pulpe-shared";
+import {
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
-import { formatCurrency } from "@/core/ui/amount-format";
-import { formatDayMonth } from "@/core/ui/date-format";
+import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
+import { elidedKey } from "@/core/ui/date-format";
 import { FieldError } from "@/core/ui/field-error";
 import { InlineQueryError } from "@/core/ui/inline-query-error";
-import { useV2Colors } from "@/core/ui/scheme-colors";
-import { ICON_SIZE, RADIUS, SPACING } from "@/core/ui/theme";
+import { useCardSurface, useV2Colors } from "@/core/ui/scheme-colors";
+import { StateChip } from "@/core/ui/state-chip";
+import {
+  ACCESSIBLE_FONT_SCALE,
+  BRAND_TYPE,
+  ICON_SIZE,
+  RADIUS,
+  SPACING,
+  TABULAR_DIGITS,
+} from "@/core/ui/theme";
 import { useCreateBudget } from "@/features/budgets/create-budget-mutation";
 import {
   useTemplateLines,
@@ -25,7 +38,6 @@ interface HomeNoBudgetViewProps {
   year: number;
   /** The lowercase name the button says: « Créer le budget de novembre ». */
   monthName: string;
-  period: BudgetPeriodDates;
   currency: SupportedCurrency;
 }
 
@@ -38,36 +50,37 @@ export function HomeNoBudgetView({
   month,
   year,
   monthName,
-  period,
   currency,
 }: HomeNoBudgetViewProps) {
   const theme = useTheme();
+  const cardSurface = useCardSurface();
   const v2 = useV2Colors();
-  const { locale, t } = useTranslation();
+  // The room of a text not read yet. Android draws `transparent` text in black.
+  const unread = {
+    backgroundColor: theme.colors.surfaceVariant,
+    color: theme.colors.surfaceVariant,
+    borderRadius: RADIUS.sm,
+  };
+  const { t } = useTranslation();
   const templates = useTemplates();
   const create = useCreateBudget();
   const template =
     templates.data?.find((candidate) => candidate.isDefault === true) ??
     templates.data?.[0];
-  const lines = useTemplateLines(template?.id ?? "");
+  const lines = useTemplateLines(template?.id);
   const items = template === undefined ? undefined : lines.data?.lines;
   const summary = noBudgetSummary(items ?? []);
-  const hasFailed = templates.isError || lines.isError;
+  // A second read that fails keeps what the first one showed.
+  const hasFailed =
+    (templates.isError && templates.data === undefined) ||
+    (lines.isError && lines.data === undefined);
   const hasNoTemplate = templates.data?.length === 0;
+  const isLoading = items === undefined;
+  const stacksLines = useWindowDimensions().fontScale >= ACCESSIBLE_FONT_SCALE;
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <Text
-        variant="bodyLarge"
-        style={{ color: theme.colors.onSurfaceVariant }}
-      >
-        {t("home.noBudget.period", {
-          start: formatDayMonth(period.startDate, locale),
-          end: formatDayMonth(period.endDate, locale),
-        })}
-      </Text>
-
-      <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
+      <View style={[styles.card, cardSurface]}>
         <View style={[styles.disc, { backgroundColor: v2.accentWash }]}>
           <MaterialCommunityIcons
             name="calendar-blank-outline"
@@ -76,17 +89,14 @@ export function HomeNoBudgetView({
           />
         </View>
         <Text
-          variant="titleLarge"
           accessibilityRole="header"
-          style={styles.centered}
+          style={[
+            BRAND_TYPE.sectionTitle,
+            styles.centered,
+            { color: theme.colors.onSurface },
+          ]}
         >
           {t("home.states.emptyTitle")}
-        </Text>
-        <Text
-          variant="bodyMedium"
-          style={[styles.centered, { color: theme.colors.onSurfaceVariant }]}
-        >
-          {t("home.states.emptyHint")}
         </Text>
 
         {hasFailed ? (
@@ -96,20 +106,33 @@ export function HomeNoBudgetView({
               if (template !== undefined) void lines.refetch();
             }}
           />
-        ) : hasNoTemplate ? null : items === undefined ||
-          template === undefined ? (
-          <ActivityIndicator accessibilityLabel={t("common.loading")} />
-        ) : (
-          <View style={styles.summary}>
-            <View style={styles.row}>
-              <Text variant="titleMedium">{template.name}</Text>
-              {template.isDefault === true && (
-                <Text
-                  variant="labelLarge"
-                  style={{ color: theme.colors.onSurfaceVariant }}
-                >
-                  {t("home.noBudget.default")}
-                </Text>
+        ) : hasNoTemplate ? null : (
+          // Loading draws the same rows, so the button below never moves.
+          <View
+            // A new view once read: Android keeps the old label when it is only
+            // unset, and TalkBack would still say « Chargement… » on the figures.
+            key={isLoading ? "loading" : "read"}
+            testID={
+              isLoading ? "home-no-budget-skeleton" : "home-no-budget-summary"
+            }
+            accessible={isLoading}
+            accessibilityRole={isLoading ? "progressbar" : undefined}
+            accessibilityLabel={isLoading ? t("common.loading") : undefined}
+          >
+            <View style={[styles.row, stacksLines && styles.stacked]}>
+              <Text
+                variant="titleMedium"
+                style={[styles.label, template === undefined && unread]}
+              >
+                {template?.name ?? "0000000000"}
+              </Text>
+              {(template === undefined || template.isDefault === true) && (
+                // The chip holds to the top of its parent: this one is its own height.
+                <View>
+                  <StateChip tint={theme.colors.onSurfaceVariant}>
+                    {t("home.noBudget.default")}
+                  </StateChip>
+                </View>
               )}
             </View>
             {(
@@ -124,17 +147,29 @@ export function HomeNoBudgetView({
                 key={key}
                 style={[
                   styles.row,
+                  stacksLines && styles.stacked,
                   { borderTopColor: theme.colors.outlineVariant },
                   styles.ruled,
                 ]}
               >
                 <Text
                   variant={key === "available" ? "titleMedium" : "bodyLarge"}
+                  style={styles.label}
                 >
                   {t(`home.noBudget.${key}`)}
                 </Text>
-                <Text variant="titleMedium" style={styles.amount}>
-                  {formatCurrency(amount, currency)}
+                <Text
+                  accessibilityLabel={formatCurrency(amount, currency)}
+                  style={[
+                    key === "available"
+                      ? BRAND_TYPE.totalFigure
+                      : BRAND_TYPE.rowAmount,
+                    TABULAR_DIGITS,
+                    { color: theme.colors.onSurface },
+                    isLoading && unread,
+                  ]}
+                >
+                  {isLoading ? "0000" : formatAmount(amount, currency)}
                 </Text>
               </View>
             ))}
@@ -158,12 +193,14 @@ export function HomeNoBudgetView({
               });
             }}
           >
-            {t("home.states.createBudget", { month: monthName })}
+            {t(elidedKey("home.states.createBudget", monthName), {
+              month: monthName,
+            })}
           </ActionButton>
         )}
-        <Button
+        <ActionButton
+          variant="text"
           testID="home-other-template"
-          mode="text"
           disabled={create.isPending}
           onPress={() =>
             router.push({
@@ -173,7 +210,7 @@ export function HomeNoBudgetView({
           }
         >
           {t("home.noBudget.otherTemplate")}
-        </Button>
+        </ActionButton>
         {create.isError && <FieldError>{t("budgets.create.error")}</FieldError>}
       </View>
     </ScrollView>
@@ -192,14 +229,20 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   centered: { textAlign: "center" },
-  summary: { gap: 0 },
   row: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: SPACING.sm,
     minHeight: 48,
   },
+  stacked: {
+    flexDirection: "column",
+    alignItems: "flex-start",
+    gap: SPACING.xs,
+    paddingVertical: SPACING.sm,
+  },
   ruled: { borderTopWidth: StyleSheet.hairlineWidth },
-  amount: { fontVariant: ["tabular-nums"] },
+  label: { flexShrink: 1 },
   actions: { gap: SPACING.sm },
 });

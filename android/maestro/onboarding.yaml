@@ -24,21 +24,23 @@ env:
     clearState: true
 
 # 1. welcome
-- assertVisible: "S'inscrire avec un e-mail"
-- tapOn: "S'inscrire avec un e-mail"
+- assertVisible: "S'inscrire avec email"
+- tapOn: "S'inscrire avec email"
 
 # 2. firstName
 - assertVisible: "Comment tu t'appelles ?"
-- tapOn: "Prénom"
+- tapOn: "Prénom.*"
 - inputText: "Maestro"
 - hideKeyboard
+- assertVisible: "Maestro"
 - tapOn: "Continuer"
 
 # 3. registration
 - assertVisible: "Crée ton compte"
 - tapOn: "Adresse e-mail"
 - inputText: ${EMAIL}
-- tapOn: "Mot de passe"
+- tapOn:
+    id: "registration-password"
 - inputText: ${PASSWORD}
 - hideKeyboard
 - tapOn: "Créer mon compte"
@@ -47,7 +49,7 @@ env:
 - extendedWaitUntil:
     visible: "Combien gagnes-tu par mois ?"
     timeout: 30000
-- tapOn: "Revenu mensuel net"
+- tapOn: "Revenu mensuel net.*"
 - inputText: "5000"
 - hideKeyboard
 - tapOn: "Continuer"
@@ -65,7 +67,7 @@ env:
 
 # 8. pinSetup — chosen, then confirmed.
 - extendedWaitUntil:
-    visible: "Crée ton code à 4 chiffres"
+    visible: "Choisis ton code PIN"
     timeout: 15000
 - tapOn: ${PIN.charAt(0)}
 - tapOn: ${PIN.charAt(1)}
@@ -88,9 +90,9 @@ env:
 
 # 9. firstSteps — how to keep the budget right, then the month itself.
 - extendedWaitUntil:
-    visible: "Ouvrir mon mois"
+    visible: "Ton budget reste juste.*"
     timeout: 30000
-- tapOn: "Ouvrir mon mois"
+- tapOn: "C'est parti"
 - extendedWaitUntil:
     visible:
       id: "home-add-entry"

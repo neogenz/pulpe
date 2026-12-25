@@ -16,6 +16,7 @@ import { useTranslation } from "@/core/i18n/locale-store";
 import { captureEvent } from "@/core/observability/analytics";
 import { Amount } from "@/core/ui/amount";
 import { formatSampleCurrency } from "@/core/ui/amount-format";
+import { HandTick } from "@/core/ui/hand-marks";
 import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { FormModal } from "@/core/ui/sheet";
 import {
@@ -27,7 +28,7 @@ import {
   useReached,
   useStepGuide,
 } from "@/core/ui/step-guide";
-import { ICON_SIZE, RADIUS, SPACING } from "@/core/ui/theme";
+import { BRAND_TYPE, ICON_SIZE, RADIUS, SPACING } from "@/core/ui/theme";
 import { plain } from "@/features/current-month/reconciliation";
 
 import {
@@ -56,6 +57,8 @@ interface NetWorthIntroSheetProps {
 
 const TOTALS = introTotals(INTRO_SAMPLE);
 const MOVE_MS = 600;
+/** A row's ring and tick, a little smaller for the sample. */
+const POINT_SIZE = 24;
 const EASE_OUT = Easing.out(Easing.cubic);
 
 /**
@@ -126,7 +129,6 @@ export function NetWorthIntroSheet({
     <FormModal
       isVisible
       holdsHeight
-      hasBodyHeading
       onDismiss={() => finish({ kind: "skipped", step })}
       page={step}
       headerAction={guide.headerAction}
@@ -376,8 +378,7 @@ function NetWorthScene({ currency }: { currency: SupportedCurrency }) {
           {t("netWorth.net")}
         </SampleText>
         <SampleText
-          variant="headlineMedium"
-          style={[styles.netAmount, { color: theme.colors.onPrimary }]}
+          style={[BRAND_TYPE.sheetHeading, { color: theme.colors.onPrimary }]}
         >
           {formatSampleCurrency(net, currency)}
         </SampleText>
@@ -485,23 +486,11 @@ function SavingsLine({
         },
       ]}
     >
-      <View
-        style={[
-          styles.square,
-          {
-            borderColor: isChecked ? theme.colors.primary : v2.pointRing,
-            backgroundColor: isChecked ? theme.colors.primary : undefined,
-          },
-        ]}
-      >
-        {isChecked && (
-          <Icon
-            source="check"
-            size={ICON_SIZE.sm}
-            color={theme.colors.onPrimary}
-          />
-        )}
-      </View>
+      {isChecked ? (
+        <HandTick size={POINT_SIZE} isTraced />
+      ) : (
+        <View style={[styles.ring, { borderColor: v2.pointRing }]} />
+      )}
       <View style={styles.grow}>
         <SampleText variant="bodyLarge">
           {t("netWorth.intro.sample.savings")}
@@ -688,7 +677,6 @@ const styles = StyleSheet.create({
   },
   barDebt: { position: "absolute", top: 0, bottom: 0, right: 0 },
   net: { borderRadius: RADIUS.card, padding: SPACING.md, alignItems: "center" },
-  netAmount: { fontVariant: ["tabular-nums"], fontWeight: "800" },
   savingsLine: {
     flexDirection: "row",
     alignItems: "center",
@@ -697,13 +685,11 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.card,
     padding: SPACING.md,
   },
-  square: {
-    width: 24,
-    height: 24,
+  ring: {
+    width: POINT_SIZE,
+    height: POINT_SIZE,
     borderWidth: 2,
-    borderRadius: RADIUS.xs,
-    alignItems: "center",
-    justifyContent: "center",
+    borderRadius: RADIUS.full,
   },
   hub: { alignItems: "center" },
   hubTitle: { textAlign: "center" },

@@ -61,6 +61,10 @@ jest.mock("expo-router", () => {
 jest.mock("@/core/api/api", () => ({
   api: { get: jest.fn(), patch: jest.fn(), put: jest.fn() },
 }));
+jest.mock("@/core/auth/session-store", () => ({
+  useSessionStore: (select: (state: { user: unknown }) => unknown) =>
+    select({ user: null }),
+}));
 jest.mock("@/core/vault/vault-store", () => ({
   useVaultStore: (select: (state: { status: string }) => unknown) =>
     select({ status: "unlocked" }),

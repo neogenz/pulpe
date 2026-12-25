@@ -69,6 +69,8 @@ describe("the verdict of the impact block", () => {
     ["over", 4000, 3400, "trending-down"],
     ["ok", 4000, 4600, "trending-up"],
     ["neutral", undefined, undefined, "trending-neutral"],
+    // The same amount to the centime, whatever the float sums leave.
+    ["neutral", 0.1 + 0.2, 0.3, "trending-neutral"],
   ] as const)(
     "PUL-409 shows the web's trend icon for a %s move",
     async (tone, before, after, icon) => {
@@ -170,8 +172,8 @@ describe("the account lines of the impact block", () => {
       },
     ]);
 
-    expectAccountLine(view, DUPONT, "20’000", "-5’000", "−25’000");
-    expect(inkOf(view.getByText("-5’000"))).toBe(
+    expectAccountLine(view, DUPONT, "20’000", "−5’000", "−25’000");
+    expect(inkOf(view.getByText("−5’000"))).toBe(
       FINANCIAL_COLORS.light.overBudget,
     );
   });
@@ -339,6 +341,17 @@ describe("the account part of the block (PUL-409)", () => {
     );
   });
 
+  // The test window reports a font scale of 2.
+  it("puts an account's figures under its name at a large text size", async () => {
+    const view = await renderBlock([line]);
+    const row = view.getByTestId(`impact-account-${DUPONT}`);
+
+    expect(row).not.toHaveStyle({ flexDirection: "row" });
+    expect(within(row).getByText("→").parent).toHaveStyle({
+      flexWrap: "wrap",
+    });
+  });
+
   it("lines the balances up in columns, each as wide as its widest figure", async () => {
     const view = await renderBlock([
       line,
@@ -503,3 +516,26 @@ describe("the optional secondary choice of the confirmation sheet (PUL-390)", ()
     expect(view.queryByText("Archiver plutôt")).toBeNull();
   });
 });
+
+it.each([
+  [1000, 1500, "ok"],
+  [1000, 200, "over"],
+  [1000, 1000, "neutral"],
+] as const)(
+  "draws the way the figure goes from %d to %d, whatever the tone it is given",
+  async (before, after, trend) => {
+    const view = await render(
+      <PaperProvider>
+        <ImpactBlock
+          title="Ton disponible de mai"
+          tone="neutral"
+          currency="CHF"
+          before={before}
+          after={after}
+        />
+      </PaperProvider>,
+    );
+
+    expect(view.getByTestId(`icon-${TREND_ICONS[trend]}`)).toBeTruthy();
+  },
+);

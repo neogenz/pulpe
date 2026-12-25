@@ -1,10 +1,18 @@
 import {
+  capitalizeFirst,
+  elidedKey,
+  formatDayHeading,
   formatDayMonth,
+  formatDayMonthShort,
+  formatDayNumber,
   formatInstantDay,
+  formatInstantDayShort,
   formatIsoDate,
   formatMonthLabel,
   formatMonthName,
+  formatMonthShort,
   formatMonthYearShort,
+  formatNamedDayShort,
   formatRelativeDay,
   ofMonth,
 } from "./date-format";
@@ -100,6 +108,11 @@ describe("ofMonth", () => {
     expect(ofMonth(formatMonthName(11, 2026))).toBe("de novembre");
   });
 
+  it("picks the elided text of a whole sentence the same way", () => {
+    expect(elidedKey("create", "août")).toBe("createElided");
+    expect(elidedKey("create", "mai")).toBe("create");
+  });
+
   // Labels that lead a sentence are capitalised, and the accent survives it.
   it("reads the first letter whatever its case", () => {
     expect(ofMonth(formatMonthLabel(8, 2026))).toBe("d'Août 2026");
@@ -115,6 +128,96 @@ describe("formatInstantDay", () => {
 
     expect(formatInstantDay(instant, "fr-CH")).toBe(
       formatIsoDate("2026-10-02", "fr-CH"),
+    );
+  });
+});
+
+describe("formatDayMonthShort", () => {
+  it("abbreviates the month and keeps the ordinal of the first", () => {
+    expect(formatDayMonthShort(new Date(2026, 9, 25), "fr")).toBe("25 oct.");
+    expect(formatDayMonthShort(new Date(2026, 10, 1), "fr")).toBe("1er nov.");
+    expect(formatDayMonthShort(new Date(2026, 9, 25), "en")).toBe("Oct 25");
+  });
+
+  it("puts the point after a German day and keeps the Italian ordinal", () => {
+    expect(formatDayMonthShort(new Date(2026, 9, 25), "de")).toBe("25. Okt.");
+    expect(formatDayMonthShort(new Date(2026, 10, 1), "it")).toBe("1º nov");
+  });
+});
+
+describe("day headings", () => {
+  const now = new Date(2026, 10, 3, 12);
+
+  it.each([
+    ["fr", new Date(2026, 10, 3), "Aujourd'hui · 3 nov."],
+    ["fr", new Date(2026, 10, 2), "Hier · 2 nov."],
+    ["fr", new Date(2026, 10, 1), "Dimanche 1er nov."],
+    ["fr", new Date(2026, 9, 31), "Samedi 31 oct."],
+    ["en", new Date(2026, 10, 3), "Today · Nov 3"],
+  ])("writes %s %s as %s", (locale, date, expected) => {
+    expect(formatDayHeading(date, now, locale)).toBe(expected);
+  });
+
+  it("capitalises the first letter in the locale", () => {
+    expect(capitalizeFirst("hier", "fr")).toBe("Hier");
+  });
+
+  it("reads an older relative day as a short date on request", () => {
+    expect(formatRelativeDay(new Date(2026, 9, 25), now, "fr", "short")).toBe(
+      "25 oct.",
+    );
+    expect(formatRelativeDay(new Date(2026, 9, 25), now, "fr")).toBe(
+      "25 octobre",
+    );
+  });
+});
+
+describe("formatMonthShort", () => {
+  it.each([
+    ["fr", 1, "janv."],
+    ["fr", 3, "mars"],
+    ["en", 9, "Sep"],
+  ])("names month %s-%s in a few letters", (locale, month, expected) => {
+    expect(formatMonthShort(month, 2026, locale)).toBe(expected);
+  });
+});
+
+describe("formatNamedDayShort", () => {
+  const now = new Date(2026, 10, 3, 12);
+
+  it("names today and yesterday in front of the short date", () => {
+    expect(formatNamedDayShort(now, now, "fr")).toBe("Aujourd'hui, 3 nov.");
+    expect(formatNamedDayShort(new Date(2026, 10, 2), now, "fr")).toBe(
+      "Hier, 2 nov.",
+    );
+    expect(formatNamedDayShort(now, now, "en")).toBe("Today, Nov 3");
+  });
+
+  it("gives any other day as the short date alone", () => {
+    expect(formatNamedDayShort(new Date(2026, 9, 20), now, "fr")).toBe(
+      "20 oct.",
+    );
+  });
+});
+
+describe("formatDayNumber", () => {
+  it("writes the first as an ordinal where the language does", () => {
+    expect(formatDayNumber(1, "fr")).toBe("1er");
+    expect(formatDayNumber(1, "it-CH")).toBe("1º");
+    expect(formatDayNumber(1, "de")).toBe("1");
+    expect(formatDayNumber(25, "fr")).toBe("25");
+  });
+});
+
+describe("formatInstantDayShort", () => {
+  const now = new Date(2026, 11, 22);
+
+  it("drops the year while it is the current one, and keeps another", () => {
+    expect(formatInstantDayShort("2026-10-12T10:00:00.000Z", now, "fr")).toBe(
+      "12 oct.",
+    );
+    expect(formatInstantDayShort("2025-10-12T10:00:00.000Z", now, "fr")).toBe(
+      "12 oct. 2025",
     );
   });
 });

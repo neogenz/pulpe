@@ -8,13 +8,20 @@ import {
   type Transaction,
 } from "pulpe-shared";
 import { forwardRef, useImperativeHandle, useState } from "react";
-import { StyleSheet } from "react-native";
-import { Button, Dialog, Portal, Text } from "react-native-paper";
 
 import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
-import { formatMonthName } from "@/core/ui/date-format";
+import { ConfirmAlert } from "@/core/ui/confirm-alert";
+import {
+  capitalizeFirst,
+  elidedKey,
+  formatMonthName,
+} from "@/core/ui/date-format";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { budgetTiming } from "@/features/budgets/budget-list-selectors";
+import {
+  refetchStaleBudgetList,
+  useBudgetList,
+} from "@/features/budgets/budget-queries";
 import { Notice } from "@/core/ui/notice";
 import { refetchStaleNetWorth } from "@/features/net-worth/net-worth-queries";
 import { useEffectContext } from "@/features/net-worth/use-effect-context";
@@ -25,7 +32,13 @@ import {
   useDeleteBudgetLine,
   usePostponeBudgetLine,
 } from "../budget-line-mutations";
-import { effectOf, lineItem, type MonthLedger } from "../month-impact";
+import {
+  budgetSide,
+  effectOf,
+  lineItem,
+  type MonthLedger,
+} from "../month-impact";
+import { announceRemovedLine } from "../removed-line-notice";
 import { postponeTargetPeriod } from "../postpone-gate";
 import { repaymentPeriod } from "../savings-withdrawal/withdrawal-gate";
 import { useDeleteSavingsWithdrawal } from "../savings-withdrawal/withdrawal-mutations";
@@ -33,7 +46,11 @@ import { SpreadExistingSheet } from "../spread/components/spread-existing-sheet"
 import { SpreadOccurrencesSheet } from "../spread/components/spread-occurrences-sheet";
 import { BudgetLineSheet } from "./budget-line-sheet";
 import { CatchUpSheet } from "./catch-up-sheet";
-import { effectBlockFor, ImpactConfirmSheet } from "./impact-confirm-sheet";
+import {
+  availableOfTitle,
+  effectBlockFor,
+  ImpactConfirmSheet,
+} from "./impact-confirm-sheet";
 
 export interface BudgetLineDetailOverlaysHandle {
   editLine: () => void;
@@ -78,7 +95,7 @@ export const BudgetLineDetailOverlays = forwardRef<
   ref,
 ) {
   const { locale, t } = useTranslation();
-  // A closed month has no model to write into: « Mensuel » would be a lie.
+  // A closed month has no model to write into: « Chaque mois » would be a lie.
   const isClosedMonth =
     budgetTiming(period, getBudgetPeriodForDate(new Date(), payDayOfMonth)) ===
     "past";
@@ -89,7 +106,19 @@ export const BudgetLineDetailOverlays = forwardRef<
   );
   const remove = useDeleteBudgetLine();
   const removePair = useDeleteSavingsWithdrawal();
+  const deletePair = (scope: "pair" | "repayment") =>
+    removePair.mutate(
+      { groupId: line.savingsWithdrawalGroupId as string, scope },
+      {
+        onSuccess: onLeave,
+        onError: () => {
+          setDeleteVisible(false);
+          setFailure("deletePair");
+        },
+      },
+    );
   const postpone = usePostponeBudgetLine();
+  const budgets = useBudgetList();
   const removal = useTransactionRemoval();
   const [isEditVisible, setEditVisible] = useState(false);
   const [isDeleteVisible, setDeleteVisible] = useState(false);
@@ -108,7 +137,10 @@ export const BudgetLineDetailOverlays = forwardRef<
     addTransaction: () => setAddVisible(true),
     showSpread: () => setSpreadVisible(true),
     showOccurrences: () => setOccurrencesVisible(true),
-    postpone: () => setPostponeVisible(true),
+    postpone: () => {
+      void refetchStaleBudgetList();
+      setPostponeVisible(true);
+    },
     catchUp: () => setCatchUpVisible(true),
     confirmDelete: () => {
       void refetchStaleNetWorth();
@@ -137,6 +169,31 @@ export const BudgetLineDetailOverlays = forwardRef<
     removalImpact === null
       ? undefined
       : effectBlockFor(t, removalImpact, currency, line.kind);
+  const nextBudget = budgets.data?.find(
+    ({ year, month }) =>
+      year === postponeTarget.year && month === postponeTarget.month,
+  );
+  // Only the budget's own money travels with the report, not a separated account's.
+  const postponeNote =
+    nextBudget?.remaining !== undefined &&
+    budgetSide(ledger).lines.some(({ id }) => id === line.id)
+      ? t("budgets.postpone.nextMonth", {
+          month: capitalizeFirst(nextMonthName, locale),
+          remaining: formatAmount(nextBudget.remaining, currency),
+          amount: formatAmount(line.amount, currency),
+        })
+      : undefined;
+  // The board names the month's disponible, not the size of the move.
+  const postponeBlock =
+    removalBlock === undefined
+      ? undefined
+      : removalBlock.tone === "neutral"
+        ? { ...removalBlock, note: postponeNote }
+        : {
+            ...removalBlock,
+            title: availableOfTitle(t, currentMonthName),
+            note: postponeNote,
+          };
   const deleteMessage = [
     transactions.length > 0
       ? t("budgets.actions.line.deleteMovements", {
@@ -286,7 +343,7 @@ export const BudgetLineDetailOverlays = forwardRef<
           current: currentMonthName,
           next: nextMonthName,
         })}
-        impact={removalBlock}
+        impact={postponeBlock}
         currency={currency}
         confirmLabel={t("budgets.postpone.confirm")}
         isBusy={postpone.isPending}
@@ -336,77 +393,50 @@ export const BudgetLineDetailOverlays = forwardRef<
           error={
             remove.isError ? t("budgets.actions.line.failure.deleteLine") : null
           }
-          onConfirm={() => remove.mutate(line.id, { onSuccess: onLeave })}
+          onConfirm={() =>
+            remove.mutate(line.id, {
+              onSuccess: () => {
+                announceRemovedLine({
+                  caption:
+                    removalImpact === null || removalImpact.tone === "neutral"
+                      ? t("budgets.actions.line.removedCaptionNeutral", {
+                          name: line.name,
+                        })
+                      : t("budgets.actions.line.removedCaption", {
+                          name: line.name,
+                          amount: formatAmount(removalImpact.after, currency),
+                        }),
+                });
+                onLeave();
+              },
+            })
+          }
         />
       )}
 
-      <Portal>
-        {line.savingsWithdrawalGroupId != null && (
-          <Dialog
-            visible={isDeleteVisible}
-            onDismiss={() => setDeleteVisible(false)}
-          >
-            <Dialog.Title>{t("budgets.actions.line.pairTitle")}</Dialog.Title>
-            <Dialog.Content>
-              <Text variant="bodyMedium">
-                {t("budgets.actions.line.pairDescription", {
-                  amount: formatCurrency(line.amount, currency),
-                  incomeMonth: incomeMonthName,
-                  repaymentMonth: repaymentMonthName,
-                })}
-              </Text>
-            </Dialog.Content>
-            <Dialog.Actions style={styles.pairActions}>
-              <Button onPress={() => setDeleteVisible(false)}>
-                {t("common.cancel")}
-              </Button>
-              <Button
-                disabled={removePair.isPending}
-                onPress={() =>
-                  removePair.mutate(
-                    {
-                      groupId: line.savingsWithdrawalGroupId as string,
-                      scope: "repayment",
-                    },
-                    {
-                      onSuccess: onLeave,
-                      onError: () => {
-                        setDeleteVisible(false);
-                        setFailure("deletePair");
-                      },
-                    },
-                  )
-                }
-              >
-                {t("budgets.actions.line.keepIncome", {
-                  month: incomeMonthName,
-                })}
-              </Button>
-              <Button
-                loading={removePair.isPending}
-                disabled={removePair.isPending}
-                onPress={() =>
-                  removePair.mutate(
-                    {
-                      groupId: line.savingsWithdrawalGroupId as string,
-                      scope: "pair",
-                    },
-                    {
-                      onSuccess: onLeave,
-                      onError: () => {
-                        setDeleteVisible(false);
-                        setFailure("deletePair");
-                      },
-                    },
-                  )
-                }
-              >
-                {t("budgets.actions.line.cancelPair")}
-              </Button>
-            </Dialog.Actions>
-          </Dialog>
-        )}
-      </Portal>
+      {line.savingsWithdrawalGroupId != null && (
+        <ConfirmAlert
+          isVisible={isDeleteVisible}
+          onDismiss={() => setDeleteVisible(false)}
+          title={t("budgets.actions.line.pairTitle")}
+          message={t("budgets.actions.line.pairDescription", {
+            amount: formatCurrency(line.amount, currency),
+            incomeMonth: incomeMonthName,
+            repaymentMonth: repaymentMonthName,
+          })}
+          confirmLabel={t("budgets.actions.line.cancelPair")}
+          isDestructive
+          isBusy={removePair.isPending}
+          onConfirm={() => deletePair("pair")}
+          secondaryLabel={t(
+            elidedKey("budgets.actions.line.keepIncome", incomeMonthName),
+            {
+              month: incomeMonthName,
+            },
+          )}
+          onSecondary={() => deletePair("repayment")}
+        />
+      )}
     </>
   );
 });
@@ -416,5 +446,3 @@ function previousPeriod(period: BudgetPeriod): BudgetPeriod {
     ? { year: period.year - 1, month: 12 }
     : { year: period.year, month: period.month - 1 };
 }
-
-const styles = StyleSheet.create({ pairActions: { flexWrap: "wrap" } });

@@ -2,13 +2,20 @@ import { fireEvent, render } from "@testing-library/react-native";
 import { Linking } from "react-native";
 import { PaperProvider } from "react-native-paper";
 
-import SettingsScreen from "@/app/(main)/(tabs)/(home)/settings/index";
+import SettingsScreen from "@/app/(main)/(tabs)/(home,budgets,goals,templates)/settings/index";
 import { APP_URLS } from "@/core/ui/app-urls";
 
 jest.mock("expo-router", () => ({
   router: { back: jest.fn(), push: jest.fn() },
+  useNavigation: () => ({ isFocused: () => true }),
 }));
-jest.mock("@expo/vector-icons", () => ({ MaterialCommunityIcons: () => null }));
+jest.mock("@expo/vector-icons/MaterialCommunityIcons", () => () => null);
+jest.mock("@/core/system/whats-new-sheet", () => ({
+  WhatsNewModal: () => null,
+}));
+jest.mock("@/core/system/whats-new-store", () => ({
+  fetchLatestWhatsNew: jest.fn(),
+}));
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -46,7 +53,11 @@ jest.mock("@/features/feedback/components/feedback-sheet", () => {
 });
 jest.mock("@/features/suggestion/components/suggestion-sheet", () => {
   const { Text } = jest.requireActual("react-native");
-  return { SuggestionSheet: () => <Text>suggestion-sheet-open</Text> };
+  return {
+    SuggestionSheet: ({ onSent }: { onSent: () => void }) => (
+      <Text onPress={onSent}>suggestion-sheet-open</Text>
+    ),
+  };
 });
 
 async function open() {
@@ -82,6 +93,16 @@ it("opens the suggestion sheet from its row", async () => {
   await fireEvent.press(view.getByTestId("settings-suggestion"));
 
   expect(view.getByText("suggestion-sheet-open")).toBeTruthy();
+});
+
+it("closes the suggestion sheet and says thanks once the message is sent", async () => {
+  const view = await open();
+  await fireEvent.press(view.getByTestId("settings-suggestion"));
+
+  await fireEvent.press(view.getByText("suggestion-sheet-open"));
+
+  expect(view.queryByText("suggestion-sheet-open")).toBeNull();
+  expect(view.getByText("settings.suggestion.sent")).toBeTruthy();
 });
 
 it("still opens the feedback sheet from « Donner mon avis »", async () => {

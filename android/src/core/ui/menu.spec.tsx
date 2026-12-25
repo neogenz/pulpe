@@ -7,6 +7,7 @@ import { Menu } from "./menu";
 // Paper's Menu animates and measures through portals; what matters here is
 // whether its entries are on screen.
 jest.mock("react-native-paper", () => ({
+  ...jest.requireActual("react-native-paper"),
   Menu: Object.assign(
     ({
       visible,

@@ -1,42 +1,32 @@
 import { router, useLocalSearchParams } from "expo-router";
-import {
-  BudgetFormulas,
-  CURRENCY_METADATA,
-  type SupportedCurrency,
-} from "pulpe-shared";
-import { useRef, useState } from "react";
+import { BudgetFormulas, type SupportedCurrency } from "pulpe-shared";
+import { useRef } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import {
-  ActivityIndicator,
-  Appbar,
-  FAB,
-  Text,
-  useTheme,
-} from "react-native-paper";
+import { ActivityIndicator, FAB, Text, useTheme } from "react-native-paper";
 
-import { KIND_ICONS, recurrenceLabel } from "@/core/ui/vocabulary";
+import { recurrenceLabel } from "@/core/ui/vocabulary";
 import { useTranslation } from "@/core/i18n/locale-store";
-import { IconDisc } from "@/core/ui/icon-disc";
+import { ActionButton } from "@/core/ui/action-button";
+import { HeroAmount } from "@/core/ui/hero-amount";
 import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
-import { Menu } from "@/core/ui/menu";
-import { ScreenAppBar } from "@/core/ui/screen-app-bar";
+import { NavTitle } from "@/core/ui/nav-title";
 import { SectionHeader } from "@/core/ui/section-header";
+import { SheetCaption } from "@/core/ui/sheet-parts";
+import { splitTagged } from "@/core/ui/tagged-text";
 
 import { useTags } from "@/features/tags/tag-queries";
 import { tagSummary } from "@/features/tags/tag-selection";
 import { useAmountMasking } from "@/core/ui/amount-visibility";
-import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
-import { formatMonthName } from "@/core/ui/date-format";
+import { formatAmount } from "@/core/ui/amount-format";
+import { elidedKey, formatMonthName } from "@/core/ui/date-format";
 import { InlineQueryError } from "@/core/ui/inline-query-error";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
-import { useFinancialColors } from "@/core/ui/scheme-colors";
 import {
-  BRAND_TYPE,
-  FAB_CLEARANCE,
-  RADIUS,
-  SPACING,
-  TABULAR_DIGITS,
-} from "@/core/ui/theme";
+  useFinancialColors,
+  useHeroColors,
+  useV2Colors,
+} from "@/core/ui/scheme-colors";
+import { FAB_CLEARANCE, RADIUS, SPACING } from "@/core/ui/theme";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import {
@@ -77,6 +67,8 @@ export default function BudgetLineDetailScreen() {
   const theme = useTheme();
   const { locale, t } = useTranslation();
   const financial = useFinancialColors();
+  const hero = useHeroColors();
+  const v2 = useV2Colors();
   const settings = useUserSettings();
   const details = useBudgetDetails(id);
   const targetPeriods = useBudgetPeriods(
@@ -89,7 +81,6 @@ export default function BudgetLineDetailScreen() {
   const isPendingCheck = usePendingCheck(id);
   const pull = usePullToRefresh(() => details.refetch());
   const overlays = useRef<BudgetLineDetailOverlaysHandle>(null);
-  const [isMenuOpen, setMenuOpen] = useState(false);
 
   const currency = settings.data?.currency ?? FALLBACK_CURRENCY;
   const payDayOfMonth = settings.data?.payDayOfMonth ?? null;
@@ -154,284 +145,256 @@ export default function BudgetLineDetailScreen() {
   const isPostponeTargetMissing =
     targetPeriods.isSuccess &&
     !hasBudgetForPeriod(targetPeriods.data, postponeTarget);
-  const accent =
-    line.kind === "expense" && consumption.available < 0
-      ? financial.overBudget
-      : financial[
-          line.kind === "income"
-            ? "income"
-            : line.kind === "saving"
-              ? "savings"
-              : "expense"
-        ];
+  // Nothing went through yet: the figure is what was planned, highlighted like the month's.
+  const isUntouched = consumption.allocated === 0;
+  const isOverrunLine = line.kind === "expense" && consumption.available < 0;
+  const barColor = isOverrunLine ? financial.overBudget : hero.ink;
+  // The board's caption says what the figure counts: spent, for an expense.
+  const caption = isUntouched
+    ? t(`budgets.actions.line.untouched.${line.kind}`)
+    : line.kind === "expense"
+      ? t("budgets.actions.line.spentOf", {
+          amount: formatAmount(line.amount, currency),
+        })
+      : t("budgets.actions.line.notedOf", {
+          noted: formatAmount(consumption.allocated, currency),
+          planned: formatAmount(line.amount, currency),
+        });
+  const canCatchUp =
+    separatedName === undefined && isOverrun(line, transactions);
+  // Spreading redistributes a one-off's own total forward. A recurring forecast
+  // already spans months, and a revenue has no shape to spread — both are out by
+  // the endpoint's own rules.
+  const canSpread =
+    line.spreadGroupId == null &&
+    line.recurrence === "one_off" &&
+    line.kind !== "income";
+  const targetMonthName = formatMonthName(
+    postponeTarget.month,
+    postponeTarget.year,
+    locale,
+  );
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      <ScreenAppBar>
-        <Appbar.BackAction
-          onPress={() => router.back()}
-          accessibilityLabel={t("common.back")}
-        />
-        <Appbar.Content title={line.name} />
-        <Menu
-          visible={isMenuOpen}
-          onDismiss={() => setMenuOpen(false)}
-          anchor={
-            <Appbar.Action
-              icon="dots-vertical"
-              onPress={() => setMenuOpen(true)}
-              accessibilityLabel={t("budgets.actions.line.actions")}
-            />
-          }
-        >
-          <Menu.Item
-            leadingIcon="pencil"
-            title={t("budgets.mutations.edit")}
-            onPress={() => {
-              setMenuOpen(false);
-              overlays.current?.editLine();
-            }}
-          />
-          {line.spreadGroupId != null && (
-            <Menu.Item
-              leadingIcon="calendar-multiple"
-              title={t("budgets.actions.line.viewSpread")}
-              onPress={() => {
-                setMenuOpen(false);
-                overlays.current?.showOccurrences();
-              }}
-            />
-          )}
-          {/* Spreading redistributes a one-off's own total forward. A recurring
-              forecast already spans months, and a revenue has no shape to
-              spread — both are out by the endpoint's own rules. */}
-          {line.spreadGroupId == null &&
-            line.recurrence === "one_off" &&
-            line.kind !== "income" && (
-              <Menu.Item
-                leadingIcon="calendar-multiple"
-                title={t("budgets.mutations.forecast.spreadTitle")}
-                onPress={() => {
-                  setMenuOpen(false);
-                  overlays.current?.showSpread();
-                }}
-              />
-            )}
-          {/* The endpoint refuses six shapes of line outright, and no amount of
-              retrying changes any of them — so the entry is simply not there.
-              The seventh refusal, a next month that was never created, is the
-              user's to lift: it stays on screen and says how. */}
-          {isPostponeEligible(line, transactions.length) && (
-            <Menu.Item
-              leadingIcon={
-                isPostponeTargetMissing
-                  ? "calendar-alert"
-                  : "calendar-arrow-right"
-              }
-              title={
-                isPostponeTargetMissing
-                  ? t("budgets.actions.line.createTargetBudget", {
-                      month: formatMonthName(
-                        postponeTarget.month,
-                        postponeTarget.year,
-                        locale,
-                      ),
-                    })
-                  : t("budgets.actions.line.postpone")
-              }
-              disabled={isPostponeTargetMissing}
-              onPress={() => {
-                setMenuOpen(false);
-                overlays.current?.postpone();
-              }}
-            />
-          )}
-          {separatedName === undefined && isOverrun(line, transactions) && (
-            <Menu.Item
-              leadingIcon="swap-horizontal"
-              title={t("budgets.catchUp.fromForecast")}
-              onPress={() => {
-                setMenuOpen(false);
-                overlays.current?.catchUp();
-              }}
-            />
-          )}
-          <Menu.Item
-            leadingIcon="trash-can-outline"
-            title={t("budgets.mutations.delete")}
-            onPress={() => {
-              setMenuOpen(false);
-              overlays.current?.confirmDelete();
-            }}
-          />
-        </Menu>
-      </ScreenAppBar>
+      <NavTitle
+        title={line.name}
+        caption={`${t(`vocabulary.kind.${line.kind}`)} · ${recurrenceLabel(t, line.recurrence).toLocaleLowerCase(locale)}`}
+        onBack={() => router.back()}
+      />
 
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl {...pull} />}
       >
-        {/* What is left, in the size the screen exists for, then how much of
-            the plan is already gone — the same reading order as iOS's line
-            page, on the canvas: an envelope has no verdict of its own. */}
-        <View
-          style={[styles.summary, { backgroundColor: theme.colors.surface }]}
-        >
-          <View style={styles.kind}>
-            <IconDisc name={KIND_ICONS[line.kind]} tint={accent} />
-            <Text
-              variant="labelLarge"
-              style={{ color: theme.colors.onSurfaceVariant }}
-            >
-              {t(`vocabulary.kind.${line.kind}`)} ·{" "}
-              {recurrenceLabel(t, line.recurrence)}
-            </Text>
-          </View>
-
-          <View style={styles.figure}>
-            <Text
-              variant="labelLarge"
-              style={{ color: theme.colors.onSurfaceVariant }}
-            >
-              {t(
-                consumption.available >= 0
-                  ? "budgets.actions.line.leftEyebrow"
-                  : "budgets.actions.line.overrunEyebrow",
-              )}
-            </Text>
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.6}
+        <View style={styles.summary}>
+          <HeroAmount
+            value={isUntouched ? line.amount : consumption.allocated}
+            currency={currency}
+            size="balance"
+            isHighlighted={isUntouched}
+          />
+          <Text variant="bodyMedium" style={{ color: hero.support }}>
+            {caption}
+          </Text>
+          <View
+            accessible
+            accessibilityRole="progressbar"
+            accessibilityLabel={`${Math.round(consumption.percentage)} %`}
+            accessibilityValue={{
+              min: 0,
+              max: 100,
+              now: Math.round(Math.min(consumption.percentage, PERCENT)),
+            }}
+            style={[styles.track, { backgroundColor: v2.sunk }]}
+          >
+            <View
               style={[
-                BRAND_TYPE.heroFigure,
-                TABULAR_DIGITS,
+                styles.fill,
                 {
-                  color:
-                    consumption.available >= 0
-                      ? theme.colors.onSurface
-                      : financial.overBudget,
+                  backgroundColor: barColor,
+                  width: `${Math.min(Math.max(consumption.percentage, 0), PERCENT)}%`,
                 },
               ]}
-            >
-              {formatAmount(Math.abs(consumption.available), currency)}
-              <Text
-                style={[
-                  BRAND_TYPE.heroCurrency,
-                  { color: theme.colors.onSurfaceVariant },
-                ]}
-              >
-                {` ${CURRENCY_METADATA[currency].symbol}`}
-              </Text>
-            </Text>
+            />
           </View>
-
-          {separatedName !== undefined && consumption.available < 0 && (
+          {isOverrunLine && (
             <Text
-              variant="bodyMedium"
-              style={{ color: theme.colors.onSurfaceVariant }}
+              variant="bodyLarge"
+              style={[styles.overrun, { color: hero.ink }]}
             >
-              {t("budgets.actions.line.overrunSeparated", {
-                amount: formatAmount(Math.abs(consumption.available), currency),
-                account: separatedName,
+              {separatedName !== undefined
+                ? t("budgets.actions.line.overrunSeparated", {
+                    amount: formatAmount(
+                      Math.abs(consumption.available),
+                      currency,
+                    ),
+                    account: separatedName,
+                  })
+                : splitTagged(
+                    t("budgets.actions.line.overrunBody", {
+                      amount: formatAmount(
+                        Math.abs(consumption.available),
+                        currency,
+                      ),
+                    }),
+                  ).map(({ tag, text }) =>
+                    tag === null ? (
+                      text
+                    ) : (
+                      <Text
+                        key={text}
+                        style={[
+                          styles.overrunFigure,
+                          { color: financial.overBudget },
+                        ]}
+                      >
+                        {text}
+                      </Text>
+                    ),
+                  )}
+            </Text>
+          )}
+          {!isUntouched && consumption.available > 0 && (
+            <Text variant="bodyMedium" style={{ color: hero.support }}>
+              {t("budgets.detail.row.remaining", {
+                amount: formatAmount(consumption.available, currency),
               })}
             </Text>
           )}
-
-          <View style={styles.progressRow}>
-            <View
-              style={[
-                styles.track,
-                { backgroundColor: theme.colors.surfaceVariant },
-              ]}
+          {canCatchUp && isOverrunLine && (
+            <ActionButton
+              variant="secondary"
+              size="small"
+              onPress={() => overlays.current?.catchUp()}
+              testID="line-catch-up"
             >
-              <View
-                style={[
-                  styles.fill,
-                  {
-                    backgroundColor: accent,
-                    width: `${Math.min(Math.max(consumption.percentage, 0), PERCENT)}%`,
-                  },
-                ]}
-              />
-            </View>
-            <Text
-              variant="labelLarge"
-              style={[TABULAR_DIGITS, { color: accent }]}
-            >
-              {`${Math.round(consumption.percentage)} %`}
-            </Text>
-          </View>
-
-          <Text
-            variant="bodyMedium"
-            style={[TABULAR_DIGITS, { color: theme.colors.onSurfaceVariant }]}
-          >
-            {t("budgets.actions.line.notedOf", {
-              noted: formatCurrency(consumption.allocated, currency),
-              planned: formatCurrency(line.amount, currency),
-            })}
-          </Text>
+              {t("budgets.catchUp.fromForecast")}
+            </ActionButton>
+          )}
         </View>
 
-        <SectionHeader
-          title={t("budgets.actions.line.movements")}
-          count={transactions.length > 0 ? transactions.length : undefined}
-        />
-
-        {transactions.length === 0 ? (
-          <LedgerCard>
-            <LedgerRow
-              leading={
-                <IconDisc
-                  name="inbox-outline"
-                  tint={theme.colors.onSurfaceVariant}
-                />
-              }
-              title={t("budgets.actions.line.emptyTitle")}
-              subtitle={t("budgets.actions.line.empty")}
+        {/* Empty, the page goes straight to its actions: the « + » notes the first one. */}
+        {transactions.length > 0 && (
+          <>
+            <SectionHeader
+              title={t("budgets.actions.line.movements")}
+              link={{
+                label: t("budgets.actions.line.add"),
+                onPress: () => overlays.current?.addTransaction(),
+              }}
             />
-          </LedgerCard>
-        ) : (
-          <LedgerCard>
-            {transactions.map((transaction) => (
-              <TransactionRow
-                key={transaction.id}
-                transaction={transaction}
-                currency={currency}
-                isSyncing={isPendingCheck({
-                  source: "transaction",
-                  sourceId: transaction.id,
-                })}
-                tagSummary={tagSummary(
-                  transaction.tagIds ?? [],
-                  tags.data ?? [],
+
+            <LedgerCard>
+              {transactions.map((transaction) => (
+                <TransactionRow
+                  key={transaction.id}
+                  transaction={transaction}
+                  isInEnvelope
+                  currency={currency}
+                  isSyncing={isPendingCheck({
+                    source: "transaction",
+                    sourceId: transaction.id,
+                  })}
+                  tagSummary={tagSummary(
+                    transaction.tagIds ?? [],
+                    tags.data ?? [],
+                  )}
+                  onPress={() => overlays.current?.editTransaction(transaction)}
+                  onToggle={() =>
+                    void toggle
+                      .mutateAsync({
+                        source: "transaction",
+                        sourceId: transaction.id,
+                      })
+                      // Per call: `mutate`'s callbacks belong to the latest call alone,
+                      // so a failure on a row pointed just before another went unsaid.
+                      .catch(() => overlays.current?.showToggleFailure())
+                  }
+                />
+              ))}
+            </LedgerCard>
+          </>
+        )}
+
+        <SectionHeader title={t("budgets.actions.line.forecast")} />
+        <LedgerCard dividerInset={SPACING.md}>
+          <LedgerRow
+            title={t("budgets.mutations.edit")}
+            subtitle={t("budgets.actions.line.editHint")}
+            hasChevron
+            onPress={() => overlays.current?.editLine()}
+          />
+          {line.spreadGroupId != null && (
+            <LedgerRow
+              title={t("budgets.actions.line.viewSpread")}
+              hasChevron
+              onPress={() => overlays.current?.showOccurrences()}
+            />
+          )}
+          {canSpread && (
+            <LedgerRow
+              title={t("budgets.mutations.forecast.spreadTitle")}
+              subtitle={t("budgets.actions.line.spreadHint")}
+              hasChevron
+              onPress={() => overlays.current?.showSpread()}
+            />
+          )}
+          {/* The endpoint refuses six shapes of line outright, and no amount of
+              retrying changes any of them — so the entry is simply not there.
+              The seventh refusal, a next month that was never created, is the
+              user's to lift: it stays on screen and says how. */}
+          {isPostponeEligible(line, transactions.length) &&
+            (isPostponeTargetMissing ? (
+              <LedgerRow
+                title={t("budgets.actions.line.postpone")}
+                subtitle={t(
+                  elidedKey(
+                    "budgets.actions.line.createTargetBudget",
+                    targetMonthName,
+                  ),
+                  { month: targetMonthName },
                 )}
-                onPress={() => overlays.current?.editTransaction(transaction)}
-                onToggle={() =>
-                  void toggle
-                    .mutateAsync({
-                      source: "transaction",
-                      sourceId: transaction.id,
-                    })
-                    // Per call: `mutate`'s callbacks belong to the latest call alone,
-                    // so a failure on a row pointed just before another went unsaid.
-                    .catch(() => overlays.current?.showToggleFailure())
-                }
+                isUnavailable
+              />
+            ) : (
+              <LedgerRow
+                title={t("budgets.actions.line.postpone")}
+                subtitle={t("budgets.actions.line.postponeHint", {
+                  from: formatMonthName(budget.month, budget.year, locale),
+                  to: targetMonthName,
+                })}
+                hasChevron
+                onPress={() => overlays.current?.postpone()}
               />
             ))}
-          </LedgerCard>
+          <LedgerRow
+            title={t("budgets.actions.line.deleteForecast")}
+            subtitle={
+              transactions.length > 0
+                ? t("budgets.actions.line.deleteHint")
+                : undefined
+            }
+            isDestructive
+            hasChevron
+            onPress={() => overlays.current?.confirmDelete()}
+          />
+        </LedgerCard>
+        {line.recurrence === "fixed" && (
+          <SheetCaption style={styles.oneOffNote}>
+            {t("budgets.actions.line.oneOffOnly")}
+          </SheetCaption>
         )}
       </ScrollView>
 
       {/* Allocating happens here and only here: the envelope being filled is
-          on screen, so nothing has to be picked from a list of them. It is the
-          act this page is for, so its FAB names itself. */}
+          on screen, so nothing has to be picked from a list of them. */}
       <FAB
         icon="plus"
         testID="line-add-activity"
-        label={t("budgets.actions.line.note")}
-        style={styles.fab}
+        accessibilityLabel={t("budgets.actions.line.note")}
+        color={theme.colors.onPrimary}
+        style={[styles.fab, { backgroundColor: theme.colors.primary }]}
         onPress={() => overlays.current?.addTransaction()}
       />
 
@@ -458,20 +421,15 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
     paddingBottom: FAB_CLEARANCE,
   },
-  summary: {
-    borderRadius: RADIUS.card,
-    padding: SPACING.md,
-    gap: SPACING.sm + SPACING.xs,
-  },
-  kind: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
-  figure: { gap: SPACING.xxs },
-  progressRow: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
+  summary: { gap: SPACING.sm, paddingHorizontal: SPACING.xs },
+  overrun: { fontSize: 15, lineHeight: 22 },
+  overrunFigure: { fontWeight: "700" },
   track: {
-    flex: 1,
     height: PROGRESS_HEIGHT,
     borderRadius: RADIUS.full,
     overflow: "hidden",
   },
   fill: { height: "100%", borderRadius: RADIUS.full },
+  oneOffNote: { paddingHorizontal: SPACING.xs, marginTop: -SPACING.xs },
   fab: { position: "absolute", right: SPACING.md, bottom: SPACING.md },
 });

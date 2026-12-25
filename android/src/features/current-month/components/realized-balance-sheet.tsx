@@ -1,45 +1,42 @@
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { LinearGradient } from "expo-linear-gradient";
-import { Fragment, type ReactNode } from "react";
-import {
-  CURRENCY_METADATA,
-  moneyDifference,
-  type SupportedCurrency,
-  type TransactionKind,
-} from "pulpe-shared";
-import { StyleSheet, View } from "react-native";
-import { Button, Text, useTheme } from "react-native-paper";
+import { moneyDifference, type SupportedCurrency } from "pulpe-shared";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
+import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { Amount } from "@/core/ui/amount";
 import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
-import { HeroFigure, HeroProgress } from "@/core/ui/hero";
-import { useFinancialColors, useHeroColors } from "@/core/ui/scheme-colors";
+import { useAmountVisibility } from "@/core/ui/amount-visibility";
+import { HeroAmount } from "@/core/ui/hero-amount";
+import {
+  useFinancialColors,
+  useHeroColors,
+  useV2Colors,
+} from "@/core/ui/scheme-colors";
 import { FormModal } from "@/core/ui/sheet";
 import {
-  ICON_SIZE,
+  FormCard,
+  FormRow,
+  SheetCaption,
+  SheetLabel,
+} from "@/core/ui/sheet-parts";
+import {
+  ACCESSIBLE_FONT_SCALE,
+  BRAND_TYPE,
+  LEGEND_LABEL,
   RADIUS,
+  SHEET,
   SPACING,
-  TABULAR_DIGITS,
-  TINT_ALPHA,
 } from "@/core/ui/theme";
-import { KIND_ICONS } from "@/core/ui/vocabulary";
 
+import { formulaAmount } from "../calculation-presentation";
 import type {
   CurrentMonthViewModel,
   RealizedMetrics,
 } from "../current-month-view-model";
 import { ForecastSection } from "./forecast-section";
 
-/** One dot per item up to this many; past it, a dot is too small to count. */
-const CHECK_DOT_LIMIT = 50;
-const CHECK_DOT_COLUMNS = 25;
-const CHECK_DOT_BORDER = 2;
-const PERCENT = 100;
-const FLOW_BAR_HEIGHT = 12;
-const BAR_HEIGHT = 6;
-const PLAN_TICK_WIDTH = 2;
-const TILE_DISC = 28;
+const METER_HEIGHT = 4;
 
 interface RealizedBalanceSheetProps {
   isVisible: boolean;
@@ -49,15 +46,14 @@ interface RealizedBalanceSheetProps {
   currency: SupportedCurrency;
   /** The month this sheet reads; the period in force when absent. */
   period?: { month: number; year: number };
-  /** "Rapprocher mes comptes", offered wherever a budget is loaded to hold against the bank. */
+  /** « Comparer avec mes comptes », offered wherever a budget is loaded to hold against the bank. */
   onReconcile?: () => void;
 }
 
 /**
- * What the month has actually done, as against what it planned, then where the
- * coming months land. The forest card holds the balance the user can compare
- * against their bank app — the whole point of pointing operations. Mirrors
- * `RealizedBalanceSheet` on iOS.
+ * The pointed balance the user can hold against their
+ * bank, how it leads to the disponible, what is pointed of each nature, then
+ * where the coming months land. Same parts as `CalculationSheet`.
  */
 export function RealizedBalanceSheet({
   isVisible,
@@ -69,123 +65,94 @@ export function RealizedBalanceSheet({
   onReconcile,
 }: RealizedBalanceSheetProps) {
   const { t } = useTranslation();
-  const theme = useTheme();
-  const financial = useFinancialColors();
-  const muted = { color: theme.colors.onSurfaceVariant };
-  const spent = realized.realizedSpending;
+  const hero = useHeroColors();
+  const amount = (value: number) => formatAmount(value, currency);
+
   const plannedSpending = moneyDifference(
     metrics.totalExpenses,
     metrics.totalSavings,
   );
   // To the centime: a float residue of the sums would announce « 0 CHF »
   // still expected or over plan.
+  const overPlan = moneyDifference(realized.realizedSpending, plannedSpending);
   const pendingIncome = moneyDifference(
     metrics.totalIncome,
     realized.realizedIncome,
   );
-  const overPlan = moneyDifference(spent, plannedSpending);
-  const amount = (value: number) => formatCurrency(value, currency);
+  const ofPlanned = (planned: number) =>
+    t("home.realized.ofPlanned", { amount: amount(planned) });
 
   return (
     <FormModal
       isVisible={isVisible}
       onDismiss={onDismiss}
       title={t("home.realized.title")}
+      footer={
+        onReconcile === undefined ? undefined : (
+          <ActionButton variant="secondary" onPress={onReconcile}>
+            {t("home.calculation.compare")}
+          </ActionButton>
+        )
+      }
     >
-      <CheckedBalanceCard
-        metrics={metrics}
-        realized={realized}
-        currency={currency}
-      />
-      {/* Right under the balance it checks against the bank. */}
-      {onReconcile !== undefined && (
-        <Button mode="contained" icon="bank-outline" onPress={onReconcile}>
-          {t("home.reconcile.title")}
-        </Button>
-      )}
-
-      <View style={styles.section}>
-        <Text variant="titleLarge">{t("home.realized.plannedVsActual")}</Text>
-        <KindTile
-          kind="expense"
-          title={t("home.realized.expense")}
-          tint={financial.expense}
-        >
-          <View style={styles.amountRow}>
-            <Amount size="hero" tone="expense" style={styles.shrink}>
-              {amount(spent)}
-            </Amount>
-            <Text variant="bodySmall" style={muted}>
-              {t("home.realized.ofPlanned", {
-                amount: amount(plannedSpending),
-              })}
-            </Text>
-          </View>
-          <PlanBar
-            actual={spent}
-            planned={plannedSpending}
-            tint={financial.expense}
-            track={`${financial.expense}${TINT_ALPHA.icon}`}
-            overrun={financial.overBudget}
-            height={FLOW_BAR_HEIGHT}
-          />
-          {overPlan > 0 ? (
-            <Text variant="labelMedium" style={{ color: financial.overBudget }}>
-              {t("home.realized.overPlan", { amount: amount(overPlan) })}
-            </Text>
-          ) : (
-            <Text variant="bodySmall" style={muted}>
-              {t("home.realized.margin", { amount: amount(-overPlan) })}
+      <View style={styles.figure}>
+        <SheetLabel>{t("home.realized.checkedBalance")}</SheetLabel>
+        <HeroAmount
+          value={realized.realizedBalance}
+          currency={currency}
+          size="balance"
+        />
+        <SheetCaption>
+          {realized.realizedBalance < 0 && (
+            <Text style={[styles.bold, { color: hero.caution }]}>
+              {`${t("home.realized.belowZero")} `}
             </Text>
           )}
-        </KindTile>
+          {t("home.realized.bankPromise")}
+        </SheetCaption>
+      </View>
 
-        <View style={styles.tileRow}>
-          <KindTile
-            kind="income"
+      <BridgeCard metrics={metrics} realized={realized} currency={currency} />
+
+      <View style={styles.section}>
+        <SheetLabel>{t("home.realized.checkedKinds")}</SheetLabel>
+        <FormCard testID="realized-kinds">
+          <KindRow
+            title={t("home.realized.expense")}
+            actual={realized.realizedSpending}
+            planned={plannedSpending}
+            currency={currency}
+            overrun={
+              overPlan > 0
+                ? t("home.realized.overPlan", { amount: amount(overPlan) })
+                : undefined
+            }
+            caption={
+              overPlan > 0
+                ? ofPlanned(plannedSpending)
+                : `${t("home.realized.margin", { amount: amount(-overPlan) })} · ${ofPlanned(plannedSpending)}`
+            }
+          />
+          <KindRow
             title={t("home.realized.income")}
-            tint={financial.income}
-          >
-            <Amount size="row" tone="income">
-              {amount(realized.realizedIncome)}
-            </Amount>
-            <View style={styles.label}>
-              <MaterialCommunityIcons
-                name={pendingIncome > 0 ? "clock-outline" : "check"}
-                size={ICON_SIZE.sm}
-                color={theme.colors.onSurfaceVariant}
-              />
-              <Text variant="bodySmall" style={[styles.shrink, muted]}>
-                {pendingIncome > 0
-                  ? t("home.realized.incomePending", {
-                      amount: amount(pendingIncome),
-                    })
-                  : t("home.realized.incomeArrived")}
-              </Text>
-            </View>
-          </KindTile>
-          <KindTile
-            kind="saving"
+            actual={realized.realizedIncome}
+            currency={currency}
+            caption={
+              pendingIncome > 0
+                ? t("home.realized.incomePending", {
+                    amount: amount(pendingIncome),
+                  })
+                : t("home.realized.incomeArrived")
+            }
+          />
+          <KindRow
             title={t("home.realized.savings")}
-            tint={financial.savings}
-          >
-            <Amount size="row" tone="savings">
-              {amount(realized.realizedSavings)}
-            </Amount>
-            <PlanBar
-              actual={realized.realizedSavings}
-              planned={metrics.totalSavings}
-              tint={financial.savings}
-              track={theme.colors.surface}
-              height={BAR_HEIGHT}
-            />
-            <Text variant="bodySmall" style={muted}>
-              {t("home.realized.ofPlanned", {
-                amount: amount(metrics.totalSavings),
-              })}
-            </Text>
-          </KindTile>
-        </View>
+            actual={realized.realizedSavings}
+            planned={metrics.totalSavings}
+            currency={currency}
+            caption={ofPlanned(metrics.totalSavings)}
+          />
+        </FormCard>
       </View>
 
       <ForecastSection currency={currency} period={period} />
@@ -193,25 +160,21 @@ export function RealizedBalanceSheet({
   );
 }
 
-/** The pointed balance on the forest, and how much of the month is pointed: one dot per item. */
-function CheckedBalanceCard({
+/**
+ * From the pointed balance to the « Disponible à dépenser » the budget shows.
+ * What is still to go out is the rest of the gap, so the rows always add up. It
+ * is never negative: the rollover cancels out, leaving totalExpenses −
+ * realizedExpenses, and a pointed envelope never exceeds its envelope.
+ */
+function BridgeCard({
   metrics,
   realized,
   currency,
-}: {
-  metrics: CurrentMonthViewModel["metrics"];
-  realized: RealizedMetrics;
-  currency: SupportedCurrency;
-}) {
+}: Pick<RealizedBalanceSheetProps, "metrics" | "realized" | "currency">) {
   const { t } = useTranslation();
-  const hero = useHeroColors();
+  const areHidden = useAmountVisibility((state) => state.areAmountsHidden);
   const checked = realized.checkedItemsCount;
   const total = realized.totalItemsCount;
-  const share = total > 0 ? checked / total : 0;
-  // From the pointed balance to the "Disponible à dépenser" budget details
-  // shows. The outflow is the rest of the gap, so the line always adds up. It
-  // is never negative: the rollover cancels out, leaving totalExpenses −
-  // realizedExpenses, and a pointed envelope never exceeds its envelope.
   const incoming = Math.max(
     moneyDifference(metrics.totalIncome, realized.realizedIncome),
     0,
@@ -220,246 +183,153 @@ function CheckedBalanceCard({
     realized.realizedBalance + incoming,
     metrics.remaining,
   );
-  const bridge = [
-    { sign: "", amount: realized.realizedBalance, label: "checked" },
-    ...(incoming > 0
-      ? [{ sign: " + ", amount: incoming, label: "incoming" }]
-      : []),
-    ...(outgoing > 0
-      ? [{ sign: " − ", amount: outgoing, label: "outgoing" }]
-      : []),
+  const amount = (value: number) => formatAmount(value, currency);
+  const signed = (value: number) => formulaAmount(value, currency, areHidden);
+  const steps = [
     {
-      sign: " = ",
-      amount: Math.abs(metrics.remaining),
-      label: metrics.remaining < 0 ? "deficit" : "available",
+      label: t("home.realized.bridge.checked"),
+      value: realized.realizedBalance,
+      printed: signed(realized.realizedBalance),
+      caption:
+        total > 0
+          ? `${checked} ${t("home.realized.checkedCount", { count: checked })}, ${total - checked} ${t("home.realized.toCheck")}`
+          : undefined,
     },
-  ] as const;
+    {
+      label: t("home.realized.bridge.incoming"),
+      value: incoming,
+      printed: signed(incoming),
+    },
+    {
+      label: t("home.realized.bridge.outgoing"),
+      value: outgoing,
+      printed: signed(-outgoing),
+      // Income received beyond the plan is part of the gap, and no expense.
+      caption:
+        moneyDifference(realized.realizedIncome, metrics.totalIncome) <= 0
+          ? t("home.realized.bridge.outgoingCaption")
+          : undefined,
+    },
+  ].filter(({ value }, index) => index === 0 || value > 0);
 
   return (
-    <LinearGradient
-      colors={[hero.surfaceTop, hero.surface]}
-      style={styles.heroCard}
-    >
-      <HeroFigure
-        eyebrow={t("home.realized.checkedBalance")}
-        // Centimes when the balance has some, as on iOS: the bridge below adds
-        // up to the centime and the hero has to be one of its terms.
-        amount={formatAmount(realized.realizedBalance, currency)}
-        currency={CURRENCY_METADATA[currency].symbol}
+    <FormCard testID="realized-bridge">
+      {steps.map(({ label, value, printed, caption }) => (
+        <FormRow
+          key={label}
+          label={label}
+          caption={caption}
+          trailing={<Amount size="row">{printed}</Amount>}
+          accessibilityLabel={[label, formatCurrency(value, currency), caption]
+            .filter(Boolean)
+            .join(", ")}
+        />
+      ))}
+      <FormRow
+        isBold
+        label={t("home.calculation.total")}
+        trailing={
+          <Amount size="row" style={BRAND_TYPE.totalFigure}>
+            {amount(metrics.remaining)}
+          </Amount>
+        }
+        accessibilityLabel={`${t("home.calculation.total")}, ${formatCurrency(metrics.remaining, currency)}`}
       />
-      {/* The state lives in the sentence, never in the surface (The Two-Zone Rule). */}
-      <Text variant="bodyMedium" style={{ color: hero.support }}>
-        {realized.realizedBalance < 0 && (
-          <Text style={[styles.bold, { color: hero.caution }]}>
-            {`${t("home.realized.belowZero")} `}
-          </Text>
-        )}
-        {t("home.realized.bankPromise")}
-      </Text>
-
-      {total > 0 && (
-        <>
-          {total > CHECK_DOT_LIMIT ? (
-            <HeroProgress
-              progress={share}
-              label={`${Math.round(share * PERCENT)}%`}
-            />
-          ) : (
-            <View
-              style={styles.dots}
-              importantForAccessibility="no-hide-descendants"
-              accessibilityElementsHidden
-            >
-              {Array.from({ length: total }, (_, index) => (
-                <View key={index} style={styles.dotCell}>
-                  <View
-                    style={[
-                      styles.dot,
-                      index < checked
-                        ? { backgroundColor: hero.positive }
-                        : {
-                            borderColor: hero.muted,
-                            borderWidth: CHECK_DOT_BORDER,
-                          },
-                    ]}
-                  />
-                </View>
-              ))}
-            </View>
-          )}
-          <View style={styles.counts}>
-            <Text
-              variant="labelMedium"
-              style={[TABULAR_DIGITS, { color: hero.support }]}
-            >
-              <Text style={styles.bold}>{checked}</Text>
-              {` ${t("home.realized.checkedCount", { count: checked })}`}
-            </Text>
-            <Text
-              variant="labelMedium"
-              style={[TABULAR_DIGITS, { color: hero.support }]}
-            >
-              <Text style={styles.bold}>{total - checked}</Text>
-              {` ${t("home.realized.toCheck")}`}
-            </Text>
-          </View>
-        </>
-      )}
-
-      {(incoming > 0 || outgoing > 0) && (
-        <View style={[styles.bridge, { borderTopColor: hero.muted }]}>
-          {/* Never rounded to the unit: rounded terms would stop adding up. */}
-          <Text
-            variant="bodySmall"
-            style={[TABULAR_DIGITS, { color: hero.support }]}
-          >
-            {bridge.map((term) => (
-              <Fragment key={term.label}>
-                {term.sign}
-                <Text style={[styles.bold, { color: hero.ink }]}>
-                  {formatAmount(term.amount, currency)}
-                </Text>
-                {` ${t(`home.realized.bridge.${term.label}`)}`}
-              </Fragment>
-            ))}
-          </Text>
-        </View>
-      )}
-    </LinearGradient>
+    </FormCard>
   );
 }
 
-/** A nature's tile: its glyph and name, then whatever the nature has to say. */
-function KindTile({
-  kind,
+/** What is pointed of one nature: its amount, how much of the plan it makes, ochre only past it. */
+function KindRow({
   title,
-  tint,
-  children,
+  actual,
+  planned,
+  currency,
+  caption,
+  overrun,
 }: {
-  kind: TransactionKind;
   title: string;
-  tint: string;
-  children: ReactNode;
+  actual: number;
+  /** Absent for income: there is nothing there not to go past, so no bar. */
+  planned?: number;
+  currency: SupportedCurrency;
+  caption: string;
+  /** « +102 au-delà du prévu »: only an overrun has one. */
+  overrun?: string;
 }) {
   const theme = useTheme();
+  const financial = useFinancialColors();
+  const v2 = useV2Colors();
+  const stacksAmount = useWindowDimensions().fontScale >= ACCESSIBLE_FONT_SCALE;
+  const isOver = overrun !== undefined;
+  const muted = theme.colors.onSurfaceVariant;
+  const share =
+    planned !== undefined && planned > 0
+      ? Math.min(Math.max(actual / planned, 0), 1)
+      : 0;
 
   return (
     <View
       accessible
-      style={[styles.tile, { backgroundColor: `${tint}${TINT_ALPHA.surface}` }]}
+      accessibilityLabel={[
+        title,
+        formatCurrency(actual, currency),
+        overrun,
+        caption,
+      ]
+        .filter(Boolean)
+        .join(", ")}
+      style={[styles.kind, stacksAmount && styles.kindStacked]}
     >
-      <View style={styles.label}>
-        <View
-          style={[styles.tileDisc, { backgroundColor: theme.colors.surface }]}
-        >
-          <MaterialCommunityIcons
-            name={KIND_ICONS[kind]}
-            size={ICON_SIZE.sm}
-            color={tint}
-          />
-        </View>
-        <Text variant="labelLarge">{title}</Text>
+      <View style={[styles.kindText, stacksAmount && styles.kindTextStacked]}>
+        <Text style={[styles.kindTitle, { color: theme.colors.onSurface }]}>
+          {title}
+        </Text>
+        {planned !== undefined && (
+          <View style={[styles.meter, { backgroundColor: v2.sunk }]}>
+            <View
+              testID="realized-meter"
+              style={{
+                width: `${(isOver ? 1 : share) * 100}%`,
+                height: METER_HEIGHT,
+                backgroundColor: isOver ? financial.overBudget : muted,
+              }}
+            />
+          </View>
+        )}
+        <Text style={[LEGEND_LABEL, { color: muted }]}>
+          {isOver && (
+            <Text style={[styles.bold, { color: financial.overBudget }]}>
+              {`${overrun} · `}
+            </Text>
+          )}
+          {caption}
+        </Text>
       </View>
-      {children}
-    </View>
-  );
-}
-
-/**
- * Actual against plan. Past the plan the whole track turns over-budget and the
- * fill shrinks to the plan's share of it, with a tick where the plan ends: the
- * two ambers alone are too close to tell apart in the dark.
- */
-function PlanBar({
-  actual,
-  planned,
-  tint,
-  track,
-  overrun,
-  height,
-}: {
-  actual: number;
-  planned: number;
-  tint: string;
-  track: string;
-  overrun?: string;
-  height: number;
-}) {
-  const theme = useTheme();
-  const isOver = overrun !== undefined && actual > planned;
-  const ratio = isOver ? planned / actual : planned > 0 ? actual / planned : 0;
-  const fill = `${Math.min(Math.max(ratio, 0), 1) * PERCENT}%` as const;
-
-  return (
-    <View
-      style={[
-        styles.track,
-        { height, backgroundColor: isOver ? overrun : track },
-      ]}
-    >
-      <View style={[styles.fill, { width: fill, backgroundColor: tint }]} />
-      {isOver && (
-        <View
-          style={[
-            styles.planTick,
-            { left: fill, backgroundColor: theme.colors.onSurface },
-          ]}
-        />
-      )}
+      <Amount size="row">{formatAmount(actual, currency)}</Amount>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  heroCard: {
-    borderRadius: RADIUS.md,
-    padding: SPACING.lg,
-    gap: SPACING.md,
-  },
+  figure: { gap: SPACING.xs },
+  section: { gap: SPACING.sm },
   bold: { fontWeight: "700" },
-  dots: { flexDirection: "row", flexWrap: "wrap", rowGap: SPACING.xs },
-  dotCell: {
-    width: `${PERCENT / CHECK_DOT_COLUMNS}%`,
-    aspectRatio: 1,
-    padding: SPACING.xxs,
-  },
-  dot: { flex: 1, borderRadius: RADIUS.full },
-  counts: { flexDirection: "row", justifyContent: "space-between" },
-  bridge: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: SPACING.md },
-  section: { gap: SPACING.sm, marginTop: SPACING.sm },
-  tileRow: { flexDirection: "row", gap: SPACING.sm },
-  tile: {
-    flex: 1,
-    borderRadius: RADIUS.card,
-    padding: SPACING.md,
-    gap: SPACING.sm,
-  },
-  tileDisc: {
-    width: TILE_DISC,
-    height: TILE_DISC,
-    borderRadius: RADIUS.full,
+  kind: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    gap: SPACING.sm + SPACING.xs,
+    minHeight: SHEET.rowHeight,
+    paddingVertical: SPACING.sm + SPACING.xxs,
   },
-  label: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
-  amountRow: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    justifyContent: "space-between",
-    gap: SPACING.sm,
-  },
-  shrink: { flexShrink: 1 },
-  track: {
-    flexDirection: "row",
+  kindStacked: { flexDirection: "column", alignItems: "stretch" },
+  kindText: { flex: 1, gap: SPACING.xs },
+  // In a column, flex: 1 would give the words no height of their own.
+  kindTextStacked: { flex: 0 },
+  kindTitle: { fontSize: 16, lineHeight: 22 },
+  meter: {
+    height: METER_HEIGHT,
     borderRadius: RADIUS.full,
     overflow: "hidden",
-  },
-  fill: { height: "100%", borderRadius: RADIUS.full },
-  planTick: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    width: PLAN_TICK_WIDTH,
-    marginLeft: -PLAN_TICK_WIDTH / 2,
   },
 });

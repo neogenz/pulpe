@@ -1,15 +1,24 @@
-import { useState } from "react";
-import { Button, TextInput } from "react-native-paper";
+import { type ComponentProps, useState } from "react";
+import type { TextInput as NativeTextInput } from "react-native";
+import { TextInput } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { FieldError } from "@/core/ui/field-error";
 import { hapticSuccess } from "@/core/ui/haptics";
+import { useFieldAutoFocus } from "@/core/ui/keyboard-scroll";
 import { FormModal } from "@/core/ui/sheet";
 
 import type { NetWorthGroup } from "../net-worth-sections";
 import { useRenameAssetCategory } from "../net-worth-queries";
 
 const TYPE_MAX_LENGTH = 30;
+
+/** Inside the sheet, where the field can wait for it to be on screen. */
+function NameInput(props: ComponentProps<typeof TextInput>) {
+  const focus = useFieldAutoFocus<NativeTextInput>(true);
+  return <TextInput mode="outlined" {...props} {...focus} />;
+}
 
 /** Renames one Type, opened from the menu of its card. Mounted only while open. */
 export function RenameTypeSheet({
@@ -53,20 +62,17 @@ export function RenameTypeSheet({
           {rename.isError && (
             <FieldError visible>{t("netWorth.saveError")}</FieldError>
           )}
-          <Button
-            mode="contained"
+          <ActionButton
             onPress={save}
             disabled={!canSave}
             loading={rename.isPending}
           >
             {t("netWorth.form.save")}
-          </Button>
+          </ActionButton>
         </>
       }
     >
-      <TextInput
-        mode="outlined"
-        autoFocus
+      <NameInput
         label={t("netWorth.typeName")}
         value={name}
         onChangeText={setName}

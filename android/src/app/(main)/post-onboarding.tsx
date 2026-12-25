@@ -1,14 +1,22 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Stack, useRouter } from "expo-router";
-import { StyleSheet, View } from "react-native";
-import { Button, Text, useTheme } from "react-native-paper";
+import type { ReactNode } from "react";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { ICON_SIZE, RADIUS, SPACING } from "@/core/ui/theme";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { captureOnboardingHandoffCompleted } from "@/core/observability/product-events";
+import { ActionButton } from "@/core/ui/action-button";
+import { HandTick } from "@/core/ui/hand-marks";
 import { useV2Colors } from "@/core/ui/scheme-colors";
+import { HighlightedSentence } from "@/core/ui/text-highlight";
+import { BRAND_TYPE, ICON_SIZE, RADIUS, SHEET, SPACING } from "@/core/ui/theme";
 import { acknowledgeHandoff } from "@/features/onboarding/onboarding-store";
+
+const DISC = 44;
+/** The stroke fills 14 of the glyph's 24 units: about 21 dp wide, as on the board. */
+const TICK = 36;
 
 /**
  * Shown once, between the flow and the app. The budget that just got created is
@@ -17,6 +25,7 @@ import { acknowledgeHandoff } from "@/features/onboarding/onboarding-store";
  */
 export default function PostOnboardingScreen() {
   const theme = useTheme();
+  const v2 = useV2Colors();
   const router = useRouter();
   const { t } = useTranslation();
 
@@ -33,53 +42,82 @@ export default function PostOnboardingScreen() {
       {/* A handoff, not a destination: it has one CTA and no way back. */}
       <Stack.Screen options={{ gestureEnabled: false }} />
 
-      <View style={styles.body}>
+      <ScrollView contentContainerStyle={styles.body}>
         <View style={styles.intro}>
-          <Text variant="headlineMedium" accessibilityRole="header">
+          <Text
+            accessibilityRole="header"
+            style={[BRAND_TYPE.handoffTitle, { color: theme.colors.onSurface }]}
+          >
             {t("main.handoff.title")}
           </Text>
-          <Text
-            variant="bodyLarge"
-            style={{ color: theme.colors.onSurfaceVariant }}
+          <HighlightedSentence
+            style={{ ...styles.subtitle, color: theme.colors.onSurfaceVariant }}
           >
             {t("main.handoff.subtitle")}
-          </Text>
+          </HighlightedSentence>
         </View>
 
         <View style={styles.steps}>
           <RitualStep
-            icon="plus"
+            hasDivider={false}
             title={t("main.handoff.add.title")}
             description={t("main.handoff.add.description")}
+            mark={
+              <View
+                style={[styles.disc, { backgroundColor: theme.colors.primary }]}
+              >
+                <MaterialCommunityIcons
+                  name="plus"
+                  size={ICON_SIZE.lg}
+                  color={theme.colors.onPrimary}
+                />
+              </View>
+            }
           />
           <RitualStep
-            icon="check"
             title={t("main.handoff.point.title")}
             description={t("main.handoff.point.description")}
+            mark={
+              <View style={styles.disc}>
+                <HandTick size={TICK} />
+              </View>
+            }
           />
           <RitualStep
-            icon="calendar-month-outline"
             title={t("main.handoff.future.title")}
             description={t("main.handoff.future.description")}
+            mark={
+              <View style={[styles.disc, { backgroundColor: v2.sunk }]}>
+                <MaterialCommunityIcons
+                  name="calendar-month-outline"
+                  size={ICON_SIZE.lg}
+                  color={theme.colors.onSurfaceVariant}
+                />
+              </View>
+            }
           />
         </View>
-      </View>
+      </ScrollView>
 
-      <Button mode="contained" onPress={enterApp}>
-        {t("main.handoff.start")}
-      </Button>
+      <View style={styles.actions}>
+        <ActionButton onPress={enterApp}>
+          {t("main.handoff.start")}
+        </ActionButton>
+      </View>
     </SafeAreaView>
   );
 }
 
 function RitualStep({
-  icon,
   title,
   description,
+  mark,
+  hasDivider = true,
 }: {
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
   title: string;
   description: string;
+  mark: ReactNode;
+  hasDivider?: boolean;
 }) {
   const theme = useTheme();
   const v2 = useV2Colors();
@@ -89,21 +127,26 @@ function RitualStep({
       accessible
       style={[
         styles.step,
-        { backgroundColor: theme.colors.surface, borderColor: v2.line },
+        hasDivider && { borderTopWidth: StyleSheet.hairlineWidth },
+        { borderTopColor: v2.line },
       ]}
+      accessibilityLabel={`${title}. ${description}`}
     >
-      <View style={[styles.stepIcon, { backgroundColor: v2.accentWash }]}>
-        <MaterialCommunityIcons
-          name={icon}
-          size={ICON_SIZE.lg}
-          color={v2.accentInk}
-        />
+      <View
+        importantForAccessibility="no-hide-descendants"
+        accessibilityElementsHidden
+      >
+        {mark}
       </View>
       <View style={styles.stepText}>
-        <Text variant="titleSmall">{title}</Text>
+        <Text style={[styles.stepTitle, { color: theme.colors.onSurface }]}>
+          {title}
+        </Text>
         <Text
-          variant="bodySmall"
-          style={{ color: theme.colors.onSurfaceVariant }}
+          style={[
+            styles.stepDescription,
+            { color: theme.colors.onSurfaceVariant },
+          ]}
         >
           {description}
         </Text>
@@ -113,28 +156,26 @@ function RitualStep({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, padding: SPACING.lg, gap: SPACING.xl },
-  /**
-   * The slack belongs above the button, not below it: centring the whole screen
-   * left the primary action floating a third of the way up with nothing under it.
-   */
-  body: { flex: 1, justifyContent: "center", gap: SPACING.xl },
-  intro: { gap: SPACING.xs },
-  steps: { gap: SPACING.md },
+  screen: { flex: 1 },
+  body: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.sm },
+  intro: { gap: SPACING.sm - 2 },
+  subtitle: { fontSize: 16, lineHeight: 22 },
+  steps: { marginTop: SPACING.lg - 2 },
   step: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: SPACING.md,
-    padding: SPACING.md,
-    borderRadius: RADIUS.card,
-    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: SPACING.md + 2,
   },
-  stepIcon: {
-    width: SPACING.xl,
-    height: SPACING.xl,
+  disc: {
+    width: DISC,
+    height: DISC,
     borderRadius: RADIUS.full,
     alignItems: "center",
     justifyContent: "center",
   },
-  stepText: { flex: 1, gap: SPACING.xxs },
+  stepText: { flex: 1, gap: SPACING.xxs, paddingTop: SPACING.xs },
+  stepTitle: { fontSize: 17, lineHeight: 23, fontWeight: "600" },
+  stepDescription: { fontSize: 15, lineHeight: 21 },
+  actions: { paddingHorizontal: SHEET.gutter, paddingBottom: SPACING.md },
 });

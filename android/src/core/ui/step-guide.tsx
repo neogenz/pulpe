@@ -5,13 +5,7 @@ import {
   GestureDetector,
   GestureHandlerRootView,
 } from "react-native-gesture-handler";
-import {
-  Button,
-  IconButton,
-  Text,
-  type TextProps,
-  useTheme,
-} from "react-native-paper";
+import { IconButton, Text, type TextProps, useTheme } from "react-native-paper";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -24,8 +18,16 @@ import Animated, {
 
 import { useTranslation } from "@/core/i18n/locale-store";
 
+import { ActionButton } from "./action-button";
 import { StepDots } from "./step-dots";
-import { ACCESSIBLE_FONT_SCALE, RADIUS, SPACING, TOUCH_TARGET } from "./theme";
+import {
+  ACCESSIBLE_FONT_SCALE,
+  BRAND_TYPE,
+  RADIUS,
+  SPACING,
+  TOUCH_BOX,
+  TOUCH_TARGET,
+} from "./theme";
 
 /** Horizontal pull, in dp, below which a pan is a wobble and not a page turn. */
 export const SWIPE_THRESHOLD = 60;
@@ -221,7 +223,7 @@ export function useStepGuide({
               onPress={() => setReplayCount((count) => count + 1)}
               accessibilityLabel={t("common.replayAnimation")}
               testID="step-guide-replay"
-              style={styles.replay}
+              style={[styles.replay, TOUCH_BOX]}
             />
           )}
           {exit}
@@ -250,9 +252,12 @@ export function useStepGuide({
             {/* Live: the new step is read out while the focus stays on the primary button. */}
             <View accessibilityLiveRegion="polite" style={styles.text}>
               <Text
-                variant="headlineSmall"
                 accessibilityRole="header"
                 textBreakStrategy="balanced"
+                style={[
+                  BRAND_TYPE.sheetHeading,
+                  { color: theme.colors.onSurface },
+                ]}
               >
                 {title(step)}
               </Text>
@@ -271,18 +276,16 @@ export function useStepGuide({
     footer: (
       <>
         <StepDots count={count} current={step} label={stepLabel(step)} />
-        <Button
-          mode="contained"
+        <ActionButton
           onPress={() => (step + 1 < count ? move(step + 1) : onComplete())}
-          contentStyle={styles.buttonContent}
           testID={primaryTestID}
         >
           {primaryLabel(step)}
-        </Button>
+        </ActionButton>
         {/* A spacer on step 1, so the footer keeps its height when « Retour » appears. */}
         {showsBack ? (
-          <Button
-            mode="text"
+          <ActionButton
+            variant="text"
             icon="arrow-left"
             onPress={() => move(step - 1)}
             style={styles.back}
@@ -290,7 +293,7 @@ export function useStepGuide({
             testID="step-guide-back"
           >
             {t("common.stepGuideBack")}
-          </Button>
+          </ActionButton>
         ) : (
           <View style={styles.buttonContent} />
         )}
@@ -310,7 +313,7 @@ const styles = StyleSheet.create({
   sceneContent: { gap: SPACING.sm },
   text: { gap: SPACING.md },
   headerAction: { flexDirection: "row", alignItems: "center" },
-  replay: { width: TOUCH_TARGET, height: TOUCH_TARGET, margin: 0 },
+  replay: { margin: 0 },
   buttonContent: { minHeight: TOUCH_TARGET },
   back: { alignSelf: "flex-start" },
 });

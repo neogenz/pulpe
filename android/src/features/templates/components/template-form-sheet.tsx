@@ -1,12 +1,19 @@
 import type { BudgetTemplate } from "pulpe-shared";
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
-import { Button, Switch, Text, TextInput, useTheme } from "react-native-paper";
+import { Switch } from "react-native-paper";
 
+import { ActionButton } from "@/core/ui/action-button";
 import { hapticSuccess } from "@/core/ui/haptics";
 import { useTranslation } from "@/core/i18n/locale-store";
+import { FieldBlock } from "@/core/ui/keyboard-scroll";
 import { FormModal } from "@/core/ui/sheet";
-import { SPACING } from "@/core/ui/theme";
+import {
+  FormCard,
+  FormRow,
+  SheetCaption,
+  SheetLabel,
+  SheetTextField,
+} from "@/core/ui/sheet-parts";
 import { FieldError } from "@/core/ui/field-error";
 
 import { useCreateTemplate, useUpdateTemplate } from "../template-queries";
@@ -37,7 +44,6 @@ export function TemplateFormSheet({
   template,
   onSaved,
 }: TemplateFormSheetProps) {
-  const theme = useTheme();
   const { t } = useTranslation();
   const create = useCreateTemplate();
   const update = useUpdateTemplate();
@@ -100,65 +106,55 @@ export function TemplateFormSheet({
             <FieldError visible>{t("templates.form.error")}</FieldError>
           )}
 
-          <Button
-            mode="contained"
+          <ActionButton
             onPress={submit}
             disabled={!isSubmittable}
             loading={mutation.isPending}
           >
             {t(`templates.form.${isEditing ? "save" : "create"}`)}
-          </Button>
-          <Button mode="text" onPress={dismiss} disabled={mutation.isPending}>
-            {t("common.cancel")}
-          </Button>
+          </ActionButton>
         </>
       }
     >
-      <TextInput
-        mode="outlined"
-        label={t("templates.form.name")}
-        placeholder={t("templates.form.namePlaceholder")}
-        value={name}
-        onChangeText={setName}
-        maxLength={NAME_MAX_LENGTH}
-        autoFocus={!isEditing}
-      />
-
-      <TextInput
-        mode="outlined"
-        label={t("templates.form.description")}
-        value={description}
-        onChangeText={setDescription}
-        maxLength={DESCRIPTION_MAX_LENGTH}
-        multiline
-      />
-
-      <View style={styles.switchRow}>
-        <View style={styles.switchLabels}>
-          <Text variant="bodyLarge">{t("templates.form.default")}</Text>
-          <Text
-            variant="labelMedium"
-            style={{ color: theme.colors.onSurfaceVariant }}
-          >
-            {t("templates.form.defaultHint")}
-          </Text>
-        </View>
-        <Switch
-          value={isDefault}
-          onValueChange={setDefault}
-          accessibilityLabel={t("templates.form.default")}
+      <FieldBlock>
+        <SheetLabel>{t("templates.form.name")}</SheetLabel>
+        <SheetTextField
+          label={t("templates.form.name")}
+          placeholder={t("templates.form.namePlaceholder")}
+          value={name}
+          onChangeText={setName}
+          maxLength={NAME_MAX_LENGTH}
+          autoFocus={!isEditing}
         />
-      </View>
+      </FieldBlock>
+
+      <FieldBlock>
+        <SheetLabel>{t("templates.form.description")}</SheetLabel>
+        <SheetTextField
+          label={t("templates.form.description")}
+          placeholder={t("templates.form.descriptionPlaceholder")}
+          value={description}
+          onChangeText={setDescription}
+          maxLength={DESCRIPTION_MAX_LENGTH}
+          multiline
+        />
+      </FieldBlock>
+
+      <FieldBlock>
+        <FormCard>
+          <FormRow
+            label={t("templates.form.default")}
+            trailing={
+              <Switch
+                value={isDefault}
+                onValueChange={setDefault}
+                accessibilityLabel={t("templates.form.default")}
+              />
+            }
+          />
+        </FormCard>
+        <SheetCaption>{t("templates.form.defaultHint")}</SheetCaption>
+      </FieldBlock>
     </FormModal>
   );
 }
-
-const styles = StyleSheet.create({
-  switchRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: SPACING.md,
-  },
-  switchLabels: { flex: 1, gap: SPACING.xxs },
-});

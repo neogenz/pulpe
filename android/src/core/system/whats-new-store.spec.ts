@@ -5,6 +5,7 @@ import {
   canShowWhatsNew,
   checkWhatsNew,
   clearWhatsNewSession,
+  fetchLatestWhatsNew,
   useWhatsNewStore,
   whatsNewIdentity,
 } from "./whats-new-store";
@@ -157,5 +158,29 @@ describe("checkWhatsNew", () => {
     expect(canShowWhatsNew(state, identity("fr"))).toBe(true);
     expect(canShowWhatsNew(state, identity("de"))).toBe(false);
     expect(canShowWhatsNew(state, null)).toBe(false);
+  });
+});
+
+describe("fetchLatestWhatsNew", () => {
+  it("should read every note from the start and keep the newest, leaving the marker alone", async () => {
+    const older = { ...ENTRY, version: "1.1.0" };
+    mockStorage.set(LAST_SEEN_KEY, "1.1.0");
+    answerWith([older, ENTRY]);
+
+    await expect(fetchLatestWhatsNew("fr")).resolves.toEqual(ENTRY);
+
+    expect(mockedGet).toHaveBeenCalledWith(
+      "/whats-new/android",
+      expect.anything(),
+      { currentVersion: "1.2.0", lastSeenVersion: "0.0.0", locale: "fr" },
+    );
+    expect(mockStorage.get(LAST_SEEN_KEY)).toBe("1.1.0");
+    expect(useWhatsNewStore.getState().entries).toEqual([]);
+  });
+
+  it("should answer nothing when offline", async () => {
+    mockedGet.mockRejectedValue(new Error("offline"));
+
+    await expect(fetchLatestWhatsNew("fr")).resolves.toBeUndefined();
   });
 });

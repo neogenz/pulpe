@@ -1,23 +1,31 @@
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 
 import { Amount } from "@/core/ui/amount";
 import { useRipple } from "@/core/ui/ripple";
-import { useFinancialColors } from "@/core/ui/scheme-colors";
-import { ROW, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
+import { StateChip } from "@/core/ui/state-chip";
+import { useHeroColors, useV2Colors } from "@/core/ui/scheme-colors";
+import { ICON_SIZE, ROW, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
 import { PointCircle } from "@/features/budget-details/components/point-circle";
 
 interface PointRowProps {
   title: string;
   subtitle?: string;
+  /** A small pill under the name instead of a subtitle: « Imprévu ». */
+  badge?: string;
   /** The subtitle is an overrun: it takes the drift ink. */
   isOverrun?: boolean;
-  /** Already formatted. */
+  /** Already formatted, without its currency: a row says it once, on the page. */
   amount: string;
+  /** The amount with its currency, for a screen reader. */
+  amountLabel?: string;
   /** An income keeps its `+`: the empty circle no longer tells it from an outflow. */
   isIncome?: boolean;
   isPointed: boolean;
   isSyncing: boolean;
+  /** The pages that list rows draw the disclosure mark; the home does not. */
+  hasChevron?: boolean;
   onToggle: () => void;
   onOpen: () => void;
 }
@@ -30,17 +38,21 @@ interface PointRowProps {
 export function PointRow({
   title,
   subtitle,
+  badge,
   isOverrun = false,
   amount,
+  amountLabel,
   isIncome = false,
   isPointed,
   isSyncing,
+  hasChevron = false,
   onToggle,
   onOpen,
 }: PointRowProps) {
+  const v2 = useV2Colors();
   const theme = useTheme();
   const ripple = useRipple();
-  const financial = useFinancialColors();
+  const hero = useHeroColors();
 
   return (
     <View style={styles.row}>
@@ -60,34 +72,37 @@ export function PointRow({
           <Text
             variant="titleMedium"
             numberOfLines={1}
-            style={[
-              {
-                color: isPointed
-                  ? theme.colors.onSurfaceVariant
-                  : theme.colors.onSurface,
-              },
-              isPointed && styles.struck,
-            ]}
+            style={{ color: theme.colors.onSurface }}
           >
             {title}
           </Text>
+          {badge !== undefined && (
+            <StateChip tint={theme.colors.onSurfaceVariant}>{badge}</StateChip>
+          )}
           {subtitle !== undefined && (
             <Text
               variant="bodySmall"
               numberOfLines={1}
               style={{
-                color: isOverrun
-                  ? financial.drift
-                  : theme.colors.onSurfaceVariant,
+                color: isOverrun ? hero.caution : theme.colors.onSurfaceVariant,
               }}
             >
               {subtitle}
             </Text>
           )}
         </View>
-        <Amount size="row" numberOfLines={1}>
+        <Amount size="row" numberOfLines={1} accessibilityLabel={amountLabel}>
           {isIncome ? `+${amount}` : amount}
         </Amount>
+        {hasChevron && (
+          <MaterialCommunityIcons
+            name="chevron-right"
+            size={ICON_SIZE.lg}
+            color={v2.ink3}
+            importantForAccessibility="no"
+            style={styles.chevron}
+          />
+        )}
       </Pressable>
     </View>
   );
@@ -112,9 +127,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: SPACING.sm,
     minHeight: ROW.minHeight,
+    paddingVertical: SPACING.sm,
     paddingRight: SPACING.md,
     paddingLeft: SPACING.xs,
   },
   text: { flex: 1, gap: SPACING.xxs },
-  struck: { textDecorationLine: "line-through" },
+  chevron: { marginRight: -SPACING.xs, marginLeft: -SPACING.xs },
 });

@@ -3,15 +3,17 @@ import type { BudgetTemplate, SupportedCurrency } from "pulpe-shared";
 import { useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { ActivityIndicator, FAB, Text, useTheme } from "react-native-paper";
-import { SafeAreaView } from "react-native-safe-area-context";
 
+import { useFabOnScroll } from "@/core/ui/fab-on-scroll";
 import { usePushOnce } from "@/core/navigation/push-once";
 import { useTranslation } from "@/core/i18n/locale-store";
-import { useFabOnScroll } from "@/core/ui/fab-on-scroll";
-import { IconDisc } from "@/core/ui/icon-disc";
+import { EmptyCard } from "@/core/ui/empty-card";
+import { useV2Colors } from "@/core/ui/scheme-colors";
+import { SheetCaption } from "@/core/ui/sheet-parts";
+import { StateChip } from "@/core/ui/state-chip";
 import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
 import { Amount } from "@/core/ui/amount";
-import { formatCurrency } from "@/core/ui/amount-format";
+import { formatAmount } from "@/core/ui/amount-format";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { ActionButton } from "@/core/ui/action-button";
 import { useAmountMasking } from "@/core/ui/amount-visibility";
@@ -21,7 +23,8 @@ import { FAB_CLEARANCE, SPACING } from "@/core/ui/theme";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { TemplateFormSheet } from "@/features/templates/components/template-form-sheet";
 import {
-  useTemplateAvailables,
+  type TemplateSummary,
+  useTemplateSummaries,
   useTemplates,
 } from "@/features/templates/template-queries";
 import {
@@ -40,30 +43,36 @@ export default function TemplatesScreen() {
   useAmountMasking();
   const theme = useTheme();
   const { t } = useTranslation();
-  const fab = useFabOnScroll();
   const templates = useTemplates();
   const pull = usePullToRefresh(() => templates.refetch());
   const [isCreating, setCreating] = useState(false);
+  const fab = useFabOnScroll();
   const settings = useUserSettings();
-  const availables = useTemplateAvailables(
+  const summaries = useTemplateSummaries(
     (templates.data ?? []).map((template) => template.id),
   );
   const currency = settings.data?.currency ?? "CHF";
 
+  const header = <TabHeader title={t("templates.list.title")} />;
+
   if (templates.isPending) {
     return (
-      <SafeAreaView
-        edges={["top"]}
-        style={[styles.centered, { backgroundColor: theme.colors.background }]}
+      <View
+        style={[styles.screen, { backgroundColor: theme.colors.background }]}
       >
-        <ActivityIndicator accessibilityLabel={t("common.loading")} />
-      </SafeAreaView>
+        {header}
+        <View style={styles.centered}>
+          <ActivityIndicator accessibilityLabel={t("common.loading")} />
+        </View>
+      </View>
     );
   }
 
-  const list = templates.data ?? [];
+  // The default model leads, as the board has it; the others keep the server's order.
+  const list = [...(templates.data ?? [])].sort(
+    (a, b) => Number(b.isDefault === true) - Number(a.isDefault === true),
+  );
   const canAdd = canCreateTemplate(list.length);
-  const header = <TabHeader title={t("templates.list.title")} />;
 
   if (templates.isError && templates.data === undefined) {
     return (
@@ -91,30 +100,17 @@ export default function TemplatesScreen() {
       {header}
       {list.length === 0 ? (
         <ScrollView contentContainerStyle={styles.content}>
-          <Text
-            variant="bodyMedium"
-            style={{ color: theme.colors.onSurfaceVariant }}
-          >
-            {t("templates.list.subtitle")}
-          </Text>
-          <View style={styles.section}>
-            <Text variant="titleLarge">{t("templates.list.emptyTitle")}</Text>
-            <Text
-              variant="bodyMedium"
-              style={{ color: theme.colors.onSurfaceVariant }}
-            >
-              {t("templates.list.emptyHint")}
-            </Text>
-            <ActionButton variant="primary" onPress={() => setCreating(true)}>
-              {t("templates.list.create")}
-            </ActionButton>
-          </View>
-          <Text
-            variant="bodySmall"
-            style={{ color: theme.colors.onSurfaceVariant }}
-          >
+          <EmptyCard
+            icon="file-document-outline"
+            title={t("templates.list.emptyTitle")}
+            action={{
+              label: t("templates.list.create"),
+              onPress: () => setCreating(true),
+            }}
+          />
+          <SheetCaption style={styles.explainer}>
             {t("templates.list.emptyExplainer")}
-          </Text>
+          </SheetCaption>
         </ScrollView>
       ) : (
         <ScrollView
@@ -122,51 +118,49 @@ export default function TemplatesScreen() {
           {...fab.scrollProps}
           refreshControl={<RefreshControl {...pull} />}
         >
-          <Text
-            variant="bodyMedium"
-            style={{ color: theme.colors.onSurfaceVariant }}
-          >
-            {t("templates.list.subtitle")}
-          </Text>
-
-          <View style={styles.section}>
-            <LedgerCard>
-              {list.map((template) => (
-                <TemplateRow
-                  key={template.id}
-                  template={template}
-                  available={availables.get(template.id)}
-                  currency={currency}
-                />
-              ))}
-            </LedgerCard>
-            {/* The count is shown rather than the cap being discovered at the
-                moment of adding a sixth. */}
-            <Text
-              variant="bodySmall"
-              style={[styles.footer, { color: theme.colors.onSurfaceVariant }]}
+          <LedgerCard dividerInset={SPACING.md}>
+            {list.map((template) => (
+              <TemplateRow
+                key={template.id}
+                template={template}
+                summary={summaries.get(template.id)}
+                currency={currency}
+              />
+            ))}
+          </LedgerCard>
+          {/* The count is shown rather than the cap being discovered at the
+              moment of adding a sixth; at the cap it says why there is no
+              button. */}
+          <SheetCaption style={styles.footer}>
+            {canAdd
+              ? t("templates.list.count", {
+                  count: list.length,
+                  max: MAX_TEMPLATES,
+                })
+              : t("templates.list.limit", { count: MAX_TEMPLATES })}
+          </SheetCaption>
+          {canAdd && (
+            <ActionButton
+              variant="secondary"
+              icon="plus"
+              testID="templates-create"
+              onPress={() => setCreating(true)}
             >
-              {canAdd
-                ? t("templates.list.count", {
-                    count: list.length,
-                    max: MAX_TEMPLATES,
-                  })
-                : t("templates.list.limit", { count: MAX_TEMPLATES })}
-            </Text>
-          </View>
+              {t("templates.list.new")}
+            </ActionButton>
+          )}
         </ScrollView>
       )}
 
-      {/* Gone at the limit, where the footer says why; the empty state names
-          the action itself, so the plus sign only carries it over a list. */}
-      {canAdd && list.length > 0 && (
+      {list.length > 0 && canAdd && (
         <FAB
-          testID="templates-create"
+          testID="templates-fab"
           visible={fab.isFabVisible}
           icon="plus"
-          style={styles.fab}
+          color={theme.colors.onPrimary}
+          style={[styles.fab, { backgroundColor: theme.colors.primary }]}
           onPress={() => setCreating(true)}
-          accessibilityLabel={t("templates.list.addAccessibility")}
+          accessibilityLabel={t("templates.list.create")}
         />
       )}
 
@@ -188,36 +182,56 @@ export default function TemplatesScreen() {
 
 function TemplateRow({
   template,
-  available,
+  summary,
   currency,
 }: {
   template: BudgetTemplate;
-  available: number | undefined;
+  summary: TemplateSummary | undefined;
   currency: SupportedCurrency;
 }) {
   const theme = useTheme();
+  const v2 = useV2Colors();
   const push = usePushOnce();
   const { t } = useTranslation();
-  const description =
-    template.isDefault === true
-      ? t("templates.form.default")
-      : template.description !== undefined && template.description.length > 0
-        ? template.description
-        : undefined;
+  const isDefault = template.isDefault === true;
+  const facts = [
+    !isDefault && template.description !== undefined
+      ? template.description
+      : "",
+    summary === undefined
+      ? ""
+      : t("templates.list.lineCount", { count: summary.lineCount }),
+  ].filter((fact) => fact.length > 0);
 
   return (
     <LedgerRow
       testID={`template-row-${template.id}`}
-      leading={
-        <IconDisc name="file-document-outline" tint={theme.colors.primary} />
-      }
       title={template.name}
-      subtitle={description}
+      subtitle={
+        <View style={styles.facts}>
+          {isDefault && (
+            <StateChip tint={v2.accentInk} wash={v2.accentWash}>
+              {t("templates.list.default")}
+            </StateChip>
+          )}
+          {facts.length > 0 && (
+            <Text
+              variant="bodyMedium"
+              style={[styles.fact, { color: theme.colors.onSurfaceVariant }]}
+            >
+              {facts.join(" · ")}
+            </Text>
+          )}
+        </View>
+      }
       trailing={
-        available === undefined ? undefined : (
-          <View style={styles.available}>
-            <Amount size="row" tone={available < 0 ? "overBudget" : "neutral"}>
-              {formatCurrency(available, currency)}
+        summary === undefined ? undefined : (
+          <>
+            <Amount
+              size="row"
+              tone={summary.available < 0 ? "overBudget" : "neutral"}
+            >
+              {formatAmount(summary.available, currency)}
             </Amount>
             <Text
               variant="bodySmall"
@@ -225,9 +239,10 @@ function TemplateRow({
             >
               {t("templates.list.available")}
             </Text>
-          </View>
+          </>
         )
       }
+      hasChevron
       onPress={() => push(`/template/${template.id}`)}
     />
   );
@@ -241,8 +256,14 @@ const styles = StyleSheet.create({
     gap: SPACING.lg,
     paddingBottom: FAB_CLEARANCE,
   },
-  section: { gap: SPACING.sm },
-  available: { alignItems: "flex-end" },
-  footer: { paddingHorizontal: SPACING.md },
+  facts: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: SPACING.sm,
+  },
+  fact: { flexShrink: 1 },
+  footer: { paddingHorizontal: SPACING.xs },
+  explainer: { paddingHorizontal: SPACING.md },
   fab: { position: "absolute", right: SPACING.md, bottom: SPACING.md },
 });

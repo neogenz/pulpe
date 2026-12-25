@@ -1,4 +1,5 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
+import { useContext, useEffect } from "react";
 import {
   DeviceEventEmitter,
   Dimensions,
@@ -6,13 +7,14 @@ import {
   StyleSheet,
   Text,
 } from "react-native";
-import { MD3LightTheme, PaperProvider } from "react-native-paper";
+import { PaperProvider } from "react-native-paper";
 
 import { readFileSync, sourceFiles } from "@/core/testing/source-files";
 
 import { SHEET_HEIGHT_RATIO } from "./keyboard-inset";
+import { SheetShownContext } from "./keyboard-scroll";
 import { FormModal } from "./sheet";
-import { TOUCH_TARGET } from "./theme";
+import { BRAND_TYPE, TOUCH_TARGET } from "./theme";
 
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -25,6 +27,8 @@ jest.mock("react-native-safe-area-context", () => ({
 /** Native modals are centralized here, except for the notification primer. */
 const ALLOWED = [
   "src/core/ui/sheet.tsx",
+  // An alert is a centred card, not a sheet: it cannot be built from `FormModal`.
+  "src/core/ui/confirm-alert.tsx",
   "src/core/system/system-gate-screen.tsx",
   "src/features/current-month/components/notification-prime-sheet.tsx",
 ];
@@ -185,22 +189,68 @@ describe("sheets", () => {
     expect(view.getByText("Passer")).toBeTruthy();
   });
 
-  it("names the sheet in a smaller title when its body opens on a heading", async () => {
-    const view = await render(
+  it("leaves no empty bar over a sheet that opens on its own disc and title", async () => {
+    const sheet = (title?: string) => (
       <PaperProvider>
-        <FormModal isVisible hasBodyHeading title="Name" onDismiss={jest.fn()}>
-          <Text>Question</Text>
+        <FormModal
+          isVisible
+          title={title}
+          showsCloseButton={false}
+          onDismiss={jest.fn()}
+        >
+          <Text>Disc</Text>
         </FormModal>
-      </PaperProvider>,
+      </PaperProvider>
     );
-    const large = await renderModal(false);
+    const view = await render(sheet());
+    expect(view.getByTestId("form-modal-bare-top")).toHaveStyle({
+      height: 16,
+    });
 
-    expect(view.getByRole("header", { name: "Name" })).toHaveStyle({
-      fontSize: MD3LightTheme.fonts.titleMedium.fontSize,
+    await view.rerender(sheet("Clé"));
+    expect(view.queryByTestId("form-modal-bare-top")).toBeNull();
+  });
+
+  it("tells its fields once it is on screen, at each opening", async () => {
+    const seen: (boolean | null)[] = [];
+    function Probe() {
+      const isShown = useContext(SheetShownContext);
+      useEffect(() => {
+        seen.push(isShown);
+      }, [isShown]);
+      return null;
+    }
+    const sheet = (isVisible: boolean) => (
+      <PaperProvider>
+        <FormModal isVisible={isVisible} title="Clé" onDismiss={jest.fn()}>
+          <Probe />
+        </FormModal>
+      </PaperProvider>
+    );
+    const view = await render(sheet(true));
+    expect(seen).toEqual([false]);
+
+    await act(() => fireEvent(view.getByTestId("form-modal"), "show"));
+    expect(seen).toEqual([false, true]);
+
+    await view.rerender(sheet(false));
+    seen.length = 0;
+    await view.rerender(sheet(true));
+    expect(seen).toEqual([false]);
+  });
+
+  it("sets the title in the bar face, centered, between the close at the left and an empty slot", async () => {
+    const { view } = await renderModal(false);
+
+    expect(view.getByRole("header", { name: "Form title" })).toHaveStyle({
+      fontFamily: BRAND_TYPE.barTitle.fontFamily,
+      fontSize: BRAND_TYPE.barTitle.fontSize,
+      textAlign: "center",
     });
-    expect(large.view.getByRole("header", { name: "Form title" })).toHaveStyle({
-      fontSize: MD3LightTheme.fonts.titleLarge.fontSize,
+    const close = view.getByTestId("form-modal-close-container", {
+      includeHiddenElements: true,
     });
+    expect(close).toHaveStyle({ width: TOUCH_TARGET, height: TOUCH_TARGET });
   });
 
   it("dismisses from its visible close, backdrop and Android back action", async () => {
@@ -385,8 +435,7 @@ describe("sheets", () => {
       const consumer = readFileSync(path, "utf8");
       return (
         consumer.includes('from "@/core/ui/sheet"') &&
-        !consumer.includes("FormModal") &&
-        !consumer.includes("useRevealInSheet")
+        !consumer.includes("FormModal")
       );
     });
 
@@ -424,11 +473,14 @@ describe("sheets", () => {
 
   it("never measures the window without also asking for the keyboard", () => {
     // The keyboard changes neither the font scale nor the width: reading only one of them is safe.
+    // The code pad has no text field, so no keyboard ever rises over it.
+    const NO_KEYBOARD = ["src/ui/pin-pad.tsx"];
     const blind = sourceFiles("src").filter((path) => {
       const source = readFileSync(path, "utf8");
       return (
         /useWindowDimensions\(\)(?!\.(?:fontScale|width)\b)/.test(source) &&
-        !source.includes("useKeyboardHeight")
+        !source.includes("useKeyboardHeight") &&
+        !NO_KEYBOARD.includes(path)
       );
     });
 
