@@ -1,5 +1,6 @@
 import type { BudgetLine, TemplateLine } from "pulpe-shared";
 
+import { budgetLine } from "@/core/testing/budget-line";
 import { DUPONT, separatedAccounts } from "@/core/testing/net-worth-accounts";
 import { NO_EFFECT_CONTEXT } from "@/features/budget-details/month-impact";
 
@@ -190,23 +191,16 @@ describe("templateAvailable", () => {
 });
 
 describe("propagationAvailableImpact", () => {
-  const monthLine = (overrides: Partial<BudgetLine>): BudgetLine =>
-    ({
+  const monthLine = (overrides: Partial<BudgetLine>) =>
+    budgetLine({
       id: "month-rent",
       budgetId: "b",
       templateLineId: "tpl-rent",
-      savingsGoalId: null,
-      assetId: null,
       name: "Loyer",
       amount: 1200,
-      kind: "expense",
       recurrence: "fixed",
-      isManuallyAdjusted: false,
-      checkedAt: null,
-      createdAt: "2026-11-01T00:00:00.000Z",
-      updatedAt: "2026-11-01T00:00:00.000Z",
       ...overrides,
-    }) as BudgetLine;
+    });
   const ledgerWith = (lines: BudgetLine[]) => ({
     lines,
     transactions: [],
