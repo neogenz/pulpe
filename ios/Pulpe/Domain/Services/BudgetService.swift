@@ -6,7 +6,7 @@ import Foundation
 /// deterministically (see `MockBudgetService`).
 protocol BudgetServicing: Sendable {
     func getBudgetWithDetails(id: String) async throws -> BudgetDetails
-    func getBudgetsSparse(fields: String, limit: Int?, year: Int?) async throws -> [BudgetSparse]
+    func getBudgetsSparse(fields: String, year: Int?) async throws -> [BudgetSparse]
     func getDeletionImpact(id: String) async throws -> BudgetDeletionImpact
     func deleteBudget(id: String, confirmLinks: Bool) async throws
 }
@@ -14,11 +14,6 @@ protocol BudgetServicing: Sendable {
 /// Service for budget-related API operations
 actor BudgetService: BudgetServicing {
     static let shared = BudgetService()
-
-    // MARK: - Constants
-
-    /// Default fields for sparse dashboard queries (optimized payload)
-    static let defaultSparseFields = "month,year,totalIncome,totalExpenses,totalSavings,rollover,remaining"
 
     private let apiClient: APIClient
 
@@ -72,13 +67,9 @@ actor BudgetService: BudgetServicing {
         try await apiClient.request(.budgetsExport, method: .get)
     }
 
-    /// Get budgets with sparse fieldsets (optimized for dashboard)
+    /// Get budgets with sparse fieldsets
     /// Returns only requested aggregates without transactions/budget lines
-    func getBudgetsSparse(
-        fields: String = BudgetService.defaultSparseFields,
-        limit: Int? = nil,
-        year: Int? = nil
-    ) async throws -> [BudgetSparse] {
-        try await apiClient.request(.budgetsSparse(fields: fields, limit: limit, year: year), method: .get)
+    func getBudgetsSparse(fields: String, year: Int?) async throws -> [BudgetSparse] {
+        try await apiClient.request(.budgetsSparse(fields: fields, year: year), method: .get)
     }
 }

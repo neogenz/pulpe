@@ -24,7 +24,7 @@ enum Endpoint {
     case budgetDelete(id: String, confirmLinks: Bool)
     case budgetDeletionImpact(id: String)
     case budgetsExport
-    case budgetsSparse(fields: String, limit: Int?, year: Int?)
+    case budgetsSparse(fields: String, year: Int?)
 
     // MARK: - Budget Lines
 
@@ -227,9 +227,8 @@ enum Endpoint {
 
     private var queryItems: [URLQueryItem] {
         switch self {
-        case let .budgetsSparse(fields, limit, year):
+        case let .budgetsSparse(fields, year):
             [URLQueryItem(name: "fields", value: fields)]
-                + (limit.map { [URLQueryItem(name: "limit", value: String($0))] } ?? [])
                 + (year.map { [URLQueryItem(name: "year", value: String($0))] } ?? [])
         case let .budgetDelete(_, confirmLinks):
             [URLQueryItem(name: "confirmLinks", value: String(confirmLinks))]

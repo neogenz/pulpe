@@ -33,7 +33,7 @@ final class MockBudgetLineService: BudgetLineServicing {
     private(set) var requestedOccurrenceGroupIds: [String] = []
     private(set) var spreadFromLineCalls: [(id: String, periods: [SpreadFromExistingPeriod])] = []
 
-    // Savings withdrawal (PUL-292) — stubbed response + recorded inputs.
+    // Savings withdrawal (PUL-292) — stubbed errors + recorded inputs.
     var withdrawalError: Error?
     private(set) var createdWithdrawals: [SavingsWithdrawalCreate] = []
     var deleteWithdrawalError: Error?

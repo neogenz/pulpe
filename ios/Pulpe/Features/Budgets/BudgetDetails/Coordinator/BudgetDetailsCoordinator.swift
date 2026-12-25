@@ -136,7 +136,7 @@ final class BudgetDetailsCoordinator {
         let generation = dataStore.mutationGeneration
         do {
             async let detailsTask = budgetService.getBudgetWithDetails(id: dataStore.budgetId)
-            async let budgetsTask = budgetService.getBudgetsSparse(fields: "month,year", limit: nil, year: nil)
+            async let budgetsTask = budgetService.getBudgetsSparse(fields: "month,year", year: nil)
 
             let (details, budgets) = try await (detailsTask, budgetsTask)
 

@@ -141,7 +141,7 @@ private final class BudgetGoalSpreadUITestService: BudgetServicing, BudgetLineSe
         return month
     }
 
-    func getBudgetsSparse(fields _: String, limit _: Int?, year _: Int?) async throws -> [BudgetSparse] {
+    func getBudgetsSparse(fields _: String, year _: Int?) async throws -> [BudgetSparse] {
         budgets
     }
 

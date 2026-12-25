@@ -19,8 +19,6 @@ struct BudgetMixedSection: View {
     let tagNamesById: [String: String]
     /// The accounts of Mon patrimoine by id, to name the one a prévision is linked to.
     let assetsById: [String: Asset]
-    /// Origin month name (M) of a savings-withdrawal repayment (PUL-292), = this
-    /// budget's month − 1. Shown only on the M+1 "Remettre sur ton épargne" line.
     /// The one line whose disc carries the checking tip popover, if any.
     let checkingTipLineId: String?
     let onPrepareTogglePointed: (BudgetLine) -> Bool

@@ -77,7 +77,7 @@ final class BudgetListStore {
 
             do {
                 let fields = "month,year,remaining,totalIncome,totalExpenses,totalSavings,rollover"
-                let fetchedBudgets = try await budgetService.getBudgetsSparse(fields: fields, limit: nil, year: nil)
+                let fetchedBudgets = try await budgetService.getBudgetsSparse(fields: fields, year: nil)
 
                 // Check for cancellation before updating state
                 try Task.checkCancellation()

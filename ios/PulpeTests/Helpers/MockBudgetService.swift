@@ -101,7 +101,7 @@ final class MockBudgetService: BudgetServicing {
         return stubbedDetails
     }
 
-    func getBudgetsSparse(fields: String, limit: Int?, year: Int?) async throws -> [BudgetSparse] {
+    func getBudgetsSparse(fields: String, year: Int?) async throws -> [BudgetSparse] {
         getBudgetsSparseCallCount += 1
         didEnterSparse = true
         let response = (stubbedSparse, sparseError)

@@ -178,7 +178,7 @@ struct DetailPagesLoadingTests {
             )
         }
 
-        func getBudgetsSparse(fields _: String, limit _: Int?, year _: Int?) async throws -> [BudgetSparse] { [] }
+        func getBudgetsSparse(fields _: String, year _: Int?) async throws -> [BudgetSparse] { [] }
         func getDeletionImpact(id _: String) async throws -> BudgetDeletionImpact { throw URLError(.unsupportedURL) }
         func deleteBudget(id _: String, confirmLinks _: Bool) async throws { throw URLError(.unsupportedURL) }
     }
