@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { BudgetTemplateController } from './infrastructure/http/budget-template.controller';
 import { BudgetModule } from '@modules/budget/budget.module';
 import { CurrencyModule } from '@modules/currency/currency.module';
+import { UserModule } from '@modules/user/user.module';
 import { SupabaseBudgetTemplateRepository } from './infrastructure/persistence/supabase-budget-template.repository';
 import { FindAllTemplatesUseCase } from './application/find-all-templates.use-case';
 import { DuplicateTemplateUseCase } from './application/duplicate-template.use-case';
@@ -16,7 +17,7 @@ import { FindTemplateLineUseCase } from './application/find-template-line.use-ca
 import { BulkTemplateLineOperationsUseCase } from './application/bulk-template-line-operations.use-case';
 
 @Module({
-  imports: [BudgetModule, CurrencyModule],
+  imports: [BudgetModule, CurrencyModule, UserModule],
   controllers: [BudgetTemplateController],
   providers: [
     SupabaseBudgetTemplateRepository,

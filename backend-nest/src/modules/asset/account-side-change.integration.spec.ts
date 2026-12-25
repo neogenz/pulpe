@@ -425,6 +425,7 @@ describe('changing the side of an account that holds movements (PUL-390)', () =>
 
     const templateLines = await new FindTemplateLinesUseCase(
       new SupabaseBudgetTemplateRepository(provider, encryption),
+      new SupabaseUserRepository(provider, {} as SupabaseService, logger),
       logger,
     ).execute(ids.template, authUser);
     expect(templateLines.lines).toEqual([]);

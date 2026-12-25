@@ -570,6 +570,7 @@ describe('separated accounts, server side (PUL-389)', () => {
     if (!env) return;
     const useCase = new FindTemplateLinesUseCase(
       new SupabaseBudgetTemplateRepository(provider(), encryption),
+      new SupabaseUserRepository(provider(), {} as SupabaseService, logger),
       logger,
     );
 

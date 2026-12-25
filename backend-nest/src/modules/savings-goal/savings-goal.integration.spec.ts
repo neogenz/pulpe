@@ -30,7 +30,11 @@ import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infra
 import { CurrencyService } from '@modules/currency/currency.service';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
-import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
+import type {
+  AuthenticatedSupabaseClient,
+  SupabaseService,
+} from '@modules/supabase/supabase.service';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import { CreateSavingsGoalUseCase } from './application/create-savings-goal.use-case';
 import { SupabaseSavingsGoalRepository } from './infrastructure/persistence/supabase-savings-goal.repository';
 
@@ -155,6 +159,7 @@ function createUseCaseFor(user: TestUser): {
   });
   const bulkOperations = new BulkTemplateLineOperationsUseCase(
     templateRepo,
+    new SupabaseUserRepository(provider, {} as SupabaseService, noopLogger),
     new CurrencyService(noopLogger),
     recalculation,
     budgetRepo,

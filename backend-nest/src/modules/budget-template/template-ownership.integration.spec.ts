@@ -8,6 +8,12 @@ import {
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type { Database } from '@/types/database.types';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import type { InfoLogger } from '@common/logger';
+import type { CurrencyService } from '@modules/currency/currency.service';
+import type { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
+import { CreateTemplateUseCase } from './application/create-template.use-case';
+import { DuplicateTemplateUseCase } from './application/duplicate-template.use-case';
 import { SupabaseBudgetTemplateRepository } from './infrastructure/persistence/supabase-budget-template.repository';
 
 let env: SupabaseEnv | null = null;
@@ -39,6 +45,7 @@ const repositoryOf = (userId: string, client: SupabaseClient<Database>) =>
     } as unknown as AuthenticatedSupabaseProvider,
     {
       getDekFor: async () => Buffer.alloc(32),
+      ensureUserDEK: async () => Buffer.alloc(32),
       decryptRowAmountFields: (row: object) => ({
         ...row,
         amount: 10,
@@ -98,5 +105,44 @@ describe('a template and its lines belong to one user', () => {
         status: 404,
       });
     }
+  });
+});
+
+describe('a user keeps at most five templates', () => {
+  it('refuses the sixth, created or copied, and keeps the current default', async () => {
+    if (!env) return;
+    const { id, client } = await makeUser();
+    const repo = repositoryOf(id, client);
+    const user = { id } as AuthenticatedUser;
+    const logger = { info: () => undefined } as unknown as InfoLogger;
+    const create = new CreateTemplateUseCase(
+      repo,
+      {} as SupabaseUserRepository,
+      {} as CurrencyService,
+      logger,
+    );
+    const dto = { name: 'Mois', description: '', isDefault: true, lines: [] };
+    const current = await create.execute(dto, user);
+    for (let i = 0; i < 4; i++) {
+      await create.execute({ ...dto, isDefault: false }, user);
+    }
+
+    const refusal = {
+      code: 'ERR_TEMPLATE_LIMIT_EXCEEDED',
+      details: { limit: 5 },
+    };
+    await expect(
+      create.execute({ ...dto, isDefault: false }, user),
+    ).rejects.toMatchObject(refusal);
+    await expect(
+      new DuplicateTemplateUseCase(repo, logger).execute(
+        current.template.id,
+        'Copie',
+        user,
+      ),
+    ).rejects.toMatchObject(refusal);
+    await expect(create.execute(dto, user)).rejects.toMatchObject(refusal);
+    expect(await repo.findDefaultTemplateId(id)).toBe(current.template.id);
+    expect(await repo.findAllForUser(id)).toHaveLength(5);
   });
 });

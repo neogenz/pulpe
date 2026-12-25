@@ -1,5 +1,4 @@
 import { getLoggerToken } from 'nestjs-pino';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { DuplicateTemplateUseCase } from './duplicate-template.use-case';
@@ -51,7 +50,6 @@ describe('DuplicateTemplateUseCase', () => {
   let useCase: DuplicateTemplateUseCase;
   let mockRepo: {
     validateAccess: ReturnType<typeof jest.fn>;
-    countForUser: ReturnType<typeof jest.fn>;
     findLinesByTemplateId: ReturnType<typeof jest.fn>;
     createTemplateWithLines: ReturnType<typeof jest.fn>;
   };
@@ -59,7 +57,6 @@ describe('DuplicateTemplateUseCase', () => {
   beforeEach(async () => {
     mockRepo = {
       validateAccess: jest.fn().mockResolvedValue(source),
-      countForUser: jest.fn().mockResolvedValue(1),
       findLinesByTemplateId: jest.fn().mockResolvedValue([]),
       createTemplateWithLines: jest.fn().mockResolvedValue({
         template: copy,
@@ -146,24 +143,13 @@ describe('DuplicateTemplateUseCase', () => {
     expect(result.lines[0].templateId).toBe('copy-1');
   });
 
-  it('refuses at the template limit and writes nothing', async () => {
-    mockRepo.countForUser.mockResolvedValue(5);
-
-    await expect(
-      useCase.execute('source-1', 'Mois été', mockUser),
-    ).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.TEMPLATE_LIMIT_EXCEEDED.code,
-    });
-    expect(mockRepo.createTemplateWithLines).not.toHaveBeenCalled();
-  });
-
   it('refuses an unknown or foreign source before reading anything else', async () => {
     mockRepo.validateAccess.mockRejectedValue(new Error('not found'));
 
     await expect(useCase.execute('nope', 'Mois été', mockUser)).rejects.toThrow(
       'not found',
     );
-    expect(mockRepo.countForUser).not.toHaveBeenCalled();
+    expect(mockRepo.findLinesByTemplateId).not.toHaveBeenCalled();
     expect(mockRepo.createTemplateWithLines).not.toHaveBeenCalled();
   });
 });

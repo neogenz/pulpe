@@ -1,9 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Buffer } from 'node:buffer';
-import {
-  fetchSideAccounts,
-  type NamedSideAccount,
-} from '@common/utils/side-accounts';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { parseRpcPayload } from '@common/utils/rpc-payload';
 import { queryFailed } from '@common/exceptions/query-failed';
@@ -201,20 +197,6 @@ export class SupabaseBudgetTemplateRepository {
         { operation: 'delete', entityId: id },
         { id },
       );
-    }
-  }
-
-  /** Every account of the caller, archived ones included, with its side. */
-  async findSideAccounts(): Promise<NamedSideAccount[]> {
-    try {
-      return await fetchSideAccounts(
-        this.supabaseProvider.client,
-        this.supabaseProvider.user.id,
-      );
-    } catch (cause) {
-      throw queryFailed(ERROR_DEFINITIONS.TEMPLATE_FETCH_FAILED, cause, {
-        operation: 'findSideAccounts',
-      });
     }
   }
 

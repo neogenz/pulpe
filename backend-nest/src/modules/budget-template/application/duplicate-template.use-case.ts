@@ -3,7 +3,6 @@ import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
-import { BudgetTemplateInvariants } from '../domain/budget-template.invariants';
 import {
   toTemplateLineCreateInput,
   type TemplateWithLines,
@@ -30,9 +29,6 @@ export class DuplicateTemplateUseCase {
     const startTime = Date.now();
 
     const source = await this.repo.validateAccess(sourceId, user.id);
-    BudgetTemplateInvariants.validateTemplateLimit(
-      await this.repo.countForUser(user.id),
-    );
     const sourceLines = await this.repo.findLinesByTemplateId(sourceId);
 
     const created = await this.repo.createTemplateWithLines({

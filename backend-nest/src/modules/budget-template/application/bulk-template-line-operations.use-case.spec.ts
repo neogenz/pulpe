@@ -2,6 +2,7 @@ import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { BulkTemplateLineOperationsUseCase } from './bulk-template-line-operations.use-case';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { SupabaseBudgetRepository } from '@modules/budget/infrastructure/persistence/supabase-budget.repository';
@@ -41,11 +42,11 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
   let useCase: BulkTemplateLineOperationsUseCase;
   let mockRepo: {
     validateAccess: ReturnType<typeof jest.fn>;
-    findSideAccounts: ReturnType<typeof jest.fn>;
     findLinesByTemplateId: ReturnType<typeof jest.fn>;
     fetchFutureBudgets: ReturnType<typeof jest.fn>;
     bulkApplyTemplateLineOperations: ReturnType<typeof jest.fn>;
   };
+  let mockUserRepo: { findSideAccounts: ReturnType<typeof jest.fn> };
   let mockCurrency: { overrideExchangeRate: ReturnType<typeof jest.fn> };
   let mockBudgetRecalculation: { recalculate: ReturnType<typeof jest.fn> };
   let mockSavingsGoalHorizon: {
@@ -58,6 +59,20 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       fetchFutureBudgets: jest
         .fn()
         .mockResolvedValue([{ id: 'budget-1', month: 6, year: 2026 }]),
+      findLinesByTemplateId: jest
+        .fn()
+        .mockResolvedValue([
+          makeTemplateLine('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'),
+        ]),
+      bulkApplyTemplateLineOperations: jest.fn().mockResolvedValue({
+        affectedBudgetIds: ['budget-1'],
+        updatedLines: [
+          makeTemplateLine('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'),
+        ],
+        createdLines: [makeTemplateLine('line-new-1')],
+      }),
+    };
+    mockUserRepo = {
       findSideAccounts: jest.fn().mockResolvedValue([
         {
           id: '8a0f6c80-1234-4e5f-89ab-444444444444',
@@ -84,18 +99,6 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
           separatedFromBudget: false,
         },
       ]),
-      findLinesByTemplateId: jest
-        .fn()
-        .mockResolvedValue([
-          makeTemplateLine('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'),
-        ]),
-      bulkApplyTemplateLineOperations: jest.fn().mockResolvedValue({
-        affectedBudgetIds: ['budget-1'],
-        updatedLines: [
-          makeTemplateLine('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'),
-        ],
-        createdLines: [makeTemplateLine('line-new-1')],
-      }),
     };
     mockCurrency = {
       overrideExchangeRate: jest
@@ -113,6 +116,7 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       providers: [
         BulkTemplateLineOperationsUseCase,
         { provide: SupabaseBudgetTemplateRepository, useValue: mockRepo },
+        { provide: SupabaseUserRepository, useValue: mockUserRepo },
         { provide: CurrencyService, useValue: mockCurrency },
         {
           provide: RecalculateBudgetBalancesUseCase,
@@ -350,7 +354,7 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
         await expect(bulk(operations)).rejects.toMatchObject({
           code: 'ERR_TEMPLATE_LINE_NOT_FOUND',
         });
-        expect(mockRepo.findSideAccounts).not.toHaveBeenCalled();
+        expect(mockUserRepo.findSideAccounts).not.toHaveBeenCalled();
         expect(mockRepo.bulkApplyTemplateLineOperations).not.toHaveBeenCalled();
       },
     );
@@ -1003,7 +1007,7 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       });
 
       expect(mockRepo.bulkApplyTemplateLineOperations).toHaveBeenCalled();
-      expect(mockRepo.findSideAccounts).not.toHaveBeenCalled();
+      expect(mockUserRepo.findSideAccounts).not.toHaveBeenCalled();
     });
   });
 });

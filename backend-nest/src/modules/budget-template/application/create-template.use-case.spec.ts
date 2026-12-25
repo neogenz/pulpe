@@ -3,9 +3,9 @@ import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { describe, it, expect, beforeEach, jest } from 'bun:test';
 import { Test } from '@nestjs/testing';
 import { CreateTemplateUseCase } from './create-template.use-case';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
 import { CurrencyService } from '@modules/currency/currency.service';
-import { BusinessException } from '@common/exceptions/business.exception';
 import { type BudgetTemplateCreate } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { BudgetTemplate } from '../domain/budget-template.entity';
@@ -40,8 +40,8 @@ describe('CreateTemplateUseCase', () => {
     countForUser: ReturnType<typeof jest.fn>;
     resetDefaultTemplates: ReturnType<typeof jest.fn>;
     createTemplateWithLines: ReturnType<typeof jest.fn>;
-    findSideAccounts: ReturnType<typeof jest.fn>;
   };
+  let mockUserRepo: { findSideAccounts: ReturnType<typeof jest.fn> };
   let mockCurrency: { overrideExchangeRate: ReturnType<typeof jest.fn> };
 
   beforeEach(async () => {
@@ -51,6 +51,8 @@ describe('CreateTemplateUseCase', () => {
       createTemplateWithLines: jest
         .fn()
         .mockResolvedValue({ template: mockTemplate, lines: [] }),
+    };
+    mockUserRepo = {
       findSideAccounts: jest.fn().mockResolvedValue([
         {
           id: '33333333-3333-4333-8333-333333333333',
@@ -80,6 +82,7 @@ describe('CreateTemplateUseCase', () => {
       providers: [
         CreateTemplateUseCase,
         { provide: SupabaseBudgetTemplateRepository, useValue: mockRepo },
+        { provide: SupabaseUserRepository, useValue: mockUserRepo },
         { provide: CurrencyService, useValue: mockCurrency },
         {
           provide: getLoggerToken(CreateTemplateUseCase.name),
@@ -135,9 +138,7 @@ describe('CreateTemplateUseCase', () => {
     });
   });
 
-  it('should create a template when below the limit', async () => {
-    mockRepo.countForUser.mockResolvedValueOnce(2);
-
+  it('should create a template', async () => {
     const result = await useCase.execute(baseDto, mockUser);
 
     expect(result.template.id).toBe('template-1');
@@ -205,51 +206,16 @@ describe('CreateTemplateUseCase', () => {
     );
   });
 
-  it('should throw TEMPLATE_LIMIT_EXCEEDED when fast-path count is at the limit', async () => {
+  it('keeps the current default when the user already has every template allowed', async () => {
     mockRepo.countForUser.mockResolvedValueOnce(5);
 
-    let caught: unknown;
-    try {
-      await useCase.execute(baseDto, mockUser);
-    } catch (error) {
-      caught = error;
-    }
-
-    expect(caught).toBeInstanceOf(BusinessException);
-    expect((caught as BusinessException).code).toBe(
-      ERROR_DEFINITIONS.TEMPLATE_LIMIT_EXCEEDED.code,
-    );
+    await expect(
+      useCase.execute({ ...baseDto, isDefault: true }, mockUser),
+    ).rejects.toMatchObject({
+      code: ERROR_DEFINITIONS.TEMPLATE_LIMIT_EXCEEDED.code,
+    });
+    expect(mockRepo.resetDefaultTemplates).not.toHaveBeenCalled();
     expect(mockRepo.createTemplateWithLines).not.toHaveBeenCalled();
-  });
-
-  it('should propagate TEMPLATE_LIMIT_EXCEEDED from the repository (DB trigger path)', async () => {
-    // Simulates the TOCTOU race: count says 4 (below limit), but by the time
-    // we INSERT, another request already pushed to the cap. The DB trigger
-    // raises P0001 with TEMPLATE_LIMIT_EXCEEDED prefix; the repo translates
-    // it to a BusinessException with the canonical error code.
-    mockRepo.countForUser.mockResolvedValueOnce(4);
-    mockRepo.createTemplateWithLines.mockRejectedValueOnce(
-      new BusinessException(
-        {
-          code: ERROR_DEFINITIONS.TEMPLATE_LIMIT_EXCEEDED.code,
-          message: () => 'Template limit of 5 exceeded',
-          httpStatus: 400,
-        },
-        { limit: 5 },
-      ),
-    );
-
-    let caught: unknown;
-    try {
-      await useCase.execute(baseDto, mockUser);
-    } catch (error) {
-      caught = error;
-    }
-
-    expect(caught).toBeInstanceOf(BusinessException);
-    expect((caught as BusinessException).code).toBe(
-      ERROR_DEFINITIONS.TEMPLATE_LIMIT_EXCEEDED.code,
-    );
   });
 
   it('should reset default templates when isDefault is true', async () => {

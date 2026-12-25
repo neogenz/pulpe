@@ -16,10 +16,10 @@ function setup(lines: unknown[], accounts: unknown[]) {
   const repo = {
     validateAccess: mock(async () => undefined),
     findLinesByTemplateId: mock(async () => lines),
-    findSideAccounts: mock(async () => accounts),
   };
   const useCase = new FindTemplateLinesUseCase(
     repo as never,
+    { findSideAccounts: async () => accounts } as never,
     { info: mock(() => undefined) } as never,
   );
   return useCase;

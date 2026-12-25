@@ -6,6 +6,7 @@ import type { BudgetTemplateCreate } from 'pulpe-shared';
 import { assertNameNotBlank } from '@common/utils/required-name';
 import { CurrencyService } from '@modules/currency/currency.service';
 import { readOnce, resolveAccountForCreate } from '@common/utils/side-accounts';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
 import { BudgetTemplateInvariants } from '../domain/budget-template.invariants';
 import {
@@ -17,6 +18,7 @@ import {
 export class CreateTemplateUseCase {
   constructor(
     private readonly repo: SupabaseBudgetTemplateRepository,
+    private readonly userRepo: SupabaseUserRepository,
     private readonly currencyService: CurrencyService,
     @InjectPinoLogger(CreateTemplateUseCase.name)
     private readonly logger: InfoLogger,
@@ -31,10 +33,7 @@ export class CreateTemplateUseCase {
     assertNameNotBlank(dto.name);
     dto.lines.forEach((line) => BudgetTemplateInvariants.validateLine(line));
 
-    const count = await this.repo.countForUser(user.id);
-    BudgetTemplateInvariants.validateTemplateLimit(count);
-
-    const loadAccounts = readOnce(() => this.repo.findSideAccounts());
+    const loadAccounts = readOnce(() => this.userRepo.findSideAccounts());
     for (const line of dto.lines) {
       await resolveAccountForCreate(loadAccounts, line, {
         operation: 'create',
@@ -45,8 +44,12 @@ export class CreateTemplateUseCase {
       dto.lines.map((line) => this.currencyService.overrideExchangeRate(line)),
     );
 
-    // After every check and rate fetch: a refused template must not unset the current default.
+    // The database enforces the limit too late for this case: a refused
+    // template must not unset the current default.
     if (dto.isDefault) {
+      BudgetTemplateInvariants.validateTemplateLimit(
+        await this.repo.countForUser(user.id),
+      );
       await this.repo.resetDefaultTemplates(user.id, null);
     }
 

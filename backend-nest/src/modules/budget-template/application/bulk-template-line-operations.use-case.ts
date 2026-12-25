@@ -19,6 +19,7 @@ import {
   resolveAccountForCreate,
 } from '@common/utils/side-accounts';
 import { linkPatchForKind } from '@common/utils/line-link';
+import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { SupabaseBudgetRepository } from '@modules/budget/infrastructure/persistence/supabase-budget.repository';
@@ -48,6 +49,7 @@ function assertLinesExist(ids: string[], storedLines: StoredLines): void {
 export class BulkTemplateLineOperationsUseCase {
   constructor(
     private readonly repo: SupabaseBudgetTemplateRepository,
+    private readonly userRepo: SupabaseUserRepository,
     private readonly currencyService: CurrencyService,
     private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
     @Inject(SupabaseBudgetRepository)
@@ -221,7 +223,7 @@ export class BulkTemplateLineOperationsUseCase {
     creates: NonNullable<TemplateLinesBulkOperations['create']>,
     storedLines: StoredLines,
   ): Promise<void> {
-    const loadAccounts = readOnce(() => this.repo.findSideAccounts());
+    const loadAccounts = readOnce(() => this.userRepo.findSideAccounts());
     const context = { operation: 'bulkTemplateLineOperations' };
 
     for (const line of creates) {
