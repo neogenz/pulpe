@@ -20,8 +20,8 @@ So every query that reads user data carries the gate:
 const isUnlocked = useVaultStore((state) => state.status === "unlocked");
 
 useQuery({
-  queryKey: budgetKeys.list(),
-  queryFn: () => fetchBudgets(),
+  queryKey: goalKeys.list(),
+  queryFn: fetchSavingsGoals,
   enabled: isUnlocked,
 });
 ```
@@ -40,8 +40,11 @@ invalidates everything below it:
 export const budgetKeys = {
   all: ["budgets"] as const,
   list: () => [...budgetKeys.all, "list"] as const,
-  detail: (id: string) => [...budgetKeys.all, "detail", id] as const,
-  lines: (id: string) => [...budgetKeys.all, "detail", id, "lines"] as const,
+  periods: (year: number) => [...budgetKeys.all, "periods", year] as const,
+  details: () => [...budgetKeys.all, "detail"] as const,
+  detail: (budgetId: string) => [...budgetKeys.details(), budgetId] as const,
+  earlierSeparated: (budgetId: string) =>
+    [...budgetKeys.all, "earlier-separated", budgetId] as const,
 };
 ```
 
@@ -51,18 +54,17 @@ a key spelled by hand is a key that silently stops matching the one it was meant
 
 ## Invalidation is the mutation's job, and it crosses entities
 
-A mutation invalidates every entity its write can move, not just the one it named. The
-couplings that already exist server-side:
+A mutation refreshes every entity its write can move, not just the one it named. The one that
+gets missed is the month the user is not looking at: a stale cache then shows the right screen
+with the wrong number. For budget writes, `features/budgets/refresh-after-write.ts` covers the
+months and the goals:
 
-| Mutation                    | Also invalidates                               |
-| --------------------------- | ---------------------------------------------- |
-| any budget-line write       | the parent budget's detail (totals recompute)  |
-| a savings-goal contribution | the goal, its plan, and the budgets it spans   |
-| postponing a line           | **both** the source and the destination budget |
-| a spread                    | every budget in the spread group               |
+- a write inside a month calls `refreshMonth`;
+- a write that may add months, or reach other ones, calls `refreshAllMonths`.
 
-The last two are the ones that get missed: they write to a budget the user is not looking at,
-so a stale cache shows the right screen with the wrong number.
+The two functions cover budget writes only. A write to an account, a goal or a template goes
+through `useNetWorthMutation`, `useGoalMutation` or `useTemplateMutation`, which invalidate
+their own keys, and sweeps the budgets too when it can move one.
 
 ## Sign-out clears the cache
 

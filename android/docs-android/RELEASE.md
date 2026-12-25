@@ -125,12 +125,6 @@ API 35 emulator, verifies the pinned Maestro archive before installing it, and
 fails when any journey fails. Maestro output stays on the ephemeral runner,
 never in public artifacts.
 
-Android declares React and ReactDOM 19.2.3 together even though it does not ship
-a web build. `expo-router` has an optional ReactDOM peer; without the local
-declaration, Expo Doctor traverses the monorepo and borrows Landing's 19.2.8,
-then reports a duplicate React installation. Landing deliberately remains on
-React/ReactDOM 19.2.8.
-
 ## Closed test
 
 A personal Play developer account gets production access only after a closed
@@ -245,9 +239,12 @@ Seven flows in `maestro/`, covering what must never break:
 | `check-operation.yaml` | pointing persists, and un-pointing undoes it           |
 | `add-operation.yaml`   | an operation is written, found in its budget, deleted  |
 | `vault-resume.yaml`    | a return past the auto-lock asks for the existing PIN  |
-| `onboarding.yaml`      | the eight onboarding screens chain to a real budget    |
+| `onboarding.yaml`      | the eight onboarding steps chain to a real budget      |
 | `i18n.yaml`            | switches FR/EN/DE/IT and proves restart persistence    |
 | `smoke.yaml`           | composes login, localization, pointing and an addition |
+
+`store-screenshots.yaml` is not a journey: it takes the
+[store screenshots](#store-screenshots).
 
 The CI runs each flow `smoke.yaml` composes, then `vault-resume.yaml` on the
 app it leaves signed in; `.github/scripts/ci-security.test.mjs` fails when the
