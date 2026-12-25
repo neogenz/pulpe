@@ -5,8 +5,6 @@ import SwiftUI
 private struct StaggeredEntranceModifier: ViewModifier {
     let isVisible: Bool
     let index: Int
-    let baseDelay: Double
-    let staggerStep: Double
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -17,7 +15,7 @@ private struct StaggeredEntranceModifier: ViewModifier {
                 reduceMotion
                     ? .none
                     : .easeOut(duration: DesignTokens.Animation.normal)
-                        .delay(baseDelay + Double(index) * staggerStep),
+                        .delay(Double(index) * DesignTokens.Animation.staggerStep),
                 value: isVisible
             )
     }
@@ -25,16 +23,7 @@ private struct StaggeredEntranceModifier: ViewModifier {
 
 extension View {
     /// Staggered entrance animation: fades in with a delay based on `index`.
-    func staggeredEntrance(
-        isVisible: Bool,
-        index: Int,
-        baseDelay: Double = 0
-    ) -> some View {
-        modifier(StaggeredEntranceModifier(
-            isVisible: isVisible,
-            index: index,
-            baseDelay: baseDelay,
-            staggerStep: DesignTokens.Animation.staggerStep
-        ))
+    func staggeredEntrance(isVisible: Bool, index: Int) -> some View {
+        modifier(StaggeredEntranceModifier(isVisible: isVisible, index: index))
     }
 }

@@ -77,10 +77,6 @@ extension DesignTokens {
             .spring(response: 0.5, dampingFraction: 0.85)
         }
 
-        static var iconEntrance: SwiftUI.Animation {
-            .spring(response: 0.5, dampingFraction: 0.7)
-        }
-
         // MARK: - Toast
 
         static var toastEntrance: SwiftUI.Animation {

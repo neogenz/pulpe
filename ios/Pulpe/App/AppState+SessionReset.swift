@@ -309,8 +309,6 @@ extension AppState {
             }
         }
 
-        var clearsUIState: Bool { true }
-
         var clearsNavigation: Bool {
             switch self {
             case .sessionExpiry, .recoverySessionExpiry: false
@@ -344,7 +342,7 @@ extension AppState {
         AnalyticsService.shared.captureAuthSessionDiagnostic(diagnostic)
         authDebug(
             "AUTH_RESET_SESSION",
-            "scope=\(scope) clearsNav=\(scope.clearsNavigation) clearsUI=\(scope.clearsUIState)"
+            "scope=\(scope) clearsNav=\(scope.clearsNavigation)"
         )
         currentUser = nil
         authState = .unauthenticated
@@ -356,9 +354,7 @@ extension AppState {
         // Reset feature stores atomically with session state
         sessionDataResetter?.resetStores()
 
-        if scope.clearsUIState {
-            recoveryFlowCoordinator.reset()
-        }
+        recoveryFlowCoordinator.reset()
         if scope.clearsPostAuthError { showPostAuthError = false }
         if scope.clearsNavigation {
             currentMonthPath = NavigationPath()

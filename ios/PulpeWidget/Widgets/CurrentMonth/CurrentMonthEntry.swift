@@ -5,25 +5,17 @@ struct CurrentMonthEntry: TimelineEntry, Sendable {
     let date: Date
     let available: Decimal
     let monthName: String
-    /// 1...12, `nil` when the entry has no month (empty, or built before the cache carried it).
-    var month: Int?
     let budgetId: String?
     let hasData: Bool
     var currency = SupportedCurrency.chf
     var toPoint: [WidgetToPointItem] = []
     var toPointCount = 0
 
-    /// « novembre » for a caption or a sentence, capitalized where the caption stands alone.
-    var monthInText: String {
-        month.map { Formatters.monthNameInText(for: $0) } ?? monthName
-    }
-
     static var preview: CurrentMonthEntry {
         CurrentMonthEntry(
             date: Date(),
             available: 3_675.02,
             monthName: currentMonthName,
-            month: Calendar.current.component(.month, from: Date()),
             budgetId: nil,
             hasData: true,
             toPoint: [

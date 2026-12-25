@@ -10,7 +10,6 @@ enum Endpoint {
     // MARK: - User Settings
 
     case userSettings
-    case updateUserSettings
 
     // MARK: - Tags
 
@@ -129,7 +128,6 @@ enum Endpoint {
 
         // User Settings
         case .userSettings: return "/users/settings"
-        case .updateUserSettings: return "/users/settings"
 
         // Tags
         case .tags: return "/tags"
