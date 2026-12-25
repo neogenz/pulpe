@@ -35,14 +35,9 @@
     "clearSearch": "Effacer la recherche"
   },
   "navigation": {
-    "dashboard": "Tableau de bord",
-    "budgets": "Mes budgets",
     "budgetsShort": "Budgets",
-    "templates": "Modèles de budget",
     "templatesShort": "Modèles",
-    "savingsGoals": "Objectifs d'épargne",
     "savingsGoalsShort": "Objectifs",
-    "settings": "Paramètres",
     "about": "À propos",
     "suggestion": "Une idée ? Un souci ?",
     "suggestionSubtitle": "Écris-moi, je lis tout",
@@ -51,15 +46,12 @@
     "budgetsTooltip": "Planifie tous tes mois",
     "templatesTooltip": "Prépare tes bases mensuelles",
     "savingsGoalsTooltip": "Suis tes objectifs d'épargne",
-    "designSystem": "Design System",
-    "netWorth": "Mon patrimoine",
     "netWorthShort": "Patrimoine",
     "netWorthTooltip": "Suis ce que tu as et ce que tu dois"
   },
   "productTour": {
     "controls": {
       "progress": "Étape {{current}} sur {{total}}",
-      "next": "Suivant",
       "previous": "Précédent",
       "done": "Terminer",
       "close": "Fermer"
@@ -324,9 +316,6 @@
     "title": "À propos",
     "links": "Liens utiles",
     "newFeatures": "Nouveautés",
-    "termsOfService": "Conditions Générales d'Utilisation",
-    "privacyPolicy": "Politique de Confidentialité",
-    "close": "Fermer",
     "buildSection": "Build",
     "version": "Version",
     "commit": "Commit",
@@ -349,7 +338,6 @@
     "organizationSection": "Organisation",
     "organizationDescription": "Retrouve les éléments que tu utilises pour organiser tes finances.",
     "tags": {
-      "title": "Mes tags",
       "description": "Crée, renomme ou supprime tes tags.",
       "loading": "Chargement de tes tags...",
       "countOne": "{{ count }} tag personnel",
@@ -495,7 +483,6 @@
         "copyFailed": "La copie a échoué. Sélectionne l’adresse et copie-la manuellement.",
         "availability": "Pulpe n’est pas encore dans les catalogues. Les options de connexion dépendent de ton compte et de l’application utilisée."
       },
-      "title": "Connexions",
       "description": "Les assistants IA autorisés à accéder à ton budget.",
       "subtitle": "Les assistants autorisés à accéder à ton budget. Tu peux couper l'accès à tout moment.",
       "loading": "Chargement de tes connexions...",
@@ -762,7 +749,6 @@
       "deficitChip": "Il te manque {{ amount }}",
       "sourceLabel": "D'où vient l'argent ? (optionnel)",
       "sourcePlaceholder": "Mon épargne",
-      "continue": "Continuer",
       "previewTitle": "Voici ce qu'on met en place",
       "monthChosen": "{{ month }} · le mois choisi",
       "incomeKind": "REVENU",
@@ -879,7 +865,6 @@
     "counter": "{{ count }} sur {{ max }} modèles",
     "refresh": "Actualiser",
     "addTemplate": "Ajouter un modèle",
-    "add": "Ajouter",
     "loadingAriaLabel": "Chargement des modèles",
     "calculatingAriaLabel": "Calcul des données financières en cours",
     "searchLabel": "Rechercher un modèle",
@@ -976,7 +961,6 @@
     "availableLabel": "Disponible"
   },
   "currentMonth": {
-    "pageTitle": "Tableau de bord",
     "refresh": "Actualiser",
     "refreshed": "Chiffres à jour",
     "refreshFailed": "Impossible de tout recharger. Réessaie dans un instant.",
@@ -1047,8 +1031,6 @@
     "addTransactionToday": "Aujourd'hui",
     "addTransactionFromSavingsGoal": "Ce revenu vient d'un objectif d'épargne",
     "addTransactionFromSavingsGoalHint": "Le montant sera retiré de l'objectif choisi.",
-    "addTransactionCancel": "Annuler",
-    "addTransactionSubmit": "Ajouter",
     "recentTransactionsTitle": "Mouvements",
     "recentTransactionsSubtitle": "{{ total }} ce mois",
     "recentTransactionsHiddenCount": "{{ count }} autres mouvements ce mois",
@@ -1231,7 +1213,6 @@
         "atBank": "À la banque",
         "separatedLine": "Dont {{ name }}",
         "separatedStale": "Je n'ai pas pu mettre à jour la valeur des comptes choisis.",
-        "separatedRetry": "Réessayer",
         "forBudget": "Pour ton budget",
         "gapMatchesOne": "{{name}} vaut {{amount}} : son argent est sur ce compte ?",
         "gapMatchesMany": "{{name}} vaut {{amount}} : son argent est sur un de ces comptes ?",
@@ -1510,7 +1491,6 @@
     }
   },
   "netWorth": {
-    "addButton": "Ajouter",
     "loadError": "Impossible de charger ton patrimoine — réessaie",
     "emptyTitle": "Ton patrimoine commence ici",
     "emptyMessage": "Ajoute un compte, un livret ou une dette pour voir ta fortune nette du jour.",
@@ -1547,7 +1527,6 @@
       "edit": "Modifier",
       "archive": "Archiver",
       "unarchive": "Désarchiver",
-      "delete": "Supprimer",
       "setDefault": "Utiliser par défaut…",
       "unsetDefault": "Ne plus utiliser par défaut",
       "archiveHint": "Ne compte plus dans ta fortune. Tu le retrouves dans Archives.",
@@ -1573,7 +1552,6 @@
       "typeName": "Nom du type",
       "value": "Valeur actuelle",
       "nameRequired": "Donne-lui un nom",
-      "add": "Ajouter",
       "countedInBudget": "Compter dans mon budget du mois",
       "separatedHint": "Les mouvements de ce compte restent visibles dans ton budget, mais ne changent ni Disponible à dépenser ni ce qui passe au mois suivant. Seule la valeur de ce compte bouge.",
       "defaultLost": "{{name}} ne sera plus ton compte par défaut",
@@ -1799,7 +1777,6 @@
     "leasing": "Leasing",
     "submit": "C'est parti",
     "loadingSubmit": "Préparation de ton espace...",
-    "back": "Retour",
     "settingsNote": "Tu pourras tout modifier dans les paramètres",
     "validationError": "Ton prénom et tes revenus sont nécessaires",
     "templateCreateError": "Erreur lors de la création de ton modèle de budget.",
@@ -1844,7 +1821,6 @@
     },
     "ctaMissingName": "Dis-nous ton prénom",
     "ctaMissingIncome": "Ajoute tes revenus mensuels",
-    "ctaReady": "Continuer",
     "customize": {
       "sectionTitle": "Personnaliser ton budget"
     },
@@ -2217,7 +2193,6 @@
   "maintenance": {
     "title": "Maintenance en cours",
     "message": "On améliore Pulpe pour toi — tes données sont bien au chaud, pas d'inquiétude. Réessaie dans quelques instants.",
-    "retry": "Réessayer",
     "retryLoading": "Vérification...",
     "stillDown": "Toujours en maintenance — réessaie dans un instant",
     "checkFailed": "Connexion difficile — réessaie dans un instant"
@@ -2555,7 +2530,6 @@
     "messagePlaceholder": "Écris-moi, je lis tout",
     "send": "Envoyer",
     "sending": "Envoi…",
-    "cancel": "Annuler",
     "sent": "Merci ! Ton message est bien arrivé. Je te réponds par e-mail.",
     "error": "Ton message n'est pas parti. Réessaie.",
     "limit": "Tu as déjà envoyé 5 messages aujourd'hui. Réessaie demain.",

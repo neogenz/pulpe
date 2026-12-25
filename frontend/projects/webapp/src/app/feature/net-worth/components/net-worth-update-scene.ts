@@ -69,7 +69,7 @@ import { CURRENCY_METADATA } from 'pulpe-shared';
       <span class="wire stem"></span>
       <span class="max-w-full px-2 py-0.5 text-center">
         <span class="hub-title block text-title-small font-bold">{{
-          'navigation.netWorth' | transloco
+          'pageTitle.netWorth' | transloco
         }}</span>
         <span class="s-swap text-label-small text-on-surface-variant">
           <span class="s-out" style="--d: 2700ms">{{

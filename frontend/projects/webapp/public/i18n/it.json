@@ -35,14 +35,9 @@
     "clearSearch": "Cancella la ricerca"
   },
   "navigation": {
-    "dashboard": "Cruscotto",
-    "budgets": "I miei budget",
     "budgetsShort": "Budget",
-    "templates": "Modelli di budget",
     "templatesShort": "Modelli",
-    "savingsGoals": "Obiettivi di risparmio",
     "savingsGoalsShort": "Obiettivi",
-    "settings": "Impostazioni",
     "about": "Informazioni",
     "suggestion": "Un'idea? Un problema?",
     "suggestionSubtitle": "Scrivimi, leggo tutto",
@@ -51,15 +46,12 @@
     "budgetsTooltip": "Pianifica tutti i tuoi mesi",
     "templatesTooltip": "Prepara le tue basi mensili",
     "savingsGoalsTooltip": "Segui i tuoi obiettivi di risparmio",
-    "designSystem": "Design System",
-    "netWorth": "Il mio patrimonio",
     "netWorthShort": "Patrimonio",
     "netWorthTooltip": "Tieni traccia di ciò che hai e di ciò che devi"
   },
   "productTour": {
     "controls": {
       "progress": "Passaggio {{current}} di {{total}}",
-      "next": "Avanti",
       "previous": "Indietro",
       "done": "Fine",
       "close": "Chiudi"
@@ -324,9 +316,6 @@
     "title": "Informazioni",
     "links": "Link utili",
     "newFeatures": "Novità",
-    "termsOfService": "Condizioni Generali d'Uso",
-    "privacyPolicy": "Informativa sulla Privacy",
-    "close": "Chiudi",
     "buildSection": "Build",
     "version": "Versione",
     "commit": "Commit",
@@ -349,7 +338,6 @@
     "organizationSection": "Organizzazione",
     "organizationDescription": "Ritrova gli elementi che usi per organizzare le tue finanze.",
     "tags": {
-      "title": "I miei tag",
       "description": "Crea, rinomina o elimina i tuoi tag.",
       "loading": "Carico i tuoi tag...",
       "countOne": "{{ count }} tag personale",
@@ -495,7 +483,6 @@
         "copyFailed": "Copia non riuscita. Seleziona l’indirizzo e copialo manualmente.",
         "availability": "Pulpe non è ancora nei cataloghi. Le opzioni di connessione dipendono dal tuo account e dall’app utilizzata."
       },
-      "title": "Connessioni",
       "description": "Gli assistenti IA autorizzati ad accedere al tuo budget.",
       "subtitle": "Gli assistenti autorizzati ad accedere al tuo budget. Puoi togliere l'accesso in qualsiasi momento.",
       "loading": "Caricamento delle tue connessioni...",
@@ -762,7 +749,6 @@
       "deficitChip": "Ti mancano {{ amount }}",
       "sourceLabel": "Da dove arrivano i soldi? (facoltativo)",
       "sourcePlaceholder": "Il mio risparmio",
-      "continue": "Continua",
       "previewTitle": "Ecco cosa mettiamo in piedi",
       "monthChosen": "{{ month }} · il mese scelto",
       "incomeKind": "ENTRATA",
@@ -879,7 +865,6 @@
     "counter": "{{ count }} di {{ max }} modelli",
     "refresh": "Aggiorna",
     "addTemplate": "Aggiungi un modello",
-    "add": "Aggiungi",
     "loadingAriaLabel": "Caricamento dei modelli",
     "calculatingAriaLabel": "Calcolo dei dati finanziari in corso",
     "searchLabel": "Cerca un modello",
@@ -976,7 +961,6 @@
     "availableLabel": "Disponibile"
   },
   "currentMonth": {
-    "pageTitle": "Cruscotto",
     "refresh": "Aggiorna",
     "refreshed": "Cifre aggiornate",
     "refreshFailed": "Non sono riuscito a ricaricare tutto. Riprova tra un attimo.",
@@ -1047,8 +1031,6 @@
     "addTransactionToday": "Oggi",
     "addTransactionFromSavingsGoal": "Questa entrata arriva da un obiettivo di risparmio",
     "addTransactionFromSavingsGoalHint": "L'importo verrà prelevato dall'obiettivo che scegli.",
-    "addTransactionCancel": "Annulla",
-    "addTransactionSubmit": "Aggiungi",
     "recentTransactionsTitle": "Movimenti",
     "recentTransactionsSubtitle": "{{ total }} questo mese",
     "recentTransactionsHiddenCount": "Altri {{ count }} movimenti questo mese",
@@ -1231,7 +1213,6 @@
         "atBank": "In banca",
         "separatedLine": "Di cui {{ name }}",
         "separatedStale": "Non sono riuscito ad aggiornare i valori dei conti scelti.",
-        "separatedRetry": "Riprova",
         "forBudget": "Per il tuo budget",
         "gapMatchesOne": "{{name}} vale {{amount}}: i suoi soldi sono su questo conto?",
         "gapMatchesMany": "{{name}} vale {{amount}}: i suoi soldi sono su uno di questi conti?",
@@ -1510,7 +1491,6 @@
     }
   },
   "netWorth": {
-    "addButton": "Aggiungi",
     "loadError": "Impossibile caricare il tuo patrimonio — riprova",
     "emptyTitle": "Il tuo patrimonio comincia qui",
     "emptyMessage": "Aggiungi un conto, un libretto o un debito per vedere il tuo patrimonio netto di oggi.",
@@ -1547,7 +1527,6 @@
       "edit": "Modifica",
       "archive": "Archivia",
       "unarchive": "Ripristina",
-      "delete": "Elimina",
       "setDefault": "Usa come predefinito…",
       "unsetDefault": "Non usare più come predefinito",
       "archiveHint": "Non conta più nel tuo patrimonio. Lo ritrovi negli archiviati.",
@@ -1573,7 +1552,6 @@
       "typeName": "Nome del tipo",
       "value": "Valore attuale",
       "nameRequired": "Dagli un nome",
-      "add": "Aggiungi",
       "countedInBudget": "Conta nel mio budget del mese",
       "separatedHint": "I movimenti di questo conto restano visibili nel tuo budget, ma non cambiano né Disponibile da spendere né ciò che passa al mese successivo. Cambia solo il valore di questo conto.",
       "defaultLost": "{{name}} non sarà più il tuo conto predefinito",
@@ -1799,7 +1777,6 @@
     "leasing": "Leasing",
     "submit": "Si parte",
     "loadingSubmit": "Preparo il tuo spazio...",
-    "back": "Indietro",
     "settingsNote": "Potrai cambiare tutto nelle impostazioni",
     "validationError": "Servono il tuo nome e le tue entrate",
     "templateCreateError": "Errore durante la creazione del tuo modello di budget.",
@@ -1844,7 +1821,6 @@
     },
     "ctaMissingName": "Dicci il tuo nome",
     "ctaMissingIncome": "Aggiungi le tue entrate mensili",
-    "ctaReady": "Continua",
     "customize": {
       "sectionTitle": "Personalizza il tuo budget"
     },
@@ -2217,7 +2193,6 @@
   "maintenance": {
     "title": "Manutenzione in corso",
     "message": "Stiamo migliorando Pulpe per te — i tuoi dati sono al sicuro, nessun problema. Riprova tra qualche istante.",
-    "retry": "Riprova",
     "retryLoading": "Verifica...",
     "stillDown": "Ancora in manutenzione — riprova tra un attimo",
     "checkFailed": "Connessione difficile — riprova tra un attimo"
@@ -2555,7 +2530,6 @@
     "messagePlaceholder": "Scrivimi, leggo tutto",
     "send": "Invia",
     "sending": "Invio in corso…",
-    "cancel": "Annulla",
     "sent": "Grazie! Il tuo messaggio è arrivato. Ti rispondo via email.",
     "error": "Il tuo messaggio non è partito. Riprova.",
     "limit": "Hai già inviato 5 messaggi oggi. Riprova domani.",

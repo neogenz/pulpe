@@ -114,7 +114,7 @@ type UndoableAction =
           class="page-title truncate min-w-0 shrink pb-0"
           data-testid="page-title"
         >
-          {{ 'currentMonth.pageTitle' | transloco }}
+          {{ 'pageTitle.dashboard' | transloco }}
         </h1>
         <div class="flex gap-2 items-center shrink-0 ml-auto">
           <!-- The tour explains « Engagé » and « Pointer », words this page

@@ -441,7 +441,7 @@ interface NavigationItem {
                 data-testid="settings-link"
               >
                 <mat-icon matMenuItemIcon>settings</mat-icon>
-                <span>{{ 'navigation.settings' | transloco }}</span>
+                <span>{{ 'pageTitle.settings' | transloco }}</span>
               </a>
               @if (!isDemo()) {
                 <button
@@ -831,7 +831,7 @@ export default class MainLayout {
     () => [
       {
         route: ROUTES.DASHBOARD,
-        labelKey: 'navigation.dashboard',
+        labelKey: 'pageTitle.dashboard',
         icon: 'space_dashboard',
         tooltipKey: 'navigation.dashboardTooltip',
       },
@@ -867,7 +867,7 @@ export default class MainLayout {
         ? [
             {
               route: ROUTES.DESIGN_SYSTEM,
-              labelKey: 'navigation.designSystem',
+              labelKey: 'pageTitle.designSystem',
               icon: 'palette',
             },
           ]

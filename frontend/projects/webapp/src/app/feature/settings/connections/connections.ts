@@ -29,7 +29,7 @@ import { ConnectionSetup } from './connection-setup';
       <header class="pulpe-page-header" data-testid="page-header">
         <div class="min-w-0">
           <h1 class="page-title truncate" data-testid="page-title">
-            {{ 'settings.connections.title' | transloco }}
+            {{ 'pageTitle.settingsConnections' | transloco }}
           </h1>
           <p class="text-body-medium text-on-surface-variant mt-1">
             {{ 'settings.connections.subtitle' | transloco }}

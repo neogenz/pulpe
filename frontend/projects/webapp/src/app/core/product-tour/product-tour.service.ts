@@ -201,7 +201,7 @@ export class ProductTourService {
         })
         .replace('__driver_current__', '{{current}}')
         .replace('__driver_total__', '{{total}}'),
-      nextBtnText: this.#transloco.translate('productTour.controls.next'),
+      nextBtnText: this.#transloco.translate('common.next'),
       prevBtnText: this.#transloco.translate('productTour.controls.previous'),
       doneBtnText: this.#transloco.translate('productTour.controls.done'),
       allowClose: true,

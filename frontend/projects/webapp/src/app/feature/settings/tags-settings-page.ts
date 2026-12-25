@@ -33,7 +33,7 @@ const TAG_NAME_MAX_LENGTH = 30;
       <header class="pulpe-page-header" data-testid="page-header">
         <div class="min-w-0">
           <h1 class="page-title truncate" data-testid="page-title">
-            {{ 'settings.tags.title' | transloco }}
+            {{ 'pageTitle.settingsTags' | transloco }}
           </h1>
           <p class="text-body-medium text-on-surface-variant mt-1">
             {{ 'settings.tags.description' | transloco }}

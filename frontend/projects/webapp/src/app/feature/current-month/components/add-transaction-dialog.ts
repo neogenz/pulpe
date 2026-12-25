@@ -164,7 +164,7 @@ const SHEET_TITLE_ID = 'add-transaction-sheet-title';
         [disabled]="isPersisting()"
         data-testid="transaction-cancel-button"
       >
-        {{ 'currentMonth.addTransactionCancel' | transloco }}
+        {{ 'common.cancel' | transloco }}
       </button>
       <pulpe-loading-button
         [class]="sheet.isBottomSheet ? 'flex-2' : 'min-w-40'"
@@ -177,7 +177,7 @@ const SHEET_TITLE_ID = 'add-transaction-sheet-title';
         (click)="form().submit()"
         testId="transaction-submit-button"
       >
-        {{ 'currentMonth.addTransactionSubmit' | transloco }}
+        {{ 'common.add' | transloco }}
       </pulpe-loading-button>
     </ng-template>
   `,

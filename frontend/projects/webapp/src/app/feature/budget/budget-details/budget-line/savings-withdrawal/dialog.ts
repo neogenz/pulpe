@@ -221,7 +221,7 @@ interface SavingsWithdrawalModel {
           [disabled]="!canContinue()"
           data-testid="withdrawal-continue"
         >
-          {{ 'budget.savingsWithdrawal.continue' | transloco }}
+          {{ 'common.continue' | transloco }}
         </button>
       } @else {
         <button

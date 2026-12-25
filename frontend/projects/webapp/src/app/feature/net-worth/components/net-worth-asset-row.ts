@@ -252,7 +252,7 @@ const DAYS_PER_YEAR = 365;
       >
         <mat-icon>delete</mat-icon>
         <span class="menu-label">
-          {{ 'netWorth.menu.delete' | transloco }}
+          {{ 'common.delete' | transloco }}
           <span class="menu-hint" data-testid="asset-delete-hint">{{
             'netWorth.menu.deleteHint' | transloco
           }}</span>

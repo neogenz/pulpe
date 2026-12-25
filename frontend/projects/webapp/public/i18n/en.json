@@ -35,14 +35,9 @@
     "clearSearch": "Clear search"
   },
   "navigation": {
-    "dashboard": "Dashboard",
-    "budgets": "My budgets",
     "budgetsShort": "Budgets",
-    "templates": "Budget templates",
     "templatesShort": "Templates",
-    "savingsGoals": "Savings goals",
     "savingsGoalsShort": "Goals",
-    "settings": "Settings",
     "about": "About",
     "suggestion": "An idea? A problem?",
     "suggestionSubtitle": "Write to me, I read everything",
@@ -51,15 +46,12 @@
     "budgetsTooltip": "Plan all your months",
     "templatesTooltip": "Prepare your monthly basics",
     "savingsGoalsTooltip": "Follow your savings goals",
-    "designSystem": "Design System",
-    "netWorth": "My net worth",
     "netWorthShort": "Net worth",
     "netWorthTooltip": "Track what you have and what you owe"
   },
   "productTour": {
     "controls": {
       "progress": "Step {{current}} of {{total}}",
-      "next": "Next",
       "previous": "Previous",
       "done": "Finish",
       "close": "Close"
@@ -324,9 +316,6 @@
     "title": "About",
     "links": "Useful links",
     "newFeatures": "What's new",
-    "termsOfService": "Terms of Service",
-    "privacyPolicy": "Privacy Policy",
-    "close": "Close",
     "buildSection": "Build",
     "version": "Version",
     "commit": "Commit",
@@ -349,7 +338,6 @@
     "organizationSection": "Organisation",
     "organizationDescription": "Find the items you use to organise your finances.",
     "tags": {
-      "title": "My tags",
       "description": "Create, rename or delete your tags.",
       "loading": "Loading your tags...",
       "countOne": "{{ count }} personal tag",
@@ -495,7 +483,6 @@
         "copyFailed": "Copying failed. Select the address and copy it manually.",
         "availability": "Pulpe is not in the directories yet. Connection options depend on your account and the app you use."
       },
-      "title": "Connections",
       "description": "The AI assistants allowed to access your budget.",
       "subtitle": "The assistants allowed to access your budget. You can cut their access at any time.",
       "loading": "Loading your connections...",
@@ -762,7 +749,6 @@
       "deficitChip": "You're short {{ amount }}",
       "sourceLabel": "Where does the money come from? (optional)",
       "sourcePlaceholder": "My savings",
-      "continue": "Continue",
       "previewTitle": "Here's what we're setting up",
       "monthChosen": "{{ month }} · the month you chose",
       "incomeKind": "INCOME",
@@ -879,7 +865,6 @@
     "counter": "{{ count }} of {{ max }} templates",
     "refresh": "Refresh",
     "addTemplate": "Add a template",
-    "add": "Add",
     "loadingAriaLabel": "Loading the templates",
     "calculatingAriaLabel": "Working out the financial figures",
     "searchLabel": "Search a template",
@@ -976,7 +961,6 @@
     "availableLabel": "Available"
   },
   "currentMonth": {
-    "pageTitle": "Dashboard",
     "refresh": "Refresh",
     "refreshed": "Figures up to date",
     "refreshFailed": "Couldn't reload everything. Try again in a second.",
@@ -1047,8 +1031,6 @@
     "addTransactionToday": "Today",
     "addTransactionFromSavingsGoal": "This income comes from a savings goal",
     "addTransactionFromSavingsGoalHint": "The amount will be taken out of the goal you pick.",
-    "addTransactionCancel": "Cancel",
-    "addTransactionSubmit": "Add",
     "recentTransactionsTitle": "Activity",
     "recentTransactionsSubtitle": "{{ total }} this month",
     "recentTransactionsHiddenCount": "{{ count }} more entries this month",
@@ -1231,7 +1213,6 @@
         "atBank": "At the bank",
         "separatedLine": "Of which {{ name }}",
         "separatedStale": "I couldn't update the chosen accounts' values.",
-        "separatedRetry": "Try again",
         "forBudget": "For your budget",
         "gapMatchesOne": "{{name}} is worth {{amount}}: is its money on this account?",
         "gapMatchesMany": "{{name}} is worth {{amount}}: is its money on one of these accounts?",
@@ -1510,7 +1491,6 @@
     }
   },
   "netWorth": {
-    "addButton": "Add",
     "loadError": "Couldn't load your net worth — try again",
     "emptyTitle": "Your net worth starts here",
     "emptyMessage": "Add an account, a savings book or a debt to see today's net worth.",
@@ -1547,7 +1527,6 @@
       "edit": "Edit",
       "archive": "Archive",
       "unarchive": "Unarchive",
-      "delete": "Delete",
       "setDefault": "Use by default…",
       "unsetDefault": "Stop using as default",
       "archiveHint": "No longer counts in your net worth. You'll find it under Archived.",
@@ -1573,7 +1552,6 @@
       "typeName": "Type name",
       "value": "Current value",
       "nameRequired": "Give it a name",
-      "add": "Add",
       "countedInBudget": "Count in my monthly budget",
       "separatedHint": "This account's movements stay visible in your budget, but change neither Available to spend nor what carries over to next month. Only this account's value moves.",
       "defaultLost": "{{name}} will no longer be your default account",
@@ -1799,7 +1777,6 @@
     "leasing": "Leasing",
     "submit": "Let's go",
     "loadingSubmit": "Getting your space ready...",
-    "back": "Back",
     "settingsNote": "You can change all of it in the settings",
     "validationError": "Your first name and your income are needed",
     "templateCreateError": "Error while creating your budget template.",
@@ -1844,7 +1821,6 @@
     },
     "ctaMissingName": "Tell us your first name",
     "ctaMissingIncome": "Add your monthly income",
-    "ctaReady": "Continue",
     "customize": {
       "sectionTitle": "Personalise your budget"
     },
@@ -2217,7 +2193,6 @@
   "maintenance": {
     "title": "Maintenance under way",
     "message": "We're making Pulpe better for you — your data is safe and sound, no need to worry. Try again in a moment.",
-    "retry": "Try again",
     "retryLoading": "Checking...",
     "stillDown": "Still under maintenance — try again in a second",
     "checkFailed": "Connection is struggling — try again in a second"
@@ -2555,7 +2530,6 @@
     "messagePlaceholder": "Write to me, I read everything",
     "send": "Send",
     "sending": "Sending…",
-    "cancel": "Cancel",
     "sent": "Thanks! Your message got through. I'll reply by email.",
     "error": "Your message wasn't sent. Try again.",
     "limit": "You've already sent 5 messages today. Try again tomorrow.",

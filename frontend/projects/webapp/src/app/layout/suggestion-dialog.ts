@@ -106,7 +106,7 @@ const MAX_MESSAGE_CODE_POINTS = 2000;
           (click)="close()"
           data-testid="cancel-button"
         >
-          {{ 'suggestion.cancel' | transloco }}
+          {{ 'common.cancel' | transloco }}
         </button>
         <pulpe-loading-button
           [loading]="isSubmitting()"

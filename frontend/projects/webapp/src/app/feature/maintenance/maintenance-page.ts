@@ -36,7 +36,7 @@ import { LoadingButton } from '@ui/loading-button';
           class="mt-4"
           (click)="checkAndReload()"
         >
-          {{ 'maintenance.retry' | transloco }}
+          {{ 'common.retry' | transloco }}
         </pulpe-loading-button>
       </div>
     </div>

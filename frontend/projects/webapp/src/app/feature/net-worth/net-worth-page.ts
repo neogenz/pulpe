@@ -88,7 +88,7 @@ const ARCHIVE_UNDO_MS = 6000;
                 data-testid="net-worth-add-button"
               >
                 <mat-icon>add_circle</mat-icon>
-                {{ 'netWorth.addButton' | transloco }}
+                {{ 'common.add' | transloco }}
               </button>
             }
           </div>
@@ -105,7 +105,7 @@ const ARCHIVE_UNDO_MS = 6000;
           data-testid="net-worth-add-button"
         >
           <mat-icon aria-hidden="true">add</mat-icon>
-          {{ 'netWorth.addButton' | transloco }}
+          {{ 'common.add' | transloco }}
         </button>
       }
 

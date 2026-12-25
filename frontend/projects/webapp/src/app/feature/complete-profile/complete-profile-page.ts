@@ -796,7 +796,7 @@ const OPTIONAL_CHARGE_GROUPS: readonly OptionalChargeGroup[] = [
                     >
                       <span class="flex items-center gap-1">
                         <mat-icon class="!text-lg">arrow_back</mat-icon>
-                        {{ 'completeProfile.back' | transloco }}
+                        {{ 'common.back' | transloco }}
                       </span>
                     </button>
 
@@ -998,7 +998,7 @@ export default class CompleteProfilePage {
     if (income === null || income <= 0) {
       return 'completeProfile.ctaMissingIncome';
     }
-    return 'completeProfile.ctaReady';
+    return 'common.continue';
   });
 
   protected readonly committedPercent = computed(() => {

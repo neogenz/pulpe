@@ -117,7 +117,7 @@ export const routes: Routes = [
         path: ROUTES.DASHBOARD,
         title: PAGE_TITLES.DASHBOARD,
         canActivate: [hasBudgetGuard],
-        data: { breadcrumb: 'navigation.dashboard', icon: 'space_dashboard' },
+        data: { breadcrumb: 'pageTitle.dashboard', icon: 'space_dashboard' },
         loadChildren: () =>
           import('./feature/current-month/current-month.routes'),
       },
@@ -125,14 +125,14 @@ export const routes: Routes = [
         path: ROUTES.BUDGET,
         title: PAGE_TITLES.BUDGET,
         canActivate: [hasBudgetGuard],
-        data: { breadcrumb: 'navigation.budgets', icon: 'calendar_month' },
+        data: { breadcrumb: 'pageTitle.budget', icon: 'calendar_month' },
         loadChildren: () => import('./feature/budget/budget.routes'),
       },
       {
         path: ROUTES.BUDGET_TEMPLATES,
         title: PAGE_TITLES.BUDGET_TEMPLATES,
         canActivate: [hasBudgetGuard],
-        data: { breadcrumb: 'navigation.templates', icon: 'view_quilt' },
+        data: { breadcrumb: 'pageTitle.budgetTemplates', icon: 'view_quilt' },
         loadChildren: () =>
           import('./feature/budget-templates/budget-templates.routes'),
       },
@@ -140,7 +140,7 @@ export const routes: Routes = [
         path: ROUTES.SAVINGS_GOALS,
         title: PAGE_TITLES.SAVINGS_GOALS,
         canActivate: [hasBudgetGuard],
-        data: { breadcrumb: 'navigation.savingsGoals', icon: 'savings' },
+        data: { breadcrumb: 'pageTitle.savingsGoals', icon: 'savings' },
         loadChildren: () =>
           import('./feature/savings-goals/savings-goals.routes'),
       },
@@ -150,7 +150,7 @@ export const routes: Routes = [
         canMatch: [featureFlagGuard(FEATURE_FLAGS.NET_WORTH)],
         canActivate: [hasBudgetGuard],
         data: {
-          breadcrumb: 'navigation.netWorth',
+          breadcrumb: 'pageTitle.netWorth',
           icon: 'account_balance_wallet',
         },
         loadChildren: () => import('./feature/net-worth/net-worth.routes'),
@@ -158,7 +158,7 @@ export const routes: Routes = [
       {
         path: ROUTES.SETTINGS,
         title: PAGE_TITLES.SETTINGS,
-        data: { breadcrumb: 'navigation.settings', icon: 'settings' },
+        data: { breadcrumb: 'pageTitle.settings', icon: 'settings' },
         loadChildren: () => import('./feature/settings/settings.routes'),
       },
       ...(isDevMode()
@@ -166,7 +166,7 @@ export const routes: Routes = [
             {
               path: ROUTES.DESIGN_SYSTEM,
               title: PAGE_TITLES.DESIGN_SYSTEM,
-              data: { breadcrumb: 'navigation.designSystem', icon: 'palette' },
+              data: { breadcrumb: 'pageTitle.designSystem', icon: 'palette' },
               loadChildren: () =>
                 import('./feature/design-system/design-system.routes'),
             },

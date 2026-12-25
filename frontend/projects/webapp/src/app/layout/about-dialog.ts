@@ -84,14 +84,14 @@ const LONG_PRESS_DURATION_MS = 10_000;
               [routerLink]="['/', ROUTES.LEGAL, ROUTES.LEGAL_TERMS]"
               (click)="close()"
             >
-              {{ 'about.termsOfService' | transloco }}
+              {{ 'pageTitle.legalTerms' | transloco }}
             </a>
             <a
               class="text-body-medium text-primary py-1 hover:underline"
               [routerLink]="['/', ROUTES.LEGAL, ROUTES.LEGAL_PRIVACY]"
               (click)="close()"
             >
-              {{ 'about.privacyPolicy' | transloco }}
+              {{ 'pageTitle.legalPrivacy' | transloco }}
             </a>
           </div>
         </div>
@@ -104,7 +104,7 @@ const LONG_PRESS_DURATION_MS = 10_000;
         (click)="close()"
         data-testid="about-close-button"
       >
-        {{ 'about.close' | transloco }}
+        {{ 'common.close' | transloco }}
       </button>
     </mat-dialog-actions>
   `,

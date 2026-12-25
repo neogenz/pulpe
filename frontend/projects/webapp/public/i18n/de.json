@@ -35,14 +35,9 @@
     "clearSearch": "Suche löschen"
   },
   "navigation": {
-    "dashboard": "Übersicht",
-    "budgets": "Meine Budgets",
     "budgetsShort": "Budgets",
-    "templates": "Budgetvorlagen",
     "templatesShort": "Vorlagen",
-    "savingsGoals": "Sparziele",
     "savingsGoalsShort": "Ziele",
-    "settings": "Einstellungen",
     "about": "Über",
     "suggestion": "Eine Idee? Ein Problem?",
     "suggestionSubtitle": "Schreib mir, ich lese alles",
@@ -51,15 +46,12 @@
     "budgetsTooltip": "Plan all deine Monate",
     "templatesTooltip": "Bereite deine monatliche Basis vor",
     "savingsGoalsTooltip": "Verfolg deine Sparziele",
-    "designSystem": "Design System",
-    "netWorth": "Mein Vermögen",
     "netWorthShort": "Vermögen",
     "netWorthTooltip": "Behalte im Blick, was du hast und was du schuldest"
   },
   "productTour": {
     "controls": {
       "progress": "Schritt {{current}} von {{total}}",
-      "next": "Weiter",
       "previous": "Zurück",
       "done": "Fertig",
       "close": "Schliessen"
@@ -324,9 +316,6 @@
     "title": "Über",
     "links": "Nützliche Links",
     "newFeatures": "Neues",
-    "termsOfService": "Allgemeine Nutzungsbedingungen",
-    "privacyPolicy": "Datenschutzerklärung",
-    "close": "Schliessen",
     "buildSection": "Build",
     "version": "Version",
     "commit": "Commit",
@@ -349,7 +338,6 @@
     "organizationSection": "Ordnung",
     "organizationDescription": "Hier findest du, womit du deine Finanzen ordnest.",
     "tags": {
-      "title": "Meine Tags",
       "description": "Leg deine Tags an, benenn sie um oder lösch sie.",
       "loading": "Deine Tags werden geladen...",
       "countOne": "{{ count }} persönlicher Tag",
@@ -495,7 +483,6 @@
         "copyFailed": "Kopieren fehlgeschlagen. Wähle die Adresse aus und kopiere sie manuell.",
         "availability": "Pulpe ist noch nicht in den Verzeichnissen. Die Verbindungsmöglichkeiten hängen von deinem Konto und der verwendeten App ab."
       },
-      "title": "Verbindungen",
       "description": "Die KI-Assistenten, die auf dein Budget zugreifen dürfen.",
       "subtitle": "Die Assistenten, die auf dein Budget zugreifen dürfen. Du kannst den Zugriff jederzeit beenden.",
       "loading": "Deine Verbindungen werden geladen...",
@@ -762,7 +749,6 @@
       "deficitChip": "Dir fehlen {{ amount }}",
       "sourceLabel": "Woher kommt das Geld? (optional)",
       "sourcePlaceholder": "Mein Sparen",
-      "continue": "Weiter",
       "previewTitle": "Das richten wir jetzt ein",
       "monthChosen": "{{ month }} · der gewählte Monat",
       "incomeKind": "EINNAHME",
@@ -879,7 +865,6 @@
     "counter": "{{ count }} von {{ max }} Vorlagen",
     "refresh": "Aktualisieren",
     "addTemplate": "Vorlage hinzufügen",
-    "add": "Hinzufügen",
     "loadingAriaLabel": "Vorlagen werden geladen",
     "calculatingAriaLabel": "Finanzzahlen werden berechnet",
     "searchLabel": "Vorlage suchen",
@@ -976,7 +961,6 @@
     "availableLabel": "Verfügbar"
   },
   "currentMonth": {
-    "pageTitle": "Übersicht",
     "refresh": "Aktualisieren",
     "refreshed": "Zahlen sind aktuell",
     "refreshFailed": "Es liess sich nicht alles neu laden. Versuch es gleich nochmal.",
@@ -1047,8 +1031,6 @@
     "addTransactionToday": "Heute",
     "addTransactionFromSavingsGoal": "Diese Einnahme kommt aus einem Sparziel",
     "addTransactionFromSavingsGoalHint": "Der Betrag wird dem gewählten Sparziel entnommen.",
-    "addTransactionCancel": "Abbrechen",
-    "addTransactionSubmit": "Hinzufügen",
     "recentTransactionsTitle": "Bewegungen",
     "recentTransactionsSubtitle": "{{ total }} diesen Monat",
     "recentTransactionsHiddenCount": "{{ count }} weitere Bewegungen diesen Monat",
@@ -1231,7 +1213,6 @@
         "atBank": "Bei der Bank",
         "separatedLine": "Davon {{ name }}",
         "separatedStale": "Ich konnte die Werte der gewählten Konten nicht aktualisieren.",
-        "separatedRetry": "Nochmal versuchen",
         "forBudget": "Für dein Budget",
         "gapMatchesOne": "{{name}} ist {{amount}} wert: liegt sein Geld auf diesem Konto?",
         "gapMatchesMany": "{{name}} ist {{amount}} wert: liegt sein Geld auf einem dieser Konten?",
@@ -1510,7 +1491,6 @@
     }
   },
   "netWorth": {
-    "addButton": "Hinzufügen",
     "loadError": "Dein Vermögen konnte nicht geladen werden — versuche es nochmal",
     "emptyTitle": "Dein Vermögen beginnt hier",
     "emptyMessage": "Füge ein Konto, ein Sparbuch oder eine Schuld hinzu, um dein heutiges Nettovermögen zu sehen.",
@@ -1547,7 +1527,6 @@
       "edit": "Bearbeiten",
       "archive": "Archivieren",
       "unarchive": "Wiederherstellen",
-      "delete": "Löschen",
       "setDefault": "Als Standard verwenden…",
       "unsetDefault": "Nicht mehr als Standard verwenden",
       "archiveHint": "Zählt nicht mehr zu deinem Vermögen. Du findest es im Archiv.",
@@ -1573,7 +1552,6 @@
       "typeName": "Name des Typs",
       "value": "Aktueller Wert",
       "nameRequired": "Gib einen Namen ein",
-      "add": "Hinzufügen",
       "countedInBudget": "In mein Monatsbudget einrechnen",
       "separatedHint": "Die Bewegungen dieses Kontos bleiben in deinem Budget sichtbar, ändern aber weder „Verfügbar zum Ausgeben“ noch das, was in den nächsten Monat übergeht. Nur der Wert dieses Kontos ändert sich.",
       "defaultLost": "{{name}} ist nicht mehr dein Standardkonto",
@@ -1799,7 +1777,6 @@
     "leasing": "Leasing",
     "submit": "Los geht's",
     "loadingSubmit": "Dein Bereich wird vorbereitet...",
-    "back": "Zurück",
     "settingsNote": "Du kannst alles in den Einstellungen ändern",
     "validationError": "Dein Vorname und deine Einnahmen werden gebraucht",
     "templateCreateError": "Fehler beim Erstellen deiner Budgetvorlage.",
@@ -1844,7 +1821,6 @@
     },
     "ctaMissingName": "Sag uns deinen Vornamen",
     "ctaMissingIncome": "Trag deine monatlichen Einnahmen ein",
-    "ctaReady": "Weiter",
     "customize": {
       "sectionTitle": "Dein Budget anpassen"
     },
@@ -2217,7 +2193,6 @@
   "maintenance": {
     "title": "Wartung läuft",
     "message": "Wir machen Pulpe für dich besser — deine Daten liegen sicher, keine Sorge. Versuch es gleich nochmal.",
-    "retry": "Nochmal versuchen",
     "retryLoading": "Wird geprüft...",
     "stillDown": "Immer noch in Wartung — versuch es gleich nochmal",
     "checkFailed": "Verbindung schwierig — versuch es gleich nochmal"
@@ -2555,7 +2530,6 @@
     "messagePlaceholder": "Schreib mir, ich lese alles",
     "send": "Senden",
     "sending": "Wird gesendet…",
-    "cancel": "Abbrechen",
     "sent": "Danke! Deine Nachricht ist angekommen. Ich antworte dir per E-Mail.",
     "error": "Deine Nachricht wurde nicht gesendet. Versuch es noch einmal.",
     "limit": "Du hast heute schon 5 Nachrichten gesendet. Versuch es morgen wieder.",

@@ -414,7 +414,7 @@ export interface AssetFormDialogData {
         (click)="submit()"
         data-testid="asset-submit-button"
       >
-        {{ (isEdit() ? 'common.save' : 'netWorth.form.add') | transloco }}
+        {{ (isEdit() ? 'common.save' : 'common.add') | transloco }}
       </button>
     </mat-dialog-actions>
   `,
