@@ -6,8 +6,6 @@ import type { Buffer } from 'node:buffer';
  * change, key wrap/unwrap, etc.), see ADR-0008.
  */
 export interface EncryptionPort {
-  /** Validate the client key against an existing key-check canary. Never bootstraps it. */
-  verifyExistingKeyCheck(userId: string, clientKey: Buffer): Promise<boolean>;
   /** Require a current key-check proof, once per HTTP request and on every non-HTTP call. */
   ensureUserDEK(userId: string, clientKey: Buffer): Promise<Buffer>;
   /** Initialize or validate the disposable demo vault with its server-owned fixed key. */

@@ -349,4 +349,31 @@ describe('Encryption E2E (local Supabase)', () => {
 
     expect(error?.code).toBe('42501');
   });
+
+  it('schedules an account deletion only with the right key, and keeps the sign-in providers', async () => {
+    if (!hasSupabase) return;
+    const deleteAccount = (clientKey: string) =>
+      request(app.getHttpServer())
+        .delete('/api/v1/users/account')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .set('X-Client-Key', clientKey);
+    const appMetadata = async () =>
+      (await adminClient.auth.admin.getUserById(testUserId)).data.user!
+        .app_metadata;
+    const before = await appMetadata();
+    expect(before).toMatchObject({ provider: 'email', providers: ['email'] });
+
+    const refused = await deleteAccount(OLD_CLIENT_KEY_HEX).expect(400);
+
+    expect(refused.body.code).toBe('ERR_ENCRYPTION_KEY_CHECK_FAILED');
+    expect(await appMetadata()).toEqual(before);
+
+    // The key left by the last change-pin above.
+    const { body } = await deleteAccount('dd'.repeat(32)).expect(200);
+
+    expect(await appMetadata()).toEqual({
+      ...before,
+      scheduledDeletionAt: body.scheduledDeletionAt,
+    });
+  });
 });

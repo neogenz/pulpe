@@ -46,13 +46,3 @@ export interface UpdateUserSettingsInput {
   /** `null` removes the default account; an archived or foreign asset is refused. */
   defaultAccountId?: string | null;
 }
-
-/**
- * Outcome of scheduling an account deletion. `alreadyScheduled` is true when
- * the user already had a `scheduledDeletionAt` value at request time
- * (idempotent path — no DB write occurred).
- */
-export interface ScheduledAccountDeletion {
-  scheduledDeletionAt: string;
-  alreadyScheduled: boolean;
-}

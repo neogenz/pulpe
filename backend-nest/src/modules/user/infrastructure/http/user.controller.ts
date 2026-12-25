@@ -131,8 +131,8 @@ export class UserController {
   @ApiOperation({
     summary: 'Request account deletion',
     description:
-      'Schedules the user account for deletion after a 3-day grace period. User is immediately signed out. ' +
-      'Idempotent: returns existing scheduledDeletionAt if already scheduled.',
+      'Schedules the user account for deletion after a 3-day grace period. User is immediately signed out, ' +
+      'then refused as blocked.',
   })
   @ApiResponse({
     status: 200,
@@ -142,13 +142,11 @@ export class UserController {
   async deleteAccount(
     @User() user: AuthenticatedUser,
   ): Promise<DeleteAccountResponseDto> {
-    const result = await this.scheduleAccountDeletionUseCase.execute(user);
     return {
       success: true as const,
-      message: result.alreadyScheduled
-        ? 'Ton compte est déjà programmé pour suppression'
-        : 'Ton compte sera supprimé dans 3 jours',
-      scheduledDeletionAt: result.scheduledDeletionAt,
+      message: 'Ton compte sera supprimé dans 3 jours',
+      scheduledDeletionAt:
+        await this.scheduleAccountDeletionUseCase.execute(user),
     };
   }
 }

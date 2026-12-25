@@ -668,96 +668,20 @@ describe('SupabaseUserRepository', () => {
   });
 
   describe('scheduleDeletion', () => {
-    it('returns existing scheduledDeletionAt without writing when already scheduled', async () => {
-      const existing = '2026-05-08T10:00:00.000Z';
-      const authClient = buildAuthenticatedClient(
-        {},
-        {},
-        {
-          scheduledDeletionAt: existing,
-        },
-      );
-      Object.defineProperty(authenticatedProvider, 'client', {
-        get: () => authClient,
-      });
+    it('writes only the deletion date, on the server-owned metadata', async () => {
       const serviceRole = buildServiceRoleClient();
       (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
         () => serviceRole,
       );
 
-      const result = await repo.scheduleDeletion('user-1');
+      const scheduledDeletionAt = await repo.scheduleDeletion('user-1');
 
-      expect(result).toEqual({
-        scheduledDeletionAt: existing,
-        alreadyScheduled: true,
-      });
-      expect(serviceRole.updateUserById).not.toHaveBeenCalled();
-    });
-
-    it('writes scheduledDeletionAt and returns alreadyScheduled=false otherwise', async () => {
-      const authClient = buildAuthenticatedClient(
-        {},
-        {},
-        {
-          provider: 'email',
-        },
+      expect(new Date(scheduledDeletionAt).toISOString()).toBe(
+        scheduledDeletionAt,
       );
-      Object.defineProperty(authenticatedProvider, 'client', {
-        get: () => authClient,
-      });
-      const serviceRole = buildServiceRoleClient();
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => serviceRole,
-      );
-
-      const result = await repo.scheduleDeletion('user-1');
-
-      expect(result.alreadyScheduled).toBe(false);
-      expect(typeof result.scheduledDeletionAt).toBe('string');
-      expect(serviceRole.updateUserById).toHaveBeenCalledTimes(1);
-      const sentMetadata =
-        serviceRole.updateUserById.mock.calls[0]?.[1]?.app_metadata;
-      expect(sentMetadata?.provider).toBe('email');
-      expect(sentMetadata?.scheduledDeletionAt).toBe(
-        result.scheduledDeletionAt,
-      );
-    });
-
-    it('ignores a client-owned scheduledDeletionAt value', async () => {
-      const authClient = buildAuthenticatedClient({
-        scheduledDeletionAt: '2020-01-01T00:00:00.000Z',
-      });
-      Object.defineProperty(authenticatedProvider, 'client', {
-        get: () => authClient,
-      });
-      const serviceRole = buildServiceRoleClient();
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => serviceRole,
-      );
-
-      const result = await repo.scheduleDeletion('user-1');
-
-      expect(result.alreadyScheduled).toBe(false);
-      expect(serviceRole.updateUserById).toHaveBeenCalledTimes(1);
-    });
-
-    it('replaces invalid app_metadata with the server-owned deletion claim', async () => {
-      const authClient = buildAuthenticatedClient({}, {}, 'invalid');
-      Object.defineProperty(authenticatedProvider, 'client', {
-        get: () => authClient,
-      });
-      const serviceRole = buildServiceRoleClient();
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => serviceRole,
-      );
-
-      const result = await repo.scheduleDeletion('user-1');
-      const sentMetadata =
-        serviceRole.updateUserById.mock.calls[0]?.[1]?.app_metadata;
-
-      expect(sentMetadata).toEqual({
-        scheduledDeletionAt: result.scheduledDeletionAt,
-      });
+      expect(serviceRole.updateUserById.mock.calls).toEqual([
+        ['user-1', { app_metadata: { scheduledDeletionAt } }],
+      ] as never);
     });
   });
 

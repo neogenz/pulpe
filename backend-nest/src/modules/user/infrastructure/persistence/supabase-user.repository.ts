@@ -32,7 +32,6 @@ interface SupabaseUserMetadata {
 interface SupabaseUserShape {
   id: string;
   email?: string;
-  app_metadata?: unknown;
   user_metadata?: SupabaseUserMetadata;
 }
 
@@ -243,26 +242,12 @@ export class SupabaseUserRepository {
     return (data.user as SupabaseUserShape).user_metadata;
   }
 
-  /**
-   * Schedule deletion via the service-role admin API. Idempotent: if the user
-   * already has `scheduledDeletionAt`, returns it without writing. The returned
-   * flag tells whether a write occurred.
-   */
-  async scheduleDeletion(
-    userId: string,
-  ): Promise<{ scheduledDeletionAt: string; alreadyScheduled: boolean }> {
-    const currentMetadata = this.#normalizeAppMetadata(
-      (await this.#fetchCurrentUser()).app_metadata,
-    );
-    const existing = currentMetadata.scheduledDeletionAt;
-    if (typeof existing === 'string' && existing.length > 0) {
-      return { scheduledDeletionAt: existing, alreadyScheduled: true };
-    }
-
+  /** Supabase Auth merges `app_metadata`: the sign-in providers stay. */
+  async scheduleDeletion(userId: string): Promise<string> {
     const serviceClient = this.supabaseService.getServiceRoleClient();
     const scheduledDeletionAt = new Date().toISOString();
     const { error } = await serviceClient.auth.admin.updateUserById(userId, {
-      app_metadata: { ...currentMetadata, scheduledDeletionAt },
+      app_metadata: { scheduledDeletionAt },
     });
 
     if (error) {
@@ -272,7 +257,7 @@ export class SupabaseUserRepository {
       });
     }
 
-    return { scheduledDeletionAt, alreadyScheduled: false };
+    return scheduledDeletionAt;
   }
 
   /**
@@ -339,12 +324,6 @@ export class SupabaseUserRepository {
     }
 
     return this.#parseLocale(data.locale);
-  }
-
-  #normalizeAppMetadata(value: unknown): Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : {};
   }
 
   #toUserProfile(user: SupabaseUserShape): UserProfile {
