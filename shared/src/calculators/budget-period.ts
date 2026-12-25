@@ -119,13 +119,7 @@ export function parseIsoDateLocal(isoDate: string): Date {
  * @returns -1 si a < b, 0 si a === b, 1 si a > b
  */
 export function compareBudgetPeriods(a: BudgetPeriod, b: BudgetPeriod): number {
-  if (a.year !== b.year) {
-    return a.year < b.year ? -1 : 1;
-  }
-  if (a.month !== b.month) {
-    return a.month < b.month ? -1 : 1;
-  }
-  return 0;
+  return Math.sign(periodIndex(a) - periodIndex(b));
 }
 
 /**

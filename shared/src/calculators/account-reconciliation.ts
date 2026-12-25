@@ -205,9 +205,12 @@ type FormulaTransaction = NonNullable<
 
 const MAX_POINTING_CANDIDATES = 3;
 
-interface PointingTarget {
-  readonly kind: 'transaction' | 'budgetLine';
+export type PointingSource = 'transaction' | 'budgetLine';
+
+export interface RankedPointingCandidate {
+  readonly source: PointingSource;
   readonly id: string;
+  readonly remainingGap: number;
 }
 
 /**
@@ -220,54 +223,23 @@ function effectAfterPointing(
   budgetLines: readonly FormulaLines[number][],
   transactions: readonly (FormulaTransaction & { readonly id: string })[],
   balanceBefore: number,
-  target: PointingTarget,
+  target: Pick<RankedPointingCandidate, 'source' | 'id'>,
 ): number {
   const checkedAt = new Date(0).toISOString();
   const after = BudgetFormulas.calculateRealizedBalance(
     budgetLines.map((line) =>
-      target.kind === 'budgetLine' && line.id === target.id
+      target.source === 'budgetLine' && line.id === target.id
         ? { ...line, checkedAt }
         : line,
     ),
     transactions.map((t) =>
-      target.kind === 'transaction' && t.id === target.id
+      target.source === 'transaction' && t.id === target.id
         ? { ...t, checkedAt }
         : t,
     ),
   );
   // Each balance is rounded to the cent first, then subtracted: the Swift twin does the same.
   return moneyDifference(after, balanceBefore);
-}
-
-interface Effect {
-  readonly effect: number;
-}
-
-/**
- * Keeps the items that leave the gap nearer zero, even past it: 4 600.00 for a
- * 4 570.48 gap leaves 29.52. Closest to settling first (stable
- * on ties), at most three.
- */
-function rankByRemainingGap<T extends Effect>(
-  gap: number,
-  entries: readonly T[],
-): (T & { readonly remainingGap: number })[] {
-  return entries
-    .map((entry) => ({
-      ...entry,
-      remainingGap: moneyDifference(gap, entry.effect),
-    }))
-    .filter(({ remainingGap }) => Math.abs(remainingGap) < Math.abs(gap))
-    .sort((a, b) => Math.abs(a.remainingGap) - Math.abs(b.remainingGap))
-    .slice(0, MAX_POINTING_CANDIDATES);
-}
-
-export type PointingSource = 'transaction' | 'budgetLine';
-
-export interface RankedPointingCandidate {
-  readonly source: PointingSource;
-  readonly id: string;
-  readonly remainingGap: number;
 }
 
 export interface SeparatedCandidates {
@@ -293,11 +265,11 @@ type CandidateTransaction = FormulaTransaction & {
 /**
  * The items not pointed yet that most likely explain the gap: each one,
  * pointed alone, brings the pointed balance nearer the accounts total. An
- * adjustment written instead would count them twice once they are pointed. Two sources of the month only: unchecked budget lines, then
- * unchecked movements; closest to settling first (ties keep that source
- * order), at most three. The budget side offers only the month; a chosen
- * separated account's earlier unchecked movements may be passed in
- * `separated` (PUL-388).
+ * adjustment written instead would count them twice once they are pointed.
+ * Two sources of the month only: unchecked budget lines, then unchecked
+ * movements; closest to settling first (ties keep that source order), at most
+ * three. The budget side offers only the month; a chosen separated account's
+ * earlier unchecked movements may be passed in `separated` (PUL-388).
  *
  * With `separated` (PUL-391), Pulpe's side also holds the chosen accounts'
  * values: an item's effect adds what pointing it moves on them, and their own
@@ -327,7 +299,7 @@ export function rankedPointingCandidates(
         id: line.id,
         effect: withValueMove(
           effectAfterPointing(budgetLines, transactions, balanceBefore, {
-            kind: 'budgetLine',
+            source: 'budgetLine',
             id: line.id,
           }),
           chosen?.lineMove(line) ?? 0,
@@ -340,7 +312,7 @@ export function rankedPointingCandidates(
         id: transaction.id,
         effect: withValueMove(
           effectAfterPointing(budgetLines, transactions, balanceBefore, {
-            kind: 'transaction',
+            source: 'transaction',
             id: transaction.id,
           }),
           chosen?.transactionMove(transaction) ?? 0,
@@ -359,9 +331,16 @@ export function rankedPointingCandidates(
       effect: toUnits(chosen?.transactionMove(transaction) ?? 0),
     })),
   ];
-  return rankByRemainingGap(gap, entries).map(
-    ({ source, id, remainingGap }) => ({ source, id, remainingGap }),
-  );
+  // An item may take the gap past zero: 4 600.00 for a 4 570.48 gap leaves 29.52.
+  return entries
+    .map(({ source, id, effect }) => ({
+      source,
+      id,
+      remainingGap: moneyDifference(gap, effect),
+    }))
+    .filter(({ remainingGap }) => Math.abs(remainingGap) < Math.abs(gap))
+    .sort((a, b) => Math.abs(a.remainingGap) - Math.abs(b.remainingGap))
+    .slice(0, MAX_POINTING_CANDIDATES);
 }
 
 function selectChosenMovements(

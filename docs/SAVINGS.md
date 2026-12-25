@@ -126,7 +126,6 @@ linkedSavingLines =
   budget_line
   WHERE kind = 'saving'
     AND savingsGoalId = goal.id
-    AND isRollover ≠ true        // exclut les lignes de report
   (tous budgets, tous mois)
 ```
 
@@ -177,7 +176,7 @@ projected = confirmed + Σ remaining(period)
 //   = null sans cible ou sans échéance ; = confirmed si monthsRemaining ≤ 0
 
 // 7. Statut de rythme (tolérance ±5 %, projected vs targetAmount)
-paceStatus = behind | on_track | ahead          // via paceStatus(projected, targetAmount, PACE_TOLERANCE_PERCENT)
+paceStatus = behind | on_track | ahead          // via calculatePaceStatus(projected, targetAmount)
 //   PAUSED          → pas de status (null)
 //   échéance dépassée → état dédié (cf. §6), PAS « behind » générique
 ```

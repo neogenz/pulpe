@@ -16,8 +16,7 @@
 
 import { getBudgetPeriodDates } from './budget-period.js';
 import { BudgetFormulas, isOutflowKind } from './budget-formulas.js';
-import type { TransactionKind } from '../../schemas.js';
-import type { DriftHistory } from '../../schemas.js';
+import type { DriftHistory, TransactionKind } from '../../schemas.js';
 
 const MILLISECONDS_PER_DAY = 86_400_000;
 
@@ -142,33 +141,21 @@ export function calculateBalanceTrajectory({
     totalDays,
   );
 
-  const landing = landingSeries({
+  const series = {
     budgetLines,
     transactions,
     rollover: budget.rollover ?? 0,
     periodStart,
     today,
-  });
-
-  const opening = landing[0];
-  if (opening === undefined) return null;
-
-  const real = realSeries({
-    budgetLines,
-    transactions,
-    rollover: budget.rollover ?? 0,
-    periodStart,
-    today,
-  });
-  const realOpening = real[0];
-  if (realOpening === undefined) return null;
-
-  const plannedBalance = opening.balance;
-  const estimatedBalance = landing[landing.length - 1]?.balance ?? 0;
+  };
+  const landing = landingSeries(series);
+  const real = realSeries(series);
+  const plannedBalance = landing[0].balance;
+  const estimatedBalance = landing[landing.length - 1].balance;
 
   return {
     landing,
-    plannedAvailable: realOpening.balance,
+    plannedAvailable: real[0].balance,
     real,
     // Une lecture à l'index `d` couvre les jours qui la précèdent, donc la
     // première qui diffère a été déplacée par l'activité du jour où elle s'est
@@ -251,7 +238,7 @@ function round2(value: number): number {
     : -Math.round(-value * 100) / 100;
 }
 
-interface RealSeriesInput {
+interface SeriesInput {
   budgetLines: TrajectoryBudgetLine[];
   transactions: TrajectoryTransaction[];
   rollover: number;
@@ -271,7 +258,7 @@ function realSeries({
   rollover,
   periodStart,
   today,
-}: RealSeriesInput): BalanceTrajectoryPoint[] {
+}: SeriesInput): BalanceTrajectoryPoint[] {
   const plannedAvailable = BudgetFormulas.calculateAllMetrics(
     budgetLines,
     [],
@@ -314,14 +301,6 @@ function realSeries({
   return points;
 }
 
-interface LandingSeriesInput {
-  budgetLines: TrajectoryBudgetLine[];
-  transactions: TrajectoryTransaction[];
-  rollover: number;
-  periodStart: Date;
-  today: number;
-}
-
 /**
  * Une lecture par jour écoulé, chacune posant la même question à une quantité
  * de connaissance différente : au vu de ce qui est enregistré ce matin, où la
@@ -333,7 +312,7 @@ function landingSeries({
   rollover,
   periodStart,
   today,
-}: LandingSeriesInput): BalanceTrajectoryPoint[] {
+}: SeriesInput): BalanceTrajectoryPoint[] {
   const points: BalanceTrajectoryPoint[] = [];
 
   for (let day = 0; day <= today; day += 1) {
