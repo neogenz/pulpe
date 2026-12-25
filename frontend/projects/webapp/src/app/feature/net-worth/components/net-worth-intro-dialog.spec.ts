@@ -159,7 +159,11 @@ describe('NetWorthIntroDialog', () => {
   it('should close with "close" from a filled net worth and send one completed event', async () => {
     await setup({ source: 'auto', isEmpty: false });
 
-    await tapPrimary(3);
+    await tapPrimary(2);
+    expect(byTestId('net-worth-intro-primary')?.textContent?.trim()).toBe(
+      'Compris',
+    );
+    await tapPrimary();
 
     expect(close).toHaveBeenCalledWith('close');
     expect(endEvents()).toEqual([
@@ -173,7 +177,11 @@ describe('NetWorthIntroDialog', () => {
   it('should close with "add" from an empty net worth', async () => {
     await setup({ source: 'auto', isEmpty: true });
 
-    await tapPrimary(3);
+    await tapPrimary(2);
+    expect(byTestId('net-worth-intro-primary')?.textContent?.trim()).toBe(
+      'Ajouter mon premier compte',
+    );
+    await tapPrimary();
 
     expect(close).toHaveBeenCalledWith('add');
     expect(endEvents()).toEqual([
