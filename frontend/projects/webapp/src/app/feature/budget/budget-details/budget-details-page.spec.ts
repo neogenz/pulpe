@@ -5,6 +5,7 @@ import {
   input,
   output,
   signal,
+  LOCALE_ID,
   provideZonelessChangeDetection,
   type Type,
 } from '@angular/core';
@@ -220,6 +221,7 @@ describe('BudgetDetailsPage — delete a future month (PUL-361)', () => {
     await TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
+        { provide: LOCALE_ID, useValue: 'fr-CH' },
         ...provideTranslocoForTest(),
         {
           provide: PostHogService,

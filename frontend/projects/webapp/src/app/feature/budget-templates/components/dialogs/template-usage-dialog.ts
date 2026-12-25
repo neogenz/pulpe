@@ -11,7 +11,7 @@ import { MatCardModule } from '@angular/material/card';
 import { Router } from '@angular/router';
 import { A11yModule } from '@angular/cdk/a11y';
 import { TranslocoService, TranslocoPipe } from '@jsverse/transloco';
-import type { TemplateUsageResponse } from 'pulpe-shared';
+import { formatMonth, type TemplateUsageResponse } from 'pulpe-shared';
 
 type BudgetUsage = TemplateUsageResponse['data']['budgets'][number];
 
@@ -152,9 +152,10 @@ export class TemplateUsageDialog {
   }
 
   getMonthName(month: number): string {
-    const date = new Date(2000, month - 1, 1);
-    return new Intl.DateTimeFormat(this.#transloco.getActiveLang(), {
-      month: 'long',
-    }).format(date);
+    return formatMonth(
+      { month, year: 2000 },
+      this.#transloco.getActiveLang(),
+      'long',
+    );
   }
 }

@@ -3,11 +3,12 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-import { AuthSessionService, AuthStore, PASSWORD_MIN_LENGTH } from '@core/auth';
+import { AuthSessionService, AuthStore } from '@core/auth';
 import { Logger } from '@core/logging/logger';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 
 import ResetPassword from './reset-password';
+import { PASSWORD_MIN_LENGTH } from 'pulpe-shared';
 
 describe('ResetPassword', () => {
   let fixture: ComponentFixture<ResetPassword>;

@@ -1,55 +1,20 @@
-/**
- * Content of the « Mon patrimoine » explainer, kept apart from the sheet so
- * every figure is tested without rendering. iOS and the web tell the same
- * story with the same numbers.
- */
-export const INTRO_STEPS = ["overview", "netWorth", "update"] as const;
-export type IntroStep = (typeof INTRO_STEPS)[number];
+import { INTRO_SAMPLE as SAMPLE, INTRO_STEPS, introTotals } from "pulpe-shared";
 
-export type IntroSource = "auto" | "help";
+export { INTRO_STEPS, introTotals };
+export type { GuideSource as IntroSource } from "pulpe-shared";
+export type IntroStep = (typeof INTRO_STEPS)[number];
 export type IntroAction = "next" | "done" | "add";
 
+const [checking, savings, car] = SAMPLE.assets;
+
 export const INTRO_SAMPLE = {
+  ...SAMPLE,
   assets: [
-    {
-      labelKey: "netWorth.intro.sample.checking",
-      icon: "bank-outline",
-      value: 4000,
-    },
-    {
-      labelKey: "netWorth.intro.sample.savingsAccount",
-      icon: "piggy-bank-outline",
-      value: 1000,
-    },
-    { labelKey: "netWorth.intro.sample.car", icon: "car-outline", value: 5000 },
+    { ...checking, icon: "bank-outline" },
+    { ...savings, icon: "piggy-bank-outline" },
+    { ...car, icon: "car-outline" },
   ],
-  debt: 3000,
-  /** The budget's savings line, pointed on the last step: the money leaves the checking account for the savings account. */
-  savingsLine: 1000,
 } as const;
-
-export interface IntroTotals {
-  gross: number;
-  net: number;
-  checking: number;
-  checkingAfter: number;
-  savings: number;
-  savingsAfter: number;
-}
-
-/** Derived from the sample lines, so the scene can never contradict itself. */
-export function introTotals(sample: typeof INTRO_SAMPLE): IntroTotals {
-  const gross = sample.assets.reduce((sum, line) => sum + line.value, 0);
-  const [{ value: checking }, { value: savings }] = sample.assets;
-  return {
-    gross,
-    net: gross - sample.debt,
-    checking,
-    checkingAfter: checking - sample.savingsLine,
-    savings,
-    savingsAfter: savings + sample.savingsLine,
-  };
-}
 
 /** The beat the last element of each step enters on, so « Rejouer » waits for the end of its own scene. */
 export const INTRO_LAST_BEATS = [6, 8, 11] as const;

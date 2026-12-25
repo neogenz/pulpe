@@ -24,10 +24,10 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { Router, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { ANALYTICS_EVENTS } from 'pulpe-shared';
+import { ANALYTICS_EVENTS, PASSWORD_MIN_LENGTH } from 'pulpe-shared';
 import * as z from 'zod';
 
-import { AuthCredentialsService, PASSWORD_MIN_LENGTH } from '@core/auth';
+import { AuthCredentialsService } from '@core/auth';
 import { PostHogService } from '@core/analytics/posthog';
 import { Logger } from '@core/logging/logger';
 import { ROUTES } from '@core/routing/routes-constants';

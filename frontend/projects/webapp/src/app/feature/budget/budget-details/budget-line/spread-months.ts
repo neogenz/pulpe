@@ -1,15 +1,14 @@
-import { computed, inject, signal } from '@angular/core';
+import { computed, inject, LOCALE_ID, signal } from '@angular/core';
 import { dateFnsLocaleFor } from '@core/locale';
 import { UserSettingsStore } from '@core/user-settings';
 import { formatDate } from 'date-fns';
-import type { BudgetPeriod } from 'pulpe-shared';
+import { addMonths, type BudgetPeriod, formatMonth } from 'pulpe-shared';
 import {
   defaultSpreadEnd,
   enumerateMonths,
   MAX_SPREAD_MONTHS,
   monthKey,
   monthSpan,
-  offsetMonth,
   parseMonthKey,
 } from './spread.utils';
 
@@ -19,6 +18,7 @@ import {
  * from a range where every month was removed.
  */
 export function injectSpreadMonths(firstMonth: BudgetPeriod) {
+  const locale = inject(LOCALE_ID);
   const settings = inject(UserSettingsStore);
   const dateFnsLocale = computed(() =>
     dateFnsLocaleFor(settings.locale(), settings.currency()),
@@ -28,13 +28,7 @@ export function injectSpreadMonths(firstMonth: BudgetPeriod) {
   const removedKeys = signal<ReadonlySet<string>>(new Set());
   const range = computed(() => enumerateMonths(start(), end()));
 
-  const format = ({ year, month }: BudgetPeriod, pattern: string) =>
-    formatDate(new Date(year, month - 1, 1), pattern, {
-      locale: dateFnsLocale(),
-    });
-
   return {
-    format,
     startKey: computed(() => monthKey(start())),
     endKey: computed(() => monthKey(end())),
     setStart: (key: string) => start.set(parseMonthKey(key)),
@@ -44,16 +38,18 @@ export function injectSpreadMonths(firstMonth: BudgetPeriod) {
     options: computed(() =>
       enumerateMonths(
         firstMonth,
-        offsetMonth(firstMonth, MAX_SPREAD_MONTHS - 1),
+        addMonths(firstMonth, MAX_SPREAD_MONTHS - 1),
       ).map((month) => ({
         key: monthKey(month),
-        label: format(month, 'MMMM yyyy'),
+        label: formatMonth(month, locale),
       })),
     ),
     chips: computed(() =>
       range().map((month) => ({
         key: monthKey(month),
-        label: format(month, 'MMM yy'),
+        label: formatDate(new Date(month.year, month.month - 1, 1), 'MMM yy', {
+          locale: dateFnsLocale(),
+        }),
         isSelected: !removedKeys().has(monthKey(month)),
       })),
     ),

@@ -12,7 +12,7 @@ import { SectionHeader } from '@ui/section-header/section-header';
 import { StateCard } from '@ui/state-card/state-card';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { UpcomingMonthForecast } from '../services/dashboard-state';
-import type { SupportedCurrency } from 'pulpe-shared';
+import { formatMonth, type SupportedCurrency } from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
 
 @Component({
@@ -119,9 +119,7 @@ import { AppCurrencyPipe } from '@core/currency';
   `,
 })
 export class DashboardNextMonth {
-  readonly #monthFormatter = new Intl.DateTimeFormat(inject(LOCALE_ID), {
-    month: 'long',
-  });
+  readonly #locale = inject(LOCALE_ID);
 
   readonly forecast = input.required<UpcomingMonthForecast>();
   readonly estimatedRollover = input.required<number>();
@@ -131,10 +129,9 @@ export class DashboardNextMonth {
   readonly navigateToBudgets = output<void>();
   readonly retry = output<void>();
 
-  protected readonly monthName = computed(() => {
-    const f = this.forecast();
-    return this.#monthFormatter.format(new Date(f.year, f.month - 1, 1));
-  });
+  protected readonly monthName = computed(() =>
+    formatMonth(this.forecast(), this.#locale, 'long'),
+  );
 
   protected readonly hasBudget = computed(() => this.forecast().hasBudget);
 }

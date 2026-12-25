@@ -3,7 +3,12 @@ import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Subject } from 'rxjs';
-import { CURRENCY_METADATA, ANALYTICS_EVENTS } from 'pulpe-shared';
+import {
+  CURRENCY_METADATA,
+  ANALYTICS_EVENTS,
+  SEPARATED_GUIDE_SAMPLE,
+  separatedGuideFigures,
+} from 'pulpe-shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PostHogService } from '@core/analytics';
 import { UserSettingsStore } from '@core/user-settings';
@@ -13,10 +18,6 @@ import {
   type SeparatedGuideDialogData,
   type SeparatedGuideResult,
 } from './separated-guide-dialog';
-import {
-  SEPARATED_GUIDE_SAMPLE,
-  separatedGuideFigures,
-} from './separated-guide.model';
 
 const figures = separatedGuideFigures(SEPARATED_GUIDE_SAMPLE);
 const fmt = (value: number, currency: 'CHF' | 'EUR' = 'CHF') =>

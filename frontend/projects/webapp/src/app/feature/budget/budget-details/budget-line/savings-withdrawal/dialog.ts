@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, LOCALE_ID, signal } from '@angular/core';
 import { FormField, form, maxLength } from '@angular/forms/signals';
 import {
   MAT_DIALOG_DATA,
@@ -10,24 +10,25 @@ import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { formatDate } from 'date-fns';
 import {
+  addMonths,
   type BudgetLineSavingsWithdrawalCreate,
+  type BudgetPeriod,
+  formatAmount,
+  formatMonth,
+  NAME_MAX_LENGTH,
   type SupportedCurrency,
 } from 'pulpe-shared';
 
 import {
   AmountFormSubmitter,
   applyAmountValidators,
-  formatAppCurrency,
   type AmountFormSlice,
   createAmountSlice,
 } from '@core/currency';
-import { dateFnsLocaleFor } from '@core/locale';
 import { UserSettingsStore } from '@core/user-settings';
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
 
-import { offsetMonth } from '../spread.utils';
 import { Amount } from '@ui/amount/amount';
 import { MaskedText } from '@ui/amount/masked-text';
 
@@ -141,7 +142,7 @@ interface SavingsWithdrawalModel {
             <span class="text-label-medium text-on-surface-variant capitalize">
               {{
                 'budget.savingsWithdrawal.monthChosen'
-                  | transloco: { month: monthName() }
+                  | transloco: { month: monthName }
               }}
             </span>
             <span class="text-label-large font-medium text-financial-income">
@@ -175,7 +176,7 @@ interface SavingsWithdrawalModel {
             <span class="text-label-medium text-on-surface-variant capitalize">
               {{
                 'budget.savingsWithdrawal.monthNext'
-                  | transloco: { month: nextMonthName() }
+                  | transloco: { month: nextMonthName }
               }}
             </span>
             <span class="text-label-large font-medium text-primary">
@@ -197,7 +198,7 @@ interface SavingsWithdrawalModel {
           <p class="text-body-medium text-on-surface-variant">
             {{
               'budget.savingsWithdrawal.summary'
-                | transloco: { month: monthName(), nextMonth: nextMonthName() }
+                | transloco: { month: monthName, nextMonth: nextMonthName }
             }}
           </p>
         </div>
@@ -270,7 +271,7 @@ export class SavingsWithdrawalDialog {
 
   protected readonly withdrawalForm = form(this.model, (path) => {
     applyAmountValidators(path.money);
-    maxLength(path.source, 100);
+    maxLength(path.source, NAME_MAX_LENGTH);
   });
 
   protected readonly step = signal<Step>(
@@ -279,28 +280,29 @@ export class SavingsWithdrawalDialog {
 
   protected readonly conversionError = signal(false);
 
-  readonly #dateFnsLocale = computed(() =>
-    dateFnsLocaleFor(this.#settings.locale(), this.#settings.currency()),
-  );
+  readonly #locale = inject(LOCALE_ID);
+  readonly #budgetPeriod: BudgetPeriod = {
+    month: this.#data.budgetMonth,
+    year: this.#data.budgetYear,
+  };
 
-  protected readonly monthName = computed(() =>
-    this.#formatMonth(this.#data.budgetMonth, this.#data.budgetYear),
+  protected readonly monthName = formatMonth(
+    this.#budgetPeriod,
+    this.#locale,
+    'long',
   );
-
-  protected readonly nextMonthName = computed(() => {
-    const next = offsetMonth(
-      { year: this.#data.budgetYear, month: this.#data.budgetMonth },
-      1,
-    );
-    return this.#formatMonth(next.month, next.year);
-  });
+  protected readonly nextMonthName = formatMonth(
+    addMonths(this.#budgetPeriod, 1),
+    this.#locale,
+    'long',
+  );
 
   protected readonly deficitChipAmount = computed(() =>
     Math.max(0, this.#data.deficitAmount),
   );
 
   protected readonly deficitChipDisplay = computed(() =>
-    formatAppCurrency(this.deficitChipAmount(), this.currency()),
+    formatAmount(this.deficitChipAmount(), this.currency()),
   );
 
   protected readonly previewAmount = computed(
@@ -354,11 +356,5 @@ export class SavingsWithdrawalDialog {
 
   protected cancel(): void {
     this.#dialogRef.close();
-  }
-
-  #formatMonth(month: number, year: number): string {
-    return formatDate(new Date(year, month - 1, 1), 'MMMM', {
-      locale: this.#dateFnsLocale(),
-    });
   }
 }

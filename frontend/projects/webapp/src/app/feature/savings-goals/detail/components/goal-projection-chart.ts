@@ -10,12 +10,13 @@ import { BaseChartDirective } from 'ng2-charts';
 import type { Plugin } from 'chart.js';
 import { TranslocoService } from '@jsverse/transloco';
 import {
+  formatAmount,
   type SavingsGoalPlanMonth,
   type SavingsPlanSimulationResult,
   type SupportedCurrency,
 } from 'pulpe-shared';
 import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visibility.service';
-import { formatCurrency, injectChartTheme } from '@core/chart/chart-theme';
+import { injectChartTheme } from '@core/chart/chart-theme';
 import {
   buildGoalProjectionChartData,
   buildGoalProjectionChartOptions,
@@ -259,11 +260,11 @@ export class GoalProjectionChart {
         ? 'savingsGoals.plan.chartAriaWithoutTarget'
         : 'savingsGoals.plan.chartAria';
     return this.#transloco.translate(key, {
-      confirmed: formatCurrency(this.confirmed(), currency),
-      projected: formatCurrency(projectedFinal, currency),
+      confirmed: formatAmount(this.confirmed(), currency),
+      projected: formatAmount(projectedFinal, currency),
       ...(targetAmount == null
         ? {}
-        : { target: formatCurrency(targetAmount, currency) }),
+        : { target: formatAmount(targetAmount, currency) }),
     });
   });
 }

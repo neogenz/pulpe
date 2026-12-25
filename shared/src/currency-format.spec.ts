@@ -1,33 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { getCurrencyFormatter } from './currency-format.js';
+import type { SupportedCurrency } from '../schemas.js';
+import { formatAmount, formatAmountNumber } from './currency-format.js';
 
-const NARROW_NO_BREAK_SPACE = ' ';
-// de-CH grouping is an apostrophe, but the exact codepoint depends on the
-// runtime's ICU: browsers/macOS emit U+2019 (’), Linux Node emits U+0027 (').
-// Production runs in the browser (U+2019); the test only asserts apostrophe-family.
-const APOSTROPHE_GROUP = /1['’]234/;
-
-describe('getCurrencyFormatter', () => {
-  it('should group CHF with an apostrophe and suffix the symbol (de-CH)', () => {
-    const formatted = getCurrencyFormatter('CHF').format(1234.56);
-
-    expect(formatted).toMatch(APOSTROPHE_GROUP);
-    expect(formatted).toContain('234.56');
-    expect(formatted.endsWith('CHF')).toBe(true);
-    expect(formatted).not.toContain(`1${NARROW_NO_BREAK_SPACE}234`);
+describe('formatAmountNumber', () => {
+  it.each<[number, SupportedCurrency, string]>([
+    [1234, 'CHF', '1’234'],
+    [1234.5, 'CHF', '1’234.50'],
+    [-1234567.89, 'CHF', '-1’234’567.89'],
+    [112.22999999999999, 'CHF', '112.23'],
+    [1234, 'EUR', '1\u202f234'],
+    [-1234567.89, 'EUR', '-1\u202f234\u202f567,89'],
+  ])('writes %s %s as %s', (value, currency, expected) => {
+    expect(formatAmountNumber(value, currency)).toBe(expected);
   });
 
-  it('should keep the EUR format with a space group and suffix € (fr-FR)', () => {
-    const formatted = getCurrencyFormatter('EUR').format(1234.56);
+  it.each([0, -0, 0.3 - 0.1 - 0.2, -0.004])(
+    'writes %s without cents nor sign',
+    (value) => {
+      expect(formatAmountNumber(value, 'CHF')).toBe('0');
+    },
+  );
+});
 
-    expect(formatted).toContain('234,56');
-    expect(formatted.endsWith('€')).toBe(true);
-  });
-
-  it('should honour an explicit locale argument', () => {
-    const formatted = getCurrencyFormatter('CHF', 'fr-FR').format(1234.56);
-
-    expect(formatted).toContain('234,56');
-    expect(formatted.endsWith('CHF')).toBe(true);
+describe('formatAmount', () => {
+  it('puts the symbol last, or the ISO code for a screen reader', () => {
+    expect(formatAmount(1234.56, 'EUR')).toBe('1\u202f234,56 €');
+    expect(formatAmount(1234.56, 'EUR', 'code')).toBe('1\u202f234,56 EUR');
+    expect(formatAmount(50, 'CHF')).toBe('50 CHF');
   });
 });

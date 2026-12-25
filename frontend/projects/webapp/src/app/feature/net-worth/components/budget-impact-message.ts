@@ -2,11 +2,12 @@ import { inject, LOCALE_ID } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
 import {
   type AssetBudgetImpact,
-  CURRENCY_METADATA,
+  type BudgetPeriod,
+  formatAmountNumber,
+  formatMonth,
   nameStartsWithVowel,
 } from 'pulpe-shared';
 import { UserSettingsStore } from '@core/user-settings';
-import { formatAmountNumber } from '@ui/amount/amount';
 
 interface BudgetImpactOptions {
   /** `true` when the movements leave the budget, `false` when they come back. */
@@ -29,22 +30,20 @@ export function injectBudgetImpactMessage(): (
   return (impact, { leaving, defaultAccountName }) => {
     const { movementCount, firstMonth, lastMonth, currentMonth, available } =
       impact;
-    const monthName = (month: number) =>
-      new Intl.DateTimeFormat(locale, { month: 'long' }).format(
-        new Date(2000, month - 1, 1),
+    const named = (period: BudgetPeriod) =>
+      formatMonth(
+        period,
+        locale,
+        period.year === currentMonth.year ? 'long' : 'long-year',
       );
-    const named = (period: { month: number; year: number }) =>
-      period.year === currentMonth.year
-        ? monthName(period.month)
-        : `${monthName(period.month)} ${period.year}`;
     // French elides « de » before a vowel; the other catalogs repeat the plain key
     // under the `Elided` keys, so a vowel-start month still reads a valid key.
     const key = (base: string, month: string) =>
       `netWorth.impact.${base}${nameStartsWithVowel(month) ? 'Elided' : ''}`;
     const t = (base: string, month: string, params: Record<string, unknown>) =>
       translate(key(base, month), { month, ...params });
-    const { numberLocale } = CURRENCY_METADATA[settings.currency()];
-    const amount = (value: number) => formatAmountNumber(value, numberLocale);
+    const amount = (value: number) =>
+      formatAmountNumber(value, settings.currency());
 
     // Without a budget this month, only the count is announced.
     let months = '';
@@ -69,7 +68,7 @@ export function injectBudgetImpactMessage(): (
       }),
     ];
     if (available) {
-      const month = monthName(currentMonth.month);
+      const month = formatMonth(currentMonth, locale, 'long');
       sentences.push(
         available.before === available.after
           ? t('same', month, {})

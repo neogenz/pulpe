@@ -1,7 +1,12 @@
 import {
+  addDays,
   BudgetFormulas,
+  daysBetween,
   getBudgetPeriodDates,
   isOutflowKind,
+  toCents,
+  toIsoDate,
+  toUnits,
   type TransactionKind,
   type TransactionRecurrence,
 } from 'pulpe-shared';
@@ -105,7 +110,7 @@ export function monthDrift(
 
   const daily: number[] = [0];
   for (let day = 1; day < totalDays; day++) {
-    const cutoff = isoDate(addDays(startDate, day - 1));
+    const cutoff = toIsoDate(addDays(startDate, day - 1));
     daily.push(
       landing(
         month.transactions.filter(
@@ -180,7 +185,7 @@ export function driftHistory(
     usualOutflowDrift: round4(usualOutflowDrift),
     closedMonths: closed.length,
     priorStrength: priorStrength(closed),
-    driftMad: round2(driftMad),
+    driftMad: toUnits(toCents(driftMad)),
     driftProfile: driftProfile.map(round4),
   };
 }
@@ -231,22 +236,4 @@ function median(values: number[]): number {
 
 const clamp = (x: number, lo: number, hi: number) =>
   Math.min(Math.max(x, lo), hi);
-const round2 = (x: number) => Math.round(x * 100) / 100;
 const round4 = (x: number) => Math.round(x * 10_000) / 10_000;
-
-function addDays(date: Date, days: number): Date {
-  const d = new Date(date);
-  d.setDate(d.getDate() + days);
-  return d;
-}
-
-function daysBetween(from: Date, to: Date): number {
-  return Math.round((to.getTime() - from.getTime()) / 86_400_000);
-}
-
-function isoDate(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}

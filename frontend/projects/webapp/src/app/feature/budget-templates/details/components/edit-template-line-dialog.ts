@@ -18,6 +18,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import {
   FEATURE_FLAGS,
+  NAME_MAX_LENGTH,
   type TemplateLine,
   type TransactionKind,
 } from 'pulpe-shared';
@@ -300,7 +301,7 @@ export class EditTemplateLineDialog {
   protected readonly addForm = form(this.model, (path) => {
     requiredText(path.name, { message: 'budget.forecastNameRequired' });
     minLength(path.name, 2, { message: 'budget.forecastNameMinLength' });
-    maxLength(path.name, 100);
+    maxLength(path.name, NAME_MAX_LENGTH);
     applyAmountValidators(path.money);
     required(path.kind, { message: 'budget.forecastTypeRequired' });
   });

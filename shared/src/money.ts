@@ -23,3 +23,12 @@ export function moneyDifference(left: number, right: number): number {
 export function hasCents(value: number): boolean {
   return Math.round(Math.abs(value) * CENTS_PER_UNIT) % CENTS_PER_UNIT !== 0;
 }
+
+/**
+ * Rounds up to the cent without float drift: `Math.ceil(1.1 * 100)` is 111
+ * because `1.1 * 100` is 110.00000000000001. Snapping to four decimals first
+ * discards that noise but keeps any real fraction of a cent.
+ */
+export function roundUpToCentime(amount: number): number {
+  return Math.ceil(Math.round(amount * 1e4) / 100) / 100;
+}

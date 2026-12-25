@@ -161,7 +161,7 @@ describe('NetWorthStore', () => {
         separatedFromBudget: false,
         value: 150,
       },
-      category: { id: CHECKING },
+      category: { kind: 'existing', id: CHECKING },
     });
 
     expect(api['createCategory$']).not.toHaveBeenCalled();
@@ -181,7 +181,7 @@ describe('NetWorthStore', () => {
         separatedFromBudget: false,
         value: 500,
       },
-      category: { name: 'Placements' },
+      category: { kind: 'starter', name: 'Placements' },
     });
 
     expect(api['createCategory$']).toHaveBeenCalledTimes(1);
@@ -206,7 +206,7 @@ describe('NetWorthStore', () => {
           separatedFromBudget: false,
           value: 500,
         },
-        category: { name: 'Placements' },
+        category: { kind: 'starter', name: 'Placements' },
       }),
     ).rejects.toThrow('boom');
 
@@ -217,7 +217,7 @@ describe('NetWorthStore', () => {
   it('patches the name and the resolved Type, without a snapshot, when the value is unchanged', async () => {
     await store.saveAsset(ASSET_ID, {
       updates: { name: 'UBS Pro' },
-      category: { name: 'Placements' },
+      category: { kind: 'starter', name: 'Placements' },
     });
 
     expect(api['update$']).toHaveBeenCalledWith(ASSET_ID, {
@@ -239,7 +239,9 @@ describe('NetWorthStore', () => {
   it('reuses a Type that no element shows any more instead of creating a duplicate', async () => {
     await settle();
 
-    await store.saveAsset(ASSET_ID, { category: { name: 'comptes' } });
+    await store.saveAsset(ASSET_ID, {
+      category: { kind: 'starter', name: 'comptes' },
+    });
 
     expect(api['createCategory$']).not.toHaveBeenCalled();
     expect(api['update$']).toHaveBeenCalledWith(ASSET_ID, {

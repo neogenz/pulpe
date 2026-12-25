@@ -1,7 +1,6 @@
 import { inject, LOCALE_ID } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
-import type { Asset } from 'pulpe-shared';
-import { formatAppCurrency } from '@core/currency';
+import { type Asset, formatAmount } from 'pulpe-shared';
 import { formatEntryDate } from '@core/date/entry-date';
 
 /** « Ta dernière saisie : 5’000 CHF, le 1er novembre ». */
@@ -13,7 +12,7 @@ export function injectLastEntryMessage(): (asset: Asset) => string {
   // zero since.
   return ({ recordedValue, currency, latestRecordedAt }) =>
     transloco.translate('netWorth.value.lastValue', {
-      amount: `${recordedValue < 0 ? '−' : ''}${formatAppCurrency(Math.abs(recordedValue), currency)}`,
+      amount: `${recordedValue < 0 ? '−' : ''}${formatAmount(Math.abs(recordedValue), currency)}`,
       date: formatEntryDate(latestRecordedAt, locale),
     });
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasCents, moneyDifference } from './money.js';
+import { hasCents, moneyDifference, roundUpToCentime } from './money.js';
 
 describe('moneyDifference', () => {
   it('ignores binary floating-point dust', () => {
@@ -32,5 +32,17 @@ describe('hasCents', () => {
     expect(hasCents(1_960.5)).toBe(true);
     expect(hasCents(112.22999999999999)).toBe(true);
     expect(hasCents(-0.05)).toBe(true);
+  });
+});
+
+describe('roundUpToCentime', () => {
+  it.each([
+    [1.1, 1.1],
+    [33.34, 33.34],
+    [0.07, 0.07],
+    [33.341, 33.35],
+    [0, 0],
+  ])('rounds %d up to %d', (amount, expected) => {
+    expect(roundUpToCentime(amount)).toBe(expected);
   });
 });

@@ -210,7 +210,7 @@ describe('AssetFormDialog', () => {
         separatedFromBudget: false,
         value: 1250.5,
       },
-      category: { id: CHECKING },
+      category: { kind: 'existing', id: CHECKING },
     });
   });
 
@@ -221,7 +221,9 @@ describe('AssetFormDialog', () => {
     submitButton(fixture).click();
 
     expect(addAsset).toHaveBeenCalledWith(
-      expect.objectContaining({ category: { name: 'Comptes' } }),
+      expect.objectContaining({
+        category: { kind: 'starter', name: 'Comptes' },
+      }),
     );
   });
 
@@ -260,7 +262,9 @@ describe('AssetFormDialog', () => {
     type(fixture, 'asset-value-input', '8000');
     submitButton(fixture).click();
     expect(addAsset).toHaveBeenCalledWith(
-      expect.objectContaining({ category: { name: 'Crédit' } }),
+      expect.objectContaining({
+        category: { kind: 'starter', name: 'Crédit' },
+      }),
     );
   });
 
@@ -289,7 +293,9 @@ describe('AssetFormDialog', () => {
     submitButton(fixture).click();
 
     expect(addAsset).toHaveBeenCalledWith(
-      expect.objectContaining({ category: { name: 'Crypto' } }),
+      expect.objectContaining({
+        category: { kind: 'starter', name: 'Crypto' },
+      }),
     );
   });
 

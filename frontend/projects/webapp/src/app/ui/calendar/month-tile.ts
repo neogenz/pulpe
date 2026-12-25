@@ -3,11 +3,11 @@ import { MatRipple } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
-  compareBudgetPeriods,
-  CURRENCY_METADATA,
+  formatAmountNumber,
+  periodIndex,
   type SupportedCurrency,
 } from 'pulpe-shared';
-import { Amount, formatAmountNumber } from '@ui/amount/amount';
+import { Amount } from '@ui/amount/amount';
 import { type CalendarMonth } from './calendar-types';
 
 type BackgroundStyle = 'positive' | 'negative' | 'neutral' | 'empty';
@@ -153,13 +153,14 @@ export class MonthTile {
     const status = month.status ?? 'neutral';
     const isDeficit = status === 'negative';
     const amount = Math.abs(month.value ?? 0);
-    const formattedAmount = this.#formatAmount(amount);
+    // Read aloud with the ISO code, so the number is formatted apart from the symbol.
+    const formattedAmount = formatAmountNumber(amount, this.currency());
 
     return {
       isPast:
         !isCurrent &&
         currentDate !== undefined &&
-        compareBudgetPeriods(month, currentDate) < 0,
+        periodIndex(month) < periodIndex(currentDate),
       isCurrent,
       hasContent: month.hasContent,
       monthName: month.displayName.split(' ')[0],
@@ -206,12 +207,4 @@ export class MonthTile {
     };
     return classes;
   });
-
-  // Read aloud with the ISO code, so the number is formatted apart from the symbol.
-  #formatAmount(amount: number): string {
-    return formatAmountNumber(
-      amount,
-      CURRENCY_METADATA[this.currency()].numberLocale,
-    );
-  }
 }

@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import {
   FEATURE_FLAGS,
+  NAME_MAX_LENGTH,
   type TransactionCreate,
   type TransactionKind,
 } from 'pulpe-shared';
@@ -397,7 +398,7 @@ export class AddTransactionForm {
           message: 'currentMonth.addTransactionDescriptionMin',
         };
       }
-      return length <= 100 ? null : { kind: 'maxLength' };
+      return length <= NAME_MAX_LENGTH ? null : { kind: 'maxLength' };
     });
     applyAmountValidators(path.money);
     required(path.kind);

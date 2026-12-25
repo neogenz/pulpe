@@ -16,7 +16,6 @@ import { TranslocoService, TranslocoPipe } from '@jsverse/transloco';
 import {
   AuthSessionService,
   AuthStore,
-  PASSWORD_MIN_LENGTH,
   VAULT_CODE_LENGTH,
   vaultCodeRules,
 } from '@core/auth';
@@ -24,6 +23,7 @@ import { VaultCodeService } from '@core/encryption';
 import { Logger } from '@core/logging/logger';
 import { ErrorAlert } from '@ui/error-alert';
 import { SecretField } from '@ui/secret-field';
+import { PASSWORD_MIN_LENGTH } from 'pulpe-shared';
 
 @Component({
   selector: 'pulpe-delete-account-dialog',

@@ -3,7 +3,6 @@ import { TranslocoService } from '@jsverse/transloco';
 import { AmountsVisibilityService } from '@core/amounts-visibility/amounts-visibility.service';
 import {
   colorWithAlpha,
-  formatCurrency,
   formatShortMonth,
   injectChartTheme,
   moneyChartOptions,
@@ -11,7 +10,11 @@ import {
 } from '@core/chart/chart-theme';
 import type { ChartConfiguration, ChartType } from 'chart.js';
 import { BaseChartDirective } from 'ng2-charts';
-import type { SupportedCurrency, TagHistoryMonth } from 'pulpe-shared';
+import {
+  formatAmount,
+  type SupportedCurrency,
+  type TagHistoryMonth,
+} from 'pulpe-shared';
 
 interface TagHistoryChartLabels {
   planned: string;
@@ -140,8 +143,8 @@ export class TagHistoryChart {
     return this.#transloco.translate('tagHistory.chartAria', {
       tag: this.selectedTagName(),
       months,
-      total: formatCurrency(this.totalActual(), this.currency()),
-      average: formatCurrency(this.monthlyAverageActual(), this.currency()),
+      total: formatAmount(this.totalActual(), this.currency()),
+      average: formatAmount(this.monthlyAverageActual(), this.currency()),
     });
   });
 }

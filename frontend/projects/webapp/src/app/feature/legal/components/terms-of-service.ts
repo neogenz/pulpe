@@ -76,5 +76,6 @@ const SECTIONS: LegalSection[] = [
 export default class TermsOfServiceComponent {
   protected readonly SECTIONS = SECTIONS;
   protected readonly ROUTES = ROUTES;
+  // `catalog-parity.spec.ts` finds the keys this page uses by reading this prefix.
   protected readonly textKey = (path: string) => `legal.terms.${path}`;
 }

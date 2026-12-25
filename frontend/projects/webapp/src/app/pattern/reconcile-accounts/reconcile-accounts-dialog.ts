@@ -29,8 +29,12 @@ import { TOP_TOAST, Toasts } from '@core/toasts/toasts';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   accountChoices,
+  type AccountRow,
   accountsHeldOn,
   ANALYTICS_EVENTS,
+  buildComparison,
+  type GuideSource,
+  isEmptyPlan,
   parseAccountAmount,
   partlySpentBudgetLines,
   type Asset,
@@ -38,8 +42,12 @@ import {
   type BudgetLine,
   type EarlierSeparatedMonth,
   type NetWorth,
+  planAccountLinks,
   type SeparatedAccountMovements,
+  type SuggestionRow,
+  summarizeRows,
   type SupportedCurrency,
+  type TouchedRow,
   type Transaction,
 } from 'pulpe-shared';
 import { filter, firstValueFrom, merge } from 'rxjs';
@@ -57,22 +65,13 @@ import { Amount } from '@ui/amount/amount';
 import { MaskedText } from '@ui/amount/masked-text';
 import { ResponsiveSheet } from '@ui/dialogs/responsive-sheet';
 import { LoadingButton } from '@ui/loading-button';
-import type { GuideSource } from './reconcile-guide.model';
 import { ReconcileGuide } from './reconcile-guide';
-import { isEmptyPlan, planAccountLinks } from './reconcile-account-links';
 import {
   ReconcileAccountsStep,
   RECONCILE_SHEET_FRAME,
-  summarizeRows,
-  type AccountRow,
 } from './reconcile-accounts-step';
-import {
-  buildComparison,
-  money,
-  ReconcileCompareStep,
-  type SuggestionRow,
-  type TouchedRow,
-} from './reconcile-compare-step';
+import { money, ReconcileCompareStep } from './reconcile-compare-step';
+import { shownToPoint } from './reconcile-others';
 import { readFreeAccounts, saveFreeAccounts } from './reconcile-free-accounts';
 import {
   ReconcileReasonsSheet,
@@ -284,7 +283,7 @@ export class ReconcileAccountsDialog {
   readonly #touched = signal<readonly TouchedRow[]>([]);
   protected readonly hasTouched = computed(() => this.#touched().length > 0);
   // « Voir les autres » lists the rest of the month's items to check here, so the typed balances stay.
-  readonly #isShowingOthers = signal(false);
+  protected readonly isShowingOthers = signal(false);
 
   protected readonly comparison = computed(() => {
     const totalCents = this.summary().totalCents;
@@ -296,8 +295,7 @@ export class ReconcileAccountsDialog {
       chosen: this.chosen(),
       offered: this.#separated(),
       separatedAccounts: ledger.separatedAccounts,
-      earlier: this.#earlier(),
-      period: this.data.period,
+      earlier: { months: this.#earlier(), period: this.data.period },
       currency: this.data.currency(),
       realizedBalance: realized.balance,
       available: realized.available,
@@ -306,9 +304,10 @@ export class ReconcileAccountsDialog {
       comparedBefore: this.#beforeChecks()?.compared ?? null,
       realizedBefore: this.#beforeChecks()?.realized ?? null,
       isDismissed: this.#isDismissed(),
-      isOnList: this.#isOnList(),
+      onList: this.#isOnList(),
       touched: this.#touched(),
-      isShowingOthers: this.#isShowingOthers(),
+      showOthers: this.isShowingOthers(),
+      othersToPoint: shownToPoint(ledger),
       payDayOfMonth: this.#userSettings.payDayOfMonth(),
       today: new Date(),
     });
@@ -427,7 +426,9 @@ export class ReconcileAccountsDialog {
       ).length,
   );
 
-  protected readonly canContinue = computed(() => this.summary().canContinue);
+  protected readonly canContinue = computed(
+    () => this.summary().totalCents !== null,
+  );
 
   protected money(value: number): string {
     return money(value, this.data.currency());
@@ -461,7 +462,7 @@ export class ReconcileAccountsDialog {
     this.#isDismissed.set(false);
     this.#isOnList.set(false);
     this.#touched.set([]);
-    this.#isShowingOthers.set(false);
+    this.isShowingOthers.set(false);
     this.#goTo(2);
   }
 
@@ -550,6 +551,7 @@ export class ReconcileAccountsDialog {
             ...touched,
             {
               row,
+              isChecked: row.isChecked,
               index: Math.max(
                 0,
                 view.suggestions.findIndex(({ id }) => id === row.id),
@@ -559,7 +561,7 @@ export class ReconcileAccountsDialog {
     );
     try {
       const isRefused =
-        row.month === null
+        row.earlier === null
           ? (await this.data.setChecked(row, isChecked)).status === 'failed'
           : !(await this.#toggleEarlier(row, isChecked));
       // A refused first tap checked nothing: the footer must not read as « a line was checked ».
@@ -595,9 +597,7 @@ export class ReconcileAccountsDialog {
     }
     this.#touched.update((touched) =>
       touched.map((entry) =>
-        entry.row.id === id
-          ? { ...entry, row: { ...entry.row, checked: isChecked } }
-          : entry,
+        entry.row.id === id ? { ...entry, isChecked } : entry,
       ),
     );
     this.#cache.checked();
@@ -811,7 +811,7 @@ export class ReconcileAccountsDialog {
   }
 
   protected showOthers(): void {
-    this.#isShowingOthers.set(true);
+    this.isShowingOthers.set(true);
   }
 
   protected close(): void {

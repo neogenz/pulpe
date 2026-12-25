@@ -21,6 +21,7 @@ import {
   type BudgetLine,
   type BudgetLineUpdate,
   type BudgetPeriod,
+  NAME_MAX_LENGTH,
   type TransactionKind,
   type TransactionRecurrence,
 } from 'pulpe-shared';
@@ -304,7 +305,7 @@ export class EditBudgetLineDialog {
   protected readonly editForm = form(this.model, (path) => {
     requiredText(path.name, { message: 'budget.forecastNameRequired' });
     minLength(path.name, 2, { message: 'budget.forecastNameMinLength' });
-    maxLength(path.name, 100);
+    maxLength(path.name, NAME_MAX_LENGTH);
     applyAmountValidators(path.money);
     required(path.kind, { message: 'budget.forecastTypeRequired' });
     required(path.recurrence);

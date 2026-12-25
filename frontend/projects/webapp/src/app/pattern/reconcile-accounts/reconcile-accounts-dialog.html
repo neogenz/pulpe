@@ -98,6 +98,7 @@
     [hasOwe]="summary().hasOwe"
     [balanceRows]="balanceRows()"
     [oweTotal]="oweTotal()"
+    [isShowingOthers]="isShowingOthers()"
     [isBusy]="isBusy()"
     (check)="check($event)"
     (uncheck)="uncheck($event)"
@@ -128,7 +129,7 @@
         class="tabular-nums text-balance text-xs text-on-surface-variant"
         key="currentMonth.reconcile.accounts.breakdown"
         [values]="{
-          own: money(summary().ownCents / 100),
+          own: money(summary().haveCents / 100),
           owe: money(summary().oweCents / 100),
         }"
         data-testid="reconcile-total-breakdown"

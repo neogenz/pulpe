@@ -3,11 +3,10 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
   CURRENCY_METADATA,
+  formatAmount,
   parseIsoDateLocal,
   type SupportedCurrency,
 } from 'pulpe-shared';
-
-import { formatAmount } from '@ui/amount/amount';
 
 /**
  * Live status of the preview — duplicated from `@core/currency`'s

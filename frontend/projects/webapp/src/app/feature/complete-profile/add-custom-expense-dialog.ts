@@ -19,7 +19,11 @@ import {
 } from '@angular/forms/signals';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { OnboardingTransaction } from './complete-profile-store';
-import type { SupportedCurrency, TransactionKind } from 'pulpe-shared';
+import {
+  NAME_MAX_LENGTH,
+  type SupportedCurrency,
+  type TransactionKind,
+} from 'pulpe-shared';
 import { requiredText, touchedFieldErrors } from '@core/validators';
 import { CurrencySuffix } from '@ui/currency-suffix';
 
@@ -145,7 +149,7 @@ export class AddCustomExpenseDialog {
   });
   protected readonly expenseForm = form(this.model, (path) => {
     requiredText(path.name);
-    maxLength(path.name, 100);
+    maxLength(path.name, NAME_MAX_LENGTH);
     required(path.amount);
     min(path.amount, 0.01);
   });

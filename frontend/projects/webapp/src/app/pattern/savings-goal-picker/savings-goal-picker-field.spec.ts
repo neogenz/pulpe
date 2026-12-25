@@ -1,4 +1,8 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import {
+  LOCALE_ID,
+  provideZonelessChangeDetection,
+  signal,
+} from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { MatSelect, type MatSelectChange } from '@angular/material/select';
@@ -53,6 +57,7 @@ describe('SavingsGoalPickerField', () => {
       imports: [SavingsGoalPickerField],
       providers: [
         provideZonelessChangeDetection(),
+        { provide: LOCALE_ID, useValue: 'fr-CH' },
         ...provideTranslocoForTest(),
         {
           provide: SavingsGoalApi,

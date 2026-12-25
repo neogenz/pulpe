@@ -1,11 +1,10 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { CURRENCY_METADATA, type TransactionKind } from 'pulpe-shared';
+import { formatAmountNumber, type TransactionKind } from 'pulpe-shared';
 
 import { injectNetWorthResource } from '@core/asset/net-worth';
 import { UserSettingsStore } from '@core/user-settings';
-import { formatAmountNumber } from '@ui/amount/amount';
 
 /**
  * Under the counterpart field: an Épargne with no goal paid into an account set
@@ -65,11 +64,7 @@ export class ExpenseSuggestion {
     );
   });
 
-  protected readonly formattedAmount = computed(() => {
-    const amount = this.amount() ?? 0;
-    return formatAmountNumber(
-      amount,
-      CURRENCY_METADATA[this.#baseCurrency()].numberLocale,
-    );
-  });
+  protected readonly formattedAmount = computed(() =>
+    formatAmountNumber(this.amount() ?? 0, this.#baseCurrency()),
+  );
 }

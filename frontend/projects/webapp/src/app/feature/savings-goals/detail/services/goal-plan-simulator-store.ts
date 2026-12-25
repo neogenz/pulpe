@@ -3,6 +3,7 @@ import {
   allocateMonthAmountToLines,
   isContributivePlanMonth,
   moneyDifference,
+  periodIndex,
   redistributeRemainingEffort,
   simulateSavingsPlan,
   type RedistributeRemainingEffortResult,
@@ -19,10 +20,6 @@ export interface GoalPlanWithdrawalDecision {
   month: number;
   year: number;
   destination: GoalPlanWithdrawalDestination;
-}
-
-function periodKeyOf(item: { month: number; year: number }): number {
-  return item.year * 12 + item.month;
 }
 
 const SLIDER_MIN_CEIL = 100;
@@ -137,7 +134,7 @@ export class GoalPlanSimulatorStore {
     const overrides = this.#overrides();
     const result: SavingsPlanAdjustment[] = [];
     for (const month of this.baseline()) {
-      const key = periodKeyOf(month);
+      const key = periodIndex(month);
       if (overrides.has(key) && isContributivePlanMonth(month)) {
         result.push({
           month: month.month,
@@ -217,8 +214,8 @@ export class GoalPlanSimulatorStore {
    */
   setMonth(month: number, year: number, amount: number): void {
     if (!isApplicableMonthAmount(amount)) return;
-    const key = year * 12 + month;
-    const target = this.baseline().find((item) => periodKeyOf(item) === key);
+    const key = periodIndex({ month, year });
+    const target = this.baseline().find((item) => periodIndex(item) === key);
     if (!target || !isContributivePlanMonth(target)) return;
 
     const next = new Map(this.#overrides());
@@ -254,12 +251,12 @@ export class GoalPlanSimulatorStore {
     if (result.isDistributable) {
       const next = new Map(this.#overrides());
       for (const adjustment of result.adjustments) {
-        next.set(periodKeyOf(adjustment), adjustment.amount);
+        next.set(periodIndex(adjustment), adjustment.amount);
       }
       this.#overrides.set(next);
       const openAmounts = this.baseline()
         .filter((month) => isContributivePlanMonth(month))
-        .map((month) => next.get(periodKeyOf(month)) ?? month.plannedAmount);
+        .map((month) => next.get(periodIndex(month)) ?? month.plannedAmount);
       const uniformAmount = openAmounts[0];
       const isUniform = openAmounts.every((amount) => amount === uniformAmount);
       this.#globalAmount.set(isUniform ? uniformAmount : null);
@@ -272,7 +269,7 @@ export class GoalPlanSimulatorStore {
   ): SavingsGoalPlanApply {
     const withdrawalDestinations = new Map(
       withdrawalDecisions.map(
-        (decision) => [periodKeyOf(decision), decision.destination] as const,
+        (decision) => [periodIndex(decision), decision.destination] as const,
       ),
     );
     const monthAdjustments: SavingsGoalPlanApply['monthAdjustments'] = [];
@@ -284,7 +281,7 @@ export class GoalPlanSimulatorStore {
     > = [];
     for (const month of this.changes()) {
       const withdrawalDestination =
-        withdrawalDestinations.get(periodKeyOf(month)) ??
+        withdrawalDestinations.get(periodIndex(month)) ??
         month.planWithdrawalDestination ??
         'goal_only';
       if (month.simulatedAmount < 0) {

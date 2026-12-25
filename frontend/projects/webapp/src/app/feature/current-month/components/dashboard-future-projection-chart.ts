@@ -16,15 +16,12 @@ import { TranslocoService, TranslocoPipe } from '@jsverse/transloco';
 import { BaseChartDirective } from 'ng2-charts';
 import type { ChartType } from 'chart.js';
 import type { UpcomingMonthForecast } from '../services/dashboard-state';
-import {
-  formatCurrencyForAria,
-  formatShortMonth,
-  injectChartTheme,
-} from '@core/chart/chart-theme';
+import { formatShortMonth, injectChartTheme } from '@core/chart/chart-theme';
 import {
   buildProjectionChartOptions,
   buildProjectionChartData,
 } from './dashboard-projection-chart.config';
+import { formatAmount } from 'pulpe-shared';
 
 @Component({
   selector: 'pulpe-dashboard-future-projection-chart',
@@ -225,11 +222,12 @@ export class DashboardFutureProjectionChart {
       count: months.length,
       first: formatShortMonth(months[0].month, this.#locale),
       last: formatShortMonth(last.month, this.#locale),
-      firstBalance: formatCurrencyForAria(balanceOf(months[0]), currency),
-      lastBalance: formatCurrencyForAria(balanceOf(last), currency),
-      totalSavings: formatCurrencyForAria(
+      firstBalance: formatAmount(balanceOf(months[0]), currency, 'code'),
+      lastBalance: formatAmount(balanceOf(last), currency, 'code'),
+      totalSavings: formatAmount(
         months.reduce((sum, f) => sum + (f.savings ?? 0), 0),
         currency,
+        'code',
       ),
     });
   });

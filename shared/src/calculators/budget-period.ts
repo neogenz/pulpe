@@ -102,6 +102,11 @@ export function periodFromIndex(index: number): BudgetPeriod {
   return { month, year };
 }
 
+/** La période située `months` mois après `period`, ou avant si négatif. */
+export function addMonths(period: BudgetPeriod, months: number): BudgetPeriod {
+  return periodFromIndex(periodIndex(period) + months);
+}
+
 /**
  * Parse une date ISO nue `YYYY-MM-DD` en Date LOCALE — `new Date('YYYY-MM-DD')`
  * serait minuit UTC et pourrait glisser d'un jour (donc d'un cycle payDay).
@@ -231,4 +236,24 @@ export function formatBudgetPeriod(
   const endStr = formatter.format(endDate);
 
   return `${startStr} - ${endStr}`;
+}
+
+const monthFormatters = new Map<string, Intl.DateTimeFormat>();
+
+/** Le nom d'un mois, « mars 2026 » ou « mars », dans la langue de `locale`. */
+export function formatMonth(
+  period: BudgetPeriod,
+  locale: string,
+  style: 'long-year' | 'long' = 'long-year',
+): string {
+  const key = `${locale}_${style}`;
+  let formatter = monthFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, {
+      month: 'long',
+      year: style === 'long-year' ? 'numeric' : undefined,
+    });
+    monthFormatters.set(key, formatter);
+  }
+  return formatter.format(new Date(period.year, period.month - 1, 1));
 }

@@ -5,8 +5,8 @@ import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
   BudgetFormulas,
   PAY_DAY_MIN,
-  compareBudgetPeriods,
   getBudgetPeriodDates,
+  periodIndex,
 } from 'pulpe-shared';
 import { SupabaseBudgetRepository } from '../infrastructure/persistence/supabase-budget.repository';
 import type {
@@ -114,8 +114,8 @@ export class FindBudgetWithDetailsUseCase {
 
     try {
       const previous = budgets
-        .filter((b) => compareBudgetPeriods(b, budget) < 0)
-        .sort((a, b) => compareBudgetPeriods(b, a));
+        .filter((b) => periodIndex(b) < periodIndex(budget))
+        .sort((a, b) => periodIndex(b) - periodIndex(a));
       const months = await this.repo.fetchHistoryData(previous, accounts);
       return {
         history: driftHistory(months, payDayOfMonth, now),

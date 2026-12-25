@@ -8,7 +8,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatRadioModule } from '@angular/material/radio';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { formatBudgetPeriod } from 'pulpe-shared';
+import { formatBudgetPeriod, periodIndex } from 'pulpe-shared';
 import { UserSettingsStore } from '@core/user-settings';
 import { Amount } from '@ui/amount/amount';
 import type {
@@ -87,7 +87,7 @@ const MAX_DIFF_ROWS = 5;
         </p>
       } @else {
         <ul class="flex flex-col gap-2" data-testid="goal-plan-apply-diff">
-          @for (row of visibleChanges(); track row.year * 12 + row.month) {
+          @for (row of visibleChanges(); track periodKey(row)) {
             @if (row.before < 0 || row.after < 0) {
               <li
                 class="flex flex-col gap-2 rounded-panel bg-surface-container-low p-3 text-body-medium"
@@ -427,7 +427,7 @@ export class GoalPlanApplyDialog {
   );
 
   protected periodKey(change: GoalPlanApplyChange): number {
-    return change.year * 12 + change.month;
+    return periodIndex(change);
   }
 
   protected contributionBefore(change: GoalPlanApplyChange): number {

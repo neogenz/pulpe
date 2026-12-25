@@ -17,11 +17,10 @@ import {
 } from 'chart.js';
 import {
   CURRENCY_METADATA,
-  hasCents,
+  formatAmount,
   type SupportedCurrency,
 } from 'pulpe-shared';
 
-import { formatAppCurrency } from '@core/currency';
 import { ThemeService } from '@core/theme';
 
 // Register Chart.js at module load — BEFORE ng2-charts creates any Chart
@@ -167,38 +166,6 @@ export function formatShortMonth(monthNumber: number, locale: string): string {
   return month.charAt(0).toUpperCase() + month.slice(1);
 }
 
-export function formatCurrency(
-  value: number,
-  currency: SupportedCurrency,
-): string {
-  return formatAppCurrency(value, currency);
-}
-
-const ariaFormatterCache = new Map<string, Intl.NumberFormat>();
-
-// The accessibility spelling of an amount: same digits as `formatCurrency`, ISO
-// code where the visible label carries the symbol. Screen readers pronounce
-// "EUR" reliably while `€` is voice-dependent and sometimes skipped outright.
-// CHF users hear no difference — their symbol already *is* the ISO code, which
-// is why the gap only ever showed up for EUR.
-export function formatCurrencyForAria(
-  value: number,
-  currency: SupportedCurrency,
-): string {
-  const locale = CURRENCY_METADATA[currency].numberLocale;
-  const digits = hasCents(value) ? 2 : 0;
-  const key = `${locale}_${digits}`;
-  let formatter = ariaFormatterCache.get(key);
-  if (!formatter) {
-    formatter = new Intl.NumberFormat(locale, {
-      minimumFractionDigits: digits,
-      maximumFractionDigits: digits,
-    });
-    ariaFormatterCache.set(key, formatter);
-  }
-  return `${formatter.format(value)} ${currency}`;
-}
-
 const AXIS_ABBREVIATION_THRESHOLD = 1000;
 const axisFormatterCache = new Map<string, Intl.NumberFormat>();
 
@@ -271,7 +238,7 @@ export function moneyChartOptions({
             const prefix = dataset.label ? `${dataset.label}: ` : '';
             if (parsed.y === null) return prefix;
             return `${prefix}${
-              amountsHidden ? MASKED_VALUE : formatCurrency(parsed.y, currency)
+              amountsHidden ? MASKED_VALUE : formatAmount(parsed.y, currency)
             }`;
           },
         },

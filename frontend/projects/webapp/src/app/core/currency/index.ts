@@ -1,4 +1,4 @@
-export { AppCurrencyPipe, formatAppCurrency } from './app-currency.pipe';
+export { AppCurrencyPipe } from './app-currency.pipe';
 
 export { FormatConversionPipe } from './conversion/format-conversion.pipe';
 export { CurrencyConverterService } from './conversion/currency-converter.service';

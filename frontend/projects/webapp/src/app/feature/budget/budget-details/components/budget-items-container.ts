@@ -31,12 +31,14 @@ import {
 } from '@core/budget';
 import { STORAGE_KEYS, StorageService } from '@core/storage';
 import {
+  addMonths,
   CURRENCY_METADATA,
   FEATURE_FLAGS,
   type BudgetLine,
   type BudgetLineSpreadResponse,
   type BudgetLineUpdate,
   type BudgetPeriod,
+  formatMonth,
   type Transaction,
 } from 'pulpe-shared';
 import { UserSettingsStore } from '@core/user-settings';
@@ -50,7 +52,6 @@ import { BudgetGrid } from './budget-grid';
 import { BudgetTable } from './budget-table/budget-table';
 import { SeparatedAccountSection } from './separated-account-section';
 import type { SavingsWithdrawalDialogData } from '../budget-line/savings-withdrawal/dialog';
-import { offsetMonth } from '../budget-line/spread.utils';
 import type {
   BudgetLineTableItem,
   TransactionTableItem,
@@ -413,9 +414,7 @@ export class BudgetItemsContainer {
   readonly #tagStore = inject(TagStore);
   readonly #postHog = inject(PostHogService);
   readonly #currencyPipe = new AppCurrencyPipe();
-  readonly #monthFormatter = new Intl.DateTimeFormat(inject(LOCALE_ID), {
-    month: 'long',
-  });
+  readonly #locale = inject(LOCALE_ID);
 
   protected readonly currency = this.#userSettings.currency;
   protected readonly isTransactionImportEnabled = computed(() =>
@@ -1252,15 +1251,11 @@ export class BudgetItemsContainer {
     const groupId = line.savingsWithdrawalGroupId;
     if (!budget || !groupId) return;
 
-    const incomeMonth =
-      line.kind === 'income'
-        ? { year: budget.year, month: budget.month }
-        : offsetMonth({ year: budget.year, month: budget.month }, -1);
-    const savingMonth = offsetMonth(incomeMonth, 1);
+    const incomeMonth = addMonths(budget, line.kind === 'income' ? 0 : -1);
     const scope = await this.#dialogService.openLinkedDeleteChoice({
       amount: this.#currencyPipe.transform(line.amount, this.currency()) ?? '',
-      incomeMonth: this.#formatMonthName(incomeMonth),
-      savingMonth: this.#formatMonthName(savingMonth),
+      incomeMonth: formatMonth(incomeMonth, this.#locale, 'long'),
+      savingMonth: formatMonth(addMonths(incomeMonth, 1), this.#locale, 'long'),
     });
     if (!scope) return;
 
@@ -1274,12 +1269,6 @@ export class BudgetItemsContainer {
           ? 'budget.savingsWithdrawal.deletedPair'
           : 'budget.savingsWithdrawal.deletedRepayment',
       ),
-    );
-  }
-
-  #formatMonthName(period: { month: number; year: number }): string {
-    return this.#monthFormatter.format(
-      new Date(period.year, period.month - 1, 1),
     );
   }
 }

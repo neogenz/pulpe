@@ -1,13 +1,13 @@
 import type { TranslocoService } from '@jsverse/transloco';
-import type {
-  BudgetLine,
-  BudgetLineSpreadCreate,
-  BudgetLineSpreadResponse,
-  SupportedCurrency,
-  Transaction,
+import {
+  type BudgetLine,
+  type BudgetLineSpreadCreate,
+  type BudgetLineSpreadResponse,
+  formatAmount,
+  type SupportedCurrency,
+  toCents,
+  type Transaction,
 } from 'pulpe-shared';
-
-import { formatAppCurrency } from '@core/currency';
 
 /**
  * Success toast for a smoothed expense (PUL-17). Base line counts the created
@@ -78,16 +78,15 @@ export function computeEnvelopeSnackbarMessage(
     .reduce((sum, tx) => sum + Math.abs(tx.amount), 0);
 
   const envelopeAmount = Math.abs(budgetLine.amount);
-  const toCents = (amount: number) => Math.round(amount * 100);
 
   if (toCents(consumed) > toCents(envelopeAmount)) {
     return transloco.translate('budget.snackbar.envelopeOver', {
-      consumed: formatAppCurrency(consumed, currency),
-      envelope: formatAppCurrency(envelopeAmount, currency),
+      consumed: formatAmount(consumed, currency),
+      envelope: formatAmount(envelopeAmount, currency),
     });
   }
   return transloco.translate('budget.snackbar.envelopeWithin', {
-    envelope: formatAppCurrency(envelopeAmount, currency),
+    envelope: formatAmount(envelopeAmount, currency),
   });
 }
 
@@ -101,6 +100,6 @@ export function computeTransactionSnackbarMessage(
   if (!transaction || transaction.checkedAt == null) return null;
 
   return transloco.translate('budget.snackbar.transactionChecked', {
-    amount: formatAppCurrency(Math.abs(transaction.amount), currency),
+    amount: formatAmount(Math.abs(transaction.amount), currency),
   });
 }

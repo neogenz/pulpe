@@ -38,6 +38,7 @@ import { STORAGE_KEYS } from '@core/storage/storage-keys';
 import { UserSettingsStore } from '@core/user-settings';
 import { FirstTransactionTracker } from '@core/transaction/first-transaction-tracker';
 import {
+  addMonths,
   type BudgetDeletionImpact,
   type BudgetLine,
   type BudgetLineCreate,
@@ -48,6 +49,9 @@ import {
   type BudgetLineSpreadResponse,
   type BudgetLineUpdate,
   type BudgetPeriod,
+  foldForSearch,
+  formatMonth,
+  periodIndex,
   type SpreadFromExistingPeriod,
   type SpreadOccurrence,
   type Transaction,
@@ -57,7 +61,6 @@ import {
   type TransactionUpdate,
   API_ERROR_CODES,
   BudgetFormulas,
-  compareBudgetPeriods,
   flattenSections,
   getBudgetPeriodForDate,
   moneyDifference,
@@ -69,9 +72,7 @@ import type {
 
 import { catchError, firstValueFrom, map, throwError } from 'rxjs';
 import { v4 as uuidv4 } from 'uuid';
-import { normalizeText } from '@core/normalize-text';
 import { TransactionApi } from '@core/transaction/transaction-api';
-import { offsetMonth } from '../budget-line/spread.utils';
 import {
   buildSpreadOccurrenceViewModels,
   buildSpreadTracker,
@@ -92,9 +93,7 @@ export class BudgetDetailsStore {
   readonly #logger = inject(Logger);
   readonly #storage = inject(StorageService);
   readonly #transloco = inject(TranslocoService);
-  readonly #monthFormatter = new Intl.DateTimeFormat(inject(LOCALE_ID), {
-    month: 'long',
-  });
+  readonly #locale = inject(LOCALE_ID);
   readonly #userSettings = inject(UserSettingsStore);
   readonly #firstTransactionTracker = inject(FirstTransactionTracker);
 
@@ -215,7 +214,7 @@ export class BudgetDetailsStore {
   readonly isViewingCurrentPeriod = computed<boolean>(() => {
     const reference = this.#spreadReferencePeriod();
     if (!reference) return false;
-    return compareBudgetPeriods(reference, this.#spreadLivePeriod()) === 0;
+    return periodIndex(reference) === periodIndex(this.#spreadLivePeriod());
   });
 
   // ── 4. Public selectors (readonly/computed) ──
@@ -269,15 +268,9 @@ export class BudgetDetailsStore {
    * Used to gate the "report to next month" action (PUL-22, CA5): postponing
    * requires that the target month's budget already exists.
    */
-  readonly #nextCalendarMonth = computed<{
-    month: number;
-    year: number;
-  } | null>(() => {
+  readonly #nextCalendarMonth = computed<BudgetPeriod | null>(() => {
     const details = this.budgetDetails();
-    if (!details) return null;
-    return details.month === 12
-      ? { month: 1, year: details.year + 1 }
-      : { month: details.month + 1, year: details.year };
+    return details && addMonths(details, 1);
   });
 
   readonly hasNextMonthBudget = computed<boolean>(() => {
@@ -290,8 +283,7 @@ export class BudgetDetailsStore {
 
   readonly nextMonthLabel = computed<string>(() => {
     const next = this.#nextCalendarMonth();
-    if (!next) return '';
-    return this.#monthFormatter.format(new Date(next.year, next.month - 1, 1));
+    return next ? formatMonth(next, this.#locale, 'long') : '';
   });
 
   readonly #budgetLines = computed<BudgetLine[]>(
@@ -338,7 +330,7 @@ export class BudgetDetailsStore {
   readonly #isViewedMonthCurrentOrFuture = computed<boolean>(() => {
     const reference = this.#spreadReferencePeriod();
     if (!reference) return false;
-    return compareBudgetPeriods(reference, this.#spreadLivePeriod()) >= 0;
+    return periodIndex(reference) >= periodIndex(this.#spreadLivePeriod());
   });
 
   // PUL-361 — only a month AFTER the live payday-aware period can be deleted.
@@ -347,7 +339,7 @@ export class BudgetDetailsStore {
   readonly isViewedMonthFuture = computed<boolean>(() => {
     const reference = this.#spreadReferencePeriod();
     if (!reference) return false;
-    return compareBudgetPeriods(reference, this.#spreadLivePeriod()) > 0;
+    return periodIndex(reference) > periodIndex(this.#spreadLivePeriod());
   });
 
   // The recovery action shows whenever the viewed current/future month runs a
@@ -372,14 +364,9 @@ export class BudgetDetailsStore {
   // taken the month before.
   readonly savingsWithdrawalOriginLabel = computed<string>(() => {
     const details = this.budgetDetails();
-    if (!details) return '';
-    const origin = offsetMonth(
-      { year: details.year, month: details.month },
-      -1,
-    );
-    return this.#monthFormatter.format(
-      new Date(origin.year, origin.month - 1, 1),
-    );
+    return details
+      ? formatMonth(addMonths(details, -1), this.#locale, 'long')
+      : '';
   });
 
   // Separated accounts count too: « Tout est pointé » means every movement.
@@ -466,7 +453,7 @@ export class BudgetDetailsStore {
           !isLineEffectivelyChecked(line, consumptionMap),
       );
     }
-    const search = normalizeText(this.#searchText());
+    const search = foldForSearch(this.#searchText());
     if (!search) return lines;
 
     const budgetLineIdsWithMatchingTx = new Set(
@@ -474,7 +461,7 @@ export class BudgetDetailsStore {
         .filter(
           (tx) =>
             tx.budgetLineId &&
-            (normalizeText(tx.name).includes(search) ||
+            (foldForSearch(tx.name).includes(search) ||
               String(tx.amount).includes(search)),
         )
         .map((tx) => tx.budgetLineId),
@@ -482,7 +469,7 @@ export class BudgetDetailsStore {
 
     return lines.filter(
       (line) =>
-        normalizeText(line.name).includes(search) ||
+        foldForSearch(line.name).includes(search) ||
         String(line.amount).includes(search) ||
         budgetLineIdsWithMatchingTx.has(line.id),
     );
@@ -493,7 +480,7 @@ export class BudgetDetailsStore {
     transactions: Transaction[],
   ): Transaction[] {
     const visibleBudgetLineIds = new Set(visibleLines.map((line) => line.id));
-    const search = normalizeText(this.#searchText());
+    const search = foldForSearch(this.#searchText());
 
     return transactions.filter((tx) => {
       if (tx.budgetLineId) {
@@ -507,7 +494,7 @@ export class BudgetDetailsStore {
       if (!passesCheckedFilter) return false;
       if (!search) return true;
       return (
-        normalizeText(tx.name).includes(search) ||
+        foldForSearch(tx.name).includes(search) ||
         String(tx.amount).includes(search)
       );
     });

@@ -26,6 +26,7 @@ import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
   CURRENCY_METADATA,
+  NAME_MAX_LENGTH,
   type Transaction,
   type TransactionKind,
   type TransactionUpdate,
@@ -390,7 +391,7 @@ export class EditTransactionForm {
   protected readonly transactionForm = form(this.model, (path) => {
     requiredText(path.name);
     minLength(path.name, 2);
-    maxLength(path.name, 100);
+    maxLength(path.name, NAME_MAX_LENGTH);
     applyAmountValidators(path.money);
     required(path.kind);
     required(path.transactionDate);

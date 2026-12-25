@@ -9,14 +9,10 @@ import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
 import { of } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Asset } from 'pulpe-shared';
+import type { AccountRow, Asset } from 'pulpe-shared';
 
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import {
-  ReconcileAccountsStep,
-  summarizeRows,
-  type AccountRow,
-} from './reconcile-accounts-step';
+import { ReconcileAccountsStep } from './reconcile-accounts-step';
 
 const FREE = { kind: 'free' } as const;
 const row = (id: number, over: Partial<AccountRow> = {}): AccountRow => ({
@@ -42,47 +38,6 @@ const asset = (id: string, over: Partial<Asset> = {}): Asset => ({
   convertedValue: 0,
   suggestion: null,
   ...over,
-});
-
-describe('summarizeRows', () => {
-  it('should subtract what I owe and wait for every amount to read', () => {
-    const rows = [
-      row(0, { amountText: '3000' }),
-      row(1, { amountText: '1000' }),
-      row(2, { amountText: '800', side: 'owe' }),
-    ];
-
-    expect(summarizeRows(rows)).toMatchObject({
-      totalCents: 320000,
-      ownCents: 400000,
-      oweCents: 80000,
-      hasOwe: true,
-    });
-    expect(
-      summarizeRows([...rows, row(3, { amountText: '12abc' })]).totalCents,
-    ).toBeNull();
-  });
-
-  it('should count what I owe against the total whatever sign was typed', () => {
-    const total = (owe: string) =>
-      summarizeRows([
-        row(0, { amountText: '3000' }),
-        row(1, { amountText: owe, side: 'owe' }),
-      ]);
-
-    expect(total('-800')).toMatchObject({
-      totalCents: 220000,
-      oweCents: 80000,
-    });
-    expect(total('800').totalCents).toBe(220000);
-    expect(
-      summarizeRows([
-        row(0, { amountText: '3000' }),
-        row(1, { amountText: '800', side: 'owe' }),
-        row(2, { amountText: '-200', side: 'owe' }),
-      ]),
-    ).toMatchObject({ totalCents: 200000, oweCents: 100000 });
-  });
 });
 
 @Component({

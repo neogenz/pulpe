@@ -2,20 +2,21 @@ import { Component, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { UserSettingsStore } from '@core/user-settings';
-import { GUIDE_SAMPLE, guideFigures } from './reconcile-guide.model';
-import { formatAmountNumber } from '@ui/amount/amount';
 import { FigureSwap } from '@ui/step-guide';
-import { CURRENCY_METADATA } from 'pulpe-shared';
+import {
+  formatAmountNumber,
+  RECONCILE_GUIDE_SAMPLE,
+  reconcileGuideFigures,
+} from 'pulpe-shared';
 
 /** What every scene drawing shares: the figures, formatted like the board (bare numbers). */
 abstract class GuideScene {
   readonly #settings = inject(UserSettingsStore);
-  protected readonly sample = GUIDE_SAMPLE;
-  protected readonly figures = guideFigures(GUIDE_SAMPLE);
+  protected readonly sample = RECONCILE_GUIDE_SAMPLE;
+  protected readonly figures = reconcileGuideFigures(RECONCILE_GUIDE_SAMPLE);
 
   protected money(value: number): string {
-    const { numberLocale } = CURRENCY_METADATA[this.#settings.currency()];
-    return formatAmountNumber(value, numberLocale);
+    return formatAmountNumber(value, this.#settings.currency());
   }
 }
 

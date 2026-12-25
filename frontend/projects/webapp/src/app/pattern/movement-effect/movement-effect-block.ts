@@ -9,8 +9,8 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
-  CURRENCY_METADATA,
   FEATURE_FLAGS,
+  formatAmountNumber,
   moneyDifference,
   movementEffect,
   separatedAccountIds,
@@ -28,7 +28,6 @@ import { injectNetWorthResource } from '@core/asset/net-worth';
 import { injectLiveConversionPreview } from '@core/currency';
 import { formatEntryDate } from '@core/date/entry-date';
 import { UserSettingsStore } from '@core/user-settings';
-import { formatAmountNumber } from '@ui/amount/amount';
 
 /** The save button names the block with this id (`aria-describedby`). */
 export const MOVEMENT_EFFECT_BLOCK_ID = 'movement-effect-block';
@@ -436,8 +435,7 @@ export function formatEffectFigure(
   currency: SupportedCurrency,
   base: SupportedCurrency,
 ): string {
-  const { numberLocale } = CURRENCY_METADATA[currency];
-  const number = formatAmountNumber(Math.abs(value), numberLocale);
+  const number = formatAmountNumber(Math.abs(value), currency);
   const text = currency === base ? number : `${number} ${currency}`;
   return value < 0 ? `−${text}` : text;
 }

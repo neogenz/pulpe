@@ -8,7 +8,6 @@ import {
   buildNetWorthSections,
   entryCaption,
   formatEntryDate,
-  movedSinceEntry,
   signedAmount,
 } from "./net-worth-sections";
 
@@ -124,7 +123,6 @@ describe("row presentation", () => {
     };
 
     it("says what moved since the entry, signed, with its date", () => {
-      expect(movedSinceEntry(asset(livret))).toBe(500);
       expect(entryCaption(asset(livret), "fr", t, undefined, now)).toBe(
         "+500 CHF depuis ta saisie du 24\u00a0novembre",
       );
@@ -156,7 +154,6 @@ describe("row presentation", () => {
 
     it("falls back on the age when nothing moved", () => {
       const still = asset({ ...livret, latestValue: 10_000 });
-      expect(movedSinceEntry(still)).toBeNull();
       expect(entryCaption(still, "fr", t, undefined, now)).toBe(
         "Mis à jour aujourd'hui",
       );

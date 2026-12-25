@@ -18,6 +18,7 @@ describe('resolveAssetCategory', () => {
     const api = createApi();
 
     const id = await resolveAssetCategory(api as never, [accounts], {
+      kind: 'existing',
       id: 'cat-1',
     });
 
@@ -29,6 +30,7 @@ describe('resolveAssetCategory', () => {
     const api = createApi();
 
     const id = await resolveAssetCategory(api as never, [accounts], {
+      kind: 'starter',
       name: ' comptes ',
     });
 
@@ -40,6 +42,7 @@ describe('resolveAssetCategory', () => {
     const api = createApi();
 
     const id = await resolveAssetCategory(api as never, [accounts], {
+      kind: 'starter',
       name: 'Crypto',
     });
 

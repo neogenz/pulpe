@@ -4,6 +4,7 @@ import {
   API_ERROR_CODES,
   type Asset,
   type AssetCategory,
+  type AssetCategoryChoice,
   type AssetCreate,
   type AssetTransferCreate,
   type AssetTransferUpdate,
@@ -13,10 +14,7 @@ import {
 } from 'pulpe-shared';
 import { isApiError } from '@core/api/api-error';
 import { AssetApi } from '@core/asset/asset-api';
-import {
-  resolveAssetCategory,
-  type CategoryChoice,
-} from '@core/asset/asset-category';
+import { resolveAssetCategory } from '@core/asset/asset-category';
 import { injectNetWorthResource } from '@core/asset/net-worth';
 import { MoneyCache } from '@core/cache/money-cache';
 import { TransactionApi } from '@core/transaction/transaction-api';
@@ -24,7 +22,7 @@ import { UserSettingsStore } from '@core/user-settings';
 
 export interface AssetCreateRequest {
   asset: Omit<AssetCreate, 'categoryId'>;
-  category: CategoryChoice;
+  category: AssetCategoryChoice;
 }
 
 /** Only what changed; `value` is the new signed value of today. */
@@ -33,7 +31,7 @@ export interface AssetEditRequest {
     AssetUpdate,
     'name' | 'separatedFromBudget' | 'holdingAccountId'
   >;
-  category?: CategoryChoice;
+  category?: AssetCategoryChoice;
   value?: number;
 }
 
@@ -192,7 +190,7 @@ export class NetWorthStore {
     }
   }
 
-  #resolveCategory(choice: CategoryChoice): Promise<string> {
+  #resolveCategory(choice: AssetCategoryChoice): Promise<string> {
     return resolveAssetCategory(this.#api, this.categories(), choice);
   }
 }

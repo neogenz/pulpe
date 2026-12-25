@@ -4,12 +4,8 @@ import { submit } from '@angular/forms/signals';
 import { provideRouter, Router } from '@angular/router';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-import { ANALYTICS_EVENTS } from 'pulpe-shared';
-import {
-  AuthCredentialsService,
-  AuthOAuthService,
-  PASSWORD_MIN_LENGTH,
-} from '@core/auth';
+import { ANALYTICS_EVENTS, PASSWORD_MIN_LENGTH } from 'pulpe-shared';
+import { AuthCredentialsService, AuthOAuthService } from '@core/auth';
 import { PostHogService } from '@core/analytics/posthog';
 import { Logger } from '@core/logging/logger';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';

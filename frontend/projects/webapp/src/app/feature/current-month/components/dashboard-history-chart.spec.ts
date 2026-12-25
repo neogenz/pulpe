@@ -97,7 +97,7 @@ describe('DashboardHistoryChart', () => {
       fixture.detectChanges();
 
       const canvas = fixture.nativeElement.querySelector('canvas');
-      expect(canvas?.getAttribute('aria-label')).toContain("5'100");
+      expect(canvas?.getAttribute('aria-label')).toContain('5’100');
     });
 
     it('should drop the figures once amounts are hidden', () => {
@@ -113,7 +113,7 @@ describe('DashboardHistoryChart', () => {
           .querySelector('canvas')
           ?.getAttribute('aria-label') ?? '';
       expect(label).toContain('Montants masqués');
-      expect(label).not.toContain("5'100");
+      expect(label).not.toContain('5’100');
     });
 
     it('should keep the chart out of session replay', () => {

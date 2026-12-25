@@ -1,4 +1,3 @@
-import { format } from 'date-fns';
 import {
   afterNextRender,
   Component,
@@ -6,6 +5,7 @@ import {
   DestroyRef,
   effect,
   inject,
+  LOCALE_ID,
   signal,
   untracked,
 } from '@angular/core';
@@ -32,7 +32,11 @@ import {
   type AddTransactionDialogData,
 } from './components/add-transaction-dialog';
 import type { TransactionFormData } from './components/add-transaction-form';
-import { transactionCreateSchema, type Transaction } from 'pulpe-shared';
+import {
+  formatMonth,
+  transactionCreateSchema,
+  type Transaction,
+} from 'pulpe-shared';
 import {
   FirstTransactionTracker,
   type FirstTransactionSource,
@@ -57,7 +61,6 @@ import {
 } from './components/month-recap-dialog';
 import type { MonthRecap } from './services/dashboard-state';
 import { UserSettingsStore } from '@core/user-settings';
-import { dateFnsLocaleFor } from '@core/locale';
 import { StorageService, STORAGE_KEYS } from '@core/storage';
 
 import { firstValueFrom } from 'rxjs';
@@ -508,7 +511,7 @@ type UndoableAction =
 export default class Dashboard {
   protected readonly store = inject(DashboardStore);
   protected readonly currency = inject(UserSettingsStore).currency;
-  protected readonly locale = inject(UserSettingsStore).locale;
+  readonly #locale = inject(LOCALE_ID);
   readonly #productTourService = inject(ProductTourService);
   readonly #destroyRef = inject(DestroyRef);
   readonly #sheet = inject(ResponsiveSheet);
@@ -600,13 +603,9 @@ export default class Dashboard {
   #undoableActions: UndoableAction[] = [];
   #undoWindowTimeout: ReturnType<typeof setTimeout> | null = null;
 
-  // In the user's own locale, like every other month name on this page.
-  protected readonly budgetPeriodDisplayName = computed(() => {
-    const period = this.store.currentBudgetPeriod();
-    return format(new Date(period.year, period.month - 1, 1), 'MMMM yyyy', {
-      locale: dateFnsLocaleFor(this.locale(), this.currency()),
-    });
-  });
+  protected readonly budgetPeriodDisplayName = computed(() =>
+    formatMonth(this.store.currentBudgetPeriod(), this.#locale),
+  );
 
   constructor() {
     trackLoading(this.store.isRefreshing);

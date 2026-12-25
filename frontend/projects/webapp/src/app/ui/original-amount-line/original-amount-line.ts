@@ -1,9 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@jsverse/transloco';
-import type { SupportedCurrency } from 'pulpe-shared';
-
-import { formatAmount } from '@ui/amount/amount';
+import { formatAmount, type SupportedCurrency } from 'pulpe-shared';
 
 /**
  * Secondary caption shown under a primary amount when the value was captured

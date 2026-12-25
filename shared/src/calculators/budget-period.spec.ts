@@ -13,13 +13,15 @@
 
 import { describe, it, expect } from 'vitest';
 import {
-  getBudgetPeriodForDate,
-  getBudgetPeriodDates,
-  formatBudgetPeriod,
+  type BudgetPeriod,
+  addMonths,
   compareBudgetPeriods,
+  formatBudgetPeriod,
+  formatMonth,
+  getBudgetPeriodDates,
+  getBudgetPeriodForDate,
   periodFromIndex,
   periodIndex,
-  type BudgetPeriod,
 } from './budget-period.js';
 
 describe('getBudgetPeriodForDate', () => {
@@ -473,5 +475,30 @@ describe('period index conversions', () => {
 
     expect(periodFromIndex(start + 1)).toEqual({ month: 1, year: 2026 });
     expect(end - start + 1).toBe(12);
+  });
+});
+
+describe('addMonths', () => {
+  it.each([
+    [{ month: 12, year: 2025 }, 1, { month: 1, year: 2026 }],
+    [{ month: 1, year: 2026 }, -1, { month: 12, year: 2025 }],
+    [{ month: 6, year: 2026 }, 18, { month: 12, year: 2027 }],
+    [{ month: 6, year: 2026 }, 0, { month: 6, year: 2026 }],
+  ])('moves %o by %d months to %o', (period, months, expected) => {
+    expect(addMonths(period, months)).toEqual(expected);
+  });
+});
+
+describe('formatMonth', () => {
+  it.each([
+    ['fr-CH', 'août 2026', 'août'],
+    ['en-CH', 'August 2026', 'August'],
+    ['de-CH', 'August 2026', 'August'],
+    ['it-CH', 'agosto 2026', 'agosto'],
+  ])('names a month in %s', (locale, withYear, alone) => {
+    const period = { month: 8, year: 2026 };
+
+    expect(formatMonth(period, locale)).toBe(withYear);
+    expect(formatMonth(period, locale, 'long')).toBe(alone);
   });
 });

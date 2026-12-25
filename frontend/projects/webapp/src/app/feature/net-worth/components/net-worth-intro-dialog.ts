@@ -2,21 +2,22 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { CURRENCY_METADATA, ANALYTICS_EVENTS } from 'pulpe-shared';
-import { PostHogService } from '@core/analytics';
-import { Amount, formatAmountNumber } from '@ui/amount/amount';
-import { UserSettingsStore } from '@core/user-settings';
-import { StepGuide } from '@ui/step-guide';
 import {
+  ANALYTICS_EVENTS,
+  formatAmount,
+  type GuideSource,
   INTRO_SAMPLE,
   INTRO_STEPS,
   introTotals,
-  type IntroSource,
-} from './net-worth-intro.model';
-import { NetWorthUpdateScene } from './net-worth-update-scene';
+} from 'pulpe-shared';
+import { PostHogService } from '@core/analytics';
+import { Amount } from '@ui/amount/amount';
+import { UserSettingsStore } from '@core/user-settings';
+import { StepGuide } from '@ui/step-guide';
+import { INTRO_ICONS, NetWorthUpdateScene } from './net-worth-update-scene';
 
 export interface NetWorthIntroDialogData {
-  source: IntroSource;
+  source: GuideSource;
   isEmpty: boolean;
 }
 
@@ -83,7 +84,7 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
               ) {
                 <div class="tile converge" [style.--i]="i">
                   <span class="icon"
-                    ><mat-icon>{{ line.icon }}</mat-icon></span
+                    ><mat-icon>{{ icons[line.labelKey] }}</mat-icon></span
                   >
                   <span class="min-w-0 flex-1 truncate">{{
                     line.labelKey | transloco
@@ -319,6 +320,7 @@ export class NetWorthIntroDialog {
 
   protected readonly steps = INTRO_STEPS;
   protected readonly sample = INTRO_SAMPLE;
+  protected readonly icons = INTRO_ICONS;
   protected readonly totals = introTotals(INTRO_SAMPLE);
   protected readonly debtShare = (INTRO_SAMPLE.debt / this.totals.gross) * 100;
   protected readonly currency = this.#settings.currency;
@@ -326,9 +328,7 @@ export class NetWorthIntroDialog {
   /** Screen readers get the step's example as one sentence, with the ISO code they pronounce best. */
   protected readonly sceneParams = computed(() => {
     const currency = this.currency();
-    const { numberLocale } = CURRENCY_METADATA[currency];
-    const money = (value: number) =>
-      `${formatAmountNumber(value, numberLocale)} ${currency}`;
+    const money = (value: number) => formatAmount(value, currency, 'code');
     const [checking, savings, car] = INTRO_SAMPLE.assets;
     return {
       checking: money(checking.value),
@@ -344,12 +344,9 @@ export class NetWorthIntroDialog {
   });
 
   /** Body text is on screen, so its amount takes the symbol, like every displayed amount. */
-  protected readonly bodyParams = computed(() => {
-    const { numberLocale, symbol } = CURRENCY_METADATA[this.currency()];
-    return {
-      line: `${formatAmountNumber(INTRO_SAMPLE.savingsLine, numberLocale)} ${symbol}`,
-    };
-  });
+  protected readonly bodyParams = computed(() => ({
+    line: formatAmount(INTRO_SAMPLE.savingsLine, this.currency()),
+  }));
 
   protected readonly step = signal(0);
   protected readonly stepName = computed(() => INTRO_STEPS[this.step()]);

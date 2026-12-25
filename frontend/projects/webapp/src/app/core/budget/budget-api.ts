@@ -45,6 +45,7 @@ import {
   budgetLineSpreadFromLineCreateSchema,
   type TransactionSpreadFromTxnCreate,
   transactionSpreadFromTxnCreateSchema,
+  periodIndex,
   type SpreadFromExistingPeriod,
   type SpreadOccurrence,
   spreadOccurrencesResponseSchema,
@@ -88,10 +89,7 @@ export class BudgetApi {
     return this.#api.get$('/budgets', budgetListResponseSchema).pipe(
       map((response) => response.data),
       map((budgets) =>
-        budgets.toSorted((a, b) => {
-          if (a.year !== b.year) return a.year - b.year;
-          return a.month - b.month;
-        }),
+        budgets.toSorted((a, b) => periodIndex(a) - periodIndex(b)),
       ),
     );
   }

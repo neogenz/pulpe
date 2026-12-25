@@ -15,7 +15,7 @@ import type {
   SavingsGoalStatus,
   TransactionKind,
 } from '../../schemas.js';
-import { moneyDifference } from '../money.js';
+import { moneyDifference, roundUpToCentime } from '../money.js';
 import { BudgetFormulas } from './budget-formulas.js';
 import {
   getBudgetPeriodForDate,
@@ -280,11 +280,7 @@ export function suggestedMonthlyContribution(
     input.initialAmount ?? 0,
   );
   if (remaining <= 0) return null;
-  // Le pré-round au 1/100 de centime neutralise l'artefact float binaire :
-  // sans lui, un quotient tombant PILE sur un centime (500.05) peut flotter
-  // juste au-dessus et se faire ceil au centime supérieur (500.06).
-  const cents = Math.round((remaining / monthsRemaining) * 10_000) / 100;
-  return Math.ceil(cents) / 100;
+  return roundUpToCentime(remaining / monthsRemaining);
 }
 
 export function computeSavingsGoalProgress(

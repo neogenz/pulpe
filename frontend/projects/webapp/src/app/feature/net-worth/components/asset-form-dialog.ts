@@ -19,12 +19,25 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 import {
-  accountsHeldOn,
-  bankBalance,
-  bankBreakdown,
+  asksBudgetFunding,
+  assetDraftFrom,
+  budgetShare,
+  CATEGORY_NAME_MAX_LENGTH,
+  creationSourceRequest,
+  defaultChoice,
+  emptyAssetDraft,
+  type GuideSource,
+  heldBy,
+  holdingAccountRequest,
   isAccountOffered,
-  toCents,
+  isAssetDraftValid,
+  NAME_MAX_LENGTH,
+  needsBudgetFundingAnswer,
+  signedValue,
   transferEffect,
+  typeOptions,
+  withCountsInBudget,
+  withFundingSource,
   type Asset,
   type AssetBudgetImpact,
   type AssetDirection,
@@ -48,22 +61,15 @@ import { injectLastEntryMessage } from './last-entry-message';
 import {
   buildAssetCreate,
   buildAssetEdit,
-  creationSourceRequest,
-  defaultCategoryKey,
-  holdingAccountRequest,
-  needsBudgetFundingAnswer,
-  asksBudgetFunding,
-  signedValue,
-  MAX_TYPE_NAME_LENGTH,
+  categoryKeyOf,
+  draftOf,
   NEW_CATEGORY_PREFIX,
   OTHER_TYPE_KEY,
   STARTER_TYPE_KEYS,
-  typeOptionsFor,
-  type AssetFormValue,
+  type AssetFormModel,
 } from './asset-form-dialog.schema';
 import { SeparatedGuideDialog } from './separated-guide-dialog';
 import { NetWorthStore } from '../services/net-worth-store';
-import type { SeparatedGuideSource } from './separated-guide.model';
 import { DialogScrollEdges } from '@ui/dialogs/dialog-scroll-edges';
 
 export interface AssetFormDialogData {
@@ -214,8 +220,8 @@ export interface AssetFormDialogData {
               : 'netWorth.form.value'
             ) | transloco
           "
-          [value]="model().value"
-          (valueChange)="setValue($event)"
+          [value]="model().amount"
+          (valueChange)="setAmount($event)"
           [currency]="model().currency"
           [showCurrencySelector]="!isEdit()"
           (currencyChange)="setCurrency($event)"
@@ -252,7 +258,7 @@ export interface AssetFormDialogData {
                 </dd>
               </div>
             }
-            @if (model().value !== null) {
+            @if (model().amount !== null) {
               <div
                 class="flex items-baseline justify-between gap-4 font-semibold"
               >
@@ -276,13 +282,13 @@ export interface AssetFormDialogData {
 
         <div class="flex flex-col gap-1">
           <mat-slide-toggle
-            [checked]="model().countedInBudget"
-            (change)="setCountedInBudget($event.checked)"
+            [checked]="model().countsInBudget"
+            (change)="setCountsInBudget($event.checked)"
             data-testid="asset-counted-in-budget-toggle"
           >
             {{ 'netWorth.form.countedInBudget' | transloco }}
           </mat-slide-toggle>
-          @if (!model().countedInBudget) {
+          @if (!model().countsInBudget) {
             <p
               class="text-body-small text-on-surface-variant"
               data-testid="asset-separated-hint"
@@ -444,7 +450,7 @@ export class AssetFormDialog {
   protected readonly asset = computed(() => this.#data.asset ?? null);
   protected readonly isEdit = computed(() => this.asset() !== null);
 
-  protected readonly model = signal<AssetFormValue>(this.#initialValue());
+  protected readonly model = signal<AssetFormModel>(this.#initialModel());
   protected readonly impactFailed = signal(false);
   readonly #dialogSave = injectDialogSave();
   protected readonly isSaving = this.#dialogSave.isSaving;
@@ -500,20 +506,20 @@ export class AssetFormDialog {
   /** « Son argent est sur »: only on the form of an account of mine set apart from the budget. */
   protected readonly holdingRequest = computed(() => {
     const model = this.model();
-    return model.direction === 'own' && !model.countedInBudget
+    return model.direction === 'own' && !model.countsInBudget
       ? holdingAccountRequest(model, this.asset())
       : null;
   });
 
   /** « Cet argent compte-t-il déjà dans ton budget ? »: only for a source in the budget's currency. */
   protected readonly asksFundedFromBudget = computed(() =>
-    asksBudgetFunding(this.model(), this.#assets, this.#settings.currency()),
+    asksBudgetFunding(this.#assets, this.model(), this.#settings.currency()),
   );
 
   protected readonly fundedFromBudgetYesEffect = computed(() =>
     this.#transloco.translate('netWorth.form.fundedFromBudgetYesEffect', {
       amount: formatEffectFigure(
-        this.model().value ?? 0,
+        this.model().amount ?? 0,
         this.model().currency,
         this.#settings.currency(),
       ),
@@ -522,17 +528,12 @@ export class AssetFormDialog {
 
   /** The accounts set apart whose money is on this one, while it stays in the budget. */
   protected readonly heldAccounts = computed(() =>
-    this.model().countedInBudget ? this.#held() : [],
+    this.model().countsInBudget ? this.#held() : [],
   );
 
   /** « Pour ton budget »: what I type is the bank's, minus what the held accounts hold. */
   protected readonly forBudget = computed(
-    () =>
-      bankBreakdown({
-        totalCents: toCents(signedValue(this.model())),
-        realizedBalance: 0,
-        chosen: this.heldAccounts(),
-      }).forBudget,
+    () => budgetShare(this.model(), this.heldAccounts()) ?? 0,
   );
 
   protected readonly typeOptions = computed(() =>
@@ -541,11 +542,11 @@ export class AssetFormDialog {
 
   protected readonly assetForm = form(this.model, (path) => {
     required(path.name);
-    maxLength(path.name, 100);
+    maxLength(path.name, NAME_MAX_LENGTH);
     required(path.typeName, {
       when: ({ valueOf }) => valueOf(path.categoryKey) === OTHER_TYPE_KEY,
     });
-    maxLength(path.typeName, MAX_TYPE_NAME_LENGTH);
+    maxLength(path.typeName, CATEGORY_NAME_MAX_LENGTH);
   });
   protected readonly nameErrors = touchedFieldErrors(
     () => this.assetForm.name,
@@ -569,22 +570,16 @@ export class AssetFormDialog {
     const asset = this.asset();
     return (
       asset !== null &&
-      !this.model().countedInBudget &&
+      !this.model().countsInBudget &&
       this.#settings.defaultAccountId() === asset.id
     );
   });
   protected readonly canSubmit = computed(() => {
-    const { name, typeName, value } = this.model();
+    const model = this.model();
     return (
-      name.trim() !== '' &&
-      (!this.isOtherType() || typeName.trim() !== '') &&
-      value !== null &&
-      value >= 0 &&
-      !needsBudgetFundingAnswer(
-        this.model(),
-        this.#assets,
-        this.#settings.currency(),
-      )
+      isAssetDraftValid(draftOf(model)) &&
+      (model.amount ?? 0) >= 0 &&
+      !needsBudgetFundingAnswer(this.#assets, model, this.#settings.currency())
     );
   });
 
@@ -593,7 +588,7 @@ export class AssetFormDialog {
     this.model.update((m) => ({
       ...m,
       direction,
-      categoryKey: defaultCategoryKey(this.#typeOptions(direction)),
+      categoryKey: this.#defaultCategoryKey(direction),
     }));
   }
 
@@ -605,27 +600,19 @@ export class AssetFormDialog {
     this.model.update((m) => ({ ...m, currency }));
   }
 
-  protected setValue(value: number | null): void {
-    this.model.update((m) => ({ ...m, value }));
+  protected setAmount(amount: number | null): void {
+    this.model.update((m) => ({ ...m, amount }));
   }
 
-  protected setCountedInBudget(countedInBudget: boolean): void {
-    this.model.update((m) => {
-      const next = { ...m, countedInBudget };
-      const asset = this.#data.asset;
-      const held = this.#held();
-      if (!asset || held.length === 0) return next;
-      // The untouched field follows the switch: the bank's total with the
-      // held accounts in the budget, the account's own value apart from it.
-      const [from, to] = countedInBudget
-        ? [asset.latestValue, bankBalance(asset, held)]
-        : [bankBalance(asset, held), asset.latestValue];
-      return signedValue(m) === from
-        ? { ...next, value: Math.abs(to), isOverdraft: to < 0 }
-        : next;
-    });
+  protected setCountsInBudget(countsInBudget: boolean): void {
+    const asset = this.#data.asset;
+    this.model.update((m) =>
+      asset
+        ? withCountsInBudget(m, countsInBudget, asset, this.#held())
+        : { ...m, countsInBudget },
+    );
     if (
-      !countedInBudget &&
+      !countsInBudget &&
       !this.#storage.get(STORAGE_KEYS.SEPARATED_GUIDE_SEEN)
     ) {
       void this.openGuide('auto');
@@ -633,7 +620,7 @@ export class AssetFormDialog {
   }
 
   /** Opens over the form, which stays as it is: the guide saves nothing. */
-  protected async openGuide(source: SeparatedGuideSource): Promise<void> {
+  protected async openGuide(source: GuideSource): Promise<void> {
     if (this.#isGuideOpen) return;
     this.#isGuideOpen = true;
     this.#storage.set(STORAGE_KEYS.SEPARATED_GUIDE_SEEN, true);
@@ -652,15 +639,8 @@ export class AssetFormDialog {
     }
   }
 
-  // The money is on that account at the bank: « Son argent est sur » follows
-  // it, and the answer to the question about it starts again.
   protected setFundedFrom(fundedFromAssetId: string | null): void {
-    this.model.update((m) => ({
-      ...m,
-      fundedFromAssetId,
-      fundedFromBudget: null,
-      holdingAccountId: fundedFromAssetId ?? m.holdingAccountId,
-    }));
+    this.model.update((m) => withFundingSource(m, fundedFromAssetId));
   }
 
   protected setFundedFromBudget(fundedFromBudget: boolean): void {
@@ -684,7 +664,7 @@ export class AssetFormDialog {
         this.#assets,
         this.#settings.currency(),
       );
-      await this.#save(() => this.#store.addAsset(request));
+      if (request) await this.#save(() => this.#store.addAsset(request));
       return;
     }
     const edit = buildAssetEdit(this.model(), asset, this.#held());
@@ -744,48 +724,33 @@ export class AssetFormDialog {
     if (!this.isSaving()) this.#dialogRef.close();
   }
 
-  #initialValue(): AssetFormValue {
+  #initialModel(): AssetFormModel {
     const asset = this.#data.asset;
-    if (asset) {
-      const shown = bankBalance(asset, this.#held());
-      return {
-        name: asset.name,
-        direction: asset.direction,
-        categoryKey: asset.categoryId,
-        typeName: '',
-        currency: asset.currency,
-        value: Math.abs(shown),
-        isOverdraft: shown < 0,
-        countedInBudget: !asset.separatedFromBudget,
-        fundedFromAssetId: null,
-        holdingAccountId: asset.holdingAccountId ?? null,
-        fundedFromBudget: null,
-      };
-    }
+    const { category, ...fields } = asset
+      ? assetDraftFrom(asset, this.#held())
+      : emptyAssetDraft(this.#settings.currency());
     return {
-      name: '',
-      direction: 'own',
-      categoryKey: defaultCategoryKey(this.#typeOptions('own')),
+      ...fields,
+      categoryKey: category
+        ? categoryKeyOf(category)
+        : this.#defaultCategoryKey(fields.direction),
       typeName: '',
-      currency: this.#settings.currency(),
-      value: null,
-      isOverdraft: false,
-      countedInBudget: true,
-      fundedFromAssetId: null,
-      holdingAccountId: null,
-      fundedFromBudget: null,
     };
   }
 
   #held(): Asset[] {
     const asset = this.#data.asset;
     return asset?.direction === 'own' && !asset.separatedFromBudget
-      ? accountsHeldOn(this.#assets, [asset.id])
+      ? heldBy(this.#assets, asset)
       : [];
   }
 
+  #defaultCategoryKey(direction: AssetDirection): string {
+    return categoryKeyOf(defaultChoice(this.#typeOptions(direction)));
+  }
+
   #typeOptions(direction: AssetDirection) {
-    return typeOptionsFor(
+    return typeOptions(
       direction,
       this.#categories,
       this.#assets,

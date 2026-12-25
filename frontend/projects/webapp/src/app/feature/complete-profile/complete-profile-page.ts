@@ -17,7 +17,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { AppCurrencyPipe } from '@core/currency';
-import { Amount, formatAmountNumber } from '@ui/amount/amount';
+import { Amount } from '@ui/amount/amount';
 import { CurrencyInput } from '@ui/currency-input';
 import { ErrorAlert } from '@ui/error-alert';
 import { BaseLoading } from '@ui/loading';
@@ -40,6 +40,9 @@ import { OnboardingLivePreview } from './components/onboarding-live-preview';
 import {
   ANALYTICS_EVENTS,
   CURRENCY_METADATA,
+  formatAmountNumber,
+  formatMonth,
+  getBudgetPeriodForDate,
   PAY_DAY_MAX,
   SUPPORTED_CURRENCIES,
   moneyDifference,
@@ -922,17 +925,15 @@ export default class CompleteProfilePage {
   protected readonly optionalChargeGroups = OPTIONAL_CHARGE_GROUPS;
   protected readonly currencies = SUPPORTED_CURRENCIES;
   protected readonly currencyMetadata = CURRENCY_METADATA;
-  protected readonly currentMonthLabel = new Date().toLocaleDateString(
+  protected readonly currentMonthLabel = formatMonth(
+    getBudgetPeriodForDate(new Date()),
     this.#locale,
-    { month: 'long' },
+    'long',
   );
 
   protected formatAmount(value: number): string {
     if (!Number.isFinite(value)) return '0';
-    return formatAmountNumber(
-      value,
-      CURRENCY_METADATA[this.selectedCurrency()].numberLocale,
-    );
+    return formatAmountNumber(value, this.selectedCurrency());
   }
 
   protected labelKeyForType(type: 'income' | 'expense' | 'saving'): string {

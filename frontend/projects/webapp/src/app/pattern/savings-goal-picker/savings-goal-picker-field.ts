@@ -3,6 +3,7 @@ import {
   computed,
   inject,
   input,
+  LOCALE_ID,
   output,
   signal,
 } from '@angular/core';
@@ -14,8 +15,8 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { filter, map } from 'rxjs';
 import { cachedResource } from 'ngx-ziflux';
-import { formatDate } from 'date-fns';
 import {
+  formatMonth,
   getBudgetPeriodForDate,
   moneyDifference,
   parseIsoDateLocal,
@@ -31,7 +32,6 @@ import {
 } from '@core/savings-goal/savings-goal-resources';
 import { AppCurrencyPipe } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
-import { dateFnsLocaleFor } from '@core/locale';
 
 /**
  * Reusable "Objectif" picker.
@@ -319,6 +319,7 @@ export class SavingsGoalPickerField {
 
   readonly #api = inject(SavingsGoalApi);
   readonly #settings = inject(UserSettingsStore);
+  readonly #locale = inject(LOCALE_ID);
 
   protected readonly currency = this.#settings.currency;
 
@@ -447,10 +448,6 @@ export class SavingsGoalPickerField {
   protected readonly goalOptions = computed(() => {
     const period = this.budgetPeriod();
     const payDay = this.#settings.payDayOfMonth();
-    const locale = dateFnsLocaleFor(
-      this.#settings.locale(),
-      this.#settings.currency(),
-    );
 
     return this.goals().map((goal) => {
       if (!period || !goal.targetDate) {
@@ -465,11 +462,7 @@ export class SavingsGoalPickerField {
         id: goal.id,
         name: goal.name,
         deadlineLabel: isOutsideHorizon
-          ? formatDate(
-              new Date(deadline.year, deadline.month - 1, 1),
-              'MMMM yyyy',
-              { locale },
-            )
+          ? formatMonth(deadline, this.#locale)
           : null,
       };
     });

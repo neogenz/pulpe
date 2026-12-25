@@ -21,7 +21,11 @@ import { MatInputModule } from '@angular/material/input';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { type BudgetLine, type TransactionCreate } from 'pulpe-shared';
+import {
+  type BudgetLine,
+  NAME_MAX_LENGTH,
+  type TransactionCreate,
+} from 'pulpe-shared';
 
 import { formatLocalDate } from '@core/date/format-local-date';
 import {
@@ -265,7 +269,7 @@ export class CreateAllocatedTransactionForm {
 
   protected readonly transactionForm = form(this.model, (path) => {
     requiredText(path.name);
-    maxLength(path.name, 100);
+    maxLength(path.name, NAME_MAX_LENGTH);
     applyAmountValidators(path.money);
     required(path.transactionDate);
     validate(path.transactionDate, ({ value }) => {

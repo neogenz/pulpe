@@ -3,10 +3,9 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { CURRENCY_METADATA, type SupportedCurrency } from 'pulpe-shared';
+import { formatAmountNumber, type SupportedCurrency } from 'pulpe-shared';
 
 import { money } from './reconcile-compare-step';
-import { formatAmountNumber } from '@ui/amount/amount';
 import { MaskedText } from '@ui/amount/masked-text';
 import { injectSheet } from '@ui/dialogs/responsive-sheet';
 
@@ -314,7 +313,6 @@ export class ReconcileReasonsSheet {
     day: 'numeric',
     month: 'short',
   }).format(new Date());
-  readonly #numberLocale = CURRENCY_METADATA[this.data.currency].numberLocale;
 
   protected money(value: number): string {
     return money(value, this.data.currency);
@@ -327,7 +325,7 @@ export class ReconcileReasonsSheet {
 
   // The sample's figures are bare, like the small gap's café.
   protected bare(value: number): string {
-    return formatAmountNumber(value, this.#numberLocale);
+    return formatAmountNumber(value, this.data.currency);
   }
 
   protected choose(choice: ReasonsSheetChoice | undefined): void {

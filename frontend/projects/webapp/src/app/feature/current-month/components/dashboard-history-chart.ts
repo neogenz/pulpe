@@ -16,11 +16,11 @@ import { UserSettingsStore } from '@core/user-settings';
 import { StateCard } from '@ui/state-card/state-card';
 import {
   colorWithAlpha,
-  formatCurrencyForAria,
   formatShortMonth,
   injectChartTheme,
   moneyChartOptions,
 } from '@core/chart/chart-theme';
+import { formatAmount } from 'pulpe-shared';
 
 @Component({
   selector: 'pulpe-dashboard-history-chart',
@@ -207,13 +207,14 @@ export class DashboardHistoryChart {
       count: data.length,
       first: formatShortMonth(data[0].month, this.#locale),
       last: formatShortMonth(last.month, this.#locale),
-      avgIncome: formatCurrencyForAria(
+      avgIncome: formatAmount(
         data.reduce((sum, d) => sum + d.income, 0) / data.length,
         currency,
+        'code',
       ),
-      lastIncome: formatCurrencyForAria(last.income, currency),
-      lastExpenses: formatCurrencyForAria(last.expenses, currency),
-      lastSavings: formatCurrencyForAria(last.savings, currency),
+      lastIncome: formatAmount(last.income, currency, 'code'),
+      lastExpenses: formatAmount(last.expenses, currency, 'code'),
+      lastSavings: formatAmount(last.savings, currency, 'code'),
     });
   });
 

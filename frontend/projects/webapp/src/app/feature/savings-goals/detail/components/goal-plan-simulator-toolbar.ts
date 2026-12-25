@@ -4,8 +4,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSliderModule } from '@angular/material/slider';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { type SupportedCurrency } from 'pulpe-shared';
-import { AppCurrencyPipe, formatAppCurrency } from '@core/currency';
+import { formatAmount, type SupportedCurrency } from 'pulpe-shared';
+import { AppCurrencyPipe } from '@core/currency';
 import { CurrencyInput } from '@ui/currency-input';
 import { GoalPlanSimulatorStore } from '../services/goal-plan-simulator-store';
 
@@ -256,7 +256,7 @@ export class GoalPlanSimulatorToolbar {
     }
     this.announcement.set(
       this.#transloco.translate('savingsGoals.simulate.redistributeDone', {
-        perMonth: formatAppCurrency(result.perRemainingMonth, this.currency()),
+        perMonth: formatAmount(result.perRemainingMonth, this.currency()),
       }),
     );
   }

@@ -2,13 +2,16 @@ import { formatNumber } from '@angular/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ANALYTICS_EVENTS } from 'pulpe-shared';
+import {
+  ANALYTICS_EVENTS,
+  type GuideSource,
+  type ReconcileGuideOutcome,
+} from 'pulpe-shared';
 
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
 import { ReconcileGuide } from './reconcile-guide';
-import { type GuideOutcome, type GuideSource } from './reconcile-guide.model';
 
 function setup(source: GuideSource = 'auto') {
   const postHog = { captureEvent: vi.fn() };
@@ -23,7 +26,7 @@ function setup(source: GuideSource = 'auto') {
   });
   const fixture = TestBed.createComponent(ReconcileGuide);
   fixture.componentRef.setInput('source', source);
-  const finished: GuideOutcome[] = [];
+  const finished: ReconcileGuideOutcome[] = [];
   fixture.componentInstance.finished.subscribe((outcome) =>
     finished.push(outcome),
   );

@@ -1,4 +1,4 @@
-import type { BudgetPeriod } from 'pulpe-shared';
+import { addMonths, type BudgetPeriod, periodIndex } from 'pulpe-shared';
 
 /**
  * Pure helpers for the "Lisser sur plusieurs mois" (PUL-17) entry flow.
@@ -30,7 +30,7 @@ export function parseMonthKey(key: string): BudgetPeriod {
  * surface a `fin < début` validation error.
  */
 export function monthSpan(start: BudgetPeriod, end: BudgetPeriod): number {
-  return (end.year - start.year) * 12 + (end.month - start.month) + 1;
+  return periodIndex(end) - periodIndex(start) + 1;
 }
 
 /**
@@ -41,21 +41,9 @@ export function enumerateMonths(
   start: BudgetPeriod,
   end: BudgetPeriod,
 ): BudgetPeriod[] {
-  const span = monthSpan(start, end);
-  if (span < 1) return [];
-
-  const months: BudgetPeriod[] = [];
-  let year = start.year;
-  let month = start.month;
-  for (let i = 0; i < span; i++) {
-    months.push({ year, month });
-    month += 1;
-    if (month > 12) {
-      month = 1;
-      year += 1;
-    }
-  }
-  return months;
+  return Array.from({ length: Math.max(0, monthSpan(start, end)) }, (_, i) =>
+    addMonths(start, i),
+  );
 }
 
 /**
@@ -67,21 +55,5 @@ export function defaultSpreadEnd(
   start: BudgetPeriod,
   horizonMonths = 6,
 ): BudgetPeriod {
-  return offsetMonth(start, Math.min(horizonMonths, MAX_SPREAD_MONTHS) - 1);
-}
-
-/**
- * Shifts a month by `offset` months, normalizing year rollover/underflow. Single
- * source for spread month arithmetic — used by {@link defaultSpreadEnd} and the
- * from-existing dialog, so a calendar fix lands in exactly one place.
- */
-export function offsetMonth(
-  period: BudgetPeriod,
-  offset: number,
-): BudgetPeriod {
-  const zeroBased = period.month - 1 + offset;
-  return {
-    year: period.year + Math.floor(zeroBased / 12),
-    month: (((zeroBased % 12) + 12) % 12) + 1,
-  };
+  return addMonths(start, Math.min(horizonMonths, MAX_SPREAD_MONTHS) - 1);
 }

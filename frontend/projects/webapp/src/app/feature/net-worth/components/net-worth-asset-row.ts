@@ -12,9 +12,15 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { differenceInCalendarDays } from 'date-fns';
-import { isAccountOffered, offersTransfer, type Asset } from 'pulpe-shared';
-import { AppCurrencyPipe } from '@core/currency';
+import {
+  daysBetween,
+  formatAmount,
+  isAccountOffered,
+  isOverdrawn,
+  movedSinceEntry,
+  offersTransfer,
+  type Asset,
+} from 'pulpe-shared';
 import { injectAssetHistoryPrefetch } from '@core/asset/asset-history';
 import { UserSettingsStore } from '@core/user-settings';
 import { Amount } from '@ui/amount/amount';
@@ -55,7 +61,6 @@ const DAYS_PER_YEAR = 365;
     TranslocoPipe,
     Amount,
   ],
-  providers: [AppCurrencyPipe],
   template: `
     <!-- The open button, the « Par défaut » badge and the menu are siblings: a button never holds a button. -->
     <div class="summary">
@@ -349,7 +354,6 @@ export class NetWorthAssetRow {
   protected readonly store = inject(NetWorthStore);
   readonly #defaultAccountId = inject(UserSettingsStore).defaultAccountId;
   readonly #locale = inject(LOCALE_ID);
-  readonly #currencyPipe = inject(AppCurrencyPipe);
   readonly #prefetchHistory = injectAssetHistoryPrefetch();
   readonly #relativeTime = new Intl.RelativeTimeFormat(this.#locale, {
     numeric: 'auto',
@@ -389,32 +393,25 @@ export class NetWorthAssetRow {
   );
 
   // An overdrawn `own` account is counted on the debts side by the API.
-  protected readonly isOverdraft = computed(
-    () => this.asset().direction === 'own' && this.asset().latestValue < 0,
-  );
+  protected readonly isOverdraft = computed(() => isOverdrawn(this.asset()));
   protected readonly isDebt = computed(
     () => this.asset().direction === 'owe' || this.isOverdraft(),
   );
 
   /** What was checked since my last entry, e.g. « +500 CHF depuis ta saisie du 3 novembre ». */
   protected readonly sinceEntry = computed(() => {
-    const { latestValue, recordedValue, latestRecordedAt, currency } =
-      this.asset();
-    const deltaCents =
-      Math.round(latestValue * 100) - Math.round(recordedValue * 100);
-    if (deltaCents === 0) return null;
-    const amount = `${deltaCents < 0 ? '−' : '+'}${this.#currencyPipe.transform(
-      Math.abs(deltaCents) / 100,
-      currency,
-    )}`;
+    const { latestRecordedAt, currency } = this.asset();
+    const moved = movedSinceEntry(this.asset());
+    if (moved === null) return null;
+    const amount = `${moved < 0 ? '−' : '+'}${formatAmount(Math.abs(moved), currency)}`;
     const date = formatEntryDate(latestRecordedAt, this.#locale);
     return { amount, date };
   });
 
   protected readonly updatedWhen = computed(() => {
-    const days = differenceInCalendarDays(
-      new Date(),
+    const days = daysBetween(
       new Date(this.asset().latestRecordedAt),
+      new Date(),
     );
     if (days >= DAYS_PER_YEAR) {
       return this.#relativeTime.format(

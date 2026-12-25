@@ -15,6 +15,11 @@ export const BUDGET_MIN_YEAR = MIN_YEAR;
 export const BUDGET_MAX_YEAR = MAX_YEAR;
 export const PAY_DAY_MIN = 1;
 export const PAY_DAY_MAX = 31;
+export const NAME_MAX_LENGTH = 100;
+export const TAG_NAME_MAX_LENGTH = 30;
+export const CATEGORY_NAME_MAX_LENGTH = 30;
+/** Checked by the apps only: the account is created at Supabase, not by the API. */
+export const PASSWORD_MIN_LENGTH = 8;
 
 /**
  * ENUMS - Types métier. Les invariants transverses vivent dans docs/BUSINESS_RULES.md.
@@ -168,7 +173,7 @@ export type BudgetCreate = z.infer<typeof budgetCreateSchema>;
 export const onboardingTransactionSchema = z.object({
   amount: z.number().positive(),
   type: transactionKindSchema,
-  name: z.string().min(1).max(100).trim(),
+  name: z.string().min(1).max(NAME_MAX_LENGTH).trim(),
   description: z.string().max(500).trim().optional(),
   expenseType: transactionRecurrenceSchema,
   isRecurring: z.boolean(),
@@ -176,7 +181,7 @@ export const onboardingTransactionSchema = z.object({
 
 // Schema for creating template from onboarding data
 export const budgetTemplateCreateFromOnboardingSchema = z.strictObject({
-  name: z.string().min(1).max(100).trim().default('Mois Standard'),
+  name: z.string().min(1).max(NAME_MAX_LENGTH).trim().default('Mois Standard'),
   description: z.string().max(500).trim().optional(),
   isDefault: z.boolean().default(true),
   locale: supportedLocaleSchema.optional(),
@@ -284,7 +289,7 @@ const tagIdsSchema = z
 export const savingsGoalSchema = z.object({
   id: z.uuid(),
   userId: z.uuid(),
-  name: z.string().min(1).max(100).trim(),
+  name: z.string().min(1).max(NAME_MAX_LENGTH).trim(),
   startDate: z.iso.date().nullable().default(null),
   // coerce: Supabase PostgREST returns numeric(12,2) columns as strings
   targetAmount: z.coerce.number().nonnegative().nullable(),
@@ -347,7 +352,7 @@ function checkStartNotAfterTarget(
 
 export const savingsGoalCreateSchema = z
   .strictObject({
-    name: z.string().min(1).max(100).trim(),
+    name: z.string().min(1).max(NAME_MAX_LENGTH).trim(),
     startDate: z.iso.date().optional(),
     targetAmount: z.number().positive().optional(),
     // z.iso.date() + refine ≥ today. NOT .min() — in Zod 4, .min() on an ISO
@@ -379,7 +384,7 @@ export type SavingsGoalCreate = z.infer<typeof savingsGoalCreateSchema>;
 
 export const savingsGoalUpdateSchema = z
   .strictObject({
-    name: z.string().min(1).max(100).trim().optional(),
+    name: z.string().min(1).max(NAME_MAX_LENGTH).trim().optional(),
     startDate: z.iso.date().nullable().optional(),
     targetAmount: z.number().positive().nullable().optional(),
     targetDate: z
@@ -413,14 +418,14 @@ export const tagSchema = z.object({
   userId: z.uuid(),
   // trim AVANT min/max : sinon " " passe min(1) puis devient "" et viole le
   // CHECK DB (char_length >= 1) → 500 au lieu d'un 400 de validation
-  name: z.string().trim().min(1).max(30),
+  name: z.string().trim().min(1).max(TAG_NAME_MAX_LENGTH),
   createdAt: z.iso.datetime({ offset: true }),
   updatedAt: z.iso.datetime({ offset: true }),
 });
 export type Tag = z.infer<typeof tagSchema>;
 
 export const tagCreateSchema = z.strictObject({
-  name: z.string().trim().min(1).max(30),
+  name: z.string().trim().min(1).max(TAG_NAME_MAX_LENGTH),
 });
 export type TagCreate = z.infer<typeof tagCreateSchema>;
 
@@ -988,7 +993,7 @@ export const budgetLineSchema = z.object({
   // Compte d'où part ou où arrive le mouvement (PUL-378), avoir ou dette,
   // distinct de `assetId`. Absent d'une réponse = aucun compte (backend ancien).
   accountId: z.uuid().nullable().optional(),
-  name: z.string().min(1).max(100).trim(),
+  name: z.string().min(1).max(NAME_MAX_LENGTH).trim(),
   amount: z.coerce.number().nonnegative(),
   kind: transactionKindSchema,
   recurrence: transactionRecurrenceSchema,
@@ -1048,7 +1053,7 @@ const budgetLineCreateBaseSchema = z.strictObject({
   assetId: z.uuid().nullable().optional(),
   // Absent en mise à jour = compte gardé (PUL-378) ; `null` = aucun compte.
   accountId: z.uuid().nullable().optional(),
-  name: z.string().min(1).max(100).trim(),
+  name: z.string().min(1).max(NAME_MAX_LENGTH).trim(),
   amount: z.number().positive(),
   kind: transactionKindSchema,
   recurrence: transactionRecurrenceSchema,
@@ -1217,7 +1222,7 @@ function checkFxCoherence(
  */
 export const budgetLineSpreadCreateSchema = z
   .strictObject({
-    name: z.string().min(1).max(100).trim(),
+    name: z.string().min(1).max(NAME_MAX_LENGTH).trim(),
     kind: transactionKindSchema.exclude(['income']),
     savingsGoalId: z.uuid().nullable().optional(),
     assetId: z.uuid().nullable().optional(),
@@ -1439,8 +1444,8 @@ export const budgetLineSavingsWithdrawalCreateSchema = z
   .strictObject({
     budgetId: z.uuid(),
     amount: z.number().positive(),
-    incomeName: z.string().min(1).max(100).trim(),
-    savingName: z.string().min(1).max(100).trim(),
+    incomeName: z.string().min(1).max(NAME_MAX_LENGTH).trim(),
+    savingName: z.string().min(1).max(NAME_MAX_LENGTH).trim(),
     groupId: z.uuid().optional(),
     originalAmount: z.number().positive().optional(),
     ...fxWriteShape,
@@ -1516,7 +1521,7 @@ export const transactionSchema = z.object({
   // Compte d'en face d'un mouvement libre (« Versée sur », « Dette remboursée »,
   // « Tiré de », PUL-396). Toujours nul sur un mouvement rattaché à une prévision.
   assetId: z.uuid().nullable().optional(),
-  name: z.string().min(1).max(100).trim(),
+  name: z.string().min(1).max(NAME_MAX_LENGTH).trim(),
   amount: z.coerce.number().nonnegative(),
   kind: transactionKindSchema,
   transactionDate: z.iso.datetime({ offset: true }),
@@ -1552,7 +1557,7 @@ const transactionCreateBaseSchema = z.strictObject({
   accountId: z.uuid().nullable().optional(),
   // Compte d'en face d'un mouvement libre (PUL-396), ignoré si rattaché à une prévision.
   assetId: z.uuid().nullable().optional(),
-  name: z.string().min(1).max(100).trim(),
+  name: z.string().min(1).max(NAME_MAX_LENGTH).trim(),
   amount: z.number().positive(),
   kind: transactionKindSchema,
   transactionDate: z.iso.datetime({ offset: true }).optional(),
@@ -1842,7 +1847,7 @@ export const transactionImportOperationSchema = z.object({
   position: z.number().int().positive(),
   /** Booking date, ISO calendar date (YYYY-MM-DD). */
   date: z.iso.date(),
-  name: z.string().min(1).max(100),
+  name: z.string().min(1).max(NAME_MAX_LENGTH),
   amount: z.number().positive(),
   kind: transactionImportKindSchema,
   status: transactionImportOperationStatusSchema,
@@ -1955,7 +1960,7 @@ export function canConfirmTransactionImport(
 // Budget template schemas
 export const budgetTemplateSchema = z.object({
   id: z.uuid(),
-  name: z.string().min(1).max(100).trim(),
+  name: z.string().min(1).max(NAME_MAX_LENGTH).trim(),
   description: z.string().max(500).trim().optional(),
   userId: z.uuid().optional(),
   isDefault: z.boolean().optional(),
@@ -1978,7 +1983,7 @@ export const templateLineSchema = z.object({
   // Account the movement leaves or reaches (PUL-378), copied onto the budget
   // lines like `assetId`. Missing from a response means no account.
   accountId: z.uuid().nullable().optional(),
-  name: z.string().min(1).max(100).trim(),
+  name: z.string().min(1).max(NAME_MAX_LENGTH).trim(),
   amount: z.coerce.number().nonnegative(),
   kind: transactionKindSchema,
   recurrence: transactionRecurrenceSchema,
@@ -1998,7 +2003,7 @@ export const templateLineCreateWithoutTemplateIdSchema = z.strictObject({
   savingsGoalId: z.uuid().nullable().optional(),
   assetId: z.uuid().nullable().optional(),
   accountId: z.uuid().nullable().optional(),
-  name: z.string().min(1).max(100).trim(),
+  name: z.string().min(1).max(NAME_MAX_LENGTH).trim(),
   amount: z.number().positive(),
   kind: transactionKindSchema,
   recurrence: transactionRecurrenceSchema,
@@ -2018,7 +2023,7 @@ export const templateLineCreateSchema = z.strictObject({
 
 // Budget template schemas (after template line schemas)
 export const budgetTemplateCreateSchema = z.strictObject({
-  name: z.string().min(1).max(100).trim(),
+  name: z.string().min(1).max(NAME_MAX_LENGTH).trim(),
   description: z.string().min(1).max(500).trim().optional(),
   isDefault: z.boolean().default(false),
   lines: z.array(templateLineCreateWithoutTemplateIdSchema).default([]),
@@ -2026,7 +2031,7 @@ export const budgetTemplateCreateSchema = z.strictObject({
 export type BudgetTemplateCreate = z.infer<typeof budgetTemplateCreateSchema>;
 
 export const budgetTemplateUpdateSchema = z.strictObject({
-  name: z.string().min(1).max(100).trim().optional(),
+  name: z.string().min(1).max(NAME_MAX_LENGTH).trim().optional(),
   description: z.string().max(500).trim().optional(),
   isDefault: z.boolean().optional(),
 });
@@ -3016,8 +3021,12 @@ export const assetDirectionSchema = z.enum(['own', 'owe']);
 export type AssetDirection = z.infer<typeof assetDirectionSchema>;
 
 // trim AVANT min/max (cf. tagSchema) ; les bornes sont celles des CHECK de la table
-const assetCategoryNameSchema = z.string().trim().min(1).max(30);
-const assetNameSchema = z.string().trim().min(1).max(100);
+const assetCategoryNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(CATEGORY_NAME_MAX_LENGTH);
+const assetNameSchema = z.string().trim().min(1).max(NAME_MAX_LENGTH);
 // Signée : un compte `own` peut être à découvert. Le signe admis par sens
 // (`owe` ≥ 0) est vérifié côté backend, où le sens de l'avoir est connu.
 const assetValueSchema = z.number();

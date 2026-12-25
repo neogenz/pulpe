@@ -6,7 +6,7 @@ import {
   MatDialogRef,
 } from '@angular/material/dialog';
 import { TranslocoPipe } from '@jsverse/transloco';
-import type { SupportedCurrency } from 'pulpe-shared';
+import { formatMonth, type SupportedCurrency } from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
 import { Amount } from '@ui/amount/amount';
 import type { MonthRecap } from '../services/dashboard-state';
@@ -137,14 +137,16 @@ export class MonthRecapDialog {
   readonly #locale = inject(LOCALE_ID);
   protected readonly data = inject<MonthRecapDialogData>(MAT_DIALOG_DATA);
 
-  protected readonly closedMonthLabel = new Intl.DateTimeFormat(this.#locale, {
-    month: 'long',
-    year: 'numeric',
-  }).format(new Date(this.data.recap.year, this.data.recap.month - 1, 1));
+  protected readonly closedMonthLabel = formatMonth(
+    this.data.recap,
+    this.#locale,
+  );
 
-  protected readonly currentMonthName = new Intl.DateTimeFormat(this.#locale, {
-    month: 'long',
-  }).format(new Date(this.data.currentYear, this.data.currentMonth - 1, 1));
+  protected readonly currentMonthName = formatMonth(
+    { month: this.data.currentMonth, year: this.data.currentYear },
+    this.#locale,
+    'long',
+  );
 
   protected close(result: MonthRecapDialogResult): void {
     this.#dialogRef.close(result);

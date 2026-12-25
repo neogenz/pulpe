@@ -5,11 +5,12 @@ import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { LoadingButton } from '@ui/loading-button/loading-button';
 
 import { TranslocoService, TranslocoPipe } from '@jsverse/transloco';
-import { AuthSessionService, PASSWORD_MIN_LENGTH } from '@core/auth';
+import { AuthSessionService } from '@core/auth';
 import { Logger } from '@core/logging/logger';
 import { MatDivider } from '@angular/material/divider';
 import { ErrorAlert } from '@ui/error-alert';
 import { SecretField } from '@ui/secret-field';
+import { PASSWORD_MIN_LENGTH } from 'pulpe-shared';
 
 @Component({
   selector: 'pulpe-change-password-dialog',

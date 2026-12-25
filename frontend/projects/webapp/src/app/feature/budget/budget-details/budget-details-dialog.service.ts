@@ -4,18 +4,18 @@ import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog, type MatDialogConfig } from '@angular/material/dialog';
 import { TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
-import type {
-  BudgetLine,
-  BudgetLineSavingsWithdrawalCreate,
-  BudgetLineUpdate,
-  BudgetPeriod,
-  SupportedCurrency,
-  Transaction,
-  TransactionCreate,
-  TransactionUpdate,
+import {
+  type BudgetLine,
+  type BudgetLineSavingsWithdrawalCreate,
+  type BudgetLineUpdate,
+  type BudgetPeriod,
+  formatAmount,
+  type SupportedCurrency,
+  type Transaction,
+  type TransactionCreate,
+  type TransactionUpdate,
 } from 'pulpe-shared';
 import type { BudgetLineConsumption } from '@core/budget';
-import { formatAppCurrency } from '@core/currency';
 import {
   ProcessingDialog,
   type ProcessingDialogData,
@@ -332,7 +332,7 @@ export class BudgetDetailsDialogService {
         detail: this.#transloco.translate(
           'budgetLine.spread.processingDetail',
           {
-            amount: formatAppCurrency(Math.abs(echo.amount), echo.currency),
+            amount: formatAmount(Math.abs(echo.amount), echo.currency),
             count: echo.monthCount,
           },
         ),

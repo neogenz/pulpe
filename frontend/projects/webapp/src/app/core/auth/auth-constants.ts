@@ -6,7 +6,6 @@ import {
   type SchemaPath,
 } from '@angular/forms/signals';
 
-export const PASSWORD_MIN_LENGTH = 8;
 export const VAULT_CODE_LENGTH = 4;
 
 export function vaultCodeRules(path: SchemaPath<string>): void {

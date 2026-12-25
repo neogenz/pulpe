@@ -3,6 +3,7 @@ import {
   type AssetBudgetImpact,
   getBudgetPeriodForDate,
   parseIsoDateLocal,
+  periodIndex,
 } from 'pulpe-shared';
 import { formatBusinessCalendarDate } from '@common/utils/business-calendar-date';
 import { InjectPinoLogger } from 'nestjs-pino';
@@ -59,11 +60,9 @@ export class GetAssetBudgetImpactUseCase {
     const movements = await this.repo.findMovementBudgets(id);
     if (movements.length === 0) return empty;
 
-    const rank = ({ month, year }: { month: number; year: number }) =>
-      year * 12 + month;
     const periods = movements
       .map(({ month, year }) => ({ month, year }))
-      .sort((a, b) => rank(a) - rank(b));
+      .sort((a, b) => periodIndex(a) - periodIndex(b));
 
     const available = await this.preview.previewAvailable({
       userId: user.id,

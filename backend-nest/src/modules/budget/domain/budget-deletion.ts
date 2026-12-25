@@ -1,7 +1,7 @@
 import {
-  compareBudgetPeriods,
   getBudgetPeriodForDate,
   parseIsoDateLocal,
+  periodIndex,
   type BudgetDeletionImpact,
   type BudgetPeriod,
 } from 'pulpe-shared';
@@ -86,7 +86,7 @@ export function assertDeletableMonth(
     payDayOfMonth,
   );
 
-  if (compareBudgetPeriods(budget, livePeriod) <= 0) {
+  if (periodIndex(budget) <= periodIndex(livePeriod)) {
     throw new BusinessException(
       ERROR_DEFINITIONS.BUDGET_NOT_DELETABLE,
       undefined,

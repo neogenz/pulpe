@@ -3,11 +3,13 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
-  CURRENCY_METADATA,
+  formatAmount,
+  formatAmountNumber,
   moneyDifference,
   type SupportedCurrency,
+  toCents,
 } from 'pulpe-shared';
-import { Amount, formatAmount, formatAmountNumber } from '@ui/amount/amount';
+import { Amount } from '@ui/amount/amount';
 import { FinancialPills } from '../financial-pills/financial-pills';
 
 export interface FinancialTotals {
@@ -172,7 +174,7 @@ export class BudgetFinancialOverview {
   // Gate on the value at the cent, not `!== 0`: float noise below a cent would
   // otherwise render "+0 €" — a disclosure claiming an amount it then shows as zero.
   protected readonly hasRollover = computed(
-    () => Math.round(this.rollover() * 100) !== 0,
+    () => toCents(this.rollover()) !== 0,
   );
 
   protected readonly isRolloverPositive = computed(() => this.rollover() > 0);
@@ -192,10 +194,7 @@ export class BudgetFinancialOverview {
         ? 'budget.overview.rolloverIncludedSurplusAria'
         : 'budget.overview.rolloverIncludedDeficitAria',
       {
-        amount: formatAmountNumber(
-          this.rolloverAbsolute(),
-          CURRENCY_METADATA[this.currency()].numberLocale,
-        ),
+        amount: formatAmountNumber(this.rolloverAbsolute(), this.currency()),
         currency: this.currency(),
       },
     ),

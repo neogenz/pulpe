@@ -6,14 +6,12 @@ import { MatMenuModule } from '@angular/material/menu';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { Toasts } from '@core/toasts/toasts';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { type Tag } from 'pulpe-shared';
+import { type Tag, TAG_NAME_MAX_LENGTH } from 'pulpe-shared';
 import { TagStore } from '@core/tag';
 import { BaseLoading } from '@ui/loading';
 import { confirm } from '@ui/dialogs/confirmation-dialog';
 import { NameDialog, type NameDialogData } from '@ui/dialogs/name-dialog';
 import { StateCard } from '@ui/state-card/state-card';
-
-const TAG_NAME_MAX_LENGTH = 30;
 
 @Component({
   selector: 'pulpe-tags-settings-page',

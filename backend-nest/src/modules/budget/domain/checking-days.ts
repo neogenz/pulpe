@@ -1,4 +1,9 @@
-import { getBudgetPeriodDates } from 'pulpe-shared';
+import {
+  daysBetween,
+  getBudgetPeriodDates,
+  periodIndex,
+  startOfDay,
+} from 'pulpe-shared';
 import type { BudgetLine } from '@modules/budget-line/domain/budget-line.entity';
 import type { HistoryMonth } from './drift-history';
 
@@ -36,18 +41,12 @@ function checkingSamples(
     for (const [identity, matches] of grouped) {
       // An ambiguous duplicate is not two months of evidence. Ignore retrospective batch checks.
       if (matches.length !== 1 || !matches[0].checkedAt) continue;
-      const checked = new Date(matches[0].checkedAt);
-      checked.setHours(0, 0, 0, 0);
+      const checked = startOfDay(new Date(matches[0].checkedAt));
       if (!(checked >= startDate && checked <= endDate)) continue;
-      const elapsed = Math.round(
-        (checked.getTime() - startDate.getTime()) / 86_400_000,
-      );
-      const days = Math.round(
-        (endDate.getTime() - startDate.getTime()) / 86_400_000,
-      );
       samples.set(identity, [
         ...(samples.get(identity) ?? []),
-        elapsed / Math.max(days, 1),
+        daysBetween(startDate, checked) /
+          Math.max(daysBetween(startDate, endDate), 1),
       ]);
     }
   }
@@ -63,13 +62,11 @@ export function checkingDays(
 ): Record<string, number> {
   const current = getBudgetPeriodDates(period.month, period.year, payDay);
   const past = months
-    .filter((m) => m.year * 12 + m.month < period.year * 12 + period.month)
-    .sort((a, b) => b.year * 12 + b.month - (a.year * 12 + a.month))
+    .filter((month) => periodIndex(month) < periodIndex(period))
+    .sort((a, b) => periodIndex(b) - periodIndex(a))
     .slice(0, 12);
   const samples = checkingSamples(past, payDay);
-  const totalDays = Math.round(
-    (current.endDate.getTime() - current.startDate.getTime()) / 86_400_000,
-  );
+  const totalDays = daysBetween(current.startDate, current.endDate);
   const identities = new Map<string | null, number>();
   for (const line of lines)
     identities.set(key(line), (identities.get(key(line)) ?? 0) + 1);

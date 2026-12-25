@@ -3,21 +3,21 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { CURRENCY_METADATA, ANALYTICS_EVENTS } from 'pulpe-shared';
+import {
+  ANALYTICS_EVENTS,
+  formatAmountNumber,
+  type GuideSource,
+  SEPARATED_GUIDE_SAMPLE,
+  SEPARATED_GUIDE_STEPS,
+  separatedGuideFigures,
+} from 'pulpe-shared';
 import { take } from 'rxjs';
 import { PostHogService } from '@core/analytics';
 import { UserSettingsStore } from '@core/user-settings';
 import { FigureSwap, StepGuide } from '@ui/step-guide';
-import {
-  SEPARATED_GUIDE_SAMPLE,
-  SEPARATED_GUIDE_SCENES,
-  separatedGuideFigures,
-  type SeparatedGuideSource,
-} from './separated-guide.model';
-import { formatAmountNumber } from '@ui/amount/amount';
 
 export interface SeparatedGuideDialogData {
-  source: SeparatedGuideSource;
+  source: GuideSource;
 }
 
 /** `'completed'`: « Compris » on the last scene. Anything else (« Passer », Escape, backdrop): `undefined`. */
@@ -259,21 +259,18 @@ export class SeparatedGuideDialog {
   readonly #postHog = inject(PostHogService);
   readonly #currency = inject(UserSettingsStore).currency;
 
-  protected readonly scenes = SEPARATED_GUIDE_SCENES;
+  protected readonly scenes = SEPARATED_GUIDE_STEPS;
   protected readonly sample = SEPARATED_GUIDE_SAMPLE;
   protected readonly figures = separatedGuideFigures(SEPARATED_GUIDE_SAMPLE);
 
   protected readonly step = signal(0);
   protected readonly sceneName = computed(
-    () => SEPARATED_GUIDE_SCENES[this.step()],
+    () => SEPARATED_GUIDE_STEPS[this.step()],
   );
 
   /** The sample is not the user's money: whole numbers in the currency's format, never masked. */
   protected format(value: number): string {
-    return formatAmountNumber(
-      value,
-      CURRENCY_METADATA[this.#currency()].numberLocale,
-    );
+    return formatAmountNumber(value, this.#currency());
   }
 
   protected readonly sceneParams = computed(() => {

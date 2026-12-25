@@ -5,6 +5,7 @@ import {
   input,
   computed,
   effect,
+  LOCALE_ID,
 } from '@angular/core';
 import { formatLocalDate } from '@core/date/format-local-date';
 import { ReconcileAccountsDialogService } from '@pattern/reconcile-accounts/reconcile-accounts-dialog.service';
@@ -19,8 +20,6 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { trackLoading } from '@core/loading/loading-indicator';
 import { BreadcrumbState } from '@core/shell/breadcrumb-state';
 import { ROUTES } from '@core/routing/routes-constants';
-import { formatDate } from 'date-fns';
-import { dateFnsLocaleFor } from '@core/locale';
 import { StateCard } from '@ui/state-card/state-card';
 import { BaseLoading } from '@ui/loading';
 import { BudgetFinancialOverview } from '@ui/budget-financial-overview/budget-financial-overview';
@@ -31,6 +30,7 @@ import { TransactionImportApi } from './transaction-import/transaction-import-ap
 import {
   type BudgetDeletionImpact,
   formatBudgetPeriod,
+  formatMonth,
   transactionCreateSchema,
 } from 'pulpe-shared';
 import { UserSettingsStore } from '@core/user-settings';
@@ -74,21 +74,14 @@ export default class BudgetDetailsPage {
   readonly #reconcileAccountsDialog = inject(ReconcileAccountsDialogService);
   #isDeletingMonth = false;
 
-  protected readonly dateFnsLocale = computed(() =>
-    dateFnsLocaleFor(
-      this.userSettingsStore.locale(),
-      this.userSettingsStore.currency(),
-    ),
-  );
+  readonly #locale = inject(LOCALE_ID);
   protected readonly financialTotals = this.store.financialTotals;
 
   readonly id = input.required<string>();
 
   protected readonly displayName = computed(() => {
     const budget = this.store.budgetDetails();
-    if (!budget) return '';
-    const date = new Date(budget.year, budget.month - 1, 1);
-    return formatDate(date, 'MMMM yyyy', { locale: this.dateFnsLocale() });
+    return budget ? formatMonth(budget, this.#locale) : '';
   });
 
   protected readonly periodDisplay = computed(() => {
@@ -113,12 +106,7 @@ export default class BudgetDetailsPage {
     effect((onCleanup) => {
       const details = this.store.budgetDetails();
       if (details) {
-        const label = formatDate(
-          new Date(details.year, details.month - 1, 1),
-          'MMMM yyyy',
-          { locale: this.dateFnsLocale() },
-        );
-        this.#breadcrumbState.setDynamicBreadcrumb(label);
+        this.#breadcrumbState.setDynamicBreadcrumb(this.displayName());
 
         onCleanup(() => {
           this.#breadcrumbState.clearDynamicBreadcrumb();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Asset, AssetCategory } from 'pulpe-shared';
-import { debtGroups, ownGroups } from './net-worth-groups';
+import type { Asset, AssetCategory } from '../../schemas.js';
+import { debtGroups, movedSinceEntry, ownGroups } from './net-worth-groups.js';
 
 const categories: AssetCategory[] = [
   { id: 'accounts', name: 'Comptes', total: 1000 },
@@ -51,9 +51,9 @@ describe('net worth groups', () => {
     const groups = ownGroups(categories, assets);
 
     expect(groups).toHaveLength(1);
-    expect(groups[0].category?.name).toBe('Comptes');
-    expect(groups[0].total).toBe(1000);
-    expect(groups[0].assets.map((a) => a.id)).toEqual(['ubs']);
+    expect(groups[0]?.category.name).toBe('Comptes');
+    expect(groups[0]?.total).toBe(1000);
+    expect(groups[0]?.assets.map((a) => a.id)).toEqual(['ubs']);
   });
 
   it('groups what I owe by Type, then the overdrawn accounts, summed to the cent', () => {
@@ -63,8 +63,17 @@ describe('net worth groups', () => {
       'Crédit',
       null,
     ]);
-    expect(groups[0].total).toBe(300.3);
-    expect(groups[1].total).toBe(300);
-    expect(groups[1].assets.map((a) => a.id)).toEqual(['overdrawn']);
+    expect(groups[0]?.total).toBe(300.3);
+    expect(groups[1]?.total).toBe(300);
+    expect(groups[1]?.assets.map((a) => a.id)).toEqual(['overdrawn']);
+  });
+
+  it('says what moved since the last entry to the cent, and null when nothing did', () => {
+    const moved = (latestValue: number, recordedValue: number) =>
+      movedSinceEntry({ latestValue, recordedValue });
+
+    expect(moved(10_500, 10_000)).toBe(500);
+    expect(moved(7_700.1, 8_000.3)).toBe(-300.2);
+    expect(moved(0.1 + 0.2, 0.3)).toBeNull();
   });
 });

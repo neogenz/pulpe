@@ -1,8 +1,9 @@
-import type {
-  Asset,
-  Transaction,
-  BudgetLine,
-  TransactionKind,
+import {
+  type Asset,
+  foldForSearch,
+  type Transaction,
+  type BudgetLine,
+  type TransactionKind,
 } from 'pulpe-shared';
 import { calculateAllConsumptions } from '@core/budget/budget-line-consumption';
 import {
@@ -13,7 +14,6 @@ import {
   type TableRowItem,
   type TransactionTableItem,
 } from './table-items.view-model';
-import { normalizeText } from '@core/normalize-text';
 import {
   KIND_ICONS,
   GROUP_LABELS,
@@ -457,14 +457,14 @@ export function buildViewData(params: {
   );
 
   if (searchText) {
-    const search = normalizeText(searchText);
+    const search = foldForSearch(searchText);
     for (const item of mappedItems) {
       if (item.metadata.itemType !== 'budget_line') continue;
       const names = transactions
         .filter(
           (tx) =>
             tx.budgetLineId === item.data.id &&
-            (normalizeText(tx.name).includes(search) ||
+            (foldForSearch(tx.name).includes(search) ||
               String(tx.amount).includes(search)),
         )
         .map((tx) => tx.name);

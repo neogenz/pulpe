@@ -1,10 +1,22 @@
 import { Component, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
-import type { SupportedCurrency } from 'pulpe-shared';
-import { Amount, formatAmountNumber } from '@ui/amount/amount';
-import { INTRO_SAMPLE, introTotals } from './net-worth-intro.model';
-import { CURRENCY_METADATA } from 'pulpe-shared';
+import {
+  formatAmountNumber,
+  INTRO_SAMPLE,
+  introTotals,
+  type SupportedCurrency,
+} from 'pulpe-shared';
+import { Amount } from '@ui/amount/amount';
+
+export const INTRO_ICONS: Record<
+  (typeof INTRO_SAMPLE)['assets'][number]['labelKey'],
+  string
+> = {
+  'netWorth.intro.sample.checking': 'account_balance',
+  'netWorth.intro.sample.savingsAccount': 'savings',
+  'netWorth.intro.sample.car': 'directions_car',
+};
 
 /**
  * « Pointer déplace l'argent » slide of the « Mon patrimoine » explainer: the savings line of the
@@ -322,7 +334,7 @@ export class NetWorthUpdateScene {
   protected readonly totals = introTotals(INTRO_SAMPLE);
   protected readonly accounts = [
     {
-      icon: INTRO_SAMPLE.assets[0].icon,
+      icon: INTRO_ICONS[INTRO_SAMPLE.assets[0].labelKey],
       labelKey: INTRO_SAMPLE.assets[0].labelKey,
       roleKey: 'netWorth.account.labelSaving',
       before: INTRO_SAMPLE.assets[0].value,
@@ -332,7 +344,7 @@ export class NetWorthUpdateScene {
       deltaClass: 'border-on-surface-variant text-on-surface',
     },
     {
-      icon: INTRO_SAMPLE.assets[1].icon,
+      icon: INTRO_ICONS[INTRO_SAMPLE.assets[1].labelKey],
       labelKey: INTRO_SAMPLE.assets[1].labelKey,
       roleKey: 'netWorth.link.ownLabel',
       before: INTRO_SAMPLE.assets[1].value,
@@ -345,9 +357,6 @@ export class NetWorthUpdateScene {
   ];
 
   protected amountOnly(value: number): string {
-    return formatAmountNumber(
-      value,
-      CURRENCY_METADATA[this.currency()].numberLocale,
-    );
+    return formatAmountNumber(value, this.currency());
   }
 }

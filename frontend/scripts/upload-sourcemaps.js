@@ -36,6 +36,9 @@ function posthog(command, timeout) {
   });
 }
 
+if (!version) {
+  stop("No version in package.json: PostHog could not name the release.");
+}
 if (!apiKey || !envId) {
   stop(
     `POSTHOG_PERSONAL_API_KEY (${apiKey ? "set" : "missing"}) and POSTHOG_CLI_ENV_ID (${envId ? "set" : "missing"}) are needed to upload source maps to PostHog.`,

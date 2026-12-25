@@ -1,8 +1,8 @@
 import {
+  addMonths,
   BUDGET_MAX_YEAR,
   BUDGET_MIN_YEAR,
   MAX_GENERATE_COUNT,
-  periodFromIndex,
   periodIndex,
   type BudgetPeriod,
 } from 'pulpe-shared';
@@ -27,7 +27,7 @@ export const planBudgetCount = ({ startPeriod, endPeriod }: PlanRange) =>
 export function defaultPlanRange(current: BudgetPeriod): PlanRange {
   return {
     startPeriod: toDate(current),
-    endPeriod: toDate(periodFromIndex(periodIndex(current) + 11)),
+    endPeriod: toDate(addMonths(current, 11)),
   };
 }
 

@@ -15,6 +15,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Router } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
+  formatMonth,
   offersTransfer,
   type AssetHistoryTransfer,
   type SupportedCurrency,
@@ -422,9 +423,7 @@ export default class AssetDetailPage {
     const projection = this.history.monthEndProjection();
     if (!asset || !projection) return null;
     const params = {
-      month: new Intl.DateTimeFormat(this.#locale, { month: 'long' }).format(
-        new Date(projection.year, projection.month - 1, 1),
-      ),
+      month: formatMonth(projection, this.#locale, 'long'),
       amount: this.#signed(projection.value, asset.currency, false),
     };
     return {

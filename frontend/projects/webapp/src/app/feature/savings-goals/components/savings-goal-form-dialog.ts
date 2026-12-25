@@ -33,6 +33,7 @@ import {
   CURRENCY_METADATA,
   MAX_SAVINGS_GOAL_PLAN_PERIODS,
   moneyDifference,
+  NAME_MAX_LENGTH,
   savingsGoalStatusSchema,
   suggestedMonthlyContribution,
   type SavingsGoal,
@@ -368,7 +369,7 @@ export class SavingsGoalFormDialog {
 
   protected readonly goalForm = form(this.model, (path) => {
     required(path.name, { message: 'savingsGoals.fieldName' });
-    maxLength(path.name, 100);
+    maxLength(path.name, NAME_MAX_LENGTH);
     validate(path.targetAmount, ({ value }) => {
       const raw = value();
       const amount = inputNumber(raw);

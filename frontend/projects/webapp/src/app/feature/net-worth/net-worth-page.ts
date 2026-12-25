@@ -17,7 +17,14 @@ import { Toasts } from '@core/toasts/toasts';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { map } from 'rxjs';
-import type { Asset, AssetCategory } from 'pulpe-shared';
+import {
+  type Asset,
+  type AssetCategory,
+  CATEGORY_NAME_MAX_LENGTH,
+  debtGroups,
+  type GuideSource,
+  ownGroups,
+} from 'pulpe-shared';
 import { Amount } from '@ui/amount/amount';
 import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { trackLoading } from '@core/loading/loading-indicator';
@@ -27,10 +34,7 @@ import { NameDialog, type NameDialogData } from '@ui/dialogs/name-dialog';
 import { BaseLoading } from '@ui/loading';
 import { StateCard } from '@ui/state-card/state-card';
 import { type AssetRowEvent } from './components/net-worth-asset-row';
-import { debtGroups, ownGroups } from './components/net-worth-groups';
-import { MAX_TYPE_NAME_LENGTH } from './components/asset-form-dialog.schema';
 import { NetWorthFxNotes } from './components/net-worth-fx-notes';
-import { type IntroSource } from './components/net-worth-intro.model';
 import { NetWorthSankey } from './components/net-worth-sankey';
 import { NetWorthSection } from './components/net-worth-section';
 import {
@@ -440,7 +444,7 @@ export default class NetWorthPage {
     });
   }
 
-  protected async openIntro(source: IntroSource): Promise<void> {
+  protected async openIntro(source: GuideSource): Promise<void> {
     if (this.#isIntroOpen) return;
     this.#isIntroOpen = true;
     try {
@@ -479,7 +483,7 @@ export default class NetWorthPage {
       data: {
         titleKey: 'netWorth.type.rename',
         labelKey: 'netWorth.type.nameLabel',
-        maxLength: MAX_TYPE_NAME_LENGTH,
+        maxLength: CATEGORY_NAME_MAX_LENGTH,
         testId: 'rename-type',
         name: category.name,
         save: async (name) => {

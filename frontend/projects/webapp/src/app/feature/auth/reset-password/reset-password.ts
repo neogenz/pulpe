@@ -11,7 +11,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
-import { AuthSessionService, AuthStore, PASSWORD_MIN_LENGTH } from '@core/auth';
+import { AuthSessionService, AuthStore } from '@core/auth';
 import { ROUTES } from '@core/routing/routes-constants';
 import { Logger } from '@core/logging/logger';
 import { EntryHeader } from '@ui/entry-header';
@@ -19,6 +19,7 @@ import { ErrorAlert } from '@ui/error-alert';
 import { LoadingButton } from '@ui/loading-button';
 import { SecretField } from '@ui/secret-field';
 import { fieldsMatch } from '@core/validators';
+import { PASSWORD_MIN_LENGTH } from 'pulpe-shared';
 
 @Component({
   selector: 'pulpe-reset-password',

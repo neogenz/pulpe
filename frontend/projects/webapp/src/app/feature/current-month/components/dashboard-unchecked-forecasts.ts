@@ -25,7 +25,7 @@ import {
   TransactionLabelPipe,
 } from '@ui/transaction-display';
 import type { BudgetLineConsumption } from '@core/budget';
-import type { BudgetLine, SupportedCurrency } from 'pulpe-shared';
+import { type BudgetLine, type SupportedCurrency, toCents } from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
 import { Amount } from '@ui/amount/amount';
 import { ListSettleDirective } from '@ui/list-settle';
@@ -465,7 +465,7 @@ export class DashboardUncheckedForecasts {
   }
 
   protected toCents(amount: number): number {
-    return Math.round(amount * 100);
+    return toCents(amount);
   }
 
   protected accountNameOf(forecastId: string | undefined): string | null {

@@ -13,6 +13,7 @@ import { MatRadioModule } from '@angular/material/radio';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
   formatBudgetPeriod,
+  periodIndex,
   type SavingsGoalDeletionCommand,
   type SavingsGoalDeletionImpact,
   type SavingsGoalDeletionMode,
@@ -67,8 +68,7 @@ export class GoalDeletionDialog {
 
   protected readonly budgets = computed(() =>
     [...(this.#impact()?.budgets ?? [])].sort(
-      (left, right) =>
-        left.year * 12 + left.month - (right.year * 12 + right.month),
+      (left, right) => periodIndex(left) - periodIndex(right),
     ),
   );
 

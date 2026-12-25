@@ -1,19 +1,23 @@
-import type { Asset, AssetCategory } from 'pulpe-shared';
+import type { Asset, AssetCategory } from '../../schemas.js';
+import { toCents, toUnits } from '../money.js';
 
-/** One Type card on the page, and one node of the Sankey. */
+/** One Type card of « Mon patrimoine »; the overdrawn accounts make one of their own. */
 export interface AssetGroup {
   /** The Type, or `null` for the overdrawn accounts: they keep their own Type but count as debts. */
-  category: AssetCategory | null;
+  readonly category: AssetCategory | null;
   /** In base currency. */
-  total: number;
-  assets: Asset[];
+  readonly total: number;
+  readonly assets: Asset[];
 }
 
 /** A Type card of what I own: it always has its Type. */
-export type OwnGroup = AssetGroup & { category: AssetCategory };
+export type OwnGroup = AssetGroup & { readonly category: AssetCategory };
 
-const isOverdrawn = (asset: Asset): boolean =>
-  asset.direction === 'own' && asset.latestValue < 0;
+export function isOverdrawn(
+  asset: Pick<Asset, 'direction' | 'latestValue'>,
+): boolean {
+  return asset.direction === 'own' && asset.latestValue < 0;
+}
 
 /** What I own, by Type. The subtotal is the one the API computed. */
 export function ownGroups(
@@ -61,8 +65,16 @@ function toDebtGroup(
   assets: Asset[],
 ): AssetGroup {
   const cents = assets.reduce(
-    (sum, asset) => sum + Math.round(Math.abs(asset.convertedValue ?? 0) * 100),
+    (sum, asset) => sum + toCents(Math.abs(asset.convertedValue ?? 0)),
     0,
   );
-  return { category, total: cents / 100, assets };
+  return { category, total: toUnits(cents), assets };
+}
+
+/** What the checked lines moved since my last entry, `null` when nothing did. */
+export function movedSinceEntry(
+  asset: Pick<Asset, 'latestValue' | 'recordedValue'>,
+): number | null {
+  const cents = toCents(asset.latestValue) - toCents(asset.recordedValue);
+  return cents === 0 ? null : toUnits(cents);
 }

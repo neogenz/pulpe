@@ -1,4 +1,9 @@
-import { DatePipe, formatDate, NgTemplateOutlet } from '@angular/common';
+import {
+  DatePipe,
+  formatDate,
+  formatNumber,
+  NgTemplateOutlet,
+} from '@angular/common';
 import {
   Component,
   type ElementRef,
@@ -19,8 +24,11 @@ import { MatInput, MatInputModule } from '@angular/material/input';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
+  type BudgetPeriod,
   CURRENCY_METADATA,
   formatBudgetPeriod,
+  formatMonth,
+  hasCents,
   type SavingsGoalContribution,
   type SavingsGoalPlanMonth,
   type SavingsGoalPlannedWithdrawal,
@@ -31,7 +39,7 @@ import {
 } from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
 import { getDateDisplayFormats } from '@core/date/date-display-formats';
-import { Amount, formatAmountNumber } from '@ui/amount/amount';
+import { Amount } from '@ui/amount/amount';
 import {
   buildGoalMonthTimeline,
   type GoalMonthEntry,
@@ -150,7 +158,7 @@ const SKELETON =
                       [class.font-semibold]="!m.isCurrent"
                       [class.font-bold]="m.isCurrent"
                     >
-                      {{ periodDate(m) | date: 'MMMM' }}
+                      {{ monthName(m) }}
                     </span>
                     @if (m.isCurrent) {
                       <span
@@ -832,8 +840,8 @@ export class GoalMonthTimeline {
     return `${ROW} ${READ_GRID} border-dashed ${tone}`;
   }
 
-  protected periodDate(period: { month: number; year: number }): Date {
-    return new Date(period.year, period.month - 1, 1);
+  protected monthName(period: BudgetPeriod): string {
+    return formatMonth(period, this.#appLocale, 'long');
   }
 
   protected periodRange(row: GoalMonthEntry): string {
@@ -845,9 +853,9 @@ export class GoalMonthTimeline {
     );
   }
 
-  protected monthYear(period: { month: number; year: number }): string {
+  protected monthYear(period: BudgetPeriod): string {
     return formatDate(
-      this.periodDate(period),
+      new Date(period.year, period.month - 1, 1),
       this.#monthYearFormat(),
       this.#appLocale,
     );
@@ -872,7 +880,8 @@ export class GoalMonthTimeline {
       );
     }
     if (!row.isChecked || row.amount === null) return null;
-    const amount = `${formatAmountNumber(row.amount, this.#appLocale)} ${this.currency()}`;
+    const digits = hasCents(row.amount) ? '1.2-2' : '1.0-0';
+    const amount = `${formatNumber(row.amount, this.#appLocale, digits)} ${this.currency()}`;
     return this.#transloco.translate('savingsGoals.detail.lockedAmountAria', {
       amount,
     });

@@ -2,6 +2,7 @@ import {
   type Budget,
   type BudgetPeriod,
   formatBudgetPeriod,
+  formatMonth,
   periodIndex,
 } from 'pulpe-shared';
 import {
@@ -51,10 +52,7 @@ function toCalendarMonth(
     hasContent: budget !== undefined,
     value,
     // In the interface language, like everything around it.
-    displayName: new Intl.DateTimeFormat(locale, {
-      month: 'long',
-      year: 'numeric',
-    }).format(new Date(year, month - 1)),
+    displayName: formatMonth({ month, year }, locale),
     period:
       payDayOfMonth && payDayOfMonth !== 1
         ? formatBudgetPeriod(month, year, payDayOfMonth, locale)

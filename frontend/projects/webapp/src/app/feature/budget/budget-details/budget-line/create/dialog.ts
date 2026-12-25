@@ -3,6 +3,7 @@ import {
   computed,
   inject,
   linkedSignal,
+  LOCALE_ID,
   signal,
 } from '@angular/core';
 import {
@@ -28,6 +29,8 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import {
   accountChoices,
   FEATURE_FLAGS,
+  formatMonth,
+  NAME_MAX_LENGTH,
   splitTotalPreserving,
   type BudgetLineCreate,
   type BudgetLineSpreadCreate,
@@ -533,6 +536,7 @@ export class AddBudgetLineDialog {
     );
   readonly #data = inject<BudgetLineDialogData>(MAT_DIALOG_DATA);
   readonly #settings = inject(UserSettingsStore);
+  readonly #locale = inject(LOCALE_ID);
   readonly #submitter = inject(AmountFormSubmitter);
   readonly #initialAccountId = injectInitialAccountId();
   readonly #isAssetLinkEnabled = inject(PostHogService).isFeatureEnabled(
@@ -557,7 +561,7 @@ export class AddBudgetLineDialog {
   protected readonly addForm = form(this.model, (path) => {
     requiredText(path.name, { message: 'budget.forecastNameRequired' });
     minLength(path.name, 2, { message: 'budget.forecastNameMinLength' });
-    maxLength(path.name, 100);
+    maxLength(path.name, NAME_MAX_LENGTH);
     applyAmountValidators(path.money);
     required(path.kind, { message: 'budget.forecastTypeRequired' });
   });
@@ -704,7 +708,7 @@ export class AddBudgetLineDialog {
     const tranches = splitTotalPreserving(total, months.length);
     return months.map((m, index) => ({
       key: monthKey(m),
-      label: this.spreadMonths.format(m, 'MMMM yyyy'),
+      label: formatMonth(m, this.#locale),
       amount: tranches[index],
     }));
   });

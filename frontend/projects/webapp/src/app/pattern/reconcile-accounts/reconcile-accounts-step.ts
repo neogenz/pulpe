@@ -24,16 +24,15 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
+  type AccountRow,
   CURRENCY_METADATA,
   parseAccountAmount,
-  summarizeAccounts,
   type Asset,
   type AssetCategory,
   type SupportedCurrency,
 } from 'pulpe-shared';
 
 import { ResponsiveSheet } from '@ui/dialogs/responsive-sheet';
-import type { RowAccount } from './reconcile-account-links';
 import {
   ReconcileAddAccountSheet,
   type AddAccountChoice,
@@ -51,40 +50,9 @@ export const RECONCILE_SHEET_FRAME = {
   panelClass: 'pulpe-reconcile-sheet',
 };
 
-export type AccountSide = 'own' | 'owe';
-
-export interface AccountRow {
-  readonly id: number;
-  readonly label: string;
-  readonly amountText: string;
-  readonly side: AccountSide;
-  readonly account: RowAccount;
-}
+type AccountSide = AccountRow['side'];
 
 const SIDES: readonly AccountSide[] = ['own', 'owe'];
-
-/** What I have minus what I owe, in cents; `null` until every amount reads. */
-export function summarizeRows(rows: readonly AccountRow[]) {
-  const amounts = summarizeAccounts(rows.map((row) => row.amountText));
-  const sideCents = (side: AccountSide) =>
-    rows
-      .filter((row) => row.side === side)
-      .reduce((sum, { amountText }) => {
-        const amount = parseAccountAmount(amountText);
-        if (amount.status !== 'valid') return sum;
-        // Each debt counts against the total whatever sign was typed.
-        return sum + (side === 'owe' ? Math.abs(amount.cents) : amount.cents);
-      }, 0);
-  const ownCents = sideCents('own');
-  const oweCents = sideCents('owe');
-  return {
-    canContinue: amounts.canContinue,
-    totalCents: amounts.totalCents === null ? null : ownCents - oweCents,
-    ownCents,
-    oweCents,
-    hasOwe: rows.some((row) => row.side === 'owe'),
-  };
-}
 
 @Component({
   selector: 'pulpe-reconcile-accounts-step',

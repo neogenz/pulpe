@@ -26,7 +26,6 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   AuthCredentialsService,
   formatDeletionDate,
-  PASSWORD_MIN_LENGTH,
   SCHEDULED_DELETION_PARAMS,
   SIGNED_OUT_REASON_KEYS,
 } from '@core/auth';
@@ -38,6 +37,7 @@ import { EntryHeader } from '@ui/entry-header';
 import { ErrorAlert } from '@ui/error-alert';
 import { LoadingButton } from '@ui/loading-button';
 import { SecretField } from '@ui/secret-field';
+import { PASSWORD_MIN_LENGTH } from 'pulpe-shared';
 
 @Component({
   selector: 'pulpe-login',

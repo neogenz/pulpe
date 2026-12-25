@@ -24,7 +24,10 @@ import { cachedResource } from 'ngx-ziflux';
 import { filter, fromEvent } from 'rxjs';
 import { UserSettingsStore } from '@core/user-settings';
 import {
+  addMonths,
   type BudgetLine,
+  daysBetween,
+  periodIndex,
   type Transaction,
   type TransactionCreate,
   BudgetFormulas,
@@ -240,22 +243,12 @@ export class DashboardStore {
     return Math.round(Math.min(Math.max(0, percentage), 100));
   });
 
-  // Counted in calendar days, the first being day 1: dividing milliseconds by
-  // 24h drifts when the clocks change.
+  // The first day is day 1.
   readonly elapsedDayOfPeriod = computed(() => {
     const dates = this.periodDates();
     if (!dates) return 0;
-    const startOfDay = (date: Date): number =>
-      new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-    const elapsed =
-      Math.round(
-        (startOfDay(this.#currentDate()) - startOfDay(dates.startDate)) /
-          MS_PER_DAY,
-      ) + 1;
-    const totalDays =
-      Math.round(
-        (startOfDay(dates.endDate) - startOfDay(dates.startDate)) / MS_PER_DAY,
-      ) + 1;
+    const elapsed = daysBetween(dates.startDate, this.#currentDate()) + 1;
+    const totalDays = daysBetween(dates.startDate, dates.endDate) + 1;
     return Math.min(Math.max(elapsed, 1), Math.max(totalDays, 1));
   });
 
@@ -408,9 +401,7 @@ export class DashboardStore {
   // in the history there is nothing to recap, as on a first month.
   readonly previousMonthRecap = computed<MonthRecap | null>(() => {
     if (!this.budget()) return null;
-    const { month, year } = this.currentBudgetPeriod();
-    const previous =
-      month === 1 ? { month: 12, year: year - 1 } : { month: month - 1, year };
+    const previous = addMonths(this.currentBudgetPeriod(), -1);
     const closed = this.#historyResource
       .value()
       ?.find((b) => b.month === previous.month && b.year === previous.year);
@@ -506,13 +497,9 @@ export class DashboardStore {
   readonly historyData = computed<HistoryDataPoint[]>(() => {
     const all = this.#historyResource.value() ?? [];
     const current = this.currentBudgetPeriod();
-    const currentScore = current.year * 12 + current.month;
-
-    const pastAndPresent = all.filter(
-      (b) => b.year * 12 + b.month <= currentScore,
-    );
-    return pastAndPresent
-      .toSorted((a, b) => b.year * 12 + b.month - (a.year * 12 + a.month))
+    return all
+      .filter((b) => periodIndex(b) <= periodIndex(current))
+      .toSorted((a, b) => periodIndex(b) - periodIndex(a))
       .slice(0, HISTORY_MONTHS_LIMIT)
       .toReversed()
       .map((b) => ({ ...b, expenses: Math.max(0, b.expenses - b.savings) }));
@@ -521,32 +508,17 @@ export class DashboardStore {
   readonly upcomingBudgetsData = computed<UpcomingMonthForecast[]>(() => {
     const all = this.#historyResource.value() ?? [];
     const current = this.currentBudgetPeriod();
-    const result: UpcomingMonthForecast[] = [];
-
-    let nextMonth = current.month === 12 ? 1 : current.month + 1;
-    let nextYear = current.month === 12 ? current.year + 1 : current.year;
-
-    for (let i = 0; i < UPCOMING_MONTHS_LIMIT; i++) {
-      const budget = all.find(
-        (b) => b.month === nextMonth && b.year === nextYear,
-      );
-      result.push({
-        month: nextMonth,
-        year: nextYear,
+    return Array.from({ length: UPCOMING_MONTHS_LIMIT }, (_, i) => {
+      const period = addMonths(current, i + 1);
+      const budget = all.find((b) => periodIndex(b) === periodIndex(period));
+      return {
+        ...period,
         hasBudget: !!budget,
         income: budget?.income ?? null,
         expenses: budget?.expenses ?? null,
         savings: budget?.savings ?? null,
-      });
-
-      nextMonth++;
-      if (nextMonth > 12) {
-        nextMonth = 1;
-        nextYear++;
-      }
-    }
-
-    return result;
+      };
+    });
   });
 
   readonly totalSavingsPlanned = computed<number>(() =>

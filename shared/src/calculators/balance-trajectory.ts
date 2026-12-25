@@ -16,10 +16,9 @@
 
 import { getBudgetPeriodDates } from './budget-period.js';
 import { BudgetFormulas, isOutflowKind } from './budget-formulas.js';
+import { addDays, daysBetween, startOfDay } from '../calendar-days.js';
 import type { TransactionKind } from '../../schemas.js';
 import type { DriftHistory } from '../../schemas.js';
-
-const MILLISECONDS_PER_DAY = 86_400_000;
 
 /** Jours que le graphe attend avant de laisser le prior infléchir la ligne :
  * en dessous, aucun modèle ne bat le bruit. Miroir de
@@ -136,9 +135,9 @@ export function calculateBalanceTrajectory({
 
   if (referenceDay < periodStart || referenceDay > periodEnd) return null;
 
-  const totalDays = Math.max(countDaysBetween(periodStart, periodEnd) + 1, 1);
+  const totalDays = Math.max(daysBetween(periodStart, periodEnd) + 1, 1);
   const today = Math.min(
-    Math.max(countDaysBetween(periodStart, referenceDay) + 1, 1),
+    Math.max(daysBetween(periodStart, referenceDay) + 1, 1),
     totalDays,
   );
 
@@ -383,20 +382,4 @@ function firstDriftDate(
 ): Date | null {
   const drifted = landing.find((point) => point.balance !== plannedBalance);
   return drifted === undefined ? null : addDays(periodStart, drifted.day - 1);
-}
-
-function addDays(date: Date, days: number): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
-}
-
-function startOfDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
-/**
- * Arrondi plutôt que tronqué : une période qui traverse un changement d'heure
- * compte 23 ou 25 heures sur l'un de ses jours, et le plancher le perdrait.
- */
-function countDaysBetween(from: Date, to: Date): number {
-  return Math.round((to.getTime() - from.getTime()) / MILLISECONDS_PER_DAY);
 }

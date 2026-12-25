@@ -1,31 +1,26 @@
-import { type Asset, type BudgetLine, parseAccountAmount } from "pulpe-shared";
+import {
+  type AccountLinkPlan,
+  type AccountRow,
+  type Asset,
+  type BudgetLine,
+  NAME_MAX_LENGTH,
+  parseAccountAmount,
+  planAccountLinks as linkPlan,
+} from "pulpe-shared";
 
 import type { LinkedAccounts } from "./reconcile-linked-accounts";
 import type { FreeAccount } from "./reconcile-free-accounts";
 
+export {
+  type AccountLinkPlan,
+  type AccountRow,
+  isEmptyPlan,
+  NAME_MAX_LENGTH as ACCOUNT_NAME_MAX_LENGTH,
+  type RowsSummary,
+  summarizeRows,
+} from "pulpe-shared";
+
 export type RowSide = FreeAccount["side"];
-
-/** One of my items of « Mon patrimoine », or a free line typed for this time. */
-export type RowAccount = { kind: "asset"; id: string } | { kind: "free" };
-
-export interface AccountRow {
-  id: number;
-  label: string;
-  amountText: string;
-  side: RowSide;
-  account: RowAccount;
-}
-
-/** `ReconcileAccountsFlow.LinkPlan` on iOS, `planAccountLinks` on the web. */
-export interface AccountLinkPlan {
-  /** Accounts picked here that were not followed yet. */
-  links: string[];
-  /** Followed accounts that no row holds any more. */
-  unlinks: string[];
-}
-
-// The API refuses a longer name; a free row is only ever remembered by name.
-export const ACCOUNT_NAME_MAX_LENGTH = 100;
 
 export function freeRow(id: number, side: RowSide, label = ""): AccountRow {
   return { id, label, amountText: "", side, account: { kind: "free" } };
@@ -87,7 +82,7 @@ export function restoreRows(
 /** The free rows worth keeping for next time: names and sides, no amount. */
 export function freeAccountsToRemember(rows: AccountRow[]): FreeAccount[] {
   return rows.flatMap(({ account, label, side }) => {
-    const name = label.trim().slice(0, ACCOUNT_NAME_MAX_LENGTH);
+    const name = label.trim().slice(0, NAME_MAX_LENGTH);
     return account.kind === "free" && name !== "" ? [{ name, side }] : [];
   });
 }
@@ -100,67 +95,15 @@ export function comparedBalances(rows: AccountRow[]): AccountRow[] {
   );
 }
 
-export interface RowsSummary {
-  /** What I have minus what I owe; `null` until every typed amount reads. */
-  totalCents: number | null;
-  haveCents: number;
-  /** A positive figure: what the « Je dois » rows add up to. */
-  oweCents: number;
-  hasOwe: boolean;
-}
-
-/**
- * Blank rows say nothing, but one unreadable amount withholds the total.
- * The decimal pad has no minus key, so a « Je dois » row counts against me
- * whatever sign was typed; a « J'ai » row keeps its own (an overdraft).
- */
-export function summarizeRows(rows: AccountRow[]): RowsSummary {
-  let haveCents = 0;
-  let oweCents = 0;
-  let hasAmount = false;
-  let isReadable = true;
-  for (const { amountText, side } of rows) {
-    const amount = parseAccountAmount(amountText);
-    if (amount.status === "invalid") isReadable = false;
-    if (amount.status !== "valid") continue;
-    hasAmount = true;
-    if (side === "owe") oweCents += Math.abs(amount.cents);
-    else haveCents += amount.cents;
-  }
-  return {
-    totalCents: hasAmount && isReadable ? haveCents - oweCents : null,
-    haveCents,
-    oweCents,
-    hasOwe: rows.some((row) => row.side === "owe"),
-  };
-}
-
-/**
- * What finishing writes to « Mon patrimoine »: the accounts I finish with are
- * the ones followed, with no balance. A free row never reaches it.
- */
+/** What finishing writes to « Mon patrimoine », against the accounts followed now. */
 export function planAccountLinks(
   rows: AccountRow[],
   accounts: Asset[],
 ): AccountLinkPlan {
-  const picked: string[] = [];
-  for (const { account } of rows) {
-    if (account.kind === "asset" && !picked.includes(account.id)) {
-      picked.push(account.id);
-    }
-  }
-
-  const followed = accounts
-    .filter((asset) => asset.inPulpe)
-    .map((asset) => asset.id);
-  return {
-    links: picked.filter((id) => !followed.includes(id)),
-    unlinks: followed.filter((id) => !picked.includes(id)),
-  };
-}
-
-export function isEmptyPlan(plan: AccountLinkPlan): boolean {
-  return plan.links.length + plan.unlinks.length === 0;
+  return linkPlan(
+    rows,
+    accounts.filter((asset) => asset.inPulpe).map((asset) => asset.id),
+  );
 }
 
 export interface AddableGroup {

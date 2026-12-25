@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, LOCALE_ID } from '@angular/core';
 import {
   MAT_DIALOG_DATA,
   MatDialogModule,
@@ -9,7 +9,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { splitTotalPreserving } from 'pulpe-shared';
+import { formatMonth, splitTotalPreserving } from 'pulpe-shared';
 
 import { AppCurrencyPipe } from '@core/currency';
 import { UserSettingsStore } from '@core/user-settings';
@@ -189,6 +189,7 @@ export class SpreadExistingDialog {
     );
   readonly #data = inject<SpreadExistingDialogData>(MAT_DIALOG_DATA);
   readonly #settings = inject(UserSettingsStore);
+  readonly #locale = inject(LOCALE_ID);
 
   protected readonly MIN_SPREAD_MONTHS = MIN_SPREAD_MONTHS;
   protected readonly currency = this.#settings.currency;
@@ -239,7 +240,7 @@ export class SpreadExistingDialog {
     const remainderMonths = this.selectedMonths().slice(0, remainderCount);
     const lastRemainder = remainderMonths.at(-1);
     return lastRemainder
-      ? this.spreadMonths.format(lastRemainder, 'MMMM')
+      ? formatMonth(lastRemainder, this.#locale, 'long')
       : null;
   });
 

@@ -2,9 +2,11 @@ import { Component, computed, inject, input, LOCALE_ID } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { parseIsoDateLocal, type SupportedCurrency } from 'pulpe-shared';
-
-import { formatAmount } from '@ui/amount/amount';
+import {
+  formatAmount,
+  parseIsoDateLocal,
+  type SupportedCurrency,
+} from 'pulpe-shared';
 
 @Component({
   selector: 'pulpe-currency-conversion-badge',

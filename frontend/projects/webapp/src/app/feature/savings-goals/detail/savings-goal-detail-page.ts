@@ -28,10 +28,11 @@ import { debounceTime, firstValueFrom } from 'rxjs';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   API_ERROR_CODES,
-  compareBudgetPeriods,
   currentPlanMovement,
+  formatMonth,
   getBudgetPeriodForDate,
   parseIsoDateLocal,
+  periodIndex,
   type SavingsGoalDeletionCommand,
   type SavingsGoalFutureLine,
   type SavingsGoalPaceStatus,
@@ -791,7 +792,7 @@ export default class SavingsGoalDetailPage {
   });
   protected readonly estimatedCompletionLabel = computed(() => {
     const period = this.progress()?.estimatedCompletion;
-    return period ? this.#formatMonthYear(period.month, period.year) : null;
+    return period ? formatMonth(period, this.locale) : null;
   });
 
   readonly #timelineExpanded = signal(false);
@@ -814,7 +815,7 @@ export default class SavingsGoalDetailPage {
       );
     }
     return this.#transloco.translate('savingsGoals.simulate.verdict', {
-      period: this.#formatMonthYear(attained.month, attained.year),
+      period: formatMonth(attained, this.locale),
     });
   });
 
@@ -1165,7 +1166,7 @@ export default class SavingsGoalDetailPage {
       parseIsoDateLocal(update.targetDate),
       payDay,
     );
-    return compareBudgetPeriods(nextPeriod, currentPeriod) < 0;
+    return periodIndex(nextPeriod) < periodIndex(currentPeriod);
   }
 
   // ── Simulation (pilier C) ──
@@ -1281,13 +1282,6 @@ export default class SavingsGoalDetailPage {
     } finally {
       this.#isApplying.set(false);
     }
-  }
-
-  #formatMonthYear(month: number, year: number): string {
-    return new Intl.DateTimeFormat(this.locale, {
-      month: 'long',
-      year: 'numeric',
-    }).format(new Date(year, month - 1, 1));
   }
 
   #showStatusError(): void {

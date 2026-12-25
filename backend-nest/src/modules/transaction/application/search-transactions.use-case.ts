@@ -3,6 +3,7 @@ import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
+  periodIndex,
   type TransactionSearchResult,
   type TransactionKind,
   type TransactionSearchQuery,
@@ -70,7 +71,7 @@ export class SearchTransactionsUseCase {
     const allResults = [
       ...transactions.map((t) => this.mapTransactionToResult(t)),
       ...budgetLines.map((bl) => this.mapBudgetLineToResult(bl)),
-    ].sort((a, b) => b.year - a.year || b.month - a.month);
+    ].sort((a, b) => periodIndex(b) - periodIndex(a));
 
     this.logger.info(
       {

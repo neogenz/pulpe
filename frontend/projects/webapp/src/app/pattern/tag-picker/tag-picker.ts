@@ -18,8 +18,11 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { Toasts } from '@core/toasts/toasts';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { MAX_TAGS_PER_TRANSACTION, type Tag } from 'pulpe-shared';
-import { normalizeText } from '@core/normalize-text';
+import {
+  foldForSearch,
+  MAX_TAGS_PER_TRANSACTION,
+  type Tag,
+} from 'pulpe-shared';
 import { TagStore } from '@core/tag';
 
 type TagSuggestion =
@@ -122,14 +125,14 @@ export class TagPicker {
   protected readonly suggestions = computed<TagSuggestion[]>(() => {
     const query = this.#query().trim();
     const lowerQuery = query.toLocaleLowerCase();
-    const search = normalizeText(query);
+    const search = foldForSearch(query);
     const selected = new Set(this.selectedIds());
     const allTags = this.#tagStore.tags.value() ?? [];
 
     const existing: TagSuggestion[] = allTags
       .filter(
         (tag) =>
-          !selected.has(tag.id) && normalizeText(tag.name).includes(search),
+          !selected.has(tag.id) && foldForSearch(tag.name).includes(search),
       )
       .map((tag) => ({ type: 'existing', id: tag.id, name: tag.name }));
 

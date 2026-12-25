@@ -1,7 +1,7 @@
 import {
   type BudgetPeriod,
+  periodIndex,
   type SpreadOccurrence,
-  compareBudgetPeriods,
 } from 'pulpe-shared';
 import type {
   SpreadOccurrenceViewModel,
@@ -28,27 +28,19 @@ export function buildSpreadOccurrenceViewModels(
 ): SpreadOccurrenceViewModel[] {
   return occurrences
     .map((occurrence) => {
-      const period: BudgetPeriod = {
-        month: occurrence.month,
-        year: occurrence.year,
-      };
-      const viewedComparison = compareBudgetPeriods(period, referencePeriod);
-      const liveComparison = compareBudgetPeriods(period, livePeriod);
+      const index = periodIndex(occurrence);
+      const viewedIndex = periodIndex(referencePeriod);
+      const isPast = index < periodIndex(livePeriod);
       return {
         occurrence,
-        isPast: liveComparison < 0,
-        isViewed: viewedComparison === 0,
-        isBeforeViewed: viewedComparison < 0,
+        isPast,
+        isViewed: index === viewedIndex,
+        isBeforeViewed: index < viewedIndex,
         isChecked: occurrence.checkedAt != null,
-        isClosed: liveComparison < 0,
+        isClosed: isPast,
       };
     })
-    .toSorted((a, b) =>
-      compareBudgetPeriods(
-        { month: a.occurrence.month, year: a.occurrence.year },
-        { month: b.occurrence.month, year: b.occurrence.year },
-      ),
-    );
+    .toSorted((a, b) => periodIndex(a.occurrence) - periodIndex(b.occurrence));
 }
 
 /**

@@ -9,10 +9,9 @@ import {
   type SankeyScriptableContext,
 } from 'chartjs-chart-sankey';
 import { BaseChartDirective } from 'ng2-charts';
-import type { NetWorth } from 'pulpe-shared';
+import { formatAmount, type NetWorth } from 'pulpe-shared';
 import {
   CHART_FONT_FAMILY,
-  formatCurrencyForAria,
   injectThemeColors,
   resolveChartAnimation,
   resolveColors,
@@ -215,9 +214,9 @@ export class NetWorthSankey {
   protected readonly ariaSentence = computed(() => {
     const { gross, debts, net, baseCurrency } = this.netWorth().totals;
     const params = {
-      gross: formatCurrencyForAria(gross, baseCurrency),
-      debts: formatCurrencyForAria(debts, baseCurrency),
-      net: formatCurrencyForAria(net, baseCurrency),
+      gross: formatAmount(gross, baseCurrency, 'code'),
+      debts: formatAmount(debts, baseCurrency, 'code'),
+      net: formatAmount(net, baseCurrency, 'code'),
     };
     return this.#transloco.translate(
       net > 0 ? 'netWorth.sankey.ariaNet' : 'netWorth.sankey.ariaDebts',

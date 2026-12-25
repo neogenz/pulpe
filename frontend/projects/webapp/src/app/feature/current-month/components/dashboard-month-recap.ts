@@ -9,7 +9,7 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
-import type { SupportedCurrency } from 'pulpe-shared';
+import { formatMonth, type SupportedCurrency } from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
 import type { MonthRecap } from '../services/dashboard-state';
 
@@ -92,9 +92,6 @@ import type { MonthRecap } from '../services/dashboard-state';
 })
 export class DashboardMonthRecap {
   readonly #locale = inject(LOCALE_ID);
-  readonly #monthFormatter = new Intl.DateTimeFormat(this.#locale, {
-    month: 'long',
-  });
 
   readonly recap = input.required<MonthRecap>();
   readonly currency = input<SupportedCurrency>('CHF');
@@ -107,8 +104,7 @@ export class DashboardMonthRecap {
   // The month leads the sentence rather than following a preposition: French
   // elides "de" before avril and octobre, and a template cannot know that.
   protected readonly monthName = computed(() => {
-    const { month, year } = this.recap();
-    const name = this.#monthFormatter.format(new Date(year, month - 1, 1));
+    const name = formatMonth(this.recap(), this.#locale, 'long');
     return name.charAt(0).toLocaleUpperCase(this.#locale) + name.slice(1);
   });
 }
