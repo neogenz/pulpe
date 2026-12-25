@@ -6,13 +6,13 @@ import Testing
 @Suite(.serialized)
 struct EncryptionAPITests {
     @Test func everyVaultWrite_isSentAsPostToItsRoute() async throws {
-        let requests = AtomicProperty<[String]>([])
+        let recorder = RequestRecorder()
         InterceptingURLProtocol.requestHandler = { request in
-            requests.set(requests.value + ["\(request.httpMethod ?? "") \(request.url?.path ?? "")"])
+            recorder.record(request)
             return (makeHTTPResponse(for: request, statusCode: 200), Data(#"{"recoveryKey":"AAAA-BBBB"}"#.utf8))
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
-        let sut = makeSUT()
+        let sut = EncryptionAPI(apiClient: makeInterceptedAPIClient())
 
         try await sut.validateKey("key")
         _ = try await sut.setupRecoveryKey()
@@ -21,7 +21,7 @@ struct EncryptionAPITests {
         try await sut.recover(recoveryKey: "AAAA-BBBB", newClientKeyHex: "new")
         _ = try await sut.changePin(oldClientKeyHex: "old", newClientKeyHex: "new")
 
-        #expect(requests.value == [
+        #expect(recorder.requests.map { "\($0.httpMethod ?? "") \($0.url?.path ?? "")" } == [
             "POST /encryption/validate-key",
             "POST /encryption/setup-recovery",
             "POST /encryption/regenerate-recovery",
@@ -29,16 +29,5 @@ struct EncryptionAPITests {
             "POST /encryption/recover",
             "POST /encryption/change-pin"
         ])
-    }
-
-    private func makeSUT() -> EncryptionAPI {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [InterceptingURLProtocol.self]
-        return EncryptionAPI(apiClient: APIClient(
-            session: URLSession(configuration: configuration),
-            baseURL: URL(string: "https://pulpe.test") ?? URL(fileURLWithPath: "/"),
-            authTokenProvider: { "test-token" },
-            clientKeyProvider: { nil }
-        ))
     }
 }

@@ -8,9 +8,9 @@ struct BudgetServiceTests {
     func getCurrentMonthBudget_asksOnlyForMonthAndYear() async throws {
         let period = BudgetPeriodCalculator.periodForDate(Date(), payDayOfMonth: 27)
         let otherMonth = period.month == 1 ? 2 : 1
-        let url = AtomicProperty<URL?>(nil)
+        let recorder = RequestRecorder()
         InterceptingURLProtocol.requestHandler = { request in
-            url.set(request.url)
+            recorder.record(request)
             let body = """
             {"success": true, "data": [{"id": "other", "month": \(otherMonth), "year": \(period.year)},
                                        {"id": "current", "month": \(period.month), "year": \(period.year)}]}
@@ -19,21 +19,11 @@ struct BudgetServiceTests {
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let budget = try await makeSUT().getCurrentMonthBudget(payDayOfMonth: 27)
+        let budget = try await BudgetService(apiClient: makeInterceptedAPIClient())
+            .getCurrentMonthBudget(payDayOfMonth: 27)
 
         #expect(budget?.id == "current")
-        #expect(url.value?.path == "/budgets")
-        #expect(url.value?.query == "fields=month,year&year=\(period.year)")
-    }
-
-    private func makeSUT() -> BudgetService {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [InterceptingURLProtocol.self]
-        return BudgetService(apiClient: APIClient(
-            session: URLSession(configuration: configuration),
-            baseURL: URL(string: "https://pulpe.test") ?? URL(fileURLWithPath: "/"),
-            authTokenProvider: { "test-token" },
-            clientKeyProvider: { nil }
-        ))
+        #expect(recorder.path == "/budgets")
+        #expect(recorder.query == "fields=month,year&year=\(period.year)")
     }
 }

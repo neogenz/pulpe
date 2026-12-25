@@ -4,8 +4,6 @@ import Testing
 
 @Suite("AssetService contract", .serialized)
 struct AssetServiceTests {
-    private let baseURL = URL(string: "https://pulpe.test") ?? URL(fileURLWithPath: "/")
-
     private static let record = """
     {"id":"a1","categoryId":"c1","name":"UBS","currency":"CHF","direction":"own","inPulpe":false,"archivedAt":null}
     """
@@ -15,8 +13,8 @@ struct AssetServiceTests {
     private func capture(
         data: String,
         _ call: (AssetService) async throws -> Void
-    ) async throws -> AssetRequestRecorder {
-        let recorder = AssetRequestRecorder()
+    ) async throws -> RequestRecorder {
+        let recorder = RequestRecorder()
         InterceptingURLProtocol.requestHandler = { request in
             recorder.record(request)
             return (
@@ -25,7 +23,7 @@ struct AssetServiceTests {
             )
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
-        try await call(AssetService(apiClient: makeAPIClient()))
+        try await call(AssetService(apiClient: makeInterceptedAPIClient()))
         return recorder
     }
 
@@ -48,8 +46,8 @@ struct AssetServiceTests {
 
         #expect(seen.method == "POST")
         #expect(seen.path == "/assets")
-        #expect(seen.json["name"] as? String == "UBS")
-        #expect(seen.json["value"] as? Int == 10)
+        #expect(seen.json?["name"] as? String == "UBS")
+        #expect(seen.json?["value"] as? Int == 10)
     }
 
     @Test
@@ -94,7 +92,7 @@ struct AssetServiceTests {
 
         #expect(seen.method == "POST")
         #expect(seen.path == "/assets/snapshots")
-        #expect((seen.json["items"] as? [[String: Any]])?.first?["assetId"] as? String == "a1")
+        #expect((seen.json?["items"] as? [[String: Any]])?.first?["assetId"] as? String == "a1")
     }
 
     @Test
@@ -105,7 +103,7 @@ struct AssetServiceTests {
 
         #expect(seen.method == "POST")
         #expect(seen.path == "/asset-categories")
-        #expect(seen.json["name"] as? String == "Comptes")
+        #expect(seen.json?["name"] as? String == "Comptes")
     }
 
     @Test
@@ -116,7 +114,7 @@ struct AssetServiceTests {
 
         #expect(seen.method == "PATCH")
         #expect(seen.path == "/asset-categories/c1")
-        #expect(seen.json["name"] as? String == "Épargne")
+        #expect(seen.json?["name"] as? String == "Épargne")
     }
 
     /// The contract data set (PUL-379): « Compte courant » worth 9 420, its last entry 5 000.
@@ -218,56 +216,4 @@ struct AssetServiceTests {
     "archivedAt":null,"latestValue":10,"recordedValue":10,"latestRecordedAt":"2026-11-01T10:00:00.000Z",
     "convertedValue":null}
     """
-
-    private func makeAPIClient() -> APIClient {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [InterceptingURLProtocol.self]
-        return APIClient(
-            session: URLSession(configuration: configuration),
-            baseURL: baseURL,
-            authTokenProvider: { "test-token" },
-            clientKeyProvider: { nil }
-        )
-    }
-}
-
-private final class AssetRequestRecorder: @unchecked Sendable {
-    private let lock = NSLock()
-    private var storedPath: String?
-    private var storedQuery: String?
-    private var storedMethod: String?
-    private var storedBody: Data?
-
-    func record(_ urlRequest: URLRequest) {
-        let body = urlRequest.httpBody ?? urlRequest.httpBodyStream.map(Self.drain)
-        lock.withLock {
-            storedPath = urlRequest.url?.path
-            storedQuery = urlRequest.url?.query
-            storedMethod = urlRequest.httpMethod
-            storedBody = body
-        }
-    }
-
-    var path: String? { lock.withLock { storedPath } }
-    var query: String? { lock.withLock { storedQuery } }
-    var method: String? { lock.withLock { storedMethod } }
-    var body: Data? { lock.withLock { storedBody } }
-
-    var json: [String: Any] {
-        guard let body, let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else { return [:] }
-        return object
-    }
-
-    private static func drain(_ stream: InputStream) -> Data {
-        stream.open()
-        defer { stream.close() }
-        var data = Data()
-        var buffer = [UInt8](repeating: 0, count: 1024)
-        while stream.hasBytesAvailable {
-            let count = stream.read(&buffer, maxLength: buffer.count)
-            if count <= 0 { break }
-            data.append(buffer, count: count)
-        }
-        return data
-    }
 }

@@ -23,7 +23,7 @@ struct BudgetLineSpreadResponseTests {
             perMonthAmount: 80
         )
 
-        let apiClient = BudgetLineSpreadFixtures.makeAPIClient()
+        let apiClient = makeInterceptedAPIClient()
         let response: BudgetLineSpreadResponse = try await apiClient.request(
             .budgetLinesSpread, body: body, method: .post
         )
@@ -51,7 +51,7 @@ struct BudgetLineSpreadResponseTests {
             perMonthAmount: 80
         )
 
-        let apiClient = BudgetLineSpreadFixtures.makeAPIClient()
+        let apiClient = makeInterceptedAPIClient()
         let response: BudgetLineSpreadResponse = try await apiClient.request(
             .budgetLinesSpread, body: body, method: .post
         )

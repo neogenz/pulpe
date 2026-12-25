@@ -14,15 +14,7 @@ struct TransactionServiceTests {
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [InterceptingURLProtocol.self]
-        let clientKey = TestDataFactory.testClientKey
-        let api = APIClient(
-            session: URLSession(configuration: configuration),
-            baseURL: try #require(URL(string: "https://pulpe.test")),
-            authTokenProvider: { "test-token" },
-            clientKeyProvider: { clientKey }
-        )
+        let api = makeInterceptedAPIClient(clientKey: TestDataFactory.testClientKey)
         var captured: [TransactionKind] = []
         let service = TransactionService(apiClient: api, onCreated: { captured.append($0) })
         let input = TransactionCreate(budgetId: "budget-1", name: "Private label", amount: 12, kind: .expense)

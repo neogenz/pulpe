@@ -6,7 +6,7 @@ import Testing
 struct BudgetGenerationRequestTests {
     @Test
     func generateBudgets_sendsContractAndDecodesResponse() async throws {
-        let recorder = BudgetGenerationRequestRecorder()
+        let recorder = RequestRecorder()
         InterceptingURLProtocol.requestHandler = { request in
             recorder.record(request)
             return (makeHTTPResponse(for: request, statusCode: 201), Self.responseData)
@@ -14,15 +14,7 @@ struct BudgetGenerationRequestTests {
         defer { InterceptingURLProtocol.requestHandler = nil }
 
         let clientKey = TestDataFactory.testClientKey
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [InterceptingURLProtocol.self]
-        let apiClient = APIClient(
-            session: URLSession(configuration: configuration),
-            baseURL: URL(string: "https://pulpe.test") ?? URL(fileURLWithPath: "/"),
-            authTokenProvider: { "test-token" },
-            clientKeyProvider: { clientKey }
-        )
-        let service = BudgetService(apiClient: apiClient)
+        let service = BudgetService(apiClient: makeInterceptedAPIClient(clientKey: clientKey))
 
         let response = try await service.generateBudgets(BudgetGenerate(
             templateId: "11111111-2222-3333-4444-555555555555",
@@ -37,7 +29,7 @@ struct BudgetGenerationRequestTests {
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer test-token")
         #expect(request.value(forHTTPHeaderField: "X-Client-Key") == clientKey)
 
-        let body = try #require(recorder.decodedBody)
+        let body = try recorder.decodeBody(as: DecodedBudgetGenerateBody.self)
         #expect(body.templateId == "11111111-2222-3333-4444-555555555555")
         #expect(body.startMonth == 9)
         #expect(body.startYear == 2026)
@@ -78,44 +70,4 @@ private struct DecodedBudgetGenerateBody: Decodable {
     let startMonth: Int
     let startYear: Int
     let count: Int
-}
-
-private final class BudgetGenerationRequestRecorder: @unchecked Sendable {
-    private let lock = NSLock()
-    private var storage: URLRequest?
-
-    func record(_ request: URLRequest) {
-        lock.lock()
-        storage = request
-        lock.unlock()
-    }
-
-    var request: URLRequest? {
-        lock.lock()
-        defer { lock.unlock() }
-        return storage
-    }
-
-    var decodedBody: DecodedBudgetGenerateBody? {
-        guard let request else { return nil }
-        let data: Data?
-        if let body = request.httpBody {
-            data = body
-        } else if let stream = request.httpBodyStream {
-            stream.open()
-            defer { stream.close() }
-            var streamed = Data()
-            let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: 1024)
-            defer { buffer.deallocate() }
-            while stream.hasBytesAvailable {
-                let count = stream.read(buffer, maxLength: 1024)
-                if count <= 0 { break }
-                streamed.append(buffer, count: count)
-            }
-            data = streamed
-        } else {
-            data = nil
-        }
-        return data.flatMap { try? JSONDecoder().decode(DecodedBudgetGenerateBody.self, from: $0) }
-    }
 }

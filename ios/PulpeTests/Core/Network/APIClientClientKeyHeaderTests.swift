@@ -5,14 +5,8 @@ import Testing
 
 @Suite(.serialized)
 struct APIClientClientKeyHeaderTests {
-    private let baseURL: URL
     private let authToken = "test-auth-token"
-    private let clientKey: String
-
-    init() {
-        self.baseURL = URL(string: "https://pulpe.test") ?? URL(fileURLWithPath: "/")
-        self.clientKey = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-    }
+    private let clientKey = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
     @Test func request_includesClientKeyAndAuthorizationHeaders() async throws {
         let recorder = RequestRecorder()
@@ -23,7 +17,7 @@ struct APIClientClientKeyHeaderTests {
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let sut = makeSUT(token: authToken, clientKey: clientKey)
+        let sut = makeInterceptedAPIClient(token: authToken, clientKey: clientKey)
         let _: UserPayload = try await sut.request(.userSettings)
 
         let request = recorder.request
@@ -41,7 +35,7 @@ struct APIClientClientKeyHeaderTests {
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let sut = makeSUT(token: authToken, clientKey: clientKey)
+        let sut = makeInterceptedAPIClient(token: authToken, clientKey: clientKey)
         try await sut.requestVoid(.encryptionValidateKey, method: .post)
 
         let request = recorder.request
@@ -60,7 +54,7 @@ struct APIClientClientKeyHeaderTests {
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let sut = makeSUT(token: authToken, clientKey: nil)
+        let sut = makeInterceptedAPIClient(token: authToken, clientKey: nil)
         let _: UserPayload = try await sut.request(.userSettings)
 
         let request = recorder.request
@@ -102,10 +96,9 @@ struct APIClientClientKeyHeaderTests {
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let sut = makeSUT(
+        let sut = makeInterceptedAPIClient(
             token: expiredToken,
             clientKey: clientKey,
-            authTokenProvider: { expiredToken },
             forceRefreshAccessToken: { refreshedToken },
             invalidateSession: { invalidationCalled.set() }
         )
@@ -134,10 +127,9 @@ struct APIClientClientKeyHeaderTests {
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let sut = makeSUT(
+        let sut = makeInterceptedAPIClient(
             token: expiredToken,
             clientKey: clientKey,
-            authTokenProvider: { expiredToken },
             forceRefreshAccessToken: { refreshedToken },
             invalidateSession: { invalidationCalled.set() }
         )
@@ -158,7 +150,7 @@ struct APIClientClientKeyHeaderTests {
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let sut = makeSUT(
+        let sut = makeInterceptedAPIClient(
             token: "expired-token",
             clientKey: clientKey,
             forceRefreshAccessToken: {
@@ -182,7 +174,7 @@ struct APIClientClientKeyHeaderTests {
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let sut = makeSUT(
+        let sut = makeInterceptedAPIClient(
             token: "expired-token",
             clientKey: clientKey,
             forceRefreshAccessToken: { throw Self.authAPIError(statusCode: 400) },
@@ -211,7 +203,7 @@ struct APIClientClientKeyHeaderTests {
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let sut = makeSUT(
+        let sut = makeInterceptedAPIClient(
             token: "expired-token",
             clientKey: clientKey,
             forceRefreshAccessToken: { throw URLError(.notConnectedToInternet) },
@@ -230,7 +222,7 @@ struct APIClientClientKeyHeaderTests {
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let sut = makeSUT(
+        let sut = makeInterceptedAPIClient(
             token: "expired-token",
             clientKey: clientKey,
             forceRefreshAccessToken: { throw Self.authAPIError(statusCode: 503) },
@@ -249,7 +241,7 @@ struct APIClientClientKeyHeaderTests {
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let sut = makeSUT(
+        let sut = makeInterceptedAPIClient(
             token: "expired-token",
             clientKey: clientKey,
             forceRefreshAccessToken: { throw AuthError.sessionMissing },
@@ -293,7 +285,7 @@ struct APIClientClientKeyHeaderTests {
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let sut = makeSUT(token: authToken, clientKey: clientKey)
+        let sut = makeInterceptedAPIClient(token: authToken, clientKey: clientKey)
 
         do {
             let _: UserPayload = try await sut.request(.userSettings)
@@ -314,27 +306,6 @@ struct APIClientClientKeyHeaderTests {
 
         #expect(APIClient.diagnosticPath(for: .budgetDetails(id: id)) == "/budgets/:id/details")
     }
-
-    private func makeSUT(
-        token: String?,
-        clientKey: String?,
-        authTokenProvider: (@Sendable () async -> String?)? = nil,
-        forceRefreshAccessToken: (@Sendable () async throws -> String?)? = nil,
-        invalidateSession: (@Sendable () async -> Void)? = nil
-    ) -> APIClient {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [InterceptingURLProtocol.self]
-        let session = URLSession(configuration: configuration)
-
-        return APIClient(
-            session: session,
-            baseURL: baseURL,
-            authTokenProvider: authTokenProvider ?? { token },
-            clientKeyProvider: { clientKey },
-            forceRefreshAccessToken: forceRefreshAccessToken,
-            invalidateSession: invalidateSession
-        )
-    }
 }
 
 private struct UserPayload: Decodable {
@@ -345,27 +316,4 @@ private struct SentinelNetworkError: LocalizedError {
     let message: String
 
     var errorDescription: String? { message }
-}
-
-private final class RequestRecorder: @unchecked Sendable {
-    private let lock = NSLock()
-    private var storage: [URLRequest] = []
-
-    func record(_ request: URLRequest) {
-        lock.lock()
-        storage.append(request)
-        lock.unlock()
-    }
-
-    var request: URLRequest? {
-        lock.lock()
-        defer { lock.unlock() }
-        return storage.last
-    }
-
-    var requests: [URLRequest] {
-        lock.lock()
-        defer { lock.unlock() }
-        return storage
-    }
 }

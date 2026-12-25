@@ -11,19 +11,16 @@ import Testing
 ///   - `period` reflects the flattened month/year for payDay-aware comparison.
 @Suite("BudgetLineService.getSpreadOccurrences contract", .serialized)
 struct SpreadOccurrencesRequestTests {
-    private let baseURL = URL(string: "https://pulpe.test") ?? URL(fileURLWithPath: "/")
-
     @Test
     func getSpreadOccurrences_getsCorrectPath_andDecodesEnvelope() async throws {
-        let recorder = OccurrencesRequestRecorder()
+        let recorder = RequestRecorder()
         InterceptingURLProtocol.requestHandler = { request in
-            recorder.path = request.url?.path
-            recorder.method = request.httpMethod
+            recorder.record(request)
             return (makeHTTPResponse(for: request, statusCode: 200), Self.responseData())
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let apiClient = makeAPIClient()
+        let apiClient = makeInterceptedAPIClient()
         let occurrences: [SpreadOccurrence] = try await apiClient.request(
             .budgetLinesSpreadOccurrences(spreadGroupId: "group-1"), method: .get
         )
@@ -51,7 +48,7 @@ struct SpreadOccurrencesRequestTests {
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let apiClient = makeAPIClient()
+        let apiClient = makeInterceptedAPIClient()
         let occurrences: [SpreadOccurrence] = try await apiClient.request(
             .budgetLinesSpreadOccurrences(spreadGroupId: "group-1"), method: .get
         )
@@ -73,7 +70,7 @@ struct SpreadOccurrencesRequestTests {
         }
         defer { InterceptingURLProtocol.requestHandler = nil }
 
-        let apiClient = makeAPIClient()
+        let apiClient = makeInterceptedAPIClient()
         let occurrences: [SpreadOccurrence] = try await apiClient.request(
             .budgetLinesSpreadOccurrences(spreadGroupId: "group-1"), method: .get
         )
@@ -82,18 +79,6 @@ struct SpreadOccurrencesRequestTests {
     }
 
     // MARK: - Helpers
-
-    private func makeAPIClient() -> APIClient {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [InterceptingURLProtocol.self]
-        let session = URLSession(configuration: configuration)
-        return APIClient(
-            session: session,
-            baseURL: baseURL,
-            authTokenProvider: { "test-token" },
-            clientKeyProvider: { nil }
-        )
-    }
 
     private static func responseData() -> Data {
         let json = """
@@ -120,21 +105,5 @@ struct SpreadOccurrencesRequestTests {
         }
         """
         return Data(json.utf8)
-    }
-}
-
-private final class OccurrencesRequestRecorder: @unchecked Sendable {
-    private let lock = NSLock()
-    private var storedPath: String?
-    private var storedMethod: String?
-
-    var path: String? {
-        get { lock.withLock { storedPath } }
-        set { lock.withLock { storedPath = newValue } }
-    }
-
-    var method: String? {
-        get { lock.withLock { storedMethod } }
-        set { lock.withLock { storedMethod = newValue } }
     }
 }
