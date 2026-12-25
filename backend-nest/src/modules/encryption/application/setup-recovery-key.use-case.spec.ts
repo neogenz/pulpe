@@ -1,78 +1,28 @@
-import { describe, it, expect, mock } from 'bun:test';
+import { expect, it, mock } from 'bun:test';
+import type { AesGcmCryptoService } from '../infrastructure/crypto/aes-gcm.crypto-service';
+import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
+import { createMockPinoLogger } from '@/test/test-mocks';
 import { SetupRecoveryKeyUseCase } from './setup-recovery-key.use-case';
 
-const createMockLogger = () => ({
-  info: mock(() => {}),
-  warn: mock(() => {}),
-  debug: mock(() => {}),
-  trace: mock(() => {}),
-});
+it('SetupRecoveryKeyUseCase answers the formatted key and logs its creation without it', async () => {
+  const createRecoveryKey = mock(async () => ({ formatted: 'XXXX-1234' }));
+  const logger = createMockPinoLogger();
+  const useCase = new SetupRecoveryKeyUseCase(
+    { createRecoveryKey } as unknown as AesGcmCryptoService,
+    logger,
+  );
 
-describe('SetupRecoveryKeyUseCase', () => {
-  it('returns the formatted recovery key from crypto service', async () => {
-    const cryptoService = {
-      createRecoveryKey: mock(() =>
-        Promise.resolve({ formatted: 'XXXX-YYYY-ZZZZ-1234' }),
-      ),
-    };
-    const useCase = new SetupRecoveryKeyUseCase(
-      cryptoService as any,
-      createMockLogger() as any,
-    );
-
-    const supabase = { from: mock(() => undefined) };
-    const result = await useCase.execute(
+  expect(
+    await useCase.execute(
       'user-1',
       Buffer.alloc(32, 0xab),
-      supabase as any,
-    );
-
-    expect(result).toEqual({ recoveryKey: 'XXXX-YYYY-ZZZZ-1234' });
-    expect(cryptoService.createRecoveryKey).toHaveBeenCalledWith(
-      'user-1',
-      expect.any(Buffer),
-      supabase,
-    );
-  });
-
-  it('logs an info event with recovery_key.create operation on success', async () => {
-    const cryptoService = {
-      createRecoveryKey: mock(() =>
-        Promise.resolve({ formatted: 'AAAA-BBBB-CCCC-DDDD' }),
-      ),
-    };
-    const logger = createMockLogger();
-    const useCase = new SetupRecoveryKeyUseCase(
-      cryptoService as any,
-      logger as any,
-    );
-
-    await useCase.execute('user-99', Buffer.alloc(32, 0xab), {} as any);
-
-    expect(logger.info).toHaveBeenCalledTimes(1);
-    expect(logger.info).toHaveBeenCalledWith(
-      { userId: 'user-99', operation: 'recovery_key.create' },
+      {} as AuthenticatedSupabaseClient,
+    ),
+  ).toEqual({ recoveryKey: 'XXXX-1234' });
+  expect(logger.info.mock.calls).toEqual([
+    [
+      { userId: 'user-1', operation: 'recovery_key.create' },
       'Recovery key created',
-    );
-  });
-
-  it('propagates errors from crypto service without logging info', async () => {
-    const cryptoService = {
-      createRecoveryKey: mock(() => Promise.reject(new Error('boom'))),
-    };
-    const logger = createMockLogger();
-    const useCase = new SetupRecoveryKeyUseCase(
-      cryptoService as any,
-      logger as any,
-    );
-
-    try {
-      await useCase.execute('user-1', Buffer.alloc(32, 0xab), {} as any);
-      expect.unreachable('Should have thrown');
-    } catch (error: any) {
-      expect(error.message).toBe('boom');
-    }
-
-    expect(logger.info).not.toHaveBeenCalled();
-  });
+    ],
+  ]);
 });

@@ -1,161 +1,62 @@
-import { describe, it, expect, mock } from 'bun:test';
-import { RecoverWithRecoveryKeyUseCase } from './recover-with-recovery-key.use-case';
-import { BusinessException } from '@common/exceptions/business.exception';
+import { describe, expect, it, mock } from 'bun:test';
+import type { AesGcmCryptoService } from '../infrastructure/crypto/aes-gcm.crypto-service';
+import type { RevokeConnectionUseCase } from '@modules/mcp/application/revoke-connection.use-case';
+import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
+import { createMockPinoLogger } from '@/test/test-mocks';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
+import { BusinessException } from '@common/exceptions/business.exception';
+import { RecoverWithRecoveryKeyUseCase } from './recover-with-recovery-key.use-case';
 
-const createMockLogger = () => ({
-  info: mock(() => {}),
-  warn: mock(() => {}),
-  debug: mock(() => {}),
-  trace: mock(() => {}),
-});
+const NEW_KEY = Buffer.alloc(32, 0xab);
+const SUPABASE = {} as AuthenticatedSupabaseClient;
 
-const revoke = { revokeAll: mock(() => Promise.resolve()) };
+function build(recoverWithKey: () => Promise<void>) {
+  const crypto = { recoverWithKey: mock(recoverWithKey) };
+  const agents = { revokeAll: mock(async () => {}) };
+  const logger = createMockPinoLogger();
+  const useCase = new RecoverWithRecoveryKeyUseCase(
+    crypto as unknown as AesGcmCryptoService,
+    agents as unknown as RevokeConnectionUseCase,
+    logger,
+  );
+  const execute = () =>
+    useCase.execute('user-1', 'AAAA-BBBB', NEW_KEY, SUPABASE, 'jwt');
+  return { execute, crypto, agents, logger };
+}
 
 describe('RecoverWithRecoveryKeyUseCase', () => {
-  it('logs recovery.complete on successful recovery', async () => {
-    const cryptoService = {
-      recoverWithKey: mock(() => Promise.resolve()),
-    };
-    const logger = createMockLogger();
-    const useCase = new RecoverWithRecoveryKeyUseCase(
-      cryptoService as any,
-      revoke as any,
-      logger as any,
-    );
+  it('re-encrypts the vault, then revokes the agents that hold the old key', async () => {
+    const { execute, crypto, agents, logger } = build(async () => {});
 
-    await useCase.execute(
-      'user-1',
-      'AAAA-BBBB-CCCC-DDDD',
-      Buffer.alloc(32, 0xab),
-      {} as any,
-      'jwt',
-    );
+    await execute();
 
-    expect(logger.info).toHaveBeenCalledTimes(1);
+    expect(crypto.recoverWithKey.mock.calls as unknown[]).toEqual([
+      ['user-1', 'AAAA-BBBB', NEW_KEY, SUPABASE],
+    ]);
+    expect(agents.revokeAll).toHaveBeenCalledWith('user-1', 'jwt');
     expect(logger.info).toHaveBeenCalledWith(
       { userId: 'user-1', operation: 'recovery.complete' },
       'Account recovered with recovery key',
     );
   });
 
-  it('rethrows BusinessException from cryptoService unchanged', async () => {
-    const original = new BusinessException(
-      ERROR_DEFINITIONS.RECOVERY_KEY_INVALID,
-      undefined,
-      { userId: 'user-1', operation: 'recover.unwrap_failed' },
-    );
-    const cryptoService = {
-      recoverWithKey: mock(() => Promise.reject(original)),
-    };
-    const useCase = new RecoverWithRecoveryKeyUseCase(
-      cryptoService as any,
-      revoke as any,
-      createMockLogger() as any,
-    );
+  const refused = new BusinessException(ERROR_DEFINITIONS.RECOVERY_KEY_INVALID);
+  const unexpected = new Error('some unrelated DB failure');
 
-    try {
-      await useCase.execute(
-        'user-1',
-        'WRONG-KEY',
-        Buffer.alloc(32, 0xab),
-        {} as any,
-        'jwt',
-      );
-      expect.unreachable('Should have thrown');
-    } catch (error: any) {
-      expect(error).toBe(original);
-      expect(error.code).toBe(ERROR_DEFINITIONS.RECOVERY_KEY_INVALID.code);
-    }
-  });
+  it.each([
+    ['a business error as it is', refused, refused],
+    [
+      'any other error as a failed re-encryption',
+      unexpected,
+      { code: 'ERR_ENCRYPTION_REKEY_FAILED', cause: unexpected },
+    ],
+  ])('answers %s and keeps the agents', async (_, thrown, expected) => {
+    const { execute, agents, logger } = build(async () => {
+      throw thrown;
+    });
 
-  it('rethrows RECOVERY_KEY_NOT_CONFIGURED unchanged', async () => {
-    const original = new BusinessException(
-      ERROR_DEFINITIONS.RECOVERY_KEY_NOT_CONFIGURED,
-      undefined,
-      { userId: 'user-1', operation: 'recover.no_wrapped_dek' },
-    );
-    const cryptoService = {
-      recoverWithKey: mock(() => Promise.reject(original)),
-    };
-    const useCase = new RecoverWithRecoveryKeyUseCase(
-      cryptoService as any,
-      revoke as any,
-      createMockLogger() as any,
-    );
-
-    try {
-      await useCase.execute(
-        'user-1',
-        'AAAA-BBBB',
-        Buffer.alloc(32, 0xab),
-        {} as any,
-        'jwt',
-      );
-      expect.unreachable('Should have thrown');
-    } catch (error: any) {
-      expect(error).toBe(original);
-      expect(error.code).toBe(
-        ERROR_DEFINITIONS.RECOVERY_KEY_NOT_CONFIGURED.code,
-      );
-    }
-  });
-
-  it('wraps non-BusinessException errors in ENCRYPTION_REKEY_FAILED with cause chain', async () => {
-    const original = new Error('some unrelated DB failure');
-    const cryptoService = {
-      recoverWithKey: mock(() => Promise.reject(original)),
-    };
-    const useCase = new RecoverWithRecoveryKeyUseCase(
-      cryptoService as any,
-      revoke as any,
-      createMockLogger() as any,
-    );
-
-    try {
-      await useCase.execute(
-        'user-1',
-        'AAAA-BBBB-CCCC-DDDD',
-        Buffer.alloc(32, 0xab),
-        {} as any,
-        'jwt',
-      );
-      expect.unreachable('Should have thrown');
-    } catch (error: any) {
-      expect(error).toBeInstanceOf(BusinessException);
-      expect(error.code).toBe(ERROR_DEFINITIONS.ENCRYPTION_REKEY_FAILED.code);
-      expect(error.cause).toBe(original);
-    }
-  });
-
-  it('does not log info when recovery fails', async () => {
-    const cryptoService = {
-      recoverWithKey: mock(() =>
-        Promise.reject(
-          new BusinessException(ERROR_DEFINITIONS.RECOVERY_KEY_INVALID),
-        ),
-      ),
-    };
-    const logger = createMockLogger();
-    const useCase = new RecoverWithRecoveryKeyUseCase(
-      cryptoService as any,
-      revoke as any,
-      logger as any,
-    );
-
-    try {
-      await useCase.execute(
-        'user-1',
-        'WRONG',
-        Buffer.alloc(32, 0xab),
-        {} as any,
-        'jwt',
-      );
-      expect.unreachable('Should have thrown');
-    } catch {
-      // expected
-    }
-
+    await expect(execute()).rejects.toMatchObject(expected);
+    expect(agents.revokeAll).not.toHaveBeenCalled();
     expect(logger.info).not.toHaveBeenCalled();
   });
 });
