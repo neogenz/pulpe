@@ -9,7 +9,10 @@ import {
   randomBytes,
 } from 'node:crypto';
 import { BusinessException } from '@common/exceptions/business.exception';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
+import {
+  ERROR_DEFINITIONS,
+  type ErrorDefinition,
+} from '@common/constants/error-definitions';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import { sanitizeLogTechnicalValue } from '@common/utils/log-anonymization';
@@ -223,110 +226,71 @@ export class AesGcmCryptoService {
 
   async ensureUserDEK(userId: string, clientKey: Buffer): Promise<Buffer> {
     const cacheKey = this.#buildCacheKey(userId, clientKey);
-    const cached = this.#dekCache.get(cacheKey);
-    if (
-      cached &&
-      cached.expiry > Date.now() &&
-      this.#isValidatedInCurrentRequest(cacheKey)
-    ) {
-      return cached.dek;
-    }
+    const cached = this.#cachedDEK(cacheKey);
+    if (cached && this.#isValidatedInCurrentRequest(cacheKey)) return cached;
 
-    const { salt, keyCheck } = await this.#ensureUserSalt(userId);
+    const row = await this.#ensureUserSalt(userId);
     if (
       cached &&
-      cached.expiry > Date.now() &&
-      keyCheck &&
-      this.validateKeyCheck(keyCheck, cached.dek)
+      row.key_check &&
+      this.validateKeyCheck(row.key_check, cached)
     ) {
       this.#markValidatedInCurrentRequest(cacheKey);
-      return cached.dek;
+      return cached;
     }
 
     this.#evictCachedDEK(cacheKey);
-    const dek = this.#deriveDEK(clientKey, salt, userId);
-
-    if (!keyCheck || !this.validateKeyCheck(keyCheck, dek)) {
-      dek.fill(0);
+    const dek = this.#openVault(userId, clientKey, row);
+    if (!dek) {
       throw new BusinessException(
         ERROR_DEFINITIONS.ENCRYPTION_KEY_CHECK_FAILED,
       );
     }
-
-    this.#dekCache.set(cacheKey, {
-      dek,
-      expiry: Date.now() + DEK_CACHE_TTL_MS,
-    });
     this.#markValidatedInCurrentRequest(cacheKey);
-
     return dek;
   }
 
   async getUserDEK(userId: string, clientKey: Buffer): Promise<Buffer> {
-    const cacheKey = this.#buildCacheKey(userId, clientKey);
-    const cached = this.#dekCache.get(cacheKey);
-    if (cached && cached.expiry > Date.now()) {
-      return cached.dek;
-    }
+    const cached = this.#cachedDEK(this.#buildCacheKey(userId, clientKey));
+    if (cached) return cached;
 
-    const row = await this.#repository.findSaltByUserId(userId);
-    if (!row) {
-      throw new BusinessException(
+    const refused = (reason: string) =>
+      new BusinessException(
         ERROR_DEFINITIONS.ENCRYPTION_KEY_CHECK_FAILED,
         undefined,
-        { userId, operation: 'getUserDEK.no_key_row' },
+        { userId, operation: `getUserDEK.${reason}` },
       );
-    }
-
-    const salt = Buffer.from(row.salt, 'hex');
-    const dek = this.#deriveDEK(clientKey, salt, userId);
+    const row = await this.#repository.findSaltByUserId(userId);
+    if (!row) throw refused('no_key_row');
 
     // No canary yet (vault being set up): tolerated, but never cached.
-    if (!row.key_check) return dek;
-    if (!this.validateKeyCheck(row.key_check, dek)) {
-      dek.fill(0);
-      throw new BusinessException(
-        ERROR_DEFINITIONS.ENCRYPTION_KEY_CHECK_FAILED,
-        undefined,
-        { userId, operation: 'getUserDEK.key_check_failed' },
-      );
-    }
+    if (!row.key_check) return this.#deriveDEK(clientKey, row.salt, userId);
 
-    this.#dekCache.set(cacheKey, {
-      dek,
-      expiry: Date.now() + DEK_CACHE_TTL_MS,
-    });
-
+    const dek = this.#openVault(userId, clientKey, row);
+    if (!dek) throw refused('key_check_failed');
     return dek;
   }
 
   async ensureDemoUserDEK(userId: string): Promise<Buffer> {
     const cacheKey = this.#buildCacheKey(userId, DEMO_CLIENT_KEY_BUFFER);
-    const cached = this.#dekCache.get(cacheKey);
-    if (cached && cached.expiry > Date.now()) {
-      return cached.dek;
-    }
+    const cached = this.#cachedDEK(cacheKey);
+    if (cached) return cached;
 
-    const { salt, keyCheck } = await this.#ensureUserSalt(userId);
-    const dek = this.#deriveDEK(DEMO_CLIENT_KEY_BUFFER, salt, userId);
-
-    if (keyCheck) {
-      if (!this.validateKeyCheck(keyCheck, dek)) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.ENCRYPTION_KEY_CHECK_FAILED,
-        );
-      }
-    } else {
-      await this.#repository.updateKeyCheckIfNull(
-        userId,
-        this.generateKeyCheck(dek),
+    const row = await this.#ensureUserSalt(userId);
+    if (row.key_check) {
+      const dek = this.#openVault(userId, DEMO_CLIENT_KEY_BUFFER, row);
+      if (dek) return dek;
+      throw new BusinessException(
+        ERROR_DEFINITIONS.ENCRYPTION_KEY_CHECK_FAILED,
       );
     }
 
-    this.#dekCache.set(cacheKey, {
-      dek,
-      expiry: Date.now() + DEK_CACHE_TTL_MS,
-    });
+    const dek = this.#deriveDEK(DEMO_CLIENT_KEY_BUFFER, row.salt, userId);
+    await this.#repository.updateKeyCheckIfNull(
+      userId,
+      this.generateKeyCheck(dek),
+    );
+    this.#cacheDEK(cacheKey, dek);
     return dek;
   }
 
@@ -341,8 +305,7 @@ export class AesGcmCryptoService {
     userId: string,
   ): Promise<{ salt: string; kdfIterations: number; hasRecoveryKey: boolean }> {
     const row = await this.#repository.findByUserId(userId);
-    const salt =
-      row?.salt ?? (await this.#ensureUserSalt(userId)).salt.toString('hex');
+    const { salt } = row ?? (await this.#ensureUserSalt(userId));
     return {
       salt,
       kdfIterations: KDF_ITERATIONS,
@@ -403,22 +366,7 @@ export class AesGcmCryptoService {
     clientKey: Buffer,
   ): Promise<boolean> {
     const row = await this.#repository.findByUserId(userId);
-
-    if (!row?.key_check) return false;
-
-    const salt = Buffer.from(row.salt, 'hex');
-    const dek = this.#deriveDEK(clientKey, salt, userId);
-
-    // Invariant: only a canary-validated DEK enters the cache — a wrong key
-    // must never leave a poisoned entry behind for a later ensureUserDEK hit.
-    if (!this.validateKeyCheck(row.key_check, dek)) {
-      return false;
-    }
-    this.#dekCache.set(this.#buildCacheKey(userId, clientKey), {
-      dek,
-      expiry: Date.now() + DEK_CACHE_TTL_MS,
-    });
-    return true;
+    return row !== null && this.#openVault(userId, clientKey, row) !== null;
   }
 
   async createRecoveryKey(
@@ -445,7 +393,7 @@ export class AesGcmCryptoService {
     }
 
     const dek = isInitialSetup
-      ? this.#deriveDEK(clientKey, Buffer.from(existing.salt, 'hex'), userId)
+      ? this.#deriveDEK(clientKey, existing.salt, userId)
       : await this.ensureUserDEK(userId, clientKey);
     const { raw, formatted } = this.generateRecoveryKey();
 
@@ -466,10 +414,7 @@ export class AesGcmCryptoService {
       }
 
       if (isInitialSetup) {
-        this.#dekCache.set(this.#buildCacheKey(userId, clientKey), {
-          dek,
-          expiry: Date.now() + DEK_CACHE_TTL_MS,
-        });
+        this.#cacheDEK(this.#buildCacheKey(userId, clientKey), dek);
       }
     } finally {
       raw.fill(0);
@@ -661,115 +606,27 @@ export class AesGcmCryptoService {
       );
     }
 
-    let recoveryKey: Buffer;
-    try {
-      recoveryKey = decodeBase32(recoveryKeyFormatted.replace(/-/g, ''));
-    } catch (error) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.RECOVERY_KEY_INVALID,
-        undefined,
-        { userId, operation: 'recover.decode_failed' },
-        { cause: error },
-      );
-    }
-    if (recoveryKey.length !== KEY_LENGTH) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.RECOVERY_KEY_INVALID,
-        undefined,
-        { userId, operation: 'recover.invalid_length' },
-      );
-    }
-
-    let oldDek: Buffer;
-    try {
-      oldDek = this.unwrapDEK(row.wrapped_dek, recoveryKey);
-    } catch (error) {
-      // Catches both `Unwrapped DEK has invalid length` and Node's AES-GCM auth
-      // failure (`Unsupported state or unable to authenticate data`). Mapping
-      // both to RECOVERY_KEY_INVALID matches verifyRecoveryKey() and removes the
-      // brittle string-match in RecoverWithRecoveryKeyUseCase.
-      recoveryKey.fill(0);
-      throw new BusinessException(
-        ERROR_DEFINITIONS.RECOVERY_KEY_INVALID,
-        undefined,
-        { userId, operation: 'recover.unwrap_failed' },
-        { cause: error },
-      );
-    }
-
-    // Reuse existing salt - newClientKey was derived with this salt on frontend
-    const existingSalt = Buffer.from(row.salt, 'hex');
-    const newDek = this.#deriveDEK(newClientKey, existingSalt, userId);
-
-    this.#invalidateUserDEKCache(userId);
-
-    const oldWrappedDEK = row.wrapped_dek;
+    const { recoveryKey, dek: oldDek } = this.#unwrapWithRecoveryKey(
+      userId,
+      row.wrapped_dek,
+      recoveryKeyFormatted,
+      'recover',
+    );
+    // Same salt: the client derived newClientKey with it.
+    const newDek = this.#deriveDEK(newClientKey, row.salt, userId);
 
     try {
-      // Invalidate the wrapped DEK BEFORE re-encryption so a compromised recovery
-      // key cannot unwrap a valid DEK during the re-encryption window.
-      // If re-encryption fails, wrapped_dek is restored from oldWrappedDEK so
-      // recovery access is preserved. If the restore itself fails, recovery access
-      // is lost (warned in logs).
-      await this.#repository.updateWrappedDEK(userId, null);
-
-      try {
-        await this.reEncryptAllUserData(userId, oldDek, newDek, supabase);
-      } catch (rekeyError) {
-        try {
-          await this.#repository.updateWrappedDEK(userId, oldWrappedDEK);
-        } catch (restoreError) {
-          this.logger.warn(
-            {
-              userId,
-              operation: 'recover.restore_wrapped_dek_failed',
-              errorType: safeErrorType(restoreError),
-            },
-            'Failed to restore wrapped_dek after rekey failure — stuck at null until recovery key regeneration',
-          );
-        }
-        throw rekeyError;
-      }
-
-      // Invalidate IMMEDIATELY after re-encryption succeeds — data is now
-      // rotated to newDek. Any concurrent request that repopulated the cache
-      // with the old-clientKey DEK during the rekey window must be evicted
-      // before any subsequent read, even if the wrap step below fails.
-      this.#invalidateUserDEKCache(userId);
-
-      // Re-wrap with the same recovery key — the frontend will immediately call
-      // regenerateRecoveryKey$() to replace it with a fresh one.
-      // Forward recovery: re-encryption already committed (data rotated). On wrap
-      // failure we surface ENCRYPTION_REKEY_PARTIAL_FAILURE so the frontend can
-      // prompt the user to regenerate the recovery key from settings — vault
-      // remains accessible via newDek (user already holds newClientKey).
-      try {
-        const newWrappedDEK = this.wrapDEK(newDek, recoveryKey);
-        await this.#repository.updateWrappedDEK(userId, newWrappedDEK);
-      } catch (wrapError) {
-        try {
-          await this.#repository.updateWrappedDEK(userId, null);
-        } catch (nullifyError) {
-          this.logger.warn(
-            {
-              userId,
-              operation: 'recover.nullify_wrapped_dek_failed',
-              errorType: safeErrorType(nullifyError),
-            },
-            'Failed to nullify wrapped_dek after wrap failure — stale wrapped_dek may remain until recovery key regeneration',
-          );
-        }
-        throw new BusinessException(
-          ERROR_DEFINITIONS.ENCRYPTION_REKEY_PARTIAL_FAILURE,
-          undefined,
-          { userId, operation: 'recover.recovery_wrap_failed' },
-          {
-            cause: wrapError,
-          },
-        );
-      }
+      // Wrapped again with the recovery key just used: the client asks for a
+      // new one right after.
+      await this.#rekeyVault('recover', {
+        userId,
+        oldDek,
+        newDek,
+        oldWrappedDEK: row.wrapped_dek,
+        recoveryKey,
+        supabase,
+      });
     } finally {
-      // Zero sensitive material (even on error)
       recoveryKey.fill(0);
       oldDek.fill(0);
       newDek.fill(0);
@@ -798,40 +655,14 @@ export class AesGcmCryptoService {
       );
     }
 
-    let recoveryKey: Buffer | null = null;
-    let dek: Buffer | null = null;
-    try {
-      try {
-        recoveryKey = decodeBase32(trimmedKey.replace(/-/g, ''));
-      } catch (error) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.RECOVERY_KEY_INVALID,
-          undefined,
-          { userId, operation: 'verify_recovery_key.decode_failed' },
-          { cause: error },
-        );
-      }
-      if (recoveryKey.length !== KEY_LENGTH) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.RECOVERY_KEY_INVALID,
-          undefined,
-          { userId, operation: 'verify_recovery_key.invalid_length' },
-        );
-      }
-      try {
-        dek = this.unwrapDEK(row.wrapped_dek, recoveryKey);
-      } catch (error) {
-        throw new BusinessException(
-          ERROR_DEFINITIONS.RECOVERY_KEY_INVALID,
-          undefined,
-          { userId, operation: 'verify_recovery_key.unwrap_failed' },
-          { cause: error },
-        );
-      }
-    } finally {
-      recoveryKey?.fill(0);
-      dek?.fill(0);
-    }
+    const { recoveryKey, dek } = this.#unwrapWithRecoveryKey(
+      userId,
+      row.wrapped_dek,
+      trimmedKey,
+      'verify_recovery_key',
+    );
+    recoveryKey.fill(0);
+    dek.fill(0);
   }
 
   async changePinRekey(
@@ -840,126 +671,184 @@ export class AesGcmCryptoService {
     newClientKey: Buffer,
     supabase: AuthenticatedSupabaseClient,
   ): Promise<{ keyCheck: string; recoveryKey: string }> {
+    const refused = (
+      definition: ErrorDefinition,
+      reason: string,
+    ): BusinessException =>
+      new BusinessException(definition, undefined, {
+        userId,
+        operation: `change_pin.${reason}`,
+      });
+
     const row = await this.#repository.findByUserId(userId);
     if (!row) {
-      throw new BusinessException(
+      throw refused(
         ERROR_DEFINITIONS.ENCRYPTION_KEY_CHECK_FAILED,
-        undefined,
-        { userId, operation: 'change_pin.missing_encryption_row' },
+        'missing_encryption_row',
       );
     }
 
-    const salt = Buffer.from(row.salt, 'hex');
-    const oldDek = this.#deriveDEK(oldClientKey, salt, userId);
+    const oldDek = this.#deriveDEK(oldClientKey, row.salt, userId);
     let newDek: Buffer | null = null;
+    let recoveryKey: Buffer | null = null;
 
     try {
       // Check same-key BEFORE key verification — prevents oracle: if checked after,
       // {old=X, new=X} would return ENCRYPTION_SAME_KEY when X is correct vs
       // ENCRYPTION_KEY_CHECK_FAILED when wrong, leaking PIN validity.
       if (oldClientKey.equals(newClientKey)) {
-        throw new BusinessException(
+        throw refused(
           ERROR_DEFINITIONS.ENCRYPTION_SAME_KEY,
-          undefined,
-          { userId, operation: 'change_pin.same_key_rejected' },
+          'same_key_rejected',
         );
       }
-
       if (!row.key_check) {
-        throw new BusinessException(
+        throw refused(
           ERROR_DEFINITIONS.ENCRYPTION_KEY_CHECK_FAILED,
-          undefined,
-          { userId, operation: 'change_pin.key_check_not_initialized' },
+          'key_check_not_initialized',
         );
       }
-
       if (!this.validateKeyCheck(row.key_check, oldDek)) {
-        throw new BusinessException(
+        throw refused(
           ERROR_DEFINITIONS.ENCRYPTION_KEY_CHECK_FAILED,
-          undefined,
-          { userId, operation: 'change_pin.key_check_failed' },
+          'key_check_failed',
         );
       }
 
-      newDek = this.#deriveDEK(newClientKey, salt, userId);
-      let recoveryKeyFormatted: string = '';
-
-      this.#invalidateUserDEKCache(userId);
-
-      const oldWrappedDEK = row.wrapped_dek;
-      await this.#repository.updateWrappedDEK(userId, null);
-
-      let keyCheck: string;
-      try {
-        keyCheck = await this.reEncryptAllUserData(
-          userId,
-          oldDek,
-          newDek,
-          supabase,
-        );
-      } catch (rekeyError) {
-        try {
-          await this.#repository.updateWrappedDEK(userId, oldWrappedDEK);
-        } catch (restoreError) {
-          this.logger.warn(
-            {
-              userId,
-              operation: 'change_pin.restore_wrapped_dek_failed',
-              errorType: safeErrorType(restoreError),
-            },
-            'Failed to restore wrapped_dek after rekey failure — stuck at null until recovery key regeneration',
-          );
-        }
-        throw rekeyError;
-      }
-
-      // Invalidate IMMEDIATELY after re-encryption succeeds — data is now
-      // rotated to newDek. Any concurrent request that repopulated the cache
-      // with the old-clientKey DEK during the rekey window must be evicted
-      // before any subsequent read, even if the recovery wrap step below fails
-      // (PARTIAL_FAILURE path).
-      this.#invalidateUserDEKCache(userId);
-
-      // Always generate a new recovery key and wrap the new DEK — ensures every
-      // user gets a recovery safety net after PIN change.
+      newDek = this.#deriveDEK(newClientKey, row.salt, userId);
       const { raw, formatted } = this.generateRecoveryKey();
-      try {
-        const newWrappedDEK = this.wrapDEK(newDek, raw);
-        await this.#repository.updateWrappedDEK(userId, newWrappedDEK);
-        recoveryKeyFormatted = formatted;
-      } catch (wrapError) {
-        try {
-          await this.#repository.updateWrappedDEK(userId, null);
-        } catch (nullifyError) {
-          this.logger.warn(
-            {
-              userId,
-              operation: 'change_pin.nullify_wrapped_dek_failed',
-              errorType: safeErrorType(nullifyError),
-            },
-            'Failed to nullify wrapped_dek after wrap failure — stale wrapped_dek may remain until recovery key regeneration',
-          );
-        }
-        throw new BusinessException(
-          ERROR_DEFINITIONS.ENCRYPTION_REKEY_PARTIAL_FAILURE,
-          undefined,
-          { userId, operation: 'pin_change.recovery_wrap_failed' },
-          {
-            cause: wrapError,
-          },
-        );
-      } finally {
-        raw.fill(0);
-      }
-
-      return {
-        keyCheck,
-        recoveryKey: recoveryKeyFormatted,
-      };
+      recoveryKey = raw;
+      const keyCheck = await this.#rekeyVault('change_pin', {
+        userId,
+        oldDek,
+        newDek,
+        oldWrappedDEK: row.wrapped_dek,
+        recoveryKey,
+        supabase,
+      });
+      return { keyCheck, recoveryKey: formatted };
     } finally {
       oldDek.fill(0);
       newDek?.fill(0);
+      recoveryKey?.fill(0);
     }
+  }
+
+  /** Opens the stored key with a recovery key. The caller wipes both buffers. */
+  #unwrapWithRecoveryKey(
+    userId: string,
+    wrappedDEK: string,
+    recoveryKeyFormatted: string,
+    flow: 'recover' | 'verify_recovery_key',
+  ): { recoveryKey: Buffer; dek: Buffer } {
+    const invalid = (reason: string, cause?: unknown) =>
+      new BusinessException(
+        ERROR_DEFINITIONS.RECOVERY_KEY_INVALID,
+        undefined,
+        { userId, operation: `${flow}.${reason}` },
+        cause === undefined ? undefined : { cause },
+      );
+
+    let recoveryKey: Buffer;
+    try {
+      recoveryKey = decodeBase32(recoveryKeyFormatted.replace(/-/g, ''));
+    } catch (error) {
+      throw invalid('decode_failed', error);
+    }
+    if (recoveryKey.length !== KEY_LENGTH) throw invalid('invalid_length');
+
+    try {
+      return { recoveryKey, dek: this.unwrapDEK(wrappedDEK, recoveryKey) };
+    } catch (error) {
+      recoveryKey.fill(0);
+      throw invalid('unwrap_failed', error);
+    }
+  }
+
+  /**
+   * Moves the whole vault to `newDek`, then stores it wrapped with
+   * `recoveryKey`. `wrapped_dek` is null during the rekey: a leaked recovery
+   * key opens nothing in that window. Returns the new key check.
+   */
+  async #rekeyVault(
+    flow: 'recover' | 'change_pin',
+    vault: {
+      userId: string;
+      oldDek: Buffer;
+      newDek: Buffer;
+      oldWrappedDEK: string | null;
+      recoveryKey: Buffer;
+      supabase: AuthenticatedSupabaseClient;
+    },
+  ): Promise<string> {
+    const { userId, oldDek, newDek, oldWrappedDEK, recoveryKey, supabase } =
+      vault;
+    this.#invalidateUserDEKCache(userId);
+    await this.#repository.updateWrappedDEK(userId, null);
+
+    let keyCheck: string;
+    try {
+      keyCheck = await this.reEncryptAllUserData(
+        userId,
+        oldDek,
+        newDek,
+        supabase,
+      );
+    } catch (rekeyError) {
+      try {
+        await this.#repository.updateWrappedDEK(userId, oldWrappedDEK);
+      } catch (restoreError) {
+        this.logger.warn(
+          {
+            userId,
+            operation: `${flow}.restore_wrapped_dek_failed`,
+            errorType: safeErrorType(restoreError),
+          },
+          'Failed to restore wrapped_dek after rekey failure — stuck at null until recovery key regeneration',
+        );
+      }
+      throw rekeyError;
+    }
+
+    // The data now reads with newDek only. A concurrent request may have cached
+    // the old key during the rekey: evict it even if the wrap below fails.
+    this.#invalidateUserDEKCache(userId);
+
+    try {
+      await this.#repository.updateWrappedDEK(
+        userId,
+        this.wrapDEK(newDek, recoveryKey),
+      );
+    } catch (wrapError) {
+      try {
+        await this.#repository.updateWrappedDEK(userId, null);
+      } catch (nullifyError) {
+        this.logger.warn(
+          {
+            userId,
+            operation: `${flow}.nullify_wrapped_dek_failed`,
+            errorType: safeErrorType(nullifyError),
+          },
+          'Failed to nullify wrapped_dek after wrap failure — stale wrapped_dek may remain until recovery key regeneration',
+        );
+      }
+      // The new code works; only the recovery key is missing, which the client
+      // asks the user to generate again.
+      throw new BusinessException(
+        ERROR_DEFINITIONS.ENCRYPTION_REKEY_PARTIAL_FAILURE,
+        undefined,
+        {
+          userId,
+          // Both names are the ones the logs always had.
+          operation:
+            flow === 'recover'
+              ? 'recover.recovery_wrap_failed'
+              : 'pin_change.recovery_wrap_failed',
+        },
+        { cause: wrapError },
+      );
+    }
+    return keyCheck;
   }
 
   async reEncryptAllUserData(
@@ -1347,6 +1236,37 @@ export class AesGcmCryptoService {
     }
   }
 
+  /**
+   * The key derived from this client key, or null when it does not open the
+   * vault. Only a checked key is cached: a wrong one left behind would be
+   * trusted by the next write.
+   */
+  #openVault(
+    userId: string,
+    clientKey: Buffer,
+    row: { salt: string; key_check: string | null },
+  ): Buffer | null {
+    const dek = this.#deriveDEK(clientKey, row.salt, userId);
+    if (!row.key_check || !this.validateKeyCheck(row.key_check, dek)) {
+      dek.fill(0);
+      return null;
+    }
+    this.#cacheDEK(this.#buildCacheKey(userId, clientKey), dek);
+    return dek;
+  }
+
+  #cacheDEK(cacheKey: string, dek: Buffer): void {
+    this.#dekCache.set(cacheKey, {
+      dek,
+      expiry: Date.now() + DEK_CACHE_TTL_MS,
+    });
+  }
+
+  #cachedDEK(cacheKey: string): Buffer | undefined {
+    const cached = this.#dekCache.get(cacheKey);
+    return cached && cached.expiry > Date.now() ? cached.dek : undefined;
+  }
+
   #evictCachedDEK(cacheKey: string): void {
     const cached = this.#dekCache.get(cacheKey);
     cached?.dek.fill(0);
@@ -1371,8 +1291,9 @@ export class AesGcmCryptoService {
     return `${userId}:${fingerprint}`;
   }
 
-  #deriveDEK(clientKey: Buffer, salt: Buffer, userId: string): Buffer {
+  #deriveDEK(clientKey: Buffer, saltHex: string, userId: string): Buffer {
     const ikm = Buffer.concat([clientKey, this.#masterKey]);
+    const salt = Buffer.from(saltHex, 'hex');
     const info = `pulpe-dek-${userId}`;
     const derived = hkdfSync(HKDF_DIGEST, ikm, salt, info, KEY_LENGTH);
     // Defense-in-depth: zero the concatenated copy to reduce key material lifetime in memory.
@@ -1381,23 +1302,13 @@ export class AesGcmCryptoService {
     return Buffer.from(derived);
   }
 
-  async #ensureUserSalt(
-    userId: string,
-  ): Promise<{ salt: Buffer; keyCheck: string | null }> {
-    // Check existing first
+  async #ensureUserSalt(userId: string) {
     const existing = await this.#repository.findSaltByUserId(userId);
-    if (existing) {
-      return {
-        salt: Buffer.from(existing.salt, 'hex'),
-        keyCheck: existing.key_check,
-      };
-    }
+    if (existing) return existing;
 
-    // Generate and upsert (ignoreDuplicates handles race condition)
-    const salt = randomBytes(SALT_LENGTH);
     await this.#repository.upsertSalt(
       userId,
-      salt.toString('hex'),
+      randomBytes(SALT_LENGTH).toString('hex'),
       KDF_ITERATIONS,
     );
 
@@ -1410,11 +1321,7 @@ export class AesGcmCryptoService {
         { userId, operation: 'ensure_salt.race_lost' },
       );
     }
-
-    return {
-      salt: Buffer.from(winner.salt, 'hex'),
-      keyCheck: winner.key_check,
-    };
+    return winner;
   }
 }
 

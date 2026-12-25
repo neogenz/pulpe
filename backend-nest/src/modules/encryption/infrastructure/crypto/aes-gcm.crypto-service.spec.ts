@@ -1490,6 +1490,61 @@ describe('AesGcmCryptoService', () => {
       expect(findSaltByUserId).toHaveBeenCalledTimes(2);
     });
 
+    it('should check a key read before the vault was set up once it is', async () => {
+      const configured = await buildConfiguredRow(randomBytes(32));
+      const findSaltByUserId = mock()
+        .mockResolvedValueOnce({ ...configured, key_check: null })
+        .mockResolvedValue(configured);
+      service = new AesGcmCryptoService(
+        createMockLogger() as any,
+        mockConfigService as any,
+        createMockRepository({ findSaltByUserId }) as any,
+      );
+
+      await service.getUserDEK(TEST_USER_ID, TEST_CLIENT_KEY);
+
+      await expect(
+        service.getUserDEK(TEST_USER_ID, TEST_CLIENT_KEY),
+      ).rejects.toMatchObject({
+        code: ERROR_DEFINITIONS.ENCRYPTION_KEY_CHECK_FAILED.code,
+      });
+    });
+
+    it('should store the key check of a new demo vault, and refuse one of another key', async () => {
+      const row = { salt: 'ab'.repeat(16), kdf_iterations: 600000 };
+      const updateKeyCheckIfNull = mock(async (..._args: string[]) => {});
+      service = new AesGcmCryptoService(
+        createMockLogger() as any,
+        mockConfigService as any,
+        createMockRepository({
+          findSaltByUserId: mock(async () => ({ ...row, key_check: null })),
+          updateKeyCheckIfNull,
+        }) as any,
+      );
+
+      const dek = await service.ensureDemoUserDEK(TEST_USER_ID);
+
+      const [userId, keyCheck] = updateKeyCheckIfNull.mock.calls[0]!;
+      expect(userId).toBe(TEST_USER_ID);
+      expect(service.validateKeyCheck(keyCheck!, dek)).toBe(true);
+
+      const foreign = service.generateKeyCheck(randomBytes(32));
+      await expect(
+        new AesGcmCryptoService(
+          createMockLogger() as any,
+          mockConfigService as any,
+          createMockRepository({
+            findSaltByUserId: mock(async () => ({
+              ...row,
+              key_check: foreign,
+            })),
+          }) as any,
+        ).ensureDemoUserDEK(TEST_USER_ID),
+      ).rejects.toMatchObject({
+        code: ERROR_DEFINITIONS.ENCRYPTION_KEY_CHECK_FAILED.code,
+      });
+    });
+
     it('should reject createRecoveryKey with a wrong key before wrapping anything', async () => {
       const row = await buildRowWithCanaryFor(TEST_CLIENT_KEY);
       const wrongClientKey = randomBytes(32);
