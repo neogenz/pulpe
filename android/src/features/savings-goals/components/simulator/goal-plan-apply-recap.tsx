@@ -1,4 +1,5 @@
 import type {
+  BudgetPeriod,
   SavingsGoalProgress,
   SavingsPlanSimulatedMonth,
   SupportedCurrency,
@@ -38,14 +39,16 @@ import {
 } from "@/core/ui/theme";
 
 import { useAvailableAfterSaving } from "../../goal-impact";
-import { readRecap } from "../../plan-simulator";
+import { availableStep, readRecap } from "../../plan-simulator";
 
 interface GoalPlanApplyRecapProps {
   isVisible: boolean;
   onDismiss: () => void;
   changes: SavingsPlanSimulatedMonth[];
   goalName: string;
-  progress: Pick<SavingsGoalProgress, "targetAmount" | "targetDate" | "months">;
+  progress: Pick<SavingsGoalProgress, "targetDate" | "months">;
+  /** The month the plan reaches the target in. */
+  attained?: BudgetPeriod | null;
   currency: SupportedCurrency;
   payDayOfMonth: number | null;
   isApplying: boolean;
@@ -64,6 +67,7 @@ export function GoalPlanApplyRecap({
   changes,
   goalName,
   progress,
+  attained = null,
   currency,
   payDayOfMonth,
   isApplying,
@@ -73,17 +77,15 @@ export function GoalPlanApplyRecap({
   const theme = useTheme();
   const v2 = useV2Colors();
   const { locale, t } = useTranslation();
-  const reading = readRecap(changes, progress);
-  const first = changes[0];
+  const reading = readRecap(changes, progress, attained);
+  const first = changes.find((month) => availableStep(month) !== 0);
   const impact = useAvailableAfterSaving(
     {
       month: first?.month ?? 1,
       year: first?.year ?? 0,
       hasBudget: first?.hasBudget === true,
     },
-    first === undefined
-      ? 0
-      : first.simulatedAmount - currentPlanMovement(first),
+    first === undefined ? 0 : availableStep(first),
   );
   const created = reading.created;
   const lastMonth = changes.at(-1);

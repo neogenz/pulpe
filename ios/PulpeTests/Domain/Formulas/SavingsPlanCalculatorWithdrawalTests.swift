@@ -312,8 +312,8 @@ struct SavingsPlanDirectWithdrawalTests {
 @Suite("SavingsPlanCalculator.withdrawals")
 struct SavingsPlanCalculatorWithdrawalTests {
     /// Mirrors the TS spec: redistributing then simulating must land back on the
-    /// target even when the retrait sits on an OPEN month. A withdrawal sum
-    /// filtered on `isLocked` passes every other case and fails only this one.
+    /// target even when the retrait sits on an OPEN month. The gap is read from
+    /// the simulation, so a withdrawal forgotten there shows in `remainingEffort`.
     @Test("closes on the target when the withdrawal sits on an open month")
     func withdrawal_redistributionClosesOnTarget() throws {
         let timeline = [
@@ -376,8 +376,7 @@ struct SavingsPlanCalculatorWithdrawalTests {
         #expect(result.isTargetMet == false)
     }
 
-    /// The closure property must hold outside the window too: the sum `simulate`
-    /// subtracts and the sum `redistribute` adds back have to cover the same set.
+    /// A withdrawal outside the window widens the gap too.
     @Test("still closes on the target when the withdrawal sits outside the window")
     func withdrawal_closesWithWithdrawalOutsideTheWindow() throws {
         let timeline = [

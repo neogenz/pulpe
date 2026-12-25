@@ -110,7 +110,7 @@ struct GoalPlanSimulatorSheet: View {
                 verdict: viewModel.verdictText,
                 currency: currency,
                 goalName: goal.name,
-                targetAmount: progress.targetAmount,
+                attainedPeriod: viewModel.draft.attainedPeriod,
                 deadlineMonthId: progress.deadlineMonthId,
                 onConfirm: { destinations in
                     let applied = await viewModel.apply(withdrawalDestinations: destinations)

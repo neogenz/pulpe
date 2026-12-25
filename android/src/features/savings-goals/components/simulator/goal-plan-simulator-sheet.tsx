@@ -45,6 +45,7 @@ import { useAvailableAfterSaving } from "../../goal-impact";
 import { useApplySavingsGoalPlan } from "../../goals-queries";
 import {
   amountScale,
+  availableStep,
   buildPlanApply,
   isEditablePlanMonth,
   monthKey,
@@ -157,12 +158,9 @@ export function GoalPlanSimulatorSheet({
     editableMonths.length > 1 &&
     periodIndex(lastMonth) - periodIndex(firstMonth) + 1 ===
       editableMonths.length;
-  const firstChange = changes[0];
+  const firstChange = changes.find((month) => availableStep(month) !== 0);
   const lastChange = changes.at(-1);
-  const increase =
-    firstChange === undefined
-      ? 0
-      : firstChange.simulatedAmount - currentPlanMovement(firstChange);
+  const increase = firstChange === undefined ? 0 : availableStep(firstChange);
   const impact = useAvailableAfterSaving(
     {
       month: firstChange?.month ?? 1,
@@ -356,7 +354,9 @@ export function GoalPlanSimulatorSheet({
                         locale,
                       ),
                     ),
-                    increase > 0 && readRecap(changes, progress).isSameEffect
+                    increase > 0 &&
+                      readRecap(changes, progress, simulation.attainedPeriod)
+                        .isSameEffect
                       ? t("goals.simulator.thenEach", {
                           amount: formatAmount(increase, currency),
                           last: formatMonthName(
@@ -415,6 +415,7 @@ export function GoalPlanSimulatorSheet({
         changes={changes}
         goalName={goalName}
         progress={progress}
+        attained={simulation.attainedPeriod}
         currency={currency}
         payDayOfMonth={payDayOfMonth}
         isApplying={apply.isPending}

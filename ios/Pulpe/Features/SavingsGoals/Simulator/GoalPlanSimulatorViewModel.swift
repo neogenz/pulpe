@@ -157,7 +157,7 @@ final class GoalPlanSimulatorViewModel {
         recompute()
     }
 
-    /// « Réajuster la suite » — fills every open month with the redistributed share.
+    /// « Réajuster la suite » — spreads what is missing over the open months.
     func redistribute() {
         let result = redistributePreview
         guard result.isDistributable else { return }

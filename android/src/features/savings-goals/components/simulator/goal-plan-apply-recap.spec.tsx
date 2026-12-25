@@ -83,7 +83,7 @@ async function setup(
         onDismiss={onDismiss}
         changes={overrides.changes ?? [month]}
         goalName="Voyage"
-        progress={{ targetAmount: 6000, targetDate: null, months: [] }}
+        progress={{ targetDate: null, months: [] }}
         currency="CHF"
         payDayOfMonth={overrides.payDayOfMonth ?? null}
         isApplying={overrides.isApplying ?? false}
@@ -164,5 +164,18 @@ describe("GoalPlanApplyRecap", () => {
     expect(screen.getByText(/^goals\.recap\.additions:/)).toBeTruthy();
     expect(screen.getByText(/^budgets\.impact\.availableOf/)).toBeTruthy();
     expect(screen.getByText("amount:717.2")).toBeTruthy();
+  });
+
+  it("speaks for the first month whose disponible moves", async () => {
+    const { screen } = await setup({
+      changes: [
+        { ...month, month: 12, year: 2026, confirmedAmount: 1000 },
+        month,
+      ],
+    });
+
+    expect(
+      screen.getByText(/^budgets\.impact\.availableOf.*2027-1/),
+    ).toBeTruthy();
   });
 });

@@ -12,21 +12,18 @@ extension GoalPlanApplyRecapSheet {
         return "\(name) \(String(month.year))"
     }
 
-    /// « cible franchie » on the month whose cumulative crosses the target, « échéance · 6'700 au
+    /// « cible franchie » on the month the plan reaches the target in, « échéance · 6'700 au
     /// total » on the deadline's.
     static func rowCaption(
         for change: SavingsPlanCalculator.SimulatedMonth,
         deadlineMonthId: Int?,
-        targetAmount: Decimal?,
+        attainedPeriod: BudgetPeriod?,
         currency: SupportedCurrency
     ) -> String? {
         if change.id == deadlineMonthId {
             return AppLocale.string("échéance · \(change.simulatedCumulative.asAmount(for: currency)) au total")
         }
-        guard let targetAmount,
-              change.simulatedCumulative >= targetAmount,
-              change.simulatedCumulative - change.simulatedAmount < targetAmount else { return nil }
-        return AppLocale.string("cible franchie")
+        return change.month.period == attainedPeriod ? AppLocale.string("cible franchie") : nil
     }
 
     var missingBudgetBanner: String? {
@@ -59,18 +56,18 @@ extension GoalPlanApplyRecapSheet {
             budgets: budgetListStore?.budgets ?? [],
             templateBalance: templateBalance
         )
-        if let first = changes.first,
+        if let first = changes.firstWithAvailableStep(withdrawalDestinations),
            let before = availability.available(month: first.month.month, year: first.month.year) {
-            let step = first.simulatedAmount - SavingsPlanCalculator.currentPlanMovement(first.month)
-            let last = changes.count > 1 && Self.hasUniformAdjustment(changes) ? changes.last?.month : nil
+            let hasSameEffect = changes.count > 1 && Self.hasUniformAdjustment(changes, withdrawalDestinations)
+            let after = before - first.availableStep(withdrawalDestinations)
             ImpactBlock(
                 title: GoalMonthAvailability.title(month: first.month.month),
-                impact: MovementImpact(before: before, after: before - step, lineBefore: nil, lineAfter: nil),
+                impact: MovementImpact(before: before, after: after, lineBefore: nil, lineAfter: nil),
                 currency: currency,
                 tone: .neutral,
                 note: Self.impactNote(
                     changes: changes,
-                    until: last?.month,
+                    until: hasSameEffect ? changes.last?.month.month : nil,
                     currentMonth: BudgetPeriodCalculator.periodForDate(
                         Date(), payDayOfMonth: userSettingsStore.payDayOfMonth
                     ).month
@@ -94,5 +91,25 @@ extension GoalPlanApplyRecapSheet {
             : AppLocale.string("\(Formatters.monthName(for: currentMonth)) ne bouge pas.")
         let sentences = [sameEffect, untouched].compactMap(\.self)
         return sentences.isEmpty ? nil : sentences.joined(separator: " ")
+    }
+}
+
+extension SavingsPlanCalculator.SimulatedMonth {
+    /// What the change takes from the month's « disponible »: the savings it does not hold yet, and
+    /// the income of a withdrawal that goes through the budget.
+    func availableStep(_ destinations: GoalPlanWithdrawalDestinations = [:]) -> Decimal {
+        // A negative amount is a withdrawal: the month keeps its savings forecast.
+        let forecast = simulatedAmount < 0 ? month.plannedAmount : simulatedAmount
+        let savings = max(forecast, month.confirmedAmount) - max(month.plannedAmount, month.confirmedAmount)
+        let isIncome = (destinations[id] ?? month.planWithdrawalDestination) == .linkedIncome
+        let income = isIncome ? max(0, -simulatedAmount) : 0
+        return (savings + month.planLinkedWithdrawalAmount - income).rounded(2)
+    }
+}
+
+extension [SavingsPlanCalculator.SimulatedMonth] {
+    /// The month « Ton disponible de … » speaks for: the change leaves the disponible of those before it as it is.
+    func firstWithAvailableStep(_ destinations: GoalPlanWithdrawalDestinations = [:]) -> Element? {
+        first { $0.availableStep(destinations) != 0 }
     }
 }

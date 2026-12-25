@@ -22,8 +22,8 @@ struct GoalPlanApplyRecapSheet: View {
     let currency: SupportedCurrency
     /// Names the goal in the banner about months created from the template.
     var goalName: String?
-    /// Marks the month whose cumulative crosses the target (« cible franchie »).
-    var targetAmount: Decimal?
+    /// The month the plan reaches the target in (« cible franchie »).
+    var attainedPeriod: BudgetPeriod?
     /// The plan's last month, whether the changes reach it or not (« échéance »).
     var deadlineMonthId: Int?
     /// Returns `true` on a successful write so the sheet can dismiss itself.
@@ -45,7 +45,7 @@ struct GoalPlanApplyRecapSheet: View {
         verdict: String,
         currency: SupportedCurrency,
         goalName: String? = nil,
-        targetAmount: Decimal? = nil,
+        attainedPeriod: BudgetPeriod? = nil,
         deadlineMonthId: Int? = nil,
         onConfirm: @escaping (GoalPlanWithdrawalDestinations) async -> Bool
     ) {
@@ -54,7 +54,7 @@ struct GoalPlanApplyRecapSheet: View {
         self.verdict = verdict
         self.currency = currency
         self.goalName = goalName
-        self.targetAmount = targetAmount
+        self.attainedPeriod = attainedPeriod
         self.deadlineMonthId = deadlineMonthId
         self.onConfirm = onConfirm
         _withdrawalDestinations = State(
@@ -121,14 +121,11 @@ struct GoalPlanApplyRecapSheet: View {
 
     /// The same step on months that follow each other: « chaque mois jusqu'en mars » covers no month left out.
     nonisolated static func hasUniformAdjustment(
-        _ changes: [SavingsPlanCalculator.SimulatedMonth]
+        _ changes: [SavingsPlanCalculator.SimulatedMonth], _ destinations: GoalPlanWithdrawalDestinations = [:]
     ) -> Bool {
         guard let first = changes.first else { return false }
-        let previousAmount = SavingsPlanCalculator.currentPlanMovement(first.month)
         return zip(changes, first.month.id...).allSatisfy { change, monthId in
-            change.month.id == monthId
-                && SavingsPlanCalculator.currentPlanMovement(change.month) == previousAmount
-                && change.simulatedAmount == first.simulatedAmount
+            change.month.id == monthId && change.availableStep(destinations) == first.availableStep(destinations)
         }
     }
 
@@ -277,7 +274,7 @@ private extension GoalPlanApplyRecapSheet {
                 .font(PulpeTypography.rowTitle)
                 .foregroundStyle(Color.textPrimary)
             if let caption = Self.rowCaption(
-                for: simMonth, deadlineMonthId: deadlineMonthId, targetAmount: targetAmount, currency: currency
+                for: simMonth, deadlineMonthId: deadlineMonthId, attainedPeriod: attainedPeriod, currency: currency
             ) {
                 Text(caption)
                     .font(PulpeTypography.captionRegular)

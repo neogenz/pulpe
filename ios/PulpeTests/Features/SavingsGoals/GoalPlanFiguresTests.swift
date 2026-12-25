@@ -8,7 +8,7 @@ struct GoalPlanFiguresTests {
     private func month(
         _ month: Int, _ year: Int, planned: Decimal = 0, confirmed: Decimal = 0, hasBudget: Bool = true,
         withdrawn: Decimal = 0, withdrawalPlanned: Decimal = 0, isEligible: Bool = true,
-        state: SavingsPlanMonthState? = nil, isLocked: Bool = false
+        state: SavingsPlanMonthState? = nil, isLocked: Bool = false, isLineOpen: Bool = false
     ) -> SavingsGoalPlanMonth {
         SavingsGoalPlanMonth(
             month: month, year: year, state: state ?? (confirmed > 0 ? .current : .gap), isLocked: isLocked,
@@ -20,7 +20,7 @@ struct GoalPlanFiguresTests {
             lines: planned == 0 ? [] : [
                 SavingsGoalPlanLine(
                     budgetLineId: "\(year)-\(month)", amount: planned,
-                    checkedAt: confirmed > 0 ? "2026-12-05T08:00:00Z" : nil, isManuallyAdjusted: false
+                    checkedAt: confirmed > 0 && !isLineOpen ? "2026-12-05T08:00:00Z" : nil, isManuallyAdjusted: false
                 ),
             ]
         )
@@ -117,6 +117,19 @@ struct GoalPlanFiguresTests {
             timeline: plan.months, targetAmount: 6_000, globalMonthlyAmount: 500, initialAmount: 2_500
         )
         #expect(applied.isTargetMet == true)
+    }
+
+    @Test("what an open month already holds lowers what the others must hold")
+    func quickAmounts_countWhatAnOpenMonthHolds() {
+        // 1'000 pointed in December for a target of 1'200: 100 in each other month, not 400.
+        let plan = progress(target: 1_200, months: [
+            month(12, 2026, planned: 200, confirmed: 1_000, isLineOpen: true),
+            month(1, 2027, planned: 200), month(2, 2027, planned: 200),
+        ])
+        #expect(GoalPlanSimulatorSheet.quickAmounts(for: plan) == [
+            .init(amount: 100, isRequired: true), .init(amount: 200, isRequired: false),
+            .init(amount: 300, isRequired: false),
+        ])
     }
 
     @Test("without a target the shortcuts keep the plan's own pace, without a month to change none shows")

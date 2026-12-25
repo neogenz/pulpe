@@ -972,6 +972,206 @@ describe('redistributeRemainingEffort', () => {
     });
     expect(zero).toEqual(absent);
   });
+
+  describe('when an open month already holds pointed savings', () => {
+    const goalMonths = (
+      held: number[],
+      plannedAmount = 200,
+    ): SavingsPlanTimelineMonth[] =>
+      held.map((confirmedAmount, index) =>
+        planMonth({
+          month: index + 1,
+          year: 2027,
+          plannedAmount,
+          confirmedAmount,
+        }),
+      );
+    const finalOf = (
+      timeline: SavingsPlanTimelineMonth[],
+      targetAmount: number,
+      adjustments: { month: number; year: number; amount: number }[],
+    ) =>
+      sumCents(
+        simulateSavingsPlan({ timeline, targetAmount, adjustments })
+          .simulatedFinal,
+      );
+
+    it('should ask the other months only for what is still missing', () => {
+      const months = goalMonths([1000, 0, 0]);
+      const result = redistributeRemainingEffort({
+        timeline: months,
+        targetAmount: 1200,
+      });
+
+      expect(result.perRemainingMonth).toBe(100);
+      expect(result.adjustments.map(({ amount }) => amount)).toEqual([
+        200, 100, 100,
+      ]);
+      expect(finalOf(months, 1200, result.adjustments)).toBe(sumCents(1200));
+    });
+
+    it('should drop what such a month had planned beyond what it holds', () => {
+      // As floats, 999.8 + 0.3 is 1000.0999999999999.
+      const months = goalMonths([999.8 + 0.3, 0, 0], 1500);
+      const result = redistributeRemainingEffort({
+        timeline: months,
+        targetAmount: 1200,
+      });
+
+      expect(result.adjustments.map(({ amount }) => amount)).toEqual([
+        1000.1, 99.95, 99.95,
+      ]);
+      expect(finalOf(months, 1200, result.adjustments)).toBe(sumCents(1200));
+    });
+
+    it('should count what a pinned month holds, even pinned below it', () => {
+      const months = goalMonths([1000, 0, 0]);
+      const pin = { month: 1, year: 2027, amount: 50 };
+      const result = redistributeRemainingEffort({
+        timeline: months,
+        targetAmount: 1200,
+        pinnedAdjustments: [pin],
+      });
+
+      expect(result.adjustments.map(({ amount }) => amount)).toEqual([
+        100, 100,
+      ]);
+      expect(finalOf(months, 1200, [pin, ...result.adjustments])).toBe(
+        sumCents(1200),
+      );
+    });
+
+    it.each([
+      { held: [300, 0, 0], target: 1200, share: 400, amounts: [400, 400, 400] },
+      { held: [400, 0, 0], target: 1200, share: 400, amounts: [200, 400, 400] },
+      // The second month holds its share only once the first has left the split.
+      {
+        held: [1000, 150, 0],
+        target: 1200,
+        share: 50,
+        amounts: [200, 150, 50],
+      },
+      {
+        held: [700, 400, 0],
+        target: 1200,
+        share: 100,
+        amounts: [200, 200, 100],
+      },
+      {
+        held: [500, 300, 0, 0],
+        target: 1000,
+        share: 100,
+        amounts: [200, 200, 100, 100],
+      },
+      {
+        held: [33.34, 0, 0],
+        target: 100,
+        share: 33.33,
+        amounts: [33.34, 33.33, 33.33],
+      },
+      {
+        held: [0, 33.35, 0],
+        target: 100,
+        share: 33.33,
+        amounts: [33.33, 33.35, 33.32],
+      },
+      {
+        held: [0.1, 1000.05, 0.2],
+        target: 1200,
+        share: 99.98,
+        amounts: [99.98, 200, 99.97],
+      },
+    ])(
+      'should land on $target with $held already there',
+      ({ held, target, share, amounts }) => {
+        const months = goalMonths(held);
+        const result = redistributeRemainingEffort({
+          timeline: months,
+          targetAmount: target,
+        });
+
+        expect(result.perRemainingMonth).toBe(share);
+        expect(result.adjustments.map(({ amount }) => amount)).toEqual(amounts);
+        expect(finalOf(months, target, result.adjustments)).toBe(
+          sumCents(target),
+        );
+      },
+    );
+
+    // As floats, 10.2 × 6 is below 61.2, and 16.9 + 33.8 is 50.699999999999996.
+    it.each([
+      { held: 10.2, others: [0, 0, 0, 0, 0], target: 61.2, share: 10.2 },
+      { held: 16.9 + 33.8, others: [0, 0], target: 152.1, share: 50.7 },
+    ])(
+      'should leave a month that holds its share of $target to the cent',
+      ({ held, others, target, share }) => {
+        const result = redistributeRemainingEffort({
+          timeline: goalMonths([held, ...others], 5),
+          targetAmount: target,
+        });
+
+        expect(result.adjustments.map(({ amount }) => amount)).toEqual([
+          5,
+          ...others.map(() => share),
+        ]);
+      },
+    );
+
+    it('should not count a month as changed when its forecast is what it holds', () => {
+      // As floats, 10.1 + 250.3 is 260.40000000000003.
+      const months = goalMonths([10.1 + 250.3, 0, 0], 10.1 + 250.3);
+      const { adjustments } = redistributeRemainingEffort({
+        timeline: months,
+        targetAmount: 300,
+      });
+      const simulated = simulateSavingsPlan({
+        timeline: months,
+        targetAmount: 300,
+        adjustments,
+      });
+
+      expect(simulated.months.map(({ isAdjusted }) => isAdjusted)).toEqual([
+        false,
+        true,
+        true,
+      ]);
+    });
+
+    it.each([
+      { held: [900, 400, 0], amounts: [200, 200, 0] },
+      {
+        held: [200.2, 200.2, 200.2, 200.2, 200.2, 200.2],
+        amounts: [200, 200, 200, 200, 200, 200],
+      },
+    ])(
+      'should ask for nothing more once $held cover the target',
+      ({ held, amounts }) => {
+        const result = redistributeRemainingEffort({
+          timeline: goalMonths(held),
+          targetAmount: 1200,
+        });
+
+        expect(result.perRemainingMonth).toBe(0);
+        expect(result.adjustments.map(({ amount }) => amount)).toEqual(amounts);
+      },
+    );
+
+    it('should still give the monthly amount when a month can receive nothing', () => {
+      const result = redistributeRemainingEffort({
+        timeline: [
+          ...goalMonths([1000, 0, 0]),
+          planMonth({ month: 4, year: 2027, plannedAmount: 0, lines: [] }),
+        ],
+        targetAmount: 1200,
+      });
+
+      expect(result).toMatchObject({
+        adjustments: [],
+        perRemainingMonth: 100,
+        isDistributable: false,
+      });
+    });
+  });
 });
 
 describe('allocateMonthAmountToLines', () => {
@@ -1235,11 +1435,10 @@ describe('buildSavingsGoalTimeline withdrawals (PUL-329)', () => {
     expect(result.remainingEffort).toBe(3000 - progress.confirmed);
   });
 
-  // Les deux tests ci-dessus portent leur retrait sur un mois VERROUILLÉ : une
-  // somme des retraits filtrée sur `isLocked` y donnerait le même chiffre et
-  // passerait au vert. Ici le retrait est sur un mois ouvert, et l'assertion est
-  // la propriété de fermeture — redistribuer puis simuler doit retomber sur la
-  // cible. Seule la somme sur tous les mois de la timeline y arrive.
+  // The two tests above carry their withdrawal on a LOCKED month, here it is on
+  // an open one. The split reads what is missing from the simulation: a
+  // withdrawal forgotten there shows in `remainingEffort`, while the final amount
+  // would still land on the target.
   it('should close on the target when the withdrawal sits on an open month', () => {
     const timeline = buildSavingsGoalTimeline({
       ...input,
@@ -1354,9 +1553,7 @@ describe('buildSavingsGoalTimeline withdrawals (PUL-329)', () => {
     expect(result.isTargetMet).toBe(false);
   });
 
-  // La fermeture doit tenir même quand le retrait sort de la fenêtre : les deux
-  // sommes de retraits, celle que soustrait la simulation et celle que rajoute
-  // la redistribution, doivent porter sur le même ensemble.
+  // A withdrawal outside the window adds to what is missing too.
   it('should still close on the target when the withdrawal sits outside the window', () => {
     const timeline = [
       planMonth({ month: 1, year: 2026, isLocked: true, confirmedAmount: 600 }),
@@ -1571,12 +1768,21 @@ describe('buildSavingsGoalTimeline planned withdrawals (PUL-329 v2)', () => {
     });
 
   it('should keep redistributing the other months when one starts realizing', () => {
+    const timeline = realizingTimeline();
     const result = redistributeRemainingEffort({
-      timeline: realizingTimeline(),
-      targetAmount: input.targetAmount,
+      timeline,
+      targetAmount: 3000,
+    });
+    const simulation = simulateSavingsPlan({
+      timeline,
+      targetAmount: 3000,
+      adjustments: result.adjustments,
     });
 
     expect(result.isDistributable).toBe(true);
+    // The 500 May still has to put aside count: 2'000 to find, not 2'500.
+    expect(result.remainingEffort).toBe(2000);
+    expect(sumCents(simulation.simulatedFinal)).toBe(sumCents(3000));
   });
 
   it('should keep the unpointed forecast of a realizing month in the simulation', () => {
@@ -1639,9 +1845,7 @@ describe('buildSavingsGoalTimeline planned withdrawals (PUL-329 v2)', () => {
     });
   });
 
-  // La propriété de fermeture : redistribuer puis simuler doit retomber sur la
-  // cible au centime près. Elle ne tient que si le simulateur soustrait
-  // exactement l'ensemble que la redistribution rajoute à l'effort.
+  // Spreading then simulating has to land on the target to the cent.
   it('should close on the target after redistributing around the announcement', () => {
     const timeline = buildSavingsGoalTimeline(input);
 

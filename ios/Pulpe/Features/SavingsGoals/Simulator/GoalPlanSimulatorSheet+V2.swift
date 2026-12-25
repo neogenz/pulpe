@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// V2 additions of « Ajuster mon plan »: the open-months caption, the quick amounts and the
-/// « Ton disponible de <mois> » card for the first month the plan changes.
+/// « Ton disponible de <mois> » card for the first month whose disponible the plan moves.
 extension GoalPlanSimulatorSheet {
     struct QuickAmount: Equatable {
         let amount: Decimal
@@ -9,32 +9,19 @@ extension GoalPlanSimulatorSheet {
     }
 
     /// « 400 requis », what every open month holds today (500) when they all hold the same, then a
-    /// firmer pace than either (700), as Android's `amountScale`. The server's `required` counts the
-    /// month being lived even once it is pointed, so what is left to put aside is spread here on the
-    /// months that can still change.
+    /// firmer pace than either (700), as Android's `amountScale`. « Requis » is what « Répartir le
+    /// reste » asks for: the server's `required` counts the month being lived even once it is pointed.
     static func quickAmounts(for progress: SavingsGoalProgress) -> [QuickAmount] {
         let editable = progress.months.filter { SavingsPlanCalculator.isContributivePlanMonth($0) }
         guard !editable.isEmpty else { return [] }
-        let count = Decimal(editable.count)
 
-        func plan(withEveryMonthAt amount: Decimal?) -> SavingsPlanCalculator.SimulationResult? {
-            try? SavingsPlanCalculator.simulate(
-                timeline: progress.months, targetAmount: progress.targetAmount,
-                globalMonthlyAmount: amount, initialAmount: progress.initialAmount
-            )
-        }
-        var required: Decimal?
-        if let target = progress.targetAmount, let none = plan(withEveryMonthAt: 0) {
-            // What a month already holds pointed is part of its amount, not on top of it.
-            let confirmed = editable.reduce(Decimal.zero) { $0 + $1.confirmedAmount }
-            required = max(0, ((target - (none.simulatedFinal - confirmed)) / count).rounded(4).rounded(0, .up))
-        }
-        let editableIds = Set(editable.map(\.id))
-        let planned = (plan(withEveryMonthAt: nil)?.months ?? []).filter { editableIds.contains($0.id) }
-            .map(\.simulatedAmount)
+        let required = SavingsPlanCalculator.redistributeRemainingEffort(
+            timeline: progress.months, targetAmount: progress.targetAmount, initialAmount: progress.initialAmount
+        ).perRemainingMonth.rounded(0, .up)
+        let planned = editable.map(SavingsPlanCalculator.currentPlanMovement)
         let highest = planned.max() ?? 0
         let current = planned.min() == highest ? highest : nil
-        let firm = (max(required ?? 0, highest) * 14 / 10 / 50).rounded(0, .up) * 50
+        let firm = (max(required, highest) * 14 / 10 / 50).rounded(0, .up) * 50
 
         return Set([required, current, firm].compactMap(\.self)).filter { $0 > 0 }.sorted()
             .map { QuickAmount(amount: $0, isRequired: $0 == required) }
@@ -88,7 +75,6 @@ extension GoalPlanSimulatorSheet {
         }
     }
 
-    /// The first changed month carries the figure; the others repeat the same step.
     @ViewBuilder
     var impactCard: some View {
         let changes = viewModel.planChanges
@@ -96,9 +82,9 @@ extension GoalPlanSimulatorSheet {
             budgets: budgetListStore?.budgets ?? [],
             templateBalance: templateBalance
         )
-        if let first = changes.first,
+        if let first = changes.firstWithAvailableStep(),
            let before = availability.available(month: first.month.month, year: first.month.year) {
-            let step = first.simulatedAmount - SavingsPlanCalculator.currentPlanMovement(first.month)
+            let step = first.availableStep()
             ImpactBlock(
                 title: GoalMonthAvailability.title(month: first.month.month),
                 impact: MovementImpact(before: before, after: before - step, lineBefore: nil, lineAfter: nil),
