@@ -5,14 +5,6 @@
  */
 export const GRACE_PERIOD_DAYS = 3;
 
-export interface ScheduledDeletionUser {
-  id: string;
-  email?: string;
-  app_metadata?: {
-    scheduledDeletionAt?: string;
-  };
-}
-
 export interface LinearIssueReference {
   /** Issue number (`PUL-123`), or the message id used as the issue id at creation. */
   id: string;

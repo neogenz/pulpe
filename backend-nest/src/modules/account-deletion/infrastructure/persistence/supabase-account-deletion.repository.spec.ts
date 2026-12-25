@@ -110,7 +110,7 @@ describe('SupabaseAccountDeletionRepository', () => {
       expect(mockLogger.warn).toHaveBeenCalled();
     });
 
-    it('stops paginating when listUsers returns an error', async () => {
+    it('fails when the users cannot be listed, so that the job raises its alert', async () => {
       const now = new Date();
       const adminClient = {
         auth: {
@@ -129,10 +129,9 @@ describe('SupabaseAccountDeletionRepository', () => {
         () => adminClient,
       );
 
-      const result = await repo.listExpiredScheduledUsers(now);
-
-      expect(result).toEqual([]);
-      expect(mockLogger.warn).toHaveBeenCalled();
+      await expect(repo.listExpiredScheduledUsers(now)).rejects.toThrow(
+        'Auth API down',
+      );
     });
   });
 

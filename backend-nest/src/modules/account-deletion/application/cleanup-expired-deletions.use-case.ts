@@ -4,10 +4,7 @@ import type { InfoLogger } from '@common/logger';
 import { SupabaseAccountDeletionRepository } from '../infrastructure/persistence/supabase-account-deletion.repository';
 import { HttpPostHogPersonDeletionAdapter } from '../infrastructure/posthog/http-posthog-person-deletion.adapter';
 import { HttpLinearIssueDeletionAdapter } from '../infrastructure/linear/http-linear-issue-deletion.adapter';
-import type {
-  ScheduledDeletionUser,
-  LinearIssueReference,
-} from '../domain/account-deletion.entity';
+import type { LinearIssueReference } from '../domain/account-deletion.entity';
 
 const SUMMARY_OP = 'accountDeletion.cleanup.summary';
 const FATAL_OP = 'accountDeletion.cleanup.fatal';
@@ -79,7 +76,7 @@ export class CleanupExpiredDeletionsUseCase {
   }
 
   async #deleteUsers(
-    users: ScheduledDeletionUser[],
+    users: { id: string }[],
   ): Promise<PromiseSettledResult<void>[]> {
     return Promise.allSettled(
       users.map(async (user) => {

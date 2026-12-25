@@ -1,3 +1,5 @@
+import type { SupabaseClient, User } from '@supabase/supabase-js';
+
 /**
  * PostgREST truncates any response past `max_rows` (1 000 on this project, see
  * `supabase/config.toml`) and says nothing about it — the reply is a short array,
@@ -12,6 +14,7 @@
 
 export const POSTGREST_PAGE_SIZE = 1_000;
 export const POSTGREST_FILTER_CHUNK_SIZE = 100;
+const AUTH_USERS_MAX_PAGES = 100;
 
 type PageResult<T> = PromiseLike<{ data: T[] | null; error: unknown }>;
 
@@ -69,4 +72,22 @@ export async function fetchRowsByParentIds<T>(
     );
   }
   return rows;
+}
+
+/** Every account of the project, from the auth admin API, which has no filter. */
+export async function listAllAuthUsers(
+  admin: Pick<SupabaseClient['auth']['admin'], 'listUsers'>,
+): Promise<User[]> {
+  const users: User[] = [];
+  for (let page = 1; page <= AUTH_USERS_MAX_PAGES; page++) {
+    const { data, error } = await admin.listUsers({
+      page,
+      perPage: POSTGREST_PAGE_SIZE,
+    });
+    if (error) throw error;
+
+    users.push(...data.users);
+    if (data.users.length < POSTGREST_PAGE_SIZE) break;
+  }
+  return users;
 }

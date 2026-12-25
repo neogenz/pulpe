@@ -5,6 +5,7 @@ import type { InfoLogger } from '@common/logger';
 import { randomUUID } from 'node:crypto';
 import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
+import { listAllAuthUsers } from '@common/utils/postgrest-pagination';
 import {
   type AuthenticatedSupabaseClient,
   SupabaseService,
@@ -107,44 +108,15 @@ export class SupabaseDemoCredentialsAdapter {
     await adminClient.auth.admin.deleteUser(userId);
   }
 
-  async listExpiredDemoUsers(
-    cutoffTime: Date,
-  ): Promise<{ id: string; email: string }[]> {
-    const adminClient = this.supabaseService.getServiceRoleClient();
-    const perPage = 1000;
-    let page = 1;
-    const expiredUsers: { id: string; email: string }[] = [];
-
-    while (true) {
-      const { data, error } = await adminClient.auth.admin.listUsers({
-        page,
-        perPage,
-      });
-
-      if (error) {
-        this.logger.warn(
-          { err: error, page },
-          'Failed to list users for cleanup',
-        );
-        break;
-      }
-
-      const usersOnPage = data?.users ?? [];
-
-      for (const user of usersOnPage) {
-        if (user.user_metadata?.is_demo !== true) continue;
-        const createdAt = new Date(user.created_at);
-        if (createdAt < cutoffTime) {
-          expiredUsers.push({ id: user.id, email: user.email ?? '' });
-        }
-      }
-
-      if (usersOnPage.length < perPage) break;
-
-      page += 1;
-    }
-
-    return expiredUsers;
+  async listExpiredDemoUsers(cutoffTime: Date): Promise<{ id: string }[]> {
+    const users = await listAllAuthUsers(
+      this.supabaseService.getServiceRoleClient().auth.admin,
+    );
+    return users.filter(
+      (user) =>
+        user.user_metadata?.is_demo === true &&
+        new Date(user.created_at) < cutoffTime,
+    );
   }
 
   async bulkDeleteUsers(userIds: string[]): Promise<{
