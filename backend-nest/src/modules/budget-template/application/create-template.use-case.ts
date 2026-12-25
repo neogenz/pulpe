@@ -5,10 +5,7 @@ import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { BudgetTemplateCreate } from 'pulpe-shared';
 import { assertNameNotBlank } from '@common/utils/required-name';
 import { CurrencyService } from '@modules/currency/currency.service';
-import {
-  assertAccountChoice,
-  assertCounterpartChoice,
-} from '@common/utils/side-accounts';
+import { readOnce, resolveAccountForCreate } from '@common/utils/side-accounts';
 import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
 import { BudgetTemplateInvariants } from '../domain/budget-template.invariants';
 import {
@@ -37,29 +34,11 @@ export class CreateTemplateUseCase {
     const count = await this.repo.countForUser(user.id);
     BudgetTemplateInvariants.validateTemplateLimit(count);
 
-    if (
-      dto.lines.some((line) => line.accountId != null || line.assetId != null)
-    ) {
-      const accounts = await this.repo.findSideAccounts();
-      const context = { operation: 'create' };
-      for (const line of dto.lines) {
-        await assertAccountChoice(
-          async () => accounts,
-          line.accountId,
-          null,
-          context,
-        );
-        await assertCounterpartChoice(
-          async () => accounts,
-          {
-            kind: line.kind,
-            accountId: line.accountId ?? null,
-            assetId: line.assetId ?? null,
-          },
-          null,
-          context,
-        );
-      }
+    const loadAccounts = readOnce(() => this.repo.findSideAccounts());
+    for (const line of dto.lines) {
+      await resolveAccountForCreate(loadAccounts, line, {
+        operation: 'create',
+      });
     }
 
     const overriddenLines = await Promise.all(

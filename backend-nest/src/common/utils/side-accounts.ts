@@ -10,6 +10,7 @@ import {
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { BusinessException } from '@common/exceptions/business.exception';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
+import { accountIdForCreate } from './asset-link';
 
 /** A side account with the name its section is titled with. */
 export type NamedSideAccount = SideAccount & { name: string };
@@ -37,6 +38,12 @@ export async function fetchSideAccounts(
     separatedFromBudget: row.separated_from_budget,
     currency: row.currency as SupportedCurrency,
   }));
+}
+
+/** One read shared by the checks of a request, made only when one needs it. */
+export function readOnce<T>(read: () => Promise<T>): () => Promise<T> {
+  let result: Promise<T> | undefined;
+  return () => (result ??= read());
 }
 
 /**
@@ -117,6 +124,63 @@ export async function assertCounterpartChoice(
       { ...context, assetId: after.assetId },
     );
   }
+}
+
+/**
+ * Create path: checks the « Compte » that was sent, fills an absent one with the
+ * default account when the caller has one, checks the counterpart against it,
+ * then returns the account to write.
+ */
+export async function resolveAccountForCreate(
+  loadAccounts: () => Promise<readonly SideAccount[]>,
+  line: {
+    kind: TransactionKind;
+    accountId?: string | null;
+    assetId?: string | null;
+  },
+  context: Record<string, unknown>,
+  readDefault?: () => Promise<string | null>,
+): Promise<string | null> {
+  await assertAccountChoice(loadAccounts, line.accountId, null, context);
+  const accountId = readDefault
+    ? await accountIdForCreate(line.accountId, line.assetId, readDefault)
+    : (line.accountId ?? null);
+  await assertCounterpartChoice(
+    loadAccounts,
+    { kind: line.kind, accountId, assetId: line.assetId ?? null },
+    null,
+    context,
+  );
+  return accountId;
+}
+
+/**
+ * Update path: checks the « Compte » the patch sets, then the counterpart of the
+ * line once patched.
+ */
+export async function assertAccountsForUpdate(
+  loadAccounts: () => Promise<readonly SideAccount[]>,
+  patch: Partial<CounterpartChoice>,
+  stored: CounterpartChoice,
+  context: Record<string, unknown>,
+): Promise<void> {
+  await assertAccountChoice(
+    loadAccounts,
+    patch.accountId,
+    stored.accountId,
+    context,
+  );
+  await assertCounterpartChoice(
+    loadAccounts,
+    {
+      kind: patch.kind ?? stored.kind,
+      accountId:
+        patch.accountId === undefined ? stored.accountId : patch.accountId,
+      assetId: patch.assetId === undefined ? stored.assetId : patch.assetId,
+    },
+    stored,
+    context,
+  );
 }
 
 /** The part of a stored or new account the comparison's balance lines read. */

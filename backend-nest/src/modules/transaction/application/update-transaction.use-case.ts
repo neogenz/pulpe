@@ -15,6 +15,7 @@ import { assetIdPatchForKind } from '@common/utils/asset-link';
 import {
   assertAccountChoice,
   assertCounterpartChoice,
+  readOnce,
 } from '@common/utils/side-accounts';
 import { TransactionInvariants } from '../domain/transaction.invariants';
 import type {
@@ -65,21 +66,6 @@ export class UpdateTransactionUseCase {
     private readonly logger: InfoLogger,
   ) {}
 
-  /** An allocated movement follows its prévision's account: nothing to check. */
-  async #assertAccountChoice(
-    id: string,
-    requested: string | null | undefined,
-    context: TransactionMutationContext | null,
-  ): Promise<void> {
-    if (!context || context.budgetLineId) return;
-    await assertAccountChoice(
-      () => this.userRepo.findSideAccounts(),
-      requested,
-      context.accountId,
-      { operation: 'transaction.update', entityId: id },
-    );
-  }
-
   async execute(
     id: string,
     dto: TransactionUpdate,
@@ -94,7 +80,16 @@ export class UpdateTransactionUseCase {
 
     await this.#assertKindKeepsForecast(dto, context);
 
-    await this.#assertAccountChoice(id, dto.accountId, context);
+    const loadAccounts = readOnce(() => this.userRepo.findSideAccounts());
+    // An allocated movement follows its prévision's account: nothing to check.
+    if (context && !context.budgetLineId) {
+      await assertAccountChoice(
+        loadAccounts,
+        dto.accountId,
+        context.accountId,
+        { operation: 'transaction.update', entityId: id },
+      );
+    }
 
     const { accountId, assetId, ...fields } =
       await this.currencyService.overrideExchangeRate(dto);
@@ -111,7 +106,7 @@ export class UpdateTransactionUseCase {
       !context.sourceSavingsGoalName
     ) {
       await assertCounterpartChoice(
-        () => this.userRepo.findSideAccounts(),
+        loadAccounts,
         {
           kind: patch.kind ?? context.kind,
           accountId:

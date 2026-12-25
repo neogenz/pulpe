@@ -14,10 +14,10 @@ import {
 } from 'pulpe-shared';
 import { CurrencyService } from '@modules/currency/currency.service';
 import {
-  assertAccountChoice,
-  assertCounterpartChoice,
+  assertAccountsForUpdate,
+  readOnce,
+  resolveAccountForCreate,
 } from '@common/utils/side-accounts';
-import { assetIdPatchForKind } from '@common/utils/asset-link';
 import { linkPatchForKind } from '@common/utils/line-link';
 import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
@@ -221,54 +221,17 @@ export class BulkTemplateLineOperationsUseCase {
     creates: NonNullable<TemplateLinesBulkOperations['create']>,
     storedLines: StoredLines,
   ): Promise<void> {
-    const setsAPair = (line: {
-      accountId?: string | null;
-      assetId?: string | null;
-    }) => line.accountId != null || line.assetId != null;
-    // An update that clears the account can still leave a pairing no list offers.
-    const touchesAPair = (line: {
-      accountId?: string | null;
-      assetId?: string | null;
-    }) => line.accountId !== undefined || line.assetId != null;
-    if (!creates.some(setsAPair) && !updates.some(touchesAPair)) {
-      return;
-    }
-    const accounts = await this.repo.findSideAccounts();
-    const loadAccounts = async () => accounts;
+    const loadAccounts = readOnce(() => this.repo.findSideAccounts());
     const context = { operation: 'bulkTemplateLineOperations' };
 
     for (const line of creates) {
-      await assertAccountChoice(loadAccounts, line.accountId, null, context);
-      await assertCounterpartChoice(
-        loadAccounts,
-        {
-          kind: line.kind,
-          accountId: line.accountId ?? null,
-          assetId: line.assetId ?? null,
-        },
-        null,
-        context,
-      );
+      await resolveAccountForCreate(loadAccounts, line, context);
     }
     for (const line of updates) {
       const stored = storedLines.get(line.id)!;
-      await assertAccountChoice(
+      await assertAccountsForUpdate(
         loadAccounts,
-        line.accountId,
-        stored.accountId,
-        context,
-      );
-      const assetId = assetIdPatchForKind(line.kind, stored.kind, line.assetId);
-      await assertCounterpartChoice(
-        loadAccounts,
-        {
-          kind: line.kind ?? stored.kind,
-          accountId:
-            line.accountId === undefined
-              ? (stored.accountId ?? null)
-              : line.accountId,
-          assetId: assetId === undefined ? (stored.assetId ?? null) : assetId,
-        },
+        { ...line, ...linkPatchForKind(line, stored.kind) },
         stored,
         context,
       );

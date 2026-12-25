@@ -3,6 +3,7 @@ import type { SideAccount } from 'pulpe-shared';
 import { BusinessException } from '@common/exceptions/business.exception';
 import {
   assertAccountChoice,
+  assertAccountsForUpdate,
   assertCounterpartChoice,
   type CounterpartChoice,
   assertFollowable,
@@ -10,6 +11,8 @@ import {
   assertFundingAccount,
   assertHoldingAccount,
   assertTransferAccounts,
+  readOnce,
+  resolveAccountForCreate,
 } from './side-accounts';
 
 const account = (
@@ -184,6 +187,71 @@ describe('assertCounterpartChoice (PUL-392)', () => {
       choice('saving', 'courant', 'commun'),
       choice('expense', 'courant', 'commun'),
     );
+  });
+});
+
+describe('the accounts of a line', () => {
+  const refusedFor = (rule: string) => ({ details: { rule } });
+
+  it('reads the accounts once for a line that names an account and a counterpart', async () => {
+    const load = mock(async () => accounts);
+
+    const accountId = await resolveAccountForCreate(
+      readOnce(load),
+      { kind: 'expense', accountId: 'courant', assetId: 'chantier' },
+      {},
+    );
+
+    expect(accountId).toBe('courant');
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks the account sent before reading the default, then the counterpart against the default', async () => {
+    const readDefault = mock(async () => 'chantier');
+    const load = async () => accounts;
+
+    await expect(
+      resolveAccountForCreate(
+        load,
+        { kind: 'saving', accountId: 'ancien', assetId: 'courant' },
+        {},
+        readDefault,
+      ),
+    ).rejects.toMatchObject(refusedFor('this account cannot be chosen'));
+    expect(readDefault).not.toHaveBeenCalled();
+    await expect(
+      resolveAccountForCreate(
+        load,
+        { kind: 'saving', assetId: 'courant' },
+        {},
+        readDefault,
+      ),
+    ).rejects.toMatchObject(refusedFor('this counterpart cannot be chosen'));
+  });
+
+  it('leaves an absent account empty when the caller has no default', async () => {
+    expect(
+      await resolveAccountForCreate(
+        async () => accounts,
+        { kind: 'income' },
+        {},
+      ),
+    ).toBeNull();
+  });
+
+  it('checks a patched account against the counterpart the line keeps', async () => {
+    const stored: CounterpartChoice = {
+      kind: 'expense',
+      accountId: 'courant',
+      assetId: 'chantier',
+    };
+    const load = mock(async () => accounts);
+
+    await assertAccountsForUpdate(load, { kind: 'expense' }, stored, {});
+    expect(load).not.toHaveBeenCalled();
+    await expect(
+      assertAccountsForUpdate(load, { accountId: 'chantier' }, stored, {}),
+    ).rejects.toMatchObject(refusedFor('this counterpart cannot be chosen'));
   });
 });
 

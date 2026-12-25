@@ -10,6 +10,7 @@ import { definedOnly } from '@common/utils/row-encoders';
 import {
   assertAccountChoice,
   assertCounterpartChoice,
+  readOnce,
 } from '@common/utils/side-accounts';
 import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
@@ -40,8 +41,9 @@ export class UpdateBudgetLineUseCase {
       await this.currencyService.overrideExchangeRate(dto),
     );
     const current = await this.repo.findById(id);
+    const loadAccounts = readOnce(() => this.userRepo.findSideAccounts());
     await assertAccountChoice(
-      () => this.userRepo.findSideAccounts(),
+      loadAccounts,
       fields.accountId,
       current.accountId,
       { operation: 'budgetLine.update', entityId: id },
@@ -50,7 +52,7 @@ export class UpdateBudgetLineUseCase {
     const merged = { ...current, ...patch };
     BudgetLineInvariants.validateMergedUpdate(merged);
     await assertCounterpartChoice(
-      () => this.userRepo.findSideAccounts(),
+      loadAccounts,
       {
         kind: merged.kind,
         accountId: merged.accountId ?? null,

@@ -6,11 +6,7 @@ import { type BudgetLineCreate } from 'pulpe-shared';
 import { CurrencyService } from '@modules/currency/currency.service';
 import { assertNameNotBlank } from '@common/utils/required-name';
 import { savingsGoalIdForKind } from '@common/utils/savings-goal-link';
-import { accountIdForCreate } from '@common/utils/asset-link';
-import {
-  assertAccountChoice,
-  assertCounterpartChoice,
-} from '@common/utils/side-accounts';
+import { readOnce, resolveAccountForCreate } from '@common/utils/side-accounts';
 import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
@@ -34,22 +30,11 @@ export class CreateBudgetLineUseCase {
     assertNameNotBlank(dto.name);
 
     const withRate = await this.currencyService.overrideExchangeRate(dto);
-    await assertAccountChoice(
-      () => this.userRepo.findSideAccounts(),
-      withRate.accountId,
-      null,
+    const accountId = await resolveAccountForCreate(
+      readOnce(() => this.userRepo.findSideAccounts()),
+      withRate,
       { operation: 'budgetLine.create' },
-    );
-    const accountId = await accountIdForCreate(
-      withRate.accountId,
-      withRate.assetId,
       () => this.userRepo.findDefaultAccountId(),
-    );
-    await assertCounterpartChoice(
-      () => this.userRepo.findSideAccounts(),
-      { kind: withRate.kind, accountId, assetId: withRate.assetId ?? null },
-      null,
-      { operation: 'budgetLine.create' },
     );
 
     const entity = await this.repo.insert({

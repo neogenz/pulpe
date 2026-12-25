@@ -4,10 +4,7 @@ import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { TemplateLineCreateWithoutTemplateId } from 'pulpe-shared';
 import { CurrencyService } from '@modules/currency/currency.service';
-import {
-  assertAccountChoice,
-  assertCounterpartChoice,
-} from '@common/utils/side-accounts';
+import { readOnce, resolveAccountForCreate } from '@common/utils/side-accounts';
 import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
 import { BudgetTemplateInvariants } from '../domain/budget-template.invariants';
 import {
@@ -35,21 +32,9 @@ export class CreateTemplateLineUseCase {
     BudgetTemplateInvariants.validateLine(dto);
     const converted = await this.currencyService.overrideExchangeRate(dto);
 
-    await assertAccountChoice(
-      () => this.repo.findSideAccounts(),
-      converted.accountId,
-      null,
-      { operation: 'createTemplateLine' },
-    );
-
-    await assertCounterpartChoice(
-      () => this.repo.findSideAccounts(),
-      {
-        kind: converted.kind,
-        accountId: converted.accountId ?? null,
-        assetId: converted.assetId ?? null,
-      },
-      null,
+    await resolveAccountForCreate(
+      readOnce(() => this.repo.findSideAccounts()),
+      converted,
       { operation: 'createTemplateLine' },
     );
 

@@ -4,10 +4,7 @@ import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { TemplateLineUpdate } from 'pulpe-shared';
 import { CurrencyService } from '@modules/currency/currency.service';
-import {
-  assertAccountChoice,
-  assertCounterpartChoice,
-} from '@common/utils/side-accounts';
+import { assertAccountsForUpdate, readOnce } from '@common/utils/side-accounts';
 import { linkPatchForKind } from '@common/utils/line-link';
 import { SupabaseBudgetTemplateRepository } from '../infrastructure/persistence/supabase-budget-template.repository';
 import { BudgetTemplateInvariants } from '../domain/budget-template.invariants';
@@ -33,28 +30,13 @@ export class UpdateTemplateLineUseCase {
     BudgetTemplateInvariants.validateLine(dto);
     const converted = await this.currencyService.overrideExchangeRate(dto);
 
-    await assertAccountChoice(
-      () => this.repo.findSideAccounts(),
-      converted.accountId,
-      currentLine.accountId,
-      { operation: 'updateTemplateLine', entityId: lineId },
-    );
-
     const patch = {
       ...converted,
       ...linkPatchForKind(converted, currentLine.kind),
     };
-    await assertCounterpartChoice(
-      () => this.repo.findSideAccounts(),
-      {
-        kind: patch.kind ?? currentLine.kind,
-        accountId:
-          patch.accountId === undefined
-            ? currentLine.accountId
-            : patch.accountId,
-        assetId:
-          patch.assetId === undefined ? currentLine.assetId : patch.assetId,
-      },
+    await assertAccountsForUpdate(
+      readOnce(() => this.repo.findSideAccounts()),
+      patch,
       currentLine,
       { operation: 'updateTemplateLine', entityId: lineId },
     );

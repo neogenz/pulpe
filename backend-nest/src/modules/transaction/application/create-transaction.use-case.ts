@@ -11,11 +11,7 @@ import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence
 import { recalculateAfterCommit } from '@modules/budget/application/recalculate-after-commit';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { accountIdForCreate } from '@common/utils/asset-link';
-import {
-  assertAccountChoice,
-  assertCounterpartChoice,
-} from '@common/utils/side-accounts';
+import { readOnce, resolveAccountForCreate } from '@common/utils/side-accounts';
 import { TransactionInvariants } from '../domain/transaction.invariants';
 import type {
   BudgetLineForAllocation,
@@ -52,24 +48,14 @@ export class CreateTransactionUseCase {
       : null;
 
     const assetId = allocatedLine ? null : (withRate.assetId ?? null);
-    let accountId: string | null = null;
-    if (!allocatedLine) {
-      await assertAccountChoice(
-        () => this.userRepo.findSideAccounts(),
-        withRate.accountId,
-        null,
-        { operation: 'transaction.create' },
-      );
-      accountId = await accountIdForCreate(withRate.accountId, assetId, () =>
-        this.userRepo.findDefaultAccountId(),
-      );
-      await assertCounterpartChoice(
-        () => this.userRepo.findSideAccounts(),
-        { kind: withRate.kind, accountId, assetId },
-        null,
-        { operation: 'transaction.create' },
-      );
-    }
+    const accountId = allocatedLine
+      ? null
+      : await resolveAccountForCreate(
+          readOnce(() => this.userRepo.findSideAccounts()),
+          { kind: withRate.kind, accountId: withRate.accountId, assetId },
+          { operation: 'transaction.create' },
+          () => this.userRepo.findDefaultAccountId(),
+        );
 
     const input: TransactionCreateInput = {
       ...withRate,

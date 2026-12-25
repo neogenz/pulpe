@@ -7,11 +7,7 @@ import { BusinessException } from '@common/exceptions/business.exception';
 import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { savingsGoalIdForKind } from '@common/utils/savings-goal-link';
-import { accountIdForCreate } from '@common/utils/asset-link';
-import {
-  assertAccountChoice,
-  assertCounterpartChoice,
-} from '@common/utils/side-accounts';
+import { readOnce, resolveAccountForCreate } from '@common/utils/side-accounts';
 import type {
   SpreadFanOutInput,
   SpreadFanOutResult,
@@ -82,20 +78,11 @@ export class CreateBudgetLineSpreadUseCase {
     user: AuthenticatedUser,
   ): Promise<SpreadFanOutResult> {
     // Additive flow only: spreading an existing line keeps its own account.
-    await assertAccountChoice(
-      () => this.userRepo.findSideAccounts(),
-      dto.accountId,
-      null,
+    const accountId = await resolveAccountForCreate(
+      readOnce(() => this.userRepo.findSideAccounts()),
+      dto,
       { operation: 'budgetLine.spread' },
-    );
-    const accountId = await accountIdForCreate(dto.accountId, dto.assetId, () =>
-      this.userRepo.findDefaultAccountId(),
-    );
-    await assertCounterpartChoice(
-      () => this.userRepo.findSideAccounts(),
-      { kind: dto.kind, accountId, assetId: dto.assetId ?? null },
-      null,
-      { operation: 'budgetLine.spread' },
+      () => this.userRepo.findDefaultAccountId(),
     );
 
     const isTotal = dto.mode === 'total';
