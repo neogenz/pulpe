@@ -132,19 +132,25 @@ describe('SupabaseBudgetTemplateRepository', () => {
     ]);
   });
 
-  it('resetDefaultTemplates unsets the default of the user, but the given one', async () => {
-    const update = query(row(null));
-    const { repo } = setup({ template: [update] });
+  it.each([
+    ['but the given one', 'template-2', [['neq', ['id', 'template-2']]]],
+    ['whichever it is', null, []],
+  ])(
+    'resetDefaultTemplates unsets the default of the user, %s',
+    async (_, exceptId, exclusion) => {
+      const update = query(row(null));
+      const { repo } = setup({ template: [update] });
 
-    await repo.resetDefaultTemplates('user-1', 'template-2');
+      await repo.resetDefaultTemplates('user-1', exceptId);
 
-    expect(update.calls).toEqual([
-      ['update', [{ is_default: false }]],
-      ['eq', ['user_id', 'user-1']],
-      ['eq', ['is_default', true]],
-      ['neq', ['id', 'template-2']],
-    ]);
-  });
+      expect(update.calls as unknown[]).toEqual([
+        ['update', [{ is_default: false }]],
+        ['eq', ['user_id', 'user-1']],
+        ['eq', ['is_default', true]],
+        ...exclusion,
+      ]);
+    },
+  );
 
   describe('createTemplateWithLines', () => {
     it('writes encrypted lines, the key read once, and answers them by name', async () => {

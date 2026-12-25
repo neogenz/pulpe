@@ -160,7 +160,7 @@ describe('SupabaseBudgetRepository', () => {
         periods,
       });
 
-      expect(goals.argsOf('eq')).toEqual([['user_id', 'user-1']]);
+      expect(goals.calls.slice(1)).toEqual([['eq', ['user_id', 'user-1']]]);
       expect(create.argsOf('rpc')).toEqual([
         [
           {
