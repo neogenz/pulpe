@@ -27,7 +27,7 @@ import { UserSettingsStore } from '@core/user-settings';
 import { AuthSessionService } from '@core/auth/auth-session.service';
 import { AuthStore, OPEN_LOGIN_PAGE } from '@core/auth';
 import { ClientKeyService, EncryptionApi } from '@core/encryption';
-import { ROUTES } from '@core/routing/routes-constants';
+import { PAGE_TITLES, ROUTES } from '@core/routing/routes-constants';
 import { confirm } from '@ui/dialogs/confirmation-dialog';
 import {
   RecoveryKeyDialog,
@@ -73,7 +73,7 @@ import { VerifyRecoveryKeyDialog } from './components/verify-recovery-key-dialog
       <header class="pulpe-page-header mb-8" data-testid="page-header">
         <div>
           <h1 class="page-title" data-testid="page-title">
-            {{ 'settings.title' | transloco }}
+            {{ 'pageTitle.settings' | transloco }}
           </h1>
           <p class="text-body-medium text-on-surface-variant mt-1">
             {{ 'settings.subtitle' | transloco }}
@@ -273,54 +273,32 @@ import { VerifyRecoveryKeyDialog } from './components/verify-recovery-key-dialog
         </div>
 
         <div class="space-y-3">
-          <button
-            type="button"
-            class="flex w-full items-center gap-4 pulpe-content-card text-left hover:bg-surface-container! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            data-testid="tags-settings-link"
-            (click)="openTagCatalog()"
-          >
-            <mat-icon class="text-primary! shrink-0" aria-hidden="true"
-              >sell</mat-icon
+          @for (page of SUB_PAGES; track page.route) {
+            <button
+              type="button"
+              class="flex w-full items-center gap-4 pulpe-content-card text-left hover:bg-surface-container! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              [attr.data-testid]="page.key + '-settings-link'"
+              (click)="openSubPage(page.route)"
             >
-            <span class="min-w-0 flex-1">
-              <span class="block text-title-medium">{{
-                'settings.tags.title' | transloco
-              }}</span>
-              <span
-                class="block text-body-small text-on-surface-variant mt-1"
-                >{{ 'settings.tags.description' | transloco }}</span
+              <mat-icon class="text-primary! shrink-0" aria-hidden="true">{{
+                page.icon
+              }}</mat-icon>
+              <span class="min-w-0 flex-1">
+                <span class="block text-title-medium">{{
+                  page.titleKey | transloco
+                }}</span>
+                <span
+                  class="block text-body-small text-on-surface-variant mt-1"
+                  >{{ page.descriptionKey | transloco }}</span
+                >
+              </span>
+              <mat-icon
+                class="text-on-surface-variant! shrink-0"
+                aria-hidden="true"
+                >chevron_right</mat-icon
               >
-            </span>
-            <mat-icon
-              class="text-on-surface-variant! shrink-0"
-              aria-hidden="true"
-              >chevron_right</mat-icon
-            >
-          </button>
-          <button
-            type="button"
-            class="flex w-full items-center gap-4 pulpe-content-card text-left hover:bg-surface-container! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            data-testid="connections-settings-link"
-            (click)="openConnections()"
-          >
-            <mat-icon class="text-primary! shrink-0" aria-hidden="true"
-              >smart_toy</mat-icon
-            >
-            <span class="min-w-0 flex-1">
-              <span class="block text-title-medium">{{
-                'settings.connections.title' | transloco
-              }}</span>
-              <span
-                class="block text-body-small text-on-surface-variant mt-1"
-                >{{ 'settings.connections.description' | transloco }}</span
-              >
-            </span>
-            <mat-icon
-              class="text-on-surface-variant! shrink-0"
-              aria-hidden="true"
-              >chevron_right</mat-icon
-            >
-          </button>
+            </button>
+          }
         </div>
       </section>
 
@@ -521,6 +499,22 @@ export default class SettingsPage {
   readonly #postHog = inject(PostHogService);
   readonly #language = inject(LanguageService);
 
+  protected readonly SUB_PAGES = [
+    {
+      key: 'tags',
+      icon: 'sell',
+      route: ROUTES.SETTINGS_TAGS,
+      titleKey: PAGE_TITLES.SETTINGS_TAGS,
+      descriptionKey: 'settings.tags.description',
+    },
+    {
+      key: 'connections',
+      icon: 'smart_toy',
+      route: ROUTES.SETTINGS_CONNECTIONS,
+      titleKey: PAGE_TITLES.SETTINGS_CONNECTIONS,
+      descriptionKey: 'settings.connections.description',
+    },
+  ];
   protected readonly isDemo = this.#authStore.isDemo;
   readonly diagnosticSharingEnabled = this.#postHog.diagnosticSharingEnabled;
   protected readonly isOAuthOnly = this.#authStore.isOAuthOnly;
@@ -530,35 +524,26 @@ export default class SettingsPage {
   readonly availableDays = Array.from({ length: PAY_DAY_MAX }, (_, i) => i + 1);
 
   // Pay day settings
-  readonly selectedPayDay = linkedSignal(
-    () => this.#userSettingsStore.payDayOfMonth() ?? null,
-  );
+  readonly selectedPayDay = linkedSignal(() => this.initialPayDay());
 
   // Currency settings
-  readonly selectedCurrency = linkedSignal(() =>
-    this.#userSettingsStore.currency(),
-  );
+  readonly selectedCurrency = linkedSignal(() => this.initialCurrency());
 
   // Show currency selector toggle
   readonly selectedShowCurrencySelector = linkedSignal(() =>
-    this.#userSettingsStore.showCurrencySelector(),
+    this.initialShowCurrencySelector(),
   );
 
   // Language is written straight away rather than joining the draft the save
   // button commits: the change ends in a page reload, so there is nothing left
   // to save alongside it.
-  protected readonly currentLocale = computed(() =>
-    this.#userSettingsStore.locale(),
-  );
+  protected readonly currentLocale = this.#userSettingsStore.locale;
   protected readonly isChangingLanguage = signal(false);
 
-  readonly initialPayDay = computed(() =>
-    this.#userSettingsStore.payDayOfMonth(),
-  );
-  readonly initialCurrency = computed(() => this.#userSettingsStore.currency());
-  readonly initialShowCurrencySelector = computed(() =>
-    this.#userSettingsStore.showCurrencySelector(),
-  );
+  readonly initialPayDay = this.#userSettingsStore.payDayOfMonth;
+  readonly initialCurrency = this.#userSettingsStore.currency;
+  readonly initialShowCurrencySelector =
+    this.#userSettingsStore.showCurrencySelector;
 
   readonly hasChanges = computed(() => {
     return (
@@ -613,16 +598,8 @@ export default class SettingsPage {
     });
   }
 
-  openTagCatalog(): void {
-    void this.#router.navigate(['/', ROUTES.SETTINGS, ROUTES.SETTINGS_TAGS]);
-  }
-
-  openConnections(): void {
-    void this.#router.navigate([
-      '/',
-      ROUTES.SETTINGS,
-      ROUTES.SETTINGS_CONNECTIONS,
-    ]);
+  protected openSubPage(route: string): void {
+    void this.#router.navigate(['/', ROUTES.SETTINGS, route]);
   }
 
   async saveSettings(): Promise<void> {
@@ -823,8 +800,6 @@ export default class SettingsPage {
   }
 
   async #generateAndShowRecoveryKey(): Promise<void> {
-    if (this.isGeneratingRecoveryKey()) return;
-
     try {
       this.isGeneratingRecoveryKey.set(true);
 

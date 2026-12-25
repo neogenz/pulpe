@@ -344,7 +344,6 @@
     "notConfigured": "Nicht konfiguriert"
   },
   "settings": {
-    "title": "Einstellungen",
     "preferencesSection": "Einstellungen",
     "preferencesDescription": "Passe Pulpe an deine Sprache, Währung und deinen Budgetrhythmus an.",
     "organizationSection": "Ordnung",
@@ -608,7 +607,6 @@
     "exportMenuAriaLabel": "Budgets exportieren",
     "searchTooltip": "In deinen Budgets suchen",
     "searchAriaLabel": "Suchen",
-    "addShort": "Hinzufügen",
     "addBudget": "Budget hinzufügen",
     "planAction": "Planen",
     "planTitle": "Budgets planen",
@@ -1868,8 +1866,6 @@
     }
   },
   "legal": {
-    "privacyPolicyTitle": "Datenschutzerklärung",
-    "termsOfServiceTitle": "Allgemeine Nutzungsbedingungen",
     "lastUpdated": "Zuletzt aktualisiert: {{ date }}",
     "termsLink": "Nutzungsbedingungen",
     "privacyLink": "Datenschutzerklärung",

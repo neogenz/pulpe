@@ -344,7 +344,6 @@
     "notConfigured": "Non configuré"
   },
   "settings": {
-    "title": "Paramètres",
     "preferencesSection": "Préférences",
     "preferencesDescription": "Adapte Pulpe à ta langue, ta devise et ton rythme budgétaire.",
     "organizationSection": "Organisation",
@@ -608,7 +607,6 @@
     "exportMenuAriaLabel": "Exporter les budgets",
     "searchTooltip": "Rechercher dans tes budgets",
     "searchAriaLabel": "Rechercher",
-    "addShort": "Ajouter",
     "addBudget": "Ajouter un budget",
     "planAction": "Planifier",
     "planTitle": "Planifier des budgets",
@@ -1868,8 +1866,6 @@
     }
   },
   "legal": {
-    "privacyPolicyTitle": "Politique de Confidentialité",
-    "termsOfServiceTitle": "Conditions Générales d'Utilisation",
     "lastUpdated": "Dernière mise à jour : {{ date }}",
     "termsLink": "Conditions d'Utilisation",
     "privacyLink": "Politique de Confidentialité",

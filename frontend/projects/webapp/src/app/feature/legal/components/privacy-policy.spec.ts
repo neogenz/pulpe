@@ -168,6 +168,10 @@ describe('PrivacyPolicyComponent', () => {
       expect(links).toContain('mailto:maxime.desogus@gmail.com');
       expect(links).toContain('https://github.com/neogenz/pulpe');
       expect(links).toContain('/legal/cgu');
+      expect(element.querySelector('section#ai-assistants')).not.toBeNull();
+      expect(
+        [...element.querySelectorAll('li strong')].map((e) => e.textContent),
+      ).toEqual(providers);
     },
   );
 });

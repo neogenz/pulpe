@@ -65,6 +65,8 @@ const PUBLIC_VALUES: Record<string, string> = {
   'feature/current-month/components/dashboard-unchecked-forecasts.ts totalCount.total':
     'count',
   'feature/maintenance/maintenance-page.ts statusMessage': 'translation',
+  'feature/legal/components/legal-document.ts text.name':
+    'name of a service provider, written in the legal pages',
   'feature/net-worth/components/asset-form-dialog.ts name':
     'suggestion from the built-in catalog',
   'feature/net-worth/components/net-worth-intro-dialog.ts line.value.amount':

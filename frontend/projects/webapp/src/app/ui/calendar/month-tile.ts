@@ -1,21 +1,17 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { MatRipple } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   compareBudgetPeriods,
   CURRENCY_METADATA,
   type SupportedCurrency,
 } from 'pulpe-shared';
 import { Amount, formatAmountNumber } from '@ui/amount/amount';
-import { type CalendarMonth, type MonthTileLabels } from './calendar-types';
+import { type CalendarMonth } from './calendar-types';
 
-type BackgroundStyle =
-  | 'positive'
-  | 'negative'
-  | 'neutral'
-  | 'warning'
-  | 'empty';
-type StatusColor = 'positive' | 'negative' | 'neutral' | 'warning';
+type BackgroundStyle = 'positive' | 'negative' | 'neutral' | 'empty';
+type StatusColor = 'positive' | 'negative' | 'neutral';
 
 interface MonthTileViewModel {
   isPast: boolean;
@@ -33,7 +29,7 @@ interface MonthTileViewModel {
 
 @Component({
   selector: 'pulpe-month-tile',
-  imports: [Amount, MatIconModule],
+  imports: [Amount, MatIconModule, TranslocoPipe],
   hostDirectives: [MatRipple],
   host: {
     class: 'block h-full',
@@ -43,7 +39,7 @@ interface MonthTileViewModel {
     '[attr.aria-label]': 'vm().ariaLabel',
     '(click)': 'tileClick.emit(month())',
     '(keydown.enter)': 'tileClick.emit(month())',
-    '(keydown.space)': 'tileClick.emit(month())',
+    '(keydown.space)': 'tileClick.emit(month()); $event.preventDefault()',
     tabindex: '0',
     role: 'button',
   },
@@ -54,7 +50,7 @@ interface MonthTileViewModel {
         <span
           class="self-start text-label-small px-2 py-0.5 rounded-full bg-primary text-on-primary"
         >
-          {{ labels().current }}
+          {{ 'monthTile.current' | transloco }}
         </span>
       }
       <div class="flex items-center gap-2">
@@ -77,7 +73,10 @@ interface MonthTileViewModel {
       @if (vm().hasContent) {
         <div class="text-center space-y-1">
           <p class="text-label-small text-on-surface-variant uppercase">
-            {{ vm().isDeficit ? labels().deficit : labels().available }}
+            {{
+              (vm().isDeficit ? 'monthTile.deficit' : 'monthTile.available')
+                | transloco
+            }}
           </p>
           <div class="flex items-baseline justify-center gap-1">
             <span
@@ -100,7 +99,9 @@ interface MonthTileViewModel {
           class="flex flex-col items-center gap-2 text-outline transition-colors group-hover:text-primary"
         >
           <mat-icon class="text-3xl">add_circle_outline</mat-icon>
-          <span class="text-label-medium">{{ labels().create }}</span>
+          <span class="text-label-medium">{{
+            'monthTile.create' | transloco
+          }}</span>
         </div>
       }
     </div>
@@ -137,8 +138,9 @@ interface MonthTileViewModel {
   `,
 })
 export class MonthTile {
+  readonly #transloco = inject(TranslocoService);
+
   readonly month = input.required<CalendarMonth>();
-  readonly labels = input.required<MonthTileLabels>();
   readonly currency = input<SupportedCurrency>('CHF');
   readonly currentDate = input<{ month: number; year: number }>();
   readonly isCurrentMonth = input<boolean>(false);
@@ -167,9 +169,9 @@ export class MonthTile {
       period: month.period,
       ariaLabel: month.hasContent
         ? isDeficit
-          ? `${month.displayName}, ${this.labels().deficit} ${formattedAmount} ${this.currency()}`
-          : `${month.displayName}, ${formattedAmount} ${this.currency()} ${this.labels().availableSuffixAriaLabel}`
-        : `${month.displayName}, ${this.labels().createBudgetAriaLabel}`,
+          ? `${month.displayName}, ${this.#transloco.translate('monthTile.deficit')} ${formattedAmount} ${this.currency()}`
+          : `${month.displayName}, ${formattedAmount} ${this.currency()} ${this.#transloco.translate('monthTile.availableSuffixAriaLabel')}`
+        : `${month.displayName}, ${this.#transloco.translate('monthTile.createBudgetAriaLabel')}`,
       backgroundStyle: month.hasContent ? status : 'empty',
       statusColor: status,
     };

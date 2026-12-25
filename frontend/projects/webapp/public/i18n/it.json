@@ -344,7 +344,6 @@
     "notConfigured": "Non configurato"
   },
   "settings": {
-    "title": "Impostazioni",
     "preferencesSection": "Preferenze",
     "preferencesDescription": "Adatta Pulpe alla tua lingua, valuta e al tuo ciclo di budget.",
     "organizationSection": "Organizzazione",
@@ -608,7 +607,6 @@
     "exportMenuAriaLabel": "Esporta i budget",
     "searchTooltip": "Cerca nei tuoi budget",
     "searchAriaLabel": "Cerca",
-    "addShort": "Aggiungi",
     "addBudget": "Aggiungi un budget",
     "planAction": "Pianifica",
     "planTitle": "Pianifica i budget",
@@ -1868,8 +1866,6 @@
     }
   },
   "legal": {
-    "privacyPolicyTitle": "Informativa sulla Privacy",
-    "termsOfServiceTitle": "Condizioni Generali d'Uso",
     "lastUpdated": "Ultimo aggiornamento: {{ date }}",
     "termsLink": "Condizioni d'Uso",
     "privacyLink": "Informativa sulla Privacy",

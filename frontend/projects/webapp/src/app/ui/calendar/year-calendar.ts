@@ -2,11 +2,7 @@ import { Component, input, output, computed } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { type SupportedCurrency } from 'pulpe-shared';
 import { MonthTile } from './month-tile';
-import {
-  type CalendarMonth,
-  type CalendarYear,
-  type MonthTileLabels,
-} from './calendar-types';
+import { type CalendarMonth, type CalendarYear } from './calendar-types';
 
 @Component({
   selector: 'pulpe-year-calendar',
@@ -42,7 +38,6 @@ import {
         @for (month of displayMonths(); track month.id) {
           <pulpe-month-tile
             [month]="month"
-            [labels]="labels()"
             [currency]="currency()"
             [currentDate]="currentDate()"
             [isCurrentMonth]="isCurrentMonth(month)"
@@ -65,11 +60,6 @@ export class YearCalendar {
   // Optional inputs
   readonly currency = input<SupportedCurrency>('CHF');
   readonly currentDate = input<{ month: number; year: number }>();
-
-  // Les libellés de la tuile restent délégués au consommateur : ils s'y
-  // résolvent une fois pour les douze mois. Le compteur, lui, dépend d'un
-  // nombre que ce composant est seul à connaître, d'où le pipe ci-dessus.
-  readonly labels = input.required<MonthTileLabels>();
 
   // Outputs
   readonly monthClick = output<CalendarMonth>();

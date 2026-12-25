@@ -21,11 +21,7 @@ import { ExcelExportService } from '@core/budget/excel-export.service';
 import { formatLocalDate } from '@core/date/format-local-date';
 import { FileDownloadService } from '@core/file-download';
 import { ROUTES } from '@core/routing';
-import {
-  type CalendarMonth,
-  type MonthTileLabels,
-  YearCalendar,
-} from '@ui/calendar';
+import { type CalendarMonth, YearCalendar } from '@ui/calendar';
 import { dialogFrame } from '@ui/dialogs/dialog-frame';
 import { BaseLoading } from '@ui/loading';
 import { filter, firstValueFrom, map, take } from 'rxjs';
@@ -158,7 +154,7 @@ import { StateCard } from '@ui/state-card/state-card';
             data-tour="create-budget"
           >
             <mat-icon class="md:inline hidden">add_circle</mat-icon>
-            <span class="md:hidden">{{ 'budget.addShort' | transloco }}</span>
+            <span class="md:hidden">{{ 'common.add' | transloco }}</span>
             <span class="hidden md:inline">{{
               'budget.addBudget' | transloco
             }}</span>
@@ -196,7 +192,6 @@ import { StateCard } from '@ui/state-card/state-card';
             <mat-tab [label]="budgetsOfYear.year.toString()">
               <pulpe-year-calendar
                 [calendarYear]="budgetsOfYear"
-                [labels]="monthTileLabels"
                 [currency]="currency()"
                 [currentDate]="state.currentDate()"
                 (monthClick)="navigateToDetails($event)"
@@ -229,20 +224,6 @@ export default class BudgetListPage {
   readonly #injector = inject(Injector);
 
   protected readonly currency = this.#userSettingsStore.currency;
-
-  // Translated once: changing the language reloads the page.
-  protected readonly monthTileLabels: MonthTileLabels = {
-    current: this.#transloco.translate('monthTile.current'),
-    available: this.#transloco.translate('monthTile.available'),
-    deficit: this.#transloco.translate('monthTile.deficit'),
-    create: this.#transloco.translate('monthTile.create'),
-    availableSuffixAriaLabel: this.#transloco.translate(
-      'monthTile.availableSuffixAriaLabel',
-    ),
-    createBudgetAriaLabel: this.#transloco.translate(
-      'monthTile.createBudgetAriaLabel',
-    ),
-  };
   protected readonly isExporting = signal(false);
   protected readonly isExportingExcel = signal(false);
 

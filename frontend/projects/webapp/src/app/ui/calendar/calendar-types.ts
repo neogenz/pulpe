@@ -23,7 +23,7 @@ export interface CalendarMonth {
   value?: number;
 
   /** Visual status for styling purposes */
-  status?: 'positive' | 'negative' | 'neutral' | 'warning';
+  status?: 'positive' | 'negative' | 'neutral';
 
   /** Optional period display string (e.g., "27 fév - 26 mars") */
   period?: string;
@@ -35,29 +35,4 @@ export interface CalendarYear {
 
   /** Array of months for the year */
   months: CalendarMonth[];
-
-  /** Optional current date for highlighting */
-  currentDate?: {
-    month: number;
-    year: number;
-  };
-}
-
-/**
- * i18n labels for `MonthTile` and `YearCalendar`.
- * UI layer cannot inject TranslocoService — labels are passed in by the consumer.
- */
-export interface MonthTileLabels {
-  /** Pill text shown on the current month (e.g., "Actuel"). */
-  current: string;
-  /** Header above the amount on a month with content (e.g., "Disponible"). */
-  available: string;
-  /** Header above the amount on a month in deficit (e.g., "Déficit"). */
-  deficit: string;
-  /** Label below the plus icon on an empty month (e.g., "Créer"). */
-  create: string;
-  /** Suffix appended to the aria-label of months with content (e.g., "disponible"). */
-  availableSuffixAriaLabel: string;
-  /** Aria-label for empty months (e.g., "créer un budget"). */
-  createBudgetAriaLabel: string;
 }
