@@ -917,8 +917,6 @@
     "affectedBudgets": "Budgets concernés :",
     "deleteHint": "Pour supprimer ce modèle, tu dois d'abord supprimer ou modifier les budgets qui l'utilisent.",
     "understood": "Compris",
-    "verifying": "Vérification en cours",
-    "verifyingText": "Vérification en cours...",
     "deleteTitle": "Supprimer le modèle",
     "deleteConfirm": "Supprimer le modèle « {{ name }} » ?",
     "propagationTitle": "Comment appliquer ces modifications ?",

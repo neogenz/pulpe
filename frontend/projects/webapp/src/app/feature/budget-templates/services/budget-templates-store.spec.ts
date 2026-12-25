@@ -53,16 +53,6 @@ describe('BudgetTemplatesStore', () => {
     store = TestBed.inject(BudgetTemplatesStore);
   });
 
-  describe('Initialization', () => {
-    it('should initialize with correct MAX_TEMPLATES constant', () => {
-      expect(store.MAX_TEMPLATES).toBe(5);
-    });
-
-    it('should initialize with null selected template', () => {
-      expect(store.selectedTemplate()).toBeNull();
-    });
-  });
-
   describe('Template Count and Limit Management', () => {
     it('should compute template count correctly', async () => {
       await new Promise((resolve) => setTimeout(resolve, 100));
@@ -74,7 +64,6 @@ describe('BudgetTemplatesStore', () => {
       await new Promise((resolve) => setTimeout(resolve, 100));
 
       expect(store.isTemplateLimitReached()).toBe(false);
-      expect(store.remainingTemplates()).toBe(3);
     });
 
     it('should compute isTemplateLimitReached as true when at limit', async () => {
@@ -95,7 +84,6 @@ describe('BudgetTemplatesStore', () => {
 
       expect(store.templateCount()).toBe(5);
       expect(store.isTemplateLimitReached()).toBe(true);
-      expect(store.remainingTemplates()).toBe(0);
     });
   });
 
@@ -124,32 +112,6 @@ describe('BudgetTemplatesStore', () => {
       await new Promise((resolve) => setTimeout(resolve, 100));
 
       expect(store.defaultBudgetTemplate()).toBeNull();
-    });
-  });
-
-  describe('Template Creation Validation', () => {
-    it('should allow creation when under limit', async () => {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-
-      expect(store.isTemplateLimitReached()).toBe(false);
-    });
-
-    it('should prevent creation when at limit', async () => {
-      const fiveTemplates = Array.from({ length: 5 }, (_, i) => ({
-        ...mockTemplates[0],
-        id: `template-${i + 1}`,
-        name: `Template ${i + 1}`,
-      }));
-
-      mockApi.getAll$ = vi
-        .fn()
-        .mockReturnValue(of({ data: fiveTemplates, success: true }));
-
-      store = TestBed.inject(BudgetTemplatesStore);
-
-      await new Promise((resolve) => setTimeout(resolve, 100));
-
-      expect(store.isTemplateLimitReached()).toBe(true);
     });
   });
 
@@ -350,51 +312,6 @@ describe('BudgetTemplatesStore', () => {
           createdTemplate.id,
         ])?.data,
       ).toEqual({ template: createdTemplate, transactions: lines });
-    });
-
-    it('should not modify state on creation failure', async () => {
-      const newTemplate: BudgetTemplateCreate = {
-        name: 'Failing Template',
-        description: 'This will fail',
-        isDefault: false,
-        lines: [],
-      };
-
-      mockApi.create$ = vi
-        .fn()
-        .mockReturnValue(throwError(() => new Error('Creation failed')));
-
-      await new Promise((resolve) => setTimeout(resolve, 100));
-
-      const initialCount = store.templateCount();
-
-      try {
-        await store.addTemplate(newTemplate);
-      } catch {
-        // Expected — addTemplate now throws on failure
-      }
-
-      expect(store.templateCount()).toBe(initialCount);
-    });
-  });
-
-  describe('Template Selection', () => {
-    it('should select template by id', async () => {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-
-      store.selectTemplate('template-2');
-
-      const selected = store.selectedTemplate();
-      expect(selected).toBeTruthy();
-      expect(selected?.id).toBe('template-2');
-      expect(selected?.name).toBe('Template 2');
-    });
-
-    it('should set null when selecting non-existent template', async () => {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-
-      store.selectTemplate('non-existent');
-      expect(store.selectedTemplate()).toBeNull();
     });
   });
 

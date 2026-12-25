@@ -37,15 +37,7 @@ const CARRIER_WORDS = /^(label|message|text|title|verdict)$/;
 const PUBLIC_VALUES: Record<string, string> = {
   'feature/auth/mcp-consent/mcp-consent.ts warning.title':
     'translated warning, names the connected app',
-  'feature/budget-templates/components/template-list.ts emptyMessage':
-    'translation',
-  'feature/budget-templates/components/template-list.ts emptyTitle':
-    'translation',
   'feature/budget-templates/create/create-template-page.ts pageTitle':
-    'translation',
-  'feature/budget-templates/details/template-detail.ts loadingMessage':
-    'translation',
-  'feature/budget-templates/details/template-detail.ts netBalanceLabel':
     'translation',
   'feature/budget/budget-details/budget-details-page.html displayName':
     'month and year',
@@ -120,8 +112,6 @@ const PUBLIC_VALUES: Record<string, string> = {
 
 const PUBLIC_SNACKBARS: Record<string, string> = {
   'core/toasts/toasts.ts message': 'each caller is read on its own',
-  'feature/budget-templates/budget-templates-dialog.service.ts message':
-    'translation with a count of budgets',
   'feature/current-month/current-month.ts message':
     'translation or localized API error',
   'feature/settings/settings-page.ts saveMessage':

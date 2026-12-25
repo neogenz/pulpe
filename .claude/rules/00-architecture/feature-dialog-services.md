@@ -8,14 +8,9 @@ paths:
 
 ## Rule
 
-A method belongs in a feature-level `*-dialog.service.ts` if **AT LEAST ONE** of these is true:
+A method belongs in a feature-level `*-dialog.service.ts` only if 2+ components of the feature open that dialog: the service then holds its `MatDialog.open` config and its result handling once.
 
-| Condition                                                                     | Why                                               |
-| ----------------------------------------------------------------------------- | ------------------------------------------------- |
-| Reused by 2+ components in the feature                                        | DRY for `MatDialog.open` config + result handling |
-| Wraps a generic dialog with snackbar feedback (e.g., `notifyMutationSuccess`) | Cohesive notification flow                        |
-
-If **NONE** apply: open `MatDialog` directly in the consumer with `inject(MatDialog)` — don't add a method.
+Otherwise: open `MatDialog` directly in the consumer with `inject(MatDialog)` — don't add a method.
 
 A dialog on desktop that is a bottom sheet on a phone needs no service either: `ResponsiveSheet` (`@ui/dialogs/responsive-sheet`) opens one body in both frames.
 
@@ -133,6 +128,6 @@ See `feature-architecture.md` for full service scoping rules.
 
 ## Reference
 
-- Existing services: `feature/budget/budget-details/budget-details-dialog.service.ts`, `feature/budget-templates/budget-templates-dialog.service.ts`
+- Existing service: `feature/budget/budget-details/budget-details-dialog.service.ts`
 - Form rule: `.claude/rules/03-frameworks-and-libraries/frontend-form-schemas.md`
 - Service registration: `.claude/rules/00-architecture/feature-architecture.md`

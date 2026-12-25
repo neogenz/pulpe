@@ -917,8 +917,6 @@
     "affectedBudgets": "Budgets involved:",
     "deleteHint": "To delete this template, first delete or edit the budgets using it.",
     "understood": "Got it",
-    "verifying": "Checking",
-    "verifyingText": "Checking...",
     "deleteTitle": "Delete the template",
     "deleteConfirm": "Delete the template “{{ name }}”?",
     "propagationTitle": "How should these changes apply?",

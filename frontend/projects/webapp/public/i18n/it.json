@@ -917,8 +917,6 @@
     "affectedBudgets": "Budget interessati:",
     "deleteHint": "Per eliminare questo modello devi prima eliminare o modificare i budget che lo usano.",
     "understood": "Capito",
-    "verifying": "Verifica in corso",
-    "verifyingText": "Verifica in corso...",
     "deleteTitle": "Elimina il modello",
     "deleteConfirm": "Eliminare il modello «{{ name }}»?",
     "propagationTitle": "Come applicare queste modifiche?",

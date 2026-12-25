@@ -1,4 +1,4 @@
-import { Service, computed, inject, signal } from '@angular/core';
+import { Service, computed, inject } from '@angular/core';
 import {
   type BudgetTemplateCreate,
   type BudgetTemplateCreateResponse,
@@ -19,12 +19,6 @@ export class BudgetTemplatesStore {
   readonly MAX_TEMPLATES = 5;
 
   readonly budgetTemplates = injectTemplateListResource();
-  readonly #selectedTemplateId = signal<string | null>(null);
-  readonly selectedTemplate = computed(() => {
-    const id = this.#selectedTemplateId();
-    if (!id) return null;
-    return this.budgetTemplates.value()?.find((t) => t.id === id) ?? null;
-  });
 
   readonly #templates = computed(() => this.budgetTemplates.value() ?? []);
 
@@ -33,19 +27,12 @@ export class BudgetTemplatesStore {
   readonly isTemplateLimitReached = computed(
     () => this.templateCount() >= this.MAX_TEMPLATES,
   );
-  readonly remainingTemplates = computed(
-    () => this.MAX_TEMPLATES - this.templateCount(),
-  );
   readonly defaultBudgetTemplate = computed(
     () => this.#templates().find((t) => t.isDefault) ?? null,
   );
 
   refreshData(): void {
     this.budgetTemplates.reload();
-  }
-
-  selectTemplate(id: string): void {
-    this.#selectedTemplateId.set(id);
   }
 
   async deleteTemplate(id: string): Promise<void> {

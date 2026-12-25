@@ -917,8 +917,6 @@
     "affectedBudgets": "Betroffene Budgets:",
     "deleteHint": "Um diese Vorlage zu löschen, musst du zuerst die Budgets löschen oder ändern, die sie verwenden.",
     "understood": "Verstanden",
-    "verifying": "Prüfung läuft",
-    "verifyingText": "Prüfung läuft...",
     "deleteTitle": "Vorlage löschen",
     "deleteConfirm": "Die Vorlage „{{ name }}“ löschen?",
     "propagationTitle": "Wie sollen diese Änderungen wirken?",

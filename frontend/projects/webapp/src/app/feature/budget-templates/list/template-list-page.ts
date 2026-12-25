@@ -5,8 +5,10 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { BudgetTemplatesStore } from '../services/budget-templates-store';
-import { TemplateList } from '../components/template-list';
+import { TemplateCard } from '../components/template-card';
+import { ListSettleDirective } from '@ui/list-settle';
 import { BaseLoading } from '@ui/loading';
+import { StateCard } from '@ui/state-card/state-card';
 import { TemplatesError } from '../components/templates-error';
 import { trackLoading } from '@core/loading/loading-indicator';
 
@@ -19,7 +21,9 @@ import { trackLoading } from '@core/loading/loading-indicator';
     MatIconModule,
     MatTooltipModule,
     TranslocoPipe,
-    TemplateList,
+    TemplateCard,
+    ListSettleDirective,
+    StateCard,
     BaseLoading,
     TemplatesError,
   ],
@@ -75,7 +79,7 @@ import { trackLoading } from '@core/loading/loading-indicator';
             data-tour="create-template"
           >
             <mat-icon class="md:inline hidden">add_circle</mat-icon>
-            <span class="md:hidden">{{ 'template.add' | transloco }}</span>
+            <span class="md:hidden">{{ 'common.add' | transloco }}</span>
             <span class="hidden md:inline">{{
               'template.addTemplate' | transloco
             }}</span>
@@ -96,11 +100,37 @@ import { trackLoading } from '@core/loading/loading-indicator';
           data-testid="templates-error"
         />
       } @else {
-        <pulpe-template-list
-          [templates]="store.budgetTemplates.value() ?? []"
+        <div
+          pulpeListSettle
           data-testid="templates-list"
           data-tour="templates-list"
-        />
+        >
+          @if (store.templateCount() === 0) {
+            <pulpe-state-card
+              testId="empty-state"
+              variant="empty"
+              [title]="'template.emptyTitle' | transloco"
+              [message]="'template.emptyMessage' | transloco"
+            />
+          } @else {
+            <div
+              class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"
+              data-testid="templates-grid"
+            >
+              @for (
+                template of store.budgetTemplates.value();
+                track template.id
+              ) {
+                <pulpe-template-card
+                  [template]="template"
+                  animate.enter="pulpe-item-enter"
+                  animate.leave="pulpe-item-leave"
+                  data-testid="template-card"
+                />
+              }
+            </div>
+          }
+        </div>
       }
     </div>
   `,
