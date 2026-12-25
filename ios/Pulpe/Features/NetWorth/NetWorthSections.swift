@@ -155,7 +155,7 @@ extension Asset {
         let line: String
         if let moved = movedSinceEntry {
             let amount = signed(moved, showsPlus: true)
-            let date = entryDate(now: now, calendar: calendar, language: language)
+            let date = AssetHistoryLine.dayLabel(latestRecordedAt, now: now, calendar: calendar, language: language)
             line = categoryName.map {
                 AppLocale.string("\($0) · \(amount) depuis ta saisie du \(date)", locale: locale)
             } ?? AppLocale.string("\(amount) depuis ta saisie du \(date)", locale: locale)
@@ -176,19 +176,10 @@ extension Asset {
         language: SupportedLocale = AppLocale.current
     ) -> String {
         let amount = signed(recordedValue, showsPlus: false)
-        let date = entryDate(now: now, calendar: calendar, language: language)
+        let date = AssetHistoryLine.dayLabel(latestRecordedAt, now: now, calendar: calendar, language: language)
         return AppLocale.string(
             "Ta dernière saisie : \(amount), le \(date)",
             locale: AppLocale.uiLocale(for: language)
-        )
-    }
-
-    /// « 3 novembre » this year, « 3 novembre 2025 » before, as on the web.
-    private func entryDate(now: Date, calendar: Calendar, language: SupportedLocale) -> String {
-        Formatters.dayMonthLabel(
-            for: latestRecordedAt,
-            in: language,
-            withYear: !calendar.isDate(latestRecordedAt, equalTo: now, toGranularity: .year)
         )
     }
 

@@ -96,7 +96,7 @@ enum SavingsPlanCalculator {
         var attainedPeriod: BudgetPeriod?
 
         for month in timeline {
-            let key = periodKey(month: month.month, year: month.year)
+            let key = BudgetPeriodCalculator.periodIndex(month.period)
             let isContributive = isContributivePlanMonth(month)
             let movement = resolveMonthMovement(
                 month: month,
@@ -179,7 +179,7 @@ enum SavingsPlanCalculator {
         let adjustmentsByKey = latestAdjustmentsByPeriod(adjustments)
         let contributiveKeys = Set(timeline
             .filter(isContributivePlanMonth)
-            .map { periodKey(month: $0.month, year: $0.year) })
+            .map { BudgetPeriodCalculator.periodIndex($0.period) })
         guard adjustmentsByKey.keys.allSatisfy(contributiveKeys.contains) else {
             throw SimulationError.adjustmentTargetsLockedOrGapMonth
         }
@@ -190,7 +190,7 @@ enum SavingsPlanCalculator {
         _ adjustments: [Adjustment]
     ) -> [Int: Adjustment] {
         Dictionary(
-            adjustments.map { (periodKey(month: $0.month, year: $0.year), $0) },
+            adjustments.map { (BudgetPeriodCalculator.periodIndex(BudgetPeriod(month: $0.month, year: $0.year)), $0) },
             uniquingKeysWith: { _, latest in latest }
         )
     }
@@ -229,7 +229,7 @@ extension SavingsPlanCalculator {
         let pinnedByKey = latestAdjustmentsByPeriod(pinnedAdjustments)
 
         let openMonths = timeline.filter { isContributivePlanMonth($0) }
-        let openUnpinned = openMonths.filter { pinnedByKey[periodKey(month: $0.month, year: $0.year)] == nil }
+        let openUnpinned = openMonths.filter { pinnedByKey[BudgetPeriodCalculator.periodIndex($0.period)] == nil }
 
         // A frozen month is not a hole: its amount is settled, not impossible.
         // Counting it here would cut redistribution across the WHOLE plan as soon
@@ -285,7 +285,7 @@ extension SavingsPlanCalculator {
         willRedistribute: Bool
     ) -> Decimal {
         timeline.reduce(Decimal(0)) { partial, month in
-            let pinned = pinnedByKey[periodKey(month: month.month, year: month.year)]
+            let pinned = pinnedByKey[BudgetPeriodCalculator.periodIndex(month.period)]
             let replacesExisting = managedPlanWithdrawalAmount(month) > 0
                 && (pinned != nil || (willRedistribute && isContributivePlanMonth(month)))
             let remaining = month.remainingPlannedWithdrawalAmount - (
@@ -307,7 +307,7 @@ extension SavingsPlanCalculator {
         pinnedByKey: [Int: Adjustment]
     ) -> Decimal {
         openMonths.reduce(Decimal(0)) { partial, month in
-            guard let pin = pinnedByKey[periodKey(month: month.month, year: month.year)] else {
+            guard let pin = pinnedByKey[BudgetPeriodCalculator.periodIndex(month.period)] else {
                 return partial
             }
             let preservedContribution = pin.amount < 0
@@ -396,11 +396,10 @@ extension SavingsPlanCalculator {
             BudgetPeriodCalculator.periodForDate($0, payDayOfMonth: payDayOfMonth)
         }
         let target = BudgetPeriodCalculator.periodForDate(targetDate, payDayOfMonth: payDayOfMonth)
-        let currentIndex = periodKey(month: current.month, year: current.year)
-        let startIndex = start.map { periodKey(month: $0.month, year: $0.year) } ?? currentIndex
+        let currentIndex = BudgetPeriodCalculator.periodIndex(current)
+        let startIndex = start.map(BudgetPeriodCalculator.periodIndex) ?? currentIndex
         let effectiveStartIndex = max(currentIndex, startIndex)
-        let monthsRemaining = periodKey(month: target.month, year: target.year)
-            - effectiveStartIndex + 1
+        let monthsRemaining = BudgetPeriodCalculator.periodIndex(target) - effectiveStartIndex + 1
         guard monthsRemaining > 0, targetAmount > 0 else { return nil }
         let remaining = targetAmount.rounded(2) - initialAmount.rounded(2)
         guard remaining > 0 else { return nil }
@@ -409,12 +408,6 @@ extension SavingsPlanCalculator {
         var roundedCents = Decimal()
         NSDecimalRound(&roundedCents, &rawCents, 0, .up)
         return roundedCents / Decimal(centsPerUnit)
-    }
-
-    // MARK: - Helpers
-
-    private static func periodKey(month: Int, year: Int) -> Int {
-        year * 12 + month
     }
 }
 

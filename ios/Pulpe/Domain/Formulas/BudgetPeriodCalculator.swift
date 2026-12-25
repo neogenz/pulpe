@@ -148,13 +148,7 @@ enum BudgetPeriodCalculator {
     }
 
     static func comparePeriods(_ lhs: BudgetPeriod, _ rhs: BudgetPeriod) -> Int {
-        if lhs.year != rhs.year {
-            return lhs.year < rhs.year ? -1 : 1
-        }
-        if lhs.month != rhs.month {
-            return lhs.month < rhs.month ? -1 : 1
-        }
-        return 0
+        (periodIndex(lhs) - periodIndex(rhs)).signum()
     }
 
     // MARK: - Private Helpers
