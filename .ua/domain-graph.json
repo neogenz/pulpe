@@ -533,7 +533,7 @@
       "summary": "Decrypt and map matching records with currency and tag metadata.",
       "tags": ["search", "mapping"],
       "complexity": "moderate",
-      "filePath": "backend-nest/src/common/utils/transaction-api.mapper.ts"
+      "filePath": "backend-nest/src/modules/transaction/infrastructure/persistence/supabase-transaction.repository.ts"
     },
 
     {
@@ -684,7 +684,7 @@
       "summary": "Reject withdrawal or spread combinations that would violate group invariants.",
       "tags": ["savings", "validation"],
       "complexity": "moderate",
-      "filePath": "backend-nest/src/modules/budget-line/domain/savings-withdrawal-conflict.error.ts"
+      "filePath": "backend-nest/src/modules/budget-line/application/create-savings-withdrawal.use-case.ts"
     },
     {
       "id": "step:withdraw-or-stop-savings:apply-savings-change",
