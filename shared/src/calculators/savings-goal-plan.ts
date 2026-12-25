@@ -21,13 +21,10 @@ import {
   periodIndex,
   type BudgetPeriod,
 } from './budget-period.js';
-import type {
-  SavingsGoalProgressInput,
-  LinkedPlannedWithdrawal,
-  LinkedSavingTransaction,
-  LinkedSavingWithdrawal,
+import {
+  remainingPlannedWithdrawal,
+  type SavingsGoalProgressInput,
 } from './savings-goal-progress.js';
-import { remainingPlannedWithdrawal } from './savings-goal-progress.js';
 import { savingsGoalPeriods } from './savings-goal-periods.js';
 import { splitTotalPreserving } from './spread-split.js';
 import {
