@@ -18,14 +18,6 @@ struct Budget: Codable, Identifiable, Hashable, Sendable {
     // MARK: - Computed Properties
 
     var monthYear: String {
-        formatted(with: Formatters.monthYear)
-    }
-
-    var shortMonthYear: String {
-        formatted(with: Formatters.shortMonthYear)
-    }
-
-    private func formatted(with formatter: DateFormatter) -> String {
         var components = DateComponents()
         components.month = month
         components.year = year
@@ -34,7 +26,7 @@ struct Budget: Codable, Identifiable, Hashable, Sendable {
         guard let date = Calendar.current.date(from: components) else {
             return "\(month)/\(year)"
         }
-        return formatter.string(from: date).capitalized
+        return Formatters.monthYear.string(from: date).capitalized
     }
 
     /// Payday-aware check: uses BudgetPeriodCalculator when payDay > 1

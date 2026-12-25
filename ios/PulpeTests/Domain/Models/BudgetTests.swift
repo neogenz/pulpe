@@ -17,18 +17,6 @@ struct BudgetTests {
         #expect(result.contains("2025"))
     }
 
-    @Test func shortMonthYearFormatsCorrectly() {
-        // Arrange
-        let budget = TestDataFactory.createBudget(month: 12, year: 2024)
-
-        // Act
-        let result = budget.shortMonthYear
-
-        // Assert
-        #expect(result.contains("Déc") || result.contains("déc"))
-        #expect(result.contains("2024"))
-    }
-
     @Test func monthYearWithEdgeCaseMonthAutoCorrects() {
         // Arrange
         // Note: Calendar auto-corrects invalid months (month 0 becomes previous year's December)

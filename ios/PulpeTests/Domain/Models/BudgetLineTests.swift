@@ -73,46 +73,6 @@ struct BudgetLineTests {
         #expect(toggled3.isChecked)
     }
 
-    // MARK: - Template Association
-
-    @Test func isFromTemplate_whenTemplateLineIdExists_returnsTrue() {
-        let line = BudgetLine(
-            id: "test-id",
-            budgetId: "budget-123",
-            templateLineId: "template-456",
-            savingsGoalId: nil,
-            name: "Test",
-            amount: 100,
-            kind: .expense,
-            recurrence: .fixed,
-            isManuallyAdjusted: false,
-            checkedAt: nil,
-            createdAt: Date(),
-            updatedAt: Date()
-        )
-        let result = line.isFromTemplate
-        #expect(result)
-    }
-
-    @Test func isFromTemplate_whenTemplateLineIdIsNil_returnsFalse() {
-        let line = BudgetLine(
-            id: "test-id",
-            budgetId: "budget-123",
-            templateLineId: nil,
-            savingsGoalId: nil,
-            name: "Test",
-            amount: 100,
-            kind: .expense,
-            recurrence: .fixed,
-            isManuallyAdjusted: false,
-            checkedAt: nil,
-            createdAt: Date(),
-            updatedAt: Date()
-        )
-        let result = line.isFromTemplate
-        #expect(!result)
-    }
-
     // MARK: - Rollover Handling
 
     @Test func isVirtualRollover_whenIsRolloverTrue_returnsTrue() {

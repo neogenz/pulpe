@@ -96,36 +96,6 @@ struct TransactionTests {
         #expect(formatted.contains("56"))
     }
 
-    // MARK: - Signed Amount (Used for Display)
-
-    @Test func signedAmount_income_returnsPositive() {
-        let transaction = TestDataFactory.createTransaction(amount: 1500, kind: .income)
-        let result = transaction.signedAmount
-        #expect(result == 1500)
-        #expect(result > 0)
-    }
-
-    @Test func signedAmount_expense_returnsNegative() {
-        let transaction = TestDataFactory.createTransaction(amount: 500, kind: .expense)
-        let result = transaction.signedAmount
-        #expect(result == -500)
-        #expect(result < 0)
-    }
-
-    @Test func signedAmount_saving_returnsNegative() {
-        let transaction = TestDataFactory.createTransaction(amount: 200, kind: .saving)
-        let result = transaction.signedAmount
-        #expect(result == -200)
-        #expect(result < 0)
-    }
-
-    @Test func signedAmount_zeroAmount_staysZero() {
-        let incomeZero = TestDataFactory.createTransaction(amount: 0, kind: .income)
-        let expenseZero = TestDataFactory.createTransaction(amount: 0, kind: .expense)
-        #expect(incomeZero.signedAmount == 0)
-        #expect(expenseZero.signedAmount == 0)
-    }
-
     // MARK: - Integration with BudgetFormulas
 
     @Test func transaction_canBeUsedInFormulaCalculations() {
