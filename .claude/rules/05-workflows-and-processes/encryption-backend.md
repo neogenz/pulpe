@@ -121,7 +121,7 @@ async insert(input: BudgetLineCreateInput): Promise<BudgetLine> {
 async execute(input: BudgetLineCreate, user: AuthenticatedUser): Promise<BudgetLine> {
   assertNameNotBlank(input.name);
   const entity = await this.repo.insert(input);  // plain numbers in, decrypted entity out
-  await this.budgetRecalculation.recalculate(entity.budgetId);
+  await this.budgetRecalculation.recalculate([entity.budgetId]);
   return entity;
 }
 ```

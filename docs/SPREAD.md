@@ -47,7 +47,7 @@ L'utilisateur choisit le mode via un toggle (défaut `total`), saisit le montant
 1. **Auto-création des mois manquants** _(scope caché majeur)_ : pour chaque `{year, month}` sans budget, on crée le `monthly_budget` depuis le **template par défaut** (`is_default`) de l'utilisateur. Tous les mois manquants sont créés dans **une seule transaction** (idempotente : un mois existant est réutilisé), **hors** de la transaction du fan-out. Pas de template par défaut → le mois part dans `skippedMonths` et ne reçoit aucune ligne.
 2. **Fan-out atomique** : un **seul** `INSERT … SELECT FROM jsonb_to_recordset(p_lines)` **set-based** (jamais une boucle PL/pgSQL) dans la RPC `SECURITY INVOKER` `create_budget_lines_spread` → **tout-ou-rien**, sous les droits de l'appelant et l'isolation des policies RLS existantes. Chaque tranche est chiffrée via `ENCRYPTION_PORT` **dans le repository** avant l'appel ; `spread_group_id` (uuid partagé, issu de la clé d'idempotence client ou généré serveur) ne l'est jamais. Si une Épargne liée dépasse l'échéance payDay-aware de son objectif, le trigger annule tout le groupe et retourne `ERR_SAVINGS_GOAL_LINE_OUTSIDE_HORIZON` (422).
 3. **FX figé** : un **seul** `exchangeRate` saisi à la création est partagé par toutes les tranches.
-4. **Effets** : `recalculate(budgetId)` **par budget touché** (une écriture lissée touche N mois).
+4. **Effets** : **un seul** `recalculate(budgetIds)` pour tous les budgets touchés (une écriture lissée touche N mois).
 
 ### Frontière d'atomicité (assumée)
 

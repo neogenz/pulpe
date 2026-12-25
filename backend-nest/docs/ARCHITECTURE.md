@@ -79,7 +79,7 @@ export class CreateBudgetLineUseCase {
   async execute(dto: BudgetLineCreate, user: AuthenticatedUser): Promise<BudgetLine> {
     assertNameNotBlank(dto.name);
     const entity = await this.repo.insert(/* plain numbers, no encryption here */);
-    await this.budgetRecalculation.recalculate(entity.budgetId);
+    await this.budgetRecalculation.recalculate([entity.budgetId]);
     this.logger.info({ operation: 'budgetLine.create', userId: user.id }, 'Budget line created');
     return entity;
   }
