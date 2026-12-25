@@ -48,6 +48,7 @@ import {
   injectLiveConversionPreview,
 } from '@core/currency';
 import { dateFnsLocaleFor } from '@core/locale';
+import { Toasts } from '@core/toasts/toasts';
 import { UserSettingsStore } from '@core/user-settings';
 import { AccountPickerField } from '@pattern/account-picker/account-picker-field';
 import {
@@ -59,12 +60,10 @@ import { CurrencyInput } from '@ui/currency-input';
 import { DialogScrollEdges } from '@ui/dialogs/dialog-scroll-edges';
 import { TransactionLabelPipe } from '@ui/transaction-display';
 import { transferLabelKey } from './transfer-label';
-import type { TransferWrite } from '../services/net-worth-store';
+import { NetWorthStore } from '../services/net-worth-store';
 
 export type TransferFormDialogData = {
   isFullScreen?: boolean;
-  /** Writes the transfer; the sheet stays open, with what was typed, until it answers `true`. */
-  save: (write: TransferWrite) => Promise<boolean>;
 } & (
   | { fromId: string; transfer?: undefined }
   | { transfer: AssetHistoryTransfer; fromId?: undefined }
@@ -93,7 +92,7 @@ export type TransferFormDialogData = {
     MovementEffectBlock,
     DialogScrollEdges,
   ],
-  host: { 'data-testid': 'transfer-form-dialog' },
+  host: { class: 'dialog-fills-phone', 'data-testid': 'transfer-form-dialog' },
   template: `
     <header class="flex items-start justify-between gap-2">
       <div class="flex flex-col">
@@ -405,21 +404,12 @@ export type TransferFormDialogData = {
       }
     </mat-dialog-actions>
   `,
-  styles: `
-    :host-context(.full-screen-dialog) {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-      mat-dialog-content {
-        flex: 1;
-        max-height: none;
-      }
-    }
-  `,
 })
 export class TransferFormDialog {
   readonly #dialogRef = inject(MatDialogRef<TransferFormDialog>);
   readonly #data = inject<TransferFormDialogData>(MAT_DIALOG_DATA);
+  readonly #store = inject(NetWorthStore);
+  readonly #toasts = inject(Toasts);
   readonly #netWorth = injectNetWorthResource();
   readonly #settings = inject(UserSettingsStore);
   readonly #submitter = inject(AmountFormSubmitter);
@@ -870,7 +860,7 @@ export class TransferFormDialog {
         amount,
         ...(sentAt && { transferredAt: sentAt }),
       };
-      await this.#save(() => this.#data.save({ kind: 'create', transfer }));
+      await this.#write(() => this.#store.addTransfer(transfer));
       return;
     }
     const updates: AssetTransferUpdate = {
@@ -883,9 +873,7 @@ export class TransferFormDialog {
     };
     if (Object.keys(updates).length === 0) this.#dialogRef.close();
     else {
-      await this.#save(() =>
-        this.#data.save({ kind: 'update', id: stored.id, updates }),
-      );
+      await this.#write(() => this.#store.updateTransfer(stored.id, updates));
     }
   }
 
@@ -917,14 +905,20 @@ export class TransferFormDialog {
       this.fxSubmitError.set(transaction === null);
       return (
         transaction !== null &&
-        this.#data.save({ kind: 'createCrossSide', transaction })
+        this.#toasts.attempt(() =>
+          this.#store.addCrossSideTransfer(transaction),
+        )
       );
     });
   }
 
   protected async confirmDelete(): Promise<void> {
     const id = this.#stored?.id;
-    if (id) await this.#save(() => this.#data.save({ kind: 'delete', id }));
+    if (id) await this.#write(() => this.#store.removeTransfer(id));
+  }
+
+  #write(write: () => Promise<void>): Promise<void> {
+    return this.#save(() => this.#toasts.attempt(write));
   }
 
   async #save(write: () => Promise<boolean>): Promise<void> {

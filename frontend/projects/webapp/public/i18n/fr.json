@@ -4,6 +4,7 @@
     "cancel": "Annuler",
     "close": "Fermer",
     "back": "Retour",
+    "next": "Suivant",
     "replayAnimation": "Rejouer l'animation",
     "stepOf": "Étape {{ step }} sur {{ total }}",
     "delete": "Supprimer",
@@ -1119,7 +1120,6 @@
       "guide": {
         "help": "Revoir le guide",
         "skip": "Passer",
-        "next": "Suivant",
         "start": "Comparer maintenant",
         "scenes": {
           "same": {
@@ -1629,7 +1629,6 @@
       "later": "Plus tard",
       "example": "Exemple",
       "actions": {
-        "next": "Suivant",
         "done": "Compris",
         "add": "Ajouter mon premier compte"
       },
@@ -1753,7 +1752,6 @@
       "fxUnavailable": "Taux de change indisponible pour convertir {{from}} en {{to}} — réessaie plus tard."
     },
     "separatedGuide": {
-      "next": "Suivant",
       "skip": "Passer",
       "done": "Compris",
       "help": "Comment ça marche ?",

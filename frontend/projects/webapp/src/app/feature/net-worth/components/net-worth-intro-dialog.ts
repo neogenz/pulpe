@@ -11,7 +11,6 @@ import {
   INTRO_SAMPLE,
   INTRO_STEPS,
   introTotals,
-  primaryAction,
   type IntroSource,
 } from './net-worth-intro.model';
 import { NetWorthUpdateScene } from './net-worth-update-scene';
@@ -42,9 +41,14 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
     <pulpe-step-guide
       [(step)]="step"
       [count]="steps.length"
-      [primaryLabel]="'netWorth.intro.actions.' + action() | transloco"
+      [doneLabel]="
+        (data.isEmpty
+          ? 'netWorth.intro.actions.add'
+          : 'netWorth.intro.actions.done'
+        ) | transloco
+      "
       [skipLabel]="
-        action() === 'next' ? ('netWorth.intro.later' | transloco) : null
+        step() < steps.length - 1 ? ('netWorth.intro.later' | transloco) : null
       "
       [description]="
         'netWorth.intro.steps.' + stepName() + '.scene'
@@ -52,7 +56,7 @@ export type NetWorthIntroResult = 'add' | 'close' | undefined;
       "
       testIdPrefix="net-worth-intro"
       [focusPrimary]="true"
-      (completed)="onCompleted()"
+      (completed)="close(data.isEmpty ? 'add' : 'close')"
       (skipped)="close(undefined)"
     >
       <ng-template #scene let-index>
@@ -309,7 +313,7 @@ export class NetWorthIntroDialog {
     inject<MatDialogRef<NetWorthIntroDialog, NetWorthIntroResult>>(
       MatDialogRef,
     );
-  readonly #data = inject<NetWorthIntroDialogData>(MAT_DIALOG_DATA);
+  protected readonly data = inject<NetWorthIntroDialogData>(MAT_DIALOG_DATA);
   readonly #postHog = inject(PostHogService);
   readonly #settings = inject(UserSettingsStore);
 
@@ -349,12 +353,9 @@ export class NetWorthIntroDialog {
 
   protected readonly step = signal(0);
   protected readonly stepName = computed(() => INTRO_STEPS[this.step()]);
-  protected readonly action = computed(() =>
-    primaryAction(this.step(), this.#data.isEmpty),
-  );
 
   constructor() {
-    const source = this.#data.source;
+    const source = this.data.source;
     this.#postHog.captureEvent(ANALYTICS_EVENTS.NET_WORTH_INTRO_VIEWED, {
       source,
     });
@@ -372,10 +373,6 @@ export class NetWorthIntroDialog {
         });
       }
     });
-  }
-
-  protected onCompleted(): void {
-    this.close(this.action() === 'add' ? 'add' : 'close');
   }
 
   protected close(result: NetWorthIntroResult): void {

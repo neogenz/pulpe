@@ -16,20 +16,19 @@ import { MatIconModule } from '@angular/material/icon';
 import { Toasts } from '@core/toasts/toasts';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { firstValueFrom, map } from 'rxjs';
+import { map } from 'rxjs';
 import type { Asset, AssetCategory } from 'pulpe-shared';
 import { Amount } from '@ui/amount/amount';
+import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { trackLoading } from '@core/loading/loading-indicator';
 import { STORAGE_KEYS, StorageService } from '@core/storage';
 import { UserSettingsStore } from '@core/user-settings';
+import { NameDialog, type NameDialogData } from '@ui/dialogs/name-dialog';
 import { BaseLoading } from '@ui/loading';
 import { StateCard } from '@ui/state-card/state-card';
 import { type AssetRowEvent } from './components/net-worth-asset-row';
 import { debtGroups, ownGroups } from './components/net-worth-groups';
-import {
-  RenameTypeDialog,
-  type RenameTypeDialogData,
-} from './components/rename-type-dialog';
+import { MAX_TYPE_NAME_LENGTH } from './components/asset-form-dialog.schema';
 import { NetWorthFxNotes } from './components/net-worth-fx-notes';
 import { type IntroSource } from './components/net-worth-intro.model';
 import { NetWorthSankey } from './components/net-worth-sankey';
@@ -138,7 +137,8 @@ const ARCHIVE_UNDO_MS = 6000;
               (action)="onAdd()"
               testId="net-worth-empty"
             />
-          } @else if (store.totals(); as totals) {
+          } @else if (store.netWorth.value(); as netWorth) {
+            @let totals = netWorth.totals;
             <section
               class="flex flex-col items-center gap-5"
               [attr.aria-label]="'netWorth.heroTitle' | transloco"
@@ -209,6 +209,7 @@ const ARCHIVE_UNDO_MS = 6000;
               <pulpe-net-worth-fx-notes
                 [assets]="store.activeAssets()"
                 [baseCurrency]="totals.baseCurrency"
+                [rates]="netWorth.rates"
               />
 
               @if (totals.incomplete) {
@@ -230,9 +231,7 @@ const ARCHIVE_UNDO_MS = 6000;
               }
             </section>
 
-            @if (store.netWorth.value(); as netWorth) {
-              <pulpe-net-worth-sankey [netWorth]="netWorth" />
-            }
+            <pulpe-net-worth-sankey [netWorth]="netWorth" />
 
             @if (ownGroups().length > 0) {
               <section
@@ -256,10 +255,6 @@ const ARCHIVE_UNDO_MS = 6000;
                         : null
                     "
                     [assets]="group.assets"
-                    [baseCurrency]="totals.baseCurrency"
-                    [busy]="store.isSaving()"
-                    [defaultAccountId]="defaultAccountId()"
-                    [accounts]="store.assets()"
                     [renamable]="true"
                     [collapsed]="collapsedTypeIds().has(group.category.id)"
                     (toggleCollapsed)="toggleType(group.category.id)"
@@ -288,10 +283,6 @@ const ARCHIVE_UNDO_MS = 6000;
                       [title]="category.name"
                       [total]="group.total"
                       [assets]="group.assets"
-                      [baseCurrency]="totals.baseCurrency"
-                      [busy]="store.isSaving()"
-                      [defaultAccountId]="defaultAccountId()"
-                      [accounts]="store.assets()"
                       [isDebts]="true"
                       [renamable]="true"
                       [collapsed]="collapsedTypeIds().has(category.id)"
@@ -304,13 +295,8 @@ const ARCHIVE_UNDO_MS = 6000;
                       [title]="'netWorth.sankey.overdrafts' | transloco"
                       [total]="group.total"
                       [assets]="group.assets"
-                      [baseCurrency]="totals.baseCurrency"
-                      [busy]="store.isSaving()"
-                      [defaultAccountId]="defaultAccountId()"
-                      [accounts]="store.assets()"
                       [isDebts]="true"
                       [showCategory]="true"
-                      [categoryNames]="categoryNames()"
                       [collapsed]="collapsedTypeIds().has(OVERDRAFTS_KEY)"
                       (toggleCollapsed)="toggleType(OVERDRAFTS_KEY)"
                       (action)="onAction($event)"
@@ -343,12 +329,7 @@ const ARCHIVE_UNDO_MS = 6000;
                   <pulpe-net-worth-section
                     [title]="'netWorth.archivedTitle' | transloco"
                     [assets]="store.archivedAssets()"
-                    [baseCurrency]="totals.baseCurrency"
-                    [busy]="store.isSaving()"
-                    [defaultAccountId]="defaultAccountId()"
-                    [accounts]="store.assets()"
                     [showCategory]="true"
-                    [categoryNames]="categoryNames()"
                     (action)="onAction($event)"
                   />
                 }
@@ -403,13 +384,13 @@ export default class NetWorthPage {
     { initialValue: false },
   );
   readonly #dialogs = inject(NetWorthDialogService);
+  readonly #errorLocalizer = inject(ApiErrorLocalizer);
   readonly #matDialog = inject(MatDialog);
   readonly #router = inject(Router);
   readonly #route = inject(ActivatedRoute);
   readonly #settings = inject(UserSettingsStore);
   readonly #toasts = inject(Toasts);
   readonly #transloco = inject(TranslocoService);
-  protected readonly defaultAccountId = this.#settings.defaultAccountId;
   readonly #listFormat = new Intl.ListFormat(inject(LOCALE_ID), {
     style: 'long',
     type: 'conjunction',
@@ -474,13 +455,6 @@ export default class NetWorthPage {
     }
   }
 
-  protected readonly categoryNames = computed(
-    () =>
-      new Map(
-        this.store.categories().map((category) => [category.id, category.name]),
-      ),
-  );
-
   protected readonly ownGroups = computed(() =>
     ownGroups(this.store.categories(), this.store.activeAssets()),
   );
@@ -500,26 +474,30 @@ export default class NetWorthPage {
     ),
   );
 
-  protected async onRenameType(category: AssetCategory): Promise<void> {
-    const dialogRef = this.#matDialog.open(RenameTypeDialog, {
-      data: { name: category.name } satisfies RenameTypeDialogData,
+  protected onRenameType(category: AssetCategory): void {
+    this.#matDialog.open(NameDialog, {
+      data: {
+        titleKey: 'netWorth.type.rename',
+        labelKey: 'netWorth.type.nameLabel',
+        maxLength: MAX_TYPE_NAME_LENGTH,
+        testId: 'rename-type',
+        name: category.name,
+        save: async (name) => {
+          try {
+            await this.store.renameCategory(category.id, name);
+            return null;
+          } catch (error) {
+            return this.#errorLocalizer.localizeApiError(error);
+          }
+        },
+      } satisfies NameDialogData,
       width: '400px',
       maxWidth: '90vw',
     });
-    const name = await firstValueFrom(dialogRef.afterClosed());
-    if (name) {
-      await this.#toasts.attempt(() =>
-        this.store.renameCategory(category.id, name),
-      );
-    }
   }
 
-  protected async onAdd(): Promise<void> {
-    await this.#dialogs.openCreate(
-      this.store.categories(),
-      this.store.assets(),
-      (request) => this.#toasts.attempt(() => this.store.addAsset(request)),
-    );
+  protected onAdd(): Promise<void> {
+    return this.#dialogs.openCreate();
   }
 
   protected async onAction({ asset, action }: AssetRowEvent): Promise<void> {
@@ -527,29 +505,12 @@ export default class NetWorthPage {
       case 'open':
         await this.#router.navigate([asset.id], { relativeTo: this.#route });
         return;
-      case 'edit': {
-        await this.#dialogs.openEdit(
-          asset,
-          this.store.categories(),
-          this.store.assets(),
-          async (request) => {
-            const isSaved = await this.#toasts.attempt(() =>
-              this.store.saveAsset(asset.id, request),
-            );
-            // The server clears the default account when it is set apart (CA6).
-            if (isSaved && request.updates?.separatedFromBudget)
-              this.#settings.reload();
-            return isSaved;
-          },
-        );
+      case 'edit':
+        await this.#dialogs.openEdit(asset);
         return;
-      }
-      case 'transfer': {
-        await this.#dialogs.openTransfer({ fromId: asset.id }, (write) =>
-          this.#toasts.attempt(() => this.store.saveTransfer(write)),
-        );
+      case 'transfer':
+        await this.#dialogs.openTransfer({ fromId: asset.id });
         return;
-      }
       case 'archive':
         await this.#archive(asset);
         return;
@@ -557,8 +518,6 @@ export default class NetWorthPage {
         await this.#toasts.attempt(() =>
           this.store.setArchived(asset.id, false),
         );
-        // The server clears the default account when it goes away (CA35).
-        this.#settings.reload();
         return;
       case 'delete': {
         // A cast: TS does not see the assignment made inside the callback.
@@ -572,7 +531,6 @@ export default class NetWorthPage {
             ? this.store.setArchived(asset.id, true)
             : this.store.deleteAsset(asset.id),
         );
-        this.#settings.reload();
         return;
       }
       case 'setDefault':
@@ -595,11 +553,10 @@ export default class NetWorthPage {
 
   /** Archiving removes the default role server-side: « Annuler » puts the account back and gives it back. */
   async #archive(asset: Asset): Promise<void> {
-    const wasDefault = this.defaultAccountId() === asset.id;
+    const wasDefault = this.#settings.defaultAccountId() === asset.id;
     const isArchived = await this.#toasts.attempt(() =>
       this.store.setArchived(asset.id, true),
     );
-    this.#settings.reload();
     if (!isArchived) return;
     this.#toasts
       .show(

@@ -13,16 +13,13 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { differenceInCalendarDays } from 'date-fns';
-import {
-  isAccountOffered,
-  offersTransfer,
-  type Asset,
-  type SupportedCurrency,
-} from 'pulpe-shared';
+import { isAccountOffered, offersTransfer, type Asset } from 'pulpe-shared';
 import { AppCurrencyPipe } from '@core/currency';
 import { injectAssetHistoryPrefetch } from '@core/asset/asset-history';
+import { UserSettingsStore } from '@core/user-settings';
 import { Amount } from '@ui/amount/amount';
 import { formatEntryDate } from '@core/date/entry-date';
+import { NetWorthStore } from '../services/net-worth-store';
 
 export type AssetRowAction =
   | 'open'
@@ -76,7 +73,7 @@ const DAYS_PER_YEAR = 365;
             type="button"
             #open
             class="open min-w-[8ch]"
-            [disabled]="busy()"
+            [disabled]="store.isSaving()"
             (click)="emit('open')"
             (pointerenter)="prefetchDetail()"
             (focus)="prefetchDetail()"
@@ -98,7 +95,7 @@ const DAYS_PER_YEAR = 365;
           <button
             type="button"
             class="chip chip-default chip-action"
-            [disabled]="busy()"
+            [disabled]="store.isSaving()"
             [attr.aria-label]="
               'netWorth.account.defaultBadgeAction' | transloco
             "
@@ -131,7 +128,7 @@ const DAYS_PER_YEAR = 365;
             [currency]="asset().currency"
           />
         </span>
-        @if (asset().currency !== baseCurrency()) {
+        @if (convertedCurrency(); as currency) {
           <span
             class="ph-no-capture block text-body-small text-on-surface-variant tabular-nums"
             data-testid="asset-row-converted"
@@ -140,7 +137,7 @@ const DAYS_PER_YEAR = 365;
               ≈
               <pulpe-amount
                 [value]="asset().convertedValue"
-                [currency]="baseCurrency()"
+                [currency]="currency"
               />
             } @else if (!asset().archivedAt) {
               {{ 'netWorth.excluded' | transloco }}
@@ -183,7 +180,7 @@ const DAYS_PER_YEAR = 365;
     <button
       matIconButton
       [matMenuTriggerFor]="menu"
-      [disabled]="busy()"
+      [disabled]="store.isSaving()"
       [attr.aria-label]="
         'netWorth.menu.actions' | transloco: { name: asset().name }
       "
@@ -349,6 +346,8 @@ const DAYS_PER_YEAR = 365;
   `,
 })
 export class NetWorthAssetRow {
+  protected readonly store = inject(NetWorthStore);
+  readonly #defaultAccountId = inject(UserSettingsStore).defaultAccountId;
   readonly #locale = inject(LOCALE_ID);
   readonly #currencyPipe = inject(AppCurrencyPipe);
   readonly #prefetchHistory = injectAssetHistoryPrefetch();
@@ -357,18 +356,28 @@ export class NetWorthAssetRow {
   });
 
   readonly asset = input.required<Asset>();
-  readonly baseCurrency = input.required<SupportedCurrency>();
-  /** Set on rows of the debts section, which name the category in their meta line. */
-  readonly categoryName = input<string | null>(null);
-  /** The account new movements start on (CA47): shows the badge and flips the menu entry. */
-  readonly isDefault = input(false);
-  /** Every account of « Mon patrimoine »: « Noter un virement » needs another one in the same currency. */
-  readonly accounts = input<readonly Asset[]>([]);
-  readonly busy = input(false);
+  /** The meta line names the Type, for the lists that mix several. */
+  readonly showCategory = input(false);
   readonly action = output<AssetRowEvent>();
 
+  /** What the server converted to, `null` when it is the account's own currency. */
+  protected readonly convertedCurrency = computed(() => {
+    const base = this.store.totals()?.baseCurrency;
+    return base === this.asset().currency ? null : base;
+  });
+  protected readonly categoryName = computed(() =>
+    this.showCategory()
+      ? this.store.categories().find(({ id }) => id === this.asset().categoryId)
+          ?.name
+      : null,
+  );
+  /** The account new movements start on (CA47): shows the badge and flips the menu entry. */
+  protected readonly isDefault = computed(
+    () => this.asset().id === this.#defaultAccountId(),
+  );
+
   protected readonly offersTransfer = computed(() =>
-    offersTransfer(this.accounts(), this.asset().id),
+    offersTransfer(this.store.assets(), this.asset().id),
   );
 
   protected readonly canBeDefault = computed(() =>

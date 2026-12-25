@@ -1,9 +1,13 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import {
+  LOCALE_ID,
+  provideZonelessChangeDetection,
+  signal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { TranslocoService } from '@jsverse/transloco';
-import type { AssetBudgetImpact } from 'pulpe-shared';
+import type { AssetBudgetImpact, SupportedCurrency } from 'pulpe-shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
+import { UserSettingsStore } from '@core/user-settings';
 // eslint-disable-next-line boundaries/no-unknown -- JSON asset, not a layer import
 import fr from '../../../../../public/i18n/fr.json';
 // eslint-disable-next-line boundaries/no-unknown -- JSON asset, not a layer import
@@ -12,7 +16,7 @@ import en from '../../../../../public/i18n/en.json';
 import de from '../../../../../public/i18n/de.json';
 // eslint-disable-next-line boundaries/no-unknown -- JSON asset, not a layer import
 import itCatalog from '../../../../../public/i18n/it.json';
-import { budgetImpactMessage } from './budget-impact-message';
+import { injectBudgetImpactMessage } from './budget-impact-message';
 
 const nov = { month: 11, year: 2026 };
 const base: AssetBudgetImpact = {
@@ -23,31 +27,28 @@ const base: AssetBudgetImpact = {
   available: { before: 11000, after: 6000 },
 };
 
-describe('budgetImpactMessage', () => {
-  let transloco: TranslocoService;
+describe('injectBudgetImpactMessage', () => {
+  const currency = signal<SupportedCurrency>('CHF');
+  let message: ReturnType<typeof injectBudgetImpactMessage>;
 
   beforeEach(() => {
+    currency.set('CHF');
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
         ...provideTranslocoForTest(),
+        { provide: LOCALE_ID, useValue: 'fr-CH' },
+        { provide: UserSettingsStore, useValue: { currency } },
       ],
     });
-    transloco = TestBed.inject(TranslocoService);
+    message = TestBed.runInInjectionContext(injectBudgetImpactMessage);
   });
 
   const say = (
     impact: AssetBudgetImpact,
     leaving: boolean,
     defaultAccountName?: string,
-  ) =>
-    budgetImpactMessage(impact, {
-      leaving,
-      defaultAccountName,
-      translate: (key, params) => transloco.translate(key, params),
-      locale: 'fr-CH',
-      numberLocale: 'de-CH',
-    });
+  ) => message(impact, { leaving, defaultAccountName });
 
   it('case 1, CA1: leaving, several months, the figure moves', () => {
     expect(say(base, true)).toBe(
@@ -121,6 +122,11 @@ describe('budgetImpactMessage', () => {
         true,
       ),
     ).toContain("Ton disponible d'avril passe de 11’000 à 6’000.");
+  });
+
+  it('writes the amounts for the currency chosen at the time of the sentence', () => {
+    currency.set('EUR');
+    expect(say(base, true)).toContain('passe de 11\u202f000 à 6\u202f000.');
   });
 
   it('keeps the same keys in the four catalogs', () => {

@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  guideAction,
   SEPARATED_GUIDE_SAMPLE,
-  SEPARATED_GUIDE_SCENES,
   separatedGuideFigures,
 } from './separated-guide.model';
 
@@ -34,12 +32,5 @@ describe('separated guide model', () => {
       availableAfterShare: 90,
       accountAfterShare: 40,
     });
-  });
-
-  it('should offer « Suivant » until the last scene, then « Compris »', () => {
-    expect(SEPARATED_GUIDE_SCENES).toHaveLength(3);
-    expect(guideAction(0)).toBe('next');
-    expect(guideAction(1)).toBe('next');
-    expect(guideAction(2)).toBe('done');
   });
 });

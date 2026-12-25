@@ -3,36 +3,37 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { describe, expect, it, vi } from 'vitest';
-import type { Tag } from 'pulpe-shared';
 import { provideTranslocoForTest } from '@app/testing/transloco-testing';
-import { ApiError } from '@core/api/api-error';
-import { TagNameDialog, type TagNameDialogData } from './tag-name-dialog';
+import { NameDialog, type NameDialogData } from './name-dialog';
 
-const tag: Tag = {
-  id: 'tag-1',
-  userId: 'user-1',
-  name: 'Restos',
-  createdAt: '2026-07-01T00:00:00.000Z',
-  updatedAt: '2026-07-01T00:00:00.000Z',
-};
-
-describe('TagNameDialog', () => {
-  let fixture: ComponentFixture<TagNameDialog>;
+describe('NameDialog', () => {
+  let fixture: ComponentFixture<NameDialog>;
   let dialogRef: { close: ReturnType<typeof vi.fn>; disableClose: boolean };
 
-  async function render(data: TagNameDialogData): Promise<void> {
+  async function render(
+    data: Pick<NameDialogData, 'save'> & Partial<NameDialogData>,
+  ): Promise<void> {
     dialogRef = { close: vi.fn(), disableClose: false };
     TestBed.configureTestingModule({
-      imports: [TagNameDialog],
+      imports: [NameDialog],
       providers: [
         provideZonelessChangeDetection(),
         provideAnimationsAsync('noop'),
         ...provideTranslocoForTest(),
         { provide: MatDialogRef, useValue: dialogRef },
-        { provide: MAT_DIALOG_DATA, useValue: data },
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: {
+            titleKey: 'settings.tags.rename',
+            labelKey: 'settings.tags.nameLabel',
+            maxLength: 30,
+            testId: 'tag-name',
+            ...data,
+          } satisfies NameDialogData,
+        },
       ],
     });
-    fixture = TestBed.createComponent(TagNameDialog);
+    fixture = TestBed.createComponent(NameDialog);
     await settle();
   }
 
@@ -67,15 +68,14 @@ describe('TagNameDialog', () => {
 
     await type('  Sorties  ');
     submitButton().click();
-    await settle();
 
+    await vi.waitFor(() => expect(dialogRef.close).toHaveBeenCalledOnce());
     expect(save).toHaveBeenCalledWith('Sorties');
-    expect(dialogRef.close).toHaveBeenCalledOnce();
   });
 
   it('should start from the current name and refuse to save it unchanged', async () => {
     const save = vi.fn();
-    await render({ tag, save });
+    await render({ name: 'Restos', save });
 
     expect(input().value).toBe('Restos');
     expect(submitButton().disabled).toBe(true);
@@ -84,12 +84,8 @@ describe('TagNameDialog', () => {
   });
 
   it('should stay open and announce the reason until the name changes', async () => {
-    const save = vi
-      .fn()
-      .mockRejectedValue(
-        new ApiError('Conflict', 'ERR_TAG_ALREADY_EXISTS', 409, undefined),
-      );
-    await render({ tag, save });
+    const save = vi.fn().mockResolvedValue('Un tag porte déjà ce nom');
+    await render({ name: 'Restos', save });
 
     await type('restaurants');
     pressEnter();
@@ -103,10 +99,28 @@ describe('TagNameDialog', () => {
     expect(alertText()).toBe('');
   });
 
+  it('should drop the last reason while the same name is saved again', async () => {
+    const save = vi.fn().mockResolvedValueOnce('Hors ligne');
+    await render({ save });
+    await type('Sorties');
+    pressEnter();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(alertText()).toContain('Hors ligne');
+    });
+
+    save.mockReturnValueOnce(new Promise(vi.fn()));
+    pressEnter();
+    fixture.detectChanges();
+
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(alertText()).toBe('');
+  });
+
   it('should block closing and a second save while saving', async () => {
-    let refuse: (error: Error) => void = () => undefined;
+    let refuse!: (reason: string) => void;
     const save = vi.fn(
-      () => new Promise<void>((_, reject) => (refuse = reject)),
+      () => new Promise<string>((resolve) => (refuse = resolve)),
     );
     await render({ save });
     await type('Sorties');
@@ -121,12 +135,24 @@ describe('TagNameDialog', () => {
       true,
     );
 
-    refuse(new Error('refused'));
+    refuse('Hors ligne');
+    await vi.waitFor(() => expect(dialogRef.disableClose).toBe(false));
     await settle();
 
-    expect(dialogRef.disableClose).toBe(false);
     expect(byTestId<HTMLButtonElement>('tag-name-cancel-button').disabled).toBe(
       false,
     );
+  });
+
+  it('should never record the name, and keep only the always readable ones out of the blur', async () => {
+    await render({ save: vi.fn() });
+    expect(input().maxLength).toBe(30);
+    expect(input().classList).toContain('ph-no-capture');
+    expect(input().classList).not.toContain('amounts-visible');
+
+    TestBed.resetTestingModule();
+    await render({ save: vi.fn(), isAlwaysReadable: true });
+    expect(input().classList).toContain('ph-no-capture');
+    expect(input().classList).toContain('amounts-visible');
   });
 });

@@ -16,6 +16,8 @@ export interface ConfirmationDialogData {
   confirmText?: string;
   cancelText?: string;
   confirmColor?: 'primary' | 'accent' | 'warn';
+  /** A second way out, between the two others: the dialog closes with `'alternative'`. */
+  alternativeText?: string;
 }
 
 @Component({
@@ -26,7 +28,9 @@ export interface ConfirmationDialogData {
     <h2 mat-dialog-title class="ph-no-capture">{{ data.title }}</h2>
 
     <mat-dialog-content>
-      <p class="ph-no-capture text-body-large text-on-surface">
+      <p
+        class="ph-no-capture text-body-large text-on-surface whitespace-pre-line"
+      >
         {{ data.message }}
       </p>
     </mat-dialog-content>
@@ -39,6 +43,15 @@ export interface ConfirmationDialogData {
       >
         {{ data.cancelText || ('common.cancel' | transloco) }}
       </button>
+      @if (data.alternativeText) {
+        <button
+          matButton="outlined"
+          (click)="onAlternative()"
+          data-testid="confirmation-alternative-button"
+        >
+          {{ data.alternativeText }}
+        </button>
+      }
       <button
         matButton="filled"
         [class.warn-theme]="data.confirmColor === 'warn'"
@@ -61,6 +74,10 @@ export class ConfirmationDialog {
 
   protected onConfirm(): void {
     this.#dialogRef.close(true);
+  }
+
+  protected onAlternative(): void {
+    this.#dialogRef.close('alternative');
   }
 
   protected onCancel(): void {

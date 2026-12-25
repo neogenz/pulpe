@@ -8,21 +8,27 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { type Tag } from 'pulpe-shared';
-import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { ErrorAlert } from '@ui/error-alert';
 import { LoadingButton } from '@ui/loading-button';
+import { injectDialogSave } from './dialog-save';
 
-const TAG_NAME_MAX_LENGTH = 30;
-
-export interface TagNameDialogData {
+export interface NameDialogData {
+  titleKey: string;
+  labelKey: string;
+  maxLength: number;
+  /** Prefix of the test ids. */
+  testId: string;
   /** Absent when creating. */
-  tag?: Tag;
-  save: (name: string) => Promise<unknown>;
+  name?: string;
+  /** Keeps the name readable while the amounts are hidden. */
+  isAlwaysReadable?: boolean;
+  /** Answers the refusal to show, `null` once accepted. */
+  save: (name: string) => Promise<string | null>;
 }
 
+/** Creates or renames something that only has a name. */
 @Component({
-  selector: 'pulpe-tag-name-dialog',
+  selector: 'pulpe-name-dialog',
   imports: [
     MatDialogModule,
     MatFormFieldModule,
@@ -32,12 +38,10 @@ export interface TagNameDialogData {
     ErrorAlert,
     LoadingButton,
   ],
-  host: { 'data-testid': 'tag-name-dialog' },
+  host: { '[attr.data-testid]': "data.testId + '-dialog'" },
   template: `
     <h2 mat-dialog-title class="text-headline-small">
-      {{
-        (isRename ? 'settings.tags.rename' : 'settings.tags.create') | transloco
-      }}
+      {{ data.titleKey | transloco }}
     </h2>
     <mat-dialog-content>
       <mat-form-field
@@ -45,35 +49,36 @@ export interface TagNameDialogData {
         subscriptSizing="dynamic"
         class="w-full pt-4"
       >
-        <mat-label>{{ 'settings.tags.nameLabel' | transloco }}</mat-label>
+        <mat-label>{{ data.labelKey | transloco }}</mat-label>
         <input
           #nameInput
           matInput
           cdkFocusInitial
-          class="ph-no-capture amounts-visible"
-          [attr.maxlength]="maxLength"
+          class="ph-no-capture"
+          [class.amounts-visible]="data.isAlwaysReadable"
+          [attr.maxlength]="data.maxLength"
           [value]="name()"
           (input)="onNameChange(nameInput.value)"
           (keydown.enter)="submit()"
-          data-testid="tag-name-input"
+          [attr.data-testid]="data.testId + '-input'"
         />
       </mat-form-field>
-      <pulpe-error-alert [message]="error()" />
+      <pulpe-error-alert [message]="refusal()" />
     </mat-dialog-content>
     <mat-dialog-actions align="end" class="gap-2">
       <button
         matButton
         mat-dialog-close
-        [disabled]="isSaving()"
-        data-testid="tag-name-cancel-button"
+        [disabled]="dialogSave.isSaving()"
+        [attr.data-testid]="data.testId + '-cancel-button'"
       >
         {{ 'common.cancel' | transloco }}
       </button>
       <pulpe-loading-button
         [fullWidth]="false"
         type="button"
-        testId="tag-name-submit-button"
-        [loading]="isSaving()"
+        [testId]="data.testId + '-submit-button'"
+        [loading]="dialogSave.isSaving()"
         [disabled]="!canSubmit()"
         [loadingText]="'common.loading' | transloco"
         (click)="submit()"
@@ -83,40 +88,30 @@ export interface TagNameDialogData {
     </mat-dialog-actions>
   `,
 })
-export class TagNameDialog {
-  readonly #dialogRef = inject(MatDialogRef<TagNameDialog>);
-  readonly #data = inject<TagNameDialogData>(MAT_DIALOG_DATA);
-  readonly #errorLocalizer = inject(ApiErrorLocalizer);
-  readonly #original = this.#data.tag?.name ?? '';
+export class NameDialog {
+  readonly #dialogRef = inject(MatDialogRef<NameDialog>);
+  protected readonly data = inject<NameDialogData>(MAT_DIALOG_DATA);
+  protected readonly dialogSave = injectDialogSave();
 
-  protected readonly isRename = !!this.#data.tag;
-  protected readonly maxLength = TAG_NAME_MAX_LENGTH;
-  protected readonly name = signal(this.#original);
-  protected readonly error = signal<string | null>(null);
-  protected readonly isSaving = signal(false);
+  protected readonly name = signal(this.data.name ?? '');
+  protected readonly refusal = signal<string | null>(null);
   protected readonly canSubmit = computed(() => {
     const name = this.name().trim();
-    return name !== '' && name !== this.#original;
+    return name !== '' && name !== this.data.name;
   });
 
   protected onNameChange(name: string): void {
     this.name.set(name);
-    this.error.set(null);
+    this.refusal.set(null);
   }
 
   protected async submit(): Promise<void> {
-    if (!this.canSubmit() || this.isSaving()) return;
-    this.isSaving.set(true);
-    this.#dialogRef.disableClose = true;
-    this.error.set(null);
-    try {
-      await this.#data.save(this.name().trim());
-      this.#dialogRef.close();
-    } catch (error) {
-      this.error.set(this.#errorLocalizer.localizeApiError(error));
-    } finally {
-      this.isSaving.set(false);
-      this.#dialogRef.disableClose = false;
-    }
+    if (!this.canSubmit()) return;
+    const isSaved = await this.dialogSave.run(async () => {
+      this.refusal.set(null);
+      this.refusal.set(await this.data.save(this.name().trim()));
+      return this.refusal() === null;
+    });
+    if (isSaved) this.#dialogRef.close();
   }
 }

@@ -14,7 +14,7 @@ import { StepGuide } from './step-guide';
     <pulpe-step-guide
       [(step)]="step"
       [count]="3"
-      primaryLabel="Suivant"
+      doneLabel="Compris"
       [skipLabel]="skipLabel()"
       testIdPrefix="guide"
       (completed)="completed = completed + 1"
@@ -92,10 +92,14 @@ describe('StepGuide', () => {
   });
 
   it('should advance with the main button and emit completed on the last step', async () => {
+    const label = () => byTestId('primary')?.textContent?.trim();
     expect(host.querySelector('h2')?.textContent).toContain('Titre 0');
+    expect(label()).toBe('Suivant');
 
     await press('primary');
+    expect(label()).toBe('Suivant');
     await press('primary');
+    expect(label()).toBe('Compris');
     expect(fixture.componentInstance.step()).toBe(2);
     expect(fixture.componentInstance.completed).toBe(0);
     expect(host.querySelector('p.sentence')?.textContent).toContain('Texte 2');

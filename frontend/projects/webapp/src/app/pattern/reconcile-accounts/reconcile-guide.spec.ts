@@ -8,12 +8,7 @@ import { provideTranslocoForTest } from '@app/testing/transloco-testing';
 import { PostHogService } from '@core/analytics/posthog';
 import { UserSettingsStore } from '@core/user-settings';
 import { ReconcileGuide } from './reconcile-guide';
-import {
-  GUIDE_SCENES,
-  guideAction,
-  type GuideOutcome,
-  type GuideSource,
-} from './reconcile-guide.model';
+import { type GuideOutcome, type GuideSource } from './reconcile-guide.model';
 
 function setup(source: GuideSource = 'auto') {
   const postHog = { captureEvent: vi.fn() };
@@ -59,13 +54,6 @@ const text = (element: HTMLElement | null) =>
 describe('ReconcileGuide', () => {
   beforeEach(() => {
     TestBed.resetTestingModule();
-  });
-
-  it('should list the three scenes and end on « Comparer maintenant »', () => {
-    expect(GUIDE_SCENES).toEqual(['same', 'gap', 'card']);
-    expect(guideAction(0)).toBe('next');
-    expect(guideAction(1)).toBe('next');
-    expect(guideAction(2)).toBe('start');
   });
 
   it('should walk the three scenes, each with its title and sentence, the drawing hidden', async () => {
@@ -122,7 +110,7 @@ describe('ReconcileGuide', () => {
     const view = setup();
     const scene = () => text(view.byTestId('reconcile-guide-scene'));
     const arrivals = () =>
-      [...view.host.querySelectorAll('.swap .in')].map((el) =>
+      [...view.host.querySelectorAll('pulpe-figure-swap .in')].map((el) =>
         text(el as HTMLElement),
       );
     const sentence = () => text(view.host.querySelector('p.sr-only'));

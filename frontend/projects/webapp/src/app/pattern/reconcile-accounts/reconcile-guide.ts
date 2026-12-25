@@ -17,7 +17,6 @@ import { StepGuide } from '@ui/step-guide';
 import {
   GUIDE_SAMPLE,
   GUIDE_SCENES,
-  guideAction,
   guideFigures,
   type GuideOutcome,
   type GuideSource,
@@ -46,7 +45,7 @@ import {
     <pulpe-step-guide
       [(step)]="step"
       [count]="scenes.length"
-      [primaryLabel]="'currentMonth.reconcile.guide.' + action() | transloco"
+      [doneLabel]="'currentMonth.reconcile.guide.start' | transloco"
       [skipLabel]="'currentMonth.reconcile.guide.skip' | transloco"
       [description]="
         'currentMonth.reconcile.guide.scenes.' + scenes[step()] + '.example'
@@ -108,7 +107,6 @@ export class ReconcileGuide implements OnInit {
 
   protected readonly scenes = GUIDE_SCENES;
   protected readonly step = signal(0);
-  protected readonly action = computed(() => guideAction(this.step()));
 
   /** Screen readers get each drawing as one sentence with its amounts. */
   protected readonly sceneParams = computed(() => {

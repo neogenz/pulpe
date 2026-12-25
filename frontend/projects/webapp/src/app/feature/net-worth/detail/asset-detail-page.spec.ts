@@ -4,7 +4,6 @@ import {
   signal,
 } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter, Router } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 import type { AssetHistoryResponse } from 'pulpe-shared';
@@ -12,7 +11,6 @@ import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@core/api/api-error';
 import { AssetApi } from '@core/asset/asset-api';
-import { UserSettingsStore } from '@core/user-settings';
 import {
   buildAsset,
   DEBTS_CATEGORY_ID,
@@ -50,11 +48,8 @@ describe('AssetDetailPage', () => {
     categories: signal(categories),
     assets: signal([HISTORY_ACCOUNT]),
     isSaving: signal(false),
-    saveAsset: vi.fn(),
-    saveTransfer: vi.fn(),
   };
   const dialogs = { openEdit: vi.fn(), openTransfer: vi.fn() };
-  const settings = { reload: vi.fn() };
 
   const byTestId = (id: string) =>
     fixture.nativeElement.querySelector(
@@ -91,10 +86,8 @@ describe('AssetDetailPage', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
-    netWorth.saveAsset.mockResolvedValue(undefined);
     dialogs.openEdit.mockResolvedValue(undefined);
     dialogs.openTransfer.mockResolvedValue(undefined);
-    netWorth.saveTransfer.mockResolvedValue(undefined);
     netWorth.assets.set([HISTORY_ACCOUNT]);
 
     await TestBed.configureTestingModule({
@@ -109,9 +102,7 @@ describe('AssetDetailPage', () => {
           useValue: { getHistory$ },
         },
         { provide: NetWorthStore, useValue: netWorth },
-        { provide: UserSettingsStore, useValue: settings },
         { provide: NetWorthDialogService, useValue: dialogs },
-        { provide: MatSnackBar, useValue: { open: vi.fn() } },
       ],
     }).compileComponents();
   });
@@ -250,50 +241,13 @@ describe('AssetDetailPage', () => {
     ).not.toBeNull();
   });
 
-  it('CA12: « Modifier » opens the existing sheet and saves what changed', async () => {
-    dialogs.openEdit.mockImplementation(async (...args) => {
-      await args.at(-1)({ value: 9_000 });
-    });
+  it('CA12: « Modifier » opens the sheet of the account', async () => {
     await render();
 
     byTestId('asset-detail-edit-button')!.click();
     await settle();
 
-    expect(dialogs.openEdit).toHaveBeenCalledWith(
-      HISTORY_ACCOUNT,
-      categories,
-      [HISTORY_ACCOUNT],
-      expect.any(Function),
-    );
-    expect(netWorth.saveAsset).toHaveBeenCalledWith(HISTORY_ACCOUNT.id, {
-      value: 9_000,
-    });
-  });
-
-  it('CA5: setting the account apart reloads the settings the server may have cleared', async () => {
-    dialogs.openEdit.mockImplementation(async (...args) => {
-      await args.at(-1)({
-        updates: { separatedFromBudget: true },
-      });
-    });
-    await render();
-
-    byTestId('asset-detail-edit-button')!.click();
-    await settle();
-
-    expect(settings.reload).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not reload the settings for another edit', async () => {
-    dialogs.openEdit.mockImplementation(async (...args) => {
-      await args.at(-1)({ value: 9_000 });
-    });
-    await render();
-
-    byTestId('asset-detail-edit-button')!.click();
-    await settle();
-
-    expect(settings.reload).not.toHaveBeenCalled();
+    expect(dialogs.openEdit).toHaveBeenCalledWith(HISTORY_ACCOUNT);
   });
 
   it('CA13: shows a debt in amber with the effects the server kept', async () => {
@@ -558,20 +512,16 @@ describe('AssetDetailPage', () => {
       expect(byTestId('asset-detail-transfer-icon-button')).toBeNull();
     });
 
-    it('CA2: opens the dialog on this account and writes what it confirms', async () => {
-      const write = { kind: 'delete', id: 'x' };
-      dialogs.openTransfer.mockImplementation((_data, save) => save(write));
+    it('CA2: opens the dialog on this account', async () => {
       netWorth.assets.set([HISTORY_ACCOUNT, LIVRET]);
       await render();
 
       byTestId('asset-detail-transfer-button')!.click();
       await settle();
 
-      expect(dialogs.openTransfer).toHaveBeenCalledWith(
-        { fromId: HISTORY_ACCOUNT.id },
-        expect.any(Function),
-      );
-      expect(netWorth.saveTransfer).toHaveBeenCalledWith(write);
+      expect(dialogs.openTransfer).toHaveBeenCalledWith({
+        fromId: HISTORY_ACCOUNT.id,
+      });
     });
 
     it('CA3, CA8: a transfer line is a button named from its label, a plain line is not', async () => {
@@ -726,20 +676,16 @@ describe('AssetDetailPage', () => {
       expect(transferRows()).toHaveLength(1);
     });
 
-    it('CA8: a tap on the line opens the dialog on that transfer and writes what it confirms', async () => {
-      const write = { kind: 'update', id: 'x', updates: { amount: 700 } };
-      dialogs.openTransfer.mockImplementation((_data, save) => save(write));
+    it('CA8: a tap on the line opens the dialog on that transfer', async () => {
       await render(historyResponse({ entries }));
 
       transferRows()[0].click();
       await settle();
 
       const entry = entries[0];
-      expect(dialogs.openTransfer).toHaveBeenCalledWith(
-        { transfer: entry.type === 'movement' ? entry.transfer : undefined },
-        expect.any(Function),
-      );
-      expect(netWorth.saveTransfer).toHaveBeenCalledWith(write);
+      expect(dialogs.openTransfer).toHaveBeenCalledWith({
+        transfer: entry.type === 'movement' ? entry.transfer : undefined,
+      });
     });
   });
 

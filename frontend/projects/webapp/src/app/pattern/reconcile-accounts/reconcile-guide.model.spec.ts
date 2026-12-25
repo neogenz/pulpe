@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  GUIDE_SAMPLE,
-  GUIDE_SCENES,
-  guideAction,
-  guideFigures,
-} from './reconcile-guide.model';
+import { GUIDE_SAMPLE, guideFigures } from './reconcile-guide.model';
 
 describe('reconcile guide model', () => {
   it('should pin the validated sample and chain 1000, 900, 800 without contradiction', () => {
@@ -24,12 +19,5 @@ describe('reconcile guide model', () => {
       afterEssence: 450,
       afterRestaurant: 430,
     });
-  });
-
-  it('should offer « Suivant » until the last scene, then « Comparer maintenant »', () => {
-    expect(GUIDE_SCENES).toEqual(['same', 'gap', 'card']);
-    expect(guideAction(0)).toBe('next');
-    expect(guideAction(1)).toBe('next');
-    expect(guideAction(2)).toBe('start');
   });
 });

@@ -1,13 +1,10 @@
 /**
- * Content of the « Mon patrimoine » explainer, kept apart from the dialog so every figure
- * and every button choice is tested without rendering. iOS and Android tell the same story
- * with the same numbers.
+ * Content of the « Mon patrimoine » explainer, kept apart from the dialog so every figure is
+ * tested without rendering. iOS and Android tell the same story with the same numbers.
  */
 export const INTRO_STEPS = ['overview', 'netWorth', 'update'] as const;
-export type IntroStep = (typeof INTRO_STEPS)[number];
 
 export type IntroSource = 'auto' | 'help';
-export type IntroAction = 'next' | 'done' | 'add';
 
 export interface IntroSampleLine {
   labelKey: string;
@@ -55,13 +52,4 @@ export function introTotals(sample: typeof INTRO_SAMPLE): IntroTotals {
     checkingAfter: checking.value - sample.savingsLine,
     savingsAfter: savings.value + sample.savingsLine,
   };
-}
-
-/** « Suivant » until the last step; there, an empty net worth gets « Ajouter mon premier compte ». */
-export function primaryAction(
-  stepIndex: number,
-  isEmpty: boolean,
-): IntroAction {
-  if (stepIndex < INTRO_STEPS.length - 1) return 'next';
-  return isEmpty ? 'add' : 'done';
 }

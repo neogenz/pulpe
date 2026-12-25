@@ -20,6 +20,7 @@ import {
 import { injectNetWorthResource } from '@core/asset/net-worth';
 import { MoneyCache } from '@core/cache/money-cache';
 import { TransactionApi } from '@core/transaction/transaction-api';
+import { UserSettingsStore } from '@core/user-settings';
 
 export interface AssetCreateRequest {
   asset: Omit<AssetCreate, 'categoryId'>;
@@ -36,13 +37,6 @@ export interface AssetEditRequest {
   value?: number;
 }
 
-/** What the transfer dialog asks the store to write. */
-export type TransferWrite =
-  | { kind: 'create'; transfer: AssetTransferCreate }
-  | { kind: 'createCrossSide'; transaction: TransactionCreate }
-  | { kind: 'update'; id: string; updates: AssetTransferUpdate }
-  | { kind: 'delete'; id: string };
-
 /**
  * « Mon patrimoine » state. Every figure is read from the API response; the
  * store only sorts assets into active and archived.
@@ -52,6 +46,7 @@ export class NetWorthStore {
   readonly #api = inject(AssetApi);
   readonly #cache = inject(MoneyCache);
   readonly #transactionApi = inject(TransactionApi);
+  readonly #settings = inject(UserSettingsStore);
 
   readonly netWorth = injectNetWorthResource();
 
@@ -88,11 +83,11 @@ export class NetWorthStore {
   }
 
   /** Patches the name and the Type, then records the value: each only when present. */
-  saveAsset(
+  async saveAsset(
     id: string,
     { updates, category, value }: AssetEditRequest,
   ): Promise<void> {
-    return this.#run(async () => {
+    await this.#run(async () => {
       if (updates || category) {
         const categoryId = category && (await this.#resolveCategory(category));
         await firstValueFrom(
@@ -108,23 +103,14 @@ export class NetWorthStore {
         );
       }
     }, true);
+    // The server clears the default account when it is set apart (CA6).
+    if (updates?.separatedFromBudget) this.#settings.reload();
   }
 
   setArchived(id: string, archived: boolean): Promise<void> {
-    return this.#run(() => firstValueFrom(this.#api.update$(id, { archived })));
-  }
-
-  saveTransfer(write: TransferWrite): Promise<void> {
-    switch (write.kind) {
-      case 'create':
-        return this.addTransfer(write.transfer);
-      case 'createCrossSide':
-        return this.addCrossSideTransfer(write.transaction);
-      case 'update':
-        return this.updateTransfer(write.id, write.updates);
-      case 'delete':
-        return this.removeTransfer(write.id);
-    }
+    return this.#runThenReloadSettings(() =>
+      firstValueFrom(this.#api.update$(id, { archived })),
+    );
   }
 
   addTransfer(transfer: AssetTransferCreate): Promise<void> {
@@ -162,7 +148,9 @@ export class NetWorthStore {
   }
 
   deleteAsset(id: string): Promise<void> {
-    return this.#run(() => firstValueFrom(this.#api.delete$(id)));
+    return this.#runThenReloadSettings(() =>
+      firstValueFrom(this.#api.delete$(id)),
+    );
   }
 
   renameCategory(id: string, name: string): Promise<void> {
@@ -192,6 +180,15 @@ export class NetWorthStore {
       // Also when refused: the category may be created before its asset fails.
       this.#cache.written();
       this.#isSaving.set(false);
+    }
+  }
+
+  /** The server clears the default account when it goes away (CA35): read it again, refused or not. */
+  async #runThenReloadSettings(run: () => Promise<unknown>): Promise<void> {
+    try {
+      await this.#run(run);
+    } finally {
+      this.#settings.reload();
     }
   }
 

@@ -3,17 +3,17 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
+import { ApiErrorLocalizer } from '@core/api/api-error-localizer';
 import { Toasts } from '@core/toasts/toasts';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { type Tag } from 'pulpe-shared';
 import { TagStore } from '@core/tag';
 import { BaseLoading } from '@ui/loading';
 import { confirm } from '@ui/dialogs/confirmation-dialog';
+import { NameDialog, type NameDialogData } from '@ui/dialogs/name-dialog';
 import { StateCard } from '@ui/state-card/state-card';
-import {
-  TagNameDialog,
-  type TagNameDialogData,
-} from './components/tag-name-dialog';
+
+const TAG_NAME_MAX_LENGTH = 30;
 
 @Component({
   selector: 'pulpe-tags-settings-page',
@@ -153,6 +153,7 @@ import {
 export default class TagsSettingsPage {
   protected readonly store = inject(TagStore);
   readonly #dialog = inject(MatDialog);
+  readonly #errorLocalizer = inject(ApiErrorLocalizer);
   readonly #toasts = inject(Toasts);
   readonly #transloco = inject(TranslocoService);
 
@@ -166,14 +167,14 @@ export default class TagsSettingsPage {
   protected readonly canCreate = computed(() => this.store.tags.hasValue());
 
   protected onCreate(): void {
-    this.#openNameDialog({ save: (name) => this.store.addTag(name) });
+    this.#openNameDialog((name) => this.store.addTag(name));
   }
 
   protected onRename(tag: Tag): void {
-    this.#openNameDialog({
-      tag,
-      save: (name) => this.store.renameTag(tag.id, name),
-    });
+    this.#openNameDialog(
+      (name) => this.store.renameTag(tag.id, name),
+      tag.name,
+    );
   }
 
   protected async onDelete(tag: Tag): Promise<void> {
@@ -201,9 +202,27 @@ export default class TagsSettingsPage {
     );
   }
 
-  #openNameDialog(data: TagNameDialogData): void {
-    this.#dialog.open(TagNameDialog, {
-      data,
+  #openNameDialog(
+    write: (name: string) => Promise<unknown>,
+    name?: string,
+  ): void {
+    this.#dialog.open(NameDialog, {
+      data: {
+        titleKey: name ? 'settings.tags.rename' : 'settings.tags.create',
+        labelKey: 'settings.tags.nameLabel',
+        maxLength: TAG_NAME_MAX_LENGTH,
+        testId: 'tag-name',
+        name,
+        isAlwaysReadable: true,
+        save: async (newName) => {
+          try {
+            await write(newName);
+            return null;
+          } catch (error) {
+            return this.#errorLocalizer.localizeApiError(error);
+          }
+        },
+      } satisfies NameDialogData,
       width: '400px',
       maxWidth: '90vw',
     });

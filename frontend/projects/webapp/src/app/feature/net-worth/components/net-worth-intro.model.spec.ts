@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  INTRO_SAMPLE,
-  introTotals,
-  primaryAction,
-} from './net-worth-intro.model';
+import { INTRO_SAMPLE, introTotals } from './net-worth-intro.model';
 
 describe('net-worth intro model', () => {
   it('should pin the validated sample lines', () => {
@@ -31,16 +27,4 @@ describe('net-worth intro model', () => {
       checking.value + savings.value,
     );
   });
-
-  it.each([
-    { step: 0, isEmpty: true, expected: 'next' },
-    { step: 1, isEmpty: false, expected: 'next' },
-    { step: 2, isEmpty: false, expected: 'done' },
-    { step: 2, isEmpty: true, expected: 'add' },
-  ])(
-    'should pick $expected at step $step when empty is $isEmpty',
-    ({ step, isEmpty, expected }) => {
-      expect(primaryAction(step, isEmpty)).toBe(expected);
-    },
-  );
 });

@@ -4,6 +4,7 @@
     "cancel": "Cancel",
     "close": "Close",
     "back": "Back",
+    "next": "Next",
     "replayAnimation": "Replay the animation",
     "stepOf": "Step {{ step }} of {{ total }}",
     "delete": "Delete",
@@ -1119,7 +1120,6 @@
       "guide": {
         "help": "Review the guide",
         "skip": "Skip",
-        "next": "Next",
         "start": "Compare now",
         "scenes": {
           "same": {
@@ -1629,7 +1629,6 @@
       "later": "Later",
       "example": "Example",
       "actions": {
-        "next": "Next",
         "done": "Got it",
         "add": "Add my first account"
       },
@@ -1753,7 +1752,6 @@
       "fxUnavailable": "Exchange rate unavailable to convert {{from}} to {{to}} — try again later."
     },
     "separatedGuide": {
-      "next": "Next",
       "skip": "Skip",
       "done": "Got it",
       "help": "How does it work?",

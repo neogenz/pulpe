@@ -22,7 +22,7 @@ import { ApiError } from '@core/api/api-error';
 import { TagStore } from '@core/tag';
 import { BaseLoading } from '@ui/loading';
 import { StateCard } from '@ui/state-card/state-card';
-import { TagNameDialog } from './components/tag-name-dialog';
+import { NameDialog } from '@ui/dialogs/name-dialog';
 import TagsSettingsPage from './tags-settings-page';
 
 @Component({
@@ -230,15 +230,16 @@ describe('TagsSettingsPage', () => {
 
   it('creates a tag from the dialog and hands the refusal back to it', async () => {
     const { fixture } = await render('resolved', tags);
-    const refusal = new Error('refused');
-    store.addTag.mockRejectedValue(refusal);
+    store.addTag.mockRejectedValue(
+      new ApiError('Conflict', 'ERR_TAG_ALREADY_EXISTS', 409, undefined),
+    );
 
     element(fixture, 'create-tag-button')!.click();
 
     const [component, config] = dialog.open.mock.calls[0];
-    expect(component).toBe(TagNameDialog);
-    expect(config.data.tag).toBeUndefined();
-    await expect(config.data.save('bureau')).rejects.toBe(refusal);
+    expect(component).toBe(NameDialog);
+    expect(config.data.name).toBeUndefined();
+    expect(await config.data.save('bureau')).toBe('Un tag porte déjà ce nom');
     expect(store.addTag).toHaveBeenCalledWith('bureau');
   });
 
@@ -248,8 +249,8 @@ describe('TagsSettingsPage', () => {
     await openMenuAction(fixture, 'rename-tag-action');
 
     const [, config] = dialog.open.mock.calls[0];
-    expect(config.data.tag).toEqual(tags[0]);
-    await config.data.save('Assurances');
+    expect(config.data.name).toBe('Assurance');
+    expect(await config.data.save('Assurances')).toBeNull();
     expect(store.renameTag).toHaveBeenCalledWith('tag-1', 'Assurances');
   });
 

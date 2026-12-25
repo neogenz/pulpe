@@ -20,12 +20,13 @@ import {
 import en from '../../../../public/i18n/en.json';
 
 async function render(data: ConfirmationDialogData) {
+  const close = vi.fn();
   TestBed.configureTestingModule({
     imports: [ConfirmationDialog],
     providers: [
       provideZonelessChangeDetection(),
       ...provideTranslocoForTest({ en }),
-      { provide: MatDialogRef, useValue: { close: vi.fn() } },
+      { provide: MatDialogRef, useValue: { close } },
       { provide: MAT_DIALOG_DATA, useValue: data },
     ],
   });
@@ -35,19 +36,20 @@ async function render(data: ConfirmationDialogData) {
   fixture.detectChanges();
   await fixture.whenStable();
 
+  const button = (testId: string): HTMLButtonElement | null =>
+    fixture.nativeElement.querySelector(`[data-testid="${testId}"]`);
   const label = (testId: string): string | undefined =>
-    fixture.nativeElement
-      .querySelector(`[data-testid="${testId}"]`)
-      ?.textContent.trim();
+    button(testId)?.textContent.trim();
 
   return {
     labels: {
       cancel: label('confirmation-cancel-button'),
       confirm: label('confirmation-confirm-button'),
     },
-    confirmButton: fixture.nativeElement.querySelector(
-      '[data-testid="confirmation-confirm-button"]',
-    ) as HTMLButtonElement,
+    confirmButton: button('confirmation-confirm-button')!,
+    alternativeButton: button('confirmation-alternative-button'),
+    cancelButton: button('confirmation-cancel-button')!,
+    close,
   };
 }
 
@@ -87,6 +89,21 @@ describe('ConfirmationDialog', () => {
 
     expect(confirmButton.classList).not.toContain('warn-theme');
   });
+
+  it('should close with the button pressed, the alternative only when the caller names one', async () => {
+    const question = { title: 'Delete?', message: 'Sure?' };
+    expect((await render(question)).alternativeButton).toBeNull();
+
+    TestBed.resetTestingModule();
+    const { alternativeButton, cancelButton, confirmButton, close } =
+      await render({ ...question, alternativeText: 'Archive instead' });
+    expect(alternativeButton!.textContent).toContain('Archive instead');
+
+    alternativeButton!.click();
+    cancelButton.click();
+    confirmButton.click();
+    expect(close.mock.calls).toEqual([['alternative'], [false], [true]]);
+  });
 });
 
 describe('confirm', () => {
@@ -100,6 +117,7 @@ describe('confirm', () => {
     [true, true],
     [false, false],
     [undefined, false],
+    ['alternative', false],
   ])('should read the answer %s as %s', async (answer, expected) => {
     expect(await confirm(dialogAnswering(answer).dialog, data)).toBe(expected);
   });

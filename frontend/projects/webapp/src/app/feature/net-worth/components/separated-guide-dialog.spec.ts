@@ -37,10 +37,9 @@ describe('SeparatedGuideDialog', () => {
   const scene = () => text(fixture.nativeElement.querySelector('.scene'));
   /** A figure that changes is replaced in place: the old one fades out, the new one fades in. */
   const swaps = () =>
-    [...fixture.nativeElement.querySelectorAll('.swap')].map((el) => [
-      text(el.querySelector('.out')),
-      text(el.querySelector('.in')),
-    ]);
+    [...fixture.nativeElement.querySelectorAll('pulpe-figure-swap')].map(
+      (el) => [text(el.querySelector('.out')), text(el.querySelector('.in'))],
+    );
 
   async function setup(
     data: SeparatedGuideDialogData = { source: 'auto' },

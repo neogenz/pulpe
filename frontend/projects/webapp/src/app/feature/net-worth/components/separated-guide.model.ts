@@ -1,10 +1,8 @@
 /**
- * Content of the « Séparé du budget » guide, kept apart from the view so the figures and the
- * button choice are tested without rendering. iOS and Android tell the same story with the
- * same numbers.
+ * Content of the « Séparé du budget » guide, kept apart from the view so the figures are tested
+ * without rendering. iOS and Android tell the same story with the same numbers.
  */
 export const SEPARATED_GUIDE_SCENES = ['separate', 'spend', 'share'] as const;
-export type SeparatedGuideScene = (typeof SEPARATED_GUIDE_SCENES)[number];
 
 /** `auto`: the toggle was turned off for the first time on this device; `help`: « Comment ça marche ? ». */
 export type SeparatedGuideSource = 'auto' | 'help';
@@ -31,9 +29,4 @@ export function separatedGuideFigures(sample: SeparatedGuideSample) {
     availableAfterShare: sample.available - sample.share,
     accountAfterShare: accountAfterRent + sample.share,
   };
-}
-
-/** « Suivant » until the last scene, then « Compris ». */
-export function guideAction(sceneIndex: number): 'next' | 'done' {
-  return sceneIndex < SEPARATED_GUIDE_SCENES.length - 1 ? 'next' : 'done';
 }

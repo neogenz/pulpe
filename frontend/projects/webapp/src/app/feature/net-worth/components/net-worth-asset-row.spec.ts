@@ -19,6 +19,8 @@ import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetApi } from '@core/asset/asset-api';
 import { MoneyCache } from '@core/cache/money-cache';
+import { UserSettingsStore } from '@core/user-settings';
+import { NetWorthStore } from '../services/net-worth-store';
 import { type AssetRowEvent, NetWorthAssetRow } from './net-worth-asset-row';
 
 const asset: Asset = {
@@ -44,11 +46,7 @@ const asset: Asset = {
       <li>
         <pulpe-net-worth-asset-row
           [asset]="asset()"
-          baseCurrency="CHF"
-          [categoryName]="categoryName()"
-          [busy]="busy()"
-          [isDefault]="isDefault()"
-          [accounts]="accounts()"
+          [showCategory]="showCategory()"
           (action)="events.push($event)"
         />
       </li>
@@ -57,19 +55,28 @@ const asset: Asset = {
 })
 class HostComponent {
   readonly asset = signal<Asset>(asset);
-  readonly categoryName = signal<string | null>(null);
-  readonly busy = signal(false);
-  readonly isDefault = signal(false);
-  readonly accounts = signal<readonly Asset[]>([]);
+  readonly showCategory = signal(false);
   readonly events: AssetRowEvent[] = [];
 }
 
 describe('NetWorthAssetRow', () => {
   let fixture: ComponentFixture<HostComponent>;
+  const store = {
+    totals: signal({ baseCurrency: 'CHF' }),
+    categories: signal<{ id: string; name: string }[]>([]),
+    assets: signal<readonly Asset[]>([]),
+    isSaving: signal(false),
+  };
+  const defaultAccountId = signal<string | null>(null);
 
+  /** With a `categoryName`, the row is in a list that mixes several Types. */
   const render = (overrides: Partial<Asset> = {}, categoryName?: string) => {
     fixture.componentInstance.asset.set({ ...asset, ...overrides });
-    fixture.componentInstance.categoryName.set(categoryName ?? null);
+    store.categories.set([
+      { id: 'another-type', name: 'Autre' },
+      { id: asset.categoryId, name: categoryName ?? 'Comptes' },
+    ]);
+    fixture.componentInstance.showCategory.set(categoryName !== undefined);
     fixture.detectChanges();
   };
   const text = (id: string) =>
@@ -86,6 +93,9 @@ describe('NetWorthAssetRow', () => {
 
   beforeEach(() => {
     getHistory$.mockClear();
+    store.assets.set([]);
+    store.isSaving.set(false);
+    defaultAccountId.set(null);
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [HostComponent],
@@ -95,6 +105,8 @@ describe('NetWorthAssetRow', () => {
           provide: AssetApi,
           useValue: { getHistory$ },
         },
+        { provide: NetWorthStore, useValue: store },
+        { provide: UserSettingsStore, useValue: { defaultAccountId } },
         ...provideTranslocoForTest(),
         { provide: LOCALE_ID, useValue: 'fr-FR' },
       ],
@@ -162,6 +174,16 @@ describe('NetWorthAssetRow', () => {
     expect(text('asset-row-converted')).toBe('Hors total');
   });
 
+  it('should compare with the currency the server converted to', () => {
+    store.totals.set({ baseCurrency: 'EUR' });
+    render({ currency: 'EUR', latestValue: 1000, convertedValue: 1000 });
+    expect(text('asset-row-converted')).toBeNull();
+
+    render({ currency: 'CHF', latestValue: 1000, convertedValue: 1061.4 });
+    expect(text('asset-row-converted')).toContain('1 061,40 €');
+    store.totals.set({ baseCurrency: 'CHF' });
+  });
+
   it('says nothing about the total on an archived foreign asset without conversion', () => {
     render({
       currency: 'EUR',
@@ -176,6 +198,10 @@ describe('NetWorthAssetRow', () => {
     render({ direction: 'owe' }, 'Prêts');
 
     expect(text('asset-row-meta')).toContain('Prêts');
+
+    render({ direction: 'owe' });
+
+    expect(text('asset-row-meta')).not.toContain('Comptes');
   });
 
   describe('what moved since my last entry', () => {
@@ -276,7 +302,7 @@ describe('NetWorthAssetRow', () => {
   });
 
   it('locks the actions menu while a write is running', () => {
-    fixture.componentInstance.busy.set(true);
+    store.isSaving.set(true);
     render();
 
     expect(
@@ -327,7 +353,7 @@ describe('NetWorthAssetRow', () => {
       render({ name: 'Compte courant' });
       expect(text('asset-default-chip')).toBeNull();
 
-      fixture.componentInstance.isDefault.set(true);
+      defaultAccountId.set(asset.id);
       fixture.detectChanges();
 
       expect(text('asset-default-chip')).toBe('Par défaut');
@@ -347,7 +373,7 @@ describe('NetWorthAssetRow', () => {
     });
 
     it('CA28: on the default account the menu no longer offers « Ne plus utiliser par défaut »', () => {
-      fixture.componentInstance.isDefault.set(true);
+      defaultAccountId.set(asset.id);
       render({ name: 'Compte courant' });
 
       openMenu();
@@ -359,7 +385,7 @@ describe('NetWorthAssetRow', () => {
     });
 
     it('CA30: the badge is a button of its own, outside the opening button, with an explicit name', () => {
-      fixture.componentInstance.isDefault.set(true);
+      defaultAccountId.set(asset.id);
       render({ name: 'Compte courant' });
 
       const badge = fixture.nativeElement.querySelector(
@@ -431,7 +457,7 @@ describe('NetWorthAssetRow', () => {
       row: Asset,
       accounts: readonly Asset[] = TRANSFER_ASSETS,
     ) => {
-      fixture.componentInstance.accounts.set(accounts);
+      store.assets.set(accounts);
       render(row);
       fixture.nativeElement
         .querySelector('[data-testid="asset-row-menu-button"]')
