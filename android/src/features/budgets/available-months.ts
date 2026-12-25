@@ -1,9 +1,7 @@
 import { getBudgetPeriodForDate, type BudgetSparse } from "pulpe-shared";
 
-const MONTHS_PER_YEAR = 12;
-
 /** Same three-year horizon as `AppConfiguration.maxBudgetYearsAhead`. */
-const MAX_YEARS_AHEAD = 3;
+export const PLANNING_HORIZON_MONTHS = 36;
 
 export interface BudgetPeriod {
   month: number;
@@ -33,7 +31,7 @@ export function availableMonths(
 
   for (
     let offset = 0;
-    offset < MAX_YEARS_AHEAD * MONTHS_PER_YEAR && free.length < limit;
+    offset < PLANNING_HORIZON_MONTHS && free.length < limit;
     offset += 1
   ) {
     const date = new Date(

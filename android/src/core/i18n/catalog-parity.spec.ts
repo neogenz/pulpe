@@ -27,8 +27,29 @@ function flattenCatalog(value: unknown, prefix = ""): Record<string, string> {
 }
 
 describe("Android locale catalogs", () => {
+  it.each(["fr", "en", "it"] as const)(
+    "writes one form of apostrophe between two letters (%s)",
+    (locale) => {
+      const curly = Object.entries(flattenCatalog(catalogs[locale]))
+        .filter(([, text]) => /\p{L}’\p{L}/u.test(text))
+        .map(([key]) => key);
+
+      expect(curly).toEqual([]);
+    },
+  );
+
   afterAll(() => {
     i18n.locale = "fr";
+  });
+
+  it("never print a long dash in a text of the app", () => {
+    const dashed = Object.entries(catalogs).flatMap(([locale, catalog]) =>
+      Object.entries(flattenCatalog(catalog))
+        .filter(([, value]) => /[—–]/.test(value))
+        .map(([key]) => `${locale}:${key}`),
+    );
+
+    expect(dashed).toEqual([]);
   });
 
   it("keep the same non-empty string keys in every language", () => {

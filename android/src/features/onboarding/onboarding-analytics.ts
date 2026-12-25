@@ -216,6 +216,15 @@ function analyticsStep(transaction: OnboardingTransaction): string {
   }
 }
 
+/**
+ * Two French chips were shortened after launch. They keep the name they were
+ * first sent under, which the web still sends, so their counts stay in one line.
+ */
+const SENT_SUGGESTION_NAMES: Readonly<Record<string, string>> = {
+  Courses: "Courses / alimentation",
+  "3e pilier": "3ème pilier",
+};
+
 /** A chip tapped. The name is a preset label, never something the user typed. */
 export function captureSuggestionToggled(
   suggestion: OnboardingTransaction,
@@ -223,7 +232,7 @@ export function captureSuggestionToggled(
 ): void {
   captureEvent(ANALYTICS_EVENTS.ONBOARDING_SUGGESTION_TOGGLED, {
     step: analyticsStep(suggestion),
-    suggestion_name: suggestion.name,
+    suggestion_name: SENT_SUGGESTION_NAMES[suggestion.name] ?? suggestion.name,
     selected,
   });
 }

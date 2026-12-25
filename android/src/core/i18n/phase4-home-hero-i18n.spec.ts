@@ -21,7 +21,7 @@ describe("phase 4 home hero presentation boundary", () => {
     expect(home).toContain("formatMonthName(");
     expect(home).toContain("locale,");
     expect(home).toContain('t("home.states.loadErrorTitle")');
-    expect(hero).toContain('t("home.hero.eyebrow")');
+    expect(hero).toContain('"home.hero.caption"');
     expect(chart).toContain('accessibilityRole="image"');
     expect(chart).not.toContain("home.hero.chartAccessibility");
     expect(presentation).toContain('t("home.hero.chart.accessibility.hidden")');

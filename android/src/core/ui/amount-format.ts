@@ -91,7 +91,10 @@ function format(
   // prints "-0"; iOS's Decimal reads 0. Only what is zero to the centime: a
   // real -0.40 deficit keeps its sign.
   const shown = Math.abs(value) < HALF_CENTIME ? 0 : value;
-  const formatted = formatterFor(currency, digits).format(shown);
+  // Intl writes a hyphen; the boards, the web and iOS write a true minus.
+  const formatted = formatterFor(currency, digits)
+    .format(shown)
+    .replace("-", "−");
   return currency === "CHF"
     ? formatted.replace(FOREIGN_GROUPING_SEPARATORS, SWISS_GROUPING_SEPARATOR)
     : formatted;

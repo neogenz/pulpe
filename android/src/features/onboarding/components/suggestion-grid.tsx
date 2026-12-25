@@ -1,11 +1,10 @@
 import { type SupportedCurrency } from "pulpe-shared";
 import { StyleSheet, View } from "react-native";
-import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
+import { ChoiceChip } from "@/core/ui/choice-chip";
 import { hapticSelection } from "@/core/ui/haptics";
-import { FilterChip } from "@/core/ui/filter-chip";
-import { formatCurrency } from "@/core/ui/amount-format";
 import { SPACING } from "@/core/ui/theme";
 
 import {
@@ -14,11 +13,13 @@ import {
   useOnboardingStore,
 } from "../onboarding-store";
 import type { OnboardingTransaction } from "../onboarding-transaction";
+import { GroupLabel } from "./group-label";
 
 /**
  * The common answers, one tap each. A chip carries a stable identity, so
  * toggling it off removes the line it added rather than the first line that
- * happens to share its name.
+ * happens to share its name. Its amount shows until it is chosen: from then on
+ * the line it added says it.
  */
 export function SuggestionGrid({
   suggestions,
@@ -27,37 +28,34 @@ export function SuggestionGrid({
   suggestions: readonly OnboardingTransaction[];
   currency: SupportedCurrency;
 }) {
-  const theme = useTheme();
   const { t } = useTranslation();
   const state = useOnboardingStore();
 
   return (
     <View style={styles.section}>
-      <Text variant="labelLarge">{t("onboarding.suggestions.title")}</Text>
+      <GroupLabel>{t("onboarding.suggestions.title")}</GroupLabel>
       <View style={styles.grid}>
         {suggestions.map((suggestion) => {
           const isSelected = isSuggestionSelected(state, suggestion);
           return (
-            <FilterChip
+            <ChoiceChip
               key={suggestion.id}
-              selected={isSelected}
+              label={suggestion.name}
+              detail={
+                isSelected
+                  ? undefined
+                  : formatAmount(suggestion.amount, currency)
+              }
+              isSelected={isSelected}
               onPress={() => {
                 hapticSelection();
                 toggleSuggestion(suggestion);
               }}
               accessibilityLabel={`${suggestion.name}, ${formatCurrency(suggestion.amount, currency)}`}
-            >
-              {suggestion.name}
-            </FilterChip>
+            />
           );
         })}
       </View>
-      <Text
-        variant="bodySmall"
-        style={{ color: theme.colors.onSurfaceVariant }}
-      >
-        {t("onboarding.suggestions.hint")}
-      </Text>
     </View>
   );
 }

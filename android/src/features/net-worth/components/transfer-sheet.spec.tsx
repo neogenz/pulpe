@@ -301,7 +301,7 @@ describe("swapping De and Vers (PUL-409)", () => {
     expect(
       view.getByRole("button", { name: "Vers, Compte courant" }),
     ).toBeTruthy();
-    expectAccountLine(view, REVOLUT, "200", "-400");
+    expectAccountLine(view, REVOLUT, "200", "−400");
     expectAccountLine(view, COMPTE_COURANT, "5’000", "5’600");
   });
 

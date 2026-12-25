@@ -37,6 +37,10 @@ jest.mock("react-native-safe-area-context", () => ({
   ...jest.requireActual("react-native-safe-area-context"),
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
+jest.mock("@/core/auth/session-store", () => ({
+  useSessionStore: (select: (state: { user: unknown }) => unknown) =>
+    select({ user: null }),
+}));
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -290,7 +294,7 @@ describe("the default account from « Mon patrimoine » (PUL-378)", () => {
     const view = await renderTab();
     await fireEvent.press(view.getByTestId("row-default"));
     expect(mockUpdateSettings.mutate).not.toHaveBeenCalled();
-    await fireEvent.press(view.getByTestId("default-account-confirm"));
+    await fireEvent.press(view.getByText("netWorth.defaultDialog.confirm"));
     expect(mockUpdateSettings.mutate.mock.calls[0][0]).toEqual({
       defaultAccountId: compteCourant.id,
     });
@@ -302,7 +306,7 @@ describe("the default account from « Mon patrimoine » (PUL-378)", () => {
       </PaperProvider>,
     );
     await fireEvent.press(view.getByTestId("row-default"));
-    await fireEvent.press(view.getByTestId("default-account-confirm"));
+    await fireEvent.press(view.getByText("netWorth.account.unsetDefault"));
     expect(mockUpdateSettings.mutate.mock.calls[1][0]).toEqual({
       defaultAccountId: null,
     });

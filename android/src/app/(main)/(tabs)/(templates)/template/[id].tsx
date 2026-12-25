@@ -8,35 +8,32 @@ import { useMemo, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import {
   ActivityIndicator,
-  Appbar,
-  Button,
   Chip,
-  Dialog,
-  Portal,
+  IconButton,
   Text,
   useTheme,
 } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
+import { ConfirmAlert } from "@/core/ui/confirm-alert";
 import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
 import { Menu } from "@/core/ui/menu";
 import { Notice } from "@/core/ui/notice";
 import { SectionHeader } from "@/core/ui/section-header";
-import { useFinancialColors } from "@/core/ui/scheme-colors";
-import { ScreenAppBar } from "@/core/ui/screen-app-bar";
+import { NavTitle } from "@/core/ui/nav-title";
+import { HeroAmount } from "@/core/ui/hero-amount";
+import { useHeroColors } from "@/core/ui/scheme-colors";
 
 import { useAmountMasking } from "@/core/ui/amount-visibility";
-import { formatCurrency } from "@/core/ui/amount-format";
 import { formatMonthLabel, formatMonthName } from "@/core/ui/date-format";
 import { FadingRail } from "@/core/ui/fading-rail";
 import { InlineQueryError } from "@/core/ui/inline-query-error";
-import { FieldError } from "@/core/ui/field-error";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
-import { Amount } from "@/core/ui/amount";
-import { RADIUS, SPACING } from "@/core/ui/theme";
+import { SPACING, TOUCH_BOX } from "@/core/ui/theme";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
+import { MonthSplit } from "@/features/budget-details/components/month-split";
 import { monthOf } from "@/features/budget-details/month-impact";
 import { useBudgetDetails } from "@/features/budgets/budget-queries";
 import { useNow } from "@/features/current-month/current-month-queries";
@@ -70,7 +67,7 @@ export default function TemplateDetailScreen() {
   useAmountMasking();
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
-  const financial = useFinancialColors();
+  const hero = useHeroColors();
   const { locale, t } = useTranslation();
   const settings = useUserSettings();
   const template = useTemplate(id);
@@ -119,12 +116,17 @@ export default function TemplateDetailScreen() {
 
   const currency = settings.data?.currency ?? FALLBACK_CURRENCY;
 
+  const pendingBar = <NavTitle title="" onBack={() => router.back()} />;
+
   if (template.isPending || lines.isPending || settings.isPending) {
     return (
       <View
-        style={[styles.centered, { backgroundColor: theme.colors.background }]}
+        style={[styles.screen, { backgroundColor: theme.colors.background }]}
       >
-        <ActivityIndicator accessibilityLabel={t("common.loading")} />
+        {pendingBar}
+        <View style={styles.centered}>
+          <ActivityIndicator accessibilityLabel={t("common.loading")} />
+        </View>
       </View>
     );
   }
@@ -135,20 +137,25 @@ export default function TemplateDetailScreen() {
     (settings.isError && settings.data === undefined)
   ) {
     return (
-      <PlaceholderScreen
-        icon="cloud-off-outline"
-        title={t("templates.detail.loadErrorTitle")}
-        hint={t("common.loadErrorHint")}
-        action={{
-          label: t("common.retry"),
-          onPress: () =>
-            void Promise.all([
-              template.refetch(),
-              lines.refetch(),
-              settings.refetch(),
-            ]),
-        }}
-      />
+      <View
+        style={[styles.screen, { backgroundColor: theme.colors.background }]}
+      >
+        {pendingBar}
+        <PlaceholderScreen
+          icon="cloud-off-outline"
+          title={t("templates.detail.loadErrorTitle")}
+          hint={t("common.loadErrorHint")}
+          action={{
+            label: t("common.retry"),
+            onPress: () =>
+              void Promise.all([
+                template.refetch(),
+                lines.refetch(),
+                settings.refetch(),
+              ]),
+          }}
+        />
+      </View>
     );
   }
 
@@ -166,7 +173,6 @@ export default function TemplateDetailScreen() {
   const list = lines.data?.lines ?? [];
   const separatedLines = lines.data?.separatedAccounts ?? [];
   const totals = BudgetFormulas.calculateTemplateTotals(list);
-  const financialOverBudget = financial.overBudget;
   const isUsageReady = usage.data !== undefined && !usage.isError;
   const propagationCount = isUsageReady
     ? propagationBudgetCount(usage.data, settings.data?.payDayOfMonth, now)
@@ -179,20 +185,21 @@ export default function TemplateDetailScreen() {
       ? null
       : formatMonthName(currentPeriod.month, currentPeriod.year, locale);
   const usedBudgetCount = isUsageReady ? usage.data.budgets.length : null;
-  const subtitle = [
+  const savings = list
+    .filter((line) => line.kind === "saving")
+    .reduce((sum, line) => sum + line.amount, 0);
+  const caption = [
     template.data.isDefault === true
-      ? t("templates.detail.defaultLabel")
-      : null,
-    template.data.isDefault !== true && (template.data.description ?? "") !== ""
-      ? template.data.description
-      : null,
-    usedBudgetCount === null
-      ? null
-      : usedBudgetCount === 0
-        ? t("templates.detail.neverUsed")
-        : t("templates.detail.usedFor", { count: usedBudgetCount }),
+      ? t("templates.list.default")
+      : (template.data.description ?? ""),
+    t("templates.list.lineCount", {
+      count: templateLineCount({
+        lines: list,
+        separatedAccounts: separatedLines,
+      }),
+    }),
   ]
-    .filter((part) => part !== null)
+    .filter((part) => part !== "")
     .join(" · ");
   const savedLine = (updatedBudgets: number) => {
     setToast(
@@ -216,17 +223,17 @@ export default function TemplateDetailScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      <ScreenAppBar>
-        <Appbar.BackAction
-          onPress={() => router.back()}
-          accessibilityLabel={t("common.back")}
-        />
-        <Appbar.Content title={template.data.name} />
+      <NavTitle
+        title={template.data.name}
+        caption={caption}
+        onBack={() => router.back()}
+      >
         <Menu
           visible={isMenuVisible}
           onDismiss={() => setMenuVisible(false)}
           anchor={
-            <Appbar.Action
+            <IconButton
+              style={TOUCH_BOX}
               icon="dots-vertical"
               onPress={() => setMenuVisible(true)}
               accessibilityLabel={t("common.moreOptions")}
@@ -242,44 +249,28 @@ export default function TemplateDetailScreen() {
             }}
           />
         </Menu>
-      </ScreenAppBar>
+      </NavTitle>
 
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl {...pull} />}
       >
-        {subtitle !== "" && (
-          <Text
-            variant="bodyLarge"
-            style={{ color: theme.colors.onSurfaceVariant }}
-          >
-            {subtitle}
-          </Text>
-        )}
-
-        <View style={[styles.hero, { backgroundColor: theme.colors.surface }]}>
-          <Text
-            variant="labelLarge"
-            style={{ color: theme.colors.onSurfaceVariant }}
-          >
+        <View style={styles.hero}>
+          <HeroAmount
+            value={totals.balance}
+            currency={currency}
+            isHighlighted
+          />
+          <Text variant="bodyLarge" style={{ color: hero.support }}>
             {t("templates.detail.heroLabel")}
           </Text>
-          <Amount
-            size="hero"
-            style={
-              totals.balance < 0 ? { color: financialOverBudget } : undefined
-            }
-          >
-            {formatCurrency(totals.balance, currency)}
-          </Amount>
-          <Text
-            variant="bodySmall"
-            style={{ color: theme.colors.onSurfaceVariant }}
-          >
-            {t("templates.detail.heroSentence", {
-              income: formatCurrency(totals.totalIncome, currency),
-            })}
-          </Text>
+          <MonthSplit
+            expenses={totals.totalExpenses - savings}
+            savings={savings}
+            available={totals.balance}
+            expensesLabel={t("templates.sections.expense")}
+            currency={currency}
+          />
         </View>
 
         {list.length === 0 && separatedLines.length === 0 ? (
@@ -363,6 +354,7 @@ export default function TemplateDetailScreen() {
                       })
               }
               isPending={usedBudgetCount !== 0}
+              isDestructive={usedBudgetCount === 0}
               onPress={
                 usedBudgetCount === 0
                   ? () => setDeletingTemplate(true)
@@ -424,95 +416,59 @@ export default function TemplateDetailScreen() {
         />
       )}
 
-      <Portal>
-        <Dialog
-          visible={deletedLine !== null && isUsageReady}
-          onDismiss={dismissLineDeletion}
-          dismissable={!removeLine.isPending}
-        >
-          <Dialog.Title>{t("templates.detail.deleteLineTitle")}</Dialog.Title>
-          <Dialog.Content>
-            <Text variant="bodyMedium">
-              {t("templates.detail.deleteLineBody", {
-                name: deletedLine?.name ?? "",
-              })}
-            </Text>
-            {removeLine.isError && (
-              <FieldError visible>
-                {t("templates.detail.deleteLineError")}
-              </FieldError>
-            )}
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button
-              onPress={dismissLineDeletion}
-              disabled={removeLine.isPending}
-            >
-              {t("common.cancel")}
-            </Button>
-            <Button
-              onPress={() => {
-                if (deletedLine === null || !isUsageReady) return;
-                removeLine.mutate(
-                  { templateId: id, lineId: deletedLine.id },
-                  { onSuccess: () => setDeletedLine(null) },
-                );
-              }}
-              disabled={removeLine.isPending}
-              loading={removeLine.isPending}
-            >
-              {t("templates.detail.confirmDelete")}
-            </Button>
-          </Dialog.Actions>
-        </Dialog>
+      <ConfirmAlert
+        isVisible={deletedLine !== null && isUsageReady}
+        onDismiss={dismissLineDeletion}
+        dismissable={!removeLine.isPending}
+        isBusy={removeLine.isPending}
+        isDestructive
+        title={t("templates.detail.deleteLineTitle")}
+        message={t("templates.detail.deleteLineBody", {
+          name: deletedLine?.name ?? "",
+        })}
+        error={
+          removeLine.isError ? t("templates.detail.deleteLineError") : undefined
+        }
+        confirmLabel={t("templates.detail.confirmDelete")}
+        onConfirm={() => {
+          if (deletedLine === null || !isUsageReady) return;
+          removeLine.mutate(
+            { templateId: id, lineId: deletedLine.id },
+            { onSuccess: () => setDeletedLine(null) },
+          );
+        }}
+      />
 
-        <Dialog
-          visible={isDeletingTemplate}
-          onDismiss={dismissTemplateDeletion}
-          dismissable={!removeTemplate.isPending}
-        >
-          <Dialog.Title>
-            {t("templates.detail.deleteTemplateTitle")}
-          </Dialog.Title>
-          <Dialog.Content>
-            <Text variant="bodyMedium">
-              {t("templates.detail.deleteTemplateBody", {
-                count: templateLineCount({
-                  lines: list,
-                  separatedAccounts: separatedLines,
-                }),
-              })}
-            </Text>
-            {removeTemplate.isError && (
-              <FieldError visible>
-                {t("templates.detail.deleteTemplateError")}
-              </FieldError>
-            )}
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button
-              onPress={dismissTemplateDeletion}
-              disabled={removeTemplate.isPending}
-            >
-              {t("common.cancel")}
-            </Button>
-            <Button
-              onPress={() =>
-                removeTemplate.mutate(id, {
-                  onSuccess: () => {
-                    setDeletingTemplate(false);
-                    router.back();
-                  },
-                })
-              }
-              disabled={removeTemplate.isPending}
-              loading={removeTemplate.isPending}
-            >
-              {t("templates.detail.confirmDelete")}
-            </Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
+      <ConfirmAlert
+        isVisible={isDeletingTemplate}
+        onDismiss={dismissTemplateDeletion}
+        dismissable={!removeTemplate.isPending}
+        isBusy={removeTemplate.isPending}
+        isDestructive
+        title={t("templates.detail.deleteTemplateTitle", {
+          name: template.data?.name ?? "",
+        })}
+        message={t("templates.detail.deleteTemplateBody", {
+          count: templateLineCount({
+            lines: list,
+            separatedAccounts: separatedLines,
+          }),
+        })}
+        error={
+          removeTemplate.isError
+            ? t("templates.detail.deleteTemplateError")
+            : undefined
+        }
+        confirmLabel={t("templates.detail.confirmDelete")}
+        onConfirm={() =>
+          removeTemplate.mutate(id, {
+            onSuccess: () => {
+              setDeletingTemplate(false);
+              router.back();
+            },
+          })
+        }
+      />
     </View>
   );
 }
@@ -521,7 +477,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   centered: { flex: 1, alignItems: "center", justifyContent: "center" },
   content: { padding: SPACING.md, gap: SPACING.lg, paddingBottom: SPACING.xxl },
-  hero: { borderRadius: RADIUS.card, padding: SPACING.lg, gap: SPACING.xs },
+  hero: { gap: SPACING.sm },
   sections: { gap: SPACING.lg },
   section: { gap: SPACING.sm },
   usage: { gap: SPACING.sm },

@@ -1,9 +1,5 @@
 import { repaymentPeriod, shouldOfferWithdrawal } from "./withdrawal-gate";
 
-jest.mock("react-native-mmkv", () => ({
-  createMMKV: () => ({ getString: () => "", set: () => undefined }),
-}));
-
 const NOW = new Date();
 const CURRENT = { year: NOW.getFullYear(), month: NOW.getMonth() + 1 };
 const PAST =
@@ -12,13 +8,12 @@ const PAST =
     : { year: CURRENT.year, month: CURRENT.month - 1 };
 
 describe("shouldOfferWithdrawal", () => {
-  it("offers on a month in deficit", () => {
+  it("offers on a month in deficit, every time: there is no « plus tard »", () => {
     expect(
       shouldOfferWithdrawal({
         available: -120,
         viewedPeriod: CURRENT,
         payDayOfMonth: null,
-        isDismissed: false,
       }),
     ).toBe(true);
   });
@@ -29,7 +24,6 @@ describe("shouldOfferWithdrawal", () => {
         available: 40,
         viewedPeriod: CURRENT,
         payDayOfMonth: null,
-        isDismissed: false,
       }),
     ).toBe(false);
   });
@@ -41,18 +35,6 @@ describe("shouldOfferWithdrawal", () => {
         available: -120,
         viewedPeriod: PAST,
         payDayOfMonth: null,
-        isDismissed: false,
-      }),
-    ).toBe(false);
-  });
-
-  it("respects a « plus tard »", () => {
-    expect(
-      shouldOfferWithdrawal({
-        available: -120,
-        viewedPeriod: CURRENT,
-        payDayOfMonth: null,
-        isDismissed: true,
       }),
     ).toBe(false);
   });

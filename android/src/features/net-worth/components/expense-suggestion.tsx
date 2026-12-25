@@ -4,9 +4,10 @@ import {
   type TransactionKind,
 } from "pulpe-shared";
 import { StyleSheet, View } from "react-native";
-import { Button, Text, useTheme } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { formatAmount } from "@/core/ui/amount-format";
 import { useFeatureFlag } from "@/core/observability/feature-flags";
 import { SPACING } from "@/core/ui/theme";
@@ -62,9 +63,9 @@ export function ExpenseSuggestion({
           amount: formatAmount(amount, currency),
         })}
       </Text>
-      <Button mode="text" compact onPress={onConvert}>
+      <ActionButton variant="text" onPress={onConvert}>
         {t("netWorth.link.makeExpense")}
-      </Button>
+      </ActionButton>
     </View>
   );
 }

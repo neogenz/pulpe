@@ -1,19 +1,22 @@
 import { type SupportedCurrency } from "pulpe-shared";
-import { StyleSheet, View } from "react-native";
-import { IconButton, Text } from "react-native-paper";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useTheme } from "react-native-paper";
 
-import { Amount } from "@/core/ui/amount";
-import { formatCurrency } from "@/core/ui/amount-format";
-import { ROW_ACTION_ICON_SIZE, SPACING } from "@/core/ui/theme";
 import { useTranslation } from "@/core/i18n/locale-store";
+import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
+import { useRipple } from "@/core/ui/ripple";
+import { FormCard } from "@/core/ui/sheet-parts";
+import { BRAND_TYPE, SHEET, SPACING } from "@/core/ui/theme";
 
-import { removeCustomTransaction } from "../onboarding-store";
 import type { OnboardingTransaction } from "../onboarding-transaction";
+import { lineIcon } from "../suggestions";
+import { GroupLabel } from "./group-label";
+import { LineDisc } from "./line-disc";
 
 /**
- * What the user has added so far on this step, each line editable and
- * removable. Empty renders nothing rather than an empty-state card: the step
- * already says what it is asking for.
+ * What the user has added so far on this step, one bare line each: the glyph,
+ * the name and the amount, a tap editing it. Empty renders nothing rather than
+ * an empty-state card: the step already says what it is asking for.
  */
 export function TransactionList({
   title,
@@ -26,47 +29,54 @@ export function TransactionList({
   currency: SupportedCurrency;
   onEdit: (transaction: OnboardingTransaction) => void;
 }) {
+  const theme = useTheme();
+  const ripple = useRipple();
   const { t } = useTranslation();
   if (transactions.length === 0) return null;
 
   return (
     <View style={styles.section}>
-      <Text variant="labelLarge">{title}</Text>
-      {transactions.map((transaction) => (
-        <View key={transaction.id} style={styles.row}>
-          <View style={styles.labels}>
-            <Text variant="bodyLarge">{transaction.name}</Text>
-            <Amount size="meta" tone="muted">
-              {formatCurrency(transaction.amount, currency)}
-            </Amount>
-          </View>
-          <IconButton
-            icon="pencil"
-            size={ROW_ACTION_ICON_SIZE}
-            style={styles.action}
+      <GroupLabel>{title}</GroupLabel>
+      <FormCard>
+        {transactions.map((transaction) => (
+          <Pressable
+            key={transaction.id}
             onPress={() => onEdit(transaction)}
-            accessibilityLabel={t("onboarding.transaction.edit", {
-              name: transaction.name,
-            })}
-          />
-          <IconButton
-            icon="close"
-            size={ROW_ACTION_ICON_SIZE}
-            style={styles.action}
-            onPress={() => removeCustomTransaction(transaction.id)}
-            accessibilityLabel={t("onboarding.transaction.delete", {
-              name: transaction.name,
-            })}
-          />
-        </View>
-      ))}
+            android_ripple={ripple}
+            accessibilityRole="button"
+            accessibilityLabel={`${transaction.name}, ${formatCurrency(transaction.amount, currency)}`}
+            accessibilityHint={t("common.edit")}
+            style={styles.row}
+          >
+            <LineDisc
+              name={lineIcon(transaction)}
+              isSaving={transaction.type === "saving"}
+            />
+            <Text
+              numberOfLines={1}
+              style={[styles.name, { color: theme.colors.onSurface }]}
+            >
+              {transaction.name}
+            </Text>
+            <Text
+              style={[BRAND_TYPE.rowEntry, { color: theme.colors.onSurface }]}
+            >
+              {formatAmount(transaction.amount, currency)}
+            </Text>
+          </Pressable>
+        ))}
+      </FormCard>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   section: { gap: SPACING.xs },
-  row: { flexDirection: "row", alignItems: "center", gap: SPACING.xs },
-  labels: { flex: 1, gap: SPACING.xxs },
-  action: { margin: 0 },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.sm + SPACING.xs,
+    minHeight: SHEET.rowHeight,
+  },
+  name: { flex: 1, fontSize: 16, lineHeight: 22 },
 });

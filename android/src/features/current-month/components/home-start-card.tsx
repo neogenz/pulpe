@@ -4,10 +4,11 @@ import { useTranslation } from "@/core/i18n/locale-store";
 import { IconDisc } from "@/core/ui/icon-disc";
 import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
 import { SectionHeader } from "@/core/ui/section-header";
-import { useFinancialColors } from "@/core/ui/scheme-colors";
+import { useHeroColors } from "@/core/ui/scheme-colors";
 import { SPACING } from "@/core/ui/theme";
 
 import { startSubtitle } from "../home-presentation";
+import { HandNoteSlot } from "./home-todo-card";
 
 interface HomeStartCardProps {
   /** The first names waiting to be pointed, in the order the home lists them. */
@@ -18,8 +19,7 @@ interface HomeStartCardProps {
 }
 
 /**
- * « Pour bien démarrer »: the two gestures of a first month, in place of
- * « À faire ». Add a first expense, then point what already went through the
+ * « À faire » on a first month: the two gestures of a start. Add a first expense, then point what already went through the
  * account. `HomeStartCard` on iOS.
  */
 export function HomeStartCard({
@@ -29,31 +29,35 @@ export function HomeStartCard({
   onPoint,
 }: HomeStartCardProps) {
   const { t } = useTranslation();
-  const financial = useFinancialColors();
+  const hero = useHeroColors();
 
   return (
     <View style={styles.section}>
-      <SectionHeader title={t("home.start.title")} />
-      <LedgerCard testID="home-start-card">
+      <SectionHeader title={t("home.todo.title")} />
+      <LedgerCard testID="home-start-card" dividerInset={SPACING.md}>
         <LedgerRow
           testID="home-start-add"
-          leading={<IconDisc name="plus" tint={financial.expense} />}
+          leading={<IconDisc name="plus" tint={hero.positive} />}
           title={t("home.start.addTitle")}
           subtitle={t("home.start.addHint")}
+          hasChevron
           onPress={onAddFirstExpense}
         />
         {uncheckedCount > 0 ? (
           <LedgerRow
             testID="home-start-point"
             leading={
-              <IconDisc name="check-circle-outline" tint={financial.income} />
+              <IconDisc name="check-circle-outline" tint={hero.positive} />
             }
             title={t("home.start.pointTitle")}
             subtitle={startSubtitle(t, uncheckedNames, uncheckedCount)}
+            hasChevron
             onPress={onPoint}
           />
         ) : null}
       </LedgerCard>
+      {/* After the card, so the arrow is drawn over its top edge. */}
+      <HandNoteSlot>{t("home.todo.hint")}</HandNoteSlot>
     </View>
   );
 }

@@ -1,8 +1,8 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import { PaperProvider } from "react-native-paper";
 
-import DefaultAccountScreen from "@/app/(main)/(tabs)/(home)/settings/default-account";
-import PreferencesScreen from "@/app/(main)/(tabs)/(home)/settings/preferences";
+import DefaultAccountScreen from "@/app/(main)/(tabs)/(home,budgets,goals,templates)/settings/default-account";
+import PreferencesScreen from "@/app/(main)/(tabs)/(home,budgets,goals,templates)/settings/preferences";
 import {
   contractAssets,
   COMPTE_COURANT,
@@ -147,6 +147,17 @@ describe("the choice of default account (CA28, CA34, CA35)", () => {
     expect(mockUpdate.mutate.mock.calls[1][0]).toEqual({
       defaultAccountId: null,
     });
+  });
+
+  it("says so when the account could not be saved", async () => {
+    mockUpdate.mutate.mockImplementationOnce((_change, { onError }) =>
+      onError(),
+    );
+    const view = await render(inApp(<DefaultAccountScreen />));
+
+    await fireEvent.press(view.getByText("Livret"));
+
+    expect(view.getByText("L'enregistrement a échoué. Réessaie.")).toBeTruthy();
   });
 
   it("CA35 reads an archived default as « Aucun »", async () => {

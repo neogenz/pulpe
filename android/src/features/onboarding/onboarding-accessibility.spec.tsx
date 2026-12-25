@@ -13,25 +13,7 @@ const mockOnboardingState = {
 jest.mock("expo-router", () => ({
   useRouter: () => ({ replace: jest.fn() }),
 }));
-jest.mock("react-native-paper", () => {
-  const Dialog = () => null;
-  Dialog.Title = function DialogTitle() {
-    return null;
-  };
-  Dialog.Content = function DialogContent() {
-    return null;
-  };
-  Dialog.Actions = function DialogActions() {
-    return null;
-  };
-  return {
-    Button: () => null,
-    Dialog,
-    Portal: ({ children }: { children: React.ReactNode }) => children,
-    Text: () => null,
-    useTheme: () => ({ colors: { error: "red" } }),
-  };
-});
+jest.mock("@/core/ui/confirm-alert", () => ({ ConfirmAlert: () => null }));
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));

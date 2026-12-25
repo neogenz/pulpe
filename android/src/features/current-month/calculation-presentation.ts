@@ -2,9 +2,14 @@ import {
   BudgetFormulas,
   type BudgetLine,
   type Transaction,
+  type SupportedCurrency,
   type TransactionKind,
 } from "pulpe-shared";
 import type { TranslateOptions } from "i18n-js";
+
+import { formatAmount } from "@/core/ui/amount-format";
+
+import { toCents } from "./balance-scrub";
 
 type Translate = (key: string, options?: TranslateOptions) => string;
 
@@ -55,7 +60,7 @@ export function calculationRows(
     }));
   if (free.totalIncome !== 0) {
     rows.push({
-      title: t("home.movements.unplanned"),
+      title: t("home.movements.filter.unplanned"),
       caption: t("home.calculation.incomeUnplanned"),
       amount: free.totalIncome,
     });
@@ -68,7 +73,7 @@ export function calculationRows(
   });
   if (free.totalExpenses !== 0) {
     rows.push({
-      title: t("home.movements.unplanned"),
+      title: t("home.movements.filter.unplanned"),
       caption: t("home.calculation.expenseUnplanned"),
       amount: -free.totalExpenses,
     });
@@ -126,4 +131,20 @@ function listed(t: Translate, [first, second, third, ...rest]: string[]) {
     second,
     count: rest.length + 1,
   });
+}
+
+/**
+ * `+6’200` / `−4’197.50` / `0`: a line of a formula, signed by its own
+ * value and written without the unit the figure above already carries. No sign
+ * while masked: `+•••` still says which way the line goes.
+ */
+export function formulaAmount(
+  value: number,
+  currency: SupportedCurrency,
+  areHidden: boolean,
+): string {
+  const magnitude = formatAmount(Math.abs(value), currency);
+  const cents = toCents(value);
+  if (areHidden || cents === 0) return magnitude;
+  return `${cents > 0 ? "+" : "−"}${magnitude}`;
 }

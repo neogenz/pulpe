@@ -5,6 +5,7 @@ import {
   type SeparatedAccountMovements,
   type SupportedCurrency,
   type Transaction,
+  type TransactionKind,
 } from "pulpe-shared";
 import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
 import { BackHandler, StyleSheet } from "react-native";
@@ -22,6 +23,7 @@ import { TransactionSheet } from "@/features/transactions/components/transaction
 import { useTransactionRemoval } from "@/features/transactions/use-transaction-removal";
 
 import type { MonthLedger } from "../month-impact";
+import { clearRemovedLine, useRemovedLineNotice } from "../removed-line-notice";
 import { SavingsWithdrawalSheet } from "../savings-withdrawal/components/savings-withdrawal-sheet";
 import { BudgetLineSheet } from "./budget-line-sheet";
 import { CatchUpSheet } from "./catch-up-sheet";
@@ -33,6 +35,10 @@ export interface BudgetDetailOverlaysHandle {
     anchor: { x: number; y: number },
   ) => void;
   showWithdrawal: () => void;
+  /** « Comparer mes comptes »: the current month's own check against the bank. */
+  showReconcile: () => void;
+  /** Opens the forecast sheet, on one nature when a section's « Ajouter » asked. */
+  showForecast: (kind?: TransactionKind) => void;
   showRealizedBalance: () => void;
   showCatchUp: () => void;
   showToggleFailure: () => void;
@@ -78,6 +84,9 @@ export const BudgetDetailOverlays = forwardRef<
   // Held against the bank today: a past or a future month offers no comparison.
   const isCurrentMonth = useCurrentMonth().budgetId === budgetId;
   const [isLineSheetVisible, setLineSheetVisible] = useState(false);
+  const [forecastKind, setForecastKind] = useState<TransactionKind | undefined>(
+    undefined,
+  );
   const [isTransactionSheetVisible, setTransactionSheetVisible] =
     useState(false);
   const [edited, setEdited] = useState<Transaction | null>(null);
@@ -94,6 +103,7 @@ export const BudgetDetailOverlays = forwardRef<
   const [reconcileNotice, setReconcileNotice] = useState<string | null>(null);
   const [savedMessage, setSavedMessage] = useState<
     | "forecastAdded"
+    | "forecastAddedEveryMonth"
     | "activityAdded"
     | "activityUpdated"
     | "withdrawalReady"
@@ -106,7 +116,7 @@ export const BudgetDetailOverlays = forwardRef<
     undo: () => void;
   } | null>(null);
   const [isFabOpen, setFabOpen] = useState(false);
-  // A closed month has no model to write into: « Mensuel » would be a lie.
+  // A closed month has no model to write into: « Chaque mois » would be a lie.
   const isClosedMonth =
     budgetTiming(period, getBudgetPeriodForDate(new Date(), payDayOfMonth)) ===
     "past";
@@ -116,6 +126,9 @@ export const BudgetDetailOverlays = forwardRef<
     payDayOfMonth,
   );
   const removal = useTransactionRemoval();
+  const removedLine = useRemovedLineNotice((state) => state.notice);
+  // A notice left by a page opened without this month underneath must not wait for another month.
+  useEffect(() => clearRemovedLine, []);
 
   // Back folds an open speed dial first, as Android's own menus do; without
   // this it left the budget with the dial still open over it.
@@ -136,6 +149,11 @@ export const BudgetDetailOverlays = forwardRef<
     showTransactionMenu: (transaction, anchor) =>
       setContextual({ transaction, anchor }),
     showWithdrawal: () => setWithdrawalVisible(true),
+    showReconcile: () => setReconcileBudgetId(budgetId),
+    showForecast: (kind) => {
+      setForecastKind(kind);
+      setLineSheetVisible(true);
+    },
     showRealizedBalance: () => setRealizedVisible(true),
     showCatchUp: () => setCatchUpVisible(true),
     showToggleFailure: () => setToggleFailed(true),
@@ -154,6 +172,8 @@ export const BudgetDetailOverlays = forwardRef<
           !isLineSheetVisible && !isTransactionSheetVisible && edited === null
         }
         icon={isFabOpen ? "close" : "plus"}
+        color={theme.colors.onPrimary}
+        fabStyle={{ backgroundColor: theme.colors.primary }}
         onStateChange={({ open }) => setFabOpen(open)}
         // Above the month tabs, which sit one layer over the list: the scrim
         // has to dim the whole page, tabs included, while the menu is open.
@@ -163,6 +183,7 @@ export const BudgetDetailOverlays = forwardRef<
             icon: "calendar-check",
             label: t("budgets.mutations.forecastAction"),
             onPress: () => {
+              setForecastKind(undefined);
               setLineSheetVisible(true);
             },
             testID: "budget-add-forecast",
@@ -201,6 +222,16 @@ export const BudgetDetailOverlays = forwardRef<
           }}
         >
           {t("budgets.mutations.toggleError")}
+        </Notice>
+      ) : removedLine !== null ? (
+        <Notice
+          clearsFab
+          visible
+          confirms
+          onDismiss={clearRemovedLine}
+          caption={removedLine.caption}
+        >
+          {t("budgets.actions.line.removed")}
         </Notice>
       ) : removal.last !== null ? (
         <Notice
@@ -245,15 +276,20 @@ export const BudgetDetailOverlays = forwardRef<
       )}
 
       <BudgetLineSheet
+        // Remounted per nature: the draft starts from it once, at mount.
+        key={forecastKind ?? "any"}
+        initialKind={forecastKind}
         isVisible={isLineSheetVisible}
         onDismiss={() => setLineSheetVisible(false)}
         budgetId={budgetId}
         anchor={period}
         currency={currency}
         isEveryMonthDisabled={isClosedMonth}
-        onSaved={() => {
+        onSaved={(isEveryMonth) => {
           setLineSheetVisible(false);
-          setSavedMessage("forecastAdded");
+          setSavedMessage(
+            isEveryMonth ? "forecastAddedEveryMonth" : "forecastAdded",
+          );
         }}
       />
 

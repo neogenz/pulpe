@@ -1,4 +1,5 @@
 import {
+  availableAfterLine,
   availableToSpend,
   blockToFix,
   canProceed,
@@ -222,6 +223,30 @@ describe("blockToFix", () => {
       ),
     ).toBe("savings");
   });
+
+  it("asks to fix the savings when the charges equal the income to the centime", () => {
+    // As floats, 1450 + 300.15 + 49.95 passes 1800.10.
+    expect(
+      blockToFix(
+        stateWith({
+          monthlyIncome: 1800.1,
+          housingCosts: 1450,
+          healthInsurance: 300.15,
+          phonePlan: 49.95,
+          customTransactions: [
+            {
+              id: "s",
+              name: "Projet",
+              amount: 200,
+              type: "saving",
+              expenseType: "fixed",
+              isRecurring: true,
+            },
+          ],
+        }),
+      ),
+    ).toBe("savings");
+  });
 });
 
 describe("previewBlockNames", () => {
@@ -240,5 +265,25 @@ describe("previewBlockNames", () => {
         "expense",
       ),
     ).toEqual(["Loyer", "Crèche"]);
+  });
+});
+
+describe("availableAfterLine", () => {
+  const state = stateWith({
+    monthlyIncome: 6200,
+    housingCosts: 1850,
+    customTransactions: [line({ amount: 300 })],
+  });
+
+  it("adds a revenue and takes a charge or a saving off the month", () => {
+    expect(availableToSpend(state)).toBe(4050);
+    expect(availableAfterLine(state, "income", 500)).toBe(4550);
+    expect(availableAfterLine(state, "expense", 500)).toBe(3550);
+    expect(availableAfterLine(state, "saving", 3200)).toBe(850);
+  });
+
+  it("counts only the change when an existing line takes a new amount", () => {
+    expect(availableAfterLine(state, "expense", 400, 300)).toBe(3950);
+    expect(availableAfterLine(state, "income", 400, 300)).toBe(4150);
   });
 });

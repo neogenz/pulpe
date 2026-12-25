@@ -1,3 +1,5 @@
+import { isAuthApiError } from "@supabase/supabase-js";
+
 import { AUTH_ISSUE_CODES, AuthIssueError } from "./auth-error";
 import { supabase } from "./supabase";
 
@@ -23,10 +25,14 @@ export async function signUpWithEmail(
     password,
     options: { data: { firstName: firstName.trim() } },
   });
+  // Hosted Supabase answers an existing address with a success and an empty
+  // identity list; a project without e-mail confirmation (the local one) answers
+  // with this error code instead.
+  if (isAuthApiError(error) && error.code === "user_already_exists") {
+    throw new AuthIssueError(AUTH_ISSUE_CODES.ACCOUNT_EXISTS);
+  }
   if (error) throw error;
 
-  // An existing address comes back as a success with an empty identity list
-  // rather than an error, so that case has to be read off the payload.
   if (data.user !== null && data.user.identities?.length === 0) {
     throw new AuthIssueError(AUTH_ISSUE_CODES.ACCOUNT_EXISTS);
   }

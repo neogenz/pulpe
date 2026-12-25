@@ -4,11 +4,15 @@ import {
   buildPlanApply,
   canRepairPlan,
   repairChanges,
+  amountScale,
   isEditablePlanMonth,
+  simulatedBalances,
+  uniformAmount,
   monthKey,
   pinnedAdjustments,
   planChanges,
   planVerdict,
+  readRecap,
   redistributedOverrides,
   simulatePlan,
 } from "./plan-simulator";
@@ -146,22 +150,46 @@ describe("redistributedOverrides", () => {
   it("spreads what is left over the editable months", () => {
     const months = [month({ month: 8 }), month({ month: 9 })];
 
-    expect(redistributedOverrides(months, progress(months))).toEqual({
-      [monthKey({ month: 8, year: 2026 })]: 500,
-      [monthKey({ month: 9, year: 2026 })]: 500,
+    expect(redistributedOverrides(months, progress(months), {})).toEqual({
+      overrides: {
+        [monthKey({ month: 8, year: 2026 })]: 500,
+        [monthKey({ month: 9, year: 2026 })]: 500,
+      },
+      perMonth: 500,
     });
+  });
+
+  it("keeps the amount typed in a month and spreads the rest over the others", () => {
+    const months = [12, 1, 2, 3, 4, 5, 6].map((each) =>
+      month({ month: each, year: each === 12 ? 2026 : 2027 }),
+    );
+    const december = monthKey({ month: 12, year: 2026 });
+
+    const result = redistributedOverrides(
+      months,
+      progress(months, { targetAmount: 3500 }),
+      { [december]: 1000 },
+    );
+
+    expect(result?.perMonth).toBe(416.67);
+    expect(result?.overrides).not.toHaveProperty(`${december}`);
+    expect(Object.keys(result?.overrides ?? {})).toHaveLength(6);
   });
 
   it("gives up when no month can move", () => {
     const months = [month({ isLocked: true })];
 
-    expect(redistributedOverrides(months, progress(months))).toBeNull();
+    expect(redistributedOverrides(months, progress(months), {})).toBeNull();
   });
 
   it("lands on the target once applied", () => {
     const months = [month({ month: 8 }), month({ month: 9 })];
-    const overrides = redistributedOverrides(months, progress(months));
-    const result = simulatePlan(months, progress(months), overrides ?? {});
+    const spread = redistributedOverrides(months, progress(months), {});
+    const result = simulatePlan(
+      months,
+      progress(months),
+      spread?.overrides ?? {},
+    );
 
     expect(result.simulatedFinal).toBe(1000);
     expect(result.isTargetMet).toBe(true);
@@ -264,9 +292,324 @@ describe("repair", () => {
     ]);
   });
 
+  it("leaves out a month whose planned withdrawal has started", () => {
+    const frozen = month({
+      ...gap,
+      month: 10,
+      planWithdrawalConsumedAmount: 500,
+    });
+    const plan = progress([gap, frozen], { required: 150 });
+
+    expect(repairChanges(plan).map((change) => change.month)).toEqual([9]);
+    expect(canRepairPlan(progress([frozen], { required: 150 }))).toBe(false);
+  });
+
+  it("leaves out a month whose planned withdrawal is still to come", () => {
+    const withdrawing = month({
+      ...gap,
+      month: 10,
+      planLinkedWithdrawalAmount: 500,
+    });
+    const plan = progress([withdrawing], { required: 150 });
+
+    expect(canRepairPlan(plan)).toBe(false);
+    expect(repairChanges(plan)).toEqual([]);
+  });
+
   it("offers no repair without a month to fill or a pace to hold", () => {
     expect(canRepairPlan(progress([month()], { required: 150 }))).toBe(false);
     expect(canRepairPlan(progress([gap], { required: 0 }))).toBe(false);
     expect(canRepairPlan(progress([gap], { required: null }))).toBe(false);
+  });
+});
+
+describe("readRecap", () => {
+  const timeline = [
+    month({
+      month: 12,
+      year: 2026,
+      hasBudget: false,
+      isProvisionable: true,
+      plannedAmount: 0,
+      lines: [],
+    }),
+    month({
+      month: 1,
+      year: 2027,
+      hasBudget: false,
+      isProvisionable: true,
+      plannedAmount: 0,
+      lines: [],
+    }),
+    month({
+      month: 2,
+      year: 2027,
+      hasBudget: false,
+      isProvisionable: true,
+      plannedAmount: 0,
+      lines: [],
+    }),
+  ];
+  const plan = progress(timeline, {
+    targetAmount: 700,
+    targetDate: "2027-02-28",
+  });
+  const changes = planChanges(
+    simulatePlan(timeline, plan, {
+      [monthKey(timeline[0])]: 400,
+      [monthKey(timeline[1])]: 400,
+      [monthKey(timeline[2])]: 400,
+    }),
+  );
+
+  it("names the months to create, with their one amount, and notes the target and the deadline", () => {
+    const reading = readRecap(changes, plan);
+
+    expect(reading.isAllNew).toBe(true);
+    expect(reading.created).toMatchObject({
+      first: { month: 12, year: 2026 },
+      last: { month: 2, year: 2027 },
+      count: 3,
+      amount: 400,
+    });
+    // 400, 800, 1200 against 700: the target is crossed in January, February is the deadline.
+    expect(reading.notes).toEqual([
+      null,
+      { kind: "target" },
+      { kind: "deadline", total: 1200 },
+    ]);
+    expect(reading.isSameEffect).toBe(true);
+  });
+
+  it("keeps the deadline on its month when a withdrawal is planned after it", () => {
+    const withdrawal = month({
+      month: 3,
+      year: 2027,
+      isContributionEligible: false,
+      plannedAmount: 0,
+      lines: [],
+    });
+    const longer = { ...plan, months: [...timeline, withdrawal] };
+
+    expect(readRecap(changes, longer).notes[2]).toEqual({
+      kind: "deadline",
+      total: 1200,
+    });
+  });
+
+  it("names no deadline for a goal that has none", () => {
+    expect(readRecap(changes, { ...plan, targetDate: null }).notes).toEqual([
+      null,
+      { kind: "target" },
+      null,
+    ]);
+  });
+
+  it("never calls a month to create one whose budget already exists", () => {
+    const existing = timeline.map((entry) => ({ ...entry, hasBudget: true }));
+    const repaired = planChanges(
+      simulatePlan(existing, plan, {
+        [monthKey(existing[0])]: 400,
+        [monthKey(existing[1])]: 400,
+      }),
+    );
+    const reading = readRecap(repaired, plan);
+
+    expect(repaired).toHaveLength(2);
+    expect(reading.created).toBeNull();
+    // The forecast is still added to it, not updated.
+    expect(reading.isAllNew).toBe(true);
+  });
+
+  it("has no single amount when the months differ", () => {
+    const uneven = planChanges(
+      simulatePlan(timeline, plan, {
+        [monthKey(timeline[0])]: 400,
+        [monthKey(timeline[1])]: 300,
+        [monthKey(timeline[2])]: 300,
+      }),
+    );
+    const reading = readRecap(uneven, plan);
+
+    expect(reading.created?.amount).toBeNull();
+    expect(reading.isSameEffect).toBe(false);
+  });
+
+  it("is not one effect for a single change or for months with a gap", () => {
+    const all = planChanges(
+      simulatePlan(timeline, plan, {
+        [monthKey(timeline[0])]: 400,
+        [monthKey(timeline[1])]: 400,
+        [monthKey(timeline[2])]: 400,
+      }),
+    );
+
+    expect(readRecap(all.slice(0, 1), plan).isSameEffect).toBe(false);
+    expect(readRecap([all[0], all[2]], plan).isSameEffect).toBe(false);
+  });
+
+  it("marks the months to create among months that already have a budget", () => {
+    const mixed = [month({ month: 11, year: 2026 }), ...timeline.slice(0, 1)];
+    const mixedPlan = progress(mixed, {
+      targetAmount: 5000,
+      targetDate: "2026-12-31",
+    });
+    const reading = readRecap(
+      planChanges(
+        simulatePlan(mixed, mixedPlan, {
+          [monthKey(mixed[0])]: 300,
+          [monthKey(mixed[1])]: 300,
+        }),
+      ),
+      mixedPlan,
+    );
+
+    expect(reading.isAllNew).toBe(false);
+    expect(reading.notes[0]).toBeNull();
+    expect(reading.notes[1]).toEqual({ kind: "deadline", total: 600 });
+  });
+});
+
+describe("the one monthly amount", () => {
+  const empty = (month: number, year: number) => month_({ month, year });
+  function month_(overrides: Partial<SavingsGoalPlanMonth>) {
+    return month({
+      hasBudget: false,
+      isProvisionable: true,
+      plannedAmount: 0,
+      lines: [],
+      ...overrides,
+    });
+  }
+  const timeline = [empty(12, 2026), empty(1, 2027), empty(2, 2027)];
+  const plan = progress(timeline, { targetAmount: 1200 });
+
+  it("offers the amount that just reaches the target, the plan's own and a firmer one", () => {
+    expect(amountScale(timeline, plan, 500)).toEqual({
+      max: 1100,
+      step: 10,
+      chips: [
+        { amount: 400, isRequired: true },
+        { amount: 500, isRequired: false },
+        { amount: 700, isRequired: false },
+      ],
+    });
+  });
+
+  it("reaches the target with the required amount when a month already holds pointed savings", () => {
+    const started = [
+      month({ month: 12, year: 2026, state: "current", confirmedAmount: 100 }),
+      ...timeline.slice(1),
+    ];
+    const required = amountScale(started, plan, 200)?.chips.find(
+      (chip) => chip.isRequired,
+    );
+    const all = simulatePlan(
+      started,
+      plan,
+      Object.fromEntries(
+        started.map((entry) => [monthKey(entry), required?.amount ?? 0]),
+      ),
+    );
+
+    expect(required?.amount).toBe(400);
+    expect(planVerdict(all).kind).toBe("attained");
+    // The same figure « Répartir le reste » spreads.
+    expect(redistributedOverrides(started, plan, {})?.perMonth).toBe(400);
+  });
+
+  it("asks no franc more than the centimes already saved leave to find", () => {
+    // 1756 over two months: as floats, 1756.0000000000002 rounds up to 879.
+    const saved = [189.49, 656.43, 479.44].map((confirmedAmount, index) =>
+      month({
+        month: 9 + index,
+        state: "past",
+        isLocked: true,
+        plannedAmount: 0,
+        confirmedAmount,
+        lines: [],
+      }),
+    );
+    const months = [...saved, ...timeline.slice(1, 3)];
+    const required = amountScale(
+      months,
+      progress(months, { targetAmount: 3081.36 }),
+      200,
+    )?.chips.find((chip) => chip.isRequired);
+
+    expect(required?.amount).toBe(878);
+  });
+
+  it("does not offer the same amount twice when the plan already is the required one", () => {
+    const chips = amountScale(timeline, plan, 400)?.chips ?? [];
+
+    expect(chips.map((chip) => chip.amount)).toEqual([400, 600]);
+    expect(chips[0].isRequired).toBe(true);
+  });
+
+  it("has no scale when no month can still move", () => {
+    const locked = [
+      month_({ month: 8, year: 2026, planOnlyWithdrawalAmount: 100 }),
+    ];
+
+    expect(amountScale(locked, progress(locked), 0)).toBeNull();
+  });
+
+  it("offers no amount of the plan's own when its months differ, and still reaches past the highest", () => {
+    const uneven = timeline.map((each, index) => ({
+      ...each,
+      plannedAmount: index === 0 ? 900 : 300,
+    }));
+
+    expect(amountScale(uneven, plan, null)).toMatchObject({
+      max: 2000,
+      chips: [
+        { amount: 400, isRequired: true },
+        { amount: 1300, isRequired: false },
+      ],
+    });
+  });
+
+  it("reads the plan's figure to the centime, and none when the months differ", () => {
+    const simulation = simulatePlan(timeline, plan, {
+      [monthKey(timeline[0])]: 300,
+      [monthKey(timeline[1])]: 400,
+      [monthKey(timeline[2])]: 500,
+    });
+
+    expect(uniformAmount(simulation.months)).toBeNull();
+
+    const even = simulatePlan(
+      timeline,
+      plan,
+      Object.fromEntries(timeline.map((each) => [monthKey(each), 333.34])),
+    );
+    expect(uniformAmount(even.months)).toBe(333.34);
+  });
+
+  it("draws the simulated running total, month after month", () => {
+    const simulation = simulatePlan(timeline, plan, {
+      [monthKey(timeline[0])]: 400,
+      [monthKey(timeline[1])]: 400,
+      [monthKey(timeline[2])]: 400,
+    });
+
+    expect(simulatedBalances(simulation).map(({ balance }) => balance)).toEqual(
+      [400, 800, 1200],
+    );
+  });
+
+  it("starts the drawing on the current month", () => {
+    const months = [
+      month({ month: 6, state: "past", isLocked: true }),
+      month({ month: 7, state: "current" }),
+      month({ month: 8 }),
+    ];
+
+    expect(
+      simulatedBalances(simulatePlan(months, progress(months), {})).map(
+        (each) => each.month,
+      ),
+    ).toEqual([7, 8]);
   });
 });

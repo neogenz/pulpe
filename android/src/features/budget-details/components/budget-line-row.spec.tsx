@@ -1,8 +1,9 @@
 import { fireEvent, render } from "@testing-library/react-native";
-import type { BudgetLine } from "pulpe-shared";
+import type { BudgetLine, Transaction } from "pulpe-shared";
+import { StyleSheet } from "react-native";
 
 import { useAmountVisibility } from "@/core/ui/amount-visibility";
-import { TOUCH_TARGET } from "@/core/ui/theme";
+import { FINANCIAL_COLORS, TOUCH_TARGET } from "@/core/ui/theme";
 
 import { DEFAULT_FILTERS, detailsSections } from "../budget-details-selectors";
 import { BudgetLineRow } from "./budget-line-row";
@@ -30,7 +31,11 @@ jest.mock("react-native-gesture-handler/ReanimatedSwipeable", () => ({
   },
 }));
 
-async function renderRow(sourceSavingsGoalId?: string) {
+async function renderRow(
+  sourceSavingsGoalId?: string,
+  checkedAt: string | null = null,
+  overrides: Partial<BudgetLine> = {},
+) {
   const line: BudgetLine = {
     id: "line-1",
     budgetId: "budget-1",
@@ -43,11 +48,15 @@ async function renderRow(sourceSavingsGoalId?: string) {
     kind: sourceSavingsGoalId === undefined ? "expense" : "income",
     recurrence: "fixed",
     isManuallyAdjusted: false,
-    checkedAt: null,
+    checkedAt,
     createdAt: "2026-11-01T00:00:00Z",
     updatedAt: "2026-11-01T00:00:00Z",
+    ...overrides,
   };
-  const [section] = detailsSections([line], [], DEFAULT_FILTERS);
+  const [section] = detailsSections([line], [], {
+    ...DEFAULT_FILTERS,
+    checked: "all",
+  });
   const onPress = jest.fn();
   const onToggle = jest.fn();
   const view = await render(
@@ -93,6 +102,40 @@ it("offers only the detail action when the goal owns pointing", async () => {
   expect(onPress).toHaveBeenCalledTimes(1);
 });
 
+it("ticks a withdrawal whose money came in, with nothing to press", async () => {
+  const [section] = detailsSections(
+    [
+      {
+        id: "line-1",
+        name: "Retrait Voyage",
+        amount: 500,
+        kind: "income",
+        recurrence: "one_off",
+        sourceSavingsGoalId: "goal-1",
+        checkedAt: null,
+      } as BudgetLine,
+    ],
+    [{ id: "t1", budgetLineId: "line-1", amount: 500 } as Transaction],
+    { ...DEFAULT_FILTERS, checked: "all" },
+  );
+  const view = await render(
+    <BudgetLineRow
+      item={section.items[0]}
+      currency="CHF"
+      isSyncing={false}
+      tagSummary={null}
+      onPress={jest.fn()}
+      onToggle={jest.fn()}
+    />,
+  );
+
+  expect(view.queryByRole("checkbox")).toBeNull();
+  expect(view.getByRole("button", { name: /Checked off$/ })).toBeTruthy();
+  expect(
+    view.getByTestId("hand-tick", { includeHiddenElements: true }),
+  ).toBeTruthy();
+});
+
 it.each([1, 1.5, 2])(
   "switches to stacked layout at large font sizes (scale: %s)",
   async (fontScale) => {
@@ -100,7 +143,7 @@ it.each([1, 1.5, 2])(
     const { view } = await renderRow();
     const title = view.getByText("Loyer");
     const metadata = view.getByText(/Maison/);
-    const amount = view.getByText(/CHF/);
+    const amount = view.getByText("100");
     const stacked = fontScale > 1;
 
     expect(title.props.numberOfLines).toBe(stacked ? undefined : 2);
@@ -123,6 +166,137 @@ it("speaks an income's nature in words and never a sign before masked digits", a
   } finally {
     useAmountVisibility.setState({ areAmountsHidden: false });
   }
+});
+
+it("shows a pointed line by its tick alone: name not struck, no « pointé » in the subtitle", async () => {
+  const { view } = await renderRow(undefined, "2026-11-02T08:00:00Z");
+
+  expect(view.getByText("Loyer")).not.toHaveStyle({
+    textDecorationLine: "line-through",
+  });
+  expect(view.getByText(/Maison/).props.children).not.toMatch(/point/i);
+  expect(view.getByRole("checkbox")).toHaveProp("accessibilityState", {
+    checked: true,
+    busy: false,
+  });
+  expect(
+    view.getByTestId("hand-tick", { includeHiddenElements: true }),
+  ).toBeTruthy();
+});
+
+describe("the envelope's meter", () => {
+  async function renderSpent(
+    spent: number,
+    hasChevron = false,
+    kind: BudgetLine["kind"] = "expense",
+  ) {
+    const line: BudgetLine = {
+      id: "courses",
+      budgetId: "budget-1",
+      templateLineId: null,
+      savingsGoalId: null,
+      assetId: null,
+      name: "Courses",
+      amount: 600,
+      kind,
+      recurrence: "fixed",
+      isManuallyAdjusted: false,
+      checkedAt: null,
+      createdAt: "2026-11-01T00:00:00Z",
+      updatedAt: "2026-11-01T00:00:00Z",
+    };
+    const transaction = {
+      id: "t1",
+      budgetId: "budget-1",
+      budgetLineId: "courses",
+      name: "Migros",
+      amount: spent,
+      kind,
+      transactionDate: "2026-11-02T10:00:00Z",
+      checkedAt: null,
+      createdAt: "2026-11-02T10:00:00Z",
+      updatedAt: "2026-11-02T10:00:00Z",
+    };
+    const [section] = detailsSections([line], [transaction], {
+      ...DEFAULT_FILTERS,
+      checked: "all",
+    });
+    return render(
+      <BudgetLineRow
+        item={section.items[0]}
+        currency="CHF"
+        isSyncing={false}
+        tagSummary={null}
+        onPress={jest.fn()}
+        onToggle={jest.fn()}
+        hasChevron={hasChevron}
+      />,
+    );
+  }
+
+  it("fills to what is used and says what is left, without the currency", async () => {
+    const view = await renderSpent(384.3);
+
+    const fill = view.getByTestId("budget-row-meter")
+      .children[0] as unknown as {
+      props: { style: { width: string; backgroundColor: string } };
+    };
+    expect(parseFloat(fill.props.style.width)).toBeCloseTo(64.05);
+    expect(fill.props.style.backgroundColor).not.toBe(
+      FINANCIAL_COLORS.light.overBudget,
+    );
+    expect(view.getByText("215.70 left")).toBeOnTheScreen();
+    expect(view.queryByText(/CHF/)).toBeNull();
+  });
+
+  it("goes full and ochre past the plan, the amount staying in ink", async () => {
+    const view = await renderSpent(664.2);
+
+    const fill = view.getByTestId("budget-row-meter")
+      .children[0] as unknown as {
+      props: { style: { width: string; backgroundColor: string } };
+    };
+    expect(fill.props.style).toMatchObject({
+      width: "100%",
+      backgroundColor: FINANCIAL_COLORS.light.overBudget,
+    });
+    expect(
+      StyleSheet.flatten(view.getByText(/^64\.20 /).props.style),
+    ).toMatchObject({
+      color: FINANCIAL_COLORS.light.overBudget,
+      fontWeight: "700",
+    });
+    expect(
+      StyleSheet.flatten(view.getByText("600").props.style).color,
+    ).not.toBe(FINANCIAL_COLORS.light.overBudget);
+  });
+
+  it.each([
+    { kind: "income" as const, printed: "+650" },
+    { kind: "saving" as const, printed: "650" },
+  ])(
+    "prints and reads what a $kind received past its plan, as its section counts it",
+    async ({ kind, printed }) => {
+      const view = await renderSpent(650, false, kind);
+
+      expect(view.getByText(printed)).toBeOnTheScreen();
+      expect(view.getByRole("button", { name: /650 CHF$/ })).toBeOnTheScreen();
+    },
+  );
+
+  it("draws no meter on an envelope nothing was spent in", async () => {
+    const view = await renderRow();
+
+    expect(view.view.queryByTestId("budget-row-meter")).toBeNull();
+  });
+
+  it("carries a chevron only when asked", async () => {
+    const plain = await renderSpent(0);
+    const month = await renderSpent(0, true);
+
+    expect(plain.queryByTestId("budget-row-chevron")).toBeNull();
+    expect(month.getByTestId("budget-row-chevron")).toBeTruthy();
+  });
 });
 
 describe("linked account", () => {
@@ -172,4 +346,17 @@ describe("linked account", () => {
     const view = await renderLinked({ savingsGoalId: "goal-1" });
     expect(view.queryByText(/Pilier 3a/)).toBeNull();
   });
+});
+
+it("names the goal of a saving spread over months, not its spreading", async () => {
+  const spread = { spreadGroupId: "group-1" };
+  const { view: goal } = await renderRow(undefined, null, {
+    ...spread,
+    savingsGoalId: "goal-1",
+  });
+  expect(goal.getByText(/Goal/)).toBeTruthy();
+  expect(goal.queryByText(/Spread/)).toBeNull();
+
+  const { view: plain } = await renderRow(undefined, null, spread);
+  expect(plain.getByText(/Spread/)).toBeTruthy();
 });

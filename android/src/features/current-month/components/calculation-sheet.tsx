@@ -5,20 +5,35 @@ import type {
   Transaction,
 } from "pulpe-shared";
 import { StyleSheet, View } from "react-native";
-import { Button, Text, useTheme } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { Amount } from "@/core/ui/amount";
-import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
+import { formatAmount } from "@/core/ui/amount-format";
 import { useAmountVisibility } from "@/core/ui/amount-visibility";
 import { formatMonthName } from "@/core/ui/date-format";
-import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
-import { SectionHeader } from "@/core/ui/section-header";
+import { HeroAmount } from "@/core/ui/hero-amount";
 import { FormModal } from "@/core/ui/sheet";
-import { SPACING, TABULAR_DIGITS } from "@/core/ui/theme";
+import {
+  FormCard,
+  FormRow,
+  SheetCaption,
+  SheetLabel,
+} from "@/core/ui/sheet-parts";
+import {
+  BRAND_TYPE,
+  LEGEND_LABEL,
+  SPACING,
+  TABULAR_DIGITS,
+} from "@/core/ui/theme";
 
 import { toCents } from "../balance-scrub";
-import { calculationRows, gapCauses } from "../calculation-presentation";
+import {
+  calculationRows,
+  formulaAmount,
+  gapCauses,
+} from "../calculation-presentation";
 import type { CurrentMonthViewModel } from "../current-month-view-model";
 import {
   type HeroPresentation,
@@ -106,7 +121,7 @@ export function CalculationSheet({
       title={t("home.hero.calculation")}
       footer={
         <View style={styles.footer}>
-          <Text variant="bodySmall" style={[muted, styles.centered]}>
+          <Text style={[LEGEND_LABEL, muted, styles.centered]}>
             {sentence.slice(0, at)}
             <Text
               style={[
@@ -120,50 +135,55 @@ export function CalculationSheet({
             {sentence.slice(at + balance.length)}
           </Text>
           {onReconcile !== undefined && (
-            <Button mode="outlined" icon="bank-outline" onPress={onReconcile}>
+            <ActionButton variant="secondary" onPress={onReconcile}>
               {t("home.calculation.compare")}
-            </Button>
+            </ActionButton>
           )}
         </View>
       }
     >
-      <View accessible style={styles.figure}>
-        <Text variant="labelLarge" style={muted}>
+      <View style={styles.figure}>
+        <SheetLabel>
           {t("home.calculation.available", {
             month: formatMonthName(month, year, locale),
           })}
-        </Text>
-        <Amount size="hero" style={styles.shrink}>
-          {formatCurrency(metrics.remaining, currency)}
-        </Amount>
+        </SheetLabel>
+        <HeroAmount
+          value={metrics.remaining}
+          currency={currency}
+          size="balance"
+        />
       </View>
 
-      <LedgerCard testID="calculation-formula" dividerInset={SPACING.md}>
-        {rows.map((row, index) => (
-          <LedgerRow
-            key={index}
-            title={row.title}
-            wrapsTitle
-            subtitle={row.caption}
-            trailing={<Amount size="row">{formula(row.amount)}</Amount>}
-          />
-        ))}
-        <LedgerRow
-          title={t("home.calculation.total")}
-          trailing={
-            <Amount size="row" style={styles.bold}>
-              {formatAmount(metrics.remaining, currency)}
-            </Amount>
-          }
-        />
-      </LedgerCard>
+      <FormCard testID="calculation-formula">
+        {[
+          ...rows.map((row, index) => (
+            <FormRow
+              key={index}
+              label={row.title}
+              caption={row.caption}
+              trailing={<Amount size="row">{formula(row.amount)}</Amount>}
+            />
+          )),
+          <FormRow
+            key="total"
+            isBold
+            label={t("home.calculation.total")}
+            trailing={
+              <Amount size="row" style={BRAND_TYPE.totalFigure}>
+                {formatAmount(metrics.remaining, currency)}
+              </Amount>
+            }
+          />,
+        ]}
+      </FormCard>
 
       <View style={styles.section}>
-        <SectionHeader title={t("home.calculation.plan")} />
-        <LedgerCard testID="calculation-plan">
-          <LedgerRow
-            title={t("home.calculation.gap")}
-            subtitle={t("home.calculation.plannedAtStart", {
+        <SheetLabel>{t("home.calculation.plan")}</SheetLabel>
+        <FormCard testID="calculation-plan">
+          <FormRow
+            label={t("home.calculation.gap")}
+            caption={t("home.calculation.plannedAtStart", {
               amount: formatAmount(presentation.plannedBalance, currency),
             })}
             trailing={
@@ -176,37 +196,18 @@ export function CalculationSheet({
               </Amount>
             }
           />
-        </LedgerCard>
+        </FormCard>
         {/* Names what was spent where: hidden with the amounts, as iOS blurs it. */}
         {explanation !== "" && !areHidden && (
-          <Text variant="bodyMedium" style={muted}>
-            {explanation}
-          </Text>
+          <SheetCaption>{explanation}</SheetCaption>
         )}
       </View>
     </FormModal>
   );
 }
 
-/**
- * `+6’200` / `−4’197.50` / `0`: a line of a formula, signed by its own
- * value and written without the unit the figure above already carries. No sign
- * while masked: `+•••` still says which way the line goes.
- */
-function formulaAmount(
-  value: number,
-  currency: SupportedCurrency,
-  areHidden: boolean,
-): string {
-  const magnitude = formatAmount(Math.abs(value), currency);
-  const cents = toCents(value);
-  if (areHidden || cents === 0) return magnitude;
-  return `${cents > 0 ? "+" : "−"}${magnitude}`;
-}
-
 const styles = StyleSheet.create({
   figure: { gap: SPACING.xs },
-  shrink: { flexShrink: 1 },
   section: { gap: SPACING.sm },
   footer: { gap: SPACING.sm },
   centered: { textAlign: "center" },

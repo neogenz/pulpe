@@ -1,12 +1,12 @@
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import type { SupportedCurrency, Transaction } from "pulpe-shared";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Icon, Text, useTheme } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { hapticCommit } from "@/core/ui/haptics";
-import { useFinancialColors } from "@/core/ui/scheme-colors";
-import { formatCurrency } from "@/core/ui/amount-format";
-import { formatDayMonth } from "@/core/ui/date-format";
+import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
+import { formatRelativeDay } from "@/core/ui/date-format";
 import { useRipple } from "@/core/ui/ripple";
 import {
   BRAND_TYPE,
@@ -20,19 +20,15 @@ import {
 import { PointCircle } from "./point-circle";
 import { SwipeToPoint } from "./swipe-to-point";
 
-const KIND_ACCENTS = {
-  income: "income",
-  expense: "expense",
-  saving: "savings",
-} as const;
-
 interface TransactionRowProps {
   transaction: Transaction;
   currency: SupportedCurrency;
   isSyncing: boolean;
   tagSummary: string | null;
-  /** The envelope the operation is allocated to; absent for a free one. */
-  envelopeName?: string;
+  /** Said « Imprévu » under its name: only the month's list, where a free movement stands among forecasts. */
+  isUnplanned?: boolean;
+  /** The envelope's own list draws a chevron and the short date (`3 nov.`), as its board does. */
+  isInEnvelope?: boolean;
   onToggle: () => void;
   /** Opens the operation for correction; absent where it cannot be edited. */
   onPress?: () => void;
@@ -53,7 +49,8 @@ export function TransactionRow({
   currency,
   isSyncing,
   tagSummary,
-  envelopeName,
+  isUnplanned = false,
+  isInEnvelope = false,
   onToggle,
   onPress,
   onLongPress,
@@ -61,19 +58,21 @@ export function TransactionRow({
   const theme = useTheme();
   const { locale, t } = useTranslation();
   const ripple = useRipple();
-  const financial = useFinancialColors();
   const isChecked = transaction.checkedAt !== null;
-  const accent = financial[KIND_ACCENTS[transaction.kind]];
   const muted = theme.colors.onSurfaceVariant;
-  const day = formatDayMonth(new Date(transaction.transactionDate), locale);
+  const day = formatRelativeDay(
+    new Date(transaction.transactionDate),
+    new Date(),
+    locale,
+    isInEnvelope ? "short" : "long",
+  );
+  // A movement tied to no envelope says so, the way the board names it.
+  const when = isUnplanned
+    ? `${t("budgets.detail.row.unplanned")} · ${day}`
+    : day;
 
   return (
-    <SwipeToPoint
-      isChecked={isChecked}
-      tint={accent}
-      isEnabled
-      onPoint={onToggle}
-    >
+    <SwipeToPoint isChecked={isChecked} isEnabled onPoint={onToggle}>
       {(guard) => (
         <Pressable
           style={styles.row}
@@ -109,10 +108,7 @@ export function TransactionRow({
             <Text
               variant="titleMedium"
               numberOfLines={1}
-              style={[
-                { color: isChecked ? muted : theme.colors.onSurface },
-                isChecked && styles.struck,
-              ]}
+              style={{ color: theme.colors.onSurface }}
             >
               {transaction.name}
             </Text>
@@ -121,45 +117,34 @@ export function TransactionRow({
               numberOfLines={1}
               style={{ color: muted }}
             >
-              {tagSummary === null ? day : `${day} · ${tagSummary}`}
+              {tagSummary === null ? when : `${when} · ${tagSummary}`}
             </Text>
-            {envelopeName === undefined ? null : (
-              // The envelope it belongs to: what sets it apart from a free
-              // operation drawn in the same grammar.
-              <View style={styles.envelope}>
-                <Icon
-                  source="subdirectory-arrow-right"
-                  size={ICON_SIZE.sm}
-                  color={muted}
-                />
-                <Text
-                  variant="bodySmall"
-                  numberOfLines={1}
-                  style={[styles.envelopeName, { color: muted }]}
-                  // Read as part of the row, with the words the arrow stands for.
-                  accessibilityLabel={t("budgets.detail.inEnvelope", {
-                    name: envelopeName,
-                  })}
-                >
-                  {envelopeName}
-                </Text>
-              </View>
-            )}
           </View>
 
           <Text
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.8}
+            // Read with its currency: the printed figure carries none.
+            accessibilityLabel={formatCurrency(transaction.amount, currency)}
             style={[
               BRAND_TYPE.rowAmount,
               TABULAR_DIGITS,
               styles.amount,
-              { color: transaction.kind === "expense" ? muted : accent },
+              { color: theme.colors.onSurface },
             ]}
           >
-            {formatCurrency(transaction.amount, currency)}
+            {`${transaction.kind === "income" ? "+" : ""}${formatAmount(transaction.amount, currency)}`}
           </Text>
+          {isInEnvelope && (
+            <MaterialCommunityIcons
+              testID="transaction-chevron"
+              name="chevron-right"
+              size={ICON_SIZE.lg}
+              color={theme.colors.onSurfaceVariant}
+              importantForAccessibility="no"
+            />
+          )}
         </Pressable>
       )}
     </SwipeToPoint>
@@ -182,11 +167,7 @@ const styles = StyleSheet.create({
     paddingRight: SPACING.md,
     paddingVertical: SPACING.xs,
   },
-  /** Struck through and receding, never faded — a pointed row is re-read. */
-  struck: { textDecorationLine: "line-through" },
   labels: { flex: 1, gap: SPACING.xxs, paddingVertical: SPACING.sm },
-  envelope: { flexDirection: "row", alignItems: "center", gap: SPACING.xxs },
-  envelopeName: { flexShrink: 1 },
   // The row's gap is shaved for the disc's touch target; the amount takes the
   // shave back, or a long name ellipsized 6dp from it and the two read as one.
   amount: { maxWidth: "45%", marginLeft: TARGET_INSET },

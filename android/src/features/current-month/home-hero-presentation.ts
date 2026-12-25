@@ -15,7 +15,6 @@ import type { TrendedTrajectory } from "./current-month-view-model";
  * view is a sentence no test can read.
  */
 export type HeroVerdict = "gain" | "overrun" | "onPlan";
-export type HeroTone = "favorable" | "caution" | "deficit";
 type Translate = (key: string, options?: TranslateOptions) => string;
 
 export interface HeroPresentation {
@@ -23,7 +22,6 @@ export interface HeroPresentation {
   estimatedBalance: number;
   variance: number;
   verdict: HeroVerdict;
-  tone: HeroTone;
   /** The day the month left its plan, or null when it never did. */
   driftDate: Date | null;
 }
@@ -53,10 +51,20 @@ export function heroPresentation({
     estimatedBalance,
     variance,
     verdict,
-    tone:
-      estimatedBalance < 0 ? "deficit" : variance < 0 ? "caution" : "favorable",
     driftDate: trajectory?.driftDate ?? null,
   };
+}
+
+/**
+ * The month's state sentence is said only while nothing else says it better:
+ * overrun forecasts open « À faire » and a short month is told by its ochre
+ * figure and its button.
+ */
+export function showsVerdict(
+  presentation: HeroPresentation,
+  overrunCount: number,
+): boolean {
+  return overrunCount === 0 && presentation.estimatedBalance >= 0;
 }
 
 /**
@@ -102,30 +110,22 @@ export interface RhythmSentenceInput {
 /**
  * Where the month lands if it keeps its pace, against what the plan kept: the
  * sentence that follows the verdict. `null` on the period's last day (nothing
- * left to project) or when the pace lands exactly on the plan. Under the
- * privacy mode it keeps the direction and drops both figures. Port of
- * `HomeHeroCard.rhythmSentence` in Swift.
+ * left to project), when the pace lands exactly on the plan, and under the
+ * privacy mode. Port of `HomeHeroCard.rhythmSentence` in Swift.
  */
 export function rhythmSentence(
   t: Translate,
   locale: string,
   { trajectory, periodEnd, currency, amountsHidden }: RhythmSentenceInput,
 ): string | null {
-  if (chartProjection(trajectory).length === 0) return null;
+  // Without its figures the sentence only repeats the verdict above it.
+  if (amountsHidden || chartProjection(trajectory).length === 0) return null;
   // Compared in whole cents: two floats a rounding apart are the same landing.
   const landing = toCents(trajectory.trend);
   const planned = toCents(trajectory.plannedBalance);
   if (landing === planned) return null;
 
   const date = formatDayMonth(periodEnd, locale);
-  if (amountsHidden) {
-    return t(
-      landing < planned
-        ? "home.hero.rhythm.lessHidden"
-        : "home.hero.rhythm.moreHidden",
-      { date },
-    );
-  }
   return t("home.hero.rhythm.pace", {
     amount: formatCurrency(landing / 100, currency),
     date,

@@ -9,8 +9,10 @@ import {
   buildSavingsGoalUpdate,
   canDecompose,
   creationContribution,
+  decompositionWindow,
   emptySavingsGoalDraft,
   isSavingsGoalDraftSubmittable,
+  missingBudgetRange,
   savingsGoalDraftFrom,
   savingsGoalDraftHint,
   suggestedMonthly,
@@ -40,6 +42,46 @@ function goal(overrides: Partial<SavingsGoal> = {}): SavingsGoal {
     ...overrides,
   };
 }
+
+describe("decompositionWindow", () => {
+  it("counts the months the suggestion divides by", () => {
+    const window = decompositionWindow(
+      draft({ targetAmount: 1200, targetDate: "2026-11-30" }),
+      null,
+      NOW,
+    );
+
+    expect(
+      suggestedMonthly(
+        draft({ targetAmount: 1200, targetDate: "2026-11-30" }),
+        null,
+        NOW,
+      ),
+    ).toBe(1200 / 4);
+    expect(window).toEqual({
+      count: 4,
+      from: { month: 8, year: 2026 },
+      to: { month: 11, year: 2026 },
+    });
+  });
+
+  it("starts at the chosen start when it is later than this month", () => {
+    expect(
+      decompositionWindow(
+        draft({ startDate: "2026-10-05", targetDate: "2026-11-30" }),
+        null,
+        NOW,
+      )?.count,
+    ).toBe(2);
+  });
+
+  it("has no window without a deadline or once it is past", () => {
+    expect(decompositionWindow(draft(), null, NOW)).toBeNull();
+    expect(
+      decompositionWindow(draft({ targetDate: "2026-06-30" }), null, NOW),
+    ).toBeNull();
+  });
+});
 
 describe("suggestedMonthly", () => {
   it("divides what is left to save by the months up to the target", () => {
@@ -327,5 +369,43 @@ describe("savingsGoalDraftHint", () => {
     expect(buildSavingsGoalCreate(declined, null)).not.toHaveProperty(
       "monthlyContribution",
     );
+  });
+});
+
+const window = {
+  from: { month: 11, year: 2026 },
+  to: { month: 6, year: 2027 },
+};
+
+describe("missingBudgetRange", () => {
+  it("names the stretch of months after the first that have no budget", () => {
+    expect(missingBudgetRange(window, [{ month: 11, year: 2026 }])).toEqual({
+      first: { month: 12, year: 2026 },
+      last: { month: 6, year: 2027 },
+      count: 7,
+    });
+  });
+
+  it("ignores the opening month and the months that already have a budget", () => {
+    expect(
+      missingBudgetRange(window, [
+        { month: 12, year: 2026 },
+        { month: 1, year: 2027 },
+      ])?.first,
+    ).toEqual({ month: 2, year: 2027 });
+  });
+
+  it("says nothing when every month has one, or the gaps are not one stretch", () => {
+    const all = Array.from({ length: 8 }, (_, index) => ({
+      month: ((10 + index) % 12) + 1,
+      year: index < 2 ? 2026 : 2027,
+    }));
+    expect(missingBudgetRange(window, all)).toBeNull();
+    expect(
+      missingBudgetRange(window, [
+        { month: 1, year: 2027 },
+        { month: 3, year: 2027 },
+      ]),
+    ).toBeNull();
   });
 });

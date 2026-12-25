@@ -4,13 +4,27 @@ import {
   Pressable,
   type StyleProp,
   StyleSheet,
+  useWindowDimensions,
   View,
   type ViewStyle,
 } from "react-native";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Text, useTheme } from "react-native-paper";
 
 import { useRipple } from "@/core/ui/ripple";
-import { EMPHASIS, RADIUS, ROW, SPACING } from "@/core/ui/theme";
+import {
+  useCardSurface,
+  useFinancialColors,
+  useV2Colors,
+} from "@/core/ui/scheme-colors";
+import {
+  ACCESSIBLE_FONT_SCALE,
+  EMPHASIS,
+  ICON_SIZE,
+  RADIUS,
+  ROW,
+  SPACING,
+} from "@/core/ui/theme";
 
 /** Between the disc, the text and the amount. */
 const ROW_GAP = SPACING.sm + SPACING.xs;
@@ -39,20 +53,11 @@ export function LedgerCard({
   dividerInset,
 }: LedgerCardProps) {
   const theme = useTheme();
+  const cardSurface = useCardSurface();
   const rows = Children.toArray(children).filter(isValidElement);
 
   return (
-    <View
-      testID={testID}
-      style={[
-        styles.card,
-        {
-          backgroundColor: theme.colors.surface,
-          borderColor: theme.dark ? theme.colors.outlineVariant : "transparent",
-        },
-        style,
-      ]}
-    >
+    <View testID={testID} style={[styles.card, cardSurface, style]}>
       {rows.map((row, index) => (
         <Fragment key={row.key ?? index}>
           {index > 0 && (
@@ -81,12 +86,16 @@ interface LedgerRowProps {
   subtitle?: ReactNode;
   /** The amount column. */
   trailing?: ReactNode;
+  /** The disclosure mark of a row that opens a page, as the boards draw it. */
+  hasChevron?: boolean;
+  /** A row that deletes: its title is the one place true red is allowed. */
+  isDestructive?: boolean;
   onPress?: () => void;
   onLongPress?: () => void;
-  /** Pointed: the title struck through, the row receding without fading. */
-  isStruck?: boolean;
   /** Mid-request: the row steps back until the server answers. */
   isPending?: boolean;
+  /** Not possible yet: only the title fades, the subtitle says what would lift it. */
+  isUnavailable?: boolean;
   accessibilityLabel?: string;
   accessibilityHint?: string;
   /** For a row that is a choice: selected, or disabled when locked. */
@@ -95,9 +104,8 @@ interface LedgerRowProps {
 }
 
 /**
- * A row that opens something says so the Android way: the whole row ripples
- * under the finger. No trailing chevron — that disclosure mark is UIKit's
- * table-view idiom, and a Material list leaves it out.
+ * A row that opens something ripples under the finger, and may carry the
+ * boards' chevron (`hasChevron`).
  */
 export function LedgerRow({
   leading,
@@ -105,17 +113,28 @@ export function LedgerRow({
   wrapsTitle = false,
   subtitle,
   trailing,
+  hasChevron = false,
+  isDestructive = false,
   onPress,
   onLongPress,
-  isStruck = false,
   isPending = false,
+  isUnavailable = false,
   accessibilityLabel,
   accessibilityHint,
-  accessibilityState,
+  accessibilityState = isUnavailable ? { disabled: true } : undefined,
   testID,
 }: LedgerRowProps) {
   const theme = useTheme();
   const ripple = useRipple();
+  const v2 = useV2Colors();
+  const financial = useFinancialColors();
+  // Side by side, a large text breaks the words and the amount: the amount goes under them.
+  const stacks = useWindowDimensions().fontScale >= ACCESSIBLE_FONT_SCALE;
+  const amount = trailing !== undefined && (
+    <View style={stacks ? styles.stackedTrailing : styles.trailing}>
+      {trailing}
+    </View>
+  );
 
   const body = (
     <>
@@ -123,22 +142,20 @@ export function LedgerRow({
       <View style={styles.text}>
         <Text
           variant="titleMedium"
-          numberOfLines={wrapsTitle ? undefined : 1}
-          style={[
-            {
-              color: isStruck
-                ? theme.colors.onSurfaceVariant
-                : theme.colors.onSurface,
-            },
-            isStruck && styles.struck,
-          ]}
+          numberOfLines={wrapsTitle || stacks ? undefined : 1}
+          style={{
+            color: isDestructive
+              ? financial.destructive
+              : theme.colors.onSurface,
+            opacity: isUnavailable ? EMPHASIS.disabled : 1,
+          }}
         >
           {title}
         </Text>
         {typeof subtitle === "string" ? (
           <Text
             variant="bodyMedium"
-            numberOfLines={2}
+            numberOfLines={stacks ? undefined : 2}
             style={{ color: theme.colors.onSurfaceVariant }}
           >
             {subtitle}
@@ -146,9 +163,17 @@ export function LedgerRow({
         ) : (
           subtitle
         )}
+        {stacks && amount}
       </View>
-      {trailing !== undefined && (
-        <View style={styles.trailing}>{trailing}</View>
+      {!stacks && amount}
+      {hasChevron && (
+        <MaterialCommunityIcons
+          name="chevron-right"
+          size={ICON_SIZE.lg}
+          color={v2.ink3}
+          importantForAccessibility="no"
+          style={styles.chevron}
+        />
       )}
     </>
   );
@@ -189,7 +214,6 @@ export function LedgerRow({
 const styles = StyleSheet.create({
   card: {
     borderRadius: RADIUS.card,
-    borderWidth: StyleSheet.hairlineWidth,
     overflow: "hidden",
   },
   divider: {
@@ -209,12 +233,12 @@ const styles = StyleSheet.create({
   leading: { width: ROW.disc, alignItems: "center" },
   text: { flex: 1, gap: SPACING.xxs },
   trailing: { alignItems: "flex-end", flexShrink: 0, maxWidth: "45%" },
-  struck: { textDecorationLine: "line-through" },
+  stackedTrailing: { alignItems: "flex-start" },
+  // Pulled into the row's padding: the mark ends where the amounts above it end.
+  chevron: { marginRight: -SPACING.xs, marginLeft: -SPACING.sm },
   pending: { opacity: EMPHASIS.pending },
   segment: {
     marginHorizontal: SPACING.md,
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    borderRightWidth: StyleSheet.hairlineWidth,
     overflow: "hidden",
   },
   segmentFirst: {
@@ -245,17 +269,18 @@ export function LedgerSegment({
   isLast,
 }: LedgerSegmentProps) {
   const theme = useTheme();
-  const border = theme.dark ? theme.colors.outlineVariant : "transparent";
+  const cardSurface = useCardSurface();
 
   return (
     <View
       style={[
         styles.segment,
+        cardSurface,
+        // The dark edge runs around the whole card, never between two rows. Both
+        // widths are always given, for the reason `useCardSurface` states.
         {
-          backgroundColor: theme.colors.surface,
-          borderColor: border,
-          borderTopWidth: isFirst ? StyleSheet.hairlineWidth : 0,
-          borderBottomWidth: isLast ? StyleSheet.hairlineWidth : 0,
+          borderTopWidth: isFirst ? cardSurface.borderWidth : 0,
+          borderBottomWidth: isLast ? cardSurface.borderWidth : 0,
         },
         isFirst && styles.segmentFirst,
         isLast && styles.segmentLast,

@@ -75,7 +75,13 @@ export function useSavingsGoalsProgress(goals: SavingsGoal[]) {
       results.forEach((result, index) => {
         if (result.data !== undefined) byGoalId[goals[index].id] = result.data;
       });
-      return byGoalId;
+      return {
+        byGoalId,
+        // A re-read that fails keeps the amounts already known.
+        hasFailed: results.some(
+          (result) => result.isError && result.data === undefined,
+        ),
+      };
     },
   });
 }
@@ -174,7 +180,16 @@ export function useCreateSavingsGoal() {
 }
 
 export function useUpdateSavingsGoal() {
-  return useGoalMutation(updateSavingsGoal);
+  const queryClient = useQueryClient();
+
+  return useGoalMutation(
+    async (input: Parameters<typeof updateSavingsGoal>[0]) => {
+      const goal = await updateSavingsGoal(input);
+      // What opens right after a pause reads the status before the refetch lands.
+      queryClient.setQueryData(goalKeys.detail(goal.id), goal);
+      return goal;
+    },
+  );
 }
 
 export function useDeleteSavingsGoal() {

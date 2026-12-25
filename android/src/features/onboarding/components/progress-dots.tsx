@@ -2,13 +2,14 @@ import { StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { useV2Colors } from "@/core/ui/scheme-colors";
 import { RADIUS, SPACING } from "@/core/ui/theme";
 
-const DOT_SIZE = 8;
-const CURRENT_DOT_WIDTH = 24;
+const SEGMENT_HEIGHT = 5;
 
 /**
- * Where the user is, without a number attached. The count is stable for a whole
+ * Where the user is, without a number attached: one ink segment for each step
+ * reached, a pale one for each still to come. The count is stable for a whole
  * run — a step the user will never see is left out from the start rather than
  * disappearing under them halfway through.
  */
@@ -20,6 +21,7 @@ export function ProgressDots({
   currentIndex: number;
 }) {
   const theme = useTheme();
+  const v2 = useV2Colors();
   const { t } = useTranslation();
 
   return (
@@ -35,13 +37,10 @@ export function ProgressDots({
         <View
           key={index}
           style={[
-            styles.dot,
-            index === currentIndex && styles.currentDot,
+            styles.segment,
             {
               backgroundColor:
-                index <= currentIndex
-                  ? theme.colors.primary
-                  : theme.colors.surfaceVariant,
+                index <= currentIndex ? theme.colors.onSurface : v2.goalTrack,
             },
           ]}
         />
@@ -52,15 +51,10 @@ export function ProgressDots({
 
 const styles = StyleSheet.create({
   row: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: SPACING.xs,
+    gap: SPACING.sm - 2,
   },
-  dot: {
-    width: DOT_SIZE,
-    height: DOT_SIZE,
-    borderRadius: RADIUS.full,
-  },
-  currentDot: { width: CURRENT_DOT_WIDTH },
+  segment: { flex: 1, height: SEGMENT_HEIGHT, borderRadius: RADIUS.full },
 });

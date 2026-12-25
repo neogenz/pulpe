@@ -103,6 +103,19 @@ export function templateAvailable(lines: TemplateLine[]): number {
   return BudgetFormulas.calculateTemplateTotals(lines).balance;
 }
 
+/** The month's copy of a model line, null once it was changed by hand there. */
+export function followingMonthLine(
+  ledger: MonthLedger,
+  templateLineId: string,
+): MonthLedger["lines"][number] | null {
+  return (
+    ledger.lines.find(
+      (line) =>
+        line.templateLineId === templateLineId && !line.isManuallyAdjusted,
+    ) ?? null
+  );
+}
+
 /**
  * The current month's « disponible » and accounts before and after the edited
  * model line reaches it. Null when the month holds no copy of the line that
@@ -120,11 +133,8 @@ export function propagationAvailableImpact(
   },
   context: EffectContext = NO_EFFECT_CONTEXT,
 ): MonthEffect | null {
-  const monthLine = ledger.lines.find(
-    (line) =>
-      line.templateLineId === templateLineId && !line.isManuallyAdjusted,
-  );
-  if (monthLine === undefined) return null;
+  const monthLine = followingMonthLine(ledger, templateLineId);
+  if (monthLine === null) return null;
   return effectOf(ledger, context, lineItem(monthLine), {
     ...lineItem(monthLine),
     ...edit,

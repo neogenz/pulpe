@@ -1,8 +1,9 @@
 import { StyleSheet, View } from "react-native";
-import { Button, Text, useTheme } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 
+import { ActionButton } from "./action-button";
 import { SPACING } from "./theme";
 
 export function InlineQueryError({
@@ -29,9 +30,9 @@ export function InlineQueryError({
       >
         {resolvedMessage}
       </Text>
-      <Button mode="outlined" compact onPress={onRetry}>
+      <ActionButton variant="secondary" size="small" onPress={onRetry}>
         {t("common.retry")}
-      </Button>
+      </ActionButton>
     </View>
   );
 }

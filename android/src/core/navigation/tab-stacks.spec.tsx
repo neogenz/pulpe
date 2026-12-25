@@ -80,7 +80,8 @@ const context = {
   [`${SHARED}/goal/[id]`]: stub("goal-detail"),
   [`${SHARED}/to-point`]: stub("to-point"),
   "(main)/(tabs)/(home)/home": stub("home"),
-  "(main)/(tabs)/(home)/settings/index": stub("settings"),
+  "(main)/(tabs)/(home,budgets,goals,templates)/settings/index":
+    stub("settings"),
   "(main)/(tabs)/(budgets)/budgets": stub("budgets"),
   "(main)/(tabs)/(goals)/goals": stub("goals"),
   "(main)/(tabs)/(templates)/templates": stub("templates"),
@@ -154,6 +155,29 @@ it("opens « À pointer » from a month inside that month's tab, and goes back t
   await act(() => router.back());
   expect(screen.getByTestId("budget-detail")).toBeTruthy();
 });
+
+it.each([
+  ["/home", "(home)"],
+  ["/budgets", "(budgets)"],
+  ["/goals", "(goals)"],
+  ["/templates", "(templates)"],
+])(
+  "opens Compte from %s inside that tab, and goes back to it",
+  async (tab, group) => {
+    // The stub stands for the real route: kept under (home), it would leave the tab.
+    expect(sourceFiles(`src/app/${SHARED}/settings`)).toContain(
+      `src/app/${SHARED}/settings/index.tsx`,
+    );
+    const view = renderRouter(context, { initialUrl: tab });
+    await view;
+
+    await act(() => router.push("/settings"));
+    expect(view.getSegments()).toEqual([...TABS, group, "settings"]);
+
+    await act(() => router.back());
+    expect(view.getPathname()).toBe(tab);
+  },
+);
 
 it("opens a link from outside any tab in Budgets, over its list", async () => {
   const view = renderRouter(context, {

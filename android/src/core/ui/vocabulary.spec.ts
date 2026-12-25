@@ -4,10 +4,10 @@ import { recurrenceLabel, recurrenceOptions } from "./vocabulary";
 
 describe("localized product vocabulary", () => {
   it.each([
-    ["fr", ["Mensuel", "Ponctuel"]],
-    ["en", ["Monthly", "One-off"]],
-    ["de", ["Monatlich", "Einmalig"]],
-    ["it", ["Mensile", "Una tantum"]],
+    ["fr", ["Chaque mois", "Une fois"]],
+    ["en", ["Every month", "Once"]],
+    ["de", ["Jeden Monat", "Einmalig"]],
+    ["it", ["Ogni mese", "Una volta"]],
   ])(
     "resolves recurrence labels from the live %s catalog",
     (locale, expected) => {
@@ -24,6 +24,6 @@ describe("localized product vocabulary", () => {
       "fixed",
       "one_off",
     ]);
-    expect(recurrenceLabel(translate, "one_off")).toBe("One-off");
+    expect(recurrenceLabel(translate, "one_off")).toBe("Once");
   });
 });

@@ -1,6 +1,7 @@
 import {
   amountCharacters,
   exceedsCents,
+  groupThousands,
   parseAmount,
   seedAmountText,
 } from "./money";
@@ -43,7 +44,12 @@ describe("seedAmountText", () => {
   });
 
   it("seeds an existing amount so an edit starts from it", () => {
-    expect(seedAmountText(1500.5)).toBe("1500.5");
+    expect(seedAmountText(1500)).toBe("1500");
+  });
+
+  it("seeds cents with both decimals, as the amount is written elsewhere", () => {
+    expect(seedAmountText(1500.5)).toBe("1500.50");
+    expect(seedAmountText(45.5)).toBe("45.50");
   });
 });
 
@@ -52,5 +58,18 @@ describe("amountCharacters", () => {
     expect(amountCharacters("50Diner")).toBe("50");
     expect(amountCharacters("1'200.50")).toBe("1200.50");
     expect(amountCharacters("12,5")).toBe("12,5");
+  });
+});
+
+describe("groupThousands", () => {
+  it.each([
+    ["", ""],
+    ["999", "999"],
+    ["1686.48", "1’686.48"],
+    ["1234567", "1’234’567"],
+    ["12000,", "12’000,"],
+    [".5", ".5"],
+  ])("writes %s as %s", (typed, shown) => {
+    expect(groupThousands(typed)).toBe(shown);
   });
 });

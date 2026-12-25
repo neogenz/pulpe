@@ -1,12 +1,4 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Modal,
   Pressable,
@@ -26,26 +18,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 
-import { revealOffset, sheetBox, useKeyboardHeight } from "./keyboard-inset";
+import { sheetBox, useKeyboardHeight } from "./keyboard-inset";
+import {
+  RevealContext,
+  SheetShownContext,
+  useRevealScroll,
+} from "./keyboard-scroll";
 import { useRipple } from "./ripple";
-import { useSheetColors } from "./scheme-colors";
-import { RADIUS, SPACING, TOUCH_TARGET } from "./theme";
-
-const RevealContext = createContext<(target: View | null) => void>(
-  () => undefined,
-);
-
-/**
- * Keeps a whole block of the sheet on screen while it holds the focus, not just
- * its text field. Android's ScrollView only scrolls the focused input itself
- * into view, so whatever a field shows right under it — the tags that match
- * what is being typed — stays under the keyboard. Pass the block on focus and
- * `null` on blur; the sheet scrolls it back into view each time the keyboard
- * or the content resizes the body.
- */
-export function useRevealInSheet() {
-  return useContext(RevealContext);
-}
+import { useSheetColors, useV2Colors } from "./scheme-colors";
+import { BRAND_TYPE, RADIUS, SHEET, SPACING, TOUCH_TARGET } from "./theme";
 
 interface FormModalProps {
   isVisible: boolean;
@@ -53,11 +34,6 @@ interface FormModalProps {
   isBusy?: boolean;
   /** Left out by a page that carries its own heading, such as a guide. */
   title?: string;
-  /**
-   * The body opens on its own big heading: the title drops to the sheet's
-   * one-line name above it, the way iOS names a sheet in its bar.
-   */
-  hasBodyHeading?: boolean;
   /** Sits under the title, for the one line of context a form sometimes needs. */
   subtitle?: string;
   /**
@@ -68,8 +44,8 @@ interface FormModalProps {
   footer?: ReactNode;
   /**
    * Where the Android back action goes in a form of several steps: one step
-   * back, not out. The scrim and the close button still dismiss — a tap
-   * outside must never quietly change the step under the user's eyes.
+   * back, not out. The scrim still dismisses — a tap outside must never quietly
+   * change the step under the user's eyes.
    */
   onBack?: () => void;
   showsBackButton?: boolean;
@@ -83,17 +59,12 @@ interface FormModalProps {
    * tallest only comes later (a guide, then a long form), so none of them jumps.
    */
   fillsHeight?: boolean;
-  /** A 48dp button, such as « ? », between the title and the close button. */
+  /** A 48dp button, such as « ? », at the right of the title. */
   headerAction?: ReactNode;
   /** Off for a page whose header action is already its way out (« Passer »). */
   showsCloseButton?: boolean;
   /** A guide's step: each new one opens at its top, not where the last one was scrolled. */
   page?: number;
-  /**
-   * Once the sheet is on screen. A field's `autoFocus` runs before the sheet's
-   * window can take the keyboard: a sheet that opens on typing focuses it here.
-   */
-  onShow?: () => void;
   children?: ReactNode;
 }
 
@@ -114,7 +85,6 @@ export function FormModal({
   onDismiss,
   isBusy = false,
   title,
-  hasBodyHeading = false,
   subtitle,
   footer,
   onBack,
@@ -124,7 +94,6 @@ export function FormModal({
   headerAction,
   showsCloseButton = true,
   page,
-  onShow,
   children,
 }: FormModalProps) {
   const { t } = useTranslation();
@@ -135,16 +104,20 @@ export function FormModal({
   const sheet = useSheetColors();
   const { bottom } = useSafeAreaInsets();
   const hasBackButton = showsBackButton && onBack !== undefined;
+  const v2 = useV2Colors();
   const box = sheetBox({
     windowHeight: height,
     keyboardHeight,
     safeBottom: bottom,
   });
   const [heldHeight, setHeldHeight] = useState(0);
-  const scrollRef = useRef<ScrollView>(null);
-  const contentRef = useRef<View>(null);
-  const revealed = useRef<View | null>(null);
-  const viewport = useRef({ visible: 0, offset: 0 });
+  const { scrollRef, viewport, setRevealed, scrollProps } = useRevealScroll(
+    keyboardHeight,
+    isVisible,
+  );
+  const [isShown, setShown] = useState(false);
+  // A sheet that closed starts the next opening as not on screen yet.
+  if (!isVisible && isShown) setShown(false);
   const contentHeight = useRef(0);
   // Lines show only where content is hidden; state flips on a boundary, not each scroll frame.
   const [hiddenAbove, setHiddenAbove] = useState(false);
@@ -171,31 +144,22 @@ export function FormModal({
       formOffset.current = null;
       requestAnimationFrame(() => scroll?.scrollTo({ y, animated: false }));
     }
-  }, [showsBackButton]);
+  }, [showsBackButton, scrollRef, viewport]);
   useEffect(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
-  }, [page]);
+  }, [page, scrollRef]);
   // A sheet closed from a step must not hand its offset to the next opening.
   useEffect(() => {
     if (isVisible) return;
     formOffset.current = null;
-    viewport.current.offset = 0;
   }, [isVisible]);
 
-  function reveal() {
-    const scroll = scrollRef.current;
-    const content = contentRef.current;
-    if (revealed.current === null || scroll == null || content == null) return;
-    revealed.current.measureLayout(content, (_x, top, _width, height) => {
-      const y = revealOffset({ top, height, ...viewport.current });
-      if (y !== undefined) scroll.scrollTo({ y });
-    });
-  }
-
-  function setRevealed(target: View | null) {
-    revealed.current = target;
-    reveal();
-  }
+  const isBare =
+    title === undefined &&
+    subtitle === undefined &&
+    headerAction === undefined &&
+    !showsCloseButton &&
+    !hasBackButton;
 
   return (
     <Modal
@@ -206,7 +170,7 @@ export function FormModal({
       presentationStyle="overFullScreen"
       statusBarTranslucent
       onRequestClose={isBusy ? () => undefined : (onBack ?? onDismiss)}
-      onShow={onShow}
+      onShow={() => setShown(true)}
     >
       <View
         style={[styles.backdrop, { backgroundColor: theme.colors.backdrop }]}
@@ -244,50 +208,69 @@ export function FormModal({
               : undefined
           }
         >
-          <View style={[styles.header, hasBackButton && styles.headerWithBack]}>
-            {hasBackButton && (
-              <IconButton
-                icon="arrow-left"
-                disabled={isBusy}
-                onPress={onBack}
-                accessibilityLabel={t("common.back")}
-                testID="form-modal-back"
-                style={styles.headerButton}
-              />
-            )}
-            <View style={styles.heading}>
-              {title !== undefined && (
-                <View style={styles.titleLine}>
+          {isBare ? (
+            <View testID="form-modal-bare-top" style={styles.bareTop} />
+          ) : (
+            <View style={styles.header}>
+              {/* The way out is at the left, as the boards draw it; a step pushed
+                over the form shows the chevron in its place, and only the scrim
+                still leaves the whole sheet. */}
+              {hasBackButton ? (
+                <IconButton
+                  icon="chevron-left"
+                  mode="contained"
+                  containerColor={theme.colors.surface}
+                  iconColor={theme.colors.onSurface}
+                  disabled={isBusy}
+                  onPress={onBack}
+                  accessibilityLabel={t("common.back")}
+                  testID="form-modal-back"
+                  style={[styles.headerButton, { borderColor: v2.line }]}
+                />
+              ) : showsCloseButton ? (
+                <IconButton
+                  icon="close"
+                  mode="contained"
+                  containerColor={theme.colors.surface}
+                  iconColor={theme.colors.onSurface}
+                  disabled={isBusy}
+                  onPress={onDismiss}
+                  accessibilityLabel={t("common.close")}
+                  testID="form-modal-close"
+                  style={[styles.headerButton, { borderColor: v2.line }]}
+                />
+              ) : (
+                <View style={styles.headerSlot} />
+              )}
+              <View style={styles.heading}>
+                {title !== undefined && (
                   <Text
-                    variant={hasBodyHeading ? "titleMedium" : "titleLarge"}
                     accessibilityRole="header"
                     textBreakStrategy="balanced"
+                    style={[
+                      BRAND_TYPE.barTitle,
+                      styles.title,
+                      { color: theme.colors.onSurface },
+                    ]}
                   >
                     {title}
                   </Text>
-                </View>
-              )}
-              {subtitle !== undefined && (
-                <Text
-                  variant="labelMedium"
-                  style={{ color: theme.colors.onSurfaceVariant }}
-                >
-                  {subtitle}
-                </Text>
-              )}
+                )}
+                {subtitle !== undefined && (
+                  <Text
+                    variant="labelMedium"
+                    style={[
+                      styles.subtitle,
+                      { color: theme.colors.onSurfaceVariant },
+                    ]}
+                  >
+                    {subtitle}
+                  </Text>
+                )}
+              </View>
+              {headerAction ?? <View style={styles.headerSlot} />}
             </View>
-            {headerAction}
-            {showsCloseButton && (
-              <IconButton
-                icon="close"
-                disabled={isBusy}
-                onPress={onDismiss}
-                accessibilityLabel={t("common.close")}
-                testID="form-modal-close"
-                style={styles.headerButton}
-              />
-            )}
-          </View>
+          )}
           {/* Always laid out, only made transparent: a line that came and went would shift the form by its height. */}
           <Divider
             testID="form-modal-header-divider"
@@ -305,30 +288,27 @@ export function FormModal({
           >
             <ScrollView
               testID="form-modal-body"
-              ref={scrollRef}
-              // The typings want a ref that is never null; the runtime sets null on unmount.
-              innerViewRef={contentRef as RefObject<View>}
+              {...scrollProps}
               contentContainerStyle={styles.body}
-              keyboardShouldPersistTaps="handled"
-              scrollEventThrottle={16}
               onScroll={(event) => {
-                viewport.current.offset = event.nativeEvent.contentOffset.y;
+                scrollProps.onScroll(event);
                 updateEdges();
               }}
               onLayout={(event) => {
-                viewport.current.visible = event.nativeEvent.layout.height;
+                scrollProps.onLayout(event);
                 updateEdges();
-                reveal();
               }}
               onContentSizeChange={(_width, contentSize) => {
                 contentHeight.current = contentSize;
                 updateEdges();
-                reveal();
+                scrollProps.onContentSizeChange();
               }}
             >
-              <RevealContext.Provider value={setRevealed}>
-                {children}
-              </RevealContext.Provider>
+              <SheetShownContext.Provider value={isShown}>
+                <RevealContext.Provider value={setRevealed}>
+                  {children}
+                </RevealContext.Provider>
+              </SheetShownContext.Provider>
             </ScrollView>
           </ThemeProvider>
 
@@ -357,29 +337,35 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    paddingLeft: SPACING.lg,
-    paddingRight: SPACING.sm,
-    paddingTop: SPACING.lg,
-    paddingBottom: SPACING.sm,
+    alignItems: "center",
+    paddingHorizontal: SPACING.sm + SPACING.xs,
+    paddingTop: SPACING.md,
+    paddingBottom: SPACING.xs,
     gap: SPACING.sm,
   },
-  // The arrow's icon sits as far from its edge as the close icon from the other.
-  headerWithBack: { paddingLeft: SPACING.sm },
-  heading: { flex: 1, gap: SPACING.xxs },
-  // A one-line title sits on the axis of the 48dp buttons beside it, at any
-  // font scale; a longer one starts level with their top.
-  titleLine: { minHeight: TOUCH_TARGET, justifyContent: "center" },
+  /** A sheet that opens on its own disc and title: no empty bar above them. */
+  bareTop: { height: SPACING.md },
+  heading: { flex: 1, alignItems: "center", gap: SPACING.xxs },
+  title: { textAlign: "center" },
+  subtitle: { textAlign: "center" },
+  headerSlot: { width: TOUCH_TARGET, height: TOUCH_TARGET },
   headerButton: {
     width: TOUCH_TARGET,
     height: TOUCH_TARGET,
     margin: 0,
     borderRadius: RADIUS.full,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   body: {
-    paddingHorizontal: SPACING.lg,
+    paddingHorizontal: SHEET.gutter,
+    paddingTop: SPACING.sm + SPACING.xs,
     paddingBottom: SPACING.lg,
-    gap: SPACING.md,
+    gap: SHEET.gap,
   },
-  footer: { padding: SPACING.lg, gap: SPACING.sm },
+  footer: {
+    paddingHorizontal: SHEET.gutter,
+    paddingTop: SPACING.sm + SPACING.xs,
+    paddingBottom: SPACING.md,
+    gap: SPACING.xs,
+  },
 });

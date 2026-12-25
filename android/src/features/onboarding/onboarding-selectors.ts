@@ -1,4 +1,8 @@
-import { BudgetFormulas, type EmotionState } from "pulpe-shared";
+import {
+  BudgetFormulas,
+  type EmotionState,
+  moneyDifference,
+} from "pulpe-shared";
 
 import type { OnboardingState } from "./onboarding-state";
 import { type OnboardingStep, ONBOARDING_STEPS } from "./onboarding-step";
@@ -177,7 +181,26 @@ export function totalIncome(state: OnboardingState): number {
 }
 
 export function availableToSpend(state: OnboardingState): number {
-  return totalIncome(state) - totalExpenses(state);
+  // To the centime: summed as floats, a month that lands on zero reads as short.
+  return moneyDifference(totalIncome(state), totalExpenses(state));
+}
+
+/**
+ * What the month would have left once a hand-entered line is added, or once an
+ * edited one takes its new amount. A revenue adds to it; a charge or a saving
+ * takes from it.
+ */
+export function availableAfterLine(
+  state: OnboardingState,
+  kind: "income" | "expense" | "saving",
+  amount: number,
+  previousAmount = 0,
+): number {
+  const sign = kind === "income" ? 1 : -1;
+  return moneyDifference(
+    availableToSpend(state),
+    sign * (previousAmount - amount),
+  );
 }
 
 /**
@@ -215,5 +238,7 @@ export function blockToFix(
   state: OnboardingState,
 ): "charges" | "savings" | null {
   if (emotionState(state) !== "deficit") return null;
-  return totalCharges(state) > totalIncome(state) ? "charges" : "savings";
+  return moneyDifference(totalCharges(state), totalIncome(state)) > 0
+    ? "charges"
+    : "savings";
 }

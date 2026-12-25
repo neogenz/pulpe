@@ -8,7 +8,7 @@ import {
   writeRemindersPrimed,
 } from "./reminder-flags";
 import {
-  isReminderPermissionUndecided,
+  canStillAskReminderPermission,
   requestReminderPermission,
   scheduleMonthlyReminder,
 } from "./scheduler";
@@ -38,8 +38,8 @@ export function useReminderPriming(): ReminderPriming {
 
   function offer(): void {
     if (readRemindersPrimed()) return;
-    void isReminderPermissionUndecided().then((isUndecided) => {
-      if (!isUndecided || readRemindersPrimed()) return;
+    void canStillAskReminderPermission().then((canAsk) => {
+      if (!canAsk || readRemindersPrimed()) return;
       writeRemindersPrimed();
       setVisible(true);
     });

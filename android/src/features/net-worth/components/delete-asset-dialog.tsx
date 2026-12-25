@@ -1,7 +1,7 @@
 import type { Asset, SupportedCurrency } from "pulpe-shared";
-import { Button, Dialog, Portal, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ConfirmAlert } from "@/core/ui/confirm-alert";
 import { ImpactConfirmSheet } from "@/features/budget-details/components/impact-confirm-sheet";
 
 import { budgetImpactMessage } from "../budget-impact-message";
@@ -25,7 +25,6 @@ export function DeleteAssetDialog({
   onConfirm: (asset: Asset) => void;
   onArchive: (asset: Asset) => void;
 }) {
-  const theme = useTheme();
   const { locale, t } = useTranslation();
   // Once deleted, the movements are on the budget side, as when the setting goes back to yes.
   const impact = useAssetBudgetImpact(
@@ -76,28 +75,18 @@ export function DeleteAssetDialog({
   }
 
   return (
-    <Portal>
-      <Dialog visible={asset !== null} onDismiss={onDismiss}>
-        <Dialog.Title>
-          {t("netWorth.deleteTitle", { name: asset?.name ?? "" })}
-        </Dialog.Title>
-        <Dialog.Content>
-          <Text variant="bodyMedium">{t("netWorth.deleteMessage")}</Text>
-        </Dialog.Content>
-        <Dialog.Actions>
-          <Button onPress={onDismiss}>{t("common.cancel")}</Button>
-          <Button
-            textColor={theme.colors.error}
-            disabled={checkingMovements}
-            onPress={() => {
-              if (asset !== null) onConfirm(asset);
-              onDismiss();
-            }}
-          >
-            {t("common.delete")}
-          </Button>
-        </Dialog.Actions>
-      </Dialog>
-    </Portal>
+    <ConfirmAlert
+      isVisible={asset !== null}
+      onDismiss={onDismiss}
+      title={t("netWorth.deleteTitle", { name: asset?.name ?? "" })}
+      message={t("netWorth.deleteMessage")}
+      confirmLabel={t("common.delete")}
+      isDestructive
+      confirmDisabled={checkingMovements}
+      onConfirm={() => {
+        if (asset !== null) onConfirm(asset);
+        onDismiss();
+      }}
+    />
   );
 }

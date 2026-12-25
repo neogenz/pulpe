@@ -1,25 +1,56 @@
-import type { SavingsGoal, SupportedCurrency } from "pulpe-shared";
+import {
+  periodIndex,
+  type SavingsGoal,
+  type SupportedCurrency,
+} from "pulpe-shared";
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
-import { Button, Switch, Text, TextInput, useTheme } from "react-native-paper";
+import { Pressable, StyleSheet, View } from "react-native";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { Switch, Text, useTheme } from "react-native-paper";
 import DateTimePicker from "@react-native-community/datetimepicker";
 
 import { hapticSuccess } from "@/core/ui/haptics";
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
 import { AmountField } from "@/core/ui/amount-field";
-import { formatCurrency } from "@/core/ui/amount-format";
-import { formatIsoDate, parseIsoDate, toIsoDate } from "@/core/ui/date-format";
+import { formatAmount } from "@/core/ui/amount-format";
+import {
+  capitalizeFirst,
+  elidedKey,
+  formatIsoDate,
+  formatMonthName,
+  parseIsoDate,
+  toIsoDate,
+} from "@/core/ui/date-format";
+import { useRipple } from "@/core/ui/ripple";
 import { SegmentedPicker } from "@/core/ui/segmented-picker";
 import { FormModal } from "@/core/ui/sheet";
-import { SPACING } from "@/core/ui/theme";
+import {
+  FormCard,
+  FormRow,
+  SheetCaption,
+  SheetTextField,
+} from "@/core/ui/sheet-parts";
+import { ICON_SIZE, SPACING } from "@/core/ui/theme";
 import { FieldError } from "@/core/ui/field-error";
+import {
+  availableOfTitle,
+  ImpactBlock,
+  impactBlockFor,
+} from "@/features/budget-details/components/impact-confirm-sheet";
+import { useBudgetList } from "@/features/budgets/budget-queries";
+import { currentBudgetPeriod } from "@/features/current-month/current-month-queries";
 
 import {
   buildSavingsGoalCreate,
   buildSavingsGoalUpdate,
   canDecompose,
+  creationContribution,
+  decompositionWindow,
   emptySavingsGoalDraft,
   isSavingsGoalDraftSubmittable,
+  missingBudgetRange,
+  remainingToSave,
   savingsGoalDraftFrom,
   savingsGoalDraftHint,
   suggestedMonthly,
@@ -27,6 +58,7 @@ import {
   usesManualMonthly,
   type SavingsGoalDraft,
 } from "../goal-draft";
+import { useAvailableAfterSaving } from "../goal-impact";
 import { useCreateSavingsGoal, useUpdateSavingsGoal } from "../goals-queries";
 
 const NAME_MAX_LENGTH = 100;
@@ -86,6 +118,28 @@ export function GoalFormSheet({
   const deadlineBounds = targetDateBounds(goal?.targetDate ?? null);
   const isSubmittable = isSavingsGoalDraftSubmittable(draft, deadlineBounds);
   const hint = savingsGoalDraftHint(draft, deadlineBounds);
+  const plan = decompositionWindow(draft, payDayOfMonth);
+  const firstMonthName =
+    plan === null
+      ? ""
+      : formatMonthName(plan.from.month, plan.from.year, locale);
+  const thisMonth = currentBudgetPeriod(payDayOfMonth);
+  const contribution = isEditing
+    ? null
+    : creationContribution(draft, payDayOfMonth);
+  // The first forecast lands in this month only when nothing starts later.
+  const impact = useAvailableAfterSaving(
+    { ...thisMonth, hasBudget: true },
+    draft.startDate === null ||
+      (plan !== null && periodIndex(plan.from) === periodIndex(thisMonth))
+      ? (contribution ?? 0)
+      : 0,
+  );
+  const budgets = useBudgetList();
+  const missing =
+    plan === null || budgets.data === undefined
+      ? null
+      : missingBudgetRange(plan, budgets.data);
 
   function change(changes: Partial<SavingsGoalDraft>) {
     setDraft((current) => ({ ...current, ...changes }));
@@ -143,14 +197,13 @@ export function GoalFormSheet({
               <FieldError visible>{t("goals.form.saveError")}</FieldError>
             )}
 
-            <Button
-              mode="contained"
+            <ActionButton
               onPress={submit}
               disabled={!isSubmittable || mutation.isPending}
               loading={mutation.isPending}
             >
               {t(`goals.form.${isEditing ? "save" : "create"}`)}
-            </Button>
+            </ActionButton>
 
             {hint !== null && (
               <Text
@@ -163,8 +216,17 @@ export function GoalFormSheet({
           </>
         }
       >
-        <TextInput
-          mode="outlined"
+        <AmountField
+          key={`target-${generation}`}
+          variant="hero"
+          label={t("goals.form.target")}
+          caption={t("goals.form.targetCaption")}
+          amount={draft.targetAmount}
+          currency={currency}
+          onChange={(targetAmount) => change({ targetAmount })}
+        />
+
+        <SheetTextField
           label={t("goals.form.name")}
           placeholder={t("goals.form.namePlaceholder")}
           value={draft.name}
@@ -172,63 +234,50 @@ export function GoalFormSheet({
           maxLength={NAME_MAX_LENGTH}
         />
 
-        <AmountField
-          key={`target-${generation}`}
-          label={t("goals.form.target")}
-          amount={draft.targetAmount}
-          currency={currency}
-          onChange={(targetAmount) => change({ targetAmount })}
-        />
-
-        <AmountField
-          key={`initial-${generation}`}
-          label={t("goals.form.initial")}
-          amount={draft.initialAmount}
-          currency={currency}
-          onChange={(initialAmount) => change({ initialAmount })}
-        />
-
-        <DateRow
-          label={t("goals.form.start")}
-          value={draft.startDate}
-          emptyHint={t("goals.form.startHint")}
-          locale={locale}
-          onPress={() => setPickingDate("startDate")}
-          onClear={() => change({ startDate: null })}
-        />
-
-        <DateRow
-          label={t("goals.form.deadline")}
-          value={draft.targetDate}
-          emptyHint={t("goals.form.deadlineHint")}
-          locale={locale}
-          onPress={() => setPickingDate("targetDate")}
-          onClear={() => change({ targetDate: null })}
-        />
+        <FormCard>
+          <DateRow
+            label={t("goals.form.deadline")}
+            value={draft.targetDate}
+            emptyHint={t("goals.form.deadlineHint")}
+            locale={locale}
+            onPress={() => setPickingDate("targetDate")}
+            onClear={() => change({ targetDate: null })}
+          />
+          <AmountField
+            key={`initial-${generation}`}
+            variant="inline"
+            label={t("goals.form.initial")}
+            amount={draft.initialAmount}
+            currency={currency}
+            onChange={(initialAmount) => change({ initialAmount })}
+          />
+          <DateRow
+            label={t("goals.form.start")}
+            value={draft.startDate}
+            emptyHint={t("goals.form.startHint")}
+            locale={locale}
+            onPress={() => setPickingDate("startDate")}
+            onClear={() => change({ startDate: null })}
+          />
+        </FormCard>
 
         {isDecomposable && (
-          <>
-            <View style={styles.toggleRow}>
-              <View style={styles.toggleLabels}>
-                <Text variant="bodyLarge">{t("goals.form.decompose")}</Text>
-                <Text
-                  variant="labelMedium"
-                  style={{ color: theme.colors.onSurfaceVariant }}
-                >
-                  {t("goals.form.decomposeHint")}
-                </Text>
-              </View>
-              <Switch
-                value={draft.isDecomposed}
-                onValueChange={(isDecomposed) => change({ isDecomposed })}
-                accessibilityLabel={t("goals.form.decompose")}
+          <View style={styles.block}>
+            <FormCard>
+              <FormRow
+                label={t("goals.form.decompose")}
+                trailing={
+                  <Switch
+                    value={draft.isDecomposed}
+                    onValueChange={(isDecomposed) => change({ isDecomposed })}
+                    accessibilityLabel={t("goals.form.decompose")}
+                  />
+                }
               />
-            </View>
-
-            {draft.isDecomposed && (
-              <>
+              {draft.isDecomposed && (
                 <AmountField
                   key={`monthly-${generation}-${suggestion}`}
+                  variant="inline"
                   label={t("goals.form.monthly")}
                   amount={draft.monthlyOverride ?? suggestion}
                   currency={currency}
@@ -239,40 +288,82 @@ export function GoalFormSheet({
                     })
                   }
                 />
-                <Text
-                  variant="labelMedium"
-                  style={{ color: theme.colors.onSurfaceVariant }}
-                >
-                  {suggestion === null
-                    ? t("goals.form.monthlyHint")
-                    : t("goals.form.suggestion", {
-                        amount: formatCurrency(suggestion, currency),
-                      })}
-                </Text>
-              </>
-            )}
-          </>
+              )}
+            </FormCard>
+            <SheetCaption>
+              {!draft.isDecomposed
+                ? t("goals.form.decomposeHint")
+                : suggestion === null || plan === null
+                  ? t("goals.form.monthlyHint")
+                  : t(elidedKey("goals.form.suggestion", firstMonthName), {
+                      target: formatAmount(remainingToSave(draft), currency),
+                      count: plan.count,
+                      // Past a year the month names repeat: « de décembre à décembre ».
+                      from:
+                        plan.count > 12
+                          ? `${firstMonthName} ${plan.from.year}`
+                          : firstMonthName,
+                      to: `${formatMonthName(plan.to.month, plan.to.year, locale)}${
+                        plan.count > 12 ? ` ${plan.to.year}` : ""
+                      }`,
+                    })}
+            </SheetCaption>
+          </View>
         )}
 
         {isManual && (
-          <>
-            <AmountField
-              key={`manual-${generation}`}
-              label={t("goals.form.monthlyOptional")}
-              amount={draft.monthlyOverride}
-              currency={currency}
-              onChange={(monthlyOverride) => change({ monthlyOverride })}
-            />
-            <Text
-              variant="labelMedium"
-              style={{ color: theme.colors.onSurfaceVariant }}
-            >
+          <View style={styles.block}>
+            <FormCard>
+              <AmountField
+                key={`manual-${generation}`}
+                variant="inline"
+                label={t("goals.form.monthlyOptional")}
+                amount={draft.monthlyOverride}
+                currency={currency}
+                onChange={(monthlyOverride) => change({ monthlyOverride })}
+              />
+            </FormCard>
+            <SheetCaption>
               {draft.targetDate === null
                 ? t("goals.form.monthlyNoDeadline")
                 : t("goals.form.monthlyUntilDeadline")}
-            </Text>
-          </>
+            </SheetCaption>
+          </View>
         )}
+
+        {contribution !== null &&
+          contribution > 0 &&
+          impact !== null &&
+          impact.tone !== "neutral" && (
+            <ImpactBlock
+              {...impactBlockFor(
+                impact,
+                availableOfTitle(
+                  t,
+                  formatMonthName(thisMonth.month, thisMonth.year, locale),
+                ),
+                missing === null
+                  ? undefined
+                  : t("goals.form.impactNote", {
+                      count: missing.count,
+                      from: capitalizeFirst(
+                        formatMonthName(
+                          missing.first.month,
+                          missing.first.year,
+                          locale,
+                        ),
+                        locale,
+                      ),
+                      to: formatMonthName(
+                        missing.last.month,
+                        missing.last.year,
+                        locale,
+                      ),
+                    }),
+              )}
+              currency={currency}
+            />
+          )}
 
         {isEditing && (
           <SegmentedPicker
@@ -336,46 +427,45 @@ function DateRow({
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
+  const ripple = useRipple();
 
   return (
-    <View style={styles.dateRow}>
-      <View style={styles.toggleLabels}>
-        <Text variant="bodyLarge">{label}</Text>
-        <Text
-          variant="labelMedium"
-          style={{ color: theme.colors.onSurfaceVariant }}
-        >
-          {value === null ? emptyHint : formatIsoDate(value, locale)}
-        </Text>
-      </View>
-      <View style={styles.dateActions}>
-        {value !== null && (
-          <Button mode="text" onPress={onClear} compact>
-            {t("common.clear")}
-          </Button>
-        )}
-        <Button mode="outlined" onPress={onPress} icon="calendar" compact>
-          {t(`common.${value === null ? "choose" : "edit"}`)}
-        </Button>
-      </View>
-    </View>
+    <FormRow
+      label={label}
+      value={value === null ? emptyHint : formatIsoDate(value, locale)}
+      hasChevron
+      onPress={onPress}
+      accessibilityLabel={`${label}, ${
+        value === null ? emptyHint : formatIsoDate(value, locale)
+      }`}
+      accessibilityActions={
+        value === null
+          ? undefined
+          : [{ name: "clear", label: `${t("common.clear")} ${label}` }]
+      }
+      onAccessibilityAction={onClear}
+      trailing={
+        value !== null && (
+          <Pressable
+            onPress={onClear}
+            android_ripple={ripple}
+            accessibilityRole="button"
+            accessibilityLabel={`${t("common.clear")} ${label}`}
+            hitSlop={SPACING.md}
+          >
+            <MaterialCommunityIcons
+              name="close-circle"
+              size={ICON_SIZE.md}
+              color={theme.colors.onSurfaceVariant}
+            />
+          </Pressable>
+        )
+      }
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  toggleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: SPACING.md,
-  },
-  toggleLabels: { flex: 1, gap: SPACING.xxs },
-  dateRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: SPACING.sm,
-  },
-  dateActions: { flexDirection: "row", alignItems: "center" },
+  block: { gap: SPACING.xs },
   hint: { textAlign: "center" },
 });

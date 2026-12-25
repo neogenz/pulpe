@@ -1,17 +1,30 @@
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { useState } from "react";
-import { Button, TextInput } from "react-native-paper";
+import { StyleSheet, Text, View } from "react-native";
+import { useTheme } from "react-native-paper";
 import { API_ERROR_CODES } from "pulpe-shared";
 
 import { isApiError } from "@/core/api/api-error";
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
+import { EntryError } from "@/core/ui/entry-error";
 import { hapticSuccess } from "@/core/ui/haptics";
+import { FieldBlock } from "@/core/ui/keyboard-scroll";
+import { useV2Colors } from "@/core/ui/scheme-colors";
 import { FormModal } from "@/core/ui/sheet";
-import { FieldError } from "@/core/ui/field-error";
+import {
+  SheetCaption,
+  SheetLabel,
+  SheetTextField,
+} from "@/core/ui/sheet-parts";
+import { ICON_SIZE, RADIUS, SPACING } from "@/core/ui/theme";
 import {
   formatRecoveryKey,
   hasInvalidRecoveryKeyCharacters,
   isCompleteRecoveryKey,
+  RECOVERY_KEY_LENGTH,
   stripRecoveryKey,
+  wrapAtDashes,
 } from "@/core/vault/recovery-key";
 import { checkRecoveryKey } from "@/core/vault/vault-store";
 
@@ -29,6 +42,8 @@ export function VerifyRecoveryKeySheet({
   onDismiss: () => void;
   onVerified: () => void;
 }) {
+  const theme = useTheme();
+  const v2 = useV2Colors();
   const { t } = useTranslation();
   const [value, setValue] = useState("");
   const [hasInvalidCharacters, setHasInvalidCharacters] = useState(false);
@@ -66,48 +81,85 @@ export function VerifyRecoveryKeySheet({
     }
   }
 
+  const isComplete = isCompleteRecoveryKey(value);
+  const message = hasInvalidCharacters
+    ? t("settings.security.recoveryInvalidCharacters")
+    : errorMessage;
+
   return (
     <FormModal
       isVisible={isVisible}
       onDismiss={onDismiss}
       isBusy={isSubmitting}
       title={t("settings.security.verifyRecoveryTitle")}
-      subtitle={t("settings.security.verifyRecoverySubtitle")}
       footer={
-        <>
-          {errorMessage !== null && (
-            <FieldError visible>{errorMessage}</FieldError>
-          )}
-
-          <Button
-            mode="contained"
-            onPress={() => void submit()}
-            disabled={!isCompleteRecoveryKey(value) || isSubmitting}
-            loading={isSubmitting}
-          >
-            {t("settings.security.verifyRecoveryAction")}
-          </Button>
-          <Button mode="text" onPress={onDismiss} disabled={isSubmitting}>
-            {t("common.close")}
-          </Button>
-        </>
+        <ActionButton
+          onPress={() => void submit()}
+          disabled={!isComplete || isSubmitting}
+          loading={isSubmitting}
+        >
+          {t("settings.security.verifyRecoveryAction")}
+        </ActionButton>
       }
     >
-      <TextInput
-        mode="outlined"
-        label={t("vault.recovery.title")}
-        value={value}
-        onChangeText={update}
-        autoCapitalize="characters"
-        autoCorrect={false}
-        multiline
-        autoFocus
-      />
-      {hasInvalidCharacters && (
-        <FieldError visible>
-          {t("settings.security.recoveryInvalidCharacters")}
-        </FieldError>
+      <Text style={[styles.intro, { color: theme.colors.onSurfaceVariant }]}>
+        {t("settings.security.verifyRecoverySubtitle")}
+      </Text>
+
+      <FieldBlock>
+        <SheetLabel>{t("vault.recovery.field")}</SheetLabel>
+        <SheetTextField
+          label={t("vault.recovery.field")}
+          value={wrapAtDashes(value)}
+          onChangeText={update}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          multiline
+          isMonospace
+          isInvalid={message !== null}
+          autoFocus
+        />
+        {message !== null ? (
+          <EntryError>{message}</EntryError>
+        ) : (
+          <SheetCaption>
+            {t("settings.security.verifyRecoveryHint")}
+          </SheetCaption>
+        )}
+      </FieldBlock>
+
+      {isComplete && message === null && (
+        <View
+          accessibilityLiveRegion="polite"
+          style={[styles.ready, { backgroundColor: v2.accentWash }]}
+        >
+          <MaterialCommunityIcons
+            name="check"
+            size={ICON_SIZE.md - 2}
+            color={v2.accentInk}
+            importantForAccessibility="no"
+          />
+          <Text style={[styles.readyText, { color: theme.colors.onSurface }]}>
+            {t("settings.security.verifyRecoveryReady", {
+              count: RECOVERY_KEY_LENGTH,
+              total: RECOVERY_KEY_LENGTH,
+            })}
+          </Text>
+        </View>
       )}
     </FormModal>
   );
 }
+
+const styles = StyleSheet.create({
+  intro: { fontSize: 16, lineHeight: 23 },
+  ready: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.sm + SPACING.xs,
+    paddingVertical: SPACING.sm + SPACING.xs,
+    paddingHorizontal: SPACING.md - 2,
+    borderRadius: RADIUS.tile,
+  },
+  readyText: { flex: 1, fontSize: 15, lineHeight: 21 },
+});

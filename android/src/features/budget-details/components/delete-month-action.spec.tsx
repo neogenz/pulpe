@@ -1,5 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { useState } from "react";
+import { Pressable, Text } from "react-native";
 import type { BudgetDeletionImpact } from "pulpe-shared";
 
 import { api } from "@/core/api/api";
@@ -13,50 +15,6 @@ const mockLeaveDeletedMonth = jest.fn();
 jest.mock("@/features/budgets/month-navigation", () => ({
   useLeaveDeletedMonth: () => mockLeaveDeletedMonth,
 }));
-// Paper's Menu animates and measures through portals; the behaviour under
-// test is which content it shows and what its entries send.
-jest.mock("react-native-paper", () => {
-  const { Pressable, Text } = jest.requireActual("react-native");
-  return {
-    Menu: Object.assign(
-      ({
-        visible,
-        anchor,
-        children,
-      }: {
-        visible: boolean;
-        anchor: React.ReactNode;
-        children: React.ReactNode;
-      }) => (
-        <>
-          {anchor}
-          {visible ? children : null}
-        </>
-      ),
-      {
-        Item: ({
-          title,
-          onPress,
-          disabled,
-        }: {
-          title: React.ReactNode;
-          onPress: () => void;
-          disabled?: boolean;
-        }) => (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ disabled: disabled === true }}
-            disabled={disabled}
-            onPress={onPress}
-          >
-            {typeof title === "string" ? <Text>{title}</Text> : title}
-          </Pressable>
-        ),
-      },
-    ),
-    Text,
-  };
-});
 // The sheet itself is tested on its own; here it is what the action asks it to say.
 jest.mock("./impact-confirm-sheet", () => {
   const { Pressable, Text, View } = jest.requireActual("react-native");
@@ -112,20 +70,6 @@ jest.mock("./impact-confirm-sheet", () => {
       ) : null,
   };
 });
-jest.mock("@/core/ui/hero", () => {
-  const { Pressable } = jest.requireActual("react-native");
-  return {
-    HeroAppBarAction: ({
-      onPress,
-      accessibilityLabel,
-    }: {
-      onPress: () => void;
-      accessibilityLabel: string;
-    }) => (
-      <Pressable accessibilityLabel={accessibilityLabel} onPress={onPress} />
-    ),
-  };
-});
 jest.mock("@/core/api/api", () => ({
   api: { get: jest.fn(), deleteVoid: jest.fn() },
 }));
@@ -165,7 +109,28 @@ function impact(
 
 let client: QueryClient;
 
-async function renderAction(isAllowed = true) {
+// The month's menu owns the entry; this stands in for it, opening the action.
+function Harness() {
+  const [isOpen, setOpen] = useState(false);
+  return (
+    <>
+      <Pressable accessibilityRole="button" onPress={() => setOpen(true)}>
+        <Text>open</Text>
+      </Pressable>
+      <DeleteMonthAction
+        budgetId="budget-1"
+        monthTitle="novembre 2026"
+        monthName="novembre"
+        currency="CHF"
+        isOpen={isOpen}
+        onClose={() => setOpen(false)}
+        liveMonthName="octobre"
+      />
+    </>
+  );
+}
+
+async function renderAction() {
   client = new QueryClient({
     // The app's own 30s stale window: the impact read has to opt out of it.
     defaultOptions: {
@@ -175,13 +140,7 @@ async function renderAction(isAllowed = true) {
   });
   return render(
     <QueryClientProvider client={client}>
-      <DeleteMonthAction
-        budgetId="budget-1"
-        monthTitle="Novembre 2026"
-        currency="CHF"
-        isAllowed={isAllowed}
-        liveMonthName="octobre"
-      />
+      <Harness />
     </QueryClientProvider>,
   );
 }
@@ -189,12 +148,11 @@ async function renderAction(isAllowed = true) {
 type View = Awaited<ReturnType<typeof renderAction>>;
 
 async function openDialog(view: View) {
-  await fireEvent.press(view.getByLabelText("common.moreOptions"));
-  await fireEvent.press(view.getByText(`${PREFIX}.action`));
+  await fireEvent.press(view.getByText("open"));
 }
 
 const confirmButton = (view: View) =>
-  view.getByRole("button", { name: `${PREFIX}.confirm month=Novembre 2026` });
+  view.getByRole("button", { name: `${PREFIX}.confirm month=novembre` });
 
 const COUNTS = `${PREFIX}.forecasts count=3 ${PREFIX}.movements count=1`;
 
@@ -211,7 +169,7 @@ it("lists the counts, then deletes without confirming links and leaves the scree
 
   await openDialog(view);
 
-  expect(view.getByText(`${PREFIX}.title month=Novembre 2026`)).toBeTruthy();
+  expect(view.getByText(`${PREFIX}.title month=novembre 2026`)).toBeTruthy();
   expect(await view.findByText(COUNTS)).toBeTruthy();
   expect(view.getByText(`${PREFIX}.finalityElided month=octobre`)).toBeTruthy();
   expect(view.queryByText(new RegExp(`^${PREFIX}\\.links `))).toBeNull();
@@ -263,7 +221,7 @@ it("closes on cancel without deleting, and reads the impact again on the next op
   await fireEvent.press(view.getByText("common.cancel"));
 
   await waitFor(() =>
-    expect(view.queryByText(`${PREFIX}.title month=Novembre 2026`)).toBeNull(),
+    expect(view.queryByText(`${PREFIX}.title month=novembre 2026`)).toBeNull(),
   );
   expect(mockedDeleteVoid).not.toHaveBeenCalled();
   expect(mockLeaveDeletedMonth).not.toHaveBeenCalled();
@@ -294,7 +252,7 @@ it("keeps the dialog open with an error line when the delete fails", async () =>
 
   expect(await view.findByText(`${PREFIX}.failure`)).toBeTruthy();
   expect(mockLeaveDeletedMonth).not.toHaveBeenCalled();
-  expect(view.getByText(`${PREFIX}.title month=Novembre 2026`)).toBeTruthy();
+  expect(view.getByText(`${PREFIX}.title month=novembre 2026`)).toBeTruthy();
 });
 
 it("reads the impact again after a failed delete, so the retry confirms the links now present", async () => {
@@ -323,17 +281,6 @@ it("reads the impact again after a failed delete, so the retry confirms the link
     ENDPOINTS.budget("budget-1"),
     { confirmLinks: true },
   );
-});
-
-it("keeps the entry visible but disabled, with its reason, on a month that already started", async () => {
-  const view = await renderAction(false);
-  await fireEvent.press(view.getByLabelText("common.moreOptions"));
-
-  expect(view.getByText(`${PREFIX}.onlyUpcoming`)).toBeTruthy();
-  expect(
-    view.getByRole("button", { name: new RegExp(`${PREFIX}.action`) }),
-  ).toBeDisabled();
-  expect(mockedGet).not.toHaveBeenCalled();
 });
 
 it("says there is no movement yet instead of counting zero", async () => {

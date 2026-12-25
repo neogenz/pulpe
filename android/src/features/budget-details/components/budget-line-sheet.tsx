@@ -7,15 +7,27 @@ import {
 import { useEffect, useState } from "react";
 import { randomUUID } from "react-native-quick-crypto";
 import { StyleSheet, View } from "react-native";
-import { Button, Text, TextInput, useTheme } from "react-native-paper";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { Text, useTheme } from "react-native-paper";
 
 import { kindOptions } from "@/core/ui/vocabulary";
 import { useTranslation } from "@/core/i18n/locale-store";
+import { ActionButton } from "@/core/ui/action-button";
+import { formatAmount } from "@/core/ui/amount-format";
+import { formatMonthName } from "@/core/ui/date-format";
 import { hapticSuccess } from "@/core/ui/haptics";
+import { useV2Colors } from "@/core/ui/scheme-colors";
 import { AmountField } from "@/core/ui/amount-field";
 import { SegmentedPicker } from "@/core/ui/segmented-picker";
 import { FormModal } from "@/core/ui/sheet";
-import { SPACING } from "@/core/ui/theme";
+import {
+  FormCard,
+  FormRow,
+  SheetCaption,
+  SheetLabel,
+  SheetTextField,
+} from "@/core/ui/sheet-parts";
+import { ICON_SIZE, SPACING } from "@/core/ui/theme";
 import { FieldError } from "@/core/ui/field-error";
 import { AccountField } from "@/features/net-worth/components/account-field";
 import { ExpenseSuggestion } from "@/features/net-worth/components/expense-suggestion";
@@ -26,12 +38,14 @@ import {
 import { refetchStaleNetWorth } from "@/features/net-worth/net-worth-queries";
 import { useEffectContext } from "@/features/net-worth/use-effect-context";
 import { useBudgetDetails } from "@/features/budgets/budget-queries";
+import { useBulkTemplateLines } from "@/features/templates/template-queries";
 
 import {
   budgetLineDraftFrom,
   budgetLineDraftHint,
   buildBudgetLineCreate,
   buildBudgetLineUpdate,
+  buildEveryMonthLine,
   emptyBudgetLineDraft,
   isBudgetLineDraftSubmittable,
   type BudgetLineDraft,
@@ -44,22 +58,28 @@ import { effectOf, lineItem, monthOf } from "../month-impact";
 import { SpreadFormSection } from "../spread/components/spread-form-section";
 
 import {
+  availableOfTitle,
   effectBlockFor,
   ImpactBlock,
+  impactBlockFor,
   separatedAccountNote,
 } from "./impact-confirm-sheet";
 import { SavingsGoalLinks } from "./savings-goal-links";
 import { useCreateSpread } from "../spread/spread-queries";
 import {
-  DEFAULT_SPREAD_LENGTH,
+  MINIMUM_SPREAD_MONTHS,
   selectedPeriods,
   type SpreadMode,
+  spreadCounterpart,
+  spreadTranches,
   type SpreadPeriod,
   spreadWindow,
   spreadWindowProblem,
 } from "../spread/spread-window";
 
 const NAME_MAX_LENGTH = 100;
+/** Half a year: what the board of a new forecast opens on. */
+const STARTING_SPREAD_LENGTH = 6;
 
 /** The three answers of « Quand ? » (`SpreadModeToggle.swift`). */
 type When = "fixed" | "one_off" | "spread";
@@ -73,15 +93,18 @@ interface BudgetLineSheetProps {
   currency: SupportedCurrency;
   /** Absent when creating; the line being corrected otherwise. */
   line?: BudgetLine;
-  /** « Mensuel » writes into the model, so a closed month cannot take it. */
+  /** « Chaque mois » writes into the model, so a closed month cannot take it. */
   isEveryMonthDisabled?: boolean;
-  onSaved: () => void;
+  /** The nature a new forecast opens on, when the user asked from one section's « Ajouter ». */
+  initialKind?: TransactionKind;
+  /** `isEveryMonth`: written into the model, not in this month alone. */
+  onSaved: (isEveryMonth: boolean) => void;
 }
 
 /**
  * One sheet for both writing a forecast and correcting one. They ask the same
  * four questions in the same order, and splitting them would have meant two
- * files drifting apart over the wording of "Mensuel".
+ * files drifting apart over the wording of "Chaque mois".
  */
 export function BudgetLineSheet({
   isVisible,
@@ -91,18 +114,21 @@ export function BudgetLineSheet({
   currency,
   line,
   isEveryMonthDisabled = false,
+  initialKind,
   onSaved,
 }: BudgetLineSheetProps) {
   const theme = useTheme();
-  const { t } = useTranslation();
+  const v2 = useV2Colors();
+  const { locale, t } = useTranslation();
   const create = useCreateBudgetLine();
+  const everyMonth = useBulkTemplateLines();
   const update = useUpdateBudgetLine();
   const spread = useCreateSpread();
   const startingDraft = (): BudgetLineDraft =>
     line === undefined
       ? {
           ...emptyBudgetLineDraft(),
-          ...(isEveryMonthDisabled && { recurrence: "one_off" as const }),
+          ...(initialKind !== undefined && { kind: initialKind }),
         }
       : budgetLineDraftFrom(line);
   const [draft, setDraft] = useState<BudgetLineDraft>(startingDraft);
@@ -111,7 +137,7 @@ export function BudgetLineSheet({
   const [generation, setGeneration] = useState(0);
   const [isSpread, setSpread] = useState(false);
   const [spreadMode, setSpreadMode] = useState<SpreadMode>("total");
-  const [spreadLength, setSpreadLength] = useState(DEFAULT_SPREAD_LENGTH);
+  const [spreadLength, setSpreadLength] = useState(STARTING_SPREAD_LENGTH);
   const [deselected, setDeselected] = useState<string[]>([]);
   // One key per intention, replayed unchanged on a retry: a request that fails
   // after the rows were written must not leave a second group behind.
@@ -150,6 +176,7 @@ export function BudgetLineSheet({
   const canSpread = !isEditing && draft.kind !== "income";
   const cells = spreadWindow(anchor, spreadLength, deselected);
   const isSpreading = isSpread && canSpread;
+  const windowProblem = spreadWindowProblem(cells, MINIMUM_SPREAD_MONTHS);
   const when: When = isSpreading ? "spread" : draft.recurrence;
   // Spreading says which side of the division the amount is on.
   const amountCaption =
@@ -160,11 +187,14 @@ export function BudgetLineSheet({
           ? "inTotal"
           : "perMonth"
         : null;
+  const details = useBudgetDetails(budgetId);
+  const templateId = details.data?.budget.templateId;
   const whenOptions: { value: When; label: string; disabled?: boolean }[] = [
     {
       value: "fixed",
       label: t("vocabulary.recurrence.fixed"),
-      disabled: isPlannedWithdrawal || isEveryMonthDisabled,
+      disabled:
+        isPlannedWithdrawal || isEveryMonthDisabled || templateId === undefined,
     },
     {
       value: "one_off",
@@ -175,18 +205,49 @@ export function BudgetLineSheet({
       ? [{ value: "spread" as const, label: t("budgets.detail.spread") }]
       : []),
   ];
-  const mutation = isSpreading ? spread : isEditing ? update : create;
-  const details = useBudgetDetails(budgetId);
+  const monthName = formatMonthName(anchor.month, anchor.year, locale);
+  // « Réserver 100 par mois »: the monthly share is the figure the user is committing to.
+  const monthlyShare =
+    draft.amount === null || draft.amount <= 0
+      ? null
+      : spreadMode === "perMonth"
+        ? draft.amount
+        : spreadCounterpart(
+            "total",
+            draft.amount,
+            selectedPeriods(cells).length,
+          );
+  const submitLabel = isEditing
+    ? t("budgets.mutations.save")
+    : isSpreading && monthlyShare !== null && monthlyShare > 0
+      ? t("budgets.mutations.forecast.reserve", {
+          amount: formatAmount(monthlyShare, currency),
+        })
+      : t(`budgets.mutations.${isSpreading ? "spread" : "add"}`);
+  const mutation = isSpreading
+    ? spread
+    : isEditing
+      ? update
+      : draft.recurrence === "fixed"
+        ? everyMonth
+        : create;
   const effectContext = useEffectContext(details.data?.separatedAccounts);
   // A pointing only marks the accounts stale and this sheet stays mounted: reread when it opens.
   useEffect(() => {
     if (isVisible) void refetchStaleNetWorth();
   }, [isVisible]);
+  // A spread books its first share in the opened month, when that month stays selected.
+  const spreadShare =
+    isSpreading && draft.amount !== null && cells[0]?.isSelected
+      ? (spreadTranches(
+          spreadMode,
+          draft.amount,
+          selectedPeriods(cells).length,
+        )[0] ?? null)
+      : null;
+  const effectAmount = isSpreading ? spreadShare : draft.amount;
   const effect =
-    details.data === undefined ||
-    isSpreading ||
-    draft.amount === null ||
-    draft.amount <= 0
+    details.data === undefined || effectAmount === null || effectAmount <= 0
       ? null
       : effectOf(
           monthOf(details.data),
@@ -196,7 +257,7 @@ export function BudgetLineSheet({
             type: "budgetLine",
             id: line?.id,
             kind: draft.kind,
-            amount: draft.amount,
+            amount: effectAmount,
             accountId,
             assetId: draft.assetId,
             checkedAt: line?.checkedAt ?? null,
@@ -238,7 +299,7 @@ export function BudgetLineSheet({
     setGeneration((current) => current + 1);
     setSpread(false);
     setSpreadMode("total");
-    setSpreadLength(DEFAULT_SPREAD_LENGTH);
+    setSpreadLength(STARTING_SPREAD_LENGTH);
     setDeselected([]);
     // A new form is a new intention, so it gets its own idempotency key.
     setSpreadGroupId(randomUUID());
@@ -248,6 +309,7 @@ export function BudgetLineSheet({
   function dismiss() {
     reset();
     create.reset();
+    everyMonth.reset();
     update.reset();
     spread.reset();
     onDismiss();
@@ -256,14 +318,15 @@ export function BudgetLineSheet({
   function submit() {
     if (!isBudgetLineDraftSubmittable(draft)) return;
 
-    const onSuccess = () => {
+    const succeed = (isEveryMonth: boolean) => {
       hapticSuccess();
       reset();
-      onSaved();
+      onSaved(isEveryMonth);
     };
+    const onSuccess = () => succeed(false);
 
     if (isSpreading && draft.amount !== null && draft.kind !== "income") {
-      if (spreadWindowProblem(cells, 1) !== null) return;
+      if (windowProblem !== null) return;
       spread.mutate(
         {
           name: draft.name.trim(),
@@ -278,6 +341,23 @@ export function BudgetLineSheet({
           ...account.create,
         },
         { onSuccess },
+      );
+      return;
+    }
+
+    if (line === undefined && draft.recurrence === "fixed") {
+      if (templateId === undefined) return;
+      everyMonth.mutate(
+        {
+          templateId,
+          operations: {
+            create: [{ ...buildEveryMonthLine(draft), ...account.create }],
+            update: [],
+            delete: [],
+            propagateToBudgets: true,
+          },
+        },
+        { onSuccess: () => succeed(true) },
       );
       return;
     }
@@ -297,6 +377,58 @@ export function BudgetLineSheet({
 
   const problem = budgetLineDraftHint(draft);
   const nameLabel = t("budgets.mutations.name");
+  const amountDiffers = line !== undefined && draft.amount !== line.amount;
+  const editCaption =
+    line === undefined
+      ? null
+      : amountDiffers
+        ? t("budgets.mutations.forecast.plannedBefore", {
+            month: monthName,
+            amount: formatAmount(line.amount, currency),
+          })
+        : t("budgets.mutations.forecast.plannedIn", { month: monthName });
+  const accountRows = [
+    account.isOffered && (
+      <AccountField
+        key="account"
+        isInCard
+        kind={draft.kind}
+        choices={account.choices}
+        value={account.account}
+        onChange={changeAccount}
+      />
+    ),
+    isCounterpartShown && (
+      <AccountField
+        key="counterpart"
+        isInCard
+        testID="counterpart-field"
+        label={counterpart.label}
+        choices={counterpart.choices}
+        value={draft.assetId}
+        onChange={changeCounterpart}
+      />
+    ),
+    frozenOrigin !== undefined && (
+      <FormRow
+        key="origin"
+        label={t("netWorth.link.drawnFrom")}
+        value={frozenOrigin.name}
+      />
+    ),
+  ].filter((row) => row !== false);
+
+  // New: the kind leads the sheet. Edit: it follows the name, as the board draws it.
+  const kindPicker = (
+    <SegmentedPicker
+      value={draft.kind}
+      onValueChange={(kind) => changeKind(kind as TransactionKind)}
+      buttons={kindOptions(t).map((button) => ({
+        ...button,
+        disabled: isPlannedWithdrawal,
+      }))}
+    />
+  );
 
   return (
     <FormModal
@@ -314,18 +446,17 @@ export function BudgetLineSheet({
             </FieldError>
           )}
 
-          <Button
-            mode="contained"
+          <ActionButton
             onPress={submit}
             disabled={
-              !isBudgetLineDraftSubmittable(draft) || mutation.isPending
+              !isBudgetLineDraftSubmittable(draft) ||
+              (isSpreading && windowProblem !== null) ||
+              mutation.isPending
             }
             loading={mutation.isPending}
           >
-            {t(
-              `budgets.mutations.${isEditing ? "save" : isSpreading ? "spread" : "add"}`,
-            )}
-          </Button>
+            {submitLabel}
+          </ActionButton>
 
           {problem !== null && (
             <Text
@@ -342,17 +473,11 @@ export function BudgetLineSheet({
         <SavingsGoalLinks line={line} onNavigate={dismiss} />
       )}
 
-      <SegmentedPicker
-        value={draft.kind}
-        onValueChange={(kind) => changeKind(kind as TransactionKind)}
-        buttons={kindOptions(t).map((button) => ({
-          ...button,
-          disabled: isPlannedWithdrawal,
-        }))}
-      />
+      {!isEditing && kindPicker}
 
       <AmountField
         key={generation}
+        variant="hero"
         label={
           isSpreading && spreadMode === "total"
             ? t("budgets.mutations.forecast.totalAmount")
@@ -363,52 +488,83 @@ export function BudgetLineSheet({
         amount={draft.amount}
         currency={currency}
         onChange={(amount) => change({ amount })}
+        caption={
+          editCaption ??
+          (amountCaption === null
+            ? undefined
+            : t(`budgets.mutations.forecast.${amountCaption}`))
+        }
       />
-      {amountCaption !== null && (
-        <Text
-          variant="labelMedium"
-          style={{ color: theme.colors.onSurfaceVariant }}
-        >
-          {t(`budgets.mutations.forecast.${amountCaption}`)}
-        </Text>
-      )}
 
-      <TextInput
-        mode="outlined"
+      <SheetTextField
         label={nameLabel}
-        accessibilityLabel={nameLabel}
         placeholder={t(`budgets.mutations.forecast.placeholders.${draft.kind}`)}
         value={draft.name}
         onChangeText={(name) => change({ name })}
         maxLength={NAME_MAX_LENGTH}
       />
 
-      {account.isOffered && (
-        <AccountField
-          kind={draft.kind}
-          choices={account.choices}
-          value={account.account}
-          onChange={changeAccount}
+      {isEditing && kindPicker}
+
+      {!isEditing && (
+        <View style={styles.when}>
+          <SheetLabel>{t("budgets.mutations.forecast.when")}</SheetLabel>
+          <SegmentedPicker
+            value={when}
+            accessibilityLabel={t("budgets.mutations.forecast.when")}
+            onValueChange={(next) => {
+              setSpread(next === "spread");
+              if (next !== "spread") change({ recurrence: next });
+            }}
+            buttons={whenOptions}
+          />
+        </View>
+      )}
+
+      {isSpreading && (
+        <SpreadFormSection
+          cells={cells}
+          mode={spreadMode}
+          amount={draft.amount}
+          currency={currency}
+          minimumMonths={MINIMUM_SPREAD_MONTHS}
+          onChangeMode={setSpreadMode}
+          onChangeLength={setSpreadLength}
+          onToggleMonth={(key) =>
+            setDeselected((current) =>
+              current.includes(key)
+                ? current.filter((other) => other !== key)
+                : [...current, key],
+            )
+          }
         />
       )}
 
-      {isCounterpartShown && (
-        <AccountField
-          testID="counterpart-field"
-          label={counterpart.label}
-          choices={counterpart.choices}
-          value={draft.assetId}
-          onChange={changeCounterpart}
-        />
+      {(accountRows.length > 0 || isEditing) && (
+        <FormCard>
+          {isEditing && (
+            <FormRow
+              label={t("budgets.mutations.forecast.frequency")}
+              value={t(`vocabulary.recurrence.${draft.recurrence}`)}
+              trailing={
+                <MaterialCommunityIcons
+                  name="lock-outline"
+                  size={ICON_SIZE.md}
+                  color={v2.ink3}
+                  importantForAccessibility="no"
+                />
+              }
+            />
+          )}
+          {accountRows}
+        </FormCard>
       )}
-
-      {frozenOrigin !== undefined && (
-        <Text
-          variant="bodyMedium"
-          style={{ color: theme.colors.onSurfaceVariant }}
-        >
-          {`${t("netWorth.link.drawnFrom")} · ${frozenOrigin.name}`}
-        </Text>
+      {isEditing && (
+        <SheetCaption>
+          {line?.templateLineId != null
+            ? `${t("budgets.mutations.forecast.scopeOnly", { month: monthName })} ${t("budgets.mutations.forecast.scopeModel")}`
+            : t("budgets.mutations.forecast.scopeOnly", { month: monthName })}
+        </SheetCaption>
       )}
 
       {isCounterpartShown && (
@@ -424,7 +580,23 @@ export function BudgetLineSheet({
 
       {effect !== null && (
         <ImpactBlock
-          {...effectBlockFor(t, effect, currency, draft.kind)}
+          {...(isSpreading && spreadShare !== null
+            ? {
+                ...impactBlockFor(
+                  effect,
+                  availableOfTitle(t, monthName),
+                  t("budgets.mutations.forecast.spreadImpactNote", {
+                    amount: formatAmount(spreadShare, currency),
+                  }),
+                ),
+                accounts: [],
+              }
+            : isEditing
+              ? {
+                  ...effectBlockFor(t, effect, currency, draft.kind),
+                  title: availableOfTitle(t, monthName),
+                }
+              : effectBlockFor(t, effect, currency, draft.kind))}
           separatedNote={separatedAccountNote(
             t,
             accountId !== null && effectContext.separatedIds.has(accountId)
@@ -435,48 +607,11 @@ export function BudgetLineSheet({
           currency={currency}
         />
       )}
-
-      <View style={styles.when}>
-        <Text
-          variant="labelLarge"
-          style={{ color: theme.colors.onSurfaceVariant }}
-        >
-          {t("budgets.mutations.forecast.when")}
-        </Text>
-        <SegmentedPicker
-          value={when}
-          accessibilityLabel={t("budgets.mutations.forecast.when")}
-          onValueChange={(next) => {
-            setSpread(next === "spread");
-            if (next !== "spread") change({ recurrence: next });
-          }}
-          buttons={whenOptions}
-        />
-      </View>
-
-      {isSpreading && (
-        <SpreadFormSection
-          cells={cells}
-          mode={spreadMode}
-          amount={draft.amount}
-          currency={currency}
-          minimumMonths={1}
-          onChangeMode={setSpreadMode}
-          onChangeLength={setSpreadLength}
-          onToggleMonth={(key) =>
-            setDeselected((current) =>
-              current.includes(key)
-                ? current.filter((other) => other !== key)
-                : [...current, key],
-            )
-          }
-        />
-      )}
     </FormModal>
   );
 }
 
 const styles = StyleSheet.create({
-  when: { gap: SPACING.xs },
+  when: { gap: SPACING.sm },
   hint: { textAlign: "center" },
 });

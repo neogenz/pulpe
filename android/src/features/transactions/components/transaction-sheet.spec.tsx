@@ -99,6 +99,13 @@ let mockDetails: { data: unknown } = { data: undefined };
 jest.mock("@/features/budgets/budget-queries", () => ({
   useBudgetDetails: () => mockDetails,
 }));
+jest.mock("@/features/tags/tag-queries", () => ({
+  useTags: () => ({ data: [{ id: "tag-1", name: "Abonnements" }] }),
+}));
+const mockPoint = { mutate: jest.fn(), isPending: false, isError: false };
+jest.mock("@/features/budgets/toggle-check-mutation", () => ({
+  useToggleCheck: () => mockPoint,
+}));
 jest.mock("@/features/tags/tag-picker", () => {
   const { Pressable, Text } = jest.requireActual("react-native");
   return {
@@ -174,6 +181,13 @@ const baseProps = {
   onSaved: jest.fn(),
 };
 const AMOUNT_LABEL = "common.amountInCurrency";
+const IMPACT = "budgets.impact.over";
+const emptyMonth = {
+  budget: { rollover: 1000 },
+  budgetLines: [],
+  transactions: [],
+  separatedAccounts: [],
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -209,10 +223,17 @@ it("rereads the stale accounts each time the sheet opens, so the impact is not c
   expect(mockRefetchStaleNetWorth).toHaveBeenCalledTimes(1);
 });
 
+/** Opens the tag choice from its row, picks the tag, and comes back to the form. */
+async function chooseTag(view: Awaited<ReturnType<typeof render>>) {
+  await fireEvent.press(view.getByTestId("tags-row"));
+  await fireEvent.press(view.getByLabelText("select-tag"));
+  await fireEvent.press(view.getByTestId("form-modal-back"));
+}
+
 it("creates the visible operation with its date and tags", async () => {
   const view = await render(<TransactionSheet {...baseProps} />);
   await fill(view);
-  await fireEvent.press(view.getByLabelText("select-tag"));
+  await chooseTag(view);
   await fireEvent.press(
     view.getByLabelText(/^budgets\.mutations\.activity\.date, /),
   );
@@ -503,7 +524,7 @@ it("updates only the fields changed on an existing operation", async () => {
   );
   await fill(view, 500, "New");
   await fireEvent.press(view.getByText("vocabulary.kind.saving"));
-  await fireEvent.press(view.getByLabelText("select-tag"));
+  await chooseTag(view);
   await fireEvent.press(view.getByText("budgets.mutations.save"));
 
   // A kind change states the counterpart it keeps, none here (PUL-396).
@@ -520,6 +541,63 @@ it("updates only the fields changed on an existing operation", async () => {
     },
     expect.any(Object),
   );
+});
+
+it("shows the tags chosen on their row, which opens the tag choice", async () => {
+  const view = await render(<TransactionSheet {...baseProps} />);
+  expect(view.getByText("settings.tags.none")).toBeTruthy();
+  expect(view.queryByLabelText("select-tag")).toBeNull();
+
+  await chooseTag(view);
+
+  expect(view.getByText("Abonnements")).toBeTruthy();
+  expect(view.queryByLabelText("select-tag")).toBeNull();
+});
+
+it("points a movement from its edit by the route the rows' tick uses", async () => {
+  const transaction = {
+    id: "transaction-1",
+    budgetId: "budget-1",
+    budgetLineId: null,
+    name: "Old",
+    amount: 100,
+    kind: "expense",
+    transactionDate: "2026-08-10T08:00:00.000Z",
+    checkedAt: null,
+    tagIds: [],
+    createdAt: "2026-08-10T08:00:00.000Z",
+    updatedAt: "2026-08-10T08:00:00.000Z",
+  } as Transaction;
+  const onSaved = jest.fn();
+  const view = await render(
+    <TransactionSheet
+      {...baseProps}
+      transaction={transaction}
+      onSaved={onSaved}
+    />,
+  );
+  await fill(view, 150, "Old");
+  await fireEvent(
+    view.getByLabelText(
+      "budgets.mutations.activity.alreadyCheckedAccessibility",
+    ),
+    "valueChange",
+    true,
+  );
+  await fireEvent.press(view.getByText("budgets.mutations.save"));
+
+  // The update does not carry the pointing; it follows once the update landed.
+  expect(mockUpdate.mutate.mock.calls[0][0].changes).not.toHaveProperty(
+    "checkedAt",
+  );
+  expect(mockPoint.mutate).not.toHaveBeenCalled();
+  mockUpdate.mutate.mock.calls[0][1].onSuccess();
+  expect(mockPoint.mutate).toHaveBeenCalledWith(
+    { source: "transaction", sourceId: "transaction-1" },
+    expect.any(Object),
+  );
+  mockPoint.mutate.mock.calls[0][1].onSuccess();
+  expect(onSaved).toHaveBeenCalledTimes(1);
 });
 
 it("blocks dismissal while pending and preserves input on error", async () => {
@@ -582,7 +660,7 @@ describe("« C'était prévu dans ton budget ? »", () => {
   it("files it under the suggested prévision once picked, and covers the impact", async () => {
     const view = await render(<TransactionSheet {...baseProps} />);
     await fill(view);
-    await fireEvent.press(view.getByText(/^Loyer · /));
+    await fireEvent.press(view.getByText(/^Loyer/));
 
     expect(view.getByText("budgets.impact.neutral")).toBeTruthy();
     await fireEvent.press(
@@ -710,6 +788,20 @@ describe("amount typed in the other currency", () => {
     expect(mockCreate.mutate).not.toHaveBeenCalled();
   });
 
+  it("announces no effect until the rate is known", async () => {
+    mockDetails = { data: emptyMonth };
+    const view = await render(<TransactionSheet {...baseProps} />);
+    await fill(view, 100, "Hôtel");
+    expect(view.getByText(IMPACT)).toBeTruthy();
+    await fireEvent.press(view.getByText(/EUR/));
+    expect(view.queryByText(IMPACT)).toBeNull();
+
+    mockRate = { data: { rate: 0.93, date: "2026-11-14" }, isError: false };
+    await view.rerender(<TransactionSheet {...baseProps} />);
+    expect(view.getByText(IMPACT)).toBeTruthy();
+    expect(view.getByText("907")).toBeTruthy();
+  });
+
   it("offers no currency choice unless the setting is on", async () => {
     mockSettings = { data: {} };
     const view = await render(<TransactionSheet {...baseProps} />);
@@ -758,6 +850,17 @@ describe("editing a movement typed in another currency", () => {
       { id: "tx-1", changes: { name: "Hôtel Lyon" } },
       expect.any(Object),
     );
+  });
+
+  it("announces the amount already booked while the typed figure stays", async () => {
+    mockDetails = { data: { ...emptyMonth, transactions: [booked] } };
+    mockRate = { data: undefined, isError: true };
+    const view = await render(
+      <TransactionSheet {...baseProps} transaction={booked} />,
+    );
+    await fireEvent.press(view.getByText("vocabulary.kind.income"));
+
+    expect(view.getByText("1’108")).toBeTruthy();
   });
 
   it("books the new figure at the fresh rate with its foreign leg", async () => {
@@ -815,8 +918,8 @@ describe("« Compte » (PUL-378)", () => {
     const view = await render(<TransactionSheet {...baseProps} />);
     await openAccounts(view);
 
+    expect(view.getByTestId("account-none")).toBeTruthy();
     for (const name of [
-      NONE,
       "Compte courant",
       "Revolut",
       "Livret",
@@ -906,7 +1009,7 @@ describe("« Compte » (PUL-378)", () => {
     const view = await render(<TransactionSheet {...baseProps} />);
     await fill(view);
     await openAccounts(view);
-    await fireEvent.press(view.getByText(NONE));
+    await fireEvent.press(view.getByTestId("account-none"));
     await add(view);
 
     expect(created()).toMatchObject({ accountId: null });
@@ -945,7 +1048,7 @@ describe("« Compte » (PUL-378)", () => {
     mockSettings = { data: { defaultAccountId: COMPTE_COURANT } };
     const view = await render(<TransactionSheet {...baseProps} />);
     await fill(view);
-    await fireEvent.press(view.getByText(/^Loyer · /));
+    await fireEvent.press(view.getByText(/^Loyer/));
 
     expect(view.queryByTestId("account-field")).toBeNull();
     await add(view);
@@ -990,7 +1093,7 @@ describe("« Compte » (PUL-378)", () => {
     });
 
     await openAccounts(view);
-    await fireEvent.press(view.getByText(NONE));
+    await fireEvent.press(view.getByTestId("account-none"));
     await fireEvent.press(view.getByText("budgets.mutations.save"));
     expect(mockUpdate.mutate.mock.calls[1][0]).toEqual({
       id: "transaction-1",

@@ -15,7 +15,7 @@ const PERCENT = 100;
 
 export type KindFilter = "all" | TransactionKind;
 /** `over`: expenses whose movements went past the planned amount. */
-export type CheckedFilter = "all" | "unchecked" | "checked" | "over";
+export type CheckedFilter = "all" | "unchecked" | "over";
 
 export interface DetailsFilters {
   kind: KindFilter;
@@ -40,7 +40,7 @@ export type ConsumedSubtitle =
 export interface LineItem {
   line: BudgetLine;
   consumption: Consumption;
-  /** max(planned, spent): what the row prints. */
+  /** max(planned, moved): what the month's totals count this line for. */
   shownAmount: number;
   consumed: ConsumedSubtitle | null;
   isOverBudget: boolean;
@@ -56,13 +56,6 @@ export interface CheckedCounts {
   unchecked: number;
   all: number;
   over: number;
-}
-
-export interface KindCounts {
-  all: number;
-  income: number;
-  saving: number;
-  expense: number;
 }
 
 /**
@@ -96,7 +89,7 @@ export function detailsSections(
     .filter((section) => section.items.length > 0);
 }
 
-/** Transactions attached to no envelope — they get their own section. */
+/** Transactions attached to no envelope: each rides in its nature's section. */
 export function freeTransactions(
   transactions: Transaction[],
   filters: DetailsFilters,
@@ -106,7 +99,14 @@ export function freeTransactions(
 
   return transactions
     .filter((transaction) => transaction.budgetLineId === null)
-    .filter((transaction) => matchesCheckedFilter(transaction, filters.checked))
+    .filter(
+      (transaction) =>
+        filters.kind === "all" || transaction.kind === filters.kind,
+    )
+    .filter(
+      (transaction) =>
+        filters.checked === "all" || transaction.checkedAt === null,
+    )
     .filter(
       (transaction) =>
         filters.search === "" ||
@@ -123,7 +123,6 @@ export interface SeparatedSectionView {
   income: number;
   expenses: number;
   sections: DetailsSection[];
-  pointedAllocated: PointedAllocatedItem[];
   free: Transaction[];
 }
 
@@ -145,86 +144,15 @@ export function separatedSections(
         transactions,
       ),
       sections: detailsSections(budgetLines, transactions, filters),
-      pointedAllocated: pointedAllocatedTransactions(
-        budgetLines,
-        transactions,
-        filters,
-      ),
       free: freeTransactions(transactions, filters),
     }))
-    .filter(
-      (view) =>
-        view.sections.length + view.pointedAllocated.length + view.free.length >
-        0,
-    );
-}
-
-export interface PointedAllocatedItem {
-  transaction: Transaction;
-  envelopeName: string;
+    .filter((view) => view.sections.length + view.free.length > 0);
 }
 
 /**
- * Under "Pointé", pointed operations whose envelope is still to point: the
- * envelope is filtered out, so nothing else on the screen surfaces them. Those
- * under a pointed envelope stay out — its row already stands for them.
- */
-export function pointedAllocatedTransactions(
-  budgetLines: BudgetLine[],
-  transactions: Transaction[],
-  filters: DetailsFilters,
-): PointedAllocatedItem[] {
-  if (filters.checked !== "checked") return [];
-  const needle = amountSearchKey(filters.search);
-  const lineById = new Map(budgetLines.map((line) => [line.id, line]));
-
-  return transactions
-    .flatMap((transaction) => {
-      const line =
-        transaction.budgetLineId === null
-          ? undefined
-          : lineById.get(transaction.budgetLineId);
-      if (line === undefined) return [];
-      if (transaction.checkedAt === null || line.checkedAt !== null) return [];
-      if (filters.kind !== "all" && line.kind !== filters.kind) return [];
-      const matchesSearch =
-        filters.search === "" ||
-        containsIgnoringCase(transaction.name, filters.search) ||
-        containsIgnoringCase(line.name, filters.search) ||
-        amountMatches(transaction.amount, needle);
-      return matchesSearch ? [{ transaction, envelopeName: line.name }] : [];
-    })
-    .sort((a, b) =>
-      b.transaction.transactionDate.localeCompare(
-        a.transaction.transactionDate,
-      ),
-    );
-}
-
-/**
- * What each kind filter would show against the *checked* filter already in
- * force — so a chip reading "0" is the truth about what tapping it does.
- */
-export function kindCounts(
-  budgetLines: BudgetLine[],
-  transactions: Transaction[],
-  checked: CheckedFilter,
-): KindCounts {
-  const visible = budgetLines.filter((line) =>
-    matchesLineFilter(line, transactions, checked),
-  );
-
-  return {
-    all: visible.length,
-    income: visible.filter((line) => line.kind === "income").length,
-    saving: visible.filter((line) => line.kind === "saving").length,
-    expense: visible.filter((line) => line.kind === "expense").length,
-  };
-}
-
-/**
- * What each state chip would show given the kind filter in force — the rail
- * `BudgetTypeFilter` counts "À pointer" and "Dépassées" the same way.
+ * What each state chip would show given the kind filter in force. A movement
+ * outside any forecast is a row of the month like the others, so it counts too,
+ * as in `BudgetDetailsProjector.addingFreeMovements` on iOS.
  */
 export function checkedCounts(
   budgetLines: BudgetLine[],
@@ -236,11 +164,12 @@ export function checkedCounts(
   );
   const count = (checked: CheckedFilter) =>
     lines.filter((line) => matchesLineFilter(line, transactions, checked))
-      .length;
+      .length +
+    freeTransactions(transactions, { kind, checked, search: "" }).length;
 
   return {
     unchecked: count("unchecked"),
-    all: lines.length,
+    all: count("all"),
     over: count("over"),
   };
 }
@@ -257,6 +186,41 @@ export function isOverrun(
       0,
     ) < 0
   );
+}
+
+/**
+ * What the month spends beyond its plan, the tip of its gauge: what each
+ * envelope prints as « … au-delà du prévu », plus the expenses filed on none.
+ */
+export function overrunTotal(
+  budgetLines: BudgetLine[],
+  transactions: Transaction[],
+): number {
+  const pastEnvelopes = budgetLines.reduce((sum, line) => {
+    const { consumed } = toLineItem(line, transactions);
+    return consumed?.kind === "overrun" ? sum + consumed.amount : sum;
+  }, 0);
+
+  return transactions
+    .filter(({ kind, budgetLineId }) => kind === "expense" && !budgetLineId)
+    .reduce((sum, { amount }) => sum + amount, pastEnvelopes);
+}
+
+type Metrics = ReturnType<typeof BudgetFormulas.calculateAllMetrics>;
+
+/**
+ * The total at the right of each section's title, from the month's own
+ * metrics. Revenus is what the month had (the carry-over included), Dépenses
+ * what is spent without the savings, which have their own section.
+ */
+export function sectionTotals(
+  metrics: Metrics,
+): Record<TransactionKind, number> {
+  return {
+    income: metrics.available,
+    saving: metrics.totalSavings,
+    expense: metrics.totalExpenses - metrics.totalSavings,
+  };
 }
 
 /**
@@ -284,7 +248,7 @@ function toLineItem(line: BudgetLine, transactions: Transaction[]): LineItem {
     shownAmount: Math.max(line.amount, consumption.allocated),
     consumed: consumedSubtitle(line, consumption, isOverBudget),
     isOverBudget,
-    isChecked: line.checkedAt !== null,
+    isChecked: isPointed(line, consumption.allocated),
   };
 }
 
@@ -302,14 +266,14 @@ function consumedSubtitle(
     : null;
 }
 
-function matchesCheckedFilter(
-  item: { checkedAt: string | null },
-  filter: CheckedFilter,
-): boolean {
-  if (filter === "all") return true;
-  return filter === "checked"
-    ? item.checkedAt !== null
-    : item.checkedAt === null;
+/**
+ * A withdrawal announced from a goal is pointed by the money it received: the
+ * server refuses to check it by hand.
+ */
+function isPointed(line: BudgetLine, allocated: number): boolean {
+  return line.sourceSavingsGoalId == null
+    ? line.checkedAt !== null
+    : moneyDifference(allocated, line.amount) >= 0;
 }
 
 function matchesLineFilter(
@@ -317,9 +281,10 @@ function matchesLineFilter(
   transactions: Transaction[],
   filter: CheckedFilter,
 ): boolean {
-  return filter === "over"
-    ? isOverrun(line, transactions)
-    : matchesCheckedFilter(line, filter);
+  if (filter === "all") return true;
+  if (filter === "over") return isOverrun(line, transactions);
+  const { allocated } = BudgetFormulas.calculateConsumption(line, transactions);
+  return !isPointed(line, allocated);
 }
 
 /** A line answers a search through its own name, its amount, or its spending. */

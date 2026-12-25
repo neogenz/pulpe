@@ -51,7 +51,7 @@ it("shows the sample expense paid from the account, then confirms the role", asy
     view.getByText("netWorth.defaultDialog.sampleDescription", hidden),
   ).toBeTruthy();
   expect(view.getByText("Compte courant", hidden)).toBeTruthy();
-  await fireEvent.press(view.getByTestId("default-account-confirm"));
+  await fireEvent.press(view.getByText("netWorth.defaultDialog.confirm"));
 
   expect(onConfirm).toHaveBeenCalledWith({ asset, mode: "set" });
 });
@@ -62,7 +62,7 @@ it("offers to stop using it as the default in unset mode", async () => {
   expect(view.getByText("netWorth.account.unsetDefault")).toBeTruthy();
 });
 
-it("keeps its text while it fades out after a confirm", async () => {
+it("never turns into the other question as it closes", async () => {
   const { view } = await open("unset");
 
   await view.rerender(
@@ -75,9 +75,6 @@ it("keeps its text while it fades out after a confirm", async () => {
     </PaperProvider>,
   );
 
-  expect(
-    view.queryByText("netWorth.account.unsetDefault", hidden),
-  ).toBeTruthy();
   expect(view.queryByText("netWorth.defaultDialog.confirm", hidden)).toBeNull();
 });
 

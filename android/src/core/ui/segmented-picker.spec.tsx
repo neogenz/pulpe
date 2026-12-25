@@ -7,9 +7,15 @@ import {
   pulpeLightTheme,
   SPACING,
   TOUCH_TARGET,
+  V2_COLORS,
 } from "./theme";
 
 let mockFontScale = 1;
+let mockScheme: "light" | "dark" = "light";
+jest.mock("react-native/Libraries/Utilities/useColorScheme", () => ({
+  __esModule: true,
+  default: () => mockScheme,
+}));
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
   __esModule: true,
   default: () => ({ fontScale: mockFontScale }),
@@ -30,7 +36,12 @@ it("extends each segment's touch area into the track padding", async () => {
   );
   const view = await render(picker("expense"));
   for (const segment of view.getAllByRole("radio")) {
-    expect(segment).toHaveStyle({ minHeight: TOUCH_TARGET - SPACING.sm });
+    expect(segment).toHaveStyle({
+      minHeight: TOUCH_TARGET - SPACING.sm,
+      // Sized from its own label, not an equal share that shrinks the longest.
+      flexGrow: 1,
+      flexShrink: 1,
+    });
     expect(segment.props.hitSlop).toEqual({
       top: SPACING.xs,
       bottom: SPACING.xs,
@@ -64,6 +75,7 @@ it.each(
   "stacks the segments and lets long labels wrap at large sizes (dark: $dark, scale: $fontScale)",
   async ({ theme, fontScale }) => {
     mockFontScale = fontScale;
+    mockScheme = theme.dark ? "dark" : "light";
     const view = await render(
       <PaperProvider theme={theme}>
         <SegmentedPicker
@@ -93,41 +105,23 @@ it.each(
     expect(
       view.getByRole("radio", { name: "Monatlich", checked: true }),
     ).toHaveStyle({
-      borderColor: theme.colors.outline,
+      backgroundColor: V2_COLORS[theme.dark ? "dark" : "light"].segmentOn,
     });
   },
 );
 
-it.each([pulpeLightTheme, pulpeDarkTheme])(
-  "on a card, outlines the track, fills the chosen segment and gives each a full target (dark: $dark)",
-  async (theme) => {
-    mockFontScale = 1;
-    const view = await render(
-      <PaperProvider theme={theme}>
-        <SegmentedPicker
-          isOnCard
-          value="own"
-          onValueChange={jest.fn()}
-          accessibilityLabel="side"
-          buttons={[
-            { value: "own", label: "J'ai" },
-            { value: "owe", label: "Je dois" },
-          ]}
-        />
-      </PaperProvider>,
-    );
-
-    expect(view.getByLabelText("side")).toHaveStyle({
-      borderColor: theme.colors.outline,
-    });
-    expect(
-      view.getByRole("radio", { name: "J'ai", checked: true }),
-    ).toHaveStyle({ backgroundColor: theme.colors.secondaryContainer });
-    for (const segment of view.getAllByRole("radio")) {
-      expect(segment).toHaveStyle({ minHeight: TOUCH_TARGET });
-    }
-  },
-);
+it("keeps years side by side at a large text size", async () => {
+  mockFontScale = Math.fround(1.3);
+  const view = await render(
+    <SegmentedPicker
+      value="2026"
+      onValueChange={jest.fn()}
+      accessibilityLabel="year"
+      buttons={["2026", "2027"].map((year) => ({ value: year, label: year }))}
+    />,
+  );
+  expect(view.getByLabelText("year")).toHaveStyle({ flexDirection: "row" });
+});
 
 it("checks the chosen option only, out of the screen reader's reach", async () => {
   mockFontScale = 1;

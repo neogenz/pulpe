@@ -1,5 +1,5 @@
 import { MAX_TAGS_PER_TRANSACTION } from "pulpe-shared";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   ActivityIndicator,
@@ -13,9 +13,9 @@ import {
 import { FadingRail } from "@/core/ui/fading-rail";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { FilterChip } from "@/core/ui/filter-chip";
-import { SPACING } from "@/core/ui/theme";
+import { SHEET, SPACING, TOUCH_BOX } from "@/core/ui/theme";
 import { FieldError } from "@/core/ui/field-error";
-import { useRevealInSheet } from "@/core/ui/sheet";
+import { FieldBlock } from "@/core/ui/keyboard-scroll";
 
 import { useCreateTag, useTags } from "./tag-queries";
 import {
@@ -29,7 +29,7 @@ import {
 } from "./tag-selection";
 
 /** The gutter `core/ui/sheet` keeps, and so the one the rail has to give back. */
-const SHEET_PADDING = SPACING.lg;
+const SHEET_PADDING = SHEET.gutter;
 
 interface TagPickerProps {
   selectedIds: string[];
@@ -48,8 +48,6 @@ export function TagPicker({ selectedIds, onChange }: TagPickerProps) {
   const tags = useTags();
   const createTag = useCreateTag();
   const [query, setQuery] = useState("");
-  const field = useRef<View>(null);
-  const revealInSheet = useRevealInSheet();
 
   const available = tags.data ?? [];
   const hasLoadError = tags.isError && tags.data === undefined;
@@ -94,7 +92,8 @@ export function TagPicker({ selectedIds, onChange }: TagPickerProps) {
   }
 
   return (
-    <View ref={field} style={styles.field}>
+    // The matches sit under the field, where the keyboard would hide them.
+    <FieldBlock style={styles.field}>
       <View style={styles.heading}>
         <Text variant="labelLarge">{t("settings.tags.pickerTitle")}</Text>
         <Text
@@ -114,6 +113,7 @@ export function TagPicker({ selectedIds, onChange }: TagPickerProps) {
         <View style={styles.errorState}>
           <FieldError visible>{t("settings.tags.loadError")}</FieldError>
           <IconButton
+            style={TOUCH_BOX}
             icon="refresh"
             onPress={() => void tags.refetch()}
             accessibilityLabel={t("common.retry")}
@@ -129,9 +129,6 @@ export function TagPicker({ selectedIds, onChange }: TagPickerProps) {
             value={query}
             onChangeText={setQuery}
             onSubmitEditing={submit}
-            // The matches sit under the field, where the keyboard would hide them.
-            onFocus={() => revealInSheet(field.current)}
-            onBlur={() => revealInSheet(null)}
             // Several tags in a row is the common case: the keyboard stays up.
             submitBehavior="submit"
             returnKeyType="done"
@@ -212,7 +209,7 @@ export function TagPicker({ selectedIds, onChange }: TagPickerProps) {
       {createTag.isError && (
         <FieldError visible>{t("settings.tags.createError")}</FieldError>
       )}
-    </View>
+    </FieldBlock>
   );
 }
 

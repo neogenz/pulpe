@@ -1,8 +1,10 @@
-import type { BudgetLine } from "pulpe-shared";
+import type { BudgetLine, Transaction } from "pulpe-shared";
 
 import {
   ANCIEN,
   COMPTE_COURANT,
+  contractAssets,
+  LIVRET,
   REVOLUT,
   transferAccounts,
 } from "@/core/testing/net-worth-accounts";
@@ -10,6 +12,7 @@ import {
 import {
   impactBetween,
   NO_EFFECT_CONTEXT,
+  spreadEffect,
   transferEffectOf,
 } from "./month-impact";
 
@@ -36,6 +39,61 @@ function line(
 }
 
 const income = line("salaire", "income", 3000);
+
+describe("spreadEffect", () => {
+  it("counts what was already spent beside the share, once the server has freed it", () => {
+    const insurance = line("assurance", "expense", 300);
+    const spent = {
+      id: "acompte",
+      budgetLineId: "assurance",
+      kind: "expense",
+      amount: 120,
+      checkedAt: null,
+    } as Transaction;
+    const ledger = {
+      lines: [line("salaire", "income", 1300), insurance],
+      transactions: [spent],
+      rollover: 0,
+    };
+
+    expect(
+      spreadEffect(ledger, NO_EFFECT_CONTEXT, insurance, 100),
+    ).toMatchObject({ before: 1000, after: 1080, delta: 80, tone: "ok" });
+    expect(
+      spreadEffect(
+        { ...ledger, transactions: [] },
+        NO_EFFECT_CONTEXT,
+        insurance,
+        100,
+      ),
+    ).toMatchObject({ before: 1000, after: 1200 });
+  });
+
+  it("names the counterpart only while the prévision has no movement", () => {
+    const saving = { ...line("epargne", "saving", 300), assetId: LIVRET };
+    const context = { ...NO_EFFECT_CONTEXT, accounts: contractAssets() };
+    const paid = {
+      id: "versement",
+      budgetLineId: "epargne",
+      kind: "saving",
+      amount: 50,
+      assetId: LIVRET,
+      checkedAt: "2026-11-10T08:00:00.000Z",
+    } as Transaction;
+    const spread = (transactions: Transaction[]) =>
+      spreadEffect(
+        { lines: [income, saving], transactions, rollover: 0 },
+        context,
+        saving,
+        100,
+      );
+
+    expect(spread([])?.accounts).toMatchObject([{ accountId: LIVRET }]);
+    // The 50 stay on the account beside the share: +100, not the +50 the
+    // calculator reads from a movement still inside its prévision.
+    expect(spread([paid])?.accounts).toEqual([]);
+  });
+});
 
 describe("impactBetween", () => {
   it("is over when the disponible drops", () => {
