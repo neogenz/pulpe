@@ -1,19 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it, mock } from 'bun:test';
-import {
-  type CanActivate,
-  type ExecutionContext,
-  type INestApplication,
-  VersioningType,
-} from '@nestjs/common';
-import { APP_FILTER, APP_PIPE, Reflector } from '@nestjs/core';
-import { Test } from '@nestjs/testing';
+import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { ZodValidationPipe } from 'nestjs-zod';
-import { PinoLogger } from 'nestjs-pino';
 import {
   budgetDeletionImpactResponseSchema,
   type BudgetDeletionImpact,
 } from 'pulpe-shared';
+import { HTTP_USER_ID, httpApp } from '@/test/http-app';
 import { BudgetController } from './budget.controller';
 import { RemoveBudgetUseCase } from '../../application/remove-budget.use-case';
 import { GetBudgetDeletionImpactUseCase } from '../../application/get-budget-deletion-impact.use-case';
@@ -26,13 +18,10 @@ import { CreateBudgetUseCase } from '../../application/create-budget.use-case';
 import { GenerateBudgetsUseCase } from '../../application/generate-budgets.use-case';
 import { ExportAllBudgetsUseCase } from '../../application/export-all-budgets.use-case';
 import { ListEarlierSeparatedMovementsUseCase } from '../../application/list-earlier-separated-movements.use-case';
-import { GlobalExceptionFilter } from '@common/filters/global-exception.filter';
-import { AuthGuard } from '@common/guards/auth.guard';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 
 const BUDGET_ID = '123e4567-e89b-12d3-a456-426614174000';
-const MOCK_USER_ID = 'user-http-test';
 
 const impact: BudgetDeletionImpact = {
   forecastCount: 4,
@@ -45,31 +34,6 @@ const impact: BudgetDeletionImpact = {
   },
 };
 
-class MockAuthGuard implements CanActivate {
-  canActivate(context: ExecutionContext): boolean {
-    const req = context.switchToHttp().getRequest();
-    req.user = {
-      id: MOCK_USER_ID,
-      email: 'http-test@test.local',
-      accessToken: 'mock-token',
-      clientKey: Buffer.alloc(32, 0xab),
-    };
-    req.supabase = {};
-    return true;
-  }
-}
-
-const noop = () => {};
-const mockLogger = {
-  info: noop,
-  error: noop,
-  warn: noop,
-  debug: noop,
-  trace: noop,
-  fatal: noop,
-  setContext: noop,
-} as unknown as PinoLogger;
-
 const removeBudget = {
   execute: mock(() => Promise.resolve(impact)),
 };
@@ -80,38 +44,21 @@ const getDeletionImpact = {
 let app: INestApplication;
 
 beforeAll(async () => {
-  const unused = { useValue: {} };
-  const moduleRef = await Test.createTestingModule({
-    controllers: [BudgetController],
-    providers: [
-      { provide: RemoveBudgetUseCase, useValue: removeBudget },
-      { provide: GetBudgetDeletionImpactUseCase, useValue: getDeletionImpact },
-      { provide: HasBudgetsUseCase, ...unused },
-      { provide: FindAllBudgetsUseCase, ...unused },
-      { provide: FindAllSparseBudgetsUseCase, ...unused },
-      { provide: FindBudgetUseCase, ...unused },
-      { provide: FindBudgetWithDetailsUseCase, ...unused },
-      { provide: CreateBudgetUseCase, ...unused },
-      { provide: GenerateBudgetsUseCase, ...unused },
-      { provide: ExportAllBudgetsUseCase, ...unused },
-      { provide: ListEarlierSeparatedMovementsUseCase, ...unused },
-      { provide: APP_PIPE, useClass: ZodValidationPipe },
-      {
-        provide: APP_FILTER,
-        useFactory: () => new GlobalExceptionFilter(mockLogger),
-      },
-      { provide: PinoLogger, useValue: mockLogger },
-      Reflector,
-    ],
-  })
-    .overrideGuard(AuthGuard)
-    .useClass(MockAuthGuard)
-    .compile();
-
-  app = moduleRef.createNestApplication();
-  app.enableVersioning({ type: VersioningType.URI });
-  app.setGlobalPrefix('api');
-  await app.init();
+  app = await httpApp(BudgetController, [
+    { provide: RemoveBudgetUseCase, useValue: removeBudget },
+    { provide: GetBudgetDeletionImpactUseCase, useValue: getDeletionImpact },
+    ...[
+      HasBudgetsUseCase,
+      FindAllBudgetsUseCase,
+      FindAllSparseBudgetsUseCase,
+      FindBudgetUseCase,
+      FindBudgetWithDetailsUseCase,
+      CreateBudgetUseCase,
+      GenerateBudgetsUseCase,
+      ExportAllBudgetsUseCase,
+      ListEarlierSeparatedMovementsUseCase,
+    ].map((unused) => ({ provide: unused, useValue: {} })),
+  ]);
 });
 
 afterAll(async () => {
@@ -131,7 +78,7 @@ describe('Budget deletion HTTP surface', () => {
       });
       expect(getDeletionImpact.execute).toHaveBeenCalledWith(
         BUDGET_ID,
-        expect.objectContaining({ id: MOCK_USER_ID }),
+        expect.objectContaining({ id: HTTP_USER_ID }),
       );
     });
 
@@ -176,7 +123,7 @@ describe('Budget deletion HTTP surface', () => {
         });
         expect(removeBudget.execute).toHaveBeenCalledWith(
           BUDGET_ID,
-          expect.objectContaining({ id: MOCK_USER_ID }),
+          expect.objectContaining({ id: HTTP_USER_ID }),
           expected,
         );
       },

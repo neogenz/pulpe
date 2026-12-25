@@ -7,16 +7,11 @@ import {
   expect,
   it,
 } from 'bun:test';
-import { type INestApplication, VersioningType } from '@nestjs/common';
+import type { INestApplication } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import { Test } from '@nestjs/testing';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
-import { ClsService } from 'nestjs-cls';
-import { ZodValidationPipe } from 'nestjs-zod';
 import request from 'supertest';
-import { AuthGuard } from '@common/guards/auth.guard';
-import { SupabaseService } from '@modules/supabase/supabase.service';
-import { ENCRYPTION_PORT } from '@modules/encryption/domain/ports/encryption.port';
+import { HTTP_USER_ID, httpApp } from '@/test/http-app';
 import { createMockPinoLogger } from '@/test/test-mocks';
 import { SubmitSuggestionUseCase } from '../../application/submit-suggestion.use-case';
 import {
@@ -30,20 +25,9 @@ import { HttpLinearIssueAdapter } from '../linear/http-linear-issue.adapter';
 import { HttpPostHogErrorReporterAdapter } from '../error-reporting/http-posthog-error-reporter.adapter';
 import { SuggestionController } from './suggestion.controller';
 
-const emailsByToken: Record<string, string> = {
+const emailByToken = {
   'user-token': 'lea@example.com',
   'demo-token': 'demo-3f2b8c1e-9a4d-4e7b-8c2a-1d5e6f7a8b9c@pulpe.app',
-};
-
-const supabaseServiceStub = {
-  createAuthenticatedClient: (accessToken: string) => ({
-    auth: {
-      getUser: async () => ({
-        data: { user: { id: 'user-1', email: emailsByToken[accessToken] } },
-        error: null,
-      }),
-    },
-  }),
 };
 
 const now = () => new Date('2026-12-12T09:00:00Z');
@@ -64,21 +48,17 @@ const post = (body: unknown, token = 'user-token') =>
     .set('Authorization', `Bearer ${token}`)
     .send(body as object);
 
-async function createApp(
+const createApp = (
   suggestions: InMemorySuggestionRepository,
   withThrottler = false,
-): Promise<INestApplication> {
-  const moduleRef = await Test.createTestingModule({
-    imports: withThrottler
-      ? [ThrottlerModule.forRoot([{ name: 'default', ttl: 60000, limit: 200 }])]
-      : [],
-    controllers: [SuggestionController],
-    providers: [
+) =>
+  httpApp(
+    SuggestionController,
+    [
       ...(withThrottler
         ? [{ provide: APP_GUARD, useClass: ThrottlerGuard }]
         : []),
       SubmitSuggestionUseCase,
-      AuthGuard,
       { provide: SupabaseSuggestionRepository, useValue: suggestions },
       {
         provide: HttpLinearIssueAdapter,
@@ -93,23 +73,19 @@ async function createApp(
         provide: getLoggerToken(SubmitSuggestionUseCase.name),
         useValue: createMockPinoLogger(),
       },
-      { provide: SupabaseService, useValue: supabaseServiceStub },
-      {
-        provide: getLoggerToken(AuthGuard.name),
-        useValue: createMockPinoLogger(),
-      },
-      { provide: ClsService, useValue: { set: () => {} } },
-      { provide: ENCRYPTION_PORT, useValue: { ensureUserDEK: () => {} } },
     ],
-  }).compile();
-
-  const nestApp = moduleRef.createNestApplication();
-  nestApp.enableVersioning({ type: VersioningType.URI });
-  nestApp.setGlobalPrefix('api');
-  nestApp.useGlobalPipes(new ZodValidationPipe());
-  await nestApp.init();
-  return nestApp;
-}
+    {
+      emailByToken,
+      errorFilter: false,
+      imports: withThrottler
+        ? [
+            ThrottlerModule.forRoot([
+              { name: 'default', ttl: 60000, limit: 200 },
+            ]),
+          ]
+        : [],
+    },
+  );
 
 beforeAll(async () => {
   repository = new InMemorySuggestionRepository(now);
@@ -132,7 +108,7 @@ describe('POST /api/v1/suggestions', () => {
     expect(repository.rows).toEqual([
       {
         id: expect.any(String),
-        userId: 'user-1',
+        userId: HTTP_USER_ID,
         category: 'question',
         message: 'Comment ça marche ?',
         platform: 'android',

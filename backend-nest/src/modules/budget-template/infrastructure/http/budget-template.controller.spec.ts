@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from 'bun:test';
+import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import { createMockAuthenticatedUser } from '@/test/test-mocks';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
@@ -17,14 +17,14 @@ const nothing: Omit<BulkTemplateLineOperationsResult, 'propagation'> = {
 };
 
 describe('BudgetTemplateController, one template line', () => {
-  let findTemplateLineUseCase: { execute: jest.Mock };
-  let bulkTemplateLineOperationsUseCase: { execute: jest.Mock };
+  let findTemplateLineUseCase: { execute: ReturnType<typeof mock> };
+  let bulkTemplateLineOperationsUseCase: { execute: ReturnType<typeof mock> };
   let controller: BudgetTemplateController;
 
   beforeEach(() => {
-    findTemplateLineUseCase = { execute: jest.fn().mockResolvedValue(line) };
+    findTemplateLineUseCase = { execute: mock().mockResolvedValue(line) };
     bulkTemplateLineOperationsUseCase = {
-      execute: jest.fn().mockResolvedValue({
+      execute: mock().mockResolvedValue({
         ...nothing,
         createdLines: [line],
         updatedLines: [line],

@@ -1,61 +1,35 @@
 import { afterAll, beforeAll, describe, expect, it, mock } from 'bun:test';
-import {
-  type CanActivate,
-  type ExecutionContext,
-  type INestApplication,
-  VersioningType,
-} from '@nestjs/common';
-import { APP_FILTER, APP_PIPE, Reflector } from '@nestjs/core';
-import { Test } from '@nestjs/testing';
+import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { ZodValidationPipe } from 'nestjs-zod';
-import { PinoLogger } from 'nestjs-pino';
-import { assetHistoryResponseSchema } from 'pulpe-shared';
-import { AssetController } from './asset.controller';
-import { GetAssetHistoryUseCase } from '../../application/get-asset-history.use-case';
-import { GetAssetBudgetImpactUseCase } from '../../application/get-asset-budget-impact.use-case';
-import { GetNetWorthUseCase } from '../../application/get-net-worth.use-case';
-import { CreateAssetUseCase } from '../../application/create-asset.use-case';
-import { UpdateAssetUseCase } from '../../application/update-asset.use-case';
-import { RemoveAssetUseCase } from '../../application/remove-asset.use-case';
-import { RecordAssetSnapshotsUseCase } from '../../application/record-asset-snapshots.use-case';
-import { DismissAssetSuggestionUseCase } from '../../application/dismiss-asset-suggestion.use-case';
-import { CreateAssetTransferUseCase } from '../../application/create-asset-transfer.use-case';
-import { UpdateAssetTransferUseCase } from '../../application/update-asset-transfer.use-case';
-import { RemoveAssetTransferUseCase } from '../../application/remove-asset-transfer.use-case';
-import type { AssetHistoryPage } from '../../domain/asset.entity';
-import { GlobalExceptionFilter } from '@common/filters/global-exception.filter';
-import { AuthGuard } from '@common/guards/auth.guard';
-import { BusinessException } from '@common/exceptions/business.exception';
+import {
+  assetHistoryResponseSchema,
+  assetTransferResponseSchema,
+  deleteResponseSchema,
+} from 'pulpe-shared';
+import { HTTP_USER_ID, httpApp } from '@/test/http-app';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
+import { BusinessException } from '@common/exceptions/business.exception';
+import { CreateAssetTransferUseCase } from '../../application/create-asset-transfer.use-case';
+import { CreateAssetUseCase } from '../../application/create-asset.use-case';
+import { DismissAssetSuggestionUseCase } from '../../application/dismiss-asset-suggestion.use-case';
+import { GetAssetBudgetImpactUseCase } from '../../application/get-asset-budget-impact.use-case';
+import { GetAssetHistoryUseCase } from '../../application/get-asset-history.use-case';
+import { GetNetWorthUseCase } from '../../application/get-net-worth.use-case';
+import { RecordAssetSnapshotsUseCase } from '../../application/record-asset-snapshots.use-case';
+import { RemoveAssetTransferUseCase } from '../../application/remove-asset-transfer.use-case';
+import { RemoveAssetUseCase } from '../../application/remove-asset.use-case';
+import { UpdateAssetTransferUseCase } from '../../application/update-asset-transfer.use-case';
+import { UpdateAssetUseCase } from '../../application/update-asset.use-case';
+import type {
+  AssetHistoryPage,
+  AssetTransfer,
+} from '../../domain/asset.entity';
+import { AssetController } from './asset.controller';
 
 const ASSET_ID = '00000000-0000-4000-8000-0000000000c0';
+const OTHER_ASSET_ID = '00000000-0000-4000-8000-0000000000c1';
+const TRANSFER_ID = '00000000-0000-4000-8000-0000000000f0';
 const CURSOR = `1793786400000.1.${ASSET_ID}`;
-
-class MockAuthGuard implements CanActivate {
-  canActivate(context: ExecutionContext): boolean {
-    const req = context.switchToHttp().getRequest();
-    req.user = {
-      id: 'user-http-test',
-      email: 'http-test@test.local',
-      accessToken: 'mock-token',
-      clientKey: Buffer.alloc(32, 0xab),
-    };
-    req.supabase = {};
-    return true;
-  }
-}
-
-const noop = () => {};
-const mockLogger = {
-  info: noop,
-  error: noop,
-  warn: noop,
-  debug: noop,
-  trace: noop,
-  fatal: noop,
-  setContext: noop,
-} as unknown as PinoLogger;
 
 const page: AssetHistoryPage = {
   asset: {
@@ -87,41 +61,36 @@ const page: AssetHistoryPage = {
 };
 const getHistory = { execute: mock(() => Promise.resolve(page)) };
 
+const transfer: AssetTransfer = {
+  id: TRANSFER_ID,
+  fromAssetId: ASSET_ID,
+  toAssetId: OTHER_ASSET_ID,
+  amount: 600,
+  transferredAt: '2026-11-12T09:00:00+00:00',
+  isCreation: false,
+};
+const createTransfer = { execute: mock(() => Promise.resolve(transfer)) };
+const updateTransfer = { execute: mock(() => Promise.resolve(transfer)) };
+const removeTransfer = { execute: mock(() => Promise.resolve()) };
+
 let app: INestApplication;
 
 beforeAll(async () => {
-  const unused = { useValue: {} };
-  const moduleRef = await Test.createTestingModule({
-    controllers: [AssetController],
-    providers: [
-      { provide: GetAssetHistoryUseCase, useValue: getHistory },
-      { provide: GetNetWorthUseCase, ...unused },
-      { provide: GetAssetBudgetImpactUseCase, ...unused },
-      { provide: CreateAssetUseCase, ...unused },
-      { provide: UpdateAssetUseCase, ...unused },
-      { provide: RemoveAssetUseCase, ...unused },
-      { provide: RecordAssetSnapshotsUseCase, ...unused },
-      { provide: DismissAssetSuggestionUseCase, ...unused },
-      { provide: CreateAssetTransferUseCase, ...unused },
-      { provide: UpdateAssetTransferUseCase, ...unused },
-      { provide: RemoveAssetTransferUseCase, ...unused },
-      { provide: APP_PIPE, useClass: ZodValidationPipe },
-      {
-        provide: APP_FILTER,
-        useFactory: () => new GlobalExceptionFilter(mockLogger),
-      },
-      { provide: PinoLogger, useValue: mockLogger },
-      Reflector,
-    ],
-  })
-    .overrideGuard(AuthGuard)
-    .useClass(MockAuthGuard)
-    .compile();
-
-  app = moduleRef.createNestApplication();
-  app.enableVersioning({ type: VersioningType.URI });
-  app.setGlobalPrefix('api');
-  await app.init();
+  app = await httpApp(AssetController, [
+    { provide: GetAssetHistoryUseCase, useValue: getHistory },
+    { provide: CreateAssetTransferUseCase, useValue: createTransfer },
+    { provide: UpdateAssetTransferUseCase, useValue: updateTransfer },
+    { provide: RemoveAssetTransferUseCase, useValue: removeTransfer },
+    ...[
+      GetNetWorthUseCase,
+      GetAssetBudgetImpactUseCase,
+      CreateAssetUseCase,
+      UpdateAssetUseCase,
+      RemoveAssetUseCase,
+      RecordAssetSnapshotsUseCase,
+      DismissAssetSuggestionUseCase,
+    ].map((unused) => ({ provide: unused, useValue: {} })),
+  ]);
 });
 
 afterAll(async () => {
@@ -152,7 +121,7 @@ describe('GET /api/v1/assets/:id/history', () => {
     expect(getHistory.execute).toHaveBeenCalledWith(
       ASSET_ID,
       { limit: 30 },
-      expect.objectContaining({ id: 'user-http-test' }),
+      expect.objectContaining({ id: HTTP_USER_ID }),
     );
   });
 
@@ -261,5 +230,100 @@ describe('GET /api/v1/assets/:id/history', () => {
       .expect(404);
 
     expect(res.body.code).toBe('ERR_ASSET_NOT_FOUND');
+  });
+});
+
+describe('/api/v1/assets/transfers (PUL-393)', () => {
+  const body = {
+    fromAssetId: ASSET_ID,
+    toAssetId: OTHER_ASSET_ID,
+    amount: 600,
+  };
+
+  it('POST answers 201 with the transfer', async () => {
+    createTransfer.execute.mockClear();
+
+    const res = await request(app.getHttpServer())
+      .post('/api/v1/assets/transfers')
+      .send(body)
+      .expect(201);
+
+    expect(assetTransferResponseSchema.parse(res.body)).toEqual({
+      success: true,
+      data: transfer,
+    });
+    expect(createTransfer.execute).toHaveBeenCalledWith(
+      body,
+      expect.objectContaining({ id: HTTP_USER_ID }),
+    );
+  });
+
+  it.each([
+    ['an unknown key', { ...body, note: 'loyer' }],
+    ['an amount of 0', { ...body, amount: 0 }],
+    ['an account id that is not a UUID', { ...body, toAssetId: 'revolut' }],
+    ['an instant without offset', { ...body, transferredAt: '2026-11-10' }],
+  ])('POST answers 400 for %s and writes nothing', async (_, sent) => {
+    createTransfer.execute.mockClear();
+
+    const res = await request(app.getHttpServer())
+      .post('/api/v1/assets/transfers')
+      .send(sent)
+      .expect(400);
+
+    expect(res.body.code).toBe('ERR_ZOD_VALIDATION_FAILED');
+    expect(createTransfer.execute).not.toHaveBeenCalled();
+  });
+
+  it('PATCH answers 200 with the transfer and passes a null instant through', async () => {
+    updateTransfer.execute.mockClear();
+
+    const res = await request(app.getHttpServer())
+      .patch(`/api/v1/assets/transfers/${TRANSFER_ID}`)
+      .send({ amount: 700, transferredAt: null })
+      .expect(200);
+
+    expect(assetTransferResponseSchema.parse(res.body).data).toEqual(transfer);
+    expect(updateTransfer.execute).toHaveBeenCalledWith(
+      TRANSFER_ID,
+      { amount: 700, transferredAt: null },
+      expect.anything(),
+    );
+  });
+
+  it.each([
+    ['an empty body', {}],
+    ['an unknown key', { amount: 700, isCreation: true }],
+  ])('PATCH answers 400 for %s', async (_, sent) => {
+    updateTransfer.execute.mockClear();
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/assets/transfers/${TRANSFER_ID}`)
+      .send(sent)
+      .expect(400);
+
+    expect(updateTransfer.execute).not.toHaveBeenCalled();
+  });
+
+  it('DELETE answers 200 like the deletion of an account', async () => {
+    const res = await request(app.getHttpServer())
+      .delete(`/api/v1/assets/transfers/${TRANSFER_ID}`)
+      .expect(200);
+
+    expect(deleteResponseSchema.parse(res.body).success).toBe(true);
+    expect(removeTransfer.execute).toHaveBeenCalledWith(
+      TRANSFER_ID,
+      expect.anything(),
+    );
+  });
+
+  it('PATCH and DELETE answer 400 for an id that is not a UUID', async () => {
+    await request(app.getHttpServer())
+      .patch('/api/v1/assets/transfers/not-a-uuid')
+      .send({ amount: 700 })
+      .expect(400);
+    await request(app.getHttpServer())
+      .delete('/api/v1/assets/transfers/not-a-uuid')
+      .expect(400);
   });
 });
