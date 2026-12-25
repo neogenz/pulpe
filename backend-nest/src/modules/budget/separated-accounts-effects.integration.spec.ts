@@ -226,11 +226,7 @@ describe('effects of a separated account (PUL-389)', () => {
 
     const progress = new GetSavingsGoalProgressUseCase(
       new SupabaseSavingsGoalRepository(provider, encryption),
-      new SupabaseBudgetTemplateRepository(
-        provider,
-        encryption,
-        logger as never,
-      ),
+      new SupabaseBudgetTemplateRepository(provider, encryption),
       logger,
     );
     const { computed } = await progress.execute(ids.voyage, authUser);

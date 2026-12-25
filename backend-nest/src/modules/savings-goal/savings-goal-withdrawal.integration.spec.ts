@@ -164,11 +164,7 @@ function buildSuite(client: SupabaseClient<Database>, id: string) {
     toggle: new ToggleTransactionCheckUseCase(txRepo, noopLogger),
     progress: new GetSavingsGoalProgressUseCase(
       goalRepo,
-      new SupabaseBudgetTemplateRepository(
-        provider,
-        encryptionStub,
-        noopLogger,
-      ),
+      new SupabaseBudgetTemplateRepository(provider, encryptionStub),
       noopLogger,
     ),
     history: new GetSavingsGoalWithdrawalsUseCase(goalRepo),

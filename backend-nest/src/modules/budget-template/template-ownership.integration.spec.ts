@@ -5,7 +5,6 @@ import {
   ensureSupabaseAvailable,
   type SupabaseEnv,
 } from '@/test/local-supabase';
-import type { InfoLogger } from '@common/logger';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type { Database } from '@/types/database.types';
@@ -46,7 +45,6 @@ const repositoryOf = (userId: string, client: SupabaseClient<Database>) =>
         original_amount: null,
       }),
     } as unknown as EncryptionPort,
-    {} as InfoLogger,
   );
 
 beforeAll(async () => {

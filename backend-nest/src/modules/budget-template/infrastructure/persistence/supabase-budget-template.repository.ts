@@ -1,6 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Buffer } from 'node:buffer';
-import { randomUUID } from 'node:crypto';
 import {
   fetchSideAccounts,
   type NamedSideAccount,
@@ -16,18 +15,17 @@ import {
 } from '@modules/encryption/domain/ports/encryption.port';
 import { definedOnly, encryptMoneyColumns } from '@common/utils/row-encoders';
 import { toTemplateLine } from '@common/utils/row-decoders';
-import { throwIfLineLinkRefused } from '@common/utils/line-link';
-import { updateTaggedEntity } from '@common/utils/tag-links.util';
+import {
+  throwIfLineLinkRefused,
+  throwIfLineWriteRefused,
+} from '@common/utils/line-link';
 import type { BudgetTemplateUpdate } from 'pulpe-shared';
-import { InjectPinoLogger } from 'nestjs-pino';
-import type { InfoLogger } from '@common/logger';
 import type {
   BudgetTemplate,
   BulkTemplateLineOperationsInput,
   CreateTemplateWithLinesInput,
   MonthlyBudgetRow,
   TemplateLine,
-  TemplateLineCreateInput,
   TemplateLineRow,
   TemplateLineRpcUpdate,
   TemplateLineUpdatePatch,
@@ -62,8 +60,6 @@ export class SupabaseBudgetTemplateRepository {
   constructor(
     private readonly supabaseProvider: AuthenticatedSupabaseProvider,
     @Inject(ENCRYPTION_PORT) private readonly encryption: EncryptionPort,
-    @InjectPinoLogger(SupabaseBudgetTemplateRepository.name)
-    private readonly logger: InfoLogger,
   ) {}
 
   async findAllForUser(userId: string): Promise<BudgetTemplate[]> {
@@ -242,37 +238,6 @@ export class SupabaseBudgetTemplateRepository {
     return data.map((row) => this.toEntity(row, dek));
   }
 
-  async insertLine({
-    templateId,
-    ...input
-  }: TemplateLineCreateInput & {
-    templateId: string;
-  }): Promise<TemplateLine> {
-    const lineId = randomUUID();
-    const { createdLines } = await this.bulkApplyTemplateLineOperations(
-      {
-        templateId,
-        budgetIds: [],
-        deleteIds: [],
-        updatedLines: [],
-        createdLines: [{ ...input, id: lineId }],
-      },
-      'insertLine',
-    );
-    const line = createdLines[0];
-    if (line) return line;
-
-    this.logger.warn(
-      { operation: 'insertLine.refetch', entityId: lineId },
-      'Atomic template line insert returned no row',
-    );
-    throw new BusinessException(
-      ERROR_DEFINITIONS.TEMPLATE_LINE_FETCH_FAILED,
-      undefined,
-      { operation: 'insertLine.refetch', entityId: lineId },
-    );
-  }
-
   /** Someone else's line is not found, like a missing one. */
   async findLineById(lineId: string): Promise<TemplateLine> {
     const { client, user } = this.supabaseProvider;
@@ -293,87 +258,6 @@ export class SupabaseBudgetTemplateRepository {
     }
 
     return this.toEntity(data, await this.encryption.getDekFor(user));
-  }
-
-  async updateLine(
-    lineId: string,
-    patch: TemplateLineUpdatePatch,
-  ): Promise<TemplateLine> {
-    const supabase = this.supabaseProvider.client;
-    const user = this.supabaseProvider.user;
-    const encryptionKey = await this.encryption.ensureUserDEK(
-      user.id,
-      user.clientKey,
-    );
-    const updateRow = this.toLineColumns(patch, encryptionKey);
-
-    if (patch.tagIds !== undefined) {
-      const row = await updateTaggedEntity(
-        supabase.rpc('update_template_line_with_tags', {
-          p_template_line_id: lineId,
-          p_patch: updateRow,
-          p_tag_ids: patch.tagIds,
-        }),
-        {
-          entityId: lineId,
-          operation: 'updateLine',
-          resource: 'template_line',
-          parentNotFoundMessage: 'Template line not found',
-          notFoundErrorDef: ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND,
-          fallbackErrorDef: ERROR_DEFINITIONS.TEMPLATE_LINE_UPDATE_FAILED,
-        },
-      );
-      const dek = await this.encryption.getDekFor(user);
-      return { ...this.toEntity(row, dek), tagIds: patch.tagIds };
-    }
-
-    const query = Object.keys(updateRow).length
-      ? supabase
-          .from('template_line')
-          .update(updateRow)
-          .eq('id', lineId)
-          .select(TEMPLATE_LINE_WITH_TAGS_SELECT)
-          .single()
-      : supabase
-          .from('template_line')
-          .select(TEMPLATE_LINE_WITH_TAGS_SELECT)
-          .eq('id', lineId)
-          .single();
-
-    const { data, error } = await query;
-
-    if (error || !data) {
-      throwIfLineLinkRefused(error, {
-        operation: 'updateLine',
-        entityId: lineId,
-      });
-      throw queryFailed(
-        ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND,
-        error,
-        { operation: 'updateLine', entityId: lineId },
-        { id: lineId },
-      );
-    }
-
-    const dek = await this.encryption.getDekFor(user);
-    return this.toEntity(data, dek);
-  }
-
-  async deleteLine(lineId: string): Promise<void> {
-    const supabase = this.supabaseProvider.client;
-    const { error } = await supabase
-      .from('template_line')
-      .delete()
-      .eq('id', lineId);
-
-    if (error) {
-      throw queryFailed(
-        ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND,
-        error,
-        { operation: 'deleteLine', entityId: lineId },
-        { id: lineId },
-      );
-    }
   }
 
   async fetchTemplateBudgets(
@@ -506,9 +390,9 @@ export class SupabaseBudgetTemplateRepository {
   private throwBulkOperationError(
     error: { code?: string },
     taggedLineIds: string[],
-    operation = 'bulkApplyTemplateLineOperations',
   ): never {
-    throwIfLineLinkRefused(error, { operation });
+    const operation = 'bulkApplyTemplateLineOperations';
+    throwIfLineWriteRefused(error, 'template_line', { operation });
     this.throwIfTagLinkDenied(error, operation);
 
     const loggingContext = { operation, entityIds: taggedLineIds };
@@ -516,9 +400,7 @@ export class SupabaseBudgetTemplateRepository {
       throw queryFailed(ERROR_DEFINITIONS.TAG_NOT_FOUND, error, loggingContext);
     }
     throw queryFailed(
-      operation === 'insertLine'
-        ? ERROR_DEFINITIONS.TEMPLATE_CREATE_FAILED
-        : ERROR_DEFINITIONS.TEMPLATE_UPDATE_FAILED,
+      ERROR_DEFINITIONS.TEMPLATE_UPDATE_FAILED,
       error,
       loggingContext,
     );
@@ -526,15 +408,9 @@ export class SupabaseBudgetTemplateRepository {
 
   async bulkApplyTemplateLineOperations(
     input: BulkTemplateLineOperationsInput,
-    operation = 'bulkApplyTemplateLineOperations',
   ): Promise<BulkTemplateLineOperationsRepoResult> {
     const supabase = this.supabaseProvider.client;
     const user = this.supabaseProvider.user;
-
-    const payloadErrorDefinition =
-      operation === 'insertLine'
-        ? ERROR_DEFINITIONS.TEMPLATE_CREATE_FAILED
-        : ERROR_DEFINITIONS.TEMPLATE_UPDATE_FAILED;
 
     const encryptionKey = await this.encryption.ensureUserDEK(
       user.id,
@@ -543,15 +419,15 @@ export class SupabaseBudgetTemplateRepository {
     const updatedLinesPayload = parseRpcPayload(
       applyTemplateLineOperationsListSchema,
       this.toApplyRpcLines(input.updatedLines, encryptionKey),
-      payloadErrorDefinition,
-      { operation: `${operation}.updated` },
+      ERROR_DEFINITIONS.TEMPLATE_UPDATE_FAILED,
+      { operation: 'bulkApplyTemplateLineOperations.updated' },
       INVALID_RPC_PAYLOAD,
     );
     const createdLinesPayload = parseRpcPayload(
       applyTemplateLineOperationsListSchema,
       this.toApplyRpcLines(input.createdLines, encryptionKey),
-      payloadErrorDefinition,
-      { operation: `${operation}.created` },
+      ERROR_DEFINITIONS.TEMPLATE_UPDATE_FAILED,
+      { operation: 'bulkApplyTemplateLineOperations.created' },
       INVALID_RPC_PAYLOAD,
     );
 
@@ -564,8 +440,8 @@ export class SupabaseBudgetTemplateRepository {
         template_line_id: line.id,
         tag_ids: line.tagIds ?? [],
       })),
-      payloadErrorDefinition,
-      { operation: `${operation}.tags` },
+      ERROR_DEFINITIONS.TEMPLATE_UPDATE_FAILED,
+      { operation: 'bulkApplyTemplateLineOperations.tags' },
       INVALID_RPC_PAYLOAD,
     );
 
@@ -585,7 +461,6 @@ export class SupabaseBudgetTemplateRepository {
       this.throwBulkOperationError(
         error,
         taggedLines.map((line) => line.id),
-        operation,
       );
     }
 
@@ -611,7 +486,7 @@ export class SupabaseBudgetTemplateRepository {
       throw queryFailed(
         ERROR_DEFINITIONS.TEMPLATE_LINE_FETCH_FAILED,
         fetchError,
-        { operation: `${operation}.refetch` },
+        { operation: 'bulkApplyTemplateLineOperations.refetch' },
       );
     }
 

@@ -132,7 +132,6 @@ function createUseCaseFor(user: TestUser): {
   const templateRepo = new SupabaseBudgetTemplateRepository(
     provider,
     encryptionStub,
-    noopLogger,
   );
   const budgetRepo = new SupabaseBudgetRepository(provider, encryptionStub);
   const spreadCalls: unknown[][] = [];

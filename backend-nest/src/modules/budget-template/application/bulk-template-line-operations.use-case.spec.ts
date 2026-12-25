@@ -43,8 +43,6 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
     validateAccess: ReturnType<typeof jest.fn>;
     findSideAccounts: ReturnType<typeof jest.fn>;
     findLinesByTemplateId: ReturnType<typeof jest.fn>;
-    updateLine: ReturnType<typeof jest.fn>;
-    insertLine: ReturnType<typeof jest.fn>;
     fetchFutureBudgets: ReturnType<typeof jest.fn>;
     bulkApplyTemplateLineOperations: ReturnType<typeof jest.fn>;
   };
@@ -57,12 +55,6 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
   beforeEach(async () => {
     mockRepo = {
       validateAccess: jest.fn().mockResolvedValue(undefined),
-      updateLine: jest
-        .fn()
-        .mockResolvedValue(
-          makeTemplateLine('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'),
-        ),
-      insertLine: jest.fn().mockResolvedValue(makeTemplateLine('line-new-1')),
       fetchFutureBudgets: jest
         .fn()
         .mockResolvedValue([{ id: 'budget-1', month: 6, year: 2026 }]),
@@ -145,19 +137,7 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
     useCase = module.get(BulkTemplateLineOperationsUseCase);
   });
 
-  /**
-   * ATOMICITY REGRESSION
-   *
-   * Post-fix: the use case calls a single atomic repo method
-   * (`bulkApplyTemplateLineOperations`) that wraps all template-line UPDATE,
-   * INSERT, DELETE, and budget propagation inside one Postgres function
-   * (SECURITY DEFINER, single transaction).
-   *
-   * The use case must NOT fall back to the per-line `updateLine` / `insertLine`
-   * paths for the bulk flow — if it does, the atomicity guarantee is lost
-   * because those individual REST calls each commit independently.
-   */
-  it('uses only the atomic bulk RPC — never per-line updateLine / insertLine', async () => {
+  it('writes every update and creation in one RPC', async () => {
     const payload: TemplateLinesBulkOperations = {
       update: [
         {
@@ -185,11 +165,10 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
     await useCase.execute('template-1', payload, mockUser);
 
     expect(mockRepo.bulkApplyTemplateLineOperations).toHaveBeenCalledTimes(1);
-    expect(mockRepo.updateLine).not.toHaveBeenCalled();
-    expect(mockRepo.insertLine).not.toHaveBeenCalled();
+    expect(mockCurrency.overrideExchangeRate).toHaveBeenCalledTimes(2);
   });
 
-  it('propagates a failure of the atomic bulk RPC to the caller without partial commits', async () => {
+  it('propagates a failure of the bulk RPC to the caller', async () => {
     const rpcError = new Error('RPC apply_template_line_operations failed');
     mockRepo.bulkApplyTemplateLineOperations.mockRejectedValueOnce(rpcError);
 
@@ -220,11 +199,6 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
     await expect(
       useCase.execute('template-1', payload, mockUser),
     ).rejects.toThrow('RPC apply_template_line_operations failed');
-
-    // Per-line write methods are never called — all template writes live
-    // inside the atomic RPC, so failure rolls back at the SQL level.
-    expect(mockRepo.updateLine).not.toHaveBeenCalled();
-    expect(mockRepo.insertLine).not.toHaveBeenCalled();
   });
 
   it('returns updated and created entities from the atomic bulk RPC result', async () => {
@@ -261,6 +235,32 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
     expect(result.createdLines).toHaveLength(1);
     expect(result.createdLines[0].id).toBe('line-new-1');
     expect(result.propagation.affectedBudgetIds).toEqual(['budget-1']);
+  });
+
+  it('writes nothing in a template the caller cannot access', async () => {
+    mockRepo.validateAccess.mockRejectedValueOnce(new Error('Access denied'));
+
+    await expect(
+      useCase.execute(
+        'template-99',
+        {
+          update: [],
+          create: [
+            {
+              name: 'Loyer',
+              amount: 1200,
+              kind: 'expense',
+              recurrence: 'fixed',
+              description: '',
+            },
+          ],
+          delete: [],
+          propagateToBudgets: false,
+        },
+        mockUser,
+      ),
+    ).rejects.toThrow('Access denied');
+    expect(mockRepo.bulkApplyTemplateLineOperations).not.toHaveBeenCalled();
   });
 
   it('uses the current kind to reject link-only savings goal patches on non-saving lines', async () => {
@@ -422,6 +422,12 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       expect(sent.assetId).toBe(assetId);
     });
 
+    it('unlinks on an explicit null', async () => {
+      const sent = await run({ id: lineId, assetId: null });
+
+      expect(sent.assetId).toBeNull();
+    });
+
     it('passes the asset of a created line through', async () => {
       await useCase.execute(
         'template-1',
@@ -549,6 +555,48 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       );
 
       expect(sentLines().updatedLines[0].accountId).toBe(archivedId);
+    });
+
+    it('clears the account on an explicit null', async () => {
+      await useCase.execute(
+        'template-1',
+        {
+          update: [{ id: lineId, accountId: null }],
+          create: [],
+          delete: [],
+          propagateToBudgets: false,
+        },
+        mockUser,
+      );
+
+      expect(sentLines().updatedLines[0].accountId).toBeNull();
+    });
+
+    it('PUL-388: accepts a separated account, in an update or a creation', async () => {
+      const separatedId = '8a0f6c80-1234-4e5f-89ab-777777777777';
+
+      await useCase.execute(
+        'template-1',
+        {
+          update: [{ id: lineId, accountId: separatedId }],
+          create: [
+            {
+              name: 'Carreleur',
+              amount: 3000,
+              kind: 'expense',
+              recurrence: 'fixed',
+              description: '',
+              accountId: separatedId,
+            },
+          ],
+          delete: [],
+          propagateToBudgets: false,
+        },
+        mockUser,
+      );
+
+      expect(sentLines().updatedLines[0].accountId).toBe(separatedId);
+      expect(sentLines().createdLines[0].accountId).toBe(separatedId);
     });
 
     it('CA26: an update without the account leaves the key out', async () => {
@@ -913,6 +961,25 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       expect(mockRepo.bulkApplyTemplateLineOperations).not.toHaveBeenCalled();
     });
 
+    it('accepts a creation « Versée sur » a separated account', async () => {
+      const separatedId = '8a0f6c80-1234-4e5f-89ab-777777777777';
+
+      await bulk({
+        create: [
+          {
+            name: 'Courses',
+            amount: 100,
+            kind: 'expense',
+            recurrence: 'fixed',
+            description: '',
+            assetId: separatedId,
+          },
+        ],
+      });
+
+      expect(mockRepo.bulkApplyTemplateLineOperations).toHaveBeenCalled();
+    });
+
     it('accepts « Aucun » with a counterpart that only « Aucun » offers', async () => {
       const chantierId = '8a0f6c80-1234-4e5f-89ab-777777777777';
       mockRepo.findLinesByTemplateId.mockResolvedValue([
@@ -926,7 +993,7 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       expect(mockRepo.bulkApplyTemplateLineOperations).toHaveBeenCalled();
     });
 
-    it('keeps a stored choice the list no longer offers', async () => {
+    it('keeps a stored choice the list no longer offers, without reading any account', async () => {
       mockRepo.findLinesByTemplateId.mockResolvedValue([
         { ...makeTemplateLine(lineId), kind: 'expense', assetId: livretId },
       ]);
@@ -936,6 +1003,7 @@ describe('BulkTemplateLineOperationsUseCase — atomicity', () => {
       });
 
       expect(mockRepo.bulkApplyTemplateLineOperations).toHaveBeenCalled();
+      expect(mockRepo.findSideAccounts).not.toHaveBeenCalled();
     });
   });
 });

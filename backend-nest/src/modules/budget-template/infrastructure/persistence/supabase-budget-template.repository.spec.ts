@@ -11,7 +11,6 @@ import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.ser
 import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { InfoLogger } from '@common/logger';
 
 const VALID_CIPHERTEXT =
   'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==';
@@ -91,15 +90,6 @@ function createMockEncryption(): EncryptionPort {
   } as unknown as EncryptionPort;
 }
 
-function createMockLogger(): InfoLogger {
-  return {
-    info: jest.fn(),
-    debug: jest.fn(),
-    warn: jest.fn(),
-    trace: jest.fn(),
-  } as unknown as InfoLogger;
-}
-
 describe('SupabaseBudgetTemplateRepository', () => {
   describe('validateAccess', () => {
     it('should return entity on success', async () => {
@@ -117,7 +107,6 @@ describe('SupabaseBudgetTemplateRepository', () => {
       const repo = new SupabaseBudgetTemplateRepository(
         provider,
         createMockEncryption(),
-        createMockLogger(),
       );
 
       const result = await repo.validateAccess('template-1', 'user-1');
@@ -143,187 +132,11 @@ describe('SupabaseBudgetTemplateRepository', () => {
       const repo = new SupabaseBudgetTemplateRepository(
         provider,
         createMockEncryption(),
-        createMockLogger(),
       );
 
       await expect(repo.validateAccess('missing', 'user-1')).rejects.toThrow(
         BusinessException,
       );
-    });
-  });
-
-  describe('insertLine', () => {
-    it('should create the line and tags in one atomic RPC', async () => {
-      const rpc = jest.fn().mockResolvedValue({ data: [], error: null });
-      const from = jest.fn(() => ({
-        select: () => ({
-          in: jest
-            .fn()
-            .mockImplementation((_column: string, ids: string[]) => ({
-              data: [
-                {
-                  ...mockTemplateLineRow,
-                  id: ids[0],
-                  template_line_tag: [{ tag_id: TAG_ONE_ID }],
-                },
-              ],
-              error: null,
-            })),
-        }),
-      }));
-      const provider = createMockProvider(from, rpc as unknown as jest.Mock);
-      const repo = new SupabaseBudgetTemplateRepository(
-        provider,
-        createMockEncryption(),
-        createMockLogger(),
-      );
-
-      await expect(
-        repo.insertLine({
-          templateId: 'template-1',
-          name: 'Loyer',
-          amount: 1200,
-          ...fxOrNull({}),
-          kind: 'expense',
-          recurrence: 'fixed',
-          description: '',
-          tagIds: [TAG_ONE_ID],
-        }),
-      ).resolves.toMatchObject({ tagIds: [TAG_ONE_ID] });
-
-      const rpcArgs = rpc.mock.calls[0]?.[1] as {
-        p_created_lines: Array<{ id: string }>;
-        p_line_tag_pairs: Array<{
-          template_line_id: string;
-          tag_ids: string[];
-        }>;
-      };
-      expect(rpc).toHaveBeenCalledWith(
-        'apply_template_line_operations_with_tags',
-        expect.objectContaining({
-          p_template_id: 'template-1',
-          p_budget_ids: [],
-          p_delete_ids: [],
-          p_updated_lines: [],
-        }),
-      );
-      expect(rpcArgs.p_line_tag_pairs).toEqual([
-        {
-          template_line_id: rpcArgs.p_created_lines[0].id,
-          tag_ids: [TAG_ONE_ID],
-        },
-      ]);
-      expect(from).toHaveBeenCalledTimes(1);
-    });
-
-    it('should map tag-link failures without direct insert or cleanup queries', async () => {
-      const tagError = { code: '23503', message: 'FK violation' };
-      const from = jest.fn();
-      const rpc = jest.fn().mockResolvedValue({ data: null, error: tagError });
-      const provider = createMockProvider(from, rpc as unknown as jest.Mock);
-      const repo = new SupabaseBudgetTemplateRepository(
-        provider,
-        createMockEncryption(),
-        createMockLogger(),
-      );
-
-      await expect(
-        repo.insertLine({
-          templateId: 'template-1',
-          name: 'Loyer',
-          amount: 1200,
-          ...fxOrNull({}),
-          kind: 'expense',
-          recurrence: 'fixed',
-          description: '',
-          tagIds: [TAG_TWO_ID],
-        }),
-      ).rejects.toMatchObject({
-        code: 'ERR_TAG_NOT_FOUND',
-        loggingContext: { operation: 'insertLine' },
-      });
-      expect(rpc).toHaveBeenCalledTimes(1);
-      expect(from).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('updateLine', () => {
-    it('should update scalar fields and tags in one atomic RPC', async () => {
-      const from = jest.fn();
-      const rpc = jest
-        .fn()
-        .mockResolvedValue({ data: mockTemplateLineRow, error: null });
-      const provider = createMockProvider(from, rpc);
-      const repo = new SupabaseBudgetTemplateRepository(
-        provider,
-        createMockEncryption(),
-        createMockLogger(),
-      );
-
-      const result = await repo.updateLine('line-1', {
-        name: 'Updated',
-        amount: 4500,
-        tagIds: [TAG_ONE_ID],
-      });
-
-      expect(rpc).toHaveBeenCalledWith('update_template_line_with_tags', {
-        p_template_line_id: 'line-1',
-        p_patch: { amount: VALID_CIPHERTEXT, name: 'Updated' },
-        p_tag_ids: [TAG_ONE_ID],
-      });
-      expect(rpc).toHaveBeenCalledTimes(1);
-      expect(from).not.toHaveBeenCalled();
-      expect(result.tagIds).toEqual([TAG_ONE_ID]);
-    });
-
-    it('should use the same atomic RPC for a tags-only patch', async () => {
-      const from = jest.fn();
-      const rpc = jest
-        .fn()
-        .mockResolvedValue({ data: mockTemplateLineRow, error: null });
-      const provider = createMockProvider(from, rpc);
-      const repo = new SupabaseBudgetTemplateRepository(
-        provider,
-        createMockEncryption(),
-        createMockLogger(),
-      );
-
-      const result = await repo.updateLine('line-1', {
-        tagIds: [TAG_ONE_ID],
-      });
-
-      expect(rpc).toHaveBeenCalledWith('update_template_line_with_tags', {
-        p_template_line_id: 'line-1',
-        p_patch: {},
-        p_tag_ids: [TAG_ONE_ID],
-      });
-      expect(from).not.toHaveBeenCalled();
-      expect(result.tagIds).toEqual([TAG_ONE_ID]);
-    });
-
-    it('should not fall back to a scalar update when the atomic RPC rejects a tag', async () => {
-      const from = jest.fn();
-      const rpc = jest.fn().mockResolvedValue({
-        data: null,
-        error: { code: '23503', message: 'FK violation' },
-      });
-      const provider = createMockProvider(from, rpc);
-      const repo = new SupabaseBudgetTemplateRepository(
-        provider,
-        createMockEncryption(),
-        createMockLogger(),
-      );
-
-      await expect(
-        repo.updateLine('line-1', {
-          name: 'Updated',
-          tagIds: ['missing-tag'],
-        }),
-      ).rejects.toMatchObject({
-        code: 'ERR_TAG_NOT_FOUND',
-        loggingContext: { operation: 'updateLine' },
-      });
-      expect(from).not.toHaveBeenCalled();
     });
   });
 
@@ -351,11 +164,7 @@ describe('SupabaseBudgetTemplateRepository', () => {
         rpc as unknown as jest.Mock,
       );
       const encryption = createMockEncryption();
-      const repo = new SupabaseBudgetTemplateRepository(
-        provider,
-        encryption,
-        createMockLogger(),
-      );
+      const repo = new SupabaseBudgetTemplateRepository(provider, encryption);
 
       const result = await repo.createTemplateWithLines({
         userId: 'user-1',
@@ -420,11 +229,7 @@ describe('SupabaseBudgetTemplateRepository', () => {
       const encryption = createMockEncryption();
       // The schema refuses an empty ciphertext.
       (encryption.encryptAmount as jest.Mock).mockReturnValue('');
-      const repo = new SupabaseBudgetTemplateRepository(
-        provider,
-        encryption,
-        createMockLogger(),
-      );
+      const repo = new SupabaseBudgetTemplateRepository(provider, encryption);
 
       await expect(
         repo.createTemplateWithLines({
@@ -458,7 +263,6 @@ describe('SupabaseBudgetTemplateRepository', () => {
       const repo = new SupabaseBudgetTemplateRepository(
         createMockProvider(() => ({}) as never, rpc as unknown as jest.Mock),
         createMockEncryption(),
-        createMockLogger(),
       );
 
       await expect(
@@ -482,7 +286,6 @@ describe('SupabaseBudgetTemplateRepository', () => {
         const repo = new SupabaseBudgetTemplateRepository(
           createMockProvider(() => ({}) as never, rpc as unknown as jest.Mock),
           createMockEncryption(),
-          createMockLogger(),
         );
 
         await expect(
@@ -511,7 +314,6 @@ describe('SupabaseBudgetTemplateRepository', () => {
       const repo = new SupabaseBudgetTemplateRepository(
         createMockProvider(() => ({}) as never, rpc as unknown as jest.Mock),
         createMockEncryption(),
-        createMockLogger(),
       );
 
       await expect(
@@ -551,7 +353,6 @@ describe('SupabaseBudgetTemplateRepository', () => {
       const repo = new SupabaseBudgetTemplateRepository(
         createMockProvider(from, rpc),
         encryption,
-        createMockLogger(),
       );
       return { repo, encryption };
     }
@@ -607,7 +408,6 @@ describe('SupabaseBudgetTemplateRepository', () => {
       const repo = new SupabaseBudgetTemplateRepository(
         provider,
         createMockEncryption(),
-        createMockLogger(),
       );
 
       await expect(
@@ -636,7 +436,6 @@ describe('SupabaseBudgetTemplateRepository', () => {
       const repo = new SupabaseBudgetTemplateRepository(
         provider,
         createMockEncryption(),
-        createMockLogger(),
       );
 
       let caught: unknown;
@@ -659,7 +458,6 @@ describe('SupabaseBudgetTemplateRepository', () => {
       const repo = new SupabaseBudgetTemplateRepository(
         createMockProvider(() => ({}) as never, rpc as unknown as jest.Mock),
         createMockEncryption(),
-        createMockLogger(),
       );
 
       await expect(
@@ -688,7 +486,6 @@ describe('SupabaseBudgetTemplateRepository', () => {
       const repo = new SupabaseBudgetTemplateRepository(
         provider,
         createMockEncryption(),
-        createMockLogger(),
       );
 
       const result = await repo.bulkApplyTemplateLineOperations({
@@ -747,11 +544,7 @@ describe('SupabaseBudgetTemplateRepository', () => {
         rpc as unknown as jest.Mock,
       );
       const encryption = createMockEncryption();
-      const repo = new SupabaseBudgetTemplateRepository(
-        provider,
-        encryption,
-        createMockLogger(),
-      );
+      const repo = new SupabaseBudgetTemplateRepository(provider, encryption);
 
       const result = await repo.bulkApplyTemplateLineOperations({
         templateId: 'template-1',
@@ -800,7 +593,6 @@ describe('SupabaseBudgetTemplateRepository', () => {
       const repo = new SupabaseBudgetTemplateRepository(
         provider,
         createMockEncryption(),
-        createMockLogger(),
       );
 
       await expect(
@@ -843,6 +635,75 @@ describe('SupabaseBudgetTemplateRepository', () => {
       );
     });
 
+    it('returns a created line with the tags stored in its junction', async () => {
+      const rpc = jest.fn().mockResolvedValue({ data: [], error: null });
+      const from = jest.fn(() => ({
+        select: () => ({
+          in: jest.fn().mockResolvedValue({
+            data: [
+              {
+                ...mockTemplateLineRow,
+                id: LINE_ONE_ID,
+                template_line_tag: [{ tag_id: TAG_ONE_ID }],
+              },
+            ],
+            error: null,
+          }),
+        }),
+      }));
+      const repo = new SupabaseBudgetTemplateRepository(
+        createMockProvider(from, rpc as unknown as jest.Mock),
+        createMockEncryption(),
+      );
+
+      const result = await repo.bulkApplyTemplateLineOperations({
+        templateId: 'template-1',
+        budgetIds: [],
+        deleteIds: [],
+        updatedLines: [],
+        createdLines: [
+          {
+            id: LINE_ONE_ID,
+            name: 'Loyer',
+            amount: 1200,
+            ...fxOrNull({}),
+            kind: 'expense',
+            recurrence: 'fixed',
+            description: '',
+            tagIds: [TAG_ONE_ID],
+          },
+        ],
+      });
+
+      expect(result.createdLines).toMatchObject([
+        { id: LINE_ONE_ID, tagIds: [TAG_ONE_ID] },
+      ]);
+    });
+
+    it('answers a write that lost against a concurrent one with a 409', async () => {
+      const rpc = jest.fn().mockResolvedValue({
+        data: null,
+        error: { code: '40P01', message: 'deadlock detected' },
+      });
+      const repo = new SupabaseBudgetTemplateRepository(
+        createMockProvider(() => ({}) as never, rpc as unknown as jest.Mock),
+        createMockEncryption(),
+      );
+
+      await expect(
+        repo.bulkApplyTemplateLineOperations({
+          templateId: 'template-1',
+          budgetIds: [],
+          deleteIds: [],
+          updatedLines: [{ id: LINE_ONE_ID, tagIds: [TAG_ONE_ID] }],
+          createdLines: [],
+        }),
+      ).rejects.toMatchObject({
+        code: 'ERR_CONCURRENT_MODIFICATION',
+        loggingContext: { operation: 'bulkApplyTemplateLineOperations' },
+      });
+    });
+
     it('should send scalar operations and all tag sets in one RPC call', async () => {
       const rpc = jest.fn().mockResolvedValue({ data: [], error: null });
       const provider = createMockProvider(
@@ -862,7 +723,6 @@ describe('SupabaseBudgetTemplateRepository', () => {
       const repo = new SupabaseBudgetTemplateRepository(
         provider,
         createMockEncryption(),
-        createMockLogger(),
       );
 
       await repo.bulkApplyTemplateLineOperations({

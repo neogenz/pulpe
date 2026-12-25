@@ -42,6 +42,9 @@ import {
   TemplateUsageResponseDto,
 } from './dto/budget-template-swagger.dto';
 import { DeleteResponseDto, ErrorResponseDto } from '@common/dto/response.dto';
+import { BusinessException } from '@common/exceptions/business.exception';
+import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
+import type { TemplateLinesBulkOperations } from 'pulpe-shared';
 import { FindAllTemplatesUseCase } from '../../application/find-all-templates.use-case';
 import { FindTemplateUseCase } from '../../application/find-template.use-case';
 import { CreateTemplateUseCase } from '../../application/create-template.use-case';
@@ -51,10 +54,15 @@ import { RemoveTemplateUseCase } from '../../application/remove-template.use-cas
 import { CheckTemplateUsageUseCase } from '../../application/check-template-usage.use-case';
 import { FindTemplateLinesUseCase } from '../../application/find-template-lines.use-case';
 import { FindTemplateLineUseCase } from '../../application/find-template-line.use-case';
-import { CreateTemplateLineUseCase } from '../../application/create-template-line.use-case';
-import { UpdateTemplateLineUseCase } from '../../application/update-template-line.use-case';
-import { DeleteTemplateLineUseCase } from '../../application/delete-template-line.use-case';
 import { BulkTemplateLineOperationsUseCase } from '../../application/bulk-template-line-operations.use-case';
+
+/** The base of a request on one line: the months made from the template stay as they are. */
+const TEMPLATE_ONLY: TemplateLinesBulkOperations = {
+  create: [],
+  update: [],
+  delete: [],
+  propagateToBudgets: false,
+};
 
 @ApiTags('Budget Templates')
 @ApiBearerAuth()
@@ -80,9 +88,6 @@ export class BudgetTemplateController {
     private readonly checkTemplateUsageUseCase: CheckTemplateUsageUseCase,
     private readonly findTemplateLinesUseCase: FindTemplateLinesUseCase,
     private readonly findTemplateLineUseCase: FindTemplateLineUseCase,
-    private readonly createTemplateLineUseCase: CreateTemplateLineUseCase,
-    private readonly updateTemplateLineUseCase: UpdateTemplateLineUseCase,
-    private readonly deleteTemplateLineUseCase: DeleteTemplateLineUseCase,
     private readonly bulkTemplateLineOperationsUseCase: BulkTemplateLineOperationsUseCase,
   ) {}
 
@@ -316,11 +321,20 @@ export class BudgetTemplateController {
     @Body() createLineDto: TemplateLineCreateDto,
     @User() user: AuthenticatedUser,
   ): Promise<TemplateLineResponseDto> {
-    const line = await this.createTemplateLineUseCase.execute(
+    const {
+      createdLines: [line],
+    } = await this.bulkTemplateLineOperationsUseCase.execute(
       templateId,
-      createLineDto,
+      { ...TEMPLATE_ONLY, create: [createLineDto] },
       user,
     );
+    if (!line) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.TEMPLATE_LINE_FETCH_FAILED,
+        undefined,
+        { operation: 'createTemplateLine', entityId: templateId },
+      );
+    }
     return { success: true, data: line };
   }
 
@@ -371,11 +385,25 @@ export class BudgetTemplateController {
     @Body() updateLineDto: TemplateLineUpdateDto,
     @User() user: AuthenticatedUser,
   ): Promise<TemplateLineResponseDto> {
-    const line = await this.updateTemplateLineUseCase.execute(
-      lineId,
-      updateLineDto,
+    // The line's own template is used: the one in the URL is not checked.
+    const stored = await this.findTemplateLineUseCase.execute(lineId, user);
+    if (Object.keys(updateLineDto).length === 0) {
+      return { success: true, data: stored };
+    }
+    const {
+      updatedLines: [line],
+    } = await this.bulkTemplateLineOperationsUseCase.execute(
+      stored.templateId,
+      { ...TEMPLATE_ONLY, update: [{ ...updateLineDto, id: lineId }] },
       user,
     );
+    if (!line) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.TEMPLATE_LINE_NOT_FOUND,
+        { id: lineId },
+        { operation: 'updateTemplateLine', entityId: lineId },
+      );
+    }
     return { success: true, data: line };
   }
 
@@ -398,7 +426,14 @@ export class BudgetTemplateController {
     @Param('lineId', ParseUUIDPipe) lineId: string,
     @User() user: AuthenticatedUser,
   ): Promise<DeleteResponseDto> {
-    return this.deleteTemplateLineUseCase.execute(lineId, user);
+    const { templateId: ownTemplateId } =
+      await this.findTemplateLineUseCase.execute(lineId, user);
+    await this.bulkTemplateLineOperationsUseCase.execute(
+      ownTemplateId,
+      { ...TEMPLATE_ONLY, delete: [lineId] },
+      user,
+    );
+    return { success: true, message: 'Template line deleted successfully' };
   }
 
   @Delete(':id')

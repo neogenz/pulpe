@@ -199,13 +199,6 @@ export const ERROR_DEFINITIONS = defineErrors({
         : 'Template line not found',
     httpStatus: HttpStatus.NOT_FOUND,
   },
-  TEMPLATE_LINE_UPDATE_FAILED: {
-    message: (details) =>
-      details?.id
-        ? `Failed to update template line with ID '${details.id}'`
-        : 'Failed to update template line',
-    httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,
-  },
   TEMPLATE_LINE_FETCH_FAILED: {
     message: () => 'Failed to fetch template line',
     httpStatus: HttpStatus.INTERNAL_SERVER_ERROR,

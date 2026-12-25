@@ -569,11 +569,7 @@ describe('separated accounts, server side (PUL-389)', () => {
   it('moves the template line of a separated account to its own section (CA21, CA32)', async () => {
     if (!env) return;
     const useCase = new FindTemplateLinesUseCase(
-      new SupabaseBudgetTemplateRepository(
-        provider(),
-        encryption,
-        logger as never,
-      ),
+      new SupabaseBudgetTemplateRepository(provider(), encryption),
       logger,
     );
 
