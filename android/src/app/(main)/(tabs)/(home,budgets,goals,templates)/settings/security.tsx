@@ -94,7 +94,7 @@ export default function SecuritySettingsScreen() {
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.screen}>
       <ScreenAppBar
         largeTitle={t("settings.security.title")}
         onBack={() => router.back()}

@@ -284,7 +284,7 @@ export default function AssetDetailScreen() {
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.screen}>
       {bar}
       {body}
 

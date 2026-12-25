@@ -81,7 +81,7 @@ export default function TagsSettingsScreen() {
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.screen}>
       <ScreenAppBar
         largeTitle={t("settings.tags.title")}
         onBack={() => router.back()}

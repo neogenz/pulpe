@@ -25,7 +25,6 @@ const RATE_DECIMALS = 4;
 
 /** The converter between the two currencies, opened from Préférences. */
 export default function CurrencyScreen() {
-  const theme = useTheme();
   const keyboardHeight = useKeyboardHeight();
   const { locale, t } = useTranslation();
   const settings = useUserSettings();
@@ -39,7 +38,7 @@ export default function CurrencyScreen() {
   const converted = convertTypedAmount(input, rate.data?.rate);
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.screen}>
       <ScreenAppBar
         largeTitle={t("settings.currency.converter.title")}
         onBack={() => router.back()}

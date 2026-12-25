@@ -109,9 +109,7 @@ export default function TemplateDetailScreen() {
 
   if (template.isPending || lines.isPending || settings.isPending) {
     return (
-      <View
-        style={[styles.screen, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.screen}>
         {pendingBar}
         <View style={styles.centered}>
           <ActivityIndicator accessibilityLabel={t("common.loading")} />
@@ -126,9 +124,7 @@ export default function TemplateDetailScreen() {
     (settings.isError && settings.data === undefined)
   ) {
     return (
-      <View
-        style={[styles.screen, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.screen}>
         {pendingBar}
         <PlaceholderScreen
           icon="cloud-off-outline"
@@ -209,7 +205,7 @@ export default function TemplateDetailScreen() {
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.screen}>
       <NavTitle
         title={template.data.name}
         caption={caption}

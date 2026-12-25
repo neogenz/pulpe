@@ -23,7 +23,7 @@ export default function DefaultAccountScreen() {
   const [hasFailed, setFailed] = useState(false);
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.screen}>
       <ScreenAppBar
         largeTitle={t("netWorth.account.defaultLabel")}
         onBack={() => router.back()}

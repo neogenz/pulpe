@@ -2,7 +2,7 @@ import type { Asset } from "pulpe-shared";
 import { router, useFocusEffect, useIsFocused } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import { Appbar, useTheme } from "react-native-paper";
+import { Appbar } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
@@ -59,7 +59,6 @@ type FormTarget = { kind: "create" } | { kind: "edit"; asset: Asset };
 
 /** « Mon patrimoine »: net worth, then what I have and what I owe, each by Type. */
 export default function NetWorthScreen() {
-  const theme = useTheme();
   const { t } = useTranslation();
   const netWorth = useNetWorth();
   const pull = usePullToRefresh(() => netWorth.refetch());
@@ -257,7 +256,7 @@ export default function NetWorthScreen() {
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.screen}>
       <TabHeader
         title={t("netWorth.title")}
         // Compte does not open in this tab's own stack.

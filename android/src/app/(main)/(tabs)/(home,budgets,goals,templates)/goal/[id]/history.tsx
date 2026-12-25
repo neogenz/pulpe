@@ -73,9 +73,7 @@ export default function GoalHistoryScreen() {
 
   if (history === null) {
     return (
-      <View
-        style={[styles.screen, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.screen}>
         {bar}
         {progress.isError ? (
           <PlaceholderScreen
@@ -111,7 +109,7 @@ export default function GoalHistoryScreen() {
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.screen}>
       {bar}
       <ScrollView
         contentContainerStyle={styles.content}

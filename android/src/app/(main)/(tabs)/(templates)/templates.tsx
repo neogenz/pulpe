@@ -55,9 +55,7 @@ export default function TemplatesScreen() {
 
   if (templates.isPending) {
     return (
-      <View
-        style={[styles.screen, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.screen}>
         {header}
         <View style={styles.centered}>
           <ActivityIndicator accessibilityLabel={t("common.loading")} />
@@ -71,9 +69,7 @@ export default function TemplatesScreen() {
 
   if (templates.isError && templates.data === undefined) {
     return (
-      <View
-        style={[styles.screen, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.screen}>
         {header}
         <PlaceholderScreen
           icon="cloud-off-outline"
@@ -91,7 +87,7 @@ export default function TemplatesScreen() {
   return (
     // The app bar carries the status bar inset; asking the safe area for the
     // top edge too would double it.
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.screen}>
       {header}
       {list.length === 0 ? (
         <ScrollView contentContainerStyle={styles.content}>

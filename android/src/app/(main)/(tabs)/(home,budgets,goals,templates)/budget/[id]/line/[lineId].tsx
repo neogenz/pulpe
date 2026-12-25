@@ -78,9 +78,7 @@ export default function BudgetLineDetailScreen() {
 
   if (details.isPending || settings.isPending) {
     return (
-      <View
-        style={[styles.centered, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.centered}>
         <ActivityIndicator accessibilityLabel={t("common.loading")} />
       </View>
     );
@@ -91,9 +89,7 @@ export default function BudgetLineDetailScreen() {
     (settings.isError && settings.data === undefined)
   ) {
     return (
-      <View
-        style={[styles.centered, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.centered}>
         <InlineQueryError
           message={t("budgets.actions.line.loadError")}
           onRetry={() =>
@@ -169,7 +165,7 @@ export default function BudgetLineDetailScreen() {
   );
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.screen}>
       <NavTitle
         title={line.name}
         caption={`${t(`vocabulary.kind.${line.kind}`)} · ${recurrenceLabel(t, line.recurrence).toLocaleLowerCase(locale)}`}

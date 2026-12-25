@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import { ActivityIndicator, useTheme } from "react-native-paper";
+import { ActivityIndicator } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { formatInstantDayShort } from "@/core/ui/date-format";
@@ -21,14 +21,13 @@ import { useConnections } from "@/features/connections/connections-queries";
  * new one happens on the web, here one can only look and cut.
  */
 export default function ConnectionsScreen() {
-  const theme = useTheme();
   const { locale, t } = useTranslation();
   const connections = useConnections();
   const pull = usePullToRefresh(() => connections.refetch());
   const list = connections.data ?? [];
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.screen}>
       <ScreenAppBar
         largeTitle={t("settings.connections.title")}
         caption={

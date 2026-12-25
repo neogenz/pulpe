@@ -85,9 +85,7 @@ export default function GoalsScreen() {
 
   if (goals.isPending || settings.isPending) {
     return (
-      <View
-        style={[styles.screen, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.screen}>
         {/* The intro, still to be seen, has no title of its own. */}
         {!isIntroVisible && header}
         <View style={styles.centered}>
@@ -107,9 +105,7 @@ export default function GoalsScreen() {
     (settings.isError && settings.data === undefined)
   ) {
     return (
-      <View
-        style={[styles.screen, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.screen}>
         {header}
         <PlaceholderScreen
           icon="cloud-off-outline"
@@ -157,7 +153,7 @@ export default function GoalsScreen() {
   return (
     // The app bar carries the status bar inset; asking the safe area for the
     // top edge too would double it.
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.screen}>
       {header}
       {list.length === 0 ? (
         <ScrollView contentContainerStyle={styles.content}>

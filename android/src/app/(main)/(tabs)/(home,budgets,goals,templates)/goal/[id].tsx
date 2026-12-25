@@ -111,9 +111,7 @@ export default function GoalDetailScreen() {
 
   if (goal.isPending || progress.isPending || settings.isPending) {
     return (
-      <View
-        style={[styles.screen, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.screen}>
         {pendingBar}
         <View style={styles.hero}>
           {/* Not on the page itself: its label outlived the loading, and
@@ -138,9 +136,7 @@ export default function GoalDetailScreen() {
     (settings.isError && settings.data === undefined)
   ) {
     return (
-      <View
-        style={[styles.screen, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.screen}>
         {pendingBar}
         <PlaceholderScreen
           icon="cloud-off-outline"
@@ -162,9 +158,7 @@ export default function GoalDetailScreen() {
 
   if (goal.data === undefined) {
     return (
-      <View
-        style={[styles.screen, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.screen}>
         {pendingBar}
         <PlaceholderScreen
           icon="target-variant"
@@ -297,7 +291,7 @@ export default function GoalDetailScreen() {
       : () => router.push(`/budget/${thisMonthBudgetId}`);
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.screen}>
       <NavTitle
         title={goal.data.name}
         caption={summary?.dateLine ?? undefined}

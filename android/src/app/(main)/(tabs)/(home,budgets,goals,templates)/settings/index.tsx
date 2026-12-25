@@ -119,7 +119,7 @@ export default function SettingsScreen() {
     Platform.OS === "android" ? Platform.constants.Release : "";
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.screen}>
       <ScreenAppBar
         largeTitle={t("settings.account.title")}
         onBack={() => router.back()}

@@ -277,9 +277,7 @@ export default function HomeScreen() {
   if (currentMonth.status === "loading") {
     return (
       <>
-        <View
-          style={[styles.screen, { backgroundColor: theme.colors.background }]}
-        >
+        <View style={styles.screen}>
           {headerFor(undefined, false)}
           <ScrollView contentContainerStyle={styles.scroll}>
             <HomeHeroSkeleton />
@@ -293,9 +291,7 @@ export default function HomeScreen() {
   if (currentMonth.status === "failed") {
     return (
       <>
-        <View
-          style={[styles.screen, { backgroundColor: theme.colors.background }]}
-        >
+        <View style={styles.screen}>
           {headerFor(undefined, false)}
           <PlaceholderScreen
             icon="cloud-off-outline"
@@ -315,9 +311,7 @@ export default function HomeScreen() {
   if (currentMonth.status === "empty" || currentMonth.viewModel === null) {
     return (
       <>
-        <View
-          style={[styles.screen, { backgroundColor: theme.colors.background }]}
-        >
+        <View style={styles.screen}>
           {headerFor(
             t("home.noBudget.period", {
               start: formatDayMonthShort(period.startDate, locale),
@@ -427,9 +421,7 @@ export default function HomeScreen() {
     <>
       {/* The app bar carries the status bar inset; asking the safe area for
           the top edge too would double it. */}
-      <View
-        style={[styles.screen, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.screen}>
         {headerFor(periodCaption(t, viewModel.periodProgress), true)}
         <ScrollView
           contentContainerStyle={styles.scroll}

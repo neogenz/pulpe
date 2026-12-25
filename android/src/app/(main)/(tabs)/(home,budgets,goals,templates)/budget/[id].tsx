@@ -498,9 +498,7 @@ export default function BudgetDetailScreen() {
 
   if (details.isPending || settings.isPending) {
     return (
-      <View
-        style={[styles.screen, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.screen}>
         {pendingBar}
         <BudgetDetailSkeleton />
       </View>
@@ -512,9 +510,7 @@ export default function BudgetDetailScreen() {
     (settings.isError && settings.data === undefined)
   ) {
     return (
-      <View
-        style={[styles.screen, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.screen}>
         {pendingBar}
         <PlaceholderScreen
           icon="cloud-off-outline"
@@ -532,9 +528,7 @@ export default function BudgetDetailScreen() {
 
   if (details.data === undefined) {
     return (
-      <View
-        style={[styles.screen, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.screen}>
         {pendingBar}
         <PlaceholderScreen
           icon="calendar-remove-outline"
@@ -662,7 +656,7 @@ export default function BudgetDetailScreen() {
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.screen}>
       {/* Searching takes over the app bar rather than adding a row under it:
           that is where Android has always put it, and the row version pushed
           the first line of data off the bottom of the screen. */}
@@ -749,7 +743,6 @@ export default function BudgetDetailScreen() {
                 SPRING.dampingRatio,
               )
         }
-        style={{ backgroundColor: theme.colors.background }}
         contentContainerStyle={styles.content}
         refreshControl={
           <RefreshControl

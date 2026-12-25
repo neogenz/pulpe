@@ -2,7 +2,6 @@ import { router } from "expo-router";
 import { LOCALE_METADATA } from "pulpe-shared";
 import { useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import { useTheme } from "react-native-paper";
 
 import { ScreenAppBar } from "@/core/ui/screen-app-bar";
 import { useTranslation } from "@/core/i18n/locale-store";
@@ -52,7 +51,6 @@ import { payDayPeriodBounds } from "@/features/account/pay-day-period";
  * `PreferencesView` on iOS.
  */
 export default function PreferencesScreen() {
-  const theme = useTheme();
   const settings = useUserSettings();
   const pull = usePullToRefresh(() => settings.refetch());
   const { locale, t } = useTranslation();
@@ -152,7 +150,7 @@ export default function PreferencesScreen() {
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.screen}>
       <ScreenAppBar
         largeTitle={t("settings.preferences.title")}
         onBack={() => router.back()}

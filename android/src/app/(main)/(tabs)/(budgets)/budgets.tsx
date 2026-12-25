@@ -155,9 +155,7 @@ export default function BudgetsScreen() {
 
   if (budgets.isPending || settings.isPending) {
     return (
-      <View
-        style={[styles.screen, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.screen}>
         {header}
         <View style={styles.loading}>
           <ActivityIndicator accessibilityLabel={t("common.loading")} />
@@ -174,9 +172,7 @@ export default function BudgetsScreen() {
     currentPeriod === null
   ) {
     return (
-      <View
-        style={[styles.screen, { backgroundColor: theme.colors.background }]}
-      >
+      <View style={styles.screen}>
         {header}
         <PlaceholderScreen
           icon="cloud-off-outline"
@@ -238,7 +234,7 @@ export default function BudgetsScreen() {
   return (
     // The app bar carries the status bar inset; asking the safe area for the
     // top edge too would double it.
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.screen}>
       {header}
       {years.length === 0 ? (
         <PlaceholderScreen

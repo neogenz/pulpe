@@ -54,9 +54,7 @@ export function GoalsIntro({ currency, onComplete }: GoalsIntroProps) {
   }, [locale]);
 
   return (
-    <SafeAreaView
-      style={[styles.screen, { backgroundColor: theme.colors.background }]}
-    >
+    <SafeAreaView style={styles.screen}>
       <View style={styles.skipRow}>
         <ActionButton
           variant="text"

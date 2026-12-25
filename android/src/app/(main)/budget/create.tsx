@@ -6,7 +6,7 @@ import {
 } from "pulpe-shared";
 import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { ActivityIndicator, Divider, useTheme } from "react-native-paper";
+import { ActivityIndicator, Divider } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { NavTitle } from "@/core/ui/nav-title";
@@ -57,7 +57,6 @@ import {
 const PERIODS_OFFERED = 3;
 
 export default function CreateBudgetScreen() {
-  const theme = useTheme();
   const { locale, t } = useTranslation();
   const budgets = useBudgetList();
   const templates = useTemplates();
@@ -110,10 +109,7 @@ export default function CreateBudgetScreen() {
 
   if (budgets.isPending || templates.isPending || settings.isPending) {
     return (
-      <SafeAreaView
-        edges={["bottom"]}
-        style={[styles.centered, { backgroundColor: theme.colors.background }]}
-      >
+      <SafeAreaView edges={["bottom"]} style={styles.centered}>
         <ActivityIndicator accessibilityLabel={t("common.loading")} />
       </SafeAreaView>
     );
@@ -198,10 +194,7 @@ export default function CreateBudgetScreen() {
       : summaries.get(selectedTemplateId)?.available;
 
   return (
-    <SafeAreaView
-      edges={["bottom"]}
-      style={[styles.screen, { backgroundColor: theme.colors.background }]}
-    >
+    <SafeAreaView edges={["bottom"]} style={styles.screen}>
       <NavTitle
         title={t("budgets.create.title")}
         onBack={() => router.back()}

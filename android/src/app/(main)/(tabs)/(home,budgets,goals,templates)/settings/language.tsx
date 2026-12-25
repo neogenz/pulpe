@@ -7,7 +7,6 @@ import {
 } from "pulpe-shared";
 import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { useTheme } from "react-native-paper";
 
 import {
   setLocale,
@@ -32,7 +31,6 @@ import { readRemindersEnabled } from "@/core/notifications/reminder-flags";
 import { scheduleMonthlyReminder } from "@/core/notifications/scheduler";
 
 export default function LanguageScreen() {
-  const theme = useTheme();
   const settings = useUserSettings();
   const { locale, t } = useTranslation();
   const [hasError, setHasError] = useState(false);
@@ -59,7 +57,7 @@ export default function LanguageScreen() {
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.screen}>
       <ScreenAppBar
         largeTitle={t("settings.language.title")}
         onBack={() => router.back()}

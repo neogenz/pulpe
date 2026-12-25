@@ -109,7 +109,7 @@ export default function ConnectionDetailScreen() {
   });
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.screen}>
       <ScreenAppBar
         largeTitle={
           connection?.clientName ?? t("settings.connections.detailTitle")

@@ -178,10 +178,7 @@ export default function PlanBudgetsScreen() {
   }
 
   return (
-    <SafeAreaView
-      edges={["bottom"]}
-      style={[styles.screen, { backgroundColor: theme.colors.background }]}
-    >
+    <SafeAreaView edges={["bottom"]} style={styles.screen}>
       <NavTitle
         title={t("budgets.plan.title")}
         onBack={() => {
