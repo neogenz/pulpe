@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Buffer } from 'node:buffer';
-import { BusinessException } from '@common/exceptions/business.exception';
 import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
+import { fetchAllPages } from '@common/utils/postgrest-pagination';
 import { fetchSideAccounts } from '@common/utils/side-accounts';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import {
@@ -28,28 +28,13 @@ import type {
 const POSTGRES_UNIQUE_VIOLATION = '23505';
 const POSTGREST_NO_ROWS = 'PGRST116';
 
-interface HistoryBudgetRow {
-  id: string;
-  month: number;
-  year: number;
-}
-
-interface TaggedAmountRow {
+interface TaggedExpense {
   amount: string;
-  budget_id: string;
-  kind: string;
   account_id: string | null;
-  /** Only a transaction has them: it follows its prévision's account. */
+  /** On a movement only. */
   budget_line_id?: string | null;
   budget_line?: { account_id: string | null } | null;
-}
-
-interface BudgetLineTagHistoryRow {
-  budget_line: TaggedAmountRow | null;
-}
-
-interface TransactionTagHistoryRow {
-  transaction: TaggedAmountRow | null;
+  monthly_budget: BudgetPeriod;
 }
 
 @Injectable()
@@ -112,56 +97,28 @@ export class SupabaseTagRepository {
     startPeriod: BudgetPeriod,
     endPeriod: BudgetPeriod,
   ): Promise<TagHistoryContributions> {
-    const budgets = await this.findHistoryBudgets(id, startPeriod, endPeriod);
-    if (!budgets.length) return { planned: [], actual: [] };
-
-    const budgetIds = budgets.map((budget) => budget.id);
-    const supabase = this.supabaseProvider.client;
-    const [plannedResult, actualResult, accounts] = await Promise.all([
-      supabase
-        .from('budget_line_tag')
-        .select('budget_line!inner(amount, kind, budget_id, account_id)')
-        .eq('tag_id', id)
-        .in('budget_line.budget_id', budgetIds)
-        .eq('budget_line.kind', 'expense'),
-      supabase
-        .from('transaction_tag')
-        .select(
-          'transaction!inner(amount, kind, budget_id, account_id, budget_line_id, budget_line(account_id))',
-        )
-        .eq('tag_id', id)
-        .in('transaction.budget_id', budgetIds)
-        .eq('transaction.kind', 'expense'),
-      fetchSideAccounts(supabase, this.supabaseProvider.user.id).catch(
-        (error: unknown) => {
-          throw this.historyFetchError(id, error);
-        },
+    const taggedExpenses = (table: 'budget_line' | 'transaction') =>
+      this.#findTaggedExpenses(table, id, startPeriod, endPeriod);
+    const [accounts, planned, actual] = await Promise.all([
+      fetchSideAccounts(
+        this.supabaseProvider.client,
+        this.supabaseProvider.user.id,
       ),
-    ]);
-
-    const historyError = plannedResult.error ?? actualResult.error;
-    if (historyError) throw this.historyFetchError(id, historyError);
+      taggedExpenses('budget_line'),
+      taggedExpenses('transaction'),
+    ]).catch((error: unknown) => {
+      throw queryFailed(ERROR_DEFINITIONS.TAG_FETCH_FAILED, error, {
+        operation: 'getTagHistory',
+        entityId: id,
+      });
+    });
+    if (!planned.length && !actual.length) return { planned: [], actual: [] };
 
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    const periodsByBudgetId = new Map(
-      budgets.map((budget) => [budget.id, budget]),
-    );
     const separatedIds = separatedAccountIds(accounts);
     return {
-      planned: this.toHistoryContributions(
-        (plannedResult.data ?? []) as unknown as BudgetLineTagHistoryRow[],
-        'budget_line',
-        periodsByBudgetId,
-        separatedIds,
-        dek,
-      ),
-      actual: this.toHistoryContributions(
-        (actualResult.data ?? []) as unknown as TransactionTagHistoryRow[],
-        'transaction',
-        periodsByBudgetId,
-        separatedIds,
-        dek,
-      ),
+      planned: this.#toHistoryContributions(planned, separatedIds, dek),
+      actual: this.#toHistoryContributions(actual, separatedIds, dek),
     };
   }
 
@@ -257,71 +214,69 @@ export class SupabaseTagRepository {
     }
   }
 
-  private async findHistoryBudgets(
+  async #findTaggedExpenses(
+    table: 'budget_line' | 'transaction',
     tagId: string,
     startPeriod: BudgetPeriod,
     endPeriod: BudgetPeriod,
-  ): Promise<HistoryBudgetRow[]> {
-    const { data, error } = await this.supabaseProvider.client
-      .from('monthly_budget')
-      .select('id, month, year')
-      .eq('user_id', this.supabaseProvider.user.id)
-      .gte('year', startPeriod.year)
-      .lte('year', endPeriod.year);
-
-    if (error) throw this.historyFetchError(tagId, error);
-
-    const startIndex = periodIndex(startPeriod);
-    const endIndex = periodIndex(endPeriod);
-    return ((data ?? []) as HistoryBudgetRow[]).filter((budget) => {
-      const index = periodIndex(budget);
-      return index >= startIndex && index <= endIndex;
-    });
+  ): Promise<TaggedExpense[]> {
+    // A movement also reads its prévision, whose account it follows.
+    const account =
+      table === 'transaction'
+        ? 'account_id, budget_line_id, budget_line(account_id)'
+        : 'account_id';
+    const rows = await fetchAllPages((from, to) =>
+      this.supabaseProvider.client
+        .from(`${table}_tag`)
+        .select(
+          `expense:${table}!inner(amount, ${account}, monthly_budget!inner(month, year))` as string,
+        )
+        .eq('tag_id', tagId)
+        .eq('expense.kind', 'expense')
+        .eq('expense.monthly_budget.user_id', this.supabaseProvider.user.id)
+        .gte('expense.monthly_budget.year', startPeriod.year)
+        .lte('expense.monthly_budget.year', endPeriod.year)
+        .order(`${table}_id`)
+        .range(from, to)
+        .overrideTypes<{ expense: TaggedExpense }[], { merge: false }>(),
+    );
+    const start = periodIndex(startPeriod);
+    const end = periodIndex(endPeriod);
+    return rows
+      .map(({ expense }) => expense)
+      .filter((expense) => {
+        const index = periodIndex(expense.monthly_budget);
+        return index >= start && index <= end;
+      });
   }
 
-  private toHistoryContributions<K extends 'budget_line' | 'transaction'>(
-    rows: Array<Record<K, TaggedAmountRow | null>>,
-    relation: K,
-    periodsByBudgetId: Map<string, HistoryBudgetRow>,
+  /** A separated account's movement counts in no budget total. */
+  #toHistoryContributions(
+    expenses: TaggedExpense[],
     separatedIds: ReadonlySet<string>,
     dek: Buffer,
   ): TagHistoryContribution[] {
-    const contributions: TagHistoryContribution[] = [];
-    for (const row of rows) {
-      const amountRow = row[relation];
-      const period = amountRow
-        ? periodsByBudgetId.get(amountRow.budget_id)
-        : undefined;
-      if (!amountRow || !period || amountRow.kind !== 'expense') continue;
-      // A separated account's movement counts in no budget total.
-      const side = movementSide(
-        {
-          accountId: amountRow.account_id,
-          budgetLineId: amountRow.budget_line_id,
-        },
-        separatedIds,
-        new Map([
-          [
-            amountRow.budget_line_id ?? '',
-            amountRow.budget_line?.account_id ?? null,
-          ],
-        ]),
-      );
-      if (side === 'separated') continue;
-      contributions.push({
-        month: period.month,
-        year: period.year,
-        amount: this.encryption.decryptAmount(amountRow.amount, dek),
-      });
-    }
-    return contributions;
-  }
-
-  private historyFetchError(id: string, error: unknown): BusinessException {
-    return queryFailed(ERROR_DEFINITIONS.TAG_FETCH_FAILED, error, {
-      operation: 'getTagHistory',
-      entityId: id,
-    });
+    return expenses
+      .filter(
+        (expense) =>
+          movementSide(
+            {
+              accountId: expense.account_id,
+              budgetLineId: expense.budget_line_id,
+            },
+            separatedIds,
+            new Map([
+              [
+                expense.budget_line_id ?? '',
+                expense.budget_line?.account_id ?? null,
+              ],
+            ]),
+          ) !== 'separated',
+      )
+      .map((expense) => ({
+        ...expense.monthly_budget,
+        amount: this.encryption.decryptAmount(expense.amount, dek),
+      }));
   }
 
   private toEntity(row: TagRow): Tag {

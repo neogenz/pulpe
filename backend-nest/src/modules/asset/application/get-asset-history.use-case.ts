@@ -42,13 +42,14 @@ export class GetAssetHistoryUseCase {
     user: AuthenticatedUser,
   ): Promise<AssetHistoryPage> {
     const [assets, snapshots] = await Promise.all([
-      this.repo.findAllWithLatestValue(),
+      this.repo.findAll(),
       this.repo.findSnapshots(id),
     ]);
-    const asset = assets.find(
+    const stored = assets.find(
       (candidate) => candidate.id === id && candidate.archivedAt === null,
     );
-    if (!asset) {
+    const latest = snapshots.at(-1);
+    if (!stored || !latest) {
       throw new BusinessException(
         ERROR_DEFINITIONS.ASSET_NOT_FOUND,
         { id },
@@ -56,13 +57,15 @@ export class GetAssetHistoryUseCase {
       );
     }
 
+    const asset: AssetWithValue = {
+      ...stored,
+      recordedValue: latest.value,
+      latestRecordedAt: latest.recordedAt,
+    };
     const baseCurrency = accountCurrency(user.currency, this.logger);
     const { month, year } = currentBudgetPeriod(user.payDayOfMonth);
     const [movements, transfers, monthMovements, rate] = await Promise.all([
-      this.repo.findMovementsSince(
-        snapshots.at(0)?.recordedAt ?? asset.latestRecordedAt,
-        id,
-      ),
+      this.repo.findMovementsSince(snapshots[0].recordedAt, id),
       // All of them: a transfer before the first entry is listed too (CA10).
       this.repo.findTransfers({ assetId: id }),
       this.monthMovementsOf(id, month, year, user),

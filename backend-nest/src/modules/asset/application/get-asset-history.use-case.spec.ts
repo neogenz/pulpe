@@ -144,6 +144,7 @@ describe('GetAssetHistoryUseCase', () => {
     };
     repo = {
       findAllCategories: jest.fn(async () => []),
+      findAll: jest.fn(async () => assets),
       findAllWithLatestValue: jest.fn(async () => assets),
       findSnapshots: jest.fn(async () => SNAPSHOTS),
       findMovementsSince,
@@ -242,6 +243,14 @@ describe('GetAssetHistoryUseCase', () => {
     const page = await read(`0.1.${uuid(99)}`, 2);
 
     expect(page).toMatchObject({ entries: [], nextCursor: null });
+  });
+
+  it('an asset without any entry has no detail (404)', async () => {
+    repo.findSnapshots = async () => [];
+
+    await expect(read()).rejects.toMatchObject({
+      code: ERROR_DEFINITIONS.ASSET_NOT_FOUND.code,
+    });
   });
 
   it.each([

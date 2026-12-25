@@ -287,46 +287,40 @@ describe('SupabaseTagRepository', () => {
     expect(eq).toHaveBeenCalledWith('user_id', 'user-1');
   });
 
-  it('findHistoryContributions decrypts direct expense links in the requested periods', async () => {
-    let capturedBudgetUserFilter:
-      | { column: string; value: unknown }
-      | undefined;
-    const historyResult = (data: unknown[]) => ({
-      select: () => ({
-        eq: () => ({
-          in: () => ({
-            eq: jest.fn().mockResolvedValue({ data, error: null }),
-          }),
-        }),
-      }),
-    });
-    const provider = createMockProvider((table) => {
-      if (table === 'monthly_budget') {
-        return {
-          select: () => ({
-            eq: (column: string, value: unknown) => {
-              capturedBudgetUserFilter = { column, value };
-              return {
-                gte: () => ({
-                  lte: jest.fn().mockResolvedValue({
-                    data: [
-                      { id: 'budget-1', month: 12, year: 2026 },
-                      { id: 'budget-2', month: 1, year: 2027 },
-                      { id: 'outside', month: 2, year: 2027 },
-                    ],
-                    error: null,
-                  }),
-                }),
-              };
-            },
-          }),
-        };
-      }
-      if (table === 'asset') {
-        return {
-          select: () => ({
-            eq: () =>
-              Promise.resolve({
+  const historyQuery = (
+    pages: { expense: object }[][],
+    error: unknown = null,
+  ) => {
+    const query = {
+      select: jest.fn(),
+      eq: jest.fn(),
+      gte: jest.fn(),
+      lte: jest.fn(),
+      order: jest.fn(),
+      range: jest.fn(),
+      overrideTypes: jest.fn(async () => ({
+        data: error ? null : (pages.shift() ?? []),
+        error,
+      })),
+    };
+    for (const step of [
+      'select',
+      'eq',
+      'gte',
+      'lte',
+      'order',
+      'range',
+    ] as const)
+      query[step].mockReturnValue(query);
+    return query;
+  };
+  const historyRepository = (tables: Record<string, unknown>) =>
+    new SupabaseTagRepository(
+      createMockProvider(
+        (table) =>
+          tables[table] ?? {
+            select: () => ({
+              eq: async () => ({
                 data: [
                   {
                     id: 'chantier',
@@ -338,64 +332,46 @@ describe('SupabaseTagRepository', () => {
                 ],
                 error: null,
               }),
-          }),
-        };
-      }
-      if (table === 'budget_line_tag') {
-        return historyResult([
-          {
-            budget_line: {
-              amount: 'enc:4000',
-              budget_id: 'budget-1',
-              kind: 'expense',
-              account_id: 'chantier',
-            },
+            }),
           },
-          {
-            budget_line: {
-              amount: 'enc:100',
-              budget_id: 'budget-1',
-              kind: 'expense',
-              account_id: null,
-            },
-          },
-          {
-            budget_line: {
-              amount: 'enc:999',
-              budget_id: 'budget-1',
-              kind: 'income',
-              account_id: null,
-            },
-          },
-        ]);
-      }
-      return historyResult([
-        {
-          transaction: {
-            amount: 'enc:75',
-            budget_id: 'budget-2',
-            kind: 'expense',
-            account_id: null,
-            budget_line_id: null,
-            budget_line: null,
-          },
-        },
-        {
-          // Attached to a prévision of a separated account: it follows it.
-          transaction: {
-            amount: 'enc:30',
-            budget_id: 'budget-2',
-            kind: 'expense',
-            account_id: null,
-            budget_line_id: 'line-chantier',
-            budget_line: { account_id: 'chantier' },
-          },
-        },
-      ]);
-    });
-    const repo = new SupabaseTagRepository(provider, encryption);
+      ),
+      encryption,
+    );
+  const expense = (amount: number, month: number, over: object = {}) => ({
+    expense: {
+      amount: `enc:${amount}`,
+      account_id: null,
+      monthly_budget: { month, year: month > 6 ? 2026 : 2027 },
+      ...over,
+    },
+  });
 
-    const result = await repo.findHistoryContributions(
+  it('findHistoryContributions decrypts the expenses of the requested periods only', async () => {
+    (encryption.decryptAmount as jest.Mock).mockClear();
+    const planned = historyQuery([
+      [
+        // CA20: what is prévu or réel on Chantier Dupont is left out.
+        expense(4000, 12, { account_id: 'chantier' }),
+        expense(100, 12),
+        expense(999, 11),
+        expense(999, 2),
+      ],
+    ]);
+    const actual = historyQuery([
+      [
+        expense(75, 1, { budget_line_id: null, budget_line: null }),
+        // Attached to a prévision of a separated account: it follows it.
+        expense(30, 1, {
+          budget_line_id: 'line-chantier',
+          budget_line: { account_id: 'chantier' },
+        }),
+      ],
+    ]);
+
+    const result = await historyRepository({
+      budget_line_tag: planned,
+      transaction_tag: actual,
+    }).findHistoryContributions(
       'tag-1',
       { month: 12, year: 2026 },
       { month: 1, year: 2027 },
@@ -405,34 +381,47 @@ describe('SupabaseTagRepository', () => {
       planned: [{ month: 12, year: 2026, amount: 100 }],
       actual: [{ month: 1, year: 2027, amount: 75 }],
     });
-    expect(capturedBudgetUserFilter).toEqual({
-      column: 'user_id',
-      value: 'user-1',
-    });
     expect(encryption.decryptAmount).toHaveBeenCalledTimes(2);
-    // CA20: the 4 000 prévu on Chantier Dupont and its 30 réel are left out.
+    for (const query of [planned, actual]) {
+      expect(query.eq.mock.calls).toEqual([
+        ['tag_id', 'tag-1'],
+        ['expense.kind', 'expense'],
+        ['expense.monthly_budget.user_id', 'user-1'],
+      ]);
+    }
+  });
+
+  it('findHistoryContributions reads past the 1,000 rows of a page', async () => {
+    const planned = historyQuery([
+      Array.from({ length: 1_000 }, () => expense(1, 12)),
+      [expense(1, 12)],
+    ]);
+
+    const result = await historyRepository({
+      budget_line_tag: planned,
+      transaction_tag: historyQuery([[]]),
+    }).findHistoryContributions(
+      'tag-1',
+      { month: 12, year: 2026 },
+      { month: 12, year: 2026 },
+    );
+
+    expect(result.planned).toHaveLength(1_001);
+    expect(planned.order).toHaveBeenCalledWith('budget_line_id');
+    expect(planned.range.mock.calls).toEqual([
+      [0, 999],
+      [1_000, 1_999],
+    ]);
   });
 
   it('findHistoryContributions names the tag when history loading fails', async () => {
     const dbError = { code: '08006', message: 'connection lost' };
-    const provider = createMockProvider((table) => {
-      if (table !== 'monthly_budget') {
-        throw new Error(`Unexpected table: ${table}`);
-      }
-      return {
-        select: () => ({
-          eq: () => ({
-            gte: () => ({
-              lte: jest.fn().mockResolvedValue({ data: null, error: dbError }),
-            }),
-          }),
-        }),
-      };
-    });
-    const repo = new SupabaseTagRepository(provider, encryption);
 
     await expect(
-      repo.findHistoryContributions(
+      historyRepository({
+        budget_line_tag: historyQuery([], dbError),
+        transaction_tag: historyQuery([[]]),
+      }).findHistoryContributions(
         'tag-1',
         { month: 1, year: 2026 },
         { month: 3, year: 2026 },
