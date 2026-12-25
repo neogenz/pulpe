@@ -9,7 +9,7 @@ import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { accountCurrency } from '@common/utils/account-currency';
 import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
-import type { SavingsGoalBalanceInputs } from '../domain/savings-goal.entity';
+import { toProgressInput } from '../domain/savings-goal.formulas';
 
 /**
  * Les objectifs proposables comme origine d'un revenu (PUL-329).
@@ -31,37 +31,23 @@ export class GetSavingsGoalWithdrawalOptionsUseCase {
   async execute(
     user: AuthenticatedUser,
   ): Promise<SavingsGoalWithdrawalOption[]> {
-    const inputs = await this.repo.findAllBalanceInputs();
+    const ledgers = await this.repo.findLedgers();
     const currency = accountCurrency(user.currency, this.logger);
 
-    return inputs
-      .map((entry) => ({
-        goalId: entry.goal.id,
-        name: entry.goal.name,
-        status: entry.goal.status,
-        availableAmount: this.confirmedBalance(entry, user),
+    return ledgers
+      .map((ledger) => ({
+        goalId: ledger.goal.id,
+        name: ledger.goal.name,
+        status: ledger.goal.status,
+        availableAmount: moneyDifference(
+          computeSavingsGoalProgress(
+            toProgressInput(ledger, user.payDayOfMonth),
+          ).confirmed,
+          0,
+        ),
         currency,
       }))
       .filter((option) => option.availableAmount > 0)
       .sort((a, b) => b.availableAmount - a.availableAmount);
-  }
-
-  private confirmedBalance(
-    entry: SavingsGoalBalanceInputs,
-    user: AuthenticatedUser,
-  ): number {
-    const { confirmed } = computeSavingsGoalProgress({
-      targetAmount: entry.goal.targetAmount,
-      status: entry.goal.status,
-      createdAt: entry.goal.createdAt,
-      startDate: entry.goal.startDate,
-      targetDate: entry.goal.targetDate,
-      payDayOfMonth: user.payDayOfMonth ?? null,
-      initialAmount: entry.goal.initialAmount ?? 0,
-      lines: entry.lines,
-      transactions: entry.transactions,
-      withdrawals: entry.withdrawals,
-    });
-    return moneyDifference(confirmed, 0);
   }
 }

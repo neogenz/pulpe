@@ -5,19 +5,11 @@ import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import {
   buildSavingsGoalTimeline,
   computeSavingsGoalProgress,
-  type BudgetPeriod,
-  type LinkedPlannedWithdrawal,
-  type LinkedSavingLine,
-  type LinkedSavingTransaction,
-  type LinkedSavingWithdrawal,
-  type SavingsGoalProgressInput,
 } from 'pulpe-shared';
 import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
 import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
-import type {
-  SavingsGoal,
-  SavingsGoalProgressComputation,
-} from '../domain/savings-goal.entity';
+import type { SavingsGoalProgressComputation } from '../domain/savings-goal.entity';
+import { toProgressInput } from '../domain/savings-goal.formulas';
 
 /**
  * Progression d'un objectif (PUL-8 + PUL-12) — les 11 formules de docs/SAVINGS.md
@@ -42,32 +34,22 @@ export class GetSavingsGoalProgressUseCase {
     id: string,
     user: AuthenticatedUser,
   ): Promise<SavingsGoalProgressComputation> {
-    // findById throws SAVINGS_GOAL_NOT_FOUND for a missing/foreign goal (RLS).
-    const goal = await this.repo.findById(id);
-    const [
-      { lines, transactions },
-      withdrawals,
-      plannedWithdrawals,
-      planWithdrawals,
-      materializedPeriods,
-      defaultTemplateId,
-    ] = await Promise.all([
-      this.repo.findLinkedContributions(id),
-      this.repo.findLinkedWithdrawals(id),
-      this.repo.findPlannedWithdrawals(id),
-      this.repo.findPlanWithdrawals(id),
+    const [ledger, materializedPeriods, defaultTemplateId] = await Promise.all([
+      this.repo.findLedger(id),
       this.repo.findMaterializedPeriods(),
       this.templateRepo.findDefaultTemplateId(user.id),
     ]);
-    const input = this.buildInput(goal, {
-      payDayOfMonth: user.payDayOfMonth ?? null,
+    const input = {
+      ...toProgressInput(ledger, user.payDayOfMonth),
       materializedPeriods,
-      hasDefaultTemplate: defaultTemplateId != null,
-      lines,
-      transactions,
-      withdrawals,
-      plannedWithdrawals: [...plannedWithdrawals, ...planWithdrawals],
-    });
+      // PUL-316 — combler un trou ne recopie plus une ligne du Mois Type : il
+      // crée la prévision liée directement. Seul le modèle par défaut reste
+      // nécessaire, pour matérialiser le budget du mois absent — l'horizon
+      // cible est vérifié par le calculateur lui-même (via targetDate), pas
+      // ici : le conflater ANDait les deux et masquait un mois déjà
+      // matérialisé quand l'objectif n'avait pas d'échéance.
+      canProvisionMissingPeriods: defaultTemplateId != null,
+    };
 
     const computed = computeSavingsGoalProgress(input);
     const months = buildSavingsGoalTimeline(input);
@@ -82,41 +64,6 @@ export class GetSavingsGoalProgressUseCase {
       'Savings goal progress computed',
     );
 
-    return { goal, computed, months };
-  }
-
-  private buildInput(
-    goal: SavingsGoal,
-    data: {
-      payDayOfMonth: number | null;
-      materializedPeriods: BudgetPeriod[];
-      hasDefaultTemplate: boolean;
-      lines: LinkedSavingLine[];
-      transactions: LinkedSavingTransaction[];
-      withdrawals: LinkedSavingWithdrawal[];
-      plannedWithdrawals: LinkedPlannedWithdrawal[];
-    },
-  ): SavingsGoalProgressInput {
-    return {
-      targetAmount: goal.targetAmount,
-      status: goal.status,
-      createdAt: goal.createdAt,
-      startDate: goal.startDate,
-      targetDate: goal.targetDate,
-      payDayOfMonth: data.payDayOfMonth,
-      materializedPeriods: data.materializedPeriods,
-      // PUL-316 — combler un trou ne recopie plus une ligne du Mois Type : il
-      // crée la prévision liée directement. Seul le modèle par défaut reste
-      // nécessaire, pour matérialiser le budget du mois absent — l'horizon
-      // cible est vérifié par le calculateur lui-même (via targetDate), pas
-      // ici : le conflater ANDait les deux et masquait un mois déjà
-      // matérialisé quand l'objectif n'avait pas d'échéance.
-      canProvisionMissingPeriods: data.hasDefaultTemplate,
-      initialAmount: goal.initialAmount ?? 0,
-      lines: data.lines,
-      transactions: data.transactions,
-      withdrawals: data.withdrawals,
-      plannedWithdrawals: data.plannedWithdrawals,
-    };
+    return { goal: ledger.goal, computed, months };
   }
 }

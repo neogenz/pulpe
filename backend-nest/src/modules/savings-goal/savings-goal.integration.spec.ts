@@ -9,7 +9,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { Buffer } from 'node:buffer';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { getBudgetPeriodForDate, savingsGoalCreateSchema } from 'pulpe-shared';
+import {
+  getBudgetPeriodForDate,
+  savingsGoalCreateSchema,
+  type SavingsGoalDeletionImpact,
+} from 'pulpe-shared';
 import {
   ensureSupabaseAvailable,
   type SupabaseEnv,
@@ -28,10 +32,6 @@ import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import { CreateSavingsGoalUseCase } from './application/create-savings-goal.use-case';
-import {
-  savingsGoalDeletionImpactRpcSchema,
-  type SavingsGoalDeletionImpactRpc,
-} from './infrastructure/persistence/schemas/rpc-payload.schemas';
 import { SupabaseSavingsGoalRepository } from './infrastructure/persistence/supabase-savings-goal.repository';
 
 const PASSWORD = 'test-password-123';
@@ -75,9 +75,7 @@ let env: SupabaseEnv | null = null;
 let admin: SupabaseClient<Database>;
 const createdUserIds: string[] = [];
 
-async function makeUser(
-  email: string,
-): Promise<{ id: string; client: SupabaseClient<Database> }> {
+async function makeUser(email: string): Promise<TestUser> {
   const { data, error } = await admin.auth.admin.createUser({
     email,
     password: PASSWORD,
@@ -93,14 +91,14 @@ async function makeUser(
   return { id: data.user.id, client };
 }
 
-function createUseCaseFor(user: {
+interface TestUser {
   id: string;
   client: SupabaseClient<Database>;
-}): {
-  useCase: CreateSavingsGoalUseCase;
+}
+
+function sessionOf(user: TestUser): {
   authUser: AuthenticatedUser;
-  spreadCalls: unknown[][];
-  recalculatedBudgetIds: string[];
+  provider: AuthenticatedSupabaseProvider;
 } {
   const authUser = {
     id: user.id,
@@ -117,6 +115,16 @@ function createUseCaseFor(user: {
       return authUser;
     },
   } as unknown as AuthenticatedSupabaseProvider;
+  return { authUser, provider };
+}
+
+function createUseCaseFor(user: TestUser): {
+  useCase: CreateSavingsGoalUseCase;
+  authUser: AuthenticatedUser;
+  spreadCalls: unknown[][];
+  recalculatedBudgetIds: string[];
+} {
+  const { authUser, provider } = sessionOf(user);
   const savingsGoalRepo = new SupabaseSavingsGoalRepository(
     provider,
     encryptionStub,
@@ -180,7 +188,7 @@ function shiftPeriod(
 }
 
 interface DeletionSeed {
-  user: { id: string; client: SupabaseClient<Database> };
+  user: TestUser;
   goalId: string;
   templateLineId: string;
   budgetIds: string[];
@@ -279,20 +287,14 @@ async function seedDeletionImpact(budgetCount = 1): Promise<DeletionSeed> {
   };
 }
 
-// La vraie fonction SQL rencontre ici son vrai schéma de frontière : toute
-// dérive entre ce que la base émet et ce que le dépôt accepte casse ce test
-// plutôt que la production.
-async function getDeletionImpact(
-  seed: DeletionSeed,
-): Promise<SavingsGoalDeletionImpactRpc> {
-  const { data, error } = await seed.user.client.rpc(
-    'get_savings_goal_deletion_impact',
-    { p_goal_id: seed.goalId },
-  );
-  expect(error).toBeNull();
-  if (!data) throw new Error('Deletion impact missing');
-  return savingsGoalDeletionImpactRpcSchema.parse(data);
-}
+const getDeletionImpact = ({
+  user,
+  goalId,
+}: DeletionSeed): Promise<SavingsGoalDeletionImpact> =>
+  new SupabaseSavingsGoalRepository(
+    sessionOf(user).provider,
+    encryptionStub,
+  ).getDeletionImpact(goalId);
 
 beforeAll(async () => {
   try {
@@ -678,6 +680,74 @@ describe('PUL-12 — savings_goal DB integration', () => {
       }
     },
   );
+
+  // The answer drops a key it does not know: a column the SQL function starts to
+  // send would be hidden from the person about to delete, unless this fails.
+  it('PUL-319: the SQL preview sends exactly the keys the answer is built from', async () => {
+    if (!env) return;
+    const seed = await seedDeletionImpact();
+    const withdrawal = await admin.from('transaction').insert({
+      budget_id: seed.budgetIds[0],
+      source_savings_goal_id: seed.goalId,
+      source_savings_goal_name: 'Maison',
+      name: 'Retrait',
+      amount: 'enc:20',
+      kind: 'income',
+      transaction_date: '2090-01-06T00:00:00Z',
+    });
+    expect(withdrawal.error).toBeNull();
+
+    const { data, error } = await seed.user.client.rpc(
+      'get_savings_goal_deletion_impact',
+      { p_goal_id: seed.goalId },
+    );
+    expect(error).toBeNull();
+
+    type Row = Record<string, never>;
+    const raw = data as unknown as {
+      templateLines: Row[];
+      budgets: (Row & { lines: (Row & { transactions: Row[] })[] })[];
+      withdrawals: Row[];
+      revision: Record<string, Row[]>;
+    };
+    const keys = (row: object) => Object.keys(row).sort().join(' ');
+    const [budget] = raw.budgets;
+    const [line] = budget.lines;
+    expect({
+      impact: keys(raw),
+      templateLine: keys(raw.templateLines[0]),
+      budget: keys(budget),
+      line: keys(line),
+      transaction: keys(line.transactions[0]),
+      withdrawal: keys(raw.withdrawals[0]),
+      revision: keys(raw.revision),
+      revisionEntry: keys(raw.revision.budgetLines[0]),
+    }).toEqual({
+      impact: 'budgets goalId revision templateLines withdrawals',
+      templateLine:
+        'amount lineId name recurrence templateId templateName updatedAt',
+      budget: 'budgetId lines month year',
+      line: 'amount checkedAt lineId name recurrence transactions updatedAt',
+      transaction:
+        'amount budgetId budgetLineId checkedAt createdAt exchangeRate id kind name originalAmount originalCurrency targetCurrency transactionDate updatedAt',
+      withdrawal: 'amount budgetId name transactionDate transactionId',
+      revision: 'budgetLines templateLines transactions',
+      revisionEntry: 'id updatedAt',
+    });
+
+    const impact = await getDeletionImpact(seed);
+    expect(impact.summary).toEqual({
+      templateLineCount: 1,
+      templateLineTotal: 100,
+      budgetCount: 1,
+      budgetLineCount: 1,
+      budgetLineTotal: 100,
+      transactionCount: 1,
+      transactionTotal: 50,
+      withdrawalCount: 1,
+      withdrawalTotal: 20,
+    });
+  });
 
   it('PUL-319: rejects a stale preview and rolls back every mutation', async () => {
     if (!env) return;

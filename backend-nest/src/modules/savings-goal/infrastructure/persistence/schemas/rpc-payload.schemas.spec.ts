@@ -3,8 +3,6 @@ import {
   applySavingsGoalPlanLineSchema,
   applySavingsGoalPlanLineListSchema,
   reconcileSavingsGoalTargetDatePatchSchema,
-  savingsGoalDeletionImpactRpcSchema,
-  savingsGoalDeletionResultRpcSchema,
 } from './rpc-payload.schemas';
 
 const UUID = '123e4567-e89b-12d3-a456-426614174000';
@@ -81,91 +79,5 @@ describe('reconcileSavingsGoalTargetDatePatchSchema', () => {
         reconciliation: {},
       }),
     ).toThrow();
-  });
-});
-
-describe('PUL-319 deletion RPC payloads', () => {
-  const now = '2026-07-27T10:00:00+00:00';
-
-  it('validates encrypted impact rows and rejects unknown keys', () => {
-    const impact = {
-      goalId: UUID,
-      templateLines: [],
-      budgets: [
-        {
-          budgetId: UUID,
-          month: 7,
-          year: 2026,
-          lines: [
-            {
-              lineId: UUID,
-              name: 'Épargne',
-              amount: 'ciphertext',
-              recurrence: 'fixed',
-              checkedAt: null,
-              updatedAt: now,
-              transactions: [],
-            },
-          ],
-        },
-      ],
-      withdrawals: [
-        {
-          transactionId: UUID,
-          budgetId: UUID,
-          name: 'Retrait Voyage',
-          transactionDate: now,
-          amount: 'ciphertext',
-        },
-      ],
-      revision: {
-        templateLines: [],
-        budgetLines: [{ id: UUID, updatedAt: now }],
-        transactions: [],
-      },
-    };
-
-    expect(() =>
-      savingsGoalDeletionImpactRpcSchema.parse(impact),
-    ).not.toThrow();
-    expect(() =>
-      savingsGoalDeletionImpactRpcSchema.parse({ ...impact, plaintext: 100 }),
-    ).toThrow();
-  });
-
-  // PUL-329 — the incident was a key the SQL function grew at the top level.
-  // A column added to the withdrawal row reproduces it one level down, where
-  // the top-level strictness test would not see it coming.
-  it('rejects an unknown key inside a withdrawal row', () => {
-    const withdrawal = {
-      transactionId: UUID,
-      budgetId: UUID,
-      name: 'Retrait Voyage',
-      transactionDate: now,
-      amount: 'ciphertext',
-    };
-    const impact = {
-      goalId: UUID,
-      templateLines: [],
-      budgets: [],
-      withdrawals: [withdrawal],
-      revision: { templateLines: [], budgetLines: [], transactions: [] },
-    };
-
-    expect(() =>
-      savingsGoalDeletionImpactRpcSchema.parse(impact),
-    ).not.toThrow();
-    expect(() =>
-      savingsGoalDeletionImpactRpcSchema.parse({
-        ...impact,
-        withdrawals: [{ ...withdrawal, budgetLineId: UUID }],
-      }),
-    ).toThrow();
-  });
-
-  it('validates touched budget rows', () => {
-    expect(
-      savingsGoalDeletionResultRpcSchema.parse([{ budget_id: UUID }]),
-    ).toEqual([{ budget_id: UUID }]);
   });
 });

@@ -5,6 +5,7 @@ import { Test } from '@nestjs/testing';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
 import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
+import { savingsGoalLedger } from '@/test/fixtures/savings-goal-ledger.fixture';
 import { UpdateSavingsGoalUseCase } from './update-savings-goal.use-case';
 
 const user: AuthenticatedUser = {
@@ -14,28 +15,25 @@ const user: AuthenticatedUser = {
   clientKey: Buffer.from('key'),
 };
 
-const goal = {
-  id: 'goal-1',
-  userId: user.id,
-  name: 'Maison',
-  startDate: null,
-  targetAmount: 100_000,
-  targetDate: '2030-05-15',
-  status: 'ACTIVE' as const,
-  initialAmount: null,
-  createdAt: '2026-07-16T08:00:00Z',
-  updatedAt: '2026-07-16T08:00:00Z',
-  originalTargetAmount: null,
-  originalCurrency: null,
-  targetCurrency: null,
-  exchangeRate: null,
+const { goal } = savingsGoalLedger({
+  goal: { targetAmount: 100_000, targetDate: '2030-05-15' },
+});
+
+/** An unchecked prévision after the deadline the tests move to. */
+const eligibleLine = {
+  id: '11111111-2222-4333-8444-555555555555',
+  amount: 500,
+  kind: 'saving' as const,
+  checkedAt: null,
+  isManuallyAdjusted: false,
+  month: 4,
+  year: 2030,
 };
 
 describe('UpdateSavingsGoalUseCase', () => {
   let useCase: UpdateSavingsGoalUseCase;
   let repo: {
-    findById: ReturnType<typeof jest.fn>;
-    findLinkedSavingLines: ReturnType<typeof jest.fn>;
+    findLedger: ReturnType<typeof jest.fn>;
     update: ReturnType<typeof jest.fn>;
     reconcileTargetDate: ReturnType<typeof jest.fn>;
   };
@@ -43,12 +41,10 @@ describe('UpdateSavingsGoalUseCase', () => {
 
   beforeEach(async () => {
     repo = {
-      findById: jest.fn().mockResolvedValue(goal),
-      findLinkedSavingLines: jest.fn().mockResolvedValue([]),
+      findLedger: jest.fn().mockResolvedValue(savingsGoalLedger({ goal })),
       update: jest.fn().mockResolvedValue(goal),
       reconcileTargetDate: jest.fn().mockResolvedValue({
         goal,
-        affectedLineIds: [],
         touchedBudgetIds: [],
       }),
     };
@@ -85,7 +81,7 @@ describe('UpdateSavingsGoalUseCase', () => {
     const patch = repo.update.mock.calls[0][1];
     expect('initialAmount' in patch).toBe(false);
     expect(patch).toEqual({ status: 'PAUSED' });
-    expect(repo.findById).not.toHaveBeenCalled();
+    expect(repo.findLedger).not.toHaveBeenCalled();
   });
 
   it('should forward a positive initial amount', async () => {
@@ -109,11 +105,9 @@ describe('UpdateSavingsGoalUseCase', () => {
   });
 
   it('rejects a partial patch whose merged interval starts after its deadline', async () => {
-    repo.findById.mockResolvedValue({
-      ...goal,
-      startDate: '2030-01-01',
-      targetDate: '2030-05-15',
-    });
+    repo.findLedger.mockResolvedValue(
+      savingsGoalLedger({ goal: { ...goal, startDate: '2030-01-01' } }),
+    );
 
     await expect(
       useCase.execute('goal-1', { startDate: '2030-06-01' }, user),
@@ -122,17 +116,9 @@ describe('UpdateSavingsGoalUseCase', () => {
   });
 
   it('requires a decision before advancing a deadline with eligible lines', async () => {
-    repo.findLinkedSavingLines.mockResolvedValue([
-      {
-        id: '11111111-2222-4333-8444-555555555555',
-        amount: 500,
-        kind: 'saving',
-        checkedAt: null,
-        isManuallyAdjusted: false,
-        month: 4,
-        year: 2030,
-      },
-    ]);
+    repo.findLedger.mockResolvedValue(
+      savingsGoalLedger({ goal, lines: [eligibleLine] }),
+    );
 
     await expect(
       useCase.execute('goal-1', { targetDate: '2030-03-15' }, user),
@@ -144,21 +130,12 @@ describe('UpdateSavingsGoalUseCase', () => {
   });
 
   it('reconciles the exact preview decision and the whole patch atomically', async () => {
-    const lineId = '11111111-2222-4333-8444-555555555555';
-    repo.findLinkedSavingLines.mockResolvedValue([
-      {
-        id: lineId,
-        amount: 500,
-        kind: 'saving',
-        checkedAt: null,
-        isManuallyAdjusted: false,
-        month: 4,
-        year: 2030,
-      },
-    ]);
+    const lineId = eligibleLine.id;
+    repo.findLedger.mockResolvedValue(
+      savingsGoalLedger({ goal, lines: [eligibleLine] }),
+    );
     repo.reconcileTargetDate.mockResolvedValue({
       goal: { ...goal, name: 'Maison proche', targetDate: '2030-03-15' },
-      affectedLineIds: [lineId],
       touchedBudgetIds: ['budget-1'],
     });
 
@@ -198,28 +175,24 @@ describe('UpdateSavingsGoalUseCase', () => {
   ] as const)(
     'uses the ordinary PATCH when the target date is %s',
     async (_label, currentGoal, targetDate) => {
-      repo.findById.mockResolvedValue(currentGoal);
+      repo.findLedger.mockResolvedValue(
+        savingsGoalLedger({
+          goal: currentGoal,
+          lines: [{ ...eligibleLine, month: 12 }],
+        }),
+      );
 
       await useCase.execute('goal-1', { targetDate }, user);
 
       expect(repo.update).toHaveBeenCalledWith('goal-1', { targetDate });
-      expect(repo.findLinkedSavingLines).not.toHaveBeenCalled();
       expect(repo.reconcileTargetDate).not.toHaveBeenCalled();
     },
   );
 
   it('uses the ordinary PATCH when an earlier ISO date stays in the same payDay-aware period', async () => {
-    repo.findLinkedSavingLines.mockResolvedValue([
-      {
-        id: '11111111-2222-4333-8444-555555555555',
-        amount: 500,
-        kind: 'saving',
-        checkedAt: null,
-        isManuallyAdjusted: false,
-        month: 6,
-        year: 2030,
-      },
-    ]);
+    repo.findLedger.mockResolvedValue(
+      savingsGoalLedger({ goal, lines: [{ ...eligibleLine, month: 6 }] }),
+    );
 
     await useCase.execute(
       'goal-1',
@@ -230,13 +203,10 @@ describe('UpdateSavingsGoalUseCase', () => {
     expect(repo.update).toHaveBeenCalledWith('goal-1', {
       targetDate: '2030-04-26',
     });
-    expect(repo.findLinkedSavingLines).not.toHaveBeenCalled();
     expect(repo.reconcileTargetDate).not.toHaveBeenCalled();
   });
 
   it('reconciles an earlier deadline with an empty internal snapshot', async () => {
-    repo.findLinkedSavingLines.mockResolvedValue([]);
-
     await useCase.execute('goal-1', { targetDate: '2030-03-15' }, user);
 
     expect(repo.update).not.toHaveBeenCalled();
@@ -249,21 +219,12 @@ describe('UpdateSavingsGoalUseCase', () => {
   });
 
   it('reports recalculation failure as critical after the transaction committed', async () => {
-    const lineId = '11111111-2222-4333-8444-555555555555';
-    repo.findLinkedSavingLines.mockResolvedValue([
-      {
-        id: lineId,
-        amount: 500,
-        kind: 'saving',
-        checkedAt: null,
-        isManuallyAdjusted: false,
-        month: 4,
-        year: 2030,
-      },
-    ]);
+    const lineId = eligibleLine.id;
+    repo.findLedger.mockResolvedValue(
+      savingsGoalLedger({ goal, lines: [eligibleLine] }),
+    );
     repo.reconcileTargetDate.mockResolvedValue({
       goal: { ...goal, targetDate: '2030-03-15' },
-      affectedLineIds: [lineId],
       touchedBudgetIds: ['budget-1'],
     });
     recalculate.mockRejectedValue(new Error('down'));

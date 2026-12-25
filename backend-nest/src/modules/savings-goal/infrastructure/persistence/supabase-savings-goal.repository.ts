@@ -1,19 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Buffer } from 'node:buffer';
-import type { PostgrestError } from '@supabase/supabase-js';
+import type { PostgrestError, QueryData } from '@supabase/supabase-js';
 import { ZodError } from 'zod';
 import {
   savingsGoalDeletionImpactSchema,
   separatedAccountIds,
   type BudgetLine,
   type BudgetPeriod,
-  type LinkedSavingLine,
-  type LinkedPlannedWithdrawal,
-  type LinkedSavingWithdrawal,
   type SavingsGoalDeletionCommand,
   type SavingsGoalDeletionImpact,
   type SavingsGoalGenerationStop,
-  type SavingsGoalWithdrawal,
 } from 'pulpe-shared';
 import { BusinessException } from '@common/exceptions/business.exception';
 import {
@@ -26,7 +22,10 @@ import {
 } from '@common/constants/error-definitions';
 import { isRetryableTransactionConflict } from '@common/utils/postgres-conflict';
 import { parseRpcPayload } from '@common/utils/rpc-payload';
-import { fetchRowsByParentIds } from '@common/utils/postgrest-pagination';
+import {
+  fetchAllPages,
+  POSTGREST_PAGE_SIZE,
+} from '@common/utils/postgrest-pagination';
 import { fetchSideAccounts } from '@common/utils/side-accounts';
 import { isSavingsGoalLinkDenied } from '@common/utils/savings-goal-link';
 import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
@@ -43,17 +42,15 @@ import {
   toBudgetLineWithoutTags,
   toTransaction,
 } from '@common/utils/row-decoders';
-import type { Transaction } from '@modules/transaction/domain/transaction.entity';
-import type { Database, Tables } from '../../../../types/database.types';
+import type { Tables } from '../../../../types/database.types';
 import type {
   SavingsGoal,
-  SavingsGoalBalanceInputs,
   SavingsGoalContribution,
   SavingsGoalCreateInput,
   SavingsGoalDeletionResult,
   SavingsGoalGenerationStopResult,
   SavingsGoalInsert,
-  SavingsGoalLinkedContributions,
+  SavingsGoalLedger,
   SavingsGoalPlanApplyResult,
   SavingsGoalPlanMonthAdjustment,
   SavingsGoalPlanWithdrawalAdjustment,
@@ -61,19 +58,13 @@ import type {
   SavingsGoalTargetDateReconciliationCommand,
   SavingsGoalTargetDateReconciliationResult,
   SavingsGoalUpdatePatch,
-  SavingsGoalPlannedWithdrawalRecord,
 } from '../../domain/savings-goal.entity';
 import {
   applySavingsGoalPlanLineListSchema,
   applySavingsGoalPlanWithdrawalListSchema,
   reconcileSavingsGoalTargetDatePatchSchema,
-  reconcileSavingsGoalTargetDateResponseSchema,
-  savingsGoalDeletionImpactRpcSchema,
-  savingsGoalDeletionResultRpcSchema,
-  type SavingsGoalDeletionImpactRpc,
 } from './schemas/rpc-payload.schemas';
 
-type TransactionKindEnum = Database['public']['Enums']['transaction_kind'];
 type BudgetLineRow = Tables<'budget_line'>;
 
 interface RpcFailures {
@@ -134,76 +125,58 @@ const RPC_FAILURES = {
 const sumAmounts = (rows: readonly { amount: number }[]): number =>
   rows.reduce((total, row) => total + row.amount, 0);
 
-/** Regroupe des lignes par clé, en ignorant celles dont la clé est absente. */
-function groupBy<T>(
-  rows: readonly T[],
-  keyOf: (row: T) => string | null,
-): Map<string, T[]> {
-  const grouped = new Map<string, T[]>();
-  for (const row of rows) {
-    const key = keyOf(row);
-    if (key === null) continue;
-    const bucket = grouped.get(key);
-    if (bucket) bucket.push(row);
-    else grouped.set(key, [row]);
-  }
-  return grouped;
+/**
+ * Everything a goal's balance and plan are computed from, in one SQL statement:
+ * no write can land between two of these tables. `budget_line` points at
+ * `savings_goal` twice, so each embed names its foreign key. No `!inner` on the
+ * lines: a goal that has none must still come back.
+ */
+const LEDGER_COLUMNS = `*,
+  lines:budget_line!budget_line_savings_goal_id_fkey(
+    id, amount, kind, checked_at, is_manually_adjusted, monthly_budget!inner(month, year),
+    transactions:transaction!transaction_budget_line_id_fkey(amount, kind, checked_at)
+  ),
+  withdrawals:transaction!transaction_source_savings_goal_id_fkey(
+    id, budget_id, budget_line_id, name, amount, transaction_date, checked_at,
+    monthly_budget!inner(month, year)
+  ),
+  planned_withdrawals:budget_line!budget_line_source_savings_goal_id_fkey(
+    id, budget_id, name, amount, is_savings_goal_plan_adjustment,
+    monthly_budget!inner(month, year)
+  ),
+  plan_withdrawals:savings_goal_plan_withdrawal!savings_goal_plan_withdrawal_savings_goal_id_fkey(
+    id, amount, month, year
+  )`;
+
+const CONTRIBUTION_COLUMNS = `lines:budget_line!budget_line_savings_goal_id_fkey(
+    id, name, amount, checked_at, monthly_budget!inner(month, year),
+    transactions:transaction!transaction_budget_line_id_fkey(*, transaction_tag(tag_id))
+  )`;
+
+/**
+ * The part of the deletion preview the repository works on, amounts encrypted;
+ * `savingsGoalDeletionImpactSchema` checks the whole answer.
+ */
+interface DeletionImpactPayload {
+  templateLines: { amount: string | null }[];
+  budgets: {
+    lines: {
+      lineId: string;
+      amount: string | null;
+      transactions: {
+        amount: string | null;
+        originalAmount: string | null;
+        originalCurrency: string | null;
+        targetCurrency: string | null;
+      }[];
+    }[];
+  }[];
+  withdrawals: { amount: string | null }[];
 }
 
-interface LinkedLineRow {
-  id: string;
-  savings_goal_id: string | null;
-  amount: string | null;
-  kind: TransactionKindEnum;
-  checked_at: string | null;
-  is_manually_adjusted: boolean;
-  monthly_budget: { month: number; year: number };
-}
-
-interface WithdrawalRow {
-  id: string;
-  budget_id: string;
-  budget_line_id: string | null;
-  source_savings_goal_id: string | null;
-  name: string;
-  amount: string | null;
-  transaction_date: string;
-  checked_at: string | null;
-  monthly_budget: { month: number; year: number };
-}
-
-/** Prévision `income` annonçant une sortie future de l'objectif (PUL-329 v2). */
-interface PlannedWithdrawalRow {
-  id: string;
-  budget_id: string;
-  source_savings_goal_id: string | null;
-  name: string;
-  amount: string | null;
-  is_savings_goal_plan_adjustment: boolean;
-  monthly_budget: { month: number; year: number };
-}
-
-interface PlanWithdrawalRow {
-  id: string;
-  amount: string;
-  month: number;
-  year: number;
-}
-
-interface LinkedTransactionRow {
-  budget_line_id: string | null;
-  amount: string | null;
-  kind: TransactionKindEnum;
-  checked_at: string | null;
-}
-
-interface ContributionLineRow {
-  id: string;
-  name: string;
-  amount: string | null;
-  checked_at: string | null;
-  monthly_budget: { month: number; year: number };
-}
+type LedgerRow = QueryData<
+  ReturnType<SupabaseSavingsGoalRepository['selectLedgers']>
+>[number];
 
 @Injectable()
 export class SupabaseSavingsGoalRepository {
@@ -378,8 +351,12 @@ export class SupabaseSavingsGoalRepository {
     }
 
     try {
-      const raw = savingsGoalDeletionImpactRpcSchema.parse(data);
-      return await this.toDeletionImpact(raw);
+      const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
+      return this.toDeletionImpact(
+        data as unknown as DeletionImpactPayload,
+        await this.findSeparatedLineIds(goalId),
+        dek,
+      );
     } catch (error) {
       if (error instanceof BusinessException) throw error;
       throw queryFailed(
@@ -396,35 +373,27 @@ export class SupabaseSavingsGoalRepository {
     }
   }
 
-  /** Those of `lineIds` whose account is separated from the budget (PUL-388). */
-  async findSeparatedLineIds(lineIds: string[]): Promise<Set<string>> {
-    if (lineIds.length === 0) return new Set();
+  /** The linked lines whose account is separated from the budget (PUL-388). */
+  private async findSeparatedLineIds(goalId: string): Promise<Set<string>> {
     const supabase = this.supabaseProvider.client;
-    try {
-      const [accounts, lines] = await Promise.all([
-        fetchSideAccounts(supabase, this.supabaseProvider.user.id),
-        fetchRowsByParentIds(lineIds, (ids, from, to) =>
-          supabase
-            .from('budget_line')
-            .select('id, account_id')
-            .in('id', ids)
-            .order('id', { ascending: true })
-            .range(from, to),
-        ),
-      ]);
-      const separatedIds = separatedAccountIds(accounts);
-      return new Set(
-        lines
-          .filter(
-            (line) => line.account_id && separatedIds.has(line.account_id),
-          )
-          .map((line) => line.id),
-      );
-    } catch (cause) {
-      throw queryFailed(ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED, cause, {
-        operation: 'findSeparatedLineIds',
-      });
-    }
+    const [accounts, lines] = await Promise.all([
+      fetchSideAccounts(supabase, this.supabaseProvider.user.id),
+      fetchAllPages((from, to) =>
+        supabase
+          .from('budget_line')
+          .select('id, account_id')
+          .eq('savings_goal_id', goalId)
+          .not('account_id', 'is', null)
+          .order('id', { ascending: true })
+          .range(from, to),
+      ),
+    ]);
+    const separatedIds = separatedAccountIds(accounts);
+    return new Set(
+      lines
+        .filter((line) => line.account_id && separatedIds.has(line.account_id))
+        .map((line) => line.id),
+    );
   }
 
   async applyDeletion(
@@ -440,272 +409,172 @@ export class SupabaseSavingsGoalRepository {
       },
     );
 
-    if (error || !data) {
+    if (error || !Array.isArray(data)) {
       throw this.rpcFailure('applySavingsGoalDeletion', error, goalId);
     }
 
-    const rows = parseRpcPayload(
-      savingsGoalDeletionResultRpcSchema,
-      data,
-      ERROR_DEFINITIONS.SAVINGS_GOAL_DELETE_FAILED,
-      { operation: 'applySavingsGoalDeletion', entityId: goalId },
-      { id: goalId },
-    );
     return {
-      touchedBudgetIds: [...new Set(rows.map((row) => row.budget_id))],
+      touchedBudgetIds: [...new Set(data.map((row) => row.budget_id))],
+    };
+  }
+
+  /** Throws SAVINGS_GOAL_NOT_FOUND for a missing or foreign goal. */
+  async findLedger(id: string): Promise<SavingsGoalLedger> {
+    const { data, error } = await this.selectLedgers().eq('id', id).single();
+
+    if (error || !data) {
+      throw this.savingsGoalReadError(error, id, {
+        operation: 'getSavingsGoalLedger',
+        entityId: id,
+      });
+    }
+
+    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
+    return this.toLedger(data, dek);
+  }
+
+  /** The ledger of every goal of the user, newest goal first. */
+  async findLedgers(): Promise<SavingsGoalLedger[]> {
+    const { data, error } = await this.selectLedgers().order('created_at', {
+      ascending: false,
+    });
+
+    if (error) {
+      throw queryFailed(ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED, error, {
+        operation: 'listSavingsGoalLedgers',
+      });
+    }
+
+    if (!data.length) return [];
+    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
+    return data.map((row) => this.toLedger(row, dek));
+  }
+
+  private selectLedgers() {
+    return this.supabaseProvider.client
+      .from('savings_goal')
+      .select(LEDGER_COLUMNS)
+      .eq('user_id', this.supabaseProvider.user.id)
+      .eq('lines.kind', 'saving')
+      .eq('planned_withdrawals.kind', 'income');
+  }
+
+  private toLedger(row: LedgerRow, dek: Buffer): SavingsGoalLedger {
+    // PostgREST cuts each embedded table at its page size without a word, and a
+    // balance computed on part of the rows would be wrong.
+    const isCut = [
+      row.lines,
+      ...row.lines.map((line) => line.transactions),
+      row.withdrawals,
+      row.planned_withdrawals,
+      row.plan_withdrawals,
+    ].some((rows) => rows.length >= POSTGREST_PAGE_SIZE);
+    if (isCut) {
+      throw new BusinessException(
+        ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
+        undefined,
+        {
+          operation: 'getSavingsGoalLedger',
+          entityId: row.id,
+          reason: 'more rows than one answer carries',
+        },
+      );
+    }
+
+    const decrypt = (amount: string | null) =>
+      this.encryption.tryDecryptAmount(amount, dek, 0);
+    return {
+      goal: this.toEntity(row, dek),
+      balanceRevision: row.balance_revision,
+      lines: row.lines.map((line) => ({
+        id: line.id,
+        amount: decrypt(line.amount),
+        kind: line.kind,
+        checkedAt: line.checked_at,
+        isManuallyAdjusted: line.is_manually_adjusted,
+        ...line.monthly_budget,
+      })),
+      transactions: row.lines.flatMap((line) =>
+        line.transactions.map((transaction) => ({
+          budgetLineId: line.id,
+          amount: decrypt(transaction.amount),
+          kind: transaction.kind,
+          checkedAt: transaction.checked_at,
+        })),
+      ),
+      withdrawals: row.withdrawals.map((withdrawal) => ({
+        transactionId: withdrawal.id,
+        budgetId: withdrawal.budget_id,
+        budgetLineId: withdrawal.budget_line_id,
+        name: withdrawal.name,
+        transactionDate: withdrawal.transaction_date,
+        amount: decrypt(withdrawal.amount),
+        checkedAt: withdrawal.checked_at,
+        ...withdrawal.monthly_budget,
+      })),
+      plannedWithdrawals: row.planned_withdrawals.map((line) => ({
+        id: line.id,
+        budgetId: line.budget_id,
+        name: line.name,
+        amount: decrypt(line.amount),
+        ...line.monthly_budget,
+        origin: line.is_savings_goal_plan_adjustment
+          ? 'plan_linked'
+          : undefined,
+      })),
+      planWithdrawals: row.plan_withdrawals.map((withdrawal) => ({
+        id: withdrawal.id,
+        amount: decrypt(withdrawal.amount),
+        month: withdrawal.month,
+        year: withdrawal.year,
+        origin: 'plan',
+      })),
     };
   }
 
   /**
-   * Prévisions Épargne liées au goal (kind=saving, RLS-scoped, décryptées)
-   * avec leur période budgétaire + les transactions qui leur sont allouées
-   * (PUL-8 — progression).
-   */
-  async findLinkedContributions(
-    goalId: string,
-  ): Promise<SavingsGoalLinkedContributions> {
-    const lines = await this.findLinkedSavingLines(goalId);
-    if (!lines.length) return { lines: [], transactions: [] };
-
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    const transactions = await this.findTransactionsForLines(
-      lines.map((line) => line.id),
-      dek,
-    );
-    return { lines, transactions };
-  }
-
-  /**
-   * Prévisions Épargne liées au goal, déchiffrées, sans leurs transactions.
-   * La qualification temporelle des lignes reste à la charge du use-case.
-   */
-  async findLinkedSavingLines(goalId: string): Promise<LinkedSavingLine[]> {
-    const rows = await this.fetchLinkedLineRows([goalId]);
-    if (!rows.length) return [];
-
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return rows.map((row) => this.toLinkedLine(row, dek));
-  }
-
-  /**
-   * Contributions à un objectif (PUL-12) : une par prévision Épargne liée
-   * (kind=saving, RLS-scopée), avec la période de son budget parent et les
-   * transactions qui lui sont allouées (déchiffrées, triées transaction_date
-   * décroissant). Les lignes sont triées chronologiquement croissant.
+   * One contribution per linked prévision Épargne (PUL-12), oldest month first,
+   * with its movements, newest first. Throws SAVINGS_GOAL_NOT_FOUND for a missing
+   * or foreign goal.
    */
   async findContributions(goalId: string): Promise<SavingsGoalContribution[]> {
-    const lineRows = await this.findSavingLines(goalId);
-    if (!lineRows.length) return [];
-
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    const transactionsByLineId = await this.findTransactionsByLine(
-      lineRows.map((row) => row.id),
-      dek,
-    );
-
-    return lineRows
-      .map((row) => ({
-        lineId: row.id,
-        name: row.name,
-        amount: this.encryption.tryDecryptAmount(row.amount, dek, 0),
-        checkedAt: row.checked_at,
-        budgetMonth: row.monthly_budget.month,
-        budgetYear: row.monthly_budget.year,
-        transactions: transactionsByLineId.get(row.id) ?? [],
-      }))
-      .sort(
-        (a, b) => a.budgetYear - b.budgetYear || a.budgetMonth - b.budgetMonth,
-      );
-  }
-
-  /**
-   * Retraits liés à un objectif (PUL-329), déchiffrés, situés sur la PÉRIODE de
-   * leur budget porteur — pas sur leur date de saisie. C'est cette période qui
-   * place la sortie dans la chronologie du plan, comme pour les contributions.
-   */
-  async findLinkedWithdrawals(
-    goalId: string,
-  ): Promise<LinkedSavingWithdrawal[]> {
-    const rows = await this.fetchWithdrawalRows([goalId]);
-    if (!rows.length) return [];
-
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return rows.map((row) => this.toLinkedWithdrawal(row, dek));
-  }
-
-  /**
-   * Retraits ANNONCÉS : les prévisions `income` qui disent « ce montant sortira
-   * de cet objectif ». Séparé de `findLinkedWithdrawals` parce que la nature
-   * l'est : celles-ci n'ont pas encore touché le stock et ne le toucheront
-   * peut-être jamais. Elles n'abaissent que la projection.
-   */
-  async findPlannedWithdrawals(
-    goalId: string,
-  ): Promise<LinkedPlannedWithdrawal[]> {
-    const rows = await this.fetchPlannedWithdrawalRows([goalId]);
-    if (!rows.length) return [];
-
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return rows.map((row) => this.toPlannedWithdrawal(row, dek));
-  }
-
-  /** Retraits directs du plan, sans Prévision Revenu ni budget. */
-  async findPlanWithdrawals(
-    goalId: string,
-  ): Promise<LinkedPlannedWithdrawal[]> {
-    const { data, error } = await this.supabaseProvider.client
-      .from('savings_goal_plan_withdrawal')
-      .select('id, amount, month, year')
-      .eq('savings_goal_id', goalId)
-      .eq('user_id', this.supabaseProvider.user.id);
-
-    if (error) {
-      throw queryFailed(ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED, error, {
-        operation: 'findSavingsGoalPlanWithdrawals',
-      });
-    }
-    if (!data?.length) return [];
-
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return (data as PlanWithdrawalRow[]).map((row) => ({
-      id: row.id,
-      amount: this.encryption.tryDecryptAmount(row.amount, dek, 0),
-      month: row.month,
-      year: row.year,
-      origin: 'plan',
-    }));
-  }
-
-  /**
-   * Historique présentable d'un objectif, trié du plus récent au plus ancien.
-   * Sépare de `findLinkedWithdrawals` : la chronologie du plan a besoin de la
-   * période budgétaire, la liste affichée a besoin du libellé et de la date.
-   */
-  async findWithdrawals(goalId: string): Promise<SavingsGoalWithdrawal[]> {
-    const rows = await this.fetchWithdrawalRows([goalId]);
-    if (!rows.length) return [];
-
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return rows
-      .map((row) => ({
-        transactionId: row.id,
-        budgetId: row.budget_id,
-        budgetLineId: row.budget_line_id,
-        name: row.name,
-        transactionDate: row.transaction_date,
-        amount: this.encryption.tryDecryptAmount(row.amount, dek, 0),
-        checkedAt: row.checked_at,
-      }))
-      .sort((a, b) => b.transactionDate.localeCompare(a.transactionDate));
-  }
-
-  /** Prévisions Revenu présentables, avant agrégation avec leurs Réels. */
-  async findPlannedWithdrawalRecords(
-    goalId: string,
-  ): Promise<SavingsGoalPlannedWithdrawalRecord[]> {
-    const rows = await this.fetchPlannedWithdrawalRows([goalId]);
-    if (!rows.length) return [];
-
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    return rows.map((row) => ({
-      budgetLineId: row.id,
-      budgetId: row.budget_id,
-      name: row.name,
-      amount: this.encryption.tryDecryptAmount(row.amount, dek, 0),
-      month: row.monthly_budget.month,
-      year: row.monthly_budget.year,
-      origin: row.is_savings_goal_plan_adjustment ? 'plan_linked' : undefined,
-    }));
-  }
-
-  /**
-   * Révision de solde d'UN objectif. `null` = objectif inexistant ou étranger :
-   * l'appelant décide s'il refuse en 404 ou en 422, le repository ne présume
-   * pas du parcours.
-   *
-   * À lire AVANT les lignes, transactions et retraits dont elle certifie la
-   * fraîcheur, jamais en parallèle : toute écriture concurrente incrémente la
-   * révision, donc une révision lue en premier ne peut que devenir périmée —
-   * la RPC refuse alors l'écriture. Lue en dernier, elle pourrait au contraire
-   * certifier un solde déjà dépassé, et l'écriture passerait.
-   */
-  async findBalanceRevision(goalId: string): Promise<number | null> {
     const { data, error } = await this.supabaseProvider.client
       .from('savings_goal')
-      .select('balance_revision')
+      .select(CONTRIBUTION_COLUMNS)
       .eq('id', goalId)
       .eq('user_id', this.supabaseProvider.user.id)
-      .maybeSingle();
+      .eq('lines.kind', 'saving')
+      .order('transaction_date', {
+        ascending: false,
+        referencedTable: 'lines.transactions',
+      })
+      .single();
 
-    if (error) {
-      throw queryFailed(ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED, error, {
-        operation: 'findSavingsGoalBalanceRevision',
+    if (error || !data) {
+      throw this.savingsGoalReadError(error, goalId, {
+        operation: 'findSavingsGoalContributions',
         entityId: goalId,
       });
     }
 
-    return data?.balance_revision ?? null;
-  }
-
-  /**
-   * De quoi calculer le solde de TOUS les objectifs de l'utilisateur en une
-   * lecture groupée : le sélecteur d'origine ouvre la liste entière d'un coup.
-   * L'appelant applique `computeSavingsGoalProgress` : un solde n'est pas une
-   * donnée stockée mais le résultat d'une formule, et il n'en existe qu'une.
-   *
-   * Quatre requêtes, quel que soit le nombre d'objectifs : les objectifs, leurs
-   * prévisions Épargne, les transactions allouées à ces prévisions, et les
-   * retraits. Le regroupement se fait en mémoire.
-   */
-  async findAllBalanceInputs(): Promise<SavingsGoalBalanceInputs[]> {
-    const goals = await this.findAll();
-    if (!goals.length) return [];
-
-    const goalIds = goals.map((goal) => goal.id);
-    const [lineRows, withdrawalRows] = await Promise.all([
-      this.fetchLinkedLineRows(goalIds),
-      this.fetchWithdrawalRows(goalIds),
-    ]);
-    const transactionRows = await this.fetchTransactionRowsForLines(
-      lineRows.map((row) => row.id),
-    );
-
     const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    const linesByGoal = groupBy(lineRows, (row) => row.savings_goal_id);
-    const withdrawalsByGoal = groupBy(
-      withdrawalRows,
-      (row) => row.source_savings_goal_id,
-    );
-    const lineIdsByGoal = new Map(
-      goals.map((goal) => [
-        goal.id,
-        new Set((linesByGoal.get(goal.id) ?? []).map((row) => row.id)),
-      ]),
-    );
-
-    return goals.map((goal) => {
-      const ownLineIds = lineIdsByGoal.get(goal.id) ?? new Set<string>();
-      return {
-        goal,
-        lines: (linesByGoal.get(goal.id) ?? []).map((row) =>
-          this.toLinkedLine(row, dek),
+    return data.lines
+      .map((line) => ({
+        lineId: line.id,
+        name: line.name,
+        amount: this.encryption.tryDecryptAmount(line.amount, dek, 0),
+        checkedAt: line.checked_at,
+        budgetMonth: line.monthly_budget.month,
+        budgetYear: line.monthly_budget.year,
+        transactions: line.transactions.map((transaction) =>
+          toTransaction(
+            this.encryption.decryptRowAmountFields(transaction, dek),
+          ),
         ),
-        transactions: transactionRows
-          .filter(
-            (row) =>
-              row.budget_line_id !== null && ownLineIds.has(row.budget_line_id),
-          )
-          .map((row) => ({
-            budgetLineId: row.budget_line_id,
-            amount: this.encryption.tryDecryptAmount(row.amount, dek, 0),
-            kind: row.kind,
-            checkedAt: row.checked_at,
-          })),
-        withdrawals: (withdrawalsByGoal.get(goal.id) ?? []).map((row) =>
-          this.toLinkedWithdrawal(row, dek),
-        ),
-      };
-    });
+      }))
+      .sort(
+        (a, b) => a.budgetYear - b.budgetYear || a.budgetMonth - b.budgetMonth,
+      );
   }
 
   /** Périodes possédant déjà un budget pour l'utilisateur authentifié. */
@@ -868,21 +737,17 @@ export class SupabaseSavingsGoalRepository {
         p_patch: patchPayload,
       },
     );
-    if (error || !data) {
+    const reply = data as unknown as {
+      goal: SavingsGoalRow;
+      touched_budget_ids: string[];
+    } | null;
+    if (error || !reply?.goal || !Array.isArray(reply.touched_budget_ids)) {
       throw this.rpcFailure('reconcileSavingsGoalTargetDate', error, goalId);
     }
-
-    const parsed = parseRpcPayload(
-      reconcileSavingsGoalTargetDateResponseSchema,
-      data,
-      ERROR_DEFINITIONS.SAVINGS_GOAL_RECONCILIATION_FAILED,
-      { operation: 'reconcileSavingsGoalTargetDate.response' },
-    );
     const dek = await this.encryption.getDekFor(user);
     return {
-      goal: this.toEntity(parsed.goal as unknown as SavingsGoalRow, dek),
-      affectedLineIds: parsed.affected_line_ids,
-      touchedBudgetIds: parsed.touched_budget_ids,
+      goal: this.toEntity(reply.goal, dek),
+      touchedBudgetIds: reply.touched_budget_ids,
     };
   }
 
@@ -934,249 +799,48 @@ export class SupabaseSavingsGoalRepository {
     return { ...line, ...fxOrNull(line) };
   }
 
-  /**
-   * Transactions allouées aux prévisions liées. Montants chiffrés → décryptage
-   * applicatif (pas de SUM SQL possible). Les transactions libres n'entrent
-   * jamais ici (jointure par budget_line_id).
-   */
-  private async findTransactionsForLines(
-    lineIds: string[],
+  private toDeletionImpact(
+    raw: DeletionImpactPayload,
+    separatedLineIds: ReadonlySet<string>,
     dek: Buffer,
-  ): Promise<SavingsGoalLinkedContributions['transactions']> {
-    const rows = await this.fetchTransactionRowsForLines(lineIds);
-    return rows.map((row) => ({
-      budgetLineId: row.budget_line_id,
+  ): SavingsGoalDeletionImpact {
+    const decrypt = <T extends { amount: string | null }>(row: T) => ({
+      ...row,
       amount: this.encryption.tryDecryptAmount(row.amount, dek, 0),
-      kind: row.kind,
-      checkedAt: row.checked_at,
-    }));
-  }
-
-  private async fetchTransactionRowsForLines(
-    lineIds: string[],
-  ): Promise<LinkedTransactionRow[]> {
-    if (!lineIds.length) return [];
-
-    const { data, error } = await this.supabaseProvider.client
-      .from('transaction')
-      .select('budget_line_id, amount, kind, checked_at')
-      .in('budget_line_id', lineIds);
-
-    if (error) {
-      throw queryFailed(ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED, error, {
-        operation: 'findSavingsGoalLinkedTransactions',
-      });
-    }
-
-    return (data ?? []) as LinkedTransactionRow[];
-  }
-
-  /**
-   * Prévisions Épargne liées, pour un objectif ou pour toute une liste. Le
-   * `savings_goal_id` reste sélectionné pour que l'appelant groupé puisse
-   * rattacher chaque ligne sans requête supplémentaire.
-   */
-  private async fetchLinkedLineRows(
-    goalIds: string[],
-  ): Promise<LinkedLineRow[]> {
-    if (!goalIds.length) return [];
-
-    // Double garde kind=saving (le lien est déjà kind-guardé à l'écriture par
-    // trigger + use-cases). RLS scope les lignes au user courant.
-    const { data, error } = await this.supabaseProvider.client
-      .from('budget_line')
-      .select(
-        'id, savings_goal_id, amount, kind, checked_at, is_manually_adjusted, monthly_budget!inner(month, year)',
-      )
-      .in('savings_goal_id', goalIds)
-      .eq('kind', 'saving');
-
-    if (error) {
-      throw queryFailed(ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED, error, {
-        operation: 'findSavingsGoalLinkedLines',
-      });
-    }
-
-    return (data ?? []) as unknown as LinkedLineRow[];
-  }
-
-  /**
-   * Retraits d'un ou plusieurs objectifs. La jointure sur `monthly_budget` est
-   * `!inner` : un retrait sans budget porteur n'existe pas, et la période qu'il
-   * en tire est ce qui le situe dans la chronologie du plan.
-   */
-  private async fetchWithdrawalRows(
-    goalIds: string[],
-  ): Promise<WithdrawalRow[]> {
-    if (!goalIds.length) return [];
-
-    const { data, error } = await this.supabaseProvider.client
-      .from('transaction')
-      .select(
-        'id, budget_id, budget_line_id, source_savings_goal_id, name, amount, transaction_date, checked_at, monthly_budget!inner(month, year)',
-      )
-      .in('source_savings_goal_id', goalIds);
-
-    if (error) {
-      throw queryFailed(ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED, error, {
-        operation: 'findSavingsGoalWithdrawals',
-      });
-    }
-
-    return (data ?? []) as unknown as WithdrawalRow[];
-  }
-
-  private toLinkedLine(row: LinkedLineRow, dek: Buffer): LinkedSavingLine {
-    return {
-      id: row.id,
-      amount: this.encryption.tryDecryptAmount(row.amount, dek, 0),
-      kind: row.kind,
-      checkedAt: row.checked_at,
-      isManuallyAdjusted: row.is_manually_adjusted,
-      month: row.monthly_budget.month,
-      year: row.monthly_budget.year,
-    };
-  }
-
-  private toLinkedWithdrawal(
-    row: WithdrawalRow,
-    dek: Buffer,
-  ): LinkedSavingWithdrawal {
-    return {
-      amount: this.encryption.tryDecryptAmount(row.amount, dek, 0),
-      month: row.monthly_budget.month,
-      year: row.monthly_budget.year,
-      budgetLineId: row.budget_line_id,
-    };
-  }
-
-  /**
-   * Prévisions annonçant une sortie. Le miroir exact de `fetchLinkedLineRows`,
-   * de l'autre côté du pot : là `savings_goal_id` + `kind=saving` (ce qui le
-   * remplit), ici `source_savings_goal_id` + `kind=income` (ce qui le vide).
-   * La garde de kind est une double sécurité — CHECK et trigger la tiennent
-   * déjà à l'écriture.
-   */
-  private async fetchPlannedWithdrawalRows(
-    goalIds: string[],
-  ): Promise<PlannedWithdrawalRow[]> {
-    if (!goalIds.length) return [];
-
-    const { data, error } = await this.supabaseProvider.client
-      .from('budget_line')
-      .select(
-        'id, budget_id, source_savings_goal_id, name, amount, is_savings_goal_plan_adjustment, monthly_budget!inner(month, year)',
-      )
-      .in('source_savings_goal_id', goalIds)
-      .eq('kind', 'income');
-
-    if (error) {
-      throw queryFailed(ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED, error, {
-        operation: 'findSavingsGoalPlannedWithdrawals',
-      });
-    }
-
-    return (data ?? []) as unknown as PlannedWithdrawalRow[];
-  }
-
-  private toPlannedWithdrawal(
-    row: PlannedWithdrawalRow,
-    dek: Buffer,
-  ): LinkedPlannedWithdrawal {
-    return {
-      id: row.id,
-      amount: this.encryption.tryDecryptAmount(row.amount, dek, 0),
-      month: row.monthly_budget.month,
-      year: row.monthly_budget.year,
-      origin: row.is_savings_goal_plan_adjustment ? 'plan_linked' : undefined,
-    };
-  }
-
-  /**
-   * Prévisions Épargne liées au goal (kind=saving, RLS-scopé) avec leur nom,
-   * montant chiffré, statut de pointage et la période de leur budget parent.
-   * Base de chaque contribution (PUL-12).
-   */
-  private async findSavingLines(
-    goalId: string,
-  ): Promise<ContributionLineRow[]> {
-    const { data, error } = await this.supabaseProvider.client
-      .from('budget_line')
-      .select('id, name, amount, checked_at, monthly_budget!inner(month, year)')
-      .eq('savings_goal_id', goalId)
-      .eq('kind', 'saving');
-
-    if (error) {
-      throw queryFailed(ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED, error, {
-        operation: 'findSavingsGoalContributions',
-        entityId: goalId,
-      });
-    }
-
-    return (data ?? []) as unknown as ContributionLineRow[];
-  }
-
-  /**
-   * Transactions allouées aux lignes fournies, déchiffrées, triées par date
-   * décroissante et regroupées par id de ligne parente (PUL-12).
-   */
-  private async findTransactionsByLine(
-    lineIds: string[],
-    dek: Buffer,
-  ): Promise<Map<string, Transaction[]>> {
-    const { data, error } = await this.supabaseProvider.client
-      .from('transaction')
-      .select('*, transaction_tag(tag_id)')
-      .in('budget_line_id', lineIds)
-      .order('transaction_date', { ascending: false });
-
-    if (error) {
-      throw queryFailed(ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED, error, {
-        operation: 'findSavingsGoalContributions',
-      });
-    }
-
-    const byLineId = new Map<string, Transaction[]>();
-    for (const row of data ?? []) {
-      const transaction = toTransaction(
-        this.encryption.decryptRowAmountFields(row, dek),
-      );
-      const lineId = transaction.budgetLineId;
-      if (!lineId) continue;
-      const group = byLineId.get(lineId);
-      if (group) group.push(transaction);
-      else byLineId.set(lineId, [transaction]);
-    }
-    return byLineId;
-  }
-
-  private async toDeletionImpact(
-    raw: SavingsGoalDeletionImpactRpc,
-  ): Promise<SavingsGoalDeletionImpact> {
-    const dek = await this.encryption.getDekFor(this.supabaseProvider.user);
-    const templateLines = raw.templateLines.map((line) => ({
-      ...line,
-      amount: this.encryption.tryDecryptAmount(line.amount, dek, 0),
-    }));
+    });
+    const templateLines = raw.templateLines.map(decrypt);
     const budgets = raw.budgets.map((budget) => ({
       ...budget,
       lines: budget.lines.map((line) => ({
-        ...line,
-        amount: this.encryption.tryDecryptAmount(line.amount, dek, 0),
-        transactions: line.transactions.map((transaction) =>
-          this.toDeletionTransaction(transaction, dek),
-        ),
+        ...decrypt(line),
+        // A separated line frees no disponible when it is deleted.
+        separated: separatedLineIds.has(line.lineId),
+        transactions: line.transactions.map((transaction) => ({
+          ...decrypt(transaction),
+          originalAmount: transaction.originalAmount
+            ? this.encryption.tryDecryptAmount(
+                transaction.originalAmount,
+                dek,
+                null,
+              )
+            : null,
+          originalCurrency: parseCurrency(transaction.originalCurrency) ?? null,
+          targetCurrency: parseCurrency(transaction.targetCurrency) ?? null,
+          // L'aperçu de suppression ne projette que les transactions ALLOUÉES aux
+          // prévisions liées ; les retraits voyagent dans leur propre tableau, avec
+          // leur propre forme. Aucune de ces lignes ne porte donc d'origine.
+          sourceSavingsGoalId: null,
+          sourceSavingsGoalName: null,
+          tagIds: [],
+        })),
       })),
     }));
-    const withdrawals = raw.withdrawals.map((withdrawal) => ({
-      ...withdrawal,
-      amount: this.encryption.tryDecryptAmount(withdrawal.amount, dek, 0),
-    }));
+    const withdrawals = raw.withdrawals.map(decrypt);
     const budgetLines = budgets.flatMap((budget) => budget.lines);
     const transactions = budgetLines.flatMap((line) => line.transactions);
 
     return savingsGoalDeletionImpactSchema.parse({
-      goalId: raw.goalId,
+      ...raw,
       summary: {
         templateLineCount: templateLines.length,
         templateLineTotal: sumAmounts(templateLines),
@@ -1191,34 +855,7 @@ export class SupabaseSavingsGoalRepository {
       templateLines,
       budgets,
       withdrawals,
-      revision: raw.revision,
     });
-  }
-
-  private toDeletionTransaction(
-    transaction: SavingsGoalDeletionImpactRpc['budgets'][number]['lines'][number]['transactions'][number],
-    dek: Buffer,
-    // The deletion-impact RPC does not project accountId/assetId (allocated rows carry neither).
-  ): Omit<Transaction, 'accountId' | 'assetId'> {
-    return {
-      ...transaction,
-      amount: this.encryption.tryDecryptAmount(transaction.amount, dek, 0),
-      originalAmount: transaction.originalAmount
-        ? this.encryption.tryDecryptAmount(
-            transaction.originalAmount,
-            dek,
-            null,
-          )
-        : null,
-      originalCurrency: parseCurrency(transaction.originalCurrency) ?? null,
-      targetCurrency: parseCurrency(transaction.targetCurrency) ?? null,
-      // L'aperçu de suppression ne projette que les transactions ALLOUÉES aux
-      // prévisions liées ; les retraits voyagent dans leur propre tableau, avec
-      // leur propre forme. Aucune de ces lignes ne porte donc d'origine.
-      sourceSavingsGoalId: null,
-      sourceSavingsGoalName: null,
-      tagIds: [],
-    };
   }
 
   private toEntity(row: SavingsGoalRow, dek: Buffer): SavingsGoal {

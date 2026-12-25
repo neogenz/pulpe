@@ -8,6 +8,7 @@ import {
   periodIndex,
 } from 'pulpe-shared';
 import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
+import { savingsGoalLedger } from '@/test/fixtures/savings-goal-ledger.fixture';
 import { GetSavingsGoalFutureLinesUseCase } from './get-savings-goal-future-lines.use-case';
 
 const user: AuthenticatedUser = {
@@ -24,7 +25,7 @@ function periodFromIndex(index: number): { month: number; year: number } {
 
 describe('GetSavingsGoalFutureLinesUseCase (PUL-285 CA5/CA9)', () => {
   let useCase: GetSavingsGoalFutureLinesUseCase;
-  let repo: Record<string, ReturnType<typeof jest.fn>>;
+  let repo: { findLedger: ReturnType<typeof jest.fn> };
   let currentIndex: number;
 
   const line = (
@@ -43,13 +44,7 @@ describe('GetSavingsGoalFutureLinesUseCase (PUL-285 CA5/CA9)', () => {
   beforeEach(async () => {
     const now = new Date();
     currentIndex = now.getFullYear() * 12 + now.getMonth() + 1;
-    repo = {
-      findById: jest.fn().mockResolvedValue({ id: 'goal-1' }),
-      findLinkedSavingLines: jest.fn().mockResolvedValue([]),
-      findLinkedContributions: jest
-        .fn()
-        .mockResolvedValue({ lines: [], transactions: [] }),
-    };
+    repo = { findLedger: jest.fn() };
 
     const module = await Test.createTestingModule({
       providers: [
@@ -66,24 +61,21 @@ describe('GetSavingsGoalFutureLinesUseCase (PUL-285 CA5/CA9)', () => {
     const adjusted = line(2, { isManuallyAdjusted: true });
     const current = line(0);
     const future = line(3);
-    repo.findLinkedSavingLines.mockResolvedValue([
-      future,
-      past,
-      checked,
-      adjusted,
-      current,
-    ]);
+    repo.findLedger.mockResolvedValue(
+      savingsGoalLedger({ lines: [future, past, checked, adjusted, current] }),
+    );
 
     const result = await useCase.execute('goal-1', user);
 
     expect(result.map((item) => item.id)).toEqual([current.id, future.id]);
-    expect(repo.findLinkedSavingLines).toHaveBeenCalledWith('goal-1');
-    expect(repo.findLinkedContributions).not.toHaveBeenCalled();
+    expect(repo.findLedger).toHaveBeenCalledWith('goal-1');
   });
 
   it('should include lines generated beyond the goal target date (no deadline bound)', async () => {
     const farFuture = line(60);
-    repo.findLinkedSavingLines.mockResolvedValue([farFuture]);
+    repo.findLedger.mockResolvedValue(
+      savingsGoalLedger({ lines: [farFuture] }),
+    );
 
     const result = await useCase.execute('goal-1', user);
 
@@ -108,11 +100,12 @@ describe('GetSavingsGoalFutureLinesUseCase (PUL-285 CA5/CA9)', () => {
       id: 'after-target',
       ...periodFromIndex(targetIndex + 1),
     };
-    repo.findLinkedSavingLines.mockResolvedValue([afterTarget, atTarget]);
+    repo.findLedger.mockResolvedValue(
+      savingsGoalLedger({ lines: [afterTarget, atTarget] }),
+    );
 
     const result = await useCase.execute('goal-1', payDayUser, targetDate);
 
     expect(result.map((item) => item.id)).toEqual(['after-target']);
-    expect(repo.findLinkedSavingLines).toHaveBeenCalledTimes(1);
   });
 });

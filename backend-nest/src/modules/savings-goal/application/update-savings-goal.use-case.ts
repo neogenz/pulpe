@@ -15,6 +15,7 @@ import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/re
 import { recalculateAfterCommit } from '@modules/budget/application/recalculate-after-commit';
 import type {
   SavingsGoal,
+  SavingsGoalLedger,
   SavingsGoalUpdatePatch,
 } from '../domain/savings-goal.entity';
 import { selectEligibleSavingsGoalFutureLines } from './get-savings-goal-future-lines.use-case';
@@ -33,21 +34,22 @@ export class UpdateSavingsGoalUseCase {
     dto: SavingsGoalUpdate,
     user: AuthenticatedUser,
   ): Promise<SavingsGoal> {
-    let current: SavingsGoal | undefined;
+    let ledger: SavingsGoalLedger | undefined;
     if (dto.startDate !== undefined || dto.targetDate !== undefined) {
-      current = await this.repo.findById(id);
-      this.validateMergedInterval(current, dto);
+      ledger = await this.repo.findLedger(id);
+      this.validateMergedInterval(ledger.goal, dto);
     }
     const { reconciliation, ...patch } = dto;
     const entity =
-      current?.targetDate &&
+      ledger?.goal.targetDate &&
       patch.targetDate &&
-      this.isEarlierPeriod(patch.targetDate, current.targetDate, user)
+      this.isEarlierPeriod(patch.targetDate, ledger.goal.targetDate, user)
         ? await this.updateWithDeadlineReconciliation(
             id,
             { ...patch, targetDate: patch.targetDate },
             reconciliation,
-            current.targetDate,
+            ledger.goal.targetDate,
+            ledger.lines,
             user,
           )
         : await this.repo.update(id, patch);
@@ -77,9 +79,9 @@ export class UpdateSavingsGoalUseCase {
     patch: SavingsGoalUpdatePatch & { targetDate: string },
     reconciliation: SavingsGoalUpdate['reconciliation'],
     expectedTargetDate: string,
+    lines: SavingsGoalLedger['lines'],
     user: AuthenticatedUser,
   ): Promise<SavingsGoal> {
-    const lines = await this.repo.findLinkedSavingLines(id);
     const candidates = selectEligibleSavingsGoalFutureLines(
       lines,
       user.payDayOfMonth ?? null,

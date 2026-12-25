@@ -7,8 +7,9 @@ import { GetSavingsGoalWithdrawalOptionsUseCase } from './get-savings-goal-withd
 import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
 import type {
   SavingsGoal,
-  SavingsGoalBalanceInputs,
+  SavingsGoalLedger,
 } from '../domain/savings-goal.entity';
+import { savingsGoalLedger } from '@/test/fixtures/savings-goal-ledger.fixture';
 
 const mockUser: AuthenticatedUser = {
   id: 'user-1',
@@ -17,46 +18,35 @@ const mockUser: AuthenticatedUser = {
   clientKey: Buffer.from('key'),
 };
 
-function makeGoal(overrides: Partial<SavingsGoal>): SavingsGoal {
-  return {
-    id: 'goal-1',
-    userId: 'user-1',
-    name: 'Maison',
-    startDate: null,
-    targetAmount: 20_000,
-    targetDate: '2099-12-15',
-    status: 'ACTIVE',
-    createdAt: '2026-01-10T08:00:00Z',
-    updatedAt: '2026-01-10T08:00:00Z',
-    originalTargetAmount: null,
-    originalCurrency: null,
-    targetCurrency: null,
-    exchangeRate: null,
-    initialAmount: 0,
-    ...overrides,
-  };
-}
-
 /** Sans prévision liée, `confirmed = initialAmount − Σ retraits`. */
-function makeInputs(
-  overrides: Partial<SavingsGoal>,
+const makeLedger = (
+  goal: Partial<SavingsGoal>,
   withdrawn = 0,
-): SavingsGoalBalanceInputs {
-  return {
-    goal: makeGoal(overrides),
-    lines: [],
-    transactions: [],
-    withdrawals: withdrawn ? [{ amount: withdrawn, month: 1, year: 2026 }] : [],
-  };
-}
+): SavingsGoalLedger =>
+  savingsGoalLedger({
+    goal,
+    withdrawals: withdrawn
+      ? [
+          {
+            transactionId: 'withdrawal-1',
+            budgetId: 'budget-1',
+            name: 'Apport travaux',
+            transactionDate: '2026-01-15T10:00:00Z',
+            amount: withdrawn,
+            month: 1,
+            year: 2026,
+          },
+        ]
+      : [],
+  });
 
 describe('GetSavingsGoalWithdrawalOptionsUseCase', () => {
   let useCase: GetSavingsGoalWithdrawalOptionsUseCase;
-  let mockRepo: { findAllBalanceInputs: ReturnType<typeof jest.fn> };
+  let mockRepo: { findLedgers: ReturnType<typeof jest.fn> };
   let warn: ReturnType<typeof jest.fn>;
 
   beforeEach(async () => {
-    mockRepo = { findAllBalanceInputs: jest.fn().mockResolvedValue([]) };
+    mockRepo = { findLedgers: jest.fn().mockResolvedValue([]) };
     warn = jest.fn();
 
     const module = await Test.createTestingModule({
@@ -74,8 +64,8 @@ describe('GetSavingsGoalWithdrawalOptionsUseCase', () => {
   });
 
   it('offers each goal its confirmed balance in the account currency', async () => {
-    mockRepo.findAllBalanceInputs.mockResolvedValue([
-      makeInputs({ id: 'goal-1', initialAmount: 10_000 }, 4_500),
+    mockRepo.findLedgers.mockResolvedValue([
+      makeLedger({ id: 'goal-1', initialAmount: 10_000 }, 4_500),
     ]);
 
     const options = await useCase.execute(mockUser);
@@ -95,8 +85,8 @@ describe('GetSavingsGoalWithdrawalOptionsUseCase', () => {
     ['EUR', 'EUR', 0],
     ['USD', 'CHF', 1],
   ])('answers an account in %s in %s', async (stored, currency, warnings) => {
-    mockRepo.findAllBalanceInputs.mockResolvedValue([
-      makeInputs({ initialAmount: 100 }),
+    mockRepo.findLedgers.mockResolvedValue([
+      makeLedger({ initialAmount: 100 }),
     ]);
 
     const [option] = await useCase.execute({ ...mockUser, currency: stored });
@@ -106,10 +96,10 @@ describe('GetSavingsGoalWithdrawalOptionsUseCase', () => {
   });
 
   it('drops goals holding nothing — empty and fully withdrawn alike', async () => {
-    mockRepo.findAllBalanceInputs.mockResolvedValue([
-      makeInputs({ id: 'empty', initialAmount: 0 }),
-      makeInputs({ id: 'drained', initialAmount: 3_000 }, 3_000),
-      makeInputs({ id: 'funded', initialAmount: 100 }),
+    mockRepo.findLedgers.mockResolvedValue([
+      makeLedger({ id: 'empty', initialAmount: 0 }),
+      makeLedger({ id: 'drained', initialAmount: 3_000 }, 3_000),
+      makeLedger({ id: 'funded', initialAmount: 100 }),
     ]);
 
     const options = await useCase.execute(mockUser);
@@ -118,9 +108,9 @@ describe('GetSavingsGoalWithdrawalOptionsUseCase', () => {
   });
 
   it('drops a goal whose confirmed balance rounds to zero cents', async () => {
-    mockRepo.findAllBalanceInputs.mockResolvedValue([
-      makeInputs({ id: 'residue', initialAmount: 0.004 }),
-      makeInputs({ id: 'funded', initialAmount: 100 }),
+    mockRepo.findLedgers.mockResolvedValue([
+      makeLedger({ id: 'residue', initialAmount: 0.004 }),
+      makeLedger({ id: 'funded', initialAmount: 100 }),
     ]);
 
     const options = await useCase.execute(mockUser);
@@ -129,9 +119,9 @@ describe('GetSavingsGoalWithdrawalOptionsUseCase', () => {
   });
 
   it('keeps paused and completed goals — their money is just as real', async () => {
-    mockRepo.findAllBalanceInputs.mockResolvedValue([
-      makeInputs({ id: 'paused', status: 'PAUSED', initialAmount: 500 }),
-      makeInputs({ id: 'completed', status: 'COMPLETED', initialAmount: 800 }),
+    mockRepo.findLedgers.mockResolvedValue([
+      makeLedger({ id: 'paused', status: 'PAUSED', initialAmount: 500 }),
+      makeLedger({ id: 'completed', status: 'COMPLETED', initialAmount: 800 }),
     ]);
 
     const options = await useCase.execute(mockUser);
@@ -143,10 +133,10 @@ describe('GetSavingsGoalWithdrawalOptionsUseCase', () => {
   });
 
   it('sorts the richest goal first', async () => {
-    mockRepo.findAllBalanceInputs.mockResolvedValue([
-      makeInputs({ id: 'small', initialAmount: 200 }),
-      makeInputs({ id: 'big', initialAmount: 9_000 }),
-      makeInputs({ id: 'medium', initialAmount: 1_500 }),
+    mockRepo.findLedgers.mockResolvedValue([
+      makeLedger({ id: 'small', initialAmount: 200 }),
+      makeLedger({ id: 'big', initialAmount: 9_000 }),
+      makeLedger({ id: 'medium', initialAmount: 1_500 }),
     ]);
 
     const options = await useCase.execute(mockUser);

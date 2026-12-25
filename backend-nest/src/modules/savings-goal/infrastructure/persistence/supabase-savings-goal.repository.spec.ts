@@ -97,184 +97,81 @@ function createMockEncryption(): EncryptionPort {
   } as unknown as EncryptionPort;
 }
 
-interface DbResult {
-  data: unknown;
-  error: unknown;
-}
-
-/**
- * Provider for `findLinkedContributions` — dispatches by table so the
- * budget_line line-query and the transaction follow-up query can each resolve
- * (or fail) independently, while recording whether/for which ids the
- * transaction round-trip fired.
- */
-function createContributionsProvider(config: {
-  lineResult: DbResult;
-  txResult?: DbResult;
-}): {
-  provider: AuthenticatedSupabaseProvider;
-  transactionQueried: () => boolean;
-  transactionLineIds: () => string[] | undefined;
-  lineGoalIds: () => string[] | undefined;
-} {
-  let queried = false;
-  let capturedIds: string[] | undefined;
-  let capturedGoalIds: string[] | undefined;
-  const provider = createMockProvider((table: string) => {
-    if (table === 'budget_line') {
-      return {
-        select: () => ({
-          in: (_column: string, goalIds: string[]) => {
-            capturedGoalIds = goalIds;
-            return { eq: () => Promise.resolve(config.lineResult) };
-          },
-        }),
-      };
-    }
-    if (table === 'transaction') {
-      queried = true;
-      return {
-        select: () => ({
-          in: (_column: string, ids: string[]) => {
-            capturedIds = ids;
-            return Promise.resolve(
-              config.txResult ?? { data: [], error: null },
-            );
-          },
-        }),
-      };
-    }
-    throw new Error(`unexpected table: ${table}`);
-  });
-  return {
-    provider,
-    transactionQueried: () => queried,
-    transactionLineIds: () => capturedIds,
-    lineGoalIds: () => capturedGoalIds,
+/** Records the filters of one read of `savings_goal` and answers `result`. */
+function createReadProvider(result: { data: unknown; error: unknown }) {
+  const calls: unknown[][] = [];
+  const query = {
+    eq: (...args: unknown[]) => {
+      calls.push(['eq', ...args]);
+      return query;
+    },
+    order: (...args: unknown[]) => {
+      calls.push(['order', ...args]);
+      return query;
+    },
+    single: async () => result,
+    then: (resolve: (value: unknown) => void) => resolve(result),
   };
-}
-
-/**
- * Provider for `findContributions` — the budget_line query returns the linked
- * saving lines (with their budget period), then the transaction query resolves
- * `.in(...).order(...)`. Records the ordering args + the queried line ids.
- */
-function createGoalContributionsProvider(config: {
-  lineResult: DbResult;
-  txResult?: DbResult;
-}): {
-  provider: AuthenticatedSupabaseProvider;
-  orderArgs: () => [string, { ascending: boolean }] | undefined;
-  transactionLineIds: () => string[] | undefined;
-} {
-  let capturedOrder: [string, { ascending: boolean }] | undefined;
-  let capturedIds: string[] | undefined;
-  const provider = createMockProvider((table: string) => {
-    if (table === 'budget_line') {
-      return {
-        select: () => ({
-          eq: () => ({ eq: () => Promise.resolve(config.lineResult) }),
-        }),
-      };
-    }
-    if (table === 'transaction') {
-      return {
-        select: () => ({
-          in: (_column: string, ids: string[]) => {
-            capturedIds = ids;
-            return {
-              order: (column: string, opts: { ascending: boolean }) => {
-                capturedOrder = [column, opts];
-                return Promise.resolve(
-                  config.txResult ?? { data: [], error: null },
-                );
-              },
-            };
-          },
-        }),
-      };
-    }
-    throw new Error(`unexpected table: ${table}`);
+  const provider = createMockProvider((table) => {
+    expect(table).toBe('savings_goal');
+    return { select: () => query };
   });
-  return {
-    provider,
-    orderArgs: () => capturedOrder,
-    transactionLineIds: () => capturedIds,
-  };
+  return { provider, calls };
 }
 
-/**
- * Provider for the two withdrawal readers. Each table gets exactly the chain it
- * owns and nothing more: `budget_line` continues into the `.eq(...)` kind guard,
- * `transaction` ends at `.in(...)`. A kind guard drifting from the planned reader
- * onto the realized one therefore throws, where a value that was both awaitable
- * and chainable would have let it through unseen. Records the table and both
- * filters so a drift on any of the three surfaces is a unit failure instead of
- * an integration surprise.
- */
-function createWithdrawalProvider(result: DbResult): {
-  provider: AuthenticatedSupabaseProvider;
-  table: () => string | undefined;
-  inArgs: () => [string, string[]] | undefined;
-  eqArgs: () => [string, string] | undefined;
-} {
-  let capturedTable: string | undefined;
-  let capturedIn: [string, string[]] | undefined;
-  let capturedEq: [string, string] | undefined;
-  const provider = createMockProvider((table: string) => {
-    capturedTable = table;
-    return {
-      select: () => ({
-        in: (column: string, goalIds: string[]) => {
-          capturedIn = [column, goalIds];
-          if (table !== 'budget_line') return Promise.resolve(result);
-          return {
-            eq: (eqColumn: string, value: string) => {
-              capturedEq = [eqColumn, value];
-              return Promise.resolve(result);
-            },
-          };
+const ledgerRow = {
+  ...mockRow,
+  balance_revision: 7,
+  lines: [
+    {
+      id: 'line-1',
+      amount: 'enc:500',
+      kind: 'saving',
+      checked_at: '2026-06-01T00:00:00Z',
+      is_manually_adjusted: false,
+      monthly_budget: { month: 6, year: 2026 },
+      transactions: [
+        {
+          amount: 'enc:120',
+          kind: 'saving',
+          checked_at: '2026-06-10T00:00:00Z',
         },
-      }),
-    };
-  });
-  return {
-    provider,
-    table: () => capturedTable,
-    inArgs: () => capturedIn,
-    eqArgs: () => capturedEq,
-  };
-}
-
-const withdrawalRow = {
-  id: 'tx-1',
-  budget_id: 'budget-1',
-  budget_line_id: 'line-9',
-  source_savings_goal_id: 'goal-1',
-  name: 'Retrait acompte',
-  amount: 'enc:800',
-  transaction_date: '2026-06-15',
-  checked_at: '2026-06-15T10:00:00Z',
-  monthly_budget: { month: 6, year: 2026 },
-};
-
-const plannedWithdrawalRow = {
-  id: 'line-7',
-  budget_id: 'budget-1',
-  source_savings_goal_id: 'goal-1',
-  name: 'Retrait planifié',
-  amount: 'enc:1200',
-  is_savings_goal_plan_adjustment: false,
-  monthly_budget: { month: 9, year: 2026 },
-};
-
-const linkedLineRow = {
-  id: 'line-1',
-  savings_goal_id: 'goal-1',
-  amount: 'enc:500',
-  kind: 'saving' as const,
-  checked_at: '2026-06-01T00:00:00Z',
-  monthly_budget: { month: 6, year: 2026 },
+      ],
+    },
+  ],
+  withdrawals: [
+    {
+      id: 'tx-1',
+      budget_id: 'budget-1',
+      budget_line_id: 'line-9',
+      name: 'Retrait acompte',
+      amount: 'enc:800',
+      transaction_date: '2026-06-15',
+      checked_at: '2026-06-15T10:00:00Z',
+      monthly_budget: { month: 6, year: 2026 },
+    },
+  ],
+  planned_withdrawals: [
+    {
+      id: 'line-7',
+      budget_id: 'budget-1',
+      name: 'Retrait planifié',
+      amount: 'enc:1200',
+      is_savings_goal_plan_adjustment: false,
+      monthly_budget: { month: 9, year: 2026 },
+    },
+    {
+      id: 'line-8',
+      budget_id: 'budget-1',
+      name: 'Retrait du plan',
+      amount: 'enc:300',
+      is_savings_goal_plan_adjustment: true,
+      monthly_budget: { month: 10, year: 2026 },
+    },
+  ],
+  plan_withdrawals: [
+    { id: 'withdrawal-1', amount: 'enc:4500', month: 11, year: 2026 },
+  ],
 };
 
 describe('SupabaseSavingsGoalRepository', () => {
@@ -728,190 +625,209 @@ describe('SupabaseSavingsGoalRepository', () => {
     expect((caught as BusinessException).cause).toBeUndefined();
   });
 
-  describe('findLinkedContributions', () => {
-    it('decrypts amounts, renames checked_at→checkedAt, flattens monthly_budget month/year', async () => {
-      const { provider, lineGoalIds } = createContributionsProvider({
-        lineResult: { data: [linkedLineRow], error: null },
-        txResult: {
-          data: [
+  describe('findLedger', () => {
+    it('decrypts every part of the ledger and places it on its period', async () => {
+      const { provider, calls } = createReadProvider({
+        data: ledgerRow,
+        error: null,
+      });
+      const repo = new SupabaseSavingsGoalRepository(
+        provider,
+        createMockEncryption(),
+      );
+
+      const ledger = await repo.findLedger('goal-1');
+
+      expect(calls).toEqual([
+        ['eq', 'user_id', 'user-1'],
+        ['eq', 'lines.kind', 'saving'],
+        ['eq', 'planned_withdrawals.kind', 'income'],
+        ['eq', 'id', 'goal-1'],
+      ]);
+      expect(ledger.goal).toMatchObject({ id: 'goal-1', targetAmount: 5000 });
+      expect(ledger).toMatchObject({
+        balanceRevision: 7,
+        lines: [
+          {
+            id: 'line-1',
+            amount: 500,
+            kind: 'saving',
+            checkedAt: '2026-06-01T00:00:00Z',
+            isManuallyAdjusted: false,
+            month: 6,
+            year: 2026,
+          },
+        ],
+        transactions: [
+          {
+            budgetLineId: 'line-1',
+            amount: 120,
+            kind: 'saving',
+            checkedAt: '2026-06-10T00:00:00Z',
+          },
+        ],
+        withdrawals: [
+          {
+            transactionId: 'tx-1',
+            budgetId: 'budget-1',
+            budgetLineId: 'line-9',
+            name: 'Retrait acompte',
+            transactionDate: '2026-06-15',
+            amount: 800,
+            checkedAt: '2026-06-15T10:00:00Z',
+            month: 6,
+            year: 2026,
+          },
+        ],
+        plannedWithdrawals: [
+          {
+            id: 'line-7',
+            budgetId: 'budget-1',
+            name: 'Retrait planifié',
+            amount: 1200,
+            month: 9,
+            year: 2026,
+            origin: undefined,
+          },
+          { id: 'line-8', amount: 300, month: 10, origin: 'plan_linked' },
+        ],
+        planWithdrawals: [
+          {
+            id: 'withdrawal-1',
+            amount: 4500,
+            month: 11,
+            year: 2026,
+            origin: 'plan',
+          },
+        ],
+      });
+    });
+
+    it('reads an amount it cannot decrypt as zero', async () => {
+      const { provider } = createReadProvider({
+        data: {
+          ...ledgerRow,
+          withdrawals: [{ ...ledgerRow.withdrawals[0], amount: 'unreadable' }],
+        },
+        error: null,
+      });
+      const repo = new SupabaseSavingsGoalRepository(
+        provider,
+        createMockEncryption(),
+      );
+
+      const { withdrawals } = await repo.findLedger('goal-1');
+
+      expect(withdrawals[0].amount).toBe(0);
+    });
+
+    it('answers a missing or foreign goal with SAVINGS_GOAL_NOT_FOUND', async () => {
+      const { provider } = createReadProvider({
+        data: null,
+        error: { code: 'PGRST116', message: 'no rows' },
+      });
+      const repo = new SupabaseSavingsGoalRepository(
+        provider,
+        createMockEncryption(),
+      );
+
+      await expect(repo.findLedger('missing')).rejects.toMatchObject({
+        code: ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND.code,
+      });
+    });
+
+    it('wraps a database error in SAVINGS_GOAL_FETCH_FAILED, original kept in the cause chain', async () => {
+      const dbError = { message: 'statement timeout' };
+      const { provider } = createReadProvider({ data: null, error: dbError });
+      const repo = new SupabaseSavingsGoalRepository(
+        provider,
+        createMockEncryption(),
+      );
+
+      await expect(repo.findLedger('goal-1')).rejects.toMatchObject({
+        code: ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED.code,
+        cause: dbError,
+      });
+    });
+
+    it.each([
+      ['lines', { lines: Array(1000).fill(ledgerRow.lines[0]) }],
+      [
+        'movements of one line',
+        {
+          lines: [
             {
-              budget_line_id: 'line-1',
-              amount: 'enc:120',
-              kind: 'saving',
-              checked_at: '2026-06-10T00:00:00Z',
+              ...ledgerRow.lines[0],
+              transactions: Array(1000).fill(
+                ledgerRow.lines[0].transactions[0],
+              ),
             },
           ],
+        },
+      ],
+      [
+        'withdrawals',
+        { withdrawals: Array(1000).fill(ledgerRow.withdrawals[0]) },
+      ],
+    ])(
+      'refuses to compute a balance on %s PostgREST has cut',
+      async (_label, cut) => {
+        const { provider } = createReadProvider({
+          data: { ...ledgerRow, ...cut },
           error: null,
-        },
-      });
-      const repo = new SupabaseSavingsGoalRepository(
-        provider,
-        createMockEncryption(),
-      );
+        });
+        const repo = new SupabaseSavingsGoalRepository(
+          provider,
+          createMockEncryption(),
+        );
 
-      const { lines, transactions } =
-        await repo.findLinkedContributions('goal-1');
-
-      // Le lot partagé avec la lecture groupée ne doit pas élargir la portée :
-      // un seul objectif reste un seul objectif.
-      expect(lineGoalIds()).toEqual(['goal-1']);
-      expect(lines).toEqual([
-        {
-          id: 'line-1',
-          amount: 500, // decrypted from 'enc:500'
-          kind: 'saving',
-          checkedAt: '2026-06-01T00:00:00Z',
-          month: 6,
-          year: 2026,
-        },
-      ]);
-      expect(transactions).toEqual([
-        {
-          budgetLineId: 'line-1',
-          amount: 120,
-          kind: 'saving',
-          checkedAt: '2026-06-10T00:00:00Z',
-        },
-      ]);
-    });
-
-    it('returns empty lines/transactions WITHOUT a transaction query when no line is linked', async () => {
-      const { provider, transactionQueried } = createContributionsProvider({
-        lineResult: { data: [], error: null },
-      });
-      const repo = new SupabaseSavingsGoalRepository(
-        provider,
-        createMockEncryption(),
-      );
-
-      const result = await repo.findLinkedContributions('goal-1');
-
-      expect(result).toEqual({ lines: [], transactions: [] });
-      expect(transactionQueried()).toBe(false); // no ids → skip the round-trip
-    });
-
-    it('queries transactions only for the returned line ids', async () => {
-      const { provider, transactionLineIds } = createContributionsProvider({
-        lineResult: {
-          data: [
-            { ...linkedLineRow, id: 'line-1' },
-            { ...linkedLineRow, id: 'line-2' },
-          ],
-          error: null,
-        },
-      });
-      const repo = new SupabaseSavingsGoalRepository(
-        provider,
-        createMockEncryption(),
-      );
-
-      await repo.findLinkedContributions('goal-1');
-
-      expect(transactionLineIds()).toEqual(['line-1', 'line-2']);
-    });
-
-    it('wraps a line-query error in SAVINGS_GOAL_FETCH_FAILED', async () => {
-      const dbError = { message: 'permission denied' };
-      const { provider } = createContributionsProvider({
-        lineResult: { data: null, error: dbError },
-      });
-      const repo = new SupabaseSavingsGoalRepository(
-        provider,
-        createMockEncryption(),
-      );
-
-      let caught: unknown;
-      try {
-        await repo.findLinkedContributions('goal-1');
-      } catch (error) {
-        caught = error;
-      }
-
-      expect(caught).toBeInstanceOf(BusinessException);
-      expect((caught as BusinessException).code).toBe(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED.code,
-      );
-      expect((caught as BusinessException).cause).toBe(dbError);
-    });
-
-    it('wraps a transaction-query error in TRANSACTION_FETCH_FAILED', async () => {
-      const dbError = { message: 'statement timeout' };
-      const { provider } = createContributionsProvider({
-        lineResult: { data: [linkedLineRow], error: null },
-        txResult: { data: null, error: dbError },
-      });
-      const repo = new SupabaseSavingsGoalRepository(
-        provider,
-        createMockEncryption(),
-      );
-
-      let caught: unknown;
-      try {
-        await repo.findLinkedContributions('goal-1');
-      } catch (error) {
-        caught = error;
-      }
-
-      expect(caught).toBeInstanceOf(BusinessException);
-      expect((caught as BusinessException).code).toBe(
-        ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED.code,
-      );
-      expect((caught as BusinessException).cause).toBe(dbError);
-    });
+        await expect(repo.findLedger('goal-1')).rejects.toMatchObject({
+          code: ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED.code,
+        });
+      },
+    );
   });
 
-  describe('findLinkedSavingLines', () => {
-    it('decrypts linked lines without querying or decrypting transactions', async () => {
-      const { provider, transactionQueried } = createContributionsProvider({
-        lineResult: {
-          data: [{ ...linkedLineRow, is_manually_adjusted: false }],
-          error: null,
-        },
+  describe('findLedgers', () => {
+    it('reads every goal of the user, newest first', async () => {
+      const { provider, calls } = createReadProvider({
+        data: [ledgerRow, { ...ledgerRow, id: 'goal-2', lines: [] }],
+        error: null,
       });
-      const encryption = createMockEncryption();
-      const repo = new SupabaseSavingsGoalRepository(provider, encryption);
-
-      const result = await repo.findLinkedSavingLines('goal-1');
-
-      expect(result).toEqual([
-        {
-          id: 'line-1',
-          amount: 500,
-          kind: 'saving',
-          checkedAt: '2026-06-01T00:00:00Z',
-          isManuallyAdjusted: false,
-          month: 6,
-          year: 2026,
-        },
-      ]);
-      expect(transactionQueried()).toBe(false);
-      expect(encryption.tryDecryptAmount).toHaveBeenCalledTimes(1);
-      expect(encryption.tryDecryptAmount).toHaveBeenCalledWith(
-        'enc:500',
-        Buffer.from('dek'),
-        0,
+      const repo = new SupabaseSavingsGoalRepository(
+        provider,
+        createMockEncryption(),
       );
+
+      const ledgers = await repo.findLedgers();
+
+      expect(calls).toEqual([
+        ['eq', 'user_id', 'user-1'],
+        ['eq', 'lines.kind', 'saving'],
+        ['eq', 'planned_withdrawals.kind', 'income'],
+        ['order', 'created_at', { ascending: false }],
+      ]);
+      expect(ledgers.map(({ goal }) => goal.id)).toEqual(['goal-1', 'goal-2']);
+      expect(ledgers[1]).toMatchObject({ lines: [], transactions: [] });
+    });
+
+    it('wraps a database error in SAVINGS_GOAL_FETCH_FAILED', async () => {
+      const dbError = { message: 'permission denied' };
+      const { provider } = createReadProvider({ data: null, error: dbError });
+      const repo = new SupabaseSavingsGoalRepository(
+        provider,
+        createMockEncryption(),
+      );
+
+      await expect(repo.findLedgers()).rejects.toMatchObject({
+        code: ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED.code,
+        cause: dbError,
+      });
     });
   });
 
   describe('findContributions', () => {
-    // line-1 is a checked June prévision with no transaction; line-2 is an
-    // unchecked March prévision carrying two réels.
-    const checkedLineRow = {
-      id: 'line-1',
-      name: 'Épargne juin',
-      amount: 'enc:500',
-      checked_at: '2026-06-01T00:00:00Z',
-      monthly_budget: { month: 6, year: 2026 },
-    };
-    const uncheckedLineRow = {
-      id: 'line-2',
-      name: 'Épargne mars',
-      amount: 'enc:300',
-      checked_at: null,
-      monthly_budget: { month: 3, year: 2026 },
-    };
-    const makeTxRow = (over: Record<string, unknown>) => ({
+    const transactionRow = (over: Record<string, unknown>) => ({
       id: 'tx',
       budget_id: 'budget-1',
       budget_line_id: 'line-2',
@@ -930,28 +846,32 @@ describe('SupabaseSavingsGoalRepository', () => {
       ...over,
     });
 
-    it('groups transactions under each line, ordered chronologically with newest réels first', async () => {
-      // DB returns transactions transaction_date desc: the 20th before the 10th.
-      const { provider, orderArgs } = createGoalContributionsProvider({
-        lineResult: {
-          data: [checkedLineRow, uncheckedLineRow],
-          error: null,
-        },
-        txResult: {
-          data: [
-            makeTxRow({
-              id: 'tx-late',
-              amount: 'enc:200',
-              transaction_date: '2026-03-20',
-            }),
-            makeTxRow({
-              id: 'tx-early',
-              amount: 'enc:100',
-              transaction_date: '2026-03-10',
-            }),
+    it('answers each prévision with its movements, oldest month first and newest réels first', async () => {
+      const { provider, calls } = createReadProvider({
+        data: {
+          lines: [
+            {
+              id: 'line-1',
+              name: 'Épargne juin',
+              amount: 'enc:500',
+              checked_at: '2026-06-01T00:00:00Z',
+              monthly_budget: { month: 6, year: 2026 },
+              transactions: [],
+            },
+            {
+              id: 'line-2',
+              name: 'Épargne mars',
+              amount: 'enc:300',
+              checked_at: null,
+              monthly_budget: { month: 3, year: 2026 },
+              transactions: [
+                transactionRow({ id: 'tx-late', amount: 'enc:200' }),
+                transactionRow({ id: 'tx-early', amount: 'enc:100' }),
+              ],
+            },
           ],
-          error: null,
         },
+        error: null,
       });
       const repo = new SupabaseSavingsGoalRepository(
         provider,
@@ -960,375 +880,54 @@ describe('SupabaseSavingsGoalRepository', () => {
 
       const result = await repo.findContributions('goal-1');
 
-      // Lines ordered ascending by (year, month): March (line-2) before June (line-1).
-      expect(result.map((c) => c.lineId)).toEqual(['line-2', 'line-1']);
-
-      const march = result[0];
+      expect(calls).toEqual([
+        ['eq', 'id', 'goal-1'],
+        ['eq', 'user_id', 'user-1'],
+        ['eq', 'lines.kind', 'saving'],
+        [
+          'order',
+          'transaction_date',
+          { ascending: false, referencedTable: 'lines.transactions' },
+        ],
+      ]);
+      const [march, june] = result;
       expect(march).toMatchObject({
         lineId: 'line-2',
         name: 'Épargne mars',
-        amount: 300, // decrypted from 'enc:300'
+        amount: 300,
         checkedAt: null,
         budgetMonth: 3,
         budgetYear: 2026,
+        transactions: [
+          { id: 'tx-late', amount: 200, tagIds: ['tag-1'] },
+          { id: 'tx-early', amount: 100, tagIds: ['tag-1'] },
+        ],
       });
-      // Nested réels stay transaction_date desc and are decrypted.
-      expect(march.transactions.map((t) => t.id)).toEqual([
-        'tx-late',
-        'tx-early',
-      ]);
-      expect(march.transactions.map((t) => t.amount)).toEqual([200, 100]);
-      expect(march.transactions.map((t) => t.tagIds)).toEqual([
-        ['tag-1'],
-        ['tag-1'],
-      ]);
-
-      const june = result[1];
-      expect(june).toMatchObject({
+      // A checked prévision with no réel is still a contribution.
+      expect(june).toEqual({
         lineId: 'line-1',
         name: 'Épargne juin',
         amount: 500,
         checkedAt: '2026-06-01T00:00:00Z',
         budgetMonth: 6,
         budgetYear: 2026,
+        transactions: [],
       });
-      // A checked prévision with no réel is still a contribution — empty list.
-      expect(june.transactions).toEqual([]);
-
-      expect(orderArgs()).toEqual(['transaction_date', { ascending: false }]);
     });
 
-    it('returns [] WITHOUT a transaction query when no saving line is linked', async () => {
-      const { provider, transactionLineIds } = createGoalContributionsProvider({
-        lineResult: { data: [], error: null },
-      });
-      const repo = new SupabaseSavingsGoalRepository(
-        provider,
-        createMockEncryption(),
-      );
-
-      const result = await repo.findContributions('goal-1');
-
-      expect(result).toEqual([]);
-      expect(transactionLineIds()).toBeUndefined(); // no ids → skip the round-trip
-    });
-
-    it('wraps a transaction-query error in TRANSACTION_FETCH_FAILED', async () => {
-      const dbError = { message: 'statement timeout' };
-      const { provider } = createGoalContributionsProvider({
-        lineResult: { data: [checkedLineRow], error: null },
-        txResult: { data: null, error: dbError },
-      });
-      const repo = new SupabaseSavingsGoalRepository(
-        provider,
-        createMockEncryption(),
-      );
-
-      let caught: unknown;
-      try {
-        await repo.findContributions('goal-1');
-      } catch (error) {
-        caught = error;
-      }
-
-      expect(caught).toBeInstanceOf(BusinessException);
-      expect((caught as BusinessException).code).toBe(
-        ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED.code,
-      );
-      expect((caught as BusinessException).cause).toBe(dbError);
-    });
-  });
-
-  describe('findPlannedWithdrawals', () => {
-    it('reads budget_line filtered on the goal AND on kind=income, flattening the budget period', async () => {
-      const { provider, table, inArgs, eqArgs } = createWithdrawalProvider({
-        data: [plannedWithdrawalRow],
-        error: null,
-      });
-      const repo = new SupabaseSavingsGoalRepository(
-        provider,
-        createMockEncryption(),
-      );
-
-      const result = await repo.findPlannedWithdrawals('goal-1');
-
-      // Le jumeau de `fetchLinkedLineRows`, de l'autre côté du pot : même forme
-      // de requête, autre colonne source et le kind inverse.
-      expect(table()).toBe('budget_line');
-      expect(inArgs()).toEqual(['source_savings_goal_id', ['goal-1']]);
-      expect(eqArgs()).toEqual(['kind', 'income']);
-      expect(result).toEqual([
-        { id: 'line-7', amount: 1200, month: 9, year: 2026 },
-      ]);
-    });
-
-    it('returns empty WITHOUT asking for the DEK when no forecast announces a withdrawal', async () => {
-      const { provider } = createWithdrawalProvider({ data: [], error: null });
-      const encryption = createMockEncryption();
-      const repo = new SupabaseSavingsGoalRepository(provider, encryption);
-
-      const result = await repo.findPlannedWithdrawals('goal-1');
-
-      expect(result).toEqual([]);
-      expect(encryption.getDekFor).not.toHaveBeenCalled();
-    });
-
-    it('wraps a database error in SAVINGS_GOAL_FETCH_FAILED, original kept in the cause chain', async () => {
-      const dbError = { message: 'permission denied' };
-      const { provider } = createWithdrawalProvider({
+    it('answers a missing or foreign goal with SAVINGS_GOAL_NOT_FOUND', async () => {
+      const { provider } = createReadProvider({
         data: null,
-        error: dbError,
+        error: { code: 'PGRST116', message: 'no rows' },
       });
       const repo = new SupabaseSavingsGoalRepository(
         provider,
         createMockEncryption(),
       );
 
-      let caught: unknown;
-      try {
-        await repo.findPlannedWithdrawals('goal-1');
-      } catch (error) {
-        caught = error;
-      }
-
-      expect(caught).toBeInstanceOf(BusinessException);
-      expect((caught as BusinessException).code).toBe(
-        ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED.code,
-      );
-      expect((caught as BusinessException).cause).toBe(dbError);
-    });
-  });
-
-  describe('findPlannedWithdrawalRecords', () => {
-    it('returns the presentable forecast with its budget and decrypted amount', async () => {
-      const { provider } = createWithdrawalProvider({
-        data: [plannedWithdrawalRow],
-        error: null,
+      await expect(repo.findContributions('missing')).rejects.toMatchObject({
+        code: ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND.code,
       });
-      const repo = new SupabaseSavingsGoalRepository(
-        provider,
-        createMockEncryption(),
-      );
-
-      const result = await repo.findPlannedWithdrawalRecords('goal-1');
-
-      expect(result).toEqual([
-        {
-          budgetLineId: 'line-7',
-          budgetId: 'budget-1',
-          name: 'Retrait planifié',
-          amount: 1200,
-          month: 9,
-          year: 2026,
-        },
-      ]);
-    });
-
-    it('marks only a forecast created by the savings plan', async () => {
-      const { provider } = createWithdrawalProvider({
-        data: [
-          { ...plannedWithdrawalRow, is_savings_goal_plan_adjustment: true },
-          plannedWithdrawalRow,
-        ],
-        error: null,
-      });
-      const repo = new SupabaseSavingsGoalRepository(
-        provider,
-        createMockEncryption(),
-      );
-
-      const result = await repo.findPlannedWithdrawalRecords('goal-1');
-
-      expect(result[0]?.origin).toBe('plan_linked');
-      expect(result[1]?.origin).toBeUndefined();
-    });
-  });
-
-  describe('findPlanWithdrawals', () => {
-    it('loads the owner-scoped encrypted withdrawal and marks its plan origin', async () => {
-      const eqCalls: [string, string][] = [];
-      const query = {
-        eq: jest.fn((column: string, value: string) => {
-          eqCalls.push([column, value]);
-          return eqCalls.length === 1
-            ? query
-            : Promise.resolve({
-                data: [
-                  {
-                    id: 'withdrawal-1',
-                    amount: 'enc:4500',
-                    month: 9,
-                    year: 2026,
-                  },
-                ],
-                error: null,
-              });
-        }),
-      };
-      let capturedTable: string | undefined;
-      const provider = createMockProvider((table) => {
-        capturedTable = table;
-        return { select: () => query };
-      });
-      const repo = new SupabaseSavingsGoalRepository(
-        provider,
-        createMockEncryption(),
-      );
-
-      const result = await repo.findPlanWithdrawals('goal-1');
-
-      expect(capturedTable).toBe('savings_goal_plan_withdrawal');
-      expect(eqCalls).toEqual([
-        ['savings_goal_id', 'goal-1'],
-        ['user_id', 'user-1'],
-      ]);
-      expect(result).toEqual([
-        {
-          id: 'withdrawal-1',
-          amount: 4500,
-          month: 9,
-          year: 2026,
-          origin: 'plan',
-        },
-      ]);
-    });
-
-    it('returns empty without loading the DEK', async () => {
-      const query = {
-        eq: jest.fn(),
-      };
-      query.eq
-        .mockReturnValueOnce(query)
-        .mockResolvedValueOnce({ data: [], error: null });
-      const encryption = createMockEncryption();
-      const repo = new SupabaseSavingsGoalRepository(
-        createMockProvider(() => ({ select: () => query })),
-        encryption,
-      );
-
-      await expect(repo.findPlanWithdrawals('goal-1')).resolves.toEqual([]);
-      expect(encryption.getDekFor).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('findLinkedWithdrawals', () => {
-    it('reads transaction, not budget_line, and renames budget_line_id→budgetLineId', async () => {
-      const { provider, table, inArgs } = createWithdrawalProvider({
-        data: [withdrawalRow],
-        error: null,
-      });
-      const repo = new SupabaseSavingsGoalRepository(
-        provider,
-        createMockEncryption(),
-      );
-
-      const result = await repo.findLinkedWithdrawals('goal-1');
-
-      expect(table()).toBe('transaction');
-      expect(inArgs()).toEqual(['source_savings_goal_id', ['goal-1']]);
-      expect(result).toEqual([
-        { amount: 800, month: 6, year: 2026, budgetLineId: 'line-9' },
-      ]);
-    });
-
-    it('wraps a database error in TRANSACTION_FETCH_FAILED, not in its planned twin definition', async () => {
-      const dbError = { message: 'statement timeout' };
-      const { provider } = createWithdrawalProvider({
-        data: null,
-        error: dbError,
-      });
-      const repo = new SupabaseSavingsGoalRepository(
-        provider,
-        createMockEncryption(),
-      );
-
-      let caught: unknown;
-      try {
-        await repo.findLinkedWithdrawals('goal-1');
-      } catch (error) {
-        caught = error;
-      }
-
-      expect(caught).toBeInstanceOf(BusinessException);
-      expect((caught as BusinessException).code).toBe(
-        ERROR_DEFINITIONS.TRANSACTION_FETCH_FAILED.code,
-      );
-      expect((caught as BusinessException).cause).toBe(dbError);
-    });
-  });
-
-  describe('findWithdrawals', () => {
-    it('maps the record shape and orders by transaction date, most recent first', async () => {
-      const { provider } = createWithdrawalProvider({
-        // Délibérément en désordre : le tri appartient au repository, pas à la base.
-        data: [
-          { ...withdrawalRow, id: 'tx-old', transaction_date: '2026-06-02' },
-          { ...withdrawalRow, id: 'tx-new', transaction_date: '2026-06-28' },
-          { ...withdrawalRow, id: 'tx-mid', transaction_date: '2026-06-15' },
-        ],
-        error: null,
-      });
-      const repo = new SupabaseSavingsGoalRepository(
-        provider,
-        createMockEncryption(),
-      );
-
-      const result = await repo.findWithdrawals('goal-1');
-
-      expect(result).toEqual([
-        {
-          transactionId: 'tx-new',
-          budgetId: 'budget-1',
-          budgetLineId: 'line-9',
-          name: 'Retrait acompte',
-          transactionDate: '2026-06-28',
-          amount: 800,
-          checkedAt: '2026-06-15T10:00:00Z',
-        },
-        {
-          transactionId: 'tx-mid',
-          budgetId: 'budget-1',
-          budgetLineId: 'line-9',
-          name: 'Retrait acompte',
-          transactionDate: '2026-06-15',
-          amount: 800,
-          checkedAt: '2026-06-15T10:00:00Z',
-        },
-        {
-          transactionId: 'tx-old',
-          budgetId: 'budget-1',
-          budgetLineId: 'line-9',
-          name: 'Retrait acompte',
-          transactionDate: '2026-06-02',
-          amount: 800,
-          checkedAt: '2026-06-15T10:00:00Z',
-        },
-      ]);
-    });
-
-    it('passes 0 as the decryption fallback for an unreadable amount', async () => {
-      const { provider } = createWithdrawalProvider({
-        data: [{ ...withdrawalRow, amount: 'unreadable-ciphertext' }],
-        error: null,
-      });
-      const repo = new SupabaseSavingsGoalRepository(
-        provider,
-        createMockEncryption(),
-      );
-
-      const result = await repo.findWithdrawals('goal-1');
-
-      expect(result).toEqual([
-        {
-          transactionId: 'tx-1',
-          budgetId: 'budget-1',
-          budgetLineId: 'line-9',
-          name: 'Retrait acompte',
-          transactionDate: '2026-06-15',
-          amount: 0,
-          checkedAt: '2026-06-15T10:00:00Z',
-        },
-      ]);
     });
   });
 
@@ -1583,7 +1182,6 @@ describe('SupabaseSavingsGoalRepository', () => {
             target_date: '2030-03-15',
             initial_amount: 'enc:250',
           },
-          affected_line_ids: [lineId],
           touched_budget_ids: [budgetId],
         },
         error: null,
@@ -1630,7 +1228,6 @@ describe('SupabaseSavingsGoalRepository', () => {
           targetDate: '2030-03-15',
           initialAmount: 250,
         },
-        affectedLineIds: [lineId],
         touchedBudgetIds: [budgetId],
       });
       expect(encryption.encryptAmount).toHaveBeenCalledWith(
@@ -1719,24 +1316,75 @@ describe('SupabaseSavingsGoalRepository', () => {
       transactions: [{ id: transactionId, updatedAt: now }],
     };
 
+    const otherLineId = '123e4567-e89b-42d3-a456-426614174007';
+    const line = (id: string, over: Record<string, unknown> = {}) => ({
+      lineId: id,
+      name: 'Épargne',
+      amount: 'enc:500',
+      recurrence: 'fixed',
+      checkedAt: null,
+      updatedAt: now,
+      transactions: [],
+      ...over,
+    });
+    const emptyReply = {
+      goalId,
+      templateLines: [],
+      budgets: [],
+      withdrawals: [],
+      revision,
+    };
+
+    /** The RPC reply, and the two reads that tell the separated accounts. */
+    const impactRepo = (
+      reply: { data: unknown; error: unknown },
+      encryption = createMockEncryption(),
+    ) => {
+      const answer = (data: unknown[]) => {
+        const query = {
+          select: () => query,
+          eq: () => query,
+          not: () => query,
+          order: () => query,
+          range: () => query,
+          then: (resolve: (value: unknown) => void) =>
+            resolve({ data, error: null }),
+        };
+        return query;
+      };
+      const client = {
+        rpc: async () => reply,
+        from: (table: string) =>
+          answer(
+            table === 'asset'
+              ? [
+                  { id: 'chantier', separated_from_budget: true },
+                  { id: 'courant', separated_from_budget: false },
+                ]
+              : [
+                  { id: lineId, account_id: 'chantier' },
+                  { id: otherLineId, account_id: 'courant' },
+                ],
+          ),
+      } as unknown as AuthenticatedSupabaseClient;
+      const provider = {
+        client,
+        user: mockUser,
+      } as unknown as AuthenticatedSupabaseProvider;
+      return new SupabaseSavingsGoalRepository(provider, encryption);
+    };
+
     it('decrypts the complete preview and computes its totals', async () => {
-      const rpc = jest.fn().mockResolvedValue({
+      const repo = impactRepo({
         data: {
-          goalId,
-          templateLines: [],
+          ...emptyReply,
           budgets: [
             {
               budgetId,
               month: 7,
               year: 2026,
               lines: [
-                {
-                  lineId,
-                  name: 'Épargne',
-                  amount: 'enc:500',
-                  recurrence: 'fixed',
-                  checkedAt: null,
-                  updatedAt: now,
+                line(lineId, {
                   transactions: [
                     {
                       id: transactionId,
@@ -1755,7 +1403,7 @@ describe('SupabaseSavingsGoalRepository', () => {
                       exchangeRate: null,
                     },
                   ],
-                },
+                }),
               ],
             },
           ],
@@ -1768,22 +1416,9 @@ describe('SupabaseSavingsGoalRepository', () => {
               amount: 'enc:300',
             },
           ],
-          revision,
         },
         error: null,
       });
-      const provider = {
-        get client() {
-          return { rpc } as unknown as AuthenticatedSupabaseClient;
-        },
-        get user() {
-          return mockUser;
-        },
-      } as AuthenticatedSupabaseProvider;
-      const repo = new SupabaseSavingsGoalRepository(
-        provider,
-        createMockEncryption(),
-      );
 
       const impact = await repo.getDeletionImpact(goalId);
 
@@ -1811,44 +1446,49 @@ describe('SupabaseSavingsGoalRepository', () => {
       expect(impact.revision).toEqual(revision);
     });
 
-    it('keeps the preview readable when one withdrawal amount cannot be decrypted', async () => {
-      const rpc = jest.fn().mockResolvedValue({
+    it('flags the lines on a separated account', async () => {
+      const repo = impactRepo({
         data: {
-          goalId,
-          templateLines: [],
-          budgets: [],
-          withdrawals: [
+          ...emptyReply,
+          budgets: [
             {
-              transactionId: withdrawalId,
               budgetId,
-              name: 'Retrait Voyage',
-              transactionDate: now,
-              amount: 'enc:300',
-            },
-            {
-              transactionId: unreadableWithdrawalId,
-              budgetId,
-              name: 'Retrait illisible',
-              transactionDate: now,
-              amount: null,
+              month: 7,
+              year: 2026,
+              lines: [line(lineId), line(otherLineId)],
             },
           ],
-          revision,
         },
         error: null,
       });
-      const provider = {
-        get client() {
-          return { rpc } as unknown as AuthenticatedSupabaseClient;
+
+      const { budgets } = await repo.getDeletionImpact(goalId);
+
+      expect(budgets[0].lines.map((l) => l.separated)).toEqual([true, false]);
+    });
+
+    it('keeps the preview readable when one withdrawal amount cannot be decrypted', async () => {
+      const withdrawal = {
+        transactionId: withdrawalId,
+        budgetId,
+        name: 'Retrait Voyage',
+        transactionDate: now,
+        amount: 'enc:300',
+      };
+      const repo = impactRepo({
+        data: {
+          ...emptyReply,
+          withdrawals: [
+            withdrawal,
+            {
+              ...withdrawal,
+              transactionId: unreadableWithdrawalId,
+              amount: null,
+            },
+          ],
         },
-        get user() {
-          return mockUser;
-        },
-      } as AuthenticatedSupabaseProvider;
-      const repo = new SupabaseSavingsGoalRepository(
-        provider,
-        createMockEncryption(),
-      );
+        error: null,
+      });
 
       const impact = await repo.getDeletionImpact(goalId);
 
@@ -1862,28 +1502,14 @@ describe('SupabaseSavingsGoalRepository', () => {
         code: 'P0001',
         message: 'Savings goal access denied',
       };
-      const rpc = jest.fn().mockResolvedValue({
-        data: null,
-        error: dbError,
-      });
-      const provider = {
-        get client() {
-          return { rpc } as unknown as AuthenticatedSupabaseClient;
-        },
-        get user() {
-          return mockUser;
-        },
-      } as AuthenticatedSupabaseProvider;
-      const repo = new SupabaseSavingsGoalRepository(
-        provider,
-        createMockEncryption(),
-      );
+      const repo = impactRepo({ data: null, error: dbError });
 
       const caught = await repo
         .getDeletionImpact(goalId)
         .catch((error) => error);
 
       expect(caught).toBeInstanceOf(BusinessException);
+      expect(caught.message).toContain(goalId);
       expect(caught).toMatchObject({
         code: ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND.code,
         cause: dbError,
@@ -1894,36 +1520,17 @@ describe('SupabaseSavingsGoalRepository', () => {
       });
     });
 
-    // PUL-329 — the SQL function grew a key the strict schema did not know and
-    // the endpoint answered 500 to every caller. The missing key is added now;
-    // what this pins is the landing: the NEXT drift must arrive as a named
-    // business failure carrying the offending path, not as an opaque crash.
-    it('lands a drifted RPC payload on a diagnosable failure', async () => {
-      const rpc = jest.fn().mockResolvedValue({
-        data: {
-          goalId,
-          templateLines: [],
-          budgets: [],
-          withdrawals: [],
-          revision,
-          unexpectedKey: 'a field the SQL function grew',
-        },
+    it('answers a key the SQL function grew without it, and names the one it lost', async () => {
+      const grown = impactRepo({
+        data: { ...emptyReply, unexpectedKey: 'new' },
         error: null,
       });
-      const provider = {
-        get client() {
-          return { rpc } as unknown as AuthenticatedSupabaseClient;
-        },
-        get user() {
-          return mockUser;
-        },
-      } as AuthenticatedSupabaseProvider;
-      const repo = new SupabaseSavingsGoalRepository(
-        provider,
-        createMockEncryption(),
+      expect(await grown.getDeletionImpact(goalId)).not.toHaveProperty(
+        'unexpectedKey',
       );
 
-      const caught = await repo
+      const { revision: _revision, ...shrunk } = emptyReply;
+      const caught = await impactRepo({ data: shrunk, error: null })
         .getDeletionImpact(goalId)
         .catch((error) => error);
 
@@ -1932,34 +1539,16 @@ describe('SupabaseSavingsGoalRepository', () => {
         ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED.code,
       );
       expect(JSON.stringify(caught.loggingContext.validationErrors)).toContain(
-        'unexpectedKey',
+        'revision',
       );
     });
 
     it('lets a refused vault key reach the client under its own code', async () => {
-      const rpc = jest.fn().mockResolvedValue({
-        data: {
-          goalId,
-          templateLines: [],
-          budgets: [],
-          withdrawals: [],
-          revision,
-        },
-        error: null,
-      });
-      const provider = {
-        get client() {
-          return { rpc } as unknown as AuthenticatedSupabaseClient;
-        },
-        get user() {
-          return mockUser;
-        },
-      } as AuthenticatedSupabaseProvider;
       const encryption = createMockEncryption();
       (encryption.getDekFor as jest.Mock).mockRejectedValue(
         new BusinessException(ERROR_DEFINITIONS.ENCRYPTION_KEY_CHECK_FAILED),
       );
-      const repo = new SupabaseSavingsGoalRepository(provider, encryption);
+      const repo = impactRepo({ data: emptyReply, error: null }, encryption);
 
       await expect(repo.getDeletionImpact(goalId)).rejects.toMatchObject({
         code: ERROR_DEFINITIONS.ENCRYPTION_KEY_CHECK_FAILED.code,

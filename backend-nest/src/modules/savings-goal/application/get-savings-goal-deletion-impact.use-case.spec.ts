@@ -4,7 +4,7 @@ import { Test } from '@nestjs/testing';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { GetSavingsGoalDeletionImpactUseCase } from './get-savings-goal-deletion-impact.use-case';
 import { SupabaseSavingsGoalRepository } from '../infrastructure/persistence/supabase-savings-goal.repository';
-import type { SavingsGoal, SavingsGoalDeletionImpact } from 'pulpe-shared';
+import type { SavingsGoalDeletionImpact } from 'pulpe-shared';
 
 const user = {
   id: 'user-1',
@@ -13,7 +13,6 @@ const user = {
   clientKey: Buffer.from('key'),
 } satisfies AuthenticatedUser;
 
-const goal = { id: 'goal-1' } as SavingsGoal;
 const impact = {
   goalId: 'goal-1',
   summary: {
@@ -35,18 +34,10 @@ const impact = {
 
 describe('GetSavingsGoalDeletionImpactUseCase', () => {
   let useCase: GetSavingsGoalDeletionImpactUseCase;
-  let repo: {
-    findById: ReturnType<typeof jest.fn>;
-    getDeletionImpact: ReturnType<typeof jest.fn>;
-    findSeparatedLineIds: ReturnType<typeof jest.fn>;
-  };
+  let repo: { getDeletionImpact: ReturnType<typeof jest.fn> };
 
   beforeEach(async () => {
-    repo = {
-      findById: jest.fn().mockResolvedValue(goal),
-      getDeletionImpact: jest.fn().mockResolvedValue(impact),
-      findSeparatedLineIds: jest.fn().mockResolvedValue(new Set()),
-    };
+    repo = { getDeletionImpact: jest.fn().mockResolvedValue(impact) };
     const module = await Test.createTestingModule({
       providers: [
         GetSavingsGoalDeletionImpactUseCase,
@@ -65,37 +56,15 @@ describe('GetSavingsGoalDeletionImpactUseCase', () => {
     useCase = module.get(GetSavingsGoalDeletionImpactUseCase);
   });
 
-  it('validates ownership before returning the fresh impact', async () => {
+  it('answers the impact the repository reads', async () => {
     await expect(useCase.execute('goal-1', user)).resolves.toEqual(impact);
-    expect(repo.findById).toHaveBeenCalledWith('goal-1');
     expect(repo.getDeletionImpact).toHaveBeenCalledWith('goal-1');
   });
 
-  it('flags the lines on a separated account', async () => {
-    const line = (lineId: string) => ({ lineId, transactions: [] });
-    repo.getDeletionImpact.mockResolvedValue({
-      ...impact,
-      budgets: [{ budgetId: 'b1', lines: [line('chantier'), line('courant')] }],
-    });
-    repo.findSeparatedLineIds.mockResolvedValue(new Set(['chantier']));
-
-    const result = await useCase.execute('goal-1', user);
-
-    expect(result.budgets[0].lines.map((l) => l.separated)).toEqual([
-      true,
-      false,
-    ]);
-    expect(repo.findSeparatedLineIds).toHaveBeenCalledWith([
-      'chantier',
-      'courant',
-    ]);
-  });
-
-  it('does not query impact when ownership validation fails', async () => {
+  it('propagates NOT_FOUND for a missing or foreign goal', async () => {
     const error = new Error('not found');
-    repo.findById.mockRejectedValueOnce(error);
+    repo.getDeletionImpact.mockRejectedValueOnce(error);
 
     await expect(useCase.execute('goal-1', user)).rejects.toBe(error);
-    expect(repo.getDeletionImpact).not.toHaveBeenCalled();
   });
 });

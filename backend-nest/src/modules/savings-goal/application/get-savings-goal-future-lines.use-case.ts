@@ -24,8 +24,7 @@ export class GetSavingsGoalFutureLinesUseCase {
     user: AuthenticatedUser,
     targetDate?: string,
   ): Promise<LinkedSavingLine[]> {
-    await this.repo.findById(id);
-    const lines = await this.repo.findLinkedSavingLines(id);
+    const { lines } = await this.repo.findLedger(id);
     return selectEligibleSavingsGoalFutureLines(
       lines,
       user.payDayOfMonth ?? null,

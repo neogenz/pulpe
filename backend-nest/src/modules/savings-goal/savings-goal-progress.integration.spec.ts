@@ -51,6 +51,11 @@ const encryptionStub = {
     typeof cipher === 'string' && cipher.startsWith('enc:')
       ? Number(cipher.slice(4))
       : fallback,
+  decryptRowAmountFields: <T extends { amount: string | null }>(row: T) => ({
+    ...row,
+    amount: Number(row.amount?.slice(4)),
+    original_amount: null,
+  }),
 } as unknown as EncryptionPort;
 
 const noopLogger = {
@@ -93,6 +98,7 @@ function progressUseCaseFor(
 ): {
   useCase: GetSavingsGoalProgressUseCase;
   updateUseCase: UpdateSavingsGoalUseCase;
+  repo: SupabaseSavingsGoalRepository;
   authUser: AuthenticatedUser;
 } {
   const authUser = {
@@ -125,6 +131,7 @@ function progressUseCaseFor(
       }),
       noopLogger,
     ),
+    repo,
     authUser,
   };
 }
@@ -420,6 +427,128 @@ describe('PUL-8 — savings-goal progress data path (local Supabase)', () => {
       .order('id');
     expect(after.error).toBeNull();
     expect(after.data).toEqual(before.data);
+  });
+
+  it('reads a goal nothing is linked to, then each linked row under its own name', async () => {
+    if (!env) return;
+
+    const { repo } = progressUseCaseFor(userA);
+    const goalId = crypto.randomUUID();
+    const seedGoal = await admin.from('savings_goal').insert({
+      id: goalId,
+      user_id: userA.id,
+      name: 'Vélo',
+      status: 'ACTIVE',
+    });
+    expect(seedGoal.error).toBeNull();
+
+    expect(await repo.findLedger(goalId)).toMatchObject({
+      goal: { id: goalId, name: 'Vélo' },
+      lines: [],
+      transactions: [],
+      withdrawals: [],
+      plannedWithdrawals: [],
+      planWithdrawals: [],
+    });
+    expect(await repo.findContributions(goalId)).toEqual([]);
+
+    const { data: budget } = await admin
+      .from('monthly_budget')
+      .select('id')
+      .match({ user_id: userA.id, ...nowPeriod })
+      .single();
+    const row = { budget_id: budget!.id, recurrence: 'one_off' as const };
+    const savingId = crypto.randomUUID();
+    const announcedId = crypto.randomUUID();
+    const seedLines = await admin.from('budget_line').insert([
+      {
+        ...row,
+        id: savingId,
+        name: 'Épargne',
+        amount: 'enc:100',
+        kind: 'saving',
+        savings_goal_id: goalId,
+        source_savings_goal_id: null,
+      },
+      {
+        ...row,
+        id: crypto.randomUUID(),
+        name: 'Dépense liée par erreur',
+        amount: 'enc:1000',
+        kind: 'expense',
+        savings_goal_id: goalId,
+        source_savings_goal_id: null,
+      },
+      {
+        ...row,
+        id: announcedId,
+        name: 'Retrait annoncé',
+        amount: 'enc:30',
+        kind: 'income',
+        savings_goal_id: null,
+        source_savings_goal_id: goalId,
+      },
+    ]);
+    expect(seedLines.error).toBeNull();
+    const seedMovements = await admin.from('transaction').insert([
+      {
+        budget_id: budget!.id,
+        budget_line_id: savingId,
+        source_savings_goal_id: null,
+        source_savings_goal_name: null,
+        name: 'Ancien versement',
+        amount: 'enc:10',
+        kind: 'saving',
+        transaction_date: '2026-01-05T00:00:00Z',
+      },
+      {
+        budget_id: budget!.id,
+        budget_line_id: savingId,
+        source_savings_goal_id: null,
+        source_savings_goal_name: null,
+        name: 'Dernier versement',
+        amount: 'enc:20',
+        kind: 'saving',
+        transaction_date: '2026-01-25T00:00:00Z',
+      },
+      {
+        budget_id: budget!.id,
+        budget_line_id: announcedId,
+        source_savings_goal_id: goalId,
+        source_savings_goal_name: 'Vélo',
+        name: 'Retrait réel',
+        amount: 'enc:5',
+        kind: 'income',
+        transaction_date: '2026-01-26T00:00:00Z',
+      },
+    ]);
+    expect(seedMovements.error).toBeNull();
+
+    const ledger = await repo.findLedger(goalId);
+    expect(ledger.lines).toMatchObject([
+      { id: savingId, amount: 100, ...nowPeriod },
+    ]);
+    expect(ledger.transactions.map(({ amount }) => amount).sort()).toEqual([
+      10, 20,
+    ]);
+    expect(ledger.withdrawals).toMatchObject([
+      { budgetLineId: announcedId, amount: 5, ...nowPeriod },
+    ]);
+    expect(ledger.plannedWithdrawals).toMatchObject([
+      { id: announcedId, amount: 30, ...nowPeriod },
+    ]);
+
+    const contributions = await repo.findContributions(goalId);
+    expect(contributions).toMatchObject([
+      {
+        lineId: savingId,
+        amount: 100,
+        transactions: [
+          { name: 'Dernier versement', amount: 20 },
+          { name: 'Ancien versement', amount: 10 },
+        ],
+      },
+    ]);
   });
 
   it('hides a foreign user’s goal — NOT_FOUND, no contribution leak', async () => {

@@ -497,8 +497,9 @@ describe('PUL-313 — reconcile_savings_goal_target_date (RPC integration)', () 
 
     const linkFirst = await seedGoalWithBudgets([7]);
     const linkFirstUseCase = updateUseCaseFor(linkFirst.user);
-    const findLinkedSavingLines =
-      linkFirstUseCase.repo.findLinkedSavingLines.bind(linkFirstUseCase.repo);
+    const findLedger = linkFirstUseCase.repo.findLedger.bind(
+      linkFirstUseCase.repo,
+    );
     let releasePreview!: () => void;
     const previewReleased = new Promise<void>((resolve) => {
       releasePreview = resolve;
@@ -507,11 +508,11 @@ describe('PUL-313 — reconcile_savings_goal_target_date (RPC integration)', () 
     const previewWasRead = new Promise<void>((resolve) => {
       previewRead = resolve;
     });
-    linkFirstUseCase.repo.findLinkedSavingLines = async (goalId) => {
-      const lines = await findLinkedSavingLines(goalId);
+    linkFirstUseCase.repo.findLedger = async (goalId) => {
+      const ledger = await findLedger(goalId);
       previewRead();
       await previewReleased;
-      return lines;
+      return ledger;
     };
 
     const advanceAfterPreview = linkFirstUseCase.useCase.execute(

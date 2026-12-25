@@ -428,8 +428,9 @@ Deux garanties se cumulent, et toutes deux comptent :
 - **Le verrou.** La RPC de plan prend le même verrou par objectif et le même
   verrou de ligne qu'une réalisation de retrait. Un Réel ne peut donc pas
   s'intercaler entre les suppressions et la recréation.
-- **La révision.** Le backend certifie `balance_revision` avant de déchiffrer et
-  de valider le stock projeté, et la RPC la recompare une fois le verrou obtenu.
+- **La révision.** Le backend lit `balance_revision` dans la même requête SQL que
+  les lignes dont il calcule le stock projeté (`findLedger`), et la RPC la
+  recompare une fois le verrou obtenu.
   Sérialiser ne suffit pas : sans cette comparaison, un plan calculé sur un solde
   déjà déplacé s'appliquerait quand même. La RPC à destinations exige donc la
   révision, et c'est son unique point d'entrée — aucune variante ne permet de

@@ -1,15 +1,17 @@
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type {
   BudgetLine,
+  BudgetPeriod,
+  LinkedPlannedWithdrawal,
   LinkedSavingLine,
   LinkedSavingTransaction,
-  LinkedSavingWithdrawal,
   SavingsGoal,
   SavingsGoalCreate,
   SavingsGoalPlanApply,
   SavingsGoalProgressResult,
   SavingsGoalReconciliation,
   SavingsGoalUpdate,
+  SavingsGoalWithdrawal,
   SavingsPlanTimelineMonth,
 } from 'pulpe-shared';
 import type { Tables, TablesInsert } from '../../../types/database.types';
@@ -28,13 +30,26 @@ export type SavingsGoalCreateInput = Omit<
 export type SavingsGoalUpdatePatch = Omit<SavingsGoalUpdate, 'reconciliation'>;
 
 /**
- * Read model for progress (PUL-8): the prévisions Épargne linked to a goal
- * (with their budget period) and the transactions allocated to them.
- * Amounts are decrypted plain numbers — repo decrypts internally.
+ * Everything the balance and the plan of a goal are computed from, decrypted and
+ * read in one statement: `balanceRevision` certifies the rows next to it.
  */
-export interface SavingsGoalLinkedContributions {
+export interface SavingsGoalLedger {
+  goal: SavingsGoal;
+  balanceRevision: number;
+  /** The linked prévisions Épargne, each with the period of its budget. */
   lines: LinkedSavingLine[];
+  /** The movements allocated to these lines. */
   transactions: LinkedSavingTransaction[];
+  /** Money already taken out, placed on the period of its budget. */
+  withdrawals: (SavingsGoalWithdrawal & BudgetPeriod)[];
+  /** Prévisions Revenu that announce a withdrawal. */
+  plannedWithdrawals: (LinkedPlannedWithdrawal & {
+    budgetId: string;
+    name: string;
+    origin?: 'plan_linked';
+  })[];
+  /** Withdrawals that only exist in the plan, without a budget line. */
+  planWithdrawals: LinkedPlannedWithdrawal[];
 }
 
 /**
@@ -90,32 +105,7 @@ export interface SavingsGoalTargetDateReconciliationCommand {
 
 export interface SavingsGoalTargetDateReconciliationResult {
   goal: SavingsGoal;
-  affectedLineIds: string[];
   touchedBudgetIds: string[];
-}
-
-/** Prévision Revenu liée, déchiffrée, avant agrégation avec ses Réels. */
-export interface SavingsGoalPlannedWithdrawalRecord {
-  budgetLineId: string;
-  budgetId: string;
-  name: string;
-  amount: number;
-  month: number;
-  year: number;
-  origin?: 'plan_linked';
-}
-
-/**
- * Matière brute du solde d'un objectif (PUL-329) : tout ce que
- * `computeSavingsGoalProgress` réclame, et rien de plus. Le repository la lit
- * et la déchiffre, l'appelant applique la formule — un solde reste un calcul,
- * pas une colonne.
- */
-export interface SavingsGoalBalanceInputs {
-  goal: SavingsGoal;
-  lines: LinkedSavingLine[];
-  transactions: LinkedSavingTransaction[];
-  withdrawals: LinkedSavingWithdrawal[];
 }
 
 /** Résultat DB de la suppression ; les budgets sont recalculés post-commit. */
