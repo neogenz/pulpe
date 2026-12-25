@@ -1,7 +1,10 @@
 import { updateAsset } from "./net-worth-api";
 
-export interface FollowAccountsInput {
+/** `ReconcileAccountsFlow.LinkPlan` on iOS, `planAccountLinks` on the web. */
+export interface AccountLinkPlan {
+  /** Accounts picked here that were not followed yet. */
   links: string[];
+  /** Followed accounts that no row holds any more. */
   unlinks: string[];
 }
 
@@ -10,13 +13,11 @@ export interface FollowAccountsInput {
  * balance or creates an account. The first refusal stops the rest.
  * Mirrors `AssetStore.followAccounts` on iOS.
  */
-export async function followAccounts(
-  input: FollowAccountsInput,
-): Promise<void> {
-  for (const assetId of input.links) {
+export async function followAccounts(plan: AccountLinkPlan): Promise<void> {
+  for (const assetId of plan.links) {
     await updateAsset({ assetId, changes: { inPulpe: true } });
   }
-  for (const assetId of input.unlinks) {
+  for (const assetId of plan.unlinks) {
     await updateAsset({ assetId, changes: { inPulpe: false } });
   }
 }

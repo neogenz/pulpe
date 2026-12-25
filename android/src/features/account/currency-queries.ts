@@ -24,8 +24,7 @@ async function fetchCurrencyRate(
 
 /**
  * The reference rate between the two supported currencies, shown so a currency
- * change is not a leap in the dark. Nothing in the app converts amounts with
- * it — it is information, not a calculation input.
+ * change is not a leap in the dark.
  */
 export function useCurrencyRate(
   base: SupportedCurrency,
