@@ -15,6 +15,8 @@ struct BudgetFormulasExtendedTests {
         #expect(consumption.allocated == 300)
         #expect(consumption.available == 200)
         #expect(abs(consumption.percentage - 60) < 0.01)
+        #expect(!consumption.isNearLimit)
+        #expect(!consumption.isOverBudget)
     }
 
     @Test func calculateConsumption_zeroAmount_returnsZeroPercentage() {
@@ -54,6 +56,8 @@ struct BudgetFormulasExtendedTests {
         #expect(consumption.allocated == 0)
         #expect(consumption.available == 500)
         #expect(consumption.percentage == 0)
+        #expect(!consumption.isNearLimit)
+        #expect(!consumption.isOverBudget)
     }
 
     @Test func calculateConsumption_ignoresUnrelatedTransactions() {
@@ -131,7 +135,8 @@ struct BudgetFormulasExtendedTests {
     // MARK: - Metrics Edge Cases
 
     @Test func metrics_usagePercentage_zeroAvailable_returnsZero() {
-        let metrics = BudgetFormulas.calculateAllMetrics(budgetLines: [])
+        let lines = [TestDataFactory.createBudgetLine(id: "1", amount: 500, kind: .expense)]
+        let metrics = BudgetFormulas.calculateAllMetrics(budgetLines: lines)
         #expect(metrics.usagePercentage == 0)
     }
 
@@ -207,9 +212,13 @@ struct BudgetFormulasExtendedTests {
         #expect(metrics.emotionState == .deficit)
     }
 
-    @Test func emotionState_comfortable_whenZeroAvailable() {
-        // No income, no expenses → available=0, usagePercentage=0 → comfortable
+    @Test func calculateAllMetrics_withEmptyData_returnsZerosAndComfortable() {
         let metrics = BudgetFormulas.calculateAllMetrics(budgetLines: [])
+        #expect(metrics.totalIncome == 0)
+        #expect(metrics.totalExpenses == 0)
+        #expect(metrics.totalSavings == 0)
+        #expect(metrics.available == 0)
+        #expect(metrics.endingBalance == 0)
         #expect(metrics.emotionState == .comfortable)
     }
 }

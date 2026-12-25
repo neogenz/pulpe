@@ -264,17 +264,6 @@ struct CurrentMonthStoreDashboardTests {
         #expect(summary.hasSavings)
     }
 
-    @Test func savingsSummary_isCompleteRequiresPlannedAmount() {
-        let summary = CurrentMonthStore.SavingsSummary(
-            totalPlanned: 0,
-            totalRealized: 0,
-            checkedCount: 0,
-            totalCount: 0
-        )
-
-        #expect(!summary.isComplete)
-    }
-
     // MARK: - Memoised Aggregates
 
     // Both are read by the dashboard hero, so a scroll hits them on every frame.

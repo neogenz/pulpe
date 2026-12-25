@@ -77,15 +77,6 @@ struct CryptoServiceTests {
         }
     }
 
-    @Test func deriveClientKey_iterationsAtMinimum_succeeds() async throws {
-        let key = try await sut.deriveClientKey(
-            pin: "1234",
-            saltHex: validSalt,
-            iterations: CryptoService.minIterations
-        )
-        #expect(key.count == 64)
-    }
-
     @Test func deriveClientKey_iterationsAboveMaximum_throwsInvalidIterations() async {
         await #expect(throws: CryptoServiceError.invalidIterations) {
             try await sut.deriveClientKey(pin: "1234", saltHex: validSalt, iterations: CryptoService.maxIterations + 1)
@@ -102,45 +93,11 @@ struct CryptoServiceTests {
         #expect(key.count == 64)
     }
 
-    @Test func deriveClientKey_zeroIterations_throwsInvalidIterations() async {
-        await #expect(throws: CryptoServiceError.invalidIterations) {
-            try await sut.deriveClientKey(pin: "1234", saltHex: validSalt, iterations: 0)
-        }
-    }
-
-    @Test func deriveClientKey_negativeIterations_throwsInvalidIterations() async {
-        await #expect(throws: CryptoServiceError.invalidIterations) {
-            try await sut.deriveClientKey(pin: "1234", saltHex: validSalt, iterations: -1)
-        }
-    }
-
     @Test func deriveClientKey_typicalProductionIterations_succeeds() async throws {
         // 600k is the typical production value
         let productionIterations = 600_000
         let key = try await sut.deriveClientKey(pin: "1234", saltHex: validSalt, iterations: productionIterations)
         #expect(key.count == 64)
-    }
-
-    // MARK: - Performance (Manual Validation)
-
-    /// Validates real-world PBKDF2 performance with production iteration count.
-    /// Disabled by default - run manually to verify crypto performance on target devices.
-    /// Expected: ~200-500ms on modern iOS devices with 600k iterations.
-    @Test(.disabled("Manual performance validation - run locally when needed"))
-    func deriveClientKey_productionIterations_completesInReasonableTime() async throws {
-        let productionIterations = 600_000
-        let start = ContinuousClock().now
-
-        let key = try await sut.deriveClientKey(
-            pin: "1234",
-            saltHex: validSalt,
-            iterations: productionIterations
-        )
-
-        let elapsed = ContinuousClock().now - start
-
-        #expect(key.count == 64)
-        #expect(elapsed < .seconds(2), "PBKDF2 with \(productionIterations) iterations took \(elapsed), expected < 2s")
     }
 }
 

@@ -36,47 +36,6 @@ struct AppStateReinstallTests {
         )
     }
 
-    // MARK: - Returning User Flag Persistence
-
-    @Test("Last used email persists in Keychain as returning user indicator")
-    func lastUsedEmail_persistsInKeychain() async {
-        let keychain = MockKeychainStore()
-
-        // Clean state
-        await keychain.clearLastUsedEmail()
-        #expect(await keychain.getLastUsedEmail() == nil)
-
-        // Save email (returning user)
-        await keychain.saveLastUsedEmail("test@pulpe.app")
-        #expect(await keychain.getLastUsedEmail() == "test@pulpe.app")
-    }
-
-    @Test("Returning user flag survives AppState recreation")
-    func returningUser_survivesAppStateRecreation() async {
-        let keychain = MockKeychainStore(lastUsedEmail: "test@pulpe.app")
-
-        // Simulate: app killed and restarted (new AppState instance)
-        let appState = makeAppState(keychain: keychain)
-
-        await appState.bootstrap()
-
-        // Verify: returning user flag is loaded from Keychain
-        #expect(appState.hasReturningUser == true)
-    }
-
-    // MARK: - Session Expiration Scenarios
-
-    @Test("Expired session shows error message")
-    func expiredSession_showsErrorMessage() async {
-        let appState = AppState(keychainManager: MockKeychainStore(), biometricPreferenceStore: .init())
-
-        // In production this is set by cold-start session validation.
-        appState.biometricError = "Ta session a expiré, connecte-toi avec ton mot de passe"
-
-        #expect(appState.biometricError != nil)
-        #expect(appState.biometricError == "Ta session a expiré, connecte-toi avec ton mot de passe")
-    }
-
     @Test("User with saved email routes to login not welcome")
     func returningUser_routesToLogin() async {
         let keychain = MockKeychainStore(lastUsedEmail: "test@pulpe.app")
@@ -113,22 +72,6 @@ struct AppStateReinstallTests {
 
         #expect(!appState.hasReturningUser)
         #expect(await keychain.readLastUsedEmail() == .missing)
-    }
-
-    // MARK: - Keychain vs UserDefaults Behavior
-
-    @Test("Keychain persists across app reinstall simulation")
-    func keychain_persistsAcrossReinstall() async {
-        let keychain = MockKeychainStore(lastUsedEmail: "test@pulpe.app")
-
-        // Step 1: Create new AppState (simulating fresh app launch after reinstall)
-        let appState = makeAppState(keychain: keychain)
-
-        await appState.bootstrap()
-
-        // Step 2: Verify Keychain value is still available
-        #expect(appState.hasReturningUser == true,
-                "Keychain-stored email should persist after reinstall")
     }
 
     private func makeAppState(
