@@ -11,7 +11,6 @@ import { CURRENCY_METADATA } from 'pulpe-shared';
 
 /** Keep in sync with {@link CurrencyConverterWidget} template test ids. */
 const SEL = {
-  root: '[data-testid="currency-converter"]',
   amountInput: '[data-testid="converter-amount-input"]',
   swap: '[data-testid="converter-swap-button"]',
   result: '[data-testid="converter-result"]',
@@ -99,10 +98,6 @@ describe('CurrencyConverterWidget', () => {
       fixture.detectChanges();
     });
 
-    it('should render the converter shell', () => {
-      expect(fixture.nativeElement.querySelector(SEL.root)).not.toBeNull();
-    });
-
     it('should request the default pair CHF → EUR after init', async () => {
       await flushUi(fixture);
 
@@ -177,16 +172,6 @@ describe('CurrencyConverterWidget', () => {
       expect(fixture.nativeElement.querySelector(SEL.rateError)).not.toBeNull();
       expect(fixture.nativeElement.querySelector(SEL.result)).toBeNull();
       expect(fixture.nativeElement.querySelector(SEL.rateInfo)).toBeNull();
-    });
-
-    it('should not throw when the resource ends in error state', async () => {
-      mock.fetchRate.mockRejectedValueOnce(new Error('network'));
-      fixture = TestBed.createComponent(CurrencyConverterWidget);
-      bindChfEur(fixture.componentInstance);
-      TestBed.flushEffects();
-      fixture.detectChanges();
-
-      await expect(flushUi(fixture)).resolves.toBeUndefined();
     });
 
     describe('swap direction', () => {

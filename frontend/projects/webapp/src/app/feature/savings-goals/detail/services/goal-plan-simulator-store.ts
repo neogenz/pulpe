@@ -174,10 +174,12 @@ export class GoalPlanSimulatorStore {
     );
   });
 
-  /** Nombre de mois ouverts dont le montant simulé diffère du prévu. */
-  readonly dirtyCount = computed(
-    () => this.draft()?.months.filter((month) => month.isAdjusted).length ?? 0,
+  /** Mois ouverts dont le montant simulé diffère du prévu : ce que le récap montre et ce qui est envoyé. */
+  readonly changes = computed(() =>
+    this.draftRows().filter((month) => month.isAdjusted),
   );
+
+  readonly dirtyCount = computed(() => this.changes().length);
 
   readonly hasChanges = computed(() => this.dirtyCount() > 0);
 
@@ -268,7 +270,6 @@ export class GoalPlanSimulatorStore {
   buildApplyPayload(
     withdrawalDecisions: readonly GoalPlanWithdrawalDecision[] = [],
   ): SavingsGoalPlanApply {
-    const draft = this.draft();
     const withdrawalDestinations = new Map(
       withdrawalDecisions.map(
         (decision) => [periodKeyOf(decision), decision.destination] as const,
@@ -281,52 +282,47 @@ export class GoalPlanSimulatorStore {
     const planWithdrawalAdjustments: NonNullable<
       SavingsGoalPlanApply['planWithdrawalAdjustments']
     > = [];
-    if (draft) {
-      for (const month of draft.months) {
-        if (!month.isAdjusted) continue;
-        const withdrawalDestination =
-          withdrawalDestinations.get(periodKeyOf(month)) ??
-          month.planWithdrawalDestination ??
-          'goal_only';
-        if (month.simulatedAmount < 0) {
-          planWithdrawalAdjustments.push({
-            month: month.month,
-            year: month.year,
-            amount: month.simulatedAmount,
-            destination: withdrawalDestination,
-          });
-          continue;
-        }
-        if (month.replacesExistingPlanWithdrawal === true) {
-          planWithdrawalAdjustments.push({
-            month: month.month,
-            year: month.year,
-            amount: 0,
-            destination: withdrawalDestination,
-          });
-        }
-        if (month.isProvisionable) {
-          // A zero-valued creation describes nothing to create. The server
-          // drops it too (older clients still send it), but there is no point
-          // spending a round-trip carrying an instruction that means nothing.
-          if (month.simulatedAmount === 0) continue;
-          missingMonthAdjustments.push({
-            month: month.month,
-            year: month.year,
-            amount: month.simulatedAmount,
-          });
-          continue;
-        }
-        const allocated = allocateMonthAmountToLines(
-          month.lines.map((line) => ({
-            budgetLineId: line.budgetLineId,
-            amount: line.amount,
-            checkedAt: line.checkedAt,
-          })),
-          month.simulatedAmount,
-        );
-        monthAdjustments.push(...allocated);
+    for (const month of this.changes()) {
+      const withdrawalDestination =
+        withdrawalDestinations.get(periodKeyOf(month)) ??
+        month.planWithdrawalDestination ??
+        'goal_only';
+      if (month.simulatedAmount < 0) {
+        planWithdrawalAdjustments.push({
+          month: month.month,
+          year: month.year,
+          amount: month.simulatedAmount,
+          destination: withdrawalDestination,
+        });
+        continue;
       }
+      if (month.replacesExistingPlanWithdrawal === true) {
+        planWithdrawalAdjustments.push({
+          month: month.month,
+          year: month.year,
+          amount: 0,
+          destination: withdrawalDestination,
+        });
+      }
+      if (month.isProvisionable) {
+        // The withdrawal is removed and nothing replaces it: no line to create.
+        if (month.simulatedAmount === 0) continue;
+        missingMonthAdjustments.push({
+          month: month.month,
+          year: month.year,
+          amount: month.simulatedAmount,
+        });
+        continue;
+      }
+      const allocated = allocateMonthAmountToLines(
+        month.lines.map((line) => ({
+          budgetLineId: line.budgetLineId,
+          amount: line.amount,
+          checkedAt: line.checkedAt,
+        })),
+        month.simulatedAmount,
+      );
+      monthAdjustments.push(...allocated);
     }
     return {
       monthAdjustments,
@@ -340,19 +336,12 @@ export class GoalPlanSimulatorStore {
   ): Promise<void> {
     const goal = this.#store.selectedGoal();
     if (!goal) throw new Error('No goal selected');
-    const payload = this.buildApplyPayload(withdrawalDecisions);
-    // A zero-valued gap creation can be the only "adjusted" month left after
-    // omission (see buildApplyPayload) — nothing left to persist then.
-    // `apply()` is a public store entry point: the current caller (this
-    // store's own UI) already guarantees a non-empty payload upstream, but
-    // this guard is what keeps a future caller from ever sending an empty
-    // apply request — it protects the boundary, not a producer guarantee.
-    const hasPayload =
-      payload.monthAdjustments.length > 0 ||
-      (payload.missingMonthAdjustments?.length ?? 0) > 0 ||
-      (payload.planWithdrawalAdjustments?.length ?? 0) > 0;
-    if (hasPayload) {
-      await this.#store.applyPlan(goal.id, payload);
+    // A refetch while the recap is open can leave nothing to change.
+    if (this.hasChanges()) {
+      await this.#store.applyPlan(
+        goal.id,
+        this.buildApplyPayload(withdrawalDecisions),
+      );
     }
     this.exit();
   }

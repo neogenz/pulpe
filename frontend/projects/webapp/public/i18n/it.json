@@ -1337,7 +1337,6 @@
       "message": "{{ count }} previsione/i Risparmio restano collegate a questo obiettivo nei tuoi mesi futuri. Cosa vuoi farne?",
       "deadlineTitle": "Scadenza anticipata",
       "deadlineMessage": "{{ count }} previsione/i cadono dopo la nuova scadenza ({{ period }}). Cosa vuoi farne?",
-      "deadlineDismiss": "Annulla",
       "moreLines": "e altri {{ count }} mesi",
       "total": "Totale",
       "remove": "Togli dai mesi futuri",
@@ -1370,7 +1369,6 @@
     "targetDateTooFar": "La scadenza non può superare il 120° periodo",
     "detail": {
       "back": "Torna agli obiettivi",
-      "edit": "Modifica",
       "delete": "Elimina l'obiettivo",
       "loading": "Recupero i tuoi progressi...",
       "loadError": "Non riesco a caricare i progressi di questo obiettivo.",

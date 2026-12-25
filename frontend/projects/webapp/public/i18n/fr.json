@@ -1337,7 +1337,6 @@
       "message": "{{ count }} prévision(s) Épargne restent liées à cet objectif sur tes mois futurs. Que veux-tu en faire ?",
       "deadlineTitle": "Échéance avancée",
       "deadlineMessage": "{{ count }} prévision(s) se trouvent après la nouvelle échéance ({{ period }}). Que veux-tu en faire ?",
-      "deadlineDismiss": "Annuler",
       "moreLines": "et {{ count }} autre(s) mois",
       "total": "Total",
       "remove": "Retirer des mois futurs",
@@ -1370,7 +1369,6 @@
     "targetDateTooFar": "L'échéance ne peut pas dépasser la 120e période",
     "detail": {
       "back": "Retour aux objectifs",
-      "edit": "Modifier",
       "delete": "Supprimer l'objectif",
       "loading": "Récupération de ta progression...",
       "loadError": "Impossible de charger la progression de cet objectif.",

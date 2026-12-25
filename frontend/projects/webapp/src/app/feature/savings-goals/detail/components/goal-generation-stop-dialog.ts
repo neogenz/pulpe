@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, LOCALE_ID } from '@angular/core';
 import {
   MAT_DIALOG_DATA,
   MatDialogModule,
@@ -14,8 +14,8 @@ import {
   type SavingsGoalFutureLine,
   type SavingsGoalGenerationStop,
   type SavingsGoalStatus,
-  type SupportedCurrency,
 } from 'pulpe-shared';
+import { UserSettingsStore } from '@core/user-settings';
 import { Amount } from '@ui/amount/amount';
 
 export type GoalGenerationStopDialogContext =
@@ -25,9 +25,6 @@ export type GoalGenerationStopDialogContext =
 export interface GoalGenerationStopDialogData {
   lines: SavingsGoalFutureLine[];
   context: GoalGenerationStopDialogContext;
-  currency: SupportedCurrency;
-  locale: string;
-  payDayOfMonth: number | null;
 }
 
 export type GoalGenerationStopDecision = SavingsGoalGenerationStop['mode'];
@@ -63,7 +60,7 @@ const MAX_LINE_ROWS = 5;
               formatPeriod(line)
             }}</span>
             <span class="ph-no-capture shrink-0 tabular-nums font-medium"
-              ><pulpe-amount [value]="line.amount" [currency]="data.currency"
+              ><pulpe-amount [value]="line.amount" [currency]="currency()"
             /></span>
           </li>
         }
@@ -80,7 +77,7 @@ const MAX_LINE_ROWS = 5;
         >
           <span>{{ 'savingsGoals.generationStop.total' | transloco }}</span>
           <span class="ph-no-capture shrink-0 tabular-nums"
-            ><pulpe-amount [value]="totalAmount()" [currency]="data.currency"
+            ><pulpe-amount [value]="totalAmount()" [currency]="currency()"
           /></span>
         </li>
       </ul>
@@ -132,6 +129,9 @@ export class GoalGenerationStopDialog {
     );
   protected readonly data =
     inject<GoalGenerationStopDialogData>(MAT_DIALOG_DATA);
+  readonly #settings = inject(UserSettingsStore);
+  protected readonly currency = this.#settings.currency;
+  readonly #locale = inject(LOCALE_ID);
 
   protected readonly titleKey = computed(() => {
     const context = this.data.context;
@@ -156,22 +156,22 @@ export class GoalGenerationStopDialog {
     }
     const period = getBudgetPeriodForDate(
       parseIsoDateLocal(context.targetDate),
-      this.data.payDayOfMonth,
+      this.#settings.payDayOfMonth(),
     );
     return {
       count: this.data.lines.length,
       period: formatBudgetPeriod(
         period.month,
         period.year,
-        this.data.payDayOfMonth,
-        this.data.locale,
+        this.#settings.payDayOfMonth(),
+        this.#locale,
       ),
     };
   });
 
   protected readonly dismissKey = computed(() =>
     this.data.context.kind === 'deadline'
-      ? 'savingsGoals.generationStop.deadlineDismiss'
+      ? 'common.cancel'
       : 'savingsGoals.generationStop.dismiss',
   );
 
@@ -191,8 +191,8 @@ export class GoalGenerationStopDialog {
     return formatBudgetPeriod(
       line.month,
       line.year,
-      this.data.payDayOfMonth,
-      this.data.locale,
+      this.#settings.payDayOfMonth(),
+      this.#locale,
     );
   }
 

@@ -114,6 +114,15 @@ export const WINDOW_OPEN_ROWS = 3;
 const periodKeyOf = (p: { month: number; year: number }): number =>
   p.year * 12 + p.month;
 
+/**
+ * A budget exists for this month, but no savings line for the goal: the calculator
+ * only sets isProvisionable when the month is empty, open and eligible.
+ * Same rule on iOS: SavingsGoalPlanMonth.isRepairable.
+ */
+export function isRepairableMonth(month: SavingsGoalPlanMonth): boolean {
+  return month.hasBudget === true && month.isProvisionable === true;
+}
+
 function monthStatus(
   month: SavingsGoalPlanMonth,
   isChecked: boolean,
@@ -296,14 +305,8 @@ export function buildGoalMonthTimeline(
       const blockedByRealization =
         (month.planWithdrawalConsumedAmount ?? 0) > 0 &&
         !isContributivePlanMonth(month);
-      // Mirrors the page's repairableMonths() and iOS
-      // SavingsGoalPlanMonth.isRepairable: the calculator only sets
-      // isProvisionable when the month is empty, open and eligible; canRepair
-      // carries the plan-level half (active goal, required amount above zero).
-      const isRepairable =
-        input.canRepair &&
-        month.hasBudget === true &&
-        month.isProvisionable === true;
+      // canRepair carries the plan-level half (active goal, required amount above zero).
+      const isRepairable = input.canRepair && isRepairableMonth(month);
       const status = monthStatus(
         month,
         isChecked,

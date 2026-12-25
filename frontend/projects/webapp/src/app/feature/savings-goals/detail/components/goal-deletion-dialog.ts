@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, LOCALE_ID, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
@@ -16,18 +16,15 @@ import {
   type SavingsGoalDeletionCommand,
   type SavingsGoalDeletionImpact,
   type SavingsGoalDeletionMode,
-  type SupportedCurrency,
 } from 'pulpe-shared';
 import { Amount } from '@ui/amount/amount';
 import { getDateDisplayFormats } from '@core/date/date-display-formats';
+import { UserSettingsStore } from '@core/user-settings';
 import { SavingsGoalStore } from '../../services/savings-goals-store';
 
 export interface GoalDeletionDialogData {
   goalId: string;
   goalName: string;
-  currency: SupportedCurrency;
-  locale: string;
-  payDayOfMonth: number | null;
 }
 
 type ForecastScope = 'goal_only' | 'goal_and_forecasts';
@@ -55,7 +52,10 @@ export class GoalDeletionDialog {
       MatDialogRef,
     );
   protected readonly data = inject<GoalDeletionDialogData>(MAT_DIALOG_DATA);
-  protected readonly shortDateFormat = getDateDisplayFormats(this.data.currency)
+  readonly #settings = inject(UserSettingsStore);
+  protected readonly currency = this.#settings.currency;
+  readonly #locale = inject(LOCALE_ID);
+  protected readonly shortDateFormat = getDateDisplayFormats(this.currency())
     .shortDate;
 
   readonly #impact = signal<SavingsGoalDeletionImpact | null>(null);
@@ -116,8 +116,8 @@ export class GoalDeletionDialog {
     return formatBudgetPeriod(
       month,
       year,
-      this.data.payDayOfMonth,
-      this.data.locale,
+      this.#settings.payDayOfMonth(),
+      this.#locale,
     );
   }
 

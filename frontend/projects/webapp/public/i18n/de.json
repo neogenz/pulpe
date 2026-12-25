@@ -1337,7 +1337,6 @@
       "message": "{{ count }} Sparen-Planposten hängen in deinen künftigen Monaten noch an diesem Sparziel. Was soll damit passieren?",
       "deadlineTitle": "Frist vorgezogen",
       "deadlineMessage": "{{ count }} Planposten liegen nach der neuen Frist ({{ period }}). Was soll damit passieren?",
-      "deadlineDismiss": "Abbrechen",
       "moreLines": "und {{ count }} weitere Monate",
       "total": "Gesamt",
       "remove": "Aus künftigen Monaten entfernen",
@@ -1370,7 +1369,6 @@
     "targetDateTooFar": "Die Frist darf nicht über die 120. Periode hinausgehen",
     "detail": {
       "back": "Zurück zu den Sparzielen",
-      "edit": "Ändern",
       "delete": "Sparziel löschen",
       "loading": "Dein Fortschritt wird geholt...",
       "loadError": "Der Fortschritt dieses Sparziels konnte nicht geladen werden.",

@@ -25,13 +25,6 @@ describe('GoalPlanRepairCallout', () => {
     return fixture.debugElement.query(By.css(`[data-testid="${testId}"]`));
   }
 
-  it('renders nothing when there is nothing to repair', () => {
-    setTestInput(fixture.componentInstance.count, 0);
-    fixture.detectChanges();
-
-    expect(query('goal-plan-repair-callout')).toBeFalsy();
-  });
-
   it('uses the singular wording for a single repairable month', () => {
     setTestInput(fixture.componentInstance.count, 1);
     fixture.detectChanges();

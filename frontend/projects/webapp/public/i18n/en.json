@@ -1337,7 +1337,6 @@
       "message": "{{ count }} Savings planned item(s) are still linked to this goal on your future months. What do you want to do with them?",
       "deadlineTitle": "Deadline brought forward",
       "deadlineMessage": "{{ count }} planned item(s) fall after the new deadline ({{ period }}). What do you want to do with them?",
-      "deadlineDismiss": "Cancel",
       "moreLines": "and {{ count }} more month(s)",
       "total": "Total",
       "remove": "Remove from future months",
@@ -1370,7 +1369,6 @@
     "targetDateTooFar": "The deadline can't go past the 120th period",
     "detail": {
       "back": "Back to the goals",
-      "edit": "Edit",
       "delete": "Delete the goal",
       "loading": "Fetching your progress...",
       "loadError": "Couldn't load this goal's progress.",

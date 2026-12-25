@@ -1090,7 +1090,7 @@ describe('SavingsGoalDetailPage', () => {
     progressSig.set(
       makeProgress({ required: 0.004, months: [makePlanMonth()] }),
     );
-    mockDialogs.openApplyPlan.mockResolvedValueOnce(true);
+    mockDialogs.openApplyPlan.mockResolvedValueOnce([]);
     fixture.detectChanges();
 
     expect(query('stat-required').nativeElement.textContent).toContain(
@@ -1122,7 +1122,7 @@ describe('SavingsGoalDetailPage', () => {
     progressSig.set(
       makeProgress({ required: 175.345, months: [makePlanMonth()] }),
     );
-    mockDialogs.openApplyPlan.mockResolvedValueOnce(false);
+    mockDialogs.openApplyPlan.mockResolvedValueOnce(undefined);
     fixture.detectChanges();
 
     triggerRepairPreview();
@@ -1148,7 +1148,7 @@ describe('SavingsGoalDetailPage', () => {
     progressSig.set(
       makeProgress({ required: 175.345, months: [makePlanMonth()] }),
     );
-    mockDialogs.openApplyPlan.mockResolvedValueOnce(false);
+    mockDialogs.openApplyPlan.mockResolvedValueOnce(undefined);
     fixture.detectChanges();
 
     triggerRepairPreview();
@@ -1167,7 +1167,7 @@ describe('SavingsGoalDetailPage', () => {
     progressSig.set(
       makeProgress({ required: 175.345, months: [makePlanMonth()] }),
     );
-    mockDialogs.openApplyPlan.mockResolvedValueOnce(false);
+    mockDialogs.openApplyPlan.mockResolvedValueOnce(undefined);
     fixture.detectChanges();
 
     triggerRepairPreview();
@@ -1185,7 +1185,7 @@ describe('SavingsGoalDetailPage', () => {
     progressSig.set(
       makeProgress({ required: 175.345, months: [makePlanMonth()] }),
     );
-    mockDialogs.openApplyPlan.mockResolvedValueOnce(true);
+    mockDialogs.openApplyPlan.mockResolvedValueOnce([]);
     mockStore.applyPlan.mockImplementationOnce(async () => {
       progressSig.set(
         makeProgress({
@@ -1303,7 +1303,7 @@ describe('SavingsGoalDetailPage', () => {
         ],
       }),
     );
-    mockDialogs.openApplyPlan.mockResolvedValueOnce(true);
+    mockDialogs.openApplyPlan.mockResolvedValueOnce([]);
     fixture.detectChanges();
 
     component['simulator'].enter();
@@ -1358,7 +1358,7 @@ describe('SavingsGoalDetailPage', () => {
         ],
       }),
     );
-    mockDialogs.openApplyPlan.mockResolvedValueOnce(false);
+    mockDialogs.openApplyPlan.mockResolvedValueOnce(undefined);
     fixture.detectChanges();
 
     component['simulator'].enter();
@@ -1401,7 +1401,7 @@ describe('SavingsGoalDetailPage', () => {
         ],
       }),
     );
-    mockDialogs.openApplyPlan.mockResolvedValueOnce(true);
+    mockDialogs.openApplyPlan.mockResolvedValueOnce([]);
     fixture.detectChanges();
 
     component['simulator'].enter();
@@ -1502,7 +1502,7 @@ describe('SavingsGoalDetailPage', () => {
         ],
       }),
     );
-    mockDialogs.openApplyPlan.mockResolvedValueOnce(true);
+    mockDialogs.openApplyPlan.mockResolvedValueOnce([]);
     // The store reads the goal again after a refused plan.
     mockStore.applyPlan.mockImplementationOnce(async () => {
       isProgressLoadingSig.set(true);
@@ -1550,13 +1550,7 @@ describe('SavingsGoalDetailPage', () => {
     await fixture.whenStable();
 
     expect(mockDialog.open).toHaveBeenCalledWith(GoalDeletionDialog, {
-      data: {
-        goalId: 'goal-1',
-        goalName: 'Vacances été 2027',
-        currency: 'CHF',
-        locale: 'en-US',
-        payDayOfMonth: 25,
-      },
+      data: { goalId: 'goal-1', goalName: 'Vacances été 2027' },
       width: '720px',
       maxWidth: '95vw',
       maxHeight: '90dvh',

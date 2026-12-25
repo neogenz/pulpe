@@ -57,6 +57,7 @@ import { type GoalGenerationStopDecision } from './components/goal-generation-st
 import { GoalPlanSimulatorStore } from './services/goal-plan-simulator-store';
 import { GoalProjectionChart } from './components/goal-projection-chart';
 import { GoalMonthTimeline } from './components/goal-month-timeline';
+import { isRepairableMonth } from './components/goal-month-timeline.view-model';
 import { GoalPlanSimulatorToolbar } from './components/goal-plan-simulator-toolbar';
 import { GoalPlanRepairCallout } from './components/goal-plan-repair-callout';
 import { SAVINGS_GOAL_STATUS_LABEL_KEYS } from '../savings-goal-status-label';
@@ -198,7 +199,7 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
                   data-testid="edit-savings-goal-button"
                 >
                   <mat-icon>edit</mat-icon>
-                  {{ 'savingsGoals.detail.edit' | transloco }}
+                  {{ 'common.edit' | transloco }}
                 </button>
               }
             </div>
@@ -742,17 +743,6 @@ type DetailViewState = 'loading' | 'error' | 'notFound' | 'ready';
         animation: none;
       }
     }
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
   `,
 })
 export default class SavingsGoalDetailPage {
@@ -797,9 +787,7 @@ export default class SavingsGoalDetailPage {
     if (!progress || progress.status !== 'ACTIVE' || this.repairAmount() <= 0) {
       return [];
     }
-    return progress.months.filter(
-      (month) => month.hasBudget === true && month.isProvisionable === true,
-    );
+    return progress.months.filter(isRepairableMonth);
   });
   protected readonly estimatedCompletionLabel = computed(() => {
     const period = this.progress()?.estimatedCompletion;
@@ -994,9 +982,6 @@ export default class SavingsGoalDetailPage {
         const decision = await this.#dialogs.openGenerationStop({
           lines,
           context: { kind: 'deadline', targetDate },
-          currency: this.currency(),
-          locale: this.locale,
-          payDayOfMonth: this.payDayOfMonth(),
         });
         if (!decision) return false;
         patch = {
@@ -1079,13 +1064,7 @@ export default class SavingsGoalDetailPage {
       GoalDeletionDialogData,
       SavingsGoalDeletionCommand
     >(GoalDeletionDialog, {
-      data: {
-        goalId: goal.id,
-        goalName: goal.name,
-        currency: this.currency(),
-        locale: this.locale,
-        payDayOfMonth: this.payDayOfMonth(),
-      },
+      data: { goalId: goal.id, goalName: goal.name },
       width: '720px',
       maxWidth: '95vw',
       maxHeight: '90dvh',
@@ -1134,9 +1113,6 @@ export default class SavingsGoalDetailPage {
     const decision = await this.#dialogs.openGenerationStop({
       lines,
       context: { kind: 'status', status },
-      currency: this.currency(),
-      locale: this.locale,
-      payDayOfMonth: this.payDayOfMonth(),
     });
     if (!decision) return;
     await this.#applyGenerationStopDecision(goalId, decision, lines);
@@ -1219,47 +1195,27 @@ export default class SavingsGoalDetailPage {
   }
 
   protected async onApplyPlan(): Promise<void> {
-    const draft = this.simulator.draft();
-    if (!draft) return;
-    const changes = draft.months
-      .filter((month) => month.isAdjusted)
-      // Same zero-gap filter as GoalPlanSimulatorStore#buildApplyPayload — a
-      // confirmation must only list changes that will actually be sent.
-      .filter(
-        (month) =>
-          !(
-            month.isProvisionable &&
-            month.simulatedAmount === 0 &&
-            month.replacesExistingPlanWithdrawal !== true
-          ),
-      )
-      .map((month) => ({
-        month: month.month,
-        year: month.year,
-        before: currentPlanMovement(month),
-        after: month.simulatedAmount,
-        contributionAmount: Math.max(
-          month.plannedAmount,
-          month.confirmedAmount,
-        ),
-        hasBudget: month.hasBudget === true,
-        planWithdrawalDestination: month.planWithdrawalDestination,
-        planWithdrawalConsumedAmount: month.planWithdrawalConsumedAmount,
-      }));
+    const changes = this.simulator.changes().map((month) => ({
+      month: month.month,
+      year: month.year,
+      before: currentPlanMovement(month),
+      after: month.simulatedAmount,
+      contributionAmount: Math.max(month.plannedAmount, month.confirmedAmount),
+      hasBudget: month.hasBudget === true,
+      planWithdrawalDestination: month.planWithdrawalDestination,
+      planWithdrawalConsumedAmount: month.planWithdrawalConsumedAmount,
+    }));
     if (changes.length === 0) return;
 
     const decision = await this.#dialogs.openApplyPlan({
       changes,
-      currency: this.currency(),
-      locale: this.locale,
-      payDayOfMonth: this.payDayOfMonth(),
       verdict: this.verdict(),
     });
     if (!decision) return;
 
     this.#isApplying.set(true);
     try {
-      await this.simulator.apply(decision === true ? [] : decision);
+      await this.simulator.apply(decision);
       this.#timelineExpanded.set(false);
       this.#toasts.error(
         this.#transloco.translate('savingsGoals.simulate.applySuccess'),
@@ -1301,9 +1257,6 @@ export default class SavingsGoalDetailPage {
     const confirmed = await this.#dialogs.openApplyPlan({
       mode: 'creation',
       changes,
-      currency: this.currency(),
-      locale: this.locale,
-      payDayOfMonth: this.payDayOfMonth(),
       verdict: this.#transloco.translate('savingsGoals.plan.repairProjection', {
         amount: this.#currencyPipe.transform(projected, this.currency()),
       }),

@@ -889,19 +889,7 @@ describe('GoalPlanSimulatorStore', () => {
     store.setMonth(6, 2026, 500);
     store.redistribute();
 
-    // Same filter savings-goal-detail-page.ts#onApplyPlan applies to build the
-    // confirmation preview — mirrored here so a drift between preview and
-    // payload fails this test before it ever reaches the UI.
-    const previewedMonths = store
-      .draft()!
-      .months.filter(
-        (month) =>
-          month.isAdjusted &&
-          !(month.isProvisionable && month.simulatedAmount <= 0),
-      );
-
-    expect(previewedMonths).toHaveLength(1);
-    expect(previewedMonths[0].month).toBe(6);
+    expect(store.changes().map((month) => month.month)).toEqual([6]);
 
     const payload = store.buildApplyPayload();
     expect(payload.monthAdjustments).toEqual([
