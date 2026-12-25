@@ -5,6 +5,7 @@ import {
   updateUserSettingsSchema,
   userSettingsSchema,
 } from '../schemas.js';
+import { refusals } from './test-helpers.js';
 import { DEFAULT_LOCALE, LOCALE_METADATA } from './locale.js';
 
 describe('supportedLocaleSchema', () => {
@@ -21,8 +22,7 @@ describe('supportedLocaleSchema', () => {
   it.each(['es', 'de-CH', 'fr-FR', 'FR', '', 0, null, undefined])(
     'should reject invalid value: %s',
     (value) => {
-      const result = supportedLocaleSchema.safeParse(value);
-      expect(result.success).toBe(false);
+      expect(refusals(supportedLocaleSchema, value)).toEqual(['invalid_value']);
     },
   );
 });
@@ -70,8 +70,8 @@ describe('user settings locale field', () => {
     { showCurrencySelector: true },
   ])('should reject locale combined with other settings: %o', (settings) => {
     expect(
-      updateUserSettingsSchema.safeParse({ locale: 'de', ...settings }).success,
-    ).toBe(false);
+      refusals(updateUserSettingsSchema, { locale: 'de', ...settings }),
+    ).toEqual(['custom Locale must be updated separately from other settings']);
   });
 
   it('should accept historical settings together without locale', () => {
@@ -85,8 +85,8 @@ describe('user settings locale field', () => {
   });
 
   it('should reject an unsupported locale on update', () => {
-    expect(updateUserSettingsSchema.safeParse({ locale: 'es' }).success).toBe(
-      false,
-    );
+    expect(refusals(updateUserSettingsSchema, { locale: 'es' })).toEqual([
+      'locale invalid_value',
+    ]);
   });
 });

@@ -11,6 +11,7 @@ import {
   transactionSchema,
   transactionUpdateSchema,
 } from '../schemas.js';
+import { refusals } from './test-helpers.js';
 
 // z.coerce.number() would turn true into 1 and [1.2] into 1.2, both valid rates.
 const NOT_A_RATE = [true, false, [1.2], ['1.2'], {}, '', '1.08', Infinity];
@@ -37,7 +38,7 @@ describe('exchangeRate', () => {
       expect(exchangeRate.parse(1.08)).toBe(1.08);
       expect(exchangeRate.parse(undefined)).toBeUndefined();
       for (const value of NOT_A_RATE) {
-        expect(exchangeRate.safeParse(value).success).toBe(false);
+        expect(refusals(exchangeRate, value)).toEqual(['invalid_type']);
       }
     },
   );
@@ -49,8 +50,8 @@ describe('exchangeRate', () => {
   it.each(Object.entries(write))(
     '%s refuses a rate of zero or below',
     (_name, { shape: { exchangeRate } }) => {
-      expect(exchangeRate.safeParse(0).success).toBe(false);
-      expect(exchangeRate.safeParse(-1.5).success).toBe(false);
+      expect(refusals(exchangeRate, 0)).toEqual(['too_small']);
+      expect(refusals(exchangeRate, -1.5)).toEqual(['too_small']);
     },
   );
 });

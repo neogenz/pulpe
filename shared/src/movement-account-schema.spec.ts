@@ -13,6 +13,7 @@ import {
   transactionSchema,
   transactionUpdateSchema,
 } from '../schemas.js';
+import { aTransaction, refusals } from './test-helpers.js';
 
 // PUL-378: the account of a movement is optional everywhere, so a client or a
 // backend deployed before it keeps working.
@@ -98,8 +99,8 @@ describe('account of a movement on write contracts (PUL-378)', () => {
         accountId: null,
       });
       expect(
-        schema.safeParse({ ...payload, accountId: 'Compte courant' }).success,
-      ).toBe(false);
+        refusals(schema, { ...payload, accountId: 'Compte courant' }),
+      ).toEqual(['accountId invalid_format']);
     },
   );
 });
@@ -176,18 +177,7 @@ describe('counterpart assetId on transaction contracts (PUL-396)', () => {
   const SAVINGS_GOAL = '550e8400-e29b-41d4-a716-446655440003';
 
   it('transactionSchema accepts assetId UUID, null, or absent', () => {
-    const base = {
-      id: ID,
-      budgetId: ID,
-      budgetLineId: null,
-      name: 'Virement 3e pilier',
-      amount: 4500,
-      kind: 'saving',
-      transactionDate: NOW,
-      createdAt: NOW,
-      updatedAt: NOW,
-      checkedAt: NOW,
-    };
+    const base = aTransaction({ kind: 'saving' });
     expect(transactionSchema.safeParse(base).success).toBe(true);
     expect(
       transactionSchema.parse({ ...base, assetId: TROISIEME_PILIER }),
@@ -222,19 +212,15 @@ describe('counterpart assetId on transaction contracts (PUL-396)', () => {
   });
 
   it('transactionCreateSchema rejects sourceSavingsGoalId combined with assetId', () => {
-    const result = transactionCreateSchema.safeParse({
-      budgetId: ID,
-      name: 'Retrait',
-      amount: 500,
-      kind: 'income',
-      sourceSavingsGoalId: SAVINGS_GOAL,
-      assetId: TROISIEME_PILIER,
-    });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.issues.some((i) => i.path.includes('assetId'))).toBe(
-        true,
-      );
-    }
+    expect(
+      refusals(transactionCreateSchema, {
+        budgetId: ID,
+        name: 'Retrait',
+        amount: 500,
+        kind: 'income',
+        sourceSavingsGoalId: SAVINGS_GOAL,
+        assetId: TROISIEME_PILIER,
+      }),
+    ).toEqual([expect.stringContaining('assetId custom')]);
   });
 });

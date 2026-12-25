@@ -5,12 +5,13 @@ import {
   tagHistoryResponseSchema,
   tagUpdateSchema,
 } from '../schemas.js';
+import { refusals } from './test-helpers.js';
 
 describe('tagCreateSchema', () => {
   it('should reject a whitespace-only name (trim before min, else DB CHECK turns it into a 500)', () => {
-    const result = tagCreateSchema.safeParse({ name: '   ' });
-
-    expect(result.success).toBe(false);
+    expect(refusals(tagCreateSchema, { name: '   ' })).toEqual([
+      'name too_small',
+    ]);
   });
 
   it('should trim surrounding whitespace before validating length', () => {
@@ -23,23 +24,23 @@ describe('tagCreateSchema', () => {
   });
 
   it('should reject a name longer than 30 characters after trim', () => {
-    const result = tagCreateSchema.safeParse({ name: 'a'.repeat(31) });
-
-    expect(result.success).toBe(false);
+    expect(refusals(tagCreateSchema, { name: 'a'.repeat(31) })).toEqual([
+      'name too_big',
+    ]);
   });
 
   it('should reject unknown keys (strict contract)', () => {
-    const result = tagCreateSchema.safeParse({ name: 'Voyage', color: 'red' });
-
-    expect(result.success).toBe(false);
+    expect(refusals(tagCreateSchema, { name: 'Voyage', color: 'red' })).toEqual(
+      ['unrecognized_keys color'],
+    );
   });
 });
 
 describe('tagUpdateSchema', () => {
   it('should inherit the whitespace-only rejection from the create schema', () => {
-    const result = tagUpdateSchema.safeParse({ name: ' ' });
-
-    expect(result.success).toBe(false);
+    expect(refusals(tagUpdateSchema, { name: ' ' })).toEqual([
+      'name too_small',
+    ]);
   });
 });
 
@@ -55,12 +56,21 @@ describe('tagHistoryQuerySchema', () => {
   });
 
   it.each([
-    { months: '5', endMonth: '7', endYear: '2026' },
-    { months: '3', endMonth: '13', endYear: '2026' },
-    { months: '3', endMonth: '7', endYear: '2019' },
-    { months: '24', endMonth: '1', endYear: '2020' },
-  ])('rejects an invalid history window: %o', (query) => {
-    expect(tagHistoryQuerySchema.safeParse(query).success).toBe(false);
+    [{ months: '5', endMonth: '7', endYear: '2026' }, ['months invalid_union']],
+    [{ months: '3', endMonth: '13', endYear: '2026' }, ['endMonth too_big']],
+    [
+      { months: '3', endMonth: '7', endYear: '2019' },
+      [
+        'endYear too_small',
+        'endYear custom History window cannot start before 2020',
+      ],
+    ],
+    [
+      { months: '24', endMonth: '1', endYear: '2020' },
+      ['endYear custom History window cannot start before 2020'],
+    ],
+  ])('rejects an invalid history window: %o', (query, reasons) => {
+    expect(refusals(tagHistoryQuerySchema, query)).toEqual(reasons);
   });
 
   it('accepts the earliest 24-month window contained in the shared year bounds', () => {

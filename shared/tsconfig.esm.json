@@ -4,5 +4,5 @@
     "outDir": "./dist/esm",
     "types": []
   },
-  "exclude": ["node_modules", "dist", "**/*.spec.ts"]
+  "exclude": ["node_modules", "dist", "**/*.spec.ts", "src/test-helpers.ts"]
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { appVersionResponseSchema } from '../schemas.js';
+import { refusals } from './test-helpers.js';
 
 const ANDROID = { minVersion: '0.43.0', latestVersion: '0.43.0' };
 const IOS = { minVersion: '1.0.0', latestVersion: '1.0.0' };
@@ -37,29 +38,31 @@ describe('appVersionResponseSchema', () => {
   it.each(['1.0', '1', 'latest', '1.0.0-beta', '1.0.0.1', ''])(
     'should reject non-semver version: %s',
     (value) => {
-      const result = appVersionResponseSchema.safeParse(
-        payload({ ios: { minVersion: value, latestVersion: '1.0.0' } }),
-      );
-
-      expect(result.success).toBe(false);
+      expect(
+        refusals(
+          appVersionResponseSchema,
+          payload({ ios: { minVersion: value, latestVersion: '1.0.0' } }),
+        ),
+      ).toEqual(['data.ios.minVersion invalid_format']);
     },
   );
 
   it('should reject non-URL storeUrl', () => {
-    const result = appVersionResponseSchema.safeParse(
-      payload({ ios: { ...IOS, storeUrl: 'oops' } }),
-    );
-
-    expect(result.success).toBe(false);
+    expect(
+      refusals(
+        appVersionResponseSchema,
+        payload({ ios: { ...IOS, storeUrl: 'oops' } }),
+      ),
+    ).toEqual(['data.ios.storeUrl invalid_format']);
   });
 
   it('should reject success=false', () => {
-    const result = appVersionResponseSchema.safeParse({
-      ...payload(),
-      success: false,
-    });
-
-    expect(result.success).toBe(false);
+    expect(
+      refusals(appVersionResponseSchema, {
+        ...payload(),
+        success: false,
+      }),
+    ).toEqual(['success invalid_value']);
   });
 
   it.each(['android', 'ios', 'web'] as const)(
@@ -67,12 +70,12 @@ describe('appVersionResponseSchema', () => {
     (platform) => {
       const { [platform]: _dropped, ...remaining } = payload().data;
 
-      const result = appVersionResponseSchema.safeParse({
-        success: true,
-        data: remaining,
-      });
-
-      expect(result.success).toBe(false);
+      expect(
+        refusals(appVersionResponseSchema, {
+          success: true,
+          data: remaining,
+        }),
+      ).toEqual([`data.${platform} invalid_type`]);
     },
   );
 });

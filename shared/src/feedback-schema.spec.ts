@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { feedbackCreateSchema } from '../schemas.js';
+import { refusals } from './test-helpers.js';
 
 const minimalFeedback = {
   overallRating: 4,
@@ -31,9 +32,8 @@ describe('feedbackCreateSchema', () => {
 
   it('requires an iOS version on iOS feedback', () => {
     expect(
-      feedbackCreateSchema.safeParse({ overallRating: 3, appVersion: '1.7.0' })
-        .success,
-    ).toBe(false);
+      refusals(feedbackCreateSchema, { overallRating: 3, appVersion: '1.7.0' }),
+    ).toEqual(['iosVersion custom iosVersion is required for iOS feedback']);
   });
 
   it('accepts minimal and complete feedback', () => {
@@ -63,19 +63,18 @@ describe('feedbackCreateSchema', () => {
   });
 
   it.each([
-    ['overallRating', 0],
-    ['overallRating', 6],
-    ['overallRating', 2.5],
-    ['onboarding', 0],
-    ['budgetClarity', 6],
-    ['currentMonth', 1.5],
-    ['futurePlanning', -1],
-    ['homeClarity', 7],
-  ] as const)('rejects invalid %s rating', (field, value) => {
+    ['overallRating', 0, 'too_small'],
+    ['overallRating', 6, 'too_big'],
+    ['overallRating', 2.5, 'invalid_type'],
+    ['onboarding', 0, 'too_small'],
+    ['budgetClarity', 6, 'too_big'],
+    ['currentMonth', 1.5, 'invalid_type'],
+    ['futurePlanning', -1, 'too_small'],
+    ['homeClarity', 7, 'too_big'],
+  ] as const)('rejects a %s rating of %d', (field, value, code) => {
     expect(
-      feedbackCreateSchema.safeParse({ ...minimalFeedback, [field]: value })
-        .success,
-    ).toBe(false);
+      refusals(feedbackCreateSchema, { ...minimalFeedback, [field]: value }),
+    ).toEqual([`${field} ${code}`]);
   });
 
   it('normalizes a blank comment to absence', () => {
@@ -101,42 +100,49 @@ describe('feedbackCreateSchema', () => {
       }).success,
     ).toBe(true);
     expect(
-      feedbackCreateSchema.safeParse({
+      refusals(feedbackCreateSchema, {
         ...minimalFeedback,
         comment: `${emojiAtLimit}😀`,
-      }).success,
-    ).toBe(false);
+      }),
+    ).toEqual([
+      'comment custom Too big: expected string to have <=1000 Unicode code points',
+    ]);
     expect(
-      feedbackCreateSchema.safeParse({
+      refusals(feedbackCreateSchema, {
         ...minimalFeedback,
         comment: `${combinedAtLimit}a`,
-      }).success,
-    ).toBe(false);
+      }),
+    ).toEqual([
+      'comment custom Too big: expected string to have <=1000 Unicode code points',
+    ]);
   });
 
   it('rejects oversized text and versions', () => {
     expect(
-      feedbackCreateSchema.safeParse({
+      refusals(feedbackCreateSchema, {
         ...minimalFeedback,
         comment: 'a'.repeat(1_001),
-      }).success,
-    ).toBe(false);
+      }),
+    ).toEqual([
+      'comment custom Too big: expected string to have <=1000 Unicode code points',
+    ]);
     expect(
-      feedbackCreateSchema.safeParse({
+      refusals(feedbackCreateSchema, {
         ...minimalFeedback,
         appVersion: 'a'.repeat(33),
-      }).success,
-    ).toBe(false);
+      }),
+    ).toEqual(['appVersion too_big']);
     expect(
-      feedbackCreateSchema.safeParse({ ...minimalFeedback, iosVersion: '' })
-        .success,
-    ).toBe(false);
+      refusals(feedbackCreateSchema, { ...minimalFeedback, iosVersion: '' }),
+    ).toEqual([
+      'iosVersion too_small',
+      'iosVersion custom iosVersion is required for iOS feedback',
+    ]);
   });
 
   it('rejects unknown properties', () => {
     expect(
-      feedbackCreateSchema.safeParse({ ...minimalFeedback, userId: 'forged' })
-        .success,
-    ).toBe(false);
+      refusals(feedbackCreateSchema, { ...minimalFeedback, userId: 'forged' }),
+    ).toEqual(['unrecognized_keys userId']);
   });
 });

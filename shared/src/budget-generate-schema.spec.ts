@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { budgetGenerateSchema } from '../schemas.js';
+import { refusals } from './test-helpers.js';
 
 const templateId = '00000000-0000-4000-8000-000000000001';
 const maxYear = new Date().getFullYear() + 10;
@@ -39,23 +40,26 @@ describe('budgetGenerateSchema', () => {
 
   it('rejects a request whose last period exceeds the maximum year', () => {
     expect(
-      budgetGenerateSchema.safeParse({
+      refusals(budgetGenerateSchema, {
         templateId,
         startMonth: 12,
         startYear: maxYear,
         count: 2,
-      }).success,
-    ).toBe(false);
+      }),
+    ).toEqual([`count custom Generated periods must end by ${maxYear}`]);
   });
 
-  it.each([0, 37])('rejects a count of %i', (count) => {
+  it.each([
+    [0, 'too_small'],
+    [37, 'too_big'],
+  ])('rejects a count of %i', (count, code) => {
     expect(
-      budgetGenerateSchema.safeParse({
+      refusals(budgetGenerateSchema, {
         templateId,
         startMonth: 1,
         startYear: 2025,
         count,
-      }).success,
-    ).toBe(false);
+      }),
+    ).toEqual([`count ${code}`]);
   });
 });

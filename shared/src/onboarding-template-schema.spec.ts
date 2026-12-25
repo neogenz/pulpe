@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { budgetTemplateCreateFromOnboardingSchema } from '../schemas.js';
+import { refusals } from './test-helpers.js';
 
 describe('budgetTemplateCreateFromOnboardingSchema', () => {
   it.each(['fr', 'en', 'de', 'it'] as const)(
@@ -16,8 +17,7 @@ describe('budgetTemplateCreateFromOnboardingSchema', () => {
       undefined,
     );
     expect(
-      budgetTemplateCreateFromOnboardingSchema.safeParse({ locale: 'es' })
-        .success,
-    ).toBe(false);
+      refusals(budgetTemplateCreateFromOnboardingSchema, { locale: 'es' }),
+    ).toEqual(['locale invalid_value']);
   });
 });

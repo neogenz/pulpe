@@ -3,9 +3,14 @@ import {
   budgetLineSavingsWithdrawalCreateSchema,
   budgetLineSavingsWithdrawalDeleteQuerySchema,
 } from '../schemas.js';
+import { refusals } from './test-helpers.js';
 
 const BUDGET_ID = '123e4567-e89b-12d3-a456-426614174000';
 const GROUP_ID = '223e4567-e89b-12d3-a456-426614174000';
+
+const FX_REFUSED = expect.stringContaining(
+  'custom Métadonnées de change incohérentes',
+);
 
 const buildPayload = (overrides: Record<string, unknown> = {}) => ({
   budgetId: BUDGET_ID,
@@ -53,48 +58,53 @@ describe('budgetLineSavingsWithdrawalCreateSchema', () => {
   });
 
   it('should reject an incoherent FX triad (rate without currencies)', () => {
-    const result = budgetLineSavingsWithdrawalCreateSchema.safeParse(
-      buildPayload({ exchangeRate: 0.94 }),
-    );
-
-    expect(result.success).toBe(false);
+    expect(
+      refusals(
+        budgetLineSavingsWithdrawalCreateSchema,
+        buildPayload({ exchangeRate: 0.94 }),
+      ),
+    ).toEqual([FX_REFUSED]);
   });
 
   it('should reject a full FX quad with identical currencies', () => {
-    const result = budgetLineSavingsWithdrawalCreateSchema.safeParse(
-      buildPayload({
-        originalAmount: 300,
-        originalCurrency: 'CHF',
-        targetCurrency: 'CHF',
-        exchangeRate: 1,
-      }),
-    );
-
-    expect(result.success).toBe(false);
+    expect(
+      refusals(
+        budgetLineSavingsWithdrawalCreateSchema,
+        buildPayload({
+          originalAmount: 300,
+          originalCurrency: 'CHF',
+          targetCurrency: 'CHF',
+          exchangeRate: 1,
+        }),
+      ),
+    ).toEqual([FX_REFUSED]);
   });
 
   it('should reject a non-positive amount', () => {
-    const result = budgetLineSavingsWithdrawalCreateSchema.safeParse(
-      buildPayload({ amount: 0 }),
-    );
-
-    expect(result.success).toBe(false);
+    expect(
+      refusals(
+        budgetLineSavingsWithdrawalCreateSchema,
+        buildPayload({ amount: 0 }),
+      ),
+    ).toEqual(['amount too_small']);
   });
 
   it('should reject unknown fields (strict contract)', () => {
-    const result = budgetLineSavingsWithdrawalCreateSchema.safeParse(
-      buildPayload({ months: [{ year: 2026, month: 8 }] }),
-    );
-
-    expect(result.success).toBe(false);
+    expect(
+      refusals(
+        budgetLineSavingsWithdrawalCreateSchema,
+        buildPayload({ months: [{ year: 2026, month: 8 }] }),
+      ),
+    ).toEqual(['unrecognized_keys months']);
   });
 
   it('should reject a missing repayment name', () => {
-    const result = budgetLineSavingsWithdrawalCreateSchema.safeParse(
-      buildPayload({ savingName: '' }),
-    );
-
-    expect(result.success).toBe(false);
+    expect(
+      refusals(
+        budgetLineSavingsWithdrawalCreateSchema,
+        buildPayload({ savingName: '' }),
+      ),
+    ).toEqual(['savingName too_small']);
   });
 });
 
@@ -108,10 +118,10 @@ describe('budgetLineSavingsWithdrawalDeleteQuerySchema', () => {
   });
 
   it('should reject an unknown scope', () => {
-    const result = budgetLineSavingsWithdrawalDeleteQuerySchema.safeParse({
-      scope: 'income',
-    });
-
-    expect(result.success).toBe(false);
+    expect(
+      refusals(budgetLineSavingsWithdrawalDeleteQuerySchema, {
+        scope: 'income',
+      }),
+    ).toEqual(['scope invalid_value']);
   });
 });

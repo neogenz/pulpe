@@ -6,6 +6,7 @@ import {
   transactionImportRequestSchema,
   type TransactionImportOperation,
 } from '../schemas.js';
+import { refusals } from './test-helpers.js';
 
 const operation = (
   overrides: Partial<TransactionImportOperation> = {},
@@ -55,8 +56,8 @@ describe('transactionImportPreviewSchema', () => {
   });
 
   it('never carries a saving: imports are money in or out', () => {
-    expect(() =>
-      transactionImportPreviewSchema.parse({
+    expect(
+      refusals(transactionImportPreviewSchema, {
         format: 'camt053',
         period: { startDate: '2026-03-01', endDate: '2026-03-31' },
         currency: 'CHF',
@@ -64,18 +65,18 @@ describe('transactionImportPreviewSchema', () => {
         errors: [],
         budgetLines: [],
       }),
-    ).toThrow();
+    ).toEqual(['operations.0.kind invalid_value']);
   });
 });
 
 describe('transactionImportRequestSchema', () => {
   it('only takes the target budget', () => {
-    expect(() =>
-      transactionImportRequestSchema.parse({
+    expect(
+      refusals(transactionImportRequestSchema, {
         budgetId: '11111111-1111-4111-8111-111111111111',
         format: 'camt053',
       }),
-    ).toThrow();
+    ).toEqual(['unrecognized_keys format']);
   });
 });
 
@@ -99,20 +100,22 @@ describe('transactionImportConfirmRequestSchema', () => {
   });
 
   it('refuses two decisions for one operation, and unreadable JSON', () => {
-    expect(() =>
-      transactionImportConfirmRequestSchema.parse({
+    expect(
+      refusals(transactionImportConfirmRequestSchema, {
         budgetId,
         decisions: JSON.stringify([
           { position: 3, budgetLineId: lineId },
           { position: 3, budgetLineId: lineId },
         ]),
       }),
-    ).toThrow();
-    expect(() =>
-      transactionImportConfirmRequestSchema.parse({
+    ).toEqual([
+      'decisions custom Une opération ne peut être rattachée qu’une fois.',
+    ]);
+    expect(
+      refusals(transactionImportConfirmRequestSchema, {
         budgetId,
         decisions: '[{',
       }),
-    ).toThrow();
+    ).toEqual(['decisions invalid_type']);
   });
 });

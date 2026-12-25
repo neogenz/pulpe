@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { suggestionCreateSchema } from '../schemas.js';
+import { refusals } from './test-helpers.js';
 
 const validSuggestion = {
   category: 'idea',
@@ -30,8 +31,8 @@ describe('suggestionCreateSchema', () => {
 
   it.each(['', '   ', '\n\t '])('rejects the blank message %j', (message) => {
     expect(
-      suggestionCreateSchema.safeParse({ ...validSuggestion, message }).success,
-    ).toBe(false);
+      refusals(suggestionCreateSchema, { ...validSuggestion, message }),
+    ).toEqual(['message too_small']);
   });
 
   it('counts an emoji as one code point: 2000 pass, 2001 fail', () => {
@@ -42,11 +43,13 @@ describe('suggestionCreateSchema', () => {
       }).success,
     ).toBe(true);
     expect(
-      suggestionCreateSchema.safeParse({
+      refusals(suggestionCreateSchema, {
         ...validSuggestion,
         message: '😀'.repeat(2001),
-      }).success,
-    ).toBe(false);
+      }),
+    ).toEqual([
+      'message custom Too big: expected string to have <=2000 Unicode code points',
+    ]);
     expect(
       suggestionCreateSchema.safeParse({
         ...validSuggestion,
@@ -59,42 +62,29 @@ describe('suggestionCreateSchema', () => {
     'rejects a NUL character in %s',
     (field) => {
       expect(
-        suggestionCreateSchema.safeParse({
+        refusals(suggestionCreateSchema, {
           ...validSuggestion,
           [field]: 'a\0b',
-        }).success,
-      ).toBe(false);
+        }),
+      ).toEqual([expect.stringContaining(`${field} custom`)]);
     },
   );
 
-  it('rejects an unknown category', () => {
+  it.each([
+    ['an unknown category', { category: 'bug' }, 'category invalid_value'],
+    [
+      'an unknown field',
+      { email: 'someone@example.com' },
+      'unrecognized_keys email',
+    ],
+    ['an unknown platform', { platform: 'desktop' }, 'platform invalid_value'],
+    ['a long version', { appVersion: 'x'.repeat(33) }, 'appVersion too_big'],
+    ['a blank version', { appVersion: '  ' }, 'appVersion too_small'],
+    ['a long screen', { screen: 'x'.repeat(201) }, 'screen too_big'],
+    ['an empty screen', { screen: '' }, 'screen too_small'],
+  ])('rejects %s', (_case, patch, reason) => {
     expect(
-      suggestionCreateSchema.safeParse({ ...validSuggestion, category: 'bug' })
-        .success,
-    ).toBe(false);
-  });
-
-  it('rejects an unknown field', () => {
-    expect(
-      suggestionCreateSchema.safeParse({
-        ...validSuggestion,
-        email: 'someone@example.com',
-      }).success,
-    ).toBe(false);
-  });
-
-  it('rejects an unknown platform and out-of-range metadata', () => {
-    for (const patch of [
-      { platform: 'desktop' },
-      { appVersion: 'x'.repeat(33) },
-      { appVersion: '  ' },
-      { screen: 'x'.repeat(201) },
-      { screen: '' },
-    ]) {
-      expect(
-        suggestionCreateSchema.safeParse({ ...validSuggestion, ...patch })
-          .success,
-      ).toBe(false);
-    }
+      refusals(suggestionCreateSchema, { ...validSuggestion, ...patch }),
+    ).toEqual([reason]);
   });
 });

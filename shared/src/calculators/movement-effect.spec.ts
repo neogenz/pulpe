@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { BudgetLine, TemplateLine, Transaction } from '../../schemas.js';
+import { aBudgetLine, aTransaction } from '../test-helpers.js';
 import { separatedAccountIds } from './account-sides.js';
 import { retainedMoves } from './account-value.js';
 import {
@@ -57,42 +58,30 @@ const ACCOUNTS = [COMPTE_COURANT, CHANTIER_DUPONT, CARTE_PRO, CHANTIER_LYON];
 // 1 CHF = 1.05 EUR
 const RATES = { EUR: 1 / 1.05 };
 
-function line(id: string, overrides: Partial<BudgetLine>): BudgetLine {
-  return {
+const line = (id: string, overrides: Partial<BudgetLine>) =>
+  aBudgetLine({
     id,
     budgetId: 'novembre',
-    templateLineId: null,
-    savingsGoalId: null,
-    assetId: null,
-    accountId: null,
     name: id,
     amount: 0,
-    kind: 'expense',
     recurrence: 'one_off',
-    isManuallyAdjusted: false,
-    checkedAt: null,
     createdAt: ENTRY,
     updatedAt: ENTRY,
     ...overrides,
-  };
-}
+  });
 
-function real(id: string, overrides: Partial<Transaction>): Transaction {
-  return {
+const real = (id: string, overrides: Partial<Transaction>) =>
+  aTransaction({
     id,
     budgetId: 'novembre',
-    budgetLineId: null,
-    accountId: null,
     name: id,
     amount: 0,
-    kind: 'expense',
     transactionDate: CHECKED,
     createdAt: CHECKED,
     updatedAt: CHECKED,
     checkedAt: CHECKED,
     ...overrides,
-  };
-}
+  });
 
 const SALAIRE = line('salaire', {
   kind: 'income',

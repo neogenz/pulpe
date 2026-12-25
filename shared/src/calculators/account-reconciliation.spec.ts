@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BudgetLine, Transaction } from '../../schemas.js';
 import { moneyDifference } from '../money.js';
+import { aBudgetLine, aTransaction } from '../test-helpers.js';
 import {
   availableAfterNote,
   bankBalance,
@@ -446,42 +447,29 @@ describe('bankBreakdown', () => {
 });
 
 describe('rankedPointingCandidates with chosen separated accounts (PUL-391)', () => {
-  function line(id: string, overrides: Partial<BudgetLine>): BudgetLine {
-    return {
+  const line = (id: string, overrides: Partial<BudgetLine>) =>
+    aBudgetLine({
       id,
       budgetId: 'novembre',
-      templateLineId: null,
-      savingsGoalId: null,
-      assetId: null,
-      accountId: null,
       name: id,
       amount: 0,
-      kind: 'expense',
       recurrence: 'one_off',
-      isManuallyAdjusted: false,
-      checkedAt: null,
       createdAt: ENTRY,
       updatedAt: ENTRY,
       ...overrides,
-    };
-  }
+    });
 
-  function real(id: string, overrides: Partial<Transaction>): Transaction {
-    return {
+  const real = (id: string, overrides: Partial<Transaction>) =>
+    aTransaction({
       id,
       budgetId: 'novembre',
-      budgetLineId: null,
-      accountId: null,
       name: id,
       amount: 0,
-      kind: 'expense',
       transactionDate: CHECKED,
       createdAt: CHECKED,
       updatedAt: CHECKED,
-      checkedAt: null,
       ...overrides,
-    };
-  }
+    });
 
   const separated = (
     budgetLines: BudgetLine[],

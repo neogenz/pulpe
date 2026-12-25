@@ -6,30 +6,19 @@ import {
   transactionCreateSchema,
   transactionUpdateSchema,
 } from '../schemas.js';
+import { refusals } from './test-helpers.js';
 
 const UUID = '00000000-0000-0000-0000-000000000000';
 
-function expectUnrecognizedKeys(result: {
-  success: boolean;
-  error?: { issues: { code: string }[] };
-}): void {
-  expect(result.success).toBe(false);
-  if (!result.success) {
-    expect(
-      result.error!.issues.some((i) => i.code === 'unrecognized_keys'),
-    ).toBe(true);
-  }
-}
-
 describe('derived write schemas preserve strict inheritance', () => {
   test('budgetLineUpdateSchema rejects unknown field', () => {
-    const result = budgetLineUpdateSchema.safeParse({
-      id: UUID,
-      name: 'x',
-      unknownField: 'z',
-    });
-
-    expectUnrecognizedKeys(result);
+    expect(
+      refusals(budgetLineUpdateSchema, {
+        id: UUID,
+        name: 'x',
+        unknownField: 'z',
+      }),
+    ).toEqual(['unrecognized_keys unknownField']);
   });
 
   test('budgetLineUpdateSchema accepts valid fields', () => {
@@ -42,13 +31,13 @@ describe('derived write schemas preserve strict inheritance', () => {
   });
 
   test('templateLineUpdateWithIdSchema rejects unknown field', () => {
-    const result = templateLineUpdateWithIdSchema.safeParse({
-      id: UUID,
-      name: 'x',
-      unknownField: 'z',
-    });
-
-    expectUnrecognizedKeys(result);
+    expect(
+      refusals(templateLineUpdateWithIdSchema, {
+        id: UUID,
+        name: 'x',
+        unknownField: 'z',
+      }),
+    ).toEqual(['unrecognized_keys unknownField']);
   });
 
   test('templateLineUpdateWithIdSchema accepts valid fields', () => {
@@ -61,12 +50,12 @@ describe('derived write schemas preserve strict inheritance', () => {
   });
 
   test('savingsGoalUpdateSchema rejects unknown field', () => {
-    const result = savingsGoalUpdateSchema.safeParse({
-      name: 'x',
-      unknownField: 'z',
-    });
-
-    expectUnrecognizedKeys(result);
+    expect(
+      refusals(savingsGoalUpdateSchema, {
+        name: 'x',
+        unknownField: 'z',
+      }),
+    ).toEqual(['unrecognized_keys unknownField']);
   });
 
   test('savingsGoalUpdateSchema accepts valid fields', () => {
@@ -78,15 +67,15 @@ describe('derived write schemas preserve strict inheritance', () => {
   });
 
   test('transactionCreateSchema keeps rejecting unknown fields after the source refinement', () => {
-    const result = transactionCreateSchema.safeParse({
-      budgetId: UUID,
-      name: 'x',
-      amount: 1,
-      kind: 'income',
-      unknownField: 'z',
-    });
-
-    expectUnrecognizedKeys(result);
+    expect(
+      refusals(transactionCreateSchema, {
+        budgetId: UUID,
+        name: 'x',
+        amount: 1,
+        kind: 'income',
+        unknownField: 'z',
+      }),
+    ).toEqual(['unrecognized_keys unknownField']);
   });
 
   test('transactionCreateSchema still exposes its field shape', () => {
@@ -98,11 +87,11 @@ describe('derived write schemas preserve strict inheritance', () => {
   });
 
   test('transactionUpdateSchema rejects the immutable source link', () => {
-    const result = transactionUpdateSchema.safeParse({
-      name: 'x',
-      sourceSavingsGoalId: UUID,
-    });
-
-    expectUnrecognizedKeys(result);
+    expect(
+      refusals(transactionUpdateSchema, {
+        name: 'x',
+        sourceSavingsGoalId: UUID,
+      }),
+    ).toEqual(['unrecognized_keys sourceSavingsGoalId']);
   });
 });
