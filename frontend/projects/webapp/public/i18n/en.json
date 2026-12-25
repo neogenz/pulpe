@@ -1520,7 +1520,7 @@
       "redistribute": "Spread over the months left",
       "redistributeHint": "Spreads what's left over your open months to reach your target.",
       "redistributeDone": "Spread — {{ perMonth }} a month over the open months.",
-      "redistributeVariableDone": "Spread — the amounts vary slightly from month to month.",
+      "redistributeVariableDone": "Spread — the amounts vary from month to month.",
       "redistributeNoop": "No open month to readjust.",
       "revert": "Reset",
       "reverted": "Current plan restored.",

@@ -1,6 +1,7 @@
 import type { SavingsGoalPlanMonth, SavingsGoalProgress } from "pulpe-shared";
 
 import {
+  availableStep,
   buildPlanApply,
   canRepairPlan,
   repairChanges,
@@ -323,6 +324,31 @@ describe("repair", () => {
   });
 });
 
+describe("availableStep", () => {
+  it.each([
+    { planned: 200, held: 0, amount: 500, step: 300 },
+    { planned: 200, held: 300, amount: 500, step: 200 },
+    { planned: 200, held: 1000, amount: 500, step: 0 },
+    { planned: 1000, held: 1000, amount: 100, step: 0 },
+    // As floats, 100.1 + 200.2 is 300.29999999999995.
+    { planned: 200, held: 100.1 + 200.2, amount: 300.3, step: 0 },
+  ])(
+    "takes $step from a month holding $held when its forecast goes from $planned to $amount",
+    ({ planned, held, amount, step }) => {
+      const timeline = [
+        month({ plannedAmount: planned, confirmedAmount: held }),
+      ];
+      const [change] = planChanges(
+        simulatePlan(timeline, progress(timeline), {
+          [monthKey(timeline[0])]: amount,
+        }),
+      );
+
+      expect(availableStep(change)).toBe(step);
+    },
+  );
+});
+
 describe("readRecap", () => {
   const timeline = [
     month({
@@ -354,16 +380,16 @@ describe("readRecap", () => {
     targetAmount: 700,
     targetDate: "2027-02-28",
   });
-  const changes = planChanges(
-    simulatePlan(timeline, plan, {
-      [monthKey(timeline[0])]: 400,
-      [monthKey(timeline[1])]: 400,
-      [monthKey(timeline[2])]: 400,
-    }),
-  );
+  const simulation = simulatePlan(timeline, plan, {
+    [monthKey(timeline[0])]: 400,
+    [monthKey(timeline[1])]: 400,
+    [monthKey(timeline[2])]: 400,
+  });
+  const changes = planChanges(simulation);
+  const attained = simulation.attainedPeriod;
 
   it("names the months to create, with their one amount, and notes the target and the deadline", () => {
-    const reading = readRecap(changes, plan);
+    const reading = readRecap(changes, plan, attained);
 
     expect(reading.isAllNew).toBe(true);
     expect(reading.created).toMatchObject({
@@ -391,18 +417,16 @@ describe("readRecap", () => {
     });
     const longer = { ...plan, months: [...timeline, withdrawal] };
 
-    expect(readRecap(changes, longer).notes[2]).toEqual({
+    expect(readRecap(changes, longer, attained).notes[2]).toEqual({
       kind: "deadline",
       total: 1200,
     });
   });
 
   it("names no deadline for a goal that has none", () => {
-    expect(readRecap(changes, { ...plan, targetDate: null }).notes).toEqual([
-      null,
-      { kind: "target" },
-      null,
-    ]);
+    expect(
+      readRecap(changes, { ...plan, targetDate: null }, attained).notes,
+    ).toEqual([null, { kind: "target" }, null]);
   });
 
   it("never calls a month to create one whose budget already exists", () => {
@@ -413,7 +437,7 @@ describe("readRecap", () => {
         [monthKey(existing[1])]: 400,
       }),
     );
-    const reading = readRecap(repaired, plan);
+    const reading = readRecap(repaired, plan, null);
 
     expect(repaired).toHaveLength(2);
     expect(reading.created).toBeNull();
@@ -429,7 +453,7 @@ describe("readRecap", () => {
         [monthKey(timeline[2])]: 300,
       }),
     );
-    const reading = readRecap(uneven, plan);
+    const reading = readRecap(uneven, plan, null);
 
     expect(reading.created?.amount).toBeNull();
     expect(reading.isSameEffect).toBe(false);
@@ -444,8 +468,43 @@ describe("readRecap", () => {
       }),
     );
 
-    expect(readRecap(all.slice(0, 1), plan).isSameEffect).toBe(false);
-    expect(readRecap([all[0], all[2]], plan).isSameEffect).toBe(false);
+    expect(readRecap(all.slice(0, 1), plan, null).isSameEffect).toBe(false);
+    expect(readRecap([all[0], all[2]], plan, null).isSameEffect).toBe(false);
+  });
+
+  describe("when the first month already holds pointed savings", () => {
+    const held = [
+      month({ month: 12, year: 2026, confirmedAmount: 1000 }),
+      month({ month: 1, year: 2027 }),
+      month({ month: 2, year: 2027 }),
+    ];
+
+    it("does not note the target on a month that comes after it was reached", () => {
+      const reached = progress(held, { targetAmount: 1000 });
+      const spread = redistributedOverrides(held, reached, {});
+      const simulated = simulatePlan(held, reached, spread?.overrides ?? {});
+      const reading = readRecap(
+        planChanges(simulated),
+        reached,
+        simulated.attainedPeriod,
+      );
+
+      expect(reading.notes).toEqual([null, null]);
+    });
+
+    it("does not say every month loses the same", () => {
+      const goal = progress(held, { targetAmount: 1200 });
+      const changes = planChanges(
+        simulatePlan(
+          held,
+          goal,
+          Object.fromEntries(held.map((entry) => [monthKey(entry), 300])),
+        ),
+      );
+
+      expect(changes).toHaveLength(3);
+      expect(readRecap(changes, goal, null).isSameEffect).toBe(false);
+    });
   });
 
   it("marks the months to create among months that already have a budget", () => {
@@ -462,6 +521,7 @@ describe("readRecap", () => {
         }),
       ),
       mixedPlan,
+      null,
     );
 
     expect(reading.isAllNew).toBe(false);
@@ -518,6 +578,24 @@ describe("the one monthly amount", () => {
     expect(redistributedOverrides(started, plan, {})?.perMonth).toBe(400);
   });
 
+  it("asks the other months only for what an open month does not hold yet", () => {
+    const started = [
+      month({ month: 12, year: 2026, state: "current", confirmedAmount: 1000 }),
+      ...timeline.slice(1),
+    ];
+    const spread = redistributedOverrides(started, plan, {});
+    const applied = simulatePlan(started, plan, spread?.overrides ?? {});
+
+    expect(amountScale(started, plan, null)?.chips[0]).toEqual({
+      amount: 100,
+      isRequired: true,
+    });
+    expect(spread?.perMonth).toBe(100);
+    expect(applied.simulatedFinal).toBe(1200);
+    // December already holds more than its share: its forecast is left alone.
+    expect(planChanges(applied).map((change) => change.month)).toEqual([1, 2]);
+  });
+
   it("asks no franc more than the centimes already saved leave to find", () => {
     // 1756 over two months: as floats, 1756.0000000000002 rounds up to 879.
     const saved = [189.49, 656.43, 479.44].map((confirmedAmount, index) =>
@@ -538,6 +616,17 @@ describe("the one monthly amount", () => {
     )?.chips.find((chip) => chip.isRequired);
 
     expect(required?.amount).toBe(878);
+  });
+
+  it("rounds the required amount up, so that the months reach the target", () => {
+    // 1000 over three months is 333.34 a month.
+    const chips = amountScale(
+      timeline,
+      progress(timeline, { targetAmount: 1000 }),
+      null,
+    )?.chips;
+
+    expect(chips?.[0]).toEqual({ amount: 334, isRequired: true });
   });
 
   it("does not offer the same amount twice when the plan already is the required one", () => {

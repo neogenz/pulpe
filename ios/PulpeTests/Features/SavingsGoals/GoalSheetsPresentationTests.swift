@@ -6,7 +6,9 @@ import Testing
 /// sheet grouping and the form's months-without-budget note.
 @MainActor
 struct GoalSheetsPresentationTests {
-    private func month(_ month: Int, _ year: Int, planned: Decimal = 0) -> SavingsGoalPlanMonth {
+    private func month(
+        _ month: Int, _ year: Int, planned: Decimal = 0, confirmed: Decimal = 0, linkedWithdrawal: Decimal = 0
+    ) -> SavingsGoalPlanMonth {
         SavingsGoalPlanMonth(
             month: month,
             year: year,
@@ -15,7 +17,9 @@ struct GoalSheetsPresentationTests {
             hasBudget: false,
             isProvisionable: true,
             plannedAmount: planned,
-            confirmedAmount: 0,
+            confirmedAmount: confirmed,
+            planLinkedWithdrawalAmount: linkedWithdrawal,
+            planWithdrawalDestination: linkedWithdrawal > 0 ? .linkedIncome : nil,
             plannedCumulative: 0,
             confirmedCumulative: 0,
             lines: []
@@ -89,7 +93,7 @@ struct GoalSheetsPresentationTests {
         #expect(!GoalPlanApplyRecapSheet.rowTitle(for: 2, in: changes).contains("2027"))
     }
 
-    @Test("recap marks the month that crosses the target and totals the deadline's only")
+    @Test("recap marks the month the plan reaches the target in and totals the deadline's only")
     func recapRowCaptions() {
         let changes = [
             change(12, 2026, amount: 500, cumulative: 5700),
@@ -98,7 +102,8 @@ struct GoalSheetsPresentationTests {
         ]
         let caption = { (index: Int, deadlineMonthId: Int) in
             GoalPlanApplyRecapSheet.rowCaption(
-                for: changes[index], deadlineMonthId: deadlineMonthId, targetAmount: 6000, currency: .chf
+                for: changes[index], deadlineMonthId: deadlineMonthId,
+                attainedPeriod: BudgetPeriod(month: 1, year: 2027), currency: .chf
             )
         }
         let february = changes[2].id
@@ -109,11 +114,49 @@ struct GoalSheetsPresentationTests {
         #expect(caption(2, month(6, 2027).id) == nil)
     }
 
-    private func change(_ month: SavingsGoalPlanMonth, amount: Decimal) -> SavingsPlanCalculator.SimulatedMonth {
+    private func change(
+        _ month: SavingsGoalPlanMonth, amount: Decimal, cumulative: Decimal = 0
+    ) -> SavingsPlanCalculator.SimulatedMonth {
         .init(
-            month: month, simulatedAmount: amount, simulatedCumulative: amount,
+            month: month, simulatedAmount: amount, simulatedCumulative: cumulative,
             isAdjusted: true, replacesExistingPlanWithdrawal: false
         )
+    }
+
+    @Test("a change takes from the disponible only what the month does not hold yet", arguments: [
+        [200, 0, 500, 300], [200, 300, 500, 200], [200, 1_000, 500, 0], [1_000, 1_000, 100, 0],
+    ] as [[Decimal]])
+    func availableStep(figures: [Decimal]) {
+        let month = month(12, 2026, planned: figures[0], confirmed: figures[1])
+        #expect(change(month, amount: figures[2]).availableStep() == figures[3])
+    }
+
+    @Test("a change of less than a cent moves nothing")
+    func availableStep_ignoresFloatResidue() throws {
+        // The server adds cents as floats: 100.1 + 200.2 comes back as 300.29999999999995.
+        let held = try #require(Decimal(string: "300.29999999999995"))
+        let month = month(12, 2026, planned: 200, confirmed: held)
+        #expect(change(month, amount: held.rounded(2)).availableStep() == 0)
+    }
+
+    @Test("a withdrawal moves the disponible only when it goes through the budget")
+    func availableStep_ofAWithdrawal() {
+        let taken = change(month(12, 2026, planned: 200), amount: -300)
+        #expect(taken.availableStep([taken.id: .goalOnly]) == 0)
+        #expect(taken.availableStep([taken.id: .linkedIncome]) == -300)
+        // The budget already counts 300 of income: 100 of it stays, then none and 100 is saved.
+        let linked = month(12, 2026, linkedWithdrawal: 300)
+        #expect(change(linked, amount: -100).availableStep() == 200)
+        #expect(change(linked, amount: 100).availableStep() == 400)
+        let january = change(month(1, 2027), amount: 100)
+        #expect(!GoalPlanApplyRecapSheet.hasUniformAdjustment([change(linked, amount: 100), january]))
+    }
+
+    @Test("the disponible block skips a month whose pointed savings already cover the change")
+    func firstWithAvailableStep() {
+        let held = change(month(12, 2026, planned: 200, confirmed: 1_000), amount: 100)
+        let next = change(month(1, 2027, planned: 200), amount: 100)
+        #expect([held, next].firstWithAvailableStep()?.id == next.id)
     }
 
     /// V2 `Objectif-recap`: months with nothing planned yet are lines to add, not adjustments.

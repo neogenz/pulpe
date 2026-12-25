@@ -594,18 +594,38 @@ export interface RedistributeRemainingEffortResult {
   isDistributable: boolean;
 }
 
+function confirmedSum(months: SavingsPlanTimelineMonth[]): number {
+  return months.reduce((sum, month) => sum + month.confirmedAmount, 0);
+}
+
+/** A month that already holds its share leaves the split, and the others' share is worked out without it. */
+function monthsStillToFund(
+  months: SavingsPlanTimelineMonth[],
+  remaining: number,
+): SavingsPlanTimelineMonth[] {
+  const total = remaining + confirmedSum(months);
+  const toFund = months.filter(
+    (month) =>
+      moneyDifference(month.confirmedAmount * months.length, total) < 0,
+  );
+  return toFund.length === months.length
+    ? months
+    : monthsStillToFund(toFund, remaining);
+}
+
 /**
- * « Réajuster la suite » — répartit l'effort restant sur les mois ouverts non
- * épinglés, cents-exact via `splitTotalPreserving`. Généralisation de PUL-290
- * (`remainingToProvision`/`perRemainingMonth`).
+ * « Réajuster la suite »: spreads what is missing to reach the target over the
+ * open, non-pinned months, cent-exact through `splitTotalPreserving`.
  *
- * `remaining = max(0, target − initialAmount − Σ confirmé(mois verrouillés) + Σ sorties(tous les mois) − Σ épinglés ouverts)`.
- * La sortie entre en plus : l'argent repris — ou annoncé comme devant l'être —
- * est de l'effort à refaire. Elle somme retraits réels ET reliquats annoncés
- * sur TOUS les mois de la timeline, sans condition : c'est exactement
- * l'ensemble que `simulateSavingsPlan` soustrait, et cette égalité est ce qui
- * fait retomber la simulation sur la cible après redistribution.
- * `isDistributable = false` quand aucun mois ouvert non épinglé (ex. overdue).
+ * What is missing is read from `simulateSavingsPlan`, with the months to fill
+ * set to zero: both therefore count the same amounts, and simulating the split
+ * lands back on the target. A month at zero is still worth what is pointed in
+ * it: when it already holds its share it receives nothing, and the others split
+ * the rest.
+ *
+ * `isDistributable = false` when no open, non-pinned month remains (overdue), or
+ * when a month of the window can receive nothing; `perRemainingMonth` then still
+ * gives the amount to put aside each month.
  */
 export function redistributeRemainingEffort(input: {
   timeline: SavingsPlanTimelineMonth[];
@@ -614,15 +634,6 @@ export function redistributeRemainingEffort(input: {
   /** Montant de départ (stock) — déduit de la cible avant répartition. */
   initialAmount?: number;
 }): RedistributeRemainingEffortResult {
-  if (input.targetAmount == null) {
-    return {
-      adjustments: [],
-      remainingEffort: 0,
-      perRemainingMonth: 0,
-      isDistributable: false,
-    };
-  }
-
   const pinnedByKey = new Map<number, SavingsPlanAdjustment>();
   for (const pin of input.pinnedAdjustments ?? []) {
     pinnedByKey.set(adjustmentKey(pin), pin);
@@ -635,6 +646,35 @@ export function redistributeRemainingEffort(input: {
     (month) => !pinnedByKey.has(adjustmentKey(month)),
   );
 
+  const { gapToTarget } = simulateSavingsPlan({
+    timeline: input.timeline,
+    targetAmount: input.targetAmount,
+    adjustments: openMonths.map(
+      (month) =>
+        pinnedByKey.get(adjustmentKey(month)) ?? {
+          month: month.month,
+          year: month.year,
+          amount: 0,
+        },
+    ),
+    initialAmount: input.initialAmount,
+  });
+  if (gapToTarget === null) {
+    return {
+      adjustments: [],
+      remainingEffort: 0,
+      perRemainingMonth: 0,
+      isDistributable: false,
+    };
+  }
+
+  const remaining = Math.max(0, gapToTarget);
+  const toFund = monthsStillToFund(openUnpinned, remaining);
+  const shares =
+    toFund.length === 0
+      ? []
+      : splitTotalPreserving(remaining + confirmedSum(toFund), toFund.length);
+
   // Un mois figé n'est pas un trou : son montant est arrêté, pas impossible.
   // Le compter ici couperait la redistribution du plan ENTIER dès qu'un seul
   // retrait commence à se réaliser.
@@ -645,80 +685,25 @@ export function redistributeRemainingEffort(input: {
       !isPlanWithdrawalFrozenMonth(month) &&
       !isContributivePlanMonth(month),
   );
-  const willRedistribute = !hasUnavailablePeriod && openUnpinned.length > 0;
-
-  const lockedConfirmedSum = input.timeline
-    .filter((month) => month.isContributionEligible !== false && month.isLocked)
-    .reduce((sum, month) => sum + month.confirmedAmount, 0);
-
-  const withdrawnSum = input.timeline.reduce((sum, month) => {
-    const pinned = pinnedByKey.get(adjustmentKey(month));
-    const replacesExistingPlanWithdrawal =
-      managedPlanWithdrawalAmount(month) > 0 &&
-      (pinned != null || (willRedistribute && isContributivePlanMonth(month)));
-    return (
-      sum +
-      (month.withdrawnAmount ?? 0) +
-      normalizedWithdrawalRemainder(
-        (month.remainingPlannedWithdrawalAmount ?? 0) -
-          (replacesExistingPlanWithdrawal
-            ? (month.planOnlyWithdrawalAmount ?? 0) +
-              (month.planLinkedWithdrawalAmount ?? 0)
-            : 0),
-      )
-    );
-  }, 0);
-
-  const pinnedEffect = openMonths
-    .filter((month) => pinnedByKey.has(adjustmentKey(month)))
-    .reduce((sum, month) => {
-      const amount = pinnedByKey.get(adjustmentKey(month))!.amount;
-      const preservesContribution = amount < 0;
-      return (
-        sum -
-        amount -
-        (preservesContribution
-          ? Math.max(month.plannedAmount, month.confirmedAmount)
-          : 0)
-      );
-    }, 0);
-
-  const remaining = Math.max(
-    0,
-    moneyDifference(
-      input.targetAmount,
-      (input.initialAmount ?? 0) +
-        lockedConfirmedSum -
-        withdrawnSum -
-        pinnedEffect,
-    ),
-  );
-
-  if (hasUnavailablePeriod || openUnpinned.length === 0) {
-    return {
-      adjustments: [],
-      remainingEffort: remaining,
-      perRemainingMonth: 0,
-      isDistributable: false,
-    };
-  }
-
-  const shares =
-    remaining === 0
-      ? new Array<number>(openUnpinned.length).fill(0)
-      : splitTotalPreserving(remaining, openUnpinned.length);
-
-  const adjustments = openUnpinned.map((month, index) => ({
-    month: month.month,
-    year: month.year,
-    amount: shares[index],
-  }));
+  const isDistributable = !hasUnavailablePeriod && openUnpinned.length > 0;
 
   return {
-    adjustments,
+    adjustments: isDistributable
+      ? openUnpinned.map((month) => ({
+          month: month.month,
+          year: month.year,
+          // A month already served keeps its forecast, except the part above
+          // what is pointed in it: the goal no longer needs it.
+          amount:
+            shares[toFund.indexOf(month)] ??
+            (moneyDifference(month.plannedAmount, month.confirmedAmount) > 0
+              ? moneyDifference(month.confirmedAmount, 0)
+              : month.plannedAmount),
+        }))
+      : [],
     remainingEffort: remaining,
-    perRemainingMonth: shares[0],
-    isDistributable: true,
+    perRemainingMonth: shares[0] ?? 0,
+    isDistributable,
   };
 }
 

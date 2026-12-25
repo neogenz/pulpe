@@ -209,25 +209,37 @@ enum SavingsPlanCalculator {
 extension SavingsPlanCalculator {
     // MARK: - Redistribute remaining effort
 
-    /// « Réajuster la suite » — spreads the remaining effort over the open,
-    /// non-pinned months cents-exact via `SpreadSplit`. Generalisation of PUL-290
-    /// (`remainingToProvision` / `perRemainingMonth`).
+    /// « Réajuster la suite » — spreads what is missing to reach the target over the open,
+    /// non-pinned months, cents-exact via `SpreadSplit`.
     ///
-    /// `remaining = max(0, target − initialAmount − Σ confirmed(locked months)
-    /// + Σ (withdrawn + remainingPlannedWithdrawal)(every month) − Σ pinned
-    /// open)`. A retrait enters with a plus — money taken back is effort to
-    /// redo, announced or already gone. It is summed over EVERY month of the
-    /// timeline, unconditionally: that is exactly the set `simulate` subtracts,
-    /// and the equality is what makes the simulation land back on the target.
-    /// `isDistributable = false` when no open, non-pinned month remains (overdue).
-    /// `initialAmount` (PUL-293 stock de départ) is deducted before distributing.
+    /// What is missing is read from `simulate`, with the months to fill set to zero: both
+    /// therefore count the same amounts, and simulating the split lands back on the target.
+    /// A month at zero is still worth what is pointed in it: when it already holds its
+    /// share it receives nothing, and the others split the rest.
+    ///
+    /// `isDistributable = false` when no open, non-pinned month remains (overdue), or when a
+    /// month of the window can receive nothing; `perRemainingMonth` then still gives the
+    /// amount to put aside each month.
     static func redistributeRemainingEffort(
         timeline: [SavingsGoalPlanMonth],
         targetAmount: Decimal?,
         pinnedAdjustments: [Adjustment] = [],
         initialAmount: Decimal = 0
     ) -> RedistributeResult {
-        guard let targetAmount else {
+        let pinnedByKey = latestAdjustmentsByPeriod(pinnedAdjustments)
+        let openMonths = timeline.filter { isContributivePlanMonth($0) }
+        let openUnpinned = openMonths.filter { pinnedByKey[periodKey(month: $0.month, year: $0.year)] == nil }
+
+        // Only open months are adjusted, so the simulation cannot throw: nil means no target.
+        guard let gap = try? simulate(
+            timeline: timeline,
+            targetAmount: targetAmount,
+            adjustments: openMonths.map { month in
+                pinnedByKey[periodKey(month: month.month, year: month.year)]
+                    ?? Adjustment(month: month.month, year: month.year, amount: 0)
+            },
+            initialAmount: initialAmount
+        ).gapToTarget else {
             return RedistributeResult(
                 adjustments: [],
                 remainingEffort: 0,
@@ -236,10 +248,12 @@ extension SavingsPlanCalculator {
             )
         }
 
-        let pinnedByKey = latestAdjustmentsByPeriod(pinnedAdjustments)
-
-        let openMonths = timeline.filter { isContributivePlanMonth($0) }
-        let openUnpinned = openMonths.filter { pinnedByKey[periodKey(month: $0.month, year: $0.year)] == nil }
+        let remaining = max(0, gap)
+        let toFund = monthsStillToFund(openUnpinned, remaining: remaining)
+        let shares = SpreadSplit.splitTotalPreserving(
+            total: remaining + confirmedSum(toFund),
+            partCount: toFund.count
+        )
 
         // A frozen month is not a hole: its amount is settled, not impossible.
         // Counting it here would cut redistribution across the WHOLE plan as soon
@@ -248,83 +262,40 @@ extension SavingsPlanCalculator {
             $0.isContributionEligible && !$0.isLocked
                 && !isPlanWithdrawalFrozenMonth($0) && !isContributivePlanMonth($0)
         }
-        let willRedistribute = !hasUnavailablePeriod && !openUnpinned.isEmpty
-
-        let lockedConfirmedSum = timeline
-            .filter { $0.isContributionEligible && $0.isLocked }
-            .reduce(Decimal(0)) { $0 + $1.confirmedAmount }
-
-        let withdrawnSum = withdrawalEffort(
-            timeline,
-            pinnedByKey: pinnedByKey,
-            willRedistribute: willRedistribute
-        )
-        let pinnedEffect = signedPinnedEffect(openMonths, pinnedByKey: pinnedByKey)
-
-        let settled = initialAmount + lockedConfirmedSum - withdrawnSum - pinnedEffect
-        let remaining = max(0, targetAmount.rounded(2) - settled.rounded(2))
-
-        if hasUnavailablePeriod || openUnpinned.isEmpty {
-            return RedistributeResult(
-                adjustments: [],
-                remainingEffort: remaining,
-                perRemainingMonth: 0,
-                isDistributable: false
-            )
-        }
-
-        let shares: [Decimal] = remaining == 0
-            ? Array(repeating: 0, count: openUnpinned.count)
-            : SpreadSplit.splitTotalPreserving(total: remaining, partCount: openUnpinned.count)
-
-        let adjustments = zip(openUnpinned, shares).map { month, share in
-            Adjustment(month: month.month, year: month.year, amount: share)
-        }
+        let isDistributable = !hasUnavailablePeriod && !openUnpinned.isEmpty
+        let shareByMonth = Dictionary(uniqueKeysWithValues: zip(toFund.map(\.id), shares))
 
         return RedistributeResult(
-            adjustments: adjustments,
+            adjustments: isDistributable ? openUnpinned.map { month in
+                // A month already served keeps its forecast, except the part above what is
+                // pointed in it: the goal no longer needs it.
+                let held = month.confirmedAmount.rounded(2)
+                let kept = month.plannedAmount.rounded(2) > held ? held : month.plannedAmount
+                return Adjustment(month: month.month, year: month.year, amount: shareByMonth[month.id] ?? kept)
+            } : [],
             remainingEffort: remaining,
             perRemainingMonth: shares.first ?? 0,
-            isDistributable: true
+            isDistributable: isDistributable
         )
     }
 
-    private static func withdrawalEffort(
-        _ timeline: [SavingsGoalPlanMonth],
-        pinnedByKey: [Int: Adjustment],
-        willRedistribute: Bool
-    ) -> Decimal {
-        timeline.reduce(Decimal(0)) { partial, month in
-            let pinned = pinnedByKey[periodKey(month: month.month, year: month.year)]
-            let replacesExisting = managedPlanWithdrawalAmount(month) > 0
-                && (pinned != nil || (willRedistribute && isContributivePlanMonth(month)))
-            let remaining = month.remainingPlannedWithdrawalAmount - (
-                replacesExisting
-                    ? month.planOnlyWithdrawalAmount + month.planLinkedWithdrawalAmount
-                    : 0
-            )
-            return partial + month.withdrawnAmount + normalizedWithdrawalRemainder(remaining)
-        }
+    /// A month that already holds its share leaves the split, and the others' share is worked out without it.
+    private static func monthsStillToFund(
+        _ months: [SavingsGoalPlanMonth],
+        remaining: Decimal
+    ) -> [SavingsGoalPlanMonth] {
+        let total = (remaining + confirmedSum(months)).rounded(2)
+        let toFund = months.filter { ($0.confirmedAmount * Decimal(months.count)).rounded(2) < total }
+        return toFund.count == months.count ? months : monthsStillToFund(toFund, remaining: remaining)
+    }
+
+    private static func confirmedSum(_ months: [SavingsGoalPlanMonth]) -> Decimal {
+        months.reduce(Decimal(0)) { $0 + $1.confirmedAmount }
     }
 
     private static func normalizedWithdrawalRemainder(_ amount: Decimal) -> Decimal {
         let roundedAmount = amount.rounded(2)
         return roundedAmount > 0 ? roundedAmount : 0
-    }
-
-    private static func signedPinnedEffect(
-        _ openMonths: [SavingsGoalPlanMonth],
-        pinnedByKey: [Int: Adjustment]
-    ) -> Decimal {
-        openMonths.reduce(Decimal(0)) { partial, month in
-            guard let pin = pinnedByKey[periodKey(month: month.month, year: month.year)] else {
-                return partial
-            }
-            let preservedContribution = pin.amount < 0
-                ? max(month.plannedAmount, month.confirmedAmount)
-                : 0
-            return partial - pin.amount - preservedContribution
-        }
     }
 
     // MARK: - Allocate a month total across its lines

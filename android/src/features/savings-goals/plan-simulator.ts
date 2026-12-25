@@ -91,6 +91,22 @@ export function simulatePlan(
   });
 }
 
+function redistribute(
+  timeline: SavingsPlanTimelineMonth[],
+  progress: SavingsGoalProgress,
+  typed: PlanOverrides,
+) {
+  return redistributeRemainingEffort({
+    timeline,
+    targetAmount: progress.targetAmount,
+    pinnedAdjustments: [
+      ...pinnedAdjustments(timeline),
+      ...adjustmentsOf(timeline, typed),
+    ],
+    initialAmount: progress.initialAmount,
+  });
+}
+
 /**
  * « Répartir le reste »: spreads what is left to save over the editable months,
  * cent-exact. Months carrying a withdrawal keep their movement, and the months
@@ -101,15 +117,7 @@ export function redistributedOverrides(
   progress: SavingsGoalProgress,
   typed: PlanOverrides,
 ): { overrides: PlanOverrides; perMonth: number } | null {
-  const result = redistributeRemainingEffort({
-    timeline,
-    targetAmount: progress.targetAmount,
-    pinnedAdjustments: [
-      ...pinnedAdjustments(timeline),
-      ...adjustmentsOf(timeline, typed),
-    ],
-    initialAmount: progress.initialAmount,
-  });
+  const result = redistribute(timeline, progress, typed);
   if (!result.isDistributable) return null;
 
   return {
@@ -135,6 +143,16 @@ export function planChanges(
       isEditablePlanMonth(month) &&
       month.isAdjusted &&
       !(month.isProvisionable === true && month.simulatedAmount === 0),
+  );
+}
+
+/** What the change takes from the month's « disponible », which already counts what is pointed. */
+export function availableStep(month: SavingsPlanSimulatedMonth): number {
+  const counted = (forecast: number) =>
+    Math.max(forecast, month.confirmedAmount);
+  return moneyDifference(
+    counted(month.simulatedAmount),
+    counted(currentPlanMovement(month)),
   );
 }
 
@@ -266,7 +284,8 @@ export type RecapNote =
 
 export function readRecap(
   changes: SavingsPlanSimulatedMonth[],
-  progress: Pick<SavingsGoalProgress, "targetAmount" | "targetDate" | "months">,
+  progress: Pick<SavingsGoalProgress, "targetDate" | "months">,
+  attained: BudgetPeriod | null,
 ): RecapReading {
   // A forecast can also be created in a month whose budget already exists.
   const isNew = (month: SavingsPlanSimulatedMonth) =>
@@ -280,13 +299,7 @@ export function readRecap(
       : progress.months.findLast(
           (month) => month.isContributionEligible !== false,
         );
-  const target = progress.targetAmount;
-  const attained = changes.find(
-    (month) => target !== null && month.simulatedCumulative >= target,
-  );
-  const increases = changes.map(
-    (month) => month.simulatedAmount - currentPlanMovement(month),
-  );
+  const increases = changes.map(availableStep);
 
   return {
     isAllNew,
@@ -311,7 +324,9 @@ export function readRecap(
       ) {
         return { kind: "deadline", total: month.simulatedCumulative };
       }
-      if (month === attained) return { kind: "target" };
+      if (attained !== null && periodIndex(month) === periodIndex(attained)) {
+        return { kind: "target" };
+      }
       return created.length < changes.length && isNew(month)
         ? { kind: "toCreate" }
         : null;
@@ -354,8 +369,8 @@ export function uniformAmount(
 /**
  * The slider's range and the three amounts offered as chips: the one that just
  * reaches the target, the one the plan holds, and a firmer pace than either.
- * « Just reaches » is worked out on the shared simulation, so it is the figure
- * the verdict will confirm.
+ * « Just reaches » is what « Répartir le reste » asks for, rounded up to a
+ * whole amount.
  */
 export function amountScale(
   timeline: SavingsPlanTimelineMonth[],
@@ -365,30 +380,11 @@ export function amountScale(
   const editable = timeline.filter(isEditablePlanMonth);
   if (editable.length === 0) return null;
 
-  let required: number | null = null;
-  if (progress.targetAmount !== null) {
-    const none = simulatePlan(
-      timeline,
-      progress,
-      Object.fromEntries(editable.map((month) => [monthKey(month), 0])),
-    );
-    // What a month already holds pointed is part of its amount, not on top of it.
-    const confirmed = editable.reduce(
-      (sum, month) => sum + month.confirmedAmount,
-      0,
-    );
-    required = Math.max(
-      0,
-      Math.ceil(
-        moneyDifference(
-          progress.targetAmount,
-          none.simulatedFinal - confirmed,
-        ) / editable.length,
-      ),
-    );
-  }
+  const required = Math.ceil(
+    redistribute(timeline, progress, {}).perRemainingMonth,
+  );
   const highest = current ?? Math.max(...editable.map(currentPlanMovement));
-  const firm = roundUpTo(Math.max(required ?? 0, highest) * 1.4, 50);
+  const firm = roundUpTo(Math.max(required, highest) * 1.4, 50);
   const amounts = [...new Set([required, current, firm])]
     .filter((amount): amount is number => amount !== null && amount > 0)
     .sort((left, right) => left - right);

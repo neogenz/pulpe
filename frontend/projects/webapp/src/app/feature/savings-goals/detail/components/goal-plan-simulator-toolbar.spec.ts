@@ -275,6 +275,34 @@ describe('GoalPlanSimulatorToolbar', () => {
     ).toBeNull();
   });
 
+  it('announces the amount the months keep when nothing is missing', async () => {
+    const plan = makeProgress();
+    progressSig.set({
+      ...plan,
+      months: plan.months.map((month) => ({ ...month, confirmedAmount: 450 })),
+    });
+    await fixture.whenStable();
+
+    const redistribute = await TestbedHarnessEnvironment.loader(
+      fixture,
+    ).getHarness(
+      MatButtonHarness.with({
+        selector: '[data-testid="goal-plan-redistribute"]',
+      }),
+    );
+    await redistribute.click();
+    await fixture.whenStable();
+
+    expect(simulator.draftRows().map((month) => month.simulatedAmount)).toEqual(
+      [200, 200],
+    );
+    expect(
+      fixture.nativeElement.querySelector(
+        '[data-testid="goal-plan-announcement"]',
+      ).textContent,
+    ).toMatch(/200.*par mois/);
+  });
+
   it('renders cents-preserving non-uniform redistribution as mixed', async () => {
     progressSig.set({ ...makeProgress(), targetAmount: 800.01 });
     await fixture.whenStable();

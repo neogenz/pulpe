@@ -222,6 +222,7 @@ describe("GoalPlanSimulatorSheet", () => {
     await fireEvent.press(view.getByText(/^400/));
     await fireEvent.press(view.getByText(/simulator\.apply:/));
     expect(mockApply.mutate).not.toHaveBeenCalled();
+    expect(view.getByText("goals.recap.targetPassed")).toBeTruthy();
 
     await fireEvent.press(view.getByText("goals.recap.confirm"));
 
@@ -360,6 +361,30 @@ describe("GoalPlanSimulatorSheet", () => {
     expect(view.getByText(/availableOf.*janvier/)).toBeTruthy();
     expect(view.getByText("202’601")).toBeTruthy();
     expect(view.queryByText(/thenEach/)).toBeNull();
+  });
+
+  it("skips a month whose pointed savings already cover the change", async () => {
+    const held = { ...months[0], plannedAmount: 200, confirmedAmount: 1000 };
+    const view = await setup(null, [held, months[1], months[2]]);
+
+    // 1000 of 1200 already there: 100 in each of the two others.
+    await fireEvent.press(view.getByText(/^100/));
+
+    expect(
+      view.getByText(/goals\.simulator\.apply:\{"count":3\}/),
+    ).toBeTruthy();
+    expect(view.getByText(/availableOf.*janvier/)).toBeTruthy();
+    expect(view.queryByText(/thenEach/)).toBeNull();
+  });
+
+  it("takes from the disponible only what the month does not hold yet", async () => {
+    const held = { ...months[0], plannedAmount: 200, confirmedAmount: 300 };
+    const view = await setup(null, [held, months[1], months[2]]);
+
+    await fireEvent.press(view.getByText(/^400/));
+
+    // 100 less than the mocked 202'612: 300 of the 400 are already pointed.
+    expect(view.getByText("202’512")).toBeTruthy();
   });
 
   it("names the months the amount covers only when they follow each other", async () => {
