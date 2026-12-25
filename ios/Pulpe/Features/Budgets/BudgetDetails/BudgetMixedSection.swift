@@ -21,7 +21,6 @@ struct BudgetMixedSection: View {
     let assetsById: [String: Asset]
     /// Origin month name (M) of a savings-withdrawal repayment (PUL-292), = this
     /// budget's month − 1. Shown only on the M+1 "Remettre sur ton épargne" line.
-    let savingsWithdrawalOriginMonthName: String?
     /// The one line whose disc carries the checking tip popover, if any.
     let checkingTipLineId: String?
     let onPrepareTogglePointed: (BudgetLine) -> Bool
@@ -49,7 +48,6 @@ struct BudgetMixedSection: View {
         goalNamesById: [String: String] = [:],
         tagNamesById: [String: String] = [:],
         assetsById: [String: Asset] = [:],
-        savingsWithdrawalOriginMonthName: String? = nil,
         checkingTipLineId: String? = nil,
         onPrepareTogglePointed: @escaping (BudgetLine) -> Bool = { _ in true },
         onTap: @escaping (BudgetLine) -> Void,
@@ -70,7 +68,6 @@ struct BudgetMixedSection: View {
         self.goalNamesById = goalNamesById
         self.tagNamesById = tagNamesById
         self.assetsById = assetsById
-        self.savingsWithdrawalOriginMonthName = savingsWithdrawalOriginMonthName
         self.checkingTipLineId = checkingTipLineId
         self.onPrepareTogglePointed = onPrepareTogglePointed
         self.onTap = onTap
@@ -108,7 +105,6 @@ struct BudgetMixedSection: View {
                         currency: currency,
                         savingsGoalName: goalName(for: item.line),
                         tagNames: TagChips.names(for: item.line.tagIds, namesById: tagNamesById),
-                        savingsWithdrawalOriginMonthName: savingsWithdrawalOriginMonthName,
                         counterpart: BudgetLineCounterpart.of(line: item.line, assetsById: assetsById),
                         showsCheckingTip: item.line.id == checkingTipLineId,
                         showsChevron: showsChevrons,

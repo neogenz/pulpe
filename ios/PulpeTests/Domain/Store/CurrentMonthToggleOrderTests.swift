@@ -50,26 +50,6 @@ struct CurrentMonthToggleOrderTests {
         #expect(store.transactions.map(\.isChecked) == [false, true])
     }
 
-    @Test("a failed delete brings its prévision back in place without undoing a check made meanwhile")
-    func deleteBudgetLine_failsAfterACheck_restoresOnlyTheDeletedLine() async throws {
-        let deleted = TestDataFactory.createBudgetLine(id: "gym")
-        let pointed = TestDataFactory.createBudgetLine(id: "food")
-        let answers = HeldAnswers()
-        let service = MockBudgetLineService()
-        service.deleteGate = { try await answers.hold($0) }
-        let store = Self.offlineStore(lines: [deleted, pointed], lineService: service)
-
-        let delete = Task { await store.deleteBudgetLine(deleted) }
-        await waitForCondition { answers.isHolding("gym") }
-        try #require(answers.isHolding("gym"))
-        #expect(await store.toggleBudgetLine(pointed))
-        answers.fail("gym")
-        await delete.value
-
-        #expect(store.budgetLines.map(\.id) == ["gym", "food"])
-        #expect(store.budgetLines.map(\.isChecked) == [false, true])
-    }
-
     private static func offlineStore(
         lines: [BudgetLine] = [], transactions: [Transaction] = [],
         lineService: MockBudgetLineService = MockBudgetLineService(),

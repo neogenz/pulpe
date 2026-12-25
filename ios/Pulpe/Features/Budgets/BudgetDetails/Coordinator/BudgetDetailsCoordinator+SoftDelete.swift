@@ -9,12 +9,11 @@ extension BudgetDetailsCoordinator {
     func softDeleteTransaction(_ transaction: Transaction, context: ToastContext) {
         let remainingBefore = dataStore.metrics.remaining
         dataStore.removeTransaction(id: transaction.id)
-        dataStore.recomputeMetrics()
         dataStore.syncCache()
         dataStore.invalidateAdjacentCache()
 
         mutationQueue.push(.transaction(transaction), remainingBefore: remainingBefore)
-        presentOrRefreshDeletionToast(context: context)
+        presentDeletionToast(context: context, refreshing: mutationQueue.count > 1)
     }
 
     func softDeleteBudgetLine(_ line: BudgetLine, context: ToastContext) {
@@ -31,12 +30,11 @@ extension BudgetDetailsCoordinator {
 
         let remainingBefore = dataStore.metrics.remaining
         dataStore.removeBudgetLine(id: line.id)
-        dataStore.recomputeMetrics()
         dataStore.syncCache()
         dataStore.invalidateAdjacentCache()
 
         mutationQueue.push(.budgetLine(line), remainingBefore: remainingBefore)
-        presentOrRefreshDeletionToast(context: context)
+        presentDeletionToast(context: context, refreshing: mutationQueue.count > 1)
     }
 
     func showCheckToastIfNeeded(
@@ -70,20 +68,10 @@ extension BudgetDetailsCoordinator {
         }
     }
 
-    func dispatchSideEffect(_ action: BudgetDetailsAction) async {
-        switch action {
-        case .showCheckToastIfNeeded(let line, let ctx, let amountsHidden):
-            showCheckToastIfNeeded(for: line, context: ctx, amountsHidden: amountsHidden)
-        case .resetCheckAllState:
-            syncStore.resetCheckAllState()
-        default:
-            break
-        }
-    }
-
     // MARK: - Toast presentation
 
-    private func presentOrRefreshDeletionToast(context: ToastContext) {
+    /// `refreshing` updates the undo toast already on screen; it does nothing once that toast is gone.
+    private func presentDeletionToast(context: ToastContext, refreshing: Bool) {
         let copy = mutationQueue.deletionToastCopy(
             remaining: dataStore.metrics.remaining,
             presentationCurrency: context.presentationCurrency,
@@ -101,16 +89,16 @@ extension BudgetDetailsCoordinator {
         let commit: @MainActor () async -> Void = {
             await self.commitPendingSoftDeletions()
         }
-        if mutationQueue.count == 1 {
-            context.toastManager.showWithUndo(
-                copy.title,
+        if refreshing {
+            context.toastManager.refreshUndoToast(
+                message: copy.title,
                 detail: copy.detail,
                 undo: undo,
                 onFinishedWithoutUndo: commit
             )
         } else {
-            context.toastManager.refreshUndoToast(
-                message: copy.title,
+            context.toastManager.showWithUndo(
+                copy.title,
                 detail: copy.detail,
                 undo: undo,
                 onFinishedWithoutUndo: commit
@@ -130,31 +118,12 @@ extension BudgetDetailsCoordinator {
                 dataStore.appendBudgetLine(restored)
             }
         }
-        dataStore.recomputeMetrics()
         dataStore.syncCache()
         dataStore.invalidateAdjacentCache()
 
         guard !mutationQueue.isEmpty else { return }
-
-        let copy = mutationQueue.deletionToastCopy(
-            remaining: dataStore.metrics.remaining,
-            presentationCurrency: context.presentationCurrency,
-            amountsHidden: context.amountsHidden
-        )
-        // Strong `self` — same app-scoped lifetime rationale as the initial
-        // toast presentation above (PUL-264).
-        let undo: @MainActor () async -> Void = {
-            await self.restoreLastPendingDeletion(context: context)
-        }
-        let commit: @MainActor () async -> Void = {
-            await self.commitPendingSoftDeletions()
-        }
-        context.toastManager.showWithUndo(
-            copy.title,
-            detail: copy.detail,
-            undo: undo,
-            onFinishedWithoutUndo: commit
-        )
+        // The tap on « Annuler » has just closed the toast: show a new one for what is left.
+        presentDeletionToast(context: context, refreshing: false)
     }
 
     // MARK: - Snapshot filtering
@@ -241,11 +210,9 @@ extension BudgetDetailsCoordinator {
             // store and the detail cache consistent (PUL-264). Idempotent when
             // no reload raced — the row is already absent.
             dataStore.removeTransaction(id: tx.id)
-            dataStore.recomputeMetrics()
             dataStore.syncCache()
         } catch {
             dataStore.appendTransaction(tx)
-            dataStore.recomputeMetrics()
             dataStore.syncCache()
             syncStore.setError(error)
         }
@@ -257,11 +224,9 @@ extension BudgetDetailsCoordinator {
             // See `commitDeleteTransaction`: re-remove in case a reload
             // re-injected the line during the undo window (PUL-264). Idempotent.
             dataStore.removeBudgetLine(id: line.id)
-            dataStore.recomputeMetrics()
             dataStore.syncCache()
         } catch {
             dataStore.appendBudgetLine(line)
-            dataStore.recomputeMetrics()
             dataStore.syncCache()
             syncStore.setError(error)
         }

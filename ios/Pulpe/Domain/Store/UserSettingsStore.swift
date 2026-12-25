@@ -1,7 +1,7 @@
 import Foundation
 
 @Observable @MainActor
-final class UserSettingsStore: StoreProtocol {
+final class UserSettingsStore {
     // MARK: - State
 
     private(set) var payDayOfMonth: Int?
@@ -16,10 +16,6 @@ final class UserSettingsStore: StoreProtocol {
     private(set) var locale: SupportedLocale = AppLocale.current
     private(set) var isLoading = false
     private(set) var error: APIError?
-
-    var hasError: Bool {
-        error != nil
-    }
 
     // MARK: - Cache Metadata
 
@@ -44,7 +40,7 @@ final class UserSettingsStore: StoreProtocol {
         self.service = service
     }
 
-    // MARK: - Smart Loading (StoreProtocol)
+    // MARK: - Smart Loading
 
     func loadIfNeeded() async {
         if let lastLoad = lastLoadTime,

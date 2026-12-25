@@ -176,27 +176,6 @@ struct FiltersStorePureTests {
         #expect(sections.first?.items.count == 2)
     }
 
-    // MARK: - kindCounts
-
-    @Test
-    func kindCounts_dynamic_reflectsCheckedFilter() {
-        let lines = [
-            TestDataFactory.createBudgetLine(id: "income-1", kind: .income),
-            TestDataFactory.createBudgetLine(id: "income-2", kind: .income, isChecked: true),
-            TestDataFactory.createBudgetLine(id: "expense-1", kind: .expense),
-            TestDataFactory.createBudgetLine(id: "expense-2", kind: .expense),
-            TestDataFactory.createBudgetLine(id: "expense-3", kind: .expense, isChecked: true),
-            TestDataFactory.createBudgetLine(id: "saving-1", kind: .saving, isChecked: true),
-        ]
-
-        let counts = FiltersStore.kindCounts(for: lines, checkedFilter: .unchecked)
-
-        #expect(counts.income == 1)
-        #expect(counts.expense == 2)
-        #expect(counts.saving == 0)
-        #expect(counts.all == 3)
-    }
-
     // MARK: - checkedCounts
 
     @Test
@@ -244,198 +223,16 @@ struct FiltersStorePureTests {
         #expect(counts == .zero)
     }
 
-    // MARK: - combinedFilteredFreeTransactions
+    // MARK: - Free transactions
 
     @Test
-    func combinedFilteredFreeTransactions_uncheckedFilter_hidesChecked() {
+    func applyCheckedFilter_unchecked_hidesCheckedFreeTransactions_andOverHidesThemAll() {
         let txs = [
             TestDataFactory.createTransaction(id: "tx-1", name: "Coop"),
             TestDataFactory.createTransaction(id: "tx-2", name: "Migros", isChecked: true),
         ]
 
-        let result = FiltersStore.combinedFilteredFreeTransactions(
-            txs,
-            searchText: "",
-            checkedFilter: .unchecked
-        )
-
-        #expect(result.count == 1)
-        #expect(result.first?.id == "tx-1")
-    }
-
-    @Test
-    func combinedFilteredFreeTransactions_searchFilter_matchesName() {
-        let txs = [
-            TestDataFactory.createTransaction(id: "tx-1", name: "Coop Pronto", amount: 45),
-            TestDataFactory.createTransaction(id: "tx-2", name: "Migros Zürich", amount: 150),
-        ]
-
-        let result = FiltersStore.combinedFilteredFreeTransactions(
-            txs,
-            searchText: "migros",
-            checkedFilter: .all
-        )
-
-        #expect(result.count == 1)
-        #expect(result.first?.id == "tx-2")
-    }
-
-    @Test(arguments: ["1'500", "1 500", "1500,00"])
-    func combinedFilteredFreeTransactions_amountAsDisplayed_matches(query: String) {
-        // Free-transaction amount search also matches the displayed value (PUL-247).
-        let txs = [
-            TestDataFactory.createTransaction(id: "tx-1", name: "Coop", amount: 45),
-            TestDataFactory.createTransaction(id: "tx-2", name: "Migros", amount: 1500),
-        ]
-
-        let result = FiltersStore.combinedFilteredFreeTransactions(
-            txs,
-            searchText: query,
-            checkedFilter: .all
-        )
-
-        #expect(result.count == 1, "query \"\(query)\" should match only Migros (1500)")
-        #expect(result.first?.id == "tx-2")
-    }
-
-    @Test
-    func combinedFilteredFreeTransactions_bothFilters() {
-        let txs = [
-            TestDataFactory.createTransaction(id: "tx-1", name: "Coop Pronto", amount: 45),
-            TestDataFactory.createTransaction(id: "tx-2", name: "Coop Lausanne", amount: 60, isChecked: true),
-            TestDataFactory.createTransaction(id: "tx-3", name: "Migros Zürich", amount: 150),
-        ]
-
-        let result = FiltersStore.combinedFilteredFreeTransactions(
-            txs,
-            searchText: "Coop",
-            checkedFilter: .unchecked
-        )
-
-        #expect(result.count == 1)
-        #expect(result.first?.id == "tx-1")
-    }
-
-    // MARK: - Search filter (filteredLines)
-
-    @Test
-    func filteredLines_emptyText_returnsAll() {
-        let lines = [
-            TestDataFactory.createBudgetLine(id: "1", name: "Loyer"),
-            TestDataFactory.createBudgetLine(id: "2", name: "Salaire"),
-        ]
-
-        let result = FiltersStore.filteredLines(lines, searchText: "", transactions: [])
-
-        #expect(result.count == 2)
-    }
-
-    @Test
-    func filteredLines_partialName_matchesSubstring() {
-        let lines = [
-            TestDataFactory.createBudgetLine(id: "1", name: "Loyer appartement"),
-            TestDataFactory.createBudgetLine(id: "2", name: "Salaire"),
-        ]
-
-        let result = FiltersStore.filteredLines(lines, searchText: "loy", transactions: [])
-
-        #expect(result.count == 1)
-        #expect(result.first?.id == "1")
-    }
-
-    @Test
-    func filteredLines_caseInsensitive_matchesRegardlessOfCase() {
-        let lines = [
-            TestDataFactory.createBudgetLine(id: "1", name: "Salaire mensuel"),
-        ]
-
-        let result = FiltersStore.filteredLines(lines, searchText: "SALAIRE", transactions: [])
-
-        #expect(result.count == 1)
-    }
-
-    @Test
-    func filteredLines_accentInsensitive_matchesWithoutAccent() {
-        let lines = [
-            TestDataFactory.createBudgetLine(id: "1", name: "Épargne retraite"),
-        ]
-
-        let result = FiltersStore.filteredLines(lines, searchText: "epargne", transactions: [])
-
-        #expect(result.count == 1)
-    }
-
-    /// Amount search must match the value **as displayed** to the user (PUL-247).
-    /// `1500` shows as `1'500.00` (CHF) / `1 500,00` (EUR); a user typing any of
-    /// the variants below — what they see — must find the `1500` line.
-    /// Every grouping/decimal variant the user might type — `1'500` (CHF
-    /// display), `1 500` / `1 500,00` (EUR display), `1500`, `1500.00` — must
-    /// find the `1500` line. The match is currency-independent by construction.
-    @Test(arguments: ["1500", "1'500", "1 500", "1500.00", "1500,00"])
-    func filteredLines_amountAsDisplayed_matches(query: String) {
-        let lines = [
-            TestDataFactory.createBudgetLine(id: "1", name: "Loyer", amount: 1500),
-            TestDataFactory.createBudgetLine(id: "2", name: "Café", amount: 5),
-        ]
-
-        let result = FiltersStore.filteredLines(lines, searchText: query, transactions: [])
-
-        #expect(result.count == 1, "query \"\(query)\" should match only the 1500 line")
-        #expect(result.first?.id == "1")
-    }
-
-    @Test
-    func filteredLines_amountWithSeparator_matchesLinkedTransaction() {
-        // Grouping separators must also match against linked transaction amounts (PUL-247).
-        let line = TestDataFactory.createBudgetLine(id: "line-x", name: "Courses", amount: 300)
-        let linkedTx = TestDataFactory.createTransaction(
-            id: "tx-linked",
-            budgetLineId: "line-x",
-            name: "Migros",
-            amount: 1500
-        )
-
-        let result = FiltersStore.filteredLines([line], searchText: "1'500", transactions: [linkedTx])
-
-        #expect(result.count == 1)
-        #expect(result.first?.id == "line-x")
-    }
-
-    @Test
-    func filteredLines_amountWrongValue_doesNotMatch() {
-        let lines = [
-            TestDataFactory.createBudgetLine(id: "1", name: "Loyer", amount: 1500),
-        ]
-
-        let result = FiltersStore.filteredLines(lines, searchText: "1600", transactions: [])
-
-        #expect(result.isEmpty)
-    }
-
-    @Test
-    func filteredLines_matchesLinkedTransactionName() {
-        let line = TestDataFactory.createBudgetLine(id: "line-x", name: "Courses", amount: 300)
-        let linkedTx = TestDataFactory.createTransaction(
-            id: "tx-linked",
-            budgetLineId: "line-x",
-            name: "Migros Lausanne",
-            amount: 55
-        )
-
-        let result = FiltersStore.filteredLines([line], searchText: "Migros", transactions: [linkedTx])
-
-        #expect(result.count == 1)
-        #expect(result.first?.id == "line-x")
-    }
-
-    @Test
-    func filteredLines_noMatch_returnsEmpty() {
-        let lines = [
-            TestDataFactory.createBudgetLine(id: "1", name: "Loyer"),
-        ]
-
-        let result = FiltersStore.filteredLines(lines, searchText: "xyz", transactions: [])
-
-        #expect(result.isEmpty)
+        #expect(FiltersStore.applyCheckedFilter(txs, filter: .unchecked).map(\.id) == ["tx-1"])
+        #expect(FiltersStore.applyCheckedFilter(txs, filter: .over).isEmpty)
     }
 }

@@ -15,55 +15,6 @@ struct BudgetListAccessibilityTests {
         #expect(YearMonthGrid.columns(for: .accessibility5) == 2)
     }
 
-    // MARK: - BudgetSparse.isCurrentMonth
-
-    @Test func isCurrentMonthWithCurrentMonthAndYearReturnsTrue() {
-        let now = Date()
-        let calendar = Calendar.current
-        let budget = TestDataFactory.createBudgetSparse(
-            month: calendar.component(.month, from: now),
-            year: calendar.component(.year, from: now)
-        )
-
-        #expect(budget.isCurrentMonth)
-    }
-
-    @Test func isCurrentMonthWithDifferentMonthReturnsFalse() {
-        let now = Date()
-        let calendar = Calendar.current
-        let currentMonth = calendar.component(.month, from: now)
-        let otherMonth = currentMonth == 12 ? 1 : currentMonth + 1
-
-        let budget = TestDataFactory.createBudgetSparse(
-            month: otherMonth,
-            year: calendar.component(.year, from: now)
-        )
-
-        #expect(!budget.isCurrentMonth)
-    }
-
-    @Test func isCurrentMonthWithDifferentYearReturnsFalse() {
-        let now = Date()
-        let calendar = Calendar.current
-
-        let budget = TestDataFactory.createBudgetSparse(
-            month: calendar.component(.month, from: now),
-            year: calendar.component(.year, from: now) - 1
-        )
-
-        #expect(!budget.isCurrentMonth)
-    }
-
-    @Test func isCurrentMonthWithNilMonthReturnsFalse() {
-        let budget = TestDataFactory.createBudgetSparse(month: nil, year: 2025)
-        #expect(!budget.isCurrentMonth)
-    }
-
-    @Test func isCurrentMonthWithNilYearReturnsFalse() {
-        let budget = TestDataFactory.createBudgetSparse(month: 1, year: nil)
-        #expect(!budget.isCurrentMonth)
-    }
-
     // MARK: - Remaining Amount Formatting (used in accessibility labels)
 
     @Test func chfPositiveAmountIncludesNoSign() {

@@ -17,17 +17,16 @@ struct BudgetDetailsSoftDeleteLedgerTests {
         let state = BudgetDetailsProjector.project(
             dataStore: coord.dataStore,
             filtersStore: coord.filtersStore,
-            syncStore: coord.syncStore,
-            searchText: ""
+            syncStore: coord.syncStore
         )
-        return Set(state.free.map(\.transaction.id))
+        return Set(state.sections.flatMap(\.free).map(\.transaction.id))
     }
 
     private func makeCoordinator(service: MockBudgetLineService) async -> BudgetDetailsCoordinator {
         let coord = BudgetDetailsCoordinator(budgetId: "test-budget-1", budgetLineService: service)
         await coord.dispatch(.addBudgetLine(line))
         for tx in [migros, coop, cafe] {
-            await coord.dispatch(.addTransaction(tx))
+            coord.addTransaction(tx)
         }
         return coord
     }

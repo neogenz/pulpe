@@ -41,7 +41,7 @@ struct TemplateDetailsViewModelTests {
 
         func checkTemplateUsage(id: String) async throws -> TemplateUsageData {
             if let failure { throw failure }
-            return TemplateUsageData(isUsed: usedBudgetCount > 0, budgetCount: usedBudgetCount, budgets: [])
+            return TemplateUsageData(budgetCount: usedBudgetCount, budgets: [])
         }
 
         func deleteTemplate(id: String) async throws {
@@ -144,7 +144,7 @@ struct TemplateDetailsViewModelTests {
         }
 
         func checkTemplateUsage(id: String) async throws -> TemplateUsageData {
-            TemplateUsageData(isUsed: false, budgetCount: 0, budgets: [])
+            TemplateUsageData(budgetCount: 0, budgets: [])
         }
 
         func deleteTemplate(id: String) async throws { deletedIds.append(id) }

@@ -36,7 +36,7 @@ struct PlannedWithdrawalPointTests {
             transactionService: txService
         )
         await coord.dispatch(.addBudgetLine(announcedLine()))
-        for tx in transactions { await coord.dispatch(.addTransaction(tx)) }
+        for tx in transactions { coord.addTransaction(tx) }
         return coord
     }
 
@@ -82,7 +82,7 @@ struct PlannedWithdrawalPointTests {
         txService.stubbedCreated = realization(id: "tx-new", amount: 500)
         // Its own cache key: the Réel it creates must not leak into the other tests.
         let coord = await makeCoordinator(txService: txService, budgetId: UUID().uuidString)
-        coord.dataStore.setBudget(TestDataFactory.createBudget(id: "june", month: 6, year: 2025))
+        coord.dataStore.load(TestDataFactory.createBudget(id: "june", month: 6, year: 2025))
         _ = await coord.pointPlannedWithdrawal(announcedLine(), context: context(), payDayOfMonth: nil, now: now)
         return try #require(txService.createdPayloads.first).transactionDate
     }

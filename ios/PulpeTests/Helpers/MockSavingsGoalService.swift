@@ -8,7 +8,6 @@ import Foundation
 final class MockSavingsGoalService: SavingsGoalServicing {
     var stubbedGoals: [SavingsGoal] = []
     var stubbedProgress: SavingsGoalProgress?
-    var stubbedApplyResult: SavingsGoalPlanApplyResult?
     var stubbedFutureLines: [SavingsGoalFutureLine] = []
     var stubbedDeletionImpact: SavingsGoalDeletionImpact?
     var stubbedWithdrawalOptions: [SavingsGoalWithdrawalOption] = []
@@ -93,7 +92,7 @@ final class MockSavingsGoalService: SavingsGoalServicing {
         lastApplyId = id
         lastApplyPayload = payload
         if let error { throw error }
-        return stubbedApplyResult ?? SavingsGoalPlanApplyResult(updatedLines: [])
+        return SavingsGoalPlanApplyResult()
     }
 
     private(set) var getFutureLinesCallCount = 0

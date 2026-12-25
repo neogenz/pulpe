@@ -80,6 +80,21 @@ final class FiltersStore {
         }
     }
 
+    static func applyCheckedFilter(
+        _ freeTransactions: [Transaction],
+        filter: CheckedFilterOption
+    ) -> [Transaction] {
+        switch filter {
+        case .all:
+            return freeTransactions
+        case .unchecked:
+            return freeTransactions.filter { $0.checkedAt == nil }
+        case .over:
+            // A movement without a prévision has no plan to go over.
+            return []
+        }
+    }
+
     static func isEffectivelyChecked(
         _ line: BudgetLine,
         consumptionByLineId: [String: BudgetFormulas.Consumption]
@@ -114,37 +129,6 @@ final class FiltersStore {
             guard !items.isEmpty else { return nil }
             return (kind: kind, items: items)
         }
-    }
-
-    /// Per-kind counts AFTER applying ONLY the checked filter (not the type
-    /// filter). Drives the type-filter pill counts so each pill reflects
-    /// "what tapping this would show" against the active checked filter.
-    static func kindCounts(
-        for budgetLines: [BudgetLine],
-        checkedFilter: CheckedFilterOption,
-        consumptionByLineId: [String: BudgetFormulas.Consumption] = [:]
-    ) -> BudgetLineKindCounts {
-        let filtered = applyCheckedFilter(
-            budgetLines,
-            filter: checkedFilter,
-            consumptionByLineId: consumptionByLineId
-        )
-        var income = 0
-        var expense = 0
-        var saving = 0
-        for line in filtered {
-            switch line.kind {
-            case .income: income += 1
-            case .expense: expense += 1
-            case .saving: saving += 1
-            }
-        }
-        return BudgetLineKindCounts(
-            all: filtered.count,
-            income: income,
-            saving: saving,
-            expense: expense
-        )
     }
 
     /// Per-état counts AFTER applying ONLY the type filter (not the checked
@@ -186,17 +170,6 @@ final class FiltersStore {
         )
     }
 
-    func kindCounts(
-        for budgetLines: [BudgetLine],
-        consumptionByLineId: [String: BudgetFormulas.Consumption] = [:]
-    ) -> BudgetLineKindCounts {
-        Self.kindCounts(
-            for: budgetLines,
-            checkedFilter: checkedFilter,
-            consumptionByLineId: consumptionByLineId
-        )
-    }
-
     func checkedCounts(
         for budgetLines: [BudgetLine],
         consumptionByLineId: [String: BudgetFormulas.Consumption] = [:]
@@ -205,21 +178,6 @@ final class FiltersStore {
             for: budgetLines,
             typeFilter: typeFilter,
             consumptionByLineId: consumptionByLineId
-        )
-    }
-
-    func filteredLines(_ lines: [BudgetLine], searchText: String, transactions: [Transaction]) -> [BudgetLine] {
-        Self.filteredLines(lines, searchText: searchText, transactions: transactions)
-    }
-
-    func combinedFilteredFreeTransactions(
-        _ freeTransactions: [Transaction],
-        searchText: String
-    ) -> [Transaction] {
-        Self.combinedFilteredFreeTransactions(
-            freeTransactions,
-            searchText: searchText,
-            checkedFilter: checkedFilter
         )
     }
 

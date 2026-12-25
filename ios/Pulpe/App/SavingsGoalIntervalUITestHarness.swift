@@ -73,7 +73,7 @@ final class SavingsGoalIntervalUITestService: SavingsGoalServicing {
         id _: String,
         _ payload: SavingsGoalPlanApply
     ) async throws -> SavingsGoalPlanApplyResult {
-        SavingsGoalPlanApplyResult(updatedLines: [])
+        SavingsGoalPlanApplyResult()
     }
 
     func getFutureLines(

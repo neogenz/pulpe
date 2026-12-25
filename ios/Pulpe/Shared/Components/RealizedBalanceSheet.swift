@@ -10,7 +10,7 @@ struct RealizedBalanceSheet: View {
     /// « Comparer avec mes comptes »: the pointed balance is what the bank should show.
     var onReconcile: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(DashboardStore.self) private var dashboardStore
+    @Environment(BudgetListStore.self) private var budgetListStore
     @Environment(UserSettingsStore.self) private var userSettingsStore
 
     var body: some View {
@@ -24,7 +24,7 @@ struct RealizedBalanceSheet: View {
                     )
                     if let forecastStart {
                         ForecastSection(
-                            forecasts: dashboardStore.balanceForecasts(from: forecastStart),
+                            forecasts: budgetListStore.balanceForecasts(from: forecastStart),
                             currency: userSettingsStore.currency
                         )
                         .padding(.top, DesignTokens.Spacing.sm)
@@ -48,8 +48,7 @@ struct RealizedBalanceSheet: View {
         }
         .standardSheetPresentation(detents: [.medium, .large])
         .task {
-            dashboardStore.setPayDay(userSettingsStore.payDayOfMonth)
-            await dashboardStore.loadIfNeeded()
+            await budgetListStore.loadIfNeeded()
         }
     }
 
@@ -228,7 +227,7 @@ struct RealizedBalanceFigures: View {
     return Color.clear
         .sheet(isPresented: .constant(true)) {
             RealizedBalanceSheet(metrics: metrics, realizedMetrics: realized)
-                .environment(DashboardStore(initialBudgets: budgets))
+                .environment(BudgetListStore(initialBudgets: budgets))
                 .environment(UserSettingsStore())
         }
 }

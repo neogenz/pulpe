@@ -20,7 +20,7 @@ only what neither the guidelines nor the linter cover.
 | `class` | Reference type | Only when `@Observable` required (stores) |
 | `enum` | Value type | Typed destinations, error cases, variants |
 
-**Default `struct`**. `class` only for `@Observable` stores. `StoreProtocol`'s own shape
+**Default `struct`**. `class` only for `@Observable` stores, whose shape
 lives in `ios-architecture.md`.
 
 ## Access Control

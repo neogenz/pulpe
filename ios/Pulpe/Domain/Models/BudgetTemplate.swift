@@ -102,12 +102,6 @@ struct BudgetTemplateCreate: Encodable {
     }
 }
 
-struct BudgetTemplateUpdate: Encodable {
-    var name: String?
-    var description: String?
-    var isDefault: Bool?
-}
-
 struct TemplateLineCreate: Encodable {
     let name: String
     let amount: Decimal
@@ -193,43 +187,35 @@ struct TemplateLinesBulkOperations: Encodable {
     }
 }
 
+/// One line of a bulk update: the body of the single-line update, with the id beside its fields.
 struct TemplateLineUpdateWithId: Encodable {
     let id: String
-    var name: String?
-    var amount: Decimal?
-    var kind: TransactionKind?
-    var recurrence: TransactionRecurrence?
-    var description: String?
-    /// Tri-state savings-goal link — see `BudgetLineUpdate.savingsGoalId`.
-    var savingsGoalId: String??
-    var assetId: String??
-    var accountId: String??
-    var originalAmount: Decimal?
-    var originalCurrency: SupportedCurrency?
-    var targetCurrency: SupportedCurrency?
-    var exchangeRate: Decimal?
-    var tagIds: [String]?
+    let update: TemplateLineUpdate
+
+    private enum CodingKeys: CodingKey { case id }
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try update.encode(to: encoder)
+    }
 }
 
 // MARK: - Response Types
 
 struct BudgetTemplateCreateResponse: Decodable {
-    let success: Bool
     let data: TemplateCreateData
 }
 
 struct TemplateCreateData: Decodable {
     let template: BudgetTemplate
-    let lines: [TemplateLine]
 }
 
 struct TemplateUsageResponse: Decodable {
-    let success: Bool
     let data: TemplateUsageData
 }
 
 struct TemplateUsageData: Decodable {
-    let isUsed: Bool
     let budgetCount: Int
     let budgets: [TemplateUsageBudget]
 
@@ -242,30 +228,19 @@ struct TemplateUsageData: Decodable {
 }
 
 struct TemplateUsageBudget: Decodable {
-    let id: String
     let month: Int
     let year: Int
-    let description: String
 }
 
 // MARK: - Bulk Operations Response
 
 struct TemplateLinesBulkOperationsResponse: Decodable, Sendable {
-    let created: [TemplateLine]
     let updated: [TemplateLine]
-    let deleted: [String]
     let propagation: TemplateLinesPropagationSummary?
 }
 
 struct TemplateLinesPropagationSummary: Decodable, Sendable {
-    let mode: PropagationMode
-    let affectedBudgetIds: [String]
     let affectedBudgetsCount: Int
-}
-
-enum PropagationMode: String, Codable, Sendable {
-    case templateOnly = "template-only"
-    case propagate
 }
 
 // MARK: - Onboarding Template Creation

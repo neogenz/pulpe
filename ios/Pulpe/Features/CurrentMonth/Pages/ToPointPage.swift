@@ -299,8 +299,8 @@ struct ToPointPage: View {
             if wasPointed {
                 pointedHere.remove(id)
                 switch item {
-                case .transaction(let transaction, _): _ = await store.toggleTransaction(transaction)
-                case .budgetLine(let line, _): _ = await store.toggleBudgetLine(line)
+                case .transaction(let transaction): _ = await store.toggleTransaction(transaction)
+                case .budgetLine(let line): _ = await store.toggleBudgetLine(line)
                 }
             } else {
                 // Kept before the store flips it optimistically, or the row leaves and comes back.

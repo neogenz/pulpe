@@ -284,6 +284,5 @@ struct PreferencesView: View {
             .environment(FeatureFlagsStore())
             .environment(CurrentMonthStore())
             .environment(BudgetListStore())
-            .environment(DashboardStore())
     }
 }

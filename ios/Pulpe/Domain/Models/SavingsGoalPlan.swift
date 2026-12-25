@@ -265,7 +265,5 @@ struct SavingsGoalPlanApply: Encodable, Sendable {
     }
 }
 
-/// Response of the apply endpoint — the decrypted lines the server rewrote.
-struct SavingsGoalPlanApplyResult: Decodable, Sendable {
-    let updatedLines: [BudgetLine]
-}
+/// Response of the apply endpoint: the goal is read again rather than patched from it.
+struct SavingsGoalPlanApplyResult: Decodable, Sendable {}

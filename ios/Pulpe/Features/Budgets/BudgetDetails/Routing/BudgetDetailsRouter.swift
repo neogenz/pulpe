@@ -87,8 +87,4 @@ final class BudgetDetailsRouter {
         router.sheet = router.sheet ?? router.pendingSheet
         router.pendingSheet = nil
     }
-
-    func dismissSheet() {
-        sheet = nil
-    }
 }

@@ -230,17 +230,12 @@ struct BudgetDetailsArchitectureTests {
     // MARK: - Phase 5 — No Task.sleep outside helpers
 
     /// Phase 5 invariant: inside the feature, `Task.sleep` is only allowed in
-    /// the dedicated `Helpers/` modifiers (`AutoPopView`, `afterPushTransition`). Any other
-    /// location must route through one of them.
+    /// `Helpers/AutoPopView.swift`. Any other location must route through it.
     @Test("No Task.sleep outside helpers")
     func noTaskSleepOutsideHelpers() {
         let files = Self.swiftFiles(under: Self.featureDirectory())
-        let helperFilenames: Set<String> = [
-            "AutoPopView.swift",
-            "View+afterPushTransition.swift",
-        ]
         let offenders = files.filter { url in
-            guard !helperFilenames.contains(url.lastPathComponent) else { return false }
+            guard url.lastPathComponent != "AutoPopView.swift" else { return false }
             return Self.read(url).contains("Task.sleep(for:")
         }.map { $0.lastPathComponent }
 

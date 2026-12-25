@@ -7,7 +7,6 @@ struct PayDayPickerSheet: View {
     @Environment(UserSettingsStore.self) private var userSettingsStore
     @Environment(CurrentMonthStore.self) private var currentMonthStore
     @Environment(BudgetListStore.self) private var budgetListStore
-    @Environment(DashboardStore.self) private var dashboardStore
     @Environment(\.dismiss) private var dismiss
 
     @State private var viewModel: PayDaySettingViewModel?
@@ -147,11 +146,9 @@ struct PayDayPickerSheet: View {
                     viewModel.commitSave()
                     appState.toastManager.show(AppLocale.string("Jour de paie enregistré"), type: .success)
                     currentMonthStore.setPayDay(userSettingsStore.payDayOfMonth)
-                    dashboardStore.setPayDay(userSettingsStore.payDayOfMonth)
                     async let refreshMonth: Void = currentMonthStore.forceRefresh()
                     async let refreshList: Void = budgetListStore.forceRefresh()
-                    async let refreshDashboard: Void = dashboardStore.forceRefresh()
-                    _ = await (refreshMonth, refreshList, refreshDashboard)
+                    _ = await (refreshMonth, refreshList)
                     dismiss()
                 } else {
                     appState.toastManager.show(AppLocale.string("Erreur lors de la sauvegarde"), type: .error)
@@ -241,5 +238,4 @@ final class PayDaySettingViewModel {
         .environment(UserSettingsStore())
         .environment(CurrentMonthStore())
         .environment(BudgetListStore())
-        .environment(DashboardStore())
 }

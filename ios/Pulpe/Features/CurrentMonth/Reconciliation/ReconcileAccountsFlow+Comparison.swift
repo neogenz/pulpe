@@ -55,12 +55,12 @@ extension ReconcileAccountsFlow.Suggestion {
     /// An item of the month's list to check, the way a suggestion shows it. Same id as the item.
     init(_ item: CurrentMonthStore.CheckableItem) {
         switch item {
-        case .transaction(let transaction, _):
+        case .transaction(let transaction):
             self.init(
                 target: .transaction(transaction), name: transaction.name, amount: transaction.amount,
                 origin: .date(transaction.transactionDate), isExact: false
             )
-        case .budgetLine(let line, _):
+        case .budgetLine(let line):
             self.init(
                 target: .budgetLine(line), name: line.name, amount: line.amount,
                 origin: .plannedThisMonth, isExact: false
@@ -307,7 +307,7 @@ extension ReconcileAccountsFlow {
         currency: SupportedCurrency, excluding shown: Set<String>
     ) -> [CurrentMonthStore.CheckableItem] {
         (budgetItems + separatedItems(in: sections, currency: currency)).filter { item in
-            if case .budgetLine(let line, _) = item, line.isPlannedSavingsWithdrawal { return false }
+            if case .budgetLine(let line) = item, line.isPlannedSavingsWithdrawal { return false }
             return !shown.contains(item.id)
         }
     }

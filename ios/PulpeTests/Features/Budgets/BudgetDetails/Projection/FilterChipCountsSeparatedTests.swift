@@ -19,7 +19,7 @@ struct FilterChipCountsSeparatedTests {
         stack.data.applyDetails(details, ifGenerationMatches: stack.data.mutationGeneration)
 
         let state = BudgetDetailsProjector.project(
-            dataStore: stack.data, filtersStore: stack.filters, syncStore: stack.sync, searchText: ""
+            dataStore: stack.data, filtersStore: stack.filters, syncStore: stack.sync
         )
 
         let listed = state.sections.flatMap(\.items).count + state.separated.flatMap(\.items).count
@@ -39,7 +39,7 @@ struct FilterChipCountsSeparatedTests {
         stack.data.applyDetails(details, ifGenerationMatches: stack.data.mutationGeneration)
 
         let state = BudgetDetailsProjector.project(
-            dataStore: stack.data, filtersStore: stack.filters, syncStore: stack.sync, searchText: ""
+            dataStore: stack.data, filtersStore: stack.filters, syncStore: stack.sync
         )
 
         #expect(state.checkedCounts.unchecked == 2)
@@ -59,7 +59,7 @@ struct FilterChipCountsSeparatedTests {
         stack.data.applyDetails(details, ifGenerationMatches: stack.data.mutationGeneration)
 
         let state = BudgetDetailsProjector.project(
-            dataStore: stack.data, filtersStore: stack.filters, syncStore: stack.sync, searchText: ""
+            dataStore: stack.data, filtersStore: stack.filters, syncStore: stack.sync
         )
 
         #expect(!state.canShowEmptyChecked)

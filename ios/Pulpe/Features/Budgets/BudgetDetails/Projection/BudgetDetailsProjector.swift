@@ -27,10 +27,6 @@ final class BudgetDetailsProjector {
     @ObservationIgnored private let filtersStore: FiltersStore
     @ObservationIgnored private let syncStore: SyncStateStore
 
-    /// Search text pushed in from the view; re-projects synchronously since
-    /// search filtering bypasses Observation tracking.
-    @ObservationIgnored private var searchText: String = ""
-
     init(
         dataStore: BudgetDataStore,
         filtersStore: FiltersStore,
@@ -46,24 +42,14 @@ final class BudgetDetailsProjector {
         applyProjection()
     }
 
-    /// Pushes new search text from the view and re-projects synchronously.
-    /// Cheap on cached source state — the heavy index work lives in
-    /// `project(...)` which is O(n+m) over `budgetLines × transactions`.
-    func setSearchText(_ text: String) {
-        guard text != searchText else { return }
-        searchText = text
-        applyProjection()
-    }
-
     // MARK: - Observation arming + apply
 
     private func applyProjection() {
-        let (next, latestError) = withObservationTracking { [dataStore, filtersStore, syncStore, searchText] in
+        let (next, latestError) = withObservationTracking { [dataStore, filtersStore, syncStore] in
             let state = BudgetDetailsProjector.project(
                 dataStore: dataStore,
                 filtersStore: filtersStore,
-                syncStore: syncStore,
-                searchText: searchText
+                syncStore: syncStore
             )
             return (state, syncStore.error)
         } onChange: { [weak self] in
@@ -90,8 +76,7 @@ final class BudgetDetailsProjector {
     static func project(
         dataStore: BudgetDataStore,
         filtersStore: FiltersStore,
-        syncStore: SyncStateStore,
-        searchText: String
+        syncStore: SyncStateStore
     ) -> BudgetDetailsScreenState {
         // Indexed over both sides: a separated prévision opens its detail page like any other.
         let consumptionByLineId = makeConsumptionIndex(
@@ -105,14 +90,12 @@ final class BudgetDetailsProjector {
         let free = makeFreeItems(
             dataStore: dataStore,
             filtersStore: filtersStore,
-            syncStore: syncStore,
-            searchText: searchText
+            syncStore: syncStore
         )
         let sections = makeSections(
             dataStore: dataStore,
             filtersStore: filtersStore,
             syncStore: syncStore,
-            searchText: searchText,
             consumptionByLineId: consumptionByLineId,
             free: free
         )
@@ -120,7 +103,6 @@ final class BudgetDetailsProjector {
             dataStore: dataStore,
             filtersStore: filtersStore,
             syncStore: syncStore,
-            searchText: searchText,
             consumptionByLineId: consumptionByLineId
         )
         return assembleScreenState(
@@ -128,10 +110,8 @@ final class BudgetDetailsProjector {
                 dataStore: dataStore,
                 filtersStore: filtersStore,
                 syncStore: syncStore,
-                searchText: searchText,
                 sections: sections,
                 separated: separated,
-                free: free,
                 consumptionByLineId: consumptionByLineId,
                 lineById: lineById,
                 transactionsByLineId: transactionsByLineId
@@ -145,10 +125,8 @@ final class BudgetDetailsProjector {
         let dataStore: BudgetDataStore
         let filtersStore: FiltersStore
         let syncStore: SyncStateStore
-        let searchText: String
         let sections: [BudgetDetailsScreenState.Section]
         let separated: [BudgetDetailsScreenState.SeparatedSection]
-        let free: [BudgetDetailsScreenState.FreeTransactionItem]
         let consumptionByLineId: [String: BudgetFormulas.Consumption]
         let lineById: [String: BudgetLine]
         let transactionsByLineId: [String: [Transaction]]
@@ -171,11 +149,6 @@ final class BudgetDetailsProjector {
             rollover: makeRollover(dataStore: ctx.dataStore),
             sections: ctx.sections,
             separated: ctx.separated,
-            free: ctx.free,
-            kindCounts: ctx.filtersStore.kindCounts(
-                for: ctx.dataStore.budgetLines,
-                consumptionByLineId: ctx.consumptionByLineId
-            ),
             checkedCounts: addingFreeMovements(
                 to: ctx.filtersStore.checkedCounts(
                     for: ctx.dataStore.storedBudgetLines,
@@ -185,10 +158,7 @@ final class BudgetDetailsProjector {
                 typeFilter: ctx.filtersStore.typeFilter
             ),
             canCatchUp: makeCanCatchUp(ctx),
-            pagerMonths: makePagerMonths(from: ctx.dataStore.pagerMonths),
-            typeFilter: ctx.filtersStore.typeFilter,
             checkedFilter: ctx.filtersStore.checkedFilter,
-            isShowingOnlyUnchecked: ctx.filtersStore.isShowingOnlyUnchecked,
             canPostpone: ctx.dataStore.hasNextMonthBudget,
             nextMonthLabel: ctx.dataStore.nextMonthLabel,
             canShowEmptyChecked: makeCanShowEmptyChecked(ctx),
@@ -213,14 +183,12 @@ final class BudgetDetailsProjector {
         guard let info = dataStore.rolloverInfo else { return nil }
         return BudgetDetailsScreenState.RolloverInfo(
             amount: info.amount,
-            previousBudgetId: info.previousBudgetId,
-            previousBudgetMonth: dataStore.previousBudgetMonth
+            previousBudgetId: info.previousBudgetId
         )
     }
 
     private static func makeCanShowEmptyChecked(_ ctx: AssemblyContext) -> Bool {
-        ctx.searchText.isEmpty
-            && ctx.filtersStore.isShowingOnlyUnchecked
+        ctx.filtersStore.isShowingOnlyUnchecked
             && ctx.sections.allSatisfy { $0.items.isEmpty && $0.free.isEmpty }
             && ctx.separated.isEmpty
             && (!ctx.dataStore.budgetLines.isEmpty || !ctx.dataStore.transactions.isEmpty)
@@ -237,8 +205,7 @@ final class BudgetDetailsProjector {
     /// Counts overruns across every kind: a type filter that hides the overrun dépenses
     /// must not read as nothing overrunning.
     private static func makeCanShowEmptyOver(_ ctx: AssemblyContext) -> Bool {
-        ctx.searchText.isEmpty
-            && ctx.filtersStore.checkedFilter == .over
+        ctx.filtersStore.checkedFilter == .over
             && !ctx.dataStore.budgetLines.isEmpty
             && FiltersStore.checkedCounts(
                 for: ctx.dataStore.storedBudgetLines,
@@ -301,19 +268,6 @@ final class BudgetDetailsProjector {
             ids.formUnion(transaction.tagIds ?? [])
         }
         return ids
-    }
-
-    private static func makePagerMonths(
-        from sparse: [BudgetSparse]
-    ) -> [BudgetDetailsScreenState.PagerMonth] {
-        sparse.compactMap { item in
-            guard let month = item.month, let year = item.year else { return nil }
-            return BudgetDetailsScreenState.PagerMonth(
-                id: item.id,
-                month: month,
-                year: year
-            )
-        }
     }
 
     /// Cheap hash of every `(id, isChecked)` pair, in source order — changes

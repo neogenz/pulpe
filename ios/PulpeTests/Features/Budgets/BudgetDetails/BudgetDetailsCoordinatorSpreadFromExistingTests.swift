@@ -91,9 +91,7 @@ struct SpreadFromExistingCoordinatorTests {
         let coord = BudgetDetailsCoordinator(
             budgetId: budgetId, budgetLineService: MockBudgetLineService(), transactionService: mockTx
         )
-        await coord.dispatch(.addTransaction(
-            TestDataFactory.createTransaction(id: "tx-1", budgetId: budgetId, budgetLineId: nil)
-        ))
+        coord.addTransaction(TestDataFactory.createTransaction(id: "tx-1", budgetId: budgetId, budgetLineId: nil))
         let (manager, ctx) = toast()
 
         await coord.dispatch(.spreadTransactionFromExisting(txId: "tx-1", periods: [period(6), period(7)], ctx))
@@ -112,9 +110,7 @@ struct SpreadFromExistingCoordinatorTests {
         let coord = BudgetDetailsCoordinator(
             budgetId: budgetId, budgetLineService: MockBudgetLineService(), transactionService: mockTx
         )
-        await coord.dispatch(.addTransaction(
-            TestDataFactory.createTransaction(id: "tx-1", budgetId: budgetId, budgetLineId: nil)
-        ))
+        coord.addTransaction(TestDataFactory.createTransaction(id: "tx-1", budgetId: budgetId, budgetLineId: nil))
         let (manager, ctx) = toast()
 
         await coord.dispatch(.spreadTransactionFromExisting(txId: "tx-1", periods: [period(6), period(7)], ctx))

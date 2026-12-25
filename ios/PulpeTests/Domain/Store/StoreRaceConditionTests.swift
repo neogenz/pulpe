@@ -39,11 +39,11 @@ struct StoreRaceConditionTests {
         #expect(store.isLoading == false)
     }
 
-    @Test("DashboardStore stops loading after overlapping refreshes and after a failed one")
-    func dashboardStore_overlappingThenFailingRefresh_stopsLoading() async {
+    @Test("BudgetListStore stops loading after overlapping refreshes and after a failed one")
+    func budgetListStore_overlappingThenFailingRefresh_stopsLoading() async {
         let service = MockBudgetService()
         service.gateSparse()
-        let store = DashboardStore(budgetService: service)
+        let store = BudgetListStore(budgetService: service)
         let staleLoad = Task { await store.forceRefresh() }
         await waitForCondition("First sparse fetch must enter the gate") { service.didEnterSparse }
 

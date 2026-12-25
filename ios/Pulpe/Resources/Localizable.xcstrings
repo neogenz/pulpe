@@ -7089,28 +7089,6 @@
         }
       }
     },
-    "Afficher tous les types" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alle Typen anzeigen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show all types"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra tutti i tipi"
-          }
-        }
-      }
-    },
     "Afficher tous les éléments" : {
       "localizations" : {
         "de" : {
@@ -7129,72 +7107,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mostra tutti gli elementi"
-          }
-        }
-      }
-    },
-    "Afficher uniquement l'épargne" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nur Sparen anzeigen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show savings only"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra solo il risparmio"
-          }
-        }
-      }
-    },
-    "Afficher uniquement les dépenses" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nur Ausgaben anzeigen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show expenses only"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra solo le spese"
-          }
-        }
-      }
-    },
-    "Afficher uniquement les revenus" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nur Einnahmen anzeigen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show income only"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra solo le entrate"
           }
         }
       }
@@ -26145,28 +26057,6 @@
         }
       }
     },
-    "Tous les mois" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jeden Monat"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Every month"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ogni mese"
-          }
-        }
-      }
-    },
     "Tous les mois sont clôturés · il reste %@ non provisionné" : {
       "localizations" : {
         "de" : {
@@ -27376,28 +27266,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "C'è già un prelievo per questo mese"
-          }
-        }
-      }
-    },
-    "Une seule fois" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nur einmal"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Once only"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una sola volta"
           }
         }
       }
@@ -30073,28 +29941,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Previdenza"
-          }
-        }
-      }
-    },
-    "Épargne à ajouter" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sparen fehlt noch"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Savings to add"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Risparmio da aggiungere"
           }
         }
       }

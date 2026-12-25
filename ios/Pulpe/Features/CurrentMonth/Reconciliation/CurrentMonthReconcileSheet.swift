@@ -28,8 +28,8 @@ struct CurrentMonthReconcileSheet: View {
                         separatedSections: store.separatedSections,
                         toggle: { item in
                             switch item {
-                            case .transaction(let tx, _): await store.toggleTransaction(tx)
-                            case .budgetLine(let line, _): await store.toggleBudgetLine(line)
+                            case .transaction(let tx): await store.toggleTransaction(tx)
+                            case .budgetLine(let line): await store.toggleBudgetLine(line)
                             }
                         }
                     ),

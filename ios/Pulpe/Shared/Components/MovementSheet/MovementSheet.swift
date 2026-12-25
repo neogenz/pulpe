@@ -107,10 +107,10 @@ struct MovementSheet: View {
         self.startCurrency = withdrawalStart?.currency
 
         if let tx = context.editing {
-            let currency = EditTransactionLogic.shouldShowAlternateCurrency(for: tx, userCurrency: userCurrency)
+            let currency = tx.isInAlternateCurrency(for: userCurrency)
                 ? (tx.originalCurrency ?? userCurrency)
                 : userCurrency
-            let initial = EditTransactionLogic.initialAmount(for: tx, userCurrency: userCurrency)
+            let initial = tx.editableAmount(for: userCurrency)
             let tagIds = Set(tx.tagIds ?? [])
             _name = State(initialValue: tx.name)
             _amount = State(initialValue: initial)

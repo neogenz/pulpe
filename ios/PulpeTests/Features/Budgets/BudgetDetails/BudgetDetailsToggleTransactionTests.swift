@@ -19,7 +19,7 @@ struct BudgetDetailsToggleTransactionTests {
         )
         let tx = TestDataFactory.createTransaction(id: "viewed-tx", budgetId: budgetId)
         let line = TestDataFactory.createBudgetLine(id: "viewed-line", budgetId: budgetId)
-        await coord.dispatch(.addTransaction(tx))
+        coord.addTransaction(tx)
         await coord.dispatch(.addBudgetLine(line))
         let home = CurrentMonthStore()
         let homeTx = TestDataFactory.createTransaction(id: "home-tx", budgetId: "home-budget")
@@ -71,7 +71,7 @@ struct BudgetDetailsToggleTransactionTests {
             transactionService: txService
         )
         let freeTx = TestDataFactory.createTransaction(id: "tx-free", isChecked: false)
-        await coord.dispatch(.addTransaction(freeTx))
+        coord.addTransaction(freeTx)
 
         await coord.dispatch(.toggleTransaction(freeTx))
 
@@ -87,7 +87,7 @@ struct BudgetDetailsToggleTransactionTests {
             transactionService: txService
         )
         let freeTx = TestDataFactory.createTransaction(id: "tx-free", isChecked: false)
-        await coord.dispatch(.addTransaction(freeTx))
+        coord.addTransaction(freeTx)
 
         await coord.dispatch(.toggleTransaction(freeTx))
 

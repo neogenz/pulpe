@@ -28,14 +28,6 @@ struct SupportedCurrencyDisplayTests {
         #expect(SupportedCurrency.eur.compactLabel == "🇪🇺 EUR")
     }
 
-    @Test func fullLabel_chf_includesFlagCodeAndName() {
-        #expect(SupportedCurrency.chf.fullLabel == "🇨🇭 CHF · Franc suisse")
-    }
-
-    @Test func fullLabel_eur_includesFlagCodeAndName() {
-        #expect(SupportedCurrency.eur.fullLabel == "🇪🇺 EUR · Euro")
-    }
-
     @Test func symbol_chf_keepsThreeLetterCode() {
         #expect(SupportedCurrency.chf.symbol == "CHF")
     }

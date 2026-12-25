@@ -50,16 +50,13 @@ enum SavingsWithdrawalDeleteScope: String, Sendable {
     }
 }
 
-/// Response of the couple: the two created lines (Revenu M, Épargne M+1) and the
-/// M+1 budget auto-created from the default template (`nil` when it already
-/// existed). Pair-shaped — the client never guesses which line is the income.
+/// Response of the couple, reduced to the line this month's page inserts. Pair-shaped on the
+/// wire: the client never guesses which line is the income. The M+1 saving line reaches the
+/// app when that month is read.
 /// Mirrors the inner `data` object of `budgetLineSavingsWithdrawalResponseSchema`
 /// (the `APIClient` unwraps the `{ success, data }` envelope).
 struct SavingsWithdrawalResponse: Decodable, Sendable {
-    let groupId: UUID
     let incomeLine: BudgetLine
-    let savingLine: BudgetLine
-    let createdBudget: Budget?
 }
 
 /// "Couvrir ce mois avec mon épargne" asked from outside the budget page — the

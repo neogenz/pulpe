@@ -144,11 +144,7 @@ struct AppStateLogoutBiometricTests {
             biometricPreferenceStore: AppStateTestFactory.biometricEnabledStore(),
             deleteAccountRequest: {
                 deleteCalled.set()
-                return DeleteAccountResponse(
-                    success: true,
-                    message: "scheduled",
-                    scheduledDeletionAt: "2026-03-01T00:00:00Z"
-                )
+                return DeleteAccountResponse()
             },
             performSignOut: { scope in signOutScope.set(scope) }
         )

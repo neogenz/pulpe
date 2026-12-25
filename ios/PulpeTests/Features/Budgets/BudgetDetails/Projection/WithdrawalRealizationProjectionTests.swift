@@ -42,8 +42,7 @@ struct WithdrawalRealizationProjectionTests {
         let state = BudgetDetailsProjector.project(
             dataStore: dataStore,
             filtersStore: filtersStore,
-            syncStore: SyncStateStore(),
-            searchText: ""
+            syncStore: SyncStateStore()
         )
 
         #expect(state.sections.isEmpty)
@@ -88,8 +87,7 @@ struct WithdrawalRealizationProjectionTests {
         let state = BudgetDetailsProjector.project(
             dataStore: dataStore,
             filtersStore: filtersStore,
-            syncStore: SyncStateStore(),
-            searchText: ""
+            syncStore: SyncStateStore()
         )
 
         #expect(state.sections.flatMap(\.items).map(\.line.id) == [line.id])

@@ -186,22 +186,6 @@ struct BudgetSparse: Decodable, Identifiable, Sendable, Hashable {
     var remaining: Decimal?
     var rollover: Decimal?
 
-    var emotionState: BudgetFormulas.EmotionState {
-        BudgetFormulas.emotionState(
-            remaining: remaining,
-            totalIncome: totalIncome,
-            totalExpenses: totalExpenses,
-            rollover: rollover
-        )
-    }
-
-    var isCurrentMonth: Bool {
-        let now = Date()
-        let calendar = Calendar.current
-        return month == calendar.component(.month, from: now) &&
-               year == calendar.component(.year, from: now)
-    }
-
     /// Payday-aware check: uses BudgetPeriodCalculator when payDay > 1
     func isCurrentPeriod(payDayOfMonth: Int?) -> Bool {
         guard let month, let year else { return false }

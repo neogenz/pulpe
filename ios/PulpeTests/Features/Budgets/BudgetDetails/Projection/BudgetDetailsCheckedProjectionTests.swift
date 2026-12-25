@@ -81,8 +81,7 @@ struct BudgetDetailsCheckedProjectionTests {
         let state = BudgetDetailsProjector.project(
             dataStore: stack.data,
             filtersStore: stack.filters,
-            syncStore: stack.sync,
-            searchText: ""
+            syncStore: stack.sync
         )
 
         #expect(state.canShowEmptyChecked)
@@ -100,8 +99,7 @@ struct BudgetDetailsCheckedProjectionTests {
         let state = BudgetDetailsProjector.project(
             dataStore: stack.data,
             filtersStore: stack.filters,
-            syncStore: stack.sync,
-            searchText: ""
+            syncStore: stack.sync
         )
 
         #expect(state.canShowEmptyChecked)
@@ -115,8 +113,7 @@ struct BudgetDetailsCheckedProjectionTests {
         let state = BudgetDetailsProjector.project(
             dataStore: stack.data,
             filtersStore: stack.filters,
-            syncStore: stack.sync,
-            searchText: ""
+            syncStore: stack.sync
         )
 
         #expect(!state.canShowEmptyChecked)
@@ -131,8 +128,7 @@ struct BudgetDetailsCheckedProjectionTests {
         let state = BudgetDetailsProjector.project(
             dataStore: stack.data,
             filtersStore: stack.filters,
-            syncStore: stack.sync,
-            searchText: ""
+            syncStore: stack.sync
         )
 
         #expect(!state.canShowEmptyChecked)
@@ -177,14 +173,6 @@ struct BudgetDetailsCheckedProjectionTests {
     }
 
     @Test
-    func project_overFilterNoOverrunWithSearch_hidesEmptyOver() {
-        let stack = ProjectionTestStack.makeStores(checkedFilter: .over)
-        stack.data.appendBudgetLine(TestDataFactory.createBudgetLine(id: "line-1", amount: 100))
-
-        #expect(!Self.project(stack, searchText: "Loyer").canShowEmptyOver)
-    }
-
-    @Test
     func project_overFilterSavedRailHidden_hidesEmptyOver() {
         let stack = ProjectionTestStack.makeStores(checkedFilter: .over)
         stack.filters.setRailHidden(true)
@@ -202,33 +190,11 @@ struct BudgetDetailsCheckedProjectionTests {
         )
     }
 
-    private static func project(
-        _ stack: ProjectionTestStack.StoreStack,
-        searchText: String = ""
-    ) -> BudgetDetailsScreenState {
+    private static func project(_ stack: ProjectionTestStack.StoreStack) -> BudgetDetailsScreenState {
         BudgetDetailsProjector.project(
             dataStore: stack.data,
             filtersStore: stack.filters,
-            syncStore: stack.sync,
-            searchText: searchText
+            syncStore: stack.sync
         )
-    }
-
-    @Test func searchText_filtersTheRowsAtOnce_andClearsBack() {
-        let stack = ProjectionTestStack.makeStores()
-        stack.data.appendBudgetLine(TestDataFactory.createBudgetLine(id: "rent", name: "Loyer"))
-        stack.data.appendBudgetLine(TestDataFactory.createBudgetLine(id: "food", name: "Courses"))
-        let projector = BudgetDetailsProjector(
-            dataStore: stack.data, filtersStore: stack.filters, syncStore: stack.sync
-        )
-        func shownIds() -> Set<String> { Set(projector.screenState.sections.flatMap(\.items).map(\.id)) }
-        #expect(shownIds() == ["rent", "food"])
-
-        projector.setSearchText("loy")
-        #expect(shownIds() == ["rent"])
-
-        projector.setSearchText("")
-        #expect(shownIds() == ["rent", "food"])
-        #expect(projector.terminalError == nil)
     }
 }

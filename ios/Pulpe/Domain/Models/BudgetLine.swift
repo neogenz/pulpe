@@ -63,10 +63,6 @@ struct BudgetLine: Codable, Identifiable, Hashable, Sendable {
         checkedAt != nil
     }
 
-    var isFromTemplate: Bool {
-        templateLineId != nil
-    }
-
     /// `true` when this line is one occurrence of a "Lisser" expense (PUL-17),
     /// i.e. it carries a `spreadGroupId`. Read by the projector / detail page to
     /// surface the "Lissé" indicator — never recomputed inline in a view body.

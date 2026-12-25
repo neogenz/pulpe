@@ -51,23 +51,15 @@ struct BudgetDetailsScreenState: Equatable {
     let sections: [Section]
 
     /// One section per separated account, after the budget's own (PUL-389): its rows pass the same
-    /// pointed filter and search, its totals ignore them.
+    /// pointed filter, its totals ignore it.
     let separated: [SeparatedSection]
 
-    /// Free (unallocated) transactions matching the current checked + search
-    /// filters, in source order. Also listed inside `sections`, by kind.
-    let free: [FreeTransactionItem]
-
-    let kindCounts: BudgetLineKindCounts
     let checkedCounts: CheckedFilterCounts
 
     /// An overrun on the budget side only: « Rattraper le dépassement » ignores separated accounts (CA29).
     let canCatchUp: Bool
-    let pagerMonths: [PagerMonth]
 
-    let typeFilter: BudgetLineKindFilter
     let checkedFilter: CheckedFilterOption
-    let isShowingOnlyUnchecked: Bool
 
     /// `dataStore.hasNextMonthBudget` (PUL-22, CA5). Hoisted into the DTO so the
     /// view gates the postpone affordance without reaching into the data store.
@@ -77,13 +69,13 @@ struct BudgetDetailsScreenState: Equatable {
     /// confirmation / menu copy. Routed through the DTO for the same reason.
     let nextMonthLabel: String?
 
-    /// True when the user has the "À pointer" filter active, search is empty,
-    /// nothing is left to point AND there were items to begin with — i.e. the
-    /// "Tout est pointé" empty state should render.
+    /// True when the user has the "À pointer" filter active, nothing is left to
+    /// point AND there were items to begin with — i.e. the "Tout est pointé"
+    /// empty state should render.
     let canShowEmptyChecked: Bool
 
-    /// True when « Dépassées » is on, search is empty, the month has prévisions
-    /// and none of them overruns: the « Plus rien ne dépasse » state renders.
+    /// True when « Dépassées » is on, the month has prévisions and none of them
+    /// overruns: the « Plus rien ne dépasse » state renders.
     let canShowEmptyOver: Bool
 
     /// O(1) lookup so `BudgetLineDetailPage` (or any other consumer) can grab
@@ -122,14 +114,9 @@ struct BudgetDetailsScreenState: Equatable {
         rollover: nil,
         sections: [],
         separated: [],
-        free: [],
-        kindCounts: .zero,
         checkedCounts: .zero,
         canCatchUp: false,
-        pagerMonths: [],
-        typeFilter: .all,
         checkedFilter: .unchecked,
-        isShowingOnlyUnchecked: true,
         canPostpone: false,
         nextMonthLabel: nil,
         canShowEmptyChecked: false,
@@ -172,7 +159,6 @@ struct BudgetDetailsScreenState: Equatable {
     struct RolloverInfo: Equatable {
         let amount: Decimal
         let previousBudgetId: String?
-        let previousBudgetMonth: String?
     }
 
     /// The one disc the checking tip's arrow lands on: the first line still to point,
@@ -191,8 +177,8 @@ struct BudgetDetailsScreenState: Equatable {
         let items: [LineItem]
         /// Movements of this kind filed on no forecast, listed after the forecasts (V2 `Imprévu`).
         var free: [FreeTransactionItem] = []
-        /// The month's total for this kind, as the gauge's legend writes it: a filter or a search
-        /// hides rows without changing it.
+        /// The month's total for this kind, as the gauge's legend writes it: a filter hides rows
+        /// without changing it.
         var total: Decimal = 0
         var id: TransactionKind { kind }
     }
@@ -220,11 +206,5 @@ struct BudgetDetailsScreenState: Equatable {
         let transaction: Transaction
         let isSyncing: Bool
         var id: String { transaction.id }
-    }
-
-    struct PagerMonth: Identifiable, Equatable {
-        let id: String
-        let month: Int
-        let year: Int
     }
 }

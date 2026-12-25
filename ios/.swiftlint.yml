@@ -175,9 +175,8 @@ custom_rules:
     included: ".*/Pulpe/Features/Budgets/BudgetDetails/.*\\.swift"
     excluded:
       - ".*/Helpers/AutoPopView\\.swift"
-      - ".*/Helpers/View\\+afterPushTransition\\.swift"
     regex: "Task\\.sleep\\(for:"
-    message: "Use AutoPopView, View.afterPushTransition, or View.rampSyncIndicator helpers instead of inline Task.sleep."
+    message: "Use the AutoPopView helper instead of inline Task.sleep."
     severity: error
 
   no_magic_timing_literals:

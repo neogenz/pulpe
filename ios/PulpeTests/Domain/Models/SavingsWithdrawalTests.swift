@@ -118,7 +118,7 @@ struct SavingsWithdrawalTests {
     // MARK: - Response decode (strict pair shape)
 
     @Test
-    func response_decodesPair_groupId_andCreatedBudget() throws {
+    func response_keepsTheIncomeLineOfThePair() throws {
         let groupId = UUID()
         let json = """
         {
@@ -135,35 +135,9 @@ struct SavingsWithdrawalTests {
 
         let response = try decoder.decode(SavingsWithdrawalResponse.self, from: Data(json.utf8))
 
-        #expect(response.groupId == groupId)
         #expect(response.incomeLine.kind == .income)
         #expect(response.incomeLine.savingsWithdrawalGroupId == groupId)
         #expect(response.incomeLine.isSavingsWithdrawalIncome)
-        #expect(response.savingLine.kind == .saving)
-        #expect(response.savingLine.name == "Remettre sur ton épargne")
-        #expect(response.createdBudget?.id == "budget-jul")
-    }
-
-    @Test
-    func response_decodesNullCreatedBudget_whenMonthAlreadyExisted() throws {
-        let groupId = UUID()
-        let json = """
-        {
-          "groupId": "\(groupId.uuidString)",
-          "incomeLine": \(Self.lineJSON(id: "income", name: "Impôts", kind: "income", groupId: groupId)),
-          "savingLine": \(
-            Self.lineJSON(id: "saving", name: "Remettre sur ton épargne", kind: "saving", groupId: groupId)
-        ),
-          "createdBudget": null
-        }
-        """
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-
-        let response = try decoder.decode(SavingsWithdrawalResponse.self, from: Data(json.utf8))
-
-        #expect(response.createdBudget == nil)
-        #expect(response.incomeLine.name == "Impôts")
     }
 
     // MARK: - Fixtures

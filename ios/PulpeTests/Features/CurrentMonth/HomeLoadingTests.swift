@@ -83,7 +83,6 @@ struct HomeLoadingTests {
                 .environment(UIPreferencesState())
                 .environment(AppVersionStore())
                 .environment(WhatsNewStore())
-                .environment(DashboardStore())
                 .environment(\.amountsHidden, month == .amountsHidden)
                 .environment(\.requestSavingsWithdrawal) { _ in }
                 .defaultAppStorage(defaults)

@@ -43,7 +43,7 @@ struct BudgetDetailsCoordinatorMutationTests {
         let coord = BudgetDetailsCoordinator(budgetId: "test-budget")
         let tx = TestDataFactory.createTransaction(id: "tx-1", name: "Test Transaction")
 
-        await coord.dispatch(.addTransaction(tx))
+        coord.addTransaction(tx)
 
         #expect(coord.dataStore.transactions.count == 1)
         #expect(coord.dataStore.transactions.first?.id == "tx-1")
@@ -67,9 +67,9 @@ struct BudgetDetailsCoordinatorMutationTests {
         let tx2 = TestDataFactory.createTransaction(id: "tx-2")
         let tx3 = TestDataFactory.createTransaction(id: "tx-3")
 
-        await coord.dispatch(.addTransaction(tx1))
-        await coord.dispatch(.addTransaction(tx2))
-        await coord.dispatch(.addTransaction(tx3))
+        coord.addTransaction(tx1)
+        coord.addTransaction(tx2)
+        coord.addTransaction(tx3)
 
         #expect(coord.dataStore.transactions.count == 3)
     }
@@ -86,7 +86,7 @@ struct BudgetDetailsCoordinatorMutationTests {
             isChecked: false
         )
         await coord.dispatch(.addBudgetLine(line))
-        await coord.dispatch(.addTransaction(linkedTx))
+        coord.addTransaction(linkedTx)
 
         let result = await coord.toggleBudgetLine(line)
 
@@ -105,7 +105,7 @@ struct BudgetDetailsCoordinatorMutationTests {
             isChecked: false
         )
         await coord.dispatch(.addBudgetLine(line))
-        await coord.dispatch(.addTransaction(linkedTx))
+        coord.addTransaction(linkedTx)
 
         _ = await coord.toggleBudgetLine(line)
 
@@ -119,8 +119,8 @@ struct BudgetDetailsCoordinatorMutationTests {
         let tx1 = TestDataFactory.createTransaction(id: "tx-1", budgetLineId: "line-1", isChecked: false)
         let tx2 = TestDataFactory.createTransaction(id: "tx-2", budgetLineId: "line-1", isChecked: false)
         await coord.dispatch(.addBudgetLine(line))
-        await coord.dispatch(.addTransaction(tx1))
-        await coord.dispatch(.addTransaction(tx2))
+        coord.addTransaction(tx1)
+        coord.addTransaction(tx2)
 
         let result = await coord.toggleBudgetLine(line)
 
@@ -138,7 +138,7 @@ struct BudgetDetailsCoordinatorMutationTests {
             isChecked: true
         )
         await coord.dispatch(.addBudgetLine(line))
-        await coord.dispatch(.addTransaction(linkedTx))
+        coord.addTransaction(linkedTx)
 
         _ = await coord.toggleBudgetLine(line)
 
@@ -172,8 +172,8 @@ struct BudgetDetailsCoordinatorMutationTests {
             isChecked: false
         )
         await coord.dispatch(.addBudgetLine(line))
-        await coord.dispatch(.addTransaction(checkedTx))
-        await coord.dispatch(.addTransaction(uncheckedTx))
+        coord.addTransaction(checkedTx)
+        coord.addTransaction(uncheckedTx)
 
         let result = await coord.toggleBudgetLine(line)
 
@@ -226,7 +226,7 @@ struct BudgetDetailsCoordinatorMutationTests {
             isChecked: false
         )
         await coord.dispatch(.addBudgetLine(line))
-        await coord.dispatch(.addTransaction(tx))
+        coord.addTransaction(tx)
 
         _ = await coord.toggleBudgetLine(line)
         try #require(coord.syncStore.showCheckAllTransactionsAlert == true)
@@ -258,7 +258,7 @@ struct BudgetDetailsCoordinatorMutationTests {
             isChecked: false
         )
         await coord.dispatch(.addBudgetLine(line))
-        await coord.dispatch(.addTransaction(tx))
+        coord.addTransaction(tx)
 
         _ = await coord.toggleBudgetLine(line)
         try #require(coord.syncStore.showCheckAllTransactionsAlert == true)
@@ -281,7 +281,7 @@ struct BudgetDetailsCoordinatorMutationTests {
             isChecked: false
         )
         await coord.dispatch(.addBudgetLine(line))
-        await coord.dispatch(.addTransaction(uncheckedTx))
+        coord.addTransaction(uncheckedTx)
 
         _ = await coord.toggleBudgetLine(line)
 
@@ -294,7 +294,7 @@ struct BudgetDetailsCoordinatorMutationTests {
     func softDeleteTransaction_removesFromListImmediately() async {
         let coord = BudgetDetailsCoordinator(budgetId: "test-budget")
         let tx = TestDataFactory.createTransaction(id: "tx-1", name: "To Delete")
-        await coord.dispatch(.addTransaction(tx))
+        coord.addTransaction(tx)
 
         let toastManager = ToastManager()
         let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
@@ -308,8 +308,8 @@ struct BudgetDetailsCoordinatorMutationTests {
         let coord = BudgetDetailsCoordinator(budgetId: "test-budget")
         let tx1 = TestDataFactory.createTransaction(id: "tx-1", name: "First")
         let tx2 = TestDataFactory.createTransaction(id: "tx-2", name: "Second")
-        await coord.dispatch(.addTransaction(tx1))
-        await coord.dispatch(.addTransaction(tx2))
+        coord.addTransaction(tx1)
+        coord.addTransaction(tx2)
 
         let toastManager = ToastManager()
         let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
@@ -334,8 +334,8 @@ struct BudgetDetailsCoordinatorMutationTests {
         let coord = BudgetDetailsCoordinator(budgetId: "test-budget")
         let tx1 = TestDataFactory.createTransaction(id: "tx-1", name: "First")
         let tx2 = TestDataFactory.createTransaction(id: "tx-2", name: "Second")
-        await coord.dispatch(.addTransaction(tx1))
-        await coord.dispatch(.addTransaction(tx2))
+        coord.addTransaction(tx1)
+        coord.addTransaction(tx2)
 
         let toastManager = ToastManager()
         let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: true)
@@ -390,7 +390,7 @@ struct BudgetDetailsCoordinatorMutationTests {
         let coord = BudgetDetailsCoordinator(budgetId: "test-budget")
         let tx = TestDataFactory.createTransaction(id: "tx-1", name: "Spend")
         let line = TestDataFactory.createBudgetLine(id: "line-1", name: "Forecast")
-        await coord.dispatch(.addTransaction(tx))
+        coord.addTransaction(tx)
         await coord.dispatch(.addBudgetLine(line))
 
         let toastManager = ToastManager()
@@ -441,7 +441,7 @@ struct BudgetDetailsCoordinatorMutationTests {
             isChecked: false
         )
         await coord.dispatch(.addBudgetLine(line))
-        await coord.dispatch(.addTransaction(freeTx))
+        coord.addTransaction(freeTx)
 
         _ = await coord.toggleBudgetLine(line)
 
@@ -462,7 +462,7 @@ struct BudgetDetailsCoordinatorToastTests {
         let toastManager = ToastManager()
         let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .eur, amountsHidden: false)
 
-        await coord.dispatch(.showCheckToastIfNeeded(line, ctx, amountsHidden: false))
+        coord.showCheckToastIfNeeded(for: line, context: ctx, amountsHidden: false)
 
         let message = try #require(toastManager.currentToast?.message)
         #expect(message.hasPrefix("Pointé · "))
@@ -479,7 +479,7 @@ struct BudgetDetailsCoordinatorToastTests {
         let toastManager = ToastManager()
         let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
 
-        await coord.dispatch(.showCheckToastIfNeeded(line, ctx, amountsHidden: false))
+        coord.showCheckToastIfNeeded(for: line, context: ctx, amountsHidden: false)
 
         let message = try #require(toastManager.currentToast?.message)
         #expect(message.hasPrefix("Pointé · "))
@@ -497,7 +497,7 @@ struct BudgetDetailsCoordinatorToastTests {
         let toastManager = ToastManager()
         let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
 
-        await coord.dispatch(.showCheckToastIfNeeded(line, ctx, amountsHidden: true))
+        coord.showCheckToastIfNeeded(for: line, context: ctx, amountsHidden: true)
 
         let message = try #require(toastManager.currentToast?.message)
         #expect(message == "Pointé")
@@ -524,11 +524,11 @@ struct BudgetDetailsCoordinatorToastTests {
             isChecked: true
         )
         await coord.dispatch(.addBudgetLine(line))
-        await coord.dispatch(.addTransaction(consumedTx))
+        coord.addTransaction(consumedTx)
         let toastManager = ToastManager()
         let ctx = ToastContext(toastManager: toastManager, presentationCurrency: currency, amountsHidden: false)
 
-        await coord.dispatch(.showCheckToastIfNeeded(line, ctx, amountsHidden: false))
+        coord.showCheckToastIfNeeded(for: line, context: ctx, amountsHidden: false)
 
         let message = try #require(toastManager.currentToast?.message)
         #expect(message.hasPrefix("Pointé · "))
@@ -547,7 +547,7 @@ struct BudgetDetailsCoordinatorToastTests {
         let toastManager = ToastManager()
         let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
 
-        await coord.dispatch(.showCheckToastIfNeeded(line, ctx, amountsHidden: false))
+        coord.showCheckToastIfNeeded(for: line, context: ctx, amountsHidden: false)
 
         #expect(toastManager.currentToast == nil)
     }
@@ -560,7 +560,7 @@ struct BudgetDetailsCoordinatorToastTests {
         let toastManager = ToastManager()
         let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
 
-        await coord.dispatch(.showCheckToastIfNeeded(line, ctx, amountsHidden: false))
+        coord.showCheckToastIfNeeded(for: line, context: ctx, amountsHidden: false)
 
         #expect(toastManager.currentToast == nil)
     }

@@ -125,24 +125,6 @@ struct CurrentMonthStoreLoadingTests {
         #expect(store.error != nil)
     }
 
-    @Test func anEditedRow_announcesTheMutation_thenTakesTheServersMonth() async throws {
-        try serve()
-        let store = try makeStore()
-        await store.forceRefresh()
-        var amountsWhenAnnounced: [Decimal] = []
-        store.onMutation = {
-            amountsWhenAnnounced.append(store.budgetLines[0].amount + store.transactions[0].amount)
-        }
-
-        await store.updateBudgetLine(TestDataFactory.createBudgetLine(id: "food", amount: 700))
-        await store.updateTransaction(TestDataFactory.createTransaction(id: "shop", amount: 50))
-
-        #expect(amountsWhenAnnounced == [740, 650], "the edit shows before the server answers")
-        #expect(store.budgetLines.map(\.amount) == [600])
-        #expect(store.transactions.map(\.amount) == [40])
-        #expect(!store.isSettling)
-    }
-
     @Test func aNewPayDay_forgetsTheUsualPointingDays() async throws {
         try serve()
         let store = try makeStore()

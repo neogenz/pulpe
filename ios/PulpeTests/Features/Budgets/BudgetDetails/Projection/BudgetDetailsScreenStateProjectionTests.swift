@@ -5,9 +5,8 @@ import Testing
 /// Pure-function tests for `BudgetDetailsProjector.project(...)`.
 ///
 /// These verify the contract of `BudgetDetailsScreenState`: canonical section
-/// order, search filtering, pre-computed indices, pager month sort, free
-/// transactions partition. No UI involvement, no Observation tracking — just
-/// the static derivation function.
+/// order, pre-computed indices, free transactions partition. No UI involvement,
+/// no Observation tracking — just the static derivation function.
 ///
 /// `.serialized` because the stores read `UserDefaults` filter prefs and
 /// pre-populate from the shared `BudgetDetailCache.shared` singleton; we
@@ -27,13 +26,10 @@ struct BudgetDetailsScreenStateProjectionTests {
         let state = BudgetDetailsProjector.project(
             dataStore: stack.data,
             filtersStore: stack.filters,
-            syncStore: stack.sync,
-            searchText: ""
+            syncStore: stack.sync
         )
 
         #expect(state.sections.isEmpty)
-        #expect(state.free.isEmpty)
-        #expect(state.kindCounts.all == 0)
         #expect(state.consumptionByLineId.isEmpty)
         #expect(state.transactionsByLineId.isEmpty)
     }
@@ -48,8 +44,7 @@ struct BudgetDetailsScreenStateProjectionTests {
         let state = BudgetDetailsProjector.project(
             dataStore: stack.data,
             filtersStore: stack.filters,
-            syncStore: stack.sync,
-            searchText: ""
+            syncStore: stack.sync
         )
 
         let kinds = state.sections.map(\.kind)
@@ -69,17 +64,11 @@ struct BudgetDetailsScreenStateProjectionTests {
         let state = BudgetDetailsProjector.project(
             dataStore: stack.data,
             filtersStore: stack.filters,
-            syncStore: stack.sync,
-            searchText: ""
+            syncStore: stack.sync
         )
 
         #expect(state.sections.count == 1)
         #expect(state.sections.first?.kind == .income)
-
-        #expect(state.kindCounts.income == 1)
-        #expect(state.kindCounts.saving == 1)
-        #expect(state.kindCounts.expense == 1)
-        #expect(state.kindCounts.all == 3)
     }
 
     @Test
@@ -91,8 +80,7 @@ struct BudgetDetailsScreenStateProjectionTests {
         let state = BudgetDetailsProjector.project(
             dataStore: stack.data,
             filtersStore: stack.filters,
-            syncStore: stack.sync,
-            searchText: ""
+            syncStore: stack.sync
         )
 
         let visibleIds = state.sections.flatMap { section in section.items.map(\.line.id) }
@@ -100,47 +88,6 @@ struct BudgetDetailsScreenStateProjectionTests {
 
         #expect(state.checkedCounts.unchecked == 1)
         #expect(state.checkedCounts.all == 2)
-    }
-
-    // MARK: - Search
-
-    @Test
-    func project_searchByLineName_filtersSections() {
-        let stack = ProjectionTestStack.makeStores()
-        stack.data.appendBudgetLine(TestDataFactory.createBudgetLine(id: "rent", name: "Loyer", kind: .expense))
-        stack.data.appendBudgetLine(TestDataFactory.createBudgetLine(id: "phone", name: "Téléphone", kind: .expense))
-
-        let state = BudgetDetailsProjector.project(
-            dataStore: stack.data,
-            filtersStore: stack.filters,
-            syncStore: stack.sync,
-            searchText: "loyer"
-        )
-
-        let visibleIds = state.sections.flatMap { section in section.items.map(\.line.id) }
-        #expect(visibleIds == ["rent"])
-    }
-
-    @Test
-    func project_searchByTransactionAmount_keepsLineWithMatchingTransaction() {
-        let stack = ProjectionTestStack.makeStores()
-        let line = TestDataFactory.createBudgetLine(id: "groceries", name: "Courses", kind: .expense)
-        stack.data.appendBudgetLine(line)
-        stack.data.appendTransaction(
-            TestDataFactory.createTransaction(
-                id: "tx-1", budgetLineId: "groceries", name: "Migros", amount: 42
-            )
-        )
-
-        let state = BudgetDetailsProjector.project(
-            dataStore: stack.data,
-            filtersStore: stack.filters,
-            syncStore: stack.sync,
-            searchText: "42"
-        )
-
-        let visibleIds = state.sections.flatMap { section in section.items.map(\.line.id) }
-        #expect(visibleIds == ["groceries"])
     }
 
     // MARK: - Indexed lookups
@@ -159,8 +106,7 @@ struct BudgetDetailsScreenStateProjectionTests {
         let state = BudgetDetailsProjector.project(
             dataStore: stack.data,
             filtersStore: stack.filters,
-            syncStore: stack.sync,
-            searchText: ""
+            syncStore: stack.sync
         )
 
         #expect(state.consumptionByLineId["line-1"]?.allocated == 250)
@@ -206,8 +152,7 @@ struct BudgetDetailsScreenStateProjectionTests {
         let state = BudgetDetailsProjector.project(
             dataStore: stack.data,
             filtersStore: stack.filters,
-            syncStore: stack.sync,
-            searchText: ""
+            syncStore: stack.sync
         )
 
         let txs = try #require(state.transactionsByLineId["line-1"])
@@ -217,12 +162,9 @@ struct BudgetDetailsScreenStateProjectionTests {
     // MARK: - Pager
 
     @Test
-    func project_pagerMonths_sortedAndDropsNilMonth() {
-        // Reset env to clean slate, then populate cache *after* reset so the
-        // store init reads it. We can't use `makeStores()` because that one
-        // also wipes the cache.
+    func pagerMonths_sortedAndDropsNilMonth() {
         ProjectionTestStack.resetEnvironment()
-
+        // After the reset: the store reads the list from the cache when it is created.
         BudgetDetailCache.shared.storeAllBudgets([
             TestDataFactory.createBudgetSparse(id: "b3", month: 3, year: 2026),
             TestDataFactory.createBudgetSparse(id: "b1", month: 12, year: 2025),
@@ -230,21 +172,18 @@ struct BudgetDetailsScreenStateProjectionTests {
             TestDataFactory.createBudgetSparse(id: "b2", month: 1, year: 2026),
         ])
 
-        let dataStore = BudgetDataStore(budgetId: "test-budget")
-        let filtersStore = FiltersStore()
-        filtersStore.setCheckedFilter(.all)
-        let syncStore = SyncStateStore()
+        #expect(BudgetDataStore(budgetId: "test-budget").pagerMonths.map(\.id) == ["b1", "b2", "b3"])
 
-        let state = BudgetDetailsProjector.project(
-            dataStore: dataStore,
-            filtersStore: filtersStore,
-            syncStore: syncStore,
-            searchText: ""
-        )
+        ProjectionTestStack.resetEnvironment()
+    }
 
-        #expect(state.pagerMonths.map(\.id) == ["b1", "b2", "b3"])
-        #expect(state.pagerMonths.contains { $0.id == "bnil" } == false)
-
+    @Test("the month menu, which reads pagerMonths, is told when the list of months changes")
+    func pagerMonths_isObserved() async {
+        let store = ProjectionTestStack.makeStores().data
+        await confirmation { changed in
+            withObservationTracking { _ = store.pagerMonths } onChange: { changed() }
+            store.applyAllBudgets([TestDataFactory.createBudgetSparse(id: "b1", month: 1, year: 2026)])
+        }
         ProjectionTestStack.resetEnvironment()
     }
 
@@ -273,11 +212,10 @@ struct BudgetDetailsScreenStateProjectionTests {
         let state = BudgetDetailsProjector.project(
             dataStore: stack.data,
             filtersStore: stack.filters,
-            syncStore: stack.sync,
-            searchText: ""
+            syncStore: stack.sync
         )
 
-        #expect(state.free.map(\.transaction.id) == ["free", "free-checked"])
+        #expect(state.sections.flatMap(\.free).map(\.transaction.id) == ["free", "free-checked"])
         #expect(state.transactionsByLineId["line-1"]?.map(\.id) == ["allocated"])
     }
 }

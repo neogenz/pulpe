@@ -25,7 +25,6 @@ struct AppRuntimeCoordinatorTests {
             appState: appState,
             currentMonthStore: CurrentMonthStore(),
             budgetListStore: BudgetListStore(),
-            dashboardStore: DashboardStore(),
             onAppOpened: onAppOpened
         )
     }

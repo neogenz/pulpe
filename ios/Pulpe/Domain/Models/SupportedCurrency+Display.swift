@@ -28,8 +28,4 @@ extension SupportedCurrency {
     var compactLabel: String {
         "\(flag) \(rawValue)"
     }
-
-    var fullLabel: String {
-        "\(flag) \(rawValue) · \(nativeName)"
-    }
 }

@@ -40,7 +40,7 @@ final class BudgetDetailsCoordinator {
     // MARK: - Dispatch
 
     // No `default` case: a new action must say here what it does.
-    // swiftlint:disable:next cyclomatic_complexity function_body_length
+    // swiftlint:disable:next cyclomatic_complexity
     func dispatch(_ action: BudgetDetailsAction) async {
         switch action {
         case .loadDetails(let force):
@@ -73,8 +73,6 @@ final class BudgetDetailsCoordinator {
             await updateBudgetLine(line)
         case .softDeleteBudgetLine(let line, let ctx):
             softDeleteBudgetLine(line, context: ctx)
-        case .deleteBudgetLine(let line):
-            await deleteBudgetLine(line)
         case .spreadBudgetLineFromExisting(let lineId, let periods, let ctx):
             await spreadBudgetLineFromExisting(lineId: lineId, periods: periods, context: ctx)
         case .createSavingsWithdrawal(let incomeLine):
@@ -82,14 +80,10 @@ final class BudgetDetailsCoordinator {
         case .deleteSavingsWithdrawal(let line, let scope, let ctx):
             await deleteSavingsWithdrawal(line: line, scope: scope, context: ctx)
 
-        case .addTransaction(let tx):
-            addTransaction(tx)
         case .addReconciliationAdjustment(let tx):
             await addReconciliationAdjustment(tx)
         case .softDeleteTransaction(let tx, let ctx):
             softDeleteTransaction(tx, context: ctx)
-        case .deleteTransaction(let tx):
-            await deleteTransaction(tx)
         case .spreadTransactionFromExisting(let txId, let periods, let ctx):
             await spreadTransactionFromExisting(txId: txId, periods: periods, context: ctx)
 
@@ -97,8 +91,8 @@ final class BudgetDetailsCoordinator {
             _ = await dispatchPostpone(action)
         case .deleteMonth(let id, let confirmLinks, let ctx, let onDeleted):
             await deleteMonth(budgetId: id, confirmLinks: confirmLinks, context: ctx, onDeleted: onDeleted)
-        case .showCheckToastIfNeeded, .resetCheckAllState:
-            await dispatchSideEffect(action)
+        case .resetCheckAllState:
+            syncStore.resetCheckAllState()
         }
     }
 
@@ -239,7 +233,6 @@ final class BudgetDetailsCoordinator {
             .map { (original: $0, written: line.toggled()) }
         if let flip {
             dataStore.updateBudgetLine(flip.written)
-            dataStore.recomputeMetrics()
             dataStore.syncCache()
             dataStore.invalidateAdjacentCache()
         }
@@ -249,7 +242,6 @@ final class BudgetDetailsCoordinator {
             return true
         } catch {
             dataStore.setBudgetLines(dataStore.storedBudgetLines.undoing(flip))
-            dataStore.recomputeMetrics()
             dataStore.syncCache()
             syncStore.setError(error)
             return false
@@ -312,7 +304,6 @@ final class BudgetDetailsCoordinator {
             .map { (original: $0, written: transaction.toggled()) }
         if let flip {
             dataStore.updateTransaction(flip.written)
-            dataStore.recomputeMetrics()
             dataStore.syncCache()
             dataStore.invalidateAdjacentCache()
         }
@@ -321,7 +312,6 @@ final class BudgetDetailsCoordinator {
             _ = try await transactionService.toggleCheck(id: transaction.id)
         } catch {
             dataStore.setTransactions(dataStore.storedTransactions.undoing(flip))
-            dataStore.recomputeMetrics()
             dataStore.syncCache()
             syncStore.setError(error)
         }

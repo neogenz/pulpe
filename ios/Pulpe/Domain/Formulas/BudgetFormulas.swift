@@ -31,36 +31,18 @@ enum BudgetFormulas {
         let remaining: Decimal
         let rollover: Decimal
 
-        /// Percentage of budget used (0-100+)
-        var usagePercentage: Double {
-            guard available > 0 else { return 0 }
-            let used = totalExpenses
-            return Double(truncating: (used / available * 100) as NSDecimalNumber)
-        }
-
         /// Whether the budget is in deficit
         var isDeficit: Bool {
             remaining.rounded(2) < 0
         }
-
-        /// DA §3.1: 3-state emotion zone — comfortable (<80%), tight (80-100%), deficit (>100%)
-        var emotionState: EmotionState {
-            BudgetFormulas.emotionState(
-                remaining: remaining,
-                totalIncome: totalIncome,
-                totalExpenses: totalExpenses,
-                rollover: rollover
-            )
-        }
     }
 
-    /// Budget emotion states for UI tinting (hero card, background zones)
+    /// DA §3.1: 3-state emotion zone — comfortable (<80%), tight (80-100%), deficit (>100%)
     enum EmotionState: Equatable, Sendable {
         case comfortable, tight, deficit
     }
 
-    /// SOT: Compute emotion state from raw values.
-    /// Used by both `Metrics.emotionState` and budget list hero card.
+    /// SOT: Compute emotion state from raw values. Read by the onboarding preview.
     static func emotionState(
         remaining: Decimal?,
         totalIncome: Decimal?,
@@ -122,10 +104,6 @@ enum BudgetFormulas {
         envelopeTotal(budgetLines, transactions) { $0.isOutflow }
     }
 
-    static func calculateTotalSavings(budgetLines: [BudgetLine], transactions: [Transaction] = []) -> Decimal {
-        envelopeTotal(budgetLines, transactions) { $0 == .saving }
-    }
-
     // MARK: - Realized Calculations (checked items only)
 
     /// - Checked envelope: max(envelope, consumed by checked transactions)
@@ -178,32 +156,10 @@ enum BudgetFormulas {
 
     // MARK: - Core Formulas
 
-    /// Calculate available amount
-    /// Formula: available = totalIncome + rollover
-    static func calculateAvailable(totalIncome: Decimal, rollover: Decimal) -> Decimal {
-        totalIncome + rollover
-    }
-
     /// Calculate ending balance
     /// Formula: endingBalance = available - totalExpenses
     static func calculateEndingBalance(available: Decimal, totalExpenses: Decimal) -> Decimal {
         available.rounded(2) - totalExpenses.rounded(2)
-    }
-
-    /// Calculate remaining (same as ending balance per SPECS)
-    /// Formula: remaining = available - totalExpenses
-    static func calculateRemaining(available: Decimal, totalExpenses: Decimal) -> Decimal {
-        calculateEndingBalance(available: available, totalExpenses: totalExpenses)
-    }
-
-    // MARK: - Year Recap
-
-    /// Closing balance of a budgeted year = the last budgeted month's cumulative `remaining`.
-    /// `remaining` is already the cumulative ending balance (income + rollover − expenses), so the
-    /// latest month carries the whole-year balance — including the opening balance brought forward
-    /// from prior years. Summing per-month nets (`remaining − rollover`) drops that opening. (PUL-263)
-    static func yearClosingBalance(_ budgets: [BudgetSparse]) -> Decimal {
-        budgets.max { ($0.month ?? 0) < ($1.month ?? 0) }?.remaining ?? 0
     }
 
     // MARK: - Consumption Tracking
@@ -214,7 +170,6 @@ enum BudgetFormulas {
         let percentage: Double
 
         var isOverBudget: Bool { available.rounded(2) < 0 }
-        var isNearLimit: Bool { !isOverBudget && percentage >= BudgetFormulas.tightBudgetThreshold }
     }
 
     /// Calculate consumption for a budget line based on allocated transactions

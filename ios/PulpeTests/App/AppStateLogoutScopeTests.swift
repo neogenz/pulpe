@@ -44,13 +44,7 @@ struct AppStateLogoutScopeTests {
         let sut = AppState(
             postAuthResolver: MockPostAuthResolver(destination: .authenticated(needsRecoveryKeyConsent: false)),
             biometricPreferenceStore: AppStateTestFactory.biometricDisabledStore(),
-            deleteAccountRequest: {
-                DeleteAccountResponse(
-                    success: true,
-                    message: "scheduled",
-                    scheduledDeletionAt: "2026-03-01T00:00:00Z"
-                )
-            },
+            deleteAccountRequest: { DeleteAccountResponse() },
             performSignOut: { scope in receivedScope.set(scope) }
         )
 

@@ -5,25 +5,22 @@ extension PulpeApp {
     static func wireStores(
         _ currentMonthStore: CurrentMonthStore,
         _ budgetListStore: BudgetListStore,
-        _ dashboardStore: DashboardStore,
         _ savingsGoalStore: SavingsGoalStore,
         _ assetStore: AssetStore
     ) {
         // Cross-store consistency (PUL-270): any amount-changing mutation on
-        // the dashboard marks the sibling stores projecting the same sparse
-        // aggregates stale, so their next loadIfNeeded() refetches.
-        currentMonthStore.onMutation = { [budgetListStore, dashboardStore, assetStore] in
+        // the home marks the sibling stores reading the same amounts
+        // stale, so their next loadIfNeeded() refetches.
+        currentMonthStore.onMutation = { [budgetListStore, assetStore] in
             budgetListStore.invalidateCache()
-            dashboardStore.invalidateCache()
             // A pointing moves the value of a separated account the effect sheets read.
             assetStore.invalidateCache()
         }
 
         // Any goal mutation touching budget data (delete-unlink, create with auto-décomposition, generation-stop freeze/remove) stales every aggregate store (PUL-270).
-        savingsGoalStore.onBudgetDataMutation = { [currentMonthStore, budgetListStore, dashboardStore] in
+        savingsGoalStore.onBudgetDataMutation = { [currentMonthStore, budgetListStore] in
             currentMonthStore.invalidateCache()
             budgetListStore.invalidateCache()
-            dashboardStore.invalidateCache()
             BudgetDetailCache.shared.invalidateAll()
         }
 

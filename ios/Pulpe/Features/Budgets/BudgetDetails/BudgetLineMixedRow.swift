@@ -13,8 +13,6 @@ struct BudgetLineMixedRow: View {
     /// Pre-resolved goal name; the row never reads `SavingsGoalStore`.
     let savingsGoalName: String?
     let tagNames: [String]
-    /// Pre-resolved origin month for a savings-withdrawal repayment.
-    var savingsWithdrawalOriginMonthName: String?
     /// The linked account, resolved by the section: the row never reads `AssetStore`.
     var counterpart: BudgetLineCounterpart?
     /// Anchors the checking tip's arrow on this row's disc — the control it teaches.

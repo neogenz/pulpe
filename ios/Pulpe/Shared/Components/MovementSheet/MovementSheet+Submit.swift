@@ -129,10 +129,7 @@ extension MovementSheet {
         error = nil
 
         do {
-            let isAlternateCurrency = EditTransactionLogic.shouldShowAlternateCurrency(
-                for: tx,
-                userCurrency: userSettingsStore.currency
-            )
+            let isAlternateCurrency = tx.isInAlternateCurrency(for: userSettingsStore.currency)
             let conversion = isAlternateCurrency
                 ? try await conversionService.convert(
                     amount: amount,

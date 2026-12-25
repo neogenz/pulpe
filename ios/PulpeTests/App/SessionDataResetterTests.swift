@@ -74,7 +74,6 @@ struct SessionDataResetterTests {
     func liveResetter_resetsAllStores() async {
         let currentMonthStore = CurrentMonthStore()
         let budgetListStore = BudgetListStore()
-        let dashboardStore = DashboardStore()
         let userSettingsStore = UserSettingsStore()
         let savingsGoalStore = SavingsGoalStore()
         let tagStore = TagStore()
@@ -95,7 +94,6 @@ struct SessionDataResetterTests {
         let sut = LiveSessionDataResetter(
             currentMonthStore: currentMonthStore,
             budgetListStore: budgetListStore,
-            dashboardStore: dashboardStore,
             userSettingsStore: userSettingsStore,
             savingsGoalStore: savingsGoalStore,
             tagStore: tagStore,
@@ -111,7 +109,6 @@ struct SessionDataResetterTests {
         #expect(currentMonthStore.transactions.isEmpty)
         #expect(budgetListStore.budgets.isEmpty)
         #expect(budgetListStore.hasLoadedOnce == false)
-        #expect(dashboardStore.sparseBudgets.isEmpty)
         #expect(userSettingsStore.payDayOfMonth == nil)
         #expect(savingsGoalStore.goals.isEmpty)
         #expect(tagStore.tags.isEmpty)

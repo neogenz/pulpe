@@ -11,9 +11,9 @@ import Foundation
 struct WeeklyRecap: Equatable, Sendable {
     /// Movements dated in the 7 days before the recap.
     let movementCount: Int
-    /// Room to spend this week: "Disponible à dépenser" split per day left in the period
-    /// (the home's `dailyBudget` split), times this week's days in it. Zero once nothing is
-    /// left; `nil` when the recap falls past pay-day, in a period not loaded yet.
+    /// Room to spend this week: "Disponible à dépenser" split per day left in the period,
+    /// times this week's days in it. Zero once nothing is left; `nil` when the recap falls
+    /// past pay-day, in a period not loaded yet.
     let weekAllowance: Decimal?
     /// Average free spending per week over the 4 weeks before the recap. `nil` until
     /// those weeks hold history (a new user's empty weeks are not a habit) or when nothing

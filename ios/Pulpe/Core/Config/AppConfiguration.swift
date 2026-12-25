@@ -97,10 +97,6 @@ enum AppConfiguration {
     /// Short duration to ensure multi-device sync stays fresh
     static let shortCacheValidity: TimeInterval = 30
 
-    /// Cache validity for historical/aggregated data (dashboard trends)
-    /// Longer duration since this data changes less frequently
-    static let longCacheValidity: TimeInterval = 300
-
     /// Debounce delay for widget sync to avoid excessive reloads
     static let widgetSyncDebounceDelay: TimeInterval = 1.0
 

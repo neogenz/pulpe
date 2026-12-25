@@ -72,11 +72,8 @@ struct UserInfo: Codable, Equatable, Sendable {
     }
 }
 
-struct DeleteAccountResponse: Codable, Sendable {
-    let success: Bool
-    let message: String
-    let scheduledDeletionAt: String
-}
+/// Nothing in it is read, but decoding it still refuses an answer that says `success: false`.
+struct DeleteAccountResponse: Decodable, Sendable {}
 
 struct PasswordRecoveryContext: Equatable, Sendable {
     let userId: String

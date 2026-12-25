@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 @MainActor
-struct DashboardStoreLogicTests {
+struct BalanceForecastTests {
     // MARK: - Balance Forecasts
 
     /// Fixed periods, so the horizon crosses the new year whatever month the suite runs in.
@@ -13,7 +13,7 @@ struct DashboardStoreLogicTests {
 
     @Test func balanceForecasts_startsAtTheGivenMonthAndCrossesTheYearBoundary() {
         let periods = [(2026, 11), (2026, 12), (2027, 1), (2027, 2), (2027, 3), (2027, 4), (2027, 5), (2027, 6)]
-        let store = DashboardStore(initialBudgets: periods.enumerated().map { offset, period in
+        let store = BudgetListStore(initialBudgets: periods.enumerated().map { offset, period in
             forecastBudget(period.0, period.1, remaining: Decimal(offset * 100))
         })
 
@@ -24,7 +24,7 @@ struct DashboardStoreLogicTests {
     }
 
     @Test func balanceForecasts_leavesOutMonthsWithoutABudgetOrARemaining() {
-        let store = DashboardStore(initialBudgets: [
+        let store = BudgetListStore(initialBudgets: [
             forecastBudget(2026, 12, remaining: 40),
             forecastBudget(2027, 1, remaining: nil),
         ])
@@ -35,7 +35,7 @@ struct DashboardStoreLogicTests {
     }
 
     @Test func balanceForecasts_emptyWhenNoData() {
-        #expect(DashboardStore(initialBudgets: []).balanceForecasts(from: BudgetPeriod(month: 11, year: 2026)).isEmpty)
+        #expect(BudgetListStore(initialBudgets: []).balanceForecasts(from: BudgetPeriod(month: 11, year: 2026)).isEmpty)
     }
 
     // MARK: - Forecast Outlook

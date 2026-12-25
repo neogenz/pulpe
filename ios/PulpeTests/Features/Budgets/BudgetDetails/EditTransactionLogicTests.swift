@@ -95,38 +95,38 @@ struct EditTransactionLogicTests {
     }
 
     @Test("Case 1: alternate currency — picker shown")
-    func shouldShowAlternateCurrency_differentCurrencies_returnsTrue() {
+    func isInAlternateCurrency_differentCurrencies_returnsTrue() {
         let tx = Self.makeTransaction(originalCurrency: .eur)
 
-        #expect(EditTransactionLogic.shouldShowAlternateCurrency(for: tx, userCurrency: .chf) == true)
+        #expect(tx.isInAlternateCurrency(for: .chf) == true)
     }
 
     @Test("Case 2: same currency — picker hidden")
-    func shouldShowAlternateCurrency_sameCurrency_returnsFalse() {
+    func isInAlternateCurrency_sameCurrency_returnsFalse() {
         let tx = Self.makeTransaction(originalCurrency: .eur)
 
-        #expect(EditTransactionLogic.shouldShowAlternateCurrency(for: tx, userCurrency: .eur) == false)
+        #expect(tx.isInAlternateCurrency(for: .eur) == false)
     }
 
     @Test("Case 3: mono-currency — picker hidden")
-    func shouldShowAlternateCurrency_nilOriginal_returnsFalse() {
+    func isInAlternateCurrency_nilOriginal_returnsFalse() {
         let tx = Self.makeTransaction(originalCurrency: nil)
 
-        #expect(EditTransactionLogic.shouldShowAlternateCurrency(for: tx, userCurrency: .chf) == false)
+        #expect(tx.isInAlternateCurrency(for: .chf) == false)
     }
 
-    @Test("Case 1: initialAmount uses originalAmount for alternate currency")
-    func initialAmount_alternateCurrency_returnsOriginalAmount() {
+    @Test("Case 1: editableAmount uses originalAmount for alternate currency")
+    func editableAmount_alternateCurrency_returnsOriginalAmount() {
         let tx = Self.makeTransaction(amount: 95, originalAmount: 100, originalCurrency: .eur)
 
-        #expect(EditTransactionLogic.initialAmount(for: tx, userCurrency: .chf) == 100)
+        #expect(tx.editableAmount(for: .chf) == 100)
     }
 
-    @Test("Case 3: initialAmount uses transaction.amount for mono-currency")
-    func initialAmount_monoCurrency_returnsLineAmount() {
+    @Test("Case 3: editableAmount uses transaction.amount for mono-currency")
+    func editableAmount_monoCurrency_returnsLineAmount() {
         let tx = Self.makeTransaction(amount: 42)
 
-        #expect(EditTransactionLogic.initialAmount(for: tx, userCurrency: .chf) == 42)
+        #expect(tx.editableAmount(for: .chf) == 42)
     }
 
     @Test("Case 5: mono-currency submit omits all currency metadata")

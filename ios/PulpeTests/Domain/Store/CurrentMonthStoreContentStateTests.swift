@@ -14,7 +14,6 @@ struct CurrentMonthStoreContentStateTests {
         #expect(store.contentState == .idle)
         #expect(store.budget == nil)
         #expect(store.isLoading == false)
-        #expect(store.hasError == false)
         #expect(store.error == nil)
     }
 
@@ -57,21 +56,6 @@ struct CurrentMonthStoreContentStateTests {
         #expect(store.isLoading == false)
     }
 
-    @Test func hasError_trueOnlyWhenFailed() {
-        let store = CurrentMonthStore()
-
-        // .idle → no error
-        #expect(store.hasError == false)
-
-        // .loaded → no error (even if mutation sets store.error)
-        store.populateForTesting(budget: TestDataFactory.createBudget())
-        #expect(store.hasError == false)
-
-        // .empty → no error
-        store.populateForTesting(budget: nil)
-        #expect(store.hasError == false)
-    }
-
     // MARK: - Reset
 
     @Test func reset_returnsToIdle() {
@@ -92,7 +76,6 @@ struct CurrentMonthStoreContentStateTests {
         #expect(store.transactions.isEmpty)
         #expect(store.error == nil)
         #expect(store.isLoading == false)
-        #expect(store.hasError == false)
     }
 
     @Test func reset_fromEmpty_returnsToIdle() {
@@ -117,7 +100,6 @@ struct CurrentMonthStoreContentStateTests {
 
         #expect(store.contentState == .failed)
         #expect(store.error != nil)
-        #expect(store.hasError == true)
         #expect(store.isLoading == false)
     }
 
@@ -130,7 +112,6 @@ struct CurrentMonthStoreContentStateTests {
 
         #expect(store.contentState == .failed)
         #expect(store.error != nil)
-        #expect(store.hasError == true)
     }
 
     @Test func forceRefresh_afterPopulatedWithBudget_staysLoaded() async {
@@ -144,7 +125,6 @@ struct CurrentMonthStoreContentStateTests {
 
         #expect(store.contentState == .loaded)
         #expect(store.error != nil, "Error set from failed API call")
-        #expect(store.hasError == false, "hasError false because contentState is .loaded, not .failed")
     }
 
     // MARK: - ContentState Equatable

@@ -7,11 +7,9 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct BudgetDetailsMonthBoardProjectionTests {
-    private func project(
-        _ stack: ProjectionTestStack.StoreStack, searchText: String = ""
-    ) -> BudgetDetailsScreenState {
+    private func project(_ stack: ProjectionTestStack.StoreStack) -> BudgetDetailsScreenState {
         BudgetDetailsProjector.project(
-            dataStore: stack.data, filtersStore: stack.filters, syncStore: stack.sync, searchText: searchText
+            dataStore: stack.data, filtersStore: stack.filters, syncStore: stack.sync
         )
     }
 
@@ -94,7 +92,6 @@ struct BudgetDetailsMonthBoardProjectionTests {
         }
 
         #expect(totals(project(stack).sections) == [.income: 100, .saving: 500, .expense: 2506])
-        #expect(totals(project(stack, searchText: "courses").sections) == [.expense: 2506])
     }
 
     @Test("« À pointer » and « Tout » count the unplanned movements too")
@@ -126,7 +123,7 @@ struct BudgetDetailsMonthBoardProjectionTests {
     @Test("under « À pointer », a pointed Revenus keeps the report, beside « Tout est pointé »")
     func uncheckedFilter_keepsTheReportRowWhenIncomeIsPointed() {
         let stack = ProjectionTestStack.makeStores(checkedFilter: .unchecked)
-        stack.data.setBudget(TestDataFactory.createBudget(rollover: 340, previousBudgetId: "nov"))
+        stack.data.load(TestDataFactory.createBudget(rollover: 340, previousBudgetId: "nov"))
         stack.data.appendBudgetLine(
             TestDataFactory.createBudgetLine(
                 id: "salaire", name: "Salaire", amount: 6200, kind: .income, isChecked: true
@@ -143,7 +140,7 @@ struct BudgetDetailsMonthBoardProjectionTests {
     @Test("« Dépassées » shows no report, so a pointed Revenus leaves")
     func overFilter_dropsAnIncomeSectionWithNothingOver() {
         let stack = ProjectionTestStack.makeStores(checkedFilter: .over)
-        stack.data.setBudget(TestDataFactory.createBudget(rollover: 340, previousBudgetId: "nov"))
+        stack.data.load(TestDataFactory.createBudget(rollover: 340, previousBudgetId: "nov"))
         stack.data.appendBudgetLine(line("salaire", 6200, .income))
 
         #expect(project(stack).sections.isEmpty)

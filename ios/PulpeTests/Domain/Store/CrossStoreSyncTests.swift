@@ -28,31 +28,6 @@ struct CurrentMonthStoreCacheInvalidationTests {
     }
 }
 
-// MARK: - DashboardStore Cache Invalidation
-
-@Suite(.serialized)
-@MainActor
-struct DashboardStoreCacheInvalidationTests {
-    @Test
-    func invalidateCache_makesNextLoadIfNeededRefetch() async {
-        let store = DashboardStore()
-
-        // First load seeds an error (no backend), but sets lastLoadTime
-        await store.forceRefresh()
-        #expect(store.error != nil, "Setup: forceRefresh without backend should set error")
-
-        // loadIfNeeded should be a no-op while cache is valid
-        await store.loadIfNeeded()
-
-        // Invalidate cache
-        store.invalidateCache()
-
-        // Now loadIfNeeded should actually attempt a fetch again
-        await store.loadIfNeeded()
-        #expect(store.error != nil, "After invalidation, loadIfNeeded should re-fetch")
-    }
-}
-
 // MARK: - BudgetListStore Cache Invalidation (PUL-270)
 
 @Suite(.serialized)
@@ -74,16 +49,10 @@ struct BudgetListStoreCacheInvalidationTests {
         // User opens detail and mutates (optimistic apply ends in syncCache())
         let currentBudget = TestDataFactory.createBudget(id: "budget-september", month: 9, year: 2026)
         cache.store(budgetId: currentBudget.id, budget: currentBudget, budgetLines: [], transactions: [])
-        // Dashboard store loaded too (300s TTL, projects the same sparse aggregates)
-        let dashboardMock = MockBudgetService()
-        let dashboardStore = DashboardStore(budgetService: dashboardMock)
-        await dashboardStore.forceRefresh()
-        let dashboardBaseline = dashboardMock.getBudgetsSparseCallCount
-
         let coordinator = BudgetDetailsCoordinator(budgetId: currentBudget.id)
         // CurrentMonthStore (concrete service, not mock-injectable) backs the
         // CurrentMonth tab; bind() must wire it into the same onMutation closure
-        // whose execution the list + dashboard assertions below already prove.
+        // whose execution the list assertions below already prove.
         let currentMonthStore = CurrentMonthStore()
         // Goals read the same budget lines: a linked saving moves the plan, and
         // realizing an announced withdrawal (PUL-329 v2) moves the balance itself.
@@ -97,13 +66,12 @@ struct BudgetListStoreCacheInvalidationTests {
         // mirrors BudgetDetailsView's .task — wires every app-scoped store
         coordinator.bind(
             budgetListStore: listStore,
-            dashboardStore: dashboardStore,
             currentMonthStore: currentMonthStore,
             savingsGoalStore: savingsGoalStore,
             assetStore: assetStore
         )
         let tx = TestDataFactory.createTransaction(id: "new-tx", budgetId: currentBudget.id)
-        await coordinator.dispatch(.addTransaction(tx))
+        coordinator.addTransaction(tx)
 
         mockService.stubbedSparse = sparseBudgets(september: "-2096.80", october: "39.18")
 
@@ -114,13 +82,6 @@ struct BudgetListStoreCacheInvalidationTests {
             "A detail mutation must invalidate the list TTL so pop-back refetches the aggregates (PUL-270)"
         )
         assertBalances(listStore.budgets, september: "-2096.80", october: "39.18")
-
-        // Same mutation must also mark the dashboard stale (trend chart)
-        await dashboardStore.loadIfNeeded()
-        #expect(
-            dashboardMock.getBudgetsSparseCallCount > dashboardBaseline,
-            "A detail mutation must invalidate the dashboard TTL too (PUL-270)"
-        )
 
         // …and the goals, whose balances the same lines feed (PUL-329 v2)
         await savingsGoalStore.loadIfNeeded()
@@ -245,19 +206,12 @@ struct CurrentMonthStoreMutationSeamTests {
         #expect(fired == 4, "Every confirmed mutation must invalidate sibling projections")
     }
     @Test
-    func deepLinkQuickAdd_seamInvalidatesListAndDashboard() async {
+    func deepLinkQuickAdd_seamInvalidatesList() async {
         let listService = MockBudgetService()
-        let dashboardService = MockBudgetService()
         let listStore = BudgetListStore(budgetService: listService)
-        let dashboardStore = DashboardStore(budgetService: dashboardService)
         await listStore.forceRefresh()
-        await dashboardStore.forceRefresh()
-        let dashboardFetchBaseline = dashboardService.getBudgetsSparseCallCount
         let currentMonthStore = CurrentMonthStore()
-        currentMonthStore.onMutation = { [listStore, dashboardStore] in
-            listStore.invalidateCache()
-            dashboardStore.invalidateCache()
-        }
+        currentMonthStore.onMutation = { [listStore] in listStore.invalidateCache() }
         let transaction = TestDataFactory.createTransaction(id: "deep-link-quick-add")
         currentMonthStore.populateForTesting(budget: TestDataFactory.createBudget(id: transaction.budgetId))
         currentMonthStore.addTransaction(transaction)
@@ -265,12 +219,7 @@ struct CurrentMonthStoreMutationSeamTests {
         #expect(containsTransaction)
         #expect(listStore.invalidationGeneration == 1)
         await listStore.loadIfNeeded()
-        await dashboardStore.loadIfNeeded()
         #expect(listService.getBudgetsSparseCallCount == 2)
-        #expect(
-            dashboardService.getBudgetsSparseCallCount == dashboardFetchBaseline + 3,
-            "Dashboard invalidation must trigger a full refresh (recent history + current + next year = 3 API calls)"
-        )
     }
 
     @Test
@@ -311,6 +260,20 @@ struct BudgetDataStoreMutationSeamTests {
         let details = BudgetDetails(budget: budget, transactions: [], budgetLines: [])
         dataStore.applyDetails(details, ifGenerationMatches: dataStore.mutationGeneration)
         #expect(fired == 1, "applyDetails (load path) must not fire onMutation")
+    }
+
+    @Test
+    func syncCache_recomputesTheTotalsAlreadyRead() {
+        cache.invalidateAll()
+        let budget = TestDataFactory.createBudget(id: "budget-seam")
+        cache.store(budgetId: "budget-seam", budget: budget, budgetLines: [], transactions: [])
+        let dataStore = BudgetDataStore(budgetId: "budget-seam")
+        let before = dataStore.metrics.remaining
+
+        dataStore.appendTransaction(TestDataFactory.createTransaction(id: "lunch", amount: 25))
+        dataStore.syncCache()
+
+        #expect(dataStore.metrics.remaining == before - 25)
     }
 }
 
@@ -374,7 +337,7 @@ struct BudgetDetailsAdjacentCacheTests {
         let coord = makeCoordinatorWithAdjacentCache()
 
         let tx = TestDataFactory.createTransaction(id: "new-tx", budgetId: "budget-current")
-        await coord.dispatch(.addTransaction(tx))
+        coord.addTransaction(tx)
 
         #expect(cache.get(budgetId: "budget-prev") == nil, "Previous month cache should be invalidated")
         #expect(cache.get(budgetId: "budget-next") == nil, "Next month cache should be invalidated")
@@ -397,7 +360,7 @@ struct BudgetDetailsAdjacentCacheTests {
         let coord = makeCoordinatorWithAdjacentCache()
 
         let tx = TestDataFactory.createTransaction(id: "to-delete", budgetId: "budget-current")
-        await coord.dispatch(.addTransaction(tx))
+        coord.addTransaction(tx)
 
         let prevBudget = TestDataFactory.createBudget(id: "budget-prev", month: 1, year: 2025)
         cache.store(budgetId: "budget-prev", budget: prevBudget, budgetLines: [], transactions: [])
@@ -407,24 +370,6 @@ struct BudgetDetailsAdjacentCacheTests {
         let toastManager = ToastManager()
         let ctx = ToastContext(toastManager: toastManager, presentationCurrency: .chf, amountsHidden: false)
         await coord.dispatch(.softDeleteTransaction(tx, ctx))
-
-        #expect(cache.get(budgetId: "budget-prev") == nil)
-        #expect(cache.get(budgetId: "budget-next") == nil)
-    }
-
-    @Test
-    func deleteTransaction_invalidatesAdjacentCache() async {
-        let coord = makeCoordinatorWithAdjacentCache()
-
-        let tx = TestDataFactory.createTransaction(id: "to-delete", budgetId: "budget-current")
-        await coord.dispatch(.addTransaction(tx))
-
-        let prevBudget = TestDataFactory.createBudget(id: "budget-prev", month: 1, year: 2025)
-        cache.store(budgetId: "budget-prev", budget: prevBudget, budgetLines: [], transactions: [])
-        let nextBudget = TestDataFactory.createBudget(id: "budget-next", month: 3, year: 2025)
-        cache.store(budgetId: "budget-next", budget: nextBudget, budgetLines: [], transactions: [])
-
-        await coord.dispatch(.deleteTransaction(tx))
 
         #expect(cache.get(budgetId: "budget-prev") == nil)
         #expect(cache.get(budgetId: "budget-next") == nil)

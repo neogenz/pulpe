@@ -163,8 +163,6 @@ enum DesignTokens {
         static let progressTrackActive: Double = 0.32
         /// Heavy overlays
         static let heavy: Double = 0.5
-        /// The skeleton pulse's low point, shared with the projection while an entry settles.
-        static let settling: Double = 0.4
         /// Translucent metric tile on the forest hero surface (`Color.heroTile`)
         static let heroTile: Double = 0.12
         /// Unselected bars of the forecast chart: the savings green on white still clears the

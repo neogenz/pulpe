@@ -15,7 +15,6 @@ struct BudgetFormulasExtendedTests {
         #expect(consumption.allocated == 300)
         #expect(consumption.available == 200)
         #expect(abs(consumption.percentage - 60) < 0.01)
-        #expect(!consumption.isNearLimit)
         #expect(!consumption.isOverBudget)
     }
 
@@ -40,23 +39,12 @@ struct BudgetFormulasExtendedTests {
         #expect(consumption.available == -100)
     }
 
-    @Test func calculateConsumption_at80Percent_isNearLimit() {
-        let line = TestDataFactory.createBudgetLine(id: "1", amount: 1000, kind: .expense)
-        let transactions = [
-            TestDataFactory.createTransaction(id: "tx-1", budgetLineId: "1", amount: 800, kind: .expense)
-        ]
-        let consumption = BudgetFormulas.calculateConsumption(for: line, transactions: transactions)
-        #expect(consumption.isNearLimit)
-        #expect(!consumption.isOverBudget)
-    }
-
     @Test func calculateConsumption_noTransactions_returnsZero() {
         let line = TestDataFactory.createBudgetLine(id: "1", amount: 500, kind: .expense)
         let consumption = BudgetFormulas.calculateConsumption(for: line, transactions: [])
         #expect(consumption.allocated == 0)
         #expect(consumption.available == 500)
         #expect(consumption.percentage == 0)
-        #expect(!consumption.isNearLimit)
         #expect(!consumption.isOverBudget)
     }
 
@@ -134,12 +122,6 @@ struct BudgetFormulasExtendedTests {
 
     // MARK: - Metrics Edge Cases
 
-    @Test func metrics_usagePercentage_zeroAvailable_returnsZero() {
-        let lines = [TestDataFactory.createBudgetLine(id: "1", amount: 500, kind: .expense)]
-        let metrics = BudgetFormulas.calculateAllMetrics(budgetLines: lines)
-        #expect(metrics.usagePercentage == 0)
-    }
-
     @Test func metrics_isDeficit_whenRemainingNegative() {
         let lines = [
             TestDataFactory.createBudgetLine(id: "1", amount: 1000, kind: .income),
@@ -158,73 +140,10 @@ struct BudgetFormulasExtendedTests {
         let metrics = BudgetFormulas.calculateAllMetrics(budgetLines: lines)
         #expect(!metrics.isDeficit)
     }
-
-    // MARK: - Emotion State (DA §3.1: 3-state system)
-
-    @Test func emotionState_comfortable_whenUsageBelow80Percent() {
-        // 79% usage → comfortable
-        let lines = [
-            TestDataFactory.createBudgetLine(id: "1", amount: 1000, kind: .income),
-            TestDataFactory.createBudgetLine(id: "2", amount: 790, kind: .expense)
-        ]
-        let metrics = BudgetFormulas.calculateAllMetrics(budgetLines: lines)
-        #expect(metrics.emotionState == .comfortable)
-    }
-
-    @Test func emotionState_tight_atExactly80Percent() {
-        // 80% usage → tight (boundary)
-        let lines = [
-            TestDataFactory.createBudgetLine(id: "1", amount: 1000, kind: .income),
-            TestDataFactory.createBudgetLine(id: "2", amount: 800, kind: .expense)
-        ]
-        let metrics = BudgetFormulas.calculateAllMetrics(budgetLines: lines)
-        #expect(metrics.emotionState == .tight)
-    }
-
-    @Test func emotionState_tight_between80And100Percent() {
-        // 90% usage → tight
-        let lines = [
-            TestDataFactory.createBudgetLine(id: "1", amount: 1000, kind: .income),
-            TestDataFactory.createBudgetLine(id: "2", amount: 900, kind: .expense)
-        ]
-        let metrics = BudgetFormulas.calculateAllMetrics(budgetLines: lines)
-        #expect(metrics.emotionState == .tight)
-    }
-
-    @Test func emotionState_tight_atExactly100Percent() {
-        // 100% usage, remaining = 0 → tight (not deficit)
-        let lines = [
-            TestDataFactory.createBudgetLine(id: "1", amount: 1000, kind: .income),
-            TestDataFactory.createBudgetLine(id: "2", amount: 1000, kind: .expense)
-        ]
-        let metrics = BudgetFormulas.calculateAllMetrics(budgetLines: lines)
-        #expect(metrics.emotionState == .tight)
-        #expect(!metrics.isDeficit)
-    }
-
-    @Test func emotionState_deficit_whenRemainingNegative() {
-        // 120% usage, remaining < 0 → deficit
-        let lines = [
-            TestDataFactory.createBudgetLine(id: "1", amount: 1000, kind: .income),
-            TestDataFactory.createBudgetLine(id: "2", amount: 1200, kind: .expense)
-        ]
-        let metrics = BudgetFormulas.calculateAllMetrics(budgetLines: lines)
-        #expect(metrics.emotionState == .deficit)
-    }
-
-    @Test func calculateAllMetrics_withEmptyData_returnsZerosAndComfortable() {
-        let metrics = BudgetFormulas.calculateAllMetrics(budgetLines: [])
-        #expect(metrics.totalIncome == 0)
-        #expect(metrics.totalExpenses == 0)
-        #expect(metrics.totalSavings == 0)
-        #expect(metrics.available == 0)
-        #expect(metrics.endingBalance == 0)
-        #expect(metrics.emotionState == .comfortable)
-    }
 }
 
 extension BudgetFormulasExtendedTests {
-    // MARK: - Emotion State (static — optional Decimal? paths)
+    // MARK: - Emotion State (DA §3.1: 3-state system)
 
     @Test func emotionState_static_nilRemaining_returnsComfortable() {
         let result = BudgetFormulas.emotionState(
@@ -287,7 +206,6 @@ struct BudgetMoneyRoundingTests {
         let centConsumption = BudgetFormulas.calculateConsumption(for: line, transactions: [cent])
         #expect(dustConsumption.available == 0)
         #expect(!dustConsumption.isOverBudget)
-        #expect(dustConsumption.isNearLimit)
         #expect(centConsumption.available == -0.05)
         #expect(centConsumption.isOverBudget)
     }
@@ -308,7 +226,6 @@ struct BudgetMoneyRoundingTests {
 
         #expect(metrics.remaining == 0)
         #expect(!metrics.isDeficit)
-        #expect(metrics.emotionState == .tight)
         #expect(BudgetFormulas.emotionState(
             remaining: -0.004, totalIncome: 100, totalExpenses: 100.004, rollover: nil
         ) == .tight)

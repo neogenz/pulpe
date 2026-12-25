@@ -1245,7 +1245,7 @@ Ce qui est **perdu** :
 **Detail technique** :
 1. `resetSession(_:scope)` dans `AppState+SessionReset.swift` :
    a. `currentUser = nil`, `authState = .unauthenticated`
-   b. `sessionDataResetter?.resetStores()` — reset atomique des 3 feature stores (`CurrentMonthStore`, `BudgetListStore`, `DashboardStore`) via le protocole `SessionDataResetting`
+   b. `sessionDataResetter?.resetStores()` — reset atomique de tous les stores (`CurrentMonthStore`, `BudgetListStore`, `UserSettingsStore`…) via le protocole `SessionDataResetting`
    c. Reset coordinator (`RecoveryFlowCoordinator.reset()`)
    d. Reset navigation (`budgetPath`, `templatePath`, `selectedTab`) selon le scope
    e. Widget data cleared selon le scope
