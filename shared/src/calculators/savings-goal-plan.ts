@@ -12,8 +12,6 @@
  * serveur reste autoritaire à l'écriture (il recalcule la progression après apply) ;
  * la parité est garantie par un calculateur unique testé + un miroir Swift testé
  * (même mitigation que PUL-17 / spread).
- *
- * NOTE: imports en `.js` — exigence ESM Node.js.
  */
 
 import { BudgetFormulas } from './budget-formulas.js';

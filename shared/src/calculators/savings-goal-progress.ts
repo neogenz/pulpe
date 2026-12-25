@@ -5,8 +5,6 @@
  * via `getBudgetPeriodForDate`. Le backend fournit des montants DÉCHIFFRÉS ;
  * aucune formule ne divise par une cible potentiellement non déchiffrée
  * (garde `targetAmount ≤ 0`).
- *
- * NOTE: L'import utilise l'extension .js (pas .ts) - exigence ESM Node.js.
  */
 
 import type {

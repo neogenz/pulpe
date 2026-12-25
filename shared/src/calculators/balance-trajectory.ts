@@ -10,8 +10,6 @@
  * Tourne côté client parce que le hero la redessine pendant que l'utilisateur
  * pointe ses opérations : un aller-retour serveur par pointage n'est pas une
  * option.
- *
- * NOTE: L'import utilise l'extension .js (pas .ts) - exigence ESM Node.js
  */
 
 import { getBudgetPeriodDates } from './budget-period.js';

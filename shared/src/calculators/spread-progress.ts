@@ -4,8 +4,6 @@
  * MIROIR SWIFT : `ios/Pulpe/Domain/Formulas/SpreadProgress.swift`. Toute modif
  * ici se fait aussi là-bas, tests inclus, même commit
  * (voir `.claude/rules/00-architecture/formula-mirrors-ts-swift.md`).
- *
- * NOTE: L'import utilise l'extension .js (pas .ts) - exigence ESM Node.js
  */
 
 import type { SpreadOccurrence } from '../../schemas.js';
