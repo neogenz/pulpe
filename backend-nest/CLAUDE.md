@@ -17,7 +17,7 @@ bun run generate-types:local   # Generate types from local Supabase
 
 ## Testing
 
-- Shared mocks in `src/test/test-mocks.ts` (its Supabase client only mocks `auth.getUser`, for guard specs)
+- How to write a spec, and which helper of `src/test/` to use: `.claude/rules/07-quality-assurance/testing-bun.md`
 - Swagger docs: `http://localhost:3000/docs`
 
 ## Tables

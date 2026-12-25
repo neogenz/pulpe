@@ -1,4 +1,4 @@
-import { expect } from 'bun:test';
+import { expect, mock } from 'bun:test';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { CurrencyService } from '@modules/currency/currency.service';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
@@ -71,15 +71,15 @@ export const expectErrorThrown = async (
   }
 };
 
-// Simple mock logger
+/** Silent, and records its calls. */
 export const createMockPinoLogger = () => ({
-  info: () => {},
-  error: () => {},
-  warn: () => {},
-  debug: () => {},
-  trace: () => {},
-  fatal: () => {},
-  setContext: () => {},
+  info: mock((..._args: unknown[]) => {}),
+  error: mock((..._args: unknown[]) => {}),
+  warn: mock((..._args: unknown[]) => {}),
+  debug: mock((..._args: unknown[]) => {}),
+  trace: mock((..._args: unknown[]) => {}),
+  fatal: mock((..._args: unknown[]) => {}),
+  setContext: mock((..._args: unknown[]) => {}),
 });
 
 export const createMockExchangeRate = (

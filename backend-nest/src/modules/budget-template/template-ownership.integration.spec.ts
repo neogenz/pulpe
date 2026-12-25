@@ -1,72 +1,26 @@
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { Buffer } from 'node:buffer';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { expect, it } from 'bun:test';
 import {
-  ensureSupabaseAvailable,
-  type SupabaseEnv,
-} from '@/test/local-supabase';
-import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
+  describeWithDatabase,
+  type DatabaseUser,
+} from '@/test/integration-harness';
+import { createMockPinoLogger } from '@/test/test-mocks';
+import { fakeEncryption } from '@/test/fake-encryption';
 import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
-import type { Database } from '@/types/database.types';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { InfoLogger } from '@common/logger';
 import type { CurrencyService } from '@modules/currency/currency.service';
 import type { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import { CreateTemplateUseCase } from './application/create-template.use-case';
 import { DuplicateTemplateUseCase } from './application/duplicate-template.use-case';
 import { SupabaseBudgetTemplateRepository } from './infrastructure/persistence/supabase-budget-template.repository';
 
-let env: SupabaseEnv | null = null;
-let admin: SupabaseClient<Database>;
-const userIds: string[] = [];
-
-async function makeUser() {
-  const credentials = {
-    email: `tpl-owner-${crypto.randomUUID()}@test.local`,
-    password: 'test-password-123',
-  };
-  const { data, error } = await admin.auth.admin.createUser({
-    ...credentials,
-    email_confirm: true,
-  });
-  if (error) throw error;
-  userIds.push(data.user.id);
-  const client = createClient<Database>(env!.apiUrl, env!.anonKey);
-  const signIn = await client.auth.signInWithPassword(credentials);
-  if (signIn.error) throw signIn.error;
-  return { id: data.user.id, client };
-}
-
-const repositoryOf = (userId: string, client: SupabaseClient<Database>) =>
+const repositoryOf = (userId: string, client: DatabaseUser['client']) =>
   new SupabaseBudgetTemplateRepository(
-    {
-      client,
-      user: { id: userId },
-    } as unknown as AuthenticatedSupabaseProvider,
-    {
-      getDekFor: async () => Buffer.alloc(32),
-      ensureUserDEK: async () => Buffer.alloc(32),
-      decryptRowAmountFields: (row: object) => ({
-        ...row,
-        amount: 10,
-        original_amount: null,
-      }),
-    } as unknown as EncryptionPort,
+    { client, user: { id: userId } } as AuthenticatedSupabaseProvider,
+    fakeEncryption(),
   );
 
-beforeAll(async () => {
-  env = await ensureSupabaseAvailable().catch(() => null);
-  if (env) admin = createClient<Database>(env.apiUrl, env.serviceRoleKey);
-});
-
-afterAll(async () => {
-  for (const id of userIds) await admin.auth.admin.deleteUser(id);
-});
-
-describe('a template and its lines belong to one user', () => {
+describeWithDatabase('a template and its lines belong to one user', (db) => {
   it('answers "not found" to anyone else', async () => {
-    if (!env) return;
-    const [owner, other] = [await makeUser(), await makeUser()];
+    const [owner, other] = [await db.user(), await db.user()];
     const template = await owner.client
       .from('template')
       .insert({ user_id: owner.id, name: 'Mois', description: '' })
@@ -95,7 +49,7 @@ describe('a template and its lines belong to one user', () => {
 
     // The service role skips row level security: only the owner filter of the
     // query is left to refuse.
-    for (const client of [other.client, admin]) {
+    for (const client of [other.client, db.admin]) {
       const foreign = repositoryOf(other.id, client);
       await expect(
         foreign.validateAccess(templateId, other.id),
@@ -108,13 +62,11 @@ describe('a template and its lines belong to one user', () => {
   });
 });
 
-describe('a user keeps at most five templates', () => {
+describeWithDatabase('a user keeps at most five templates', (db) => {
   it('refuses the sixth, created or copied, and keeps the current default', async () => {
-    if (!env) return;
-    const { id, client } = await makeUser();
+    const { id, client, authUser: user } = await db.user();
     const repo = repositoryOf(id, client);
-    const user = { id } as AuthenticatedUser;
-    const logger = { info: () => undefined } as unknown as InfoLogger;
+    const logger = createMockPinoLogger();
     const create = new CreateTemplateUseCase(
       repo,
       {} as SupabaseUserRepository,

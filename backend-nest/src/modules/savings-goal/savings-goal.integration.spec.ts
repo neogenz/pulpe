@@ -3,182 +3,32 @@
  *   - CA5: deleting a goal unlinks tagged budget_line + template_line rows
  *     (savings_goal_id -> null) via FK ON DELETE SET NULL; no prévision deleted.
  *   - CA7: RLS isolates savings_goal by user_id (a foreign user cannot read it).
- *
- * Skips cleanly when local Supabase is unreachable.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { Buffer } from 'node:buffer';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { expect, it } from 'bun:test';
 import {
   getBudgetPeriodForDate,
   savingsGoalCreateSchema,
   type SavingsGoalDeletionImpact,
 } from 'pulpe-shared';
 import {
-  ensureSupabaseAvailable,
-  type SupabaseEnv,
-} from '@/test/local-supabase';
-import { doubleOf } from '@/test/test-mocks';
-import type { Database } from '@/types/database.types';
+  describeWithDatabase,
+  type DatabaseUser,
+} from '@/test/integration-harness';
+import { fakeEncryption } from '@/test/fake-encryption';
+import { createMockPinoLogger, doubleOf } from '@/test/test-mocks';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { InfoLogger } from '@common/logger';
 import type { CreateBudgetLineSpreadUseCase } from '@modules/budget-line/application/create-budget-line-spread.use-case';
 import type { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/recalculate-budget-balances.use-case';
 import { SupabaseBudgetRepository } from '@modules/budget/infrastructure/persistence/supabase-budget.repository';
 import { BulkTemplateLineOperationsUseCase } from '@modules/budget-template/application/bulk-template-line-operations.use-case';
 import { SupabaseBudgetTemplateRepository } from '@modules/budget-template/infrastructure/persistence/supabase-budget-template.repository';
 import { CurrencyService } from '@modules/currency/currency.service';
-import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
-import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
-import type {
-  AuthenticatedSupabaseClient,
-  SupabaseService,
-} from '@modules/supabase/supabase.service';
+import type { SupabaseService } from '@modules/supabase/supabase.service';
 import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import { CreateSavingsGoalUseCase } from './application/create-savings-goal.use-case';
 import { SupabaseSavingsGoalRepository } from './infrastructure/persistence/supabase-savings-goal.repository';
 
-const PASSWORD = 'test-password-123';
-
-const decodeEnc = (
-  cipher: string | null,
-  fallback: number | null,
-): number | null =>
-  typeof cipher === 'string' && cipher.startsWith('enc:')
-    ? Number(cipher.slice(4))
-    : fallback;
-
-const encryptionStub = {
-  ensureUserDEK: async () => Buffer.alloc(32),
-  getDekFor: async () => Buffer.alloc(32),
-  encryptAmount: (amount: number) => `enc:${amount}`,
-  tryDecryptAmount: (
-    cipher: string | null,
-    _dek: Buffer,
-    fallback: number | null,
-  ) => decodeEnc(cipher, fallback),
-  decryptRowAmountFields: <
-    T extends { amount: string | null; original_amount: string | null },
-  >(
-    row: T,
-  ) => ({
-    ...row,
-    amount: decodeEnc(row.amount, 0),
-    original_amount: decodeEnc(row.original_amount, null),
-  }),
-} as unknown as EncryptionPort;
-
-const noopLogger = {
-  info: () => {},
-  debug: () => {},
-  warn: () => {},
-  trace: () => {},
-} as unknown as InfoLogger;
-
-let env: SupabaseEnv | null = null;
-let admin: SupabaseClient<Database>;
-const createdUserIds: string[] = [];
-
-async function makeUser(email: string): Promise<TestUser> {
-  const { data, error } = await admin.auth.admin.createUser({
-    email,
-    password: PASSWORD,
-    email_confirm: true,
-  });
-  if (error || !data.user) throw new Error(`createUser: ${error?.message}`);
-  const client = createClient<Database>(env!.apiUrl, env!.anonKey);
-  const { error: signInError } = await client.auth.signInWithPassword({
-    email,
-    password: PASSWORD,
-  });
-  if (signInError) throw new Error(`signIn: ${signInError.message}`);
-  return { id: data.user.id, client };
-}
-
-interface TestUser {
-  id: string;
-  client: SupabaseClient<Database>;
-}
-
-function sessionOf(user: TestUser): {
-  authUser: AuthenticatedUser;
-  provider: AuthenticatedSupabaseProvider;
-} {
-  const authUser = {
-    id: user.id,
-    email: 'x@test.local',
-    accessToken: 'token',
-    clientKey: Buffer.alloc(32),
-    payDayOfMonth: null,
-  } as AuthenticatedUser;
-  const provider = {
-    get client() {
-      return user.client as unknown as AuthenticatedSupabaseClient;
-    },
-    get user() {
-      return authUser;
-    },
-  } as unknown as AuthenticatedSupabaseProvider;
-  return { authUser, provider };
-}
-
-function createUseCaseFor(user: TestUser): {
-  useCase: CreateSavingsGoalUseCase;
-  authUser: AuthenticatedUser;
-  spreadCalls: unknown[][];
-  recalculatedBudgetIds: string[];
-} {
-  const { authUser, provider } = sessionOf(user);
-  const savingsGoalRepo = new SupabaseSavingsGoalRepository(
-    provider,
-    encryptionStub,
-  );
-  const templateRepo = new SupabaseBudgetTemplateRepository(
-    provider,
-    encryptionStub,
-  );
-  const budgetRepo = new SupabaseBudgetRepository(provider, encryptionStub);
-  const spreadCalls: unknown[][] = [];
-  const spread = {
-    fanOut: async (...args: unknown[]) => {
-      spreadCalls.push(args);
-      return {
-        spreadGroupId: 'unexpected-spread',
-        lines: [],
-        createdBudgets: [],
-        skippedMonths: [],
-      };
-    },
-  } as unknown as CreateBudgetLineSpreadUseCase;
-  const recalculatedBudgetIds: string[] = [];
-  const recalculation = doubleOf<RecalculateBudgetBalancesUseCase>({
-    recalculate: async (budgetIds) => {
-      recalculatedBudgetIds.push(...budgetIds);
-      return [];
-    },
-  });
-  const bulkOperations = new BulkTemplateLineOperationsUseCase(
-    templateRepo,
-    new SupabaseUserRepository(provider, {} as SupabaseService, noopLogger),
-    new CurrencyService(noopLogger),
-    recalculation,
-    budgetRepo,
-    noopLogger,
-  );
-
-  return {
-    useCase: new CreateSavingsGoalUseCase(
-      savingsGoalRepo,
-      spread,
-      templateRepo,
-      bulkOperations,
-      noopLogger,
-    ),
-    authUser,
-    spreadCalls,
-    recalculatedBudgetIds,
-  };
-}
+const logger = createMockPinoLogger();
 
 function shiftPeriod(
   period: { month: number; year: number },
@@ -192,7 +42,7 @@ function shiftPeriod(
 }
 
 interface DeletionSeed {
-  user: TestUser;
+  user: DatabaseUser;
   goalId: string;
   templateLineId: string;
   budgetIds: string[];
@@ -200,129 +50,168 @@ interface DeletionSeed {
   transactionId: string;
 }
 
-async function seedDeletionImpact(budgetCount = 1): Promise<DeletionSeed> {
-  const user = await makeUser(`sg-impact-${crypto.randomUUID()}@test.local`);
-  createdUserIds.push(user.id);
-  const goalId = crypto.randomUUID();
-  const templateId = crypto.randomUUID();
-  const templateLineId = crypto.randomUUID();
-  const budgetIds = Array.from({ length: budgetCount }, () =>
-    crypto.randomUUID(),
-  );
-  const budgetLineIds = Array.from({ length: budgetCount }, () =>
-    crypto.randomUUID(),
-  );
-  const transactionId = crypto.randomUUID();
+describeWithDatabase('PUL-12 — savings_goal DB integration', (db) => {
+  const encryption = fakeEncryption();
 
-  const inserts = await Promise.all([
-    admin.from('savings_goal').insert({
-      id: goalId,
-      user_id: user.id,
-      name: 'Maison',
-      target_amount: 'enc:10000',
-      target_date: '2099-01-01',
-      status: 'ACTIVE',
-    }),
-    admin.from('template').insert({
-      id: templateId,
-      user_id: user.id,
-      name: 'Mois Type',
-      is_default: true,
-    }),
-  ]);
-  for (const result of inserts) expect(result.error).toBeNull();
+  function createUseCaseFor(user: DatabaseUser): {
+    useCase: CreateSavingsGoalUseCase;
+    authUser: AuthenticatedUser;
+    spreadCalls: unknown[][];
+    recalculatedBudgetIds: string[];
+  } {
+    const { authUser, provider } = user;
+    const savingsGoalRepo = new SupabaseSavingsGoalRepository(
+      provider,
+      encryption,
+    );
+    const templateRepo = new SupabaseBudgetTemplateRepository(
+      provider,
+      encryption,
+    );
+    const budgetRepo = new SupabaseBudgetRepository(provider, encryption);
+    const spreadCalls: unknown[][] = [];
+    const spread = {
+      fanOut: async (...args: unknown[]) => {
+        spreadCalls.push(args);
+        return {
+          spreadGroupId: 'unexpected-spread',
+          lines: [],
+          createdBudgets: [],
+          skippedMonths: [],
+        };
+      },
+    } as unknown as CreateBudgetLineSpreadUseCase;
+    const recalculatedBudgetIds: string[] = [];
+    const recalculation = doubleOf<RecalculateBudgetBalancesUseCase>({
+      recalculate: async (budgetIds) => {
+        recalculatedBudgetIds.push(...budgetIds);
+        return [];
+      },
+    });
+    const bulkOperations = new BulkTemplateLineOperationsUseCase(
+      templateRepo,
+      new SupabaseUserRepository(provider, {} as SupabaseService, logger),
+      new CurrencyService(logger),
+      recalculation,
+      budgetRepo,
+      logger,
+    );
 
-  const templateLine = await admin.from('template_line').insert({
-    id: templateLineId,
-    template_id: templateId,
-    name: 'Épargne maison',
-    amount: 'enc:100',
-    kind: 'saving',
-    recurrence: 'fixed',
-    savings_goal_id: goalId,
-  });
-  expect(templateLine.error).toBeNull();
+    return {
+      useCase: new CreateSavingsGoalUseCase(
+        savingsGoalRepo,
+        spread,
+        templateRepo,
+        bulkOperations,
+        logger,
+      ),
+      authUser,
+      spreadCalls,
+      recalculatedBudgetIds,
+    };
+  }
 
-  const budgets = await admin.from('monthly_budget').insert(
-    budgetIds.map((id, index) => ({
-      id,
-      user_id: user.id,
+  async function seedDeletionImpact(budgetCount = 1): Promise<DeletionSeed> {
+    const user = await db.user();
+    const goalId = crypto.randomUUID();
+    const templateId = crypto.randomUUID();
+    const templateLineId = crypto.randomUUID();
+    const budgetIds = Array.from({ length: budgetCount }, () =>
+      crypto.randomUUID(),
+    );
+    const budgetLineIds = Array.from({ length: budgetCount }, () =>
+      crypto.randomUUID(),
+    );
+    const transactionId = crypto.randomUUID();
+
+    const inserts = await Promise.all([
+      db.admin.from('savings_goal').insert({
+        id: goalId,
+        user_id: user.id,
+        name: 'Maison',
+        target_amount: 'enc:10000',
+        target_date: '2099-01-01',
+        status: 'ACTIVE',
+      }),
+      db.admin.from('template').insert({
+        id: templateId,
+        user_id: user.id,
+        name: 'Mois Type',
+        is_default: true,
+      }),
+    ]);
+    for (const result of inserts) expect(result.error).toBeNull();
+
+    const templateLine = await db.admin.from('template_line').insert({
+      id: templateLineId,
       template_id: templateId,
-      month: (index % 12) + 1,
-      year: 2090 + Math.floor(index / 12),
-      description: '',
-    })),
-  );
-  expect(budgets.error).toBeNull();
-
-  const lines = await admin.from('budget_line').insert(
-    budgetLineIds.map((id, index) => ({
-      id,
-      budget_id: budgetIds[index],
-      template_line_id: templateLineId,
-      name: `Épargne ${index + 1}`,
+      name: 'Épargne maison',
       amount: 'enc:100',
-      kind: 'saving' as const,
-      recurrence: 'fixed' as const,
-      is_manually_adjusted: false,
+      kind: 'saving',
+      recurrence: 'fixed',
       savings_goal_id: goalId,
-    })),
-  );
-  expect(lines.error).toBeNull();
+    });
+    expect(templateLine.error).toBeNull();
 
-  const transaction = await admin.from('transaction').insert({
-    id: transactionId,
-    budget_id: budgetIds[0],
-    budget_line_id: budgetLineIds[0],
-    name: 'Virement',
-    amount: 'enc:50',
-    kind: 'saving',
-    transaction_date: '2090-01-05T00:00:00Z',
-  });
-  expect(transaction.error).toBeNull();
+    const budgets = await db.admin.from('monthly_budget').insert(
+      budgetIds.map((id, index) => ({
+        id,
+        user_id: user.id,
+        template_id: templateId,
+        month: (index % 12) + 1,
+        year: 2090 + Math.floor(index / 12),
+        description: '',
+      })),
+    );
+    expect(budgets.error).toBeNull();
 
-  return {
+    const lines = await db.admin.from('budget_line').insert(
+      budgetLineIds.map((id, index) => ({
+        id,
+        budget_id: budgetIds[index],
+        template_line_id: templateLineId,
+        name: `Épargne ${index + 1}`,
+        amount: 'enc:100',
+        kind: 'saving' as const,
+        recurrence: 'fixed' as const,
+        is_manually_adjusted: false,
+        savings_goal_id: goalId,
+      })),
+    );
+    expect(lines.error).toBeNull();
+
+    const transaction = await db.admin.from('transaction').insert({
+      id: transactionId,
+      budget_id: budgetIds[0],
+      budget_line_id: budgetLineIds[0],
+      name: 'Virement',
+      amount: 'enc:50',
+      kind: 'saving',
+      transaction_date: '2090-01-05T00:00:00Z',
+    });
+    expect(transaction.error).toBeNull();
+
+    return {
+      user,
+      goalId,
+      templateLineId,
+      budgetIds,
+      budgetLineIds,
+      transactionId,
+    };
+  }
+
+  const getDeletionImpact = ({
     user,
     goalId,
-    templateLineId,
-    budgetIds,
-    budgetLineIds,
-    transactionId,
-  };
-}
+  }: DeletionSeed): Promise<SavingsGoalDeletionImpact> =>
+    new SupabaseSavingsGoalRepository(
+      user.provider,
+      encryption,
+    ).getDeletionImpact(goalId);
 
-const getDeletionImpact = ({
-  user,
-  goalId,
-}: DeletionSeed): Promise<SavingsGoalDeletionImpact> =>
-  new SupabaseSavingsGoalRepository(
-    sessionOf(user).provider,
-    encryptionStub,
-  ).getDeletionImpact(goalId);
-
-beforeAll(async () => {
-  try {
-    env = await ensureSupabaseAvailable();
-  } catch {
-    env = null;
-    return;
-  }
-  admin = createClient<Database>(env.apiUrl, env.serviceRoleKey);
-});
-
-afterAll(async () => {
-  if (!env) return;
-  for (const id of createdUserIds) {
-    await admin.auth.admin.deleteUser(id).catch(() => undefined);
-  }
-});
-
-describe('PUL-12 — savings_goal DB integration', () => {
   it('wires name-only and undated recurring creation through the real repositories', async () => {
-    if (!env) return;
-
-    const user = await makeUser(`sg-create-${crypto.randomUUID()}@test.local`);
-    createdUserIds.push(user.id);
+    const user = await db.user();
 
     const templateId = crypto.randomUUID();
     const currentPeriod = getBudgetPeriodForDate(new Date(), null);
@@ -332,14 +221,14 @@ describe('PUL-12 — savings_goal DB integration', () => {
     const currentBudgetId = crypto.randomUUID();
     const futureBudgetId = crypto.randomUUID();
 
-    const templateInsert = await admin.from('template').insert({
+    const templateInsert = await db.admin.from('template').insert({
       id: templateId,
       user_id: user.id,
       name: 'Mois type',
       is_default: true,
     });
     expect(templateInsert.error).toBeNull();
-    const budgetsInsert = await admin.from('monthly_budget').insert([
+    const budgetsInsert = await db.admin.from('monthly_budget').insert([
       {
         id: pastBudgetId,
         user_id: user.id,
@@ -450,10 +339,7 @@ describe('PUL-12 — savings_goal DB integration', () => {
   });
 
   it('CA5: deleting a goal unlinks tagged lines, deletes no prévision', async () => {
-    if (!env) return;
-
-    const user = await makeUser(`sg-del-${crypto.randomUUID()}@test.local`);
-    createdUserIds.push(user.id);
+    const user = await db.user();
 
     const templateId = crypto.randomUUID();
     const templateLineId = crypto.randomUUID();
@@ -461,7 +347,7 @@ describe('PUL-12 — savings_goal DB integration', () => {
     const budgetId = crypto.randomUUID();
     const budgetLineId = crypto.randomUUID();
 
-    await admin.from('savings_goal').insert({
+    await db.admin.from('savings_goal').insert({
       id: goalId,
       user_id: user.id,
       name: 'Maison',
@@ -469,13 +355,13 @@ describe('PUL-12 — savings_goal DB integration', () => {
       target_date: '2099-01-01',
       status: 'ACTIVE',
     });
-    await admin.from('template').insert({
+    await db.admin.from('template').insert({
       id: templateId,
       user_id: user.id,
       name: 'T',
       is_default: false,
     });
-    await admin.from('template_line').insert({
+    await db.admin.from('template_line').insert({
       id: templateLineId,
       template_id: templateId,
       name: 'Épargne',
@@ -484,7 +370,7 @@ describe('PUL-12 — savings_goal DB integration', () => {
       recurrence: 'fixed',
       savings_goal_id: goalId,
     });
-    await admin.from('monthly_budget').insert({
+    await db.admin.from('monthly_budget').insert({
       id: budgetId,
       user_id: user.id,
       template_id: templateId,
@@ -492,7 +378,7 @@ describe('PUL-12 — savings_goal DB integration', () => {
       year: 2099,
       description: '',
     });
-    await admin.from('budget_line').insert({
+    await db.admin.from('budget_line').insert({
       id: budgetLineId,
       budget_id: budgetId,
       template_line_id: templateLineId,
@@ -504,13 +390,13 @@ describe('PUL-12 — savings_goal DB integration', () => {
       savings_goal_id: goalId,
     });
 
-    const { error: delError } = await admin
+    const { error: delError } = await db.admin
       .from('savings_goal')
       .delete()
       .eq('id', goalId);
     expect(delError).toBeNull();
 
-    const bl = await admin
+    const bl = await db.admin
       .from('budget_line')
       .select('id, savings_goal_id')
       .eq('id', budgetLineId)
@@ -518,7 +404,7 @@ describe('PUL-12 — savings_goal DB integration', () => {
     expect(bl.data?.id).toBe(budgetLineId); // still exists
     expect(bl.data?.savings_goal_id).toBeNull(); // unlinked
 
-    const tl = await admin
+    const tl = await db.admin
       .from('template_line')
       .select('id, savings_goal_id')
       .eq('id', templateLineId)
@@ -528,18 +414,11 @@ describe('PUL-12 — savings_goal DB integration', () => {
   });
 
   it('CA7: RLS isolates savings_goal by user_id', async () => {
-    if (!env) return;
-
-    const owner = await makeUser(
-      `sg-rls-own-${crypto.randomUUID()}@test.local`,
-    );
-    const other = await makeUser(
-      `sg-rls-oth-${crypto.randomUUID()}@test.local`,
-    );
-    createdUserIds.push(owner.id, other.id);
+    const owner = await db.user();
+    const other = await db.user();
 
     const goalId = crypto.randomUUID();
-    await admin.from('savings_goal').insert({
+    await db.admin.from('savings_goal').insert({
       id: goalId,
       user_id: owner.id,
       name: 'Privé',
@@ -562,27 +441,20 @@ describe('PUL-12 — savings_goal DB integration', () => {
   });
 
   it('CA7: foreign goals cannot be linked to owned template or budget lines', async () => {
-    if (!env) return;
-
-    const owner = await makeUser(
-      `sg-link-own-${crypto.randomUUID()}@test.local`,
-    );
-    const other = await makeUser(
-      `sg-link-oth-${crypto.randomUUID()}@test.local`,
-    );
-    createdUserIds.push(owner.id, other.id);
+    const owner = await db.user();
+    const other = await db.user();
 
     const templateId = crypto.randomUUID();
     const budgetId = crypto.randomUUID();
     const foreignGoalId = crypto.randomUUID();
 
-    await admin.from('template').insert({
+    await db.admin.from('template').insert({
       id: templateId,
       user_id: owner.id,
       name: 'Owner template',
       is_default: false,
     });
-    await admin.from('monthly_budget').insert({
+    await db.admin.from('monthly_budget').insert({
       id: budgetId,
       user_id: owner.id,
       template_id: templateId,
@@ -590,7 +462,7 @@ describe('PUL-12 — savings_goal DB integration', () => {
       year: 2099,
       description: '',
     });
-    await admin.from('savings_goal').insert({
+    await db.admin.from('savings_goal').insert({
       id: foreignGoalId,
       user_id: other.id,
       name: 'Foreign goal',
@@ -635,7 +507,6 @@ describe('PUL-12 — savings_goal DB integration', () => {
       keepsTransaction,
       expectedGoalLink,
     ) => {
-      if (!env) return;
       const seed = await seedDeletionImpact();
       const impact = await getDeletionImpact(seed);
 
@@ -652,16 +523,16 @@ describe('PUL-12 — savings_goal DB integration', () => {
       expect(data?.length).toBe(mode === 'goal_only' ? 0 : 1);
 
       const [goal, templateLine, budgetLine, transaction] = await Promise.all([
-        admin.from('savings_goal').select('id').eq('id', seed.goalId),
-        admin
+        db.admin.from('savings_goal').select('id').eq('id', seed.goalId),
+        db.admin
           .from('template_line')
           .select('id, savings_goal_id')
           .eq('id', seed.templateLineId),
-        admin
+        db.admin
           .from('budget_line')
           .select('id, savings_goal_id')
           .eq('id', seed.budgetLineIds[0]),
-        admin
+        db.admin
           .from('transaction')
           .select('id, budget_line_id')
           .eq('id', seed.transactionId),
@@ -688,9 +559,8 @@ describe('PUL-12 — savings_goal DB integration', () => {
   // The answer drops a key it does not know: a column the SQL function starts to
   // send would be hidden from the person about to delete, unless this fails.
   it('PUL-319: the SQL preview sends exactly the keys the answer is built from', async () => {
-    if (!env) return;
     const seed = await seedDeletionImpact();
-    const withdrawal = await admin.from('transaction').insert({
+    const withdrawal = await db.admin.from('transaction').insert({
       budget_id: seed.budgetIds[0],
       source_savings_goal_id: seed.goalId,
       source_savings_goal_name: 'Maison',
@@ -754,11 +624,10 @@ describe('PUL-12 — savings_goal DB integration', () => {
   });
 
   it('PUL-319: rejects a stale preview and rolls back every mutation', async () => {
-    if (!env) return;
     const seed = await seedDeletionImpact();
     const impact = await getDeletionImpact(seed);
 
-    const changed = await admin
+    const changed = await db.admin
       .from('budget_line')
       .update({ name: 'Épargne modifiée' })
       .eq('id', seed.budgetLineIds[0]);
@@ -777,12 +646,12 @@ describe('PUL-12 — savings_goal DB integration', () => {
       'Savings goal deletion impact changed',
     );
     const [goal, lines, transactions] = await Promise.all([
-      admin.from('savings_goal').select('id').eq('id', seed.goalId),
-      admin
+      db.admin.from('savings_goal').select('id').eq('id', seed.goalId),
+      db.admin
         .from('budget_line')
         .select('id, savings_goal_id')
         .in('id', seed.budgetLineIds),
-      admin
+      db.admin
         .from('transaction')
         .select('id, budget_line_id')
         .eq('id', seed.transactionId),
@@ -795,12 +664,8 @@ describe('PUL-12 — savings_goal DB integration', () => {
   });
 
   it('PUL-319: hides preview and mutation from another user', async () => {
-    if (!env) return;
     const seed = await seedDeletionImpact();
-    const attacker = await makeUser(
-      `sg-impact-attacker-${crypto.randomUUID()}@test.local`,
-    );
-    createdUserIds.push(attacker.id);
+    const attacker = await db.user();
     const impact = await getDeletionImpact(seed);
 
     const preview = await attacker.client.rpc(
@@ -822,7 +687,6 @@ describe('PUL-12 — savings_goal DB integration', () => {
   });
 
   it('PUL-319: previews and removes all lines across 76 budgets', async () => {
-    if (!env) return;
     const seed = await seedDeletionImpact(76);
     const impact = await getDeletionImpact(seed);
 
@@ -838,7 +702,7 @@ describe('PUL-12 — savings_goal DB integration', () => {
 
     expect(error).toBeNull();
     expect(data).toHaveLength(76);
-    const remaining = await admin
+    const remaining = await db.admin
       .from('budget_line')
       .select('id')
       .in('id', seed.budgetLineIds);
