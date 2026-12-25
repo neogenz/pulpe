@@ -221,8 +221,10 @@ export class McpOAuthProvider implements OAuthServerProvider {
       expiresAt: active.expiresAt,
       extra: {
         userId: active.grant.user_id,
-        generation: active.grant.generation,
         upstreamAccessToken: session.accessToken,
+        connectionId: active.grant.id,
+        mode: active.mode,
+        wrappedClientKey: active.wrappedClientKey,
       },
     };
   }

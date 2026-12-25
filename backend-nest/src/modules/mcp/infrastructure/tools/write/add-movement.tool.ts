@@ -64,7 +64,11 @@ export class AddMovementTool implements McpTool<Args> {
     }
 
     const { currency, ...rest } = args;
-    const money = await this.resolveCurrency.execute(args.amount, currency);
+    const money = await this.resolveCurrency.execute(
+      args.amount,
+      currency,
+      user,
+    );
     const created = await this.createTransaction.execute(
       { ...rest, ...money },
       user,

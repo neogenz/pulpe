@@ -6,7 +6,8 @@ import type {
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import { SupabaseTransactionImportRepository } from '../infrastructure/persistence/supabase-transaction-import.repository';
-import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { accountCurrency } from '@common/utils/account-currency';
 import {
   type BankStatement,
   MalformedStatementError,
@@ -46,7 +47,6 @@ export class TransactionImportAnalyzer {
     @Inject(STATEMENT_PARSERS)
     private readonly parsers: readonly StatementParser[],
     private readonly repo: SupabaseTransactionImportRepository,
-    private readonly users: SupabaseUserRepository,
     @InjectPinoLogger(TransactionImportAnalyzer.name)
     private readonly logger: InfoLogger,
   ) {}
@@ -54,14 +54,13 @@ export class TransactionImportAnalyzer {
   async analyze(
     content: string,
     budgetId: string,
+    user: Pick<AuthenticatedUser, 'currency' | 'payDayOfMonth'>,
   ): Promise<TransactionImportAnalysis> {
     // The budget lookup doubles as the ownership check: it runs first, so the
     // Prévisions are never read for a budget that is not the caller's.
     const budget = await this.repo.findTargetBudget(budgetId);
-    const [settings, lines] = await Promise.all([
-      this.users.findSettings(),
-      this.repo.findAttachableLines(budget.id),
-    ]);
+    const lines = await this.repo.findAttachableLines(budget.id);
+    const currency = accountCurrency(user.currency, this.logger);
     const budgetLines = lines.map(
       ({ id, name, kind, amount, separatedAccountName }) => ({
         id,
@@ -74,7 +73,7 @@ export class TransactionImportAnalyzer {
     const period = budgetPeriodBounds(
       budget.month,
       budget.year,
-      settings.payDayOfMonth,
+      user.payDayOfMonth ?? null,
     );
     const rejected = (
       format: TransactionImportPreview['format'],
@@ -83,7 +82,7 @@ export class TransactionImportAnalyzer {
       preview: {
         format,
         period,
-        currency: settings.currency,
+        currency,
         operations: [],
         errors,
         budgetLines,
@@ -111,7 +110,7 @@ export class TransactionImportAnalyzer {
 
     const { valid, errors } = validateOperations(
       statement.operations,
-      settings.currency,
+      currency,
     );
     const fingerprints = this.repo.fingerprint(
       fingerprintMaterials(statement.format, valid),
@@ -129,7 +128,7 @@ export class TransactionImportAnalyzer {
       preview: {
         format: parser.format,
         period,
-        currency: settings.currency,
+        currency,
         operations,
         errors,
         budgetLines,

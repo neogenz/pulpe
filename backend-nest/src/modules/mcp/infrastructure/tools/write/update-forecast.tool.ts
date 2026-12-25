@@ -71,7 +71,7 @@ export class UpdateForecastTool implements McpTool<Args> {
     const money =
       amount == null
         ? {}
-        : await this.resolveCurrency.execute(amount, currency);
+        : await this.resolveCurrency.execute(amount, currency, user);
     const updated = await this.updateForecast.execute(
       forecastId,
       { id: forecastId, ...rest, ...money, isManuallyAdjusted: true },

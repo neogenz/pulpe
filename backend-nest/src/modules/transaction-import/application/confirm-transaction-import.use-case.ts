@@ -44,6 +44,7 @@ export class ConfirmTransactionImportUseCase {
     const { preview, candidates, lines } = await this.analyzer.analyze(
       content,
       budgetId,
+      user,
     );
 
     if (preview.errors.length > 0) {

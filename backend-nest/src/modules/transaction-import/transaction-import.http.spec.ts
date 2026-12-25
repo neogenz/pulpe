@@ -119,6 +119,7 @@ describe('Transaction import HTTP pipeline', () => {
     expect(analyzer.analyze).toHaveBeenCalledWith(
       '<Document>é</Document>',
       BUDGET_ID,
+      expect.objectContaining({ id: expect.any(String) }),
     );
   });
 

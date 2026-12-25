@@ -10,7 +10,6 @@ import type { Request, Response } from 'express';
 import { getOAuthProtectedResourceMetadataUrl } from '@modelcontextprotocol/sdk/server/auth/router.js';
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
 import type { User } from '@supabase/supabase-js';
-import { ClsService } from 'nestjs-cls';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
@@ -23,7 +22,7 @@ import {
   ENCRYPTION_PORT,
   type EncryptionPort,
 } from '@modules/encryption/domain/ports/encryption.port';
-import { SupabaseMcpConnectionRepository } from '../persistence/supabase-mcp-connection.repository';
+import { isAccessMode } from '../../domain/access-mode';
 import type { ActiveMcpConnection } from '../../domain/mcp-connection.entity';
 
 export interface McpRequest extends Request {
@@ -45,11 +44,9 @@ export class McpTokenGuard implements CanActivate {
     @InjectPinoLogger(McpTokenGuard.name)
     private readonly logger: InfoLogger,
     private readonly supabaseService: SupabaseService,
-    private readonly cls: ClsService,
     config: ConfigService,
     @Inject(ENCRYPTION_PORT)
     private readonly encryption: EncryptionPort,
-    private readonly connections: SupabaseMcpConnectionRepository,
   ) {
     this.#resourceUrl = new URL(
       config.getOrThrow<string>('MCP_RESOURCE_URL'),
@@ -60,10 +57,8 @@ export class McpTokenGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<McpRequest>();
     const response = context.switchToHttp().getResponse<Response>();
 
-    const { token, userId, clientId, generation } = this.#readBearer(
-      request,
-      response,
-    );
+    const { token, userId, clientId, connectionId, mode, wrappedClientKey } =
+      this.#readBearer(request, response);
 
     const supabase = this.supabaseService.createAuthenticatedClient(token);
     const {
@@ -79,14 +74,15 @@ export class McpTokenGuard implements CanActivate {
       throw this.#unauthorized(response, 'token');
     }
 
-    const connection = await this.connections.findActive(
-      user.id,
-      clientId,
-      generation,
-    );
-    if (!connection) {
+    if (!isAccessMode(mode)) {
       throw this.#unauthorized(response, 'connection');
     }
+    const connection: ActiveMcpConnection = {
+      id: connectionId,
+      clientId,
+      mode,
+      clientKey: this.encryption.unwrapSecret(wrappedClientKey),
+    };
     // No `request.user` yet: ClientKeyCleanupInterceptor cannot zero this key.
     try {
       await this.encryption.ensureUserDEK(user.id, connection.clientKey);
@@ -106,7 +102,7 @@ export class McpTokenGuard implements CanActivate {
     connection: ActiveMcpConnection,
     supabase: AuthenticatedSupabaseClient,
   ): void {
-    const authenticatedUser: AuthenticatedUser = {
+    request.user = {
       id: user.id,
       email: user.email!,
       firstName: user.user_metadata?.firstName,
@@ -116,38 +112,39 @@ export class McpTokenGuard implements CanActivate {
       payDayOfMonth: resolvePayDayOfMonth(user.user_metadata),
       currency: user.user_metadata?.currency,
     };
-    request.user = authenticatedUser;
     request.supabase = supabase;
     request.mcpConnection = connection;
-    // `/mcp` sits outside the `api` prefix, so the CLS middleware may not
-    // have opened a context: the controller opens one from `request`.
-    if (this.cls.isActive()) {
-      this.cls.set('user', authenticatedUser);
-      this.cls.set('supabase', supabase);
-    }
   }
 
-  #readBearer(
-    request: McpRequest,
-    response: Response,
-  ): { token: string; userId: string; clientId: string; generation: string } {
+  /** What `McpOAuthProvider.verifyAccessToken` found: a live grant, read once per request. */
+  #readBearer(request: McpRequest, response: Response) {
     const auth = request.auth;
     const {
       userId,
-      generation,
       upstreamAccessToken: token,
+      connectionId,
+      mode,
+      wrappedClientKey,
     } = auth?.extra ?? {};
     if (
       !auth ||
       auth.resource?.href !== this.#resourceUrl ||
       !auth.clientId.startsWith('pulpe_') ||
       typeof userId !== 'string' ||
-      typeof generation !== 'string' ||
-      typeof token !== 'string'
+      typeof token !== 'string' ||
+      typeof connectionId !== 'string' ||
+      typeof wrappedClientKey !== 'string'
     ) {
       throw this.#unauthorized(response, 'invalid MCP authentication');
     }
-    return { token, userId, clientId: auth.clientId, generation };
+    return {
+      token,
+      userId,
+      clientId: auth.clientId,
+      connectionId,
+      mode,
+      wrappedClientKey,
+    };
   }
 
   #unauthorized(response: Response, reason: string): UnauthorizedException {

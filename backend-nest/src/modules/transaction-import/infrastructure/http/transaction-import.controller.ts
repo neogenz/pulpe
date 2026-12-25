@@ -109,10 +109,12 @@ export class TransactionImportController {
   async preview(
     @UploadedFile() file: UploadedBankFile | undefined,
     @Body() body: TransactionImportRequestDto,
+    @User() user: AuthenticatedUser,
   ): Promise<TransactionImportPreviewResponseDto> {
     const { preview } = await this.analyzer.analyze(
       decodeFile(file),
       body.budgetId,
+      user,
     );
     return { success: true, data: preview };
   }

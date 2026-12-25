@@ -257,9 +257,12 @@ export class SupabaseMcpOAuthRepository {
     return data === true;
   }
 
-  async forAccess(
-    hash: string,
-  ): Promise<{ grant: McpOAuthGrant; expiresAt: number } | null> {
+  async forAccess(hash: string): Promise<{
+    grant: McpOAuthGrant;
+    mode: string;
+    wrappedClientKey: string | null;
+    expiresAt: number;
+  } | null> {
     const { data, error } = await this.#db
       .from('mcp_oauth_token')
       .select('*, mcp_connection!inner(*)')
@@ -272,6 +275,8 @@ export class SupabaseMcpOAuthRepository {
       return null;
     return {
       grant: grantSchema.parse(data.mcp_connection),
+      mode: data.mcp_connection.mode,
+      wrappedClientKey: data.mcp_connection.wrapped_client_key,
       expiresAt: Date.parse(data.access_expires_at) / 1000,
     };
   }

@@ -306,8 +306,8 @@ describe('EditTemplateLinesTool', () => {
       user,
     );
 
-    expect(resolveCurrency.execute).toHaveBeenCalledWith(100, 'EUR');
-    expect(resolveCurrency.execute).toHaveBeenCalledWith(50, 'EUR');
+    expect(resolveCurrency.execute).toHaveBeenCalledWith(100, 'EUR', user);
+    expect(resolveCurrency.execute).toHaveBeenCalledWith(50, 'EUR', user);
     const ops = (editLines.mock.calls[0] as unknown[])[1];
     expect(ops).toMatchObject({
       create: [

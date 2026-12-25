@@ -68,7 +68,7 @@ export class UpdateMovementTool implements McpTool<Args> {
     const money =
       amount == null
         ? {}
-        : await this.resolveCurrency.execute(amount, currency);
+        : await this.resolveCurrency.execute(amount, currency, user);
     const updated = await this.updateMovement.execute(
       movementId,
       { ...rest, ...money },

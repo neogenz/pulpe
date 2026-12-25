@@ -154,7 +154,7 @@ export class EditTemplateLinesTool implements McpTool<Args> {
       );
     }
 
-    const ops = await this.#operations(args);
+    const ops = await this.#operations(args, user);
     const result = await this.editLines.execute(
       templateId,
       ops,
@@ -173,13 +173,20 @@ export class EditTemplateLinesTool implements McpTool<Args> {
     };
   }
 
-  async #operations(args: Args): Promise<TemplateLinesBulkOperations> {
+  async #operations(
+    args: Args,
+    user: AuthenticatedUser,
+  ): Promise<TemplateLinesBulkOperations> {
     return {
       create: await Promise.all(
         (args.create ?? []).map(
           async ({ currency, tagIds: tags, ...line }) => ({
             ...line,
-            ...(await this.resolveCurrency.execute(line.amount, currency)),
+            ...(await this.resolveCurrency.execute(
+              line.amount,
+              currency,
+              user,
+            )),
             recurrence: line.recurrence!,
             description: '',
             ...(tags && { tagIds: [...new Set(tags)] }),
@@ -192,7 +199,11 @@ export class EditTemplateLinesTool implements McpTool<Args> {
             ...line,
             ...(line.amount === undefined
               ? {}
-              : await this.resolveCurrency.execute(line.amount, currency)),
+              : await this.resolveCurrency.execute(
+                  line.amount,
+                  currency,
+                  user,
+                )),
             ...(tags && { tagIds: [...new Set(tags)] }),
           }),
         ),

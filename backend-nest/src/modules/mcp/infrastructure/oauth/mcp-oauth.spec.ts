@@ -167,6 +167,48 @@ describe('MCP confidential upstream session', () => {
     ).toThrow();
   });
 
+  it.each([
+    ['live', {}, true],
+    ['revoked', { revoked_at: '2026-01-01T00:00:00Z' }, false],
+    ['without its vault key', { wrapped_client_key: null }, false],
+    ['without its private session', { encrypted_upstream: null }, false],
+    ['past its end', { grant_expires_at: '2026-01-01T00:00:00Z' }, false],
+    ['of another generation', { generation: crypto.randomUUID() }, false],
+  ])('opens an access only on a connection %s', async (_, change, opened) => {
+    const generation = crypto.randomUUID();
+    const row = {
+      generation,
+      access_expires_at: '2100-01-01T00:00:00Z',
+      mcp_connection: {
+        id: crypto.randomUUID(),
+        user_id: crypto.randomUUID(),
+        client_id: 'pulpe_test',
+        mode: 'read',
+        generation,
+        wrapped_client_key: 'wrapped',
+        encrypted_upstream: 'sealed',
+        grant_expires_at: '2100-01-01T00:00:00Z',
+        revoked_at: null,
+        ...change,
+      },
+    };
+    const query = {
+      select: () => query,
+      eq: () => query,
+      is: () => query,
+      gt: () => query,
+      maybeSingle: async () => ({ data: row, error: null }),
+    };
+    const store = new SupabaseMcpOAuthRepository(
+      {
+        getServiceRoleClient: () => ({ from: () => query }),
+      } as unknown as SupabaseService,
+      new ConfigService({ MCP_WRAPPING_KEY: 'cd'.repeat(32) }),
+    );
+
+    expect((await store.forAccess('hash')) !== null).toBe(opened);
+  });
+
   it.each([false, true])(
     'keeps PKCE, code and session backend-only (cached native grant: %s)',
     async (cached) => {

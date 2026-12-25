@@ -533,7 +533,7 @@ describe('SupabaseUserRepository', () => {
       expect(result.defaultAccountId).toBe(COMPTE_COURANT_ID);
     });
 
-    it('preserves existing payDayOfMonth when patch omits it', async () => {
+    it('sends only the changed key, so Supabase Auth keeps the others', async () => {
       const authClient = buildAuthenticatedClient({
         firstName: 'Jane',
         payDayOfMonth: 15,
@@ -551,11 +551,9 @@ describe('SupabaseUserRepository', () => {
       await repo.updateSettings('user-1', { currency: 'EUR' });
 
       expect(serviceRole.updateUserById).toHaveBeenCalledTimes(1);
-      const sentMetadata =
-        serviceRole.updateUserById.mock.calls[0]?.[1]?.user_metadata;
-      expect(sentMetadata?.payDayOfMonth).toBe(15);
-      expect(sentMetadata?.currency).toBe('EUR');
-      expect(sentMetadata?.firstName).toBe('Jane');
+      expect(serviceRole.updateUserById).toHaveBeenCalledWith('user-1', {
+        user_metadata: { currency: 'EUR' },
+      });
     });
 
     it('preserves an existing locale when patch omits it', async () => {
@@ -622,22 +620,6 @@ describe('SupabaseUserRepository', () => {
       await expect(
         repo.updateSettings('user-1', { locale: 'it' }),
       ).rejects.toBeInstanceOf(BusinessException);
-    });
-
-    it('rejects a settings update for a different user id', async () => {
-      const authClient = buildAuthenticatedClient({});
-      Object.defineProperty(authenticatedProvider, 'client', {
-        get: () => authClient,
-      });
-      const serviceRole = buildServiceRoleClient();
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => serviceRole,
-      );
-
-      await expect(
-        repo.updateSettings('user-2', { currency: 'EUR' }),
-      ).rejects.toBeInstanceOf(BusinessException);
-      expect(serviceRole.updateUserById).not.toHaveBeenCalled();
     });
 
     it('clears payDayOfMonth when patch sends null explicitly', async () => {

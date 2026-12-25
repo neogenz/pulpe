@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import { InjectPinoLogger } from 'nestjs-pino';
 import type { SupportedCurrency } from 'pulpe-shared';
+import type { InfoLogger } from '@common/logger';
+import type { AuthenticatedUser } from '@common/decorators/user.decorator';
+import { accountCurrency } from '@common/utils/account-currency';
 import { CurrencyService } from '@modules/currency/currency.service';
-import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 
 /**
  * A full conversion, or targetCurrency alone to clear previous source metadata
@@ -19,7 +22,8 @@ export interface AgentAmount {
 export class ResolveCurrencyUseCase {
   constructor(
     private readonly currency: CurrencyService,
-    private readonly users: SupabaseUserRepository,
+    @InjectPinoLogger(ResolveCurrencyUseCase.name)
+    private readonly logger: InfoLogger,
   ) {}
 
   /**
@@ -32,18 +36,19 @@ export class ResolveCurrencyUseCase {
    */
   async execute(
     amount: number,
-    currency?: SupportedCurrency,
+    currency: SupportedCurrency | undefined,
+    user: Pick<AuthenticatedUser, 'currency'>,
   ): Promise<AgentAmount> {
-    const settings = await this.users.findSettings();
-    if (!currency || currency === settings.currency) {
-      return { amount, targetCurrency: settings.currency };
+    const targetCurrency = accountCurrency(user.currency, this.logger);
+    if (!currency || currency === targetCurrency) {
+      return { amount, targetCurrency };
     }
-    const { rate } = await this.currency.getRate(currency, settings.currency);
+    const { rate } = await this.currency.getRate(currency, targetCurrency);
     return {
       amount: Number((amount * rate).toFixed(2)),
       originalAmount: amount,
       originalCurrency: currency,
-      targetCurrency: settings.currency,
+      targetCurrency,
       exchangeRate: rate,
     };
   }

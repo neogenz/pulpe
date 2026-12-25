@@ -11,7 +11,12 @@ import { randomBytes, createHash } from 'node:crypto';
 import { type INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import {
+  AuthError,
+  createClient,
+  type SupabaseClient,
+} from '@supabase/supabase-js';
+import { SupabaseService } from '@modules/supabase/supabase.service';
 import request from 'supertest';
 import type {
   OAuthClientInformationFull,
@@ -35,7 +40,6 @@ import {
 } from 'pulpe-shared';
 import { CurrencyService } from '@modules/currency/currency.service';
 import { formatBusinessCalendarDate } from '@common/utils/business-calendar-date';
-import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import {
   ensureSupabaseAvailable,
   IS_DEDICATED_INTEGRATION_RUN,
@@ -1717,7 +1721,7 @@ describe.skipIf(!IS_DEDICATED_INTEGRATION_RUN)(
       ).toContain('Aucun résultat');
     });
 
-    it('uses each owner’s current currency and refuses writes when settings cannot be read', async () => {
+    it('uses each owner’s current currency and refuses writes when the account cannot be read', async () => {
       const tokens = await Promise.all(
         owners.map(
           async (owner) =>
@@ -1752,25 +1756,27 @@ describe.skipIf(!IS_DEDICATED_INTEGRATION_RUN)(
           recurrence: 'one_off',
         }),
       );
-      const settings = spyOn(
-        app.get<SupabaseUserRepository>(SupabaseUserRepository),
-        'findSettings',
-      ).mockImplementation(async () => {
-        throw new Error('Private settings failure');
+      const supabase = app.get<SupabaseService>(SupabaseService);
+      const authenticated = supabase.createAuthenticatedClient.bind(supabase);
+      const account = spyOn(
+        supabase,
+        'createAuthenticatedClient',
+      ).mockImplementation((token) => {
+        const session = authenticated(token);
+        spyOn(session.auth, 'getUser').mockResolvedValue({
+          data: { user: null },
+          error: new AuthError('Private account failure'),
+        });
+        return session;
       });
       try {
         const failed = await mcp(tokens[0], 'tools/call', {
           name: 'update_forecast',
           arguments: { forecastId, name: 'Must not write without currency' },
-        }).expect(200);
-        expect(failed.body.result).toEqual({
-          isError: true,
-          content: [
-            { type: 'text', text: 'Pulpe n’a pas pu traiter cette demande.' },
-          ],
-        });
+        }).expect(401);
+        expect(failed.text).not.toContain('Private account failure');
       } finally {
-        settings.mockRestore();
+        account.mockRestore();
       }
       const unchanged = await admin
         .from('budget_line')

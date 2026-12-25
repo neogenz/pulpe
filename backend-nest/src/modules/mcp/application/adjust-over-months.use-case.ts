@@ -230,7 +230,11 @@ export class AdjustOverMonthsUseCase {
     const money =
       input.amount == null
         ? {}
-        : await this.resolveCurrency.execute(input.amount, input.currency);
+        : await this.resolveCurrency.execute(
+            input.amount,
+            input.currency,
+            user,
+          );
     const name = input.name ? { name: input.name } : {};
     const updated: BudgetPeriod[] = [];
     const failed: { period: BudgetPeriod; reason: string }[] = [];

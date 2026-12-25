@@ -77,7 +77,11 @@ export class AddForecastTool implements McpTool<Args> {
     }
 
     const { currency, recurrence, ...rest } = args;
-    const money = await this.resolveCurrency.execute(args.amount, currency);
+    const money = await this.resolveCurrency.execute(
+      args.amount,
+      currency,
+      user,
+    );
     const created = await this.createForecast.execute(
       { ...rest, ...money, recurrence, isManuallyAdjusted: false },
       user,

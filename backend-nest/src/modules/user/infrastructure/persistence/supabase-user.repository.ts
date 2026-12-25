@@ -131,27 +131,14 @@ export class SupabaseUserRepository {
     patch: UpdateUserSettingsInput,
   ): Promise<UserSettings> {
     const currentUser = await this.#fetchCurrentUser();
-    if (currentUser.id !== userId) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.USER_SETTINGS_UPDATE_FAILED,
-        undefined,
-        { operation: 'user.updateSettings' },
-      );
-    }
-
-    const currentMetadata = currentUser.user_metadata ?? {};
     let locale = await this.#findLocale(currentUser);
-    let updatedMetadata = currentMetadata;
+    let metadata = currentUser.user_metadata;
     if (
       patch.payDayOfMonth !== undefined ||
       patch.currency !== undefined ||
       patch.showCurrencySelector !== undefined
     ) {
-      updatedMetadata = await this.#updateMetadataSettings(
-        userId,
-        currentMetadata,
-        patch,
-      );
+      metadata = await this.#updateMetadataSettings(userId, patch);
     }
 
     if (patch.locale !== undefined) {
@@ -164,7 +151,7 @@ export class SupabaseUserRepository {
         ? await this.findDefaultAccountId()
         : await this.#writeDefaultAccount(userId, patch.defaultAccountId);
 
-    return this.#toUserSettings(updatedMetadata, locale, defaultAccountId);
+    return this.#toUserSettings(metadata, locale, defaultAccountId);
   }
 
   /**
@@ -231,32 +218,29 @@ export class SupabaseUserRepository {
     return assetId;
   }
 
+  /** Only the keys that change: Supabase Auth merges them into the stored ones. */
   async #updateMetadataSettings(
     userId: string,
-    current: SupabaseUserMetadata,
-    patch: UpdateUserSettingsInput,
-  ): Promise<SupabaseUserMetadata> {
-    const merged: SupabaseUserMetadata = {
-      ...current,
-      ...(patch.payDayOfMonth !== undefined && {
-        payDayOfMonth: patch.payDayOfMonth,
-      }),
-      ...(patch.currency !== undefined && { currency: patch.currency }),
-      ...(patch.showCurrencySelector !== undefined && {
-        showCurrencySelector: patch.showCurrencySelector,
-      }),
-    };
+    {
+      payDayOfMonth,
+      currency,
+      showCurrencySelector,
+    }: Pick<
+      UpdateUserSettingsInput,
+      'payDayOfMonth' | 'currency' | 'showCurrencySelector'
+    >,
+  ): Promise<SupabaseUserMetadata | undefined> {
     const serviceClient = this.supabaseService.getServiceRoleClient();
     const { data, error } = await serviceClient.auth.admin.updateUserById(
       userId,
-      { user_metadata: merged },
+      { user_metadata: { payDayOfMonth, currency, showCurrencySelector } },
     );
     if (error || !data.user) {
       throw queryFailed(ERROR_DEFINITIONS.USER_SETTINGS_UPDATE_FAILED, error, {
         operation: 'user.updateSettings',
       });
     }
-    return (data.user as SupabaseUserShape).user_metadata ?? current;
+    return (data.user as SupabaseUserShape).user_metadata;
   }
 
   /**
