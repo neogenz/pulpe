@@ -16,23 +16,11 @@ import {
 } from "./step-guide";
 
 let mockReduced = false;
-// The official mock pulls react-native-worklets' native module, which Jest 29 cannot load.
-jest.mock("react-native-reanimated", () => {
-  const { View } = jest.requireActual("react-native");
-  const passThrough = (value: unknown) => value;
-  return {
-    __esModule: true,
-    default: { View, createAnimatedComponent: passThrough },
-    Easing: { out: passThrough, cubic: passThrough },
-    useReducedMotion: () => mockReduced,
-    useSharedValue: (value: number) => ({ value }),
-    useEvent: () => undefined,
-    useAnimatedStyle: (style: () => object) => style(),
-    withDelay: (_delay: number, value: unknown) => value,
-    withSpring: passThrough,
-    withTiming: passThrough,
-  };
-});
+jest.mock("react-native-reanimated", () =>
+  jest
+    .requireActual("@/core/testing/reanimated-mock")
+    .reanimatedMock(() => mockReduced),
+);
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));

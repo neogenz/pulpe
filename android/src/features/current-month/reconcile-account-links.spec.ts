@@ -1,5 +1,7 @@
 import type { Asset, BudgetLine } from "pulpe-shared";
 
+import { element } from "@/core/testing/net-worth-accounts";
+
 import {
   addableGroups,
   type AccountRow,
@@ -15,24 +17,11 @@ import {
 } from "./reconcile-account-links";
 import type { LinkedAccounts } from "./reconcile-linked-accounts";
 
-function asset(id: string, overrides: Partial<Asset> = {}): Asset {
-  return {
-    id,
+const asset = (id: string, overrides: Partial<Asset> = {}) =>
+  element(id, `Compte ${id}`, "own", 100, {
     categoryId: "type",
-    name: `Compte ${id}`,
-    currency: "CHF",
-    direction: "own",
-    inPulpe: false,
-    separatedFromBudget: false,
-    archivedAt: null,
-    latestValue: 100,
-    recordedValue: 100,
-    latestRecordedAt: "2026-11-01T10:00:00.000Z",
-    convertedValue: 100,
-    suggestion: null,
     ...overrides,
-  };
-}
+  });
 
 function row(changes: Partial<AccountRow>): AccountRow {
   return { ...freeRow(0, "own"), ...changes };

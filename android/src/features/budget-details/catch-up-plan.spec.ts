@@ -1,5 +1,7 @@
 import type { BudgetLine, Transaction } from "pulpe-shared";
 
+import { budgetLine } from "@/core/testing/budget-line";
+
 import {
   catchUpImpact,
   catchUpPlan,
@@ -7,28 +9,11 @@ import {
   updatesFor,
 } from "./catch-up-plan";
 
-function expense(
+const expense = (
   id: string,
   amount: number,
   overrides: Partial<BudgetLine> = {},
-): BudgetLine {
-  return {
-    id,
-    budgetId: "b",
-    templateLineId: null,
-    savingsGoalId: null,
-    assetId: null,
-    name: id,
-    amount,
-    kind: "expense",
-    recurrence: "one_off",
-    isManuallyAdjusted: false,
-    checkedAt: null,
-    createdAt: "2026-11-01T00:00:00.000Z",
-    updatedAt: "2026-11-01T00:00:00.000Z",
-    ...overrides,
-  };
-}
+) => budgetLine({ id, budgetId: "b", name: id, amount, ...overrides });
 
 function spent(budgetLineId: string, amount: number): Transaction {
   return {

@@ -3,6 +3,8 @@ import { act, fireEvent, render } from "@testing-library/react-native";
 import { StyleSheet, type TextStyle } from "react-native";
 import { PaperProvider } from "react-native-paper";
 
+import { budgetLine } from "@/core/testing/budget-line";
+
 import { CatchUpSheet } from "./catch-up-sheet";
 
 const mockUpdate = jest.fn();
@@ -18,23 +20,11 @@ jest.mock("../budget-line-mutations", () => ({
   useUpdateBudgetLine: () => ({ mutateAsync: mockUpdate }),
 }));
 
-function line(id: string, amount: number, kind = "expense"): BudgetLine {
-  return {
-    id,
-    budgetId: "b",
-    templateLineId: null,
-    savingsGoalId: null,
-    assetId: null,
-    name: id,
-    amount,
-    kind,
-    recurrence: "one_off",
-    isManuallyAdjusted: false,
-    checkedAt: null,
-    createdAt: "2026-11-01T00:00:00.000Z",
-    updatedAt: "2026-11-01T00:00:00.000Z",
-  } as BudgetLine;
-}
+const line = (
+  id: string,
+  amount: number,
+  kind: BudgetLine["kind"] = "expense",
+) => budgetLine({ id, budgetId: "b", name: id, amount, kind });
 
 const spent = {
   id: "t",
