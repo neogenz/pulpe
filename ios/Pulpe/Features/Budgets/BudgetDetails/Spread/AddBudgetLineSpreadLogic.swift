@@ -24,32 +24,10 @@ enum AddBudgetLineSpreadLogic {
         let mode: SpreadAmountMode
         let conversion: CurrencyConversion?
         let spreadGroupId: String
-        let savingsGoalId: String?
-        let assetId: String?
+        var savingsGoalId: String?
+        var assetId: String?
         /// Tri-state, see `AccountLink.onCreate`: `.none` leaves it out of the body.
-        let accountId: String??
-
-        init(
-            name: String,
-            kind: TransactionKind,
-            amount: Decimal,
-            mode: SpreadAmountMode,
-            conversion: CurrencyConversion?,
-            spreadGroupId: String,
-            savingsGoalId: String? = nil,
-            assetId: String? = nil,
-            accountId: String?? = nil
-        ) {
-            self.name = name
-            self.kind = kind
-            self.amount = amount
-            self.mode = mode
-            self.conversion = conversion
-            self.spreadGroupId = spreadGroupId
-            self.savingsGoalId = savingsGoalId
-            self.assetId = assetId
-            self.accountId = accountId
-        }
+        var accountId: String??
     }
 
     /// Builds the `POST /budget-lines/spread` intent: the converted amount, the

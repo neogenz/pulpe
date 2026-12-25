@@ -2,11 +2,7 @@ import SwiftUI
 
 /// Pulpe brand icon - lime slice matching the landing page
 struct PulpeIcon: View {
-    let size: CGFloat
-
-    init(size: CGFloat = 40) {
-        self.size = size
-    }
+    var size: CGFloat = 40
 
     var body: some View {
         Image("PulpeIcon")

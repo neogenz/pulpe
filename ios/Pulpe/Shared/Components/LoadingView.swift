@@ -2,11 +2,7 @@ import SwiftUI
 
 /// Full-screen loading indicator
 struct LoadingView: View {
-    let message: String?
-
-    init(message: String? = nil) {
-        self.message = message
-    }
+    var message: String?
 
     var body: some View {
         VStack(spacing: DesignTokens.Spacing.lg) {
@@ -28,12 +24,7 @@ struct LoadingView: View {
 /// Overlay loading that dims the background
 struct LoadingOverlay: View {
     let isLoading: Bool
-    let message: String?
-
-    init(isLoading: Bool, message: String? = nil) {
-        self.isLoading = isLoading
-        self.message = message
-    }
+    var message: String?
 
     var body: some View {
         if isLoading {

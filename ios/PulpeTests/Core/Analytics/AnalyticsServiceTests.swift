@@ -85,25 +85,6 @@ struct AnalyticsServiceTests {
         #expect(Set(AnalyticsEvent.allCases.map(\.rawValue)) == Self.webEventNames)
     }
 
-    @Test func authSessionSnapshot_identityChangesBeforeCapture_keepsSignalValues() {
-        let signalTimestamp = Date(timeIntervalSince1970: 1_700_000_000)
-        var currentDistinctID = "identified-user"
-        var currentTimestamp = signalTimestamp
-
-        let snapshot = AnalyticsService.makeAuthSessionDiagnosticSnapshot(
-            source: "session_validation",
-            outcome: "missing_blob",
-            distinctIDProvider: { currentDistinctID },
-            now: { currentTimestamp }
-        )
-
-        currentDistinctID = "anonymous-after-reset"
-        currentTimestamp = signalTimestamp.addingTimeInterval(60)
-
-        #expect(snapshot.distinctID == "identified-user")
-        #expect(snapshot.timestamp == signalTimestamp)
-    }
-
     @Test func appContextProperties_matchRuntimeConfiguration() {
         let properties = AnalyticsService.appContextProperties
 

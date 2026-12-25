@@ -334,7 +334,7 @@ extension AppState {
     }
 
     func resetSession(_ scope: SessionResetScope) {
-        let diagnostic = AnalyticsService.makeAuthSessionDiagnosticSnapshot(
+        let diagnostic = AuthSessionDiagnosticSnapshot(
             source: "session_reset",
             outcome: scope.diagnosticOutcome,
             isExpectedUserAction: scope.isExpectedUserAction
