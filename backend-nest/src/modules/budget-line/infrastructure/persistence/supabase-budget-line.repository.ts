@@ -44,8 +44,7 @@ import {
   SPREAD_GROUP_EXISTS_RPC_MESSAGE,
   SPREAD_SOURCE_UNAVAILABLE_RPC_MESSAGE,
 } from './schemas/rpc-payload.schemas';
-import { SpreadGroupAlreadyExistsError } from '../../domain/spread-group-conflict.error';
-import { SavingsWithdrawalPairExistsError } from '../../domain/savings-withdrawal-conflict.error';
+import { ClientKeyAlreadyUsedError } from '../../domain/client-key-already-used.error';
 
 /** Embed junction rows so every read maps to BudgetLine.tagIds in one query. */
 const BUDGET_LINE_WITH_TAGS_SELECT = '*, budget_line_tag(tag_id)';
@@ -382,7 +381,7 @@ export class SupabaseBudgetLineRepository {
    * Translates the `create_budget_lines_spread` RPC failure into the right
    * error. Each branch matches an exact message the RPC RAISEs (P0001) — named
    * via a constant in rpc-payload.schemas so the SQL↔TS coupling is greppable:
-   * - dup-group guard → a TYPED `SpreadGroupAlreadyExistsError` so the additive
+   * - dup-group guard → a TYPED `ClientKeyAlreadyUsedError` so the additive
    *   create use case catches it by `instanceof` and REPLAYs (idempotent retry),
    *   without sniffing strings in the application layer;
    * - source already consumed (concurrent double-tap / retry) → a 409 conflict
@@ -397,7 +396,7 @@ export class SupabaseBudgetLineRepository {
       operation: 'createSpreadBudgetLines',
     });
     if (error?.message?.includes(SPREAD_GROUP_EXISTS_RPC_MESSAGE)) {
-      throw new SpreadGroupAlreadyExistsError(spreadGroupId);
+      throw new ClientKeyAlreadyUsedError(spreadGroupId);
     }
     if (error?.message?.includes(SPREAD_SOURCE_UNAVAILABLE_RPC_MESSAGE)) {
       throw queryFailed(ERROR_DEFINITIONS.BUDGET_LINE_ALREADY_SPREAD, error, {
@@ -409,21 +408,16 @@ export class SupabaseBudgetLineRepository {
     });
   }
 
+  /** The insert row without the columns the RPC sets itself: its schema is strict. */
   private toSpreadRpcLine(input: BudgetLineCreateInput, dek: Buffer) {
-    return {
-      budget_id: input.budgetId,
-      name: input.name,
-      kind: input.kind,
-      recurrence: input.recurrence,
-      savings_goal_id: input.savingsGoalId ?? null,
-      asset_id: input.assetId ?? null,
-      account_id: input.accountId ?? null,
-      ...encryptMoneyColumns(
-        this.encryption,
-        { amount: input.amount, ...fxOrNull(input) },
-        dek,
-      ),
-    };
+    const {
+      template_line_id: _templateLineId,
+      source_savings_goal_id: _sourceSavingsGoalId,
+      is_manually_adjusted: _isManuallyAdjusted,
+      checked_at: _checkedAt,
+      ...line
+    } = this.toInsertRow(input, dek);
+    return line;
   }
 
   /**
@@ -431,7 +425,7 @@ export class SupabaseBudgetLineRepository {
    * on M+1) sharing `groupId` — one multi-row statement, all-or-nothing under
    * RLS. A replayed `groupId` violates the partial UNIQUE index
    * `(savings_withdrawal_group_id, kind)` and throws the typed
-   * `SavingsWithdrawalPairExistsError` for the use case to REPLAY.
+   * `ClientKeyAlreadyUsedError` for the use case to REPLAY.
    */
   async createSavingsWithdrawalPair(
     groupId: string,
@@ -466,7 +460,7 @@ export class SupabaseBudgetLineRepository {
    * Translates the pair-insert failure into the right error. A 23505 on the
    * partial UNIQUE index `(savings_withdrawal_group_id, kind)` is the
    * idempotency guard firing on a replayed client key → a TYPED
-   * `SavingsWithdrawalPairExistsError` so the use case REPLAYs (no
+   * `ClientKeyAlreadyUsedError` so the use case REPLAYs (no
    * string-sniffing in the application layer). Anything else → generic 500.
    */
   private throwSavingsWithdrawalInsertError(
@@ -477,7 +471,7 @@ export class SupabaseBudgetLineRepository {
       error?.code === '23505' &&
       error.message?.includes('savings_withdrawal')
     ) {
-      throw new SavingsWithdrawalPairExistsError(groupId);
+      throw new ClientKeyAlreadyUsedError(groupId);
     }
     throw queryFailed(ERROR_DEFINITIONS.BUDGET_LINE_CREATE_FAILED, error, {
       operation: 'createSavingsWithdrawalPair',

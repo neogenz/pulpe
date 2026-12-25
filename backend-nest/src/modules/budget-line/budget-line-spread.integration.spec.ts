@@ -13,7 +13,7 @@ import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.ser
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import { SupabaseBudgetLineRepository } from './infrastructure/persistence/supabase-budget-line.repository';
-import { SpreadGroupAlreadyExistsError } from './domain/spread-group-conflict.error';
+import { ClientKeyAlreadyUsedError } from './domain/client-key-already-used.error';
 import { SPREAD_GROUP_EXISTS_RPC_MESSAGE } from './infrastructure/persistence/schemas/rpc-payload.schemas';
 import type { BudgetLineCreateInput } from './domain/budget-line.entity';
 import type { InfoLogger } from '@common/logger';
@@ -37,7 +37,7 @@ import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
  * These tests close that gap by hitting the real RPC:
  *  1. the raw supabase-js error SHAPE (code + the message the TS constant matches);
  *  2. the production repository path translating that real raise into the typed
- *     `SpreadGroupAlreadyExistsError` the use case replays on.
+ *     `ClientKeyAlreadyUsedError` the use case replays on.
  *
  * The replay outcome itself (return the existing lines, no duplicate) is pure
  * orchestration on top of this typed error and stays unit-covered.
@@ -140,7 +140,7 @@ describe('Spread idempotency guard — error-detection seam (local Supabase)', (
     expect(error?.message).toContain(SPREAD_GROUP_EXISTS_RPC_MESSAGE);
   });
 
-  it('translates the real RPC raise into a typed SpreadGroupAlreadyExistsError', async () => {
+  it('translates the real RPC raise into a typed ClientKeyAlreadyUsedError', async () => {
     if (!hasSupabase) return;
 
     const providerStub = {
@@ -178,7 +178,7 @@ describe('Spread idempotency guard — error-detection seam (local Supabase)', (
 
     await expect(
       repository.createSpread(spreadGroupId, [retryInput]),
-    ).rejects.toBeInstanceOf(SpreadGroupAlreadyExistsError);
+    ).rejects.toBeInstanceOf(ClientKeyAlreadyUsedError);
   });
 
   // PUL-286 — the guard under REAL concurrency, not just the sequential replay

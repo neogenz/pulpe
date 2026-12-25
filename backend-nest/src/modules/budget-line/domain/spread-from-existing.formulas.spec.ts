@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'bun:test';
 import {
-  buildSpreadFromExistingPlan,
+  buildSpreadTranchesFromSource,
   type SpreadSource,
 } from './spread-from-existing.formulas';
 
@@ -8,32 +8,28 @@ const source = (overrides: Partial<SpreadSource> = {}): SpreadSource => ({
   month: 3,
   year: 2026,
   amount: 300,
-  originalAmount: null,
-  originalCurrency: null,
-  targetCurrency: null,
-  exchangeRate: null,
   ...overrides,
 });
 
-describe('buildSpreadFromExistingPlan', () => {
+describe('buildSpreadTranchesFromSource', () => {
   it('splits the source total across the window, source month first, sum preserved', () => {
-    const plan = buildSpreadFromExistingPlan(source({ amount: 300 }), [
+    const tranches = buildSpreadTranchesFromSource(source({ amount: 300 }), [
       { year: 2026, month: 5 },
       { year: 2026, month: 3 },
       { year: 2026, month: 4 },
     ]);
 
-    expect(plan.tranches.map((t) => `${t.month}/${t.year}`)).toEqual([
+    expect(tranches.map((t) => `${t.month}/${t.year}`)).toEqual([
       '3/2026',
       '4/2026',
       '5/2026',
     ]);
-    expect(plan.tranches.reduce((sum, t) => sum + t.amount, 0)).toBe(300);
+    expect(tranches.reduce((sum, t) => sum + t.amount, 0)).toBe(300);
   });
 
   it('rejects a window that omits the source month', () => {
     expect(() =>
-      buildSpreadFromExistingPlan(source({ month: 3, year: 2026 }), [
+      buildSpreadTranchesFromSource(source({ month: 3, year: 2026 }), [
         { year: 2026, month: 4 },
         { year: 2026, month: 5 },
       ]),
@@ -46,7 +42,7 @@ describe('buildSpreadFromExistingPlan', () => {
     // mistake — this asserts the validation order.
     let thrown: Error | undefined;
     try {
-      buildSpreadFromExistingPlan(source({ month: 3, year: 2026 }), [
+      buildSpreadTranchesFromSource(source({ month: 3, year: 2026 }), [
         { year: 2026, month: 1 },
         { year: 2026, month: 2 },
       ]);

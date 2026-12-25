@@ -235,7 +235,7 @@ BEGIN
     RAISE EXCEPTION 'FAIL: replaying a spread_group_id did not raise the dup-group guard';
   END IF;
   -- Pin the SQL→TS contract: the repository matches this exact message
-  -- (SPREAD_GROUP_EXISTS_RPC_MESSAGE) to raise a typed SpreadGroupAlreadyExistsError.
+  -- (SPREAD_GROUP_EXISTS_RPC_MESSAGE) to raise a typed ClientKeyAlreadyUsedError.
   IF v_errmsg NOT LIKE '%Spread group already exists%' THEN
     RAISE EXCEPTION 'FAIL: expected "Spread group already exists", got %', v_errmsg;
   END IF;

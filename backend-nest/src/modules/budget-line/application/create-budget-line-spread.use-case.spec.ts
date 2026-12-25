@@ -10,7 +10,7 @@ import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/re
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { BudgetLineSpreadCreate } from 'pulpe-shared';
 import { CreateBudgetLineSpreadUseCase } from './create-budget-line-spread.use-case';
-import { SpreadGroupAlreadyExistsError } from '../domain/spread-group-conflict.error';
+import { ClientKeyAlreadyUsedError } from '../domain/client-key-already-used.error';
 import type {
   BudgetLine,
   BudgetLineCreateInput,
@@ -86,6 +86,7 @@ describe('CreateBudgetLineSpreadUseCase', () => {
   };
   let mockTemplateRepo: { findDefaultTemplateId: ReturnType<typeof jest.fn> };
   let mockBudget: { recalculate: ReturnType<typeof jest.fn> };
+  let logInfo: ReturnType<typeof jest.fn>;
   let mockUserRepo: {
     findDefaultAccountId: ReturnType<typeof jest.fn>;
     findSideAccounts: ReturnType<typeof jest.fn>;
@@ -106,9 +107,7 @@ describe('CreateBudgetLineSpreadUseCase', () => {
         (spreadGroupId: string, inputs: BudgetLineCreateInput[]) => {
           captured.push({ spreadGroupId, inputs });
           if (spreadDb.has(spreadGroupId)) {
-            return Promise.reject(
-              new SpreadGroupAlreadyExistsError(spreadGroupId),
-            );
+            return Promise.reject(new ClientKeyAlreadyUsedError(spreadGroupId));
           }
           const lines = inputs.map((input, idx) =>
             makeLine(input, spreadGroupId, idx),
@@ -135,6 +134,7 @@ describe('CreateBudgetLineSpreadUseCase', () => {
       findDefaultTemplateId: jest.fn().mockResolvedValue('template-1'),
     };
     mockBudget = { recalculate: jest.fn().mockResolvedValue(undefined) };
+    logInfo = jest.fn();
     mockUserRepo = {
       findDefaultAccountId: jest.fn().mockResolvedValue(null),
       findSideAccounts: jest.fn().mockResolvedValue([
@@ -181,7 +181,7 @@ describe('CreateBudgetLineSpreadUseCase', () => {
           useValue: {
             error: () => {},
             warn: () => {},
-            info: () => {},
+            info: logInfo,
             debug: () => {},
             trace: () => {},
           },
@@ -548,6 +548,22 @@ describe('CreateBudgetLineSpreadUseCase', () => {
       expect(mockRepo.findBudgetLinesBySpreadGroupId).toHaveBeenCalledTimes(1);
       expect(spreadDb.size).toBe(1);
       expect(spreadDb.get(idempotencyKey)).toHaveLength(3);
+      expect(logInfo.mock.calls.map(([context]) => context)).toEqual([
+        {
+          userId: mockUser.id,
+          spreadGroupId: idempotencyKey,
+          linesCreated: 3,
+          budgetsCreated: 0,
+          skippedMonths: 0,
+          operation: 'budgetLine.spread',
+        },
+        {
+          userId: mockUser.id,
+          spreadGroupId: idempotencyKey,
+          linesReplayed: 3,
+          operation: 'budgetLine.spread.replay',
+        },
+      ]);
     });
 
     it('re-runs the idempotent recalculation on replay to heal a stale balance', async () => {
@@ -591,7 +607,7 @@ describe('CreateBudgetLineSpreadUseCase', () => {
       // Group exists at the DB level (guard fires) but RLS hides its rows from
       // this caller → the replay fetch is empty → must NOT pretend success.
       mockRepo.createSpread.mockRejectedValue(
-        new SpreadGroupAlreadyExistsError(idempotencyKey),
+        new ClientKeyAlreadyUsedError(idempotencyKey),
       );
       mockRepo.findBudgetLinesBySpreadGroupId.mockResolvedValue([]);
 
@@ -602,7 +618,7 @@ describe('CreateBudgetLineSpreadUseCase', () => {
 
     it('does not replay a dup-group error when the client supplied no idempotency key', async () => {
       mockRepo.createSpread.mockRejectedValue(
-        new SpreadGroupAlreadyExistsError('server-generated'),
+        new ClientKeyAlreadyUsedError('server-generated'),
       );
 
       await expect(useCase.execute(makeDto(), mockUser)).rejects.toBeInstanceOf(

@@ -1,14 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
-import { fxOrNull } from '@common/utils/currency-metadata.mapper';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { BudgetLineSpreadFromLineCreate } from 'pulpe-shared';
 import type { SpreadFanOutResult } from '../domain/spread-fan-out.entity';
 import { SupabaseBudgetLineRepository } from '../infrastructure/persistence/supabase-budget-line.repository';
 import { CreateBudgetLineSpreadUseCase } from './create-budget-line-spread.use-case';
 import { BudgetLineInvariants } from '../domain/budget-line.invariants';
-import { buildSpreadFromExistingPlan } from '../domain/spread-from-existing.formulas';
+import { buildSpreadTranchesFromSource } from '../domain/spread-from-existing.formulas';
 
 /**
  * PUL-17 v1.1 — TOTAL-PRESERVING spread of an EXISTING prévision
@@ -41,25 +40,23 @@ export class SpreadBudgetLineFromLineUseCase {
     const source = await this.repo.findSpreadSource(id);
     BudgetLineInvariants.validateSpreadFromLineSource(source);
 
-    const plan = buildSpreadFromExistingPlan(
-      { ...source, ...fxOrNull(source) },
-      dto.periods,
-    );
-
-    const result = await this.spread.fanOutStrict(
+    const result = await this.spread.fanOut(
       {
         name: source.name,
         kind: source.kind,
         savingsGoalId: source.savingsGoalId,
         assetId: source.assetId,
         accountId: source.accountId,
-        tranches: plan.tranches,
-        originalCurrency: plan.originalCurrency,
-        targetCurrency: plan.targetCurrency,
-        exchangeRate: plan.exchangeRate,
+        tranches: buildSpreadTranchesFromSource(source, dto.periods),
+        originalCurrency: source.originalCurrency,
+        targetCurrency: source.targetCurrency,
+        exchangeRate: source.exchangeRate,
       },
       user,
-      { type: 'budget_line', id: source.id },
+      {
+        requireEveryMonth: true,
+        source: { type: 'budget_line', id: source.id },
+      },
     );
 
     this.logger.info(

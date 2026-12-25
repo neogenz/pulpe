@@ -4,6 +4,7 @@ import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { BusinessException } from '@common/exceptions/business.exception';
+import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import {
   type BudgetLineSavingsWithdrawalCreate,
@@ -17,7 +18,7 @@ import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/re
 import { recalculateAfterCommit } from '@modules/budget/application/recalculate-after-commit';
 import type { EnsureBudgetsResult } from '@modules/budget/domain/budget.entity';
 import type { BudgetLine } from '../domain/budget-line.entity';
-import { SavingsWithdrawalPairExistsError } from '../domain/savings-withdrawal-conflict.error';
+import { ClientKeyAlreadyUsedError } from '../domain/client-key-already-used.error';
 
 export interface SavingsWithdrawalResult {
   groupId: string;
@@ -64,7 +65,10 @@ export class CreateSavingsWithdrawalUseCase {
     try {
       return await this.provisionAndInsert(dto, user);
     } catch (error) {
-      throw this.toCreateError(error);
+      if (error instanceof BusinessException) throw error;
+      throw queryFailed(ERROR_DEFINITIONS.BUDGET_LINE_CREATE_FAILED, error, {
+        operation: 'budgetLine.savingsWithdrawal',
+      });
     }
   }
 
@@ -85,8 +89,10 @@ export class CreateSavingsWithdrawalUseCase {
       exchangeRate: dto.exchangeRate ?? null,
     } as const;
 
+    let lines: BudgetLine[];
+    let isReplay = false;
     try {
-      const lines = await this.repo.createSavingsWithdrawalPair(groupId, {
+      lines = await this.repo.createSavingsWithdrawalPair(groupId, {
         income: {
           budgetId: dto.budgetId,
           name: dto.incomeName,
@@ -104,15 +110,55 @@ export class CreateSavingsWithdrawalUseCase {
           ...fx,
         },
       });
-      return await this.finalizePair(groupId, lines, createdBudget, user);
     } catch (error) {
       // Idempotent retry: the client replayed its own groupId and the partial
       // UNIQUE index fired. Serve the pair already created instead of a dup.
-      if (dto.groupId && error instanceof SavingsWithdrawalPairExistsError) {
-        return this.replayExistingPair(dto.groupId, createdBudget, user);
+      if (!dto.groupId || !(error instanceof ClientKeyAlreadyUsedError)) {
+        throw error;
       }
-      throw error;
+      lines = await this.repo.findBySavingsWithdrawalGroupId(groupId);
+      isReplay = true;
     }
+
+    const { incomeLine, savingLine } = this.splitPair(groupId, lines);
+    // On a replay too: it HEALS a balance the first attempt left stale by failing
+    // its recalculation after the insert committed.
+    const touchedBudgetIds = [
+      ...new Set([incomeLine.budgetId, savingLine.budgetId]),
+    ];
+    await recalculateAfterCommit(
+      this.budgetRecalculation,
+      touchedBudgetIds,
+      ERROR_DEFINITIONS.SAVINGS_WITHDRAWAL_RECALCULATION_FAILED,
+      {
+        operation: 'budgetLine.savingsWithdrawal.recalcAfterCommit',
+        affectedBudgetIds: touchedBudgetIds,
+        savingsWithdrawalGroupId: groupId,
+      },
+    );
+
+    if (isReplay) {
+      this.logger.info(
+        {
+          userId: user.id,
+          savingsWithdrawalGroupId: groupId,
+          operation: 'budgetLine.savingsWithdrawal.replay',
+        },
+        'Savings withdrawal replay served the existing pair',
+      );
+    } else {
+      this.logger.info(
+        {
+          userId: user.id,
+          savingsWithdrawalGroupId: groupId,
+          budgetCreated: createdBudget !== null,
+          operation: 'budgetLine.savingsWithdrawal',
+        },
+        'Savings withdrawal pair created',
+      );
+    }
+
+    return { groupId, incomeLine, savingLine, createdBudget };
   }
 
   /**
@@ -156,63 +202,10 @@ export class CreateSavingsWithdrawalUseCase {
     };
   }
 
-  private async finalizePair(
-    groupId: string,
-    lines: BudgetLine[],
-    createdBudget: SavingsWithdrawalResult['createdBudget'],
-    user: AuthenticatedUser,
-  ): Promise<SavingsWithdrawalResult> {
-    const { incomeLine, savingLine } = this.splitPair(groupId, lines);
-    await this.recalculateAfterCommit(
-      [...new Set([incomeLine.budgetId, savingLine.budgetId])],
-      groupId,
-    );
-
-    this.logger.info(
-      {
-        userId: user.id,
-        savingsWithdrawalGroupId: groupId,
-        budgetCreated: createdBudget !== null,
-        operation: 'budgetLine.savingsWithdrawal',
-      },
-      'Savings withdrawal pair created',
-    );
-
-    return { groupId, incomeLine, savingLine, createdBudget };
-  }
-
   /**
-   * Idempotent replay: the unique-index guard fired on a retry reusing the same
-   * client key. Return the pair the FIRST attempt committed and re-run the
-   * (idempotent) recalculation — healing a balance the first attempt left stale
-   * by failing its recalc after the insert committed. An incomplete fetch (not
-   * the caller's group under RLS, or the repayment already deleted) surfaces a
-   * 409 rather than fabricating a success.
+   * An incomplete pair (not the caller's group under RLS, or the repayment
+   * already deleted) surfaces a 409 rather than fabricating a success.
    */
-  private async replayExistingPair(
-    groupId: string,
-    createdBudget: SavingsWithdrawalResult['createdBudget'],
-    user: AuthenticatedUser,
-  ): Promise<SavingsWithdrawalResult> {
-    const lines = await this.repo.findBySavingsWithdrawalGroupId(groupId);
-    const { incomeLine, savingLine } = this.splitPair(groupId, lines);
-    await this.recalculateAfterCommit(
-      [...new Set([incomeLine.budgetId, savingLine.budgetId])],
-      groupId,
-    );
-
-    this.logger.info(
-      {
-        userId: user.id,
-        savingsWithdrawalGroupId: groupId,
-        operation: 'budgetLine.savingsWithdrawal.replay',
-      },
-      'Savings withdrawal replay served the existing pair',
-    );
-
-    return { groupId, incomeLine, savingLine, createdBudget };
-  }
-
   private splitPair(
     groupId: string,
     lines: BudgetLine[],
@@ -230,32 +223,6 @@ export class CreateSavingsWithdrawalUseCase {
       );
     }
     return { incomeLine, savingLine };
-  }
-
-  private async recalculateAfterCommit(
-    budgetIds: string[],
-    groupId: string,
-  ): Promise<void> {
-    await recalculateAfterCommit(
-      this.budgetRecalculation,
-      budgetIds,
-      ERROR_DEFINITIONS.SAVINGS_WITHDRAWAL_RECALCULATION_FAILED,
-      {
-        operation: 'budgetLine.savingsWithdrawal.recalcAfterCommit',
-        affectedBudgetIds: budgetIds,
-        savingsWithdrawalGroupId: groupId,
-      },
-    );
-  }
-
-  private toCreateError(error: unknown): BusinessException {
-    if (error instanceof BusinessException) return error;
-    return new BusinessException(
-      ERROR_DEFINITIONS.BUDGET_LINE_CREATE_FAILED,
-      undefined,
-      { operation: 'budgetLine.savingsWithdrawal' },
-      { cause: error },
-    );
   }
 
   private periodKey(period: BudgetPeriod): string {

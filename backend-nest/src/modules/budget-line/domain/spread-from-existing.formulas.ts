@@ -1,6 +1,7 @@
-import { splitTotalPreserving, type SupportedCurrency } from 'pulpe-shared';
+import type { BudgetPeriod } from 'pulpe-shared';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
+import { buildSpreadTranchesFromTotal } from './spread-additive.formulas';
 import type { SpreadTranche } from './spread-fan-out.entity';
 
 const MONTHS_PER_YEAR = 12;
@@ -12,37 +13,25 @@ export interface SpreadSource {
   /** Decrypted total to redistribute (Σ tranches === total). */
   amount: number;
   /** Frozen FX original total, split the same way when FX is present. */
-  originalAmount: number | null;
-  originalCurrency: SupportedCurrency | null;
-  targetCurrency: SupportedCurrency | null;
-  exchangeRate: number | null;
-}
-
-export interface SpreadFromExistingPlan {
-  tranches: SpreadTranche[];
-  originalCurrency: SupportedCurrency | null;
-  targetCurrency: SupportedCurrency | null;
-  exchangeRate: number | null;
+  originalAmount?: number | null;
 }
 
 const toOrdinal = (period: { year: number; month: number }): number =>
   period.year * MONTHS_PER_YEAR + period.month;
 
 /**
- * Total-preserving redistribution plan (PUL-17 v1.1). Validates the requested
+ * Total-preserving redistribution (PUL-17 v1.1). Validates the requested
  * periods (must include the source's own period M0; reject any period strictly
  * before M0 — forward-only, never rewrite a closed month), dedupes + sorts
- * ascending, then splits the source total via `splitTotalPreserving` so Σ === T
- * to the cent (remainder on the earliest months, M0 first). When the source
- * carries frozen FX, the original total is split the same way and the rate is
- * inherited on every tranche.
+ * ascending, then splits the source total so Σ === T to the cent (remainder on
+ * the earliest months, M0 first).
  *
  * Pure — no I/O. The caller owns provisioning, fan-out and source deletion.
  */
-export function buildSpreadFromExistingPlan(
+export function buildSpreadTranchesFromSource(
   source: SpreadSource,
-  periods: { year: number; month: number }[],
-): SpreadFromExistingPlan {
+  periods: BudgetPeriod[],
+): SpreadTranche[] {
   const sortedPeriods = dedupeAndSort(periods);
   const m0Ordinal = toOrdinal(source);
 
@@ -73,25 +62,11 @@ export function buildSpreadFromExistingPlan(
     );
   }
 
-  const amounts = splitTotalPreserving(source.amount, sortedPeriods.length);
-  const originalAmounts =
-    source.originalAmount !== null
-      ? splitTotalPreserving(source.originalAmount, sortedPeriods.length)
-      : null;
-
-  const tranches: SpreadTranche[] = sortedPeriods.map((period, index) => ({
-    year: period.year,
-    month: period.month,
-    amount: amounts[index],
-    originalAmount: originalAmounts ? originalAmounts[index] : null,
-  }));
-
-  return {
-    tranches,
-    originalCurrency: source.originalCurrency,
-    targetCurrency: source.targetCurrency,
-    exchangeRate: source.exchangeRate,
-  };
+  return buildSpreadTranchesFromTotal(
+    source.amount,
+    sortedPeriods,
+    source.originalAmount,
+  );
 }
 
 function dedupeAndSort(

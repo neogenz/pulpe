@@ -10,7 +10,7 @@ import { RecalculateBudgetBalancesUseCase } from '@modules/budget/application/re
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { BudgetLineSavingsWithdrawalCreate } from 'pulpe-shared';
 import { CreateSavingsWithdrawalUseCase } from './create-savings-withdrawal.use-case';
-import { SavingsWithdrawalPairExistsError } from '../domain/savings-withdrawal-conflict.error';
+import { ClientKeyAlreadyUsedError } from '../domain/client-key-already-used.error';
 import type {
   BudgetLine,
   BudgetLineCreateInput,
@@ -82,6 +82,7 @@ describe('CreateSavingsWithdrawalUseCase', () => {
   let mockPeriodLookup: { findNextMonthPeriod: ReturnType<typeof jest.fn> };
   let mockTemplateRepo: { findDefaultTemplateId: ReturnType<typeof jest.fn> };
   let mockBudget: { recalculate: ReturnType<typeof jest.fn> };
+  let logInfo: ReturnType<typeof jest.fn>;
 
   beforeEach(async () => {
     captured = [];
@@ -91,9 +92,7 @@ describe('CreateSavingsWithdrawalUseCase', () => {
         (groupId: string, inputs: SavingsWithdrawalPairInputs) => {
           captured.push({ groupId, inputs });
           if (pairDb.has(groupId)) {
-            return Promise.reject(
-              new SavingsWithdrawalPairExistsError(groupId),
-            );
+            return Promise.reject(new ClientKeyAlreadyUsedError(groupId));
           }
           const lines = [
             makeLine(inputs.income, groupId, 1),
@@ -128,6 +127,7 @@ describe('CreateSavingsWithdrawalUseCase', () => {
       findDefaultTemplateId: jest.fn().mockResolvedValue('template-1'),
     };
     mockBudget = { recalculate: jest.fn().mockResolvedValue(undefined) };
+    logInfo = jest.fn();
 
     const module = await Test.createTestingModule({
       providers: [
@@ -145,7 +145,7 @@ describe('CreateSavingsWithdrawalUseCase', () => {
           useValue: {
             error: () => {},
             warn: () => {},
-            info: () => {},
+            info: logInfo,
             debug: () => {},
             trace: () => {},
           },
@@ -308,6 +308,19 @@ describe('CreateSavingsWithdrawalUseCase', () => {
       expect(second.savingLine.id).toBe(first.savingLine.id);
       expect(pairDb.size).toBe(1);
       expect(mockRepo.findBySavingsWithdrawalGroupId).toHaveBeenCalledTimes(1);
+      expect(logInfo.mock.calls.map(([context]) => context)).toEqual([
+        {
+          userId: mockUser.id,
+          savingsWithdrawalGroupId: idempotencyKey,
+          budgetCreated: false,
+          operation: 'budgetLine.savingsWithdrawal',
+        },
+        {
+          userId: mockUser.id,
+          savingsWithdrawalGroupId: idempotencyKey,
+          operation: 'budgetLine.savingsWithdrawal.replay',
+        },
+      ]);
     });
 
     it('re-runs the idempotent recalculation on replay to heal a stale balance', async () => {
@@ -321,7 +334,7 @@ describe('CreateSavingsWithdrawalUseCase', () => {
 
     it('surfaces a conflict when the existing group is not a complete pair for the caller', async () => {
       mockRepo.createSavingsWithdrawalPair.mockRejectedValue(
-        new SavingsWithdrawalPairExistsError(idempotencyKey),
+        new ClientKeyAlreadyUsedError(idempotencyKey),
       );
       mockRepo.findBySavingsWithdrawalGroupId.mockResolvedValue([]);
 
@@ -332,7 +345,7 @@ describe('CreateSavingsWithdrawalUseCase', () => {
 
     it('does not replay a dup-pair error when the client supplied no idempotency key', async () => {
       mockRepo.createSavingsWithdrawalPair.mockRejectedValue(
-        new SavingsWithdrawalPairExistsError('server-generated'),
+        new ClientKeyAlreadyUsedError('server-generated'),
       );
 
       await expect(useCase.execute(makeDto(), mockUser)).rejects.toBeInstanceOf(

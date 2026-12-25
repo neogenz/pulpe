@@ -14,7 +14,7 @@ import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import type { InfoLogger } from '@common/logger';
 import { SupabaseBudgetLineRepository } from './infrastructure/persistence/supabase-budget-line.repository';
-import { SavingsWithdrawalPairExistsError } from './domain/savings-withdrawal-conflict.error';
+import { ClientKeyAlreadyUsedError } from './domain/client-key-already-used.error';
 import type { SavingsWithdrawalPairInputs } from './domain/budget-line.entity';
 
 /**
@@ -26,7 +26,7 @@ import type { SavingsWithdrawalPairInputs } from './domain/budget-line.entity';
  *     side must roll back the income side);
  *  2. the partial UNIQUE index `(savings_withdrawal_group_id, kind)` fires a
  *     real 23505 whose shape the repository translates into the typed
- *     `SavingsWithdrawalPairExistsError` the use case replays on — if
+ *     `ClientKeyAlreadyUsedError` the use case replays on — if
  *     supabase-js surfaced the constraint name elsewhere, detection would
  *     silently miss → 500 instead of replay → duplicate-on-retry resurrects;
  *  3. under REAL concurrency, exactly one of two same-key inserts commits;
@@ -220,7 +220,7 @@ describe('Savings withdrawal pair — constraint seams (local Supabase)', () => 
 
     await expect(
       repository.createSavingsWithdrawalPair(groupId, makePairInputs()),
-    ).rejects.toBeInstanceOf(SavingsWithdrawalPairExistsError);
+    ).rejects.toBeInstanceOf(ClientKeyAlreadyUsedError);
     expect(await countGroupRows(groupId)).toBe(2);
   });
 
@@ -238,7 +238,7 @@ describe('Savings withdrawal pair — constraint seams (local Supabase)', () => 
     expect(winners).toHaveLength(1);
     expect(losers).toHaveLength(1);
     expect((losers[0] as PromiseRejectedResult).reason).toBeInstanceOf(
-      SavingsWithdrawalPairExistsError,
+      ClientKeyAlreadyUsedError,
     );
     expect(await countGroupRows(groupId)).toBe(2);
   });

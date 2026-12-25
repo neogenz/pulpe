@@ -5,7 +5,7 @@ import {
   SPREAD_GROUP_EXISTS_RPC_MESSAGE,
   SPREAD_SOURCE_UNAVAILABLE_RPC_MESSAGE,
 } from './schemas/rpc-payload.schemas';
-import { SpreadGroupAlreadyExistsError } from '../../domain/spread-group-conflict.error';
+import { ClientKeyAlreadyUsedError } from '../../domain/client-key-already-used.error';
 import { BusinessException } from '@common/exceptions/business.exception';
 import type {
   BudgetLine,
@@ -1085,7 +1085,7 @@ describe('SupabaseBudgetLineRepository', () => {
       });
     });
 
-    it('maps the dup-group guard to a typed SpreadGroupAlreadyExistsError (idempotent replay signal)', async () => {
+    it('maps the dup-group guard to a typed ClientKeyAlreadyUsedError (idempotent replay signal)', async () => {
       const mockRpc = jest.fn().mockResolvedValue({
         data: null,
         error: { message: SPREAD_GROUP_EXISTS_RPC_MESSAGE },
@@ -1099,8 +1099,8 @@ describe('SupabaseBudgetLineRepository', () => {
 
       const rejection = repo.createSpread(spreadGroupId, [spreadInput]);
 
-      await expect(rejection).rejects.toThrow(SpreadGroupAlreadyExistsError);
-      await expect(rejection).rejects.toMatchObject({ spreadGroupId });
+      await expect(rejection).rejects.toThrow(ClientKeyAlreadyUsedError);
+      await expect(rejection).rejects.toMatchObject({ groupId: spreadGroupId });
     });
   });
 

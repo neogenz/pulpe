@@ -3,13 +3,12 @@ import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { fxOrNull } from '@common/utils/currency-metadata.mapper';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { TransactionSpreadFromTxnCreate } from 'pulpe-shared';
 import { SupabaseTransactionRepository } from '../infrastructure/persistence/supabase-transaction.repository';
 import { CreateBudgetLineSpreadUseCase } from '@modules/budget-line/application/create-budget-line-spread.use-case';
 import type { SpreadFanOutResult } from '@modules/budget-line/domain/spread-fan-out.entity';
-import { buildSpreadFromExistingPlan } from '@modules/budget-line/domain/spread-from-existing.formulas';
+import { buildSpreadTranchesFromSource } from '@modules/budget-line/domain/spread-from-existing.formulas';
 import { TransactionInvariants } from '../domain/transaction.invariants';
 
 /**
@@ -56,24 +55,22 @@ export class SpreadTransactionFromTxnUseCase {
     }
     TransactionInvariants.validateSpreadFromTransactionSource(source);
 
-    const plan = buildSpreadFromExistingPlan(
-      { ...source, ...fxOrNull(source) },
-      dto.periods,
-    );
-
-    const result = await this.spread.fanOutStrict(
+    const result = await this.spread.fanOut(
       {
         name: source.name,
         kind: source.kind,
         accountId: source.accountId,
         assetId: source.assetId,
-        tranches: plan.tranches,
-        originalCurrency: plan.originalCurrency,
-        targetCurrency: plan.targetCurrency,
-        exchangeRate: plan.exchangeRate,
+        tranches: buildSpreadTranchesFromSource(source, dto.periods),
+        originalCurrency: source.originalCurrency,
+        targetCurrency: source.targetCurrency,
+        exchangeRate: source.exchangeRate,
       },
       user,
-      { type: 'transaction', id: source.id },
+      {
+        requireEveryMonth: true,
+        source: { type: 'transaction', id: source.id },
+      },
     );
 
     this.logger.info(
