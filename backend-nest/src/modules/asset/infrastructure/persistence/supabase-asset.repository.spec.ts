@@ -1,112 +1,37 @@
-import { describe, expect, it, jest, setSystemTime } from 'bun:test';
-import { Buffer } from 'node:buffer';
+import { describe, expect, it, setSystemTime, mock } from 'bun:test';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
 import { POSTGREST_PAGE_SIZE } from '@common/utils/postgrest-pagination';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { InfoLogger } from '@common/logger';
-import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
-import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 import type { AssetRow } from '../../domain/asset.entity';
 import { assetRecordSchema } from 'pulpe-shared';
+import { anAssetRow } from '@/test/builders';
+import { fakeEncryption } from '@/test/fake-encryption';
+import { fakeSupabase, pgError, query, row } from '@/test/fake-postgrest';
+import {
+  createMockAuthenticatedUser,
+  createMockPinoLogger,
+} from '@/test/test-mocks';
 import { SupabaseAssetRepository } from './supabase-asset.repository';
 
-const mockUser: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('client-key'),
-};
-
-type Result = { data: unknown; error: unknown };
-type Call = [method: string, args: unknown[]];
-
-/**
- * A PostgREST query builder stand-in: every method returns the builder and
- * records its call; awaiting it resolves `respond` with the calls so far.
- */
-function query(
-  respond: (calls: Call[]) => Result = () => ({
-    data: [],
-    error: null,
-  }),
-) {
-  const calls: Call[] = [];
-  const builder: unknown = new Proxy(
-    {},
-    {
-      get: (_target, method: string) =>
-        method === 'then'
-          ? (resolve: (value: Result) => void) => resolve(respond(calls))
-          : (...args: unknown[]) => {
-              calls.push([method, args]);
-              return builder;
-            },
-    },
-  );
-  const argsOf = (method: string) =>
-    calls.filter(([name]) => name === method).map(([, args]) => args);
-  return { builder, calls, argsOf };
-}
+const user = createMockAuthenticatedUser({ id: 'user-1' });
 
 function createRepository(
-  tables: Record<string, ReturnType<typeof query>[]>,
-  encryption: Partial<EncryptionPort> = {},
+  tables: Parameters<typeof fakeSupabase>[0],
+  overrides: Partial<EncryptionPort> = {},
 ) {
-  const queues = Object.fromEntries(
-    Object.entries(tables).map(([table, list]) => [table, [...list]]),
-  );
-  // An RPC is queued under `rpc:<name>`; its arguments are recorded as a call.
-  const client = {
-    from: (table: string) => queues[table]?.shift()?.builder,
-    rpc: (name: string, args: unknown) => {
-      const rpc = queues[`rpc:${name}`]?.shift();
-      rpc?.calls.push(['rpc', [args]]);
-      return rpc?.builder;
-    },
-  } as unknown as AuthenticatedSupabaseClient;
-  const provider = {
-    client,
-    user: mockUser,
-  } as unknown as AuthenticatedSupabaseProvider;
-  const port = {
-    getDekFor: jest.fn().mockResolvedValue(Buffer.alloc(32)),
-    encryptAmount: jest.fn((amount: number) => `enc:${amount}`),
-    decryptAmount: jest.fn((ciphertext: string) => Number(ciphertext.slice(4))),
-    ...encryption,
-  } as unknown as EncryptionPort;
-  const logger = {
-    info: jest.fn(),
-    debug: jest.fn(),
-    warn: jest.fn(),
-    trace: jest.fn(),
-  } as unknown as InfoLogger;
+  const encryption = fakeEncryption(overrides);
+  const logger = createMockPinoLogger();
+  const { provider } = fakeSupabase(tables, user);
   return {
-    repo: new SupabaseAssetRepository(provider, port, logger),
-    encryption: port,
+    repo: new SupabaseAssetRepository(provider, encryption, logger),
+    encryption,
     logger,
   };
 }
 
-function assetRow(id: string, overrides: Partial<AssetRow> = {}): AssetRow {
-  return {
-    id,
-    user_id: 'user-1',
-    category_id: 'cat-1',
-    name: id,
-    currency: 'CHF',
-    direction: 'own',
-    in_pulpe: false,
-    archived_at: null,
-    separated_from_budget: false,
-    holding_account_id: null,
-    suggestion_dismissed_at: null,
-    created_at: '2026-11-01T00:00:00Z',
-    updated_at: '2026-11-01T00:00:00Z',
-    ...overrides,
-  };
-}
+const assetRow = (id: string, overrides: Partial<AssetRow> = {}): AssetRow =>
+  anAssetRow({ id, name: id, ...overrides });
 
 function snapshotRow(assetId: string, value: number, recordedAt: string) {
   return { asset_id: assetId, value: `enc:${value}`, recorded_at: recordedAt };
@@ -115,13 +40,12 @@ function snapshotRow(assetId: string, value: number, recordedAt: string) {
 describe('SupabaseAssetRepository', () => {
   describe('insertSnapshots', () => {
     it('writes ciphertext in one insert and returns the shared recorded_at', async () => {
-      const insert = query(() => ({
-        data: [
+      const insert = query(
+        row([
           { recorded_at: '2026-11-03T10:00:00Z' },
           { recorded_at: '2026-11-03T10:00:00Z' },
-        ],
-        error: null,
-      }));
+        ]),
+      );
       const { repo, encryption } = createRepository({
         asset_snapshot: [insert],
       });
@@ -145,12 +69,7 @@ describe('SupabaseAssetRepository', () => {
 
     it('maps a foreign key violation to ASSET_NOT_FOUND', async () => {
       const { repo } = createRepository({
-        asset_snapshot: [
-          query(() => ({
-            data: null,
-            error: { code: '23503', message: 'fk' },
-          })),
-        ],
+        asset_snapshot: [query(pgError('23503', 'fk'))],
       });
 
       await expect(
@@ -163,17 +82,14 @@ describe('SupabaseAssetRepository', () => {
 
   describe('findAllWithLatestValue', () => {
     it('decrypts the current value of each asset from the latest-snapshot view', async () => {
-      const latest = query(() => ({
-        data: [
+      const latest = query(
+        row([
           snapshotRow('a', 300, '2026-11-03T10:00:00Z'),
           snapshotRow('b', 50, '2026-09-01T10:00:00Z'),
-        ],
-        error: null,
-      }));
+        ]),
+      );
       const { repo, encryption } = createRepository({
-        asset: [
-          query(() => ({ data: [assetRow('a'), assetRow('b')], error: null })),
-        ],
+        asset: [query(row([assetRow('a'), assetRow('b')]))],
         asset_latest_snapshot: [latest],
       });
 
@@ -195,16 +111,13 @@ describe('SupabaseAssetRepository', () => {
       );
       const { repo } = createRepository(
         {
-          asset: [query(() => ({ data: [assetRow('a')], error: null }))],
+          asset: [query(row([assetRow('a')]))],
           asset_latest_snapshot: [
-            query(() => ({
-              data: [snapshotRow('a', 1, '2026-11-03T10:00:00Z')],
-              error: null,
-            })),
+            query(row([snapshotRow('a', 1, '2026-11-03T10:00:00Z')])),
           ],
         },
         {
-          decryptAmount: jest.fn(() => {
+          decryptAmount: mock(() => {
             throw failure;
           }),
         },
@@ -215,17 +128,9 @@ describe('SupabaseAssetRepository', () => {
 
     it('leaves out an asset without any snapshot and keeps the others', async () => {
       const { repo, logger } = createRepository({
-        asset: [
-          query(() => ({
-            data: [assetRow('orphan'), assetRow('a')],
-            error: null,
-          })),
-        ],
+        asset: [query(row([assetRow('orphan'), assetRow('a')]))],
         asset_latest_snapshot: [
-          query(() => ({
-            data: [snapshotRow('a', 5, '2026-11-03T10:00:00Z')],
-            error: null,
-          })),
+          query(row([snapshotRow('a', 5, '2026-11-03T10:00:00Z')])),
         ],
       });
 
@@ -263,8 +168,8 @@ describe('SupabaseAssetRepository', () => {
     it('reads every movement in one call and hangs the checked movements on their prévision', async () => {
       // « Courses » 400 on the Compte courant, unchecked, with 120 checked
       // (CA17), and the imprévu « Restaurant » 80 (CA5).
-      const rpc = query(() => ({
-        data: [
+      const rpc = query(
+        row([
           movementRow('line', 'courses', 400, {
             checked_at: null,
             account_id: 'compte-courant',
@@ -273,9 +178,8 @@ describe('SupabaseAssetRepository', () => {
           movementRow('free', 'restaurant', 80, {
             account_id: 'compte-courant',
           }),
-        ],
-        error: null,
-      }));
+        ]),
+      );
       const { repo } = createRepository({
         'rpc:list_asset_movements_for': [rpc],
       });
@@ -313,16 +217,15 @@ describe('SupabaseAssetRepository', () => {
     });
 
     it('keeps free movements linked by asset_id alone (account_id null) (PUL-396)', async () => {
-      const rpc = query(() => ({
-        data: [
+      const rpc = query(
+        row([
           movementRow('free', 'versement', 500, {
             kind: 'saving',
             account_id: null,
             asset_id: 'pilier-3a',
           }),
-        ],
-        error: null,
-      }));
+        ]),
+      );
       const { repo } = createRepository({
         'rpc:list_asset_movements_for': [rpc],
       });
@@ -385,14 +288,13 @@ describe('SupabaseAssetRepository', () => {
     it('skips a movement without a stored amount, which moves no value', async () => {
       const { repo, encryption } = createRepository({
         'rpc:list_asset_movements_for': [
-          query(() => ({
-            data: [
+          query(
+            row([
               movementRow('line', 'line-1', null, { account_id: 'a' }),
               movementRow('real', 'real-1', null, { budget_line_id: 'x' }),
               movementRow('free', 'free-1', null, { account_id: 'a' }),
-            ],
-            error: null,
-          })),
+            ]),
+          ),
         ],
       });
 
@@ -410,14 +312,13 @@ describe('SupabaseAssetRepository', () => {
       const { repo } = createRepository(
         {
           'rpc:list_asset_movements_for': [
-            query(() => ({
-              data: [movementRow('free', 'free-1', 80, { account_id: 'a' })],
-              error: null,
-            })),
+            query(
+              row([movementRow('free', 'free-1', 80, { account_id: 'a' })]),
+            ),
           ],
         },
         {
-          decryptAmount: jest.fn(() => {
+          decryptAmount: mock(() => {
             throw failure;
           }),
         },
@@ -428,12 +329,7 @@ describe('SupabaseAssetRepository', () => {
 
     it('fails with ASSET_FETCH_FAILED when the read fails', async () => {
       const { repo } = createRepository({
-        'rpc:list_asset_movements_for': [
-          query(() => ({
-            data: null,
-            error: { code: '08006', message: 'down' },
-          })),
-        ],
+        'rpc:list_asset_movements_for': [query(pgError('08006', 'down'))],
       });
 
       await expect(repo.findMovementsSince(SINCE)).rejects.toMatchObject({
@@ -448,14 +344,10 @@ describe('SupabaseAssetRepository', () => {
     });
 
     it('lists the budget of each prévision and free movement of the asset', async () => {
-      const lines = query(() => ({
-        data: [budget('oct', 10, 2026), budget('oct', 10, 2026)],
-        error: null,
-      }));
-      const free = query(() => ({
-        data: [budget('nov', 11, 2026)],
-        error: null,
-      }));
+      const lines = query(
+        row([budget('oct', 10, 2026), budget('oct', 10, 2026)]),
+      );
+      const free = query(row([budget('nov', 11, 2026)]));
       const { repo } = createRepository({
         budget_line: [lines],
         transaction: [free],
@@ -492,12 +384,7 @@ describe('SupabaseAssetRepository', () => {
     it('fails with ASSET_FETCH_FAILED when a read fails', async () => {
       const { repo } = createRepository({
         budget_line: [query()],
-        transaction: [
-          query(() => ({
-            data: null,
-            error: { code: '08006', message: 'down' },
-          })),
-        ],
+        transaction: [query(pgError('08006', 'down'))],
       });
 
       await expect(repo.findMovementBudgets('cc')).rejects.toMatchObject({
@@ -512,8 +399,8 @@ describe('SupabaseAssetRepository', () => {
     it('reads the prévisions of the asset with all their movements, and its free movements, checked or not', async () => {
       // « Courses » 400 on the Compte courant, 450 of movements of which 100
       // checked (CA5), an Épargne 500 to it, and « Pharmacie » 40 (CA9).
-      const lines = query(() => ({
-        data: [
+      const lines = query(
+        row([
           {
             id: 'courses',
             kind: 'expense',
@@ -535,11 +422,10 @@ describe('SupabaseAssetRepository', () => {
             asset_id: 'cc',
             transaction: [],
           },
-        ],
-        error: null,
-      }));
-      const free = query(() => ({
-        data: [
+        ]),
+      );
+      const free = query(
+        row([
           {
             id: 'pharmacie',
             kind: 'expense',
@@ -556,9 +442,8 @@ describe('SupabaseAssetRepository', () => {
             asset_id: 'cc',
             checked_at: null,
           },
-        ],
-        error: null,
-      }));
+        ]),
+      );
       const { repo } = createRepository({
         budget_line: [lines],
         transaction: [free],
@@ -656,21 +541,20 @@ describe('SupabaseAssetRepository', () => {
         {
           budget_line: [query()],
           transaction: [
-            query(() => ({
-              data: [
+            query(
+              row([
                 {
                   id: 'f',
                   kind: 'expense',
                   amount: 'enc:40',
                   checked_at: null,
                 },
-              ],
-              error: null,
-            })),
+              ]),
+            ),
           ],
         },
         {
-          decryptAmount: jest.fn(() => {
+          decryptAmount: mock(() => {
             throw failure;
           }),
         },
@@ -684,12 +568,7 @@ describe('SupabaseAssetRepository', () => {
     it('fails with ASSET_FETCH_FAILED when a read fails', async () => {
       const { repo } = createRepository({
         budget_line: [query()],
-        transaction: [
-          query(() => ({
-            data: null,
-            error: { code: '08006', message: 'down' },
-          })),
-        ],
+        transaction: [query(pgError('08006', 'down'))],
       });
 
       await expect(
@@ -702,13 +581,12 @@ describe('SupabaseAssetRepository', () => {
 
   describe('findSnapshots', () => {
     it('decrypts every entry of the asset, oldest first', async () => {
-      const snapshots = query(() => ({
-        data: [
+      const snapshots = query(
+        row([
           { id: 's1', value: 'enc:4800', recorded_at: '2026-10-01T08:00:00Z' },
           { id: 's2', value: 'enc:5000', recorded_at: '2026-11-01T08:00:00Z' },
-        ],
-        error: null,
-      }));
+        ]),
+      );
       const { repo } = createRepository({ asset_snapshot: [snapshots] });
 
       await expect(repo.findSnapshots('compte-courant')).resolves.toEqual([
@@ -732,14 +610,11 @@ describe('SupabaseAssetRepository', () => {
       const { repo } = createRepository(
         {
           asset_snapshot: [
-            query(() => ({
-              data: [{ id: 's1', value: 'x', recorded_at: '2026-10-01' }],
-              error: null,
-            })),
+            query(row([{ id: 's1', value: 'x', recorded_at: '2026-10-01' }])),
           ],
         },
         {
-          decryptAmount: jest.fn(() => {
+          decryptAmount: mock(() => {
             throw failure;
           }),
         },
@@ -773,10 +648,7 @@ describe('SupabaseAssetRepository', () => {
     };
 
     it('writes the asset and its encrypted first value in one call', async () => {
-      const create = query(() => ({
-        data: assetRow('new', { currency: 'EUR' }),
-        error: null,
-      }));
+      const create = query(row(assetRow('new', { currency: 'EUR' })));
       const { repo } = createRepository({
         'rpc:create_asset_with_first_snapshot': [create],
       });
@@ -804,7 +676,7 @@ describe('SupabaseAssetRepository', () => {
     });
 
     it('opens a funded account at 0 with its encrypted creation line, in the same call (CA11)', async () => {
-      const create = query(() => ({ data: assetRow('new'), error: null }));
+      const create = query(row(assetRow('new')));
       const { repo } = createRepository({
         'rpc:create_asset_with_first_snapshot': [create],
       });
@@ -826,7 +698,7 @@ describe('SupabaseAssetRepository', () => {
     });
 
     it('sends the Dépense budget and the holding account when given (PUL-393, PUL-391)', async () => {
-      const create = query(() => ({ data: assetRow('new'), error: null }));
+      const create = query(row(assetRow('new')));
       const { repo } = createRepository({
         'rpc:create_asset_with_first_snapshot': [create],
       });
@@ -851,12 +723,7 @@ describe('SupabaseAssetRepository', () => {
 
     it('maps a composite foreign key violation to ASSET_CATEGORY_NOT_FOUND', async () => {
       const { repo } = createRepository({
-        'rpc:create_asset_with_first_snapshot': [
-          query(() => ({
-            data: null,
-            error: { code: '23503', message: 'fk' },
-          })),
-        ],
+        'rpc:create_asset_with_first_snapshot': [query(pgError('23503', 'fk'))],
       });
 
       await expect(repo.insertAsset(input)).rejects.toMatchObject({
@@ -867,10 +734,7 @@ describe('SupabaseAssetRepository', () => {
     it('fails with ASSET_CREATE_FAILED when the write fails', async () => {
       const { repo } = createRepository({
         'rpc:create_asset_with_first_snapshot': [
-          query(() => ({
-            data: null,
-            error: { code: '08006', message: 'down' },
-          })),
+          query(pgError('08006', 'down')),
         ],
       });
 
@@ -882,7 +746,7 @@ describe('SupabaseAssetRepository', () => {
 
   describe('findBudgetId', () => {
     it("reads the caller's budget of that month", async () => {
-      const read = query(() => ({ data: { id: 'nov' }, error: null }));
+      const read = query(row({ id: 'nov' }));
       const { repo } = createRepository({ monthly_budget: [read] });
 
       expect(await repo.findBudgetId(11, 2026)).toBe('nov');
@@ -895,7 +759,7 @@ describe('SupabaseAssetRepository', () => {
 
     it('returns null without a budget that month', async () => {
       const { repo } = createRepository({
-        monthly_budget: [query(() => ({ data: null, error: null }))],
+        monthly_budget: [query(row(null))],
       });
 
       expect(await repo.findBudgetId(3, 2027)).toBeNull();
@@ -916,7 +780,7 @@ describe('SupabaseAssetRepository', () => {
 
   describe('update', () => {
     it('writes only the fields of the patch', async () => {
-      const update = query(() => ({ data: assetRow('a'), error: null }));
+      const update = query(row(assetRow('a')));
       const { repo } = createRepository({ asset: [update] });
 
       const updated = await repo.update('a', { name: 'Livret B' });
@@ -931,14 +795,15 @@ describe('SupabaseAssetRepository', () => {
     });
 
     it('writes and reads « Son argent est sur », and clears it with null (PUL-391)', async () => {
-      const set = query(() => ({
-        data: assetRow('chantier', {
-          separated_from_budget: true,
-          holding_account_id: 'pro',
-        }),
-        error: null,
-      }));
-      const clear = query(() => ({ data: assetRow('chantier'), error: null }));
+      const set = query(
+        row(
+          assetRow('chantier', {
+            separated_from_budget: true,
+            holding_account_id: 'pro',
+          }),
+        ),
+      );
+      const clear = query(row(assetRow('chantier')));
       const { repo } = createRepository({ asset: [set, clear] });
 
       const linked = await repo.update('chantier', { holdingAccountId: 'pro' });
@@ -958,12 +823,7 @@ describe('SupabaseAssetRepository', () => {
   describe('not found and conflicts', () => {
     it('update throws ASSET_NOT_FOUND when RLS hides the row', async () => {
       const { repo } = createRepository({
-        asset: [
-          query(() => ({
-            data: null,
-            error: { code: 'PGRST116', message: 'no rows' },
-          })),
-        ],
+        asset: [query(pgError('PGRST116', 'no rows'))],
       });
 
       await expect(
@@ -974,9 +834,9 @@ describe('SupabaseAssetRepository', () => {
     });
 
     it('delete then removes the transfers left with no account at all', async () => {
-      const cleanup = query(() => ({ data: null, error: null }));
+      const cleanup = query(row(null));
       const { repo } = createRepository({
-        asset: [query(() => ({ data: [{ id: 'a' }], error: null }))],
+        asset: [query(row([{ id: 'a' }]))],
         asset_transfer: [cleanup],
       });
 
@@ -992,10 +852,8 @@ describe('SupabaseAssetRepository', () => {
 
     it('delete keeps the account deleted when the transfer cleanup fails', async () => {
       const { repo, logger } = createRepository({
-        asset: [query(() => ({ data: [{ id: 'a' }], error: null }))],
-        asset_transfer: [
-          query(() => ({ data: null, error: { code: '08006', message: 'x' } })),
-        ],
+        asset: [query(row([{ id: 'a' }]))],
+        asset_transfer: [query(pgError('08006', 'x'))],
       });
 
       await repo.delete('a');
@@ -1005,7 +863,7 @@ describe('SupabaseAssetRepository', () => {
 
     it('delete throws ASSET_NOT_FOUND when no row was deleted', async () => {
       const { repo } = createRepository({
-        asset: [query(() => ({ data: [], error: null }))],
+        asset: [query()],
       });
 
       const result = repo.delete('other');
@@ -1018,12 +876,7 @@ describe('SupabaseAssetRepository', () => {
 
     it('insertCategory maps a unique violation to ASSET_CATEGORY_DUPLICATE', async () => {
       const { repo } = createRepository({
-        asset_category: [
-          query(() => ({
-            data: null,
-            error: { code: '23505', message: 'dup' },
-          })),
-        ],
+        asset_category: [query(pgError('23505', 'dup'))],
       });
 
       await expect(repo.insertCategory('Comptes')).rejects.toMatchObject({
@@ -1033,12 +886,7 @@ describe('SupabaseAssetRepository', () => {
 
     it('deleteCategory maps the RESTRICT violation to ASSET_CATEGORY_NOT_EMPTY', async () => {
       const { repo } = createRepository({
-        asset_category: [
-          query(() => ({
-            data: null,
-            error: { code: '23503', message: 'fk' },
-          })),
-        ],
+        asset_category: [query(pgError('23503', 'fk'))],
       });
 
       await expect(repo.deleteCategory('cat-1')).rejects.toMatchObject({
@@ -1048,7 +896,7 @@ describe('SupabaseAssetRepository', () => {
 
     it('deleteCategory throws ASSET_CATEGORY_NOT_FOUND when no row was deleted', async () => {
       const { repo } = createRepository({
-        asset_category: [query(() => ({ data: [], error: null }))],
+        asset_category: [query()],
       });
 
       await expect(repo.deleteCategory('other')).rejects.toMatchObject({
@@ -1078,7 +926,7 @@ describe('SupabaseAssetRepository', () => {
     };
 
     it('reads the transfers noted since an instant, of the user, decrypted', async () => {
-      const read = query(() => ({ data: [transferRow()], error: null }));
+      const read = query(row([transferRow()]));
       const { repo } = createRepository({ asset_transfer: [read] });
 
       expect(
@@ -1092,7 +940,7 @@ describe('SupabaseAssetRepository', () => {
     });
 
     it('reads every transfer of one account, on either side', async () => {
-      const read = query(() => ({ data: [], error: null }));
+      const read = query();
       const { repo } = createRepository({ asset_transfer: [read] });
 
       await repo.findTransfers({ assetId: 'revolut' });
@@ -1106,12 +954,10 @@ describe('SupabaseAssetRepository', () => {
     it('does not read an undecryptable amount as zero', async () => {
       const { repo } = createRepository(
         {
-          asset_transfer: [
-            query(() => ({ data: [transferRow()], error: null })),
-          ],
+          asset_transfer: [query(row([transferRow()]))],
         },
         {
-          decryptAmount: jest.fn(() => {
+          decryptAmount: mock(() => {
             throw new Error('bad tag');
           }),
         },
@@ -1124,14 +970,14 @@ describe('SupabaseAssetRepository', () => {
 
     it('answers null for an unknown transfer', async () => {
       const { repo } = createRepository({
-        asset_transfer: [query(() => ({ data: null, error: null }))],
+        asset_transfer: [query(row(null))],
       });
 
       expect(await repo.findTransfer('other')).toBeNull();
     });
 
     it('writes the amount encrypted and leaves the instant to the database', async () => {
-      const insert = query(() => ({ data: transferRow(), error: null }));
+      const insert = query(row(transferRow()));
       const { repo } = createRepository({ asset_transfer: [insert] });
 
       const created = await repo.insertTransfer({
@@ -1153,7 +999,7 @@ describe('SupabaseAssetRepository', () => {
 
     it('writes only the patch, the amount encrypted, and now for a null instant', async () => {
       setSystemTime(new Date('2026-11-12T10:00:00.000Z'));
-      const update = query(() => ({ data: transferRow(), error: null }));
+      const update = query(row(transferRow()));
       const { repo } = createRepository({ asset_transfer: [update] });
 
       await repo.updateTransfer('t1', { amount: 700, transferredAt: null });
@@ -1173,13 +1019,7 @@ describe('SupabaseAssetRepository', () => {
 
     it('answers ASSET_NOT_FOUND when the transfer to update or delete is not the user’s', async () => {
       const { repo } = createRepository({
-        asset_transfer: [
-          query(() => ({
-            data: null,
-            error: { code: 'PGRST116', message: 'no rows' },
-          })),
-          query(() => ({ data: [], error: null })),
-        ],
+        asset_transfer: [query(pgError('PGRST116', 'no rows')), query()],
       });
 
       await expect(

@@ -1,9 +1,7 @@
-import { getLoggerToken } from 'nestjs-pino';
 import { describe, it, expect, beforeEach, afterEach, mock } from 'bun:test';
-import { Test, type TestingModule } from '@nestjs/testing';
-import { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
+import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
 import { SupabaseService } from '@modules/supabase/supabase.service';
-import { BusinessException } from '@common/exceptions/business.exception';
+import { createMockPinoLogger, doubleOf } from '@/test/test-mocks';
 import { SupabaseUserRepository } from './supabase-user.repository';
 
 interface MockUserMetadata {
@@ -164,37 +162,21 @@ function withDefaultAccountTables(
 
 describe('SupabaseUserRepository', () => {
   let repo: SupabaseUserRepository;
-  let authenticatedProvider: AuthenticatedSupabaseProvider;
-  let supabaseService: SupabaseService;
-  let mockLogger: {
-    info: ReturnType<typeof mock>;
-    warn: ReturnType<typeof mock>;
-  };
+  let mockLogger: ReturnType<typeof createMockPinoLogger>;
+  let provider: { client: unknown; user: { id: string } };
+  let serviceRoleClient: unknown;
 
-  beforeEach(async () => {
-    mockLogger = { info: mock(() => {}), warn: mock(() => {}) };
-
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        SupabaseUserRepository,
-        {
-          provide: AuthenticatedSupabaseProvider,
-          useValue: { client: undefined as any, user: { id: 'user-1' } },
-        },
-        {
-          provide: SupabaseService,
-          useValue: { getServiceRoleClient: mock(() => ({})) },
-        },
-        {
-          provide: getLoggerToken(SupabaseUserRepository.name),
-          useValue: mockLogger,
-        },
-      ],
-    }).compile();
-
-    repo = module.get(SupabaseUserRepository);
-    authenticatedProvider = module.get(AuthenticatedSupabaseProvider);
-    supabaseService = module.get(SupabaseService);
+  beforeEach(() => {
+    mockLogger = createMockPinoLogger();
+    provider = { client: undefined, user: { id: 'user-1' } };
+    serviceRoleClient = undefined;
+    repo = new SupabaseUserRepository(
+      provider as unknown as AuthenticatedSupabaseProvider,
+      doubleOf<SupabaseService>({
+        getServiceRoleClient: () => serviceRoleClient as never,
+      }),
+      mockLogger,
+    );
   });
 
   describe('updateProfile', () => {
@@ -246,11 +228,8 @@ describe('SupabaseUserRepository', () => {
           })[key],
       } as never);
       const jwtClient = realService.createAuthenticatedClient('user-jwt');
-      Object.defineProperty(authenticatedProvider, 'client', {
-        get: () => jwtClient,
-      });
-      supabaseService.getServiceRoleClient = () =>
-        realService.getServiceRoleClient();
+      provider.client = jwtClient;
+      serviceRoleClient = realService.getServiceRoleClient();
     });
 
     afterEach(() => {
@@ -290,11 +269,9 @@ describe('SupabaseUserRepository', () => {
         .updateProfile(USER_ID, { firstName: 'Jane', lastName: 'Doe' })
         .catch((e: unknown) => e);
 
-      expect(error).toBeInstanceOf(BusinessException);
-      expect((error as BusinessException).cause).toMatchObject({
-        name: 'AuthApiError',
-        status: 500,
-        message: 'db down',
+      expect(error).toMatchObject({
+        code: 'ERR_USER_PROFILE_UPDATE_FAILED',
+        cause: { name: 'AuthApiError', status: 500, message: 'db down' },
       });
     });
   });
@@ -312,9 +289,7 @@ describe('SupabaseUserRepository', () => {
         {},
         { persistedLocale: 'it' },
       );
-      Object.defineProperty(authenticatedProvider, 'client', {
-        get: () => client,
-      });
+      provider.client = client;
 
       const result = await repo.findSettings();
 
@@ -334,9 +309,7 @@ describe('SupabaseUserRepository', () => {
         client,
         COMPTE_COURANT_ID,
       );
-      Object.defineProperty(authenticatedProvider, 'client', {
-        get: () => client,
-      });
+      provider.client = client;
 
       const result = await repo.findSettings();
 
@@ -346,9 +319,7 @@ describe('SupabaseUserRepository', () => {
 
     it('falls back to CHF when currency is invalid', async () => {
       const client = buildAuthenticatedClient({ currency: 'XYZ' });
-      Object.defineProperty(authenticatedProvider, 'client', {
-        get: () => client,
-      });
+      provider.client = client;
 
       const result = await repo.findSettings();
 
@@ -365,9 +336,7 @@ describe('SupabaseUserRepository', () => {
           persistedLocale: 'es',
         },
       );
-      Object.defineProperty(authenticatedProvider, 'client', {
-        get: () => client,
-      });
+      provider.client = client;
 
       const result = await repo.findSettings();
 
@@ -377,16 +346,14 @@ describe('SupabaseUserRepository', () => {
 
     it('uses legacy metadata only when no preference row exists', async () => {
       const client = buildAuthenticatedClient({ locale: 'de' });
-      Object.defineProperty(authenticatedProvider, 'client', {
-        get: () => client,
-      });
+      provider.client = client;
 
       const result = await repo.findSettings();
 
       expect(result.locale).toBe('de');
     });
 
-    it('throws BusinessException when the locale query fails', async () => {
+    it('refuses when the locale cannot be read', async () => {
       const client = buildAuthenticatedClient(
         {},
         {},
@@ -395,20 +362,16 @@ describe('SupabaseUserRepository', () => {
           readError: new Error('query failure'),
         },
       );
-      Object.defineProperty(authenticatedProvider, 'client', {
-        get: () => client,
-      });
+      provider.client = client;
 
-      await expect(repo.findSettings()).rejects.toBeInstanceOf(
-        BusinessException,
-      );
+      await expect(repo.findSettings()).rejects.toMatchObject({
+        code: 'ERR_USER_FETCH_FAILED',
+      });
     });
 
     it('returns null payDayOfMonth and default currency when metadata is missing', async () => {
       const client = buildAuthenticatedClient({});
-      Object.defineProperty(authenticatedProvider, 'client', {
-        get: () => client,
-      });
+      provider.client = client;
 
       const result = await repo.findSettings();
 
@@ -429,13 +392,9 @@ describe('SupabaseUserRepository', () => {
       const { defaultQuery } = withDefaultAccountTables(client, null, [
         COMPTE_COURANT_ID,
       ]);
-      Object.defineProperty(authenticatedProvider, 'client', {
-        get: () => client,
-      });
+      provider.client = client;
       const serviceRole = buildServiceRoleClient();
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => serviceRole,
-      );
+      serviceRoleClient = serviceRole;
 
       const result = await repo.updateSettings('user-1', {
         defaultAccountId: COMPTE_COURANT_ID,
@@ -457,9 +416,7 @@ describe('SupabaseUserRepository', () => {
         COMPTE_COURANT_ID,
         [COMPTE_COURANT_ID, REVOLUT_ID],
       );
-      Object.defineProperty(authenticatedProvider, 'client', {
-        get: () => client,
-      });
+      provider.client = client;
 
       const result = await repo.updateSettings('user-1', {
         defaultAccountId: REVOLUT_ID,
@@ -477,9 +434,7 @@ describe('SupabaseUserRepository', () => {
         client,
         COMPTE_COURANT_ID,
       );
-      Object.defineProperty(authenticatedProvider, 'client', {
-        get: () => client,
-      });
+      provider.client = client;
 
       const promise = repo.updateSettings('user-1', {
         defaultAccountId: REVOLUT_ID,
@@ -499,9 +454,7 @@ describe('SupabaseUserRepository', () => {
         client,
         COMPTE_COURANT_ID,
       );
-      Object.defineProperty(authenticatedProvider, 'client', {
-        get: () => client,
-      });
+      provider.client = client;
 
       const result = await repo.updateSettings('user-1', {
         defaultAccountId: null,
@@ -518,13 +471,9 @@ describe('SupabaseUserRepository', () => {
         client,
         COMPTE_COURANT_ID,
       );
-      Object.defineProperty(authenticatedProvider, 'client', {
-        get: () => client,
-      });
+      provider.client = client;
       const serviceRole = buildServiceRoleClient();
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => serviceRole,
-      );
+      serviceRoleClient = serviceRole;
 
       const result = await repo.updateSettings('user-1', { payDayOfMonth: 25 });
 
@@ -539,14 +488,10 @@ describe('SupabaseUserRepository', () => {
         payDayOfMonth: 15,
         currency: 'CHF',
       });
-      Object.defineProperty(authenticatedProvider, 'client', {
-        get: () => authClient,
-      });
+      provider.client = authClient;
 
       const serviceRole = buildServiceRoleClient();
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => serviceRole,
-      );
+      serviceRoleClient = serviceRole;
 
       await repo.updateSettings('user-1', { currency: 'EUR' });
 
@@ -563,13 +508,9 @@ describe('SupabaseUserRepository', () => {
         {},
         { persistedLocale: 'de' },
       );
-      Object.defineProperty(authenticatedProvider, 'client', {
-        get: () => authClient,
-      });
+      provider.client = authClient;
       const serviceRole = buildServiceRoleClient();
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => serviceRole,
-      );
+      serviceRoleClient = serviceRole;
 
       const result = await repo.updateSettings('user-1', { payDayOfMonth: 5 });
 
@@ -586,13 +527,9 @@ describe('SupabaseUserRepository', () => {
         {},
         { persistedLocale: 'de' },
       );
-      Object.defineProperty(authenticatedProvider, 'client', {
-        get: () => authClient,
-      });
+      provider.client = authClient;
       const serviceRole = buildServiceRoleClient();
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => serviceRole,
-      );
+      serviceRoleClient = serviceRole;
 
       const result = await repo.updateSettings('user-1', { locale: 'it' });
 
@@ -604,7 +541,7 @@ describe('SupabaseUserRepository', () => {
       expect(result.locale).toBe('it');
     });
 
-    it('throws BusinessException when the locale upsert fails', async () => {
+    it('refuses when the locale cannot be written', async () => {
       const authClient = buildAuthenticatedClient(
         {},
         {},
@@ -613,24 +550,18 @@ describe('SupabaseUserRepository', () => {
           upsertError: new Error('upsert failure'),
         },
       );
-      Object.defineProperty(authenticatedProvider, 'client', {
-        get: () => authClient,
-      });
+      provider.client = authClient;
 
       await expect(
         repo.updateSettings('user-1', { locale: 'it' }),
-      ).rejects.toBeInstanceOf(BusinessException);
+      ).rejects.toMatchObject({ code: 'ERR_USER_SETTINGS_UPDATE_FAILED' });
     });
 
     it('clears payDayOfMonth when patch sends null explicitly', async () => {
       const authClient = buildAuthenticatedClient({ payDayOfMonth: 15 });
-      Object.defineProperty(authenticatedProvider, 'client', {
-        get: () => authClient,
-      });
+      provider.client = authClient;
       const serviceRole = buildServiceRoleClient();
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => serviceRole,
-      );
+      serviceRoleClient = serviceRole;
 
       await repo.updateSettings('user-1', { payDayOfMonth: null });
 
@@ -639,11 +570,9 @@ describe('SupabaseUserRepository', () => {
       expect(sentMetadata?.payDayOfMonth).toBeNull();
     });
 
-    it('throws BusinessException when admin update fails', async () => {
+    it('refuses when the account cannot be updated', async () => {
       const authClient = buildAuthenticatedClient({});
-      Object.defineProperty(authenticatedProvider, 'client', {
-        get: () => authClient,
-      });
+      provider.client = authClient;
 
       const serviceRole = {
         auth: {
@@ -657,22 +586,18 @@ describe('SupabaseUserRepository', () => {
           },
         },
       };
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => serviceRole,
-      );
+      serviceRoleClient = serviceRole;
 
       await expect(
         repo.updateSettings('user-1', { currency: 'EUR' }),
-      ).rejects.toBeInstanceOf(BusinessException);
+      ).rejects.toMatchObject({ code: 'ERR_USER_SETTINGS_UPDATE_FAILED' });
     });
   });
 
   describe('scheduleDeletion', () => {
     it('writes only the deletion date, on the server-owned metadata', async () => {
       const serviceRole = buildServiceRoleClient();
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => serviceRole,
-      );
+      serviceRoleClient = serviceRole;
 
       const scheduledDeletionAt = await repo.scheduleDeletion('user-1');
 
@@ -688,9 +613,7 @@ describe('SupabaseUserRepository', () => {
   describe('signOutGlobally', () => {
     it('calls service-role admin signOut with the access token', async () => {
       const serviceRole = buildServiceRoleClient();
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => serviceRole,
-      );
+      serviceRoleClient = serviceRole;
 
       await repo.signOutGlobally('access-token');
 
@@ -700,7 +623,7 @@ describe('SupabaseUserRepository', () => {
       );
     });
 
-    it('throws BusinessException when admin signOut fails', async () => {
+    it('refuses when the sessions cannot be closed', async () => {
       const serviceRole = {
         auth: {
           admin: {
@@ -708,13 +631,11 @@ describe('SupabaseUserRepository', () => {
           },
         },
       };
-      (supabaseService.getServiceRoleClient as ReturnType<typeof mock>) = mock(
-        () => serviceRole,
-      );
+      serviceRoleClient = serviceRole;
 
-      await expect(repo.signOutGlobally('access-token')).rejects.toBeInstanceOf(
-        BusinessException,
-      );
+      await expect(repo.signOutGlobally('access-token')).rejects.toMatchObject({
+        code: 'ERR_USER_ACCOUNT_DELETION_FAILED',
+      });
     });
   });
 });

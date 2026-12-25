@@ -1,4 +1,5 @@
 import { expect, mock } from 'bun:test';
+import type { ConfigService } from '@nestjs/config';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import type { CurrencyService } from '@modules/currency/currency.service';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
@@ -53,6 +54,12 @@ export const createMockSupabaseClient = () => {
 
 /** A double of a class with private members: only the given members exist, each typed by the class. */
 export const doubleOf = <T>(members: Partial<T>): T => members as T;
+
+/** Knows these variables only: a real ConfigService also reads the environment of the machine. */
+export const createMockConfigService = (
+  variables: Record<string, string | undefined>,
+): ConfigService =>
+  ({ get: (key: string) => variables[key] }) as unknown as ConfigService;
 
 // Simple test helpers
 export const expectErrorThrown = async (

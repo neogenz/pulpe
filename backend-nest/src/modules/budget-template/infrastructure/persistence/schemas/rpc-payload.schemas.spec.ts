@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'bun:test';
+import { describe, expect, it } from 'bun:test';
 import {
   applyTemplateLineOperationsItemSchema,
   applyTemplateLineOperationsListSchema,
@@ -7,351 +7,165 @@ import {
   createTemplateLinesRpcPayloadSchema,
 } from './rpc-payload.schemas';
 
-const VALID_CIPHERTEXT =
-  'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==';
+const CIPHERTEXT = 'A'.repeat(64);
+const ID = '8a0f6c80-1234-4e5f-89ab-111111111111';
+const OTHER_ID = '8a0f6c80-1234-4e5f-89ab-222222222222';
 
-describe('createTemplateLineRpcPayloadSchema', () => {
-  const monoBase = {
-    name: 'Rent',
-    amount: VALID_CIPHERTEXT,
-    kind: 'expense' as const,
-    recurrence: 'fixed' as const,
-    tag_ids: [],
-    description: 'Monthly',
-    original_amount: null,
-    original_currency: null,
-    target_currency: null,
-    exchange_rate: null,
-  };
+const line = {
+  name: 'Rent',
+  amount: CIPHERTEXT,
+  kind: 'expense',
+  recurrence: 'fixed',
+  original_amount: null,
+  original_currency: null,
+  target_currency: null,
+  exchange_rate: null,
+};
+const created = { ...line, tag_ids: [], description: 'Monthly' };
+const updated = { ...line, id: ID };
+const converted = {
+  original_amount: CIPHERTEXT,
+  original_currency: 'EUR',
+  target_currency: 'CHF',
+  exchange_rate: 0.94,
+};
 
-  it('should accept a valid mono-currency payload', () => {
-    const result = createTemplateLineRpcPayloadSchema.parse(monoBase);
+describe.each([
+  ['a created line', createTemplateLineRpcPayloadSchema, created],
+  ['an updated line', applyTemplateLineOperationsItemSchema, updated],
+] as const)('%s', (_name, schema, base) => {
+  it.each([
+    ['without a conversion', {}],
+    ['with a conversion', converted],
+    ['with a savings goal', { savings_goal_id: OTHER_ID }],
+    ['with its savings goal removed', { savings_goal_id: null }],
+  ])('passes %s', (_case, change) => {
+    const payload = { ...base, ...change };
 
-    expect(result).toEqual(monoBase);
+    expect(schema.parse(payload) as object).toEqual(payload);
   });
 
-  it('should accept a valid multi-currency payload (PUL-133)', () => {
-    const payload = {
-      ...monoBase,
-      original_amount: VALID_CIPHERTEXT,
-      original_currency: 'EUR' as const,
-      target_currency: 'CHF' as const,
-      exchange_rate: 0.94,
-    };
-
-    const result = createTemplateLineRpcPayloadSchema.parse(payload);
-
-    expect(result.exchange_rate).toBe(0.94);
-    expect(result.original_currency).toBe('EUR');
-  });
-
-  it('should accept owned tag ids in the encrypted RPC payload', () => {
-    const tagId = '8a0f6c80-1234-4e5f-89ab-333333333333';
-
-    const result = createTemplateLineRpcPayloadSchema.parse({
-      ...monoBase,
-      tag_ids: [tagId],
-    });
-
-    expect(result.tag_ids).toEqual([tagId]);
-  });
-
-  it('should reject extra keys (forged bypass attempt)', () => {
-    const forged = { ...monoBase, user_id: 'attacker' };
-
-    expect(() => createTemplateLineRpcPayloadSchema.parse(forged)).toThrow();
-  });
-
-  it('should reject invalid kind', () => {
-    const bad = { ...monoBase, kind: 'transfer' };
-
-    expect(() => createTemplateLineRpcPayloadSchema.parse(bad)).toThrow();
-  });
-
-  it('should reject plaintext numeric amount (must be encrypted ciphertext)', () => {
-    const bad = { ...monoBase, amount: 1500 };
-
-    expect(() => createTemplateLineRpcPayloadSchema.parse(bad)).toThrow();
-  });
-
-  it('should reject unsupported currency (PUL-133)', () => {
-    const bad = {
-      ...monoBase,
-      original_currency: 'USD',
-      target_currency: 'CHF',
-    };
-
-    expect(() => createTemplateLineRpcPayloadSchema.parse(bad)).toThrow();
-  });
-
-  it('should reject negative exchange rate (PUL-133)', () => {
-    const bad = {
-      ...monoBase,
-      original_currency: 'EUR' as const,
-      target_currency: 'CHF' as const,
-      exchange_rate: -1,
-    };
-
-    expect(() => createTemplateLineRpcPayloadSchema.parse(bad)).toThrow();
-  });
-
-  it('should reject non-finite exchange rate (PUL-133)', () => {
-    const bad = {
-      ...monoBase,
-      original_currency: 'EUR' as const,
-      target_currency: 'CHF' as const,
-      exchange_rate: Number.POSITIVE_INFINITY,
-    };
-
-    expect(() => createTemplateLineRpcPayloadSchema.parse(bad)).toThrow();
-  });
-
-  describe('non-numeric exchange_rate (PUL-114 hardening)', () => {
-    const cases: ReadonlyArray<{ label: string; value: unknown }> = [
-      { label: 'boolean true', value: true },
-      { label: 'array ["1.2"]', value: ['1.2'] },
-      { label: 'unparseable string', value: 'not-a-number' },
-      { label: 'empty string', value: '' },
-    ];
-
-    for (const { label, value } of cases) {
-      it(`should reject ${label}`, () => {
-        const bad = {
-          ...monoBase,
-          original_currency: 'EUR' as const,
-          target_currency: 'CHF' as const,
-          exchange_rate: value,
-        };
-
-        expect(() => createTemplateLineRpcPayloadSchema.parse(bad)).toThrow();
-      });
-    }
+  it.each([
+    ['a key SQL does not read', { user_id: ID }, [], 'unrecognized_keys'],
+    ['an amount in plain text', { amount: 1500 }, ['amount'], 'invalid_type'],
+    ['an unknown kind', { kind: 'transfer' }, ['kind'], 'invalid_value'],
+    [
+      'an unsupported currency',
+      { ...converted, original_currency: 'USD' },
+      ['original_currency'],
+      'invalid_value',
+    ],
+    [
+      'a negative rate',
+      { ...converted, exchange_rate: -1 },
+      ['exchange_rate'],
+      'too_small',
+    ],
+    [
+      'a rate sent as text',
+      { ...converted, exchange_rate: '1.2' },
+      ['exchange_rate'],
+      'invalid_type',
+    ],
+    [
+      'a goal id that is no uuid',
+      { savings_goal_id: 'not-a-uuid' },
+      ['savings_goal_id'],
+      'invalid_format',
+    ],
+  ])('refuses %s', (_case, change, path, code) => {
+    expect(
+      schema.safeParse({ ...base, ...change }).error?.issues,
+    ).toMatchObject([{ path, code }]);
   });
 });
 
-describe('createTemplateLinesRpcPayloadSchema', () => {
-  it('should validate an array of payloads', () => {
-    const payloads = [
-      {
-        name: 'Rent',
-        amount: VALID_CIPHERTEXT,
-        kind: 'expense' as const,
-        recurrence: 'fixed' as const,
-        tag_ids: [],
-        description: '',
-        original_amount: null,
-        original_currency: null,
-        target_currency: null,
-        exchange_rate: null,
-      },
-    ];
+describe('createTemplateLineRpcPayloadSchema', () => {
+  it.each([Infinity, true, ['1.2'], 'not-a-number', ''])(
+    'refuses the rate %p, which is no finite number',
+    (rate) => {
+      expect(
+        createTemplateLineRpcPayloadSchema.safeParse({
+          ...created,
+          ...converted,
+          exchange_rate: rate,
+        }).error?.issues,
+      ).toMatchObject([{ path: ['exchange_rate'], code: 'invalid_type' }]);
+    },
+  );
 
-    const result = createTemplateLinesRpcPayloadSchema.parse(payloads);
+  it('keeps the tags of a line, in a list of lines', () => {
+    const payload = [{ ...created, tag_ids: [ID] }];
 
-    expect(result).toHaveLength(1);
+    expect(
+      createTemplateLinesRpcPayloadSchema.parse(payload) as object,
+    ).toEqual(payload);
   });
 });
 
 describe('applyTemplateLineOperationsItemSchema', () => {
-  const base = {
-    id: '8a0f6c80-1234-4e5f-89ab-111111111111',
-    name: 'Rent',
-    amount: VALID_CIPHERTEXT,
-    kind: 'expense' as const,
-    recurrence: 'fixed' as const,
-    original_amount: null,
-    original_currency: null,
-    target_currency: null,
-    exchange_rate: null,
-  };
-
-  it('should accept a valid mono-currency payload', () => {
-    const result = applyTemplateLineOperationsItemSchema.parse(base);
-    expect(result).toEqual(base);
-  });
-
-  it('should accept a valid multi-currency payload', () => {
-    const payload = {
-      ...base,
-      original_amount: VALID_CIPHERTEXT,
-      original_currency: 'EUR' as const,
-      target_currency: 'CHF' as const,
-      exchange_rate: 0.94,
-    };
-
-    const result = applyTemplateLineOperationsItemSchema.parse(payload);
-
-    expect(result.exchange_rate).toBe(0.94);
-    expect(result.original_currency).toBe('EUR');
-  });
-
-  it('should reject extra keys (forged bypass attempt)', () => {
-    const forged = { ...base, template_id: 'attacker' };
-
-    expect(() => applyTemplateLineOperationsItemSchema.parse(forged)).toThrow();
-  });
-
-  it('should accept a uuid savings_goal_id (tag) and null (untag) — PUL-12', () => {
-    const tag = {
-      ...base,
-      savings_goal_id: '8a0f6c80-1234-4e5f-89ab-222222222222',
-    };
-    expect(
-      applyTemplateLineOperationsItemSchema.parse(tag).savings_goal_id,
-    ).toBe('8a0f6c80-1234-4e5f-89ab-222222222222');
-
-    const untag = { ...base, savings_goal_id: null };
-    expect(
-      applyTemplateLineOperationsItemSchema.parse(untag).savings_goal_id,
-    ).toBeNull();
-  });
-
-  it('should reject a non-uuid savings_goal_id — PUL-12', () => {
-    const bad = { ...base, savings_goal_id: 'not-a-uuid' };
-    expect(() => applyTemplateLineOperationsItemSchema.parse(bad)).toThrow();
-  });
-
-  it('accepts only UUID arrays for per-line propagation exclusions', () => {
-    const budgetId = '8a0f6c80-1234-4e5f-89ab-333333333333';
+  it.each([
+    ['an amount cleared by an update', { amount: null }],
+    ['the budgets left out of the update', { excluded_budget_ids: [OTHER_ID] }],
+  ])('passes %s', (_case, change) => {
+    const payload = { ...updated, ...change };
 
     expect(
-      applyTemplateLineOperationsItemSchema.parse({
-        ...base,
-        excluded_budget_ids: [budgetId],
-      }).excluded_budget_ids,
-    ).toEqual([budgetId]);
-    expect(() =>
-      applyTemplateLineOperationsItemSchema.parse({
-        ...base,
-        excluded_budget_ids: ['not-a-uuid'],
-      }),
-    ).toThrow();
-    expect(() =>
-      applyTemplateLineOperationsItemSchema.parse({
-        ...base,
-        excludedBudgetIds: [budgetId],
-      }),
-    ).toThrow();
+      applyTemplateLineOperationsItemSchema.parse(payload) as object,
+    ).toEqual(payload);
   });
 
-  it('should reject unsupported currency', () => {
-    const bad = { ...base, original_currency: 'USD', target_currency: 'CHF' };
-
-    expect(() => applyTemplateLineOperationsItemSchema.parse(bad)).toThrow();
+  it.each([
+    ['an id that is no uuid', { id: 'not-a-uuid' }, ['id'], 'invalid_format'],
+    [
+      'an excluded budget that is no uuid',
+      { excluded_budget_ids: ['not-a-uuid'] },
+      ['excluded_budget_ids', 0],
+      'invalid_format',
+    ],
+    [
+      'the excluded budgets under their API name',
+      { excludedBudgetIds: [OTHER_ID] },
+      [],
+      'unrecognized_keys',
+    ],
+  ])('refuses %s', (_case, change, path, code) => {
+    expect(
+      applyTemplateLineOperationsItemSchema.safeParse({ ...updated, ...change })
+        .error?.issues,
+    ).toMatchObject([{ path, code }]);
   });
 
-  it('should reject non-uuid id', () => {
-    const bad = { ...base, id: 'not-a-uuid' };
-
-    expect(() => applyTemplateLineOperationsItemSchema.parse(bad)).toThrow();
-  });
-
-  it('should reject negative exchange rate', () => {
-    const bad = {
-      ...base,
-      original_currency: 'CHF' as const,
-      target_currency: 'EUR' as const,
-      exchange_rate: -1,
-    };
-
-    expect(() => applyTemplateLineOperationsItemSchema.parse(bad)).toThrow();
-  });
-
-  it('should reject non-finite exchange rate', () => {
-    const bad = {
-      ...base,
-      original_currency: 'CHF' as const,
-      target_currency: 'EUR' as const,
-      exchange_rate: Number.POSITIVE_INFINITY,
-    };
-
-    expect(() => applyTemplateLineOperationsItemSchema.parse(bad)).toThrow();
-  });
-
-  it('should accept null amount (DB allows null)', () => {
-    const payload = { ...base, amount: null };
-
-    const result = applyTemplateLineOperationsItemSchema.parse(payload);
-
-    expect(result.amount).toBeNull();
-  });
-
-  describe('non-numeric exchange_rate (PUL-114 hardening)', () => {
-    const cases: ReadonlyArray<{ label: string; value: unknown }> = [
-      { label: 'boolean true', value: true },
-      { label: 'array ["1.2"]', value: ['1.2'] },
-      { label: 'unparseable string', value: 'not-a-number' },
-      { label: 'empty string', value: '' },
-    ];
-
-    for (const { label, value } of cases) {
-      it(`should reject ${label}`, () => {
-        const bad = {
-          ...base,
-          original_currency: 'EUR' as const,
-          target_currency: 'CHF' as const,
-          exchange_rate: value,
-        };
-
-        expect(() =>
-          applyTemplateLineOperationsItemSchema.parse(bad),
-        ).toThrow();
-      });
-    }
-  });
-});
-
-describe('applyTemplateLineOperationsListSchema', () => {
-  it('should accept an empty list', () => {
-    const result = applyTemplateLineOperationsListSchema.parse([]);
-    expect(result).toEqual([]);
-  });
-
-  it('should reject when any item has extras', () => {
-    const list = [
-      {
-        id: '8a0f6c80-1234-4e5f-89ab-111111111111',
-        name: 'Rent',
-        amount: VALID_CIPHERTEXT,
-        kind: 'expense',
-        recurrence: 'fixed',
-        original_amount: null,
-        original_currency: null,
-        target_currency: null,
-        exchange_rate: null,
-        attacker: true,
-      },
-    ];
-
-    expect(() => applyTemplateLineOperationsListSchema.parse(list)).toThrow();
+  it('checks every line of a list, which may be empty', () => {
+    expect(applyTemplateLineOperationsListSchema.parse([])).toEqual([]);
+    expect(
+      applyTemplateLineOperationsListSchema.safeParse([
+        updated,
+        { ...updated, template_id: ID },
+      ]).error?.issues,
+    ).toMatchObject([{ path: [1], code: 'unrecognized_keys' }]);
   });
 });
 
 describe('bulkReplaceTemplateLineTagsListSchema', () => {
-  const validPair = {
-    template_line_id: '8a0f6c80-1234-4e5f-89ab-111111111111',
-    tag_ids: ['8a0f6c80-1234-4e5f-89ab-222222222222'],
-  };
+  const pair = { template_line_id: ID, tag_ids: [OTHER_ID] };
 
-  it('should accept strict UUID tag pairs', () => {
-    expect(bulkReplaceTemplateLineTagsListSchema.parse([validPair])).toEqual([
-      validPair,
-    ]);
+  it('passes the tags of each line', () => {
+    expect(bulkReplaceTemplateLineTagsListSchema.parse([pair])).toEqual([pair]);
   });
 
-  it('should reject extra keys', () => {
-    expect(() =>
-      bulkReplaceTemplateLineTagsListSchema.parse([
-        { ...validPair, templateLineId: validPair.template_line_id },
-      ]),
-    ).toThrow();
-  });
-
-  it('should reject invalid UUIDs', () => {
-    expect(() =>
-      bulkReplaceTemplateLineTagsListSchema.parse([
-        { ...validPair, tag_ids: ['not-a-uuid'] },
-      ]),
-    ).toThrow();
+  it.each([
+    ['an extra key', { templateLineId: ID }, [0], 'unrecognized_keys'],
+    [
+      'a tag that is no uuid',
+      { tag_ids: ['not-a-uuid'] },
+      [0, 'tag_ids', 0],
+      'invalid_format',
+    ],
+  ])('refuses %s', (_case, change, path, code) => {
+    expect(
+      bulkReplaceTemplateLineTagsListSchema.safeParse([{ ...pair, ...change }])
+        .error?.issues,
+    ).toMatchObject([{ path, code }]);
   });
 });

@@ -1,11 +1,9 @@
-import { describe, it, expect } from 'bun:test';
-import {
-  createBudgetLineSpreadItemSchema,
-  createBudgetLineSpreadListSchema,
-} from './rpc-payload.schemas';
+import { describe, expect, it } from 'bun:test';
+import { createBudgetLineSpreadListSchema } from './rpc-payload.schemas';
 
-const validItem = {
-  budget_id: '123e4567-e89b-12d3-a456-426614174000',
+const ID = '123e4567-e89b-12d3-a456-426614174000';
+const line = {
+  budget_id: ID,
   name: 'Prime assurance',
   amount: 'AES-cipher-amount',
   kind: 'expense',
@@ -19,71 +17,48 @@ const validItem = {
   exchange_rate: null,
 };
 
-describe('createBudgetLineSpreadItemSchema', () => {
-  it('accepts a valid ciphertext tranche', () => {
-    expect(() =>
-      createBudgetLineSpreadItemSchema.parse(validItem),
-    ).not.toThrow();
-  });
-
-  it('rejects an unknown key (strict — a typo must not silently NULL a column)', () => {
-    expect(() =>
-      createBudgetLineSpreadItemSchema.parse({
-        ...validItem,
-        spread_group_id: '123e4567-e89b-12d3-a456-426614174000',
-      }),
-    ).toThrow();
-  });
-
-  it('accepts an asset id and rejects one that is not a uuid', () => {
-    const assetId = '123e4567-e89b-12d3-a456-426614174001';
-    expect(
-      createBudgetLineSpreadItemSchema.parse({
-        ...validItem,
-        asset_id: assetId,
-      }).asset_id,
-    ).toBe(assetId);
-    expect(() =>
-      createBudgetLineSpreadItemSchema.parse({
-        ...validItem,
-        asset_id: 'nope',
-      }),
-    ).toThrow();
-  });
-
-  it('requires the account key and accepts an account uuid (PUL-378)', () => {
-    const accountId = '123e4567-e89b-12d3-a456-426614174002';
-    expect(
-      createBudgetLineSpreadItemSchema.parse({
-        ...validItem,
-        account_id: accountId,
-      }).account_id,
-    ).toBe(accountId);
-    const { account_id: _omitted, ...withoutAccount } = validItem;
-    expect(() =>
-      createBudgetLineSpreadItemSchema.parse(withoutAccount),
-    ).toThrow();
-  });
-
-  it('rejects an empty amount ciphertext', () => {
-    expect(() =>
-      createBudgetLineSpreadItemSchema.parse({ ...validItem, amount: '' }),
-    ).toThrow();
-  });
-
-  it('accepts frozen FX metadata', () => {
-    expect(() =>
-      createBudgetLineSpreadItemSchema.parse({
-        ...validItem,
+describe('createBudgetLineSpreadListSchema', () => {
+  it.each([
+    ['encrypted', {}],
+    ['on an asset', { asset_id: ID }],
+    ['on an account', { account_id: ID }],
+    [
+      'with its conversion',
+      {
         original_amount: 'AES-cipher-original',
         original_currency: 'EUR',
         target_currency: 'CHF',
         exchange_rate: 0.96,
-      }),
-    ).not.toThrow();
+      },
+    ],
+  ])('passes a line %s', (_case, change) => {
+    const payload = [{ ...line, ...change }];
+
+    expect(createBudgetLineSpreadListSchema.parse(payload) as object).toEqual(
+      payload,
+    );
   });
 
-  it('validates a list of tranches', () => {
-    expect(createBudgetLineSpreadListSchema.parse([validItem])).toHaveLength(1);
+  // SQL reads a missing key as NULL and ignores an unknown one.
+  it.each([
+    ['an unknown key', { spread_group_id: ID }, [0], 'unrecognized_keys'],
+    [
+      'a missing account key',
+      { account_id: undefined },
+      [0, 'account_id'],
+      'invalid_type',
+    ],
+    ['an empty amount', { amount: '' }, [0, 'amount'], 'too_small'],
+    [
+      'an asset id that is no uuid',
+      { asset_id: 'nope' },
+      [0, 'asset_id'],
+      'invalid_format',
+    ],
+  ])('refuses %s', (_case, change, path, code) => {
+    expect(
+      createBudgetLineSpreadListSchema.safeParse([{ ...line, ...change }]).error
+        ?.issues,
+    ).toMatchObject([{ path, code }]);
   });
 });

@@ -1,54 +1,45 @@
-import { describe, expect, it, jest } from 'bun:test';
+import { describe, expect, it } from 'bun:test';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
+import { fakeSupabase, pgError, query, row } from '@/test/fake-postgrest';
 import {
   fetchTagIds,
   replaceTagLinks,
   updateTaggedEntity,
 } from './tag-links.util';
 
-const replaceParams = {
-  entityId: 'transaction-1',
-  operation: 'updateTransaction',
-  fallbackErrorDef: ERROR_DEFINITIONS.TRANSACTION_UPDATE_FAILED,
-};
-
 describe('replaceTagLinks', () => {
-  it('should resolve when the RPC succeeds', async () => {
-    await expect(
-      replaceTagLinks(Promise.resolve({ error: null }), replaceParams),
-    ).resolves.toBeUndefined();
+  const PARAMS = {
+    entityId: 'transaction-1',
+    operation: 'updateTransaction',
+    fallbackErrorDef: ERROR_DEFINITIONS.TRANSACTION_UPDATE_FAILED,
+  };
+
+  it('resolves when the RPC succeeds', async () => {
+    await replaceTagLinks(Promise.resolve({ error: null }), PARAMS);
   });
 
-  for (const code of ['23503', '42501']) {
-    it(`should map ${code} to TAG_NOT_FOUND`, async () => {
-      const error = { code, message: 'tag rejected' };
-      await expect(
-        replaceTagLinks(Promise.resolve({ error }), replaceParams),
-      ).rejects.toMatchObject({
-        code: 'ERR_TAG_NOT_FOUND',
-        cause: error,
-        loggingContext: {
-          operation: 'updateTransaction',
-          entityId: 'transaction-1',
-        },
-      });
-    });
-  }
+  it.each([
+    ['23503', 'ERR_TAG_NOT_FOUND'],
+    ['42501', 'ERR_TAG_NOT_FOUND'],
+    ['08006', 'ERR_TRANSACTION_UPDATE_FAILED'],
+  ])('answers %s with %s', async (sqlState, code) => {
+    const { error } = pgError(sqlState)();
 
-  it('should map other errors to the caller fallback definition', async () => {
-    const error = { code: '08006', message: 'connection lost' };
     await expect(
-      replaceTagLinks(Promise.resolve({ error }), replaceParams),
+      replaceTagLinks(Promise.resolve({ error: error as never }), PARAMS),
     ).rejects.toMatchObject({
-      code: 'ERR_TRANSACTION_UPDATE_FAILED',
+      code,
       cause: error,
+      loggingContext: {
+        operation: 'updateTransaction',
+        entityId: 'transaction-1',
+      },
     });
   });
 });
 
 describe('updateTaggedEntity', () => {
-  const params = {
+  const PARAMS = {
     entityId: 'line-1',
     operation: 'updateBudgetLine',
     resource: 'budget_line',
@@ -57,129 +48,61 @@ describe('updateTaggedEntity', () => {
     fallbackErrorDef: ERROR_DEFINITIONS.BUDGET_LINE_UPDATE_FAILED,
     duplicateErrorDef: ERROR_DEFINITIONS.BUDGET_LINE_ALREADY_EXISTS,
   };
+  const answering = (answer: ReturnType<ReturnType<typeof row>>) =>
+    updateTaggedEntity(Promise.resolve(answer as never), PARAMS);
 
-  it('should return the row from the atomic RPC', async () => {
-    const row = { id: 'line-1', name: 'Updated' };
-    await expect(
-      updateTaggedEntity(Promise.resolve({ data: row, error: null }), params),
-    ).resolves.toEqual(row);
+  it('returns the row of the RPC', async () => {
+    const updated = { id: 'line-1', name: 'Updated' };
+
+    expect(await answering(row(updated)())).toEqual(updated);
   });
 
-  it('should map the stable parent error to the entity 404', async () => {
-    const error = { code: 'P0001', message: 'Budget line not found' };
-    await expect(
-      updateTaggedEntity(Promise.resolve({ data: null, error }), params),
-    ).rejects.toMatchObject({
-      code: 'ERR_BUDGET_LINE_NOT_FOUND',
-      cause: error,
+  it.each([
+    ['P0001', 'Budget line not found', 'ERR_BUDGET_LINE_NOT_FOUND'],
+    ['P0001', 'Savings goal access denied', 'ERR_SAVINGS_GOAL_NOT_FOUND'],
+    ['23503', '', 'ERR_TAG_NOT_FOUND'],
+    ['42501', '', 'ERR_TAG_NOT_FOUND'],
+    ['23505', '', 'ERR_BUDGET_LINE_ALREADY_EXISTS'],
+    ['08006', '', 'ERR_BUDGET_LINE_UPDATE_FAILED'],
+  ])('answers %s %s with %s', async (sqlState, message, code) => {
+    const answer = pgError(sqlState, message)();
+
+    await expect(answering(answer)).rejects.toMatchObject({
+      code,
+      cause: answer.error,
     });
   });
 
-  for (const code of ['23503', '42501']) {
-    it(`should map ${code} to TAG_NOT_FOUND`, async () => {
-      const error = { code, message: 'tag rejected' };
-      await expect(
-        updateTaggedEntity(Promise.resolve({ data: null, error }), params),
-      ).rejects.toMatchObject({
-        code: 'ERR_TAG_NOT_FOUND',
-        cause: error,
-      });
-    });
-  }
-
-  it('should preserve duplicate conflicts', async () => {
-    const error = { code: '23505', message: 'duplicate' };
-    await expect(
-      updateTaggedEntity(Promise.resolve({ data: null, error }), params),
-    ).rejects.toMatchObject({
-      code: 'ERR_BUDGET_LINE_ALREADY_EXISTS',
-      cause: error,
-    });
-  });
-
-  it('should preserve savings-goal access errors', async () => {
-    const error = { code: 'P0001', message: 'Savings goal access denied' };
-    await expect(
-      updateTaggedEntity(Promise.resolve({ data: null, error }), params),
-    ).rejects.toMatchObject({
-      code: 'ERR_SAVINGS_GOAL_NOT_FOUND',
-      cause: error,
-    });
-  });
-
-  it('should map an arbitrated deadlock to a conflict the client replays', async () => {
-    const error = { code: '40P01', message: 'deadlock detected' };
-    await expect(
-      updateTaggedEntity(Promise.resolve({ data: null, error }), params),
-    ).rejects.toMatchObject({
+  it('answers a deadlock with a conflict the client replays', async () => {
+    await expect(answering(pgError('40P01')())).rejects.toMatchObject({
       code: 'ERR_CONCURRENT_MODIFICATION',
       details: { resource: 'budget_line' },
-      cause: error,
-    });
-  });
-
-  it('should map unexpected errors to the repository fallback', async () => {
-    const error = { code: '08006', message: 'connection lost' };
-    await expect(
-      updateTaggedEntity(Promise.resolve({ data: null, error }), params),
-    ).rejects.toMatchObject({
-      code: 'ERR_BUDGET_LINE_UPDATE_FAILED',
-      cause: error,
+      cause: { code: '40P01' },
     });
   });
 });
 
 describe('fetchTagIds', () => {
-  it('should return tag ids from the junction rows', async () => {
-    const supabase = {
-      from: jest.fn().mockReturnValue({
-        select: () => ({
-          eq: jest.fn().mockResolvedValue({
-            data: [{ tag_id: 'tag-1' }, { tag_id: 'tag-2' }],
-            error: null,
-          }),
-        }),
-      }),
-    } as unknown as AuthenticatedSupabaseClient;
-
-    const result = await fetchTagIds(
-      supabase,
-      {
-        junctionTable: 'transaction_tag',
-        fkColumn: 'transaction_id',
-      },
+  const tagIdsOf = (read: ReturnType<typeof query>) =>
+    fetchTagIds(
+      fakeSupabase({ transaction_tag: [read] }).client,
+      { junctionTable: 'transaction_tag', fkColumn: 'transaction_id' },
       'transaction-1',
       'toggleCheck',
       ERROR_DEFINITIONS.TRANSACTION_UPDATE_FAILED,
     );
 
-    expect(result).toEqual(['tag-1', 'tag-2']);
+  it('returns the tags linked to the entity', async () => {
+    const read = query(row([{ tag_id: 'tag-1' }, { tag_id: 'tag-2' }]));
+
+    expect(await tagIdsOf(read)).toEqual(['tag-1', 'tag-2']);
+    expect(read.argsOf('eq')).toEqual([['transaction_id', 'transaction-1']]);
   });
 
-  it('should wrap a refetch error with the caller fallback definition', async () => {
-    const error = { code: '08006', message: 'connection lost' };
-    const supabase = {
-      from: jest.fn().mockReturnValue({
-        select: () => ({
-          eq: jest.fn().mockResolvedValue({ data: null, error }),
-        }),
-      }),
-    } as unknown as AuthenticatedSupabaseClient;
-
-    await expect(
-      fetchTagIds(
-        supabase,
-        {
-          junctionTable: 'budget_line_tag',
-          fkColumn: 'budget_line_id',
-        },
-        'line-1',
-        'toggleCheck',
-        ERROR_DEFINITIONS.BUDGET_LINE_UPDATE_FAILED,
-      ),
-    ).rejects.toMatchObject({
-      code: 'ERR_BUDGET_LINE_UPDATE_FAILED',
-      cause: error,
+  it('answers a failed read with the error of the caller', async () => {
+    await expect(tagIdsOf(query(pgError('08006')))).rejects.toMatchObject({
+      code: 'ERR_TRANSACTION_UPDATE_FAILED',
+      cause: { code: '08006' },
       loggingContext: { operation: 'toggleCheck' },
     });
   });

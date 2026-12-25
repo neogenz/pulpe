@@ -1,50 +1,32 @@
-import { describe, it, expect } from 'bun:test';
+import { describe, expect, it } from 'bun:test';
 import {
-  applySavingsGoalPlanLineSchema,
   applySavingsGoalPlanLineListSchema,
   reconcileSavingsGoalTargetDatePatchSchema,
 } from './rpc-payload.schemas';
 
-const UUID = '123e4567-e89b-12d3-a456-426614174000';
+const ID = '123e4567-e89b-12d3-a456-426614174000';
 
-const validLine = {
-  budget_line_id: UUID,
-  amount: 'AES-cipher-amount',
-};
+describe('applySavingsGoalPlanLineListSchema', () => {
+  const line = { budget_line_id: ID, amount: 'AES-cipher-amount' };
 
-describe('applySavingsGoalPlanLineSchema', () => {
-  it('accepts a valid ciphertext line update', () => {
-    expect(() => applySavingsGoalPlanLineSchema.parse(validLine)).not.toThrow();
+  it('passes the encrypted amount of each line', () => {
+    expect(applySavingsGoalPlanLineListSchema.parse([line])).toEqual([line]);
   });
 
-  it('rejects an unknown key (strict — a typo must not silently NULL a column)', () => {
-    expect(() =>
-      applySavingsGoalPlanLineSchema.parse({
-        ...validLine,
-        savings_goal_id: UUID,
-      }),
-    ).toThrow();
-  });
-
-  it('rejects a non-uuid budget_line_id', () => {
-    expect(() =>
-      applySavingsGoalPlanLineSchema.parse({
-        ...validLine,
-        budget_line_id: 'not-a-uuid',
-      }),
-    ).toThrow();
-  });
-
-  it('rejects an empty amount ciphertext', () => {
-    expect(() =>
-      applySavingsGoalPlanLineSchema.parse({ ...validLine, amount: '' }),
-    ).toThrow();
-  });
-
-  it('validates a list of line updates', () => {
-    expect(applySavingsGoalPlanLineListSchema.parse([validLine])).toHaveLength(
-      1,
-    );
+  it.each([
+    ['an unknown key', { savings_goal_id: ID }, [0], 'unrecognized_keys'],
+    [
+      'a line id that is no uuid',
+      { budget_line_id: 'not-a-uuid' },
+      [0, 'budget_line_id'],
+      'invalid_format',
+    ],
+    ['an empty amount', { amount: '' }, [0, 'amount'], 'too_small'],
+  ])('refuses %s', (_case, change, path, code) => {
+    expect(
+      applySavingsGoalPlanLineListSchema.safeParse([{ ...line, ...change }])
+        .error?.issues,
+    ).toMatchObject([{ path, code }]);
   });
 });
 
@@ -57,27 +39,26 @@ describe('reconcileSavingsGoalTargetDatePatchSchema', () => {
     status: 'ACTIVE' as const,
   };
 
-  it('accepts an encrypted strict patch carrying the new target date', () => {
+  it('passes an encrypted patch with the new date', () => {
     expect(reconcileSavingsGoalTargetDatePatchSchema.parse(patch)).toEqual(
       patch,
     );
   });
 
-  it('rejects plaintext financial amounts', () => {
-    expect(() =>
-      reconcileSavingsGoalTargetDatePatchSchema.parse({
+  it.each([
+    [
+      'an amount in plain text',
+      { target_amount: 5000 },
+      ['target_amount'],
+      'invalid_type',
+    ],
+    ['an unknown key', { reconciliation: {} }, [], 'unrecognized_keys'],
+  ])('refuses %s', (_case, change, path, code) => {
+    expect(
+      reconcileSavingsGoalTargetDatePatchSchema.safeParse({
         ...patch,
-        target_amount: 5000,
-      }),
-    ).toThrow();
-  });
-
-  it('rejects unknown keys', () => {
-    expect(() =>
-      reconcileSavingsGoalTargetDatePatchSchema.parse({
-        ...patch,
-        reconciliation: {},
-      }),
-    ).toThrow();
+        ...change,
+      }).error?.issues,
+    ).toMatchObject([{ path, code }]);
   });
 });

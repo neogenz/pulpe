@@ -1,41 +1,27 @@
-import { describe, it, expect, mock } from 'bun:test';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
+import { describe, expect, it } from 'bun:test';
 import type { BusinessException } from '@common/exceptions/business.exception';
 import type { SupabaseService } from '@modules/supabase/supabase.service';
+import { fakeSupabase, pgError, query, row } from '@/test/fake-postgrest';
+import { doubleOf } from '@/test/test-mocks';
 import { SupabaseEncryptionKeyRepository } from './supabase-encryption-key.repository';
 
 const USER_ID = 'user-1';
 
-/** Each step of the query is its own spy: a dropped user filter would reach every account. */
-function setup(result: { data: unknown; error: object | null }) {
-  const query: Record<string, unknown> = {
-    then: (...handlers: Parameters<Promise<unknown>['then']>) =>
-      Promise.resolve(result).then(...handlers),
-  };
-  const step = () => mock((..._args: unknown[]) => query);
-  const steps = {
-    select: step(),
-    eq: step(),
-    is: step(),
-    update: step(),
-    upsert: step(),
-    single: step(),
-    maybeSingle: step(),
-  };
-  Object.assign(query, steps);
-  const from = mock((_table: string) => query);
-  const rpc = mock(async (..._args: unknown[]) => result);
-  const repo = new SupabaseEncryptionKeyRepository({
-    getServiceRoleClient: () => ({ from, rpc }),
-  } as unknown as SupabaseService);
-  return { repo, from, rpc, ...steps };
+/** The calls of each query are checked whole: a dropped user filter would reach every account. */
+function setup(respond: Parameters<typeof query>[0]) {
+  const { builder, calls, argsOf } = query(respond);
+  const key = { builder, calls, argsOf };
+  const { client } = fakeSupabase({
+    user_encryption_key: [key, key],
+    'rpc:rekey_user_encrypted_data_with_asset_transfers': [key],
+  });
+  const repo = new SupabaseEncryptionKeyRepository(
+    doubleOf<SupabaseService>({ getServiceRoleClient: () => client }),
+  );
+  return { repo, argsOf };
 }
 
-const found = (data: unknown) => setup({ data, error: null });
-const NO_ROW = {
-  data: null,
-  error: { code: 'PGRST116', message: 'not found' },
-};
+const NO_ROW = pgError('PGRST116');
 
 describe('SupabaseEncryptionKeyRepository', () => {
   it.each([
@@ -79,7 +65,7 @@ describe('SupabaseEncryptionKeyRepository', () => {
         { code: '40001', message: 'serialization failure' },
         {},
       ]) {
-        const { repo } = setup({ data: null, error: dbError });
+        const { repo } = setup(() => ({ data: null, error: dbError }));
 
         const failure = (await call(repo).then(
           () => null,
@@ -98,18 +84,17 @@ describe('SupabaseEncryptionKeyRepository', () => {
 
   describe('reads', () => {
     it('reads the row of the user, the wrapped key only when it is needed', async () => {
-      const row = { salt: 'abc', kdf_iterations: 600_000, key_check: null };
-      const { repo, from, select, eq } = found(row);
+      const key = { salt: 'abc', kdf_iterations: 600_000, key_check: null };
+      const { repo, argsOf } = setup(row(key));
 
-      expect(await repo.findSaltByUserId(USER_ID)).toEqual(row);
-      expect(await repo.findByUserId(USER_ID)).toEqual(row as never);
+      expect(await repo.findSaltByUserId(USER_ID)).toEqual(key);
+      expect(await repo.findByUserId(USER_ID)).toEqual(key as never);
 
-      expect(from).toHaveBeenCalledWith('user_encryption_key');
-      expect(select.mock.calls).toEqual([
+      expect(argsOf('select')).toEqual([
         ['salt, kdf_iterations, key_check'],
         ['salt, kdf_iterations, wrapped_dek, key_check'],
       ]);
-      expect(eq.mock.calls).toEqual([
+      expect(argsOf('eq')).toEqual([
         ['user_id', USER_ID],
         ['user_id', USER_ID],
       ]);
@@ -132,10 +117,9 @@ describe('SupabaseEncryptionKeyRepository', () => {
     ])(
       'reads key_check %p and wrapped_dek %p as %p',
       async (keyCheck, wrappedDek, flags) => {
-        const { repo } = found({
-          key_check: keyCheck,
-          wrapped_dek: wrappedDek,
-        });
+        const { repo } = setup(
+          row({ key_check: keyCheck, wrapped_dek: wrappedDek }),
+        );
 
         expect(Object.values(await repo.getVaultStatus(USER_ID))).toEqual(
           flags,
@@ -154,11 +138,11 @@ describe('SupabaseEncryptionKeyRepository', () => {
 
   describe('writes', () => {
     it('upserts the salt without replacing one already stored', async () => {
-      const { repo, upsert } = found(null);
+      const { repo, argsOf } = setup(row(null));
 
       await repo.upsertSalt(USER_ID, 'deadbeef', 600_000);
 
-      expect(upsert.mock.calls).toEqual([
+      expect(argsOf('upsert')).toEqual([
         [
           { user_id: USER_ID, salt: 'deadbeef', kdf_iterations: 600_000 },
           { onConflict: 'user_id', ignoreDuplicates: true },
@@ -167,51 +151,51 @@ describe('SupabaseEncryptionKeyRepository', () => {
     });
 
     it('updates the wrapped key of the user only', async () => {
-      const { repo, update, eq, is } = found(null);
+      const { repo, argsOf } = setup(row(null));
 
       await repo.updateWrappedDEK(USER_ID, 'wrapped');
 
-      expect(update.mock.calls).toEqual([[{ wrapped_dek: 'wrapped' }]]);
-      expect(eq.mock.calls).toEqual([['user_id', USER_ID]]);
-      expect(is).not.toHaveBeenCalled();
+      expect(argsOf('update')).toEqual([[{ wrapped_dek: 'wrapped' }]]);
+      expect(argsOf('eq')).toEqual([['user_id', USER_ID]]);
+      expect(argsOf('is')).toEqual([]);
     });
 
     it('writes the key check only over an empty one', async () => {
-      const { repo, update, eq, is } = found(null);
+      const { repo, argsOf } = setup(row(null));
 
       await repo.updateKeyCheckIfNull(USER_ID, 'check');
 
-      expect(update.mock.calls).toEqual([
+      expect(argsOf('update')).toEqual([
         [{ key_check: 'check', updated_at: expect.any(String) }],
       ]);
-      expect(eq.mock.calls).toEqual([['user_id', USER_ID]]);
-      expect(is.mock.calls).toEqual([['key_check', null]]);
+      expect(argsOf('eq')).toEqual([['user_id', USER_ID]]);
+      expect(argsOf('is')).toEqual([['key_check', null]]);
     });
 
     it('writes the wrapped key only over an empty one, and says whether it did', async () => {
-      const { repo, update, eq, is, select } = found({ user_id: USER_ID });
+      const { repo, argsOf } = setup(row({ user_id: USER_ID }));
 
       expect(await repo.updateWrappedDEKIfNull(USER_ID, 'wrapped')).toBe(true);
 
-      expect(update.mock.calls).toEqual([
+      expect(argsOf('update')).toEqual([
         [{ wrapped_dek: 'wrapped', updated_at: expect.any(String) }],
       ]);
-      expect(eq.mock.calls).toEqual([['user_id', USER_ID]]);
-      expect(is.mock.calls).toEqual([['wrapped_dek', null]]);
-      expect(select.mock.calls).toEqual([['user_id']]);
+      expect(argsOf('eq')).toEqual([['user_id', USER_ID]]);
+      expect(argsOf('is')).toEqual([['wrapped_dek', null]]);
+      expect(argsOf('select')).toEqual([['user_id']]);
       expect(
-        await found(null).repo.updateWrappedDEKIfNull(USER_ID, 'wrapped'),
+        await setup(row(null)).repo.updateWrappedDEKIfNull(USER_ID, 'wrapped'),
       ).toBe(false);
     });
 
     it('initializes a vault only when both columns are empty, and says whether it did', async () => {
-      const { repo, update, eq, is, select } = found({ user_id: USER_ID });
+      const { repo, argsOf } = setup(row({ user_id: USER_ID }));
 
       expect(
         await repo.initializeVaultIfEmpty(USER_ID, 'check', 'wrapped'),
       ).toBe(true);
 
-      expect(update.mock.calls).toEqual([
+      expect(argsOf('update')).toEqual([
         [
           {
             key_check: 'check',
@@ -220,14 +204,14 @@ describe('SupabaseEncryptionKeyRepository', () => {
           },
         ],
       ]);
-      expect(eq.mock.calls).toEqual([['user_id', USER_ID]]);
-      expect(is.mock.calls).toEqual([
+      expect(argsOf('eq')).toEqual([['user_id', USER_ID]]);
+      expect(argsOf('is')).toEqual([
         ['key_check', null],
         ['wrapped_dek', null],
       ]);
-      expect(select.mock.calls).toEqual([['user_id']]);
+      expect(argsOf('select')).toEqual([['user_id']]);
       expect(
-        await found(null).repo.initializeVaultIfEmpty(USER_ID, 'c', 'w'),
+        await setup(row(null)).repo.initializeVaultIfEmpty(USER_ID, 'c', 'w'),
       ).toBe(false);
     });
   });
@@ -246,13 +230,12 @@ describe('SupabaseEncryptionKeyRepository', () => {
     };
 
     it('sends every table, the starting amount and the new key check in one call', async () => {
-      const { repo, rpc } = found(null);
+      const { repo, argsOf } = setup(row(null));
 
       await repo.rekeyUserData(USER_ID, payloads, 'starting', 'check-new');
 
-      expect(rpc.mock.calls).toEqual([
+      expect(argsOf('rpc')).toEqual([
         [
-          'rekey_user_encrypted_data_with_asset_transfers',
           {
             ...payloads,
             p_user_id: USER_ID,
@@ -264,18 +247,15 @@ describe('SupabaseEncryptionKeyRepository', () => {
     });
 
     it('throws ENCRYPTION_REKEY_FAILED with the RPC error as cause', async () => {
-      const dbError = {
-        code: 'P0001',
-        message: 'rekey: asset_snapshot holds 1 rows, payload carries 0',
-      };
-      const { repo } = setup({ data: null, error: dbError });
+      const message = 'rekey: asset_snapshot holds 1 rows, payload carries 0';
+      const { repo } = setup(pgError('P0001', message));
 
       await expect(
         repo.rekeyUserData(USER_ID, payloads, null, 'check-new'),
       ).rejects.toMatchObject({
-        code: ERROR_DEFINITIONS.ENCRYPTION_REKEY_FAILED.code,
+        code: 'ERR_ENCRYPTION_REKEY_FAILED',
         loggingContext: { userId: USER_ID, operation: 'rekey.rpc_failure' },
-        cause: dbError,
+        cause: { code: 'P0001', message },
       });
     });
   });

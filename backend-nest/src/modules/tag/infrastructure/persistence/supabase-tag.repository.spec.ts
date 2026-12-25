@@ -1,438 +1,218 @@
-import { describe, it, expect, jest } from 'bun:test';
-import { Buffer } from 'node:buffer';
+import { describe, expect, it } from 'bun:test';
+import { fakeEncryption } from '@/test/fake-encryption';
+import { fakeSupabase, pgError, query, row } from '@/test/fake-postgrest';
+import { createMockAuthenticatedUser } from '@/test/test-mocks';
 import { SupabaseTagRepository } from './supabase-tag.repository';
-import { BusinessException } from '@common/exceptions/business.exception';
-import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type { TagRow } from '../../domain/tag.entity';
-import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
-import type { AuthenticatedSupabaseProvider } from '@modules/supabase/authenticated-supabase.provider';
-import type { AuthenticatedUser } from '@common/decorators/user.decorator';
-import type { EncryptionPort } from '@modules/encryption/domain/ports/encryption.port';
 
-const mockUser: AuthenticatedUser = {
-  id: 'user-1',
-  email: 'test@example.com',
-  accessToken: 'token',
-  clientKey: Buffer.from('client-key'),
-};
+function setup(tables: Parameters<typeof fakeSupabase>[0]) {
+  const encryption = fakeEncryption();
+  const user = createMockAuthenticatedUser({ id: 'user-1' });
+  const repo = new SupabaseTagRepository(
+    fakeSupabase(tables, user).provider,
+    encryption,
+  );
+  return { repo, encryption };
+}
 
-const mockRow: TagRow = {
+const AT = '2024-01-01T00:00:00Z';
+const TAG_ROW = {
   id: 'tag-1',
   user_id: 'user-1',
   name: 'Voyage',
-  created_at: '2024-01-01T00:00:00Z',
-  updated_at: '2024-01-01T00:00:00Z',
+  created_at: AT,
+  updated_at: AT,
 };
-
-function createMockProvider(
-  fromFn: (table: string) => unknown,
-): AuthenticatedSupabaseProvider {
-  const client = { from: fromFn } as unknown as AuthenticatedSupabaseClient;
-  return {
-    get client() {
-      return client;
-    },
-    get user() {
-      return mockUser;
-    },
-  } as unknown as AuthenticatedSupabaseProvider;
-}
-
-const encryption = {
-  getDekFor: jest.fn().mockResolvedValue(Buffer.alloc(32)),
-  decryptAmount: jest.fn((ciphertext: string) => Number(ciphertext.slice(4))),
-} as unknown as EncryptionPort;
+const ONE_TAG_OF_THE_USER = [
+  ['id', 'tag-1'],
+  ['user_id', 'user-1'],
+];
 
 describe('SupabaseTagRepository', () => {
-  it('findAll returns mapped camelCase entities ordered by name', async () => {
-    const eq = jest.fn().mockReturnValue({
-      order: jest.fn().mockResolvedValue({ data: [mockRow], error: null }),
-    });
-    const provider = createMockProvider(() => ({
-      select: () => ({
-        eq,
-      }),
-    }));
-    const repo = new SupabaseTagRepository(provider, encryption);
+  it.each([
+    ['findById', 'getTag', 'PGRST116', 'ERR_TAG_NOT_FOUND'],
+    ['findById', 'getTag', '08006', 'ERR_TAG_FETCH_FAILED'],
+    ['insert', 'createTag', '23505', 'ERR_TAG_ALREADY_EXISTS'],
+    ['update', 'updateTag', '23505', 'ERR_TAG_ALREADY_EXISTS'],
+    ['update', 'updateTag', 'PGRST116', 'ERR_TAG_NOT_FOUND'],
+    ['update', 'updateTag', '08006', 'ERR_TAG_UPDATE_FAILED'],
+    ['delete', 'deleteTag', '08006', 'ERR_TAG_DELETE_FAILED'],
+  ] as const)(
+    '%s logs %s and, when the database answers %s, refuses with %s',
+    async (method, operation, sqlState, code) => {
+      const { repo } = setup({ tag: [query(pgError(sqlState))] });
+      const call = {
+        findById: () => repo.findById('tag-1'),
+        insert: () => repo.insert({ name: 'Voyage' }),
+        update: () => repo.update('tag-1', { name: 'Voyage' }),
+        delete: () => repo.delete('tag-1'),
+      }[method];
 
-    const result = await repo.findAll();
+      await expect(call()).rejects.toMatchObject({
+        code,
+        cause: { code: sqlState },
+        loggingContext: { operation },
+      });
+    },
+  );
 
-    expect(eq).toHaveBeenCalledWith('user_id', 'user-1');
-    expect(result).toEqual([
+  it('findAll answers the tags of the user by name', async () => {
+    const read = query(row([TAG_ROW]));
+    const { repo } = setup({ tag: [read] });
+
+    expect(await repo.findAll()).toEqual([
       {
         id: 'tag-1',
         userId: 'user-1',
         name: 'Voyage',
-        createdAt: '2024-01-01T00:00:00Z',
-        updatedAt: '2024-01-01T00:00:00Z',
+        createdAt: AT,
+        updatedAt: AT,
       },
+    ]);
+    expect(read.calls.slice(1)).toEqual([
+      ['eq', ['user_id', 'user-1']],
+      ['order', ['name', { ascending: true }]],
     ]);
   });
 
-  it('findById throws TAG_NOT_FOUND when RLS hides the row', async () => {
-    const hiddenError = {
-      code: 'PGRST116',
-      message: 'JSON object requested, multiple (or no) rows returned',
-    };
-    const eq = jest.fn();
-    const query = {
-      eq,
-      single: jest.fn().mockResolvedValue({ data: null, error: hiddenError }),
-    };
-    eq.mockReturnValue(query);
-    const provider = createMockProvider(() => ({
-      select: () => query,
-    }));
-    const repo = new SupabaseTagRepository(provider, encryption);
+  it('findById reads one tag of the user', async () => {
+    const read = query(row(TAG_ROW));
+    const { repo } = setup({ tag: [read] });
 
-    await expect(repo.findById('missing')).rejects.toThrow(BusinessException);
-    await expect(repo.findById('missing')).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.TAG_NOT_FOUND.code,
-      cause: hiddenError,
-    });
-    expect(eq).toHaveBeenCalledWith('user_id', 'user-1');
+    expect(await repo.findById('tag-1')).toMatchObject({ name: 'Voyage' });
+    expect(read.argsOf('eq')).toEqual(ONE_TAG_OF_THE_USER);
   });
 
-  it('findById preserves technical Supabase errors as TAG_FETCH_FAILED causes', async () => {
-    const dbError = { code: '08006', message: 'connection lost' };
-    const eq = jest.fn();
-    const query = {
-      eq,
-      single: jest.fn().mockResolvedValue({ data: null, error: dbError }),
-    };
-    eq.mockReturnValue(query);
-    const provider = createMockProvider(() => ({
-      select: () => query,
-    }));
-    const repo = new SupabaseTagRepository(provider, encryption);
+  it('insert writes the tag for the user', async () => {
+    const insert = query(row(TAG_ROW));
+    const { repo } = setup({ tag: [insert] });
 
-    const result = repo.findById('tag-1');
-
-    await expect(result).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.TAG_FETCH_FAILED.code,
-      cause: dbError,
+    expect(await repo.insert({ name: 'Voyage' })).toMatchObject({
+      id: 'tag-1',
+      name: 'Voyage',
     });
+    expect(insert.argsOf('insert')).toEqual([
+      [{ user_id: 'user-1', name: 'Voyage' }],
+    ]);
   });
 
-  it('insert stamps the authenticated user_id', async () => {
-    let captured: Record<string, unknown> | undefined;
-    const provider = createMockProvider(() => ({
-      insert: (row: Record<string, unknown>) => {
-        captured = row;
-        return {
-          select: () => ({
-            single: jest.fn().mockResolvedValue({ data: mockRow, error: null }),
+  it('update renames one tag of the user', async () => {
+    const update = query(row({ ...TAG_ROW, name: 'Santé' }));
+    const { repo } = setup({ tag: [update] });
+
+    expect(await repo.update('tag-1', { name: 'Santé' })).toMatchObject({
+      name: 'Santé',
+    });
+    expect(update.argsOf('update')).toEqual([[{ name: 'Santé' }]]);
+    expect(update.argsOf('eq')).toEqual(ONE_TAG_OF_THE_USER);
+  });
+
+  it('delete removes one tag of the user, silent when there is none', async () => {
+    const removal = query(row(null));
+    const { repo } = setup({ tag: [removal] });
+
+    await repo.delete('tag-1');
+
+    expect(removal.calls[0]).toEqual(['delete', []]);
+    expect(removal.argsOf('eq')).toEqual(ONE_TAG_OF_THE_USER);
+  });
+
+  describe('findHistoryContributions', () => {
+    const DECEMBER = { month: 12, year: 2026 };
+    const expense = (amount: number, month: number, more: object = {}) => ({
+      expense: {
+        amount: `enc:${amount}`,
+        account_id: null,
+        monthly_budget: { month, year: month > 6 ? 2026 : 2027 },
+        ...more,
+      },
+    });
+    const accounts = () =>
+      query(row([{ id: 'chantier', separated_from_budget: true }]));
+
+    it('decrypts the expenses of the requested periods only', async () => {
+      const planned = query(
+        row([
+          // CA20: what is prévu or réel on a separated account is left out.
+          expense(4000, 12, { account_id: 'chantier' }),
+          expense(100, 12),
+          expense(999, 11),
+          expense(999, 2),
+        ]),
+      );
+      const actual = query(
+        row([
+          expense(75, 1, { budget_line_id: null, budget_line: null }),
+          // Attached to a prévision of a separated account: it follows it.
+          expense(30, 1, {
+            budget_line_id: 'line-chantier',
+            budget_line: { account_id: 'chantier' },
           }),
-        };
-      },
-    }));
-    const repo = new SupabaseTagRepository(provider, encryption);
+        ]),
+      );
+      const { repo, encryption } = setup({
+        asset: [accounts()],
+        budget_line_tag: [planned],
+        transaction_tag: [actual],
+      });
 
-    const result = await repo.insert({ name: 'Voyage' });
-
-    expect(captured?.user_id).toBe('user-1');
-    expect(captured?.name).toBe('Voyage');
-    expect(result.name).toBe('Voyage');
-  });
-
-  it('insert maps unique violation (23505) to TAG_ALREADY_EXISTS conflict', async () => {
-    const provider = createMockProvider(() => ({
-      insert: () => ({
-        select: () => ({
-          single: jest.fn().mockResolvedValue({
-            data: null,
-            error: { code: '23505', message: 'duplicate key value' },
-          }),
+      expect(
+        await repo.findHistoryContributions('tag-1', DECEMBER, {
+          month: 1,
+          year: 2027,
         }),
-      }),
-    }));
-    const repo = new SupabaseTagRepository(provider, encryption);
-
-    await expect(repo.insert({ name: 'Voyage' })).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.TAG_ALREADY_EXISTS.code,
+      ).toEqual({
+        planned: [{ month: 12, year: 2026, amount: 100 }],
+        actual: [{ month: 1, year: 2027, amount: 75 }],
+      });
+      expect(encryption.decryptAmount).toHaveBeenCalledTimes(2);
+      for (const { argsOf } of [planned, actual]) {
+        expect(argsOf('eq')).toEqual([
+          ['tag_id', 'tag-1'],
+          ['expense.kind', 'expense'],
+          ['expense.monthly_budget.user_id', 'user-1'],
+        ]);
+      }
     });
-  });
 
-  it('update maps unique violation (23505) to TAG_ALREADY_EXISTS conflict', async () => {
-    const eq = jest.fn();
-    const query = {
-      eq,
-      select: () => ({
-        single: jest.fn().mockResolvedValue({
-          data: null,
-          error: { code: '23505', message: 'duplicate key value' },
-        }),
-      }),
-    };
-    eq.mockReturnValue(query);
-    const provider = createMockProvider(() => ({
-      update: () => query,
-    }));
-    const repo = new SupabaseTagRepository(provider, encryption);
+    it('reads past the 1,000 rows of a page', async () => {
+      const pages = [
+        query(row(Array.from({ length: 1_000 }, () => expense(1, 12)))),
+        query(row([expense(1, 12)])),
+      ];
+      const { repo } = setup({
+        asset: [accounts()],
+        budget_line_tag: pages,
+        transaction_tag: [query()],
+      });
 
-    await expect(
-      repo.update('tag-1', { name: 'Voyage' }),
-    ).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.TAG_ALREADY_EXISTS.code,
-    });
-  });
-
-  it('update maps PGRST116 to TAG_NOT_FOUND when the row is absent or hidden by RLS', async () => {
-    const eq = jest.fn();
-    const query = {
-      eq,
-      select: () => ({
-        single: jest.fn().mockResolvedValue({
-          data: null,
-          error: { code: 'PGRST116', message: 'JSON object requested' },
-        }),
-      }),
-    };
-    eq.mockReturnValue(query);
-    const provider = createMockProvider(() => ({
-      update: () => query,
-    }));
-    const repo = new SupabaseTagRepository(provider, encryption);
-
-    await expect(
-      repo.update('missing', { name: 'Voyage' }),
-    ).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.TAG_NOT_FOUND.code,
-    });
-  });
-
-  it('update maps database errors to TAG_UPDATE_FAILED', async () => {
-    const eq = jest.fn();
-    const query = {
-      eq,
-      select: () => ({
-        single: jest.fn().mockResolvedValue({
-          data: null,
-          error: { code: '08006', message: 'connection lost' },
-        }),
-      }),
-    };
-    eq.mockReturnValue(query);
-    const provider = createMockProvider(() => ({
-      update: () => query,
-    }));
-    const repo = new SupabaseTagRepository(provider, encryption);
-
-    await expect(
-      repo.update('tag-1', { name: 'Voyage' }),
-    ).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.TAG_UPDATE_FAILED.code,
-    });
-  });
-
-  it('update renames and returns the mapped entity', async () => {
-    let captured: Record<string, unknown> | undefined;
-    const eq = jest.fn();
-    const query = {
-      eq,
-      select: () => ({
-        single: jest.fn().mockResolvedValue({
-          data: { ...mockRow, name: 'Santé' },
-          error: null,
-        }),
-      }),
-    };
-    eq.mockReturnValue(query);
-    const provider = createMockProvider(() => ({
-      update: (row: Record<string, unknown>) => {
-        captured = row;
-        return query;
-      },
-    }));
-    const repo = new SupabaseTagRepository(provider, encryption);
-
-    const result = await repo.update('tag-1', { name: 'Santé' });
-
-    expect(captured).toEqual({ name: 'Santé' });
-    expect(eq).toHaveBeenCalledWith('user_id', 'user-1');
-    expect(result.name).toBe('Santé');
-  });
-
-  it('delete propagates database errors as TAG_DELETE_FAILED', async () => {
-    const cleanupError = { message: 'connection lost' };
-    const eq = jest.fn();
-    const query = { eq };
-    eq.mockImplementation(() =>
-      eq.mock.calls.length === 2
-        ? Promise.resolve({ error: cleanupError })
-        : query,
-    );
-    const provider = createMockProvider(() => ({
-      delete: () => query,
-    }));
-    const repo = new SupabaseTagRepository(provider, encryption);
-
-    await expect(repo.delete('tag-1')).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.TAG_DELETE_FAILED.code,
-    });
-  });
-
-  it('delete succeeds idempotently when no visible row exists', async () => {
-    const eq = jest.fn();
-    const query = { eq };
-    eq.mockImplementation(() =>
-      eq.mock.calls.length === 2 ? Promise.resolve({ error: null }) : query,
-    );
-    const provider = createMockProvider(() => ({
-      delete: () => query,
-    }));
-    const repo = new SupabaseTagRepository(provider, encryption);
-
-    await expect(repo.delete('missing')).resolves.toBeUndefined();
-    expect(eq).toHaveBeenCalledWith('user_id', 'user-1');
-  });
-
-  const historyQuery = (
-    pages: { expense: object }[][],
-    error: unknown = null,
-  ) => {
-    const query = {
-      select: jest.fn(),
-      eq: jest.fn(),
-      gte: jest.fn(),
-      lte: jest.fn(),
-      order: jest.fn(),
-      range: jest.fn(),
-      overrideTypes: jest.fn(async () => ({
-        data: error ? null : (pages.shift() ?? []),
-        error,
-      })),
-    };
-    for (const step of [
-      'select',
-      'eq',
-      'gte',
-      'lte',
-      'order',
-      'range',
-    ] as const)
-      query[step].mockReturnValue(query);
-    return query;
-  };
-  const historyRepository = (tables: Record<string, unknown>) =>
-    new SupabaseTagRepository(
-      createMockProvider(
-        (table) =>
-          tables[table] ?? {
-            select: () => ({
-              eq: async () => ({
-                data: [
-                  {
-                    id: 'chantier',
-                    name: 'Chantier Dupont',
-                    direction: 'own',
-                    archived_at: null,
-                    separated_from_budget: true,
-                  },
-                ],
-                error: null,
-              }),
-            }),
-          },
-      ),
-      encryption,
-    );
-  const expense = (amount: number, month: number, over: object = {}) => ({
-    expense: {
-      amount: `enc:${amount}`,
-      account_id: null,
-      monthly_budget: { month, year: month > 6 ? 2026 : 2027 },
-      ...over,
-    },
-  });
-
-  it('findHistoryContributions decrypts the expenses of the requested periods only', async () => {
-    (encryption.decryptAmount as jest.Mock).mockClear();
-    const planned = historyQuery([
-      [
-        // CA20: what is prévu or réel on Chantier Dupont is left out.
-        expense(4000, 12, { account_id: 'chantier' }),
-        expense(100, 12),
-        expense(999, 11),
-        expense(999, 2),
-      ],
-    ]);
-    const actual = historyQuery([
-      [
-        expense(75, 1, { budget_line_id: null, budget_line: null }),
-        // Attached to a prévision of a separated account: it follows it.
-        expense(30, 1, {
-          budget_line_id: 'line-chantier',
-          budget_line: { account_id: 'chantier' },
-        }),
-      ],
-    ]);
-
-    const result = await historyRepository({
-      budget_line_tag: planned,
-      transaction_tag: actual,
-    }).findHistoryContributions(
-      'tag-1',
-      { month: 12, year: 2026 },
-      { month: 1, year: 2027 },
-    );
-
-    expect(result).toEqual({
-      planned: [{ month: 12, year: 2026, amount: 100 }],
-      actual: [{ month: 1, year: 2027, amount: 75 }],
-    });
-    expect(encryption.decryptAmount).toHaveBeenCalledTimes(2);
-    for (const query of [planned, actual]) {
-      expect(query.eq.mock.calls).toEqual([
-        ['tag_id', 'tag-1'],
-        ['expense.kind', 'expense'],
-        ['expense.monthly_budget.user_id', 'user-1'],
-      ]);
-    }
-  });
-
-  it('findHistoryContributions reads past the 1,000 rows of a page', async () => {
-    const planned = historyQuery([
-      Array.from({ length: 1_000 }, () => expense(1, 12)),
-      [expense(1, 12)],
-    ]);
-
-    const result = await historyRepository({
-      budget_line_tag: planned,
-      transaction_tag: historyQuery([[]]),
-    }).findHistoryContributions(
-      'tag-1',
-      { month: 12, year: 2026 },
-      { month: 12, year: 2026 },
-    );
-
-    expect(result.planned).toHaveLength(1_001);
-    expect(planned.order).toHaveBeenCalledWith('budget_line_id');
-    expect(planned.range.mock.calls).toEqual([
-      [0, 999],
-      [1_000, 1_999],
-    ]);
-  });
-
-  it('findHistoryContributions names the tag when history loading fails', async () => {
-    const dbError = { code: '08006', message: 'connection lost' };
-
-    await expect(
-      historyRepository({
-        budget_line_tag: historyQuery([], dbError),
-        transaction_tag: historyQuery([[]]),
-      }).findHistoryContributions(
+      const { planned } = await repo.findHistoryContributions(
         'tag-1',
-        { month: 1, year: 2026 },
-        { month: 3, year: 2026 },
-      ),
-    ).rejects.toMatchObject({
-      code: ERROR_DEFINITIONS.TAG_FETCH_FAILED.code,
-      cause: dbError,
-      loggingContext: {
-        operation: 'getTagHistory',
-        entityId: 'tag-1',
-      },
+        DECEMBER,
+        DECEMBER,
+      );
+
+      expect(planned).toHaveLength(1_001);
+      expect(pages.map(({ argsOf }) => argsOf('range'))).toEqual([
+        [[0, 999]],
+        [[1_000, 1_999]],
+      ]);
+      expect(pages[0].argsOf('order')).toEqual([['budget_line_id']]);
+    });
+
+    it('names the tag when the read fails', async () => {
+      const { repo } = setup({
+        asset: [accounts()],
+        budget_line_tag: [query(pgError('08006'))],
+        transaction_tag: [query()],
+      });
+
+      await expect(
+        repo.findHistoryContributions('tag-1', DECEMBER, DECEMBER),
+      ).rejects.toMatchObject({
+        code: 'ERR_TAG_FETCH_FAILED',
+        cause: { code: '08006' },
+        loggingContext: { operation: 'getTagHistory', entityId: 'tag-1' },
+      });
     });
   });
 });
