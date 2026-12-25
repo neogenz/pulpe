@@ -1,13 +1,10 @@
-import { Component, inject } from '@angular/core';
-import {
-  MAT_BOTTOM_SHEET_DATA,
-  MatBottomSheetRef,
-} from '@angular/material/bottom-sheet';
+import { Component } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { Asset } from 'pulpe-shared';
+
+import { injectSheet } from '@ui/dialogs/responsive-sheet';
 
 export type AddAccountChoice =
   | { readonly kind: 'free'; readonly side: 'own' | 'owe' }
@@ -21,7 +18,6 @@ export interface AddAccountSheetData {
   }[];
 }
 
-/** One body for both frames: a bottom sheet on a phone, a dialog on desktop. */
 @Component({
   selector: 'pulpe-reconcile-add-account-sheet',
   imports: [MatButtonModule, MatIconModule, TranslocoPipe],
@@ -117,11 +113,8 @@ export interface AddAccountSheetData {
   `,
 })
 export class ReconcileAddAccountSheet {
-  readonly #dialogRef = inject(MatDialogRef, { optional: true });
-  readonly #sheetRef = inject(MatBottomSheetRef, { optional: true });
-  protected readonly data: AddAccountSheetData =
-    inject(MAT_DIALOG_DATA, { optional: true }) ??
-    inject(MAT_BOTTOM_SHEET_DATA);
+  readonly #sheet = injectSheet<AddAccountSheetData, AddAccountChoice>();
+  protected readonly data = this.#sheet.data;
   protected readonly options = [
     {
       side: 'own',
@@ -140,7 +133,6 @@ export class ReconcileAddAccountSheet {
   ] as const;
 
   protected choose(choice: AddAccountChoice | undefined): void {
-    if (this.#dialogRef) this.#dialogRef.close(choice);
-    else this.#sheetRef?.dismiss(choice);
+    this.#sheet.close(choice);
   }
 }

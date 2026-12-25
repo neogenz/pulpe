@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog, type MatDialogConfig } from '@angular/material/dialog';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { Toasts } from '@core/toasts/toasts';
@@ -26,6 +26,7 @@ import {
   type MonthTileLabels,
   YearCalendar,
 } from '@ui/calendar';
+import { dialogFrame } from '@ui/dialogs/dialog-frame';
 import { BaseLoading } from '@ui/loading';
 import { filter, firstValueFrom, map, take } from 'rxjs';
 import { BudgetListStore } from './budget-list-store';
@@ -288,18 +289,9 @@ export default class BudgetListPage {
     { initialValue: false },
   );
 
-  readonly #dialogConfig = computed<MatDialogConfig>(() => {
-    const isHandset = this.#isHandset();
-    return {
-      width: '600px',
-      maxWidth: isHandset ? '100dvw' : '90vw',
-      minWidth: isHandset ? '100dvw' : undefined,
-      height: isHandset ? '100dvh' : undefined,
-      maxHeight: isHandset ? '100dvh' : undefined,
-      panelClass: isHandset ? 'full-screen-dialog' : undefined,
-      disableClose: false,
-    };
-  });
+  readonly #dialogConfig = computed(() =>
+    dialogFrame(this.#isHandset(), { width: '600px', maxWidth: '90vw' }),
+  );
 
   navigateToDetails(month: CalendarMonth): void {
     if (month.hasContent && month.id) {

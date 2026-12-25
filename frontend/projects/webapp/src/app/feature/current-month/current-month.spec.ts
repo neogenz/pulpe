@@ -5,7 +5,6 @@ import {
   computed,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { BreakpointObserver } from '@angular/cdk/layout';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -21,10 +20,13 @@ import {
 } from 'pulpe-shared';
 import { of, Subject } from 'rxjs';
 import Dashboard, { UNDO_WINDOW_MS } from './current-month';
+import {
+  AddTransactionDialog,
+  type AddTransactionDialogData,
+} from './components/add-transaction-dialog';
 import { type TransactionFormData } from './components/add-transaction-form';
 import type { ReconcileAccountsDialogData } from '@pattern/reconcile-accounts/reconcile-accounts-dialog';
 import { ReconcileAccountsDialogService } from '@pattern/reconcile-accounts/reconcile-accounts-dialog.service';
-import { AddTransactionDialogService } from './services/add-transaction-dialog.service';
 import { DashboardStore } from './services/dashboard-store';
 import type { MonthRecap } from './services/dashboard-state';
 import { MonthRecapDialog } from './components/month-recap-dialog';
@@ -32,6 +34,7 @@ import { PostHogService } from '@core/analytics/posthog';
 import { createMockPostHogService } from '@app/testing/mock-posthog';
 import { StorageService, STORAGE_KEYS } from '@core/storage';
 import { FirstTransactionTracker } from '@core/transaction';
+import { ResponsiveSheet } from '@ui/dialogs/responsive-sheet';
 
 // Test data factories
 const createBudgetLine = (overrides: Partial<BudgetLine> = {}): BudgetLine => ({
@@ -590,18 +593,14 @@ describe('Dashboard (TestBed)', () => {
     isNetWorthEnabled = false,
   ) {
     const mockStore = createMockStore(budgetId);
-    // The real shell stays open and calls `persist` with what was typed,
-    // dismissing only once the write is accepted. `persistRefusal` records
-    // what the page handed back, which is what the sheet shows the user.
+    // The real dialog stays open and calls `persist` with what was typed,
+    // closing only once the write is accepted. `persistRefusal` records what
+    // the page handed back, which is what the dialog shows the user.
     let persistRefusal: string | null = null;
-    const mockDialogService = {
+    const mockSheet = {
       open: vi.fn(
-        async (
-          persist: (tx: TransactionFormData) => Promise<string | null>,
-        ) => {
-          if (!dialogResult) return undefined;
-          persistRefusal = await persist(dialogResult);
-          return persistRefusal ? undefined : dialogResult;
+        async (_: unknown, { data }: { data: AddTransactionDialogData }) => {
+          if (dialogResult) persistRefusal = await data.persist(dialogResult);
         },
       ),
     };
@@ -623,10 +622,6 @@ describe('Dashboard (TestBed)', () => {
       open: vi.fn().mockReturnValue({ afterClosed: () => of(undefined) }),
       afterAllClosed: new Subject<void>(),
     };
-    const mockBreakpoints = {
-      isMatched: vi.fn().mockReturnValue(false),
-      observe: vi.fn().mockReturnValue(of({ matches: false, breakpoints: {} })),
-    };
     const mockFirstTransactionTracker = { recordCreated: vi.fn() };
     // Its frame and lazy loading are the service's own spec.
     const mockReconcileDialog = { open: vi.fn().mockResolvedValue(undefined) };
@@ -646,14 +641,10 @@ describe('Dashboard (TestBed)', () => {
             },
           },
           { provide: DashboardStore, useValue: mockStore },
-          {
-            provide: AddTransactionDialogService,
-            useValue: mockDialogService,
-          },
+          { provide: ResponsiveSheet, useValue: mockSheet },
           { provide: Router, useValue: mockRouter },
           { provide: MatSnackBar, useValue: mockSnackBar },
           { provide: MatDialog, useValue: mockDialog },
-          { provide: BreakpointObserver, useValue: mockBreakpoints },
           {
             provide: FirstTransactionTracker,
             useValue: mockFirstTransactionTracker,
@@ -671,10 +662,9 @@ describe('Dashboard (TestBed)', () => {
       component: fixture.componentInstance,
       fixture,
       mockStore,
-      mockDialogService,
+      mockSheet,
       mockSnackBar,
       mockDialog,
-      mockBreakpoints,
       mockRouter,
       mockFirstTransactionTracker,
       mockReconcileDialog,
@@ -836,14 +826,11 @@ describe('Dashboard (TestBed)', () => {
 
   describe('reconciling the accounts', () => {
     function openedWith(mockReconcileDialog: { open: Mock }) {
-      const [data, isHandset] = mockReconcileDialog.open.mock.calls[0] as [
-        ReconcileAccountsDialogData,
-        boolean,
-      ];
-      return { data, isHandset };
+      return mockReconcileDialog.open.mock
+        .calls[0][0] as ReconcileAccountsDialogData;
     }
 
-    it('should open the dialog framed for desktop, reading the realized position live', async () => {
+    it('should open the dialog, reading the realized position live', async () => {
       const { component, mockReconcileDialog, mockStore } = await setup(
         budgetId,
         undefined,
@@ -851,8 +838,7 @@ describe('Dashboard (TestBed)', () => {
 
       component['openReconcileAccounts']();
 
-      const { data, isHandset } = openedWith(mockReconcileDialog);
-      expect(isHandset).toBe(false);
+      const data = openedWith(mockReconcileDialog);
       expect(data.realized()).toEqual({ balance: 1499.99, available: 3491 });
       expect(data.ledger()?.separatedAccounts).toEqual([CHANTIER_SECTION]);
 
@@ -866,7 +852,7 @@ describe('Dashboard (TestBed)', () => {
         const { component, mockReconcileDialog, mockStore, mockSnackBar } =
           await setup(budgetId, undefined);
         component['openReconcileAccounts']();
-        const { data } = openedWith(mockReconcileDialog);
+        const data = openedWith(mockReconcileDialog);
 
         const item = { source: 'transaction', id: 'tx-1' } as const;
         const line = { source: 'budgetLine', id: 'line-1' } as const;
@@ -889,23 +875,11 @@ describe('Dashboard (TestBed)', () => {
       },
     );
 
-    it('should open the dialog framed for a phone', async () => {
-      const { component, mockReconcileDialog, mockBreakpoints } = await setup(
-        budgetId,
-        undefined,
-      );
-      mockBreakpoints.isMatched.mockReturnValue(true);
-
-      component['openReconcileAccounts']();
-
-      expect(openedWith(mockReconcileDialog).isHandset).toBe(true);
-    });
-
     it('should record the adjustment as one checked entry of the active budget', async () => {
       const { component, mockReconcileDialog, mockStore, mockSnackBar } =
         await setup(budgetId, undefined);
       component['openReconcileAccounts']();
-      const { data } = openedWith(mockReconcileDialog);
+      const data = openedWith(mockReconcileDialog);
 
       const isRecorded = await data.recordAdjustment({
         name: 'Ajustement',
@@ -943,7 +917,7 @@ describe('Dashboard (TestBed)', () => {
           isNetWorthEnabled,
         );
         component['openReconcileAccounts']();
-        await openedWith(mockReconcileDialog).data.recordAdjustment({
+        await openedWith(mockReconcileDialog).recordAdjustment({
           name: 'Ajustement',
           kind: 'income',
           amount: 12.34,
@@ -960,7 +934,7 @@ describe('Dashboard (TestBed)', () => {
         await setup(budgetId, undefined);
       mockStore.addTransaction.mockRejectedValue(REFUSAL);
       component['openReconcileAccounts']();
-      const { data } = openedWith(mockReconcileDialog);
+      const data = openedWith(mockReconcileDialog);
 
       const isRecorded = await data.recordAdjustment({
         name: 'Ajustement',
@@ -984,7 +958,7 @@ describe('Dashboard (TestBed)', () => {
       const { component, mockReconcileDialog, mockStore, mockSnackBar } =
         await setup(budgetId, undefined);
       component['openReconcileAccounts']();
-      const { data } = openedWith(mockReconcileDialog);
+      const data = openedWith(mockReconcileDialog);
 
       // A refresh of the same month only moves the figures.
       mockStore.realizedBalance.set(1500);
@@ -1116,6 +1090,23 @@ describe('Dashboard (TestBed)', () => {
       expect(callArg.originalCurrency).toBeUndefined();
       expect(callArg.targetCurrency).toBeUndefined();
       expect(callArg.exchangeRate).toBeUndefined();
+    });
+
+    it('should open with the amount ready to type, and never close on its own', async () => {
+      const { component, mockSheet } = await setup(budgetId, undefined);
+
+      await component['openAddTransaction']();
+
+      expect(mockSheet.open).toHaveBeenCalledExactlyOnceWith(
+        AddTransactionDialog,
+        {
+          data: expect.anything(),
+          dialogSize: { width: '720px' },
+          panelClass: 'add-transaction-dialog',
+          autoFocus: '[inputmode="decimal"]',
+          disableClose: true,
+        },
+      );
     });
 
     it('should not call store.addTransaction when the surface is dismissed without data', async () => {

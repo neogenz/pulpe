@@ -1,17 +1,14 @@
 import { Component, inject, LOCALE_ID } from '@angular/core';
-import {
-  MAT_BOTTOM_SHEET_DATA,
-  MatBottomSheetRef,
-} from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { CURRENCY_METADATA, type SupportedCurrency } from 'pulpe-shared';
 
 import { money } from './reconcile-compare-step';
-import { AMOUNT_SLOT, formatAmountNumber } from '@ui/amount/amount';
+import { formatAmountNumber } from '@ui/amount/amount';
+import { MaskedText } from '@ui/amount/masked-text';
+import { injectSheet } from '@ui/dialogs/responsive-sheet';
 
 export interface ReasonsSheetData {
   /** Above 0: the accounts hold more than Pulpe. */
@@ -49,6 +46,7 @@ const MAX_REASONS = 3;
     MatIconModule,
     MatProgressBarModule,
     TranslocoPipe,
+    MaskedText,
   ],
   template: `
     <!-- A container: when large text leaves it under 20rem, the paddings tighten
@@ -61,15 +59,11 @@ const MAX_REASONS = 3;
       <div
         class="flex shrink-0 items-start justify-between gap-2 px-3 pt-3 @xs:items-center @xs:px-5 @xs:pt-5"
       >
-        @let title =
-          (
-            'currentMonth.reconcile.reasons.title'
-            | transloco: { amount: AMOUNT_SLOT }
-          ).split(AMOUNT_SLOT);
         <h2 class="m-0 text-title-large font-bold text-balance">
-          {{ title[0]
-          }}<span class="ph-no-capture">{{ titleMoney(data.gap) }}</span
-          >{{ title[1] }}
+          <pulpe-masked-text
+            key="currentMonth.reconcile.reasons.title"
+            [values]="{ amount: titleMoney(data.gap) }"
+          />
         </h2>
         <button
           matIconButton
@@ -167,33 +161,21 @@ const MAX_REASONS = 3;
                       [value]="(line.spent / line.amount) * 100"
                       aria-hidden="true"
                     />
-                    @let spent =
-                      (
-                        'currentMonth.reconcile.reasons.spent'
-                        | transloco: { amount: AMOUNT_SLOT }
-                      ).split(AMOUNT_SLOT);
-                    @let left =
-                      (
-                        'currentMonth.reconcile.reasons.left'
-                        | transloco: { amount: AMOUNT_SLOT }
-                      ).split(AMOUNT_SLOT);
                     <span
                       class="flex flex-wrap justify-between gap-x-3 text-body-small text-on-surface-variant"
                     >
-                      <span data-testid="reconcile-reason-spent"
-                        >{{ spent[0]
-                        }}<span class="ph-no-capture whitespace-nowrap">{{
-                          money(line.spent)
-                        }}</span
-                        >{{ spent[1] }}</span
-                      >
-                      <span data-testid="reconcile-reason-left"
-                        >{{ left[0]
-                        }}<span class="ph-no-capture whitespace-nowrap">{{
-                          money(line.left)
-                        }}</span
-                        >{{ left[1] }}</span
-                      >
+                      <pulpe-masked-text
+                        class="[&>span]:whitespace-nowrap"
+                        key="currentMonth.reconcile.reasons.spent"
+                        [values]="{ amount: money(line.spent) }"
+                        data-testid="reconcile-reason-spent"
+                      />
+                      <pulpe-masked-text
+                        class="[&>span]:whitespace-nowrap"
+                        key="currentMonth.reconcile.reasons.left"
+                        [values]="{ amount: money(line.left) }"
+                        data-testid="reconcile-reason-left"
+                      />
                     </span>
                   </div>
                   <!-- Round, so it never reads as a box to check. -->
@@ -242,35 +224,19 @@ const MAX_REASONS = 3;
                     (click)="choose('noteIncome')"
                     data-testid="reconcile-reasons-income-button"
                   >
-                    <!-- One inline run: the button lays its children out in flex,
-                       which would drop the space before the amount. -->
-                    @let label =
-                      (
-                        'currentMonth.reconcile.compare.noteIncome'
-                        | transloco: { amount: AMOUNT_SLOT }
-                      ).split(AMOUNT_SLOT);
-                    <span
-                      >{{ label[0]
-                      }}<span class="ph-no-capture">{{ money(data.gap) }}</span
-                      >{{ label[1] }}</span
-                    >
+                    <pulpe-masked-text
+                      key="currentMonth.reconcile.compare.noteIncome"
+                      [values]="{ amount: money(data.gap) }"
+                    />
                   </button>
-                  @let note =
-                    (
-                      'currentMonth.reconcile.compare.availableNote'
-                      | transloco: { before: AMOUNT_SLOT, after: AMOUNT_SLOT }
-                    ).split(AMOUNT_SLOT);
-                  <span class="text-xs text-on-surface-variant tabular-nums"
-                    >{{ note[0]
-                    }}<span class="ph-no-capture">{{
-                      money(data.note.before)
-                    }}</span
-                    >{{ note[1]
-                    }}<span class="ph-no-capture">{{
-                      money(data.note.after)
-                    }}</span
-                    >{{ note[2] }}</span
-                  >
+                  <pulpe-masked-text
+                    class="text-xs text-on-surface-variant tabular-nums"
+                    key="currentMonth.reconcile.compare.availableNote"
+                    [values]="{
+                      before: money(data.note.before),
+                      after: money(data.note.after),
+                    }"
+                  />
                 </span>
               }
               @case ('savings') {
@@ -324,13 +290,9 @@ const MAX_REASONS = 3;
   `,
 })
 export class ReconcileReasonsSheet {
-  readonly #dialogRef = inject(MatDialogRef, { optional: true });
-  readonly #sheetRef = inject(MatBottomSheetRef, { optional: true });
-  protected readonly data: ReasonsSheetData =
-    inject(MAT_DIALOG_DATA, { optional: true }) ??
-    inject(MAT_BOTTOM_SHEET_DATA);
+  readonly #sheet = injectSheet<ReasonsSheetData, ReasonsSheetChoice>();
+  protected readonly data = this.#sheet.data;
 
-  protected readonly AMOUNT_SLOT = AMOUNT_SLOT;
   readonly #isPossible: Record<Reason, boolean> = {
     card: !this.data.hasOwe,
     partlySpent: this.data.partlySpent !== null,
@@ -369,7 +331,6 @@ export class ReconcileReasonsSheet {
   }
 
   protected choose(choice: ReasonsSheetChoice | undefined): void {
-    if (this.#dialogRef) this.#dialogRef.close(choice);
-    else this.#sheetRef?.dismiss(choice);
+    this.#sheet.close(choice);
   }
 }

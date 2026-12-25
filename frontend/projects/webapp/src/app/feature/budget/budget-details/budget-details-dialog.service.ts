@@ -51,6 +51,7 @@ import type {
 import { computeBudgetPeriodDateConstraints } from './allocated-transactions/create-dialog/budget-period-date-constraints';
 import { CreateAllocatedTransactionBottomSheet } from './allocated-transactions/create-dialog/bottom-sheet';
 import { confirm } from '@ui/dialogs/confirmation-dialog';
+import { dialogFrame } from '@ui/dialogs/dialog-frame';
 import { EditBudgetLineDialog } from './budget-line/edit/dialog';
 import {
   EditTransactionDialog,
@@ -110,19 +111,9 @@ export class BudgetDetailsDialogService {
     return this.#breakpoints.isMatched(Breakpoints.Handset);
   }
 
-  // Add and edit share one frame: full screen on a phone, 600px elsewhere.
+  // Add and edit share one frame.
   #lineFormLayout(): MatDialogConfig {
-    if (!this.#isMobile()) {
-      return { width: '600px', maxWidth: '90vw' };
-    }
-    return {
-      panelClass: 'full-screen-dialog',
-      width: '100dvw',
-      height: '100dvh',
-      minWidth: '100dvw',
-      maxWidth: '100dvw',
-      maxHeight: '100dvh',
-    };
+    return dialogFrame(this.#isMobile(), { width: '600px', maxWidth: '90vw' });
   }
 
   async openAddBudgetLineDialog(budget: {

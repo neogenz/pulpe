@@ -13,10 +13,11 @@ A method belongs in a feature-level `*-dialog.service.ts` if **AT LEAST ONE** of
 | Condition                                                                     | Why                                               |
 | ----------------------------------------------------------------------------- | ------------------------------------------------- |
 | Reused by 2+ components in the feature                                        | DRY for `MatDialog.open` config + result handling |
-| Polymorphic UI: opens `MatDialog` on desktop, `MatBottomSheet` on mobile      | Single place to encode the dialog↔sheet decision  |
 | Wraps a generic dialog with snackbar feedback (e.g., `notifyMutationSuccess`) | Cohesive notification flow                        |
 
 If **NONE** apply: open `MatDialog` directly in the consumer with `inject(MatDialog)` — don't add a method.
+
+A dialog on desktop that is a bottom sheet on a phone needs no service either: `ResponsiveSheet` (`@ui/dialogs/responsive-sheet`) opens one body in both frames.
 
 ## Anti-patterns
 
@@ -25,7 +26,8 @@ If **NONE** apply: open `MatDialog` directly in the consumer with `inject(MatDia
 | Method called from a single consumer with no polymorphism, no shared config | Indirection without value — adds to god service                       |
 | Method that parses Zod / transforms form value into wire DTO                | The form builds the shared request type when it submits               |
 | Method that decides routing or store mutations after dialog closes          | Service opens dialogs and returns results — caller decides what to do |
-| Asking the caller for an `isMobile` argument                                | The service reads the viewport itself, only when dialog↔sheet differs |
+| Asking the caller for an `isMobile` argument                                | Whoever opens the dialog reads the viewport itself                    |
+| One component for the dialog and another for the bottom sheet               | Every fix has to be made twice: write one body for `ResponsiveSheet`  |
 
 ## Decision tree (new developer)
 
@@ -33,8 +35,11 @@ If **NONE** apply: open `MatDialog` directly in the consumer with `inject(MatDia
 Need a yes/no question?
   → await confirm(dialog, { title, message }) from @ui/dialogs/confirmation-dialog
 
-Need different UI on mobile (bottom-sheet) vs desktop (dialog)?
-  → use dialogService.open{X}() (the service hides the branching)
+Need a bottom sheet on a phone and a dialog on desktop?
+  → inject(ResponsiveSheet) in your component, one body for both
+
+Need a dialog that fills a phone's screen?
+  → ...dialogFrame(isHandset, { width }) from @ui/dialogs/dialog-frame in its config
 
 Need to open a dialog that's already opened elsewhere in this feature?
   → use the existing dialogService.open{X}()
@@ -59,32 +64,22 @@ async showSettings(): Promise<void> {
 }
 ```
 
-## Example: polymorphic dialog/sheet (belongs in service)
+## Example: bottom sheet on a phone, dialog on desktop
 
 ```typescript
-// feature-dialog.service.ts
-readonly #dialog = inject(MatDialog);
-readonly #bottomSheet = inject(MatBottomSheet);
-readonly #breakpoints = inject(BreakpointObserver);
-readonly #injector = inject(Injector);
+// component.ts
+readonly #sheet = inject(ResponsiveSheet);
 
-async openAllocatedTransactions(
-  data: AllocatedTransactionsDialogData,
-): Promise<AllocatedTransactionsResult | undefined> {
-  if (this.#breakpoints.isMatched(Breakpoints.Handset)) {
-    const sheetRef = this.#bottomSheet.open(
-      AllocatedTransactionsBottomSheet,
-      { data, injector: this.#injector },
-    );
-    return firstValueFrom(sheetRef.afterDismissed());
-  }
-
-  const dialogRef = this.#dialog.open(AllocatedTransactionsDialog, {
-    data,
-    width: '800px',
+async openAddTransaction(): Promise<void> {
+  await this.#sheet.open(AddTransactionDialog, {
+    data: { persist, effectMonth } satisfies AddTransactionDialogData,
+    dialogSize: { width: '720px' },
   });
-  return firstValueFrom(dialogRef.afterClosed());
 }
+
+// add-transaction-dialog.ts: the body never asks which ref it was given
+protected readonly sheet = injectSheet<AddTransactionDialogData>();
+// sheet.data, sheet.close(result), sheet.isBottomSheet for what the frames lay out differently
 ```
 
 ## Example: yes/no question (single consumer: ask in place)

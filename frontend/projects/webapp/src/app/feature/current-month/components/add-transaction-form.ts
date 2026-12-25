@@ -306,7 +306,7 @@ export class AddTransactionForm {
   );
   readonly #initialAccountId = injectInitialAccountId();
 
-  /** The month the movement lands in; set by the shell that opens the form. */
+  /** The month the movement lands in; set by the dialog that holds the form. */
   readonly effectMonth = input<MovementEffectMonth | null>(null);
   readonly created = output<TransactionFormData>();
   readonly isSubmitting = computed(() => this.transactionForm().submitting());
@@ -330,7 +330,7 @@ export class AddTransactionForm {
     assetId: null,
   });
 
-  // Both shells read it to finish their title: « Noter une dépense » becomes
+  // The dialog reads it to finish its title: « Noter une dépense » becomes
   // « Noter un revenu ».
   readonly kind = computed(() => this.model().kind);
 
@@ -403,7 +403,7 @@ export class AddTransactionForm {
     required(path.kind);
   });
 
-  // What the user typed, so both shells know whether closing loses something.
+  // What the user typed, so the dialog knows whether closing loses something.
   // The kind, the check and the currency have defaults nobody chose, so they do
   // not count.
   readonly hasInput = computed(() => {

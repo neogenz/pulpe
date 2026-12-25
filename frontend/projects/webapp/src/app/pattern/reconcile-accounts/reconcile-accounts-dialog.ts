@@ -53,13 +53,16 @@ import { BudgetApi, type CheckOutcome, type CheckTarget } from '@core/budget';
 import { StorageService } from '@core/storage';
 import { UserSettingsStore } from '@core/user-settings';
 import { TransactionApi } from '@core/transaction/transaction-api';
-import { Amount, AMOUNT_SLOT } from '@ui/amount/amount';
+import { Amount } from '@ui/amount/amount';
+import { MaskedText } from '@ui/amount/masked-text';
+import { ResponsiveSheet } from '@ui/dialogs/responsive-sheet';
 import { LoadingButton } from '@ui/loading-button';
 import type { GuideSource } from './reconcile-guide.model';
 import { ReconcileGuide } from './reconcile-guide';
 import { isEmptyPlan, planAccountLinks } from './reconcile-account-links';
 import {
   ReconcileAccountsStep,
+  RECONCILE_SHEET_FRAME,
   summarizeRows,
   type AccountRow,
 } from './reconcile-accounts-step';
@@ -80,7 +83,6 @@ import {
   ReconcileSeparatedSheet,
   type SeparatedSheetData,
 } from './reconcile-separated-sheet';
-import { ReconcileSheet } from './reconcile-sheet';
 
 /** The viewed month, as the page already computes it. */
 export interface RealizedPosition {
@@ -167,6 +169,7 @@ type Step = 1 | 2;
   selector: 'pulpe-reconcile-accounts-dialog',
   imports: [
     Amount,
+    MaskedText,
     MatButtonModule,
     MatDialogModule,
     MatIconModule,
@@ -197,7 +200,7 @@ export class ReconcileAccountsDialog {
   readonly #transloco = inject(TranslocoService);
   readonly #userSettings = inject(UserSettingsStore);
   readonly #locale = inject(LOCALE_ID);
-  readonly #sheet = inject(ReconcileSheet);
+  readonly #sheet = inject(ResponsiveSheet);
   readonly #injector = inject(Injector);
   readonly #destroyRef = inject(DestroyRef);
   protected readonly data =
@@ -426,8 +429,6 @@ export class ReconcileAccountsDialog {
 
   protected readonly canContinue = computed(() => this.summary().canContinue);
 
-  protected readonly AMOUNT_SLOT = AMOUNT_SLOT;
-
   protected money(value: number): string {
     return money(value, this.data.currency());
   }
@@ -650,13 +651,16 @@ export class ReconcileAccountsDialog {
     >(
       ReconcileSeparatedSheet,
       {
-        accounts: this.#separated(),
-        chosenIds: this.#chosenIds(),
-        currency: this.data.currency(),
+        ...RECONCILE_SHEET_FRAME,
+        ariaLabel: this.#transloco.translate(
+          'currentMonth.reconcile.accounts.separated.title',
+        ),
+        data: {
+          accounts: this.#separated(),
+          chosenIds: this.#chosenIds(),
+          currency: this.data.currency(),
+        },
       },
-      this.#transloco.translate(
-        'currentMonth.reconcile.accounts.separated.title',
-      ),
       this.#destroyRef,
     );
     if (!ids) return;
@@ -712,17 +716,22 @@ export class ReconcileAccountsDialog {
     >(
       ReconcileReasonsSheet,
       {
-        gap: view.gap,
-        currency: this.data.currency(),
-        hasOwe: this.summary().hasOwe,
-        partlySpent:
-          partly && line
-            ? { ...partly, name: line.name, amount: line.amount }
-            : null,
-        note: view.note,
+        ...RECONCILE_SHEET_FRAME,
+        // An amount never goes into an attribute: the title keeps it, masked.
+        ariaLabel: this.#transloco.translate(
+          'currentMonth.reconcile.reasons.label',
+        ),
+        data: {
+          gap: view.gap,
+          currency: this.data.currency(),
+          hasOwe: this.summary().hasOwe,
+          partlySpent:
+            partly && line
+              ? { ...partly, name: line.name, amount: line.amount }
+              : null,
+          note: view.note,
+        },
       },
-      // An amount never goes into an attribute: the title keeps it, masked.
-      this.#transloco.translate('currentMonth.reconcile.reasons.label'),
       this.#destroyRef,
     );
     switch (choice) {

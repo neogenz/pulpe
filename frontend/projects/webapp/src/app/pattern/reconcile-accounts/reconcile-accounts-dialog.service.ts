@@ -1,3 +1,4 @@
+import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { inject, Service } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { FEATURE_FLAGS, type SupportedCurrency } from 'pulpe-shared';
@@ -7,6 +8,7 @@ import { AssetApi } from '@core/asset/asset-api';
 import { readNetWorth } from '@core/asset/net-worth';
 import { MoneyCache } from '@core/cache/money-cache';
 import { STORAGE_KEYS, StorageService } from '@core/storage';
+import { dialogFrame } from '@ui/dialogs/dialog-frame';
 import {
   ReconcileAccountsDialog,
   type ReconcileAccountsDialogData,
@@ -17,23 +19,19 @@ import {
 @Service()
 export class ReconcileAccountsDialogService {
   readonly #dialog = inject(MatDialog);
+  readonly #breakpoints = inject(BreakpointObserver);
   readonly #assetApi = inject(AssetApi);
   readonly #cache = inject(MoneyCache);
   readonly #postHog = inject(PostHogService);
   readonly #storage = inject(StorageService);
   #isOpening = false;
 
-  // The same dialog at every width — only its frame changes. On a phone it
-  // takes the whole height: three steps of fields would not fit a centred card
-  // above a keyboard.
-  //
   // My accounts are read before the dialog exists, because it builds its rows
   // once: rows arriving after opening would overwrite what the user already
   // typed. With the flag off no request is made and the dialog opens at once,
   // on one empty row.
   async open(
     data: Omit<ReconcileAccountsDialogData, 'netWorth' | 'showGuide'>,
-    isHandset: boolean,
   ): Promise<void> {
     if (this.#isOpening) return;
     this.#isOpening = true;
@@ -54,21 +52,13 @@ export class ReconcileAccountsDialogService {
           data: { ...data, netWorth, showGuide },
           autoFocus: '[inputmode="decimal"]',
           disableClose: true,
-          ...(isHandset
-            ? {
-                panelClass: 'full-screen-dialog',
-                width: '100dvw',
-                maxWidth: '100dvw',
-                height: '100dvh',
-                maxHeight: '100dvh',
-              }
-            : {
-                width: '560px',
-                maxWidth: 'calc(100vw - 48px)',
-                // Pinned to the top: centred, it jumped with each step's height.
-                position: { top: '64px' },
-                maxHeight: 'calc(100dvh - 128px)',
-              }),
+          ...dialogFrame(this.#breakpoints.isMatched(Breakpoints.Handset), {
+            width: '560px',
+            maxWidth: 'calc(100vw - 48px)',
+            // Pinned to the top: centred, it jumped with each step's height.
+            position: { top: '64px' },
+            maxHeight: 'calc(100dvh - 128px)',
+          }),
         },
       );
     } finally {

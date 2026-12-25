@@ -32,13 +32,24 @@ import {
   type SupportedCurrency,
 } from 'pulpe-shared';
 
+import { ResponsiveSheet } from '@ui/dialogs/responsive-sheet';
 import type { RowAccount } from './reconcile-account-links';
 import {
   ReconcileAddAccountSheet,
   type AddAccountChoice,
   type AddAccountSheetData,
 } from './reconcile-add-account-sheet';
-import { ReconcileSheet } from './reconcile-sheet';
+
+/** The frame of the comparison's small sheets. */
+export const RECONCILE_SHEET_FRAME = {
+  dialogSize: {
+    width: '480px',
+    // Large text or a short window: the sheet scrolls instead of leaving the screen.
+    maxHeight: 'calc(100dvh - 48px)',
+  },
+  // Lets the global styles reach the sheets' buttons (`_reconcile-dialog.scss`).
+  panelClass: 'pulpe-reconcile-sheet',
+};
 
 export type AccountSide = 'own' | 'owe';
 
@@ -243,7 +254,7 @@ export function summarizeRows(rows: readonly AccountRow[]) {
 export class ReconcileAccountsStep {
   readonly #injector = inject(Injector);
   readonly #destroyRef = inject(DestroyRef);
-  readonly #sheet = inject(ReconcileSheet);
+  readonly #sheet = inject(ResponsiveSheet);
   readonly #transloco = inject(TranslocoService);
 
   readonly accounts = model.required<AccountRow[]>();
@@ -331,15 +342,21 @@ export class ReconcileAccountsStep {
         items: available.filter((asset) => asset.categoryId === id),
       }))
       .filter((group) => group.items.length > 0);
-    const data: AddAccountSheetData = { groups };
-    const ariaLabel = this.#transloco.translate(
-      'currentMonth.reconcile.accounts.add.title',
-    );
     const choice = await this.#sheet.open<
       ReconcileAddAccountSheet,
       AddAccountSheetData,
       AddAccountChoice
-    >(ReconcileAddAccountSheet, data, ariaLabel, this.#destroyRef);
+    >(
+      ReconcileAddAccountSheet,
+      {
+        ...RECONCILE_SHEET_FRAME,
+        ariaLabel: this.#transloco.translate(
+          'currentMonth.reconcile.accounts.add.title',
+        ),
+        data: { groups },
+      },
+      this.#destroyRef,
+    );
     if (choice) this.addRow(choice);
   }
 }

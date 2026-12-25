@@ -1163,7 +1163,6 @@
         "invalidAmount": "Gib einen Betrag wie 1250.40 oder -80 ein",
         "numbered": "Konto {{ index }}",
         "addAccount": "Konto hinzufügen",
-        "total": "Summe deiner Konten",
         "side": "{{ name }}: was ich habe oder was ich schulde",
         "own": "Ich habe",
         "owe": "Ich schulde",

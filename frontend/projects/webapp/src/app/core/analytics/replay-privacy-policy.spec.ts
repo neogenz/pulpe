@@ -106,16 +106,12 @@ const PUBLIC_VALUES: Record<string, string> = {
   'pattern/movement-effect/movement-effect-block.ts verdict.icon': 'icon name',
   'pattern/reconcile-accounts/reconcile-add-account-sheet.ts option.title':
     'translation',
-  'pattern/reconcile-accounts/reconcile-compare-step.ts sentence':
-    'words around a masked amount',
   'pattern/reconcile-accounts/reconcile-compare-step.ts view.gap':
     'sample figures, only the sign is read',
   'pattern/reconcile-accounts/reconcile-guide-scenes.ts sample.restaurant.amount':
     'sample figures of the guide',
   'pattern/reconcile-accounts/reconcile-guide-scenes.ts money':
     'sample figures of the guide',
-  'pattern/reconcile-accounts/reconcile-reasons-sheet.ts title':
-    'words around a masked amount',
   'ui/dashboard-hero/dashboard-hero.ts statusMessage': 'translation key',
   'ui/dialogs/processing-dialog.ts data.title':
     'translation; its detail is masked',

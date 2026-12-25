@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog, type MatDialogConfig } from '@angular/material/dialog';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { StateCard } from '@ui/state-card/state-card';
 import type { BudgetLine, Transaction, SupportedCurrency } from 'pulpe-shared';
@@ -26,6 +26,7 @@ import { BudgetGridMobileCard } from './budget-grid-mobile-card';
 import { BudgetGridSection } from './budget-grid-section';
 import { FreeTransactionCard } from './free-transaction-card';
 import { SIDE_SHEET_CONFIG } from '../../side-sheet-config';
+import { dialogFrame } from '@ui/dialogs/dialog-frame';
 import { ListSettleDirective } from '@ui/list-settle';
 
 /** Groups items by financial kind into labeled categories using i18n keys. */
@@ -47,22 +48,6 @@ function groupByKind(items: BudgetLineTableItem[]) {
       items: items.filter((i) => i.data.kind === 'expense'),
     },
   ];
-}
-
-function budgetDetailPanelLayout(isMobile: boolean): MatDialogConfig {
-  if (isMobile) {
-    return {
-      panelClass: 'full-screen-dialog',
-      height: '100dvh',
-      width: '100dvw',
-      minHeight: '100dvh',
-      minWidth: '100dvw',
-      maxHeight: '100dvh',
-      maxWidth: '100dvw',
-    };
-  }
-
-  return SIDE_SHEET_CONFIG;
 }
 
 /**
@@ -274,7 +259,7 @@ export class BudgetGrid {
     this.#dialog.open(BudgetDetailPanel, {
       data: dialogData,
       viewContainerRef: this.#viewContainerRef,
-      ...budgetDetailPanelLayout(this.isMobile()),
+      ...dialogFrame(this.isMobile(), SIDE_SHEET_CONFIG),
       ariaLabelledBy: 'budget-detail-title',
       autoFocus: false,
       closeOnNavigation: true,

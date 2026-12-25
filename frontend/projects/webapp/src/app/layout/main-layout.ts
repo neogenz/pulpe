@@ -55,6 +55,7 @@ import { FEATURE_FLAGS } from 'pulpe-shared';
 import { ZifluxDevtoolsComponent } from 'ngx-ziflux';
 import { LogoutFlow } from '@pattern/logout/logout-flow';
 import { PulpeBreadcrumb } from '@ui/breadcrumb/breadcrumb';
+import { dialogFrame } from '@ui/dialogs/dialog-frame';
 import { of } from 'rxjs';
 import { delay, filter, map, switchMap } from 'rxjs/operators';
 import { AboutDialog } from './about-dialog';
@@ -983,11 +984,12 @@ export default class MainLayout {
     if (promptNumber === null) return;
     this.#dialog.open(FeedbackDialog, {
       data: { promptNumber } satisfies FeedbackDialogData,
-      width: this.isHandset() ? '100dvw' : '660px',
-      maxWidth: '100dvw',
-      height: this.isHandset() ? '100dvh' : 'min(840px, calc(100dvh - 48px))',
-      maxHeight: '100dvh',
-      panelClass: this.isHandset() ? 'full-screen-dialog' : '',
+      ...dialogFrame(this.isHandset(), {
+        width: '660px',
+        maxWidth: '100dvw',
+        height: 'min(840px, calc(100dvh - 48px))',
+        maxHeight: '100dvh',
+      }),
     });
   }
 
@@ -1042,11 +1044,12 @@ export default class MainLayout {
   protected openSuggestionDialog(): void {
     this.#dialog.open(SuggestionDialog, {
       data: { screen: this.#currentPath() } satisfies SuggestionDialogData,
-      width: this.isHandset() ? '100dvw' : '560px',
-      maxWidth: '100dvw',
-      height: this.isHandset() ? '100dvh' : 'auto',
-      maxHeight: '100dvh',
-      panelClass: this.isHandset() ? 'full-screen-dialog' : '',
+      ...dialogFrame(this.isHandset(), {
+        width: '560px',
+        maxWidth: '100dvw',
+        height: 'auto',
+        maxHeight: '100dvh',
+      }),
     });
   }
 

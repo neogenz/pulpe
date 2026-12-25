@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatDialog, type MatDialogConfig } from '@angular/material/dialog';
 import { of, Subject, throwError } from 'rxjs';
 import {
@@ -65,6 +66,7 @@ function setup(
 ) {
   const assetApi = { getNetWorth$: vi.fn() };
   const dialog = { open: vi.fn() };
+  const breakpoints = { isMatched: vi.fn(() => false) };
   const postHog = createMockPostHogService();
   postHog.isFeatureEnabled.mockReturnValue(options.isFlagOn ?? true);
   let isGuideSeen = options.isGuideSeen ?? false;
@@ -79,6 +81,7 @@ function setup(
     providers: [
       provideZonelessChangeDetection(),
       { provide: MatDialog, useValue: dialog },
+      { provide: BreakpointObserver, useValue: breakpoints },
       { provide: AssetApi, useValue: assetApi },
       { provide: PostHogService, useValue: postHog },
       { provide: StorageService, useValue: storage },
@@ -110,6 +113,7 @@ function setup(
     service: TestBed.inject(ReconcileAccountsDialogService),
     assetApi,
     dialog,
+    breakpoints,
     postHog,
     storage,
     realized,
@@ -131,8 +135,8 @@ describe('ReconcileAccountsDialogService', () => {
   it('should open on the guide the first time only, remembering it at once', async () => {
     const view = setup({ isFlagOn: false });
 
-    await view.service.open(view.data, false);
-    await view.service.open(view.data, false);
+    await view.service.open(view.data);
+    await view.service.open(view.data);
 
     const shown = view.dialog.open.mock.calls.map(
       ([, config]) => config.data.showGuide,
@@ -149,7 +153,7 @@ describe('ReconcileAccountsDialogService', () => {
     const response = new Subject<{ success: true; data: NetWorth }>();
     view.assetApi.getNetWorth$.mockReturnValue(response);
 
-    const opening = view.service.open(view.data, false);
+    const opening = view.service.open(view.data);
     view.realized.set(null);
     response.next({ success: true, data: makeNetWorth([UBS]) });
     response.complete();
@@ -163,7 +167,7 @@ describe('ReconcileAccountsDialogService', () => {
     const view = setup({ isFlagOn: false });
     view.seed([UBS]);
 
-    await view.service.open(view.data, false);
+    await view.service.open(view.data);
 
     expect(view.dialog.open).toHaveBeenCalledTimes(1);
     expect(view.dialog.open).toHaveBeenCalledWith(
@@ -194,7 +198,7 @@ describe('ReconcileAccountsDialogService', () => {
       debt,
     ]);
 
-    await view.service.open(view.data, false);
+    await view.service.open(view.data);
 
     expect(view.openedData()?.netWorth?.items).toEqual([UBS, livret, debt]);
   });
@@ -204,7 +208,7 @@ describe('ReconcileAccountsDialogService', () => {
     const eur = makeAsset({ id: 'a-eur', name: 'Compte EUR', currency: 'EUR' });
     view.seed([UBS, eur]);
 
-    await view.service.open(view.data, false);
+    await view.service.open(view.data);
 
     expect(view.openedData()?.netWorth?.items).toEqual([eur]);
   });
@@ -212,9 +216,9 @@ describe('ReconcileAccountsDialogService', () => {
   it('should read the values again at every opening, never from the cache', async () => {
     const view = setup();
     view.seed([UBS]);
-    await view.service.open(view.data, false);
+    await view.service.open(view.data);
 
-    await view.service.open(view.data, false);
+    await view.service.open(view.data);
 
     expect(view.assetApi.getNetWorth$).toHaveBeenCalledTimes(2);
     expect(view.dialog.open).toHaveBeenCalledTimes(2);
@@ -254,7 +258,7 @@ describe('ReconcileAccountsDialogService', () => {
       }),
     ]);
 
-    await view.service.open(view.data, false);
+    await view.service.open(view.data);
 
     const netWorth = view.openedData()?.netWorth;
     expect(netWorth?.items).toEqual([UBS]);
@@ -267,7 +271,7 @@ describe('ReconcileAccountsDialogService', () => {
       throwError(() => new Error('offline')),
     );
 
-    await view.service.open(view.data, false);
+    await view.service.open(view.data);
 
     expect(view.dialog.open).toHaveBeenCalledTimes(1);
     expect(view.openedData()?.netWorth).toBeNull();
@@ -278,8 +282,8 @@ describe('ReconcileAccountsDialogService', () => {
     const response = new Subject<{ success: true; data: NetWorth }>();
     view.assetApi.getNetWorth$.mockReturnValue(response);
 
-    const opening = view.service.open(view.data, false);
-    await view.service.open(view.data, false);
+    const opening = view.service.open(view.data);
+    await view.service.open(view.data);
     expect(view.dialog.open).not.toHaveBeenCalled();
 
     response.next({ success: true, data: makeNetWorth([UBS]) });
@@ -292,8 +296,10 @@ describe('ReconcileAccountsDialogService', () => {
   it('should frame the dialog full-height on a phone and centred elsewhere', async () => {
     const view = setup({ isFlagOn: false });
 
-    await view.service.open(view.data, true);
-    await view.service.open(view.data, false);
+    view.breakpoints.isMatched.mockReturnValue(true);
+    await view.service.open(view.data);
+    view.breakpoints.isMatched.mockReturnValue(false);
+    await view.service.open(view.data);
 
     const [phone, desktop] = view.dialog.open.mock.calls.map(
       ([, config]) => config as MatDialogConfig,

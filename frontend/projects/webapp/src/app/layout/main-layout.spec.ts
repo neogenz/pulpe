@@ -395,7 +395,6 @@ describe('MainLayout', () => {
               maxWidth: '100dvw',
               height: 'min(840px, calc(100dvh - 48px))',
               maxHeight: '100dvh',
-              panelClass: '',
             },
           );
         });

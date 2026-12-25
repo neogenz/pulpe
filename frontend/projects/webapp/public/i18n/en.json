@@ -1163,7 +1163,6 @@
         "invalidAmount": "Enter an amount like 1250.40 or -80",
         "numbered": "Account {{ index }}",
         "addAccount": "Add an account",
-        "total": "Total of your accounts",
         "side": "{{ name }}: what I have or what I owe",
         "own": "I have",
         "owe": "I owe",

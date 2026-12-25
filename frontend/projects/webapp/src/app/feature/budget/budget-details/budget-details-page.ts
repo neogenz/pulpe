@@ -6,7 +6,6 @@ import {
   computed,
   effect,
 } from '@angular/core';
-import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { formatLocalDate } from '@core/date/format-local-date';
 import { ReconcileAccountsDialogService } from '@pattern/reconcile-accounts/reconcile-accounts-dialog.service';
 import { Router } from '@angular/router';
@@ -73,7 +72,6 @@ export default class BudgetDetailsPage {
   readonly #errorLocalizer = inject(ApiErrorLocalizer);
   readonly #transloco = inject(TranslocoService);
   readonly #reconcileAccountsDialog = inject(ReconcileAccountsDialogService);
-  readonly #breakpoints = inject(BreakpointObserver);
   #isDeletingMonth = false;
 
   protected readonly dateFnsLocale = computed(() =>
@@ -137,58 +135,55 @@ export default class BudgetDetailsPage {
       !this.#destroyRef.destroyed &&
       this.id() === budget.id &&
       this.store.budgetDetails()?.id === budget.id;
-    void this.#reconcileAccountsDialog.open(
-      {
-        realized: computed(() =>
-          matches()
-            ? {
-                balance: this.store.realizedBalance(),
-                available: this.store.financialTotals().remaining,
-              }
-            : null,
-        ),
-        ledger: computed(() => (matches() ? this.store.budgetDetails() : null)),
-        // The store's toggle: on a suggestion it checks, on a row checked
-        // during this comparison it unchecks.
-        setChecked: async ({ source, id }) => {
-          const outcome = await (source === 'transaction'
-            ? this.store.toggleTransactionCheck(id)
-            : this.store.toggleCheck(id));
-          if (outcome.status === 'failed') this.#toasts.error(outcome.reason);
-          return outcome;
-        },
-        currency: this.userSettingsStore.currency,
-        budgetId: budget.id,
-        period: { month: budget.month, year: budget.year },
-        recordAdjustment: async (adjustment) => {
-          if (!matches()) return false;
-          const now = new Date();
-          try {
-            await this.store.createAllocatedTransaction(
-              transactionCreateSchema.parse({
-                ...adjustment,
-                id: adjustmentId,
-                budgetId: budget.id,
-                transactionDate: formatLocalDate(now),
-                checkedAt: now.toISOString(),
-              }),
-            );
-          } catch (error) {
-            this.#toasts.show(
-              this.#errorLocalizer.localizeApiError(error),
-              TOP_TOAST,
-            );
-            return false;
-          }
+    void this.#reconcileAccountsDialog.open({
+      realized: computed(() =>
+        matches()
+          ? {
+              balance: this.store.realizedBalance(),
+              available: this.store.financialTotals().remaining,
+            }
+          : null,
+      ),
+      ledger: computed(() => (matches() ? this.store.budgetDetails() : null)),
+      // The store's toggle: on a suggestion it checks, on a row checked
+      // during this comparison it unchecks.
+      setChecked: async ({ source, id }) => {
+        const outcome = await (source === 'transaction'
+          ? this.store.toggleTransactionCheck(id)
+          : this.store.toggleCheck(id));
+        if (outcome.status === 'failed') this.#toasts.error(outcome.reason);
+        return outcome;
+      },
+      currency: this.userSettingsStore.currency,
+      budgetId: budget.id,
+      period: { month: budget.month, year: budget.year },
+      recordAdjustment: async (adjustment) => {
+        if (!matches()) return false;
+        const now = new Date();
+        try {
+          await this.store.createAllocatedTransaction(
+            transactionCreateSchema.parse({
+              ...adjustment,
+              id: adjustmentId,
+              budgetId: budget.id,
+              transactionDate: formatLocalDate(now),
+              checkedAt: now.toISOString(),
+            }),
+          );
+        } catch (error) {
           this.#toasts.show(
-            this.#transloco.translate('budget.transactionAdded'),
+            this.#errorLocalizer.localizeApiError(error),
             TOP_TOAST,
           );
-          return true;
-        },
+          return false;
+        }
+        this.#toasts.show(
+          this.#transloco.translate('budget.transactionAdded'),
+          TOP_TOAST,
+        );
+        return true;
       },
-      this.#breakpoints.isMatched(Breakpoints.Handset),
-    );
+    });
   }
 
   navigateToPrevious(): void {

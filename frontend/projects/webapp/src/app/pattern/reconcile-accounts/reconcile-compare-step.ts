@@ -51,7 +51,8 @@ import {
   isLineEffectivelyChecked,
 } from '@core/budget';
 import { AppCurrencyPipe } from '@core/currency';
-import { AMOUNT_SLOT, formatAmountNumber } from '@ui/amount/amount';
+import { formatAmountNumber } from '@ui/amount/amount';
+import { MaskedText } from '@ui/amount/masked-text';
 
 /** An amount and its currency never part across two lines, and a negative one takes the true minus of `signed`. */
 export function money(value: number, currency: SupportedCurrency): string {
@@ -384,6 +385,7 @@ export function buildComparison(input: ComparisonInput): Comparison {
     MatProgressBarModule,
     NgTemplateOutlet,
     TranslocoPipe,
+    MaskedText,
   ],
   template: `
     @let view = comparison();
@@ -401,17 +403,14 @@ export function buildComparison(input: ComparisonInput): Comparison {
       @if (view.gap === 0) {
         {{ 'currentMonth.reconcile.compare.matched' | transloco }}
       } @else {
-        <!-- Masked: the amount only, so « Masquer les montants » keeps the words readable. -->
-        @let sentence =
-          (
-            (view.gap < 0
+        <pulpe-masked-text
+          [key]="
+            view.gap < 0
               ? 'currentMonth.reconcile.compare.less'
               : 'currentMonth.reconcile.compare.more'
-            ) | transloco: { amount: AMOUNT_SLOT }
-          ).split(AMOUNT_SLOT);
-        {{ sentence[0]
-        }}<span class="ph-no-capture">{{ money(abs(view.gap)) }}</span
-        >{{ sentence[1] }}
+          "
+          [values]="{ amount: money(abs(view.gap)) }"
+        />
       }
     </h3>
 
@@ -511,18 +510,12 @@ export function buildComparison(input: ComparisonInput): Comparison {
               >{{ money(view.realized) }}</span
             >
             @if (view.realizedBefore !== null) {
-              @let instead =
-                (
-                  'currentMonth.reconcile.compare.instead'
-                  | transloco: { amount: AMOUNT_SLOT }
-                ).split(AMOUNT_SLOT);
-              <span class="sr-only" data-testid="reconcile-compared-instead"
-                >{{ instead[0]
-                }}<span class="ph-no-capture">{{
-                  money(view.realizedBefore)
-                }}</span
-                >{{ instead[1] }}</span
-              >
+              <pulpe-masked-text
+                class="sr-only"
+                key="currentMonth.reconcile.compare.instead"
+                [values]="{ amount: money(view.realizedBefore) }"
+                data-testid="reconcile-compared-instead"
+              />
             }
           </dd>
         </div>
@@ -538,16 +531,11 @@ export function buildComparison(input: ComparisonInput): Comparison {
               [value]="foundPercent()"
               aria-hidden="true"
             />
-            @let found =
-              (
-                'currentMonth.reconcile.compare.found'
-                | transloco: { amount: AMOUNT_SLOT }
-              ).split(AMOUNT_SLOT);
-            <span class="text-sm whitespace-nowrap text-primary"
-              >{{ found[0]
-              }}<span class="ph-no-capture">{{ money(view.found) }}</span
-              >{{ found[1] }}</span
-            >
+            <pulpe-masked-text
+              class="text-sm whitespace-nowrap text-primary"
+              key="currentMonth.reconcile.compare.found"
+              [values]="{ amount: money(view.found) }"
+            />
           </div>
         }
       </dl>
@@ -702,18 +690,10 @@ export function buildComparison(input: ComparisonInput): Comparison {
                 (click)="removeOwe.emit()"
                 data-testid="reconcile-remove-owe-button"
               >
-                <!-- One inline run: the button lays its children out in flex,
-                     which would drop the space before the amount. -->
-                @let removeLabel =
-                  (
-                    'currentMonth.reconcile.compare.removeOwe'
-                    | transloco: { amount: AMOUNT_SLOT }
-                  ).split(AMOUNT_SLOT);
-                <span
-                  >{{ removeLabel[0]
-                  }}<span class="ph-no-capture">{{ money(owe) }}</span
-                  >{{ removeLabel[1] }}</span
-                >
+                <pulpe-masked-text
+                  key="currentMonth.reconcile.compare.removeOwe"
+                  [values]="{ amount: money(owe) }"
+                />
               </button>
             </div>
           }
@@ -781,20 +761,15 @@ export function buildComparison(input: ComparisonInput): Comparison {
               </div>
             </div>
           }
-          @let question =
-            (
-              'currentMonth.reconcile.compare.largeGapQuestion'
-              | transloco: { amount: AMOUNT_SLOT }
-            ).split(AMOUNT_SLOT);
           <p
             class="m-0 rounded-(--pulpe-surface-radius-panel) bg-surface-container-low p-4 text-body-large font-medium text-pretty"
             data-testid="reconcile-large-gap"
           >
-            {{ question[0]
-            }}<span class="ph-no-capture whitespace-nowrap">{{
-              signed(view.gap)
-            }}</span
-            >{{ question[1] }}
+            <pulpe-masked-text
+              class="[&>span]:whitespace-nowrap"
+              key="currentMonth.reconcile.compare.largeGapQuestion"
+              [values]="{ amount: signed(view.gap) }"
+            />
           </p>
         }
       }
@@ -814,15 +789,12 @@ export function buildComparison(input: ComparisonInput): Comparison {
         </dd>
       </div>
       @for (deduction of view.deductions; track deduction.accountId) {
-        @let dont =
-          (
-            'currentMonth.reconcile.compare.separatedLine'
-            | transloco: { name: AMOUNT_SLOT }
-          ).split(AMOUNT_SLOT);
         <div class="flex items-baseline justify-between gap-4">
           <dt class="text-on-surface-variant">
-            {{ dont[0] }}<span class="ph-no-capture">{{ deduction.name }}</span
-            >{{ dont[1] }}
+            <pulpe-masked-text
+              key="currentMonth.reconcile.compare.separatedLine"
+              [values]="{ name: deduction.name }"
+            />
           </dt>
           <dd
             class="ph-no-capture m-0 whitespace-nowrap"
@@ -899,8 +871,6 @@ export class ReconcileCompareStep {
     if (this.isBusy()) return;
     (row.checked ? this.uncheck : this.check).emit(row);
   }
-
-  protected readonly AMOUNT_SLOT = AMOUNT_SLOT;
 
   // How far the checks of this comparison went toward the accounts.
   protected readonly foundPercent = computed(() => {

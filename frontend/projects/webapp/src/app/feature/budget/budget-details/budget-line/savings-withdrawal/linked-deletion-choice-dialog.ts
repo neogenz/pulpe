@@ -19,8 +19,8 @@ export interface LinkedDeletionChoiceDialogData {
 
 /**
  * PUL-292 (CA9) — three-way choice for deleting one half of a savings-withdrawal
- * couple. `ConfirmationDialog` is strictly binary, so this is a dedicated dialog
- * (never hijack its `cancelText`).
+ * couple. Its choices are stacked full width, where `ConfirmationDialog` puts
+ * its buttons on one row.
  */
 @Component({
   selector: 'pulpe-linked-deletion-choice-dialog',

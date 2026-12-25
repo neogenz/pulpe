@@ -28,7 +28,8 @@ import { UserSettingsStore } from '@core/user-settings';
 import { AmountInput } from '@app/pattern/amount-input/amount-input';
 
 import { offsetMonth } from '../spread.utils';
-import { Amount, AMOUNT_SLOT } from '@ui/amount/amount';
+import { Amount } from '@ui/amount/amount';
+import { MaskedText } from '@ui/amount/masked-text';
 
 export interface SavingsWithdrawalDialogData {
   budgetId: string;
@@ -70,6 +71,7 @@ interface SavingsWithdrawalModel {
     MatButtonModule,
     MatIconModule,
     TranslocoPipe,
+    MaskedText,
     FormField,
     AmountInput,
   ],
@@ -99,17 +101,10 @@ interface SavingsWithdrawalModel {
               data-testid="withdrawal-deficit-chip"
             >
               <mat-icon>savings</mat-icon>
-              @let chipText =
-                (
-                  'budget.savingsWithdrawal.deficitChip'
-                  | transloco: { amount: AMOUNT_SLOT }
-                ).split(AMOUNT_SLOT);
-              <!-- One flex item: the button would drop the space before the amount. -->
-              <span
-                >{{ chipText[0]
-                }}<span class="ph-no-capture">{{ deficitChipDisplay() }}</span
-                >{{ chipText[1] }}</span
-              >
+              <pulpe-masked-text
+                key="budget.savingsWithdrawal.deficitChip"
+                [values]="{ amount: deficitChipDisplay() }"
+              />
             </button>
           }
 
@@ -304,7 +299,6 @@ export class SavingsWithdrawalDialog {
     Math.max(0, this.#data.deficitAmount),
   );
 
-  protected readonly AMOUNT_SLOT = AMOUNT_SLOT;
   protected readonly deficitChipDisplay = computed(() =>
     formatAppCurrency(this.deficitChipAmount(), this.currency()),
   );

@@ -83,6 +83,12 @@ Wrap **only the amount text** in a `<span class="ph-no-capture">`, or add the cl
 <div class="ph-no-capture text-headline-medium font-bold">
   {{ totalAmount | appCurrency: currency() }}
 </div>
+
+<!-- CORRECT — a translated sentence: its words stay, its values are masked -->
+<pulpe-masked-text
+  key="currentMonth.reconcile.reasons.spent"
+  [values]="{ amount: money(line.spent) }"
+/>
 ```
 
 ## Do NOT put `ph-no-capture` on interactive elements

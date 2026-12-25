@@ -1163,7 +1163,6 @@
         "invalidAmount": "Inserisci un importo come 1250.40 o -80",
         "numbered": "Conto {{ index }}",
         "addAccount": "Aggiungi un conto",
-        "total": "Totale dei tuoi conti",
         "side": "{{ name }}: ciò che ho o ciò che devo",
         "own": "Ho",
         "owe": "Devo",

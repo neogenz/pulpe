@@ -36,7 +36,7 @@ import {
 import { money } from './reconcile-compare-step';
 import { ReconcileReasonsSheet } from './reconcile-reasons-sheet';
 import type { AddAccountSheetData } from './reconcile-add-account-sheet';
-import { ReconcileSheet } from './reconcile-sheet';
+import { ResponsiveSheet } from '@ui/dialogs/responsive-sheet';
 
 const REALIZED: RealizedPosition = { balance: 1499.99, available: 900 };
 const ASSURANCE = createMockBudgetLine({
@@ -256,7 +256,7 @@ async function setup(
       { provide: BudgetApi, useValue: budgetApi },
       { provide: TransactionApi, useValue: transactionApi },
       { provide: MatSnackBar, useValue: snackBar },
-      { provide: ReconcileSheet, useValue: sheet },
+      { provide: ResponsiveSheet, useValue: sheet },
       {
         provide: UserSettingsStore,
         useValue: {
@@ -1506,10 +1506,13 @@ describe('ReconcileAccountsDialog', () => {
       expect(view.sheet.open).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({
-          accounts: [CHANTIER, COMMUN],
-          chosenIds: [],
+          ariaLabel: 'Comptes séparés',
+          data: {
+            accounts: [CHANTIER, COMMUN],
+            chosenIds: [],
+            currency: 'CHF',
+          },
         }),
-        'Comptes séparés',
         expect.anything(),
       );
       expect(view.byTestId('reconcile-at-bank')?.textContent).toContain(
@@ -1957,20 +1960,22 @@ describe('ReconcileAccountsDialog', () => {
       ).toBe('Voir les autres raisons');
       expect(view.sheet.open).toHaveBeenCalledExactlyOnceWith(
         ReconcileReasonsSheet,
-        {
-          gap: 3100,
-          currency: 'CHF',
-          hasOwe: false,
-          partlySpent: {
-            id: GROCERIES.id,
-            name: 'Courses',
-            amount: 600,
-            spent: 200,
-            left: 400,
+        expect.objectContaining({
+          ariaLabel: 'Autres raisons',
+          data: {
+            gap: 3100,
+            currency: 'CHF',
+            hasOwe: false,
+            partlySpent: {
+              id: GROCERIES.id,
+              name: 'Courses',
+              amount: 600,
+              spent: 200,
+              left: 400,
+            },
+            note: { before: 900, after: 4000 },
           },
-          note: { before: 900, after: 4000 },
-        },
-        'Autres raisons',
+        }),
         expect.anything(),
       );
     });
@@ -2350,12 +2355,12 @@ describe('ReconcileAccountsDialog', () => {
         await view.click(view.byTestId('reconcile-add-account-button'));
 
         // The add sheet is a double here: what it is handed is what it lists.
-        const [, sheetData] = view.sheet.open.mock.calls.at(-1) as unknown as [
+        const [, { data }] = view.sheet.open.mock.calls.at(-1) as unknown as [
           unknown,
-          AddAccountSheetData,
+          { data: AddAccountSheetData },
         ];
         expect(
-          sheetData.groups.flatMap((group) =>
+          data.groups.flatMap((group) =>
             group.items.map((asset) => asset.name),
           ),
         ).toEqual(offered);
@@ -2674,8 +2679,9 @@ describe('ReconcileAccountsDialog', () => {
 
         expect(view.sheet.open).toHaveBeenCalledWith(
           expect.anything(),
-          expect.objectContaining({ chosenIds: [CHANTIER.id] }),
-          expect.anything(),
+          expect.objectContaining({
+            data: expect.objectContaining({ chosenIds: [CHANTIER.id] }),
+          }),
           expect.anything(),
         );
         expect(chosen(view)).toBeUndefined();

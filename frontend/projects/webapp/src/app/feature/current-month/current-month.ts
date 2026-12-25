@@ -1,5 +1,4 @@
 import { format } from 'date-fns';
-import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import {
   afterNextRender,
   Component,
@@ -26,7 +25,12 @@ import {
   TOUR_START_DELAY,
 } from '@core/product-tour/product-tour.service';
 import { BaseLoading } from '@ui/loading';
+import { ResponsiveSheet } from '@ui/dialogs/responsive-sheet';
 import { StateCard } from '@ui/state-card/state-card';
+import {
+  AddTransactionDialog,
+  type AddTransactionDialogData,
+} from './components/add-transaction-dialog';
 import type { TransactionFormData } from './components/add-transaction-form';
 import { transactionCreateSchema, type Transaction } from 'pulpe-shared';
 import {
@@ -35,7 +39,6 @@ import {
 } from '@core/transaction';
 import type { ReconciliationAdjustment } from '@pattern/reconcile-accounts/reconcile-accounts-dialog';
 import { ReconcileAccountsDialogService } from '@pattern/reconcile-accounts/reconcile-accounts-dialog.service';
-import { AddTransactionDialogService } from './services/add-transaction-dialog.service';
 import { DashboardStore } from './services/dashboard-store';
 
 import { DashboardHero } from '@ui/dashboard-hero/dashboard-hero';
@@ -508,7 +511,7 @@ export default class Dashboard {
   protected readonly locale = inject(UserSettingsStore).locale;
   readonly #productTourService = inject(ProductTourService);
   readonly #destroyRef = inject(DestroyRef);
-  readonly #addTransactionDialog = inject(AddTransactionDialogService);
+  readonly #sheet = inject(ResponsiveSheet);
   readonly #router = inject(Router);
   readonly #toasts = inject(Toasts);
   readonly #errorLocalizer = inject(ApiErrorLocalizer);
@@ -516,7 +519,6 @@ export default class Dashboard {
   readonly #storage = inject(StorageService);
   readonly #dialog = inject(MatDialog);
   readonly #reconcileAccountsDialog = inject(ReconcileAccountsDialogService);
-  readonly #breakpointObserver = inject(BreakpointObserver);
   readonly #firstTransactionTracker = inject(FirstTransactionTracker);
   readonly #refreshPhase = signal<'idle' | 'requested' | 'running'>('idle');
 
@@ -846,37 +848,33 @@ export default class Dashboard {
     const budget = this.store.budget();
     if (!budget) return;
     const budgetId = budget.id;
-    const isHandset = this.#breakpointObserver.isMatched(Breakpoints.Handset);
-    void this.#reconcileAccountsDialog.open(
-      {
-        realized: computed(() =>
-          !this.#destroyRef.destroyed && this.store.budget()?.id === budgetId
-            ? {
-                balance: this.store.realizedBalance(),
-                available: this.store.remaining(),
-              }
-            : null,
-        ),
-        ledger: computed(() => {
-          const month = this.store.budget();
-          return month?.id === budgetId ? month : null;
-        }),
-        setChecked: async (target, isChecked) => {
-          const outcome = await this.store.setChecked(target, isChecked);
-          // Top, so the toast stays clear of the full-height dialog's actions.
-          if (outcome.status === 'failed') {
-            this.#notify(outcome.reason, TOP_TOAST);
-          }
-          return outcome;
-        },
-        currency: this.currency,
-        budgetId,
-        period: { month: budget.month, year: budget.year },
-        recordAdjustment: (adjustment) =>
-          this.#recordAdjustment(budgetId, adjustment),
+    void this.#reconcileAccountsDialog.open({
+      realized: computed(() =>
+        !this.#destroyRef.destroyed && this.store.budget()?.id === budgetId
+          ? {
+              balance: this.store.realizedBalance(),
+              available: this.store.remaining(),
+            }
+          : null,
+      ),
+      ledger: computed(() => {
+        const month = this.store.budget();
+        return month?.id === budgetId ? month : null;
+      }),
+      setChecked: async (target, isChecked) => {
+        const outcome = await this.store.setChecked(target, isChecked);
+        // Top, so the toast stays clear of the full-height dialog's actions.
+        if (outcome.status === 'failed') {
+          this.#notify(outcome.reason, TOP_TOAST);
+        }
+        return outcome;
       },
-      isHandset,
-    );
+      currency: this.currency,
+      budgetId,
+      period: { month: budget.month, year: budget.year },
+      recordAdjustment: (adjustment) =>
+        this.#recordAdjustment(budgetId, adjustment),
+    });
   }
 
   // Writes one checked, free entry, and only while the page still holds the
@@ -926,10 +924,18 @@ export default class Dashboard {
   protected async openAddTransaction(
     source: AddTransactionSource = 'add_button',
   ): Promise<void> {
-    await this.#addTransactionDialog.open(
-      (transaction) => this.#addTransaction(transaction, source),
-      () => this.store.movementEffectMonth(),
-    );
+    await this.#sheet.open(AddTransactionDialog, {
+      data: {
+        persist: (transaction) => this.#addTransaction(transaction, source),
+        effectMonth: () => this.store.movementEffectMonth(),
+      } satisfies AddTransactionDialogData,
+      dialogSize: { width: '720px' },
+      panelClass: 'add-transaction-dialog',
+      autoFocus: '[inputmode="decimal"]',
+      // The dialog asks before dropping an entry, which it can only do if
+      // Material does not close first.
+      disableClose: true,
+    });
   }
 
   // Returns the reason of a refusal, or null. The form waits for it before
