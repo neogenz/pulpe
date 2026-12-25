@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { RemoveTemplateUseCase } from '@modules/budget-template/application/remove-template.use-case';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import type {
+  McpWriteTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 
 const inputSchema = {
   templateId: z.uuid().describe('Modèle à supprimer'),
@@ -11,18 +14,14 @@ const inputSchema = {
 type Args = z.infer<z.ZodObject<typeof inputSchema>>;
 
 @Injectable()
-export class DeleteTemplateTool implements McpTool<Args> {
+export class DeleteTemplateTool implements McpWriteTool<Args> {
   readonly name = 'delete_template';
   readonly title = 'Supprimer un modèle';
   readonly description =
     'Supprime un modèle de mois et ses prévisions. Refusé tant qu’un mois a été créé depuis ce modèle : la réponse liste ces mois. À n’appeler qu’après confirmation explicite de l’utilisateur.';
   readonly mode = 'read_write' as const;
-  readonly annotations = {
-    readOnlyHint: false,
-    destructiveHint: true,
-    idempotentHint: true,
-    openWorldHint: false as const,
-  };
+  readonly destructive = true;
+  readonly idempotent = true;
   readonly inputSchema = inputSchema;
 
   constructor(private readonly removeTemplate: RemoveTemplateUseCase) {}

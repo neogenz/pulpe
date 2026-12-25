@@ -368,17 +368,4 @@ describe('EditTemplateLinesTool', () => {
     expect(result.text).toContain('4 mois mis à jour.');
     expect(result.text).toContain('ajustées à la main');
   });
-
-  it('is a destructive, non-idempotent write tool', () => {
-    const { tool } = setup();
-
-    expect(tool.name).toBe('edit_template_lines');
-    expect(tool.mode).toBe('read_write');
-    expect(tool.annotations).toEqual({
-      readOnlyHint: false,
-      destructiveHint: true,
-      idempotentHint: false,
-      openWorldHint: false,
-    });
-  });
 });

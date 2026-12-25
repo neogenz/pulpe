@@ -1,27 +1,21 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { supportedCurrencySchema, transactionKindSchema } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { CreateTransactionUseCase } from '@modules/transaction/application/create-transaction.use-case';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import type {
+  McpWriteTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 import { ResolveCurrencyUseCase } from '../../../application/resolve-currency.use-case';
 import { askUser } from './elicitation';
+import { amount, currency, kind } from './input-fields';
 
 const inputSchema = {
   budgetId: z.uuid().describe('Identifiant du budget du mois visé'),
   name: z.string().min(1).max(100).describe('Intitulé du mouvement'),
-  amount: z
-    .number()
-    .positive()
-    .describe('Montant tel que l’utilisateur l’a dit'),
-  kind: transactionKindSchema.describe(
-    'income = revenu, expense = dépense, saving = épargne',
-  ),
-  currency: supportedCurrencySchema
-    .optional()
-    .describe(
-      'Devise du montant, seulement si l’utilisateur en nomme une. Défaut : celle de ses réglages',
-    ),
+  amount,
+  kind,
+  currency,
   budgetLineId: z
     .uuid()
     .optional()
@@ -35,18 +29,14 @@ const inputSchema = {
 type Args = z.infer<z.ZodObject<typeof inputSchema>>;
 
 @Injectable()
-export class AddMovementTool implements McpTool<Args> {
+export class AddMovementTool implements McpWriteTool<Args> {
   readonly name = 'add_movement';
   readonly title = 'Ajouter un mouvement';
   readonly description =
     'Ajoute un mouvement réel (dépense, revenu ou épargne) dans le budget d’un mois, éventuellement rattaché à une prévision.';
   readonly mode = 'read_write' as const;
-  readonly annotations = {
-    readOnlyHint: false,
-    destructiveHint: false,
-    idempotentHint: false,
-    openWorldHint: false as const,
-  };
+  readonly destructive = false;
+  readonly idempotent = false;
   readonly inputSchema = inputSchema;
 
   constructor(

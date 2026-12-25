@@ -3,7 +3,10 @@ import { z } from 'zod';
 import { tagCreateSchema } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { CreateTagUseCase } from '@modules/tag/application/create-tag.use-case';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import type {
+  McpWriteTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 
 const inputSchema = {
   // Trims like the REST route; the MCP SDK hands the tool the parsed value.
@@ -13,18 +16,14 @@ const inputSchema = {
 type Args = z.infer<z.ZodObject<typeof inputSchema>>;
 
 @Injectable()
-export class CreateTagTool implements McpTool<Args> {
+export class CreateTagTool implements McpWriteTool<Args> {
   readonly name = 'create_tag';
   readonly title = 'Créer un tag';
   readonly description =
     'Crée un tag. Un nom déjà pris, casse ignorée, est refusé : réutilise alors le tag existant (list_tags).';
   readonly mode = 'read_write' as const;
-  readonly annotations = {
-    readOnlyHint: false,
-    destructiveHint: false,
-    idempotentHint: false,
-    openWorldHint: false as const,
-  };
+  readonly destructive = false;
+  readonly idempotent = false;
   readonly inputSchema = inputSchema;
 
   constructor(private readonly createTag: CreateTagUseCase) {}

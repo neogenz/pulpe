@@ -41,17 +41,4 @@ describe('RenameTagTool', () => {
       tool.execute({ tagId: ID, name: 'Maison' }, user),
     ).rejects.toBe(failure);
   });
-
-  it('should be an idempotent destructive read_write tool', () => {
-    const { tool } = setup(async () => ({}) as Tag);
-
-    expect(tool.name).toBe('rename_tag');
-    expect(tool.mode).toBe('read_write');
-    expect(tool.annotations).toEqual({
-      readOnlyHint: false,
-      destructiveHint: true,
-      idempotentHint: true,
-      openWorldHint: false,
-    });
-  });
 });

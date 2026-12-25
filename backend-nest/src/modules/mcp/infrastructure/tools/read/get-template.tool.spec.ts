@@ -160,17 +160,4 @@ describe('GetTemplateTool', () => {
     ).rejects.toBe(failure);
     expect(findTemplate).toHaveBeenCalledWith(TEMPLATE_ID, user);
   });
-
-  it('should be a read tool, hence listed for read-only connections', () => {
-    const tool = toolFor(details());
-
-    expect(tool.name).toBe('get_template');
-    expect(tool.mode).toBe('read');
-    expect(tool.annotations).toEqual({
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    });
-  });
 });

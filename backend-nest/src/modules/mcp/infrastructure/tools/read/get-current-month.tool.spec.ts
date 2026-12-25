@@ -3,6 +3,7 @@ import { createMockAuthenticatedUser, doubleOf } from '@/test/test-mocks';
 import type { ReadBudgetMonthUseCase } from '@modules/budget/application/read-budget-month.use-case';
 import type { FindAllTagsUseCase } from '@modules/tag/application/find-all-tags.use-case';
 import { GetCurrentMonthTool } from './get-current-month.tool';
+import { GetMonthTool } from './get-month.tool';
 
 afterEach(() => setSystemTime());
 
@@ -23,8 +24,10 @@ describe('GetCurrentMonthTool business timezone', () => {
       const user = createMockAuthenticatedUser({ payDayOfMonth });
 
       const result = await new GetCurrentMonthTool(
-        doubleOf<ReadBudgetMonthUseCase>({ readMonth }),
-        doubleOf<FindAllTagsUseCase>({ execute: async () => [] }),
+        new GetMonthTool(
+          doubleOf<ReadBudgetMonthUseCase>({ readMonth }),
+          doubleOf<FindAllTagsUseCase>({ execute: async () => [] }),
+        ),
       ).execute({}, user);
 
       expect(readMonth).toHaveBeenCalledWith(month, year, user);

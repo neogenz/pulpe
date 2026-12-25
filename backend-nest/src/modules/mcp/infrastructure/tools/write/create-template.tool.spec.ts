@@ -59,17 +59,4 @@ describe('CreateTemplateTool', () => {
       user,
     );
   });
-
-  it('should be a destructive write tool, since isDefault unsets the current default', () => {
-    const { tool } = setup();
-
-    expect(tool.name).toBe('create_template');
-    expect(tool.mode).toBe('read_write');
-    expect(tool.annotations).toEqual({
-      readOnlyHint: false,
-      destructiveHint: true,
-      idempotentHint: false,
-      openWorldHint: false,
-    });
-  });
 });

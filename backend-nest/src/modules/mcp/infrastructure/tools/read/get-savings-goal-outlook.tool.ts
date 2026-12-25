@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { GetSavingsGoalProgressUseCase } from '@modules/savings-goal/application/get-savings-goal-progress.use-case';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import type {
+  McpReadTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 import { round } from './month-report';
 
 const PACE_LABEL = {
@@ -18,18 +21,12 @@ const inputSchema = {
 type Args = z.infer<z.ZodObject<typeof inputSchema>>;
 
 @Injectable()
-export class GetSavingsGoalOutlookTool implements McpTool<Args> {
+export class GetSavingsGoalOutlookTool implements McpReadTool<Args> {
   readonly name = 'get_savings_goal_outlook';
   readonly title = 'Avancement d’un objectif d’épargne';
   readonly description =
     'Rend l’avancement d’un objectif : déjà mis de côté, projection, rythme, mois restants et date d’atteinte estimée. Les chiffres sont ceux de l’écran Objectifs, jamais recalculés.';
   readonly mode = 'read' as const;
-  readonly annotations = {
-    readOnlyHint: true,
-    destructiveHint: false,
-    idempotentHint: true,
-    openWorldHint: false as const,
-  };
   readonly inputSchema = inputSchema;
 
   constructor(private readonly goalProgress: GetSavingsGoalProgressUseCase) {}

@@ -50,7 +50,7 @@ import { AdjustOverMonthsUseCase } from './application/adjust-over-months.use-ca
 import { McpRevocationModule } from './mcp-revocation.module';
 import { MCP_TOOLS } from './mcp.tokens';
 
-const TOOLS = [
+export const TOOLS = [
   GetCurrentMonthTool,
   GetMonthTool,
   ListMonthsTool,

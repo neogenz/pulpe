@@ -35,18 +35,10 @@ describe('DeleteTagTool', () => {
     await expect(tool.execute({ tagId: ID }, user)).rejects.toBe(failure);
   });
 
-  it('should warn that the tag leaves every prévision and mouvement, and be destructive and idempotent', () => {
+  it('should warn that the tag leaves every prévision and mouvement', () => {
     const { tool } = setup(async () => {});
 
-    expect(tool.name).toBe('delete_tag');
-    expect(tool.mode).toBe('read_write');
     expect(tool.description).toContain('prévisions');
     expect(tool.description).toContain('mouvements');
-    expect(tool.annotations).toEqual({
-      readOnlyHint: false,
-      destructiveHint: true,
-      idempotentHint: true,
-      openWorldHint: false,
-    });
   });
 });

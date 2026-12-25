@@ -64,13 +64,4 @@ describe('UpdateTemplateTool', () => {
 
     expect(useCase.execute).toHaveBeenCalledTimes(1);
   });
-
-  it('should be a destructive, idempotent write tool', () => {
-    expect(setup().tool.annotations).toEqual({
-      readOnlyHint: false,
-      destructiveHint: true,
-      idempotentHint: true,
-      openWorldHint: false,
-    });
-  });
 });

@@ -1,34 +1,22 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import {
-  supportedCurrencySchema,
-  transactionKindSchema,
-  transactionRecurrenceSchema,
-} from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { CreateBudgetLineUseCase } from '@modules/budget-line/application/create-budget-line.use-case';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import type {
+  McpWriteTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 import { ResolveCurrencyUseCase } from '../../../application/resolve-currency.use-case';
 import { askUser } from './elicitation';
+import { amount, currency, kind, recurrence } from './input-fields';
 
 const inputSchema = {
   budgetId: z.uuid().describe('Identifiant du budget du mois visé'),
   name: z.string().min(1).max(100).describe('Intitulé de la prévision'),
-  amount: z
-    .number()
-    .positive()
-    .describe('Montant tel que l’utilisateur l’a dit'),
-  kind: transactionKindSchema.describe(
-    'income = revenu, expense = dépense, saving = épargne',
-  ),
-  recurrence: transactionRecurrenceSchema
-    .optional()
-    .describe('fixed = Mensuel, one_off = Ponctuel. À demander si non dit'),
-  currency: supportedCurrencySchema
-    .optional()
-    .describe(
-      'Devise du montant, seulement si l’utilisateur en nomme une. Défaut : celle de ses réglages',
-    ),
+  amount,
+  kind,
+  recurrence,
+  currency,
   savingsGoalId: z
     .uuid()
     .optional()
@@ -40,18 +28,14 @@ const inputSchema = {
 type Args = z.infer<z.ZodObject<typeof inputSchema>>;
 
 @Injectable()
-export class AddForecastTool implements McpTool<Args> {
+export class AddForecastTool implements McpWriteTool<Args> {
   readonly name = 'add_forecast';
   readonly title = 'Ajouter une prévision';
   readonly description =
     'Ajoute une prévision dans le budget d’un mois : une somme attendue, récurrente ou ponctuelle, à laquelle les mouvements réels viendront se rattacher.';
   readonly mode = 'read_write' as const;
-  readonly annotations = {
-    readOnlyHint: false,
-    destructiveHint: false,
-    idempotentHint: false,
-    openWorldHint: false as const,
-  };
+  readonly destructive = false;
+  readonly idempotent = false;
   readonly inputSchema = inputSchema;
 
   constructor(

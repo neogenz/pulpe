@@ -3,7 +3,10 @@ import { z } from 'zod';
 import { tagCreateSchema } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { UpdateTagUseCase } from '@modules/tag/application/update-tag.use-case';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import type {
+  McpWriteTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 
 const inputSchema = {
   tagId: z.uuid().describe('Identifiant du tag à renommer'),
@@ -13,18 +16,14 @@ const inputSchema = {
 type Args = z.infer<z.ZodObject<typeof inputSchema>>;
 
 @Injectable()
-export class RenameTagTool implements McpTool<Args> {
+export class RenameTagTool implements McpWriteTool<Args> {
   readonly name = 'rename_tag';
   readonly title = 'Renommer un tag';
   readonly description =
     'Renomme un tag. Le nouveau nom s’affiche partout où le tag est posé.';
   readonly mode = 'read_write' as const;
-  readonly annotations = {
-    readOnlyHint: false,
-    destructiveHint: true,
-    idempotentHint: true,
-    openWorldHint: false as const,
-  };
+  readonly destructive = true;
+  readonly idempotent = true;
   readonly inputSchema = inputSchema;
 
   constructor(private readonly updateTag: UpdateTagUseCase) {}

@@ -7,7 +7,10 @@ import { BusinessException } from '@common/exceptions/business.exception';
 import { GetBudgetDeletionImpactUseCase } from '@modules/budget/application/get-budget-deletion-impact.use-case';
 import { RemoveBudgetUseCase } from '@modules/budget/application/remove-budget.use-case';
 import { SupabaseBudgetRepository } from '@modules/budget/infrastructure/persistence/supabase-budget.repository';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import type {
+  McpWriteTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 import { askUser } from './elicitation';
 
 const inputSchema = {
@@ -24,18 +27,14 @@ const inputSchema = {
 type Args = z.infer<z.ZodObject<typeof inputSchema>>;
 
 @Injectable()
-export class DeleteMonthTool implements McpTool<Args> {
+export class DeleteMonthTool implements McpWriteTool<Args> {
   readonly name = 'delete_month';
   readonly title = 'Supprimer le budget d’un mois';
   readonly description =
     'Supprime définitivement le budget d’un mois à venir, avec ses prévisions et ses mouvements. Le mois en cours et les mois passés ne peuvent pas être supprimés. À n’appeler qu’après confirmation explicite de l’utilisateur.';
   readonly mode = 'read_write' as const;
-  readonly annotations = {
-    readOnlyHint: false,
-    destructiveHint: true,
-    idempotentHint: false,
-    openWorldHint: false as const,
-  };
+  readonly destructive = true;
+  readonly idempotent = false;
   readonly inputSchema = inputSchema;
 
   constructor(

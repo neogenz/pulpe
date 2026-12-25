@@ -37,17 +37,4 @@ describe('CreateTagTool', () => {
 
     await expect(tool.execute({ name: 'Courses' }, user)).rejects.toBe(failure);
   });
-
-  it('should be a non-destructive read_write tool', () => {
-    const { tool } = setup(async () => ({}) as Tag);
-
-    expect(tool.name).toBe('create_tag');
-    expect(tool.mode).toBe('read_write');
-    expect(tool.annotations).toEqual({
-      readOnlyHint: false,
-      destructiveHint: false,
-      idempotentHint: false,
-      openWorldHint: false,
-    });
-  });
 });

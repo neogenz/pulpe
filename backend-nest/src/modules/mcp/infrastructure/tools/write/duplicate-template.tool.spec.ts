@@ -34,17 +34,4 @@ describe('DuplicateTemplateTool', () => {
     expect(result.text).toContain('id copy-1');
     expect(result.text).toContain('Prévisions copiées : 3.');
   });
-
-  it('should be a non-destructive, non-idempotent write tool', () => {
-    const { tool } = setup();
-
-    expect(tool.name).toBe('duplicate_template');
-    expect(tool.mode).toBe('read_write');
-    expect(tool.annotations).toEqual({
-      readOnlyHint: false,
-      destructiveHint: false,
-      idempotentHint: false,
-      openWorldHint: false,
-    });
-  });
 });

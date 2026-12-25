@@ -10,7 +10,10 @@ import { UpdateTransactionUseCase } from '@modules/transaction/application/updat
 import { FindBudgetLineUseCase } from '@modules/budget-line/application/find-budget-line.use-case';
 import { UpdateBudgetLineUseCase } from '@modules/budget-line/application/update-budget-line.use-case';
 import { agentError } from '../../../domain/agent-error';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import type {
+  McpWriteTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 import { tagNames, tagSuffix } from '../read/month-report';
 import { askUser } from './elicitation';
 
@@ -51,18 +54,14 @@ interface Outcome {
 const ITEM_LABEL = { movement: 'Mouvement', forecast: 'Prévision' } as const;
 
 @Injectable()
-export class TagItemsTool implements McpTool<Args> {
+export class TagItemsTool implements McpWriteTool<Args> {
   readonly name = 'tag_items';
   readonly title = 'Poser ou retirer des tags';
   readonly description =
     'Pose et/ou retire des tags sur 1 à 50 mouvements ou prévisions en un appel. Les tags non mentionnés restent en place ; un tag présent dans les deux listes est retiré. 10 tags au plus par élément : un élément qui dépasserait cette limite, ou introuvable, est signalé en échec sans bloquer les autres. Prévisions d’un mois seulement : pour celles d’un modèle, utiliser edit_template_lines (update[].tagIds). Taguer une prévision ne la marque pas comme ajustée : une mise à jour du modèle remplace ses tags.';
   readonly mode = 'read_write' as const;
-  readonly annotations = {
-    readOnlyHint: false,
-    destructiveHint: true,
-    idempotentHint: true,
-    openWorldHint: false as const,
-  };
+  readonly destructive = true;
+  readonly idempotent = true;
   readonly inputSchema = inputSchema;
 
   constructor(

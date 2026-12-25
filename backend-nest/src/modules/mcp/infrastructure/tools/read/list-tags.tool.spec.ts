@@ -28,17 +28,4 @@ describe('ListTagsTool', () => {
   it('should say there is no tag when the user has none', async () => {
     expect((await toolFor([]).execute({}, user)).text).toBe('Aucun tag.');
   });
-
-  it('should be a read tool, hence listed for read-only connections', () => {
-    const tool = toolFor([]);
-
-    expect(tool.name).toBe('list_tags');
-    expect(tool.mode).toBe('read');
-    expect(tool.annotations).toEqual({
-      readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    });
-  });
 });

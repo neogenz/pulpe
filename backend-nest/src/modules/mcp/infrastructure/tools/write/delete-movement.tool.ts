@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { RemoveTransactionUseCase } from '@modules/transaction/application/remove-transaction.use-case';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import type {
+  McpWriteTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 
 const inputSchema = {
   movementId: z
@@ -15,18 +18,14 @@ const inputSchema = {
 type Args = z.infer<z.ZodObject<typeof inputSchema>>;
 
 @Injectable()
-export class DeleteMovementTool implements McpTool<Args> {
+export class DeleteMovementTool implements McpWriteTool<Args> {
   readonly name = 'delete_movement';
   readonly title = 'Supprimer un mouvement';
   readonly description =
     'Supprime définitivement un mouvement réel. À n’appeler qu’après confirmation explicite de l’utilisateur.';
   readonly mode = 'read_write' as const;
-  readonly annotations = {
-    readOnlyHint: false,
-    destructiveHint: true,
-    idempotentHint: true,
-    openWorldHint: false as const,
-  };
+  readonly destructive = true;
+  readonly idempotent = true;
   readonly inputSchema = inputSchema;
 
   constructor(private readonly removeMovement: RemoveTransactionUseCase) {}

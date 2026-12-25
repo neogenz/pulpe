@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { DuplicateTemplateUseCase } from '@modules/budget-template/application/duplicate-template.use-case';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import type {
+  McpWriteTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 
 const inputSchema = {
   templateId: z.uuid().describe('Modèle à copier'),
@@ -12,18 +15,14 @@ const inputSchema = {
 type Args = z.infer<z.ZodObject<typeof inputSchema>>;
 
 @Injectable()
-export class DuplicateTemplateTool implements McpTool<Args> {
+export class DuplicateTemplateTool implements McpWriteTool<Args> {
   readonly name = 'duplicate_template';
   readonly title = 'Dupliquer un modèle';
   readonly description =
     'Copie un modèle sous un nouveau nom avec toutes ses prévisions et leurs tags, pour en faire une variante (par exemple « Mois été »). La copie n’est jamais le modèle par défaut. 5 modèles au plus par utilisateur.';
   readonly mode = 'read_write' as const;
-  readonly annotations = {
-    readOnlyHint: false,
-    destructiveHint: false,
-    idempotentHint: false,
-    openWorldHint: false as const,
-  };
+  readonly destructive = false;
+  readonly idempotent = false;
   readonly inputSchema = inputSchema;
 
   constructor(private readonly duplicateTemplate: DuplicateTemplateUseCase) {}

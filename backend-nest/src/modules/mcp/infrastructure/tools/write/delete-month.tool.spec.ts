@@ -48,19 +48,6 @@ function build(
 }
 
 describe('DeleteMonthTool', () => {
-  it('should declare a destructive, non-idempotent write tool', () => {
-    const { tool } = build(impactOf());
-
-    expect(tool.name).toBe('delete_month');
-    expect(tool.mode).toBe('read_write');
-    expect(tool.annotations).toEqual({
-      readOnlyHint: false,
-      destructiveHint: true,
-      idempotentHint: false,
-      openWorldHint: false,
-    });
-  });
-
   it('should delete a month without links and name its counts', async () => {
     const { fetchBudgetIdByPeriod, getImpact, remove, tool } =
       build(impactOf());

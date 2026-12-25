@@ -3,7 +3,10 @@ import { z } from 'zod';
 import { budgetTemplateCreateSchema } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { CreateTemplateUseCase } from '@modules/budget-template/application/create-template.use-case';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import type {
+  McpWriteTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 
 const inputSchema = {
   name: budgetTemplateCreateSchema.shape.name.describe('Nom du modèle'),
@@ -21,19 +24,15 @@ const inputSchema = {
 type Args = z.infer<z.ZodObject<typeof inputSchema>>;
 
 @Injectable()
-export class CreateTemplateTool implements McpTool<Args> {
+export class CreateTemplateTool implements McpWriteTool<Args> {
   readonly name = 'create_template';
   readonly title = 'Créer un modèle';
   readonly description =
     'Crée un modèle de mois vide, à remplir ensuite avec edit_template_lines. 5 modèles au plus par utilisateur.';
   readonly mode = 'read_write' as const;
   // isDefault takes the default flag off the current default template.
-  readonly annotations = {
-    readOnlyHint: false,
-    destructiveHint: true,
-    idempotentHint: false,
-    openWorldHint: false as const,
-  };
+  readonly destructive = true;
+  readonly idempotent = false;
   readonly inputSchema = inputSchema;
 
   constructor(private readonly createTemplate: CreateTemplateUseCase) {}

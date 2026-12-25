@@ -158,12 +158,8 @@ describe('tool catalog by access mode', () => {
     title: name,
     description: name,
     mode,
-    annotations: {
-      readOnlyHint: mode === 'read',
-      destructiveHint: false,
-      idempotentHint: true,
-      openWorldHint: false,
-    },
+    destructive: false,
+    idempotent: true,
     inputSchema: {},
     execute: async () => ({ text: name }),
   });

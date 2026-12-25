@@ -3,7 +3,10 @@ import { z } from 'zod';
 import { budgetSchema } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { CreateBudgetUseCase } from '@modules/budget/application/create-budget.use-case';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import type {
+  McpWriteTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 import { askUser } from './elicitation';
 
 const inputSchema = {
@@ -25,18 +28,14 @@ const inputSchema = {
 type Args = z.infer<z.ZodObject<typeof inputSchema>>;
 
 @Injectable()
-export class CreateMonthFromTemplateTool implements McpTool<Args> {
+export class CreateMonthFromTemplateTool implements McpWriteTool<Args> {
   readonly name = 'create_month_from_template';
   readonly title = 'Créer le budget d’un mois';
   readonly description =
     'Crée le budget d’un mois à partir d’un modèle de mois : le mois arrive avec toutes les prévisions du modèle.';
   readonly mode = 'read_write' as const;
-  readonly annotations = {
-    readOnlyHint: false,
-    destructiveHint: false,
-    idempotentHint: false,
-    openWorldHint: false as const,
-  };
+  readonly destructive = false;
+  readonly idempotent = false;
   readonly inputSchema = inputSchema;
 
   constructor(private readonly createBudget: CreateBudgetUseCase) {}

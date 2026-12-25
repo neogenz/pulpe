@@ -21,7 +21,7 @@ import type { InfoLogger } from '@common/logger';
 import { accountCurrency } from '@common/utils/account-currency';
 import { ListToolsUseCase } from '../../application/list-tools.use-case';
 import { CallToolUseCase } from '../../application/call-tool.use-case';
-import type { McpTool } from '../../domain/mcp-tool.entity';
+import { annotationsOf, type McpTool } from '../../domain/mcp-tool.entity';
 import { McpTokenGuard, type McpRequest } from '../auth/mcp-token.guard';
 import { describeToolError } from './describe-tool-error';
 
@@ -103,7 +103,7 @@ export class McpController {
         title: tool.title,
         description: tool.description,
         inputSchema: tool.inputSchema as ZodRawShapeCompat,
-        annotations: tool.annotations,
+        annotations: annotationsOf(tool),
       },
       callback,
     );

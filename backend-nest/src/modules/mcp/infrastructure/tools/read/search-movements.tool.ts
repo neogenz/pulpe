@@ -9,7 +9,10 @@ import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { SearchTransactionsUseCase } from '@modules/transaction/application/search-transactions.use-case';
 import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence/supabase-user.repository';
 import { FindAllTagsUseCase } from '@modules/tag/application/find-all-tags.use-case';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import type {
+  McpReadTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 import { askUser } from '../write/elicitation';
 import { KIND_LABEL, round, tagNames, tagSuffix } from './month-report';
 
@@ -36,18 +39,12 @@ const inputSchema = {
 type Args = z.infer<z.ZodObject<typeof inputSchema>>;
 
 @Injectable()
-export class SearchMovementsTool implements McpTool<Args> {
+export class SearchMovementsTool implements McpReadTool<Args> {
   readonly name = 'search_movements';
   readonly title = 'Chercher un mouvement ou une prévision';
   readonly description =
     'Cherche par intitulé ou par tag dans les mouvements réels et les prévisions de tous les mois. Rend les cinquante résultats les plus récents, avec leur mois et leurs tags.';
   readonly mode = 'read' as const;
-  readonly annotations = {
-    readOnlyHint: true,
-    destructiveHint: false,
-    idempotentHint: true,
-    openWorldHint: false as const,
-  };
   readonly inputSchema = inputSchema;
 
   constructor(

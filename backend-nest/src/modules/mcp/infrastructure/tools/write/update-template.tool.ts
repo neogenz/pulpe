@@ -3,7 +3,10 @@ import { z } from 'zod';
 import { budgetTemplateUpdateSchema } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { UpdateTemplateUseCase } from '@modules/budget-template/application/update-template.use-case';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import type {
+  McpWriteTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 import { askUser } from './elicitation';
 
 const inputSchema = {
@@ -23,18 +26,14 @@ const inputSchema = {
 type Args = z.infer<z.ZodObject<typeof inputSchema>>;
 
 @Injectable()
-export class UpdateTemplateTool implements McpTool<Args> {
+export class UpdateTemplateTool implements McpWriteTool<Args> {
   readonly name = 'update_template';
   readonly title = 'Modifier un modèle';
   readonly description =
     'Renomme un modèle, change sa description ou en fait le modèle par défaut. Seuls les champs fournis changent ; ses prévisions et les mois déjà créés ne bougent pas.';
   readonly mode = 'read_write' as const;
-  readonly annotations = {
-    readOnlyHint: false,
-    destructiveHint: true,
-    idempotentHint: true,
-    openWorldHint: false as const,
-  };
+  readonly destructive = true;
+  readonly idempotent = true;
   readonly inputSchema = inputSchema;
 
   constructor(private readonly updateTemplate: UpdateTemplateUseCase) {}

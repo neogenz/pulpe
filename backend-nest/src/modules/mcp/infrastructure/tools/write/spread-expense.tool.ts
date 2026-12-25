@@ -3,7 +3,10 @@ import { z } from 'zod';
 import { budgetLineSpreadFromLineCreateSchema } from 'pulpe-shared';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { SpreadBudgetLineFromLineUseCase } from '@modules/budget-line/application/spread-budget-line-from-line.use-case';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import type {
+  McpWriteTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 
 const inputSchema = {
   forecastId: z.uuid().describe('Identifiant de la prévision à lisser'),
@@ -16,18 +19,14 @@ const inputSchema = {
 type Args = z.infer<z.ZodObject<typeof inputSchema>>;
 
 @Injectable()
-export class SpreadExpenseTool implements McpTool<Args> {
+export class SpreadExpenseTool implements McpWriteTool<Args> {
   readonly name = 'spread_expense';
   readonly title = 'Lisser une dépense sur plusieurs mois';
   readonly description =
     'Étale une prévision existante sur plusieurs mois : le montant est réparti en tranches, une par mois, au lieu de peser sur un seul.';
   readonly mode = 'read_write' as const;
-  readonly annotations = {
-    readOnlyHint: false,
-    destructiveHint: true,
-    idempotentHint: false,
-    openWorldHint: false as const,
-  };
+  readonly destructive = true;
+  readonly idempotent = false;
   readonly inputSchema = inputSchema;
 
   constructor(

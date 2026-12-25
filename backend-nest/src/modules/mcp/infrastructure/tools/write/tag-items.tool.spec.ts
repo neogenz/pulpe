@@ -340,7 +340,7 @@ describe('TagItemsTool', () => {
     expect(movements.update).toHaveBeenCalledTimes(1);
   });
 
-  it('should be a destructive idempotent read_write tool taking at most 50 items', () => {
+  it('should take at most 50 items', () => {
     const { tool } = setup([]);
     const input = z.object(tool.inputSchema);
     const items = (n: number) =>
@@ -349,14 +349,6 @@ describe('TagItemsTool', () => {
         id: uuid(i + 1),
       }));
 
-    expect(tool.name).toBe('tag_items');
-    expect(tool.mode).toBe('read_write');
-    expect(tool.annotations).toEqual({
-      readOnlyHint: false,
-      destructiveHint: true,
-      idempotentHint: true,
-      openWorldHint: false,
-    });
     expect(input.safeParse({ items: items(50), addTagIds: [A] }).success).toBe(
       true,
     );

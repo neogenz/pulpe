@@ -5,7 +5,10 @@ import { FindTemplateUseCase } from '@modules/budget-template/application/find-t
 import { FindTemplateLinesUseCase } from '@modules/budget-template/application/find-template-lines.use-case';
 import { CheckTemplateUsageUseCase } from '@modules/budget-template/application/check-template-usage.use-case';
 import { FindAllTagsUseCase } from '@modules/tag/application/find-all-tags.use-case';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import type {
+  McpReadTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 import { KIND_LABEL, round, tagNames, tagSuffix } from './month-report';
 
 const inputSchema = {
@@ -17,18 +20,12 @@ const inputSchema = {
 type Args = z.infer<z.ZodObject<typeof inputSchema>>;
 
 @Injectable()
-export class GetTemplateTool implements McpTool<Args> {
+export class GetTemplateTool implements McpReadTool<Args> {
   readonly name = 'get_template';
   readonly title = 'Détail d’un modèle';
   readonly description =
     'Montre un modèle de mois : ses prévisions (nature, intitulé, montant, Mensuel ou Ponctuel, tags) et les mois créés depuis ce modèle. Les identifiants servent à edit_template_lines.';
   readonly mode = 'read' as const;
-  readonly annotations = {
-    readOnlyHint: true,
-    destructiveHint: false,
-    idempotentHint: true,
-    openWorldHint: false as const,
-  };
   readonly inputSchema = inputSchema;
 
   constructor(

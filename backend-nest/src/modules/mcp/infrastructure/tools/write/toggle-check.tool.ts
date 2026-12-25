@@ -3,7 +3,10 @@ import { z } from 'zod';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { ToggleTransactionCheckUseCase } from '@modules/transaction/application/toggle-transaction-check.use-case';
 import { ToggleBudgetLineCheckUseCase } from '@modules/budget-line/application/toggle-budget-line-check.use-case';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import type {
+  McpWriteTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 
 const inputSchema = {
   id: z.uuid().describe('Identifiant du mouvement ou de la prévision'),
@@ -15,19 +18,15 @@ const inputSchema = {
 type Args = z.infer<z.ZodObject<typeof inputSchema>>;
 
 @Injectable()
-export class ToggleCheckTool implements McpTool<Args> {
+export class ToggleCheckTool implements McpWriteTool<Args> {
   readonly name = 'toggle_check';
   readonly title = 'Pointer ou dépointer';
   readonly description =
     'Bascule l’état pointé d’un mouvement ou d’une prévision : ce qui était « À pointer » devient « Pointé », et inversement.';
   readonly mode = 'read_write' as const;
-  readonly annotations = {
-    readOnlyHint: false,
-    destructiveHint: true,
-    // A toggle: calling it twice returns to the starting state, never idempotent.
-    idempotentHint: false,
-    openWorldHint: false as const,
-  };
+  // A toggle: calling it twice returns to the starting state, never idempotent.
+  readonly destructive = true;
+  readonly idempotent = false;
   readonly inputSchema = inputSchema;
 
   constructor(

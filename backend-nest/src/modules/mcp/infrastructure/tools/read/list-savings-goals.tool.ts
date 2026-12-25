@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import type { AuthenticatedUser } from '@common/decorators/user.decorator';
 import { FindAllSavingsGoalsUseCase } from '@modules/savings-goal/application/find-all-savings-goals.use-case';
-import type { McpTool, McpToolResult } from '../../../domain/mcp-tool.entity';
+import type {
+  McpReadTool,
+  McpToolResult,
+} from '../../../domain/mcp-tool.entity';
 import { round } from './month-report';
 
 const STATUS_LABEL = {
@@ -11,18 +14,12 @@ const STATUS_LABEL = {
 } as const;
 
 @Injectable()
-export class ListSavingsGoalsTool implements McpTool {
+export class ListSavingsGoalsTool implements McpReadTool {
   readonly name = 'list_savings_goals';
   readonly title = 'Objectifs d’épargne';
   readonly description =
     'Liste les objectifs d’épargne : intitulé, montant cible, échéance et état. Pour l’avancement chiffré d’un objectif, utiliser get_savings_goal_outlook.';
   readonly mode = 'read' as const;
-  readonly annotations = {
-    readOnlyHint: true,
-    destructiveHint: false,
-    idempotentHint: true,
-    openWorldHint: false as const,
-  };
   readonly inputSchema = {};
 
   constructor(private readonly findGoals: FindAllSavingsGoalsUseCase) {}
