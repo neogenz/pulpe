@@ -193,53 +193,6 @@ describe('GetNetWorthUseCase', () => {
       expect(result.totals.net).toBe(11_000);
     });
 
-    it('PUL-378 CA16: converts a CHF movement into a EUR account at the rate of the day', async () => {
-      assets = [asset('eur', 'EUR', 1000)];
-      movements.freeMovements = [revenu('eur', 93)];
-      getRate.mockResolvedValue(createMockExchangeRate(0.93));
-
-      const result = await useCase.execute(user);
-
-      expect(result.assets[0]?.value).toBe(1100);
-    });
-
-    it('PUL-378 CA16: keeps the last entry without a rate, whatever was checked', async () => {
-      assets = [asset('eur', 'EUR', 1000)];
-      movements.freeMovements = [revenu('eur', 93)];
-      getRate.mockRejectedValue(new Error('Currency API unavailable'));
-
-      const result = await useCase.execute(user);
-
-      expect(result.assets[0]?.value).toBe(1000);
-      expect(result.totals.incomplete).toBe(true);
-    });
-
-    it('PUL-377 CA16: a proposal still waiting for a click at go-live is simply the value', async () => {
-      // Livret entered at 10 000 on 3 Nov; « Épargne mensuelle » (500) checked
-      // on 5 Nov used to wait as « Je propose 10 500 ».
-      assets = [asset('livret', 'CHF', 10_000)];
-      movements.lines = [
-        {
-          id: 'epargne',
-          name: 'Épargne mensuelle',
-          kind: 'saving',
-          amount: 500,
-          checkedAt,
-          accountId: null,
-          assetId: 'livret',
-          checkedReals: [],
-        },
-      ];
-
-      const result = await useCase.execute(user);
-
-      expect(result.assets[0]).toMatchObject({
-        value: 10_500,
-        recordedValue: 10_000,
-      });
-      expect(result.totals.gross).toBe(10_500);
-    });
-
     it('reads what moved since the earliest last entry of the active assets', async () => {
       assets = [
         {

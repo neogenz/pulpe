@@ -195,11 +195,6 @@ describe('UpdateAssetUseCase', () => {
   describe('« Son argent est sur » (PUL-391)', () => {
     const chantier = stored({ separatedFromBudget: true, inPulpe: false });
     const pro = stored({ id: 'pro', name: 'Compte pro' });
-    const commun = stored({
-      id: 'commun',
-      name: 'Compte commun',
-      separatedFromBudget: true,
-    });
 
     it('writes a holding account the list offers, with no recalculation', async () => {
       const { useCase, update, computeEndingBalances } = setup(chantier, [pro]);
@@ -212,11 +207,36 @@ describe('UpdateAssetUseCase', () => {
       expect(computeEndingBalances).not.toHaveBeenCalled();
     });
 
-    it('refuses a holding account the list does not offer and writes nothing', async () => {
-      const { useCase, update } = setup(chantier, [pro, commun]);
+    it.each([
+      ['a separated holder', chantier, { separatedFromBudget: true }],
+      ['a debt', chantier, { direction: 'owe' }],
+      ['another currency', chantier, { currency: 'EUR' }],
+      [
+        'an archived account not stored',
+        chantier,
+        { archivedAt: '2026-11-01T00:00:00Z' },
+      ],
+      ['a link on a budget account', stored(), {}],
+      ['a link on a separated debt', { ...chantier, direction: 'owe' }, {}],
+    ] satisfies [string, Asset, Partial<Asset>][])(
+      'refuses %s and writes nothing',
+      async (_, account, holder) => {
+        const { useCase, update } = setup(account, [{ ...pro, ...holder }]);
+
+        await expect(
+          useCase.execute('asset-1', { holdingAccountId: 'pro' }, user),
+        ).rejects.toMatchObject({
+          code: ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION.code,
+        });
+        expect(update).not.toHaveBeenCalled();
+      },
+    );
+
+    it('refuses the account itself and writes nothing', async () => {
+      const { useCase, update } = setup(chantier);
 
       await expect(
-        useCase.execute('asset-1', { holdingAccountId: 'commun' }, user),
+        useCase.execute('asset-1', { holdingAccountId: 'asset-1' }, user),
       ).rejects.toMatchObject({
         code: ERROR_DEFINITIONS.BUSINESS_RULE_VIOLATION.code,
       });

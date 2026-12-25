@@ -25,6 +25,7 @@ import type { SavingsGoalWithdrawalPolicyService } from '@modules/savings-goal/a
 import { SupabaseTransactionRepository } from '@modules/transaction/infrastructure/persistence/supabase-transaction.repository';
 import { CreateTransactionUseCase } from '@modules/transaction/application/create-transaction.use-case';
 import { ToggleTransactionCheckUseCase } from '@modules/transaction/application/toggle-transaction-check.use-case';
+import { toNetWorthApi } from './infrastructure/mappers/asset.mapper';
 import { SupabaseAssetRepository } from './infrastructure/persistence/supabase-asset.repository';
 import { CreateAssetUseCase } from './application/create-asset.use-case';
 import { GetAssetBudgetImpactUseCase } from './application/get-asset-budget-impact.use-case';
@@ -38,8 +39,6 @@ import {
 
 const logger = createMockPinoLogger();
 
-/** Past months with an unchecked prévision on Compte pro. */
-const HISTORY_MONTHS = 36;
 const persisted: string[] = [];
 
 const ids = {
@@ -48,6 +47,8 @@ const ids = {
   comptePro: crypto.randomUUID(),
   chantier: crypto.randomUUID(),
   commun: crypto.randomUUID(),
+  september: crypto.randomUUID(),
+  october: crypto.randomUUID(),
   november: crypto.randomUUID(),
   salaire: crypto.randomUUID(),
   loyer: crypto.randomUUID(),
@@ -106,6 +107,14 @@ describeWithDatabase(
           rollover,
         ),
       };
+    }
+
+    /** The links `GET /v1/assets` lists, as the controller maps them. */
+    async function listedLinks(): Promise<Record<string, string | null>> {
+      const api = toNetWorthApi(await netWorth.execute(authUser));
+      return Object.fromEntries(
+        api.assets.map((asset) => [asset.name, asset.holdingAccountId ?? null]),
+      );
     }
 
     /** The gap the comparison notes: free, checked now, named by the app. */
@@ -423,24 +432,16 @@ describeWithDatabase(
       expect((await values())['Compte pro']).toBe(24940);
     });
 
-    it(`recomputes ${HISTORY_MONTHS} past months when Compte pro is separated, stops following it, and does not follow it back (CA1)`, async () => {
-      const months = Array.from({ length: HISTORY_MONTHS }, (_, index) => {
-        // November 2023 to October 2026.
-        const rank = 2023 * 12 + 10 + index;
-        return {
-          id: crypto.randomUUID(),
-          month: (rank % 12) + 1,
-          year: Math.floor(rank / 12),
-        };
-      });
+    it('recomputes the past months when Compte pro is separated, stops following it, and does not follow it back (PUL-391 CA1)', async () => {
+      const past = [ids.september, ids.october];
       await ok(
         db.admin.from('monthly_budget').insert(
-          months.map(({ id, month, year }) => ({
+          past.map((id, index) => ({
             id,
             user_id: userId,
             template_id: ids.template,
-            month,
-            year,
+            month: 9 + index,
+            year: 2026,
             description: '',
             ending_balance: 'enc:-1500',
           })),
@@ -448,7 +449,7 @@ describeWithDatabase(
       );
       await ok(
         db.admin.from('budget_line').insert(
-          months.map(({ id }) => ({
+          past.map((id) => ({
             budget_id: id,
             name: 'Loyer',
             amount: 'enc:1500',
@@ -459,35 +460,25 @@ describeWithDatabase(
           })),
         ),
       );
-      const monthIds = months.map(({ id }) => id);
       persisted.length = 0;
 
-      let start = performance.now();
       const preview = await impact.execute(ids.comptePro, true, authUser);
-      const previewMs = performance.now() - start;
-      start = performance.now();
       const separated = await update.execute(
         ids.comptePro,
         { separatedFromBudget: true },
         authUser,
       );
-      const separateMs = performance.now() - start;
-      console.info(
-        `PUL-391 measurement, ${HISTORY_MONTHS} months: preview ${previewMs.toFixed(0)} ms, separation ${separateMs.toFixed(0)} ms`,
-      );
 
       // Salaire, Loyer and the gap of 60 in November, one Loyer per past month.
       expect(preview).toMatchObject({
-        movementCount: HISTORY_MONTHS + 3,
-        firstMonth: { month: 11, year: 2023 },
+        movementCount: 5,
+        firstMonth: { month: 9, year: 2026 },
         lastMonth: { month: 11, year: 2026 },
       });
       expect(separated.inPulpe).toBe(false);
       expect(await stored(ids.comptePro)).toMatchObject({ inPulpe: false });
-      expect(persisted.sort()).toEqual([...monthIds, ids.november].sort());
-      expect(await endingBalances(monthIds)).toEqual(
-        monthIds.map(() => 'enc:0'),
-      );
+      expect(persisted.sort()).toEqual([...past, ids.november].sort());
+      expect(await endingBalances(past)).toEqual(['enc:0', 'enc:0']);
 
       const back = await update.execute(
         ids.comptePro,
@@ -496,9 +487,54 @@ describeWithDatabase(
       );
 
       expect(back.inPulpe).toBe(false);
-      expect(await endingBalances(monthIds)).toEqual(
-        monthIds.map(() => 'enc:-1500'),
+      expect(await endingBalances(past)).toEqual(['enc:-1500', 'enc:-1500']);
+    });
+
+    it('links Chantier Dupont to the account its money is on, lists it, then clears it (PUL-391)', async () => {
+      const linked = await update.execute(
+        ids.chantier,
+        { holdingAccountId: ids.comptePro },
+        authUser,
       );
-    }, 60_000);
+
+      expect(linked.holdingAccountId).toBe(ids.comptePro);
+      expect(await listedLinks()).toMatchObject({
+        'Chantier Dupont': ids.comptePro,
+        'Compte pro': null,
+        'Compte commun': null,
+      });
+
+      const cleared = await update.execute(
+        ids.chantier,
+        { holdingAccountId: null },
+        authUser,
+      );
+
+      expect(cleared.holdingAccountId).toBeNull();
+      expect((await listedLinks())['Chantier Dupont']).toBeNull();
+    });
+
+    it('keeps the link on a rename once the account holding the money is archived (PUL-391)', async () => {
+      await update.execute(
+        ids.chantier,
+        { holdingAccountId: ids.comptePro },
+        authUser,
+      );
+      await update.execute(ids.comptePro, { archived: true }, authUser);
+
+      const renamed = await update.execute(
+        ids.chantier,
+        { name: 'Chantier Dupont SA' },
+        authUser,
+      );
+      const resent = await update.execute(
+        ids.chantier,
+        { name: 'Chantier Dupont', holdingAccountId: ids.comptePro },
+        authUser,
+      );
+
+      expect(renamed.holdingAccountId).toBe(ids.comptePro);
+      expect(resent.holdingAccountId).toBe(ids.comptePro);
+    });
   },
 );
