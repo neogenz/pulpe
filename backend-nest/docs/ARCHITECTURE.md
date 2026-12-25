@@ -93,7 +93,7 @@ Use cases work with plain numbers; repositories own the encryption boundary. See
 A class is injected by its own type, as above: no Symbol token, no interface for a class with one implementation. Import it as a value, because NestJS reads the parameter type at start and `import type` erases it.
 
 - A consumer that must see less than the class offers types the parameter with `Pick<Class, 'method'>` and adds `@Inject(Class)`.
-- A token stays only to hide something (`ENCRYPTION_PORT`, `ENCRYPTION_KEY_REPOSITORY`, `OAUTH_AUTHORIZATION_PORT`) or when there is no class to name (`CLOCK` is a function, `MCP_TOOLS` and `STATEMENT_PARSERS` are lists). Those interfaces live in `domain/ports/`.
+- A token stays only to hide something (`ENCRYPTION_PORT`, `ENCRYPTION_KEY_REPOSITORY`, `OAUTH_AUTHORIZATION_PORT`, and `STATEMENT_PARSER`, which hides the bank file format) or when there is no class to name (`CLOCK` is a function, `MCP_TOOLS` is a list). Those interfaces live in `domain/ports/`.
 - In a spec, `doubleOf<Class>({ ... })` from `@/test/test-mocks` types a double of a class with private members.
 
 A repository lives in `infrastructure/persistence/supabase-<domain>.repository.ts`, injects `AuthenticatedSupabaseProvider` + `ENCRYPTION_PORT`, decrypts on read, encrypts on write — use cases never see ciphertext.

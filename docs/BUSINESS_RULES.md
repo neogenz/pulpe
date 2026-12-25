@@ -49,7 +49,7 @@ Ce fichier contient uniquement les invariants qui traversent plusieurs fonctionn
 
 ## Import d'un export bancaire
 
-- Un import part d'un fichier choisi par l'utilisateur et ne demande aucun accès au compte. Le premier format lu est camt.053 (ISO 20022). Chaque format est un parseur ajouté à `STATEMENT_PARSERS` dans [`transaction-import.module.ts`](../backend-nest/src/modules/transaction-import/transaction-import.module.ts).
+- Un import part d'un fichier choisi par l'utilisateur et ne demande aucun accès au compte. Le seul format lu est camt.053 (ISO 20022), par [`camt053.parser.ts`](../backend-nest/src/modules/transaction-import/infrastructure/parsers/camt053.parser.ts).
 - Le serveur relit le fichier à l'aperçu et à la confirmation. Toute erreur bloque l'import entier. Les opérations en attente, hors de la période du budget ou déjà importées sont affichées puis ignorées.
 - Pour chaque opération nouvelle, Pulpe suggère au plus une Prévision du budget visé, avec les critères remplis : type compatible (un Revenu pour une entrée d'argent, une Dépense ou une Épargne pour une sortie), montant identique au centime, ou nom de la Prévision présent dans le libellé bancaire. Le libellé pèse plus que le montant, et deux Prévisions à égalité ne donnent aucune suggestion. Les retraits d'objectif d'épargne ne sont jamais proposés. Les règles vivent dans [`transaction-import.matching.ts`](../backend-nest/src/modules/transaction-import/domain/transaction-import.matching.ts).
 - Une Prévision d'un compte séparé reste proposée, sous le nom de son compte (`separatedAccountName` de l'aperçu). Une ligne importée sans Prévision prend le compte par défaut, qui n'est jamais séparé : elle reste dans le budget.

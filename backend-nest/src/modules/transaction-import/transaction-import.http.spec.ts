@@ -23,7 +23,7 @@ import { TRANSACTION_IMPORT_MAX_FILE_BYTES } from 'pulpe-shared';
 import { GlobalExceptionFilter } from '@common/filters/global-exception.filter';
 import { AuthGuard } from '@common/guards/auth.guard';
 import { TransactionImportController } from './infrastructure/http/transaction-import.controller';
-import { TransactionImportAnalyzer } from './application/transaction-import-analyzer';
+import { PreviewTransactionImportUseCase } from './application/preview-transaction-import.use-case';
 import { ConfirmTransactionImportUseCase } from './application/confirm-transaction-import.use-case';
 
 const BUDGET_ID = '11111111-1111-4111-8111-111111111111';
@@ -56,8 +56,8 @@ const logger = {
 } as unknown as PinoLogger;
 
 // The analysis carries what the confirmation needs; the preview must not leak it.
-const analyzer = {
-  analyze: mock(async () => ({ preview: PREVIEW, candidates: [], lines: [] })),
+const previewUseCase = {
+  execute: mock(async () => ({ preview: PREVIEW, candidates: [], lines: [] })),
 };
 const confirmUseCase = {
   execute: mock(async () => ({
@@ -74,7 +74,7 @@ beforeAll(async () => {
     imports: [ThrottlerModule.forRoot([{ ttl: 60000, limit: 1000 }])],
     controllers: [TransactionImportController],
     providers: [
-      { provide: TransactionImportAnalyzer, useValue: analyzer },
+      { provide: PreviewTransactionImportUseCase, useValue: previewUseCase },
       { provide: ConfirmTransactionImportUseCase, useValue: confirmUseCase },
       { provide: APP_PIPE, useClass: ZodValidationPipe },
       {
@@ -100,7 +100,7 @@ afterAll(async () => {
 });
 
 beforeEach(() => {
-  analyzer.analyze.mockClear();
+  previewUseCase.execute.mockClear();
   confirmUseCase.execute.mockClear();
 });
 
@@ -116,7 +116,7 @@ describe('Transaction import HTTP pipeline', () => {
       .expect(200);
 
     expect(res.body).toEqual({ success: true, data: PREVIEW });
-    expect(analyzer.analyze).toHaveBeenCalledWith(
+    expect(previewUseCase.execute).toHaveBeenCalledWith(
       '<Document>é</Document>',
       BUDGET_ID,
       expect.objectContaining({ id: expect.any(String) }),
@@ -181,7 +181,7 @@ describe('Transaction import HTTP pipeline', () => {
       .expect(400);
 
     expect(res.body.code).toBe('ERR_TRANSACTION_IMPORT_FILE_MISSING');
-    expect(analyzer.analyze).not.toHaveBeenCalled();
+    expect(previewUseCase.execute).not.toHaveBeenCalled();
   });
 
   it('answers 400 when the budget id is not a uuid', async () => {
@@ -191,7 +191,7 @@ describe('Transaction import HTTP pipeline', () => {
       .attach('file', Buffer.from('<Document/>'), 'releve.xml')
       .expect(400);
 
-    expect(analyzer.analyze).not.toHaveBeenCalled();
+    expect(previewUseCase.execute).not.toHaveBeenCalled();
   });
 
   it('answers 413 above the upload ceiling, before any parsing', async () => {
@@ -205,6 +205,6 @@ describe('Transaction import HTTP pipeline', () => {
       )
       .expect(413);
 
-    expect(analyzer.analyze).not.toHaveBeenCalled();
+    expect(previewUseCase.execute).not.toHaveBeenCalled();
   });
 });

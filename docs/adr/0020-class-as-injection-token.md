@@ -28,8 +28,8 @@ anything, while the ESLint copy of the layer rules resolved no import without ex
   and injects it with `@Inject(Class)`.
 - **A token stays when there is something to hide or no class to name:** `ENCRYPTION_PORT`,
   `ENCRYPTION_KEY_REPOSITORY` and `OAUTH_AUTHORIZATION_PORT` hide key and session primitives,
-  `CLOCK` is a function, `MCP_TOOLS` and `STATEMENT_PARSERS` are lists. Those interfaces live in
-  `domain/ports/`.
+  `STATEMENT_PARSER` hides the bank file format, `CLOCK` is a function, `MCP_TOOLS` is a list.
+  Those interfaces live in `domain/ports/`.
 - **A use case exists for a rule, a composition or a log line.** One that only forwards a call goes,
   and its controller calls the repository or the service. One that writes a log line stays, because
   operators read it.

@@ -13,7 +13,7 @@ import {
   MalformedStatementError,
 } from '../domain/bank-statement.entity';
 import {
-  STATEMENT_PARSERS,
+  STATEMENT_PARSER,
   type StatementParser,
 } from '../domain/ports/statement-parser.port';
 import type {
@@ -42,16 +42,15 @@ export interface TransactionImportAnalysis {
  * trusts anything the client sends back but the file itself.
  */
 @Injectable()
-export class TransactionImportAnalyzer {
+export class PreviewTransactionImportUseCase {
   constructor(
-    @Inject(STATEMENT_PARSERS)
-    private readonly parsers: readonly StatementParser[],
+    @Inject(STATEMENT_PARSER) private readonly parser: StatementParser,
     private readonly repo: SupabaseTransactionImportRepository,
-    @InjectPinoLogger(TransactionImportAnalyzer.name)
+    @InjectPinoLogger(PreviewTransactionImportUseCase.name)
     private readonly logger: InfoLogger,
   ) {}
 
-  async analyze(
+  async execute(
     content: string,
     budgetId: string,
     user: Pick<AuthenticatedUser, 'currency' | 'payDayOfMonth'>,
@@ -61,15 +60,6 @@ export class TransactionImportAnalyzer {
     const budget = await this.repo.findTargetBudget(budgetId);
     const lines = await this.repo.findAttachableLines(budget.id);
     const currency = accountCurrency(user.currency, this.logger);
-    const budgetLines = lines.map(
-      ({ id, name, kind, amount, separatedAccountName }) => ({
-        id,
-        name,
-        kind,
-        amount,
-        separatedAccountName,
-      }),
-    );
     const period = budgetPeriodBounds(
       budget.month,
       budget.year,
@@ -85,27 +75,26 @@ export class TransactionImportAnalyzer {
         currency,
         operations: [],
         errors,
-        budgetLines,
+        budgetLines: lines,
       },
       candidates: [],
       lines,
     });
 
-    const parser = this.parsers.find((candidate) => candidate.accepts(content));
-    if (!parser) {
+    if (!this.parser.accepts(content)) {
       return rejected(null, [{ code: 'unsupported_format', position: null }]);
     }
 
-    const statement = this.parse(parser, content, budgetId);
+    const statement = this.parse(content, budgetId);
     if (!statement) {
-      return rejected(parser.format, [
+      return rejected(this.parser.format, [
         { code: 'malformed_file', position: null },
       ]);
     }
 
     const statementErrors = findStatementErrors(statement);
     if (statementErrors.length > 0) {
-      return rejected(parser.format, statementErrors);
+      return rejected(this.parser.format, statementErrors);
     }
 
     const { valid, errors } = validateOperations(
@@ -126,32 +115,28 @@ export class TransactionImportAnalyzer {
 
     return {
       preview: {
-        format: parser.format,
+        format: this.parser.format,
         period,
         currency,
         operations,
         errors,
-        budgetLines,
+        budgetLines: lines,
       },
       candidates,
       lines,
     };
   }
 
-  private parse(
-    parser: StatementParser,
-    content: string,
-    budgetId: string,
-  ): BankStatement | null {
+  private parse(content: string, budgetId: string): BankStatement | null {
     try {
-      return parser.parse(content);
+      return this.parser.parse(content);
     } catch (error) {
       if (!(error instanceof MalformedStatementError)) throw error;
       // The reason names a structural problem, never the file's content.
       this.logger.warn(
         {
           operation: 'transactionImport.parse',
-          format: parser.format,
+          format: this.parser.format,
           budgetId,
           reason: error.message,
         },

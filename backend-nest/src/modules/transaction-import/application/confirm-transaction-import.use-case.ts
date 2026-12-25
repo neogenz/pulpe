@@ -14,7 +14,7 @@ import { SupabaseUserRepository } from '@modules/user/infrastructure/persistence
 import { recalculateAfterCommit } from '@modules/budget/application/recalculate-after-commit';
 import type { PlannedImport } from '../domain/transaction-import.entity';
 import { planImport } from '../domain/transaction-import.matching';
-import { TransactionImportAnalyzer } from './transaction-import-analyzer';
+import { PreviewTransactionImportUseCase } from './preview-transaction-import.use-case';
 
 /**
  * Creates the file's new operations as Réels — all of them or none. Those the
@@ -27,7 +27,7 @@ import { TransactionImportAnalyzer } from './transaction-import-analyzer';
 @Injectable()
 export class ConfirmTransactionImportUseCase {
   constructor(
-    private readonly analyzer: TransactionImportAnalyzer,
+    private readonly previewImport: PreviewTransactionImportUseCase,
     private readonly repo: SupabaseTransactionImportRepository,
     private readonly budgetRecalculation: RecalculateBudgetBalancesUseCase,
     private readonly userRepo: SupabaseUserRepository,
@@ -41,7 +41,7 @@ export class ConfirmTransactionImportUseCase {
     decisions: readonly TransactionImportDecision[],
     user: AuthenticatedUser,
   ): Promise<TransactionImportResult> {
-    const { preview, candidates, lines } = await this.analyzer.analyze(
+    const { preview, candidates, lines } = await this.previewImport.execute(
       content,
       budgetId,
       user,

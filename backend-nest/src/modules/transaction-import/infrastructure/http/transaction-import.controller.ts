@@ -32,7 +32,7 @@ import {
 import { ErrorResponseDto } from '@common/dto/response.dto';
 import { BusinessException } from '@common/exceptions/business.exception';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import { TransactionImportAnalyzer } from '../../application/transaction-import-analyzer';
+import { PreviewTransactionImportUseCase } from '../../application/preview-transaction-import.use-case';
 import { ConfirmTransactionImportUseCase } from '../../application/confirm-transaction-import.use-case';
 import {
   TransactionImportConfirmRequestDto,
@@ -92,7 +92,7 @@ const confirmBody = {
 })
 export class TransactionImportController {
   constructor(
-    private readonly analyzer: TransactionImportAnalyzer,
+    private readonly previewUseCase: PreviewTransactionImportUseCase,
     private readonly confirmUseCase: ConfirmTransactionImportUseCase,
   ) {}
 
@@ -111,7 +111,8 @@ export class TransactionImportController {
     @Body() body: TransactionImportRequestDto,
     @User() user: AuthenticatedUser,
   ): Promise<TransactionImportPreviewResponseDto> {
-    const { preview } = await this.analyzer.analyze(
+    // Only the preview leaves the server: the candidates hold the fingerprints.
+    const { preview } = await this.previewUseCase.execute(
       decodeFile(file),
       body.budgetId,
       user,

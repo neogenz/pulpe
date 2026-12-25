@@ -4,26 +4,17 @@ import { UserModule } from '@modules/user/user.module';
 import { TransactionImportController } from './infrastructure/http/transaction-import.controller';
 import { SupabaseTransactionImportRepository } from './infrastructure/persistence/supabase-transaction-import.repository';
 import { Camt053Parser } from './infrastructure/parsers/camt053.parser';
-import { STATEMENT_PARSERS } from './domain/ports/statement-parser.port';
-import { TransactionImportAnalyzer } from './application/transaction-import-analyzer';
+import { STATEMENT_PARSER } from './domain/ports/statement-parser.port';
+import { PreviewTransactionImportUseCase } from './application/preview-transaction-import.use-case';
 import { ConfirmTransactionImportUseCase } from './application/confirm-transaction-import.use-case';
 
-/**
- * Bank export import (PUL-25). A new format is one more `StatementParser`
- * appended to `STATEMENT_PARSERS`; nothing else changes.
- */
 @Module({
   imports: [BudgetModule, UserModule],
   controllers: [TransactionImportController],
   providers: [
-    Camt053Parser,
-    {
-      provide: STATEMENT_PARSERS,
-      useFactory: (camt053: Camt053Parser) => [camt053],
-      inject: [Camt053Parser],
-    },
+    { provide: STATEMENT_PARSER, useClass: Camt053Parser },
     SupabaseTransactionImportRepository,
-    TransactionImportAnalyzer,
+    PreviewTransactionImportUseCase,
     ConfirmTransactionImportUseCase,
   ],
 })

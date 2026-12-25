@@ -213,6 +213,21 @@ describe('SpreadTransactionFromTxnUseCase', () => {
     expect(mockTxnRepo.delete).not.toHaveBeenCalled();
   });
 
+  it('refuses the whole spread when a month cannot have a budget, the réel stays', async () => {
+    mockProvisioning.ensureBudgetsForPeriods.mockResolvedValue({
+      budgetIdByPeriod: new Map([['1/2026', 'b-1-2026']]),
+      createdBudgets: [],
+      skippedMonths: [{ month: 2, year: 2026 }],
+    });
+
+    await expect(
+      useCase.execute('txn-source', { periods: eightPeriods }, mockUser),
+    ).rejects.toMatchObject({
+      code: 'ERR_BUDGET_LINE_SPREAD_MONTH_UNPROVISIONABLE',
+    });
+    expect(mockBudgetLineRepo.createSpread).not.toHaveBeenCalled();
+  });
+
   it('CA23: every tranche takes the account and counterpart assetId of the spread movement', async () => {
     const revolutId = '8a0f6c80-1234-4e5f-89ab-555555555555';
     const pilierId = '8a0f6c80-1234-4e5f-89ab-666666666666';
