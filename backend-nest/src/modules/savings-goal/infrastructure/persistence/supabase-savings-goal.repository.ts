@@ -340,14 +340,22 @@ export class SupabaseSavingsGoalRepository {
     );
 
     if (error || !data) {
-      throw queryFailed(
-        isSavingsGoalLinkDenied(error)
-          ? ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND
-          : ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
-        error,
-        { operation: 'getSavingsGoalDeletionImpact', entityId: goalId },
-        { id: goalId },
-      );
+      const context = {
+        operation: 'getSavingsGoalDeletionImpact',
+        entityId: goalId,
+      };
+      throw isSavingsGoalLinkDenied(error)
+        ? queryFailed(
+            ERROR_DEFINITIONS.SAVINGS_GOAL_NOT_FOUND,
+            error,
+            context,
+            { id: goalId },
+          )
+        : queryFailed(
+            ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED,
+            error,
+            context,
+          );
     }
 
     try {

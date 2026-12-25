@@ -1520,6 +1520,22 @@ describe('SupabaseSavingsGoalRepository', () => {
       });
     });
 
+    it('answers a refused read without details, as every read of a goal does', async () => {
+      const repo = impactRepo({
+        data: null,
+        error: { code: '22P02', message: 'invalid input syntax for type uuid' },
+      });
+
+      const caught = await repo
+        .getDeletionImpact('not-a-uuid')
+        .catch((error) => error);
+
+      expect(caught.code).toBe(
+        ERROR_DEFINITIONS.SAVINGS_GOAL_FETCH_FAILED.code,
+      );
+      expect(caught.details).toBeUndefined();
+    });
+
     it('answers a key the SQL function grew without it, and names the one it lost', async () => {
       const grown = impactRepo({
         data: { ...emptyReply, unexpectedKey: 'new' },
