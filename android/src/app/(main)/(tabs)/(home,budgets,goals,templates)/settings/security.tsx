@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { Appbar, useTheme } from "react-native-paper";
+import { useTheme } from "react-native-paper";
 
 import { ScreenAppBar } from "@/core/ui/screen-app-bar";
 
@@ -12,12 +12,7 @@ import { ActionButton } from "@/core/ui/action-button";
 import { Card } from "@/core/ui/card";
 import { ConfirmAlert } from "@/core/ui/confirm-alert";
 import { InfoBanner } from "@/core/ui/info-banner";
-import {
-  LEGEND_LABEL,
-  SCREEN_PADDING,
-  SPACING,
-  TOUCH_BOX,
-} from "@/core/ui/theme";
+import { LEGEND_LABEL, SCREEN_PADDING, SPACING } from "@/core/ui/theme";
 import { Notice } from "@/core/ui/notice";
 import { AUTO_LOCK_DELAY_MINUTES } from "@/core/vault/auto-lock";
 import {
@@ -100,13 +95,10 @@ export default function SecuritySettingsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      <ScreenAppBar largeTitle={t("settings.security.title")}>
-        <Appbar.BackAction
-          style={TOUCH_BOX}
-          onPress={() => router.back()}
-          accessibilityLabel={t("common.back")}
-        />
-      </ScreenAppBar>
+      <ScreenAppBar
+        largeTitle={t("settings.security.title")}
+        onBack={() => router.back()}
+      />
 
       <ScrollView contentContainerStyle={styles.content}>
         <InfoBanner icon="lock-outline">
@@ -177,7 +169,7 @@ export default function SecuritySettingsScreen() {
           <SettingsSectionTitle>
             {t("settings.security.dangerSection")}
           </SettingsSectionTitle>
-          <Card mode="contained">
+          <Card>
             <View style={styles.dangerRow}>
               <View style={styles.dangerText}>
                 <Text
@@ -212,7 +204,6 @@ export default function SecuritySettingsScreen() {
       {/* Mounted only while open: each sheet seeds its fields once. */}
       {sheet === "password" && (
         <ChangePasswordSheet
-          isVisible
           onDismiss={() => setSheet(null)}
           email={email}
           onChanged={() => {
@@ -224,7 +215,6 @@ export default function SecuritySettingsScreen() {
 
       {sheet === "regenerate" && (
         <ConfirmPasswordSheet
-          isVisible
           onDismiss={() => setSheet(null)}
           email={email}
           title={t("settings.security.regenerateRecoveryTitle")}
@@ -240,7 +230,6 @@ export default function SecuritySettingsScreen() {
 
       {sheet === "verify" && (
         <VerifyRecoveryKeySheet
-          isVisible
           onDismiss={() => setSheet(null)}
           onVerified={() => {
             setSheet(null);

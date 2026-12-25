@@ -7,7 +7,6 @@ import { AmountMaskBoundary } from "./amount-mask-boundary";
 import { formatCurrency } from "./amount-format";
 import {
   toggleAmountVisibility,
-  useAmountMasking,
   useAmountVisibility,
 } from "./amount-visibility";
 
@@ -18,7 +17,7 @@ import {
  * screen without it keeps printing the figure.
  */
 function MemoizedAmountScreen() {
-  useAmountMasking();
+  useAmountVisibility((state) => state.areAmountsHidden);
   const label = useMemo(() => formatCurrency(1234, "CHF"), []);
   return <Text testID="amount">{label}</Text>;
 }

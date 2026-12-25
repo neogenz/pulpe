@@ -1,7 +1,8 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
+import { PaperProvider } from "react-native-paper";
 
 import { useAmountVisibility } from "@/core/ui/amount-visibility";
-import { FINANCIAL_COLORS, HERO_COLORS } from "@/core/ui/theme";
+import { FINANCIAL_COLORS, pulpeLightTheme } from "@/core/ui/theme";
 
 import type { HeroPresentation } from "../home-hero-presentation";
 import { lastHeroHeight, lastHeroShape } from "../home-hero-shape";
@@ -56,15 +57,17 @@ const period = {
 
 function renderHero(props: Partial<React.ComponentProps<typeof HomeHeroCard>>) {
   return render(
-    <HomeHeroCard
-      presentation={presentation}
-      trajectory={trajectory}
-      period={period}
-      currency="CHF"
-      overrunCount={0}
-      onPressCalculation={jest.fn()}
-      {...props}
-    />,
+    <PaperProvider theme={pulpeLightTheme}>
+      <HomeHeroCard
+        presentation={presentation}
+        trajectory={trajectory}
+        period={period}
+        currency="CHF"
+        overrunCount={0}
+        onPressCalculation={jest.fn()}
+        {...props}
+      />
+    </PaperProvider>,
   );
 }
 
@@ -161,7 +164,7 @@ it.each(["gain", "overrun", "onPlan"] as const)(
 
     expect(
       view.getByText(new RegExp(`^home\\.hero\\.verdict\\.${verdict}`)),
-    ).toHaveStyle({ color: HERO_COLORS.light.ink });
+    ).toHaveStyle({ color: pulpeLightTheme.colors.onSurface });
   },
 );
 
@@ -169,7 +172,7 @@ it("reads the rhythm tail in the support ink", async () => {
   const view = await renderHero({});
 
   expect(view.getByText(/home\.hero\.rhythm\.pace:/)).toHaveStyle({
-    color: HERO_COLORS.light.support,
+    color: pulpeLightTheme.colors.onSurfaceVariant,
   });
 });
 

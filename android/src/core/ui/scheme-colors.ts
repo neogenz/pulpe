@@ -1,12 +1,7 @@
 import { useColorScheme } from "react-native";
 import { useTheme } from "react-native-paper";
 
-import {
-  FINANCIAL_COLORS,
-  HERO_COLORS,
-  SHEET_COLORS,
-  V2_COLORS,
-} from "@/core/ui/theme";
+import { FINANCIAL_COLORS, SHEET_COLORS, V2_COLORS } from "@/core/ui/theme";
 
 /**
  * Which half of a two-scheme palette to read.
@@ -23,11 +18,6 @@ export function useSchemeName(): "light" | "dark" {
 /** The financial accents — income, expense, savings — for the scheme in force. */
 export function useFinancialColors() {
   return FINANCIAL_COLORS[useSchemeName()];
-}
-
-/** The forest every hero sits on, and the inks that read on it. */
-export function useHeroColors() {
-  return HERO_COLORS[useSchemeName()];
 }
 
 /** The surface a form sheet rises on, for the scheme in force. */

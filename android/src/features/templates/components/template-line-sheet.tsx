@@ -63,7 +63,6 @@ const KIND_ICONS = {
 } as const;
 
 interface TemplateLineSheetProps {
-  isVisible: boolean;
   onDismiss: () => void;
   templateId: string;
   currency: SupportedCurrency;
@@ -91,7 +90,6 @@ interface TemplateLineSheetProps {
  * into months the user has already arranged.
  */
 export function TemplateLineSheet({
-  isVisible,
   onDismiss,
   templateId,
   currency,
@@ -333,7 +331,7 @@ export function TemplateLineSheet({
   return (
     <>
       <FormModal
-        isVisible={isVisible && !isPropagationVisible}
+        isVisible={!isPropagationVisible}
         onDismiss={dismiss}
         isBusy={mutation.isPending}
         title={t(`templates.lines.${isEditing ? "editTitle" : "createTitle"}`)}
@@ -474,7 +472,7 @@ export function TemplateLineSheet({
       </FormModal>
 
       <FormModal
-        isVisible={isVisible && isPropagationVisible}
+        isVisible={isPropagationVisible}
         onDismiss={() => setPropagationVisible(false)}
         onBack={() => setPropagationVisible(false)}
         showsBackButton

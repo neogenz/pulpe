@@ -12,6 +12,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
+import type { Translate } from "@/core/i18n/i18n";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { captureEvent } from "@/core/observability/analytics";
 import { Amount } from "@/core/ui/amount";
@@ -142,7 +143,7 @@ export function NetWorthIntroSheet({
 function sceneLabel(
   step: IntroStep,
   currency: SupportedCurrency,
-  t: ReturnType<typeof useTranslation>["t"],
+  t: Translate,
 ): string {
   const money = (value: number) => formatSampleCurrency(value, currency);
   return t(`netWorth.intro.steps.${step}.scene`, {
@@ -232,13 +233,10 @@ function useSlideIn(
   });
 }
 
+const COUNT_UP_MS = 900;
+
 /** A number rolling from `from` to `to`, starting after `delayMs`. */
-function useCountUp(
-  from: number,
-  to: number,
-  delayMs: number,
-  durationMs = 900,
-) {
+function useCountUp(from: number, to: number, delayMs: number) {
   const isReduced = useReducedMotion();
   const [value, setValue] = useState(isReduced ? to : from);
   useEffect(() => {
@@ -247,13 +245,13 @@ function useCountUp(
     let start: number | undefined;
     const tick = (now: number) => {
       start ??= now + delayMs;
-      const progress = (now - start) / durationMs;
+      const progress = (now - start) / COUNT_UP_MS;
       setValue(countAt(from, to, progress));
       if (progress < 1) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [from, to, delayMs, durationMs, isReduced]);
+  }, [from, to, delayMs, isReduced]);
   return value;
 }
 

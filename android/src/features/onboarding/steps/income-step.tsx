@@ -13,10 +13,7 @@ import { TransactionDialog } from "../components/transaction-dialog";
 import { TransactionList } from "../components/transaction-list";
 import { canProceed } from "../onboarding-selectors";
 import {
-  addCustomTransaction,
   goToNextStep,
-  removeCustomTransaction,
-  replaceCustomTransaction,
   updateAnswers,
   useOnboardingStore,
 } from "../onboarding-store";
@@ -94,12 +91,6 @@ export function IncomeStep({ onExit }: { onExit: () => void }) {
           currency={state.currency}
           editing={dialog.editing}
           onDismiss={() => setDialog(null)}
-          onSubmit={
-            dialog.editing === null
-              ? addCustomTransaction
-              : replaceCustomTransaction
-          }
-          onDelete={removeCustomTransaction}
         />
       )}
     </StepScaffold>

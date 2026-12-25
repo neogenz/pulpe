@@ -10,7 +10,12 @@ import { SheetTextField } from "@/core/ui/sheet-parts";
 import { ImpactBlock } from "@/features/budget-details/components/impact-confirm-sheet";
 
 import { availableAfterLine, availableToSpend } from "../onboarding-selectors";
-import { useOnboardingStore } from "../onboarding-store";
+import {
+  addCustomTransaction,
+  removeCustomTransaction,
+  replaceCustomTransaction,
+  useOnboardingStore,
+} from "../onboarding-store";
 import {
   createCustomTransaction,
   type OnboardingTransaction,
@@ -29,17 +34,12 @@ export function TransactionDialog({
   currency,
   editing,
   onDismiss,
-  onSubmit,
-  onDelete,
 }: {
   kind: OnboardingTransaction["type"];
   currency: SupportedCurrency;
   /** The line being edited, or null when adding a new one. */
   editing: OnboardingTransaction | null;
   onDismiss: () => void;
-  onSubmit: (transaction: OnboardingTransaction) => void;
-  /** Offered when editing: the one way to take a hand-entered line back out. */
-  onDelete?: (id: string) => void;
 }) {
   const { t } = useTranslation();
   const state = useOnboardingStore();
@@ -55,17 +55,19 @@ export function TransactionDialog({
 
   function submit() {
     if (!isValid) return;
-    onSubmit(
-      editing === null
-        ? createCustomTransaction({
-            name: name.trim(),
-            amount,
-            type: kind,
-            expenseType: "fixed",
-            isRecurring: true,
-          })
-        : { ...editing, name: name.trim(), amount },
-    );
+    if (editing === null) {
+      addCustomTransaction(
+        createCustomTransaction({
+          name: name.trim(),
+          amount,
+          type: kind,
+          expenseType: "fixed",
+          isRecurring: true,
+        }),
+      );
+    } else {
+      replaceCustomTransaction({ ...editing, name: name.trim(), amount });
+    }
     onDismiss();
   }
 
@@ -85,12 +87,12 @@ export function TransactionDialog({
                 : "onboarding.transaction.save",
             )}
           </ActionButton>
-          {editing !== null && onDelete !== undefined && (
+          {editing !== null && (
             <ActionButton
               variant="text"
               textColor={financial.destructive}
               onPress={() => {
-                onDelete(editing.id);
+                removeCustomTransaction(editing.id);
                 onDismiss();
               }}
             >

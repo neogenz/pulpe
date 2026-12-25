@@ -1,9 +1,15 @@
 import { fireEvent, render } from "@testing-library/react-native";
+import type { ReactNode } from "react";
 import { StyleSheet } from "react-native";
+import { PaperProvider } from "react-native-paper";
 
 import { toggleAmountVisibility } from "./amount-visibility";
 import { HeroAmount, notePlacement } from "./hero-amount";
-import { FINANCIAL_COLORS, HERO_COLORS } from "./theme";
+import { FINANCIAL_COLORS, pulpeLightTheme } from "./theme";
+
+const Pulpe = ({ children }: { children: ReactNode }) => (
+  <PaperProvider theme={pulpeLightTheme}>{children}</PaperProvider>
+);
 
 const colorOf = (
   view: Awaited<ReturnType<typeof render>>,
@@ -34,11 +40,14 @@ it("sets the cents smaller in euros too, written after a comma", async () => {
 it("draws the cents of the Accueil figure in the secondary ink, and the month's in the figure's", async () => {
   const home = await render(
     <HeroAmount value={1357.2} currency="CHF" size="home" />,
+    { wrapper: Pulpe },
   );
-  expect(colorOf(home, ".20")).toBe(HERO_COLORS.light.support);
-  expect(colorOf(home, /1’357/)).toBe(HERO_COLORS.light.ink);
-  const month = await render(<HeroAmount value={1357.2} currency="CHF" />);
-  expect(colorOf(month, ".20")).toBe(HERO_COLORS.light.ink);
+  expect(colorOf(home, ".20")).toBe(pulpeLightTheme.colors.onSurfaceVariant);
+  expect(colorOf(home, /1’357/)).toBe(pulpeLightTheme.colors.onSurface);
+  const month = await render(<HeroAmount value={1357.2} currency="CHF" />, {
+    wrapper: Pulpe,
+  });
+  expect(colorOf(month, ".20")).toBe(pulpeLightTheme.colors.onSurface);
 });
 
 it("reads the amount once, as a single element", async () => {

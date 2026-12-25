@@ -7,7 +7,6 @@ import {
   BudgetFormulas,
   getBudgetPeriodForDate,
   moneyDifference,
-  type SupportedCurrency,
   type Transaction,
   type TransactionKind,
 } from "pulpe-shared";
@@ -27,15 +26,19 @@ import { usePushOnce } from "@/core/navigation/push-once";
 import { LedgerSegment } from "@/core/ui/ledger";
 import { NavTitle } from "@/core/ui/nav-title";
 import { SectionHeader } from "@/core/ui/section-header";
-import { useHeroColors, useV2Colors } from "@/core/ui/scheme-colors";
-import { formatAmount, formatCurrency } from "@/core/ui/amount-format";
+import { useV2Colors } from "@/core/ui/scheme-colors";
+import {
+  formatAmount,
+  formatCurrency,
+  formatSignedAmount,
+} from "@/core/ui/amount-format";
 import { armTip, dismissTip, useIsTipArmed } from "@/core/tips/tips-store";
 import { Tooltip } from "@/core/tips/tooltip";
-import { useAmountMasking } from "@/core/ui/amount-visibility";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
 import {
   capitalizeFirst,
+  elidedKey,
   formatDayMonthShort,
   formatMonthName,
 } from "@/core/ui/date-format";
@@ -48,6 +51,7 @@ import {
 } from "@/core/ui/theme";
 import { tagSummary } from "@/features/tags/tag-selection";
 import { useTags } from "@/features/tags/tag-queries";
+import { FALLBACK_CURRENCY } from "@/core/user-settings/fallback-currency";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import {
@@ -94,7 +98,6 @@ import { SeparatedAccountHeader } from "@/features/budget-details/components/sep
 import { DeleteMonthAction } from "@/features/budget-details/components/delete-month-action";
 import { DetailsFilterBar } from "@/features/budget-details/components/details-filter-bar";
 import {
-  elidesMonth,
   periodNote,
   periodProgress,
   periodRange,
@@ -109,8 +112,6 @@ import { shouldOfferWithdrawal } from "@/features/budget-details/savings-withdra
 import { TransactionRow } from "@/features/budget-details/components/transaction-row";
 import { buildCurrentMonthViewModel } from "@/features/current-month/current-month-view-model";
 import { reportSource } from "@/features/current-month/month-recap";
-
-const FALLBACK_CURRENCY: SupportedCurrency = "CHF";
 
 type ToggleCheck = ReturnType<typeof useToggleCheck>;
 type ToggleTarget = Parameters<ToggleCheck["mutateAsync"]>[0];
@@ -309,16 +310,7 @@ function isPessimistic(item: LineItem): boolean {
   );
 }
 
-/** « +340 » for a carry-over: the sign only where there is a figure to sign. */
-function signedAmount(value: number, currency: SupportedCurrency): string {
-  const amount = formatAmount(value, currency);
-  return value > 0 && /\d/.test(amount) ? `+${amount}` : amount;
-}
-
 export default function BudgetDetailScreen() {
-  // Repaints this screen when amounts are hidden or shown; the masking
-  // itself lives in the formatters.
-  useAmountMasking();
   const { id, cover, checked } = useLocalSearchParams<{
     id: string;
     cover?: string;
@@ -327,7 +319,6 @@ export default function BudgetDetailScreen() {
   }>();
   const theme = useTheme();
   const shouldReduceMotion = useReducedMotion();
-  const hero = useHeroColors();
   const v2 = useV2Colors();
   const push = usePushOnce();
   const { locale, t } = useTranslation();
@@ -621,12 +612,9 @@ export default function BudgetDetailScreen() {
         title:
           sourceMonthName === null
             ? t("home.recap.reportUnknown")
-            : t(
-                elidesMonth(sourceMonthName)
-                  ? "budgets.detail.rollover.titleElided"
-                  : "budgets.detail.rollover.title",
-                { month: sourceMonthName },
-              ),
+            : t(elidedKey("budgets.detail.rollover.title", sourceMonthName), {
+                month: sourceMonthName,
+              }),
         subtitle: isUpcoming
           ? t("budgets.detail.rollover.estimated", {
               month: formatMonthName(liveMonth, budget.year, locale),
@@ -634,7 +622,7 @@ export default function BudgetDetailScreen() {
           : sourceMonthName === null
             ? undefined
             : t("budgets.detail.rollover.subtitle", { month: sourceMonthName }),
-        amount: signedAmount(rollover, currency),
+        amount: formatSignedAmount(rollover, currency),
         amountLabel: formatCurrency(rollover, currency),
         previousBudgetId: budget.previousBudgetId ?? null,
       }
@@ -766,8 +754,8 @@ export default function BudgetDetailScreen() {
         refreshControl={
           <RefreshControl
             {...pull}
-            colors={[hero.surface]}
-            progressBackgroundColor={hero.ink}
+            colors={[theme.colors.surface]}
+            progressBackgroundColor={theme.colors.onSurface}
           />
         }
         renderItem={({ item: row }) => {
@@ -979,7 +967,7 @@ export default function BudgetDetailScreen() {
           isUpcoming ? (
             <Text
               variant="bodySmall"
-              style={[styles.footer, { color: hero.support }]}
+              style={[styles.footer, { color: theme.colors.onSurfaceVariant }]}
             >
               {t("budgets.detail.upcomingFooter")}
             </Text>

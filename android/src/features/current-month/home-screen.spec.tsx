@@ -158,14 +158,8 @@ jest.mock(
   "@/features/budget-details/savings-withdrawal/withdrawal-gate",
   () => ({ shouldOfferWithdrawal: () => mockWithdrawal.isOffered }),
 );
-jest.mock("@/core/ui/scheme-colors", () => ({
-  useHeroColors: () => ({ surface: "green", ink: "white" }),
-}));
 jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
-}));
-jest.mock("@/core/ui/amount-visibility", () => ({
-  useAmountMasking: jest.fn(),
 }));
 jest.mock("@/core/ui/placeholder-screen", () => {
   const { Pressable, Text, View } = jest.requireActual("react-native");

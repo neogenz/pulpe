@@ -1,13 +1,13 @@
 import { CURRENCY_METADATA, type SupportedCurrency } from "pulpe-shared";
 import { type ReactNode, useState } from "react";
 import { type LayoutChangeEvent, StyleSheet, Text, View } from "react-native";
+import { useTheme } from "react-native-paper";
 
 import { formatAmount } from "@/core/ui/amount-format";
-import { useAmountMasking } from "@/core/ui/amount-visibility";
 import { ARROW_TIP_INSET, HandArrow, HandNote } from "@/core/ui/hand-marks";
-import { useFinancialColors, useHeroColors } from "@/core/ui/scheme-colors";
+import { useFinancialColors } from "@/core/ui/scheme-colors";
 import { TextHighlight } from "@/core/ui/text-highlight";
-import { BRAND_TYPE, TABULAR_DIGITS } from "@/core/ui/theme";
+import { BRAND_TYPE } from "@/core/ui/theme";
 
 const SIZES = {
   month: {
@@ -63,8 +63,7 @@ export function HeroAmount({
   note,
   accessibilityLabel,
 }: HeroAmountProps) {
-  useAmountMasking();
-  const hero = useHeroColors();
+  const theme = useTheme();
   const financial = useFinancialColors();
   const role = SIZES[size];
   const isNegative = value < 0;
@@ -74,9 +73,10 @@ export function HeroAmount({
   const whole = centsAt === -1 ? shown : shown.slice(0, centsAt);
   const cents = centsAt === -1 ? "" : shown.slice(centsAt);
   const symbol = CURRENCY_METADATA[currency].symbol;
-  const ink = isNegative ? financial.overBudget : hero.ink;
+  const ink = isNegative ? financial.overBudget : theme.colors.onSurface;
   // The Accueil figure draws its cents and its currency in the same secondary ink; the month's keeps them in the figure's.
-  const centsInk = size === "home" && !isNegative ? hero.support : ink;
+  const centsInk =
+    size === "home" && !isNegative ? theme.colors.onSurfaceVariant : ink;
 
   const hasBand = isHighlighted && !isNegative;
   const figure = (
@@ -85,7 +85,7 @@ export function HeroAmount({
       maxFontSizeMultiplier={hasBand ? HIGHLIGHT_MAX_FONT_SCALE : undefined}
       adjustsFontSizeToFit
       minimumFontScale={MINIMUM_SCALE}
-      style={[role.figure, TABULAR_DIGITS, styles.figure, { color: ink }]}
+      style={[role.figure, styles.figure, { color: ink }]}
     >
       {whole}
       {cents !== "" && (
@@ -114,7 +114,7 @@ export function HeroAmount({
       <Text
         style={[
           role.currency,
-          { color: hero.support },
+          { color: theme.colors.onSurfaceVariant },
           styles.currency,
           { marginBottom: Math.round(role.figure.fontSize * BASELINE_RISE_EM) },
         ]}

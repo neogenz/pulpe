@@ -9,7 +9,6 @@ import { ActionButton } from "@/core/ui/action-button";
 import { Notice } from "@/core/ui/notice";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
-import { useAmountMasking } from "@/core/ui/amount-visibility";
 import { SectionHeader } from "@/core/ui/section-header";
 import { TabHeader } from "@/core/ui/tab-header";
 import { SCREEN_PADDING, SPACING, TOUCH_BOX } from "@/core/ui/theme";
@@ -60,9 +59,6 @@ type FormTarget = { kind: "create" } | { kind: "edit"; asset: Asset };
 
 /** « Mon patrimoine »: net worth, then what I have and what I owe, each by Type. */
 export default function NetWorthScreen() {
-  // Repaints when amounts are hidden or shown; the masking itself lives in the
-  // formatters.
-  useAmountMasking();
   const theme = useTheme();
   const { t } = useTranslation();
   const netWorth = useNetWorth();

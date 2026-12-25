@@ -1,49 +1,38 @@
-/**
- * Dates follow the interface language independently from the account currency.
- * French remains the default for callers that have not migrated yet.
- */
-const DATE_LOCALE = "fr-FR";
-const MILLISECONDS_PER_DAY = 86_400_000;
+import { daysBetween, parseIsoDateLocal } from "pulpe-shared";
+
+// Dates follow the interface language, never the account currency.
 const RELATIVE_DAY_LABELS: Record<string, readonly [string, string]> = {
   de: ["heute", "gestern"],
   en: ["today", "yesterday"],
   fr: ["aujourd'hui", "hier"],
   it: ["oggi", "ieri"],
 };
+const FIRST_DAY_ORDINALS: Partial<Record<string, string>> = {
+  fr: "1er",
+  it: "1º",
+};
 
-const monthFormatter = new Intl.DateTimeFormat(DATE_LOCALE, { month: "long" });
-const dayMonthFormatter = new Intl.DateTimeFormat(DATE_LOCALE, {
-  day: "numeric",
-  month: "long",
-});
-const fullDateFormatter = new Intl.DateTimeFormat(DATE_LOCALE, {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
-const monthYearShortFormatter = new Intl.DateTimeFormat(DATE_LOCALE, {
-  month: "short",
-  year: "numeric",
-});
+/** `fr` from `fr`, `fr-CH` or `FR`. */
+function languageOf(locale: string): string {
+  return locale.slice(0, 2).toLowerCase();
+}
 
 /** `juillet` — the month a budget covers, named from its 1-12 index. */
 export function formatMonthName(
   month: number,
   year: number,
-  locale: string = DATE_LOCALE,
+  locale: string,
 ): string {
-  const formatter =
-    locale === DATE_LOCALE
-      ? monthFormatter
-      : new Intl.DateTimeFormat(locale, { month: "long" });
-  return formatter.format(new Date(year, month - 1, 1));
+  return new Intl.DateTimeFormat(locale, { month: "long" }).format(
+    new Date(year, month - 1, 1),
+  );
 }
 
 /** `janv.`, `mars`: the month in the few letters a grid cell has room for. */
 export function formatMonthShort(
   month: number,
   year: number,
-  locale: string = DATE_LOCALE,
+  locale: string,
 ): string {
   return new Intl.DateTimeFormat(locale, { month: "short" }).format(
     new Date(year, month - 1, 1),
@@ -57,27 +46,18 @@ export function formatMonthShort(
 export function formatMonthLabel(
   month: number,
   year: number,
-  locale: string = DATE_LOCALE,
+  locale: string,
 ): string {
-  const name = formatMonthName(month, year, locale);
-  return `${name.slice(0, 1).toLocaleUpperCase(locale)}${name.slice(1)} ${year}`;
+  return `${capitalizeFirst(formatMonthName(month, year, locale), locale)} ${year}`;
 }
 
 /**
- * `de janvier`, but `d'octobre` — French elides the article before a vowel, and
- * three of the twelve months start with one. Written out because a label that
- * says "Report de octobre" reads as machine output, which is the one thing the
- * copy is not allowed to read as.
+ * The key of a text that names a month: French writes « d'octobre », not « de
+ * octobre », so the three months that start with a vowel have a text of their
+ * own. The other catalogs share both keys.
  */
-export function ofMonth(monthName: string): string {
-  return /^[aeiouâàéèêîôû]/i.test(monthName)
-    ? `d'${monthName}`
-    : `de ${monthName}`;
-}
-
-/** French elides « de » before a vowel; the other catalogs share both keys. */
 export function elidedKey(key: string, monthName: string): string {
-  return ofMonth(monthName).startsWith("d'") ? `${key}Elided` : key;
+  return /^[aeiouâàéèêîôû]/i.test(monthName) ? `${key}Elided` : key;
 }
 
 /**
@@ -87,45 +67,32 @@ export function elidedKey(key: string, monthName: string): string {
 export function formatMonthYearShort(
   month: number,
   year: number,
-  locale: string = DATE_LOCALE,
+  locale: string,
 ): string {
-  const formatter =
-    locale === DATE_LOCALE
-      ? monthYearShortFormatter
-      : new Intl.DateTimeFormat(locale, { month: "short", year: "numeric" });
-  return formatter.format(new Date(year, month - 1, 1));
+  return new Intl.DateTimeFormat(locale, {
+    month: "short",
+    year: "numeric",
+  }).format(new Date(year, month - 1, 1));
 }
 
 /**
  * `5 juillet`, and `1er juillet` / `1º luglio` on the one day French and
  * Italian do not say "1": grammar, not locale data (`dayMonthLabel` on iOS).
  */
-export function formatDayMonth(
-  date: Date,
-  locale: string = DATE_LOCALE,
-): string {
-  const formatter =
-    locale === DATE_LOCALE
-      ? dayMonthFormatter
-      : new Intl.DateTimeFormat(locale, { day: "numeric", month: "long" });
-  const ordinal = FIRST_DAY_ORDINALS[locale.slice(0, 2).toLowerCase()];
+export function formatDayMonth(date: Date, locale: string): string {
+  const ordinal = FIRST_DAY_ORDINALS[languageOf(locale)];
   if (date.getDate() !== 1 || ordinal === undefined) {
-    return formatter.format(date);
+    return new Intl.DateTimeFormat(locale, {
+      day: "numeric",
+      month: "long",
+    }).format(date);
   }
-  const month =
-    locale === DATE_LOCALE
-      ? monthFormatter.format(date)
-      : new Intl.DateTimeFormat(locale, { month: "long" }).format(date);
-  return `${ordinal} ${month}`;
+  return `${ordinal} ${formatMonthName(date.getMonth() + 1, date.getFullYear(), locale)}`;
 }
 
 /** `25 oct.`, with the same ordinal as `formatDayMonth` on the first. */
-export function formatDayMonthShort(
-  date: Date,
-  locale: string = DATE_LOCALE,
-): string {
-  const language = locale.slice(0, 2).toLowerCase();
-  const ordinal = FIRST_DAY_ORDINALS[language];
+export function formatDayMonthShort(date: Date, locale: string): string {
+  const ordinal = FIRST_DAY_ORDINALS[languageOf(locale)];
   const short = new Intl.DateTimeFormat(locale, {
     day: "numeric",
     month: "short",
@@ -138,14 +105,9 @@ export function formatDayMonthShort(
 
 /** The day as a sentence writes it: `25`, but `1er` and `1º`. */
 export function formatDayNumber(day: number, locale: string): string {
-  const ordinal = FIRST_DAY_ORDINALS[locale.slice(0, 2).toLowerCase()];
+  const ordinal = FIRST_DAY_ORDINALS[languageOf(locale)];
   return day === 1 && ordinal !== undefined ? ordinal : `${day}`;
 }
-
-const FIRST_DAY_ORDINALS: Partial<Record<string, string>> = {
-  fr: "1er",
-  it: "1º",
-};
 
 /**
  * `aujourd'hui` and `hier` where they apply, the date otherwise. Reference day
@@ -155,13 +117,14 @@ const FIRST_DAY_ORDINALS: Partial<Record<string, string>> = {
 export function formatRelativeDay(
   date: Date,
   now: Date,
-  locale: string = DATE_LOCALE,
+  locale: string,
   format: "long" | "short" = "long",
 ): string {
-  const days = countDaysBetween(startOfDay(date), startOfDay(now));
+  const days = daysBetween(date, now);
   if (days === 0 || days === 1) {
-    const language = locale.toLowerCase().split("-")[0];
-    return (RELATIVE_DAY_LABELS[language] ?? RELATIVE_DAY_LABELS.fr)[days];
+    return (RELATIVE_DAY_LABELS[languageOf(locale)] ?? RELATIVE_DAY_LABELS.fr)[
+      days
+    ];
   }
   return format === "short"
     ? formatDayMonthShort(date, locale)
@@ -172,10 +135,10 @@ export function formatRelativeDay(
 export function formatNamedDayShort(
   date: Date,
   now: Date,
-  locale: string = DATE_LOCALE,
+  locale: string,
 ): string {
   const short = formatDayMonthShort(date, locale);
-  const days = countDaysBetween(startOfDay(date), startOfDay(now));
+  const days = daysBetween(date, now);
   if (days !== 0 && days !== 1) return short;
   return `${capitalizeFirst(formatRelativeDay(date, now, locale), locale)}, ${short}`;
 }
@@ -191,10 +154,10 @@ export function capitalizeFirst(text: string, locale: string): string {
 export function formatDayHeading(
   date: Date,
   now: Date,
-  locale: string = DATE_LOCALE,
+  locale: string,
 ): string {
   const short = formatDayMonthShort(date, locale);
-  const days = countDaysBetween(startOfDay(date), startOfDay(now));
+  const days = daysBetween(date, now);
   if (days === 0 || days === 1) {
     return `${capitalizeFirst(formatRelativeDay(date, now, locale), locale)} · ${short}`;
   }
@@ -204,25 +167,15 @@ export function formatDayHeading(
   return `${capitalizeFirst(weekday, locale)} ${short}`;
 }
 
-/**
- * A localized date from a bare `YYYY-MM-DD`. Parsed field by field on purpose:
- * `new Date("2026-11-30")` is UTC midnight, which prints as the 29th anywhere
- * west of Greenwich.
- */
-export function formatIsoDate(
-  iso: string,
-  locale: string = DATE_LOCALE,
-): string {
-  const formatter =
-    locale === DATE_LOCALE
-      ? fullDateFormatter
-      : new Intl.DateTimeFormat(locale, {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-        });
-  const date = parseIsoDate(iso);
-  if (date.getDate() !== 1 || !locale.toLowerCase().startsWith("fr")) {
+/** A localized date from a bare `YYYY-MM-DD`. */
+export function formatIsoDate(iso: string, locale: string): string {
+  const formatter = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+  const date = parseIsoDateLocal(iso);
+  if (date.getDate() !== 1 || languageOf(locale) !== "fr") {
     return formatter.format(date);
   }
   // French writes the first of the month as an ordinal, like `formatDayMonth`.
@@ -237,10 +190,7 @@ export function formatIsoDate(
  * first ten characters are the UTC day instead: an operation entered at
  * 00:30 in Zurich showed under the day before.
  */
-export function formatInstantDay(
-  instant: string,
-  locale: string = DATE_LOCALE,
-): string {
+export function formatInstantDay(instant: string, locale: string): string {
   return formatIsoDate(toIsoDate(new Date(instant)), locale);
 }
 
@@ -248,7 +198,7 @@ export function formatInstantDay(
 export function formatInstantDayShort(
   instant: string,
   now: Date,
-  locale: string = DATE_LOCALE,
+  locale: string,
 ): string {
   const date = new Date(instant);
   return date.getFullYear() === now.getFullYear()
@@ -261,17 +211,9 @@ export function parseIsoDate(iso: string): Date {
   return new Date(year, month - 1, day);
 }
 
-/** The inverse, for a date the user picked with a calendar. */
+/** `2026-11-30`, the inverse of `parseIsoDateLocal`, for a day the user picked. */
 export function toIsoDate(date: Date): string {
   const month = `${date.getMonth() + 1}`.padStart(2, "0");
   const day = `${date.getDate()}`.padStart(2, "0");
   return `${date.getFullYear()}-${month}-${day}`;
-}
-
-function countDaysBetween(from: Date, to: Date): number {
-  return Math.round((to.getTime() - from.getTime()) / MILLISECONDS_PER_DAY);
-}
-
-function startOfDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }

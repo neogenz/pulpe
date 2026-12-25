@@ -72,7 +72,7 @@ describe("deleting a separated account (CA10)", () => {
   it("announces the return of its movements, then the history sentence", async () => {
     const view = await open();
 
-    expect(mockImpact).toHaveBeenCalledWith(DUPONT, false);
+    expect(mockImpact).toHaveBeenCalledWith(DUPONT);
     expect(view.getByText("Supprimer Chantier Dupont ?")).toBeTruthy();
     expect(
       view.getByText(
@@ -166,7 +166,7 @@ describe("deleting a separated account (CA10)", () => {
     });
     const view = await open(courant);
 
-    expect(mockImpact).toHaveBeenCalledWith(null, false);
+    expect(mockImpact).toHaveBeenCalledWith(null);
     expect(view.queryByText("Archiver plutôt")).toBeNull();
     expect(view.getByText(/Tout son historique de valeurs/)).toBeTruthy();
   });

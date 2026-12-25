@@ -1,6 +1,6 @@
 import type { AssetHistoryTransfer } from "pulpe-shared";
 
-type Translate = (key: string, options?: Record<string, unknown>) => string;
+import type { Translate } from "@/core/i18n/i18n";
 
 /**
  * « Virement vers Revolut », « Création d'Épargne »: the server names the

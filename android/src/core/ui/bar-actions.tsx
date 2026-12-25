@@ -39,16 +39,8 @@ export function AmountsToggleAction() {
   );
 }
 
-interface AccountActionProps {
-  testID?: string;
-  onPress: () => void;
-}
-
 /** The account, as the initial of its first name when the session carries one. */
-export function AccountAction({
-  testID = "home-account",
-  onPress,
-}: AccountActionProps) {
+export function AccountAction({ onPress }: { onPress: () => void }) {
   const v2 = useV2Colors();
   const ripple = useRipple({ radius: DISC / 2 });
   const { t } = useTranslation();
@@ -60,7 +52,7 @@ export function AccountAction({
     return (
       <Appbar.Action
         style={TOUCH_BOX}
-        testID={testID}
+        testID="home-account"
         icon="account-circle-outline"
         onPress={onPress}
         accessibilityLabel={t("home.accountAccessibility")}
@@ -70,7 +62,7 @@ export function AccountAction({
 
   return (
     <Pressable
-      testID={testID}
+      testID="home-account"
       onPress={onPress}
       android_ripple={ripple}
       accessibilityRole="button"

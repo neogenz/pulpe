@@ -1,13 +1,5 @@
 import { Children, Fragment, isValidElement, type ReactNode } from "react";
-import {
-  type AccessibilityState,
-  Pressable,
-  type StyleProp,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-  type ViewStyle,
-} from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Text, useTheme } from "react-native-paper";
 
@@ -31,7 +23,6 @@ const ROW_GAP = SPACING.sm + SPACING.xs;
 
 interface LedgerCardProps {
   children: ReactNode;
-  style?: StyleProp<ViewStyle>;
   testID?: string;
   /**
    * Where the hairline between rows starts. Under the text column by default;
@@ -48,7 +39,6 @@ interface LedgerCardProps {
  */
 export function LedgerCard({
   children,
-  style,
   testID,
   dividerInset,
 }: LedgerCardProps) {
@@ -57,7 +47,7 @@ export function LedgerCard({
   const rows = Children.toArray(children).filter(isValidElement);
 
   return (
-    <View testID={testID} style={[styles.card, cardSurface, style]}>
+    <View testID={testID} style={[styles.card, cardSurface]}>
       {rows.map((row, index) => (
         <Fragment key={row.key ?? index}>
           {index > 0 && (
@@ -98,8 +88,6 @@ interface LedgerRowProps {
   isUnavailable?: boolean;
   accessibilityLabel?: string;
   accessibilityHint?: string;
-  /** For a row that is a choice: selected, or disabled when locked. */
-  accessibilityState?: AccessibilityState;
   testID?: string;
 }
 
@@ -121,13 +109,13 @@ export function LedgerRow({
   isUnavailable = false,
   accessibilityLabel,
   accessibilityHint,
-  accessibilityState = isUnavailable ? { disabled: true } : undefined,
   testID,
 }: LedgerRowProps) {
   const theme = useTheme();
   const ripple = useRipple();
   const v2 = useV2Colors();
   const financial = useFinancialColors();
+  const accessibilityState = isUnavailable ? { disabled: true } : undefined;
   // Side by side, a large text breaks the words and the amount: the amount goes under them.
   const stacks = useWindowDimensions().fontScale >= ACCESSIBLE_FONT_SCALE;
   const amount = trailing !== undefined && (
@@ -183,9 +171,7 @@ export function LedgerRow({
       <View
         testID={testID}
         style={[styles.row, isPending && styles.pending]}
-        accessible={
-          accessibilityLabel !== undefined || accessibilityState !== undefined
-        }
+        accessible={accessibilityLabel !== undefined || isUnavailable}
         accessibilityLabel={accessibilityLabel}
         accessibilityState={accessibilityState}
       >

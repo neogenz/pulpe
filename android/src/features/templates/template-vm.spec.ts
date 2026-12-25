@@ -1,4 +1,4 @@
-import type { BudgetLine, TemplateLine } from "pulpe-shared";
+import type { BudgetLine, BudgetTemplate, TemplateLine } from "pulpe-shared";
 
 import { budgetLine } from "@/core/testing/budget-line";
 import { DUPONT, separatedAccounts } from "@/core/testing/net-worth-accounts";
@@ -6,6 +6,8 @@ import { NO_EFFECT_CONTEXT } from "@/features/budget-details/month-impact";
 
 import {
   canCreateTemplate,
+  defaultFirst,
+  defaultTemplate,
   MAX_TEMPLATES,
   propagationAvailableImpact,
   propagationBudgetCount,
@@ -279,5 +281,23 @@ describe("templateLineCount", () => {
     };
 
     expect(templateLineCount(view)).toBe(5);
+  });
+});
+
+describe("the default template", () => {
+  const [a, b, c] = [
+    { id: "a" },
+    { id: "b", isDefault: true },
+    { id: "c", isDefault: false },
+  ] as BudgetTemplate[];
+
+  it("is what new months start from, the first one standing in for it", () => {
+    expect(defaultTemplate([a, b, c])).toBe(b);
+    expect(defaultTemplate([a, c])).toBe(a);
+    expect(defaultTemplate([])).toBeUndefined();
+  });
+
+  it("leads the list, the others in the server's order", () => {
+    expect(defaultFirst([a, c, b])).toEqual([b, a, c]);
   });
 });

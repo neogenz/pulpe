@@ -15,7 +15,7 @@ import { type OnboardingStep, ONBOARDING_STEPS } from "./onboarding-step";
  */
 
 /** The fixed charges, in the order the preview lists them. */
-export interface FixedChargeLine {
+interface FixedChargeLine {
   label: string;
   amount: number;
 }
@@ -111,11 +111,11 @@ export function wouldExitOnBack(state: OnboardingState): boolean {
   return previousVisibleStep(state, state.currentStep) === "welcome";
 }
 
-export function isFirstNameValid(state: OnboardingState): boolean {
+function isFirstNameValid(state: OnboardingState): boolean {
   return state.firstName.trim().length > 0;
 }
 
-export function isIncomeValid(state: OnboardingState): boolean {
+function isIncomeValid(state: OnboardingState): boolean {
   return state.monthlyIncome !== null && state.monthlyIncome > 0;
 }
 
@@ -156,7 +156,7 @@ function sumOfKind(
     .reduce((total, transaction) => total + transaction.amount, 0);
 }
 
-export function totalCustomIncome(state: OnboardingState): number {
+function totalCustomIncome(state: OnboardingState): number {
   return sumOfKind(state, "income");
 }
 

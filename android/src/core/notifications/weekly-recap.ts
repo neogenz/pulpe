@@ -1,7 +1,9 @@
 import {
   type BudgetLine,
   BudgetFormulas,
+  daysBetween,
   getBudgetPeriodDates,
+  startOfDay,
   type SupportedCurrency,
 } from "pulpe-shared";
 
@@ -28,25 +30,15 @@ export interface WeeklyRecap {
 
 const DAYS_PER_WEEK = 7;
 const HISTORY_WEEKS = 4;
-const MILLISECONDS_PER_DAY = 86_400_000;
 /** Half an hour ahead of the monthly 9:00 reminder, so a pay-day Monday never stacks both. */
 const RECAP_HOUR = 8;
 const RECAP_MINUTE = 30;
 const MONDAY = 1;
 
-function startOfDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
 function addDays(date: Date, days: number): Date {
   const result = new Date(date);
   result.setDate(result.getDate() + days);
   return result;
-}
-
-/** Whole calendar days from `from` to `to`, immune to a DST hour. */
-function daysBetween(from: Date, to: Date): number {
-  return Math.round((to.getTime() - from.getTime()) / MILLISECONDS_PER_DAY);
 }
 
 /** Next Monday 8:30, today included while 8:30 has not passed. */

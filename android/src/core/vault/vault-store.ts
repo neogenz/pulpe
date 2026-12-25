@@ -28,7 +28,6 @@ import {
   regenerateRecoveryKey,
   setupRecoveryKey,
   validateClientKey,
-  verifyRecoveryKey,
 } from "./vault-api";
 
 /**
@@ -301,11 +300,6 @@ export async function changeVaultPin(
 export async function renewRecoveryKey(): Promise<void> {
   const { recoveryKey } = await regenerateRecoveryKey();
   setState({ pendingRecoveryNotice: { kind: "minted", recoveryKey } });
-}
-
-/** Checks a written-down key against the vault without spending it. */
-export async function checkRecoveryKey(recoveryKey: string): Promise<void> {
-  await verifyRecoveryKey(recoveryKey);
 }
 
 /** Arms unlock-by-biometrics from the key already held for this session. */

@@ -9,11 +9,7 @@ import { ActionButton } from "@/core/ui/action-button";
 import { formatAmount } from "@/core/ui/amount-format";
 import { formatMonthYearShort } from "@/core/ui/date-format";
 import { HeroAmount } from "@/core/ui/hero-amount";
-import {
-  useCardSurface,
-  useHeroColors,
-  useV2Colors,
-} from "@/core/ui/scheme-colors";
+import { useCardSurface, useV2Colors } from "@/core/ui/scheme-colors";
 import { StateChip } from "@/core/ui/state-chip";
 import { BRAND_TYPE, RADIUS, SPACING } from "@/core/ui/theme";
 import { GoalProgressTrack } from "@/features/savings-goals/components/goal-progress-track";
@@ -45,7 +41,6 @@ interface GoalsIntroProps {
 export function GoalsIntro({ currency, onComplete }: GoalsIntroProps) {
   const theme = useTheme();
   const cardSurface = useCardSurface();
-  const hero = useHeroColors();
   const { locale, t } = useTranslation();
   // One date per mount: a re-render across a month boundary keeps its answer.
   const dueDate = useMemo(() => {
@@ -80,7 +75,10 @@ export function GoalsIntro({ currency, onComplete }: GoalsIntroProps) {
           style={[styles.preview, cardSurface]}
         >
           <View style={styles.previewHead}>
-            <Text variant="titleMedium" style={{ color: hero.ink }}>
+            <Text
+              variant="titleMedium"
+              style={{ color: theme.colors.onSurface }}
+            >
               {t("goals.intro.sampleName")}
             </Text>
             <StateChip tint={theme.colors.onSurfaceVariant}>
@@ -93,7 +91,10 @@ export function GoalsIntro({ currency, onComplete }: GoalsIntroProps) {
             size="balance"
             isHighlighted
           />
-          <Text variant="bodyMedium" style={{ color: hero.support }}>
+          <Text
+            variant="bodyMedium"
+            style={{ color: theme.colors.onSurfaceVariant }}
+          >
             {t("goals.list.ofTarget", {
               amount: formatAmount(SAMPLE_TARGET, currency),
             })}
@@ -111,13 +112,13 @@ export function GoalsIntro({ currency, onComplete }: GoalsIntroProps) {
         <View style={styles.copy}>
           <Text
             accessibilityRole="header"
-            style={[BRAND_TYPE.introTitle, { color: hero.ink }]}
+            style={[BRAND_TYPE.introTitle, { color: theme.colors.onSurface }]}
           >
             {t("goals.intro.goalTitle")}
           </Text>
           <Text
             variant="bodyLarge"
-            style={[styles.body, { color: hero.support }]}
+            style={[styles.body, { color: theme.colors.onSurfaceVariant }]}
           >
             {t("goals.intro.goalBody")}
           </Text>
@@ -135,15 +136,20 @@ export function GoalsIntro({ currency, onComplete }: GoalsIntroProps) {
 
 /** A recessed block of the preview: a caption and the figure under it. */
 function Fact({ label, value }: { label: string; value: string }) {
-  const hero = useHeroColors();
+  const theme = useTheme();
   const v2 = useV2Colors();
 
   return (
     <View style={[styles.fact, { backgroundColor: v2.sunk }]}>
-      <Text variant="bodyMedium" style={{ color: hero.support }}>
+      <Text
+        variant="bodyMedium"
+        style={{ color: theme.colors.onSurfaceVariant }}
+      >
         {label}
       </Text>
-      <Text style={[BRAND_TYPE.midFigure, { color: hero.ink }]}>{value}</Text>
+      <Text style={[BRAND_TYPE.midFigure, { color: theme.colors.onSurface }]}>
+        {value}
+      </Text>
     </View>
   );
 }

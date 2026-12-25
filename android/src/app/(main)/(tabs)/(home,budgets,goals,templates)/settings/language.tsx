@@ -7,7 +7,7 @@ import {
 } from "pulpe-shared";
 import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { Appbar, useTheme } from "react-native-paper";
+import { useTheme } from "react-native-paper";
 
 import {
   setLocale,
@@ -18,7 +18,7 @@ import { languageWriter } from "@/core/i18n/language-writer";
 import { captureEvent } from "@/core/observability/analytics";
 import { Notice } from "@/core/ui/notice";
 import { ScreenAppBar } from "@/core/ui/screen-app-bar";
-import { SCREEN_PADDING, SPACING, TOUCH_BOX } from "@/core/ui/theme";
+import { SCREEN_PADDING, SPACING } from "@/core/ui/theme";
 import { updateUserSettings } from "@/core/user-settings/user-settings-api";
 import {
   cacheUserSettings,
@@ -60,13 +60,10 @@ export default function LanguageScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      <ScreenAppBar largeTitle={t("settings.language.title")}>
-        <Appbar.BackAction
-          style={TOUCH_BOX}
-          onPress={() => router.back()}
-          accessibilityLabel={t("common.back")}
-        />
-      </ScreenAppBar>
+      <ScreenAppBar
+        largeTitle={t("settings.language.title")}
+        onBack={() => router.back()}
+      />
 
       <ScrollView contentContainerStyle={styles.content}>
         <SettingsSection>

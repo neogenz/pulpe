@@ -9,7 +9,6 @@ import {
   elevationLadder,
   ENTRY_COLORS,
   FINANCIAL_COLORS,
-  HERO_COLORS,
   pulpeDarkTheme,
   pulpeLightTheme,
   V2_COLORS,
@@ -187,11 +186,14 @@ describe("the entry screens' tokens", () => {
 });
 
 describe("the highlight band", () => {
-  it.each(["light", "dark"] as const)(
+  it.each([
+    ["light", pulpeLightTheme],
+    ["dark", pulpeDarkTheme],
+  ] as const)(
     "keeps the figure readable on it in the %s theme",
-    (scheme) => {
+    (scheme, theme) => {
       expect(
-        contrast(HERO_COLORS[scheme].ink, V2_COLORS[scheme].highlight),
+        contrast(theme.colors.onSurface, V2_COLORS[scheme].highlight),
       ).toBeGreaterThanOrEqual(4.5);
     },
   );

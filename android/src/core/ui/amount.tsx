@@ -6,7 +6,7 @@ import {
 } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 
-import { BRAND_TYPE, TABULAR_DIGITS } from "@/core/ui/theme";
+import { BRAND_TYPE } from "@/core/ui/theme";
 import { useFinancialColors } from "@/core/ui/scheme-colors";
 
 /**
@@ -102,12 +102,7 @@ export function Amount({
       maxFontSizeMultiplier={maxFontSizeMultiplier}
       adjustsFontSizeToFit={shrinks}
       minimumFontScale={isHero ? HERO_MINIMUM_SCALE : undefined}
-      style={[
-        TABULAR_DIGITS,
-        typeof role === "string" ? undefined : role,
-        { color },
-        style,
-      ]}
+      style={[typeof role === "string" ? undefined : role, { color }, style]}
     >
       {children}
     </Text>

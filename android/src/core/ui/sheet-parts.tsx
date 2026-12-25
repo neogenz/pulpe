@@ -5,8 +5,6 @@ import {
   Fragment,
   isValidElement,
   type ReactNode,
-  type Ref,
-  useImperativeHandle,
 } from "react";
 import {
   type AccessibilityActionEvent,
@@ -110,7 +108,6 @@ interface SheetTextFieldProps extends Pick<
   isMonospace?: boolean;
   /** Room for a few sentences from the start, where one line would ask for a word. */
   isMessage?: boolean;
-  ref?: Ref<NativeTextInput>;
 }
 
 /** A line of text, framed: the one field of a sheet that keeps its border. */
@@ -123,14 +120,12 @@ export function SheetTextField({
   isMonospace = false,
   isMessage = false,
   autoFocus = false,
-  ref,
   ...rest
 }: SheetTextFieldProps) {
   const theme = useTheme();
   const v2 = useV2Colors();
   const financial = useFinancialColors();
   const focus = useFieldAutoFocus<NativeTextInput>(autoFocus);
-  useImperativeHandle(ref, () => focus.ref.current as NativeTextInput);
   return (
     <View
       style={[

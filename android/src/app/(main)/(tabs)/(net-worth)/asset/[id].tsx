@@ -11,7 +11,6 @@ import { ActivityIndicator, Appbar, Text, useTheme } from "react-native-paper";
 
 import { ApiError } from "@/core/api/api-error";
 import { useTranslation } from "@/core/i18n/locale-store";
-import { useAmountMasking } from "@/core/ui/amount-visibility";
 import { formatMonthName } from "@/core/ui/date-format";
 import { formatAmount } from "@/core/ui/amount-format";
 import { HeroAmount } from "@/core/ui/hero-amount";
@@ -21,7 +20,6 @@ import { NavTitle } from "@/core/ui/nav-title";
 import { Notice } from "@/core/ui/notice";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
-import { useHeroColors } from "@/core/ui/scheme-colors";
 import { SectionHeader } from "@/core/ui/section-header";
 import { SCREEN_PADDING, SPACING, TOUCH_BOX } from "@/core/ui/theme";
 import {
@@ -53,10 +51,8 @@ const HTTP_NOT_FOUND = 404;
  * computed here: the server sends the history with the value it explains.
  */
 export default function AssetDetailScreen() {
-  useAmountMasking();
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
-  const hero = useHeroColors();
   const { locale, t } = useTranslation();
   const history = useAssetHistory(id);
   const netWorth = useNetWorth();
@@ -187,7 +183,10 @@ export default function AssetDetailScreen() {
             accessible
             accessibilityLabel={`${typeName} ${formatAmount(asset.latestValue, asset.currency)} ${CURRENCY_METADATA[asset.currency].symbol}`}
           >
-            <Text variant="labelLarge" style={{ color: hero.support }}>
+            <Text
+              variant="labelLarge"
+              style={{ color: theme.colors.onSurfaceVariant }}
+            >
               {typeName}
             </Text>
             <HeroAmount value={asset.latestValue} currency={asset.currency} />
@@ -195,7 +194,7 @@ export default function AssetDetailScreen() {
           {monthEnd && (
             <Text
               variant="bodyMedium"
-              style={{ color: hero.support }}
+              style={{ color: theme.colors.onSurfaceVariant }}
               accessibilityLabel={t(
                 "netWorth.detail.monthEndAccessibility",
                 monthEnd,
@@ -204,7 +203,10 @@ export default function AssetDetailScreen() {
               {t("netWorth.detail.monthEnd", monthEnd)}
             </Text>
           )}
-          <Text variant="bodyMedium" style={{ color: hero.support }}>
+          <Text
+            variant="bodyMedium"
+            style={{ color: theme.colors.onSurfaceVariant }}
+          >
             {t("netWorth.form.lastValue", {
               amount: signedAmount(asset.recordedValue, asset.currency, false),
               date: entryDate,

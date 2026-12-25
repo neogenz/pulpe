@@ -65,4 +65,5 @@ it("fades the title of an unavailable row, never the line that says what to do",
 
   expect(opacity("Reporter")).toBe(EMPHASIS.disabled);
   expect(opacity("Crée janvier")).toBeUndefined();
+  expect(view.getByText("Reporter")).toBeDisabled();
 });

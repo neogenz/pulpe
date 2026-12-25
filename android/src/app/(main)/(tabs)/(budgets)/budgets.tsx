@@ -25,7 +25,6 @@ import {
   useUserSettings,
 } from "@/core/user-settings/user-settings-queries";
 import { useFabOnScroll } from "@/core/ui/fab-on-scroll";
-import { useAmountMasking } from "@/core/ui/amount-visibility";
 import { ActionButton } from "@/core/ui/action-button";
 import { formatAmount } from "@/core/ui/amount-format";
 import {
@@ -44,7 +43,6 @@ import { SegmentedPicker } from "@/core/ui/segmented-picker";
 import {
   useCardSurface,
   useFinancialColors,
-  useHeroColors,
   useV2Colors,
 } from "@/core/ui/scheme-colors";
 import { TabHeader } from "@/core/ui/tab-header";
@@ -57,7 +55,7 @@ import {
   SCREEN_PADDING,
   SPACING,
 } from "@/core/ui/theme";
-import type { translate } from "@/core/i18n/i18n";
+import type { Translate } from "@/core/i18n/i18n";
 import { useTranslation } from "@/core/i18n/locale-store";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import {
@@ -78,9 +76,9 @@ import {
 } from "@/features/budgets/budget-queries";
 import { budgetUsagePercentage } from "@/features/budget-details/budget-details-selectors";
 import { useNow } from "@/features/current-month/current-month-queries";
+import { measurePeriodProgress } from "@/features/current-month/current-month-view-model";
 
 const MONTHS_PER_ROW = 4;
-const MS_PER_DAY = 86_400_000;
 const USAGE_BAR_HEIGHT = 4;
 /** The grid's cell: the board's 60dp tall block with its 10dp padding. */
 const CELL_MIN_HEIGHT = 60;
@@ -92,9 +90,6 @@ const CELL_MIN_HEIGHT = 60;
  * come keep a row, and the next free month offers itself in a card.
  */
 export default function BudgetsScreen() {
-  // Repaints this screen when amounts are hidden or shown; the masking
-  // itself lives in the formatters.
-  useAmountMasking();
   const theme = useTheme();
   const { locale, t } = useTranslation();
   const fab = useFabOnScroll();
@@ -175,7 +170,6 @@ export default function BudgetsScreen() {
     (budgets.isError && budgets.data === undefined) ||
     isFetchNextPageError ||
     settings.data === undefined ||
-    settings.data.currency === undefined ||
     settings.data.payDayOfMonth === undefined ||
     currentPeriod === null
   ) {
@@ -409,10 +403,10 @@ function MonthCell({
   year: number;
   currency: SupportedCurrency;
   locale: string;
-  t: typeof translate;
+  t: Translate;
   onOpen: () => void;
 }) {
-  const hero = useHeroColors();
+  const theme = useTheme();
   const v2 = useV2Colors();
   const financial = useFinancialColors();
   const ripple = useRipple();
@@ -422,7 +416,11 @@ function MonthCell({
   const isEmpty = cell.state === "none";
   const isCurrent = cell.state === "current";
   const isClosed = cell.state === "closed";
-  const ink = isEmpty ? v2.ink3 : isClosed ? hero.support : hero.ink;
+  const ink = isEmpty
+    ? v2.ink3
+    : isClosed
+      ? theme.colors.onSurfaceVariant
+      : theme.colors.onSurface;
   const surface = isClosed ? v2.sunk : isEmpty ? "transparent" : v2.liveCell;
   const label = isEmpty
     ? t(
@@ -507,7 +505,7 @@ function NextFreeCard({
   onPlan,
 }: {
   label: string;
-  t: typeof translate;
+  t: Translate;
   onCreate: () => void;
   onPlan: () => void;
 }) {
@@ -553,10 +551,9 @@ function BudgetRow({
   isCurrent: boolean;
   now: Date;
   locale: string;
-  t: typeof translate;
+  t: Translate;
 }) {
   const theme = useTheme();
-  const hero = useHeroColors();
   const v2 = useV2Colors();
   const financial = useFinancialColors();
   const ripple = useRipple();
@@ -581,7 +578,7 @@ function BudgetRow({
     >
       <View style={styles.rowLine}>
         <View style={styles.rowText}>
-          <Text variant="titleMedium" style={{ color: hero.ink }}>
+          <Text variant="titleMedium" style={{ color: theme.colors.onSurface }}>
             {name}
           </Text>
           <Text
@@ -597,7 +594,9 @@ function BudgetRow({
                     styles.usageFill,
                     {
                       backgroundColor:
-                        state === "deficit" ? financial.overBudget : hero.ink,
+                        state === "deficit"
+                          ? financial.overBudget
+                          : theme.colors.onSurface,
                       width: `${Math.min(Math.max(usagePercentage, 0), 100)}%`,
                     },
                   ]}
@@ -623,7 +622,10 @@ function BudgetRow({
             numberOfLines={1}
             style={[
               BRAND_TYPE.rowAmount,
-              { color: remaining < 0 ? financial.overBudget : hero.ink },
+              {
+                color:
+                  remaining < 0 ? financial.overBudget : theme.colors.onSurface,
+              },
             ]}
           >
             {formatAmount(remaining, currency)}
@@ -654,7 +656,7 @@ function BudgetRow({
 
 /** « 25 oct. au 24 nov. », and for the month being lived « · jour 10 sur 31 ». */
 function periodLabel(
-  t: typeof translate,
+  t: Translate,
   locale: string,
   month: number,
   year: number,
@@ -672,13 +674,12 @@ function periodLabel(
     end: formatDayMonthShort(endDate, locale),
   };
   if (!isCurrent) return t("budgets.list.period", dates);
-  const day = (date: Date) =>
-    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
-  return t("budgets.list.periodDay", {
-    ...dates,
-    day: Math.round((day(now) - day(startDate)) / MS_PER_DAY) + 1,
-    total: Math.round((day(endDate) - day(startDate)) / MS_PER_DAY) + 1,
-  });
+  const { day, totalDays } = measurePeriodProgress(
+    { month, year },
+    now,
+    payDayOfMonth,
+  );
+  return t("budgets.list.periodDay", { ...dates, day, total: totalDays });
 }
 
 const styles = StyleSheet.create({

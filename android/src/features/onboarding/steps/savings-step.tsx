@@ -14,13 +14,7 @@ import {
   totalIncome,
   totalSavings,
 } from "../onboarding-selectors";
-import {
-  addCustomTransaction,
-  goToNextStep,
-  removeCustomTransaction,
-  replaceCustomTransaction,
-  useOnboardingStore,
-} from "../onboarding-store";
+import { goToNextStep, useOnboardingStore } from "../onboarding-store";
 import type { OnboardingTransaction } from "../onboarding-transaction";
 import { savingSuggestions } from "../suggestions";
 
@@ -82,12 +76,6 @@ export function SavingsStep({ onExit }: { onExit: () => void }) {
           currency={state.currency}
           editing={dialog.editing}
           onDismiss={() => setDialog(null)}
-          onSubmit={
-            dialog.editing === null
-              ? addCustomTransaction
-              : replaceCustomTransaction
-          }
-          onDelete={removeCustomTransaction}
         />
       )}
     </StepScaffold>

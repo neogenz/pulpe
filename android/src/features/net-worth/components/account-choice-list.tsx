@@ -50,7 +50,7 @@ export function AccountChoiceList({
     >
       <View style={styles.groups}>
         {none !== null && (
-          <Card mode="contained">
+          <Card>
             <RadioButton.Item
               testID="account-none"
               value={NONE}

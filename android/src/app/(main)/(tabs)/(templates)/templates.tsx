@@ -14,9 +14,9 @@ import { StateChip } from "@/core/ui/state-chip";
 import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
 import { Amount } from "@/core/ui/amount";
 import { formatAmount } from "@/core/ui/amount-format";
+import { FALLBACK_CURRENCY } from "@/core/user-settings/fallback-currency";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { ActionButton } from "@/core/ui/action-button";
-import { useAmountMasking } from "@/core/ui/amount-visibility";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
 import { TabHeader } from "@/core/ui/tab-header";
 import { FAB_CLEARANCE, SPACING } from "@/core/ui/theme";
@@ -29,6 +29,7 @@ import {
 } from "@/features/templates/template-queries";
 import {
   canCreateTemplate,
+  defaultFirst,
   MAX_TEMPLATES,
 } from "@/features/templates/template-vm";
 
@@ -38,9 +39,6 @@ import {
  * a sixth.
  */
 export default function TemplatesScreen() {
-  // Repaints this screen when amounts are hidden or shown; the masking
-  // itself lives in the formatters.
-  useAmountMasking();
   const theme = useTheme();
   const { t } = useTranslation();
   const templates = useTemplates();
@@ -51,7 +49,7 @@ export default function TemplatesScreen() {
   const summaries = useTemplateSummaries(
     (templates.data ?? []).map((template) => template.id),
   );
-  const currency = settings.data?.currency ?? "CHF";
+  const currency = settings.data?.currency ?? FALLBACK_CURRENCY;
 
   const header = <TabHeader title={t("templates.list.title")} />;
 
@@ -68,10 +66,7 @@ export default function TemplatesScreen() {
     );
   }
 
-  // The default model leads, as the board has it; the others keep the server's order.
-  const list = [...(templates.data ?? [])].sort(
-    (a, b) => Number(b.isDefault === true) - Number(a.isDefault === true),
-  );
+  const list = defaultFirst(templates.data ?? []);
   const canAdd = canCreateTemplate(list.length);
 
   if (templates.isError && templates.data === undefined) {
@@ -168,7 +163,6 @@ export default function TemplatesScreen() {
           kept alive would reopen on the last thing that was typed into it. */}
       {isCreating && (
         <TemplateFormSheet
-          isVisible
           onDismiss={() => setCreating(false)}
           onSaved={(template) => {
             setCreating(false);

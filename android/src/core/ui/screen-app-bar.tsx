@@ -2,10 +2,19 @@ import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { Appbar, Text, useTheme } from "react-native-paper";
 
-import { BRAND_TYPE, SCREEN_PADDING, SPACING } from "@/core/ui/theme";
+import { useTranslation } from "@/core/i18n/locale-store";
+import {
+  BRAND_TYPE,
+  SCREEN_PADDING,
+  SPACING,
+  TOUCH_BOX,
+} from "@/core/ui/theme";
 
 interface ScreenAppBarProps {
-  children: ReactNode;
+  /** Present on a pushed screen. */
+  onBack?: () => void;
+  /** What follows the arrow: a title, or a tab's actions. */
+  children?: ReactNode;
   /**
    * The « grand titre » form of the boards: the bar keeps its actions alone and
    * the title, in Poppins ExtraBold, opens the content under it.
@@ -16,25 +25,18 @@ interface ScreenAppBarProps {
 }
 
 /**
- * The top app bar every pushed screen wears.
- *
- * Paper paints `Appbar.Header` on `surface`, which is pure white, while a
- * screen is on `background`. The two are close enough to look like a mistake
- * and far enough to read as a foreign white slab bolted above the content —
- * and because the app draws edge to edge, that slab ran up into the status bar
- * as well. Material puts a top app bar on the same colour as the page it
- * belongs to, so that is what this does.
- *
- * It also settles a split the screens had drifted into: five wrote
- * `<Appbar.Header>` and seven wrote `<Appbar.Header mode="small"
- * elevated={false}>`, which are not the same bar. There is one now.
+ * The top app bar of the tabs and of every screen without a centred title
+ * (`NavTitle`). Paper paints a bar on `surface`, white, and the app draws edge
+ * to edge: left as is, a white slab ran above the paper and into the status bar.
  */
 export function ScreenAppBar({
+  onBack,
   children,
   largeTitle,
   caption,
 }: ScreenAppBarProps) {
   const theme = useTheme();
+  const { t } = useTranslation();
 
   return (
     <>
@@ -43,6 +45,13 @@ export function ScreenAppBar({
         elevated={false}
         style={{ backgroundColor: theme.colors.background }}
       >
+        {onBack !== undefined && (
+          <Appbar.BackAction
+            style={TOUCH_BOX}
+            onPress={onBack}
+            accessibilityLabel={t("common.back")}
+          />
+        )}
         {children}
       </Appbar.Header>
       {largeTitle !== undefined && (

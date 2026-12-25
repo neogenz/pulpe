@@ -5,7 +5,7 @@ import { Text, useTheme } from "react-native-paper";
 import { Amount } from "@/core/ui/amount";
 import { useRipple } from "@/core/ui/ripple";
 import { StateChip } from "@/core/ui/state-chip";
-import { useHeroColors, useV2Colors } from "@/core/ui/scheme-colors";
+import { useFinancialColors, useV2Colors } from "@/core/ui/scheme-colors";
 import { ICON_SIZE, ROW, SPACING, TOUCH_TARGET } from "@/core/ui/theme";
 import { PointCircle } from "@/features/budget-details/components/point-circle";
 
@@ -52,7 +52,7 @@ export function PointRow({
   const v2 = useV2Colors();
   const theme = useTheme();
   const ripple = useRipple();
-  const hero = useHeroColors();
+  const financial = useFinancialColors();
 
   return (
     <View style={styles.row}>
@@ -84,7 +84,9 @@ export function PointRow({
               variant="bodySmall"
               numberOfLines={1}
               style={{
-                color: isOverrun ? hero.caution : theme.colors.onSurfaceVariant,
+                color: isOverrun
+                  ? financial.overBudget
+                  : theme.colors.onSurfaceVariant,
               }}
             >
               {subtitle}

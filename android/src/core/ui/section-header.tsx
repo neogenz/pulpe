@@ -11,8 +11,6 @@ import {
 
 interface SectionHeaderProps {
   title: string;
-  /** Set after the title, quieter — `Revenus · 3`. */
-  count?: number;
   /** One amount under the title that sums the section up. */
   subtitle?: string;
   /** The section's total, already formatted, aligned to the right of the title. */
@@ -39,7 +37,6 @@ interface SectionHeaderProps {
  */
 export function SectionHeader({
   title,
-  count,
   subtitle,
   total,
   caption,
@@ -58,16 +55,6 @@ export function SectionHeader({
           ]}
         >
           {title}
-          {count !== undefined && (
-            <Text
-              variant="titleSmall"
-              style={[TABULAR_DIGITS, { color: theme.colors.onSurfaceVariant }]}
-            >
-              {/* Non-breaking: a wrapped title carries its count along instead of
-                  stranding `· 5` at the start of a line. */}
-              {`\u00A0\u00A0·\u00A0${count}`}
-            </Text>
-          )}
         </Text>
         {subtitle !== undefined && (
           <Text
@@ -82,7 +69,6 @@ export function SectionHeader({
         <Text
           style={[
             BRAND_TYPE.rowAmount,
-            TABULAR_DIGITS,
             styles.total,
             { color: theme.colors.onSurfaceVariant },
           ]}

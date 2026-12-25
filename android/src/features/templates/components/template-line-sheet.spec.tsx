@@ -288,7 +288,6 @@ jest.mock("react-native-paper", () => {
 });
 
 const baseProps = {
-  isVisible: true,
   onDismiss: jest.fn(),
   templateId: "template-1",
   currency: "CHF" as const,

@@ -8,6 +8,7 @@ import {
   calculateBalanceTrajectory,
   checkingPriority,
   type Consumption,
+  daysBetween,
   getBudgetPeriodDates,
   moneyDifference,
   trendBalance,
@@ -24,8 +25,6 @@ const ROLLOVER_LINE_ID_PREFIX = "rollover-";
 
 /** Same ceiling as the iOS dashboard card: a longer list stops being a to-do. */
 const MAX_UNCHECKED_ITEMS = 5;
-
-const MILLISECONDS_PER_DAY = 86_400_000;
 
 /** Mirror of `DesignTokens.Chart.trendPriorDays` on iOS. */
 const TREND_PRIOR_DAYS = 7;
@@ -422,8 +421,9 @@ function summarizeSavings(
   };
 }
 
-function measurePeriodProgress(
-  budget: Budget,
+/** « Jour 10 sur 31 » of a budget's period. */
+export function measurePeriodProgress(
+  budget: BudgetPeriod,
   now: Date,
   payDayOfMonth?: number | null,
 ): PeriodProgress {
@@ -432,25 +432,10 @@ function measurePeriodProgress(
     budget.year,
     payDayOfMonth,
   );
-  const totalDays = Math.max(countDaysBetween(startDate, endDate) + 1, 1);
-  const day = countDaysBetween(startDate, now) + 1;
+  const totalDays = Math.max(daysBetween(startDate, endDate) + 1, 1);
+  const day = daysBetween(startDate, now) + 1;
 
   return { day: Math.min(Math.max(day, 1), totalDays), totalDays };
-}
-
-/**
- * Rounded rather than truncated: a period that crosses a daylight-saving change
- * spans 23 or 25 hours on one of its days, and flooring would lose it.
- */
-export function countDaysBetween(from: Date, to: Date): number {
-  return Math.round(
-    (startOfDay(to).getTime() - startOfDay(from).getTime()) /
-      MILLISECONDS_PER_DAY,
-  );
-}
-
-function startOfDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
 /** A prévision the user points: not the carry-over, nor a savings withdrawal. */

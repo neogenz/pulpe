@@ -56,11 +56,10 @@ jest.mock("@/core/i18n/locale-store", () => ({
   useTranslation: () => ({ locale: "fr", t: (key: string) => key }),
 }));
 jest.mock("@/core/ui/amount-visibility", () => ({
-  useAmountMasking: jest.fn(),
   areAmountsHidden: () => false,
 }));
 jest.mock("@/core/ui/date-format", () => ({
-  ofMonth: (name: string) => `de ${name}`,
+  elidedKey: (key: string) => key,
   formatMonthLabel: (month: number, year: number) => `${year}-${month}`,
   formatMonthName: (month: number, year: number) => `${year}-${month}`,
   formatDayMonthShort: () => "d",

@@ -6,6 +6,7 @@ import {
 import { useMemo } from "react";
 
 import { useFeatureFlag } from "@/core/observability/feature-flags";
+import { FALLBACK_CURRENCY } from "@/core/user-settings/fallback-currency";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import type { EffectContext } from "@/features/budget-details/month-impact";
 
@@ -26,7 +27,7 @@ export function useEffectContext(
   const settings = useUserSettings();
   const assets = isFlagOn ? netWorth.data?.assets : undefined;
   const rates = isFlagOn ? netWorth.data?.rates : undefined;
-  const baseCurrency = settings.data?.currency ?? "CHF";
+  const baseCurrency = settings.data?.currency ?? FALLBACK_CURRENCY;
 
   return useMemo(() => {
     const accounts = assets ?? [];

@@ -203,7 +203,6 @@ jest.mock("@/core/ui/placeholder-screen", () => {
   };
 });
 jest.mock("@/core/ui/amount-visibility", () => ({
-  useAmountMasking: jest.fn(),
   areAmountsHidden: () => false,
 }));
 jest.mock("@/core/i18n/locale-store", () => ({
@@ -213,7 +212,7 @@ jest.mock("@/core/ui/date-format", () => ({
   capitalizeFirst: (text: string) => text,
   formatMonthName: (month: number, year: number) => `${year}-${month}`,
   formatDayMonthShort: () => "day",
-  ofMonth: (month: string) => `de ${month}`,
+  elidedKey: (key: string) => key,
 }));
 jest.mock("@/core/ui/theme", () => ({
   SPRING: { duration: 500, dampingRatio: 0.8 },
@@ -222,7 +221,6 @@ jest.mock("@/core/ui/theme", () => ({
   RADIUS: { sm: 8, card: 16, full: 999 },
 }));
 jest.mock("@/core/ui/scheme-colors", () => ({
-  useHeroColors: () => ({ surface: "green", ink: "white" }),
   useV2Colors: () => ({ ink3: "gray" }),
 }));
 jest.mock("@/core/ui/nav-title", () => {

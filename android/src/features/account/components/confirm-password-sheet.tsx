@@ -17,14 +17,12 @@ import { SheetLabel, SheetTextField } from "@/core/ui/sheet-parts";
  * one, so an unattended phone must not be enough to do it.
  */
 export function ConfirmPasswordSheet({
-  isVisible,
   onDismiss,
   email,
   title,
   message,
   onConfirmed,
 }: {
-  isVisible: boolean;
   onDismiss: () => void;
   email: string;
   title: string;
@@ -64,7 +62,7 @@ export function ConfirmPasswordSheet({
 
   return (
     <FormModal
-      isVisible={isVisible}
+      isVisible
       onDismiss={onDismiss}
       isBusy={isSubmitting}
       title={title}

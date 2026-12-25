@@ -22,7 +22,6 @@ import { Amount } from "@/core/ui/amount";
 import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
 import { SectionHeader } from "@/core/ui/section-header";
 import { StateChip } from "@/core/ui/state-chip";
-import { useAmountMasking } from "@/core/ui/amount-visibility";
 import { formatAmount } from "@/core/ui/amount-format";
 import { InlineQueryError } from "@/core/ui/inline-query-error";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
@@ -34,8 +33,8 @@ import {
   SPACING,
 } from "@/core/ui/theme";
 import { EmptyCard } from "@/core/ui/empty-card";
-import { useHeroColors } from "@/core/ui/scheme-colors";
 import { HighlightedSentence } from "@/core/ui/text-highlight";
+import { FALLBACK_CURRENCY } from "@/core/user-settings/fallback-currency";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { GoalFormSheet } from "@/features/savings-goals/components/goal-form-sheet";
@@ -55,14 +54,8 @@ import {
   useSavingsGoalsProgress,
 } from "@/features/savings-goals/goals-queries";
 
-const FALLBACK_CURRENCY: SupportedCurrency = "CHF";
-
 export default function GoalsScreen() {
-  // Repaints this screen when amounts are hidden or shown; the masking
-  // itself lives in the formatters.
-  useAmountMasking();
   const theme = useTheme();
-  const hero = useHeroColors();
   const push = usePushOnce();
   const queryClient = useQueryClient();
   const { t } = useTranslation();
@@ -190,8 +183,8 @@ export default function GoalsScreen() {
             <InlineQueryError onRetry={() => void refresh()} />
           ) : (
             <HighlightedSentence
-              style={{ ...styles.total, color: hero.support }}
-              markStyle={{ ...styles.totalMark, color: hero.ink }}
+              style={{ ...styles.total, color: theme.colors.onSurfaceVariant }}
+              markStyle={{ ...styles.totalMark, color: theme.colors.onSurface }}
             >
               {total === null
                 ? BLANK_LINE

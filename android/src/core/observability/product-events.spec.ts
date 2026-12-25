@@ -34,7 +34,7 @@ describe("product events", () => {
       code: "invalid_credentials",
       message: "secret",
     });
-    captureSignupFailed("email", new Error("boom"));
+    captureSignupFailed(new Error("boom"));
 
     expect(captureEvent).toHaveBeenCalledWith("login_failed", {
       method: "email",

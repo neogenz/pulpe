@@ -2,8 +2,6 @@ import { createMMKV } from "react-native-mmkv";
 
 import { getPersistedSessionSnapshot, supabase } from "./supabase";
 
-export { updatePassword } from "./supabase";
-
 const storage = createMMKV({ id: "pulpe-auth" });
 
 /**

@@ -16,11 +16,13 @@ import {
   createTransfer,
   deleteAsset,
   deleteTransfer,
+  fetchAssetBudgetImpact,
   updateAsset,
   updateTransfer,
 } from "./net-worth-api";
 import {
   netWorthKeys,
+  useAssetBudgetImpact,
   useCreateAsset,
   useCreateCrossSideTransfer,
   useCreateTransfer,
@@ -42,6 +44,7 @@ jest.mock("./net-worth-api", () => ({
   createTransfer: jest.fn(),
   updateTransfer: jest.fn(),
   deleteTransfer: jest.fn(),
+  fetchAssetBudgetImpact: jest.fn(),
 }));
 jest.mock("@/core/vault/vault-store", () => ({
   useVaultStore: (select: (state: { status: string }) => unknown) =>
@@ -242,6 +245,14 @@ describe("writing a transfer (PUL-393 CA2, CA8, CA9, CA11)", () => {
     expect(saved).toBe(written);
     expect(invalidated).toContainEqual(budgetKeys.all);
   });
+});
+
+it("asks what a deletion brings back into the budget", async () => {
+  jest.mocked(fetchAssetBudgetImpact).mockResolvedValue({} as never);
+
+  await renderHook(() => useAssetBudgetImpact(ID), { wrapper });
+
+  expect(fetchAssetBudgetImpact).toHaveBeenCalledWith(ID, false);
 });
 
 describe("creating an account (PUL-393 CA11)", () => {

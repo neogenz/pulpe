@@ -2,7 +2,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
-import { useCardSurface, useHeroColors } from "@/core/ui/scheme-colors";
+import { useCardSurface } from "@/core/ui/scheme-colors";
 import { RADIUS, SCREEN_PADDING, SPACING } from "@/core/ui/theme";
 
 const HERO_WIDTH = { eyebrow: 110, amount: 190, sideLabel: 84, sideValue: 100 };
@@ -27,9 +27,8 @@ const BAR_HEIGHT = {
  */
 export function NetWorthSkeleton() {
   const theme = useTheme();
-  const hero = useHeroColors();
   const { t } = useTranslation();
-  const heroTile = { backgroundColor: hero.tile };
+  const heroTile = { backgroundColor: theme.colors.surfaceVariant };
   const surfaceTile = { backgroundColor: theme.colors.surfaceVariant };
   const cardSurface = useCardSurface();
 

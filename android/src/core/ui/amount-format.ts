@@ -82,6 +82,14 @@ export function formatSignedCurrency(
   return withSign(value, formatCurrency(value, currency));
 }
 
+/** `+1’960.50`: `formatSignedCurrency` without its symbol, for a line under a figure that carries it. */
+export function formatSignedAmount(
+  value: number,
+  currency: SupportedCurrency,
+): string {
+  return withSign(value, formatAmount(value, currency));
+}
+
 function format(
   value: number,
   currency: SupportedCurrency,

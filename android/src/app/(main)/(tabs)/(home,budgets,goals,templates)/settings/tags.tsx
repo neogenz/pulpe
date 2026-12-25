@@ -8,12 +8,7 @@ import {
   Text,
   View,
 } from "react-native";
-import {
-  ActivityIndicator,
-  Appbar,
-  IconButton,
-  useTheme,
-} from "react-native-paper";
+import { ActivityIndicator, IconButton, useTheme } from "react-native-paper";
 
 import { Card } from "@/core/ui/card";
 import { useTranslation } from "@/core/i18n/locale-store";
@@ -44,7 +39,6 @@ import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { SettingsSectionTitle } from "@/features/account/components/settings-section";
 import { TAG_NAME_MAX_LENGTH } from "@/features/tags/tag-selection";
 
-/** `tagCreateSchema` caps a name at 30 characters. */
 /**
  * Personal tags, editable here rather than read-only as on iOS: this is the
  * only surface either mobile app offers for them, and a tag that can be
@@ -88,13 +82,10 @@ export default function TagsSettingsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      <ScreenAppBar largeTitle={t("settings.tags.title")}>
-        <Appbar.BackAction
-          style={TOUCH_BOX}
-          onPress={() => router.back()}
-          accessibilityLabel={t("common.back")}
-        />
-      </ScreenAppBar>
+      <ScreenAppBar
+        largeTitle={t("settings.tags.title")}
+        onBack={() => router.back()}
+      />
 
       <ScrollView
         contentContainerStyle={[
@@ -157,7 +148,7 @@ export default function TagsSettingsScreen() {
             <SettingsSectionTitle>
               {t("settings.tags.count", { count: list.length })}
             </SettingsSectionTitle>
-            <Card mode="contained">
+            <Card>
               <View style={styles.rows}>
                 {list.map((tag, index) => (
                   <View key={tag.id}>
@@ -271,7 +262,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: SCREEN_PADDING,
     paddingTop: SPACING.sm,
     gap: SPACING.md,
-    paddingBottom: SPACING.xxl,
   },
   addRow: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
   addInput: { flex: 1 },

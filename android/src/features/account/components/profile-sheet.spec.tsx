@@ -22,7 +22,6 @@ const sheet = () =>
   render(
     <PaperProvider>
       <ProfileSheet
-        isVisible
         onDismiss={onDismiss}
         profile={
           { email: "nadine@example.com", firstName: "Nadine" } as UserProfile

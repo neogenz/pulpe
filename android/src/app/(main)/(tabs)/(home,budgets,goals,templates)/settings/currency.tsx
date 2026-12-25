@@ -1,9 +1,9 @@
 import { useKeyboardHeight } from "@/core/ui/keyboard-inset";
 import { router } from "expo-router";
-import { SUPPORTED_CURRENCIES, type SupportedCurrency } from "pulpe-shared";
+import { SUPPORTED_CURRENCIES } from "pulpe-shared";
 import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { ActivityIndicator, Appbar, Text, useTheme } from "react-native-paper";
+import { ActivityIndicator, Text, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { ActionButton } from "@/core/ui/action-button";
@@ -15,12 +15,12 @@ import {
   SheetLabel,
   SheetTextField,
 } from "@/core/ui/sheet-parts";
-import { SCREEN_PADDING, SPACING, TOUCH_BOX } from "@/core/ui/theme";
+import { SCREEN_PADDING, SPACING } from "@/core/ui/theme";
+import { FALLBACK_CURRENCY } from "@/core/user-settings/fallback-currency";
 import { useUserSettings } from "@/core/user-settings/user-settings-queries";
 import { convertTypedAmount } from "@/features/account/currency-converter";
 import { useCurrencyRate } from "@/features/account/currency-queries";
 
-const FALLBACK_CURRENCY: SupportedCurrency = "CHF";
 const RATE_DECIMALS = 4;
 
 /** The converter between the two currencies, opened from Préférences. */
@@ -40,13 +40,10 @@ export default function CurrencyScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      <ScreenAppBar largeTitle={t("settings.currency.converter.title")}>
-        <Appbar.BackAction
-          style={TOUCH_BOX}
-          onPress={() => router.back()}
-          accessibilityLabel={t("common.back")}
-        />
-      </ScreenAppBar>
+      <ScreenAppBar
+        largeTitle={t("settings.currency.converter.title")}
+        onBack={() => router.back()}
+      />
 
       <ScrollView
         contentContainerStyle={[

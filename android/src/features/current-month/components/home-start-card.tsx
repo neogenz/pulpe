@@ -1,10 +1,10 @@
 import { StyleSheet, View } from "react-native";
+import { useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { IconDisc } from "@/core/ui/icon-disc";
 import { LedgerCard, LedgerRow } from "@/core/ui/ledger";
 import { SectionHeader } from "@/core/ui/section-header";
-import { useHeroColors } from "@/core/ui/scheme-colors";
 import { SPACING } from "@/core/ui/theme";
 
 import { startSubtitle } from "../home-presentation";
@@ -29,7 +29,7 @@ export function HomeStartCard({
   onPoint,
 }: HomeStartCardProps) {
   const { t } = useTranslation();
-  const hero = useHeroColors();
+  const theme = useTheme();
 
   return (
     <View style={styles.section}>
@@ -37,7 +37,7 @@ export function HomeStartCard({
       <LedgerCard testID="home-start-card" dividerInset={SPACING.md}>
         <LedgerRow
           testID="home-start-add"
-          leading={<IconDisc name="plus" tint={hero.positive} />}
+          leading={<IconDisc name="plus" tint={theme.colors.primary} />}
           title={t("home.start.addTitle")}
           subtitle={t("home.start.addHint")}
           hasChevron
@@ -47,7 +47,10 @@ export function HomeStartCard({
           <LedgerRow
             testID="home-start-point"
             leading={
-              <IconDisc name="check-circle-outline" tint={hero.positive} />
+              <IconDisc
+                name="check-circle-outline"
+                tint={theme.colors.primary}
+              />
             }
             title={t("home.start.pointTitle")}
             subtitle={startSubtitle(t, uncheckedNames, uncheckedCount)}

@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import { ActivityIndicator, Appbar, useTheme } from "react-native-paper";
+import { ActivityIndicator, useTheme } from "react-native-paper";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 import { formatInstantDayShort } from "@/core/ui/date-format";
@@ -8,7 +8,7 @@ import { InfoBanner } from "@/core/ui/info-banner";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { ScreenAppBar } from "@/core/ui/screen-app-bar";
-import { SCREEN_PADDING, SPACING, TOUCH_BOX } from "@/core/ui/theme";
+import { SCREEN_PADDING, SPACING } from "@/core/ui/theme";
 import {
   SettingsRow,
   SettingsSection,
@@ -34,13 +34,8 @@ export default function ConnectionsScreen() {
         caption={
           list.length > 0 ? t("settings.connections.subtitle") : undefined
         }
-      >
-        <Appbar.BackAction
-          style={TOUCH_BOX}
-          onPress={() => router.back()}
-          accessibilityLabel={t("common.back")}
-        />
-      </ScreenAppBar>
+        onBack={() => router.back()}
+      />
 
       {connections.isPending ? (
         <ActivityIndicator

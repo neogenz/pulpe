@@ -58,7 +58,6 @@ function renderSheet(template?: BudgetTemplate) {
       >
         <PaperProvider theme={pulpeLightTheme}>
           <TemplateFormSheet
-            isVisible
             template={template}
             onDismiss={onDismiss}
             onSaved={onSaved}

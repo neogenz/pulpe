@@ -1,4 +1,5 @@
 import {
+  parseIsoDateLocal,
   periodIndex,
   type SavingsGoal,
   type SupportedCurrency,
@@ -19,7 +20,6 @@ import {
   elidedKey,
   formatIsoDate,
   formatMonthName,
-  parseIsoDate,
   toIsoDate,
 } from "@/core/ui/date-format";
 import { useRipple } from "@/core/ui/ripple";
@@ -382,7 +382,7 @@ export function GoalFormSheet({
         <DateTimePicker
           value={
             draft[pickingDate] !== null
-              ? parseIsoDate(draft[pickingDate])
+              ? parseIsoDateLocal(draft[pickingDate])
               : new Date()
           }
           mode="date"
@@ -390,12 +390,12 @@ export function GoalFormSheet({
           // offer a deadline the save would then refuse.
           minimumDate={
             pickingDate === "targetDate"
-              ? parseIsoDate(deadlineBounds.earliest)
+              ? parseIsoDateLocal(deadlineBounds.earliest)
               : undefined
           }
           maximumDate={
             pickingDate === "targetDate"
-              ? parseIsoDate(deadlineBounds.latest)
+              ? parseIsoDateLocal(deadlineBounds.latest)
               : undefined
           }
           onChange={(event, date) => {

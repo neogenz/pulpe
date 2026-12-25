@@ -20,6 +20,10 @@ import type { CurrentMonthViewModel } from "@/features/current-month/current-mon
 import { ReconcileAccountsSheet } from "@/features/current-month/components/reconcile-accounts-sheet";
 import { RealizedBalanceSheet } from "@/features/current-month/components/realized-balance-sheet";
 import { TransactionSheet } from "@/features/transactions/components/transaction-sheet";
+import {
+  removalFailureNotice,
+  removalUndoNotice,
+} from "@/features/transactions/removal-notices";
 import { useTransactionRemoval } from "@/features/transactions/use-transaction-removal";
 
 import type { MonthLedger } from "../month-impact";
@@ -208,9 +212,7 @@ export const BudgetDetailOverlays = forwardRef<
           {t(reconcileNotice)}
         </Notice>
       ) : removal.failure !== null ? (
-        <Notice clearsFab visible onDismiss={removal.dismissFailure}>
-          {t(`budgets.mutations.removal.${removal.failure}Error`)}
-        </Notice>
+        removalFailureNotice(removal, t)
       ) : hasToggleFailed ? (
         <Notice
           clearsFab
@@ -234,20 +236,7 @@ export const BudgetDetailOverlays = forwardRef<
           {t("budgets.actions.line.removed")}
         </Notice>
       ) : removal.last !== null ? (
-        <Notice
-          clearsFab
-          visible
-          onDismiss={removal.forget}
-          action={{ label: t("budgets.mutations.undo"), onPress: removal.undo }}
-        >
-          {removal.undoable.length === 1
-            ? t("budgets.mutations.removal.removedOne", {
-                name: removal.last?.name,
-              })
-            : t("budgets.mutations.removal.removedMany", {
-                count: removal.undoable.length,
-              })}
-        </Notice>
+        removalUndoNotice(removal, t)
       ) : pointed !== null ? (
         <Notice
           clearsFab

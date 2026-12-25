@@ -15,7 +15,6 @@ import { useReminderPriming } from "@/core/notifications/use-reminder-priming";
 import { dismissTip } from "@/core/tips/tips-store";
 import { Tooltip } from "@/core/tips/tooltip";
 import { useFabOnScroll } from "@/core/ui/fab-on-scroll";
-import { useAmountMasking } from "@/core/ui/amount-visibility";
 import { AccountAction, AmountsToggleAction } from "@/core/ui/bar-actions";
 import { formatCurrency } from "@/core/ui/amount-format";
 import {
@@ -26,7 +25,6 @@ import {
 import { hapticFailure, hapticSuccess } from "@/core/ui/haptics";
 import { NavTitle } from "@/core/ui/nav-title";
 import { PlaceholderScreen } from "@/core/ui/placeholder-screen";
-import { useHeroColors } from "@/core/ui/scheme-colors";
 import { FAB_CLEARANCE, RADIUS, SPACING } from "@/core/ui/theme";
 import { Notice } from "@/core/ui/notice";
 import { useTranslation } from "@/core/i18n/locale-store";
@@ -80,9 +78,6 @@ import {
 } from "@/features/budgets/toggle-check-mutation";
 
 export default function HomeScreen() {
-  // Repaints this screen when amounts are hidden or shown; the masking
-  // itself lives in the formatters.
-  useAmountMasking();
   const theme = useTheme();
   const { locale, t } = useTranslation();
   const fab = useFabOnScroll();
@@ -119,7 +114,6 @@ export default function HomeScreen() {
   // its step — a pointing that never reached the server and an undo that did
   // not go back are two different pieces of news.
   const [notice, setNotice] = useState<HomeNotice | null>(null);
-  const hero = useHeroColors();
   const push = usePushOnce();
   const showTabRoot = useShowTabRoot();
   // A rolled-back row reappearing is not an explanation, so the failure is said
@@ -443,8 +437,8 @@ export default function HomeScreen() {
           refreshControl={
             <RefreshControl
               {...pull}
-              colors={[hero.surface]}
-              progressBackgroundColor={hero.ink}
+              colors={[theme.colors.surface]}
+              progressBackgroundColor={theme.colors.onSurface}
             />
           }
         >

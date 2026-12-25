@@ -27,7 +27,6 @@ async function submit(password: string) {
   const view = await render(
     <PaperProvider>
       <ConfirmPasswordSheet
-        isVisible
         onDismiss={jest.fn()}
         email="test@example.com"
         title="title"

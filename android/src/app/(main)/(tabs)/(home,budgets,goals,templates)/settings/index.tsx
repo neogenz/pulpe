@@ -14,7 +14,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { Appbar, useTheme } from "react-native-paper";
+import { useTheme } from "react-native-paper";
 
 import { Notice } from "@/core/ui/notice";
 import { ScreenAppBar } from "@/core/ui/screen-app-bar";
@@ -38,7 +38,6 @@ import {
   SCREEN_PADDING,
   SETTINGS_ROW,
   SPACING,
-  TOUCH_BOX,
 } from "@/core/ui/theme";
 import { usePullToRefresh } from "@/core/ui/pull-to-refresh";
 import { useConnections } from "@/features/connections/connections-queries";
@@ -121,19 +120,16 @@ export default function SettingsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      <ScreenAppBar largeTitle={t("settings.account.title")}>
-        <Appbar.BackAction
-          style={TOUCH_BOX}
-          onPress={() => router.back()}
-          accessibilityLabel={t("common.back")}
-        />
-      </ScreenAppBar>
+      <ScreenAppBar
+        largeTitle={t("settings.account.title")}
+        onBack={() => router.back()}
+      />
 
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl {...pull} />}
       >
-        <Card mode="contained">
+        <Card>
           <View style={styles.profile}>
             {/* Decorative: the name and email beside it carry the identity. */}
             <View
@@ -280,7 +276,7 @@ export default function SettingsScreen() {
         </SettingsSection>
 
         <View style={styles.signOut}>
-          <Card mode="contained">
+          <Card>
             <Pressable
               accessibilityRole="button"
               onPress={() => setSigningOut(true)}
@@ -303,7 +299,6 @@ export default function SettingsScreen() {
       {/* Mounted only while open: it seeds its fields from the profile once. */}
       {isEditingProfile && profile.data !== undefined && (
         <ProfileSheet
-          isVisible
           onDismiss={() => setEditingProfile(false)}
           profile={profile.data}
         />

@@ -1,14 +1,12 @@
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import type { ComponentProps, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
 
-import { ICON_SIZE, RADIUS, SPACING, TINT_ALPHA } from "@/core/ui/theme";
+import { RADIUS, SPACING, TINT_ALPHA } from "@/core/ui/theme";
 
 interface StateChipProps {
   /** One colour carries both the wash and the ink — the meaning of the state. */
   tint: string;
-  icon?: ComponentProps<typeof MaterialCommunityIcons>["name"];
   /** A wash the board paints itself, where the faint tint of `tint` is not it. */
   wash?: string;
   /** One or two words. A chip names a state; it does not explain it. */
@@ -20,7 +18,7 @@ interface StateChipProps {
  * `PulpeChip.semantic` on iOS. Not pressable: a chip that does something is a
  * `FilterChip`, and the two families must not look alike.
  */
-export function StateChip({ tint, icon, wash, children }: StateChipProps) {
+export function StateChip({ tint, wash, children }: StateChipProps) {
   return (
     <View
       style={[
@@ -28,9 +26,6 @@ export function StateChip({ tint, icon, wash, children }: StateChipProps) {
         { backgroundColor: wash ?? `${tint}${TINT_ALPHA.surface}` },
       ]}
     >
-      {icon !== undefined && (
-        <MaterialCommunityIcons name={icon} size={ICON_SIZE.sm} color={tint} />
-      )}
       <Text variant="labelMedium" style={[styles.label, { color: tint }]}>
         {children}
       </Text>

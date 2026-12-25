@@ -14,6 +14,7 @@ import AssetDetailScreen from "@/app/(main)/(tabs)/(net-worth)/asset/[id]";
 import { api } from "@/core/api/api";
 import { ApiError } from "@/core/api/api-error";
 import { queryClient } from "@/core/query/query-client";
+import { AmountMaskBoundary } from "@/core/ui/amount-mask-boundary";
 import { useAmountVisibility } from "@/core/ui/amount-visibility";
 import {
   CARTE,
@@ -191,7 +192,9 @@ async function open(assetId: string) {
   await render(
     <QueryClientProvider client={queryClient}>
       <PaperProvider>
-        <AssetDetailScreen />
+        <AmountMaskBoundary>
+          <AssetDetailScreen />
+        </AmountMaskBoundary>
       </PaperProvider>
     </QueryClientProvider>,
   );

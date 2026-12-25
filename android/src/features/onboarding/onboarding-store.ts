@@ -296,12 +296,10 @@ export function isSuggestionSelected(
 }
 
 export function toggleSuggestion(suggestion: OnboardingTransaction): void {
-  const { customTransactions } = useOnboardingStore.getState();
-  const isSelected = customTransactions.some(
-    (transaction) => transaction.id === suggestion.id,
-  );
+  const state = useOnboardingStore.getState();
+  const { customTransactions } = state;
 
-  if (isSelected) {
+  if (isSuggestionSelected(state, suggestion)) {
     patch({
       customTransactions: customTransactions.filter(
         (transaction) => transaction.id !== suggestion.id,
@@ -379,20 +377,19 @@ export function goToNextStep(): boolean {
  * welcome counts as leaving the flow, so callers check `wouldExitOnBack` and
  * confirm before calling this.
  */
-export function goToPreviousStep(): boolean {
+export function goToPreviousStep(): void {
   const state = useOnboardingStore.getState();
 
   if (state.editReturnStep !== null) {
     patch({ currentStep: state.editReturnStep, editReturnStep: null });
-    return true;
+    return;
   }
 
   const previous = previousVisibleStep(state, state.currentStep);
-  if (previous === null) return false;
+  if (previous === null) return;
 
   captureStepBack(state.currentStep, previous);
   patch({ currentStep: previous });
-  return true;
 }
 
 /** Entry point for a user who authenticated on the welcome screen itself. */

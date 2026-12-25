@@ -12,7 +12,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import BudgetsScreen from "@/app/(main)/(tabs)/(budgets)/budgets";
 import { useAmountVisibility } from "@/core/ui/amount-visibility";
-import { HERO_COLORS, pulpeLightTheme } from "@/core/ui/theme";
+import { pulpeLightTheme } from "@/core/ui/theme";
 
 import { uniqueBudgets } from "./budget-list-selectors";
 
@@ -300,9 +300,9 @@ it("inks the month in progress and the ones ahead, and quiets only a closed one"
       ).props.style,
     ).color;
 
-  expect(inkOf("2", /180/)).toBe(HERO_COLORS.light.support);
-  expect(inkOf("10", /250/)).toBe(HERO_COLORS.light.ink);
-  expect(inkOf("11", /320/)).toBe(HERO_COLORS.light.ink);
+  expect(inkOf("2", /180/)).toBe(pulpeLightTheme.colors.onSurfaceVariant);
+  expect(inkOf("10", /250/)).toBe(pulpeLightTheme.colors.onSurface);
+  expect(inkOf("11", /320/)).toBe(pulpeLightTheme.colors.onSurface);
 });
 
 it("keeps a month's amount on one line, shrinking it instead of breaking it at large text sizes", async () => {

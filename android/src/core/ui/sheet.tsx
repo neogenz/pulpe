@@ -7,17 +7,12 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import {
-  Divider,
-  IconButton,
-  Text,
-  ThemeProvider,
-  useTheme,
-} from "react-native-paper";
+import { Divider, Text, ThemeProvider, useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTranslation } from "@/core/i18n/locale-store";
 
+import { DiscControl } from "./disc-control";
 import { sheetBox, useKeyboardHeight } from "./keyboard-inset";
 import {
   RevealContext,
@@ -25,7 +20,7 @@ import {
   useRevealScroll,
 } from "./keyboard-scroll";
 import { useRipple } from "./ripple";
-import { useSheetColors, useV2Colors } from "./scheme-colors";
+import { useSheetColors } from "./scheme-colors";
 import { BRAND_TYPE, RADIUS, SHEET, SPACING, TOUCH_TARGET } from "./theme";
 
 interface FormModalProps {
@@ -104,7 +99,6 @@ export function FormModal({
   const sheet = useSheetColors();
   const { bottom } = useSafeAreaInsets();
   const hasBackButton = showsBackButton && onBack !== undefined;
-  const v2 = useV2Colors();
   const box = sheetBox({
     windowHeight: height,
     keyboardHeight,
@@ -216,28 +210,20 @@ export function FormModal({
                 over the form shows the chevron in its place, and only the scrim
                 still leaves the whole sheet. */}
               {hasBackButton ? (
-                <IconButton
+                <DiscControl
                   icon="chevron-left"
-                  mode="contained"
-                  containerColor={theme.colors.surface}
-                  iconColor={theme.colors.onSurface}
+                  label={t("common.back")}
                   disabled={isBusy}
                   onPress={onBack}
-                  accessibilityLabel={t("common.back")}
                   testID="form-modal-back"
-                  style={[styles.headerButton, { borderColor: v2.line }]}
                 />
               ) : showsCloseButton ? (
-                <IconButton
+                <DiscControl
                   icon="close"
-                  mode="contained"
-                  containerColor={theme.colors.surface}
-                  iconColor={theme.colors.onSurface}
+                  label={t("common.close")}
                   disabled={isBusy}
                   onPress={onDismiss}
-                  accessibilityLabel={t("common.close")}
                   testID="form-modal-close"
-                  style={[styles.headerButton, { borderColor: v2.line }]}
                 />
               ) : (
                 <View style={styles.headerSlot} />
@@ -349,13 +335,6 @@ const styles = StyleSheet.create({
   title: { textAlign: "center" },
   subtitle: { textAlign: "center" },
   headerSlot: { width: TOUCH_TARGET, height: TOUCH_TARGET },
-  headerButton: {
-    width: TOUCH_TARGET,
-    height: TOUCH_TARGET,
-    margin: 0,
-    borderRadius: RADIUS.full,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
   body: {
     paddingHorizontal: SHEET.gutter,
     paddingTop: SPACING.sm + SPACING.xs,

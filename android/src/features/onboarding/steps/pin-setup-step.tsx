@@ -43,7 +43,7 @@ export function PinSetupStep() {
       topAction={{
         label: t("onboarding.pin.back"),
         isDisabled: isBusy,
-        onPress: () => goToPreviousStep(),
+        onPress: goToPreviousStep,
       }}
       footer={
         isConfirming ? (

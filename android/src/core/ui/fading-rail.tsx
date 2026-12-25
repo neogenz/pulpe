@@ -1,5 +1,5 @@
 import { LinearGradient } from "expo-linear-gradient";
-import type { ReactNode, Ref } from "react";
+import type { ReactNode } from "react";
 import { useRef, useState } from "react";
 import {
   ScrollView,
@@ -18,8 +18,6 @@ const FADE_WIDTH = 32;
 
 interface FadingRailProps {
   children: ReactNode;
-  /** The pager scrolls itself to the selected month; nothing else needs this. */
-  scrollRef?: Ref<ScrollView>;
   /** The gutter to keep around the content. Wider inside a sheet than a page. */
   inset?: number;
   /** What the rail sits on, and so what it fades into: a sheet is not the page. */
@@ -71,7 +69,6 @@ export function nextRailEdges(
  */
 export function FadingRail({
   children,
-  scrollRef,
   inset = SCREEN_PADDING,
   background,
   accessibilityLabel,
@@ -107,7 +104,6 @@ export function FadingRail({
       }}
     >
       <ScrollView
-        ref={scrollRef}
         horizontal
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
