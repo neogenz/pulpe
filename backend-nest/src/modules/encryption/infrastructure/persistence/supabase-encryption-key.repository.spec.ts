@@ -233,46 +233,34 @@ describe('SupabaseEncryptionKeyRepository', () => {
   });
 
   describe('rekeyUserData', () => {
+    const ID = '8a0f6c80-1234-4e5f-89ab-111111111111';
     const payloads = {
-      budgetLines: [],
-      transactions: [],
-      templateLines: [],
-      savingsGoals: [],
-      monthlyBudgets: [],
-      planWithdrawals: [
-        { id: '8a0f6c80-1234-4e5f-89ab-111111111111', amount: 'plan' },
-      ],
-      assetSnapshots: [
-        { id: '8a0f6c80-1234-4e5f-89ab-222222222222', value: 'snapshot' },
-      ],
-      assetTransfers: [
-        { id: '8a0f6c80-1234-4e5f-89ab-333333333333', amount: 'transfer' },
-      ],
-      startingAmount: 'starting',
+      p_budget_lines: [],
+      p_transactions: [],
+      p_template_lines: [],
+      p_savings_goals: [],
+      p_monthly_budgets: [],
+      p_plan_withdrawals: [{ id: ID, amount: 'plan' }],
+      p_asset_snapshots: [{ id: ID, value: 'snapshot' }],
+      p_asset_transfers: [{ id: ID, amount: 'transfer' }],
     };
 
-    it('rekeys through the v5 RPC with the transfers, the starting amount and the canary', async () => {
-      const { repo, rpc } = setup({ data: null, error: null });
+    it('sends every table, the starting amount and the new key check in one call', async () => {
+      const { repo, rpc } = found(null);
 
-      await repo.rekeyUserData(USER_ID, payloads, 'check-new');
+      await repo.rekeyUserData(USER_ID, payloads, 'starting', 'check-new');
 
-      expect(rpc).toHaveBeenCalledTimes(1);
-      expect(rpc).toHaveBeenCalledWith(
-        'rekey_user_encrypted_data_with_asset_transfers',
-        {
-          p_user_id: USER_ID,
-          p_asset_transfers: payloads.assetTransfers,
-          p_starting_amount: 'starting',
-          p_asset_snapshots: payloads.assetSnapshots,
-          p_plan_withdrawals: payloads.planWithdrawals,
-          p_budget_lines: [],
-          p_transactions: [],
-          p_template_lines: [],
-          p_savings_goals: [],
-          p_monthly_budgets: [],
-          p_key_check: 'check-new',
-        },
-      );
+      expect(rpc.mock.calls).toEqual([
+        [
+          'rekey_user_encrypted_data_with_asset_transfers',
+          {
+            ...payloads,
+            p_user_id: USER_ID,
+            p_starting_amount: 'starting',
+            p_key_check: 'check-new',
+          },
+        ],
+      ]);
     });
 
     it('throws ENCRYPTION_REKEY_FAILED with the RPC error as cause', async () => {
@@ -283,7 +271,7 @@ describe('SupabaseEncryptionKeyRepository', () => {
       const { repo } = setup({ data: null, error: dbError });
 
       await expect(
-        repo.rekeyUserData(USER_ID, payloads, 'check-new'),
+        repo.rekeyUserData(USER_ID, payloads, null, 'check-new'),
       ).rejects.toMatchObject({
         code: ERROR_DEFINITIONS.ENCRYPTION_REKEY_FAILED.code,
         loggingContext: { userId: USER_ID, operation: 'rekey.rpc_failure' },

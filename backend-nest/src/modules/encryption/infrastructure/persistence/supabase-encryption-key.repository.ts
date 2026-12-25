@@ -2,28 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { SupabaseService } from '@modules/supabase/supabase.service';
 import { queryFailed } from '@common/exceptions/query-failed';
 import { ERROR_DEFINITIONS } from '@common/constants/error-definitions';
-import type {
-  RekeyAssetSnapshotRpcPayload,
-  RekeyAssetTransferRpcPayload,
-  RekeyBudgetLineRpcPayload,
-  RekeyMonthlyBudgetRpcPayload,
-  RekeyPlanWithdrawalRpcPayload,
-  RekeySavingsGoalRpcPayload,
-  RekeyTemplateLineRpcPayload,
-  RekeyTransactionRpcPayload,
-} from './schemas/rpc-payload.schemas';
-
-export interface RekeyRpcPayloads {
-  budgetLines: RekeyBudgetLineRpcPayload[];
-  transactions: RekeyTransactionRpcPayload[];
-  templateLines: RekeyTemplateLineRpcPayload[];
-  savingsGoals: RekeySavingsGoalRpcPayload[];
-  monthlyBudgets: RekeyMonthlyBudgetRpcPayload[];
-  planWithdrawals: RekeyPlanWithdrawalRpcPayload[];
-  assetSnapshots: RekeyAssetSnapshotRpcPayload[];
-  assetTransfers: RekeyAssetTransferRpcPayload[];
-  startingAmount: string | null;
-}
+import type { RekeyPayloads } from './schemas/rpc-payload.schemas';
 
 /**
  * Every access uses the service role, which skips row level security: each
@@ -136,26 +115,18 @@ export class SupabaseEncryptionKeyRepository {
    */
   async rekeyUserData(
     userId: string,
-    payloads: RekeyRpcPayloads,
+    payloads: RekeyPayloads,
+    startingAmount: string | null,
     keyCheck: string,
   ): Promise<void> {
-    const supabase = this.supabaseService.getServiceRoleClient();
-    const { error } = await supabase.rpc(
-      'rekey_user_encrypted_data_with_asset_transfers',
-      {
+    const { error } = await this.supabaseService
+      .getServiceRoleClient()
+      .rpc('rekey_user_encrypted_data_with_asset_transfers', {
+        ...payloads,
         p_user_id: userId,
-        p_asset_transfers: payloads.assetTransfers,
-        p_starting_amount: payloads.startingAmount ?? undefined,
-        p_asset_snapshots: payloads.assetSnapshots,
-        p_plan_withdrawals: payloads.planWithdrawals,
-        p_budget_lines: payloads.budgetLines,
-        p_transactions: payloads.transactions,
-        p_template_lines: payloads.templateLines,
-        p_savings_goals: payloads.savingsGoals,
-        p_monthly_budgets: payloads.monthlyBudgets,
+        p_starting_amount: startingAmount ?? undefined,
         p_key_check: keyCheck,
-      },
-    );
+      });
 
     if (error) {
       throw queryFailed(ERROR_DEFINITIONS.ENCRYPTION_REKEY_FAILED, error, {

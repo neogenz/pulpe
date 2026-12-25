@@ -17,22 +17,17 @@ import { InjectPinoLogger } from 'nestjs-pino';
 import type { InfoLogger } from '@common/logger';
 import { sanitizeLogTechnicalValue } from '@common/utils/log-anonymization';
 import {
-  POSTGREST_FILTER_CHUNK_SIZE,
   fetchAllPages,
   fetchRowsByParentIds,
 } from '@common/utils/postgrest-pagination';
+import { parseRpcPayload } from '@common/utils/rpc-payload';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
 import { DEMO_CLIENT_KEY_BUFFER } from '../../domain/encryption.constants';
 import { SupabaseEncryptionKeyRepository } from '../persistence/supabase-encryption-key.repository';
 import {
-  rekeyAssetSnapshotsRpcPayloadSchema,
-  rekeyAssetTransfersRpcPayloadSchema,
-  rekeyBudgetLinesRpcPayloadSchema,
-  rekeyMonthlyBudgetsRpcPayloadSchema,
-  rekeyPlanWithdrawalsRpcPayloadSchema,
-  rekeySavingsGoalsRpcPayloadSchema,
-  rekeyTemplateLinesRpcPayloadSchema,
-  rekeyTransactionsRpcPayloadSchema,
+  ENCRYPTED_TABLES,
+  rekeyPayloadsSchema,
+  type EncryptedRow,
 } from '../persistence/schemas/rpc-payload.schemas';
 import { ClsService } from 'nestjs-cls';
 
@@ -423,157 +418,6 @@ export class AesGcmCryptoService {
     return { formatted };
   }
 
-  async #hasEncryptedUserData(
-    userId: string,
-    supabase: AuthenticatedSupabaseClient,
-  ): Promise<boolean> {
-    const [budgetIds, templateIds, hasOwnedData] = await Promise.all([
-      this.#fetchUserBudgetIds(userId, supabase),
-      this.#fetchUserTemplateIds(userId, supabase),
-      this.#hasEncryptedOwnedRows(userId, supabase),
-    ]);
-
-    if (hasOwnedData) return true;
-
-    const [hasBudgetLineData, hasTransactionData, hasTemplateLineData] =
-      await Promise.all([
-        this.#hasEncryptedRowsByParentIds(budgetIds, (ids) =>
-          supabase
-            .from('budget_line')
-            .select('id')
-            .in('budget_id', ids)
-            .or('amount.not.is.null,original_amount.not.is.null')
-            .limit(1),
-        ),
-        this.#hasEncryptedRowsByParentIds(budgetIds, (ids) =>
-          supabase
-            .from('transaction')
-            .select('id')
-            .in('budget_id', ids)
-            .or('amount.not.is.null,original_amount.not.is.null')
-            .limit(1),
-        ),
-        this.#hasEncryptedRowsByParentIds(templateIds, (ids) =>
-          supabase
-            .from('template_line')
-            .select('id')
-            .in('template_id', ids)
-            .or('amount.not.is.null,original_amount.not.is.null')
-            .limit(1),
-        ),
-      ]);
-
-    return hasBudgetLineData || hasTransactionData || hasTemplateLineData;
-  }
-
-  async #hasEncryptedOwnedRows(
-    userId: string,
-    supabase: AuthenticatedSupabaseClient,
-  ): Promise<boolean> {
-    const results = await Promise.all([
-      this.#queryHasRows(
-        supabase
-          .from('monthly_budget')
-          .select('id')
-          .eq('user_id', userId)
-          .not('ending_balance', 'is', null)
-          .limit(1),
-      ),
-      this.#queryHasRows(
-        supabase
-          .from('savings_goal')
-          .select('id')
-          .eq('user_id', userId)
-          .or(
-            'target_amount.not.is.null,original_target_amount.not.is.null,initial_amount.not.is.null',
-          )
-          .limit(1),
-      ),
-      this.#queryHasRows(
-        supabase
-          .from('savings_goal_plan_withdrawal')
-          .select('id')
-          .eq('user_id', userId)
-          .limit(1),
-      ),
-      this.#queryHasRows(
-        supabase
-          .from('asset_snapshot')
-          .select('id')
-          .eq('user_id', userId)
-          .limit(1),
-      ),
-      this.#queryHasRows(
-        supabase
-          .from('asset_transfer')
-          .select('id')
-          .eq('user_id', userId)
-          .limit(1),
-      ),
-      this.#queryHasRows(
-        supabase
-          .from('user_reconciliation')
-          .select('user_id')
-          .eq('user_id', userId)
-          .not('starting_amount', 'is', null)
-          .limit(1),
-      ),
-    ]);
-    return results.some(Boolean);
-  }
-
-  async #queryHasRows(
-    query: PromiseLike<{
-      data: unknown[] | null;
-      error: unknown;
-    }>,
-  ): Promise<boolean> {
-    const { data, error } = await query;
-    if (error) throw error;
-    if (data === null) throw new Error('Ambiguous Supabase response');
-    return data.length > 0;
-  }
-
-  async #hasEncryptedRowsByParentIds(
-    parentIds: string[],
-    buildQuery: (ids: string[]) => PromiseLike<{
-      data: Array<{ id: string }> | null;
-      error: unknown;
-    }>,
-  ): Promise<boolean> {
-    for (
-      let offset = 0;
-      offset < parentIds.length;
-      offset += POSTGREST_FILTER_CHUNK_SIZE
-    ) {
-      if (
-        await this.#queryHasRows(
-          buildQuery(
-            parentIds.slice(offset, offset + POSTGREST_FILTER_CHUNK_SIZE),
-          ),
-        )
-      ) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  async #fetchUserBudgetIds(
-    userId: string,
-    supabase: AuthenticatedSupabaseClient,
-  ): Promise<string[]> {
-    const rows = await fetchAllPages((from, to) =>
-      supabase
-        .from('monthly_budget')
-        .select('id')
-        .eq('user_id', userId)
-        .order('id', { ascending: true })
-        .range(from, to),
-    );
-    return rows.map((row) => row.id);
-  }
-
   async regenerateRecoveryKey(
     userId: string,
     clientKey: Buffer,
@@ -857,56 +701,36 @@ export class AesGcmCryptoService {
     newDek: Buffer,
     supabase: AuthenticatedSupabaseClient,
   ): Promise<string> {
-    const [monthlyBudgets, templateIds] = await Promise.all([
-      this.#fetchMonthlyBudgets(userId, supabase),
-      this.#fetchUserTemplateIds(userId, supabase),
-    ]);
-
-    const budgetIds = monthlyBudgets.map((b) => b.id);
-
-    const [
-      budgetLines,
-      transactions,
-      templateLines,
-      savingsGoals,
-      planWithdrawals,
-      assetSnapshots,
-      assetTransfers,
-      startingAmount,
-    ] = await Promise.all([
-      this.#fetchBudgetLines(budgetIds, supabase),
-      this.#fetchTransactions(budgetIds, supabase),
-      this.#fetchTemplateLines(templateIds, supabase),
-      this.#fetchSavingsGoals(userId, supabase),
-      this.#fetchPlanWithdrawals(userId, supabase),
-      this.#fetchAssetSnapshots(userId, supabase),
-      this.#fetchAssetTransfers(userId, supabase),
-      this.#fetchStartingAmount(userId, supabase),
-    ]);
-
-    const payloads = this.#buildRekeyPayloads(
-      {
-        budgetLines,
-        transactions,
-        templateLines,
-        savingsGoals,
-        monthlyBudgets,
-        planWithdrawals,
-        assetSnapshots,
-        assetTransfers,
-        startingAmount,
-      },
-      oldDek,
-      newDek,
+    const { tables, startingAmount } = await this.#readEncryptedData(
+      userId,
+      supabase,
     );
+    // Strict: one amount the old key does not open stops the rekey before any write.
+    const rekey = (ciphertext: string | null | undefined) =>
+      ciphertext
+        ? this.encryptAmount(this.decryptAmount(ciphertext, oldDek), newDek)
+        : null;
 
+    const payloads = parseRpcPayload(
+      rekeyPayloadsSchema,
+      Object.fromEntries(
+        tables.map(({ rpcArg, columns, rows }) => [
+          rpcArg,
+          rows.map((row) => ({
+            id: row.id,
+            ...Object.fromEntries(columns.map((c) => [c, rekey(row[c])])),
+          })),
+        ]),
+      ),
+      ERROR_DEFINITIONS.ENCRYPTION_REKEY_FAILED,
+      { userId, operation: 'rekey.payload_validation_failed' },
+    );
     const keyCheck = this.generateKeyCheck(newDek);
-
-    const validated = this.#validateRekeyPayloads(payloads, userId);
 
     await this.#repository.rekeyUserData(
       userId,
-      { ...validated, startingAmount: payloads.startingAmount },
+      payloads,
+      rekey(startingAmount),
       keyCheck,
     );
 
@@ -915,15 +739,10 @@ export class AesGcmCryptoService {
         userId,
         operation: 'rekey.complete',
         counts: {
-          budget_line: payloads.budgetLines.length,
-          transaction: payloads.transactions.length,
-          template_line: payloads.templateLines.length,
-          savings_goal: payloads.savingsGoals.length,
-          monthly_budget: payloads.monthlyBudgets.length,
-          savings_goal_plan_withdrawal: payloads.planWithdrawals.length,
-          asset_snapshot: payloads.assetSnapshots.length,
-          asset_transfer: payloads.assetTransfers.length,
-          user_reconciliation: Number(payloads.startingAmount !== null),
+          ...Object.fromEntries(
+            tables.map(({ table, rows }) => [table, rows.length]),
+          ),
+          user_reconciliation: Number(!!startingAmount),
         },
       },
       'All user data re-encrypted',
@@ -932,297 +751,82 @@ export class AesGcmCryptoService {
     return keyCheck;
   }
 
-  #validateRekeyPayloads(
-    payloads: {
-      budgetLines: unknown;
-      transactions: unknown;
-      templateLines: unknown;
-      savingsGoals: unknown;
-      monthlyBudgets: unknown;
-      planWithdrawals: unknown;
-      assetSnapshots: unknown;
-      assetTransfers: unknown;
-    },
+  async #hasEncryptedUserData(
     userId: string,
+    supabase: AuthenticatedSupabaseClient,
+  ): Promise<boolean> {
+    const { tables, startingAmount } = await this.#readEncryptedData(
+      userId,
+      supabase,
+    );
+    return (
+      startingAmount !== null ||
+      tables.some(({ columns, rows }) =>
+        rows.some((row) => columns.some((column) => row[column] !== null)),
+      )
+    );
+  }
+
+  /** Every amount of the user as it is stored. */
+  async #readEncryptedData(
+    userId: string,
+    supabase: AuthenticatedSupabaseClient,
   ) {
-    try {
-      return {
-        budgetLines: rekeyBudgetLinesRpcPayloadSchema.parse(
-          payloads.budgetLines,
-        ),
-        transactions: rekeyTransactionsRpcPayloadSchema.parse(
-          payloads.transactions,
-        ),
-        templateLines: rekeyTemplateLinesRpcPayloadSchema.parse(
-          payloads.templateLines,
-        ),
-        savingsGoals: rekeySavingsGoalsRpcPayloadSchema.parse(
-          payloads.savingsGoals,
-        ),
-        monthlyBudgets: rekeyMonthlyBudgetsRpcPayloadSchema.parse(
-          payloads.monthlyBudgets,
-        ),
-        planWithdrawals: rekeyPlanWithdrawalsRpcPayloadSchema.parse(
-          payloads.planWithdrawals,
-        ),
-        assetSnapshots: rekeyAssetSnapshotsRpcPayloadSchema.parse(
-          payloads.assetSnapshots,
-        ),
-        assetTransfers: rekeyAssetTransfersRpcPayloadSchema.parse(
-          payloads.assetTransfers,
-        ),
-      };
-    } catch (validationError) {
-      throw new BusinessException(
-        ERROR_DEFINITIONS.ENCRYPTION_REKEY_FAILED,
-        undefined,
-        { userId, operation: 'rekey.payload_validation_failed' },
-        {
-          cause: validationError,
-        },
+    const ownedIds = async (table: 'monthly_budget' | 'template') => {
+      const rows = await fetchAllPages((from, to) =>
+        supabase
+          .from(table)
+          .select('id')
+          .eq('user_id', userId)
+          .order('id', { ascending: true })
+          .range(from, to),
       );
-    }
-  }
-
-  #buildRekeyPayloads(
-    rows: {
-      budgetLines: Array<{
-        id: string;
-        amount: string | null;
-        original_amount: string | null;
-      }>;
-      transactions: Array<{
-        id: string;
-        amount: string | null;
-        original_amount: string | null;
-      }>;
-      templateLines: Array<{
-        id: string;
-        amount: string | null;
-        original_amount: string | null;
-      }>;
-      savingsGoals: Array<{
-        id: string;
-        target_amount: string | null;
-        original_target_amount: string | null;
-        initial_amount: string | null;
-      }>;
-      monthlyBudgets: Array<{
-        id: string;
-        ending_balance: string | null;
-      }>;
-      planWithdrawals: Array<{ id: string; amount: string }>;
-      assetSnapshots: Array<{ id: string; value: string }>;
-      assetTransfers: Array<{ id: string; amount: string }>;
-      startingAmount: string | null;
-    },
-    oldDek: Buffer,
-    newDek: Buffer,
-  ) {
-    const rekey = (ciphertext: string | null) =>
-      ciphertext
-        ? this.#reEncryptAmountStrict(ciphertext, oldDek, newDek)
-        : null;
-
-    return {
-      budgetLines: rows.budgetLines.map((r) => ({
-        id: r.id,
-        amount: rekey(r.amount),
-        original_amount: rekey(r.original_amount),
-      })),
-      transactions: rows.transactions.map((r) => ({
-        id: r.id,
-        amount: rekey(r.amount),
-        original_amount: rekey(r.original_amount),
-      })),
-      templateLines: rows.templateLines.map((r) => ({
-        id: r.id,
-        amount: rekey(r.amount),
-        original_amount: rekey(r.original_amount),
-      })),
-      savingsGoals: rows.savingsGoals.map((r) => ({
-        id: r.id,
-        target_amount: rekey(r.target_amount),
-        original_target_amount: rekey(r.original_target_amount),
-        initial_amount: rekey(r.initial_amount),
-      })),
-      monthlyBudgets: rows.monthlyBudgets.map((r) => ({
-        id: r.id,
-        ending_balance: rekey(r.ending_balance),
-      })),
-      planWithdrawals: rows.planWithdrawals.map((r) => ({
-        id: r.id,
-        amount: this.#reEncryptAmountStrict(r.amount, oldDek, newDek),
-      })),
-      assetSnapshots: rows.assetSnapshots.map((r) => ({
-        id: r.id,
-        value: this.#reEncryptAmountStrict(r.value, oldDek, newDek),
-      })),
-      assetTransfers: rows.assetTransfers.map((r) => ({
-        id: r.id,
-        amount: this.#reEncryptAmountStrict(r.amount, oldDek, newDek),
-      })),
-      startingAmount: rekey(rows.startingAmount),
+      return rows.map((row) => row.id);
     };
-  }
+    const [budgetIds, templateIds] = await Promise.all([
+      ownedIds('monthly_budget'),
+      ownedIds('template'),
+    ]);
+    const scopes = {
+      user_id: [userId],
+      budget_id: budgetIds,
+      template_id: templateIds,
+    };
 
-  #reEncryptAmountStrict(
-    ciphertext: string,
-    oldDek: Buffer,
-    newDek: Buffer,
-  ): string {
-    const plaintext = this.decryptAmount(ciphertext, oldDek);
-    return this.encryptAmount(plaintext, newDek);
-  }
-
-  async #fetchUserTemplateIds(
-    userId: string,
-    supabase: AuthenticatedSupabaseClient,
-  ): Promise<string[]> {
-    const rows = await fetchAllPages((from, to) =>
-      supabase
-        .from('template')
-        .select('id')
-        .eq('user_id', userId)
-        .order('id', { ascending: true })
-        .range(from, to),
-    );
-    return rows.map((row) => row.id);
-  }
-
-  async #fetchBudgetLines(
-    budgetIds: string[],
-    supabase: AuthenticatedSupabaseClient,
-  ) {
-    if (!budgetIds.length) return [];
-
-    return fetchRowsByParentIds(budgetIds, (ids, from, to) =>
-      supabase
-        .from('budget_line')
-        .select('id, amount, original_amount')
-        .in('budget_id', ids)
-        .order('id', { ascending: true })
-        .range(from, to),
-    );
-  }
-
-  async #fetchTransactions(
-    budgetIds: string[],
-    supabase: AuthenticatedSupabaseClient,
-  ) {
-    if (!budgetIds.length) return [];
-
-    return fetchRowsByParentIds(budgetIds, (ids, from, to) =>
-      supabase
-        .from('transaction')
-        .select('id, amount, original_amount')
-        .in('budget_id', ids)
-        .order('id', { ascending: true })
-        .range(from, to),
-    );
-  }
-
-  async #fetchTemplateLines(
-    templateIds: string[],
-    supabase: AuthenticatedSupabaseClient,
-  ) {
-    if (!templateIds.length) return [];
-
-    return fetchRowsByParentIds(templateIds, (ids, from, to) =>
-      supabase
-        .from('template_line')
-        .select('id, amount, original_amount')
-        .in('template_id', ids)
-        .order('id', { ascending: true })
-        .range(from, to),
-    );
-  }
-
-  async #fetchSavingsGoals(
-    userId: string,
-    supabase: AuthenticatedSupabaseClient,
-  ) {
-    return fetchAllPages((from, to) =>
-      supabase
-        .from('savings_goal')
-        .select('id, target_amount, original_target_amount, initial_amount')
-        .eq('user_id', userId)
-        .order('id', { ascending: true })
-        .range(from, to),
-    );
-  }
-
-  async #fetchMonthlyBudgets(
-    userId: string,
-    supabase: AuthenticatedSupabaseClient,
-  ) {
-    return fetchAllPages((from, to) =>
-      supabase
-        .from('monthly_budget')
-        .select('id, ending_balance')
-        .eq('user_id', userId)
-        .order('id', { ascending: true })
-        .range(from, to),
-    );
-  }
-
-  async #fetchPlanWithdrawals(
-    userId: string,
-    supabase: AuthenticatedSupabaseClient,
-  ) {
-    return fetchAllPages((from, to) =>
-      supabase
-        .from('savings_goal_plan_withdrawal')
-        .select('id, amount')
-        .eq('user_id', userId)
-        .order('id', { ascending: true })
-        .range(from, to),
-    );
-  }
-
-  async #fetchAssetSnapshots(
-    userId: string,
-    supabase: AuthenticatedSupabaseClient,
-  ) {
-    return fetchAllPages((from, to) =>
-      supabase
-        .from('asset_snapshot')
-        .select('id, value')
-        .eq('user_id', userId)
-        .order('id', { ascending: true })
-        .range(from, to),
-    );
-  }
-
-  // Every transfer of the person, including one whose two accounts are deleted:
-  // its amount stays encrypted with the old key otherwise.
-  async #fetchAssetTransfers(
-    userId: string,
-    supabase: AuthenticatedSupabaseClient,
-  ) {
-    return fetchAllPages((from, to) =>
-      supabase
-        .from('asset_transfer')
-        .select('id, amount')
-        .eq('user_id', userId)
-        .order('id', { ascending: true })
-        .range(from, to),
-    );
-  }
-
-  async #fetchStartingAmount(
-    userId: string,
-    supabase: AuthenticatedSupabaseClient,
-  ): Promise<string | null> {
-    const [row] = await fetchAllPages((from, to) =>
-      supabase
-        .from('user_reconciliation')
-        .select('starting_amount')
-        .eq('user_id', userId)
-        .order('user_id', { ascending: true })
-        .range(from, to),
-    );
-    return row?.starting_amount ?? null;
+    const [tables, reconciliation] = await Promise.all([
+      Promise.all(
+        ENCRYPTED_TABLES.map(async ({ table, rpcArg, scope, columns }) => {
+          const names = Object.keys(columns);
+          const rows = await fetchRowsByParentIds(
+            scopes[scope],
+            (ids, from, to) =>
+              // A table name read from a list loses the row type.
+              supabase
+                .from(table as 'budget_line')
+                .select(['id', ...names].join(', '))
+                .in(scope, ids)
+                .order('id', { ascending: true })
+                .range(from, to) as unknown as PromiseLike<{
+                data: EncryptedRow[] | null;
+                error: unknown;
+              }>,
+          );
+          return { table, rpcArg, columns: names, rows };
+        }),
+      ),
+      fetchAllPages((from, to) =>
+        supabase
+          .from('user_reconciliation')
+          .select('starting_amount')
+          .eq('user_id', userId)
+          .order('user_id', { ascending: true })
+          .range(from, to),
+      ),
+    ]);
+    return {
+      tables,
+      startingAmount: reconciliation[0]?.starting_amount ?? null,
+    };
   }
 
   #invalidateUserDEKCache(userId: string): void {

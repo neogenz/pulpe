@@ -2005,11 +2005,11 @@ describe('AesGcmCryptoService', () => {
 
       const [, payloads] = rekeyUserData.mock.calls[0] as unknown as [
         string,
-        { planWithdrawals: Array<{ id: string; amount: string }> },
+        { p_plan_withdrawals: Array<{ id: string; amount: string }> },
       ];
-      expect(payloads.planWithdrawals).toHaveLength(1);
+      expect(payloads.p_plan_withdrawals).toHaveLength(1);
       expect(
-        service.decryptAmount(payloads.planWithdrawals[0]!.amount, newDek),
+        service.decryptAmount(payloads.p_plan_withdrawals[0]!.amount, newDek),
       ).toBe(4_500);
     });
 
@@ -2042,13 +2042,13 @@ describe('AesGcmCryptoService', () => {
 
       const [, payloads] = rekeyUserData.mock.calls[0] as unknown as [
         string,
-        { assetSnapshots: Array<{ id: string; value: string }> },
+        { p_asset_snapshots: Array<{ id: string; value: string }> },
       ];
-      expect(payloads.assetSnapshots).toHaveLength(1);
-      expect(payloads.assetSnapshots[0]!.id).toBe(testUuid(9_002));
-      expect(payloads.assetSnapshots[0]!.value).not.toBe(ciphertext);
+      expect(payloads.p_asset_snapshots).toHaveLength(1);
+      expect(payloads.p_asset_snapshots[0]!.id).toBe(testUuid(9_002));
+      expect(payloads.p_asset_snapshots[0]!.value).not.toBe(ciphertext);
       expect(
-        service.decryptAmount(payloads.assetSnapshots[0]!.value, newDek),
+        service.decryptAmount(payloads.p_asset_snapshots[0]!.value, newDek),
       ).toBe(-12_500.5);
     });
 
@@ -2094,14 +2094,14 @@ describe('AesGcmCryptoService', () => {
 
       const [, payloads] = rekeyUserData.mock.calls[0] as unknown as [
         string,
-        { assetTransfers: Array<{ id: string; amount: string }> },
+        { p_asset_transfers: Array<{ id: string; amount: string }> },
       ];
-      expect(payloads.assetTransfers.map((row) => row.id)).toEqual([
+      expect(payloads.p_asset_transfers.map((row) => row.id)).toEqual([
         testUuid(9_004),
         testUuid(9_005),
       ]);
       expect(
-        payloads.assetTransfers.map((row) =>
+        payloads.p_asset_transfers.map((row) =>
           service.decryptAmount(row.amount, newDek),
         ),
       ).toEqual([600, 3_000.5]);
@@ -2191,14 +2191,13 @@ describe('AesGcmCryptoService', () => {
         }) as any,
       );
 
-      const [, payloads] = rekeyUserData.mock.calls[0] as unknown as [
+      const [, , startingAmount] = rekeyUserData.mock.calls[0] as unknown as [
         string,
-        { startingAmount: string },
+        unknown,
+        string,
       ];
-      expect(payloads.startingAmount).not.toBe(ciphertext);
-      expect(service.decryptAmount(payloads.startingAmount, newDek)).toBe(
-        3_100.25,
-      );
+      expect(startingAmount).not.toBe(ciphertext);
+      expect(service.decryptAmount(startingAmount, newDek)).toBe(3_100.25);
     });
 
     it('should send no starting amount when the person has none', async () => {
@@ -2220,11 +2219,7 @@ describe('AesGcmCryptoService', () => {
         }) as any,
       );
 
-      const [, payloads] = rekeyUserData.mock.calls[0] as unknown as [
-        string,
-        { startingAmount: string | null },
-      ];
-      expect(payloads.startingAmount).toBeNull();
+      expect((rekeyUserData.mock.calls[0] as unknown[])[2]).toBeNull();
     });
 
     it('should abort the rekey before any write when the starting amount does not decrypt with the old key', async () => {
@@ -2287,13 +2282,13 @@ describe('AesGcmCryptoService', () => {
       const [calledUserId, payloads] = rekeyUserData.mock
         .calls[0] as unknown as [
         string,
-        { monthlyBudgets: Array<{ id: string; ending_balance: string }> },
+        { p_monthly_budgets: Array<{ id: string; ending_balance: string }> },
       ];
       expect(calledUserId).toBe(TEST_USER_ID);
-      expect(payloads.monthlyBudgets).toHaveLength(1_001);
+      expect(payloads.p_monthly_budgets).toHaveLength(1_001);
       expect(
         service.decryptAmount(
-          payloads.monthlyBudgets[1_000]!.ending_balance,
+          payloads.p_monthly_budgets[1_000]!.ending_balance,
           newDek,
         ),
       ).toBe(42);
