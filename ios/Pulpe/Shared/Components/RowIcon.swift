@@ -2,8 +2,8 @@ import SwiftUI
 
 /// The disc that opens a row: a symbol on a wash of its own tint.
 ///
-/// Every row of the home ledger starts with one, because a row that starts with a shape can
-/// be picked out of a list without being read — which is the whole job of a leading mark.
+/// A row that starts with a shape can be picked out of a list without being read, which is
+/// the whole job of a leading mark.
 struct RowIcon: View {
     let systemName: String
     let tint: Color

@@ -1,11 +1,8 @@
 import SwiftUI
 
-/// Account avatar shared by the dashboard greeting and the account sheet header:
-/// profile photo when the account has one (Google), otherwise initials, otherwise a
-/// glyph. The fallback also shows while the photo loads, so the avatar is never blank.
-///
-/// The caller owns the shadow — the dashboard button carries one, the account header
-/// sits flat on the sheet.
+/// Account avatar: profile photo when the account has one (Google), otherwise initials,
+/// otherwise a glyph. The fallback also shows while the photo loads, so the avatar is
+/// never blank.
 struct ProfileAvatar: View {
     let firstName: String?
     let email: String?
